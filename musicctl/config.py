@@ -1,0 +1,59 @@
+"""Configuration loader shared with spotify-sync."""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+DEFAULT_CONFIG_PATH = Path("~/.config/spotify-sync/config.toml").expanduser()
+
+
+def expand_path(raw: str | Path) -> Path:
+    """Expand `~` and resolve to an absolute Path."""
+    return Path(os.path.expanduser(str(raw))).resolve()
+
+
+@dataclass(frozen=True)
+class MusicConfig:
+    """Resolved paths and audio/sync settings."""
+
+    tracks_dir: Path
+    playlists_dir: Path
+    state_dir: Path
+    mpd_playlists_dir: Path | None
+    audio_format: str
+    bitrate: str
+    link_mode: str
+    generate_m3u: bool
+    playlist_numbering: bool
+    raw: dict[str, Any]
+
+
+def load_config(config_path: Path | None = None) -> MusicConfig:
+    """Load config.toml (falling back to sensible defaults if missing)."""
+    path = (config_path or DEFAULT_CONFIG_PATH).expanduser().resolve()
+    data: dict[str, Any] = {}
+    if path.is_file():
+        with path.open("rb") as f:
+            data = tomllib.load(f)
+
+    paths = data.get("paths", {})
+    dl = data.get("download", {})
+    sync = data.get("sync", {})
+
+    mpd_raw = sync.get("mpd_playlists_dir")
+    return MusicConfig(
+        tracks_dir=expand_path(paths.get("tracks_dir", "~/E/Songs/Tracks")),
+        playlists_dir=expand_path(paths.get("playlists_dir", "~/E/Songs/Playlists")),
+        state_dir=expand_path(paths.get("state_dir", "~/.local/state/spotify-sync")),
+        mpd_playlists_dir=expand_path(mpd_raw) if mpd_raw else None,
+        audio_format=str(dl.get("format", "mp3")),
+        bitrate=str(dl.get("bitrate", "320k")),
+        link_mode=str(sync.get("link_mode", "hardlink")).lower(),
+        generate_m3u=bool(sync.get("generate_m3u", True)),
+        playlist_numbering=bool(sync.get("playlist_numbering", False)),
+        raw=data,
+    )

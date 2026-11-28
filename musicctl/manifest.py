@@ -1,0 +1,75 @@
+"""Manifest of locally added/pinned tracks so spotify-sync preserves them."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+def manifest_path(state_dir: Path) -> Path:
+    return state_dir / "local_additions.json"
+
+
+def load_manifest(state_dir: Path) -> dict[str, list[dict[str, Any]]]:
+    """Load `{playlist_name: [entry, ...]}` from `local_additions.json`."""
+    path = manifest_path(state_dir)
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return {str(k): list(v) for k, v in data.items() if isinstance(v, list)}
+    except Exception:
+        pass
+    return {}
+
+
+def save_manifest(state_dir: Path, data: dict[str, list[dict[str, Any]]]) -> None:
+    """Atomically write `local_additions.json`."""
+    state_dir.mkdir(parents=True, exist_ok=True)
+    path = manifest_path(state_dir)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def pin_track(
+    state_dir: Path,
+    playlist: str,
+    filename: str,
+    title: str,
+    duration: int,
+    position: str | int = "end",
+) -> None:
+    """Record a locally added track so daily spotify-sync keeps it."""
+    data = load_manifest(state_dir)
+    entries = data.setdefault(playlist, [])
+    entries = [e for e in entries if e.get("file") != filename]
+    entries.append(
+        {
+            "file": filename,
+            "title": title,
+            "duration": duration,
+            "position": position,
+            "added_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+    )
+    data[playlist] = entries
+    save_manifest(state_dir, data)
+
+
+def unpin_track(state_dir: Path, playlist: str, filename: str) -> bool:
+    """Remove a track from the local-additions manifest. Returns True if removed."""
+    data = load_manifest(state_dir)
+    entries = data.get(playlist, [])
+    new_entries = [e for e in entries if e.get("file") != filename]
+    if len(new_entries) == len(entries):
+        return False
+    if new_entries:
+        data[playlist] = new_entries
+    else:
+        data.pop(playlist, None)
+    save_manifest(state_dir, data)
+    return True

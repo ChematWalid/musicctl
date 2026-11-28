@@ -1,0 +1,224 @@
+# `musicctl` & `spotify-sync` — Technical Specification
+
+**Version:** `0.1.0`  
+**Language:** Python 3.14 (stdlib + `spotdl`/`yt-dlp`/`ytmusicapi`/`ffprobe` CLI/venv integrations)  
+**Entry points:**
+- `~/.local/bin/musicctl`
+- `~/.local/bin/spotify-sync`
+
+---
+
+## 1. System Architecture
+
+`musicctl` and `spotify-sync` share a single source-of-truth audio pool and configuration:
+
+```text
+~/E/Songs/
+├── Tracks/                     # Deduplicated audio files + .lrc synced lyrics
+│   ├── Artist - Title.mp3
+│   └── Artist - Title.lrc
+└── Playlists/                  # Per-playlist hardlinks + .m3u8 files
+    ├── Ezikiel/                # Hardlinks -> ../Tracks/*.mp3 (0 duplicate bytes)
+    ├── Ezikiel.m3u8            # Relative paths (../Tracks/...) in exact order
+    └── ...
+
+~/.mpd/playlists/               # MPD-relative .m3u files for rmpc
+~/.config/cliamp/playlists/     # cliamp local TOML playlists (auto-refreshed)
+~/.local/state/spotify-sync/
+├── tracks_index.json           # Spotify song_id -> filename in Tracks/
+├── local_additions.json        # Locally added/pinned tracks preserved by spotify-sync
+├── sync.log                    # Rotating log (5 MiB)
+└── sync.lock                   # flock() lockfile preventing concurrent syncs
+```
+
+### Modular Package Layout (`~/.local/share/musicctl/musicctl/`)
+
+| Module | Responsibility |
+| :--- | :--- |
+| `__init__.py` | Package version (`__version__`) |
+| `config.py` | Loads `~/.config/spotify-sync/config.toml` (`MusicConfig` dataclass) |
+| `manifest.py` | Reads/writes `local_additions.json` (`pin_track`, `unpin_track`) |
+| `progress.py` | Single-line TTY progress bar, percentage, elapsed time, and ETA (`ProgressTracker`) |
+| `downloader.py` | Track resolution, `Tracks/` reuse, `yt-dlp` & `spotdl` execution with byte-level `%` hooks |
+| `playlist_ops.py` | Case-insensitive playlist lookup, hardlinks, `.m3u8`/MPD `.m3u`, `merge`, `dedupe`, `slice`, `shuffle`, `diff`, `cliamp`/`rmpc` refresh |
+| `batch.py` | `.csv` and `.json` batch file parsers (`BatchItem`) |
+| `recommend.py` | YouTube Music radio recommendations (`ytmusicapi`) seeded from `cliamp history`, playlists, or tracks |
+| `stats.py` | Library disk/count stats and `cliamp history --json` play-count analytics |
+| `cli.py` | `argparse` CLI, subcommand dispatch, `--dry-run`, `--json`, exit codes |
+
+---
+
+## 2. Configuration (`~/.config/spotify-sync/config.toml`)
+
+Both tools read `[paths]`, `[download]`, and `[sync]`:
+
+- `paths.tracks_dir` — default `~/E/Songs/Tracks`
+- `paths.playlists_dir` — default `~/E/Songs/Playlists`
+- `paths.state_dir` — default `~/.local/state/spotify-sync`
+- `download.format` — `mp3` (also supports `opus`, `flac`, `m4a`, `ogg`, `wav`)
+- `download.bitrate` — `320k`
+- `download.audio_providers` — `["youtube-music", "youtube"]`
+- `download.lyrics_providers` — `["synced", "musixmatch", "genius"]`
+- `download.extra_args` — `["--generate-lrc"]`
+- `sync.link_mode` — `"hardlink"` (or `"symlink"`, `"m3u"`)
+- `sync.mpd_playlists_dir` — `"~/.mpd/playlists"`
+- `spotify.ignore_playlists` — list of Spotify playlist URLs/IDs skipped during daily sync
+
+---
+
+## 3. Local-Additions Manifest (`local_additions.json`)
+
+When `musicctl` adds, merges, slices, or recommends tracks into a playlist (unless `--no-pin` is passed), it records the entry in `~/.local/state/spotify-sync/local_additions.json`:
+
+```json
+{
+  "Liked": [
+    {
+      "file": "millkzy - RUSSIAN ROULETTE(I ADORE U).mp3",
+      "title": "millkzy - RUSSIAN ROULETTE(I ADORE U)",
+      "duration": 145,
+      "position": "start",
+      "added_at": "2026-11-28T11:24:16+00:00"
+    }
+  ]
+}
+```
+
+During `spotify-sync`:
+1. Spotify tracks are resolved and ordered first.
+2. Any pinned entries in `local_additions.json` whose audio files exist in `Tracks/` are merged into `resolved_entries` at their recorded `position` (`start`, `end`, or 1-based index).
+3. `spotify-sync` never deletes or unlinks pinned tracks on daily syncs.
+
+---
+
+## 4. Downloader & Progress Pipeline (`downloader.py`, `progress.py`)
+
+1. **Local reuse:** Checks `Tracks/` using Unicode-safe normalization (`normalize_key`, preserving Arabic/Japanese/Cyrillic letters & digits) requiring both primary artist and title to match.
+2. **YouTube URLs (`youtube.com`, `youtu.be`, `music.youtube.com`):** Runs `yt-dlp -x --audio-format <format> --audio-quality 0 --embed-thumbnail --add-metadata --newline --progress` and parses `[download] XX.X%` into the progress bar (`10%–90%`, plus `92%–100%` for conversion/tagging).
+3. **Spotify URLs & `Artist - Title`:** Runs `spotdl` inside its `uv` Python environment with a runtime hook on `SongTracker.yt_dlp_progress_hook` and `SongTracker.update` to stream real byte-level `downloaded_bytes / total_bytes` progress (`20%–80%`) while preserving Spotify cover art, ID3 tags, and `.lrc` lyrics. Falls back to `yt-dlp ytsearch1:` if `spotdl` fails.
+4. **Metadata probing:** Calls `ffprobe` on the resulting file to extract exact `Artist - Title` label and `duration` in seconds.
+
+---
+
+## 5. CLI Reference (`musicctl`)
+
+### Global Options (work before or after `COMMAND`)
+- `-c, --config PATH` — Custom `config.toml`
+- `-n, --dry-run` — Preview without modifying files or calling `cliamp`/`rmpc`
+- `-v, --verbose` — Debug logging
+- `-q, --quiet` — Errors only
+- `--json` — Machine-readable JSON output
+- `-V, --version` — Print version and exit
+
+### Exit Codes
+- `0` — Success
+- `1` — Partial failure (e.g., some batch rows failed) or no matches found
+- `2` — Invalid CLI arguments or missing input/playlist file
+
+### Subcommands
+
+#### `musicctl add`
+Add a single track (or `--from-playlist`) to one or more playlists.
+- Positional: `query` (YouTube URL, Spotify URL, local file path, or `'Artist - Title'`)
+- `-a, --artist`, `-t, --title` — Explicit metadata
+- `--from-playlist SRC [SRC ...]` — Add all tracks from existing playlist(s)
+- `-p, --playlist, --into NAME [NAME ...]` — Target playlist(s) (required; created if missing)
+- `--at POS` — `start` / `0`, `end` (default), 1-based index (e.g. `5`), or negative index (e.g. `-1`)
+- Duplicate policy: interactive prompt in TTY by default, or `--no-dupes` (skip), `--force` (allow), `--move` (reposition existing entry)
+- `--yt` — Force `yt-dlp` search instead of `spotdl`
+- `--no-fallback-yt`, `--no-pin`, `--no-refresh`
+
+#### `musicctl batch` (alias: `import`)
+Batch download and add from a `.csv` or `.json` file.
+- Positional: `file` (`.csv` or `.json`)
+- `-p, --playlist, --into NAME [...]` — Default target playlist(s)
+- `--at POS` — Default insert position
+- `--no-dupes` / `--force` / `--move`, `--yt`, `--no-pin`, `--no-refresh`
+
+**CSV schema** (case-insensitive headers; `playlist` and `position` override CLI defaults per row):
+```csv
+url,artist,title,playlist,position
+https://www.youtube.com/watch?v=...,Artist,Title,Liked;YA,start
+,Chase Atlantic,Swim,Ezikiel,5
+```
+
+**JSON schemas supported:**
+1. Array of track objects: `[{"url": "...", "artist": "...", "title": "...", "playlist": ["Liked", "YA"], "position": "start"}]`
+2. Object with `tracks`: `{"name": "MyMix", "tracks": [...]}`
+3. Exported Spotify playlist JSON: `[{"id": "...", "name": "Ezikiel", "tracks": [{"id": "...", "title": "...", "artists": [...]}]}]`
+
+#### `musicctl recommend` (alias: `rec`)
+Recommend songs via YouTube Music radio (`ytmusicapi`).
+- `-s, --size N` — Number of recommendations (default: `15`)
+- `--from PL [PL ...]` — Seed from specific playlist(s)
+- `--from-history` — Seed from most-played songs in `cliamp history`
+- `--seed SONG [SONG ...]` — Explicit seed track(s)
+- `--save [NAME]` — Save into a new playlist (default `Recommendation`, auto-suffixed `(2)`, `(3)`... to avoid collisions)
+- `--overwrite` — Overwrite `--save` target instead of suffixing
+- `--daily` — Daily mode: overwrites `<Weekday> Recommendation` and auto-downloads
+- `-p, --playlist DEST [...]` + `--at POS` — Add directly into existing playlist(s)
+- `--no-dupes` / `--force` / `--move`, `--include-known`, `--no-pin`, `--no-refresh`
+
+#### `musicctl merge`
+Add all tracks from source playlist(s) into target playlist(s).
+- Positional: `sources...`
+- `-p, --playlist, --into DEST [...]` — Target playlist(s)
+- `--at POS`, `--no-dupes` / `--force` / `--move`, `--no-pin`, `--no-refresh`
+
+#### `musicctl dedupe`
+Remove duplicate tracks from playlist(s).
+- Positional: `playlists...`
+- `--keep first|last` (default: `first`), `--no-refresh`
+
+#### `musicctl slice` (alias: `subplaylist`)
+Create a sub-playlist from an existing playlist.
+- Positional: `source`, `[dest]` (or `-o / --out / --into NAME`)
+- `--range A:B` — 1-based slice (e.g. `1:50`)
+- `--random N` — Random sample of `N` tracks
+- `--artist TEXT` — Filter by artist substring
+- `--match TEXT` — Filter by title/filename substring
+- `--exclude PL [PL ...]` — Set-difference (exclude tracks in other playlists)
+- `--sort artist|title|duration`, `--reverse`
+- `--no-pin`, `--no-refresh`
+
+#### `musicctl shuffle`
+Shuffle a playlist in-place or into a new/existing destination playlist.
+- Positional: `playlist`
+- `-o, --out, --into DEST` — Destination playlist (created if missing; default: in-place)
+- `--no-refresh`
+
+#### `musicctl diff`
+Compare two playlists (`Shared`, `Only in first`, `Only in second`).
+
+#### `musicctl stats`
+Show `Tracks/` count & size, playlist counts, and top played tracks/artists from `cliamp history`.
+
+#### `musicctl remove` (alias: `rm`)
+Remove a track by 1-based index or substring match.
+- Supports `musicctl remove "<target>" -p <pl1> <pl2>...` or `musicctl remove <playlist> <target>`.
+
+#### `musicctl list` (alias: `ls`)
+List all playlists (with pinned counts) or numbered tracks inside a playlist.
+
+#### `musicctl refresh`
+Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`.
+
+#### `musicctl unpin`
+Remove a track from `local_additions.json` (`musicctl unpin <playlist> <filename>`).
+
+---
+
+## 6. Automation (`systemd` User Timers)
+
+- `spotify-sync.timer` ([service](~/.config/systemd/user/spotify-sync.service), [timer](~/.config/systemd/user/spotify-sync.timer)): Daily Spotify playlist sync.
+- `musicctl-daily-recommend.timer` ([service](~/.config/systemd/user/musicctl-daily-recommend.service), [timer](~/.config/systemd/user/musicctl-daily-recommend.timer)): Daily `<Weekday> Recommendation` generator (`--daily --size 20`).
+
+Both timers use `OnCalendar=daily` and `Persistent=true`.
+
+---
+
+## 7. Extending `musicctl`
+
+- **Add a new audio source/provider:** Add a handler function in `downloader.py` returning `TrackResult(path, label, duration, reused)` and wire it in `resolve_and_download()`.
+- **Add a new playlist transformation:** Add a function in `playlist_ops.py` calling `parse_m3u8()` and `sync_playlist_artifacts()`, then register its subcommand in `cli.py`.
+- **Add a new batch format:** Add a parser returning `list[BatchItem]` in `batch.py` and dispatch by extension in `load_batch_file()`.
