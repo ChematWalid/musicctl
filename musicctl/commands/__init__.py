@@ -1,0 +1,23 @@
+"""
+Subcommands. Importing this package registers every built-in command.
+
+To add a command: create a module here that builds a `CommandSpec` and calls
+`register(...)`, then import it below (the order sets `--help` order).
+"""
+
+from . import add as add
+from . import batch as batch
+from . import dedupe as dedupe
+from . import diff as diff
+from . import list_cmd as list_cmd
+from . import merge as merge
+from . import recommend as recommend
+from . import refresh as refresh
+from . import remove as remove
+from . import shuffle as shuffle
+from . import slice_cmd as slice_cmd
+from . import stats as stats
+from . import unpin as unpin
+from .base import COMMANDS as COMMANDS
+from .base import CommandSpec as CommandSpec
+from .base import Context as Context

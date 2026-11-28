@@ -1,0 +1,47 @@
+"""Filesystem primitives: atomic writes and hard/symbolic links."""
+
+from __future__ import annotations
+
+import logging
+import os
+from pathlib import Path
+
+log = logging.getLogger("musicctl")
+
+LINK_MODES = frozenset({"hardlink", "symlink"})
+
+
+def atomic_write_text(path: Path, content: str) -> None:
+    """Write `content` to `path` via a temp file + rename so readers never see a partial file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(path)
+
+
+def ensure_link(src: Path, dst: Path, link_mode: str, dry_run: bool = False) -> None:
+    """
+    Make `dst` a hardlink or relative symlink to `src` (no-op for other modes or dry runs).
+
+    Falls back to a symlink when a hardlink is impossible (e.g. different filesystems).
+    """
+    if link_mode not in LINK_MODES or dry_run:
+        return
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.exists() or dst.is_symlink():
+        if link_mode == "hardlink" and not dst.is_symlink():
+            if dst.stat().st_ino == src.stat().st_ino:
+                return
+        elif link_mode == "symlink" and dst.is_symlink():
+            if os.readlink(dst) == os.path.relpath(src, dst.parent):
+                return
+        dst.unlink()
+
+    if link_mode == "hardlink":
+        try:
+            os.link(src, dst)
+        except OSError as exc:
+            log.debug("Hardlink %s -> %s failed (%s); using a symlink", dst, src, exc)
+            os.symlink(os.path.relpath(src, dst.parent), dst)
+    else:
+        os.symlink(os.path.relpath(src, dst.parent), dst)

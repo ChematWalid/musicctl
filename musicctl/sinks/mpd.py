@@ -1,0 +1,45 @@
+"""MPD playlists (`.m3u` relative to the music directory) + `rmpc update`."""
+
+from __future__ import annotations
+
+import logging
+import shutil
+import subprocess
+
+from ..core.config import MusicConfig
+from ..core.fsutil import atomic_write_text
+from ..core.models import PlaylistEntry
+from ..formats.m3u import M3U
+from .base import SINKS
+
+log = logging.getLogger("musicctl")
+
+
+class MPDSink:
+    """Writes `<mpd_playlists_dir>/<name>.m3u` with paths relative to `Tracks/`."""
+
+    name = "mpd"
+
+    def default_enabled(self, cfg: MusicConfig) -> bool:
+        """Enabled whenever `sync.mpd_playlists_dir` is configured."""
+        return cfg.mpd_playlists_dir is not None
+
+    def export(self, cfg: MusicConfig, playlist: str, entries: list[PlaylistEntry], dry_run: bool) -> None:
+        """Write the MPD copy of `playlist`."""
+        if cfg.mpd_playlists_dir is None or dry_run:
+            return
+        mpd_entries = [PlaylistEntry(e.duration, e.label, e.filename) for e in entries]
+        atomic_write_text(cfg.mpd_playlists_dir / f"{playlist}.m3u", M3U.dumps(mpd_entries))
+
+    def refresh(self, cfg: MusicConfig, playlists: list[str], dry_run: bool) -> bool:
+        """Run `rmpc update` so MPD rescans; False if rmpc is missing or fails."""
+        rmpc_bin = shutil.which("rmpc")
+        if dry_run or cfg.mpd_playlists_dir is None or not rmpc_bin:
+            return False
+        proc = subprocess.run([rmpc_bin, "update"], capture_output=True, text=True, check=False)
+        if proc.returncode != 0:
+            log.warning("rmpc update failed: %s", proc.stderr.strip())
+        return proc.returncode == 0
+
+
+SINKS.register("mpd", MPDSink())

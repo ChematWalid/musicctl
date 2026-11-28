@@ -11,10 +11,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from .config import MusicConfig
-from .downloader import _resolve_spotdl_python, find_existing_in_tracks, normalize_key, sanitize_filename
-from .playlist_ops import parse_m3u8, resolve_playlist_name
-from .stats import analyze_history
+from ..core.config import MusicConfig
+from ..core.naming import normalize_key, sanitize_filename
+from ..core.store import PlaylistStore
+from ..download.local import find_existing_in_tracks
+from ..download.spotdl import resolve_spotdl_python
+from .history import analyze_history
 
 log = logging.getLogger("musicctl")
 
@@ -31,16 +33,17 @@ class Recommendation:
 
     @property
     def label(self) -> str:
+        """`Artist - Title`."""
         return f"{self.artist} - {self.title}"
 
 
-def next_available_playlist_name(playlists_dir: Path, base_name: str, overwrite: bool = False) -> str:
+def next_available_playlist_name(store: PlaylistStore, base_name: str, overwrite: bool = False) -> str:
     """Return `base_name` or `base_name (N)` avoiding collisions unless `overwrite=True`."""
-    safe_base = resolve_playlist_name(playlists_dir, sanitize_filename(base_name, "Recommendation"))
-    if overwrite or not (playlists_dir / f"{safe_base}.m3u8").exists():
+    safe_base = store.resolve(sanitize_filename(base_name, "Recommendation"))
+    if overwrite or not store.exists(safe_base):
         return safe_base
     n = 2
-    while (playlists_dir / f"{safe_base} ({n}).m3u8").exists():
+    while store.exists(f"{safe_base} ({n})"):
         n += 1
     return f"{safe_base} ({n})"
 
@@ -51,7 +54,7 @@ def daily_playlist_name() -> str:
 
 
 def pick_seeds(
-    cfg: MusicConfig,
+    store: PlaylistStore,
     from_playlists: list[str],
     explicit_seeds: list[str],
     from_history: bool,
@@ -64,8 +67,7 @@ def pick_seeds(
     candidates: list[str] = []
     if from_playlists:
         for pl in from_playlists:
-            safe = resolve_playlist_name(cfg.playlists_dir, pl)
-            entries = parse_m3u8(cfg.playlists_dir / f"{safe}.m3u8")
+            entries = store.load(store.resolve(pl))
             candidates.extend(e.label for e in entries if e.label)
         if candidates:
             random.shuffle(candidates)
@@ -82,12 +84,11 @@ def pick_seeds(
             return (head + rest)[:max_seeds]
 
     # Fallback: sample from any local .m3u8 playlist
-    if cfg.playlists_dir.is_dir():
-        for m3u8 in sorted(cfg.playlists_dir.glob("*.m3u8")):
-            if "Recommendation" in m3u8.stem:
-                continue
-            entries = parse_m3u8(m3u8)
-            candidates.extend(e.label for e in entries if e.label)
+    for name in store.names():
+        if "Recommendation" in name:
+            continue
+        entries = store.load(name)
+        candidates.extend(e.label for e in entries if e.label)
     if candidates:
         random.shuffle(candidates)
         return list(dict.fromkeys(candidates))[:max_seeds]
@@ -106,7 +107,7 @@ def fetch_recommendations(
         raise ValueError("No seed songs found. Play some tracks first or pass --from / --seed.")
 
     spotdl_bin = shutil.which("spotdl") or str(Path("~/.local/bin/spotdl").expanduser())
-    py_bin = _resolve_spotdl_python(spotdl_bin)
+    py_bin = resolve_spotdl_python(spotdl_bin)
     if not py_bin:
         raise RuntimeError("Could not locate spotdl Python environment with ytmusicapi.")
 

@@ -1,0 +1,48 @@
+"""
+Composition root: builds the objects commands work with from a loaded config.
+
+This is the only place that wires layers together (store <- sinks), so commands and
+operations depend on interfaces, not on concrete players.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from . import formats as _formats  # noqa: F401  (registers built-in codecs)
+from .core.config import MusicConfig
+from .core.models import PlaylistEntry
+from .core.store import Exporter, PlaylistStore
+from .sinks import Sink, enabled_sinks
+
+
+@dataclass(frozen=True)
+class App:
+    """Everything a command needs: config, the store, and the active sinks."""
+
+    cfg: MusicConfig
+    store: PlaylistStore
+    sinks: tuple[Sink, ...]
+
+    def refresh(self, playlists: list[str], dry_run: bool = False) -> dict[str, bool]:
+        """Ask each enabled sink to reload `playlists` (resolved, de-duplicated)."""
+        names = list(dict.fromkeys(self.store.resolve(p) for p in playlists))
+        return {sink.name: sink.refresh(self.cfg, names, dry_run) for sink in self.sinks}
+
+    def no_refresh_result(self) -> dict[str, bool]:
+        """The `refreshed` payload reported when refreshing was skipped."""
+        return {sink.name: False for sink in self.sinks}
+
+
+def open_app(cfg: MusicConfig) -> App:
+    """Build an `App`: enabled sinks become exporters of the playlist store."""
+    sinks = tuple(enabled_sinks(cfg))
+
+    def make_exporter(sink: Sink) -> Exporter:
+        def export(name: str, entries: list[PlaylistEntry], dry_run: bool) -> None:
+            sink.export(cfg, name, entries, dry_run)
+
+        return export
+
+    store = PlaylistStore(cfg, exporters=[make_exporter(s) for s in sinks])
+    return App(cfg=cfg, store=store, sinks=sinks)

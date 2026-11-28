@@ -7,8 +7,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from ..errors import MusicctlError
 
-class ManifestError(RuntimeError):
+
+class ManifestError(MusicctlError):
     """Raised when `local_additions.json` exists but cannot be parsed."""
 
 

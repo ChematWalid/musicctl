@@ -1,0 +1,79 @@
+"""
+Generic name -> implementation registry with plugin discovery.
+
+Every extension point (commands, sinks, playlist formats, download providers) is a
+`Registry`. Built-ins register themselves on import; third-party packages can add more
+through Python entry points in the registry's group (e.g. `musicctl.sinks`) without
+touching this codebase.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable, Iterator
+from importlib.metadata import entry_points
+from typing import TypeVar
+
+log = logging.getLogger("musicctl")
+
+T = TypeVar("T")
+
+
+class Registry[T]:
+    """Ordered mapping of unique names to implementations of one extension point."""
+
+    def __init__(self, kind: str, entry_point_group: str) -> None:
+        """
+        Args:
+            kind: Human-readable name used in error messages (e.g. "sink").
+            entry_point_group: Entry-point group scanned by `load_plugins()`.
+        """
+        self.kind = kind
+        self.entry_point_group = entry_point_group
+        self._items: dict[str, T] = {}
+        self._plugins_loaded = False
+
+    def register(self, name: str, item: T) -> T:
+        """Register `item` under `name`. Raises `ValueError` on duplicate names."""
+        if name in self._items:
+            raise ValueError(f"Duplicate {self.kind} name: {name!r}")
+        self._items[name] = item
+        return item
+
+    def add(self, name: str) -> Callable[[T], T]:
+        """Decorator form of `register`."""
+
+        def decorator(item: T) -> T:
+            return self.register(name, item)
+
+        return decorator
+
+    def get(self, name: str) -> T:
+        """Return the implementation for `name`. Raises `KeyError` with known names."""
+        self.load_plugins()
+        try:
+            return self._items[name]
+        except KeyError:
+            known = ", ".join(sorted(self._items)) or "none"
+            raise KeyError(f"Unknown {self.kind} {name!r} (known: {known})") from None
+
+    def names(self) -> list[str]:
+        """Registered names in registration order."""
+        self.load_plugins()
+        return list(self._items)
+
+    def items(self) -> Iterator[tuple[str, T]]:
+        """Iterate `(name, implementation)` pairs in registration order."""
+        self.load_plugins()
+        return iter(list(self._items.items()))
+
+    def load_plugins(self) -> None:
+        """Import every entry point in `entry_point_group` once; plugins register on import."""
+        if self._plugins_loaded:
+            return
+        self._plugins_loaded = True
+        for ep in entry_points(group=self.entry_point_group):
+            try:
+                ep.load()
+            except Exception as exc:  # noqa: BLE001 - a broken plugin must not break the CLI; reported
+                log.warning("Failed to load %s plugin %r: %s", self.kind, ep.name, exc)

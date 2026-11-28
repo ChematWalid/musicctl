@@ -1,0 +1,32 @@
+"""Typed exceptions. Each carries the process exit code the CLI should return."""
+
+from __future__ import annotations
+
+EXIT_OK = 0
+EXIT_PARTIAL = 1
+EXIT_USAGE = 2
+EXIT_BUSY = 3
+
+
+class MusicctlError(Exception):
+    """Base class for expected, user-facing failures."""
+
+    exit_code: int = EXIT_PARTIAL
+
+
+class UsageError(MusicctlError):
+    """Invalid or incomplete command-line input."""
+
+    exit_code = EXIT_USAGE
+
+
+class PlaylistNotFoundError(MusicctlError, FileNotFoundError):
+    """A playlist that must already exist was not found."""
+
+    exit_code = EXIT_USAGE
+
+
+class CancelledError(MusicctlError):
+    """The user cancelled an interactive prompt."""
+
+    exit_code = EXIT_PARTIAL

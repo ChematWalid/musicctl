@@ -1,0 +1,103 @@
+"""
+URL download providers.
+
+Each provider claims the URLs it can handle. Adding a source (SoundCloud, Bandcamp...)
+means adding one module that registers a provider; the resolver picks it up.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Protocol
+
+from ..core.config import MusicConfig
+from ..core.models import TrackResult
+from ..registry import Registry
+from .progress import ProgressCallback
+from .spotdl import download_via_spotdl
+from .ytdlp import download_via_ytdlp
+
+
+class UrlProvider(Protocol):
+    """Downloads tracks from URLs it recognises."""
+
+    name: str
+
+    def matches(self, query: str) -> bool:
+        """Whether `query` is a URL this provider handles."""
+        ...
+
+    def download(
+        self,
+        query: str,
+        cfg: MusicConfig,
+        artist: str,
+        title: str,
+        dry_run: bool,
+        on_progress: ProgressCallback | None,
+    ) -> TrackResult:
+        """Download `query` into `Tracks/` and return the resulting file."""
+        ...
+
+
+URL_PROVIDERS: Registry[UrlProvider] = Registry("download provider", "musicctl.providers")
+
+
+class YouTubeProvider:
+    """youtube.com, youtu.be and music.youtube.com URLs via yt-dlp."""
+
+    name = "youtube"
+    pattern = re.compile(r"^https?://(www\.|music\.)?(youtube\.com|youtu\.be)/", re.IGNORECASE)
+
+    def matches(self, query: str) -> bool:
+        """Match YouTube / YouTube Music URLs."""
+        return bool(self.pattern.match(query))
+
+    def download(
+        self,
+        query: str,
+        cfg: MusicConfig,
+        artist: str,
+        title: str,
+        dry_run: bool,
+        on_progress: ProgressCallback | None,
+    ) -> TrackResult:
+        """Download with yt-dlp, naming the file from `artist`/`title` when given."""
+        return download_via_ytdlp(
+            query, cfg, artist=artist, title=title, dry_run=dry_run, on_progress=on_progress
+        )
+
+
+class SpotifyProvider:
+    """open.spotify.com URLs via spotDL (keeps Spotify metadata, cover and lyrics)."""
+
+    name = "spotify"
+    pattern = re.compile(r"^https?://open\.spotify\.com/", re.IGNORECASE)
+
+    def matches(self, query: str) -> bool:
+        """Match Spotify web URLs."""
+        return bool(self.pattern.match(query))
+
+    def download(
+        self,
+        query: str,
+        cfg: MusicConfig,
+        artist: str,
+        title: str,
+        dry_run: bool,
+        on_progress: ProgressCallback | None,
+    ) -> TrackResult:
+        """Download with spotDL."""
+        return download_via_spotdl(query, cfg, dry_run=dry_run, on_progress=on_progress)
+
+
+URL_PROVIDERS.register("youtube", YouTubeProvider())
+URL_PROVIDERS.register("spotify", SpotifyProvider())
+
+
+def provider_for(query: str) -> UrlProvider | None:
+    """First registered provider that claims `query`, if any."""
+    for _name, provider in URL_PROVIDERS.items():
+        if provider.matches(query):
+            return provider
+    return None

@@ -9,11 +9,15 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from ..errors import EXIT_BUSY, MusicctlError
+
 LOCK_FILENAME = "sync.lock"
 
 
-class LibraryBusyError(RuntimeError):
+class LibraryBusyError(MusicctlError):
     """Raised when another musicctl/spotify-sync process holds the library lock."""
+
+    exit_code = EXIT_BUSY
 
 
 @contextmanager

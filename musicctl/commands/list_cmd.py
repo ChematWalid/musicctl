@@ -1,0 +1,61 @@
+"""`musicctl list`: list playlists, or the tracks of one playlist."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+
+from ..core.manifest import load_manifest
+from ..errors import EXIT_USAGE
+from .base import CommandSpec, Context, register
+
+log = logging.getLogger("musicctl")
+
+
+def configure(p: argparse.ArgumentParser) -> None:
+    """Arguments for `list`."""
+    p.add_argument("playlist", nargs="?", default="", help="Optional playlist name to inspect")
+
+
+def run(ctx: Context) -> int:
+    """Execute `list`."""
+    manifest = load_manifest(ctx.cfg.state_dir)
+    store = ctx.store
+    if not ctx.args.playlist:
+        rows = [
+            {"name": name, "tracks": len(store.load(name)), "pinned": len(manifest.get(name, []))}
+            for name in store.names()
+        ]
+        text = "\n".join(
+            f"{r['name']}: {r['tracks']} tracks" + (f" ({r['pinned']} pinned)" if r["pinned"] else "")
+            for r in rows
+        )
+        ctx.out.emit(rows, text)
+        return 0
+
+    name = store.resolve(ctx.args.playlist)
+    if not store.exists(name):
+        log.error("Playlist not found: %s", store.index_path(name))
+        return EXIT_USAGE
+    entries = store.load(name)
+    pinned = {e.get("file") for e in manifest.get(name, [])}
+    rows = [
+        {
+            "index": i,
+            "label": e.label,
+            "file": e.filename,
+            "duration": e.duration,
+            "pinned": e.filename in pinned,
+        }
+        for i, e in enumerate(entries, start=1)
+    ]
+    text = "\n".join(f"{r['index']:4d}. {r['label']}" + (" [pinned]" if r["pinned"] else "") for r in rows)
+    ctx.out.emit(rows, text)
+    return 0
+
+
+COMMAND = register(
+    CommandSpec(
+        "list", "List playlists or tracks inside a playlist", configure, run, aliases=("ls",), mutates=False
+    )
+)
