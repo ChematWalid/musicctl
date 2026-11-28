@@ -28,6 +28,7 @@ def test_registry_rejects_duplicates_and_lists_known_names() -> None:
 def test_every_builtin_command_is_registered() -> None:
     expected = {
         "add",
+        "auth",
         "batch",
         "dedupe",
         "diff",
@@ -36,6 +37,7 @@ def test_every_builtin_command_is_registered() -> None:
         "list",
         "merge",
         "players",
+        "push",
         "recommend",
         "refresh",
         "remove",
@@ -50,10 +52,12 @@ def test_every_builtin_command_is_registered() -> None:
 
 def test_read_only_commands_are_marked() -> None:
     assert {n for n, spec in COMMANDS.items() if not spec.mutates} == {
+        "auth",
         "diff",
         "export",
         "list",
         "players",
+        "push",
         "stats",
     }
 

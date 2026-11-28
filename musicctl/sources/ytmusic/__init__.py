@@ -1,0 +1,66 @@
+"""
+YouTube Music source: mirror your library playlists (needs `musicctl auth ytmusic`) or any
+public playlist into the local library.
+
+Config: `[ytmusic] playlists = ["library", "PL...", "https://music.youtube.com/playlist?list=..."]`.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+
+from ...core.config import MusicConfig
+from ...download.spotdl_env import run_json_helper
+from ...download.ytdlp import download_via_ytdlp
+from ...helpers import HELPERS_DIR
+from ...services.ytmusic import auth_file
+from ..base import SOURCES, FetchRequest, RemoteTrack
+
+log = logging.getLogger("musicctl")
+
+
+class YouTubeMusicSource:
+    """Pulls playlists through ytmusicapi and downloads tracks with yt-dlp."""
+
+    name = "ytmusic"
+
+    def configured(self, cfg: MusicConfig) -> bool:
+        """True when `[ytmusic] playlists` is set."""
+        return bool(cfg.section("ytmusic").get("playlists"))
+
+    def fetch(self, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:
+        """Tracks of the requested (or configured) playlists; `library` requires authentication."""
+        selectors = list(request.queries) or [str(p) for p in cfg.section("ytmusic").get("playlists", [])]
+        auth = auth_file(cfg)
+        if "library" in selectors and not auth.is_file():
+            log.error("'library' needs `musicctl auth ytmusic`; skipping it.")
+            selectors.remove("library")
+        if not selectors:
+            return []
+        songs = run_json_helper(
+            HELPERS_DIR / "ytm_playlists.py",
+            str(auth) if auth.is_file() else "",
+            json.dumps(selectors),
+            what="Fetching YouTube Music playlists",
+        )
+        return [RemoteTrack.from_spotdl(song) for song in songs]
+
+    def download(self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path) -> list[Path]:
+        """yt-dlp each track, named `Artists - Title` so later syncs match it."""
+        paths: list[Path] = []
+        for idx, track in enumerate(tracks, start=1):
+            log.info("Downloading %d/%d: %s", idx, len(tracks), track.expected_stem)
+            try:
+                result = download_via_ytdlp(
+                    track.url, cfg, artist=", ".join(track.artists), title=track.title
+                )
+            except RuntimeError as exc:
+                log.warning("yt-dlp failed for %s: %s", track.expected_stem, exc)
+                continue
+            paths.append(result.path)
+        return paths
+
+
+SOURCES.register("ytmusic", YouTubeMusicSource())

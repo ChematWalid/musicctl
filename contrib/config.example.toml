@@ -25,6 +25,12 @@ prune_orphans = false                    # keeps tracks used by any playlist
 queries = ["https://open.spotify.com/user/<your-id>"]
 ignore_playlists = []
 
+[ytmusic]
+# Pull these into the library with `musicctl sync ytmusic` (or a bare `musicctl sync`).
+# "library" = your own playlists (needs `musicctl auth ytmusic`); public ids/URLs need no login.
+playlists = []
+# auth_file = "~/.config/musicctl/ytmusic_auth.json"
+
 # ---- Player / app / server sinks (musicctl players) ------------------------
 # Defaults: cliamp on, mpd on when mpd_playlists_dir is set, cmus/termusic on when
 # their config exists; the rest are opt-in.
@@ -57,3 +63,8 @@ enabled = false
 url = "http://localhost:8096"
 user_id = "<user guid>"
 # API key: secret "jellyfin.token" (env MUSICCTL_JELLYFIN_TOKEN or secrets.toml)
+
+[sinks.ytmusic]                          # push to your YouTube Music account (Metrolist shows them)
+enabled = false
+# playlists = ["Liked", "YA"]            # default: all changed playlists
+privacy = "PRIVATE"                      # PRIVATE | UNLISTED | PUBLIC

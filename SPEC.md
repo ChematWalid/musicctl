@@ -49,8 +49,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `importing`, `exporting`, `duplicates` |
-| `services/` | `recommend` (ytmusicapi), `history` (cliamp), `stats` |
-| `sources/` | Remote playlist sources (`Source`): `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
+| `services/` | `recommend` (ytmusicapi), `history` (cliamp), `stats`, `ytmusic` (auth + push) |
+| `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
 | `entrypoints.py` | `spotify-sync` console script → `musicctl sync spotify` |
 | `inputs/` | Batch CSV/JSON parsers |
@@ -244,6 +244,12 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - Sinks: `cliamp`, `mpd`, `cmus`, `termusic` (checks `music_dirs`), `audacious` (opt-in; applied while Audacious is closed), `folder` (opt-in; `dir`, `format`, `absolute`), `device` (opt-in; `dir`, `playlists`; original audio + relative `.m3u8`), `subsonic` and `jellyfin` (opt-in API push; credentials via secrets). See `contrib/config.example.toml`.
 - File sinks update on every playlist change; server sinks push once per command (refresh step).
 - `subsonic`/`jellyfin` are tested against fake HTTP servers only (no server installed here).
+
+#### YouTube Music (`auth`, `sync ytmusic`, `push ytmusic`)
+- `musicctl auth ytmusic`: one-time browser-headers login; credentials saved mode 600 to `~/.config/musicctl/ytmusic_auth.json`. (`musicctl auth spotify` runs the spotDL OAuth.)
+- `musicctl sync ytmusic [--playlist ID|URL]`: mirror `[ytmusic] playlists` (`"library"` = your playlists, needs auth; public playlist ids/URLs need none). Uses the same engine as Spotify (index ids `ytm:<videoId>`, pins, links, sinks, known-failure log); downloads with yt-dlp.
+- `musicctl push ytmusic NAME...|--all [--privacy PRIVATE|UNLISTED|PUBLIC]`: create or replace playlists on the account. Video ids come from earlier pushes or YT-synced tracks, otherwise a song search; mapping kept in `ytmusic_push.json`. Exit `1` when some tracks were not found.
+- Sink `ytmusic` (opt-in) pushes changed playlists automatically. **Metrolist** (and other YouTube Music clients) show them after logging in with the same account.
 
 #### `musicctl refresh`
 Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`.

@@ -9,6 +9,7 @@ from . import jellyfin as jellyfin
 from . import mpd as mpd
 from . import subsonic as subsonic
 from . import termusic as termusic
+from . import ytmusic as ytmusic
 from .base import SINKS as SINKS
 from .base import Sink as Sink
 from .base import enabled_sinks as enabled_sinks

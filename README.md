@@ -49,6 +49,18 @@ or `~/.config/musicctl/secrets.toml` (chmod 600), never in config.toml.
 
 Playlist files from other apps: `musicctl import FILE` and `musicctl export NAME -f xspf|pls|m3u8|jspf|csv`.
 
+## YouTube Music and Metrolist
+
+Metrolist streams from YouTube Music, so the way to get local playlists onto the phone is to push them to your account:
+
+```sh
+musicctl auth ytmusic            # once: paste request headers from music.youtube.com
+musicctl push ytmusic Liked YA   # or --all; re-running replaces the same playlists
+```
+
+To push automatically on every change, set `[sinks.ytmusic] enabled = true`.
+To mirror YouTube Music playlists into the local library, set `[ytmusic] playlists = ["library"]` and run `musicctl sync ytmusic`.
+
 ## Exit codes
 
 | Code | Meaning |
