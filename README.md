@@ -54,7 +54,7 @@ Playlist files from other apps: `musicctl import FILE` and `musicctl export NAME
 Metrolist streams from YouTube Music, so the way to get local playlists onto the phone is to push them to your account:
 
 ```sh
-musicctl auth ytmusic            # once: paste request headers from music.youtube.com
+musicctl auth ytmusic --clipboard  # once: copy a 'browse' request's headers in DevTools first
 musicctl push ytmusic Liked YA   # or --all; re-running replaces the same playlists
 ```
 

@@ -1,13 +1,27 @@
-"""Interactive YouTube Music browser authentication. Usage: ytm_auth.py OUTPUT_FILE"""
+"""
+YouTube Music browser authentication.
+
+Usage: ytm_auth.py OUTPUT_FILE [HEADERS_FILE]
+Without HEADERS_FILE the headers are read interactively from stdin.
+"""
 
 import os
 import sys
 
 from ytmusicapi import setup
+from ytmusicapi.exceptions import YTMusicUserError
 
-print("Open https://music.youtube.com logged in, copy the request headers of an authenticated")
-print("request (DevTools > Network > a 'browse' POST > Copy request headers), paste them below,")
-print("then press Enter and Ctrl-D.\n")
-setup(filepath=sys.argv[1])
-os.chmod(sys.argv[1], 0o600)
-print(f"\nSaved credentials to {sys.argv[1]} (mode 600).")
+output = sys.argv[1]
+headers_raw = None
+if len(sys.argv) > 2:
+    with open(sys.argv[2], encoding="utf-8") as f:
+        headers_raw = f.read()
+else:
+    print("Open https://music.youtube.com logged in, copy the request headers of a 'browse'")
+    print("request (DevTools > Network), paste them below, then press Enter and Ctrl-D.\n")
+try:
+    setup(filepath=output, headers_raw=headers_raw)
+except YTMusicUserError as exc:
+    sys.exit(f"YouTube Music login failed: {exc}")
+os.chmod(output, 0o600)
+print(f"Saved credentials to {output} (mode 600).")

@@ -119,3 +119,20 @@ def test_push_without_auth_explains_how_to_log_in(sandbox: Path) -> None:
 def test_sink_is_opt_in(sandbox: Path) -> None:
     cfg = load_config(sandbox / "config.toml")
     assert "ytmusic" not in [s.name for s in open_app(cfg).sinks]
+
+
+def test_auth_from_clipboard_passes_headers_file_to_helper(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = configure(sandbox, f'\n[ytmusic]\nauth_file = "{sandbox}/auth.json"\n')
+    seen: list[str] = []
+
+    def fake_run(cmd: list[str], check: bool) -> Any:
+        seen.append(Path(cmd[-1]).read_text())
+        return type("P", (), {"returncode": 0})()
+
+    monkeypatch.setattr(yt_service, "spotdl_python", lambda: "python")
+    monkeypatch.setattr(yt_service, "clipboard_text", lambda: "cookie: x\nx-goog-authuser: 0\n")
+    monkeypatch.setattr(yt_service.subprocess, "run", fake_run)
+    assert yt_service.run_auth(cfg, from_clipboard=True) == 0
+    assert seen == ["cookie: x\nx-goog-authuser: 0\n"]

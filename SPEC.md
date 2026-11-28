@@ -246,7 +246,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - `subsonic`/`jellyfin` are tested against fake HTTP servers only (no server installed here).
 
 #### YouTube Music (`auth`, `sync ytmusic`, `push ytmusic`)
-- `musicctl auth ytmusic`: one-time browser-headers login; credentials saved mode 600 to `~/.config/musicctl/ytmusic_auth.json`. (`musicctl auth spotify` runs the spotDL OAuth.)
+- `musicctl auth ytmusic [--clipboard | --headers-file FILE]`: one-time browser-headers login (interactive paste when neither flag is given); credentials saved mode 600 to `~/.config/musicctl/ytmusic_auth.json`. (`musicctl auth spotify` runs the spotDL OAuth.)
 - `musicctl sync ytmusic [--playlist ID|URL]`: mirror `[ytmusic] playlists` (`"library"` = your playlists, needs auth; public playlist ids/URLs need none). Uses the same engine as Spotify (index ids `ytm:<videoId>`, pins, links, sinks, known-failure log); downloads with yt-dlp.
 - `musicctl push ytmusic NAME...|--all [--privacy PRIVATE|UNLISTED|PUBLIC]`: create or replace playlists on the account. Video ids come from earlier pushes or YT-synced tracks, otherwise a song search; mapping kept in `ytmusic_push.json`. Exit `1` when some tracks were not found.
 - Sink `ytmusic` (opt-in) pushes changed playlists automatically. **Metrolist** (and other YouTube Music clients) show them after logging in with the same account.
