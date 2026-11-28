@@ -1,0 +1,59 @@
+# Example musicctl configuration (~/.config/spotify-sync/config.toml).
+# Every table is optional; missing keys use the defaults shown.
+
+[paths]
+tracks_dir = "~/E/Songs/Tracks"          # one copy of every audio file
+playlists_dir = "~/E/Songs/Playlists"    # <name>.m3u8 + a folder of links per playlist
+state_dir = "~/.local/state/spotify-sync"
+
+[download]
+format = "mp3"
+bitrate = "320k"
+audio_providers = ["youtube-music", "youtube"]
+lyrics_providers = ["synced", "musixmatch", "genius"]
+extra_args = ["--generate-lrc"]
+
+[sync]
+link_mode = "hardlink"                   # hardlink | symlink | m3u
+mpd_playlists_dir = "~/.mpd/playlists"
+playlist_numbering = false
+sync_delete = true
+remove_deleted_playlists = false         # only ever removes playlists the source created
+prune_orphans = false                    # keeps tracks used by any playlist
+
+[spotify]
+queries = ["https://open.spotify.com/user/<your-id>"]
+ignore_playlists = []
+
+# ---- Player / app / server sinks (musicctl players) ------------------------
+# Defaults: cliamp on, mpd on when mpd_playlists_dir is set, cmus/termusic on when
+# their config exists; the rest are opt-in.
+
+[sinks.cmus]
+# dir = "~/.config/cmus/playlists"
+
+[sinks.audacious]
+enabled = false                          # Audacious overwrites playlists on exit: close it first
+
+[sinks.folder]                           # VLC, mpv, Strawberry, Nuclear, Foobar2000...
+enabled = false
+dir = "~/Music/Playlists-XSPF"
+format = "xspf"                          # m3u8 | pls | xspf | jspf | csv
+absolute = true
+
+[sinks.device]                           # phone/player folder synced with Syncthing
+enabled = false
+dir = "~/Sync/Phone/Music"
+# playlists = ["Liked", "YA"]            # default: all
+
+[sinks.subsonic]                         # Navidrome / Gonic / Airsonic
+enabled = false
+url = "http://localhost:4533"
+user = "me"
+# password: secret "subsonic.password" (env MUSICCTL_SUBSONIC_PASSWORD or secrets.toml)
+
+[sinks.jellyfin]
+enabled = false
+url = "http://localhost:8096"
+user_id = "<user guid>"
+# API key: secret "jellyfin.token" (env MUSICCTL_JELLYFIN_TOKEN or secrets.toml)

@@ -26,6 +26,29 @@ musicctl sync              # mirror configured Spotify playlists (what the daily
 
 Configuration lives in `~/.config/spotify-sync/config.toml`. See SPEC.md §2.
 
+## Players and apps
+
+`musicctl players` shows which players are kept in sync. Every playlist change updates
+the enabled ones automatically:
+
+| Sink | Default | What it does |
+| --- | --- | --- |
+| cliamp | on | re-imports changed playlists |
+| mpd | on (with `mpd_playlists_dir`) | `.m3u` for MPD/rmpc/ncmpcpp + `rmpc update` |
+| cmus | on if `~/.config/cmus` exists | cmus playlist files |
+| termusic | on if configured | checks that termusic's `music_dirs` cover the library |
+| audacious | off | `.audpl` playlists |
+| folder | off | XSPF/PLS/M3U/JSPF/CSV copies for VLC, mpv, Strawberry, Nuclear... |
+| device | off | phone folder (Syncthing): original audio + relative `.m3u8` |
+| subsonic | off | Navidrome/Gonic playlists via API |
+| jellyfin | off | Jellyfin playlists via API |
+
+Configure them under `[sinks.<name>]` (see [`contrib/config.example.toml`](contrib/config.example.toml)).
+Server passwords/tokens go in env vars (`MUSICCTL_SUBSONIC_PASSWORD`, `MUSICCTL_JELLYFIN_TOKEN`)
+or `~/.config/musicctl/secrets.toml` (chmod 600), never in config.toml.
+
+Playlist files from other apps: `musicctl import FILE` and `musicctl export NAME -f xspf|pls|m3u8|jspf|csv`.
+
 ## Exit codes
 
 | Code | Meaning |

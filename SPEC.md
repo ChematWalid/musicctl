@@ -45,7 +45,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `commands/` | One module per subcommand, each registering a `CommandSpec` |
 | `core/` | `config`, `models` (`PlaylistEntry`, `TrackResult`), `naming`, `positions`, `fsutil` (atomic writes, links), `store` (canonical playlists), `lock`, `manifest` (pins) |
 | `formats/` | Playlist formats (`PlaylistFormat` over `TrackRef`): `m3u` (M3U/M3U8, also the store's canonical format), `pls`, `xspf`, `jspf`, `csv` (Exportify/TuneMyMusic/Soundiiz/generic) |
-| `sinks/` | Player mirrors (`Sink`): `mpd` (`.m3u` + `rmpc update`), `cliamp` (re-import) |
+| `sinks/` | Player/app/server mirrors (`Sink`): `mpd`, `cliamp`, `cmus`, `termusic`, `audacious`, `folder` (any format, for VLC/mpv/Strawberry/Nuclear), `device` (Syncthing folder), `subsonic` (Navidrome API), `jellyfin` (REST); shared `http`, `remote_match` (id cache) |
+| `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `importing`, `exporting`, `duplicates` |
 | `services/` | `recommend` (ytmusicapi), `history` (cliamp), `stats` |
@@ -237,6 +238,12 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed.
 - `prune_orphans` keeps any track referenced by any playlist, including musicctl-only playlists.
 - Logs to `<state_dir>/sync.log` (rotated at 5 MiB).
+
+#### `musicctl players`
+- `musicctl players` lists every sink with on/off state; `musicctl players sync [--only SINK...]` pushes all playlists to the enabled (or named) sinks.
+- Sinks: `cliamp`, `mpd`, `cmus`, `termusic` (checks `music_dirs`), `audacious` (opt-in; applied while Audacious is closed), `folder` (opt-in; `dir`, `format`, `absolute`), `device` (opt-in; `dir`, `playlists`; original audio + relative `.m3u8`), `subsonic` and `jellyfin` (opt-in API push; credentials via secrets). See `contrib/config.example.toml`.
+- File sinks update on every playlist change; server sinks push once per command (refresh step).
+- `subsonic`/`jellyfin` are tested against fake HTTP servers only (no server installed here).
 
 #### `musicctl refresh`
 Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`.

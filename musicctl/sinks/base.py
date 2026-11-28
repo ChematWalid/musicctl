@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Any, Protocol
 
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
@@ -18,9 +18,11 @@ class Sink(Protocol):
 
     Attributes:
         name: Registry name, also the config table `[sinks.<name>]`.
+        description: One line for `musicctl players list`.
     """
 
     name: str
+    description: str
 
     def default_enabled(self, cfg: MusicConfig) -> bool:
         """Whether the sink is active when `[sinks.<name>] enabled` is not set."""
@@ -53,3 +55,8 @@ def is_enabled(sink: Sink, cfg: MusicConfig) -> bool:
 def enabled_sinks(cfg: MusicConfig) -> list[Sink]:
     """All registered sinks that are enabled for `cfg`, in registration order."""
     return [sink for _name, sink in SINKS.items() if is_enabled(sink, cfg)]
+
+
+def options(cfg: MusicConfig, sink_name: str) -> dict[str, Any]:
+    """The `[sinks.<sink_name>]` table (empty if absent)."""
+    return cfg.section("sinks", sink_name)

@@ -13,6 +13,7 @@ from . import export as export
 from . import import_cmd as import_cmd
 from . import list_cmd as list_cmd
 from . import merge as merge
+from . import players as players
 from . import recommend as recommend
 from . import refresh as refresh
 from . import remove as remove
