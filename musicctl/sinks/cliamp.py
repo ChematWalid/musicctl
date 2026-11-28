@@ -17,6 +17,7 @@ class CliampSink:
     """Keeps cliamp's playlists in step via `cliamp playlist delete/import`."""
 
     name = "cliamp"
+    description = "cliamp playlists (re-imported from the .m3u8 files)"
 
     def default_enabled(self, cfg: MusicConfig) -> bool:
         """Always on by default; refresh is a no-op when cliamp is not installed."""

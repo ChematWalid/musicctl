@@ -19,6 +19,7 @@ class MPDSink:
     """Writes `<mpd_playlists_dir>/<name>.m3u` with paths relative to `Tracks/`."""
 
     name = "mpd"
+    description = "MPD playlists (.m3u in sync.mpd_playlists_dir) + rmpc update"
 
     def default_enabled(self, cfg: MusicConfig) -> bool:
         """Enabled whenever `sync.mpd_playlists_dir` is configured."""

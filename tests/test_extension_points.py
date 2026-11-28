@@ -35,6 +35,7 @@ def test_every_builtin_command_is_registered() -> None:
         "import",
         "list",
         "merge",
+        "players",
         "recommend",
         "refresh",
         "remove",
@@ -48,7 +49,7 @@ def test_every_builtin_command_is_registered() -> None:
 
 
 def test_read_only_commands_are_marked() -> None:
-    assert {n for n, spec in COMMANDS.items() if not spec.mutates} == {"diff", "export", "list", "stats"}
+    assert {n for n, spec in COMMANDS.items() if not spec.mutates} == {"diff", "export", "list", "players", "stats"}
 
 
 @pytest.mark.parametrize(
@@ -76,6 +77,7 @@ class RecordingSink:
     """A third-party sink: receives every playlist write."""
 
     name = "recorder"
+    description = "test sink"
 
     def __init__(self) -> None:
         self.exports: list[tuple[str, list[str]]] = []
