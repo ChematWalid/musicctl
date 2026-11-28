@@ -31,6 +31,22 @@ class MusicConfig:
     playlist_numbering: bool
     raw: dict[str, Any]
 
+    def section(self, *keys: str) -> dict[str, Any]:
+        """
+        Return the nested config table at `keys` (e.g. `section("sinks", "mpd")`), or `{}`.
+
+        Raises:
+            ValueError: If a value on the path exists but is not a table.
+        """
+        node: Any = self.raw
+        for key in keys:
+            if not isinstance(node, dict):
+                raise ValueError(f"Config key {'.'.join(keys)} is not a table")
+            node = node.get(key, {})
+        if not isinstance(node, dict):
+            raise ValueError(f"Config key {'.'.join(keys)} must be a table, got {type(node).__name__}")
+        return node
+
 
 def load_config(config_path: Path | None = None) -> MusicConfig:
     """Load config.toml (falling back to sensible defaults if missing)."""

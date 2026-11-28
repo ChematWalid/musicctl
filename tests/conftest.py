@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from musicctl import cli as cli_module
-from musicctl import config as config_module
-from musicctl.config import MusicConfig, load_config
+from musicctl.core import config as config_module
+from musicctl.core.config import MusicConfig, load_config
 
 
 @pytest.fixture(autouse=True)

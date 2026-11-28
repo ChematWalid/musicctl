@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.lock import LibraryBusyError, library_lock
-from musicctl.manifest import ManifestError, load_manifest, pin_track, unpin_track
+from musicctl.core.lock import LibraryBusyError, library_lock
+from musicctl.core.manifest import ManifestError, load_manifest, pin_track, unpin_track
 
 
 def test_pin_unpin_roundtrip(tmp_path: Path) -> None:

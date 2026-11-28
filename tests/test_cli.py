@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.cli import EXIT_BUSY, main
+from musicctl.cli import main
+from musicctl.errors import EXIT_BUSY
 
 
 def _run(sandbox: Path, *args: str) -> int:

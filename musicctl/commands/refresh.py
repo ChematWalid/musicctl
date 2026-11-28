@@ -1,0 +1,28 @@
+"""`musicctl refresh`: make every enabled player reload the playlists."""
+
+from __future__ import annotations
+
+import argparse
+
+from .base import CommandSpec, Context, register
+
+
+def configure(p: argparse.ArgumentParser) -> None:
+    """Arguments for `refresh`."""
+    p.add_argument(
+        "-p", "--playlist", nargs="*", default=[], metavar="NAME", help="Playlists to refresh (default: all)"
+    )
+
+
+def run(ctx: Context) -> int:
+    """Execute `refresh`."""
+    names = ctx.args.playlist or ctx.store.names()
+    res = ctx.app.refresh(names, dry_run=ctx.dry_run)
+    status = ", ".join(f"{k}={v}" for k, v in res.items())
+    ctx.out.emit({"playlists": names, "refreshed": res}, f"Refreshed {len(names)} playlist(s): {status}")
+    return 0
+
+
+COMMAND = register(
+    CommandSpec("refresh", "Refresh players (cliamp, MPD...) from current .m3u8 files", configure, run)
+)

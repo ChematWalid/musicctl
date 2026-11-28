@@ -1,4 +1,4 @@
-"""Library and listening-history statistics using cliamp history."""
+"""Listening history from `cliamp history --json`."""
 
 from __future__ import annotations
 
@@ -10,10 +10,6 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-from .config import MusicConfig
-from .downloader import AUDIO_EXTENSIONS
-from .playlist_ops import parse_m3u8
 
 log = logging.getLogger("musicctl")
 
@@ -71,29 +67,3 @@ def analyze_history(top_n: int = 10) -> HistoryStats:
         top_tracks=track_counts.most_common(top_n),
         top_artists=artist_counts.most_common(top_n),
     )
-
-
-def gather_library_stats(cfg: MusicConfig, top_n: int = 10) -> dict[str, Any]:
-    """Collect track count, disk usage, playlist counts, and listening stats."""
-    track_files = (
-        [p for p in cfg.tracks_dir.iterdir() if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS]
-        if cfg.tracks_dir.is_dir()
-        else []
-    )
-    total_bytes = sum(p.stat().st_size for p in track_files)
-    playlists = []
-    if cfg.playlists_dir.is_dir():
-        for m3u8 in sorted(cfg.playlists_dir.glob("*.m3u8")):
-            entries = parse_m3u8(m3u8)
-            playlists.append({"name": m3u8.stem, "tracks": len(entries)})
-
-    hist = analyze_history(top_n=top_n)
-    return {
-        "tracks_dir": str(cfg.tracks_dir),
-        "unique_tracks": len(track_files),
-        "total_mib": round(total_bytes / (1024**2), 1),
-        "playlists": playlists,
-        "total_plays": hist.total_plays,
-        "top_tracks": [{"track": t, "plays": c} for t, c in hist.top_tracks],
-        "top_artists": [{"artist": a, "plays": c} for a, c in hist.top_artists],
-    }

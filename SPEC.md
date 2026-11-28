@@ -31,10 +31,28 @@
 └── sync.lock                   # flock() lockfile preventing concurrent syncs
 ```
 
-### Modular Package Layout (`~/.local/share/musicctl/musicctl/`)
+### Package Layout (`~/.local/share/musicctl/musicctl/`)
 
-| Module | Responsibility |
+Layers depend downwards only: `cli` → `commands` → `ops`/`services` → `core`. Players and
+services sit behind interfaces; `app.py` is the only module that wires them together.
+
+| Package / module | Responsibility |
 | :--- | :--- |
+| `cli.py` | Global options, parser assembled from the command registry, dispatch, error → exit code, library lock |
+| `app.py` | Composition root: builds `App` (config + `PlaylistStore` + enabled sinks) |
+| `registry.py` | Generic `Registry[T]` used by every extension point, with entry-point plugin loading |
+| `errors.py` | Typed exceptions carrying exit codes |
+| `commands/` | One module per subcommand, each registering a `CommandSpec` |
+| `core/` | `config`, `models` (`PlaylistEntry`, `TrackResult`), `naming`, `positions`, `fsutil` (atomic writes, links), `store` (canonical playlists), `lock`, `manifest` (pins) |
+| `formats/` | Playlist codecs (`PlaylistCodec`): `m3u` (M3U/M3U8) |
+| `sinks/` | Player mirrors (`Sink`): `mpd` (`.m3u` + `rmpc update`), `cliamp` (re-import) |
+| `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
+| `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (merge/dedupe/slice/shuffle/diff), `duplicates` |
+| `services/` | `recommend` (ytmusicapi), `history` (cliamp), `stats` |
+| `inputs/` | Batch CSV/JSON parsers |
+| `ui/` | `output` (JSON/text), `progress`, `prompt` |
+
+--- | :--- |
 | `__init__.py` | Package version (`__version__`) |
 | `config.py` | Loads `~/.config/spotify-sync/config.toml` (`MusicConfig` dataclass) |
 | `manifest.py` | Reads/writes `local_additions.json` (`pin_track`, `unpin_track`) |
@@ -224,6 +242,18 @@ Both timers use `OnCalendar=daily` and `Persistent=true`.
 
 ## 7. Extending `musicctl`
 
-- **Add a new audio source/provider:** Add a handler function in `downloader.py` returning `TrackResult(path, label, duration, reused)` and wire it in `resolve_and_download()`.
-- **Add a new playlist transformation:** Add a function in `playlist_ops.py` calling `parse_m3u8()` and `sync_playlist_artifacts()`, then register its subcommand in `cli.py`.
-- **Add a new batch format:** Add a parser returning `list[BatchItem]` in `batch.py` and dispatch by extension in `load_batch_file()`.
+Every extension point is a `Registry`. Built-ins register on import; external packages can
+register through Python entry points (`musicctl.commands`, `musicctl.sinks`,
+`musicctl.formats`, `musicctl.providers`) without editing this repo.
+
+- **New subcommand:** add `commands/<name>.py` defining `configure(parser)`, `run(ctx) -> int`
+  and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they
+  skip the lock), then import it in `commands/__init__.py`.
+- **New player/app/service:** add `sinks/<name>.py` implementing `Sink` (`default_enabled`,
+  `export`, `refresh`) and register it. It receives every playlist write automatically and can
+  be toggled with `[sinks.<name>] enabled = true|false`.
+- **New playlist format:** add `formats/<name>.py` implementing `PlaylistCodec` (`read`, `dumps`).
+- **New download source:** add a `UrlProvider` (`matches`, `download`) to `download/providers.py`
+  or a new module that registers in `URL_PROVIDERS`.
+- **New playlist operation:** add a function in `ops/` that works on `PlaylistStore`
+  (`load`/`load_required`/`save`), then expose it with a command.

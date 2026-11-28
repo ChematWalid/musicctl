@@ -1,0 +1,77 @@
+"""Command interface, registry, and the per-invocation context."""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from ..app import App
+from ..core.config import MusicConfig
+from ..core.store import PlaylistStore
+from ..registry import Registry
+from ..ui.output import Output
+from ..ui.progress import ProgressTracker
+
+
+@dataclass(frozen=True)
+class Context:
+    """What a command receives: the wired app, parsed arguments, and an output writer."""
+
+    app: App
+    args: argparse.Namespace
+    out: Output
+
+    @property
+    def cfg(self) -> MusicConfig:
+        """Loaded configuration."""
+        return self.app.cfg
+
+    @property
+    def store(self) -> PlaylistStore:
+        """Canonical playlist store."""
+        return self.app.store
+
+    @property
+    def dry_run(self) -> bool:
+        """`--dry-run` was given."""
+        return bool(self.args.dry_run)
+
+    def progress(self, total: int = 1) -> ProgressTracker:
+        """Progress bar, disabled in JSON/quiet/dry-run modes."""
+        return ProgressTracker(total=total, enabled=self.out.shows_progress and not self.dry_run)
+
+    def refresh(self, playlists: list[str]) -> dict[str, bool]:
+        """Refresh enabled sinks for `playlists`, unless `--no-refresh` was given."""
+        if not playlists or getattr(self.args, "no_refresh", False):
+            return self.app.no_refresh_result()
+        return self.app.refresh(playlists, dry_run=self.dry_run)
+
+
+@dataclass(frozen=True)
+class CommandSpec:
+    """A subcommand.
+
+    Attributes:
+        name: Subcommand name.
+        help: One-line help shown in `musicctl --help`.
+        configure: Adds the command's own arguments to its parser.
+        run: Executes the command and returns an exit code.
+        aliases: Alternative names.
+        mutates: Whether it changes the library (then it runs under the library lock).
+    """
+
+    name: str
+    help: str
+    configure: Callable[[argparse.ArgumentParser], None]
+    run: Callable[[Context], int]
+    aliases: tuple[str, ...] = ()
+    mutates: bool = True
+
+
+COMMANDS: Registry[CommandSpec] = Registry("command", "musicctl.commands")
+
+
+def register(spec: CommandSpec) -> CommandSpec:
+    """Register `spec` in the command registry and return it."""
+    return COMMANDS.register(spec.name, spec)
