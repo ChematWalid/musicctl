@@ -1,0 +1,634 @@
+{
+  "files": {
+    "Playlists/Batch": "<dir>",
+    "Playlists/Batch/Delta - Four.mp3": "<link ino=True>",
+    "Playlists/Batch.m3u8": "#EXTM3U\n#EXTINF:0,Delta - Four\n../Tracks/Delta - Four.mp3\n",
+    "Playlists/Combined": "<dir>",
+    "Playlists/Combined/Alpha - One.mp3": "<link ino=True>",
+    "Playlists/Combined/Beta - Two.mp3": "<link ino=True>",
+    "Playlists/Combined/Delta - Four.mp3": "<link ino=True>",
+    "Playlists/Combined/Gamma - Three.mp3": "<link ino=True>",
+    "Playlists/Combined.m3u8": "#EXTM3U\n#EXTINF:0,Delta - Four\n../Tracks/Delta - Four.mp3\n#EXTINF:0,Beta - Two\n../Tracks/Beta - Two.mp3\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n#EXTINF:0,Alpha - One\n../Tracks/Alpha - One.mp3\n",
+    "Playlists/Default": "<dir>",
+    "Playlists/Default/Gamma - Three.mp3": "<link ino=True>",
+    "Playlists/Default.m3u8": "#EXTM3U\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n",
+    "Playlists/Ex": "<dir>",
+    "Playlists/Ex/Alpha - One.mp3": "<link ino=True>",
+    "Playlists/Ex/Beta - Two.mp3": "<link ino=True>",
+    "Playlists/Ex.m3u8": "#EXTM3U\n#EXTINF:0,Beta - Two\n../Tracks/Beta - Two.mp3\n#EXTINF:0,Alpha - One\n../Tracks/Alpha - One.mp3\n",
+    "Playlists/Liked": "<dir>",
+    "Playlists/Liked/Alpha - One.mp3": "<link ino=True>",
+    "Playlists/Liked/Delta - Four.mp3": "<link ino=True>",
+    "Playlists/Liked/Gamma - Three.mp3": "<link ino=True>",
+    "Playlists/Liked.m3u8": "#EXTM3U\n#EXTINF:0,Delta - Four\n../Tracks/Delta - Four.mp3\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n#EXTINF:0,Alpha - One\n../Tracks/Alpha - One.mp3\n",
+    "Playlists/Rand": "<dir>",
+    "Playlists/Rand/Alpha - One.mp3": "<link ino=True>",
+    "Playlists/Rand/Delta - Four.mp3": "<link ino=True>",
+    "Playlists/Rand.m3u8": "#EXTM3U\n#EXTINF:0,Alpha - One\n../Tracks/Alpha - One.mp3\n#EXTINF:0,Delta - Four\n../Tracks/Delta - Four.mp3\n",
+    "Playlists/Shuf": "<dir>",
+    "Playlists/Shuf/Alpha - One.mp3": "<link ino=True>",
+    "Playlists/Shuf/Beta - Two.mp3": "<link ino=True>",
+    "Playlists/Shuf/Delta - Four.mp3": "<link ino=True>",
+    "Playlists/Shuf/Gamma - Three.mp3": "<link ino=True>",
+    "Playlists/Shuf.m3u8": "#EXTM3U\n#EXTINF:0,Beta - Two\n../Tracks/Beta - Two.mp3\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n#EXTINF:0,Alpha - One\n../Tracks/Alpha - One.mp3\n#EXTINF:0,Delta - Four\n../Tracks/Delta - Four.mp3\n",
+    "Playlists/Sub": "<dir>",
+    "Playlists/Sub/Beta - Two.mp3": "<link ino=True>",
+    "Playlists/Sub/Delta - Four.mp3": "<link ino=True>",
+    "Playlists/Sub/Gamma - Three.mp3": "<link ino=True>",
+    "Playlists/Sub.m3u8": "#EXTM3U\n#EXTINF:0,Beta - Two\n../Tracks/Beta - Two.mp3\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n#EXTINF:0,Delta - Four\n../Tracks/Delta - Four.mp3\n",
+    "Playlists/YA": "<dir>",
+    "Playlists/YA/Gamma - Three.mp3": "<link ino=True>",
+    "Playlists/YA.m3u8": "#EXTM3U\n#EXTINF:0,Gamma - Three\n../Tracks/Gamma - Three.mp3\n",
+    "mpd/Batch.m3u": "#EXTM3U\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n",
+    "mpd/Combined.m3u": "#EXTM3U\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n#EXTINF:0,Beta - Two\nBeta - Two.mp3\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n",
+    "mpd/Default.m3u": "#EXTM3U\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n",
+    "mpd/Ex.m3u": "#EXTM3U\n#EXTINF:0,Beta - Two\nBeta - Two.mp3\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n",
+    "mpd/Liked.m3u": "#EXTM3U\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n",
+    "mpd/Rand.m3u": "#EXTM3U\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n",
+    "mpd/Shuf.m3u": "#EXTM3U\n#EXTINF:0,Beta - Two\nBeta - Two.mp3\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n#EXTINF:0,Alpha - One\nAlpha - One.mp3\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n",
+    "mpd/Sub.m3u": "#EXTM3U\n#EXTINF:0,Beta - Two\nBeta - Two.mp3\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n#EXTINF:0,Delta - Four\nDelta - Four.mp3\n",
+    "mpd/YA.m3u": "#EXTM3U\n#EXTINF:0,Gamma - Three\nGamma - Three.mp3\n"
+  },
+  "manifest": {
+    "Liked": [
+      {
+        "file": "Alpha - One.mp3",
+        "title": "Alpha - One",
+        "duration": 0,
+        "position": "end"
+      },
+      {
+        "file": "Delta - Four.mp3",
+        "title": "Delta - Four",
+        "duration": 0,
+        "position": "2"
+      },
+      {
+        "file": "Gamma - Three.mp3",
+        "title": "Gamma - Three",
+        "duration": 0,
+        "position": "2"
+      }
+    ],
+    "YA": [
+      {
+        "file": "Gamma - Three.mp3",
+        "title": "Gamma - Three",
+        "duration": 0,
+        "position": "end"
+      }
+    ],
+    "Combined": [
+      {
+        "file": "Beta - Two.mp3",
+        "title": "Beta - Two",
+        "duration": 0,
+        "position": "end"
+      },
+      {
+        "file": "Gamma - Three.mp3",
+        "title": "Gamma - Three",
+        "duration": 0,
+        "position": "end"
+      },
+      {
+        "file": "Delta - Four.mp3",
+        "title": "Delta - Four",
+        "duration": 0,
+        "position": "start"
+      }
+    ],
+    "Sub": [
+      {
+        "file": "Beta - Two.mp3",
+        "title": "Beta - Two",
+        "duration": 0,
+        "position": "end"
+      },
+      {
+        "file": "Gamma - Three.mp3",
+        "title": "Gamma - Three",
+        "duration": 0,
+        "position": "end"
+      },
+      {
+        "file": "Delta - Four.mp3",
+        "title": "Delta - Four",
+        "duration": 0,
+        "position": "end"
+      }
+    ],
+    "Rand": [
+      {
+        "file": "Alpha - One.mp3",
+        "title": "Alpha - One",
+        "duration": 0,
+        "position": "end"
+      },
+      {
+        "file": "Delta - Four.mp3",
+        "title": "Delta - Four",
+        "duration": 0,
+        "position": "end"
+      }
+    ],
+    "Batch": [
+      {
+        "file": "Delta - Four.mp3",
+        "title": "Delta - Four",
+        "duration": 0,
+        "position": "start"
+      }
+    ],
+    "Default": [
+      {
+        "file": "Gamma - Three.mp3",
+        "title": "Gamma - Three",
+        "duration": 0,
+        "position": "end"
+      }
+    ]
+  },
+  "outputs": [
+    {
+      "argv": [
+        "add",
+        "<SANDBOX>/Tracks/Alpha - One.mp3",
+        "-p",
+        "Liked"
+      ],
+      "code": 0,
+      "stdout": {
+        "track": "<SANDBOX>/Tracks/Alpha - One.mp3",
+        "reused": true,
+        "results": [
+          {
+            "playlist": "Liked",
+            "status": "added",
+            "position": 1
+          }
+        ],
+        "refreshed": {
+          "cliamp": false,
+          "rmpc": false
+        }
+      }
+    },
+    {
+      "argv": [
+        "add",
+        "<SANDBOX>/Tracks/Beta - Two.mp3",
+        "-p",
+        "Liked",
+        "--at",
+        "start"
+      ],
+      "code": 0,
+      "stdout": {
+        "track": "<SANDBOX>/Tracks/Beta - Two.mp3",
+        "reused": true,
+        "results": [
+          {
+            "playlist": "Liked",
+            "status": "added",
+            "position": 1
+          }
+        ],
+        "refreshed": {
+          "cliamp": false,
+          "rmpc": false
+        }
+      }
+    },
+    {
+      "argv": [
+        "add",
+        "<SANDBOX>/Tracks/Gamma - Three.mp3",
+        "-p",
+        "Liked",
+        "YA"
+      ],
+      "code": 0,
+      "stdout": {
+        "track": "<SANDBOX>/Tracks/Gamma - Three.mp3",
+        "reused": true,
+        "results": [
+          {
+            "playlist": "Liked",
+            "status": "added",
+            "position": 3
+          },
+          {
+            "playlist": "YA",
+            "status": "added",
+            "position": 1
+          }
+        ],
+        "refreshed": {
+          "cliamp": false,
+          "rmpc": false
+        }
+      }
+    },
+    {
+      "argv": [
+        "add",
+        "<SANDBOX>/Tracks/Delta - Four.mp3",
+        "-p",
+        "ya",
+        "--at",
+        "1"
+      ],
+      "code": 0,
+      "stdout": {
+        "track": "<SANDBOX>/Tracks/Delta - Four.mp3",
+        "reused": true,
+        "results": [
+          {
+            "playlist": "YA",
+            "status": "added",
+            "position": 1
+          }
+        ],
+        "refreshed": {
+          "cliamp": false,
+          "rmpc": false
+        }
+      }
+    },
+    {
+      "argv": [
+        "add",
+        "<SANDBOX>/Tracks/Alpha - One.mp3",
+        "-p",
+        "Liked",
+        "--force"
+      ],
+      "code": 0,
+      "stdout": {
+        "track": "<SANDBOX>/Tracks/Alpha - One.mp3",
+        "reused": true,
+        "results": [
+          {
+            "playlist": "Liked",
+            "status": "added",
+            "position": 4
+          }
+        ],
+        "refreshed": {
+          "cliamp": false,
+          "rmpc": false
+        }
+      }
+    },
+    {
+      "argv": [
+        "dedupe",
+        "Liked",
+        "--keep",
+        "last"
+      ],
+      "code": 0,
+      "stdout": {
+        "Liked": {
+          "before": 4,
+          "after": 3,
+          "removed": 1
+        }
+      }
+    },
+    {
+      "argv": [
+        "merge",
+        "Liked",
+        "-p",
+        "Combined",
+        "--no-dupes"
+      ],
+      "code": 0,
+      "stdout": {
+        "sources": [
+          "Liked"
+        ],
+        "results": {
+          "Combined": {
+            "added": 3,
+            "skipped": 0,
+            "total": 3
+          }
+        }
+      }
+    },
+    {
+      "argv": [
+        "merge",
+        "YA",
+        "-p",
+        "Combined",
+        "--no-dupes",
+        "--at",
+        "start"
+      ],
+      "code": 0,
+      "stdout": {
+        "sources": [
+          "YA"
+        ],
+        "results": {
+          "Combined": {
+            "added": 1,
+            "skipped": 1,
+            "total": 4
+          }
+        }
+      }
+    },
+    {
+      "argv": [
+        "add",
+        "--from-playlist",
+        "YA",
+        "-p",
+        "Liked",
+        "--move",
+        "--at",
+        "2"
+      ],
+      "code": 0,
+      "stdout": {
+        "sources": [
+          "YA"
+        ],
+        "results": {
+          "Liked": {
+            "added": 2,
+            "skipped": 0,
+            "total": 4
+          }
+        }
+      }
+    },
+    {
+      "argv": [
+        "slice",
+        "Combined",
+        "Sub",
+        "--range",
+        "1:3",
+        "--sort",
+        "title",
+        "--reverse"
+      ],
+      "code": 0,
+      "stdout": {
+        "source": "Combined",
+        "dest": "Sub",
+        "tracks": 3
+      }
+    },
+    {
+      "argv": [
+        "slice",
+        "Combined",
+        "--into",
+        "Ex",
+        "--exclude",
+        "ya",
+        "--no-pin"
+      ],
+      "code": 0,
+      "stdout": {
+        "source": "Combined",
+        "dest": "Ex",
+        "tracks": 2
+      }
+    },
+    {
+      "argv": [
+        "slice",
+        "Combined",
+        "Rand",
+        "--random",
+        "2",
+        "--artist",
+        "a"
+      ],
+      "code": 0,
+      "stdout": {
+        "source": "Combined",
+        "dest": "Rand",
+        "tracks": 2
+      }
+    },
+    {
+      "argv": [
+        "shuffle",
+        "Combined",
+        "-o",
+        "Shuf"
+      ],
+      "code": 0,
+      "stdout": {
+        "playlist": "Shuf",
+        "tracks": 4
+      }
+    },
+    {
+      "argv": [
+        "batch",
+        "<SANDBOX>/batch.csv",
+        "-p",
+        "Default",
+        "--no-dupes"
+      ],
+      "code": 0,
+      "stdout": {
+        "processed": 2,
+        "errors": 0,
+        "items": [
+          {
+            "row": 1,
+            "track": "Delta - Four.mp3",
+            "results": [
+              {
+                "playlist": "Batch",
+                "status": "added",
+                "position": 1
+              },
+              {
+                "playlist": "Liked",
+                "status": "skipped",
+                "position": 2
+              }
+            ]
+          },
+          {
+            "row": 2,
+            "track": "Gamma - Three.mp3",
+            "results": [
+              {
+                "playlist": "Default",
+                "status": "added",
+                "position": 1
+              }
+            ]
+          }
+        ],
+        "refreshed": {
+          "cliamp": false,
+          "rmpc": false
+        }
+      }
+    },
+    {
+      "argv": [
+        "remove",
+        "Beta",
+        "-p",
+        "Liked"
+      ],
+      "code": 0,
+      "stdout": {
+        "target": "Beta",
+        "removed": {
+          "Liked": [
+            "Beta - Two.mp3"
+          ]
+        }
+      }
+    },
+    {
+      "argv": [
+        "rm",
+        "YA",
+        "1"
+      ],
+      "code": 0,
+      "stdout": {
+        "target": "1",
+        "removed": {
+          "YA": [
+            "Delta - Four.mp3"
+          ]
+        }
+      }
+    },
+    {
+      "argv": [
+        "unpin",
+        "Combined",
+        "Alpha - One.mp3"
+      ],
+      "code": 0,
+      "stdout": {
+        "playlist": "Combined",
+        "unpinned": "Alpha - One.mp3"
+      }
+    },
+    {
+      "argv": [
+        "list",
+        "--json"
+      ],
+      "code": 0,
+      "stdout": [
+        {
+          "name": "Batch",
+          "tracks": 1,
+          "pinned": 1
+        },
+        {
+          "name": "Combined",
+          "tracks": 4,
+          "pinned": 3
+        },
+        {
+          "name": "Default",
+          "tracks": 1,
+          "pinned": 1
+        },
+        {
+          "name": "Ex",
+          "tracks": 2,
+          "pinned": 0
+        },
+        {
+          "name": "Liked",
+          "tracks": 3,
+          "pinned": 3
+        },
+        {
+          "name": "Rand",
+          "tracks": 2,
+          "pinned": 2
+        },
+        {
+          "name": "Shuf",
+          "tracks": 4,
+          "pinned": 0
+        },
+        {
+          "name": "Sub",
+          "tracks": 3,
+          "pinned": 3
+        },
+        {
+          "name": "YA",
+          "tracks": 1,
+          "pinned": 1
+        }
+      ]
+    },
+    {
+      "argv": [
+        "list",
+        "Liked",
+        "--json"
+      ],
+      "code": 0,
+      "stdout": [
+        {
+          "index": 1,
+          "label": "Delta - Four",
+          "file": "Delta - Four.mp3",
+          "duration": 0,
+          "pinned": true
+        },
+        {
+          "index": 2,
+          "label": "Gamma - Three",
+          "file": "Gamma - Three.mp3",
+          "duration": 0,
+          "pinned": true
+        },
+        {
+          "index": 3,
+          "label": "Alpha - One",
+          "file": "Alpha - One.mp3",
+          "duration": 0,
+          "pinned": true
+        }
+      ]
+    },
+    {
+      "argv": [
+        "diff",
+        "Liked",
+        "Combined",
+        "--json"
+      ],
+      "code": 0,
+      "stdout": {
+        "shared": [
+          "Delta - Four.mp3",
+          "Gamma - Three.mp3",
+          "Alpha - One.mp3"
+        ],
+        "only_first": [],
+        "only_second": [
+          "Beta - Two.mp3"
+        ]
+      }
+    }
+  ]
+}
