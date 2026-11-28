@@ -13,6 +13,7 @@ from ..core.config import MusicConfig, with_overrides
 from ..core.naming import AUDIO_EXTENSIONS
 from ..download.spotdl_env import find_spotdl
 from ..errors import EXIT_PARTIAL, UsageError
+from ..smart.refresh import configured_rules, refresh_rules
 from ..sources import SOURCES
 from ..sources.base import FetchRequest
 from ..sources.spotify.auth import run_auth
@@ -148,6 +149,9 @@ def run(ctx: Context) -> int:
         reports.append(report)
 
     synced = [p for r in reports for p in r.playlists]
+    rules = configured_rules(cfg)
+    if rules and cfg.section("sync").get("refresh_smart", True):
+        synced += [r.name for r in refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run)]
     refreshed = ctx.refresh(synced) if synced else app.no_refresh_result()
     ctx.out.emit(
         {"reports": [asdict(r) for r in reports], "refreshed": refreshed},

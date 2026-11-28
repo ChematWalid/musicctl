@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import logging
 from dataclasses import asdict
 
+from ..core.lock import LibraryBusyError, library_lock
 from ..errors import EXIT_PARTIAL, UsageError
 from ..history.scrobble import scrobble
+from ..smart.refresh import configured_rules, refresh_rules
 from .base import CommandSpec, Context, register
+
+log = logging.getLogger("musicctl")
 
 SCROBBLE_TARGETS = ("listenbrainz", "lastfm")
 
@@ -25,6 +30,21 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
 
 
+def refresh_smart_if_idle(ctx: Context) -> list[str]:
+    """Rebuild smart playlists with fresh play counts, unless a sync holds the library (it rebuilds them itself)."""
+    rules = configured_rules(ctx.cfg)
+    if not rules or ctx.dry_run:
+        return []
+    try:
+        with library_lock(ctx.cfg.state_dir, timeout=0):
+            results = refresh_rules(ctx.cfg, ctx.store, rules)
+    except LibraryBusyError:
+        log.info("Library busy; smart playlists will be rebuilt by the running sync.")
+        return []
+    ctx.refresh([r.name for r in results])
+    return [f"smart: rebuilt {len(results)} playlist(s)"]
+
+
 def run(ctx: Context) -> int:
     """Execute `scrobble`. Returns 1 if any target failed (its plays stay queued)."""
     unknown = [t for t in ctx.args.targets if t not in SCROBBLE_TARGETS]
@@ -38,6 +58,7 @@ def run(ctx: Context) -> int:
         + (f" (error: {r.error})" if r.error else "")
         for r in results
     ]
+    lines += refresh_smart_if_idle(ctx)
     ctx.out.emit({"results": [asdict(r) for r in results]}, "\n".join(lines))
     return EXIT_PARTIAL if any(r.error for r in results) else 0
 

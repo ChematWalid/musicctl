@@ -61,6 +61,20 @@ musicctl push ytmusic Liked YA   # or --all; re-running replaces the same playli
 To push automatically on every change, set `[sinks.ytmusic] enabled = true`.
 To mirror YouTube Music playlists into the local library, set `[ytmusic] playlists = ["library"]` and run `musicctl sync ytmusic`.
 
+## Smart playlists
+
+Define rules in config.toml and they rebuild after every sync and scrobble:
+
+```toml
+[smart."On Repeat"]
+played_min = 3
+played_within_days = 30
+sort = "plays"
+limit = 50
+```
+
+`musicctl smart preview` shows the result without writing; `musicctl smart refresh` writes it.
+
 ## Listening history and scrobbling
 
 ```sh

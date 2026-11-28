@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 authors = [{ name = "Walid Chemat" }]
-dependencies = []
+dependencies = ["mutagen>=1.47"]
 
 [project.scripts]
 musicctl = "musicctl.cli:main"

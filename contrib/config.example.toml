@@ -40,6 +40,23 @@ source = "cliamp"                        # cliamp | listenbrainz | lastfm (used 
 [lastfm]
 # user = "me"                            # secrets "lastfm.api_key" + "lastfm.api_secret", then `musicctl auth lastfm`
 
+# ---- Smart playlists (musicctl smart refresh; rebuilt after every sync/scrobble) -----
+# Filters (all optional, all must match): source, artist, title (regex), genre, year_min/max,
+# duration_min/max, in_playlist, not_in_playlist, played_min/max, played_within_days,
+# never_played, added_within_days. Sort: plays | last_played | added | artist | title |
+# duration | year | random | none (+ reverse, limit). Genre rules need genre tags.
+
+[smart."On Repeat"]
+played_min = 3
+played_within_days = 30
+sort = "plays"
+limit = 50
+
+[smart."Fresh & Unplayed"]
+never_played = true
+added_within_days = 14
+sort = "added"
+
 # ---- Player / app / server sinks (musicctl players) ------------------------
 # Defaults: cliamp on, mpd on when mpd_playlists_dir is set, cmus/termusic on when
 # their config exists; the rest are opt-in.

@@ -1,0 +1,245 @@
+"""
+Evaluating smart rules.
+
+Each filter is one small function registered with `@smart_filter`; to add a rule type,
+add a field to `SmartRule` and one filter here.
+"""
+
+from __future__ import annotations
+
+import logging
+import random
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from functools import cached_property
+from pathlib import Path
+
+from ..core.config import MusicConfig
+from ..core.models import PlaylistEntry
+from ..core.naming import AUDIO_EXTENSIONS
+from ..core.progress import StepProgress, no_progress
+from ..core.store import PlaylistStore
+from ..history import HISTORY
+from ..history.base import Play
+from ..history.stats import FilePlays, plays_by_file
+from .rules import SmartRule
+from .tags import TagCache, Tags
+
+log = logging.getLogger("musicctl")
+
+
+@dataclass
+class Candidate:
+    """A library file being considered for a smart playlist."""
+
+    filename: str
+    label: str
+    artist: str
+    title: str
+    duration: int
+    added: float
+    tags: Tags = field(default_factory=Tags)
+    plays: int = 0
+    last_played: datetime | None = None
+
+
+class EvalContext:
+    """Shared, lazily computed data for evaluating several rules in one run."""
+
+    def __init__(
+        self,
+        cfg: MusicConfig,
+        store: PlaylistStore,
+        now: datetime | None = None,
+        progress: StepProgress = no_progress,
+    ) -> None:
+        self.cfg = cfg
+        self.progress = progress
+        self.store = store
+        self.now = now or datetime.now(UTC)
+        self._plays: dict[str, list[Play]] = {}
+        self._membership: dict[str, set[str]] = {}
+        self._window: dict[tuple[str, int], dict[str, FilePlays]] = {}
+
+    @cached_property
+    def tag_cache(self) -> TagCache:
+        """Tag cache, created on first use."""
+        return TagCache(self.cfg.state_dir)
+
+    @cached_property
+    def tags(self) -> dict[str, Tags]:
+        """Tags of every library file."""
+        return self.tag_cache.scan(self.cfg.tracks_dir, self.progress)
+
+    def members(self, playlist: str) -> set[str]:
+        """Filenames in a playlist (resolved case-insensitively)."""
+        name = self.store.resolve(playlist)
+        if name not in self._membership:
+            self._membership[name] = {e.filename for e in self.store.load(name)}
+        return self._membership[name]
+
+    def file_plays(self, provider: str, within_days: int) -> dict[str, FilePlays]:
+        """Plays per library file from `provider`, limited to the last `within_days` (0 = all)."""
+        if provider not in self._plays:
+            self._plays[provider] = HISTORY.get(provider).plays(self.cfg)
+        key = (provider, within_days)
+        if key not in self._window:
+            since = self.now - timedelta(days=within_days) if within_days else None
+            plays = [p for p in self._plays[provider] if since is None or p.played_at >= since]
+            self._window[key] = plays_by_file(plays, self.cfg.tracks_dir)
+        return self._window[key]
+
+    def save(self) -> None:
+        """Persist caches that changed."""
+        if "tag_cache" in self.__dict__:
+            self.tag_cache.save()
+
+
+SmartFilter = Callable[[SmartRule, Candidate, EvalContext], bool]
+FILTERS: list[SmartFilter] = []
+
+
+def smart_filter(fn: SmartFilter) -> SmartFilter:
+    """Register a filter; it is applied to every candidate of every rule."""
+    FILTERS.append(fn)
+    return fn
+
+
+@smart_filter
+def match_artist(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
+    """Any of `artist` appears in the track's artist (or label)."""
+    haystack = f"{c.artist} {c.label}".casefold()
+    return not rule.artist or any(a.casefold() in haystack for a in rule.artist)
+
+
+@smart_filter
+def match_title(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
+    """`title` regex matches the title."""
+    return not rule.title or re.search(rule.title, c.title, re.IGNORECASE) is not None
+
+
+@smart_filter
+def match_genre(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
+    """Any of `genre` appears in the genre tag."""
+    return not rule.genre or any(g.casefold() in c.tags.genre.casefold() for g in rule.genre)
+
+
+@smart_filter
+def match_year(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
+    """Year tag within bounds (unknown years fail any bound)."""
+    if not (rule.year_min or rule.year_max):
+        return True
+    return (
+        bool(c.tags.year)
+        and (c.tags.year >= rule.year_min)
+        and (not rule.year_max or c.tags.year <= rule.year_max)
+    )
+
+
+@smart_filter
+def match_duration(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
+    """Length within bounds."""
+    return c.duration >= rule.duration_min and (not rule.duration_max or c.duration <= rule.duration_max)
+
+
+@smart_filter
+def match_membership(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
+    """In every `in_playlist`, in none of `not_in_playlist`."""
+    return all(c.filename in ctx.members(p) for p in rule.in_playlist) and not any(
+        c.filename in ctx.members(p) for p in rule.not_in_playlist
+    )
+
+
+@smart_filter
+def match_plays(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
+    """Play-count bounds and `never_played` (counts come from the rule's window)."""
+    if rule.never_played and c.plays:
+        return False
+    return c.plays >= rule.played_min and (rule.played_max < 0 or c.plays <= rule.played_max)
+
+
+@smart_filter
+def match_added(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
+    """File added within the last `added_within_days`."""
+    return (
+        not rule.added_within_days
+        or c.added >= (ctx.now - timedelta(days=rule.added_within_days)).timestamp()
+    )
+
+
+SORTERS: dict[str, Callable[[Candidate], object]] = {
+    "plays": lambda c: c.plays,
+    "last_played": lambda c: c.last_played or datetime.min.replace(tzinfo=UTC),
+    "added": lambda c: c.added,
+    "artist": lambda c: c.label.casefold(),
+    "title": lambda c: c.title.casefold(),
+    "duration": lambda c: c.duration,
+    "year": lambda c: c.tags.year,
+}
+DESCENDING_BY_DEFAULT = {"plays", "last_played", "added"}
+
+
+def _pool(rule: SmartRule, ctx: EvalContext) -> list[tuple[str, str, int]]:
+    """`(filename, label, duration)` for the rule's source playlists, or every file in Tracks/."""
+    if rule.source:
+        seen: dict[str, tuple[str, str, int]] = {}
+        for playlist in rule.source:
+            for e in ctx.store.load(ctx.store.resolve(playlist)):
+                seen.setdefault(e.filename, (e.filename, e.label, e.duration))
+        return list(seen.values())
+    tracks = ctx.cfg.tracks_dir
+    files = (
+        sorted(p for p in tracks.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS) if tracks.is_dir() else []
+    )
+    return [(p.name, p.stem, 0) for p in files]
+
+
+def candidates(rule: SmartRule, ctx: EvalContext) -> list[Candidate]:
+    """Build candidates with exactly the data the rule needs."""
+    provider = rule.history or str(ctx.cfg.section("history").get("source", "cliamp"))
+    plays = ctx.file_plays(provider, rule.played_within_days) if rule.needs_history else {}
+    out: list[Candidate] = []
+    for filename, label, duration in _pool(rule, ctx):
+        path = ctx.cfg.tracks_dir / filename
+        if not path.is_file():
+            continue
+        tags = ctx.tags.get(filename, Tags()) if rule.needs_tags else Tags()
+        artist, _sep, title = label.partition(" - ")
+        fp = plays.get(filename)
+        out.append(
+            Candidate(
+                filename=filename,
+                label=label,
+                artist=tags.artist or (artist if _sep else ""),
+                title=tags.title or (title if _sep else label),
+                duration=duration or tags.duration,
+                added=path.stat().st_mtime,
+                tags=tags,
+                plays=fp.count if fp else 0,
+                last_played=fp.last_played if fp else None,
+            )
+        )
+    return out
+
+
+def evaluate(rule: SmartRule, ctx: EvalContext) -> list[Candidate]:
+    """Candidates passing every filter, sorted and limited per the rule."""
+    selected = [c for c in candidates(rule, ctx) if all(f(rule, c, ctx) for f in FILTERS)]
+    if rule.sort == "random":
+        random.shuffle(selected)
+    elif rule.sort in SORTERS:
+        descending = (rule.sort in DESCENDING_BY_DEFAULT) != rule.reverse
+        selected.sort(key=SORTERS[rule.sort], reverse=descending)  # type: ignore[arg-type]
+    elif rule.reverse:
+        selected.reverse()
+    return selected[: rule.limit] if rule.limit > 0 else selected
+
+
+def to_entries(store: PlaylistStore, selected: list[Candidate]) -> list[PlaylistEntry]:
+    """Store entries for evaluated candidates."""
+    root = store.cfg.tracks_dir
+    return [
+        PlaylistEntry(c.duration, c.label, store.entry_for_path(Path(root) / c.filename)) for c in selected
+    ]
