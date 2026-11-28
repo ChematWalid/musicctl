@@ -44,10 +44,10 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `errors.py` | Typed exceptions carrying exit codes |
 | `commands/` | One module per subcommand, each registering a `CommandSpec` |
 | `core/` | `config`, `models` (`PlaylistEntry`, `TrackResult`), `naming`, `positions`, `fsutil` (atomic writes, links), `store` (canonical playlists), `lock`, `manifest` (pins) |
-| `formats/` | Playlist codecs (`PlaylistCodec`): `m3u` (M3U/M3U8) |
+| `formats/` | Playlist formats (`PlaylistFormat` over `TrackRef`): `m3u` (M3U/M3U8, also the store's canonical format), `pls`, `xspf`, `jspf`, `csv` (Exportify/TuneMyMusic/Soundiiz/generic) |
 | `sinks/` | Player mirrors (`Sink`): `mpd` (`.m3u` + `rmpc update`), `cliamp` (re-import) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
-| `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (merge/dedupe/slice/shuffle/diff), `duplicates` |
+| `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `importing`, `exporting`, `duplicates` |
 | `services/` | `recommend` (ytmusicapi), `history` (cliamp), `stats` |
 | `sources/` | Remote playlist sources (`Source`): `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
@@ -142,7 +142,7 @@ Add a single track (or `--from-playlist`) to one or more playlists.
 - `--yt` — Force `yt-dlp` search instead of `spotdl`
 - `--no-fallback-yt`, `--no-pin`, `--no-refresh`
 
-#### `musicctl batch` (alias: `import`)
+#### `musicctl batch`
 Batch download and add from a `.csv` or `.json` file.
 - Positional: `file` (`.csv` or `.json`)
 - `-p, --playlist, --into NAME [...]` — Default target playlist(s)
@@ -160,6 +160,18 @@ https://www.youtube.com/watch?v=...,Artist,Title,Liked;YA,start
 1. Array of track objects: `[{"url": "...", "artist": "...", "title": "...", "playlist": ["Liked", "YA"], "position": "start"}]`
 2. Object with `tracks`: `{"name": "MyMix", "tracks": [...]}`
 3. Exported Spotify playlist JSON: `[{"id": "...", "name": "Ezikiel", "tracks": [{"id": "...", "title": "...", "artists": [...]}]}]`
+
+#### `musicctl import`
+Create or extend playlists from playlist files: `.m3u`/`.m3u8`, `.pls`, `.xspf`, `.jspf`, `.csv`.
+- Positional: `FILE...`; `-p/--into NAME` (default: file name), `--replace`, `--at POS`, `--no-dupes`/`--force`/`--move` (default: skip duplicates)
+- Each track is resolved in order: file already in `Tracks/` → same filename in `Tracks/` → artist+title match → local file outside the library (hardlinked/copied into `Tracks/`) → download (URL provider, or spotDL/yt-dlp search) unless `--no-download`.
+- Exit code `1` when some tracks stay unresolved (they are listed).
+
+#### `musicctl export`
+Write playlists for other players/apps.
+- Positional: `NAME...` or `--all`; `-f/--format m3u8|pls|xspf|jspf|csv` (default: from `-o` suffix, else `m3u8`)
+- `-o PATH`: a file (single playlist), a directory (`<dir>/<name>.<ext>`, default `.`), or `-` for stdout
+- Paths are relative to the output file unless `--absolute`.
 
 #### `musicctl recommend` (alias: `rec`)
 Recommend songs via YouTube Music radio (`ytmusicapi`).

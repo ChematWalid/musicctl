@@ -9,6 +9,8 @@ from . import add as add
 from . import batch as batch
 from . import dedupe as dedupe
 from . import diff as diff
+from . import export as export
+from . import import_cmd as import_cmd
 from . import list_cmd as list_cmd
 from . import merge as merge
 from . import recommend as recommend

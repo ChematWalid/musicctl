@@ -1,43 +1,78 @@
-"""Codec interface and registry for playlist file formats."""
+"""Interchange model and registry for playlist file formats (import/export)."""
 
 from __future__ import annotations
 
-from pathlib import Path
+from dataclasses import dataclass
+from pathlib import Path, PurePath
 from typing import Protocol
 
-from ..core.models import PlaylistEntry
 from ..registry import Registry
 
 
-class PlaylistCodec(Protocol):
-    """Reads and writes one playlist file format.
+@dataclass(frozen=True)
+class TrackRef:
+    """A track as described by a playlist file: a location and/or metadata.
 
     Attributes:
-        name: Registry name (e.g. "m3u8").
-        extensions: Lower-case file suffixes this codec handles (e.g. (".m3u8",)).
+        location: Path or URL exactly as written in the file ("" if the format has none, e.g. CSV exports).
+        title: Track title.
+        artist: Artist(s), comma-separated.
+        album: Album name.
+        duration: Seconds (0 when unknown).
+    """
+
+    location: str = ""
+    title: str = ""
+    artist: str = ""
+    album: str = ""
+    duration: int = 0
+
+    @property
+    def label(self) -> str:
+        """`Artist - Title` when both are known, else whatever is available."""
+        if self.artist and self.title:
+            return f"{self.artist} - {self.title}"
+        return self.title or self.artist or PurePath(self.location).stem
+
+    @classmethod
+    def from_label(cls, label: str, location: str = "", duration: int = 0) -> TrackRef:
+        """Split an `Artist - Title` label (title only when there is no separator)."""
+        artist, sep, title = label.partition(" - ")
+        if not sep:
+            return cls(location=location, title=label.strip(), duration=duration)
+        return cls(location=location, artist=artist.strip(), title=title.strip(), duration=duration)
+
+
+class PlaylistFormat(Protocol):
+    """Parses and renders one playlist file format.
+
+    Attributes:
+        name: Registry name, used by `musicctl export --format`.
+        extensions: Lower-case suffixes recognised on import (first one is used on export).
+        description: One-line description for help output.
     """
 
     name: str
     extensions: tuple[str, ...]
+    description: str
 
-    def read(self, path: Path) -> list[PlaylistEntry]:
-        """Parse `path` into ordered entries (empty list if the file does not exist)."""
+    def parse(self, text: str) -> list[TrackRef]:
+        """Tracks in file order."""
         ...
 
-    def dumps(self, entries: list[PlaylistEntry]) -> str:
-        """Serialise `entries` to the format's text representation."""
+    def render(self, title: str, tracks: list[TrackRef]) -> str:
+        """File contents for a playlist called `title`."""
         ...
 
 
-CODECS: Registry[PlaylistCodec] = Registry("playlist format", "musicctl.formats")
+FORMATS: Registry[PlaylistFormat] = Registry("playlist format", "musicctl.formats")
 
 
-def codec_for_path(path: Path) -> PlaylistCodec:
-    """Pick the registered codec whose extensions match `path`'s suffix."""
+def format_for_path(path: Path) -> PlaylistFormat:
+    """The registered format whose extensions include `path`'s suffix."""
     suffix = path.suffix.lower()
-    for _name, codec in CODECS.items():
-        if suffix in codec.extensions:
-            return codec
-    raise ValueError(
-        f"No playlist format registered for '{suffix}' files (known: {', '.join(CODECS.names())})"
-    )
+    for _name, fmt in FORMATS.items():
+        if suffix in fmt.extensions:
+            return fmt
+    known = ", ".join(ext for _n, f in FORMATS.items() for ext in f.extensions)
+    raise ValueError(f"Unsupported playlist file '{suffix}' (supported: {known})")

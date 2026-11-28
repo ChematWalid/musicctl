@@ -9,8 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..errors import PlaylistNotFoundError
-from ..formats.base import PlaylistCodec
-from ..formats.m3u import M3U
+from ..formats.m3u import M3U, M3UCodec
 from .config import MusicConfig
 from .fsutil import LINK_MODES, atomic_write_text, ensure_link
 from .models import PlaylistEntry, TrackResult
@@ -42,7 +41,7 @@ class PlaylistStore:
     def __init__(
         self,
         cfg: MusicConfig,
-        codec: PlaylistCodec = M3U,
+        codec: M3UCodec = M3U,
         exporters: Sequence[Exporter] = (),
     ) -> None:
         self.cfg = cfg

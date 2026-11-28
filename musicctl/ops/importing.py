@@ -1,0 +1,121 @@
+"""Turning tracks described by a playlist file into files in `Tracks/`."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path, PurePath
+
+from ..core.config import MusicConfig
+from ..core.fsutil import link_or_copy
+from ..core.models import TrackResult
+from ..download import ProgressCallback, resolve_and_download
+from ..download.local import find_existing_in_tracks
+from ..download.probe import probe_audio
+from ..download.providers import provider_for
+from ..formats.base import TrackRef
+from ..formats.uri import from_uri
+
+log = logging.getLogger("musicctl")
+
+
+@dataclass(frozen=True)
+class ImportOptions:
+    """How unresolved tracks are handled.
+
+    Attributes:
+        download: Download tracks that are not in the library.
+        force_yt: Use yt-dlp search instead of spotDL for text searches.
+        dry_run: Never copy or download.
+    """
+
+    download: bool = True
+    force_yt: bool = False
+    dry_run: bool = False
+
+
+@dataclass
+class ImportReport:
+    """Per-file outcome counts."""
+
+    in_library: int = 0
+    copied: int = 0
+    downloaded: int = 0
+    unresolved: list[str] = field(default_factory=list)
+
+
+def _local_file(ref: TrackRef, base_dir: Path) -> Path | None:
+    if not ref.location or "://" in ref.location:
+        return None
+    path = Path(from_uri(ref.location)).expanduser()
+    path = path if path.is_absolute() else base_dir / path
+    return path if path.is_file() else None
+
+
+def _result(path: Path, ref: TrackRef, reused: bool) -> TrackResult:
+    """Prefer the playlist's own metadata; probe the file only when it has none."""
+    if ref.title and ref.duration:
+        return TrackResult(path=path, label=ref.label, duration=ref.duration, reused=reused)
+    label, duration = probe_audio(path)
+    return TrackResult(path=path, label=label, duration=ref.duration or duration, reused=reused)
+
+
+def find_in_library(cfg: MusicConfig, ref: TrackRef, base_dir: Path) -> Path | None:
+    """Library file for `ref`: the referenced file itself, a same-named file, or an artist+title match."""
+    local = _local_file(ref, base_dir)
+    if local is not None and local.resolve().parent == cfg.tracks_dir:
+        return local.resolve()
+    name = PurePath(from_uri(ref.location)).name if ref.location and "://" not in ref.location else ""
+    if name and (cfg.tracks_dir / name).is_file():
+        return cfg.tracks_dir / name
+    if ref.title:
+        return find_existing_in_tracks(
+            cfg.tracks_dir, artist=ref.artist.split(",")[0].strip(), title=ref.title
+        )
+    return None
+
+
+def resolve_ref(
+    cfg: MusicConfig,
+    ref: TrackRef,
+    base_dir: Path,
+    options: ImportOptions,
+    report: ImportReport,
+    on_progress: ProgressCallback | None = None,
+) -> TrackResult | None:
+    """
+    Resolve one track: already in the library, a local file outside it (copied in),
+    or a download (URL provider or artist/title search). Updates `report`.
+    """
+    found = find_in_library(cfg, ref, base_dir)
+    if found is not None:
+        report.in_library += 1
+        return _result(found, ref, reused=True)
+
+    local = _local_file(ref, base_dir)
+    if local is not None:
+        target = cfg.tracks_dir / local.name
+        if not options.dry_run:
+            link_or_copy(local, target)
+        report.copied += 1
+        return _result(local if options.dry_run else target, ref, reused=True)
+
+    url = ref.location if "://" in ref.location and provider_for(ref.location) else ""
+    if options.download and (url or ref.title):
+        try:
+            track = resolve_and_download(
+                cfg,
+                query=url,
+                artist=ref.artist.split(",")[0].strip(),
+                title=ref.title,
+                force_yt=options.force_yt,
+                dry_run=options.dry_run,
+                on_progress=on_progress,
+            )
+        except Exception as exc:  # noqa: BLE001 - one failed download must not abort the import; reported
+            log.warning("Could not download '%s': %s", ref.label, exc)
+        else:
+            report.downloaded += 0 if track.reused else 1
+            return track
+    report.unresolved.append(ref.label or ref.location)
+    return None
