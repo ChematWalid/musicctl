@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import subprocess
 from collections import Counter
@@ -13,6 +14,8 @@ from typing import Any
 from .config import MusicConfig
 from .downloader import AUDIO_EXTENSIONS
 from .playlist_ops import parse_m3u8
+
+log = logging.getLogger("musicctl")
 
 
 @dataclass(frozen=True)
@@ -38,7 +41,8 @@ def load_cliamp_history(limit: int = 0) -> list[dict[str, Any]]:
     try:
         data = json.loads(proc.stdout)
         return data if isinstance(data, list) else []
-    except Exception:
+    except json.JSONDecodeError as exc:
+        log.warning("cliamp history returned invalid JSON: %s", exc)
         return []
 
 

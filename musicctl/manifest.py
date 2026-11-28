@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+
+class ManifestError(RuntimeError):
+    """Raised when `local_additions.json` exists but cannot be parsed."""
 
 
 def manifest_path(state_dir: Path) -> Path:
@@ -19,11 +23,13 @@ def load_manifest(state_dir: Path) -> dict[str, list[dict[str, Any]]]:
         return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            return {str(k): list(v) for k, v in data.items() if isinstance(v, list)}
-    except Exception:
-        pass
-    return {}
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ManifestError(
+            f"Cannot read {path}: {exc}. Fix or move the file; refusing to overwrite pinned tracks."
+        ) from exc
+    if not isinstance(data, dict):
+        raise ManifestError(f"{path} must contain a JSON object, got {type(data).__name__}.")
+    return {str(k): list(v) for k, v in data.items() if isinstance(v, list)}
 
 
 def save_manifest(state_dir: Path, data: dict[str, list[dict[str, Any]]]) -> None:
@@ -53,7 +59,7 @@ def pin_track(
             "title": title,
             "duration": duration,
             "position": position,
-            "added_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "added_at": datetime.now(UTC).isoformat(timespec="seconds"),
         }
     )
     data[playlist] = entries

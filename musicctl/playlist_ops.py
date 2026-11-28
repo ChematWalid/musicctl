@@ -8,9 +8,9 @@ import random
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Sequence
 
 from .config import MusicConfig
 from .downloader import TrackResult, sanitize_filename
@@ -78,6 +78,14 @@ def parse_m3u8(m3u_path: Path) -> list[M3UEntry]:
     return entries
 
 
+def atomic_write_text(path: Path, content: str) -> None:
+    """Write `content` to `path` via a temp file + rename so readers never see a partial file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(path)
+
+
 def write_m3u(m3u_path: Path, entries: list[M3UEntry], dry_run: bool = False) -> None:
     lines = ["#EXTM3U"]
     for e in entries:
@@ -85,8 +93,7 @@ def write_m3u(m3u_path: Path, entries: list[M3UEntry], dry_run: bool = False) ->
         lines.append(e.path_str)
     if dry_run:
         return
-    m3u_path.parent.mkdir(parents=True, exist_ok=True)
-    m3u_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    atomic_write_text(m3u_path, "\n".join(lines) + "\n")
 
 
 def ensure_link(src: Path, dst: Path, link_mode: str, dry_run: bool = False) -> None:
@@ -131,14 +138,10 @@ def resolve_insert_index(position: str | int, length: int) -> int:
             return 0
         return min(idx - 1, length)
     except ValueError as exc:
-        raise ValueError(
-            f"Invalid position '{position}'. Use 'start', 'end', or a 1-based index."
-        ) from exc
+        raise ValueError(f"Invalid position '{position}'. Use 'start', 'end', or a 1-based index.") from exc
 
 
-def sync_mpd_m3u(
-    cfg: MusicConfig, safe_name: str, entries: list[M3UEntry], dry_run: bool = False
-) -> None:
+def sync_mpd_m3u(cfg: MusicConfig, safe_name: str, entries: list[M3UEntry], dry_run: bool = False) -> None:
     if not cfg.mpd_playlists_dir:
         return
     mpd_entries = [
@@ -171,9 +174,7 @@ def add_track_to_playlist(
     pl_dir = cfg.playlists_dir / safe_name
 
     entries = parse_m3u8(m3u8_path)
-    existing_idx = next(
-        (i for i, e in enumerate(entries) if e.filename == track.path.name), None
-    )
+    existing_idx = next((i for i, e in enumerate(entries) if e.filename == track.path.name), None)
 
     if existing_idx is not None:
         if on_duplicate == "skip":
@@ -271,7 +272,7 @@ def refresh_players(
         if cliamp_bin:
             ok = True
             for raw_name in dict.fromkeys(playlist_names):
-                safe_name = sanitize_filename(raw_name, "Unnamed Playlist")
+                safe_name = resolve_playlist_name(cfg.playlists_dir, raw_name)
                 m3u8 = cfg.playlists_dir / f"{safe_name}.m3u8"
                 if not m3u8.is_file():
                     continue
@@ -294,8 +295,10 @@ def refresh_players(
     if refresh_rmpc and cfg.mpd_playlists_dir:
         rmpc_bin = shutil.which("rmpc")
         if rmpc_bin:
-            proc = subprocess.run([rmpc_bin, "update"], capture_output=True, check=False)
-            results["rmpc"] = proc.returncode == 0
+            rmpc_proc = subprocess.run([rmpc_bin, "update"], capture_output=True, text=True, check=False)
+            results["rmpc"] = rmpc_proc.returncode == 0
+            if rmpc_proc.returncode != 0:
+                log.warning("rmpc update failed: %s", rmpc_proc.stderr.strip())
 
     return results
 
@@ -306,9 +309,11 @@ def resolve_duplicate_policy(policy: str, dup_count: int, target_desc: str) -> s
         return policy
     if not sys.stdin.isatty():
         return "skip"
-    ans = input(
-        f"Found {dup_count} duplicate(s) already in '{target_desc}'. [s]kip / [k]eep / [c]ancel? "
-    ).strip().lower()
+    ans = (
+        input(f"Found {dup_count} duplicate(s) already in '{target_desc}'. [s]kip / [k]eep / [c]ancel? ")
+        .strip()
+        .lower()
+    )
     if ans.startswith("k"):
         return "allow"
     if ans.startswith("c"):
@@ -458,17 +463,13 @@ def slice_playlist(
     if exclude_playlists:
         excluded: set[str] = set()
         for ex in exclude_playlists:
-            safe_ex = sanitize_filename(ex, "Unnamed Playlist")
+            safe_ex = resolve_playlist_name(cfg.playlists_dir, ex)
             excluded.update(item.filename for item in parse_m3u8(cfg.playlists_dir / f"{safe_ex}.m3u8"))
         entries = [item for item in entries if item.filename not in excluded]
 
     if artist_filter:
         a_needle = artist_filter.casefold()
-        entries = [
-            item
-            for item in entries
-            if a_needle in item.label.split(" - ", 1)[0].casefold()
-        ]
+        entries = [item for item in entries if a_needle in item.label.split(" - ", 1)[0].casefold()]
 
     if match_filter:
         m_needle = match_filter.casefold()
@@ -495,7 +496,7 @@ def slice_playlist(
     if random_n > 0 and len(entries) > random_n:
         entries = random.sample(entries, random_n)
 
-    safe_dest = sanitize_filename(dest_name, "Unnamed Playlist")
+    safe_dest = resolve_playlist_name(cfg.playlists_dir, dest_name)
     sync_playlist_artifacts(cfg, safe_dest, entries, dry_run=dry_run)
     if pin and not dry_run:
         for item in entries:

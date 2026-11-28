@@ -6,14 +6,16 @@ import argparse
 import json
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from . import __version__
 from .batch import BatchItem, load_batch_file
 from .config import DEFAULT_CONFIG_PATH, MusicConfig, load_config
-from .downloader import find_existing_in_tracks, resolve_and_download, sanitize_filename
-from .manifest import load_manifest, unpin_track
+from .downloader import resolve_and_download
+from .lock import LibraryBusyError, library_lock
+from .manifest import ManifestError, load_manifest, unpin_track
 from .playlist_ops import (
     add_track_to_playlist,
     dedupe_playlist,
@@ -39,6 +41,11 @@ from .stats import gather_library_stats
 
 log = logging.getLogger("musicctl")
 
+EXIT_OK = 0
+EXIT_PARTIAL = 1
+EXIT_USAGE = 2
+EXIT_BUSY = 3
+
 
 def configure_logging(verbose: bool, quiet: bool) -> None:
     level = logging.DEBUG if verbose else (logging.ERROR if quiet else logging.INFO)
@@ -56,15 +63,53 @@ def _add_dup_flags(parser: argparse.ArgumentParser) -> None:
     dup.add_argument("--move", action="store_true", help="Move existing entry to --at position")
 
 
+def _add_global_options(parser: argparse.ArgumentParser, suppress_defaults: bool) -> None:
+    """
+    Register options accepted both before and after the subcommand.
+
+    The subcommand copies use `argparse.SUPPRESS` defaults so they only set a value when
+    the flag is actually given; otherwise they would overwrite what was parsed before
+    the subcommand (e.g. `musicctl -c other.toml add ...` silently using the default config).
+    """
+
+    def default(value: object) -> object:
+        return argparse.SUPPRESS if suppress_defaults else value
+
+    parser.add_argument(
+        "-c", "--config", type=Path, default=default(DEFAULT_CONFIG_PATH), help="Path to config.toml"
+    )
+    parser.add_argument(
+        "-n",
+        "--dry-run",
+        action="store_true",
+        default=default(False),
+        help="Preview changes without modifying files",
+    )
+    parser.add_argument(
+        "-v", "--verbose", action="store_true", default=default(False), help="Enable debug logging"
+    )
+    parser.add_argument(
+        "-q", "--quiet", action="store_true", default=default(False), help="Suppress non-error output"
+    )
+    parser.add_argument(
+        "--lock-timeout",
+        type=float,
+        default=default(10.0),
+        metavar="SECONDS",
+        help="Wait this long for a running sync to release the library lock (default: 10)",
+    )
+    parser.add_argument(
+        "--json",
+        dest="json_out",
+        action="store_true",
+        default=default(False),
+        help="Emit machine-readable JSON output",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument(
-        "-c", "--config", type=Path, default=DEFAULT_CONFIG_PATH, help="Path to spotify-sync config.toml"
-    )
-    common.add_argument("-n", "--dry-run", action="store_true", help="Preview changes without modifying files")
-    common.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging")
-    common.add_argument("-q", "--quiet", action="store_true", help="Suppress non-error output")
-    common.add_argument("--json", dest="json_out", action="store_true", help="Emit machine-readable JSON output")
+    _add_global_options(common, suppress_defaults=True)
 
     parser = argparse.ArgumentParser(
         prog="musicctl",
@@ -81,8 +126,8 @@ def build_parser() -> argparse.ArgumentParser:
             "  musicctl stats\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        parents=[common],
     )
+    _add_global_options(parser, suppress_defaults=False)
     parser.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
 
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
@@ -93,15 +138,29 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[common],
         help="Download/reuse a track (or --from-playlist) and add it to playlist(s)",
     )
-    p_add.add_argument("query", nargs="?", default="", help="YouTube URL, Spotify URL, local file, or 'Artist - Title'")
+    p_add.add_argument(
+        "query", nargs="?", default="", help="YouTube URL, Spotify URL, local file, or 'Artist - Title'"
+    )
     p_add.add_argument("-a", "--artist", default="", help="Artist name")
     p_add.add_argument("-t", "--title", default="", help="Song title")
-    p_add.add_argument("--from-playlist", nargs="+", default=[], metavar="SRC", help="Add all tracks from existing playlist(s)")
-    p_add.add_argument("-p", "--playlist", "--into", nargs="+", required=True, metavar="NAME", help="Target playlist(s)")
-    p_add.add_argument("--at", default="end", metavar="POS", help="Position: 'start', 'end' (default), or 1-based index")
+    p_add.add_argument(
+        "--from-playlist",
+        nargs="+",
+        default=[],
+        metavar="SRC",
+        help="Add all tracks from existing playlist(s)",
+    )
+    p_add.add_argument(
+        "-p", "--playlist", "--into", nargs="+", required=True, metavar="NAME", help="Target playlist(s)"
+    )
+    p_add.add_argument(
+        "--at", default="end", metavar="POS", help="Position: 'start', 'end' (default), or 1-based index"
+    )
     _add_dup_flags(p_add)
     p_add.add_argument("--yt", action="store_true", help="Force yt-dlp search instead of spotDL")
-    p_add.add_argument("--no-fallback-yt", action="store_true", help="Do not fall back to yt-dlp if spotDL fails")
+    p_add.add_argument(
+        "--no-fallback-yt", action="store_true", help="Do not fall back to yt-dlp if spotDL fails"
+    )
     p_add.add_argument("--no-pin", action="store_true", help="Do not pin in local_additions.json")
     p_add.add_argument("--no-refresh", action="store_true", help="Skip refreshing cliamp and rmpc")
 
@@ -113,8 +172,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Batch download and add tracks from a .csv or .json file",
     )
     p_batch.add_argument("file", type=Path, help="Path to .csv or .json file")
-    p_batch.add_argument("-p", "--playlist", "--into", nargs="+", default=[], metavar="NAME", help="Default target playlist(s)")
-    p_batch.add_argument("--at", default="end", metavar="POS", help="Default position ('start', 'end', or 1-based index)")
+    p_batch.add_argument(
+        "-p", "--playlist", "--into", nargs="+", default=[], metavar="NAME", help="Default target playlist(s)"
+    )
+    p_batch.add_argument(
+        "--at", default="end", metavar="POS", help="Default position ('start', 'end', or 1-based index)"
+    )
     _add_dup_flags(p_batch)
     p_batch.add_argument("--yt", action="store_true", help="Force yt-dlp search for text queries")
     p_batch.add_argument("--no-pin", action="store_true", help="Do not pin in local_additions.json")
@@ -128,13 +191,41 @@ def build_parser() -> argparse.ArgumentParser:
         help="Recommend songs from your vibe/history/playlists (print, save new playlist, or add)",
     )
     p_rec.add_argument("-s", "--size", type=int, default=15, help="Number of recommendations (default: 15)")
-    p_rec.add_argument("--from", dest="from_playlists", nargs="+", default=[], metavar="PL", help="Seed from playlist(s)")
-    p_rec.add_argument("--from-history", action="store_true", help="Seed from most-played songs in cliamp history")
-    p_rec.add_argument("--seed", nargs="+", default=[], metavar="SONG", help="Explicit seed track(s) ('Artist - Title')")
-    p_rec.add_argument("--save", nargs="?", const="Recommendation", default="", metavar="NAME", help="Save as a new playlist (default: Recommendation)")
-    p_rec.add_argument("--overwrite", action="store_true", help="Overwrite --save playlist name instead of adding (2), (3)...")
-    p_rec.add_argument("--daily", action="store_true", help="Daily mode: overwrite '<Weekday> Recommendation' and auto-download")
-    p_rec.add_argument("-p", "--playlist", nargs="+", default=[], metavar="DEST", help="Add recommendations directly to playlist(s)")
+    p_rec.add_argument(
+        "--from", dest="from_playlists", nargs="+", default=[], metavar="PL", help="Seed from playlist(s)"
+    )
+    p_rec.add_argument(
+        "--from-history", action="store_true", help="Seed from most-played songs in cliamp history"
+    )
+    p_rec.add_argument(
+        "--seed", nargs="+", default=[], metavar="SONG", help="Explicit seed track(s) ('Artist - Title')"
+    )
+    p_rec.add_argument(
+        "--save",
+        nargs="?",
+        const="Recommendation",
+        default="",
+        metavar="NAME",
+        help="Save as a new playlist (default: Recommendation)",
+    )
+    p_rec.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Overwrite --save playlist name instead of adding (2), (3)...",
+    )
+    p_rec.add_argument(
+        "--daily",
+        action="store_true",
+        help="Daily mode: overwrite '<Weekday> Recommendation' and auto-download",
+    )
+    p_rec.add_argument(
+        "-p",
+        "--playlist",
+        nargs="+",
+        default=[],
+        metavar="DEST",
+        help="Add recommendations directly to playlist(s)",
+    )
     p_rec.add_argument("--at", default="end", metavar="POS", help="Insert position when using -p/--playlist")
     _add_dup_flags(p_rec)
     p_rec.add_argument("--include-known", action="store_true", help="Include songs already in Tracks/")
@@ -142,10 +233,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_rec.add_argument("--no-refresh", action="store_true", help="Skip refreshing cliamp and rmpc")
 
     # merge
-    p_merge = sub.add_parser("merge", parents=[common], help="Add one or more playlists into target playlist(s)")
+    p_merge = sub.add_parser(
+        "merge", parents=[common], help="Add one or more playlists into target playlist(s)"
+    )
     p_merge.add_argument("sources", nargs="+", metavar="SRC", help="Source playlist(s)")
-    p_merge.add_argument("-p", "--playlist", "--into", nargs="+", required=True, metavar="DEST", help="Target playlist(s)")
-    p_merge.add_argument("--at", default="end", metavar="POS", help="Position: 'start', 'end', or 1-based index")
+    p_merge.add_argument(
+        "-p", "--playlist", "--into", nargs="+", required=True, metavar="DEST", help="Target playlist(s)"
+    )
+    p_merge.add_argument(
+        "--at", default="end", metavar="POS", help="Position: 'start', 'end', or 1-based index"
+    )
     _add_dup_flags(p_merge)
     p_merge.add_argument("--no-pin", action="store_true", help="Do not pin in local_additions.json")
     p_merge.add_argument("--no-refresh", action="store_true", help="Skip refreshing cliamp and rmpc")
@@ -153,7 +250,12 @@ def build_parser() -> argparse.ArgumentParser:
     # dedupe
     p_dedupe = sub.add_parser("dedupe", parents=[common], help="Remove duplicate tracks from playlist(s)")
     p_dedupe.add_argument("playlists", nargs="+", metavar="NAME", help="Playlist(s) to deduplicate")
-    p_dedupe.add_argument("--keep", choices=["first", "last"], default="first", help="Keep first or last occurrence (default: first)")
+    p_dedupe.add_argument(
+        "--keep",
+        choices=["first", "last"],
+        default="first",
+        help="Keep first or last occurrence (default: first)",
+    )
     p_dedupe.add_argument("--no-refresh", action="store_true", help="Skip refreshing cliamp and rmpc")
 
     # slice
@@ -165,49 +267,86 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_slice.add_argument("source", help="Source playlist name")
     p_slice.add_argument("dest", nargs="?", default="", help="New sub-playlist name (or use --into)")
-    p_slice.add_argument("-o", "--out", "--into", dest="dest_flag", default="", metavar="NAME", help="New sub-playlist name")
-    p_slice.add_argument("--range", dest="range_spec", default="", metavar="A:B", help="1-based slice range (e.g. 1:50)")
-    p_slice.add_argument("--random", dest="random_n", type=int, default=0, metavar="N", help="Pick N random tracks")
+    p_slice.add_argument(
+        "-o", "--out", "--into", dest="dest_flag", default="", metavar="NAME", help="New sub-playlist name"
+    )
+    p_slice.add_argument(
+        "--range", dest="range_spec", default="", metavar="A:B", help="1-based slice range (e.g. 1:50)"
+    )
+    p_slice.add_argument(
+        "--random", dest="random_n", type=int, default=0, metavar="N", help="Pick N random tracks"
+    )
     p_slice.add_argument("--artist", default="", help="Filter by artist substring")
     p_slice.add_argument("--match", default="", help="Filter by title/filename substring")
-    p_slice.add_argument("--exclude", nargs="+", default=[], metavar="PL", help="Exclude tracks present in these playlist(s)")
-    p_slice.add_argument("--sort", choices=["artist", "title", "duration"], default="", help="Sort resulting tracks")
+    p_slice.add_argument(
+        "--exclude", nargs="+", default=[], metavar="PL", help="Exclude tracks present in these playlist(s)"
+    )
+    p_slice.add_argument(
+        "--sort", choices=["artist", "title", "duration"], default="", help="Sort resulting tracks"
+    )
     p_slice.add_argument("--reverse", action="store_true", help="Reverse track order")
     p_slice.add_argument("--no-pin", action="store_true", help="Do not pin in local_additions.json")
     p_slice.add_argument("--no-refresh", action="store_true", help="Skip refreshing cliamp and rmpc")
 
     # shuffle
-    p_shuf = sub.add_parser("shuffle", parents=[common], help="Shuffle a playlist in-place or into a new playlist")
+    p_shuf = sub.add_parser(
+        "shuffle", parents=[common], help="Shuffle a playlist in-place or into a new playlist"
+    )
     p_shuf.add_argument("playlist", help="Source playlist name")
-    p_shuf.add_argument("-o", "--out", "--into", default="", metavar="DEST", help="Optional destination playlist name (created if missing; default: in-place)")
+    p_shuf.add_argument(
+        "-o",
+        "--out",
+        "--into",
+        default="",
+        metavar="DEST",
+        help="Optional destination playlist name (created if missing; default: in-place)",
+    )
     p_shuf.add_argument("--no-refresh", action="store_true", help="Skip refreshing cliamp and rmpc")
 
     # diff
-    p_diff = sub.add_parser("diff", parents=[common], help="Compare shared and unique tracks between two playlists")
+    p_diff = sub.add_parser(
+        "diff", parents=[common], help="Compare shared and unique tracks between two playlists"
+    )
     p_diff.add_argument("first", help="First playlist")
     p_diff.add_argument("second", help="Second playlist")
 
     # stats
-    p_stats = sub.add_parser("stats", parents=[common], help="Show library and cliamp listening history stats")
-    p_stats.add_argument("--top", type=int, default=10, help="Number of top tracks/artists to show (default: 10)")
+    p_stats = sub.add_parser(
+        "stats", parents=[common], help="Show library and cliamp listening history stats"
+    )
+    p_stats.add_argument(
+        "--top", type=int, default=10, help="Number of top tracks/artists to show (default: 10)"
+    )
 
     # remove
-    p_rm = sub.add_parser("remove", aliases=["rm"], parents=[common], help="Remove a track from one or more playlists")
+    p_rm = sub.add_parser(
+        "remove", aliases=["rm"], parents=[common], help="Remove a track from one or more playlists"
+    )
     p_rm.add_argument("first", help="Track index/substring (with -p), or playlist name (positional)")
-    p_rm.add_argument("second", nargs="?", default="", help="Track index/substring when playlist is passed positionally")
+    p_rm.add_argument(
+        "second", nargs="?", default="", help="Track index/substring when playlist is passed positionally"
+    )
     p_rm.add_argument("-p", "--playlist", nargs="+", default=[], metavar="NAME", help="Target playlist(s)")
     p_rm.add_argument("--no-refresh", action="store_true", help="Skip refreshing cliamp and rmpc")
 
     # list
-    p_ls = sub.add_parser("list", aliases=["ls"], parents=[common], help="List playlists or tracks inside a playlist")
+    p_ls = sub.add_parser(
+        "list", aliases=["ls"], parents=[common], help="List playlists or tracks inside a playlist"
+    )
     p_ls.add_argument("playlist", nargs="?", default="", help="Optional playlist name to inspect")
 
     # refresh
-    p_ref = sub.add_parser("refresh", parents=[common], help="Refresh cliamp and rmpc from current .m3u8 files")
-    p_ref.add_argument("-p", "--playlist", nargs="*", default=[], metavar="NAME", help="Playlists to refresh (default: all)")
+    p_ref = sub.add_parser(
+        "refresh", parents=[common], help="Refresh cliamp and rmpc from current .m3u8 files"
+    )
+    p_ref.add_argument(
+        "-p", "--playlist", nargs="*", default=[], metavar="NAME", help="Playlists to refresh (default: all)"
+    )
 
     # unpin
-    p_unpin = sub.add_parser("unpin", parents=[common], help="Unpin a locally-added track from local_additions.json")
+    p_unpin = sub.add_parser(
+        "unpin", parents=[common], help="Unpin a locally-added track from local_additions.json"
+    )
     p_unpin.add_argument("playlist", help="Playlist name")
     p_unpin.add_argument("filename", help="Exact filename in Tracks/ (e.g. 'Artist - Title.mp3')")
 
@@ -234,11 +373,18 @@ def _emit(args: argparse.Namespace, payload: dict[str, Any], message: str) -> No
 def cmd_add(cfg: MusicConfig, args: argparse.Namespace) -> int:
     dup_mode = _dup_mode(args, default="ask")
     if args.from_playlist:
-        return _run_merge(cfg, args.from_playlist, args.playlist, args.at, dup_mode, not args.no_pin, not args.no_refresh, args)
+        return _run_merge(
+            cfg,
+            args.from_playlist,
+            args.playlist,
+            args.at,
+            dup_mode,
+            not args.no_pin,
+            not args.no_refresh,
+            args,
+        )
 
-    tracker = ProgressTracker(
-        total=1, enabled=not args.quiet and not args.json_out and not args.dry_run
-    )
+    tracker = ProgressTracker(total=1, enabled=not args.quiet and not args.json_out and not args.dry_run)
     track = resolve_and_download(
         cfg,
         query=args.query,
@@ -255,7 +401,7 @@ def cmd_add(cfg: MusicConfig, args: argparse.Namespace) -> int:
     changed_playlists: list[str] = []
 
     for pl in args.playlist:
-        safe_pl = sanitize_filename(pl, "Unnamed Playlist")
+        safe_pl = resolve_playlist_name(cfg.playlists_dir, pl)
         existing = parse_m3u8(cfg.playlists_dir / f"{safe_pl}.m3u8")
         is_dup = any(e.filename == track.path.name for e in existing)
         eff_mode = resolve_duplicate_policy(dup_mode, 1 if is_dup else 0, safe_pl)
@@ -268,7 +414,7 @@ def cmd_add(cfg: MusicConfig, args: argparse.Namespace) -> int:
             pin=not args.no_pin,
             dry_run=args.dry_run,
         )
-        results.append({"playlist": pl, "status": status, "position": pos})
+        results.append({"playlist": safe_pl, "status": status, "position": pos})
         if status in ("added", "moved"):
             changed_playlists.append(pl)
 
@@ -276,9 +422,7 @@ def cmd_add(cfg: MusicConfig, args: argparse.Namespace) -> int:
     if changed_playlists and not args.no_refresh:
         refreshed = refresh_players(cfg, changed_playlists, dry_run=args.dry_run)
 
-    summary_lines = [
-        f"Track: {track.path.name} ({'reused' if track.reused else 'downloaded'})"
-    ]
+    summary_lines = [f"Track: {track.path.name} ({'reused' if track.reused else 'downloaded'})"]
     for r in results:
         summary_lines.append(f"  - {r['playlist']}: {r['status']} at #{r['position']}")
     if changed_playlists and not args.no_refresh and not args.dry_run:
@@ -310,9 +454,7 @@ def cmd_batch(cfg: MusicConfig, args: argparse.Namespace) -> int:
     report: list[dict[str, Any]] = []
     errors = 0
     total = len(items)
-    tracker = ProgressTracker(
-        total=total, enabled=not args.quiet and not args.json_out and not args.dry_run
-    )
+    tracker = ProgressTracker(total=total, enabled=not args.quiet and not args.json_out and not args.dry_run)
 
     for idx, item in enumerate(items, start=1):
         targets = list(item.playlists) or list(args.playlist)
@@ -338,7 +480,7 @@ def cmd_batch(cfg: MusicConfig, args: argparse.Namespace) -> int:
                 dry_run=args.dry_run,
                 on_progress=on_item_progress,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one failed row must not abort the batch; logged + counted
             log.error("Row %d failed (%s): %s", idx, label_hint, exc)
             errors += 1
             continue
@@ -365,7 +507,13 @@ def cmd_batch(cfg: MusicConfig, args: argparse.Namespace) -> int:
         refreshed = refresh_players(cfg, changed_playlists, dry_run=args.dry_run)
 
     if args.json_out:
-        print(json.dumps({"processed": len(report), "errors": errors, "items": report, "refreshed": refreshed}, indent=2, ensure_ascii=False))
+        print(
+            json.dumps(
+                {"processed": len(report), "errors": errors, "items": report, "refreshed": refreshed},
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
     elif not args.quiet:
         print(f"Batch complete: {len(report)} succeeded, {errors} failed.")
     return 1 if errors else 0
@@ -378,9 +526,7 @@ def cmd_recommend(cfg: MusicConfig, args: argparse.Namespace) -> int:
         explicit_seeds=args.seed,
         from_history=args.from_history or args.daily,
     )
-    recs = fetch_recommendations(
-        cfg, seeds, size=args.size, include_known=args.include_known
-    )
+    recs = fetch_recommendations(cfg, seeds, size=args.size, include_known=args.include_known)
     if not recs:
         log.warning("No new recommendations found.")
         return 1
@@ -390,13 +536,16 @@ def cmd_recommend(cfg: MusicConfig, args: argparse.Namespace) -> int:
     if args.daily:
         save_name = daily_playlist_name()
     elif args.save:
-        save_name = next_available_playlist_name(
-            cfg.playlists_dir, args.save, overwrite=args.overwrite
-        )
+        save_name = next_available_playlist_name(cfg.playlists_dir, args.save, overwrite=args.overwrite)
 
     # Text-only mode
     if not save_name and not target_playlists:
-        payload = {"seeds": seeds, "recommendations": [{"artist": r.artist, "title": r.title, "url": r.url, "seed": r.seed} for r in recs]}
+        payload = {
+            "seeds": seeds,
+            "recommendations": [
+                {"artist": r.artist, "title": r.title, "url": r.url, "seed": r.seed} for r in recs
+            ],
+        }
         lines = [f"Seeds: {', '.join(seeds)}", ""]
         for i, r in enumerate(recs, start=1):
             lines.append(f"{i:2d}. {r.label}  ({r.url})")
@@ -416,6 +565,7 @@ def cmd_recommend(cfg: MusicConfig, args: argparse.Namespace) -> int:
     all_targets = ([save_name] if save_name else []) + target_playlists
 
     for idx, rec in enumerate(recs, start=1):
+
         def on_rec_prog(item_pct: float, stage: str, _idx: int = idx, _lbl: str = rec.label) -> None:
             overall = ((_idx - 1 + item_pct / 100.0) / len(recs)) * 100.0
             tracker.update(overall, detail=f"{_lbl}: {stage}", completed=_idx)
@@ -430,7 +580,7 @@ def cmd_recommend(cfg: MusicConfig, args: argparse.Namespace) -> int:
                 on_progress=on_rec_prog,
             )
             downloaded += 1
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - one failed download must not abort the rest; logged + counted
             log.warning("Failed to download '%s': %s", rec.label, exc)
             failed += 1
             continue
@@ -537,7 +687,11 @@ def cmd_slice(cfg: MusicConfig, args: argparse.Namespace) -> int:
     )
     if not args.no_refresh:
         refresh_players(cfg, [dest], dry_run=args.dry_run)
-    _emit(args, {"source": args.source, "dest": dest, **res}, f"Created sub-playlist '{dest}' with {res['tracks']} track(s).")
+    _emit(
+        args,
+        {"source": args.source, "dest": dest, **res},
+        f"Created sub-playlist '{dest}' with {res['tracks']} track(s).",
+    )
     return 0
 
 
@@ -590,7 +744,9 @@ def cmd_remove(cfg: MusicConfig, args: argparse.Namespace) -> int:
         playlists = [args.first]
         target = args.second
     else:
-        log.error("Specify target playlist(s) with -p/--playlist, or use: musicctl remove <playlist> <target>")
+        log.error(
+            "Specify target playlist(s) with -p/--playlist, or use: musicctl remove <playlist> <target>"
+        )
         return 2
 
     all_removed: dict[str, list[str]] = {}
@@ -641,7 +797,13 @@ def cmd_list(cfg: MusicConfig, args: argparse.Namespace) -> int:
         print(
             json.dumps(
                 [
-                    {"index": i, "label": e.label, "file": e.filename, "duration": e.duration, "pinned": e.filename in pinned_files}
+                    {
+                        "index": i,
+                        "label": e.label,
+                        "file": e.filename,
+                        "duration": e.duration,
+                        "pinned": e.filename in pinned_files,
+                    }
                     for i, e in enumerate(entries, start=1)
                 ],
                 indent=2,
@@ -658,7 +820,11 @@ def cmd_list(cfg: MusicConfig, args: argparse.Namespace) -> int:
 def cmd_refresh(cfg: MusicConfig, args: argparse.Namespace) -> int:
     names = args.playlist or [p.stem for p in sorted(cfg.playlists_dir.glob("*.m3u8"))]
     res = refresh_players(cfg, names, dry_run=args.dry_run)
-    _emit(args, {"playlists": names, "refreshed": res}, f"Refreshed {len(names)} playlist(s): cliamp={res['cliamp']}, rmpc={res['rmpc']}")
+    _emit(
+        args,
+        {"playlists": names, "refreshed": res},
+        f"Refreshed {len(names)} playlist(s): cliamp={res['cliamp']}, rmpc={res['rmpc']}",
+    )
     return 0
 
 
@@ -672,37 +838,58 @@ def cmd_unpin(cfg: MusicConfig, args: argparse.Namespace) -> int:
     return 0
 
 
+READ_ONLY_COMMANDS = frozenset({"diff", "stats", "list", "ls"})
+
+COMMANDS: dict[str, Callable[[MusicConfig, argparse.Namespace], int]] = {
+    "add": cmd_add,
+    "batch": cmd_batch,
+    "import": cmd_batch,
+    "recommend": cmd_recommend,
+    "rec": cmd_recommend,
+    "merge": cmd_merge,
+    "dedupe": cmd_dedupe,
+    "slice": cmd_slice,
+    "subplaylist": cmd_slice,
+    "shuffle": cmd_shuffle,
+    "diff": cmd_diff,
+    "stats": cmd_stats,
+    "remove": cmd_remove,
+    "rm": cmd_remove,
+    "list": cmd_list,
+    "ls": cmd_list,
+    "refresh": cmd_refresh,
+    "unpin": cmd_unpin,
+}
+
+
+def run_command(cfg: MusicConfig, args: argparse.Namespace) -> int:
+    """Dispatch `args.command`, holding the library lock for every mutating command."""
+    handler = COMMANDS.get(args.command)
+    if handler is None:
+        return EXIT_USAGE
+    if args.command in READ_ONLY_COMMANDS or args.dry_run:
+        return handler(cfg, args)
+    with library_lock(cfg.state_dir, timeout=args.lock_timeout):
+        return handler(cfg, args)
+
+
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry point. Returns the process exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
     configure_logging(args.verbose, args.quiet)
     cfg = load_config(args.config)
-
-    cmd = args.command
-    if cmd == "add":
-        return cmd_add(cfg, args)
-    if cmd in ("batch", "import"):
-        return cmd_batch(cfg, args)
-    if cmd in ("recommend", "rec"):
-        return cmd_recommend(cfg, args)
-    if cmd == "merge":
-        return cmd_merge(cfg, args)
-    if cmd == "dedupe":
-        return cmd_dedupe(cfg, args)
-    if cmd in ("slice", "subplaylist"):
-        return cmd_slice(cfg, args)
-    if cmd == "shuffle":
-        return cmd_shuffle(cfg, args)
-    if cmd == "diff":
-        return cmd_diff(cfg, args)
-    if cmd == "stats":
-        return cmd_stats(cfg, args)
-    if cmd in ("remove", "rm"):
-        return cmd_remove(cfg, args)
-    if cmd in ("list", "ls"):
-        return cmd_list(cfg, args)
-    if cmd == "refresh":
-        return cmd_refresh(cfg, args)
-    if cmd == "unpin":
-        return cmd_unpin(cfg, args)
-    return 2
+    try:
+        return run_command(cfg, args)
+    except LibraryBusyError as exc:
+        log.error("%s", exc)
+        return EXIT_BUSY
+    except ManifestError as exc:
+        log.error("%s", exc)
+        return EXIT_PARTIAL
+    except FileNotFoundError as exc:
+        log.error("%s", exc)
+        return EXIT_USAGE
+    except InterruptedError as exc:
+        log.error("%s", exc)
+        return EXIT_PARTIAL
