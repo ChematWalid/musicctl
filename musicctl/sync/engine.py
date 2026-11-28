@@ -22,6 +22,7 @@ from ..core.positions import resolve_insert_index
 from ..core.store import PLAYLIST_FALLBACK_NAME, PlaylistStore
 from ..sinks import Sink
 from ..sources.base import FetchRequest, RemoteTrack, Source
+from .failures import FailureLog
 from .index import load_index, save_index
 from .matching import find_existing, matches, scan_tracks
 from .state import SyncedPlaylists
@@ -66,6 +67,8 @@ class SyncReport:
     unique_tracks: int = 0
     downloaded: int = 0
     failed_downloads: int = 0
+    new_failures: int = 0
+    skipped_known_failures: int = 0
     links_created: int = 0
     links_removed: int = 0
     playlists_removed: list[str] = field(default_factory=list)
@@ -153,33 +156,55 @@ class SyncEngine:
         report: SyncReport,
     ) -> None:
         tracks_dir = self.cfg.tracks_dir
-        if not missing:
+        failures = FailureLog(self.cfg.state_dir)
+        to_fetch = [t for t in missing if not (t.source_id and failures.should_skip(t.source_id))]
+        report.skipped_known_failures = len(missing) - len(to_fetch)
+        if report.skipped_known_failures:
+            log.info(
+                "Skipping %d track(s) that keep failing (retried weekly).", report.skipped_known_failures
+            )
+        if not to_fetch:
             log.info("All %d unique tracks are already present in %s.", report.unique_tracks, tracks_dir)
             return
-        log.info("%d new track(s) to download into %s.", len(missing), tracks_dir)
+        log.info("%d new track(s) to download into %s.", len(to_fetch), tracks_dir)
         if options.dry_run:
-            for track in missing:
+            for track in to_fetch:
                 log.info("[dry-run] Would download: %s", track.expected_stem)
             return
 
         tracks_dir.mkdir(parents=True, exist_ok=True)
         before = {p.name for p in tracks_dir.iterdir() if p.is_file()}
-        reported = self.source.download(self.cfg, missing, workdir)
+        reported = self.source.download(self.cfg, to_fetch, workdir)
         new_files = {p.name for p in tracks_dir.iterdir() if p.is_file()} - before
         disk = scan_tracks(tracks_dir)
-        for track in missing:
-            if not track.source_id:
-                continue
-            found = find_existing(track, index, tracks_dir, disk)
-            if found is None:
-                found = next((p for p in reported if p.is_file() and matches(track, p.stem)), None)
-            if found is None:
-                report.failed_downloads += 1
-                log.warning("Track not found after download: %s", track.expected_stem)
-                continue
-            index[track.source_id] = found.name
-            if found.name in new_files:
-                report.downloaded += 1
+        for track in to_fetch:
+            if track.source_id:
+                self._record_download(track, index, disk, reported, new_files, failures, report)
+        failures.save()
+
+    def _record_download(
+        self,
+        track: RemoteTrack,
+        index: dict[str, str],
+        disk: dict[str, Path],
+        reported: list[Path],
+        new_files: set[str],
+        failures: FailureLog,
+        report: SyncReport,
+    ) -> None:
+        found = find_existing(track, index, self.cfg.tracks_dir, disk)
+        if found is None:
+            found = next((p for p in reported if p.is_file() and matches(track, p.stem)), None)
+        if found is None:
+            report.failed_downloads += 1
+            report.new_failures += 0 if failures.is_known(track.source_id) else 1
+            failures.record_failure(track.source_id, track.expected_stem)
+            log.warning("Track not found after download: %s", track.expected_stem)
+            return
+        failures.record_success(track.source_id)
+        index[track.source_id] = found.name
+        if found.name in new_files:
+            report.downloaded += 1
 
     def _write_playlist(
         self,

@@ -133,3 +133,23 @@ def test_spotify_sync_entrypoint_maps_to_sync_command(sandbox: Path, monkeypatch
     monkeypatch.setattr(entrypoints, "main", lambda argv: seen.append(argv) or 0)
     assert entrypoints.spotify_sync(["--dry-run", "--config", "x.toml"]) == 0
     assert seen == [["--lock-timeout", "3600", "sync", "spotify", "--dry-run", "--config", "x.toml"]]
+
+
+class FailingSource(FakeSource):
+    """Never manages to download anything."""
+
+    def download(self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path) -> list[Path]:
+        self.downloaded += [t.expected_stem for t in tracks]
+        return []
+
+
+def test_repeated_failures_are_retried_weekly_and_only_new_ones_count(cfg: MusicConfig) -> None:
+    source = FailingSource([remote("Gone", "Nobody", "Mix", 1)])
+    first = run(cfg, source)
+    assert (first.failed_downloads, first.new_failures) == (1, 1)  # type: ignore[attr-defined]
+    for _ in range(2):
+        again = run(cfg, source)
+        assert (again.failed_downloads, again.new_failures) == (1, 0)  # type: ignore[attr-defined]
+    skipped = run(cfg, source)
+    assert skipped.skipped_known_failures == 1 and skipped.failed_downloads == 0  # type: ignore[attr-defined]
+    assert source.downloaded == ["Nobody - Gone"] * 3

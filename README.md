@@ -58,7 +58,7 @@ Playlist files from other apps: `musicctl import FILE` and `musicctl export NAME
 | 2 | Invalid arguments or missing input/playlist |
 | 3 | Library locked by a running sync (`--lock-timeout` to wait longer) |
 
-`sync` returns 1 when a source returned nothing or some downloads failed.
+`sync` returns 1 when a source returned nothing or a track failed to download for the first time. Tracks that keep failing (3 times) are only retried weekly (`download_failures.json`).
 
 ## Concurrency
 
