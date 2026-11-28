@@ -13,6 +13,7 @@ from pathlib import Path
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.models import PlaylistEntry
+from ..core.progress import StepProgress
 from ..download.spotdl_env import run_json_helper, spotdl_python
 from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
@@ -104,7 +105,11 @@ def known_video_ids(cfg: MusicConfig, state: PushState) -> dict[str, str]:
 
 
 def push_playlist(
-    cfg: MusicConfig, name: str, entries: list[PlaylistEntry], privacy: str = "PRIVATE"
+    cfg: MusicConfig,
+    name: str,
+    entries: list[PlaylistEntry],
+    privacy: str = "PRIVATE",
+    progress: StepProgress | None = None,
 ) -> tuple[int, int]:
     """
     Create or replace the YouTube Music playlist `name` with `entries`' tracks.
@@ -121,7 +126,11 @@ def push_playlist(
         "tracks": [{"label": e.label, "video_id": known.get(e.filename)} for e in entries],
     }
     result = run_json_helper(
-        HELPERS_DIR / "ytm_push.py", str(auth), json.dumps(payload), what=f"Pushing '{name}' to YouTube Music"
+        HELPERS_DIR / "ytm_push.py",
+        str(auth),
+        json.dumps(payload),
+        what=f"Pushing '{name}' to YouTube Music",
+        progress=progress,
     )
     state.playlists[name] = str(result["playlist_id"])
     for entry, vid in zip(entries, result["video_ids"], strict=True):

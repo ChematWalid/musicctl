@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...core.config import MusicConfig
+from ...core.progress import StepProgress, no_progress
 from ...download.spotdl_env import find_spotdl
 from ..base import SOURCES, FetchRequest, RemoteTrack
 from .download import download_tracks
@@ -24,9 +25,11 @@ class SpotifySource:
         """All track occurrences of the configured/requested playlists."""
         return fetch_all(find_spotdl(), cfg, request, workdir)
 
-    def download(self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path) -> list[Path]:
+    def download(
+        self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: StepProgress = no_progress
+    ) -> list[Path]:
         """Download missing tracks with spotDL."""
-        return download_tracks(find_spotdl(), cfg, tracks, workdir)
+        return download_tracks(find_spotdl(), cfg, tracks, workdir, progress)
 
 
 SOURCES.register("spotify", SpotifySource())

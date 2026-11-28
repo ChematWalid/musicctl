@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -44,7 +45,9 @@ class FakeSource:
     def fetch(self, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:
         return self.tracks
 
-    def download(self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path) -> list[Path]:
+    def download(
+        self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: Any = None
+    ) -> list[Path]:
         paths = []
         for t in tracks:
             path = cfg.tracks_dir / f"{t.expected_stem}.mp3"
@@ -138,7 +141,9 @@ def test_spotify_sync_entrypoint_maps_to_sync_command(sandbox: Path, monkeypatch
 class FailingSource(FakeSource):
     """Never manages to download anything."""
 
-    def download(self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path) -> list[Path]:
+    def download(
+        self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: Any = None
+    ) -> list[Path]:
         self.downloaded += [t.expected_stem for t in tracks]
         return []
 

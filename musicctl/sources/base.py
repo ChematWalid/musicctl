@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ..core.config import MusicConfig
+from ..core.progress import StepProgress, no_progress
 from ..registry import Registry
 
 
@@ -91,8 +92,10 @@ class Source(Protocol):
         """Every track occurrence of every requested playlist, in playlist order."""
         ...
 
-    def download(self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path) -> list[Path]:
-        """Download `tracks` into `Tracks/`; returns paths the downloader reported (may be partial)."""
+    def download(
+        self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: StepProgress = no_progress
+    ) -> list[Path]:
+        """Download `tracks` into `Tracks/` (reporting progress); returns paths the downloader reported."""
         ...
 
 

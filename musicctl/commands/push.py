@@ -31,7 +31,9 @@ def run(ctx: Context) -> int:
         if ctx.dry_run:
             results.append({"playlist": name, "tracks": len(entries), "pushed": 0, "not_found": 0})
             continue
-        pushed, missing = push_playlist(ctx.cfg, name, entries, ctx.args.privacy)
+        bar = ctx.steps()
+        pushed, missing = push_playlist(ctx.cfg, name, entries, ctx.args.privacy, progress=bar)
+        bar.finish(f"{name} pushed")
         results.append({"playlist": name, "tracks": len(entries), "pushed": pushed, "not_found": missing})
     ctx.out.emit(
         {"service": ctx.args.service, "results": results},
