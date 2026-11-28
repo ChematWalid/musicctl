@@ -52,18 +52,6 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `inputs/` | Batch CSV/JSON parsers |
 | `ui/` | `output` (JSON/text), `progress`, `prompt` |
 
---- | :--- |
-| `__init__.py` | Package version (`__version__`) |
-| `config.py` | Loads `~/.config/spotify-sync/config.toml` (`MusicConfig` dataclass) |
-| `manifest.py` | Reads/writes `local_additions.json` (`pin_track`, `unpin_track`) |
-| `progress.py` | Single-line TTY progress bar, percentage, elapsed time, and ETA (`ProgressTracker`) |
-| `downloader.py` | Track resolution, `Tracks/` reuse, `yt-dlp` & `spotdl` execution with byte-level `%` hooks |
-| `playlist_ops.py` | Case-insensitive playlist lookup, hardlinks, `.m3u8`/MPD `.m3u`, `merge`, `dedupe`, `slice`, `shuffle`, `diff`, `cliamp`/`rmpc` refresh |
-| `batch.py` | `.csv` and `.json` batch file parsers (`BatchItem`) |
-| `recommend.py` | YouTube Music radio recommendations (`ytmusicapi`) seeded from `cliamp history`, playlists, or tracks |
-| `stats.py` | Library disk/count stats and `cliamp history --json` play-count analytics |
-| `cli.py` | `argparse` CLI, subcommand dispatch, `--dry-run`, `--json`, exit codes |
-
 ---
 
 ## 2. Configuration (`~/.config/spotify-sync/config.toml`)
