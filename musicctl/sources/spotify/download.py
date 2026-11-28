@@ -1,0 +1,71 @@
+"""Downloading Spotify tracks with spotDL in batches, retrying one by one on failure."""
+
+from __future__ import annotations
+
+import logging
+import subprocess
+from pathlib import Path
+
+from ...core.config import MusicConfig
+from ...download.spotdl_env import read_m3u_paths
+from ..base import RemoteTrack
+from .spotdl_cli import common_args
+
+log = logging.getLogger("musicctl")
+
+BATCH_SIZE = 25
+
+
+def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_file: Path) -> int:
+    cmd = [
+        spotdl_bin,
+        "download",
+        *urls,
+        "--output",
+        str(cfg.tracks_dir / "{artists} - {title}.{output-ext}"),
+        "--overwrite",
+        "skip",
+        "--m3u",
+        str(m3u_file),
+        "--simple-tui",
+        *common_args(cfg),
+    ]
+    log.debug("Running: %s", " ".join(cmd))
+    return subprocess.run(cmd, check=False).returncode
+
+
+def download_tracks(
+    spotdl_bin: str, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path
+) -> list[Path]:
+    """
+    Download `tracks` in batches of 25. A failing batch is retried track by track so one
+    bad track does not block the others.
+
+    Returns:
+        Audio paths spotDL reported writing (used to match tracks whose names differ).
+    """
+    cfg.tracks_dir.mkdir(parents=True, exist_ok=True)
+    reported: list[Path] = []
+    for start in range(0, len(tracks), BATCH_SIZE):
+        urls = [t.url for t in tracks[start : start + BATCH_SIZE] if t.url]
+        if not urls:
+            continue
+        end = min(start + BATCH_SIZE, len(tracks))
+        log.info("Downloading batch %d-%d of %d...", start + 1, end, len(tracks))
+        m3u_file = workdir / f"downloaded_{start}.m3u8"
+        code = _spotdl_download(spotdl_bin, cfg, urls, m3u_file)
+        if code != 0 and len(urls) > 1:
+            log.warning(
+                "Batch %d-%d exited with code %d; retrying tracks individually so one bad track doesn't block others...",
+                start + 1,
+                end,
+                code,
+            )
+            for idx, url in enumerate(urls):
+                single = workdir / f"downloaded_{start}_{idx}.m3u8"
+                _spotdl_download(spotdl_bin, cfg, [url], single)
+                reported += read_m3u_paths(single)
+        elif code != 0:
+            log.warning("spotdl download exited with code %d.", code)
+        reported += read_m3u_paths(m3u_file)
+    return reported

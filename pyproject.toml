@@ -14,6 +14,7 @@ dependencies = []
 
 [project.scripts]
 musicctl = "musicctl.cli:main"
+spotify-sync = "musicctl.entrypoints:spotify_sync"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
@@ -26,18 +27,33 @@ line-length = 110
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "BLE", "SIM", "RUF"]
+select = ["E", "F", "W", "I", "B", "UP", "BLE", "SIM", "RUF", "C90", "PLR0912", "PLR0913", "PLR0915"]
 ignore = ["E501", "SIM102"]
+
+# Keep functions small: fail CI when one grows too complex or too long.
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.pylint]
+max-branches = 14
+max-statements = 50
+max-args = 8
 
 [tool.mypy]
 python_version = "3.12"
+# Helper scripts run in spotDL's interpreter, not in musicctl's environment.
+exclude = ["musicctl/helpers/"]
 warn_unused_ignores = true
 warn_redundant_casts = true
 check_untyped_defs = true
 
 [[tool.mypy.overrides]]
-module = ["musicctl.lock", "musicctl.manifest"]
+module = ["musicctl.core.lock", "musicctl.core.manifest", "musicctl.registry", "musicctl.core.store", "musicctl.sync.*", "musicctl.sources.base"]
 strict = true
+
+[[tool.mypy.overrides]]
+module = ["spotapi", "spotapi.*", "ytmusicapi", "ytmusicapi.*", "spotdl", "spotdl.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

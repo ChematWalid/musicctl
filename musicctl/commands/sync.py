@@ -1,0 +1,163 @@
+"""`musicctl sync`: mirror remote playlists (Spotify, ...) into the library."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import subprocess
+from dataclasses import asdict
+from typing import Any
+
+from ..app import open_app
+from ..core.config import MusicConfig, with_overrides
+from ..core.naming import AUDIO_EXTENSIONS
+from ..download.spotdl_env import find_spotdl
+from ..errors import EXIT_PARTIAL, UsageError
+from ..sources import SOURCES
+from ..sources.base import FetchRequest
+from ..sources.spotify.auth import run_auth
+from ..sync.engine import SyncEngine, SyncOptions, SyncReport
+from ..sync.logfile import attach_sync_log
+from .args import add_no_refresh
+from .base import CommandSpec, Context, register
+
+log = logging.getLogger("musicctl")
+
+
+def configure(p: argparse.ArgumentParser) -> None:
+    """Arguments for `sync` (the flags of the former `spotify-sync` script)."""
+    p.add_argument(
+        "sources", nargs="*", metavar="SOURCE", help="Sources to sync (default: every configured source)"
+    )
+    p.add_argument("--auth", action="store_true", help="Run interactive Spotify OAuth login and exit")
+    p.add_argument("--status", action="store_true", help="Show library & systemd timer status and exit")
+    p.add_argument("--playlist", nargs="+", default=[], metavar="URL", help="Sync only these playlist URL(s)")
+    p.add_argument("--include-liked", action="store_true", help="Also sync Liked Songs (needs --auth once)")
+    p.add_argument(
+        "--format", choices=["mp3", "opus", "flac", "m4a", "ogg", "wav"], help="Override audio format"
+    )
+    p.add_argument("--bitrate", help="Override audio bitrate (e.g. 320k, auto)")
+    p.add_argument("--link-mode", choices=["hardlink", "symlink", "m3u"], help="Override playlist link mode")
+    p.add_argument("--no-delete", action="store_true", help="Keep removed tracks in playlist folders")
+    p.add_argument(
+        "--prune-orphans", action="store_true", help="Delete tracks no playlist references from Tracks/"
+    )
+    p.add_argument(
+        "--playlist-numbering", action="store_true", help="Prefix playlist links with track numbers"
+    )
+    p.add_argument("--no-m3u", action="store_true", help=argparse.SUPPRESS)
+    add_no_refresh(p)
+
+
+def overrides_from_args(args: argparse.Namespace) -> dict[str, dict[str, Any]]:
+    """Translate CLI flags into config overrides."""
+    out: dict[str, dict[str, Any]] = {"download": {}, "sync": {}}
+    if args.format:
+        out["download"]["format"] = args.format
+    if args.bitrate:
+        out["download"]["bitrate"] = args.bitrate
+    if args.link_mode:
+        out["sync"]["link_mode"] = args.link_mode
+    if args.no_delete:
+        out["sync"]["sync_delete"] = False
+    if args.prune_orphans:
+        out["sync"]["prune_orphans"] = True
+    if args.playlist_numbering:
+        out["sync"]["playlist_numbering"] = True
+    return out
+
+
+def print_status(cfg: MusicConfig) -> None:
+    """Library summary plus the systemd timer state."""
+    audio = (
+        [p for p in cfg.tracks_dir.iterdir() if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS]
+        if cfg.tracks_dir.is_dir()
+        else []
+    )
+    folders = [p for p in cfg.playlists_dir.iterdir() if p.is_dir()] if cfg.playlists_dir.is_dir() else []
+    sync = cfg.section("sync")
+    print(
+        f"Tracks dir:    {cfg.tracks_dir} ({len(audio)} files, {sum(p.stat().st_size for p in audio) / 1024**2:.1f} MiB)"
+    )
+    print(f"Playlists dir: {cfg.playlists_dir} ({len(folders)} folders)")
+    print(f"Link mode:     {cfg.link_mode}")
+    print(f"Sync delete:   {sync.get('sync_delete', True)}")
+    print(f"Prune orphans: {sync.get('prune_orphans', False)}")
+    print("\nSystemd timer status:")
+    subprocess.run(["systemctl", "--user", "status", "spotify-sync.timer", "--no-pager"], check=False)
+
+
+def selected_sources(ctx: Context, cfg: MusicConfig) -> list[str]:
+    """Sources named on the command line, else every configured one."""
+    names: list[str] = ctx.args.sources or [n for n, s in SOURCES.items() if s.configured(cfg)]
+    unknown = [n for n in names if n not in SOURCES.names()]
+    if unknown:
+        raise UsageError(f"Unknown source(s): {', '.join(unknown)} (known: {', '.join(SOURCES.names())})")
+    if not names:
+        raise UsageError("No source configured. Add [spotify] queries to config.toml or name a source.")
+    return names
+
+
+def log_report(report: SyncReport) -> None:
+    """One summary line per source, in the format of the former spotify-sync."""
+    log.info(
+        "Sync complete (%s): playlists=%d unique_tracks=%d downloaded=%d failed=%d "
+        "links_created=%d links_removed=%d orphans_pruned=%d",
+        report.source,
+        len(report.playlists),
+        report.unique_tracks,
+        report.downloaded,
+        report.failed_downloads,
+        report.links_created,
+        report.links_removed,
+        report.orphans_pruned,
+    )
+
+
+def run(ctx: Context) -> int:
+    """Execute `sync`. Returns 1 if a source returned nothing or downloads failed."""
+    args = ctx.args
+    cfg = with_overrides(ctx.cfg, overrides_from_args(args))
+    if args.status:
+        print_status(cfg)
+        return 0
+    if args.auth:
+        return run_auth(find_spotdl(), cfg)
+    if args.no_m3u:
+        log.warning("--no-m3u is ignored: the .m3u8 files are musicctl's playlist store.")
+
+    attach_sync_log(cfg.state_dir)
+    app = open_app(cfg)
+    request = FetchRequest(queries=tuple(args.playlist), include_liked=args.include_liked)
+    options = SyncOptions.from_config(cfg, dry_run=ctx.dry_run)
+    reports: list[SyncReport] = []
+    code = 0
+    for name in selected_sources(ctx, cfg):
+        report = SyncEngine(cfg, app.store, app.sinks, SOURCES.get(name)).run(request, options)
+        if report.fetched_nothing:
+            log.warning(
+                "No tracks fetched from %s. For private/liked playlists run `musicctl sync %s --auth` first.",
+                name,
+                name,
+            )
+            code = EXIT_PARTIAL
+        elif report.failed_downloads:
+            code = EXIT_PARTIAL
+        log_report(report)
+        reports.append(report)
+
+    synced = [p for r in reports for p in r.playlists]
+    refreshed = ctx.refresh(synced) if synced else app.no_refresh_result()
+    ctx.out.emit(
+        {"reports": [asdict(r) for r in reports], "refreshed": refreshed},
+        "\n".join(
+            f"{r.source}: {len(r.playlists)} playlist(s), {r.downloaded} downloaded, {r.failed_downloads} failed"
+            for r in reports
+        ),
+    )
+    return code
+
+
+COMMAND = register(
+    CommandSpec("sync", "Mirror remote playlists (Spotify...) into the library", configure, run)
+)

@@ -49,6 +49,9 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (merge/dedupe/slice/shuffle/diff), `duplicates` |
 | `services/` | `recommend` (ytmusicapi), `history` (cliamp), `stats` |
+| `sources/` | Remote playlist sources (`Source`): `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
+| `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
+| `entrypoints.py` | `spotify-sync` console script → `musicctl sync spotify` |
 | `inputs/` | Batch CSV/JSON parsers |
 | `ui/` | `output` (JSON/text), `progress`, `prompt` |
 
@@ -211,6 +214,18 @@ Remove a track by 1-based index or substring match.
 #### `musicctl list` (alias: `ls`)
 List all playlists (with pinned counts) or numbered tracks inside a playlist.
 
+#### `musicctl sync` (formerly the separate `spotify-sync` script)
+Mirror remote playlists into the library. `spotify-sync [flags]` still works and equals
+`musicctl --lock-timeout 3600 sync spotify [flags]`.
+- Positional: `SOURCE...` (default: every configured source; currently `spotify`)
+- `--playlist URL [...]`, `--include-liked`, `--auth`, `--status`
+- Overrides: `--format`, `--bitrate`, `--link-mode`, `--no-delete`, `--prune-orphans`, `--playlist-numbering`
+- `--no-refresh`: skip reloading players afterwards (by default every enabled sink refreshes the synced playlists)
+- Pins from `local_additions.json` are merged at their recorded position (`start`, `end`, 1-based or negative index).
+- `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed.
+- `prune_orphans` keeps any track referenced by any playlist, including musicctl-only playlists.
+- Logs to `<state_dir>/sync.log` (rotated at 5 MiB).
+
 #### `musicctl refresh`
 Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`.
 
@@ -241,6 +256,7 @@ register through Python entry points (`musicctl.commands`, `musicctl.sinks`,
   `export`, `refresh`) and register it. It receives every playlist write automatically and can
   be toggled with `[sinks.<name>] enabled = true|false`.
 - **New playlist format:** add `formats/<name>.py` implementing `PlaylistCodec` (`read`, `dumps`).
+- **New remote playlist source:** add `sources/<name>/` implementing `Source` (`configured`, `fetch` → `RemoteTrack`s, `download`) and register it; `musicctl sync <name>` and the sync engine (index, pins, links, sinks) work unchanged.
 - **New download source:** add a `UrlProvider` (`matches`, `download`) to `download/providers.py`
   or a new module that registers in `URL_PROVIDERS`.
 - **New playlist operation:** add a function in `ops/` that works on `PlaylistStore`

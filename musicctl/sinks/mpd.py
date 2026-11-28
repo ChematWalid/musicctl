@@ -31,6 +31,11 @@ class MPDSink:
         mpd_entries = [PlaylistEntry(e.duration, e.label, e.filename) for e in entries]
         atomic_write_text(cfg.mpd_playlists_dir / f"{playlist}.m3u", M3U.dumps(mpd_entries))
 
+    def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
+        """Delete `<mpd_playlists_dir>/<playlist>.m3u`."""
+        if cfg.mpd_playlists_dir is not None and not dry_run:
+            (cfg.mpd_playlists_dir / f"{playlist}.m3u").unlink(missing_ok=True)
+
     def refresh(self, cfg: MusicConfig, playlists: list[str], dry_run: bool) -> bool:
         """Run `rmpc update` so MPD rescans; False if rmpc is missing or fails."""
         rmpc_bin = shutil.which("rmpc")
