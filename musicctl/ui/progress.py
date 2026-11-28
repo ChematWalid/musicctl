@@ -65,3 +65,29 @@ class ProgressTracker:
         if self.is_tty:
             sys.stderr.write("\n")
             sys.stderr.flush()
+
+
+class StepBar:
+    """
+    A `core.progress.StepProgress` that draws a `ProgressTracker` bar (percentage, elapsed, ETA).
+
+    The bar appears on the first call, so operations that finish instantly print nothing.
+    """
+
+    def __init__(self, enabled: bool = True) -> None:
+        self.enabled = enabled
+        self.tracker: ProgressTracker | None = None
+
+    def __call__(self, done: int, total: int, detail: str) -> None:
+        if not self.enabled or total <= 0:
+            return
+        if self.tracker is None:
+            self.tracker = ProgressTracker(total=total, enabled=True)
+        self.tracker.total = max(1, total)
+        self.tracker.update(done / total * 100.0, detail=detail, completed=done)
+
+    def finish(self, detail: str = "Done") -> None:
+        """End the bar's line if one was drawn."""
+        if self.tracker is not None:
+            self.tracker.finish(detail)
+            self.tracker = None

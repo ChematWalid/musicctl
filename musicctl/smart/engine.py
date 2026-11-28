@@ -19,6 +19,7 @@ from pathlib import Path
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
+from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..history import HISTORY
 from ..history.base import Play
@@ -47,8 +48,15 @@ class Candidate:
 class EvalContext:
     """Shared, lazily computed data for evaluating several rules in one run."""
 
-    def __init__(self, cfg: MusicConfig, store: PlaylistStore, now: datetime | None = None) -> None:
+    def __init__(
+        self,
+        cfg: MusicConfig,
+        store: PlaylistStore,
+        now: datetime | None = None,
+        progress: StepProgress = no_progress,
+    ) -> None:
         self.cfg = cfg
+        self.progress = progress
         self.store = store
         self.now = now or datetime.now(UTC)
         self._plays: dict[str, list[Play]] = {}
@@ -63,7 +71,7 @@ class EvalContext:
     @cached_property
     def tags(self) -> dict[str, Tags]:
         """Tags of every library file."""
-        return self.tag_cache.scan(self.cfg.tracks_dir)
+        return self.tag_cache.scan(self.cfg.tracks_dir, self.progress)
 
     def members(self, playlist: str) -> set[str]:
         """Filenames in a playlist (resolved case-insensitively)."""

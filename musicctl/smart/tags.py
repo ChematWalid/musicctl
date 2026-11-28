@@ -7,12 +7,15 @@ import logging
 import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 import mutagen
 from mutagen import MutagenError
+from mutagen.easyid3 import EasyID3
 
 from ..core.fsutil import atomic_write_text
 from ..core.naming import AUDIO_EXTENSIONS
+from ..core.progress import StepProgress, no_progress
 
 log = logging.getLogger("musicctl")
 
@@ -40,9 +43,9 @@ def read_tags(path: Path) -> Tags:
         log.debug("Cannot read tags of %s: %s", path.name, exc)
         audio = None
     mtime = path.stat().st_mtime
-    if audio is None:
+    tags = audio.tags if audio is not None and audio.tags is not None else _id3_only(path)
+    if audio is None and not tags:
         return Tags(mtime=mtime)
-    tags = audio.tags or {}
 
     def first(key: str) -> str:
         values = tags.get(key) or []
@@ -54,9 +57,19 @@ def read_tags(path: Path) -> Tags:
         title=first("title"),
         genre=first("genre"),
         year=int(year_match.group(1)) if year_match else 0,
-        duration=int(getattr(audio.info, "length", 0) or 0),
+        duration=int(getattr(getattr(audio, "info", None), "length", 0) or 0),
         mtime=mtime,
     )
+
+
+def _id3_only(path: Path) -> Any:
+    """ID3 tags of an MP3 that mutagen could not identify as audio (e.g. a truncated file)."""
+    if path.suffix.lower() != ".mp3":
+        return {}
+    try:
+        return EasyID3(path)  # type: ignore[no-untyped-call]  # mutagen ships no annotations here
+    except (MutagenError, OSError):
+        return {}
 
 
 class TagCache:
@@ -84,14 +97,17 @@ class TagCache:
         self.dirty = True
         return tags
 
-    def scan(self, tracks_dir: Path) -> dict[str, Tags]:
+    def scan(self, tracks_dir: Path, progress: StepProgress = no_progress) -> dict[str, Tags]:
         """Tags for every audio file in `tracks_dir` (drops entries for deleted files)."""
         files = (
             [p for p in tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS]
             if tracks_dir.is_dir()
             else []
         )
-        result = {p.name: self.get(p) for p in files}
+        result: dict[str, Tags] = {}
+        for idx, path in enumerate(files, start=1):
+            result[path.name] = self.get(path)
+            progress(idx, len(files), f"Reading tags: {path.name}")
         if set(self.entries) - set(result):
             self.entries = {k: v for k, v in self.entries.items() if k in result}
             self.dirty = True

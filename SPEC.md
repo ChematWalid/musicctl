@@ -52,6 +52,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `services/` | `recommend` (ytmusicapi), `stats`, `ytmusic` (auth + push) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `listenbrainz`, `lastfm`; `scrobble` (per-target cursors), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
+| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh` |
+| `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
 | `entrypoints.py` | `spotify-sync` console script → `musicctl sync spotify` |
 | `inputs/` | Batch CSV/JSON parsers |
@@ -258,6 +260,9 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - `musicctl push ytmusic NAME...|--all [--privacy PRIVATE|UNLISTED|PUBLIC]`: create or replace playlists on the account. Video ids come from earlier pushes or YT-synced tracks, otherwise a song search; mapping kept in `ytmusic_push.json`. Exit `1` when some tracks were not found.
 - Sink `ytmusic` (opt-in) pushes changed playlists automatically. **Metrolist** (and other YouTube Music clients) show them after logging in with the same account.
 
+#### `musicctl smart [list|preview|refresh] [NAME...]`
+Rule-based playlists defined as `[smart."Name"]` tables (see `contrib/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
+
 #### `musicctl refresh`
 Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`.
 
@@ -291,5 +296,6 @@ register through Python entry points (`musicctl.commands`, `musicctl.sinks`,
 - **New remote playlist source:** add `sources/<name>/` implementing `Source` (`configured`, `fetch` → `RemoteTrack`s, `download`) and register it; `musicctl sync <name>` and the sync engine (index, pins, links, sinks) work unchanged.
 - **New download source:** add a `UrlProvider` (`matches`, `download`) to `download/providers.py`
   or a new module that registers in `URL_PROVIDERS`.
+- **New smart-playlist filter:** add a field to `SmartRule` and a `@smart_filter` function in `smart/engine.py`.
 - **New playlist operation:** add a function in `ops/` that works on `PlaylistStore`
   (`load`/`load_required`/`save`), then expose it with a command.

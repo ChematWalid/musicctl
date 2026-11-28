@@ -47,8 +47,10 @@ def run(ctx: Context) -> int:
         )
         return 0
     if ctx.args.action == "preview":
-        ectx = EvalContext(ctx.cfg, ctx.store)
+        bar = ctx.steps()
+        ectx = EvalContext(ctx.cfg, ctx.store, progress=bar)
         previews = {r.name: [c.label for c in evaluate(r, ectx)] for r in rules}
+        bar.finish("Tags ready")
         ectx.save()
         text = "\n".join(
             f"{name} ({len(labels)}):\n" + "\n".join(f"  {label}" for label in labels[:30])
@@ -57,10 +59,10 @@ def run(ctx: Context) -> int:
         ctx.out.emit(previews, text)
         return 0
     if ctx.dry_run:
-        results = refresh_rules(ctx.cfg, ctx.store, rules, dry_run=True)
+        results = refresh_rules(ctx.cfg, ctx.store, rules, dry_run=True, progress=ctx.steps())
     else:
         with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
-            results = refresh_rules(ctx.cfg, ctx.store, rules)
+            results = refresh_rules(ctx.cfg, ctx.store, rules, progress=ctx.steps())
     ctx.refresh([r.name for r in results])
     ctx.out.emit([vars(r) for r in results], "\n".join(f"{r.name}: {r.tracks} track(s)" for r in results))
     return 0

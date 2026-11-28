@@ -11,7 +11,7 @@ from ..core.config import MusicConfig
 from ..core.store import PlaylistStore
 from ..registry import Registry
 from ..ui.output import Output
-from ..ui.progress import ProgressTracker
+from ..ui.progress import ProgressTracker, StepBar
 
 
 @dataclass(frozen=True)
@@ -40,6 +40,10 @@ class Context:
     def progress(self, total: int = 1) -> ProgressTracker:
         """Progress bar, disabled in JSON/quiet/dry-run modes."""
         return ProgressTracker(total=total, enabled=self.out.shows_progress and not self.dry_run)
+
+    def steps(self) -> StepBar:
+        """A step-progress bar for long operations (disabled in JSON/quiet mode)."""
+        return StepBar(enabled=self.out.shows_progress)
 
     def refresh(self, playlists: list[str]) -> dict[str, bool]:
         """Refresh enabled sinks for `playlists`, unless `--no-refresh` was given."""
