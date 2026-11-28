@@ -1,0 +1,9 @@
+[Unit]
+Description=Submit new cliamp plays to ListenBrainz / Last.fm
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/musicctl scrobble
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"

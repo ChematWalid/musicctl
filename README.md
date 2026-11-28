@@ -61,6 +61,18 @@ musicctl push ytmusic Liked YA   # or --all; re-running replaces the same playli
 To push automatically on every change, set `[sinks.ytmusic] enabled = true`.
 To mirror YouTube Music playlists into the local library, set `[ytmusic] playlists = ["library"]` and run `musicctl sync ytmusic`.
 
+## Listening history and scrobbling
+
+```sh
+musicctl history                       # recent plays (cliamp by default)
+musicctl stats --source listenbrainz   # top tracks/artists from any provider
+musicctl scrobble                      # send new cliamp plays to ListenBrainz / Last.fm
+```
+
+Set `[listenbrainz] user` (token in `MUSICCTL_LISTENBRAINZ_TOKEN` or secrets.toml) and/or
+`[lastfm] user` (+ `musicctl auth lastfm`). Enable `contrib/systemd/musicctl-scrobble.timer`
+to scrobble every 30 minutes.
+
 ## Exit codes
 
 | Code | Meaning |

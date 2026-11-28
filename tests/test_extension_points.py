@@ -33,6 +33,7 @@ def test_every_builtin_command_is_registered() -> None:
         "dedupe",
         "diff",
         "export",
+        "history",
         "import",
         "list",
         "merge",
@@ -41,6 +42,7 @@ def test_every_builtin_command_is_registered() -> None:
         "recommend",
         "refresh",
         "remove",
+        "scrobble",
         "shuffle",
         "slice",
         "stats",
@@ -55,9 +57,11 @@ def test_read_only_commands_are_marked() -> None:
         "auth",
         "diff",
         "export",
+        "history",
         "list",
         "players",
         "push",
+        "scrobble",
         "stats",
     }
 

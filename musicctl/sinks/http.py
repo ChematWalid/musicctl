@@ -15,7 +15,7 @@ TIMEOUT_SECONDS = 30
 
 def build_url(base: str, path: str, params: list[tuple[str, str]] | None = None) -> str:
     """`base` + `path` with repeated query parameters allowed."""
-    url = base.rstrip("/") + path
+    url = base.rstrip("/") + path if path else base
     return f"{url}?{urllib.parse.urlencode(params)}" if params else url
 
 

@@ -14,7 +14,7 @@ from ..services.recommend import (
     next_available_playlist_name,
     pick_seeds,
 )
-from .args import add_dup_flags, add_no_pin, add_no_refresh, dup_mode
+from .args import add_dup_flags, add_no_pin, add_no_refresh, dup_mode, history_source
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")
@@ -73,6 +73,7 @@ def run(ctx: Context) -> int:
         from_playlists=args.from_playlists,
         explicit_seeds=args.seed,
         from_history=args.from_history or args.daily,
+        history_source=history_source(ctx),
     )
     recs = fetch_recommendations(ctx.cfg, seeds, size=args.size, include_known=args.include_known)
     if not recs:

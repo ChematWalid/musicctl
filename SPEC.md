@@ -49,7 +49,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `importing`, `exporting`, `duplicates` |
-| `services/` | `recommend` (ytmusicapi), `history` (cliamp), `stats`, `ytmusic` (auth + push) |
+| `services/` | `recommend` (ytmusicapi), `stats`, `ytmusic` (auth + push) |
+| `history/` | `HistoryProvider` registry: `cliamp`, `listenbrainz`, `lastfm`; `scrobble` (per-target cursors), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
 | `entrypoints.py` | `spotify-sync` console script → `musicctl sync spotify` |
@@ -178,7 +179,7 @@ Write playlists for other players/apps.
 Recommend songs via YouTube Music radio (`ytmusicapi`).
 - `-s, --size N` — Number of recommendations (default: `15`)
 - `--from PL [PL ...]` — Seed from specific playlist(s)
-- `--from-history` — Seed from most-played songs in `cliamp history`
+- `--from-history` — Seed from most-played songs (`--source` picks the history provider)
 - `--seed SONG [SONG ...]` — Explicit seed track(s)
 - `--save [NAME]` — Save into a new playlist (default `Recommendation`, auto-suffixed `(2)`, `(3)`... to avoid collisions)
 - `--overwrite` — Overwrite `--save` target instead of suffixing
@@ -218,7 +219,13 @@ Shuffle a playlist in-place or into a new/existing destination playlist.
 Compare two playlists (`Shared`, `Only in first`, `Only in second`).
 
 #### `musicctl stats`
-Show `Tracks/` count & size, playlist counts, and top played tracks/artists from `cliamp history`.
+Show `Tracks/` count & size, playlist counts, and top played tracks/artists. `--source cliamp|listenbrainz|lastfm` (default `[history] source`, else cliamp).
+
+#### `musicctl history`
+Recent plays from any provider (`--source`, `-l/--limit`).
+
+#### `musicctl scrobble [listenbrainz] [lastfm]`
+Submit new cliamp plays (≥ 30 s) to the named or every configured target. Each target keeps a cursor in `scrobble_state.json`; a failed submission keeps its plays queued for the next run (exit `1`). `contrib/systemd/musicctl-scrobble.timer` runs it every 30 minutes. Credentials: secret `listenbrainz.token`; Last.fm `lastfm.api_key` + `lastfm.api_secret` and `musicctl auth lastfm` (then `--finish`).
 
 #### `musicctl remove` (alias: `rm`)
 Remove a track by 1-based index or substring match.

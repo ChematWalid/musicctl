@@ -11,6 +11,7 @@ from . import batch as batch
 from . import dedupe as dedupe
 from . import diff as diff
 from . import export as export
+from . import history as history
 from . import import_cmd as import_cmd
 from . import list_cmd as list_cmd
 from . import merge as merge
@@ -19,6 +20,7 @@ from . import push as push
 from . import recommend as recommend
 from . import refresh as refresh
 from . import remove as remove
+from . import scrobble as scrobble
 from . import shuffle as shuffle
 from . import slice_cmd as slice_cmd
 from . import stats as stats

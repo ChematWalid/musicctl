@@ -1,0 +1,69 @@
+"""Play model, provider interface and registry."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Protocol
+
+from ..core.config import MusicConfig
+from ..registry import Registry
+
+
+@dataclass(frozen=True)
+class Play:
+    """One listen.
+
+    Attributes:
+        played_at: When playback happened (timezone-aware, UTC).
+        artist: Artist(s), comma-separated.
+        title: Track title.
+        path: Local file path when the player knows it.
+        duration: Track length in seconds (0 if unknown).
+        player: Name of the player that recorded it.
+    """
+
+    played_at: datetime
+    artist: str
+    title: str
+    path: str = ""
+    duration: int = 0
+    player: str = ""
+
+    @property
+    def label(self) -> str:
+        """`Artist - Title` (or the title alone)."""
+        return f"{self.artist} - {self.title}" if self.artist else self.title
+
+    @classmethod
+    def from_label(
+        cls, label: str, played_at: datetime, path: str = "", duration: int = 0, player: str = ""
+    ) -> Play:
+        """Split an `Artist - Title` label."""
+        artist, sep, title = label.partition(" - ")
+        if not sep:
+            return cls(played_at, "", label.strip(), path, duration, player)
+        return cls(played_at, artist.strip(), title.strip(), path, duration, player)
+
+
+class HistoryProvider(Protocol):
+    """Reads plays from a player or service.
+
+    Attributes:
+        name: Registry name (`--source` value).
+        local: True when the provider records plays itself (scrobble source), False for services.
+    """
+
+    name: str
+    local: bool
+
+    def configured(self, cfg: MusicConfig) -> bool:
+        """Whether this provider can be used with the current config/secrets."""
+        ...
+
+    def plays(self, cfg: MusicConfig, since: datetime | None = None) -> list[Play]:
+        """Plays after `since` (all available when None), oldest first."""
+        ...
+
+
+HISTORY: Registry[HistoryProvider] = Registry("history provider", "musicctl.history")

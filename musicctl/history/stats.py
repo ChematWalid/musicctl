@@ -1,0 +1,67 @@
+"""Play counts: top tracks/artists and per-library-file counts (used by smart playlists)."""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from ..core.naming import AUDIO_EXTENSIONS, normalize_key
+from .base import Play
+
+
+@dataclass(frozen=True)
+class HistoryStats:
+    """Aggregates over a list of plays."""
+
+    total_plays: int
+    top_tracks: list[tuple[str, int]]
+    top_artists: list[tuple[str, int]]
+
+
+def analyze(plays: list[Play], top_n: int = 10) -> HistoryStats:
+    """Most played tracks (by label) and artists (each credited artist counts)."""
+    tracks: Counter[str] = Counter()
+    artists: Counter[str] = Counter()
+    for play in plays:
+        if not play.title:
+            continue
+        tracks[play.label] += 1
+        for artist in play.artist.split(","):
+            if artist.strip():
+                artists[artist.strip()] += 1
+    return HistoryStats(len(plays), tracks.most_common(top_n), artists.most_common(top_n))
+
+
+@dataclass(frozen=True)
+class FilePlays:
+    """Play history of one library file."""
+
+    count: int
+    last_played: datetime
+
+
+def plays_by_file(plays: list[Play], tracks_dir: Path) -> dict[str, FilePlays]:
+    """
+    Map plays to filenames in `tracks_dir`: by path when the player recorded one,
+    otherwise by normalised `Artist - Title` against file stems.
+    """
+    by_key = {
+        normalize_key(p.stem): p.name
+        for p in (tracks_dir.iterdir() if tracks_dir.is_dir() else [])
+        if p.suffix.lower() in AUDIO_EXTENSIONS
+    }
+    counts: Counter[str] = Counter()
+    last: dict[str, datetime] = {}
+    for play in plays:
+        name = (
+            Path(play.path).name
+            if play.path and (tracks_dir / Path(play.path).name).is_file()
+            else by_key.get(normalize_key(play.label))
+        )
+        if name is None:
+            continue
+        counts[name] += 1
+        last[name] = max(last.get(name, play.played_at), play.played_at)
+    return {name: FilePlays(counts[name], last[name]) for name in counts}
