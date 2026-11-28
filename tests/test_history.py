@@ -1,0 +1,184 @@
+"""History providers, statistics and scrobbling (fake cliamp binary and fake HTTP servers)."""
+
+from __future__ import annotations
+
+import json
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from musicctl.cli import main
+from musicctl.core.config import MusicConfig, load_config
+from musicctl.errors import MusicctlError
+from musicctl.history import HISTORY, Play
+from musicctl.history import lastfm as lastfm_mod
+from musicctl.history import listenbrainz as lb_mod
+from musicctl.history.scrobble import load_cursors, scrobble
+from musicctl.history.stats import analyze, plays_by_file
+from tests.fakes import FakeServer
+
+CLIAMP_PLAYS = [
+    {
+        "played_at": "2026-11-28T10:00:00Z",
+        "path": "/x/Tracks/Alpha - One.mp3",
+        "title": "Alpha - One",
+        "duration_secs": 200,
+    },
+    {"played_at": "2026-11-28T11:00:00Z", "path": "", "title": "Beta, Gamma - Two", "duration_secs": 180},
+    {
+        "played_at": "2026-11-28T12:00:00Z",
+        "path": "/x/Tracks/Alpha - One.mp3",
+        "title": "Alpha - One",
+        "duration_secs": 200,
+    },
+    {"played_at": "2026-11-28T12:05:00Z", "path": "", "title": "Jingle - Ad", "duration_secs": 10},
+]
+
+
+@pytest.fixture
+def fake_cliamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A `cliamp` executable on PATH that prints CLIAMP_PLAYS (newest first, like the real one)."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    data = tmp_path / "plays.json"
+    data.write_text(json.dumps(list(reversed(CLIAMP_PLAYS))))
+    script = bindir / "cliamp"
+    script.write_text(f"#!/bin/sh\ncat '{data}'\n")
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}/usr/bin:/bin")
+    return data
+
+
+def at(hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 11, 28, hour, minute, tzinfo=UTC)
+
+
+def test_cliamp_provider_parses_and_filters(fake_cliamp: Path, cfg: MusicConfig) -> None:
+    plays = HISTORY.get("cliamp").plays(cfg)
+    assert [p.played_at for p in plays] == [at(10), at(11), at(12), at(12, 5)]  # oldest first
+    assert (plays[1].artist, plays[1].title, plays[1].player) == ("Beta, Gamma", "Two", "cliamp")
+    assert len(HISTORY.get("cliamp").plays(cfg, since=at(11))) == 2
+
+
+def test_analyze_and_plays_by_file(cfg: MusicConfig) -> None:
+    plays = [
+        Play.from_label(e["title"], at(i), e["path"], e["duration_secs"]) for i, e in enumerate(CLIAMP_PLAYS)
+    ]
+    stats = analyze(plays, top_n=2)
+    assert stats.top_tracks == [("Alpha - One", 2), ("Beta, Gamma - Two", 1)]
+    assert ("Gamma", 1) in analyze(plays).top_artists
+    by_file = plays_by_file(plays, cfg.tracks_dir)
+    assert by_file["Alpha - One.mp3"].count == 2 and by_file["Alpha - One.mp3"].last_played == at(2)
+    assert "Beta - Two.mp3" not in by_file  # "Beta, Gamma - Two" is a different track
+
+
+class RecordingTarget:
+    name = "listenbrainz"
+
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.batches: list[list[str]] = []
+
+    def configured(self, cfg: MusicConfig) -> bool:
+        return True
+
+    def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
+        if self.fail:
+            raise MusicctlError("server down")
+        self.batches.append([p.title for p in plays])
+        return len(plays)
+
+
+def test_scrobble_submits_once_skips_short_and_retries_after_failure(
+    fake_cliamp: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = RecordingTarget(fail=True)
+    monkeypatch.setitem(HISTORY._items, "listenbrainz", target)
+    [failed] = scrobble(cfg, ["listenbrainz"])
+    assert failed.error and failed.submitted == 0 and load_cursors(cfg) == {}
+    target.fail = False
+    [ok] = scrobble(cfg, ["listenbrainz"])
+    assert target.batches == [["One", "Two", "One"]]  # the 10-second jingle is not scrobbled
+    assert ok.submitted == 3 and load_cursors(cfg)["listenbrainz"] == at(12)
+    [again] = scrobble(cfg, ["listenbrainz"])
+    assert again.pending == 0 and target.batches == [["One", "Two", "One"]]
+
+
+def configure(sandbox: Path, extra: str) -> MusicConfig:
+    path = sandbox / "config.toml"
+    path.write_text(path.read_text() + extra, encoding="utf-8")
+    return load_config(path)
+
+
+def test_listenbrainz_submit_and_read(
+    sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_LISTENBRAINZ_TOKEN", "tok")
+    cfg = configure(sandbox, f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n')
+    server.routes[("GET", "/1/user/me/listens")] = {
+        "payload": {
+            "listens": [
+                {
+                    "listened_at": 1764324000,
+                    "track_metadata": {
+                        "artist_name": "Alpha",
+                        "track_name": "One",
+                        "additional_info": {"duration_ms": 200000},
+                    },
+                }
+            ]
+        }
+    }
+    [play] = HISTORY.get("listenbrainz").plays(cfg)
+    assert (play.label, play.duration) == ("Alpha - One", 200)
+    lb_mod.ListenBrainz().submit(cfg, [Play(at(10), "Alpha", "One", duration=200, player="cliamp")])
+    post = next(r for r in server.requests if r[0] == "POST")
+    assert post[3]["listen_type"] == "import"
+    assert post[3]["payload"][0]["track_metadata"]["track_name"] == "One"
+    assert post[3]["payload"][0]["listened_at"] == int(at(10).timestamp())
+
+
+def test_lastfm_signature_and_scrobble(
+    sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", "key")
+    monkeypatch.setenv("MUSICCTL_LASTFM_API_SECRET", "secret")
+    monkeypatch.setattr(lastfm_mod, "API", url + "/2.0/")
+    cfg = configure(sandbox, '\n[lastfm]\nuser = "me"\n')
+    assert (
+        lastfm_mod.sign({"b": "2", "a": "1", "format": "json"}, "s")
+        == __import__("hashlib").md5(b"a1b2s").hexdigest()
+    )
+    with pytest.raises(MusicctlError, match="not authorised"):
+        lastfm_mod.LastFM().submit(cfg, [Play(at(10), "Alpha", "One")])
+    lastfm_mod.session_path(cfg).parent.mkdir(parents=True, exist_ok=True)
+    lastfm_mod.session_path(cfg).write_text(json.dumps({"key": "sk1", "name": "me"}))
+    server.routes[("POST", "/2.0/")] = {"scrobbles": {"@attr": {"accepted": 1, "ignored": 0}}}
+    assert lastfm_mod.LastFM().submit(cfg, [Play(at(10), "Alpha", "One", duration=200)]) == 1
+    query: dict[str, Any] = server.requests[-1][2]
+    assert (
+        query["method"] == ["track.scrobble"] and query["sk"] == ["sk1"] and query["artist[0]"] == ["Alpha"]
+    )
+    assert "api_sig" in query and query["format"] == ["json"]
+
+
+def test_history_and_stats_commands(
+    fake_cliamp: Path, sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = ["-c", str(sandbox / "config.toml")]
+    assert main([*cfg, "history", "--json", "-l", "2"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert [p["title"] for p in out["plays"]] == ["Ad", "One"]  # newest first
+    assert main([*cfg, "stats", "--json"]) == 0
+    stats = json.loads(capsys.readouterr().out)
+    assert stats["total_plays"] == 4 and stats["top_tracks"][0] == {"track": "Alpha - One", "plays": 2}
+
+
+def test_scrobble_without_targets_is_an_error(fake_cliamp: Path, sandbox: Path) -> None:
+    assert main(["-c", str(sandbox / "config.toml"), "scrobble"]) == 1
+    assert main(["-c", str(sandbox / "config.toml"), "scrobble", "myspace"]) == 2

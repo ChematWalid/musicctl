@@ -55,3 +55,15 @@ def add_target_playlists(
         metavar=metavar,
         help=help_text,
     )
+
+
+def history_source(ctx_or_args: object) -> str:
+    """`--source`, else `[history] source`, else `cliamp`."""
+    args = getattr(ctx_or_args, "args", ctx_or_args)
+    cfg = getattr(ctx_or_args, "cfg", None)
+    chosen = getattr(args, "source", None)
+    if chosen:
+        return str(chosen)
+    if cfg is not None:
+        return str(cfg.section("history").get("source", "cliamp"))
+    return "cliamp"

@@ -3,12 +3,8 @@
 from __future__ import annotations
 
 import json
-import threading
-from collections.abc import Iterator
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
 
 import pytest
 
@@ -17,50 +13,7 @@ from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.models import TrackResult
 from musicctl.ops.edit import add_track
 from musicctl.sinks.base import SINKS
-
-
-class FakeServer:
-    """Records requests; `routes[(method, path)]` returns the JSON body to send."""
-
-    def __init__(self) -> None:
-        self.requests: list[tuple[str, str, dict[str, list[str]], Any]] = []
-        self.routes: dict[tuple[str, str], Any] = {}
-
-    def handler(self) -> type[BaseHTTPRequestHandler]:
-        server = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def _serve(self) -> None:
-                url = urlparse(self.path)
-                length = int(self.headers.get("Content-Length") or 0)
-                body = json.loads(self.rfile.read(length)) if length else None
-                server.requests.append((self.command, url.path, parse_qs(url.query), body))
-                payload = server.routes.get((self.command, url.path), {})
-                if callable(payload):
-                    payload = payload(parse_qs(url.query))
-                data = json.dumps(payload).encode()
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-
-            do_GET = do_POST = do_DELETE = _serve
-
-            def log_message(self, *args: object) -> None:
-                pass
-
-        return Handler
-
-
-@pytest.fixture
-def fake() -> Iterator[tuple[FakeServer, str]]:
-    state = FakeServer()
-    httpd = HTTPServer(("127.0.0.1", 0), state.handler())
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    yield state, f"http://127.0.0.1:{httpd.server_port}"
-    httpd.shutdown()
+from tests.fakes import FakeServer
 
 
 def setup_playlist(sandbox: Path, extra: str) -> MusicConfig:

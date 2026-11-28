@@ -1,0 +1,140 @@
+"""
+Last.fm: read recent tracks and scrobble.
+
+Config: `[lastfm] user = "name"`; secrets `lastfm.api_key` and `lastfm.api_secret`
+(https://www.last.fm/api/account/create). Scrobbling also needs a session key from
+`musicctl auth lastfm` (two steps: open the printed URL, then `--finish`).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from ..core.config import MusicConfig
+from ..core.fsutil import atomic_write_text
+from ..core.secrets import require_secret
+from ..errors import MusicctlError
+from ..sinks.http import build_url, request_json
+from .base import HISTORY, Play
+
+API = "https://ws.audioscrobbler.com/2.0/"
+AUTH_URL = "https://www.last.fm/api/auth/?api_key={key}&token={token}"
+PAGE = 200
+SCROBBLE_BATCH = 50
+
+
+def sign(params: dict[str, str], secret: str) -> str:
+    """Last.fm API signature: md5 of sorted key+value pairs plus the secret."""
+    raw = "".join(f"{k}{params[k]}" for k in sorted(params) if k not in ("format", "callback")) + secret
+    return hashlib.md5(raw.encode("utf-8")).hexdigest()
+
+
+def session_path(cfg: MusicConfig) -> Path:
+    """Where the session key (and pending auth token) are stored."""
+    return cfg.state_dir / "lastfm_session.json"
+
+
+def call(params: dict[str, str], method: str = "GET", signed: bool = False) -> dict[str, Any]:
+    """Call the API with `format=json`; raises on Last.fm error responses."""
+    params = {**params, "api_key": require_secret("lastfm.api_key")}
+    if signed:
+        params["api_sig"] = sign(params, require_secret("lastfm.api_secret"))
+    params["format"] = "json"
+    if method == "POST":
+        data = request_json("POST", build_url(API, "", list(params.items())))
+    else:
+        data = request_json("GET", build_url(API, "", list(params.items())))
+    if isinstance(data, dict) and "error" in data:
+        raise MusicctlError(f"Last.fm {params.get('method')} failed: {data.get('message')}")
+    return data or {}
+
+
+def start_auth(cfg: MusicConfig) -> str:
+    """Step 1: get a request token, remember it, return the URL the user must open."""
+    token = str(call({"method": "auth.getToken"}, signed=True)["token"])
+    atomic_write_text(session_path(cfg), json.dumps({"pending_token": token}))
+    session_path(cfg).chmod(0o600)
+    return AUTH_URL.format(key=require_secret("lastfm.api_key"), token=token)
+
+
+def finish_auth(cfg: MusicConfig) -> str:
+    """Step 2: exchange the approved token for a session key; returns the user name."""
+    path = session_path(cfg)
+    pending = json.loads(path.read_text()).get("pending_token") if path.is_file() else None
+    if not pending:
+        raise MusicctlError("Run `musicctl auth lastfm` first and approve access in the browser.")
+    session = call({"method": "auth.getSession", "token": str(pending)}, signed=True)["session"]
+    atomic_write_text(path, json.dumps({"key": session["key"], "name": session["name"]}))
+    path.chmod(0o600)
+    return str(session["name"])
+
+
+class LastFM:
+    """Last.fm history provider and scrobble target."""
+
+    name = "lastfm"
+    local = False
+
+    def configured(self, cfg: MusicConfig) -> bool:
+        """True when `[lastfm] user` is set."""
+        return bool(cfg.section("lastfm").get("user"))
+
+    def plays(self, cfg: MusicConfig, since: datetime | None = None) -> list[Play]:
+        """Scrobbles after `since`, oldest first (skips the 'now playing' entry)."""
+        user = cfg.section("lastfm").get("user")
+        if not user:
+            raise MusicctlError("Set [lastfm] user in config.toml.")
+        plays: list[Play] = []
+        page, total_pages = 1, 1
+        while page <= total_pages:
+            params = {
+                "method": "user.getRecentTracks",
+                "user": str(user),
+                "limit": str(PAGE),
+                "page": str(page),
+            }
+            if since is not None:
+                params["from"] = str(int(since.timestamp()) + 1)
+            data = call(params).get("recenttracks", {})
+            total_pages = int(data.get("@attr", {}).get("totalPages", 1) or 1)
+            for item in data.get("track", []):
+                if "date" in item:
+                    plays.append(self._to_play(item))
+            page += 1
+        return sorted(plays, key=lambda p: p.played_at)
+
+    def _to_play(self, item: dict[str, Any]) -> Play:
+        artist = item.get("artist", {})
+        return Play(
+            datetime.fromtimestamp(int(item["date"]["uts"]), UTC),
+            str(artist.get("#text") or artist.get("name") or ""),
+            str(item.get("name", "")),
+        )
+
+    def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
+        """Scrobble `plays` in batches of 50; returns how many were accepted."""
+        path = session_path(cfg)
+        key = json.loads(path.read_text()).get("key") if path.is_file() else None
+        if not key:
+            raise MusicctlError(
+                "Last.fm is not authorised: run `musicctl auth lastfm`, approve, then `--finish`."
+            )
+        accepted = 0
+        for start in range(0, len(plays), SCROBBLE_BATCH):
+            params = {"method": "track.scrobble", "sk": str(key)}
+            for i, p in enumerate(plays[start : start + SCROBBLE_BATCH]):
+                params[f"artist[{i}]"] = p.artist or "Unknown"
+                params[f"track[{i}]"] = p.title
+                params[f"timestamp[{i}]"] = str(int(p.played_at.timestamp()))
+                if p.duration:
+                    params[f"duration[{i}]"] = str(p.duration)
+            result = call(params, method="POST", signed=True)
+            accepted += int(result.get("scrobbles", {}).get("@attr", {}).get("accepted", 0))
+        return accepted
+
+
+HISTORY.register("lastfm", LastFM())

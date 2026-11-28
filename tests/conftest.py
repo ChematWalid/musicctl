@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Iterator
+from http.server import HTTPServer
 from pathlib import Path
 
 import pytest
@@ -9,6 +12,7 @@ import pytest
 from musicctl import cli as cli_module
 from musicctl.core import config as config_module
 from musicctl.core.config import MusicConfig, load_config
+from tests.fakes import FakeServer
 
 
 @pytest.fixture(autouse=True)
@@ -56,3 +60,14 @@ mpd_playlists_dir = "{tmp_path / "mpd"}"
 def cfg(sandbox: Path) -> MusicConfig:
     """Loaded `MusicConfig` for the sandbox library."""
     return load_config(sandbox / "config.toml")
+
+
+@pytest.fixture
+def fake() -> Iterator[tuple[FakeServer, str]]:
+    """An in-process HTTP server recording requests; yields `(state, base_url)`."""
+    state = FakeServer()
+    httpd = HTTPServer(("127.0.0.1", 0), state.handler())
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield state, f"http://127.0.0.1:{httpd.server_port}"
+    httpd.shutdown()

@@ -14,7 +14,8 @@ from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
 from ..download.spotdl_env import run_json_helper
 from ..helpers import HELPERS_DIR
-from .history import analyze_history
+from ..history import HISTORY
+from ..history.stats import analyze
 
 log = logging.getLogger("musicctl")
 
@@ -57,6 +58,7 @@ def pick_seeds(
     explicit_seeds: list[str],
     from_history: bool,
     max_seeds: int = 5,
+    history_source: str = "cliamp",
 ) -> list[str]:
     """Select seed track labels from explicit args, playlists, or cliamp history."""
     if explicit_seeds:
@@ -72,7 +74,7 @@ def pick_seeds(
             return list(dict.fromkeys(candidates))[:max_seeds]
 
     if from_history or not from_playlists:
-        hist = analyze_history(top_n=max_seeds * 3)
+        hist = analyze(HISTORY.get(history_source).plays(store.cfg), top_n=max_seeds * 3)
         if hist.top_tracks:
             top = [t for t, _ in hist.top_tracks]
             # Mix top played + slight randomness for daily variety

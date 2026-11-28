@@ -31,6 +31,15 @@ ignore_playlists = []
 playlists = []
 # auth_file = "~/.config/musicctl/ytmusic_auth.json"
 
+[history]
+source = "cliamp"                        # cliamp | listenbrainz | lastfm (used by stats, recommend --from-history)
+
+[listenbrainz]
+# user = "me"                            # token: secret "listenbrainz.token"
+
+[lastfm]
+# user = "me"                            # secrets "lastfm.api_key" + "lastfm.api_secret", then `musicctl auth lastfm`
+
 # ---- Player / app / server sinks (musicctl players) ------------------------
 # Defaults: cliamp on, mpd on when mpd_playlists_dir is set, cmus/termusic on when
 # their config exists; the rest are opt-in.

@@ -20,10 +20,17 @@ else:
     print("Open https://music.youtube.com logged in, copy the request headers of a 'browse' POST")
     print("request (DevTools > Network), paste them below, then press Enter and Ctrl-D.\n")
     headers_raw = sys.stdin.read()
-if headers_raw is not None and "x-goog-authuser" not in headers_raw.lower() and "cookie:" in headers_raw.lower():
+if (
+    headers_raw is not None
+    and "x-goog-authuser" not in headers_raw.lower()
+    and "cookie:" in headers_raw.lower()
+):
     # The account slot header is absent from some requests (e.g. GET /establish_zw); slot 0 is the
     # first signed-in Google account, which is right unless several accounts are signed in.
-    print("Note: no X-Goog-AuthUser header found; assuming account 0 (the first signed-in account).", file=sys.stderr)
+    print(
+        "Note: no X-Goog-AuthUser header found; assuming account 0 (the first signed-in account).",
+        file=sys.stderr,
+    )
     headers_raw = headers_raw.rstrip("\n") + "\nX-Goog-AuthUser: 0\n"
 try:
     setup(filepath=output, headers_raw=headers_raw)
