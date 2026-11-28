@@ -19,6 +19,7 @@ from ..sources.base import FetchRequest
 from ..sources.spotify.auth import run_auth
 from ..sync.engine import SyncEngine, SyncOptions, SyncReport
 from ..sync.logfile import attach_sync_log
+from ..tagging.genres import tag_genres
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
 
@@ -150,6 +151,10 @@ def run(ctx: Context) -> int:
         log_report(report)
         reports.append(report)
 
+    if cfg.section("tagging").get("auto_genres") and not ctx.dry_run and any(r.downloaded for r in reports):
+        bar = ctx.steps()
+        tag_genres(cfg, max_genres=int(cfg.section("tagging").get("max_genres", 2)), progress=bar)
+        bar.finish("Genres done")
     synced = [p for r in reports for p in r.playlists]
     rules = configured_rules(cfg)
     if rules and cfg.section("sync").get("refresh_smart", True):

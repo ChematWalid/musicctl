@@ -40,6 +40,11 @@ source = "cliamp"                        # cliamp | listenbrainz | lastfm (used 
 [lastfm]
 # user = "me"                            # secrets "lastfm.api_key" + "lastfm.api_secret", then `musicctl auth lastfm`
 
+[tagging]
+auto_genres = false                      # after a sync that downloaded tracks, fill missing genre tags
+max_genres = 2
+# Genres come from MusicBrainz (no account) then Last.fm (if lastfm.api_key is set).
+
 # ---- Smart playlists (musicctl smart refresh; rebuilt after every sync/scrobble) -----
 # Filters (all optional, all must match): source, artist, title (regex), genre, year_min/max,
 # duration_min/max, in_playlist, not_in_playlist, played_min/max, played_within_days,
