@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily music recommendation playlist timer
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=20m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

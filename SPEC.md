@@ -107,6 +107,7 @@ During `spotify-sync`:
 - `-n, --dry-run` — Preview without modifying files or calling `cliamp`/`rmpc`
 - `-v, --verbose` — Debug logging
 - `-q, --quiet` — Errors only
+- `--lock-timeout SECONDS` — Wait this long for a running sync to release `sync.lock` (default `10`)
 - `--json` — Machine-readable JSON output
 - `-V, --version` — Print version and exit
 
@@ -114,6 +115,10 @@ During `spotify-sync`:
 - `0` — Success
 - `1` — Partial failure (e.g., some batch rows failed) or no matches found
 - `2` — Invalid CLI arguments or missing input/playlist file
+- `3` — Library locked by a running `spotify-sync`/`musicctl` (see `--lock-timeout`)
+
+### Concurrency
+Mutating commands hold an exclusive `flock` on `<state_dir>/sync.lock`, the same lock `spotify-sync` uses (which now waits up to 1 h instead of failing). Read-only commands (`list`, `diff`, `stats`) and `--dry-run` skip it. All `.m3u8`/`.m3u` writes are atomic (temp file + rename).
 
 ### Subcommands
 

@@ -8,18 +8,16 @@ import re
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Optional
-
-ProgressCallback = Callable[[float, str], None]
 
 from .config import MusicConfig
 
+ProgressCallback = Callable[[float, str], None]
+
 AUDIO_EXTENSIONS = {".mp3", ".opus", ".flac", ".m4a", ".ogg", ".wav"}
-YOUTUBE_URL_RE = re.compile(
-    r"^https?://(www\.|music\.)?(youtube\.com|youtu\.be)/", re.IGNORECASE
-)
+YOUTUBE_URL_RE = re.compile(r"^https?://(www\.|music\.)?(youtube\.com|youtu\.be)/", re.IGNORECASE)
 SPOTIFY_URL_RE = re.compile(r"^https?://open\.spotify\.com/", re.IGNORECASE)
 
 log = logging.getLogger("musicctl")
@@ -82,13 +80,12 @@ def probe_audio(path: Path) -> tuple[str, int]:
         title = tags.get("title") or ""
         label = f"{artist} - {title}" if artist and title else path.stem
         return label, dur
-    except Exception:
+    except (json.JSONDecodeError, ValueError, TypeError) as exc:
+        log.warning("ffprobe returned unreadable metadata for %s: %s", path.name, exc)
         return path.stem, 0
 
 
-def find_existing_in_tracks(
-    tracks_dir: Path, artist: str = "", title: str = ""
-) -> Optional[Path]:
+def find_existing_in_tracks(tracks_dir: Path, artist: str = "", title: str = "") -> Path | None:
     """Check if a matching audio file already exists in `tracks_dir`."""
     if not tracks_dir.is_dir() or (not artist and not title):
         return None
@@ -112,7 +109,7 @@ def download_via_ytdlp(
     artist: str = "",
     title: str = "",
     dry_run: bool = False,
-    on_progress: Optional[ProgressCallback] = None,
+    on_progress: ProgressCallback | None = None,
 ) -> TrackResult:
     """Download a YouTube URL or `ytsearch1:` query using yt-dlp."""
     ytdlp = find_bin(
@@ -122,9 +119,7 @@ def download_via_ytdlp(
     cfg.tracks_dir.mkdir(parents=True, exist_ok=True)
 
     if artist and title:
-        out_tpl = str(
-            cfg.tracks_dir / f"{sanitize_filename(artist)} - {sanitize_filename(title)}.%(ext)s"
-        )
+        out_tpl = str(cfg.tracks_dir / f"{sanitize_filename(artist)} - {sanitize_filename(title)}.%(ext)s")
     else:
         out_tpl = str(cfg.tracks_dir / "%(artist,uploader)s - %(title)s.%(ext)s")
 
@@ -176,9 +171,8 @@ def download_via_ytdlp(
             on_progress(10.0 + dl_pct * 0.8, f"Downloading ({dl_pct:.0f}%)")
         elif "[ExtractAudio]" in line and on_progress:
             on_progress(92.0, "Converting audio")
-        elif "[Metadata]" in line or "[EmbedThumbnail]" in line:
-            if on_progress:
-                on_progress(97.0, "Embedding metadata")
+        elif ("[Metadata]" in line or "[EmbedThumbnail]" in line) and on_progress:
+            on_progress(97.0, "Embedding metadata")
 
     ret = proc.wait()
     if ret != 0:
@@ -195,15 +189,15 @@ def download_via_ytdlp(
     return TrackResult(path=out_path, label=label, duration=dur, reused=False)
 
 
-def _resolve_spotdl_python(spotdl_bin: str) -> Optional[str]:
+def _resolve_spotdl_python(spotdl_bin: str) -> str | None:
     try:
         first_line = Path(spotdl_bin).read_text(encoding="utf-8", errors="ignore").splitlines()[0]
         if first_line.startswith("#!"):
             interp = first_line[2:].strip().split()[0]
             if Path(interp).is_file():
                 return interp
-    except Exception:
-        pass
+    except (OSError, IndexError) as exc:
+        log.debug("Could not read spotdl shebang from %s: %s", spotdl_bin, exc)
     return None
 
 
@@ -211,7 +205,7 @@ def download_via_spotdl(
     query: str,
     cfg: MusicConfig,
     dry_run: bool = False,
-    on_progress: Optional[ProgressCallback] = None,
+    on_progress: ProgressCallback | None = None,
 ) -> TrackResult:
     """Download a Spotify URL or `Artist - Title` query using spotDL with real byte-level progress."""
     spotdl = find_bin(
@@ -305,7 +299,7 @@ def download_via_spotdl(
                     try:
                         on_progress(float(parts[1]), parts[2])
                     except ValueError:
-                        pass
+                        log.debug("Ignoring malformed spotdl progress line: %r", line)
                 continue
             out_lines.append(line)
 
@@ -334,7 +328,7 @@ def resolve_and_download(
     force_yt: bool = False,
     fallback_yt: bool = True,
     dry_run: bool = False,
-    on_progress: Optional[ProgressCallback] = None,
+    on_progress: ProgressCallback | None = None,
 ) -> TrackResult:
     """Resolve an existing file or download from YouTube / Spotify / text query."""
     # 1. Local existing file path directly

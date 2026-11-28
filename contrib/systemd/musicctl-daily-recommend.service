@@ -1,0 +1,12 @@
+[Unit]
+Description=Generate daily music recommendation playlist (<Weekday> Recommendation)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/musicctl --lock-timeout 3600 recommend --daily --size 20
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6

@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from collections import defaultdict
 from dataclasses import dataclass
@@ -26,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_CONFIG_PATH = Path("~/.config/spotify-sync/config.toml").expanduser()
+LOCK_TIMEOUT_SECONDS = 3600
 AUDIO_EXTENSIONS = {".mp3", ".opus", ".flac", ".m4a", ".ogg", ".wav"}
 
 log = logging.getLogger("spotify-sync")
@@ -106,12 +108,20 @@ def setup_logging(state_dir: Path, verbose: bool) -> None:
 def acquire_lock(state_dir: Path) -> Any:
     state_dir.mkdir(parents=True, exist_ok=True)
     lock_path = state_dir / "sync.lock"
-    lock_file = lock_path.open("w")
-    try:
-        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        lock_file.close()
-        raise RuntimeError(f"Another spotify-sync instance is already running ({lock_path}).")
+    lock_file = lock_path.open("a+")
+    deadline = time.monotonic() + LOCK_TIMEOUT_SECONDS
+    while True:
+        try:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                lock_file.close()
+                raise RuntimeError(f"Library still locked after {LOCK_TIMEOUT_SECONDS}s ({lock_path}).")
+            log.info("Library locked by another musicctl/spotify-sync process; waiting...")
+            time.sleep(5)
+    lock_file.seek(0)
+    lock_file.truncate()
     lock_file.write(str(os.getpid()))
     lock_file.flush()
     return lock_file

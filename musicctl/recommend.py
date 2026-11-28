@@ -10,11 +10,10 @@ import subprocess
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 from .config import MusicConfig
 from .downloader import _resolve_spotdl_python, find_existing_in_tracks, normalize_key, sanitize_filename
-from .playlist_ops import parse_m3u8
+from .playlist_ops import parse_m3u8, resolve_playlist_name
 from .stats import analyze_history
 
 log = logging.getLogger("musicctl")
@@ -37,7 +36,7 @@ class Recommendation:
 
 def next_available_playlist_name(playlists_dir: Path, base_name: str, overwrite: bool = False) -> str:
     """Return `base_name` or `base_name (N)` avoiding collisions unless `overwrite=True`."""
-    safe_base = sanitize_filename(base_name, "Recommendation")
+    safe_base = resolve_playlist_name(playlists_dir, sanitize_filename(base_name, "Recommendation"))
     if overwrite or not (playlists_dir / f"{safe_base}.m3u8").exists():
         return safe_base
     n = 2
@@ -65,7 +64,7 @@ def pick_seeds(
     candidates: list[str] = []
     if from_playlists:
         for pl in from_playlists:
-            safe = sanitize_filename(pl, "Unnamed Playlist")
+            safe = resolve_playlist_name(cfg.playlists_dir, pl)
             entries = parse_m3u8(cfg.playlists_dir / f"{safe}.m3u8")
             candidates.extend(e.label for e in entries if e.label)
         if candidates:
@@ -143,7 +142,8 @@ for seed in seeds:
                 "url": f"https://music.youtube.com/watch?v={tvid}",
                 "seed": seed,
             })
-    except Exception:
+    except Exception as exc:  # one bad seed must not abort the others; reported on stderr
+        print(f"seed {seed!r} failed: {exc}", file=sys.stderr)
         continue
 
 print(json.dumps(results, ensure_ascii=False))
@@ -156,6 +156,9 @@ print(json.dumps(results, ensure_ascii=False))
     )
     if proc.returncode != 0 or not proc.stdout.strip():
         raise RuntimeError(f"ytmusicapi recommendation query failed: {proc.stderr.strip()}")
+    for line in proc.stderr.splitlines():
+        if line.strip():
+            log.warning("ytmusicapi: %s", line.strip())
 
     raw_items = json.loads(proc.stdout)
     seed_keys = {normalize_key(s) for s in seeds}

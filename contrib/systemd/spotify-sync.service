@@ -1,0 +1,12 @@
+[Unit]
+Description=Sync Spotify playlists to local Tracks and Playlists folders
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/spotify-sync
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6

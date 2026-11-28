@@ -8,7 +8,7 @@ import time
 
 def format_duration(seconds: float) -> str:
     """Format seconds as MM:SS or HH:MM:SS."""
-    sec = max(0, int(round(seconds)))
+    sec = max(0, round(seconds))
     m, s = divmod(sec, 60)
     h, m = divmod(m, 60)
     if h:
@@ -18,7 +18,7 @@ def format_duration(seconds: float) -> str:
 
 def render_bar(pct: float, width: int = 24) -> str:
     clamped = max(0.0, min(100.0, pct))
-    filled = int(round((clamped / 100.0) * width))
+    filled = round((clamped / 100.0) * width)
     return "█" * filled + "░" * (width - filled)
 
 
