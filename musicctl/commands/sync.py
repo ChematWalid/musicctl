@@ -102,7 +102,7 @@ def log_report(report: SyncReport) -> None:
     """One summary line per source, in the format of the former spotify-sync."""
     log.info(
         "Sync complete (%s): playlists=%d unique_tracks=%d downloaded=%d failed=%d "
-        "links_created=%d links_removed=%d orphans_pruned=%d",
+        "links_created=%d links_removed=%d orphans_pruned=%d skipped_known_failures=%d",
         report.source,
         len(report.playlists),
         report.unique_tracks,
@@ -111,11 +111,12 @@ def log_report(report: SyncReport) -> None:
         report.links_created,
         report.links_removed,
         report.orphans_pruned,
+        report.skipped_known_failures,
     )
 
 
 def run(ctx: Context) -> int:
-    """Execute `sync`. Returns 1 if a source returned nothing or downloads failed."""
+    """Execute `sync`. Returns 1 if a source returned nothing or a track failed for the first time."""
     args = ctx.args
     cfg = with_overrides(ctx.cfg, overrides_from_args(args))
     if args.status:
@@ -141,7 +142,7 @@ def run(ctx: Context) -> int:
                 name,
             )
             code = EXIT_PARTIAL
-        elif report.failed_downloads:
+        elif report.new_failures:
             code = EXIT_PARTIAL
         log_report(report)
         reports.append(report)
