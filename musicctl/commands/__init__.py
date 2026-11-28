@@ -6,6 +6,7 @@ To add a command: create a module here that builds a `CommandSpec` and calls
 """
 
 from . import add as add
+from . import auth as auth
 from . import batch as batch
 from . import dedupe as dedupe
 from . import diff as diff
@@ -14,6 +15,7 @@ from . import import_cmd as import_cmd
 from . import list_cmd as list_cmd
 from . import merge as merge
 from . import players as players
+from . import push as push
 from . import recommend as recommend
 from . import refresh as refresh
 from . import remove as remove
