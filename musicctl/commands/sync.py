@@ -135,7 +135,9 @@ def run(ctx: Context) -> int:
     reports: list[SyncReport] = []
     code = 0
     for name in selected_sources(ctx, cfg):
-        report = SyncEngine(cfg, app.store, app.sinks, SOURCES.get(name)).run(request, options)
+        bar = ctx.steps()
+        report = SyncEngine(cfg, app.store, app.sinks, SOURCES.get(name), progress=bar).run(request, options)
+        bar.finish(f"{name}: downloads done")
         if report.fetched_nothing:
             log.warning(
                 "No tracks fetched from %s. For private/liked playlists run `musicctl sync %s --auth` first.",
@@ -151,7 +153,9 @@ def run(ctx: Context) -> int:
     synced = [p for r in reports for p in r.playlists]
     rules = configured_rules(cfg)
     if rules and cfg.section("sync").get("refresh_smart", True):
-        synced += [r.name for r in refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run)]
+        synced += [
+            r.name for r in refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run, progress=ctx.steps())
+        ]
     refreshed = ctx.refresh(synced) if synced else app.no_refresh_result()
     ctx.out.emit(
         {"reports": [asdict(r) for r in reports], "refreshed": refreshed},

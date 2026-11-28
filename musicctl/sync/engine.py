@@ -19,6 +19,7 @@ from ..core.manifest import load_manifest
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
 from ..core.positions import resolve_insert_index
+from ..core.progress import StepProgress, no_progress
 from ..core.store import PLAYLIST_FALLBACK_NAME, PlaylistStore
 from ..sinks import Sink
 from ..sources.base import FetchRequest, RemoteTrack, Source
@@ -107,8 +108,14 @@ class SyncEngine:
     """Runs one source's sync against a store."""
 
     def __init__(
-        self, cfg: MusicConfig, store: PlaylistStore, sinks: tuple[Sink, ...], source: Source
+        self,
+        cfg: MusicConfig,
+        store: PlaylistStore,
+        sinks: tuple[Sink, ...],
+        source: Source,
+        progress: StepProgress = no_progress,
     ) -> None:
+        self.progress = progress
         self.cfg = cfg
         self.store = store
         self.sinks = sinks
@@ -174,7 +181,7 @@ class SyncEngine:
 
         tracks_dir.mkdir(parents=True, exist_ok=True)
         before = {p.name for p in tracks_dir.iterdir() if p.is_file()}
-        reported = self.source.download(self.cfg, to_fetch, workdir)
+        reported = self.source.download(self.cfg, to_fetch, workdir, self.progress)
         new_files = {p.name for p in tracks_dir.iterdir() if p.is_file()} - before
         disk = scan_tracks(tracks_dir)
         for track in to_fetch:

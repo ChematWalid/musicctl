@@ -12,6 +12,7 @@ import logging
 from pathlib import Path
 
 from ...core.config import MusicConfig
+from ...core.progress import StepProgress, no_progress
 from ...download.spotdl_env import run_json_helper
 from ...download.ytdlp import download_via_ytdlp
 from ...helpers import HELPERS_DIR
@@ -47,11 +48,13 @@ class YouTubeMusicSource:
         )
         return [RemoteTrack.from_spotdl(song) for song in songs]
 
-    def download(self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path) -> list[Path]:
+    def download(
+        self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: StepProgress = no_progress
+    ) -> list[Path]:
         """yt-dlp each track, named `Artists - Title` so later syncs match it."""
         paths: list[Path] = []
         for idx, track in enumerate(tracks, start=1):
-            log.info("Downloading %d/%d: %s", idx, len(tracks), track.expected_stem)
+            progress(idx - 1, len(tracks), f"Downloading {track.expected_stem}")
             try:
                 result = download_via_ytdlp(
                     track.url, cfg, artist=", ".join(track.artists), title=track.title
@@ -60,6 +63,7 @@ class YouTubeMusicSource:
                 log.warning("yt-dlp failed for %s: %s", track.expected_stem, exc)
                 continue
             paths.append(result.path)
+        progress(len(tracks), len(tracks), "Downloads finished")
         return paths
 
 

@@ -41,9 +41,13 @@ def sync_sinks(ctx: Context) -> int:
         raise UsageError(f"Unknown sink(s): {', '.join(unknown)} (known: {', '.join(SINKS.names())})")
     sinks: list[Sink] = [SINKS.get(n) for n in ctx.args.only] or list(ctx.app.sinks)
     names = ctx.store.names()
-    for sink in sinks:
-        for name in names:
+    bar = ctx.steps()
+    total = len(sinks) * len(names)
+    for i, sink in enumerate(sinks):
+        for j, name in enumerate(names, start=1):
             sink.export(ctx.cfg, name, ctx.store.load(name), ctx.dry_run)
+            bar(i * len(names) + j, total, f"{sink.name}: {name}")
+    bar.finish("Exported")
     result = {sink.name: sink.refresh(ctx.cfg, names, ctx.dry_run) for sink in sinks}
     ctx.out.emit(
         {"playlists": len(names), "sinks": result},

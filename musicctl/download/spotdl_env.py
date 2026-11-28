@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 import logging
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
 
+from ..core.progress import StepProgress
 from ..errors import MusicctlError
 from .tools import find_bin
 
@@ -60,12 +62,43 @@ def spotdl_python() -> str:
     return py_bin
 
 
-def run_in_spotdl_env(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run `script` with spotDL's interpreter, capturing text output."""
-    return subprocess.run([spotdl_python(), str(script), *args], capture_output=True, text=True, check=False)
+PROGRESS_PREFIX = "__PROGRESS__ "
 
 
-def run_json_helper(script: Path, *args: str, what: str, attempts: int = 2) -> Any:
+def run_in_spotdl_env(
+    script: Path, *args: str, progress: StepProgress | None = None
+) -> subprocess.CompletedProcess[str]:
+    """
+    Run `script` with spotDL's interpreter, capturing text output.
+
+    With `progress`, stderr lines `__PROGRESS__ <done> <total> <detail>` are forwarded live
+    (stdout goes through a temp file so a large result can never block the pipe).
+    """
+    cmd = [spotdl_python(), str(script), *args]
+    if progress is None:
+        return subprocess.run(cmd, capture_output=True, text=True, check=False)
+    with tempfile.TemporaryFile("w+", encoding="utf-8") as out:
+        proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.PIPE, text=True, bufsize=1)
+        assert proc.stderr is not None
+        errors = [line for line in proc.stderr if not _forward_progress(line, progress)]
+        code = proc.wait()
+        out.seek(0)
+        return subprocess.CompletedProcess(cmd, code, out.read(), "".join(errors))
+
+
+def _forward_progress(line: str, progress: StepProgress) -> bool:
+    """Report a progress line; returns False for ordinary stderr output."""
+    if not line.startswith(PROGRESS_PREFIX):
+        return False
+    parts = line[len(PROGRESS_PREFIX) :].rstrip("\n").split(" ", 2)
+    if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+        progress(int(parts[0]), int(parts[1]), parts[2] if len(parts) == 3 else "")
+    return True
+
+
+def run_json_helper(
+    script: Path, *args: str, what: str, attempts: int = 2, progress: StepProgress | None = None
+) -> Any:
     """
     Run a helper that prints JSON on stdout and return the parsed value.
 
@@ -77,7 +110,7 @@ def run_json_helper(script: Path, *args: str, what: str, attempts: int = 2) -> A
     """
     last_error = ""
     for attempt in range(1, attempts + 1):
-        proc = run_in_spotdl_env(script, *args)
+        proc = run_in_spotdl_env(script, *args, progress=progress)
         for line in proc.stderr.splitlines():
             if line.strip() and proc.returncode == 0:
                 log.warning("%s: %s", what, line.strip())

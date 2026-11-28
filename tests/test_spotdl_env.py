@@ -39,3 +39,17 @@ def test_gives_up_with_the_last_error(tmp_path: Path) -> None:
     script.write_text("import sys; sys.exit('boom')")
     with pytest.raises(MusicctlError, match="boom"):
         spotdl_env.run_json_helper(script, what="bad")
+
+
+def test_progress_lines_are_forwarded_and_stripped(tmp_path: Path) -> None:
+    script = tmp_path / "steps.py"
+    script.write_text(
+        "import json, sys\n"
+        "for i in (1, 2):\n    print(f'__PROGRESS__ {i} 2 step {i}', file=sys.stderr, flush=True)\n"
+        "print('a real warning', file=sys.stderr)\n"
+        "print(json.dumps({'big': 'x' * 200000}))\n"
+    )
+    seen: list[tuple[int, int, str]] = []
+    result = spotdl_env.run_json_helper(script, what="steps", progress=lambda d, t, s: seen.append((d, t, s)))
+    assert seen == [(1, 2, "step 1"), (2, 2, "step 2")]
+    assert len(result["big"]) == 200000  # large stdout does not block

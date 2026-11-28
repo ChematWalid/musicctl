@@ -88,7 +88,7 @@ def test_push_uses_known_video_ids_and_records_new_ones(
     save_index(cfg.state_dir, {"ytm:vA": "Alpha - One.mp3"})
     payloads: list[dict[str, Any]] = []
 
-    def fake_helper(script: Path, auth: str, payload: str, what: str) -> Any:
+    def fake_helper(script: Path, auth: str, payload: str, what: str, progress: Any = None) -> Any:
         payloads.append(json.loads(payload))
         return {"playlist_id": "PLnew", "video_ids": ["vA", "vB", None]}
 

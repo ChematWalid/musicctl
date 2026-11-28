@@ -20,7 +20,15 @@ def search(label):
     return found[0].get("videoId") if found else None
 
 
-video_ids = [t.get("video_id") or search(t["label"]) for t in payload["tracks"]]
+def report(done, total, detail):
+    print(f"__PROGRESS__ {done} {total} {detail}", file=sys.stderr, flush=True)
+
+
+tracks = payload["tracks"]
+video_ids = []
+for i, track in enumerate(tracks, start=1):
+    video_ids.append(track.get("video_id") or search(track["label"]))
+    report(i, len(tracks) + 1, f"Matched {track['label']}")
 wanted = [v for v in video_ids if v]
 playlist_id = payload.get("playlist_id")
 current = None
@@ -42,4 +50,5 @@ else:
     )
     if not isinstance(playlist_id, str):
         sys.exit(f"create_playlist failed: {playlist_id}")
+report(len(tracks) + 1, len(tracks) + 1, "Playlist updated")
 print(json.dumps({"playlist_id": playlist_id, "video_ids": video_ids}))
