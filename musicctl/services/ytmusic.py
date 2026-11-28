@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from ..core.config import MusicConfig
@@ -37,13 +40,35 @@ def require_auth(cfg: MusicConfig) -> Path:
     return path
 
 
-def run_auth(cfg: MusicConfig) -> int:
-    """Interactive browser-headers login (stdin/stdout pass through). Returns the helper's exit code."""
+def clipboard_text() -> str:
+    """Current clipboard contents (Wayland `wl-paste`, else X11 `xclip`)."""
+    for cmd in (["wl-paste", "--no-newline"], ["xclip", "-selection", "clipboard", "-o"]):
+        if shutil.which(cmd[0]):
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            if proc.returncode == 0 and proc.stdout.strip():
+                return proc.stdout
+    raise MusicctlError("Clipboard is empty or no clipboard tool (wl-paste/xclip) is installed.")
+
+
+def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard: bool = False) -> int:
+    """
+    Browser-headers login. Headers come from `headers_file`, the clipboard, or (default)
+    an interactive paste on stdin. Returns the helper's exit code.
+    """
     path = auth_file(cfg)
     path.parent.mkdir(parents=True, exist_ok=True)
-    return subprocess.run(
-        [spotdl_python(), str(HELPERS_DIR / "ytm_auth.py"), str(path)], check=False
-    ).returncode
+    cmd = [spotdl_python(), str(HELPERS_DIR / "ytm_auth.py"), str(path)]
+    if from_clipboard:
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", encoding="utf-8", delete=False) as tmp:
+            os.chmod(tmp.name, 0o600)
+            tmp.write(clipboard_text())
+        try:
+            return subprocess.run([*cmd, tmp.name], check=False).returncode
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+    if headers_file is not None:
+        return subprocess.run([*cmd, str(headers_file.expanduser())], check=False).returncode
+    return subprocess.run(cmd, check=False).returncode
 
 
 class PushState:
