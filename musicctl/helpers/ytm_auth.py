@@ -41,7 +41,15 @@ try:
 except YTMusicUserError as exc:
     sys.exit(f"YouTube Music login failed: {exc}")
 ORIGIN = "https://music.youtube.com"
-DROP_HEADERS = {"accept-encoding", "content-encoding", "content-length", "host", "connection", "te", "priority"}
+DROP_HEADERS = {
+    "accept-encoding",
+    "content-encoding",
+    "content-length",
+    "host",
+    "connection",
+    "te",
+    "priority",
+}
 
 
 def ensure_browser_authorization(path):

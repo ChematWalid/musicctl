@@ -45,6 +45,7 @@ def test_every_builtin_command_is_registered() -> None:
         "scrobble",
         "shuffle",
         "slice",
+        "smart",
         "stats",
         "sync",
         "unpin",
@@ -62,6 +63,7 @@ def test_read_only_commands_are_marked() -> None:
         "players",
         "push",
         "scrobble",
+        "smart",
         "stats",
     }
 
