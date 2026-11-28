@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import formats as _formats  # noqa: F401  (registers built-in codecs)
+from . import sources as _sources  # noqa: F401  (registers built-in sources)
 from .core.config import MusicConfig
 from .core.models import PlaylistEntry
 from .core.store import Exporter, PlaylistStore

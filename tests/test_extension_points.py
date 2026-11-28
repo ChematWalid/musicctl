@@ -39,6 +39,7 @@ def test_every_builtin_command_is_registered() -> None:
         "shuffle",
         "slice",
         "stats",
+        "sync",
         "unpin",
     }
     assert set(COMMANDS.names()) == expected
@@ -85,6 +86,9 @@ class RecordingSink:
 
     def refresh(self, cfg: MusicConfig, playlists: list[str], dry_run: bool) -> bool:
         return True
+
+    def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
+        self.exports.append((playlist, []))
 
 
 def test_new_sink_plugs_in_without_touching_commands(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:

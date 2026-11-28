@@ -25,6 +25,16 @@ class CliampSink:
     def export(self, cfg: MusicConfig, playlist: str, entries: list[PlaylistEntry], dry_run: bool) -> None:
         """No file of its own: cliamp imports the canonical `.m3u8` at refresh time."""
 
+    def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
+        """Delete the playlist from cliamp."""
+        cliamp_bin = shutil.which("cliamp")
+        if cliamp_bin and not dry_run:
+            proc = subprocess.run(
+                [cliamp_bin, "playlist", "delete", playlist], capture_output=True, text=True, check=False
+            )
+            if proc.returncode != 0:
+                log.warning("cliamp delete failed for %s: %s", playlist, proc.stderr.strip())
+
     def refresh(self, cfg: MusicConfig, playlists: list[str], dry_run: bool) -> bool:
         """Delete and re-import each playlist in cliamp. False if cliamp is missing or any import fails."""
         cliamp_bin = shutil.which("cliamp")

@@ -1,0 +1,135 @@
+"""Sync engine behaviour with an offline fake source."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from musicctl.app import open_app
+from musicctl.core.config import MusicConfig
+from musicctl.core.manifest import pin_track
+from musicctl.core.models import TrackResult
+from musicctl.ops.edit import add_track
+from musicctl.sources.base import FetchRequest, RemoteTrack
+from musicctl.sync.engine import SyncEngine, SyncOptions, group_playlists
+
+
+def remote(title: str, artist: str, playlist: str, pos: int, url: str = "", sid: str = "") -> RemoteTrack:
+    return RemoteTrack(
+        source_id=sid or f"id-{title}",
+        url=f"https://example/{title}",
+        title=title,
+        artists=(artist,),
+        duration=100 + pos,
+        playlist=playlist,
+        playlist_url=url or f"https://example/pl/{playlist}",
+        position=pos,
+    )
+
+
+class FakeSource:
+    """Returns canned tracks; "downloads" by creating the expected file."""
+
+    name = "fake"
+
+    def __init__(self, tracks: list[RemoteTrack]) -> None:
+        self.tracks = tracks
+        self.downloaded: list[str] = []
+
+    def configured(self, cfg: MusicConfig) -> bool:
+        return True
+
+    def fetch(self, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:
+        return self.tracks
+
+    def download(self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path) -> list[Path]:
+        paths = []
+        for t in tracks:
+            path = cfg.tracks_dir / f"{t.expected_stem}.mp3"
+            path.write_bytes(b"downloaded")
+            self.downloaded.append(t.expected_stem)
+            paths.append(path)
+        return paths
+
+
+def run(cfg: MusicConfig, source: FakeSource, **opts: bool) -> object:
+    app = open_app(cfg)
+    return SyncEngine(cfg, app.store, app.sinks, source).run(FetchRequest(), SyncOptions(**opts))
+
+
+def files(cfg: MusicConfig, name: str) -> list[str]:
+    return [e.filename for e in open_app(cfg).store.load(name)]
+
+
+def test_sync_writes_playlists_in_remote_order_and_downloads_missing(cfg: MusicConfig) -> None:
+    source = FakeSource(
+        [remote("Two", "Beta", "Mix", 2), remote("One", "Alpha", "Mix", 1), remote("New", "Zeta", "Mix", 3)]
+    )
+    report = run(cfg, source)
+    assert source.downloaded == ["Zeta - New"]
+    assert files(cfg, "Mix") == ["Alpha - One.mp3", "Beta - Two.mp3", "Zeta - New.mp3"]
+    index = json.loads((cfg.state_dir / "tracks_index.json").read_text())
+    assert index["id-New"] == "Zeta - New.mp3"
+    assert report.downloaded == 1 and report.failed_downloads == 0  # type: ignore[attr-defined]
+    assert cfg.mpd_playlists_dir is not None and (cfg.mpd_playlists_dir / "Mix.m3u").is_file()
+
+
+def test_pins_are_preserved_at_their_position(cfg: MusicConfig) -> None:
+    pin_track(cfg.state_dir, "Mix", "Delta - Four.mp3", "Delta - Four", 7, position="start")
+    run(cfg, FakeSource([remote("One", "Alpha", "Mix", 1), remote("Two", "Beta", "Mix", 2)]))
+    assert files(cfg, "Mix") == ["Delta - Four.mp3", "Alpha - One.mp3", "Beta - Two.mp3"]
+
+
+def test_negative_pin_position_means_from_the_end(cfg: MusicConfig) -> None:
+    pin_track(cfg.state_dir, "Mix", "Delta - Four.mp3", "Delta - Four", 7, position="-1")
+    run(cfg, FakeSource([remote("One", "Alpha", "Mix", 1), remote("Two", "Beta", "Mix", 2)]))
+    assert files(cfg, "Mix")[-1] == "Delta - Four.mp3"
+
+
+def test_same_name_playlists_are_disambiguated() -> None:
+    playlists, unique = group_playlists(
+        [remote("One", "Alpha", "Chill", 1, url="u1"), remote("Two", "Beta", "Chill", 1, url="u2")]
+    )
+    assert sorted(playlists) == ["Chill", "Chill (2)"]
+    assert len(unique) == 2
+
+
+def test_remove_deleted_only_touches_playlists_the_source_created(cfg: MusicConfig) -> None:
+    store = open_app(cfg).store
+    add_track(
+        store, "LocalOnly", TrackResult(cfg.tracks_dir / "Gamma - Three.mp3", "Gamma - Three", 1), pin=False
+    )
+    run(cfg, FakeSource([remote("One", "Alpha", "A", 1), remote("Two", "Beta", "B", 1)]))
+    report = run(cfg, FakeSource([remote("One", "Alpha", "A", 1)]), remove_deleted_playlists=True)
+    assert report.playlists_removed == ["B"]  # type: ignore[attr-defined]
+    assert store.names() == ["A", "LocalOnly"]
+
+
+def test_prune_orphans_keeps_tracks_used_by_local_playlists(cfg: MusicConfig) -> None:
+    store = open_app(cfg).store
+    add_track(
+        store, "LocalOnly", TrackResult(cfg.tracks_dir / "Gamma - Three.mp3", "Gamma - Three", 1), pin=False
+    )
+    report = run(cfg, FakeSource([remote("One", "Alpha", "A", 1)]), prune_orphans=True)
+    remaining = sorted(p.name for p in cfg.tracks_dir.iterdir())
+    assert remaining == ["Alpha - One.mp3", "Gamma - Three.mp3"]
+    assert report.orphans_pruned == 2  # type: ignore[attr-defined]
+
+
+def test_dry_run_writes_nothing(cfg: MusicConfig) -> None:
+    source = FakeSource([remote("New", "Zeta", "Mix", 1)])
+    run(cfg, source, dry_run=True)
+    assert source.downloaded == []
+    assert not (cfg.playlists_dir / "Mix.m3u8").exists()
+    assert not (cfg.state_dir / "tracks_index.json").exists()
+
+
+def test_spotify_sync_entrypoint_maps_to_sync_command(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from musicctl import entrypoints
+
+    seen: list[list[str]] = []
+    monkeypatch.setattr(entrypoints, "main", lambda argv: seen.append(argv) or 0)
+    assert entrypoints.spotify_sync(["--dry-run", "--config", "x.toml"]) == 0
+    assert seen == [["--lock-timeout", "3600", "sync", "spotify", "--dry-run", "--config", "x.toml"]]

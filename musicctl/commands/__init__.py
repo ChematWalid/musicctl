@@ -17,6 +17,7 @@ from . import remove as remove
 from . import shuffle as shuffle
 from . import slice_cmd as slice_cmd
 from . import stats as stats
+from . import sync as sync
 from . import unpin as unpin
 from .base import COMMANDS as COMMANDS
 from .base import CommandSpec as CommandSpec

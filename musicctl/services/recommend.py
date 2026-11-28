@@ -5,17 +5,15 @@ from __future__ import annotations
 import json
 import logging
 import random
-import shutil
-import subprocess
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..core.naming import normalize_key, sanitize_filename
 from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
-from ..download.spotdl import resolve_spotdl_python
+from ..download.spotdl_env import run_json_helper
+from ..helpers import HELPERS_DIR
 from .history import analyze_history
 
 log = logging.getLogger("musicctl")
@@ -106,62 +104,7 @@ def fetch_recommendations(
     if not seeds:
         raise ValueError("No seed songs found. Play some tracks first or pass --from / --seed.")
 
-    spotdl_bin = shutil.which("spotdl") or str(Path("~/.local/bin/spotdl").expanduser())
-    py_bin = resolve_spotdl_python(spotdl_bin)
-    if not py_bin:
-        raise RuntimeError("Could not locate spotdl Python environment with ytmusicapi.")
-
-    helper = r"""
-import json, sys
-from ytmusicapi import YTMusic
-
-seeds = json.loads(sys.argv[1])
-ytm = YTMusic()
-results = []
-
-for seed in seeds:
-    try:
-        found = ytm.search(seed, filter="songs", limit=1)
-        if not found:
-            found = ytm.search(seed, filter="videos", limit=1)
-        if not found:
-            continue
-        vid = found[0].get("videoId")
-        if not vid:
-            continue
-        watch = ytm.get_watch_playlist(videoId=vid, limit=25)
-        for tr in watch.get("tracks", []):
-            tvid = tr.get("videoId")
-            title = tr.get("title") or ""
-            artists = ", ".join(a.get("name", "") for a in (tr.get("artists") or []) if a.get("name"))
-            if not tvid or not title or not artists:
-                continue
-            results.append({
-                "artist": artists,
-                "title": title,
-                "video_id": tvid,
-                "url": f"https://music.youtube.com/watch?v={tvid}",
-                "seed": seed,
-            })
-    except Exception as exc:  # one bad seed must not abort the others; reported on stderr
-        print(f"seed {seed!r} failed: {exc}", file=sys.stderr)
-        continue
-
-print(json.dumps(results, ensure_ascii=False))
-"""
-    proc = subprocess.run(
-        [py_bin, "-c", helper, json.dumps(seeds)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0 or not proc.stdout.strip():
-        raise RuntimeError(f"ytmusicapi recommendation query failed: {proc.stderr.strip()}")
-    for line in proc.stderr.splitlines():
-        if line.strip():
-            log.warning("ytmusicapi: %s", line.strip())
-
-    raw_items = json.loads(proc.stdout)
+    raw_items = run_json_helper(HELPERS_DIR / "ytm_radio.py", json.dumps(seeds), what="YouTube Music radio")
     seed_keys = {normalize_key(s) for s in seeds}
     seen_keys: set[str] = set()
     recs: list[Recommendation] = []

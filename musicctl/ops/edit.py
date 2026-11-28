@@ -46,8 +46,7 @@ def add_track(
     insert_at = resolve_insert_index(position, len(entries))
     entries.insert(insert_at, store.entry_for(track))
 
-    store.link(track.path, name, dry_run=dry_run)
-    store.write(name, entries, dry_run=dry_run)
+    store.save(name, entries, dry_run=dry_run, prune=False)
 
     if pin and not dry_run:
         pin_track(store.cfg.state_dir, name, track.path.name, track.label, track.duration, position=position)
@@ -92,8 +91,7 @@ def remove_tracks(store: PlaylistStore, playlist: str, target: str, dry_run: boo
     remaining = {e.filename for e in entries}
     for filename in removed:
         if filename not in remaining:
-            store.unlink(filename, name)
             unpin_track(store.cfg.state_dir, name, filename)
 
-    store.write(name, entries)
+    store.save(name, entries)
     return removed

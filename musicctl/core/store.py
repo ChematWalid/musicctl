@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import shutil
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..errors import PlaylistNotFoundError
@@ -12,9 +14,18 @@ from ..formats.m3u import M3U
 from .config import MusicConfig
 from .fsutil import LINK_MODES, atomic_write_text, ensure_link
 from .models import PlaylistEntry, TrackResult
-from .naming import sanitize_filename
+from .naming import AUDIO_EXTENSIONS, sanitize_filename
 
 PLAYLIST_FALLBACK_NAME = "Unnamed Playlist"
+
+
+@dataclass
+class LinkStats:
+    """Links created/removed by `PlaylistStore.save`."""
+
+    created: int = 0
+    removed: int = 0
+
 
 Exporter = Callable[[str, list[PlaylistEntry], bool], None]
 """Called as `exporter(playlist_name, entries, dry_run)` after every index write."""
@@ -86,7 +97,11 @@ class PlaylistStore:
 
     def entry_for(self, track: TrackResult) -> PlaylistEntry:
         """Playlist entry for `track`, with its path relative to the playlists root."""
-        return PlaylistEntry(track.duration, track.label, os.path.relpath(track.path, self.root))
+        return PlaylistEntry(track.duration, track.label, self.entry_for_path(track.path))
+
+    def entry_for_path(self, path: Path) -> str:
+        """`path` as written in a playlist file (relative to the playlists root)."""
+        return os.path.relpath(path, self.root)
 
     def write(self, name: str, entries: list[PlaylistEntry], dry_run: bool = False) -> None:
         """Write the index file and forward the new contents to every exporter."""
@@ -95,27 +110,57 @@ class PlaylistStore:
         for export in self.exporters:
             export(name, entries, dry_run)
 
-    def link(self, track_path: Path, name: str, dry_run: bool = False) -> None:
-        """Ensure the playlist folder links to `track_path`."""
-        ensure_link(track_path, self.folder(name) / track_path.name, self.cfg.link_mode, dry_run=dry_run)
+    def link_name(self, filename: str, position: int, total: int) -> str:
+        """Name of the link for the `position`-th (1-based) of `total` entries (numbered if configured)."""
+        if not self.cfg.playlist_numbering:
+            return filename
+        pad = max(3, len(str(total)))
+        return f"{position:0{pad}d} - {filename}"
 
-    def unlink(self, filename: str, name: str) -> None:
-        """Remove `filename` from the playlist folder if present."""
-        link = self.folder(name) / filename
-        if link.exists() or link.is_symlink():
-            link.unlink()
+    def save(
+        self, name: str, entries: list[PlaylistEntry], dry_run: bool = False, prune: bool = True
+    ) -> LinkStats:
+        """
+        Make the playlist folder link every entry, then `write` the playlist.
 
-    def save(self, name: str, entries: list[PlaylistEntry], dry_run: bool = False) -> None:
-        """Make the folder links match `entries` exactly, then `write` the playlist."""
+        Args:
+            prune: Also delete audio links that are no longer in `entries`.
+
+        Returns:
+            How many links were created and removed.
+        """
+        stats = LinkStats()
         if not dry_run and self.cfg.link_mode in LINK_MODES:
             folder = self.folder(name)
-            desired = {e.filename for e in entries}
             folder.mkdir(parents=True, exist_ok=True)
-            for filename in desired:
-                src = self.cfg.tracks_dir / filename
-                if src.is_file():
-                    ensure_link(src, folder / filename, self.cfg.link_mode)
-            for existing in folder.iterdir():
-                if (existing.is_file() or existing.is_symlink()) and existing.name not in desired:
-                    existing.unlink()
+            desired: set[str] = set()
+            for pos, entry in enumerate(entries, start=1):
+                src = self.cfg.tracks_dir / entry.filename
+                if not src.is_file():
+                    continue
+                link = folder / self.link_name(entry.filename, pos, len(entries))
+                desired.add(link.name)
+                existed = link.exists() or link.is_symlink()
+                ensure_link(src, link, self.cfg.link_mode)
+                stats.created += 0 if existed else 1
+            if prune:
+                for existing in folder.iterdir():
+                    is_audio = existing.suffix.lower() in AUDIO_EXTENSIONS
+                    if (
+                        is_audio
+                        and (existing.is_file() or existing.is_symlink())
+                        and existing.name not in desired
+                    ):
+                        existing.unlink()
+                        stats.removed += 1
         self.write(name, entries, dry_run=dry_run)
+        return stats
+
+    def delete(self, name: str, dry_run: bool = False) -> None:
+        """Delete a playlist's index file and link folder."""
+        if dry_run:
+            return
+        folder = self.folder(name)
+        if folder.is_dir():
+            shutil.rmtree(folder)
+        self.index_path(name).unlink(missing_ok=True)

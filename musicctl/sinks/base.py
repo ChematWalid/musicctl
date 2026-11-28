@@ -34,6 +34,10 @@ class Sink(Protocol):
         """Make the player pick up changes to `playlists`. Returns True on success."""
         ...
 
+    def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
+        """Delete this sink's copy of a playlist that no longer exists."""
+        ...
+
 
 SINKS: Registry[Sink] = Registry("sink", "musicctl.sinks")
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import os
 import tomllib
 from dataclasses import dataclass
@@ -55,7 +56,11 @@ def load_config(config_path: Path | None = None) -> MusicConfig:
     if path.is_file():
         with path.open("rb") as f:
             data = tomllib.load(f)
+    return config_from_dict(data)
 
+
+def config_from_dict(data: dict[str, Any]) -> MusicConfig:
+    """Build a `MusicConfig` from an already-parsed TOML document (missing keys use defaults)."""
     paths = data.get("paths", {})
     dl = data.get("download", {})
     sync = data.get("sync", {})
@@ -73,3 +78,11 @@ def load_config(config_path: Path | None = None) -> MusicConfig:
         playlist_numbering=bool(sync.get("playlist_numbering", False)),
         raw=data,
     )
+
+
+def with_overrides(cfg: MusicConfig, overrides: dict[str, dict[str, Any]]) -> MusicConfig:
+    """Return a copy of `cfg` with `{table: {key: value}}` overrides applied (e.g. from CLI flags)."""
+    data = copy.deepcopy(cfg.raw)
+    for table, values in overrides.items():
+        data.setdefault(table, {}).update(values)
+    return config_from_dict(data)
