@@ -31,6 +31,8 @@ def test_every_builtin_command_is_registered() -> None:
         "batch",
         "dedupe",
         "diff",
+        "export",
+        "import",
         "list",
         "merge",
         "recommend",
@@ -46,7 +48,7 @@ def test_every_builtin_command_is_registered() -> None:
 
 
 def test_read_only_commands_are_marked() -> None:
-    assert {n for n, spec in COMMANDS.items() if not spec.mutates} == {"diff", "list", "stats"}
+    assert {n for n, spec in COMMANDS.items() if not spec.mutates} == {"diff", "export", "list", "stats"}
 
 
 @pytest.mark.parametrize(

@@ -102,11 +102,5 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec(
-        "batch",
-        "Batch download and add tracks from a .csv or .json file",
-        configure,
-        run,
-        aliases=("import",),
-    )
+    CommandSpec("batch", "Batch download and add tracks from a .csv or .json request list", configure, run)
 )

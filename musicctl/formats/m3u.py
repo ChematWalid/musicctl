@@ -1,63 +1,71 @@
-"""Extended M3U / M3U8 (`#EXTM3U` + `#EXTINF:<seconds>,<label>`)."""
+"""Extended M3U / M3U8 (`#EXTM3U` + `#EXTINF:<seconds>,<label>`), also the store's canonical format."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from ..core.models import PlaylistEntry
-from .base import CODECS
+from .base import FORMATS, TrackRef
 
 HEADER = "#EXTM3U"
 EXTINF = "#EXTINF:"
 
 
+def _parse_extinf(meta: str) -> tuple[int, str]:
+    if "," not in meta:
+        return 0, ""
+    dur_part, label = meta.split(",", 1)
+    try:
+        return int(float(dur_part.strip())), label.strip()
+    except ValueError:
+        return 0, label.strip()
+
+
 class M3UCodec:
-    """Extended M3U codec; `.m3u8` is the same format, UTF-8 by definition."""
+    """Extended M3U; `.m3u8` is the same format, UTF-8 by definition."""
 
     name = "m3u8"
     extensions: tuple[str, ...] = (".m3u8", ".m3u")
+    description = "Extended M3U (VLC, mpv, MPD, Audacious, cmus, phones...)"
 
     def read(self, path: Path) -> list[PlaylistEntry]:
-        """Parse an extended M3U file; missing files yield an empty list."""
+        """Store entries of an M3U file; a missing file yields an empty list."""
         if not path.is_file():
             return []
         return self.loads(path.read_text(encoding="utf-8"))
 
     def loads(self, text: str) -> list[PlaylistEntry]:
-        """Parse extended M3U text into entries, tolerating plain M3U lines."""
+        """Parse extended M3U text into store entries, tolerating plain M3U lines."""
         entries: list[PlaylistEntry] = []
-        pending_dur = 0
-        pending_label = ""
+        duration, label = 0, ""
         for line in text.splitlines():
             s = line.strip()
             if not s or s.startswith(HEADER):
                 continue
             if s.startswith(EXTINF):
-                meta = s[len(EXTINF) :]
-                if "," in meta:
-                    dur_part, label_part = meta.split(",", 1)
-                    try:
-                        pending_dur = int(float(dur_part.strip()))
-                    except ValueError:
-                        pending_dur = 0
-                    pending_label = label_part.strip()
+                duration, label = _parse_extinf(s[len(EXTINF) :])
                 continue
             if s.startswith("#"):
                 continue
-            entries.append(
-                PlaylistEntry(duration=pending_dur, label=pending_label or Path(s).stem, path_str=s)
-            )
-            pending_dur = 0
-            pending_label = ""
+            entries.append(PlaylistEntry(duration=duration, label=label or Path(s).stem, path_str=s))
+            duration, label = 0, ""
         return entries
 
     def dumps(self, entries: list[PlaylistEntry]) -> str:
-        """Serialise entries as extended M3U with a trailing newline."""
+        """Serialise store entries with a trailing newline."""
         lines = [HEADER]
         for e in entries:
-            lines.append(f"{EXTINF}{e.duration},{e.label}")
-            lines.append(e.path_str)
+            lines += [f"{EXTINF}{e.duration},{e.label}", e.path_str]
         return "\n".join(lines) + "\n"
 
+    def parse(self, text: str) -> list[TrackRef]:
+        """Interchange view of M3U text."""
+        return [TrackRef.from_label(e.label, e.path_str, e.duration) for e in self.loads(text)]
 
-M3U = CODECS.register("m3u8", M3UCodec())
+    def render(self, title: str, tracks: list[TrackRef]) -> str:
+        """M3U text for interchange tracks (`title` is not representable in M3U)."""
+        return self.dumps([PlaylistEntry(t.duration, t.label, t.location) for t in tracks])
+
+
+M3U = M3UCodec()
+FORMATS.register("m3u8", M3U)

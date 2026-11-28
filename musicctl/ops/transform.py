@@ -16,10 +16,10 @@ from .duplicates import DuplicatePolicy, PolicyResolver, keep_policy
 SortKey = Literal["", "artist", "title", "duration"]
 
 
-def merge(
+def insert_entries(
     store: PlaylistStore,
-    sources: Sequence[str],
     dest: str,
+    incoming: list[PlaylistEntry],
     position: str | int = "end",
     dup_mode: DuplicatePolicy = "ask",
     pin: bool = True,
@@ -27,7 +27,7 @@ def merge(
     resolver: PolicyResolver = keep_policy,
 ) -> dict[str, int]:
     """
-    Insert every track of `sources` (in order) into `dest` at `position`.
+    Insert `incoming` (in order) into `dest` at `position`, applying the duplicate policy.
 
     Returns:
         `{"added", "skipped", "total"}` counts.
@@ -35,13 +35,7 @@ def merge(
     dest_name = store.resolve(dest)
     dest_entries = store.load(dest_name)
     existing = {e.filename for e in dest_entries}
-
-    incoming: list[PlaylistEntry] = []
-    for src in sources:
-        incoming.extend(store.load_required(store.resolve(src), what="Source playlist"))
-
-    dups = sum(1 for e in incoming if e.filename in existing)
-    policy = resolver(dup_mode, dups, dest_name)
+    policy = resolver(dup_mode, sum(1 for e in incoming if e.filename in existing), dest_name)
 
     to_insert: list[PlaylistEntry] = []
     skipped = 0
@@ -58,12 +52,27 @@ def merge(
     idx = resolve_insert_index(position, len(dest_entries))
     dest_entries[idx:idx] = to_insert
     store.save(dest_name, dest_entries, dry_run=dry_run)
-
     if pin and not dry_run:
         for e in to_insert:
             pin_track(store.cfg.state_dir, dest_name, e.filename, e.label, e.duration, position=position)
-
     return {"added": len(to_insert), "skipped": skipped, "total": len(dest_entries)}
+
+
+def merge(
+    store: PlaylistStore,
+    sources: Sequence[str],
+    dest: str,
+    position: str | int = "end",
+    dup_mode: DuplicatePolicy = "ask",
+    pin: bool = True,
+    dry_run: bool = False,
+    resolver: PolicyResolver = keep_policy,
+) -> dict[str, int]:
+    """Insert every track of `sources` (in order) into `dest`; see `insert_entries`."""
+    incoming: list[PlaylistEntry] = []
+    for src in sources:
+        incoming.extend(store.load_required(store.resolve(src), what="Source playlist"))
+    return insert_entries(store, dest, incoming, position, dup_mode, pin, dry_run, resolver)
 
 
 def dedupe(

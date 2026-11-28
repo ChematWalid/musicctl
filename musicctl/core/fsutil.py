@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 from pathlib import Path
 
 log = logging.getLogger("musicctl")
@@ -45,3 +46,13 @@ def ensure_link(src: Path, dst: Path, link_mode: str, dry_run: bool = False) -> 
             os.symlink(os.path.relpath(src, dst.parent), dst)
     else:
         os.symlink(os.path.relpath(src, dst.parent), dst)
+
+
+def link_or_copy(src: Path, dst: Path) -> None:
+    """Hardlink `src` to `dst`, copying instead when they are on different filesystems."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(src, dst)
+    except OSError as exc:
+        log.debug("Hardlink %s -> %s failed (%s); copying", src, dst, exc)
+        shutil.copy2(src, dst)
