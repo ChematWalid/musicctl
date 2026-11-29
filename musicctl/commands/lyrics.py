@@ -27,6 +27,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--no-fetch", action="store_true", help="fix: only embed lyrics you already have (no LRCLIB)"
     )
+    p.add_argument("--no-words", action="store_true", help="fix: skip word-by-word timing lookups")
 
 
 def run(ctx: Context) -> int:
