@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..errors import MusicctlError
-from ..sinks.http import build_url, request_json
-from .lrc import LyricLine, parse
+from ...errors import MusicctlError
+from ...sinks.http import build_url, request_json
+from ..lrc import LyricLine, parse
+from .base import LYRIC_SOURCES, FetchedLyrics, TrackQuery
 
 API = "https://lrclib.net/api"
 USER_AGENT = "musicctl/0.1 (https://github.com/ChematWalid/musicctl)"
@@ -42,3 +43,17 @@ def fetch(artist: str, title: str, duration: int) -> list[LyricLine]:
         if close and item.get("syncedLyrics"):
             return _synced(item)
     return []
+
+
+class LRCLib:
+    """Line-timed lyrics (free, no account)."""
+
+    name = "lrclib"
+    provides_words = False
+
+    def fetch(self, query: TrackQuery) -> FetchedLyrics:
+        """Timed lines for the track."""
+        return FetchedLyrics(lines=fetch(query.artist, query.title, query.duration))
+
+
+LYRIC_SOURCES.register("lrclib", LRCLib())

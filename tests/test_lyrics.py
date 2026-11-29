@@ -8,11 +8,15 @@ from pathlib import Path
 import pytest
 from mutagen.id3 import ID3, SYLT, USLT
 
+from musicctl.core.config import MusicConfig
 from musicctl.lyrics import fix as fix_mod
 from musicctl.lyrics import live
 from musicctl.lyrics.files import decode_sylt, read, write
 from musicctl.lyrics.lrc import LyricLine, current_index, is_synced, parse, render
 from musicctl.lyrics.player import Playback, _from_state
+from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
+from musicctl.lyrics.sources.netease import best_song, parse_yrc
+from musicctl.lyrics.words import Word, WordLine, estimate, parse_enhanced, render_enhanced, syllables
 
 LRC = "[ar:x]\n[00:01.00]One\n[00:03.50][01:00.00]Chorus\n[00:05.25]<00:05.30>Word <00:05.60>level\n"
 
@@ -58,7 +62,9 @@ def test_read_priority_and_write(tmp_path: Path) -> None:
     assert parse(path.with_suffix(".lrc").read_text()) == parse(LRC)
 
 
-def test_fix_embeds_existing_and_fetches_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fix_embeds_existing_and_fetches_missing(
+    tmp_path: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
     fixable, missing, unknown = (
         mp3(tmp_path),
         mp3(tmp_path, "Beta - Two.mp3"),
@@ -67,14 +73,23 @@ def test_fix_embeds_existing_and_fetches_missing(tmp_path: Path, monkeypatch: py
     fixable.with_suffix(".lrc").write_text("[00:01.00]Hi\n")
     calls: list[tuple[str, str]] = []
 
-    def fake_fetch(artist: str, title: str, duration: int) -> list[LyricLine]:
-        calls.append((artist, title))
-        return [LyricLine(500, "Fetched")] if artist == "Beta" else []
+    class FakeLines:
+        name = "fakelines"
+        provides_words = False
 
-    monkeypatch.setattr(fix_mod.lrclib, "fetch", fake_fetch)
-    report = fix_mod.fix([fixable, missing, unknown])
+        def fetch(self, query: TrackQuery) -> FetchedLyrics:
+            calls.append((query.artist, query.title))
+            return FetchedLyrics(lines=[LyricLine(500, "Fetched")] if query.artist == "Beta" else [])
+
+    monkeypatch.setitem(LYRIC_SOURCES._items, "lrclib", FakeLines())
+    monkeypatch.setitem(LYRIC_SOURCES._items, "netease", FakeLines())
+    report = fix_mod.fix(cfg, [fixable, missing, unknown], fix_mod.FixOptions(fetch_words=False))
     assert (report.embedded, report.fetched, report.not_found) == (1, 1, ["Nobody - Nothing"])
-    assert calls == [("Beta", "Two"), ("Nobody", "Nothing")]
+    assert calls == [
+        ("Beta", "Two"),
+        ("Nobody", "Nothing"),
+        ("Nobody", "Nothing"),
+    ]  # second line source tried
     assert read(missing).uslt_synced and read(fixable).uslt_synced
     assert fix_mod.state_of(fixable) == "ready"
 
@@ -107,15 +122,18 @@ class FakeWin:
         return "".join(t for t, _a in self.cells.get(row, []))
 
 
-def test_renderer_centres_current_line_with_karaoke_fill() -> None:
+def test_renderer_highlights_word_by_word() -> None:
     colors = {k: i for i, k in enumerate(live.PALETTE, start=1)}
     win = FakeWin()
-    lines = parse("[00:01.00]First line\n[00:03.00]Second line here\n[00:07.00]Third\n")
-    live.draw_lines(win, lines, 5000, colors)  # halfway through "Second line here"
+    lines = [
+        WordLine(1000, 3000, (Word(1000, "First "), Word(2000, "line"))),
+        WordLine(3000, 7000, (Word(3000, "Second "), Word(4000, "line "), Word(5000, "here"))),
+        WordLine(7000, 9000, (Word(7000, "Third"),)),
+    ]
+    live.draw_lines(win, lines, 4500, colors)  # "Second" sung, halfway through "line"
     middle = 4 + (20 - 6) // 2
-    filled, rest = win.cells[middle]
-    assert filled[0] + rest[0] == "Second line here"
-    assert filled[1] == colors["accent"] | curses.A_BOLD and len(filled[0]) == len("Second line here") // 2
+    accent, todo = colors["accent"] | curses.A_BOLD, colors["text"] | curses.A_BOLD
+    assert win.cells[middle] == [("Second", accent), ("li", accent), ("ne", todo), ("here", todo)]  # half of "line"
     assert win.text(middle - 1).strip() == "First line" and win.text(middle + 1).strip() == "Third"
 
 
@@ -125,3 +143,48 @@ def test_offsets_persist(tmp_path: Path) -> None:
     assert live.Offsets(tmp_path).get("/a.mp3") == 0.3
     offsets.set("/a.mp3", 0.0)
     assert live.Offsets(tmp_path).get("/a.mp3") == 0.0
+
+
+def test_enhanced_lrc_roundtrip_and_estimate() -> None:
+    words = parse_enhanced("[00:01.00]<00:01.00>Hello <00:01.50>world\n[00:03.00]<00:03.00>Bye\n")
+    assert [(w.ms, w.text) for w in words[0].words] == [(1000, "Hello "), (1500, "world")]
+    assert words[0].end == 3000 and parse_enhanced(render_enhanced(words))[0].words == words[0].words
+    est = estimate([LyricLine(0, "beautiful day"), LyricLine(4000, "x")])
+    assert est[0].estimated and [w.ms for w in est[0].words] == [0, 3000]  # 3 syllables vs 1
+    assert syllables("beautiful") == 3 and syllables("x") == 1
+
+
+def test_netease_yrc_and_song_matching() -> None:
+    yrc = '{"t":0,"c":[{"tx":"credits"}]}\n[16500,3960](16500,600,0)But(17100,150,0), (17250,240,0)I\'ve'
+    [line] = parse_yrc(yrc)
+    assert (line.ms, line.end, line.text) == (16500, 20460, "But, I've")
+    songs = [
+        {"id": 1, "name": "Swim (Remix)", "artists": [{"name": "Chase Atlantic"}], "duration": 222000},
+        {"id": 2, "name": "Swim", "artists": [{"name": "Chase Atlantic"}], "duration": 222000},
+    ]
+    assert best_song(songs, TrackQuery("Chase Atlantic", "Swim", 221))["id"] == 2
+    assert best_song(songs, TrackQuery("Chase Atlantic", "Swim", 100)) is None  # duration mismatch
+
+
+def test_words_step_writes_sidecar_and_caches_misses(
+    tmp_path: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hit, miss = mp3(tmp_path), mp3(tmp_path, "Nobody - Nothing.mp3")
+    asked: list[str] = []
+
+    class FakeWords:
+        name = "fakewords"
+        provides_words = True
+
+        def fetch(self, query: TrackQuery) -> FetchedLyrics:
+            asked.append(query.artist)
+            if query.artist != "Alpha":
+                return FetchedLyrics()
+            return FetchedLyrics(words=[WordLine(0, 1000, (Word(0, "Hi "), Word(500, "there")))])
+
+    monkeypatch.setitem(LYRIC_SOURCES._items, "netease", FakeWords())
+    options = fix_mod.FixOptions(fetch_lines=False)
+    assert fix_mod.fix(cfg, [hit, miss], options).words == 1
+    assert hit.with_name("Alpha - One.words.lrc").read_text().startswith("[00:00.00]<00:00.00>Hi ")
+    fix_mod.fix(cfg, [hit, miss], options)
+    assert asked == ["Alpha", "Nobody"]  # sidecar exists / miss cached: nothing asked again

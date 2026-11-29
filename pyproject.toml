@@ -10,7 +10,11 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 authors = [{ name = "Walid Chemat" }]
-dependencies = ["mutagen>=1.47", "shtab>=1.7"]
+dependencies = [
+    "arabic-reshaper>=3.0",
+    "mutagen>=1.47",
+    "shtab>=1.7",
+]
 
 [project.scripts]
 musicctl = "musicctl.cli:main"
@@ -52,7 +56,7 @@ module = ["musicctl.core.lock", "musicctl.core.manifest", "musicctl.registry", "
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["spotapi", "spotapi.*", "ytmusicapi", "ytmusicapi.*", "spotdl", "spotdl.*"]
+module = ["spotapi", "spotapi.*", "ytmusicapi", "ytmusicapi.*", "spotdl", "spotdl.*", "arabic_reshaper", "arabic_reshaper.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -221,16 +221,19 @@ systemctl --user daemon-reload && systemctl --user enable --now musicctl-scrobbl
 
 ---
 
-## 9b. Synced lyrics
+## 9b. Synced lyrics (word by word, Arabic right-to-left)
 
 ```sh
-musicctl lyrics            # live karaoke view following cliamp (q quits, +/- fix timing)
-musicctl lyrics check      # how many tracks have timed lyrics where players look
-musicctl lyrics fix        # embed timed lyrics (cliamp's `y` view then highlights) + fetch missing ones
+musicctl lyrics fix        # embed timed lyrics, fetch missing lines + word timing (once)
+musicctl lyrics plugin     # install the cliamp "Lyrics" visualizer, then in cliamp: v (V = fullscreen)
+musicctl lyrics            # same view in its own terminal (q quits, +/- fix timing)
+musicctl lyrics check      # counts: ready / fixable / plain / missing
 ```
 
-Hotkey: **Alt+y** opens/closes a floating lyrics window (i3, `contrib/i3/`).
-Set `[tagging] auto_lyrics = true` to do this for new downloads after each sync.
+- **Alt+y** opens/closes a floating lyrics window (i3, `contrib/i3/`).
+- Words light up as they are sung; songs without word timing get an estimated sweep.
+- Arabic is joined and right-to-left in both views (the sweep goes right to left).
+- New downloads get all of this automatically after each sync.
 
 ## 10. Maintenance
 

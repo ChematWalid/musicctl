@@ -1,0 +1,29 @@
+"""Arabic shaping and right-to-left layout for terminals without bidi."""
+
+from __future__ import annotations
+
+from musicctl.ui.rtl import visual_line, visual_order
+
+
+def test_arabic_words_are_joined_and_ordered_right_to_left() -> None:
+    # isolated letters -> contextual presentation forms, reversed for left-to-right drawing
+    assert visual_line("تملي معاك") == "ﻙﺎﻌﻣ ﻲﻠﻤﺗ"
+
+
+def test_embedded_english_keeps_its_order() -> None:
+    assert visual_line("حبيبي love you") == "love you ﻲﺒﻴﺒﺣ"
+    assert visual_line("I said حبيبي today") == "I said ﻲﺒﻴﺒﺣ today"
+
+
+def test_latin_only_text_is_untouched() -> None:
+    assert visual_line("Hello world") == "Hello world"
+
+
+def test_visual_order_keeps_logical_indices() -> None:
+    tokens = visual_order(["انا", "بحبك", "baby"])
+    assert [t.index for t in tokens] == [2, 1, 0]
+    assert [t.rtl for t in tokens] == [False, True, True]
+
+
+def test_lam_alef_ligature() -> None:
+    assert "ﻻ" in visual_line("لا")

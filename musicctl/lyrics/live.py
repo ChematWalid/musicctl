@@ -10,9 +10,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..core.fsutil import atomic_write_text
-from .files import FileLyrics, read
+from ..ui.rtl import VisualToken, has_rtl, terminal_does_bidi, visual_line, visual_order
+from .files import FileLyrics, read, read_words
 from .lrc import LyricLine, current_index
 from .player import Playback, PlayerFollower
+from .words import WordLine, current_word
+
+RTL_SHAPING = not terminal_does_bidi()
+
+
+def display(text: str) -> str:
+    """Text as the terminal should draw it (shaped, right-to-left where needed)."""
+    return visual_line(text) if RTL_SHAPING else text
+
 
 log = logging.getLogger("musicctl")
 
@@ -29,6 +39,7 @@ class ViewState:
 
     path: str = ""
     lyrics: FileLyrics | None = None
+    words: list[WordLine] | None = None
     offset: float = 0.0
 
 
@@ -85,7 +96,7 @@ def _clock(seconds: float) -> str:
 def draw_header(win: curses.window, playback: Playback, now: float, colors: dict[str, int]) -> None:
     """Title and a progress bar."""
     _height, width = win.getmaxyx()
-    _center(win, 1, f"♪  {playback.title or 'Nothing playing'}", colors["head"] | curses.A_BOLD)
+    _center(win, 1, f"♪  {display(playback.title) or 'Nothing playing'}", colors["head"] | curses.A_BOLD)
     bar_width = max(10, min(50, width - 20))
     filled = int(bar_width * (now / playback.duration)) if playback.duration else 0
     bar = "━" * filled + "─" * (bar_width - filled)
@@ -98,30 +109,55 @@ def _line_attr(distance: int, colors: dict[str, int]) -> int:
     return colors["sub"] if distance == 1 else colors["dim"]
 
 
-def draw_karaoke(win: curses.window, row: int, text: str, fraction: float, colors: dict[str, int]) -> None:
-    """The current line, filled left-to-right in the accent colour as it is sung."""
+def draw_karaoke(win: curses.window, row: int, line: WordLine, now_ms: int, colors: dict[str, int]) -> None:
+    """
+    The current line, word by word: sung words in the accent colour, the current word filling
+    up (from the right for right-to-left words). Arabic is shaped and laid out right to left.
+    """
     _height, width = win.getmaxyx()
-    text = _fit(text or INSTRUMENTAL, width - 2)
-    start = max(0, (width - len(text)) // 2)
-    split = int(len(text) * max(0.0, min(1.0, fraction)))
-    win.addstr(row, start, text[:split], colors["accent"] | curses.A_BOLD)
-    win.addstr(row, start + split, text[split:], colors["text"] | curses.A_BOLD)
+    if not line.text:
+        _center(win, row, INSTRUMENTAL, colors["accent"] | curses.A_BOLD)
+        return
+    words = [w.text.strip() for w in line.words]
+    tokens = (
+        visual_order(words)
+        if RTL_SHAPING and has_rtl(line.text)
+        else [VisualToken(i, w, False) for i, w in enumerate(words)]
+    )
+    total = sum(len(t.text) for t in tokens) + len(tokens) - 1
+    if total > width - 2:
+        _center(win, row, display(line.text), colors["accent"] | curses.A_BOLD)
+        return
+    col = max(0, (width - total) // 2)
+    idx, fraction = current_word(line, now_ms)
+    sung, todo = colors["accent"] | curses.A_BOLD, colors["text"] | curses.A_BOLD
+    for token in tokens:
+        if token.index < idx:
+            win.addstr(row, col, token.text, sung)
+        elif token.index == idx:
+            split = round(len(token.text) * fraction)
+            if token.rtl:
+                win.addstr(row, col, token.text[: len(token.text) - split], todo)
+                win.addstr(row, col + len(token.text) - split, token.text[len(token.text) - split :], sung)
+            else:
+                win.addstr(row, col, token.text[:split], sung)
+                win.addstr(row, col + split, token.text[split:], todo)
+        else:
+            win.addstr(row, col, token.text, todo)
+        col += len(token.text) + 1
 
 
-def draw_lines(win: curses.window, lines: list[LyricLine], now_ms: int, colors: dict[str, int]) -> None:
-    """Past lines above, the current line in the middle, upcoming lines below."""
+def draw_lines(win: curses.window, lines: list[WordLine], now_ms: int, colors: dict[str, int]) -> None:
+    """Past lines above, the current line in the middle (word by word), upcoming lines below."""
     height, _width = win.getmaxyx()
     middle = 4 + (height - 6) // 2
-    idx = current_index(lines, now_ms)
+    idx = current_index([LyricLine(line.ms, line.text) for line in lines], now_ms)
     for row in range(4, height - 1):
         line_idx = idx + (row - middle)
         if row == middle and idx >= 0:
-            end = lines[idx + 1].ms if idx + 1 < len(lines) else lines[idx].ms + 4000
-            draw_karaoke(
-                win, row, lines[idx].text, (now_ms - lines[idx].ms) / max(1, end - lines[idx].ms), colors
-            )
+            draw_karaoke(win, row, lines[idx], now_ms, colors)
         elif 0 <= line_idx < len(lines):
-            _center(win, row, lines[line_idx].text or INSTRUMENTAL, _line_attr(row - middle, colors))
+            _center(win, row, display(lines[line_idx].text) or INSTRUMENTAL, _line_attr(row - middle, colors))
         elif row == middle and idx < 0 and lines:
             _center(win, row, "·  ·  ·", colors["dim"])
 
@@ -134,7 +170,7 @@ def draw_plain(win: curses.window, lyrics: FileLyrics, colors: dict[str, int]) -
         return
     _center(win, 4, "(lyrics not synced — musicctl lyrics fix can fetch timed ones)", colors["faint"])
     for row, text in enumerate(lyrics.plain.splitlines()[: height - 7], start=6):
-        _center(win, row, text.strip(), colors["sub"])
+        _center(win, row, display(text.strip()), colors["sub"])
 
 
 def draw_footer(win: curses.window, offset: float, colors: dict[str, int]) -> None:
@@ -162,13 +198,15 @@ def frame(
     playback = follower.snapshot()
     if playback.path != view.path:
         view.path = playback.path
-        view.lyrics = read(Path(playback.path)) if playback.path and Path(playback.path).is_file() else None
+        exists = bool(playback.path) and Path(playback.path).is_file()
+        view.lyrics = read(Path(playback.path)) if exists else None
+        view.words = read_words(Path(playback.path)) if exists else None
         view.offset = offsets.get(playback.path)
     now = playback.now() + view.offset
     win.erase()
     draw_header(win, playback, now, colors)
-    if view.lyrics is not None and view.lyrics.lines:
-        draw_lines(win, view.lyrics.lines, int(now * 1000), colors)
+    if view.words:
+        draw_lines(win, view.words, int(now * 1000), colors)
     elif view.lyrics is not None:
         draw_plain(win, view.lyrics, colors)
     draw_footer(win, view.offset, colors)

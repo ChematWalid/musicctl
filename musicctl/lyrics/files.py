@@ -11,6 +11,7 @@ from mutagen.id3 import ID3, SYLT, USLT, ID3NoHeaderError
 
 from ..core.fsutil import atomic_write_text
 from .lrc import LyricLine, is_synced, parse, render
+from .words import WordLine, estimate, parse_enhanced, render_enhanced
 
 log = logging.getLogger("musicctl")
 
@@ -98,3 +99,23 @@ def write(path: Path, lines: list[LyricLine]) -> None:
         SYLT(encoding=3, lang="XXX", format=2, type=1, desc="", text=[(line.text, line.ms) for line in lines])
     )
     tags.save(path)
+
+
+def words_path(path: Path) -> Path:
+    """The `<track>.words.lrc` sidecar holding word-timed (enhanced) LRC."""
+    return path.with_name(f"{path.stem}.words.lrc")
+
+
+def read_words(path: Path) -> list[WordLine]:
+    """Word timing from the sidecar, else estimated from the line timing (empty without timed lyrics)."""
+    sidecar_words = words_path(path)
+    if sidecar_words.is_file():
+        lines = parse_enhanced(sidecar_words.read_text(encoding="utf-8", errors="replace"))
+        if lines:
+            return lines
+    return estimate(read(path).lines)
+
+
+def write_words(path: Path, lines: list[WordLine]) -> None:
+    """Store measured word timing next to the track."""
+    atomic_write_text(words_path(path), render_enhanced(lines))

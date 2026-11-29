@@ -55,7 +55,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents (last 20 per playlist) for `undo` |
 | `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes) |
-| `lyrics/` | `lrc` (parse/render), `files` (USLT/SYLT/.lrc read+write, spotDL SYLT repair), `lrclib` (fetch), `fix`, `player` (cliamp follower via `remote events`), `live` (curses karaoke view) |
+| `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer) |
+| `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
 | `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh` |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
@@ -286,10 +287,14 @@ Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`).
 #### `musicctl tag genres`
 Fill missing genre tags (`--overwrite` replaces existing ones) from artist genres: MusicBrainz first (no account, ≤ 1 request/s), then Last.fm when `lastfm.api_key` is set (`--source` picks the order). Results are cached per artist in `genre_cache.json` (unknown artists are retried after 30 days); `--max N` genres per file (default `[tagging] max_genres` = 2). Tags are written in place, so playlist hardlinks keep pointing at the tagged file. `--dry-run` shows examples without writing. With `[tagging] auto_genres = true`, a sync that downloaded tracks tags new files automatically.
 
-#### `musicctl lyrics [live|check|fix]`
-- `live` (default): full-screen synced lyrics following cliamp (`cliamp remote events` + local clock): current line centred with a karaoke fill, past lines fading, next lines dimmed, progress bar; `+`/`-` timing offset per track (saved in `lyrics_offsets.json`), `0` reset, `q` quit. `contrib/i3/` has a floating-window toggle bound to `$mod+y`.
-- `check`: counts tracks by state — `ready` (timed LRC in the USLT tag, which cliamp highlights), `fixable` (timed lyrics only in `.lrc`/SYLT, as spotDL writes them), `plain`, `missing`.
-- `fix [--no-fetch]`: embeds timed LRC into USLT (+ SYLT with correct milliseconds; spotDL's SYLT stores `seconds*1000+hundredths`, which is repaired when read) and `.lrc`; fetches timed lyrics from LRCLIB for plain/missing tracks. `[tagging] auto_lyrics = true` does this for each sync's new downloads.
+#### `musicctl lyrics [live|check|fix|plugin]`
+- **Word timing everywhere:** word-timed lyrics (`<track>.words.lrc`, enhanced LRC from NetEase) are highlighted word by word; songs with only line timing get words estimated by syllables.
+- `live` (default; **Alt+y** floating window via `contrib/i3/`): follows cliamp; sung words in mauve, the current word filling; past lines fade, next lines dim; `+`/`-` per-track offset, `q` quit.
+- `plugin`: installs and trusts the cliamp **Lyrics visualizer** (`musicctl/lyrics/cliamp_lyrics.lua`) — press `v` in cliamp until "Lyrics" (`V` fullscreen). Config `[plugins.lyrics] offset`, `truecolor`, `rtl`.
+- **Arabic / right-to-left:** both views shape Arabic (joined letters, lam-alef) and lay lines out right to left (English words inside keep their order); the sweep runs right to left. Turned off automatically on terminals that do bidi themselves (Konsole, mlterm) — `[plugins.lyrics] rtl = false` for the plugin.
+- `check`: tracks by state (`ready`, `fixable`, `plain`, `missing`).
+- `fix [--no-fetch] [--no-words]`: pipeline per track — embed timed lines into USLT (+ SYLT, `.lrc`), fetch line timing (`[lyrics] line_sources`, default lrclib → netease), fetch word timing (`[lyrics] word_sources`, default netease). Misses are cached 30 days.
+- **Sync:** new downloads go through the same pipeline after every sync (`[lyrics] after_sync = false` to disable).
 
 #### `musicctl refresh`
 Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`.
