@@ -121,3 +121,23 @@ def test_musicbrainz_filters_to_official_genres(sandbox: Path, fake: tuple[FakeS
         "electropop",
     ]
     assert GENRE_PROVIDERS.get("musicbrainz").artist_genres(cfg, "Someone Else") == []
+
+
+def test_adding_a_provider_retries_artists_without_genres(
+    tagged: MusicConfig, provider: CountingProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tag_genres(tagged, ["fakegenres"])
+    assert provider.calls.count("Gamma") == 1
+
+    class Second(CountingProvider):
+        name = "second"
+
+        def artist_genres(self, cfg: MusicConfig, artist: str) -> list[str]:
+            self.calls.append(artist)
+            return ["jazz"] if artist == "Gamma" else []
+
+    second = Second()
+    monkeypatch.setitem(GENRE_PROVIDERS._items, "second", second)
+    report = tag_genres(tagged, ["fakegenres", "second"])
+    assert second.calls == ["Gamma"]  # only the artist that had no genre is looked up again
+    assert report.tagged == 1 and genre(tagged.tracks_dir / "Gamma - Three.mp3") == ["Jazz"]
