@@ -76,3 +76,9 @@ def test_arabic_is_shaped_right_to_left_and_filled_from_the_right(tmp_path: Path
     assert visible(frame) == ["ﻙﺎﻌﻣ ﻲﻠﻤﺗ", "love you ﻲﺒﻴﺒﺣ"]  # same glyphs as musicctl.ui.rtl
     current = next(line for line in frame.splitlines() if "ﻲﻠﻤﺗ" in line)
     assert f"{TEXT}ﻙﺎﻌ{ACCENT}ﻣ {ACCENT}ﻲﻠﻤﺗ" in current  # "معاك" fills from its right edge
+
+
+def test_plugin_mirrors_parentheses_like_python(tmp_path: Path) -> None:
+    (tmp_path / "P.lrc").write_text("[00:01.00](حبيبي) تملي\n[00:02.00]قلبي ( معاك )\n[00:09.00]x\n")
+    lines = visible(render(tmp_path, "P.mp3", 3.0))
+    assert "ﻲﻠﻤﺗ (ﻲﺒﻴﺒﺣ)" in lines and "( ﻙﺎﻌﻣ ) ﻲﺒﻠﻗ" in lines

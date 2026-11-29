@@ -184,6 +184,11 @@ local FORMS = {
 local LAM_ALEF = { [0x0622] = { 0xFEF5, 0xFEF6 }, [0x0623] = { 0xFEF7, 0xFEF8 },
                    [0x0625] = { 0xFEF9, 0xFEFA }, [0x0627] = { 0xFEFB, 0xFEFC } }
 
+-- Bidi mirroring: paired punctuation flips when a right-to-left run is drawn reversed.
+local MIRROR = { [0x28] = 0x29, [0x29] = 0x28, [0x5B] = 0x5D, [0x5D] = 0x5B, [0x7B] = 0x7D, [0x7D] = 0x7B,
+                 [0x3C] = 0x3E, [0x3E] = 0x3C, [0xAB] = 0xBB, [0xBB] = 0xAB, [0x2039] = 0x203A, [0x203A] = 0x2039 }
+local function mirror(cp) return MIRROR[cp] or cp end
+
 local function is_mark(cp) return (cp >= 0x064B and cp <= 0x065F) or cp == 0x0670 end
 local function is_rtl_cp(cp) return (cp >= 0x0590 and cp <= 0x08FF) or (cp >= 0xFB1D and cp <= 0xFEFC) end
 local function joins_next(cp) local f = FORMS[cp]; return f ~= nil and f[3] ~= nil end
@@ -267,9 +272,16 @@ local function visual_word(word)
         if run.ltr then
             for k = 1, #run do out[#out + 1] = encode(run[k]) end
         else
-            for k = #run, 1, -1 do out[#out + 1] = encode(run[k]) end
+            for k = #run, 1, -1 do out[#out + 1] = encode(mirror(run[k])) end
         end
     end
+    return table.concat(out)
+end
+
+-- A punctuation-only token inside a right-to-left run: reversed and mirrored.
+local function mirrored_neutral(word)
+    local cps, out = decode(word), {}
+    for k = #cps, 1, -1 do out[#out + 1] = encode(mirror(cps[k])) end
     return table.concat(out)
 end
 
@@ -288,7 +300,9 @@ local function visual_order(words)
         local first, last, step = 1, #run, 1
         if run.dir == "rtl" then first, last, step = #run, 1, -1 end
         for k = first, last, step do
-            out[#out + 1] = { index = run[k], text = visual_word(words[run[k]]), rtl = run.dir == "rtl" }
+            local word = words[run[k]]
+            local text = (run.dir == "rtl" and direction(word) == nil) and mirrored_neutral(word) or visual_word(word)
+            out[#out + 1] = { index = run[k], text = text, rtl = run.dir == "rtl" }
         end
     end
     return out

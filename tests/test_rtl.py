@@ -27,3 +27,9 @@ def test_visual_order_keeps_logical_indices() -> None:
 
 def test_lam_alef_ligature() -> None:
     assert "ﻻ" in visual_line("لا")
+
+
+def test_parentheses_are_mirrored_in_right_to_left_text() -> None:
+    assert visual_line("(حبيبي) تملي") == "ﻲﻠﻤﺗ (ﻲﺒﻴﺒﺣ)"
+    assert visual_line("قلبي ( معاك )") == "( ﻙﺎﻌﻣ ) ﻲﺒﻠﻗ"
+    assert visual_line("حبيبي [love]") == "[love] ﻲﺒﻴﺒﺣ"  # left-to-right words keep their brackets
