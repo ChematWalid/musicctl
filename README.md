@@ -2,7 +2,7 @@
 
 Manage a local music library (one deduplicated `Tracks/` pool and many playlists) and keep those playlists in sync across music players and services.
 
-> Status: `0.1.0`, being rebuilt toward v1. See [SPEC.md](SPEC.md) for current behaviour.
+> Status: v1 plan complete (phases 0–8). Full reference: [SPEC.md](SPEC.md).
 
 ## Install
 
@@ -127,7 +127,7 @@ On failure `ok` is false and `error` holds `type`, `message` and `exit_code`.
 
 ## Concurrency
 
-Every command that changes the library holds an exclusive lock on `<state_dir>/sync.lock`. `spotify-sync` uses the same lock, so edits never interleave with the daily sync. Read-only commands (`list`, `diff`, `stats`) and `--dry-run` skip the lock.
+Every command that changes the library holds an exclusive lock on `<state_dir>/sync.lock`. `spotify-sync` uses the same lock, so edits never interleave with the daily sync. Commands that only read the library (`list`, `diff`, `stats`, `history`, `export`, `players`, `push`, `smart preview`, `doctor` without `--fix`...) and `--dry-run` skip the lock.
 
 ## systemd
 
