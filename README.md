@@ -24,7 +24,7 @@ musicctl merge Ezikiel YA -p Combined --no-dupes
 musicctl sync              # mirror configured Spotify playlists (what the daily timer runs)
 ```
 
-Configuration lives in `~/.config/spotify-sync/config.toml`. See SPEC.md §2.
+Configuration: `~/.config/musicctl/config.toml` (falls back to `~/.config/spotify-sync/config.toml`; `musicctl config migrate` copies it over, `musicctl config init` writes the example). See SPEC.md §2.
 
 ## Players and apps
 
@@ -86,6 +86,17 @@ musicctl scrobble                      # send new cliamp plays to ListenBrainz /
 Set `[listenbrainz] user` (token in `MUSICCTL_LISTENBRAINZ_TOKEN` or secrets.toml) and/or
 `[lastfm] user` (+ `musicctl auth lastfm`). Enable `contrib/systemd/musicctl-scrobble.timer`
 to scrobble every 30 minutes.
+
+## Everyday tools
+
+```sh
+musicctl doctor --fix           # find and repair broken entries, links, stale pins, open credentials
+musicctl undo                   # revert the last playlist change (again = redo)
+musicctl play                   # pick a playlist with fzf, play it in mpv/cliamp/vlc
+musicctl completion zsh > ~/.zfunc/_musicctl
+```
+
+Long operations (downloads, tag scans, pushes, exports to devices) show a progress bar with ETA.
 
 ## Exit codes
 

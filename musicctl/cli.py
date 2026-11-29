@@ -10,7 +10,7 @@ from pathlib import Path
 from . import __version__
 from .app import open_app
 from .commands import COMMANDS, CommandSpec, Context
-from .core.config import DEFAULT_CONFIG_PATH, load_config
+from .core.config import load_config
 from .core.lock import library_lock
 from .errors import EXIT_USAGE, MusicctlError
 from .ui.output import Output
@@ -48,7 +48,11 @@ def add_global_options(parser: argparse.ArgumentParser, suppress_defaults: bool)
         return argparse.SUPPRESS if suppress_defaults else value
 
     parser.add_argument(
-        "-c", "--config", type=Path, default=default(DEFAULT_CONFIG_PATH), help="Path to config.toml"
+        "-c",
+        "--config",
+        type=Path,
+        default=default(None),
+        help="Config file (default: ~/.config/musicctl/config.toml, else ~/.config/spotify-sync/config.toml)",
     )
     parser.add_argument(
         "-n",

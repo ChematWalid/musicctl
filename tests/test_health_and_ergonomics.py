@@ -1,0 +1,144 @@
+"""doctor, undo, play, config and completion."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from musicctl.cli import main
+from musicctl.core import config as config_module
+from musicctl.core.manifest import pin_track
+
+
+def run(sandbox: Path, *args: str) -> int:
+    return main(["-c", str(sandbox / "config.toml"), *args])
+
+
+def add(sandbox: Path, playlist: str, *stems: str) -> None:
+    for stem in stems:
+        assert (
+            run(
+                sandbox,
+                "add",
+                str(sandbox / "Tracks" / f"{stem}.mp3"),
+                "-p",
+                playlist,
+                "--no-refresh",
+                "--no-pin",
+            )
+            == 0
+        )
+
+
+def files(sandbox: Path, name: str) -> list[str]:
+    lines = (sandbox / "Playlists" / f"{name}.m3u8").read_text().splitlines()
+    return [Path(line).name for line in lines if line and not line.startswith("#")]
+
+
+def test_undo_restores_previous_contents_and_redoes(sandbox: Path) -> None:
+    add(sandbox, "Mix", "Alpha - One", "Beta - Two")
+    assert run(sandbox, "rm", "Mix", "1", "--no-refresh") == 0
+    assert files(sandbox, "Mix") == ["Beta - Two.mp3"]
+    assert run(sandbox, "undo", "--no-refresh") == 0
+    assert files(sandbox, "Mix") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+    assert (sandbox / "Playlists" / "Mix" / "Alpha - One.mp3").exists()  # links restored too
+    assert run(sandbox, "undo", "mix", "--no-refresh") == 0  # undo the undo
+    assert files(sandbox, "Mix") == ["Beta - Two.mp3"]
+
+
+def test_undo_with_nothing_to_undo(sandbox: Path) -> None:
+    assert run(sandbox, "undo") == 2
+
+
+def test_doctor_reports_and_fixes(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add(sandbox, "Mix", "Alpha - One", "Beta - Two", "Gamma - Three")
+    (sandbox / "Tracks" / "Gamma - Three.mp3").unlink()  # broken entry (link in folder survives)
+    (sandbox / "Playlists" / "Mix" / "Beta - Two.mp3").unlink()  # missing link
+    (sandbox / "Tracks" / "Beta - Two (1).mp3").write_bytes(b"dup")  # probable duplicate + orphan
+    pin_track(sandbox / "state", "Mix", "Gone.mp3", "Gone", 1)
+    capsys.readouterr()
+    assert (
+        run(
+            sandbox,
+            "doctor",
+            "--json",
+            "--only",
+            "playlist-entries",
+            "playlist-links",
+            "pins",
+            "duplicates",
+            "orphans",
+        )
+        == 1
+    )
+    found = {f["check"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    assert found == {"playlist-entries", "playlist-links", "pins", "duplicates", "orphans"}
+    assert (
+        run(sandbox, "doctor", "--fix", "--json", "--only", "playlist-entries", "playlist-links", "pins") == 0
+    )
+    fixed = json.loads(capsys.readouterr().out)["fixed"]
+    assert fixed == {"playlist-entries": 1, "playlist-links": 1, "pins": 1}
+    assert files(sandbox, "Mix") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+    assert sorted(p.name for p in (sandbox / "Playlists" / "Mix").iterdir()) == [
+        "Alpha - One.mp3",
+        "Beta - Two.mp3",
+    ]
+    assert run(sandbox, "doctor", "--only", "playlist-entries", "playlist-links", "pins") == 0
+
+
+def test_doctor_fixes_secret_permissions(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from musicctl.health import secrets_perms
+
+    secrets = sandbox / "secrets.toml"
+    secrets.write_text('token = "x"\n')
+    secrets.chmod(0o644)
+    monkeypatch.setattr(secrets_perms, "SECRETS_PATH", secrets)
+    assert run(sandbox, "doctor", "--only", "secrets") == 1
+    assert run(sandbox, "doctor", "--only", "secrets", "--fix") == 0
+    assert oct(secrets.stat().st_mode & 0o777) == "0o600"
+
+
+def test_play_builds_player_command(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add(sandbox, "Mix", "Alpha - One")
+    capsys.readouterr()
+    assert run(sandbox, "-n", "play", "mix", "--player", "mpv", "--shuffle", "--json") == 0
+    cmd = json.loads(capsys.readouterr().out)["command"]
+    assert cmd == ["mpv", "--no-video", f"--playlist={sandbox / 'Playlists' / 'Mix.m3u8'}", "--shuffle"]
+    assert run(sandbox, "play", "nope", "--player", "mpv") == 2
+
+
+def test_config_init_and_migrate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    new, legacy = tmp_path / "new" / "config.toml", tmp_path / "old" / "config.toml"
+    monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", new)
+    monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", legacy)
+    from musicctl.commands import config_cmd
+
+    monkeypatch.setattr(config_cmd, "DEFAULT_CONFIG_PATH", new)
+    monkeypatch.setattr(config_cmd, "LEGACY_CONFIG_PATH", legacy)
+    legacy.parent.mkdir()
+    legacy.write_text('[paths]\ntracks_dir = "/x"\n')
+    assert main(["config", "path", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["path"] == str(legacy)  # falls back to the legacy file
+    assert main(["config", "migrate"]) == 0
+    capsys.readouterr()
+    assert new.read_text() == legacy.read_text()
+    assert main(["config", "path", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["path"] == str(new)
+    assert main(["config", "init"]) == 2  # never overwrites
+
+
+def test_config_init_writes_example(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    target = tmp_path / "c.toml"
+    assert main(["-c", str(target), "config", "init"]) == 0
+    assert "[sinks.device]" in target.read_text()
+
+
+def test_completion_scripts_mention_commands(capsys: pytest.CaptureFixture[str]) -> None:
+    for shell in ("zsh", "bash"):
+        assert main(["completion", shell]) == 0
+        script = capsys.readouterr().out
+        assert "musicctl" in script and "smart" in script and "doctor" in script

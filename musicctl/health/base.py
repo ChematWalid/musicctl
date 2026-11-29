@@ -1,0 +1,61 @@
+"""Check interface: inspect the library, report findings, optionally fix them."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal, Protocol
+
+from ..app import App
+from ..registry import Registry
+
+Severity = Literal["error", "warning", "info"]
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One problem found by a check.
+
+    Attributes:
+        check: Name of the check that produced it.
+        severity: `error` (broken), `warning` (degraded), `info` (worth knowing).
+        message: Human-readable description.
+        subject: What it is about (playlist, file...), used by `fix`.
+        fixable: Whether `doctor --fix` can repair it.
+    """
+
+    check: str
+    severity: Severity
+    message: str
+    subject: str = ""
+    fixable: bool = False
+
+
+class Check(Protocol):
+    """A health check.
+
+    Attributes:
+        name: Registry name.
+        description: One line shown by `musicctl doctor --list`.
+    """
+
+    name: str
+    description: str
+
+    def run(self, app: App) -> list[Finding]:
+        """Inspect and report."""
+        ...
+
+    def fix(self, app: App, findings: list[Finding]) -> int:
+        """Repair fixable findings of this check; returns how many were fixed."""
+        ...
+
+
+CHECKS: Registry[Check] = Registry("health check", "musicctl.checks")
+
+
+class NoFix:
+    """Mixin for report-only checks."""
+
+    def fix(self, app: App, findings: list[Finding]) -> int:
+        """Nothing to repair automatically."""
+        return 0

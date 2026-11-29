@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from musicctl import cli as cli_module
 from musicctl.core import config as config_module
 from musicctl.core.config import MusicConfig, load_config
 from tests.fakes import FakeServer
@@ -28,7 +27,7 @@ def isolate_from_real_library(
     fake_home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(fake_home))
     monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
-    monkeypatch.setattr(cli_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
+    monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
     monkeypatch.setenv("PATH", "/nonexistent")
 
 
