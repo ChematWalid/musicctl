@@ -53,19 +53,28 @@ class GenreCache:
             except (OSError, json.JSONDecodeError) as exc:
                 log.warning("Rebuilding unreadable %s: %s", self.path, exc)
 
-    def get(self, artist: str, now: datetime) -> list[str] | None:
-        """Cached genres, or None when unknown/stale."""
+    def get(self, artist: str, now: datetime, providers: list[str]) -> list[str] | None:
+        """
+        Cached genres, or None when a new lookup is needed: never looked up, an empty result
+        older than 30 days, or an empty result obtained without one of `providers`.
+        """
         item = self.items.get(artist.casefold())
         if item is None:
             return None
         genres = [str(g) for g in item.get("genres", [])]  # type: ignore[attr-defined]
-        if not genres and now - datetime.fromisoformat(str(item["checked"])) > RETRY_UNKNOWN_AFTER:
-            return None
-        return genres
+        if genres:
+            return genres
+        tried = {str(p) for p in item.get("providers", ["musicbrainz"])}  # type: ignore[attr-defined]
+        stale = now - datetime.fromisoformat(str(item["checked"])) > RETRY_UNKNOWN_AFTER
+        return None if stale or not set(providers) <= tried else genres
 
-    def put(self, artist: str, genres: list[str], now: datetime) -> None:
-        """Remember a lookup result."""
-        self.items[artist.casefold()] = {"genres": genres, "checked": now.isoformat(timespec="seconds")}
+    def put(self, artist: str, genres: list[str], now: datetime, providers: list[str]) -> None:
+        """Remember a lookup result and which providers produced it."""
+        self.items[artist.casefold()] = {
+            "genres": genres,
+            "checked": now.isoformat(timespec="seconds"),
+            "providers": providers,
+        }
 
     def save(self) -> None:
         """Persist the cache."""
@@ -157,11 +166,12 @@ def tag_genres(
                 report.already_tagged += 1
                 continue
             artist = primary_artist(path)
-            genres = cache.get(artist, now)
+            provider_names = [p.name for p in providers]
+            genres = cache.get(artist, now, provider_names)
             if genres is None:
                 genres = lookup(cfg, providers, artist, last_call)
                 report.lookups += 1
-                cache.put(artist, genres, now)
+                cache.put(artist, genres, now, provider_names)
             if not genres:
                 report.no_genre_found += 1
                 continue
