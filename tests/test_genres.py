@@ -93,7 +93,7 @@ def test_tag_command(
     assert (
         main(["-c", str(sandbox / "config.toml"), "tag", "genres", "--source", "fakegenres", "--json"]) == 0
     )
-    assert json.loads(capsys.readouterr().out)["tagged"] == 2
+    assert json.loads(capsys.readouterr().out)["data"]["tagged"] == 2
 
 
 def test_musicbrainz_filters_to_official_genres(sandbox: Path, fake: tuple[FakeServer, str]) -> None:

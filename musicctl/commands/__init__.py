@@ -30,8 +30,8 @@ from . import slice_cmd as slice_cmd
 from . import smart as smart
 from . import stats as stats
 from . import sync as sync
-from . import undo as undo
 from . import tag as tag
+from . import undo as undo
 from . import unpin as unpin
 from .base import COMMANDS as COMMANDS
 from .base import CommandSpec as CommandSpec
