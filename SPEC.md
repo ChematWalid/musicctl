@@ -123,7 +123,9 @@ During `spotify-sync`:
 - `-v, --verbose` — Debug logging
 - `-q, --quiet` — Errors only
 - `--lock-timeout SECONDS` — Wait this long for a running sync to release `sync.lock` (default `10`)
-- `--json` — Machine-readable JSON output
+- `--json` — Machine-readable output: exactly one JSON object per run,
+  `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code"} | null, "meta": {"version", "dry_run", "warnings"}}`;
+  `ok` is true when the exit code is 0 (progress bars are hidden)
 - `-V, --version` — Print version and exit
 
 ### Exit Codes

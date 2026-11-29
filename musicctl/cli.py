@@ -117,16 +117,19 @@ def main(argv: list[str] | None = None) -> int:
     """CLI entry point. Returns the process exit code."""
     args = build_parser().parse_args(argv)
     configure_logging(args.verbose, args.quiet)
+    out = Output(json_mode=args.json_out, quiet=args.quiet, command=args.spec.name, dry_run=args.dry_run)
+    error: BaseException | None = None
     try:
         app = open_app(load_config(args.config))
-        ctx = Context(app=app, args=args, out=Output(json_mode=args.json_out, quiet=args.quiet))
-        return run_command(args.spec, ctx)
+        code = run_command(args.spec, Context(app=app, args=args, out=out))
     except MusicctlError as exc:
         log.error("%s", exc)
-        return exc.exit_code
+        code, error = exc.exit_code, exc
     except (FileNotFoundError, ValueError) as exc:
         log.error("%s", exc)
-        return EXIT_USAGE
-    except KeyboardInterrupt:
+        code, error = EXIT_USAGE, exc
+    except KeyboardInterrupt as exc:
         log.error("Interrupted.")
-        return 130
+        code, error = 130, exc
+    out.finish(code, error)
+    return code
