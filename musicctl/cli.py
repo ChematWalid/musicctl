@@ -14,6 +14,7 @@ from .core.config import load_config
 from .core.lock import library_lock
 from .errors import EXIT_USAGE, MusicctlError
 from .ui.output import Output
+from .ui.progress import BarAwareHandler
 
 log = logging.getLogger("musicctl")
 
@@ -32,7 +33,9 @@ EPILOG = """Examples:
 def configure_logging(verbose: bool, quiet: bool) -> None:
     """Log to stderr at DEBUG (`-v`), ERROR (`-q`) or INFO."""
     level = logging.DEBUG if verbose else (logging.ERROR if quiet else logging.INFO)
-    logging.basicConfig(level=level, format="%(levelname)s: %(message)s", stream=sys.stderr)
+    handler = BarAwareHandler(sys.stderr)
+    handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
+    logging.basicConfig(level=level, handlers=[handler], force=True)
 
 
 def add_global_options(parser: argparse.ArgumentParser, suppress_defaults: bool) -> None:

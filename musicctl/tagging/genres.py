@@ -53,6 +53,11 @@ class GenreCache:
             except (OSError, json.JSONDecodeError) as exc:
                 log.warning("Rebuilding unreadable %s: %s", self.path, exc)
 
+    def tried(self, artist: str) -> list[str]:
+        """Providers already asked about `artist` (none when unknown)."""
+        item = self.items.get(artist.casefold())
+        return [str(p) for p in item.get("providers", ["musicbrainz"])] if item else []  # type: ignore[attr-defined]
+
     def get(self, artist: str, now: datetime, providers: list[str]) -> list[str] | None:
         """
         Cached genres, or None when a new lookup is needed: never looked up, an empty result
@@ -169,9 +174,11 @@ def tag_genres(
             provider_names = [p.name for p in providers]
             genres = cache.get(artist, now, provider_names)
             if genres is None:
-                genres = lookup(cfg, providers, artist, last_call)
+                tried = set(cache.tried(artist)) if cache.get(artist, now, []) is not None else set()
+                pending = [p for p in providers if p.name not in tried] or providers
+                genres = lookup(cfg, pending, artist, last_call)
                 report.lookups += 1
-                cache.put(artist, genres, now, provider_names)
+                cache.put(artist, genres, now, sorted(tried | {p.name for p in pending}))
             if not genres:
                 report.no_genre_found += 1
                 continue

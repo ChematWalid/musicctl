@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -12,11 +14,45 @@ from ..errors import MusicctlError
 
 TIMEOUT_SECONDS = 30
 
+log = logging.getLogger("musicctl")
+
 
 def build_url(base: str, path: str, params: list[tuple[str, str]] | None = None) -> str:
     """`base` + `path` with repeated query parameters allowed."""
     url = base.rstrip("/") + path if path else base
     return f"{url}?{urllib.parse.urlencode(params)}" if params else url
+
+
+RETRY_STATUSES = frozenset({429, 502, 503, 504})
+MAX_ATTEMPTS = 3
+BACKOFF_SECONDS = 2.0
+
+
+def _retry_delay(exc: urllib.error.HTTPError, attempt: int) -> float:
+    """Server-requested `Retry-After` (seconds, capped at 60) or exponential backoff."""
+    header = exc.headers.get("Retry-After", "") if exc.headers else ""
+    return min(60.0, float(header)) if header.isdigit() else BACKOFF_SECONDS * 2 ** (attempt - 1)
+
+
+def _send(req: urllib.request.Request, method: str, safe_url: str) -> bytes:
+    """Perform the request, retrying rate limits, unavailable servers and timeouts."""
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as resp:
+                return bytes(resp.read())
+        except urllib.error.HTTPError as exc:
+            if exc.code not in RETRY_STATUSES or attempt == MAX_ATTEMPTS:
+                raise MusicctlError(f"{method} {safe_url} failed: HTTP {exc.code} {exc.reason}") from exc
+            delay = _retry_delay(exc, attempt)
+        except (urllib.error.URLError, TimeoutError) as exc:
+            if attempt == MAX_ATTEMPTS:
+                raise MusicctlError(f"{method} {safe_url} failed: {exc}") from exc
+            delay = BACKOFF_SECONDS * 2 ** (attempt - 1)
+        log.debug(
+            "%s %s: retrying in %.0fs (attempt %d/%d)", method, safe_url, delay, attempt + 1, MAX_ATTEMPTS
+        )
+        time.sleep(delay)
+    raise AssertionError("unreachable")
 
 
 def request_json(method: str, url: str, headers: dict[str, str] | None = None, body: Any = None) -> Any:
@@ -33,13 +69,7 @@ def request_json(method: str, url: str, headers: dict[str, str] | None = None, b
     if data is not None:
         req.add_header("Content-Type", "application/json")
     safe_url = url.split("?", 1)[0]
-    try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as resp:
-            raw = resp.read()
-    except urllib.error.HTTPError as exc:
-        raise MusicctlError(f"{method} {safe_url} failed: HTTP {exc.code} {exc.reason}") from exc
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise MusicctlError(f"{method} {safe_url} failed: {exc}") from exc
+    raw = _send(req, method, safe_url)
     if not raw:
         return None
     try:
