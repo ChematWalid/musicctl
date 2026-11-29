@@ -127,3 +127,21 @@ def test_jellyfin_replaces_items_of_existing_playlist(
     [add] = [r for r in server.requests if r[0] == "POST"]
     assert (delete[1], delete[2]["EntryIds"]) == ("/Playlists/p1/Items", ["e1,e2"])
     assert (add[1], add[2]["Ids"]) == ("/Playlists/p1/Items", ["i1,i2"])
+
+
+def test_http_client_retries_unavailable_then_succeeds(
+    fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from musicctl.sinks import http
+
+    server, url = fake
+    monkeypatch.setattr(http, "BACKOFF_SECONDS", 0.0)
+    calls = {"n": 0}
+
+    def flaky(query: dict[str, list[str]]) -> object:
+        calls["n"] += 1
+        return {"__status__": 503} if calls["n"] == 1 else {"ok": True}
+
+    server.routes[("GET", "/x")] = flaky
+    assert http.request_json("GET", url + "/x") == {"ok": True}
+    assert calls["n"] == 2

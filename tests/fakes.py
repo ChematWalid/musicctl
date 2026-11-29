@@ -27,8 +27,9 @@ class FakeServer:
                 payload = server.routes.get((self.command, url.path), {})
                 if callable(payload):
                     payload = payload(parse_qs(url.query))
+                status = payload.pop("__status__", 200) if isinstance(payload, dict) else 200
                 data = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
-                self.send_response(200)
+                self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()

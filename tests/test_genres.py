@@ -138,6 +138,8 @@ def test_adding_a_provider_retries_artists_without_genres(
 
     second = Second()
     monkeypatch.setitem(GENRE_PROVIDERS._items, "second", second)
+    before = len(provider.calls)
     report = tag_genres(tagged, ["fakegenres", "second"])
     assert second.calls == ["Gamma"]  # only the artist that had no genre is looked up again
+    assert len(provider.calls) == before  # ...and only with the provider not tried yet
     assert report.tagged == 1 and genre(tagged.tracks_dir / "Gamma - Three.mp3") == ["Jazz"]
