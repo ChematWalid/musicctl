@@ -302,6 +302,19 @@ Both timers use `OnCalendar=daily` and `Persistent=true`.
 
 ---
 
+## 6b. Design decisions (deviations from the v1 plan)
+
+- **argparse instead of Typer/Rich.** Global options must work both before and after the
+  subcommand (spec §5), which Typer does not support; completion comes from `shtab`, progress
+  bars from a small built-in renderer. No colour is printed, so `NO_COLOR` needs no handling.
+- **JSON state files instead of SQLite.** History is re-read from its source, scrobbling
+  uses per-target cursors, and ids/caches are small maps; atomic JSON files keep every state
+  file inspectable and remove a migration layer.
+- **YouTube Music push = command + opt-in sink.** Pushing changes an online account, so it
+  never happens unless `push ytmusic` is run or `[sinks.ytmusic] enabled = true`.
+- **Server sinks (Subsonic, Jellyfin) are tested against fake HTTP servers only;** no media
+  server is installed on this machine.
+
 ## 7. Extending `musicctl`
 
 Every extension point is a `Registry`. Built-ins register on import; external packages can
