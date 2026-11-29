@@ -230,7 +230,7 @@ musicctl lyrics            # same view in its own terminal (q quits, +/- fix tim
 musicctl lyrics check      # counts: ready / fixable / plain / missing
 ```
 
-- **Alt+y** opens/closes a floating lyrics window (i3, `contrib/i3/`).
+- **Alt+y** shows/hides a floating lyrics window (i3 scratchpad: it keeps running while hidden, so it reappears instantly; `q` inside quits).
 - Words light up as they are sung; songs without word timing get an estimated sweep.
 - Arabic is joined and right-to-left in both views (the sweep goes right to left).
 - New downloads get all of this automatically after each sync.
