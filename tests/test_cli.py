@@ -25,7 +25,7 @@ def test_add_local_file_and_list_json(sandbox: Path, capsys: pytest.CaptureFixtu
     assert _local_add(sandbox, "Liked", "Alpha - One") == 0
     capsys.readouterr()
     assert _run(sandbox, "list", "Liked", "--json") == 0
-    out = json.loads(capsys.readouterr().out)
+    out = json.loads(capsys.readouterr().out)["data"]
     assert "Alpha - One" in json.dumps(out)
 
 
@@ -54,7 +54,7 @@ def test_dedupe_and_diff(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert sum(1 for line in lines if line.endswith("Alpha - One.mp3")) == 1
     capsys.readouterr()
     assert _run(sandbox, "diff", "A", "B", "--json") == 0
-    diff = json.loads(capsys.readouterr().out)
+    diff = json.loads(capsys.readouterr().out)["data"]
     assert "Beta - Two.mp3" in json.dumps(diff)
 
 
@@ -72,5 +72,22 @@ def test_add_detects_duplicate_with_differently_cased_playlist_name(
     capsys.readouterr()
     track = sandbox / "Tracks" / "Alpha - One.mp3"
     assert _run(sandbox, "add", str(track), "-p", "liked", "--no-refresh", "--json") == 0
-    result = json.loads(capsys.readouterr().out)["results"][0]
+    result = json.loads(capsys.readouterr().out)["data"]["results"][0]
     assert result == {"playlist": "Liked", "status": "skipped", "position": 1}
+
+
+def test_json_envelope_on_success_and_failure(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _local_add(sandbox, "Liked", "Alpha - One")
+    capsys.readouterr()
+    assert _run(sandbox, "list", "--json") == 0
+    ok = json.loads(capsys.readouterr().out)
+    assert ok["ok"] is True and ok["command"] == "list" and ok["error"] is None
+    assert ok["data"][0]["name"] == "Liked" and ok["meta"]["dry_run"] is False
+    assert _run(sandbox, "diff", "Liked", "Nope", "--json") == 2
+    bad = json.loads(capsys.readouterr().out)
+    assert bad["ok"] is False and bad["data"] is None
+    assert bad["error"]["type"] == "PlaylistNotFoundError" and bad["error"]["exit_code"] == 2
+    assert "Nope" in bad["error"]["message"]
+    assert _run(sandbox, "rm", "Liked", "zzz", "--json") == 1  # partial failure without an exception
+    partial = json.loads(capsys.readouterr().out)
+    assert partial["ok"] is False and "zzz" in partial["meta"]["warnings"][0]

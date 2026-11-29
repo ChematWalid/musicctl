@@ -82,7 +82,7 @@ def test_export_all_to_directory_and_stdout(
         run(sandbox, "add", str(sandbox / "Tracks" / "Alpha - One.mp3"), "-p", pl, "--no-refresh")
     capsys.readouterr()
     assert run(sandbox, "export", "--all", "-f", "xspf", "-o", str(tmp_path), "--json") == 0
-    report = json.loads(capsys.readouterr().out)
+    report = json.loads(capsys.readouterr().out)["data"]
     assert sorted(Path(e["file"]).name for e in report["exports"]) == ["A.xspf", "B.xspf"]
     assert run(sandbox, "export", "A", "-f", "jspf", "-o", "-") == 0
     assert json.loads(capsys.readouterr().out)["playlist"]["title"] == "A"

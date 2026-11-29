@@ -73,12 +73,12 @@ def test_doctor_reports_and_fixes(sandbox: Path, capsys: pytest.CaptureFixture[s
         )
         == 1
     )
-    found = {f["check"] for f in json.loads(capsys.readouterr().out)["findings"]}
+    found = {f["check"] for f in json.loads(capsys.readouterr().out)["data"]["findings"]}
     assert found == {"playlist-entries", "playlist-links", "pins", "duplicates", "orphans"}
     assert (
         run(sandbox, "doctor", "--fix", "--json", "--only", "playlist-entries", "playlist-links", "pins") == 0
     )
-    fixed = json.loads(capsys.readouterr().out)["fixed"]
+    fixed = json.loads(capsys.readouterr().out)["data"]["fixed"]
     assert fixed == {"playlist-entries": 1, "playlist-links": 1, "pins": 1}
     assert files(sandbox, "Mix") == ["Alpha - One.mp3", "Beta - Two.mp3"]
     assert sorted(p.name for p in (sandbox / "Playlists" / "Mix").iterdir()) == [
@@ -104,7 +104,7 @@ def test_play_builds_player_command(sandbox: Path, capsys: pytest.CaptureFixture
     add(sandbox, "Mix", "Alpha - One")
     capsys.readouterr()
     assert run(sandbox, "-n", "play", "mix", "--player", "mpv", "--shuffle", "--json") == 0
-    cmd = json.loads(capsys.readouterr().out)["command"]
+    cmd = json.loads(capsys.readouterr().out)["data"]["command"]
     assert cmd == ["mpv", "--no-video", f"--playlist={sandbox / 'Playlists' / 'Mix.m3u8'}", "--shuffle"]
     assert run(sandbox, "play", "nope", "--player", "mpv") == 2
 
@@ -122,12 +122,12 @@ def test_config_init_and_migrate(
     legacy.parent.mkdir()
     legacy.write_text('[paths]\ntracks_dir = "/x"\n')
     assert main(["config", "path", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["path"] == str(legacy)  # falls back to the legacy file
+    assert json.loads(capsys.readouterr().out)["data"]["path"] == str(legacy)  # falls back to the legacy file
     assert main(["config", "migrate"]) == 0
     capsys.readouterr()
     assert new.read_text() == legacy.read_text()
     assert main(["config", "path", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["path"] == str(new)
+    assert json.loads(capsys.readouterr().out)["data"]["path"] == str(new)
     assert main(["config", "init"]) == 2  # never overwrites
 
 

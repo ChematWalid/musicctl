@@ -87,7 +87,9 @@ def test_full_session_matches_golden(
         )
         out = capsys.readouterr().out.replace(str(sandbox), "<SANDBOX>")
         shown_argv = [a.replace(str(sandbox), "<SANDBOX>") for a in argv]
-        outputs.append({"argv": shown_argv, "code": code, "stdout": json.loads(out) if out.strip() else None})
+        outputs.append(
+            {"argv": shown_argv, "code": code, "stdout": json.loads(out)["data"] if out.strip() else None}
+        )
 
     snapshot = _snapshot(sandbox, outputs)
     if os.environ.get("UPDATE_GOLDEN"):

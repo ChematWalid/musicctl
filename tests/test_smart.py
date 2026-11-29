@@ -124,9 +124,9 @@ def test_smart_command_refreshes_and_tag_cache_is_reused(
     )
     cfg = ["-c", str(path)]
     assert main([*cfg, "smart", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)[0]["name"] == "Rock Picks"
+    assert json.loads(capsys.readouterr().out)["data"][0]["name"] == "Rock Picks"
     assert main([*cfg, "smart", "refresh", "--no-refresh", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out) == [{"name": "Rock Picks", "tracks": 2}]
+    assert json.loads(capsys.readouterr().out)["data"] == [{"name": "Rock Picks", "tracks": 2}]
     lines = (sandbox / "Playlists" / "Rock Picks.m3u8").read_text().splitlines()
     assert [Path(line).name for line in lines if line.endswith(".mp3")] == [
         "Gamma - Three.mp3",
