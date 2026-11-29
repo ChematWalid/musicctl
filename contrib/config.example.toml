@@ -43,6 +43,7 @@ source = "cliamp"                        # cliamp | listenbrainz | lastfm (used 
 [tagging]
 auto_genres = false                      # after a sync that downloaded tracks, fill missing genre tags
 max_genres = 2
+auto_lyrics = false                      # after a sync, embed/fetch timed lyrics for new downloads
 # Genres come from MusicBrainz (no account) then Last.fm (if lastfm.api_key is set).
 
 # ---- Smart playlists (musicctl smart refresh; rebuilt after every sync/scrobble) -----

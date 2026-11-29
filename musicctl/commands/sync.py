@@ -13,6 +13,7 @@ from ..core.config import MusicConfig, with_overrides
 from ..core.naming import AUDIO_EXTENSIONS
 from ..download.spotdl_env import find_spotdl
 from ..errors import EXIT_PARTIAL, UsageError
+from ..lyrics.fix import fix as lyrics_fix
 from ..smart.refresh import configured_rules, refresh_rules
 from ..sources import SOURCES
 from ..sources.base import FetchRequest
@@ -155,6 +156,11 @@ def run(ctx: Context) -> int:
         bar = ctx.steps()
         tag_genres(cfg, max_genres=int(cfg.section("tagging").get("max_genres", 2)), progress=bar)
         bar.finish("Genres done")
+    new_files = [cfg.tracks_dir / name for r in reports for name in r.new_files]
+    if cfg.section("tagging").get("auto_lyrics") and new_files and not ctx.dry_run:
+        bar = ctx.steps()
+        lyrics_fix(new_files, progress=bar)
+        bar.finish("Lyrics done")
     synced = [p for r in reports for p in r.playlists]
     rules = configured_rules(cfg)
     if rules and cfg.section("sync").get("refresh_smart", True):

@@ -221,6 +221,17 @@ systemctl --user daemon-reload && systemctl --user enable --now musicctl-scrobbl
 
 ---
 
+## 9b. Synced lyrics
+
+```sh
+musicctl lyrics            # live karaoke view following cliamp (q quits, +/- fix timing)
+musicctl lyrics check      # how many tracks have timed lyrics where players look
+musicctl lyrics fix        # embed timed lyrics (cliamp's `y` view then highlights) + fetch missing ones
+```
+
+Hotkey: **Alt+y** opens/closes a floating lyrics window (i3, `contrib/i3/`).
+Set `[tagging] auto_lyrics = true` to do this for new downloads after each sync.
+
 ## 10. Maintenance
 
 ```sh
