@@ -142,3 +142,24 @@ def test_completion_scripts_mention_commands(capsys: pytest.CaptureFixture[str])
         assert main(["completion", shell]) == 0
         script = capsys.readouterr().out
         assert "musicctl" in script and "smart" in script and "doctor" in script
+
+
+def test_completion_completes_live_values(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    add(sandbox, "Road Trip", "Alpha - One")
+    capsys.readouterr()
+    assert main(["completion", "zsh"]) == 0
+    script = capsys.readouterr().out
+    assert ":First playlist:_musicctl_playlists" in script  # diff positional
+    assert "_musicctl_sinks() {" in script and "termusic" in script
+    assert "(cliamp lastfm listenbrainz)" in script  # fixed choices are kept
+    assert run(sandbox, "list", "--names") == 0
+    assert capsys.readouterr().out.splitlines() == ["Road Trip"]
+
+
+def test_completion_install_writes_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from musicctl.commands import completion
+
+    target = tmp_path / "comp" / "_musicctl"
+    monkeypatch.setitem(completion.INSTALL_PATHS, "zsh", target)
+    assert main(["completion", "zsh", "--install"]) == 0
+    assert target.read_text().startswith("#compdef musicctl")

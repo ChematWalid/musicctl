@@ -2,7 +2,7 @@
 
 Manage a local music library (one deduplicated `Tracks/` pool and many playlists) and keep those playlists in sync across music players and services.
 
-> Status: v1 plan complete (phases 0–8). Full reference: [SPEC.md](SPEC.md).
+> Status: v1 plan complete (phases 0–8). **Day-to-day guide & cheatsheet: [docs/GUIDE.md](docs/GUIDE.md)** · full reference: [SPEC.md](SPEC.md).
 
 ## Install
 
@@ -99,7 +99,7 @@ to scrobble every 30 minutes.
 musicctl doctor --fix           # find and repair broken entries, links, stale pins, open credentials
 musicctl undo                   # revert the last playlist change (again = redo)
 musicctl play                   # pick a playlist with fzf, play it in mpv/cliamp/vlc
-musicctl completion zsh > ~/.zfunc/_musicctl
+musicctl completion zsh --install   # completes commands, flags and your playlist names
 ```
 
 Long operations (downloads, tag scans, pushes, exports to devices) show a progress bar with ETA.
@@ -113,6 +113,11 @@ Every command accepts `--json` and then prints a single envelope:
 ```
 
 On failure `ok` is false and `error` holds `type`, `message` and `exit_code`.
+
+## Help in the terminal
+
+- `tldr musicctl` — custom tealdeer page: `ln -s ~/.local/share/musicctl/contrib/tldr/musicctl.page.md ~/.local/share/tealdeer/pages/`
+- navi (Ctrl+G) — cheats with playlist pickers: `ln -s ~/.local/share/musicctl/contrib/navi/musicctl.cheat ~/.local/share/navi/cheats/`
 
 ## Exit codes
 

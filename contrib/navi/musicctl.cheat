@@ -1,0 +1,110 @@
+% musicctl, music, playlists
+
+# Add a song (search, YouTube/Spotify URL or local file) to a playlist
+musicctl add "<query>" -p "<playlist>"
+
+# Add a song at the top of a playlist
+musicctl add "<query>" -p "<playlist>" --at start
+
+# Add a song to several playlists, skipping duplicates
+musicctl add "<query>" -p "<playlist>" "<playlist2>" --no-dupes
+
+# List playlists
+musicctl list
+
+# List the tracks of a playlist
+musicctl list "<playlist>"
+
+# Remove a track (by number or text) from a playlist
+musicctl rm "<playlist>" "<track>"
+
+# Undo the last change to a playlist
+musicctl undo "<playlist>"
+
+# Merge a playlist into another, skipping duplicates
+musicctl merge "<playlist>" -p "<playlist2>" --no-dupes
+
+# Remove duplicate tracks from a playlist
+musicctl dedupe "<playlist>"
+
+# Shuffle a playlist into a new one
+musicctl shuffle "<playlist>" -o "<new_name>"
+
+# Make a sub-playlist of one artist (random N tracks)
+musicctl slice "<playlist>" "<new_name>" --artist "<artist>" --random <n>
+
+# Compare two playlists
+musicctl diff "<playlist>" "<playlist2>"
+
+# Play a playlist (shuffled) in mpv
+musicctl play "<playlist>" --player mpv --shuffle
+
+# Sync Spotify playlists now (what the daily timer runs)
+musicctl sync spotify
+
+# Preview a sync without changing anything
+musicctl -n sync
+
+# Sync YouTube Music playlists
+musicctl sync ytmusic
+
+# Push a playlist to YouTube Music (shows up in Metrolist)
+musicctl push ytmusic "<playlist>"
+
+# Push every playlist to YouTube Music
+musicctl push ytmusic --all
+
+# Recommend 15 songs from a playlist (print only)
+musicctl recommend --from "<playlist>" --size 15
+
+# Save recommendations from your most played songs as a new playlist
+musicctl recommend --from-history --size <n> --save
+
+# Import a playlist file (m3u, pls, xspf, jspf, csv)
+musicctl import "<file>" -p "<playlist>"
+
+# Export a playlist for another player
+musicctl export "<playlist>" -f <format> -o "<output>"
+
+# Export every playlist as XSPF into a folder
+musicctl export --all -f xspf -o "<output>"
+
+# Show which players are kept in sync
+musicctl players
+
+# Push all playlists to one player/sink now
+musicctl players sync --only <sink>
+
+# Preview / rebuild smart playlists
+musicctl smart <smart_action> <smart>
+
+# Fill missing genre tags (preview first with -n)
+musicctl tag genres
+
+# Recent plays
+musicctl history --limit <n>
+
+# Library and listening stats
+musicctl stats --top <n>
+
+# Send new plays to ListenBrainz / Last.fm
+musicctl scrobble
+
+# Check library health and repair what is safe
+musicctl doctor --fix
+
+# Log in to a service
+musicctl auth <service>
+
+# Machine-readable output for scripts
+musicctl --json list
+
+$ playlist: musicctl list --names
+$ playlist2: musicctl list --names
+$ smart: musicctl smart list
+$ smart_action: printf 'preview\nrefresh\nlist\n'
+$ sink: musicctl players --json | python3 -c 'import json,sys; print("\n".join(r["name"] for r in json.load(sys.stdin)["data"]))'
+$ format: printf 'xspf\nm3u8\npls\njspf\ncsv\n'
+$ service: printf 'ytmusic\nspotify\nlastfm\n'
+$ n: printf '10\n15\n20\n30\n50\n'
+$ file: ls *.m3u *.m3u8 *.pls *.xspf *.jspf *.csv 2>/dev/null
