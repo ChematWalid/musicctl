@@ -7,9 +7,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from mutagen import MutagenError
 from mutagen.id3 import ID3, SYLT, USLT, ID3NoHeaderError
 
 from ..core.fsutil import atomic_write_text
+from ..errors import MusicctlError
 from .lrc import LyricLine, is_synced, parse, render
 from .words import WordLine, estimate, parse_enhanced, render_enhanced
 
@@ -48,7 +50,8 @@ def _id3(path: Path) -> ID3 | None:
         return None
     try:
         return ID3(path)
-    except ID3NoHeaderError:
+    except MutagenError as exc:  # no tag, unsupported version, truncated file...
+        log.debug("No readable ID3 tag in %s: %s", path.name, exc)
         return None
 
 
@@ -92,6 +95,8 @@ def write(path: Path, lines: list[LyricLine]) -> None:
         tags = ID3(path)
     except ID3NoHeaderError:
         tags = ID3()
+    except MutagenError as exc:
+        raise MusicctlError(f"Cannot write lyrics into {path.name}: {exc}") from exc
     tags.delall("USLT")
     tags.delall("SYLT")
     tags.add(USLT(encoding=3, lang="XXX", desc="", text=text))

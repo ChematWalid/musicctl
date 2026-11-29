@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import curses
+import json
 from pathlib import Path
 
 import pytest
@@ -133,7 +134,12 @@ def test_renderer_highlights_word_by_word() -> None:
     live.draw_lines(win, lines, 4500, colors)  # "Second" sung, halfway through "line"
     middle = 4 + (20 - 6) // 2
     accent, todo = colors["accent"] | curses.A_BOLD, colors["text"] | curses.A_BOLD
-    assert win.cells[middle] == [("Second", accent), ("li", accent), ("ne", todo), ("here", todo)]  # half of "line"
+    assert win.cells[middle] == [
+        ("Second", accent),
+        ("li", accent),
+        ("ne", todo),
+        ("here", todo),
+    ]  # half of "line"
     assert win.text(middle - 1).strip() == "First line" and win.text(middle + 1).strip() == "Third"
 
 
@@ -188,3 +194,28 @@ def test_words_step_writes_sidecar_and_caches_misses(
     assert hit.with_name("Alpha - One.words.lrc").read_text().startswith("[00:00.00]<00:00.00>Hi ")
     fix_mod.fix(cfg, [hit, miss], options)
     assert asked == ["Alpha", "Nobody"]  # sidecar exists / miss cached: nothing asked again
+
+
+def test_lyrics_fix_and_check_through_the_cli(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from musicctl.cli import main
+
+    class Nothing:
+        name = "nothing"
+        provides_words = True
+
+        def fetch(self, query: TrackQuery) -> FetchedLyrics:
+            return FetchedLyrics()
+
+    for name in ("lrclib", "netease"):
+        monkeypatch.setitem(LYRIC_SOURCES._items, name, Nothing())
+    cfg = ["-c", str(sandbox / "config.toml")]
+    for argv in (
+        ["lyrics", "check"],
+        ["lyrics", "fix"],
+        ["lyrics", "fix", "--no-words"],
+        ["lyrics", "fix", "--no-fetch"],
+    ):
+        assert main([*cfg, *argv, "--json"]) == 0, argv
+        assert json.loads(capsys.readouterr().out)["ok"] is True
