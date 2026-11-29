@@ -289,7 +289,7 @@ Fill missing genre tags (`--overwrite` replaces existing ones) from artist genre
 
 #### `musicctl lyrics [live|check|fix|plugin]`
 - **Word timing everywhere:** word-timed lyrics (`<track>.words.lrc`, enhanced LRC from NetEase) are highlighted word by word; songs with only line timing get words estimated by syllables.
-- `live` (default; **Alt+y** floating window via `contrib/i3/`): follows cliamp; sung words in mauve, the current word filling; past lines fade, next lines dim; `+`/`-` per-track offset, `q` quit.
+- `live` (default; **Alt+y** shows/hides it from the i3 scratchpad via `contrib/i3/`, staying in sync while hidden): follows cliamp; sung words in mauve, the current word filling; past lines fade, next lines dim; `+`/`-` per-track offset, `q` quit.
 - `plugin`: installs and trusts the cliamp **Lyrics visualizer** (`musicctl/lyrics/cliamp_lyrics.lua`) — press `v` in cliamp until "Lyrics" (`V` fullscreen). Config `[plugins.lyrics] offset`, `truecolor`, `rtl`.
 - **Arabic / right-to-left:** both views shape Arabic (joined letters, lam-alef) and lay lines out right to left (English words inside keep their order); the sweep runs right to left. Turned off automatically on terminals that do bidi themselves (Konsole, mlterm) — `[plugins.lyrics] rtl = false` for the plugin.
 - `check`: tracks by state (`ready`, `fixable`, `plain`, `missing`).

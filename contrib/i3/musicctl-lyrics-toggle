@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
-# Toggle the floating synced-lyrics window (bound to $mod+y in i3; see 35-lyrics.conf).
+# Show/hide the synced-lyrics window (bound to $mod+y in i3; see 35-lyrics.conf).
+# The window lives in i3's scratchpad: hiding keeps it running and in sync with cliamp,
+# so showing it again is instant. Pressing q inside it quits for real.
 set -euo pipefail
 CLASS="musicctl-lyrics"
+CRITERIA="[class=\"^${CLASS}$\"]"
+
 if xdotool search --class "^${CLASS}$" >/dev/null 2>&1; then
-    i3-msg -q "[class=\"^${CLASS}$\"] kill"
-else
-    setsid -f alacritty --class "${CLASS}" --title "Lyrics" -o font.size=13 -e musicctl lyrics live >/dev/null 2>&1
+    i3-msg -q "${CRITERIA} scratchpad show"      # toggles: shows when hidden, hides when focused
+    exit 0
 fi
+
+setsid -f alacritty --class "${CLASS}" --title "Lyrics" -o font.size=13 -e musicctl lyrics live >/dev/null 2>&1
+# The new window is moved to the scratchpad by the for_window rule; show it once i3 has done so.
+for _ in $(seq 1 50); do
+    if xdotool search --class "^${CLASS}$" >/dev/null 2>&1 && i3-msg -q "${CRITERIA} scratchpad show" 2>/dev/null; then
+        exit 0
+    fi
+    sleep 0.1
+done
