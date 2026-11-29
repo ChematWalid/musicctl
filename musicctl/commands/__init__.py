@@ -17,6 +17,7 @@ from . import export as export
 from . import history as history
 from . import import_cmd as import_cmd
 from . import list_cmd as list_cmd
+from . import lyrics as lyrics
 from . import merge as merge
 from . import play as play
 from . import players as players

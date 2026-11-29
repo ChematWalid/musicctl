@@ -76,6 +76,7 @@ def test_sync_writes_playlists_in_remote_order_and_downloads_missing(cfg: MusicC
     index = json.loads((cfg.state_dir / "tracks_index.json").read_text())
     assert index["id-New"] == "Zeta - New.mp3"
     assert report.downloaded == 1 and report.failed_downloads == 0  # type: ignore[attr-defined]
+    assert report.new_files == ["Zeta - New.mp3"]  # type: ignore[attr-defined]
     assert cfg.mpd_playlists_dir is not None and (cfg.mpd_playlists_dir / "Mix.m3u").is_file()
 
 

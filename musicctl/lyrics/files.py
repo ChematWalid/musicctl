@@ -1,0 +1,100 @@
+"""Lyrics stored with an audio file: embedded tags (USLT/SYLT) and a `.lrc` sidecar."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+from mutagen.id3 import ID3, SYLT, USLT, ID3NoHeaderError
+
+from ..core.fsutil import atomic_write_text
+from .lrc import LyricLine, is_synced, parse, render
+
+log = logging.getLogger("musicctl")
+
+Kind = Literal["synced", "plain", "none"]
+
+
+@dataclass(frozen=True)
+class FileLyrics:
+    """What a file has.
+
+    Attributes:
+        lines: Timed lines (empty when not synced).
+        plain: Untimed text when no timing is available.
+        uslt_synced: Whether the USLT tag itself carries LRC timestamps (what cliamp reads).
+    """
+
+    lines: list[LyricLine]
+    plain: str = ""
+    uslt_synced: bool = False
+
+    @property
+    def kind(self) -> Kind:
+        """`synced`, `plain` or `none`."""
+        return "synced" if self.lines else ("plain" if self.plain.strip() else "none")
+
+
+def sidecar(path: Path) -> Path:
+    """The `.lrc` file next to `path`."""
+    return path.with_suffix(".lrc")
+
+
+def _id3(path: Path) -> ID3 | None:
+    if path.suffix.lower() != ".mp3":
+        return None
+    try:
+        return ID3(path)
+    except ID3NoHeaderError:
+        return None
+
+
+def read(path: Path) -> FileLyrics:
+    """Best lyrics for `path`: LRC in USLT, then SYLT, then the `.lrc` sidecar, then plain USLT."""
+    tags = _id3(path)
+    uslt = next((str(f.text) for k, f in tags.items() if k.startswith("USLT")), "") if tags else ""
+    if is_synced(uslt):
+        return FileLyrics(parse(uslt), uslt_synced=True)
+    lrc = sidecar(path)
+    if lrc.is_file():
+        text = lrc.read_text(encoding="utf-8", errors="replace")
+        if is_synced(text):
+            return FileLyrics(parse(text))
+    sylt = next((f for k, f in tags.items() if k.startswith("SYLT")), None) if tags else None
+    if sylt is not None and sylt.format == 2 and sylt.text:
+        return FileLyrics(decode_sylt([(str(text), int(ms)) for text, ms in sylt.text]))
+    return FileLyrics([], plain=uslt)
+
+
+def decode_sylt(items: list[tuple[str, int]]) -> list[LyricLine]:
+    """
+    SYLT millisecond stamps, repairing spotDL's encoding (`seconds * 1000 + hundredths`, so
+    00:06.46 is stored as 6046): when every value ends in 00-99 the frame is decoded that way.
+    """
+    spotdl_style = len(items) > 2 and all(ms % 1000 < 100 for _text, ms in items)
+    lines = []
+    for text, ms in items:
+        real = (ms // 1000) * 1000 + (ms % 1000) * 10 if spotdl_style else ms
+        lines.append(LyricLine(real, text.strip()))
+    return sorted(lines, key=lambda line: line.ms)
+
+
+def write(path: Path, lines: list[LyricLine]) -> None:
+    """Embed timed lyrics (LRC text in USLT for players like cliamp, plus SYLT) and write the `.lrc`."""
+    text = render(lines)
+    atomic_write_text(sidecar(path), text)
+    if path.suffix.lower() != ".mp3":
+        return
+    try:
+        tags = ID3(path)
+    except ID3NoHeaderError:
+        tags = ID3()
+    tags.delall("USLT")
+    tags.delall("SYLT")
+    tags.add(USLT(encoding=3, lang="XXX", desc="", text=text))
+    tags.add(
+        SYLT(encoding=3, lang="XXX", format=2, type=1, desc="", text=[(line.text, line.ms) for line in lines])
+    )
+    tags.save(path)

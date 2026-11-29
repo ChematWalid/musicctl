@@ -75,6 +75,7 @@ class SyncReport:
     playlists_removed: list[str] = field(default_factory=list)
     orphans_pruned: int = 0
     fetched_nothing: bool = False
+    new_files: list[str] = field(default_factory=list)
 
 
 def group_playlists(tracks: list[RemoteTrack]) -> tuple[dict[str, list[RemoteTrack]], dict[str, RemoteTrack]]:
@@ -212,6 +213,7 @@ class SyncEngine:
         index[track.source_id] = found.name
         if found.name in new_files:
             report.downloaded += 1
+            report.new_files.append(found.name)
 
     def _write_playlist(
         self,

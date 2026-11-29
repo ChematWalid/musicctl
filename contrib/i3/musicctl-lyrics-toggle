@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Toggle the floating synced-lyrics window (bound to $mod+y in i3; see 35-lyrics.conf).
+set -euo pipefail
+CLASS="musicctl-lyrics"
+if xdotool search --class "^${CLASS}$" >/dev/null 2>&1; then
+    i3-msg -q "[class=\"^${CLASS}$\"] kill"
+else
+    setsid -f alacritty --class "${CLASS}" --title "Lyrics" -o font.size=13 -e musicctl lyrics live >/dev/null 2>&1
+fi
