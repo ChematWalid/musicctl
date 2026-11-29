@@ -14,6 +14,7 @@ from .config import MusicConfig
 from .fsutil import LINK_MODES, atomic_write_text, ensure_link
 from .models import PlaylistEntry, TrackResult
 from .naming import AUDIO_EXTENSIONS, sanitize_filename
+from .snapshots import Snapshots
 
 PLAYLIST_FALLBACK_NAME = "Unnamed Playlist"
 
@@ -103,9 +104,14 @@ class PlaylistStore:
         return os.path.relpath(path, self.root)
 
     def write(self, name: str, entries: list[PlaylistEntry], dry_run: bool = False) -> None:
-        """Write the index file and forward the new contents to every exporter."""
+        """Write the index file (snapshotting the old contents for undo) and notify exporters."""
         if not dry_run:
-            atomic_write_text(self.index_path(name), self.codec.dumps(entries))
+            path = self.index_path(name)
+            new_text = self.codec.dumps(entries)
+            old_text = path.read_text(encoding="utf-8") if path.is_file() else None
+            if old_text is not None and old_text != new_text:
+                Snapshots(self.cfg.state_dir).take(name, old_text)
+            atomic_write_text(path, new_text)
         for export in self.exporters:
             export(name, entries, dry_run)
 

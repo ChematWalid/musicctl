@@ -8,13 +8,17 @@ To add a command: create a module here that builds a `CommandSpec` and calls
 from . import add as add
 from . import auth as auth
 from . import batch as batch
+from . import completion as completion
+from . import config_cmd as config_cmd
 from . import dedupe as dedupe
 from . import diff as diff
+from . import doctor as doctor
 from . import export as export
 from . import history as history
 from . import import_cmd as import_cmd
 from . import list_cmd as list_cmd
 from . import merge as merge
+from . import play as play
 from . import players as players
 from . import push as push
 from . import recommend as recommend
@@ -26,6 +30,7 @@ from . import slice_cmd as slice_cmd
 from . import smart as smart
 from . import stats as stats
 from . import sync as sync
+from . import undo as undo
 from . import unpin as unpin
 from .base import COMMANDS as COMMANDS
 from .base import CommandSpec as CommandSpec

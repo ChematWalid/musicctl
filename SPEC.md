@@ -52,6 +52,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `services/` | `recommend` (ytmusicapi), `stats`, `ytmusic` (auth + push) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `listenbrainz`, `lastfm`; `scrobble` (per-target cursors), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
+| `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
+| `core/snapshots.py` | Previous playlist contents (last 20 per playlist) for `undo` |
 | `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh` |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
@@ -61,7 +63,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 
 ---
 
-## 2. Configuration (`~/.config/spotify-sync/config.toml`)
+## 2. Configuration (`~/.config/musicctl/config.toml`, falling back to `~/.config/spotify-sync/config.toml`)
 
 Both tools read `[paths]`, `[download]`, and `[sync]`:
 
@@ -263,6 +265,21 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 #### `musicctl smart [list|preview|refresh] [NAME...]`
 Rule-based playlists defined as `[smart."Name"]` tables (see `contrib/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
 
+#### `musicctl doctor [--fix] [--only CHECK...] [--list]`
+Health checks (one module each in `health/`): missing external programs, playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
+
+#### `musicctl undo [PLAYLIST] [--list]`
+Every change to a playlist file first snapshots the previous contents (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links included; running it again redoes.
+
+#### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--shuffle]`
+Opens the playlist in a player (`[play] player`, else the first installed). Without a name in a terminal, pick it with fzf.
+
+#### `musicctl config [path|show|init|edit|migrate]`
+`init` writes `contrib/config.example.toml` (never overwrites); `migrate` copies the legacy spotify-sync config to `~/.config/musicctl/config.toml` (the old file stays).
+
+#### `musicctl completion zsh|bash|tcsh`
+Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`).
+
 #### `musicctl refresh`
 Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`.
 
@@ -297,5 +314,6 @@ register through Python entry points (`musicctl.commands`, `musicctl.sinks`,
 - **New download source:** add a `UrlProvider` (`matches`, `download`) to `download/providers.py`
   or a new module that registers in `URL_PROVIDERS`.
 - **New smart-playlist filter:** add a field to `SmartRule` and a `@smart_filter` function in `smart/engine.py`.
+- **New health check:** add `health/<name>.py` implementing `Check` (`run`, `fix`) and register it.
 - **New playlist operation:** add a function in `ops/` that works on `PlaylistStore`
   (`load`/`load_required`/`save`), then expose it with a command.

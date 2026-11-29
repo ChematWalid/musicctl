@@ -30,13 +30,17 @@ def test_every_builtin_command_is_registered() -> None:
         "add",
         "auth",
         "batch",
+        "completion",
+        "config",
         "dedupe",
         "diff",
+        "doctor",
         "export",
         "history",
         "import",
         "list",
         "merge",
+        "play",
         "players",
         "push",
         "recommend",
@@ -48,18 +52,24 @@ def test_every_builtin_command_is_registered() -> None:
         "smart",
         "stats",
         "sync",
+        "undo",
         "unpin",
     }
     assert set(COMMANDS.names()) == expected
 
 
-def test_read_only_commands_are_marked() -> None:
-    assert {n for n, spec in COMMANDS.items() if not spec.mutates} == {
+def test_lock_free_commands_are_marked() -> None:
+    lock_free = {n for n, spec in COMMANDS.items() if not spec.mutates}
+    assert lock_free == {
         "auth",
+        "completion",
+        "config",
         "diff",
+        "doctor",
         "export",
         "history",
         "list",
+        "play",
         "players",
         "push",
         "scrobble",

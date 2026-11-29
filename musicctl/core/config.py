@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-DEFAULT_CONFIG_PATH = Path("~/.config/spotify-sync/config.toml").expanduser()
+DEFAULT_CONFIG_PATH = Path("~/.config/musicctl/config.toml").expanduser()
+LEGACY_CONFIG_PATH = Path("~/.config/spotify-sync/config.toml").expanduser()
 
 
 def expand_path(raw: str | Path) -> Path:
@@ -49,9 +50,18 @@ class MusicConfig:
         return node
 
 
+def resolve_config_path(config_path: Path | None = None) -> Path:
+    """Explicit path, else `~/.config/musicctl/config.toml`, else the legacy spotify-sync path."""
+    if config_path is not None:
+        return config_path.expanduser().resolve()
+    if DEFAULT_CONFIG_PATH.is_file() or not LEGACY_CONFIG_PATH.is_file():
+        return DEFAULT_CONFIG_PATH
+    return LEGACY_CONFIG_PATH
+
+
 def load_config(config_path: Path | None = None) -> MusicConfig:
     """Load config.toml (falling back to sensible defaults if missing)."""
-    path = (config_path or DEFAULT_CONFIG_PATH).expanduser().resolve()
+    path = resolve_config_path(config_path)
     data: dict[str, Any] = {}
     if path.is_file():
         with path.open("rb") as f:
