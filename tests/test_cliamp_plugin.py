@@ -1,0 +1,78 @@
+"""The cliamp Lyrics visualizer, executed with LuaJIT against a stub of cliamp's plugin API."""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from musicctl.cli import main
+from musicctl.lyrics import plugin as plugin_mod
+
+HARNESS = Path(__file__).parent / "lua" / "harness.lua"
+LUA = shutil.which("luajit") or shutil.which("lua5.1")
+pytestmark = pytest.mark.skipif(LUA is None, reason="needs luajit or lua5.1")
+ACCENT, TEXT = "\x1b[38;5;183m", "\x1b[38;5;189m"
+
+
+def render(tmp_path: Path, track: str, position: float) -> str:
+    out = subprocess.run(
+        [LUA, str(HARNESS), str(HARNESS.parent), str(position), str(tmp_path / track)],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return out
+
+
+def visible(frame: str) -> list[str]:
+    return [line.strip() for line in re.sub(r"\x1b\[[0-9;]*m", "", frame).splitlines() if line.strip()]
+
+
+def test_word_timed_song_highlights_word_by_word(tmp_path: Path) -> None:
+    (tmp_path / "Song.words.lrc").write_text(
+        "[00:01.00]<00:01.00>First <00:01.50>line\n[00:03.00]<00:03.00>Second <00:04.00>line <00:05.00>here\n[00:07.00]<00:07.00>Third\n"
+    )
+    frame = render(tmp_path, "Song.mp3", 4.5)
+    assert visible(frame) == ["First line", "Second line here", "Third"]
+    current = next(line for line in frame.splitlines() if "Second" in line)
+    assert f"{ACCENT}Second {ACCENT}li{TEXT}ne {TEXT}here" in current
+
+
+def test_line_timed_song_falls_back_to_estimated_words(tmp_path: Path) -> None:
+    (tmp_path / "Plain.lrc").write_text("[00:01.00]Only line timing here\n[00:05.00]Next one\n")
+    lines = visible(render(tmp_path, "Plain.mp3", 3.0))
+    assert lines == ["Only line timing here", "Next one", "(word timing estimated)"]
+
+
+def test_no_lyrics_message(tmp_path: Path) -> None:
+    assert visible(render(tmp_path, "Missing.mp3", 1.0)) == ["No synced lyrics — run: musicctl lyrics fix"]
+
+
+def test_plugin_install_copies_and_trusts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CLIAMP_CONFIG_DIR", str(tmp_path / "cliamp"))
+    calls: list[list[str]] = []
+    monkeypatch.setattr(plugin_mod.shutil, "which", lambda name: "/usr/bin/cliamp")
+    monkeypatch.setattr(
+        plugin_mod.subprocess,
+        "run",
+        lambda cmd, **kw: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""),
+    )
+    assert main(["lyrics", "plugin"]) == 0
+    assert (
+        tmp_path / "cliamp" / "plugins" / "lyrics.lua"
+    ).read_text() == plugin_mod.PLUGIN_SOURCE.read_text()
+    assert calls == [["cliamp", "plugins", "trust", "lyrics"]]
+
+
+def test_arabic_is_shaped_right_to_left_and_filled_from_the_right(tmp_path: Path) -> None:
+    (tmp_path / "Ar.words.lrc").write_text(
+        "[00:01.00]<00:01.00>تملي <00:02.00>معاك\n[00:04.00]<00:04.00>حبيبي <00:05.00>love <00:05.50>you\n"
+    )
+    frame = render(tmp_path, "Ar.mp3", 2.5)
+    assert visible(frame) == ["ﻙﺎﻌﻣ ﻲﻠﻤﺗ", "love you ﻲﺒﻴﺒﺣ"]  # same glyphs as musicctl.ui.rtl
+    current = next(line for line in frame.splitlines() if "ﻲﻠﻤﺗ" in line)
+    assert f"{TEXT}ﻙﺎﻌ{ACCENT}ﻣ {ACCENT}ﻲﻠﻤﺗ" in current  # "معاك" fills from its right edge

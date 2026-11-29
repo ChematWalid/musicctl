@@ -1,4 +1,13 @@
-"""Making every track carry timed lyrics where players look for them."""
+"""
+The lyrics pipeline: small steps run per track, in order.
+
+1. embed  - timed lyrics found only in .lrc/SYLT are written into the tag players read (USLT)
+2. lines  - tracks with plain/no lyrics get line timing from the line sources
+3. words  - tracks without `.words.lrc` get word timing from the word sources
+
+Sources come from `[lyrics] line_sources` / `word_sources` (registry names, in order).
+Lookups that found nothing are remembered for 30 days.
+"""
 
 from __future__ import annotations
 
@@ -7,25 +16,60 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..core.config import MusicConfig
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..errors import MusicctlError
 from ..smart.tags import read_tags
-from . import lrclib
-from .files import read, write
+from .cache import MissCache
+from .files import read, words_path, write, write_words
+from .sources import LYRIC_SOURCES, FetchedLyrics, LyricSource, TrackQuery
 
 log = logging.getLogger("musicctl")
+
+DEFAULT_LINE_SOURCES = ("lrclib", "netease")
+DEFAULT_WORD_SOURCES = ("netease",)
 
 
 @dataclass
 class LyricsReport:
-    """Counts per state and what a fix did."""
+    """Counts per state and what a run did."""
 
     states: Counter[str] = field(default_factory=Counter)
     embedded: int = 0
     fetched: int = 0
+    words: int = 0
     not_found: list[str] = field(default_factory=list)
     failed: int = 0
+
+
+@dataclass(frozen=True)
+class FixOptions:
+    """Which steps run and with which sources."""
+
+    fetch_lines: bool = True
+    fetch_words: bool = True
+    dry_run: bool = False
+    line_sources: tuple[str, ...] = DEFAULT_LINE_SOURCES
+    word_sources: tuple[str, ...] = DEFAULT_WORD_SOURCES
+
+    @classmethod
+    def from_config(cls, cfg: MusicConfig, **overrides: bool) -> FixOptions:
+        """Sources from `[lyrics]`, switches from `overrides`."""
+        section = cfg.section("lyrics")
+        return cls(
+            line_sources=tuple(section.get("line_sources", DEFAULT_LINE_SOURCES)),
+            word_sources=tuple(section.get("word_sources", DEFAULT_WORD_SOURCES)),
+            **overrides,
+        )
+
+
+def lyrics_after_sync(cfg: MusicConfig) -> bool:
+    """`[lyrics] after_sync` (default on; the older `[tagging] auto_lyrics` is honoured too)."""
+    section = cfg.section("lyrics")
+    if "after_sync" in section:
+        return bool(section["after_sync"])
+    return bool(cfg.section("tagging").get("auto_lyrics", True))
 
 
 def audio_files(tracks_dir: Path) -> list[Path]:
@@ -45,40 +89,102 @@ def state_of(path: Path) -> str:
     return "plain" if lyrics.kind == "plain" else "missing"
 
 
-def artist_title(path: Path) -> tuple[str, str]:
-    """Primary artist and title from tags, else from the `Artist - Title` filename."""
+def query_for(path: Path) -> TrackQuery:
+    """Primary artist, title and duration from tags, else from the `Artist - Title` filename."""
     tags = read_tags(path)
     artist, _sep, title = path.stem.partition(" - ")
-    return (tags.artist or artist).split(",")[0].split("/")[0].strip(), tags.title or title or path.stem
+    primary = (tags.artist or artist).split(",")[0].split("/")[0].strip()
+    return TrackQuery(primary, tags.title or title or path.stem, tags.duration)
+
+
+def _ask(sources: list[LyricSource], query: TrackQuery, want_words: bool) -> FetchedLyrics:
+    for source in sources:
+        try:
+            found = source.fetch(query)
+        except MusicctlError as exc:
+            log.warning("%s lookup failed for %s - %s: %s", source.name, query.artist, query.title, exc)
+            continue
+        if (want_words and found.words) or (not want_words and found.lines):
+            return found
+    return FetchedLyrics()
+
+
+class Pipeline:
+    """Runs the steps over many tracks, sharing caches and sources."""
+
+    def __init__(self, cfg: MusicConfig, options: FixOptions) -> None:
+        self.options = options
+        self.line_sources = [LYRIC_SOURCES.get(n) for n in options.line_sources]
+        self.word_sources = [LYRIC_SOURCES.get(n) for n in options.word_sources]
+        self.line_misses = MissCache(cfg.state_dir, "lyrics_line_misses")
+        self.word_misses = MissCache(cfg.state_dir, "lyrics_word_misses")
+        self.report = LyricsReport()
+
+    def embed(self, path: Path, state: str) -> None:
+        """Step 1: put timed lines where players read them."""
+        if state == "fixable":
+            if not self.options.dry_run:
+                write(path, read(path).lines)
+            self.report.embedded += 1
+
+    def lines(self, path: Path, state: str) -> None:
+        """Step 2: fetch line timing for plain/missing tracks."""
+        if (
+            state not in ("plain", "missing")
+            or not self.options.fetch_lines
+            or self.line_misses.recently_missed(path.name)
+        ):
+            return
+        found = _ask(self.line_sources, query_for(path), want_words=False)
+        if not found.lines:
+            self.line_misses.miss(path.name)
+            self.report.not_found.append(path.stem)
+            return
+        self.line_misses.hit(path.name)
+        if not self.options.dry_run:
+            write(path, found.lines)
+        self.report.fetched += 1
+
+    def words(self, path: Path) -> None:
+        """Step 3: fetch word timing when no `.words.lrc` exists yet."""
+        if (
+            not self.options.fetch_words
+            or words_path(path).is_file()
+            or self.word_misses.recently_missed(path.name)
+        ):
+            return
+        found = _ask(self.word_sources, query_for(path), want_words=True)
+        if not found.words:
+            self.word_misses.miss(path.name)
+            return
+        self.word_misses.hit(path.name)
+        if not self.options.dry_run:
+            write_words(path, found.words)
+        self.report.words += 1
+
+    def run(self, files: list[Path], progress: StepProgress = no_progress) -> LyricsReport:
+        """Apply every step to every file."""
+        try:
+            for idx, path in enumerate(files, start=1):
+                progress(idx, len(files), path.name)
+                try:
+                    state = state_of(path)
+                    self.report.states[state] += 1
+                    self.embed(path, state)
+                    self.lines(path, state)
+                    self.words(path)
+                except (MusicctlError, OSError) as exc:
+                    log.warning("Lyrics for %s failed: %s", path.name, exc)
+                    self.report.failed += 1
+        finally:
+            if not self.options.dry_run:
+                self.line_misses.save()
+                self.word_misses.save()
+        return self.report
 
 
 def fix(
-    files: list[Path], fetch: bool = True, dry_run: bool = False, progress: StepProgress = no_progress
+    cfg: MusicConfig, files: list[Path], options: FixOptions, progress: StepProgress = no_progress
 ) -> LyricsReport:
-    """
-    Embed timed LRC where it exists only in SYLT/.lrc, and fetch timed lyrics from LRCLIB
-    for tracks with plain or no lyrics. Returns per-state counts and actions.
-    """
-    report = LyricsReport()
-    for idx, path in enumerate(files, start=1):
-        progress(idx, len(files), path.name)
-        state = state_of(path)
-        report.states[state] += 1
-        try:
-            if state == "fixable":
-                if not dry_run:
-                    write(path, read(path).lines)
-                report.embedded += 1
-            elif state in ("plain", "missing") and fetch:
-                artist, title = artist_title(path)
-                lines = lrclib.fetch(artist, title, read_tags(path).duration)
-                if not lines:
-                    report.not_found.append(path.stem)
-                    continue
-                if not dry_run:
-                    write(path, lines)
-                report.fetched += 1
-        except (MusicctlError, OSError) as exc:
-            log.warning("Lyrics for %s failed: %s", path.name, exc)
-            report.failed += 1
-    return report
+    """Run the lyrics pipeline over `files`."""
+    return Pipeline(cfg, options).run(files, progress)

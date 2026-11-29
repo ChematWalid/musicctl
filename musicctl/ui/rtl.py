@@ -1,0 +1,88 @@
+"""
+Right-to-left text for terminals that do no shaping or bidi themselves (Alacritty, kitty...).
+
+Arabic is reshaped into its connected presentation forms, and each line is laid out in
+visual order: in a right-to-left line the words run right to left, while embedded
+left-to-right runs (English words, numbers) keep their own order.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import unicodedata
+from dataclasses import dataclass
+from functools import lru_cache
+
+import arabic_reshaper
+
+_TOKEN = re.compile(r"\S+")
+_TERMINALS_WITH_BIDI = ("KONSOLE_VERSION", "MLTERM")
+
+
+@dataclass(frozen=True)
+class VisualToken:
+    """A word placed for display.
+
+    Attributes:
+        index: Position of the word in logical (reading) order.
+        text: Glyphs in left-to-right drawing order.
+        rtl: True for right-to-left words (fill them from the right).
+    """
+
+    index: int
+    text: str
+    rtl: bool
+
+
+def terminal_does_bidi() -> bool:
+    """Whether the terminal shapes and reorders text itself (then we must not do it twice)."""
+    return any(os.environ.get(var) for var in _TERMINALS_WITH_BIDI)
+
+
+def _direction(text: str) -> str | None:
+    for ch in text:
+        kind = unicodedata.bidirectional(ch)
+        if kind in ("R", "AL"):
+            return "rtl"
+        if kind == "L":
+            return "ltr"
+    return None
+
+
+def has_rtl(text: str) -> bool:
+    """Whether `text` contains right-to-left letters."""
+    return any(unicodedata.bidirectional(ch) in ("R", "AL") for ch in text)
+
+
+@lru_cache(maxsize=4096)
+def visual_word(word: str) -> str:
+    """One word shaped and in drawing order (Arabic letters joined and reversed; digits stay LTR)."""
+    if not has_rtl(word):
+        return word
+    shaped = arabic_reshaper.reshape(word)
+    runs = re.findall(r"[0-9A-Za-z.,:%+\-]+|[^0-9A-Za-z.,:%+\-]+", shaped)
+    return "".join(run if re.match(r"[0-9A-Za-z]", run) else run[::-1] for run in reversed(runs))
+
+
+def visual_order(words: list[str]) -> list[VisualToken]:
+    """Words of one line in left-to-right drawing order, following the line's base direction."""
+    base = _direction(" ".join(words)) or "ltr"
+    runs: list[list[tuple[int, str, str]]] = []
+    for idx, word in enumerate(words):
+        direction = _direction(word) or base
+        if runs and runs[-1][0][2] == direction:
+            runs[-1].append((idx, word, direction))
+        else:
+            runs.append([(idx, word, direction)])
+    if base == "rtl":
+        runs.reverse()
+    ordered = [item for run in runs for item in (reversed(run) if run[0][2] == "rtl" else run)]
+    return [VisualToken(idx, visual_word(word), direction == "rtl") for idx, word, direction in ordered]
+
+
+def visual_line(text: str) -> str:
+    """A whole line ready to print in a terminal without bidi support."""
+    if not has_rtl(text):
+        return text
+    return " ".join(token.text for token in visual_order(_TOKEN.findall(text)))

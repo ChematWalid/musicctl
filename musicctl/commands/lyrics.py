@@ -7,9 +7,10 @@ from typing import Any
 
 from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL, UsageError
-from ..lyrics.fix import audio_files, fix
+from ..lyrics.fix import FixOptions, audio_files, fix
 from ..lyrics.live import run_live
 from ..lyrics.player import CliampFollower
+from ..lyrics.plugin import install_plugin
 from .base import CommandSpec, Context, register
 
 STATE_HELP = {
@@ -22,7 +23,7 @@ STATE_HELP = {
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `lyrics`."""
-    p.add_argument("action", choices=["live", "check", "fix"], nargs="?", default="live")
+    p.add_argument("action", choices=["live", "check", "fix", "plugin"], nargs="?", default="live")
     p.add_argument(
         "--no-fetch", action="store_true", help="fix: only embed lyrics you already have (no LRCLIB)"
     )
@@ -35,14 +36,28 @@ def run(ctx: Context) -> int:
             raise UsageError("lyrics live is interactive; use `lyrics check --json` for data.")
         run_live(CliampFollower(), ctx.cfg.state_dir)
         return 0
+    if ctx.args.action == "plugin":
+        target = install_plugin()
+        ctx.out.emit(
+            {"installed": str(target)},
+            f"Installed and trusted {target}. Restart cliamp, then press v until 'Lyrics' appears (V = fullscreen).",
+        )
+        return 0
     files = audio_files(ctx.cfg.tracks_dir)
     bar = ctx.steps()
     check_only = ctx.args.action == "check"
-    if check_only or ctx.dry_run:
-        report = fix(files, fetch=not ctx.args.no_fetch and not check_only, dry_run=True, progress=bar)
+    fetch = not ctx.args.no_fetch and not check_only
+    options = FixOptions.from_config(
+        ctx.cfg,
+        fetch_lines=fetch,
+        fetch_words=fetch and not ctx.args.no_words,
+        dry_run=check_only or ctx.dry_run,
+    )
+    if options.dry_run:
+        report = fix(ctx.cfg, files, options, progress=bar)
     else:
         with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
-            report = fix(files, fetch=not ctx.args.no_fetch, progress=bar)
+            report = fix(ctx.cfg, files, options, progress=bar)
     bar.finish("Lyrics done")
     payload: dict[str, Any] = {
         "states": dict(report.states),
@@ -63,6 +78,6 @@ def run(ctx: Context) -> int:
 
 COMMAND = register(
     CommandSpec(
-        "lyrics", "Synced lyrics: live view following cliamp, check, fix", configure, run, mutates=False
+        "lyrics", "Synced lyrics: live view, cliamp plugin, check, fix", configure, run, mutates=False
     )
 )
