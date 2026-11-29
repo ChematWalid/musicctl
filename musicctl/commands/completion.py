@@ -1,30 +1,145 @@
-"""`musicctl completion zsh|bash|tcsh`: print a shell completion script."""
+"""
+`musicctl completion zsh|bash|tcsh`: print a shell completion script.
+
+Besides commands and flags, the script completes live values: playlist names
+(`musicctl list --names`), smart playlist names, sinks, sources and scrobble targets.
+Completers are attached here, by argument name, so new commands get them for free.
+"""
 
 from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 import shtab
 
+from ..sinks import SINKS
+from ..sources import SOURCES
 from .base import CommandSpec, Context, register
+
+PLAYLIST_DESTS = frozenset(
+    {
+        "playlist",
+        "playlists",
+        "sources",
+        "source",
+        "dest",
+        "dest_flag",
+        "first",
+        "second",
+        "out",
+        "exclude",
+        "from_playlist",
+        "from_playlists",
+    }
+)
+NOT_PLAYLISTS = frozenset({("sync", "playlist")})  # sync --playlist takes remote URLs
+
+ZSH_PREAMBLE = """
+_musicctl_playlists() {
+  local -a pls; pls=("${(@f)$(musicctl list --names 2>/dev/null)}")
+  _wanted playlists expl playlist compadd -a pls
+}
+_musicctl_smart() {
+  local -a names; names=("${(@f)$(musicctl smart list 2>/dev/null)}")
+  _wanted smart expl 'smart playlist' compadd -a names
+}
+_musicctl_sinks() { _wanted sinks expl sink compadd -- %(sinks)s }
+_musicctl_sources() { _wanted sources expl source compadd -- %(sources)s }
+_musicctl_scrobble_targets() { _wanted targets expl target compadd -- listenbrainz lastfm }
+"""
+
+BASH_PREAMBLE = """
+_musicctl_playlists() { local IFS=$'\\n'; compgen -W "$(musicctl list --names 2>/dev/null)" -- "$1"; }
+_musicctl_smart() { local IFS=$'\\n'; compgen -W "$(musicctl smart list 2>/dev/null)" -- "$1"; }
+_musicctl_sinks() { compgen -W "%(sinks)s" -- "$1"; }
+_musicctl_sources() { compgen -W "%(sources)s" -- "$1"; }
+_musicctl_scrobble_targets() { compgen -W "listenbrainz lastfm" -- "$1"; }
+"""
+
+
+def _completer(name: str) -> dict[str, str]:
+    return {"zsh": f"_musicctl_{name}", "bash": f"_musicctl_{name}"}
+
+
+SPECIAL: dict[tuple[str, str], str] = {
+    ("smart", "names"): "smart",
+    ("players", "only"): "sinks",
+    ("sync", "sources"): "sources",
+    ("scrobble", "targets"): "scrobble_targets",
+}
+
+
+def attach_completers(parser: argparse.ArgumentParser) -> None:
+    """Set shtab `complete` hints on every subcommand argument that takes a known kind of value."""
+    for action in parser._actions:
+        if not isinstance(action, argparse._SubParsersAction):
+            continue
+        for command, sub in action.choices.items():
+            for arg in sub._actions:
+                if arg.choices:
+                    continue  # fixed choices complete themselves
+                kind = SPECIAL.get((command, arg.dest))
+                if kind is None and arg.dest in PLAYLIST_DESTS and (command, arg.dest) not in NOT_PLAYLISTS:
+                    kind = "playlists"
+                if kind:
+                    arg.complete = _completer(kind)
+                elif arg.dest in ("files", "file", "output", "config"):
+                    arg.complete = shtab.FILE
 
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `completion`."""
     p.add_argument("shell", choices=["zsh", "bash", "tcsh"], help="Shell to generate for")
+    p.add_argument(
+        "--install",
+        action="store_true",
+        help="zsh: write to ~/.zsh/completions/_musicctl (bash: ~/.local/share/bash-completion/completions/musicctl)",
+    )
+
+
+INSTALL_PATHS = {
+    "zsh": Path("~/.zsh/completions/_musicctl"),
+    "bash": Path("~/.local/share/bash-completion/completions/musicctl"),
+}
+
+
+def script(shell: str) -> str:
+    """The completion script for `shell`."""
+    from ..cli import build_parser  # imported here: the CLI module imports this package
+
+    parser = build_parser()
+    attach_completers(parser)
+    values = {"sinks": " ".join(SINKS.names()), "sources": " ".join(SOURCES.names())}
+    preamble = {"zsh": ZSH_PREAMBLE, "bash": BASH_PREAMBLE}.get(shell, "") % values
+    return shtab.complete(parser, shell=shell, preamble=preamble)
 
 
 def run(ctx: Context) -> int:
-    """Print the script (install: `musicctl completion zsh > ~/.zfunc/_musicctl`)."""
-    from ..cli import build_parser  # imported here: the CLI module imports this package
-
-    sys.stdout.write(shtab.complete(build_parser(), shell=ctx.args.shell))
+    """Print or install the script."""
+    text = script(ctx.args.shell)
+    if not ctx.args.install:
+        sys.stdout.write(text)
+        return 0
+    target = INSTALL_PATHS.get(ctx.args.shell)
+    if target is None:
+        sys.stdout.write(text)
+        return 0
+    target = target.expanduser()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    hint = "rm -f ~/.zcompdump* && exec zsh" if ctx.args.shell == "zsh" else "exec bash"
+    ctx.out.emit({"installed": str(target)}, f"Installed {target}. Reload your shell: {hint}")
     return 0
 
 
 COMMAND = register(
     CommandSpec(
-        "completion", "Print a shell completion script (zsh, bash, tcsh)", configure, run, mutates=False
+        "completion",
+        "Print or install a shell completion script (zsh, bash, tcsh)",
+        configure,
+        run,
+        mutates=False,
     )
 )

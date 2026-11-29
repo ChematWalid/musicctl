@@ -1,0 +1,36 @@
+# musicctl
+
+> Manage a local music library and keep playlists in sync across players and services.
+> More information: <https://github.com/ChematWalid/musicctl>.
+
+- Add a song (search text, YouTube/Spotify URL or local file) to a playlist:
+
+`musicctl add "{{artist - title}}" -p {{playlist}}`
+
+- List playlists, or the tracks of one playlist:
+
+`musicctl list {{playlist}}`
+
+- Remove track number 3 from a playlist, then undo it:
+
+`musicctl rm {{playlist}} {{3}} && musicctl undo`
+
+- Sync Spotify playlists now (what the daily timer runs):
+
+`musicctl sync`
+
+- Push a playlist to YouTube Music (Metrolist shows it):
+
+`musicctl push ytmusic {{playlist}}`
+
+- Save 20 recommendations based on your most played songs:
+
+`musicctl recommend --from-history --size {{20}} --save`
+
+- Import or export a playlist file (m3u, pls, xspf, jspf, csv):
+
+`musicctl {{import|export}} {{path/to/file.xspf|playlist}}`
+
+- Rebuild smart playlists, fill missing genres, check library health:
+
+`musicctl {{smart refresh|tag genres|doctor --fix}}`

@@ -38,12 +38,13 @@ def _select(ctx: Context) -> list[SmartRule]:
 def run(ctx: Context) -> int:
     """Execute `smart`."""
     rules = _select(ctx)
+    if ctx.args.action == "list" and not rules:
+        log.info('No smart playlists. Add [smart."Name"] tables to config.toml.')
     if ctx.args.action == "list":
         rows = [{"name": r.name, "sort": r.sort, "limit": r.limit} for r in rules]
         ctx.out.emit(
             rows,
-            "\n".join(r.name for r in rules)
-            or 'No smart playlists. Add [smart."Name"] tables to config.toml.',
+            "\n".join(r.name for r in rules),
         )
         return 0
     if ctx.args.action == "preview":

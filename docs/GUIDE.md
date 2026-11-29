@@ -1,0 +1,261 @@
+# musicctl — user guide & cheatsheet
+
+Everything you can do day to day, grouped by task. For exact flags of any command:
+`musicctl <command> --help`. Quick help in the terminal: `tldr musicctl`, or press
+**Ctrl+G** (navi) and type `musicctl`.
+
+---
+
+## 0. Setup (one time)
+
+```sh
+# shell completion (commands, flags AND your playlist names)
+musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
+
+# where is my config? create / edit it
+musicctl config path
+musicctl config edit            # $EDITOR
+musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
+
+# logins (only what you use)
+musicctl auth ytmusic --clipboard   # copy a 'browse' request's headers in DevTools first
+musicctl auth lastfm                # open the URL, approve, then:
+musicctl auth lastfm --finish
+musicctl auth spotify               # only for private playlists / Liked Songs
+
+# check everything is healthy
+musicctl doctor
+```
+
+Secrets never go in config.toml: put them in `~/.config/musicctl/secrets.toml` (chmod 600)
+or in `MUSICCTL_*` environment variables.
+
+```toml
+# ~/.config/musicctl/secrets.toml
+[lastfm]
+api_key = "..."
+api_secret = "..."
+[listenbrainz]
+token = "..."
+```
+
+---
+
+## 1. Global options (work before or after the command)
+
+| Option | Effect |
+| --- | --- |
+| `-n`, `--dry-run` | show what would happen, change nothing |
+| `--json` | one JSON envelope `{ok, command, data, error, meta}` (for scripts) |
+| `-q` / `-v` | quiet / debug logging |
+| `-c FILE` | use another config file |
+| `--lock-timeout S` | wait S seconds if a sync is running (default 10) |
+
+Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist · `3` library busy.
+
+---
+
+## 2. Adding and removing songs
+
+```sh
+musicctl add "Chase Atlantic - Swim" -p Liked              # search (spotDL, falls back to yt-dlp)
+musicctl add "https://music.youtube.com/watch?v=..." -p YA  # YouTube / YT Music URL
+musicctl add "https://open.spotify.com/track/..." -p Liked  # Spotify URL
+musicctl add ~/Downloads/song.mp3 -p Liked                  # local file
+musicctl add "Artist - Title" -p Liked YA --at start        # several playlists, at the top
+musicctl add "..." -p Liked --at 5                          # position 5 (1-based); -1 = last
+musicctl add "..." -p Liked --no-dupes | --force | --move   # duplicate handling
+musicctl add --from-playlist Ezikiel -p Liked --no-dupes    # whole playlist into another
+musicctl add "..." -p Liked --yt                            # force YouTube search
+
+musicctl rm Liked 3                 # remove track #3
+musicctl rm Liked "swim"            # remove every track matching text
+musicctl rm "swim" -p Liked YA      # same, in several playlists
+musicctl undo                       # revert the last playlist change (again = redo)
+musicctl undo Liked --list          # see available snapshots of a playlist
+```
+
+Playlist names are case-insensitive (`liked` = `Liked`). Songs added by hand are **pinned**:
+the daily Spotify sync keeps them (`musicctl unpin PLAYLIST FILE` to stop that).
+
+Batch from a CSV/JSON request list (`url,artist,title,playlist,position`):
+
+```sh
+musicctl batch songs.csv -p Liked --no-dupes
+```
+
+---
+
+## 3. Looking at your library
+
+```sh
+musicctl list                      # playlists with track counts
+musicctl list Liked                # numbered tracks ([pinned] marks local additions)
+musicctl list --names              # names only (scripts)
+musicctl diff Liked YA             # shared / only-in-each
+musicctl stats --top 10            # disk usage, playlists, top artists/tracks
+musicctl history -l 30             # recent plays
+musicctl play                      # pick with fzf, play in mpv
+musicctl play Liked --player cliamp --shuffle
+```
+
+---
+
+## 4. Reshaping playlists
+
+```sh
+musicctl merge Ezikiel YA -p Combined --no-dupes      # combine
+musicctl dedupe Liked --keep first                    # drop repeats
+musicctl shuffle Liked                                # in place
+musicctl shuffle Liked -o "Liked Shuffled"            # into another playlist
+musicctl slice Liked Chill --artist "Chase Atlantic" --random 25
+musicctl slice Liked Top50 --range 1:50
+musicctl slice Liked Fresh --exclude YA --sort duration --reverse
+```
+
+---
+
+## 5. Syncing with services
+
+```sh
+musicctl sync                      # every configured source (Spotify, YT Music)
+musicctl sync spotify              # = spotify-sync (the daily timer)
+musicctl -n sync                   # preview, downloads nothing
+musicctl sync --playlist URL       # one Spotify playlist only
+musicctl sync --prune-orphans      # also delete tracks no playlist uses
+musicctl sync ytmusic --playlist "https://music.youtube.com/playlist?list=..."
+musicctl push ytmusic Liked YA     # local -> your YouTube Music account (Metrolist)
+musicctl push ytmusic --all --privacy UNLISTED
+```
+
+What sync does: fetch → download missing (progress bar) → rebuild playlists in remote order
+(+ your pins) → refresh players → rebuild smart playlists → tag genres of new downloads
+(if `[tagging] auto_genres = true`). Tracks that keep failing are retried weekly only.
+
+Config: `[spotify] queries`, `ignore_playlists` · `[ytmusic] playlists = ["library", "PL..."]`.
+
+---
+
+## 6. Recommendations
+
+```sh
+musicctl recommend --from Liked --size 15             # print
+musicctl recommend --from-history --size 20 --save    # new playlist "Recommendation"
+musicctl recommend --seed "Chase Atlantic - Swim" -p YA --at start
+musicctl recommend --daily                            # "<Weekday> Recommendation" (timer)
+```
+
+---
+
+## 7. Other players and files
+
+```sh
+musicctl players                   # which players are kept in sync (on/off)
+musicctl players sync              # push everything to every enabled player now
+musicctl players sync --only folder
+musicctl refresh                   # make cliamp / MPD reload
+
+musicctl export Liked -f xspf -o ~/Desktop      # for VLC / Strawberry
+musicctl export --all -f m3u8 -o /media/phone/Music --absolute
+musicctl export Liked -f csv -o -               # to stdout
+musicctl import mix.xspf -p "Party"             # m3u, m3u8, pls, xspf, jspf, csv
+musicctl import exportify.csv --no-download     # only use what you already have
+```
+
+Enable more players in config (`[sinks.<name>] enabled = true`): `cmus`, `audacious`,
+`folder` (any format to a folder), `device` (Syncthing phone folder with audio),
+`subsonic` (Navidrome), `jellyfin`, `ytmusic` (auto-push). See `contrib/config.example.toml`.
+
+---
+
+## 8. Smart playlists
+
+```toml
+[smart."On Repeat"]
+played_min = 3
+played_within_days = 30
+sort = "plays"
+limit = 50
+
+[smart."Fresh & Unplayed"]
+never_played = true
+added_within_days = 14
+sort = "added"
+
+[smart."Chill Rock"]
+genre = ["rock", "indie"]
+duration_max = 300
+not_in_playlist = ["Gym"]
+```
+
+```sh
+musicctl smart                     # list rules
+musicctl smart preview "On Repeat" # show without writing
+musicctl smart refresh             # write them (also automatic after sync/scrobble)
+```
+
+Filters: `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`,
+`in_playlist`, `not_in_playlist`, `played_min/max`, `played_within_days`, `never_played`,
+`added_within_days`. Sort: `plays`, `last_played`, `added`, `artist`, `title`, `duration`,
+`year`, `random` (+ `reverse`, `limit`).
+
+---
+
+## 9. Tags, history, scrobbling
+
+```sh
+musicctl tag genres -n             # preview genres (MusicBrainz, then Last.fm)
+musicctl tag genres                # write them into the files
+musicctl tag genres --overwrite --max 3
+musicctl history --source lastfm
+musicctl stats --source listenbrainz
+musicctl scrobble                  # cliamp plays -> ListenBrainz / Last.fm
+```
+
+Scrobble every 30 min:
+
+```sh
+cp ~/.local/share/musicctl/contrib/systemd/musicctl-scrobble.* ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now musicctl-scrobble.timer
+```
+
+---
+
+## 10. Maintenance
+
+```sh
+musicctl doctor                    # broken entries, links, duplicates, stale pins, open secrets...
+musicctl doctor --fix              # repair what is safe (undoable)
+musicctl doctor --list             # available checks
+spotify-sync --status              # library + timer status
+journalctl --user -u spotify-sync -n 50
+tail -f ~/.local/state/spotify-sync/sync.log
+```
+
+Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, optional
+`musicctl-scrobble.timer` — `systemctl --user list-timers`.
+
+---
+
+## 11. Scripting
+
+```sh
+musicctl --json list | jq -r '.data[] | "\(.name)\t\(.tracks)"'
+musicctl --json diff Liked YA | jq '.data.only_first | length'
+musicctl --json sync | jq '.ok'
+for pl in $(musicctl list --names); do musicctl dedupe "$pl"; done   # names without spaces
+musicctl list --names | while read -r pl; do musicctl export "$pl" -f xspf -o out/; done
+```
+
+---
+
+## 12. Where things live
+
+| What | Where |
+| --- | --- |
+| Audio (one copy each) | `~/E/Songs/Tracks/` |
+| Playlists (`.m3u8` + link folders) | `~/E/Songs/Playlists/` |
+| Config | `~/.config/musicctl/config.toml` (fallback `~/.config/spotify-sync/config.toml`) |
+| Secrets | `~/.config/musicctl/secrets.toml`, `ytmusic_auth.json` |
+| State, caches, snapshots, sync.log | `~/.local/state/spotify-sync/` |
+| Completion / navi / tldr | `~/.zsh/completions/_musicctl`, `~/.local/share/navi/cheats/musicctl.cheat`, `~/.local/share/tealdeer/pages/musicctl.page.md` |

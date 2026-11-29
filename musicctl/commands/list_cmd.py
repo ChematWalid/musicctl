@@ -15,12 +15,18 @@ log = logging.getLogger("musicctl")
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `list`."""
     p.add_argument("playlist", nargs="?", default="", help="Optional playlist name to inspect")
+    p.add_argument(
+        "--names", action="store_true", help="Print playlist names only, one per line (for scripts)"
+    )
 
 
 def run(ctx: Context) -> int:
     """Execute `list`."""
-    manifest = load_manifest(ctx.cfg.state_dir)
     store = ctx.store
+    if ctx.args.names:
+        print("\n".join(store.names()))
+        return 0
+    manifest = load_manifest(ctx.cfg.state_dir)
     if not ctx.args.playlist:
         rows = [
             {"name": name, "tracks": len(store.load(name)), "pinned": len(manifest.get(name, []))}
