@@ -17,6 +17,8 @@ from functools import lru_cache
 import arabic_reshaper
 
 _TOKEN = re.compile(r"\S+")
+# Bidi mirroring: paired punctuation flips when a right-to-left run is drawn reversed.
+_MIRROR = str.maketrans("()[]{}<>«»\u2039\u203a", ")(][}{><»«\u203a\u2039")
 _TERMINALS_WITH_BIDI = ("KONSOLE_VERSION", "MLTERM")
 
 
@@ -62,7 +64,12 @@ def visual_word(word: str) -> str:
         return word
     shaped = arabic_reshaper.reshape(word)
     runs = re.findall(r"[0-9A-Za-z.,:%+\-]+|[^0-9A-Za-z.,:%+\-]+", shaped)
-    return "".join(run if re.match(r"[0-9A-Za-z]", run) else run[::-1] for run in reversed(runs))
+    return "".join(run if re.match(r"[0-9A-Za-z]", run) else _reverse(run) for run in reversed(runs))
+
+
+def _reverse(text: str) -> str:
+    """Right-to-left run in drawing order, with paired punctuation mirrored."""
+    return text[::-1].translate(_MIRROR)
 
 
 def visual_order(words: list[str]) -> list[VisualToken]:
@@ -78,7 +85,16 @@ def visual_order(words: list[str]) -> list[VisualToken]:
     if base == "rtl":
         runs.reverse()
     ordered = [item for run in runs for item in (reversed(run) if run[0][2] == "rtl" else run)]
-    return [VisualToken(idx, visual_word(word), direction == "rtl") for idx, word, direction in ordered]
+    return [
+        VisualToken(idx, _token_text(word, direction), direction == "rtl") for idx, word, direction in ordered
+    ]
+
+
+def _token_text(word: str, direction: str) -> str:
+    """A word's glyphs; punctuation-only tokens inside a right-to-left run are mirrored too."""
+    if direction == "rtl" and _direction(word) is None:
+        return _reverse(word)
+    return visual_word(word)
 
 
 def visual_line(text: str) -> str:
