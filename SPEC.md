@@ -54,6 +54,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents (last 20 per playlist) for `undo` |
+| `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes) |
 | `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh` |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
@@ -281,6 +282,8 @@ Opens the playlist in a player (`[play] player`, else the first installed). With
 
 #### `musicctl completion zsh|bash|tcsh`
 Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`).
+#### `musicctl tag genres`
+Fill missing genre tags (`--overwrite` replaces existing ones) from artist genres: MusicBrainz first (no account, ≤ 1 request/s), then Last.fm when `lastfm.api_key` is set (`--source` picks the order). Results are cached per artist in `genre_cache.json` (unknown artists are retried after 30 days); `--max N` genres per file (default `[tagging] max_genres` = 2). Tags are written in place, so playlist hardlinks keep pointing at the tagged file. `--dry-run` shows examples without writing. With `[tagging] auto_genres = true`, a sync that downloaded tracks tags new files automatically.
 
 #### `musicctl refresh`
 Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`.
@@ -298,6 +301,19 @@ Remove a track from `local_additions.json` (`musicctl unpin <playlist> <filename
 Both timers use `OnCalendar=daily` and `Persistent=true`.
 
 ---
+
+## 6b. Design decisions (deviations from the v1 plan)
+
+- **argparse instead of Typer/Rich.** Global options must work both before and after the
+  subcommand (spec §5), which Typer does not support; completion comes from `shtab`, progress
+  bars from a small built-in renderer. No colour is printed, so `NO_COLOR` needs no handling.
+- **JSON state files instead of SQLite.** History is re-read from its source, scrobbling
+  uses per-target cursors, and ids/caches are small maps; atomic JSON files keep every state
+  file inspectable and remove a migration layer.
+- **YouTube Music push = command + opt-in sink.** Pushing changes an online account, so it
+  never happens unless `push ytmusic` is run or `[sinks.ytmusic] enabled = true`.
+- **Server sinks (Subsonic, Jellyfin) are tested against fake HTTP servers only;** no media
+  server is installed on this machine.
 
 ## 7. Extending `musicctl`
 

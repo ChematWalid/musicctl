@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from . import formats as _formats  # noqa: F401  (registers built-in codecs)
 from . import history as _history  # noqa: F401  (registers history providers)
 from . import sources as _sources  # noqa: F401  (registers built-in sources)
+from . import tagging as _tagging  # noqa: F401  (registers genre providers)
 from .core.config import MusicConfig
 from .core.models import PlaylistEntry
 from .core.store import Exporter, PlaylistStore

@@ -61,6 +61,12 @@ musicctl push ytmusic Liked YA   # or --all; re-running replaces the same playli
 To push automatically on every change, set `[sinks.ytmusic] enabled = true`.
 To mirror YouTube Music playlists into the local library, set `[ytmusic] playlists = ["library"]` and run `musicctl sync ytmusic`.
 
+## Genres
+
+spotDL rarely writes genre tags. `musicctl tag genres` fills them from MusicBrainz (no account
+needed) and Last.fm (if configured), cached per artist; `-n` previews without writing. Set
+`[tagging] auto_genres = true` to tag new downloads after each sync.
+
 ## Smart playlists
 
 Define rules in config.toml and they rebuild after every sync and scrobble:

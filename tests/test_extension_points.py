@@ -53,6 +53,7 @@ def test_every_builtin_command_is_registered() -> None:
         "stats",
         "sync",
         "undo",
+        "tag",
         "unpin",
     }
     assert set(COMMANDS.names()) == expected
