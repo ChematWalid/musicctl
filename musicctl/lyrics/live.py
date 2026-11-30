@@ -10,18 +10,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..core.fsutil import atomic_write_text
-from ..ui.rtl import VisualToken, has_rtl, terminal_does_bidi, visual_line, visual_order
+from ..ui.rtl import VisualToken, has_rtl, terminal_mode, visual_line, visual_order
 from .files import FileLyrics, read, read_words
 from .lrc import LyricLine, current_index
 from .player import Playback, PlayerFollower
 from .words import WordLine, current_word
 
-RTL_SHAPING = not terminal_does_bidi()
+RTL_MODE = terminal_mode()
 
 
 def display(text: str) -> str:
     """Text as the terminal should draw it (shaped, right-to-left where needed)."""
-    return visual_line(text) if RTL_SHAPING else text
+    return visual_line(text, RTL_MODE)
 
 
 log = logging.getLogger("musicctl")
@@ -120,8 +120,8 @@ def draw_karaoke(win: curses.window, row: int, line: WordLine, now_ms: int, colo
         return
     words = [w.text.strip() for w in line.words]
     tokens = (
-        visual_order(words)
-        if RTL_SHAPING and has_rtl(line.text)
+        visual_order(words, RTL_MODE)
+        if RTL_MODE != "off" and has_rtl(line.text)
         else [VisualToken(i, w, False) for i, w in enumerate(words)]
     )
     total = sum(len(t.text) for t in tokens) + len(tokens) - 1

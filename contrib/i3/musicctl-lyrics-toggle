@@ -6,15 +6,24 @@ set -euo pipefail
 CLASS="musicctl-lyrics"
 CRITERIA="[class=\"^${CLASS}$\"]"
 
+# Toggle; when it ends up visible, size and centre it again (i3 only centres a window once,
+# on creation, so a window shown from the scratchpad can land at 0,0 or on another screen size).
+toggle() {
+    i3-msg -q "${CRITERIA} scratchpad show" || return 1
+    if xdotool search --onlyvisible --class "^${CLASS}$" >/dev/null 2>&1; then
+        i3-msg -q "${CRITERIA} resize set 45 ppt 85 ppt, move position center"
+    fi
+}
+
 if xdotool search --class "^${CLASS}$" >/dev/null 2>&1; then
-    i3-msg -q "${CRITERIA} scratchpad show"      # toggles: shows when hidden, hides when focused
+    toggle
     exit 0
 fi
 
 setsid -f alacritty --class "${CLASS}" --title "Lyrics" -o font.size=13 -e musicctl lyrics live >/dev/null 2>&1
 # The new window is moved to the scratchpad by the for_window rule; show it once i3 has done so.
 for _ in $(seq 1 50); do
-    if xdotool search --class "^${CLASS}$" >/dev/null 2>&1 && i3-msg -q "${CRITERIA} scratchpad show" 2>/dev/null; then
+    if xdotool search --class "^${CLASS}$" >/dev/null 2>&1 && toggle 2>/dev/null; then
         exit 0
     fi
     sleep 0.1

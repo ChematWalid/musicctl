@@ -37,9 +37,15 @@ class VisualToken:
     rtl: bool
 
 
-def terminal_does_bidi() -> bool:
-    """Whether the terminal shapes and reorders text itself (then we must not do it twice)."""
-    return any(os.environ.get(var) for var in _TERMINALS_WITH_BIDI)
+def terminal_mode() -> str:
+    """
+    How much right-to-left work the terminal does, hence how much is left to us:
+    `off` (full bidi: Konsole, mlterm), `kitty` (shapes and flips Arabic runs but lays lines out
+    left to right: we only reorder runs), or `visual` (nothing: Alacritty...; we do everything).
+    """
+    if any(os.environ.get(var) for var in _TERMINALS_WITH_BIDI):
+        return "off"
+    return "kitty" if os.environ.get("TERM") == "xterm-kitty" else "visual"
 
 
 def _direction(text: str) -> str | None:
@@ -86,8 +92,8 @@ def _reverse(text: str) -> str:
     return text[::-1].translate(_MIRROR)
 
 
-def visual_order(words: list[str]) -> list[VisualToken]:
-    """Words of one line in left-to-right drawing order, following the line's base direction."""
+def visual_order(words: list[str], mode: str = "visual") -> list[VisualToken]:
+    """Words of one line in drawing order for terminal `mode` (see `terminal_mode`)."""
     base = _direction(" ".join(words)) or "ltr"
     runs: list[list[tuple[int, str, str]]] = []
     for idx, word in enumerate(words):
@@ -99,6 +105,8 @@ def visual_order(words: list[str]) -> list[VisualToken]:
             runs.append([(idx, word, direction)])
     if base == "rtl":
         runs.reverse()
+    if mode == "kitty":  # kitty shapes and flips each run itself: keep letters and run contents logical
+        return [VisualToken(idx, word, False) for run in runs for idx, word, _d in run]
     ordered = [item for run in runs for item in (reversed(run) if run[0][2] == "rtl" else run)]
     return [
         VisualToken(idx, _token_text(word, direction), direction == "rtl") for idx, word, direction in ordered
@@ -112,8 +120,8 @@ def _token_text(word: str, direction: str) -> str:
     return visual_word(word)
 
 
-def visual_line(text: str) -> str:
-    """A whole line ready to print in a terminal without bidi support."""
-    if not has_rtl(text):
+def visual_line(text: str, mode: str = "visual") -> str:
+    """A whole line ready to print in a terminal of the given `mode`."""
+    if mode == "off" or not has_rtl(text):
         return text
-    return " ".join(token.text for token in visual_order(_TOKEN.findall(text)))
+    return " ".join(token.text for token in visual_order(_TOKEN.findall(text), mode))
