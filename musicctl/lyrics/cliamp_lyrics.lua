@@ -6,7 +6,8 @@
 --   [plugins.lyrics]
 --   offset = 0        # milliseconds added to the playback position
 --   truecolor = true  # Catppuccin hex colours instead of the 256-colour palette
---   rtl = false       # only on terminals that shape/reorder Arabic themselves (WezTerm bidi, Konsole)
+--   rtl = "kitty"     # Arabic handling: "visual" (Alacritty), "kitty", or false (Konsole/WezTerm bidi);
+--                     # auto-detected from $TERM when unset
 
 local p = plugin.register({
     name = "lyrics",
@@ -160,7 +161,7 @@ end
 -- ── Arabic shaping & right-to-left layout ───────────────────────────────────
 -- Terminals like Alacritty neither join Arabic letters nor lay text out right to left,
 -- so words are shaped into presentation forms and lines are ordered visually here.
--- Disable with [plugins.lyrics] rtl = false on a terminal that does bidi itself.
+-- Mode (visual / kitty / off) follows the terminal: see rtl_mode().
 
 -- base letter -> { isolated, final, initial, medial } (no initial/medial: joins only to the right)
 local FORMS = {
@@ -315,8 +316,23 @@ local function mirrored_neutral(word)
     return table.concat(out)
 end
 
--- Words of a line in left-to-right drawing order: { index, text, rtl }.
-local function visual_order(words)
+-- How the terminal treats Arabic decides how much we do ourselves:
+--   "visual" (Alacritty...): no shaping/bidi at all -> shape, reverse and reorder everything here.
+--   "kitty":  shapes and reverses Arabic runs itself, but lays every line out left to right
+--             -> leave letters alone, only reorder the runs of right-to-left lines.
+--   "off":    full bidi (Konsole, WezTerm with bidi) -> pass text through.
+-- Auto-detected from $TERM; override with [plugins.lyrics] rtl = "visual" | "kitty" | false.
+local function rtl_mode()
+    local v = p:config("rtl")
+    if v == false or v == "false" or v == "off" then return "off" end
+    if v == "visual" or v == "kitty" then return v end
+    local getenv = os and os.getenv
+    if getenv and getenv("TERM") == "xterm-kitty" then return "kitty" end
+    return "visual"
+end
+
+-- Words of a line in drawing order for `mode`: { index, text, rtl } (rtl = fill from the right).
+local function visual_order(words, mode)
     local base = direction(table.concat(words, " ")) or "ltr"
     local runs = {}
     for idx, word in ipairs(words) do
@@ -328,30 +344,27 @@ local function visual_order(words)
     for r = 1, #runs do order[r] = runs[base == "rtl" and (#runs - r + 1) or r] end
     for _, run in ipairs(order) do
         local first, last, step = 1, #run, 1
-        if run.dir == "rtl" then first, last, step = #run, 1, -1 end
+        if run.dir == "rtl" and mode == "visual" then first, last, step = #run, 1, -1 end
         for k = first, last, step do
             local word = words[run[k]]
-            local text = (run.dir == "rtl" and direction(word) == nil) and mirrored_neutral(word) or visual_word(word)
-            out[#out + 1] = { index = run[k], text = text, rtl = run.dir == "rtl" }
+            if mode == "kitty" then
+                out[#out + 1] = { index = run[k], text = word, rtl = false }  -- kitty flips the run itself
+            else
+                local text = (run.dir == "rtl" and direction(word) == nil) and mirrored_neutral(word) or visual_word(word)
+                out[#out + 1] = { index = run[k], text = text, rtl = run.dir == "rtl" }
+            end
         end
     end
     return out
 end
 
-local function rtl_enabled()
-    local v = p:config("rtl")
-    return v ~= false and v ~= "false"
-end
-
 local function display(text)
-    if not rtl_enabled() or direction(text) == nil then return text end
+    local mode = rtl_mode()
+    if mode == "off" or not has_rtl(text) then return text end
     local words = {}
     for w in text:gmatch("%S+") do words[#words + 1] = w end
-    local has_rtl = false
-    for _, w in ipairs(words) do if direction(w) == "rtl" then has_rtl = true end end
-    if not has_rtl then return text end
     local parts = {}
-    for i, t in ipairs(visual_order(words)) do parts[i] = t.text end
+    for i, t in ipairs(visual_order(words, mode)) do parts[i] = t.text end
     return table.concat(parts, " ")
 end
 
@@ -377,8 +390,9 @@ local function karaoke(line, ms, cols)
     local words = {}
     for i, w in ipairs(line.words) do words[i] = (w.text:gsub("^%s+", ""):gsub("%s+$", "")) end
     local tokens
-    if rtl_enabled() and display(line.text) ~= line.text then
-        tokens = visual_order(words)
+    local mode = rtl_mode()
+    if mode ~= "off" and has_rtl(line.text) then
+        tokens = visual_order(words, mode)
     else
         tokens = {}
         for i, w in ipairs(words) do tokens[i] = { index = i, text = w, rtl = false } end

@@ -33,3 +33,11 @@ def test_parentheses_are_mirrored_in_right_to_left_text() -> None:
     assert visual_line("(حبيبي) تملي") == "ﻲﻠﻤﺗ (ﻲﺒﻴﺒﺣ)"
     assert visual_line("قلبي ( معاك )") == "( ﻙﺎﻌﻣ ) ﻲﺒﻠﻗ"
     assert visual_line("حبيبي [love]") == "[love] ﻲﺒﻴﺒﺣ"  # left-to-right words keep their brackets
+
+
+def test_kitty_mode_only_reorders_runs() -> None:
+    # kitty shapes and flips Arabic runs itself but lays lines out left to right
+    assert visual_line("قلبي معاك (حبيبي)", "kitty") == "قلبي معاك (حبيبي)"
+    assert visual_line("حبيبي love you 2024 يا عمري", "kitty") == "يا عمري love you 2024 حبيبي"
+    assert visual_line("Hello حبيبي world", "kitty") == "Hello حبيبي world"
+    assert visual_line("حبيبي", "off") == "حبيبي"

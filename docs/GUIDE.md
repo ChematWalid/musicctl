@@ -232,7 +232,7 @@ musicctl lyrics check      # counts: ready / fixable / plain / missing
 
 - **Alt+y** shows/hides a floating lyrics window (i3 scratchpad: it keeps running while hidden, so it reappears instantly; `q` inside quits).
 - Words light up as they are sung; songs without word timing get an estimated sweep.
-- Arabic is joined and right-to-left in both views (the sweep goes right to left).
+- Arabic is joined and right-to-left in both views (the sweep goes right to left). The plugin adapts to the terminal cliamp runs in (kitty shapes Arabic itself, Alacritty does not); force it with `rtl = "kitty"`, `"visual"` or `false` under `[plugins.lyrics]` in cliamp's config.
 - New downloads get all of this automatically after each sync.
 
 ## 10. Maintenance
