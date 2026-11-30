@@ -82,3 +82,34 @@ def test_plugin_mirrors_parentheses_like_python(tmp_path: Path) -> None:
     (tmp_path / "P.lrc").write_text("[00:01.00](حبيبي) تملي\n[00:02.00]قلبي ( معاك )\n[00:09.00]x\n")
     lines = visible(render(tmp_path, "P.mp3", 3.0))
     assert "ﻲﻠﻤﺗ (ﻲﺒﻴﺒﺣ)" in lines and "( ﻙﺎﻌﻣ ) ﻲﺒﻠﻗ" in lines
+
+
+DUMP = Path(__file__).parent / "lua" / "dump.lua"
+PLUGIN = Path(__file__).parents[1] / "musicctl" / "lyrics" / "cliamp_lyrics.lua"
+# Real lyric lines that once rendered differently in the plugin and in the Alt+y view.
+PARITY_LINES = [
+    "مهما يطول النوى لا أنسى ذِكراها",  # vowel marks
+    "فا بيلوموني وأنا البريء",  # hamza never joins
+    "أكتر شيء مخيف هو الخوف ذاته",
+    "المارڤ يتشوكا كلامي",  # Maghrebi letters
+    "10 Juillet شفتك مشيتي بلا ما نڭول",
+    "Sombre est ma vie دالليل ١٢ قبل",  # Arabic-Indic digits
+    "بعدك عم بتصدقي حالك لما تقولي آخر shot؟",  # mixed word
+    "تحب تكاتف OG يدور فالحومةshit COC",
+    "back-pack و ماريجوانا ma plume، و mes amis، رزقي،",  # Arabic comma
+    "رضيت بالله ربا وبالإسلام دينا",  # no ligature after a joining letter
+    "والله، يحرم النوم على عيني",  # ligature before punctuation
+    "لحالي مش ب-cliqua",  # Latin after a hyphen
+    "(حبيبي) تملي",  # mirrored brackets
+]
+
+
+@pytest.mark.parametrize("text", PARITY_LINES)
+def test_plugin_matches_live_view_glyph_for_glyph(tmp_path: Path, text: str) -> None:
+    from musicctl.ui.rtl import visual_line
+
+    (tmp_path / "S.lrc").write_text(f"[00:01.00]{text}\n", encoding="utf-8")
+    out = subprocess.run(
+        [LUA, str(DUMP), str(PLUGIN), str(tmp_path / "S.mp3")], capture_output=True, text=True, check=True
+    ).stdout
+    assert out.split("\t", 1)[1].rstrip("\n") == visual_line(text)

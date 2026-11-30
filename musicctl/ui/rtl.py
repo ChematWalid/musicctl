@@ -57,14 +57,28 @@ def has_rtl(text: str) -> bool:
     return any(unicodedata.bidirectional(ch) in ("R", "AL") for ch in text)
 
 
+_LTR_CHAR = re.compile(r"[0-9\u0660-\u0669\u06F0-\u06F9A-Za-z\u00C0-\u024F]")
+
+
 @lru_cache(maxsize=4096)
 def visual_word(word: str) -> str:
-    """One word shaped and in drawing order (Arabic letters joined and reversed; digits stay LTR)."""
+    """
+    One word shaped and in drawing order: Arabic joined and reversed, while Latin letters and
+    digits keep their order. Characters are classified one by one (punctuation goes with the
+    right-to-left side), exactly like the cliamp plugin.
+    """
     if not has_rtl(word):
         return word
-    shaped = arabic_reshaper.reshape(word)
-    runs = re.findall(r"[0-9A-Za-z.,:%+\-]+|[^0-9A-Za-z.,:%+\-]+", shaped)
-    return "".join(run if re.match(r"[0-9A-Za-z]", run) else _reverse(run) for run in reversed(runs))
+    runs: list[list[str]] = []
+    for ch in arabic_reshaper.reshape(word):
+        ltr = bool(_LTR_CHAR.match(ch))
+        if runs and bool(_LTR_CHAR.match(runs[-1][0])) == ltr:
+            runs[-1].append(ch)
+        else:
+            runs.append([ch])
+    return "".join(
+        "".join(run) if _LTR_CHAR.match(run[0]) else _reverse("".join(run)) for run in reversed(runs)
+    )
 
 
 def _reverse(text: str) -> str:
@@ -77,7 +91,8 @@ def visual_order(words: list[str]) -> list[VisualToken]:
     base = _direction(" ".join(words)) or "ltr"
     runs: list[list[tuple[int, str, str]]] = []
     for idx, word in enumerate(words):
-        direction = _direction(word) or base
+        # digits and punctuation continue the run they are in (an Arabic phrase stays one run)
+        direction = _direction(word) or (runs[-1][0][2] if runs else base)
         if runs and runs[-1][0][2] == direction:
             runs[-1].append((idx, word, direction))
         else:

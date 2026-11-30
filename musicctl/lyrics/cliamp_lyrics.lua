@@ -137,19 +137,23 @@ local function read(path)
     return nil
 end
 
+-- Results are stored only once fully parsed: if cliamp cuts a slow frame short (10 ms
+-- budget, e.g. a cold disk read), the next frame simply retries instead of keeping nothing.
 local function load(path)
-    state.path, state.lines, state.estimated = path, {}, false
-    if not path or path == "" then return end
-    local base = path:gsub("%.[^./]+$", "")
-    local words = read(base .. ".words.lrc")
-    if words then state.lines = parse_enhanced(words) end
-    if #state.lines == 0 then
-        local lrc = read(base .. ".lrc")
-        if lrc then
-            state.lines = estimate(parse_lrc(lrc))
-            state.estimated = true
+    local lines, estimated = {}, false
+    if path and path ~= "" then
+        local base = path:gsub("%.[^./]+$", "")
+        local words = read(base .. ".words.lrc")
+        if words then lines = parse_enhanced(words) end
+        if #lines == 0 then
+            local lrc = read(base .. ".lrc")
+            if lrc then
+                lines = estimate(parse_lrc(lrc))
+                estimated = true
+            end
         end
     end
+    state.lines, state.estimated, state.path = lines, estimated, path
 end
 
 
@@ -178,6 +182,7 @@ local FORMS = {
     [0x067E] = { 0xFB56, 0xFB57, 0xFB58, 0xFB59 }, [0x0686] = { 0xFB7A, 0xFB7B, 0xFB7C, 0xFB7D },
     [0x0698] = { 0xFB8A, 0xFB8B }, [0x06A9] = { 0xFB8E, 0xFB8F, 0xFB90, 0xFB91 },
     [0x06AF] = { 0xFB92, 0xFB93, 0xFB94, 0xFB95 }, [0x06CC] = { 0xFBFC, 0xFBFD, 0xFBFE, 0xFBFF },
+    [0x06A4] = { 0xFB6A, 0xFB6B, 0xFB6C, 0xFB6D }, [0x06AD] = { 0xFBD3, 0xFBD4, 0xFBD5, 0xFBD6 },
     [0x0640] = { 0x0640, 0x0640, 0x0640, 0x0640 },
 }
 -- lam + alef variant -> { isolated, final }
@@ -190,7 +195,12 @@ local MIRROR = { [0x28] = 0x29, [0x29] = 0x28, [0x5B] = 0x5D, [0x5D] = 0x5B, [0x
 local function mirror(cp) return MIRROR[cp] or cp end
 
 local function is_mark(cp) return (cp >= 0x064B and cp <= 0x065F) or cp == 0x0670 end
-local function is_rtl_cp(cp) return (cp >= 0x0590 and cp <= 0x08FF) or (cp >= 0xFB1D and cp <= 0xFEFC) end
+local function is_digit_cp(cp) return (cp >= 0x30 and cp <= 0x39) or (cp >= 0x0660 and cp <= 0x0669) or (cp >= 0x06F0 and cp <= 0x06F9) end
+local function is_rtl_cp(cp)
+    -- Arabic comma and number separators are punctuation, not right-to-left letters
+    return ((cp >= 0x0590 and cp <= 0x08FF) or (cp >= 0xFB1D and cp <= 0xFEFC)) and not is_digit_cp(cp)
+        and cp ~= 0x060C and cp ~= 0x066B and cp ~= 0x066C
+end
 local function joins_next(cp) local f = FORMS[cp]; return f ~= nil and f[3] ~= nil end
 
 local function decode(s)
@@ -216,6 +226,14 @@ local function encode(cp)
         0x80 + math.floor(cp / 0x40) % 0x40, 0x80 + cp % 0x40)
 end
 
+-- Vowel marks are dropped (as musicctl's Python side does): once a line is reversed for a
+-- terminal without bidi, combining marks would attach to the wrong letter.
+local function strip_marks(cps)
+    local out = {}
+    for _, cp in ipairs(cps) do if not is_mark(cp) then out[#out + 1] = cp end end
+    return out
+end
+
 local function neighbour(cps, i, step)
     local j = i + step
     while cps[j] and is_mark(cps[j]) do j = j + step end
@@ -229,7 +247,11 @@ local function shape(cps)
         local cp = cps[i]
         local prev, nxt = neighbour(cps, i, -1), neighbour(cps, i, 1)
         local after_join = prev ~= nil and joins_next(prev)
-        if cp == 0x0644 and nxt and LAM_ALEF[nxt] then
+        if cp == 0x0627 and cps[i + 1] == 0x0644 and cps[i + 2] == 0x0644 and cps[i + 3] == 0x0647
+            and FORMS[cps[i + 4] or 0] == nil and not after_join then
+            out[#out + 1] = 0xFDF2  -- word-final "الله" as its ligature, like arabic_reshaper
+            i = i + 4
+        elseif cp == 0x0644 and nxt and LAM_ALEF[nxt] then
             out[#out + 1] = LAM_ALEF[nxt][after_join and 2 or 1]
             local j = i + 1
             while is_mark(cps[j] or 0) do out[#out + 1] = cps[j]; j = j + 1 end
@@ -237,7 +259,8 @@ local function shape(cps)
         else
             local f = FORMS[cp]
             if f then
-                local before_join = nxt ~= nil and FORMS[nxt] ~= nil and joins_next(cp)
+                -- joins forward only if the next letter accepts a join from the right (hamza never does)
+                local before_join = nxt ~= nil and FORMS[nxt] ~= nil and FORMS[nxt][2] ~= nil and joins_next(cp)
                 local form = (after_join and before_join and f[4]) or (after_join and f[2]) or (before_join and f[3]) or f[1]
                 out[#out + 1] = form
             else
@@ -258,11 +281,18 @@ local function direction(s)
 end
 
 -- One word in drawing order: shaped, Arabic reversed, digit/Latin runs kept left-to-right.
+local function has_rtl(s)
+    for _, cp in ipairs(decode(s)) do
+        if is_rtl_cp(cp) and not is_mark(cp) then return true end
+    end
+    return false
+end
+
 local function visual_word(word)
-    if direction(word) ~= "rtl" then return word end
-    local cps, runs = shape(decode(word)), {}
+    if not has_rtl(word) then return word end
+    local cps, runs = shape(strip_marks(decode(word))), {}
     for _, cp in ipairs(cps) do
-        local ltr = (cp >= 0x30 and cp <= 0x39) or (cp >= 0x41 and cp <= 0x5A) or (cp >= 0x61 and cp <= 0x7A)
+        local ltr = is_digit_cp(cp) or (cp >= 0x41 and cp <= 0x5A) or (cp >= 0x61 and cp <= 0x7A) or (cp >= 0xC0 and cp <= 0x24F)
         local last = runs[#runs]
         if last and last.ltr == ltr then last[#last + 1] = cp else runs[#runs + 1] = { ltr = ltr, cp } end
     end
@@ -290,8 +320,8 @@ local function visual_order(words)
     local base = direction(table.concat(words, " ")) or "ltr"
     local runs = {}
     for idx, word in ipairs(words) do
-        local dir = direction(word) or base
         local last = runs[#runs]
+        local dir = direction(word) or (last and last.dir) or base  -- digits/punctuation continue their run
         if last and last.dir == dir then last[#last + 1] = idx else runs[#runs + 1] = { dir = dir, idx } end
     end
     local order, out = {}, {}
@@ -414,5 +444,8 @@ function p:render(bands, frame, rows, cols)
     end
     return table.concat(out, "\n")
 end
+
+-- Internals exposed for musicctl's tests (tests/lua/harness.lua); unused by cliamp.
+p._test = { load = load, state = state, display = display }
 
 return p
