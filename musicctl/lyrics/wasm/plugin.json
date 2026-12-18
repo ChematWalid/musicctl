@@ -1,0 +1,15 @@
+{
+  "abi": 1,
+  "id": "lyrics",
+  "name": "Lyrics",
+  "version": "1.0.0",
+  "description": "Synced lyrics, word by word (musicctl)",
+  "visualizer": true,
+  "permissions": ["fs"],
+  "events": ["app.start", "track.change", "playback.state", "player.seek"],
+  "fields": [
+    {"key": "offset", "label": "Offset (ms)"},
+    {"key": "truecolor", "label": "Truecolor (true/false)"},
+    {"key": "rtl", "label": "Arabic RTL mode (visual/kitty/false)"}
+  ]
+}
