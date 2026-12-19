@@ -36,5 +36,12 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("play", "Play a playlist in mpv, cliamp, VLC or Audacious", configure, run, mutates=False)
+    CommandSpec(
+        "play",
+        "Play a playlist in mpv, cliamp, VLC or Audacious",
+        configure,
+        run,
+        mutates=False,
+        interactive=("*",),
+    )
 )

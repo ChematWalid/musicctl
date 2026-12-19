@@ -56,6 +56,7 @@ def test_every_builtin_command_is_registered() -> None:
         "restore",
         "scrobble",
         "search",
+        "serve",
         "show",
         "shuffle",
         "slice",
@@ -65,6 +66,7 @@ def test_every_builtin_command_is_registered() -> None:
         "undo",
         "tag",
         "unpin",
+        "watch",
     }
     assert set(COMMANDS.names()) == expected
 
@@ -91,9 +93,11 @@ def test_lock_free_commands_are_marked() -> None:
         "recommend",
         "scrobble",
         "search",
+        "serve",
         "show",
         "smart",
         "stats",
+        "watch",
     }
 
 

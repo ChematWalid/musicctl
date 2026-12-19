@@ -61,5 +61,12 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("config", "Show, create, edit or migrate the configuration", configure, run, mutates=False)
+    CommandSpec(
+        "config",
+        "Show, create, edit or migrate the configuration",
+        configure,
+        run,
+        mutates=False,
+        interactive=("edit",),
+    )
 )

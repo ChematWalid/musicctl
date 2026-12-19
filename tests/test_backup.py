@@ -277,3 +277,16 @@ def test_dump_toml_round_trips() -> None:
     text = 'a = 1\nd = 2026-01-02T03:04:05Z\n[x."b c"]\nq = "\\"\\\\\\n\\u007f\\u0001é"\nl = [1.5, true, {k = []}]\n[e]\n'
     data = tomllib.loads(text)
     assert tomllib.loads(dump_toml(data)) == data
+
+
+def test_watch_journal_is_merged_and_server_token_left_out(tmp_path: Path) -> None:
+    from musicctl import backup
+
+    assert backup._is_state("plays.jsonl") and not backup._is_state("serve.json")
+    one, two = (json.dumps({"played_at": day, "title": "T"}) for day in ("2026-01-01", "2026-01-02"))
+    (tmp_path / "plays.jsonl").write_text(f"\n{one}", encoding="utf-8")
+    archived = backup.Contents(
+        state={"plays.jsonl": backup._parse_state("plays.jsonl", f"{one}\n{two}\nbad")}
+    )
+    backup._write_state(tmp_path, archived)
+    assert (tmp_path / "plays.jsonl").read_text(encoding="utf-8").splitlines() == [one, two]

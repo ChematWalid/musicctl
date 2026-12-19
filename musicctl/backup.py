@@ -42,6 +42,7 @@ from .core.toml import dump_toml
 from .errors import MusicctlError, UsageError
 from .formats.m3u import M3U
 from .history.lastfm import session_path
+from .history.mpris import FILENAME as PLAYS
 from .services.ytmusic import auth_file
 from .smart.tags import CACHE_FILENAME as TAGS_CACHE
 
@@ -56,7 +57,8 @@ SCROBBLES = "scrobble_state.json"
 TRACK_SUFFIXES = AUDIO_EXTENSIONS | {".lrc"}
 MAX_TEXT_BYTES = 64 * 1024**2
 
-_SECRET_FILE = re.compile(r"session|auth|token|secret|passw|cookie|credential", re.IGNORECASE)
+# serve.json holds the access token of a running `musicctl serve`
+_SECRET_FILE = re.compile(r"session|auth|token|secret|passw|cookie|credential|^serve\.json$", re.IGNORECASE)
 _SECRET_KEY = re.compile(r"secret|passw|token|api[_-]?key", re.IGNORECASE)
 _SECRET_ASSIGNMENT = re.compile(  # key = value, also in comments and inline tables
     r"""((?:^|[{,.#])\s*(["']?)[\w -]*(?:secret|passw|token|api[_-]?key)[\w -]*\2\s*=\s*)"""
@@ -91,7 +93,7 @@ def name_problem(name: str) -> str:
 def _is_state(name: str) -> bool:
     """Whether a state file belongs in a backup (not a cache, not a login)."""
     hidden = name.startswith(".") or name == TAGS_CACHE or _SECRET_FILE.search(name) is not None
-    return name.endswith(".json") and not hidden
+    return (name.endswith(".json") and not hidden) or name == PLAYS
 
 
 def _leaves(table: dict[str, Any], prefix: KeyPath = ()) -> Iterator[tuple[KeyPath, Any]]:
@@ -169,7 +171,7 @@ def _collect(cfg: MusicConfig, audio: bool, report: BackupReport) -> tuple[dict[
         report.playlists += 1
 
     logins = {p.resolve() for p in login_files}
-    for path in sorted(cfg.state_dir.glob("*.json")):
+    for path in sorted(cfg.state_dir.glob("*.json*")):
         if not _is_state(path.name) or path.resolve() in logins:
             continue
         try:
@@ -266,6 +268,8 @@ def _parse_state(name: str, text: str) -> dict[str, Any]:
     Raises:
         ValueError: If it is not a JSON object, or names a file outside Tracks/.
     """
+    if name == PLAYS:
+        return _parse_plays(text)
     data = json.loads(text)
     if not isinstance(data, dict):
         raise ValueError("not a JSON object")
@@ -285,6 +289,19 @@ def _parse_state(name: str, text: str) -> dict[str, Any]:
         if not isinstance(filename, str) or name_problem(filename):
             raise ValueError(f"invalid track name {filename!r}")
     return data
+
+
+def _parse_plays(text: str) -> dict[str, Any]:
+    """The readable lines of the `watch` journal, as keys, so that merging two journals drops repeats."""
+    plays = {}
+    for line in filter(None, text.splitlines()):
+        try:
+            datetime.fromisoformat(json.loads(line)["played_at"])
+        except (ValueError, TypeError, KeyError):
+            log.warning("Skipping an unreadable play in %s", PLAYS)
+            continue
+        plays[line] = True
+    return plays
 
 
 def _check_member(info: zipfile.ZipInfo) -> None:
@@ -574,9 +591,10 @@ def _write_state(state_dir: Path, contents: Contents) -> None:
         path = state_dir / name
         if not archived and not path.is_file():
             continue
-        local = _set_aside_if_unreadable(path, json.loads)
+        local = _set_aside_if_unreadable(path, _parse_plays if name == PLAYS else json.loads)
         merged = merge_state(name, local if isinstance(local, dict) else {}, archived, contents.playlists)
-        atomic_write_text(path, json.dumps(merged, indent=2, ensure_ascii=False))
+        text = "\n".join(merged) if name == PLAYS else json.dumps(merged, indent=2, ensure_ascii=False)
+        atomic_write_text(path, text)
 
 
 def merge_state(

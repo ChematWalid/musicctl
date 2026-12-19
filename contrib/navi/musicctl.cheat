@@ -108,6 +108,9 @@ musicctl stats --top <n>
 # Send new plays to ListenBrainz / Last.fm
 musicctl scrobble
 
+# Scrobble live from mpv, VLC, Audacious and cliamp
+musicctl watch
+
 # Check library health and repair what is safe
 musicctl doctor --fix
 

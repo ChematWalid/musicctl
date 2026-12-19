@@ -34,10 +34,9 @@ from ..ops.pull import remote_tracks
 from ..ops.tracks import absolute_entries, localize, remove_files
 from ..ops.transform import insert_entries
 from ..registry import Registry
-from ..search import SearchIndex
 from ..services.player import choose_player, player_command
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
-from ..smart.engine import SORTERS, Candidate, EvalContext, candidates, default_history, sort_tracks
+from ..smart.engine import SORTERS, Candidate, candidates, default_history, sort_tracks
 from ..smart.rules import SmartRule
 from ..tagging.fill import TAGGERS, TagReport, TagRun, fill
 from ..tagging.genres import GenreReport, tag_genres
@@ -65,7 +64,7 @@ class Run:
     exit_code: int = 0
 
     def __post_init__(self) -> None:
-        self.ctx = EvalContext(self.app.cfg, self.app.store, progress=self.progress)
+        self.ctx = self.app.context(self.progress)
 
     @property
     def cfg(self) -> MusicConfig:
@@ -108,19 +107,24 @@ class Stage:
     Attributes:
         kind: `source` starts a pipeline, `filter` and `action` need input, `either` may do both.
         configure: Declares arguments (None: the stage takes its text unparsed, as `args.text`).
+        interactive: Waits for the user, so `musicctl serve` refuses it.
     """
 
     kind: Literal["source", "filter", "action", "either"]
     help: str
     configure: Callable[[argparse.ArgumentParser], None] | None
     run: StageFn
+    interactive: bool = False
 
 
 STAGES: Registry[Stage] = Registry("pipeline stage", "musicctl.stages")
 
 
-class _Parser(argparse.ArgumentParser):
+class RaisingParser(argparse.ArgumentParser):
+    """Raises `UsageError` instead of ending the process."""
+
     def error(self, message: str) -> NoReturn:
+        """Report a bad argument."""
         raise UsageError(f"{self.prog}: {message} ({self.format_usage().strip()})")
 
 
@@ -129,11 +133,12 @@ def stage(
     kind: Literal["source", "filter", "action", "either"],
     help_text: str,
     configure: Callable[[argparse.ArgumentParser], None] | None = lambda p: None,
+    interactive: bool = False,
 ) -> Callable[[StageFn], StageFn]:
     """Register the decorated function as stage `name`."""
 
     def decorator(fn: StageFn) -> StageFn:
-        STAGES.register(name, Stage(kind, help_text, configure, fn))
+        STAGES.register(name, Stage(kind, help_text, configure, fn, interactive))
         return fn
 
     return decorator
@@ -153,7 +158,7 @@ def _evaluate(pipeline: Pipeline, run: Run, tracks: list[Candidate] | None = Non
         if found.configure is None:
             args = argparse.Namespace(text=" ".join(call.args))
         else:
-            parser = _Parser(prog=call.name, description=found.help)
+            parser = RaisingParser(prog=call.name, description=found.help)
             found.configure(parser)
             args = parser.parse_args(call.args)
         args.piped = tracks is not None
@@ -173,7 +178,8 @@ def execute(text: str, run: Run) -> list[Candidate]:
 
     def check(p: Pipeline) -> None:
         for call in p.calls:
-            STAGES.get(call.name)
+            if STAGES.get(call.name).interactive and not run.app.interactive:
+                raise UsageError(f"'{call.name}' needs a terminal; it is not available here")
             if call.name == "where":
                 expr.parse(" ".join(call.args))
             if call.input is not None:
@@ -260,10 +266,8 @@ def _search_options(p: argparse.ArgumentParser) -> None:
 
 @stage("search", "source", "Library tracks matching words in tags or lyrics", _search_options)
 def _search(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    index = SearchIndex(run.cfg.state_dir)
-    index.update(run.cfg.tracks_dir, run.ctx.tags, run.progress)
     by_name = {c.filename: c for c in library(run)}
-    hits = index.search(" ".join(args.words), args.limit)
+    hits = run.ctx.index.search(" ".join(args.words), args.limit)
     return [by_name[h.filename] for h in hits if h.filename in by_name]
 
 
@@ -290,7 +294,7 @@ def _remote(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
     return remote_tracks(run.store, args.service, args.playlist)
 
 
-@stage("browse", "either", "Pick tracks with fzf (from the input, or the whole library)")
+@stage("browse", "either", "Pick tracks with fzf (from the input, or the whole library)", interactive=True)
 def _browse(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return pick(tracks if args.piped else library(run), run)
 
@@ -453,7 +457,7 @@ def _play_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--player", default="", help="mpv, cliamp, vlc or audacious")
 
 
-@stage("play", "action", "Play the library tracks", _play_options)
+@stage("play", "action", "Play the library tracks", _play_options, interactive=True)
 def _play(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     entries = absolute_entries(run.store, tracks)
     if not entries:

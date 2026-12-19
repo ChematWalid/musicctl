@@ -72,28 +72,35 @@ class ListenBrainz:
             player=str(info.get("media_player", "")),
         )
 
-    def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
-        """Submit `plays` as listens; returns how many were accepted."""
+    def _metadata(self, play: Play) -> dict[str, Any]:
+        return {
+            "artist_name": play.artist or "Unknown",
+            "track_name": play.title,
+            "additional_info": {
+                "duration_ms": play.duration * 1000,
+                "media_player": play.player,
+                "submission_client": "musicctl",
+            },
+        }
+
+    def _post(self, cfg: MusicConfig, listen_type: str, payload: list[dict[str, Any]]) -> None:
         headers = {"Authorization": f"Token {require_secret('listenbrainz.token')}"}
         url = build_url(api_base(cfg), "/1/submit-listens")
+        request_json("POST", url, headers, {"listen_type": listen_type, "payload": payload})
+
+    def now_playing(self, cfg: MusicConfig, play: Play) -> None:
+        """Show `play` as the current track (it is not stored as a listen)."""
+        self._post(cfg, "playing_now", [{"track_metadata": self._metadata(play)}])
+
+    def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
+        """Submit `plays` as listens; returns how many were accepted."""
         for start in range(0, len(plays), SUBMIT_BATCH):
             batch = plays[start : start + SUBMIT_BATCH]
             payload = [
-                {
-                    "listened_at": int(p.played_at.timestamp()),
-                    "track_metadata": {
-                        "artist_name": p.artist or "Unknown",
-                        "track_name": p.title,
-                        "additional_info": {
-                            "duration_ms": p.duration * 1000,
-                            "media_player": p.player,
-                            "submission_client": "musicctl",
-                        },
-                    },
-                }
+                {"listened_at": int(p.played_at.timestamp()), "track_metadata": self._metadata(p)}
                 for p in batch
             ]
-            request_json("POST", url, headers, {"listen_type": "import", "payload": payload})
+            self._post(cfg, "import", payload)
         return len(plays)
 
 

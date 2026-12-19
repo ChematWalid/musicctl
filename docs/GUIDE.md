@@ -277,6 +277,8 @@ musicctl "list Liked | tag gain"   # only these tracks
 musicctl history --source lastfm
 musicctl stats --source listenbrainz
 musicctl scrobble                  # cliamp plays -> ListenBrainz / Last.fm
+musicctl watch                     # live: mpv, VLC, Audacious and cliamp (runs until stopped)
+musicctl history --source mpris    # what `watch` recorded
 ```
 
 These never rename files and keep lyrics, other tags and the "added" date. `clean` and `cover` ask
@@ -289,6 +291,17 @@ Scrobble every 30 min:
 cp ~/.local/share/musicctl/contrib/systemd/musicctl-scrobble.* ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now musicctl-scrobble.timer
 ```
+
+Or scrobble live (a track counts after half of it or 4 minutes of listening):
+
+```sh
+cp ~/.local/share/musicctl/contrib/systemd/musicctl-watch.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now musicctl-watch.service
+```
+
+It can run next to the timer: nothing is sent twice. mpv needs the mpv-mpris plugin. Choose players
+with `[watch] players = ["mpv", "vlc"]`. Turn off a player's own scrobbling plugin first. Smart
+playlists count cliamp plays unless you set `[history] source = "mpris"`, or `history = "mpris"` in a rule.
 
 ---
 
@@ -349,7 +362,7 @@ Without `--audio`, copy your `Tracks/` folder over yourself **before** running `
 `~/.local/state/spotify-sync/backups/`; restore that file to go back. Delete old ones when you like.
 
 Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, optional
-`musicctl-scrobble.timer` — `systemctl --user list-timers`.
+`musicctl-scrobble.timer`, optional `musicctl-watch.service` — `systemctl --user list-timers`.
 
 ---
 
@@ -368,6 +381,16 @@ musicctl --json diff Liked YA | jq '.data.only_first | length'
 musicctl --json sync | jq '.ok'
 for pl in $(musicctl list --names); do musicctl dedupe "$pl"; done   # names without spaces
 musicctl list --names | while read -r pl; do musicctl export "$pl" -f xspf -o out/; done
+```
+
+For many quick calls (status bars, a GUI), keep the library in memory instead of starting musicctl
+each time. Protocol: `musicctl serve` in SPEC.md.
+
+```sh
+musicctl serve &                   # JSON-RPC on 127.0.0.1:8765
+S=~/.local/state/spotify-sync/serve.json
+curl -s "$(jq -r .url $S)" -H "Authorization: Bearer $(jq -r .token $S)" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"query","params":{"pipeline":"search swim | limit 5"}}' | jq .result.data.tracks
 ```
 
 ---

@@ -42,6 +42,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | :--- | :--- |
 | `cli.py` | Global options, parser assembled from the command registry, dispatch, error → exit code, library lock |
 | `app.py` | Composition root: builds `App` (config + `PlaylistStore` + enabled sinks) |
+| `server.py` | JSON-RPC daemon of `musicctl serve` |
 | `registry.py` | Generic `Registry[T]` used by every extension point, with entry-point plugin loading |
 | `plugins.py` | Loads the user's plugin directory into the registries (trust checks, rollback) |
 | `errors.py` | Typed exceptions carrying exit codes |
@@ -53,8 +54,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates`, `audio_duplicates` (same song in several files) |
-| `services/` | `recommend` (ytmusicapi), `player`, `stats`, `ytmusic` (auth + push) |
-| `history/` | `HistoryProvider` registry: `cliamp`, `listenbrainz`, `lastfm`; `scrobble` (per-target cursors), `stats` (top lists, plays per library file) |
+| `services/` | `recommend` (ytmusicapi), `player`, `stats`, `watch` (MPRIS listener), `ytmusic` (auth + push) |
+| `history/` | `HistoryProvider` registry: `cliamp`, `mpris` (plays recorded by `watch`), `listenbrainz`, `lastfm`; `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents (last 20 per playlist) for `undo` |
@@ -65,7 +66,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
 | `backup.py` | Portable backup archive: secret scrubbing, archive checks, merging restore (`core/toml.py` writes TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
-| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh` |
+| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh`, `warm` (data `serve` keeps in memory) |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
 | `entrypoints.py` | `spotify-sync` console script → `musicctl sync spotify` |
@@ -271,6 +272,15 @@ Recent plays from any provider (`--source`, `-l/--limit`).
 #### `musicctl scrobble [listenbrainz] [lastfm]`
 Submit new cliamp plays (≥ 30 s) to the named or every configured target. Each target keeps a cursor in `scrobble_state.json`; a failed submission keeps its plays queued for the next run (exit `1`). `contrib/systemd/musicctl-scrobble.timer` runs it every 30 minutes. Credentials: secret `listenbrainz.token`; Last.fm `lastfm.api_key` + `lastfm.api_secret` and `musicctl auth lastfm` (then `--finish`).
 
+#### `musicctl watch [listenbrainz] [lastfm] [--smart]`
+Scrobble live, until SIGTERM or Ctrl+C. Needs `busctl` (systemd) and the session bus.
+- Follows the MPRIS players in `[watch] players` (default: `mpv`, `cliamp`, `vlc`, `audacious`; mpv needs the mpv-mpris plugin). Browsers are left out because they also report videos. Signals only wake it; the state of every player is then read in full.
+- A play counts after half the track or 4 minutes of listening. Pauses and skipped parts do not count, tracks under 30 s never do, a track on repeat counts again. Files without an artist tag count only when they are in `Tracks/`.
+- Counted plays are appended to `<state_dir>/plays.jsonl`, readable as history provider `mpris` (`history --source mpris`, `[history] source`), then submitted. Its cursors in `scrobble_state.json` are named `mpris:<target>` and follow the order of recording, because plays of two players can overlap.
+- A play in cliamp is not recorded: it makes `watch` submit cliamp's own history through the cursors `scrobble` uses, so the timer may stay enabled. `scrobble.lock` keeps the two apart.
+- "Now playing" is sent after 3 s. Failed submissions stay queued on disk and are retried after 1 to 30 minutes, at the next play, and at the next start. `musicctl scrobble --from mpris` sends them by hand.
+- `--smart` rebuilds smart playlists after every play. With `--dry-run` it only logs. A second watcher exits with `3`.
+
 #### `musicctl remove` (alias: `rm`)
 Remove a track by 1-based index or substring match.
 - Supports `musicctl remove "<target>" -p <pl1> <pl2>...` or `musicctl remove <playlist> <target>`.
@@ -288,6 +298,20 @@ Any command that prints tracks (human text or `--json`) can be piped into `music
 
 #### `musicctl search WORDS`, `show TRACK`, `browse [PLAYLIST...]`
 `search` uses an SQLite FTS5 index (`<state_dir>/search.db`, a disposable cache updated by file mtime) over title, artist, album, genre and lyrics; accents and Arabic vowel marks are ignored. `show` prints one track's tags, plays, playlists and lyrics. `browse` picks tracks in fzf with `show` as preview and prints them.
+
+#### `musicctl serve [--host 127.0.0.1] [--port 8765]`
+JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
+- **Connect:** read `<state_dir>/serve.json` (mode 600, removed on exit): `{"url", "token"}`. The token is new at every start. Send `POST /` with `Authorization: Bearer TOKEN` and `Content-Type: application/json`. Connections may be kept open.
+- **Methods** (named parameters only; batches and notifications work):
+  - `capabilities {}`: version, methods, commands, pipeline stages with usage, filter fields. `refused` lists what is not available here: `*` or `true` for everything, otherwise values of the `action` argument.
+  - `query {"pipeline": str, "dry_run": bool = false, "refresh": bool = true}`: run a pipeline.
+  - `command {"args": [str, ...]}`: run any command line without `musicctl`, e.g. `["list", "Liked"]`.
+- **Results:** `query` and `command` return the `--json` envelope. A command that fails is still a JSON-RPC `result`, with `ok: false` and `error.exit_code` (`3`: library busy). A JSON-RPC `error` means a malformed request: `-32700`, `-32600`, `-32601`, `-32602`. Options that print plain text (`list --names`, `export -o -`) return no data.
+- **Refused transport requests:** `401` wrong token, `403` an `Origin` header or a `Host` that is neither an IP address nor `localhost` (web pages, DNS rebinding), `411` no length, `413` more than 1 MiB, `415` other content type. No CORS headers are sent.
+- **Refused commands:** those that need a terminal or never end (`browse`, `play`, `auth`, `lyrics live`, `config edit`, `watch`, `serve`), and the stages `browse` and `play`, before anything runs.
+- **Concurrency:** one thread per connection; writes take the library lock as in the CLI (`--lock-timeout` works in `args`). On exit a running write may finish for up to 30 s.
+- **Warm data:** tags, lyrics index and playlist membership. Every request that uses them compares size, time and inode of the files in `Tracks/` and of the playlists, and reloads after a change. Plays are read again after 60 s. A changed config file is loaded at the next request. `--dry-run` applies to every request.
+- The token allows everything the CLI can do. With another `--host`, it crosses the network unencrypted.
 
 #### `musicctl sync` (formerly the separate `spotify-sync` script)
 Mirror remote playlists into the library. `spotify-sync [flags]` still works and equals
@@ -381,6 +405,8 @@ Remove a track from `local_additions.json` (`musicctl unpin <playlist> <filename
 - `spotify-sync.timer` ([service](~/.config/systemd/user/spotify-sync.service), [timer](~/.config/systemd/user/spotify-sync.timer)): Daily Spotify playlist sync.
 - `musicctl-daily-recommend.timer` ([service](~/.config/systemd/user/musicctl-daily-recommend.service), [timer](~/.config/systemd/user/musicctl-daily-recommend.timer)): Daily `<Weekday> Recommendation` generator (`--daily --size 20`).
 
+- `musicctl-watch.service` (optional, in `contrib/systemd/`): live scrobbling with `musicctl watch`.
+
 Both timers use `OnCalendar=daily` and `Persistent=true`.
 
 ---
@@ -427,7 +453,7 @@ once, before the parser is built, so plugins can add commands. A worked example 
 
 - **New subcommand:** add `commands/<name>.py` defining `configure(parser)`, `run(ctx) -> int`
   and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they
-  skip the lock), then import it in `commands/__init__.py`.
+  skip the lock, and `interactive` when it needs a terminal, so `serve` refuses it), then import it in `commands/__init__.py`.
 - **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `musicctl.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.
 - **New player/app/service:** add `sinks/<name>.py` implementing `Sink` (`default_enabled`,
   `export`, `refresh`) and register it. It receives every playlist write automatically and can

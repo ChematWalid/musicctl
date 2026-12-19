@@ -115,17 +115,33 @@ class LastFM:
             str(item.get("name", "")),
         )
 
-    def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
-        """Scrobble `plays` in batches of 50; returns how many were accepted."""
+    def _session_key(self, cfg: MusicConfig) -> str:
         path = session_path(cfg)
         key = json.loads(path.read_text()).get("key") if path.is_file() else None
         if not key:
             raise MusicctlError(
                 "Last.fm is not authorised: run `musicctl auth lastfm`, approve, then `--finish`."
             )
+        return str(key)
+
+    def now_playing(self, cfg: MusicConfig, play: Play) -> None:
+        """Show `play` as the current track (it is not stored as a scrobble)."""
+        params = {
+            "method": "track.updateNowPlaying",
+            "sk": self._session_key(cfg),
+            "artist": play.artist or "Unknown",
+            "track": play.title,
+        }
+        if play.duration:
+            params["duration"] = str(play.duration)
+        call(params, method="POST", signed=True)
+
+    def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
+        """Scrobble `plays` in batches of 50; returns how many were accepted."""
+        key = self._session_key(cfg)
         accepted = 0
         for start in range(0, len(plays), SCROBBLE_BATCH):
-            params = {"method": "track.scrobble", "sk": str(key)}
+            params = {"method": "track.scrobble", "sk": key}
             for i, p in enumerate(plays[start : start + SCROBBLE_BATCH]):
                 params[f"artist[{i}]"] = p.artist or "Unknown"
                 params[f"track[{i}]"] = p.title

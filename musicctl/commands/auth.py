@@ -43,5 +43,12 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("auth", "Log in to Spotify, YouTube Music or Last.fm", configure, run, mutates=False)
+    CommandSpec(
+        "auth",
+        "Log in to Spotify, YouTube Music or Last.fm",
+        configure,
+        run,
+        mutates=False,
+        interactive=("*",),
+    )
 )

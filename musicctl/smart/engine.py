@@ -7,7 +7,9 @@ add a field to `SmartRule` and one filter here.
 
 from __future__ import annotations
 
+import copy
 import logging
+import os
 import random
 import re
 from collections.abc import Callable
@@ -85,20 +87,16 @@ class EvalContext:
         return self.file_plays(default_history(self.cfg), 0).get(c.filename)
 
     @cached_property
-    def _index(self) -> SearchIndex:
+    def index(self) -> SearchIndex:
+        """The search index, brought up to date on first use."""
         index = SearchIndex(self.cfg.state_dir)
         index.update(self.cfg.tracks_dir, self.tags, self.progress)
         return index
 
     @cached_property
-    def lyrics(self) -> dict[str, str]:
-        """Lyrics text per library file (updates the search index)."""
-        return self._index.lyrics()
-
-    @cached_property
     def synced(self) -> set[str]:
         """Library files with line-timed lyrics (updates the search index)."""
-        return self._index.synced()
+        return self.index.synced()
 
     def history(self, provider: str) -> list[Play]:
         """Every play recorded by `provider`, oldest first (read once)."""
@@ -107,7 +105,13 @@ class EvalContext:
         return self._plays[provider]
 
     @cached_property
-    def _playlists(self) -> dict[str, list[str]]:
+    def lyrics(self) -> dict[str, str]:
+        """Lyrics text per library file."""
+        return self.index.lyrics()
+
+    @cached_property
+    def playlists(self) -> dict[str, list[str]]:
+        """Filename -> names of the playlists containing it."""
         found: dict[str, list[str]] = {}
         for name in self.store.names():
             for filename in self.members(name):
@@ -116,7 +120,7 @@ class EvalContext:
 
     def playlists_of(self, c: Candidate) -> str:
         """Names of the playlists containing the track, one per line."""
-        return "\n".join(self._playlists.get(c.filename, []))
+        return "\n".join(self.playlists.get(c.filename, []))
 
     def members(self, playlist: str) -> set[str]:
         """Filenames in a playlist (resolved case-insensitively)."""
@@ -133,6 +137,16 @@ class EvalContext:
             plays = [p for p in self.history(provider) if since is None or p.played_at >= since]
             self._window[key] = plays_by_file(plays, self.cfg.tracks_dir, merged_files(self.cfg))
         return self._window[key]
+
+    def forget_plays(self) -> None:
+        """Read the history again when it is next needed."""
+        self._plays, self._window = {}, {}
+
+    def view(self, progress: StepProgress) -> EvalContext:
+        """A context for one more run at the present time, sharing everything loaded so far."""
+        view = copy.copy(self)
+        view.now, view.progress = datetime.now(UTC), progress
+        return view
 
     def save(self) -> None:
         """Persist caches that changed."""
@@ -230,7 +244,7 @@ SORTERS: dict[str, Callable[[Candidate], object]] = {
 DESCENDING_BY_DEFAULT = {"plays", "last_played", "added"}
 
 
-def _pool(rule: SmartRule, ctx: EvalContext) -> list[tuple[str, str, int]]:
+def _pool(rule: SmartRule, ctx: EvalContext, known: dict[str, Tags]) -> list[tuple[str, str, int]]:
     """`(filename, label, duration)` for the rule's source playlists, or every file in Tracks/."""
     if rule.source:
         seen: dict[str, tuple[str, str, int]] = {}
@@ -239,10 +253,10 @@ def _pool(rule: SmartRule, ctx: EvalContext) -> list[tuple[str, str, int]]:
                 seen.setdefault(e.filename, (e.filename, e.label, e.duration))
         return list(seen.values())
     tracks = ctx.cfg.tracks_dir
-    files = (
-        sorted(p for p in tracks.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS) if tracks.is_dir() else []
+    files = known or (
+        [p.name for p in tracks.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS] if tracks.is_dir() else []
     )
-    return [(p.name, p.stem, 0) for p in files]
+    return [(name, os.path.splitext(name)[0], 0) for name in sorted(files)]
 
 
 def default_history(cfg: MusicConfig) -> str:
@@ -254,12 +268,13 @@ def candidates(rule: SmartRule, ctx: EvalContext, with_tags: bool = False) -> li
     """Build candidates with exactly the data the rule needs (tags always, if `with_tags`)."""
     provider = rule.history or default_history(ctx.cfg)
     plays = ctx.file_plays(provider, rule.played_within_days) if rule.needs_history else {}
+    known = ctx.tags if with_tags or rule.needs_tags else {}  # every file in Tracks/, with its mtime
     out: list[Candidate] = []
-    for filename, label, duration in _pool(rule, ctx):
+    for filename, label, duration in _pool(rule, ctx, known):
         path = ctx.cfg.tracks_dir / filename
-        if not path.is_file():
+        if filename not in known and not path.is_file():
             continue
-        tags = ctx.tags.get(filename, Tags()) if with_tags or rule.needs_tags else Tags()
+        tags = known.get(filename, Tags())
         artist, _sep, title = label.partition(" - ")
         fp = plays.get(filename)
         out.append(
@@ -269,7 +284,7 @@ def candidates(rule: SmartRule, ctx: EvalContext, with_tags: bool = False) -> li
                 artist=tags.artist or (artist if _sep else ""),
                 title=tags.title or (title if _sep else label),
                 duration=duration or tags.duration,
-                added=path.stat().st_mtime,
+                added=tags.mtime or path.stat().st_mtime,
                 tags=tags,
                 plays=fp.count if fp else 0,
                 last_played=fp.last_played if fp else None,

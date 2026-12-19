@@ -63,6 +63,8 @@ class CommandSpec:
         run: Executes the command and returns an exit code.
         aliases: Alternative names.
         mutates: Whether it changes the library (then it runs under the library lock).
+        interactive: Values of its `action` argument that need a terminal or run until stopped
+            (`("*",)`: always); `musicctl serve` refuses them.
     """
 
     name: str
@@ -71,6 +73,11 @@ class CommandSpec:
     run: Callable[[Context], int]
     aliases: tuple[str, ...] = ()
     mutates: bool = True
+    interactive: tuple[str, ...] = ()
+
+    def is_interactive(self, args: argparse.Namespace) -> bool:
+        """Whether running it with `args` needs a terminal or never ends by itself."""
+        return "*" in self.interactive or getattr(args, "action", None) in self.interactive
 
 
 COMMANDS: Registry[CommandSpec] = Registry("command", "musicctl.commands")

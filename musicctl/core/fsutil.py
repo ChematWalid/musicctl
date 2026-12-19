@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -17,7 +18,8 @@ LINK_MODES = frozenset({"hardlink", "symlink"})
 def atomic_write_text(path: Path, content: str) -> None:
     """Write `content` to `path` via a temp file + rename so readers never see a partial file."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.tmp")
+    # One name per writer: `musicctl serve` may write the same cache from two threads.
+    tmp = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     tmp.write_text(content, encoding="utf-8")
     tmp.replace(path)
 

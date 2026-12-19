@@ -15,17 +15,33 @@ from . import sources as _sources  # noqa: F401  (registers built-in sources)
 from . import tagging as _tagging  # noqa: F401  (registers genre providers)
 from .core.config import MusicConfig
 from .core.models import PlaylistEntry
+from .core.progress import StepProgress, no_progress
 from .core.store import Exporter, PlaylistStore
 from .sinks import Sink, enabled_sinks
+from .smart.engine import EvalContext
+from .smart.warm import WarmContext
 
 
 @dataclass(frozen=True)
 class App:
-    """Everything a command needs: config, the store, and the active sinks."""
+    """Everything a command needs: config, the store, and the active sinks.
+
+    Attributes:
+        warm: Library data kept between commands (set by `musicctl serve`).
+        interactive: Whether a user is there to answer prompts or stop a player.
+    """
 
     cfg: MusicConfig
     store: PlaylistStore
     sinks: tuple[Sink, ...]
+    warm: WarmContext | None = None
+    interactive: bool = True
+
+    def context(self, progress: StepProgress = no_progress) -> EvalContext:
+        """Tags, lyrics, plays and playlist membership for filters and searches."""
+        if self.warm is not None:
+            return self.warm.get(self.cfg, self.store, progress)
+        return EvalContext(self.cfg, self.store, progress=progress)
 
     def refresh(self, playlists: list[str], dry_run: bool = False, skip: str = "") -> dict[str, bool]:
         """Ask each enabled sink (except `skip`) to reload `playlists` (resolved, de-duplicated)."""

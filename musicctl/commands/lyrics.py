@@ -175,5 +175,6 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        interactive=("live",),
     )
 )
