@@ -7,9 +7,12 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::args;
+use crate::components::cover::cover;
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
 use crate::components::playlist_menu::{Target, target_items};
+use crate::components::song_names::song_names;
+use crate::components::track_table::bare;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
 use crate::text::count_tracks;
@@ -140,15 +143,26 @@ impl Recommend {
             };
             ui.text(count).muted();
         });
-        let columns = [
-            TableColumn::new("Title").w_fill(),
-            TableColumn::new("Artist").w_fill(),
-            TableColumn::new("Because of").w_fill(),
-        ];
-        ui.table(&columns, songs.len()).selection(&mut self.selection).h_fill().show(|row, i| {
-            row.text(&songs[i].title).truncate();
-            row.text(&songs[i].artist).truncate();
-            row.text(&songs[i].seed).muted().truncate();
+        let columns = [TableColumn::new("Title").w_fill(), TableColumn::new("Because of").w_fill()];
+        let covers = &mut shared.covers;
+        bare(ui, true, |ui| {
+            let table = ui.table(&columns, songs.len()).row_height(size::TRACK_ROW);
+            table.selection(&mut self.selection).h_fill().show(|row, i| {
+                let song = &songs[i];
+                // Only songs in the library have a cover here.
+                let label = format!("{} - {}", song.artist, song.title);
+                row.cell(|ui| {
+                    let art = covers.song(ui, &label, size::COVER_ROW);
+                    song_names(ui, &art, &label, &song.title, &song.artist);
+                });
+                row.cell(|ui| {
+                    if !song.seed.is_empty() {
+                        let art = covers.song(ui, &song.seed, size::COVER_SMALL);
+                        cover(ui, &art, &song.seed, size::COVER_SMALL);
+                        ui.text(&song.seed).muted().truncate().w_fill();
+                    }
+                });
+            });
         });
         match target {
             Some(Target::Existing(name)) => self.download(ui, shared, &name),
