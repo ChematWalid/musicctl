@@ -91,6 +91,7 @@ absolute = true
 [sinks.device]                           # phone/player folder synced with Syncthing
 enabled = false
 dir = "~/Sync/Phone/Music"
+# transcode = "opus 128k"                # or "mp3 320k": send converted copies (needs ffmpeg)
 # playlists = ["Liked", "YA"]            # default: all
 
 [sinks.subsonic]                         # Navidrome / Gonic / Airsonic

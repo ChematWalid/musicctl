@@ -60,6 +60,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer) |
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
 | `query/` | `expr` (filter language), `pipeline` (syntax tree), `stages` (`STAGES` registry and evaluator), `text` (track lists as text, stdin) |
+| `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
+| `backup.py` | Portable backup archive: secret scrubbing, archive checks, merging restore (`core/toml.py` writes TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
 | `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh` |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
@@ -244,8 +246,14 @@ Merge edits made on `ytmusic`, `subsonic` or `jellyfin` into local playlists (de
 - The local playlist is written once, so one `undo` reverts it. Other enabled sinks are refreshed, the pulled service is not.
 - Order is not compared; repeated tracks count once.
 
-#### `musicctl stats`
+#### `musicctl stats [SECTION...]`
 Show `Tracks/` count & size, playlist counts, and top played tracks/artists. `--source cliamp|listenbrainz|lastfm` (default `[history] source`, else cliamp).
+Sections replace the overview (`all` = overview and every section); in `--json` each adds one key to the overview's keys:
+- `forgotten`: library tracks with at least 3 plays and none in the last 180 days (`stats forgotten --json | musicctl add -p NAME` works).
+- `genres`, `decades`: tracks and plays per genre (a track counts for its first genre) and release decade.
+- `trends`: plays, favourite artist and genre in each of the last 12 months. `streaks`: current and longest run of days with a play. Both use the local time zone.
+- `coverage`: share of tracks with synced lyrics, any lyrics, genre, year and cover art; formats with average bitrate; bitrate steps.
+- Tags come from the tag cache and lyrics from the search index, so only the first run reads every file. The filter fields `synced` and `bitrate` find the tracks behind the numbers.
 
 #### `musicctl history`
 Recent plays from any provider (`--source`, `-l/--limit`).
@@ -285,7 +293,8 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 
 #### `musicctl players`
 - `musicctl players` lists every sink with on/off state; `musicctl players sync [--only SINK...]` pushes all playlists to the enabled (or named) sinks.
-- Sinks: `cliamp`, `mpd`, `cmus`, `termusic` (checks `music_dirs`), `audacious` (opt-in; applied while Audacious is closed), `folder` (opt-in; `dir`, `format`, `absolute`), `device` (opt-in; `dir`, `playlists`; original audio + relative `.m3u8`), `subsonic` and `jellyfin` (opt-in API push; credentials via secrets). See `musicctl/config.example.toml`.
+- Sinks: `cliamp`, `mpd`, `cmus`, `termusic` (checks `music_dirs`), `audacious` (opt-in; applied while Audacious is closed), `folder` (opt-in; `dir`, `format`, `absolute`), `device` (opt-in; `dir`, `playlists`, `transcode`; audio + relative `.m3u8`), `subsonic` and `jellyfin` (opt-in API push; credentials via secrets). See `musicctl/config.example.toml`.
+- `[sinks.device] transcode = "opus 128k"` (or `"mp3 320k"`) sends converted copies, made by ffmpeg with tags and cover kept (`transcode.py`). The library files never change. Exporting only writes the playlist; the refresh step converts the tracks of the refreshed playlists, on half of the CPU cores. A track is converted again only when its file or the profile changed (`<state_dir>/device/converted.json`). A file already in the target format at or below the target bitrate (10% tolerance for VBR) is used as it is. `A.mp3` and `A.flac` become `A (mp3).opus` and `A (flac).opus`. Files are converted under a temporary name that Syncthing ignores, then renamed.
 - File sinks update on every playlist change; server sinks push once per command (refresh step).
 - `subsonic`/`jellyfin` cache server ids per file; before each push, ids the server no longer has are searched again. Ids are sent 100 per request.
 - `subsonic`/`jellyfin` are tested against fake HTTP servers only (no server installed here).
@@ -307,6 +316,16 @@ Shows the plugin directory and, per file, what it registered or why it was not l
 
 #### `musicctl undo [PLAYLIST] [--list]`
 Every change to a playlist file first snapshots the previous contents (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links included; running it again redoes.
+
+#### `musicctl backup [-o FILE|DIR] [--audio]`
+Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index, scrobble positions, lyrics and genre caches...), `.lrc`/`.words.lrc` files, `config.toml` and, with `--audio`, the audio. Not included: `secrets.toml`, the YouTube Music login, the Last.fm session (each is listed in the output), undo snapshots, and the rebuildable tag cache and search index. Secret values in config.toml (`client_secret`, passwords, tokens, API keys, logins in URLs) are emptied; a config whose secrets cannot be removed is left out. Names in the archive are relative; playlist entries are written as `../tracks/<file>`. Exit `1` when something could not be read (it is named).
+
+#### `musicctl restore FILE [--with-paths]`
+- The whole archive is checked first (names, links, sizes, checksums, every JSON/playlist/TOML file, free space); on any problem nothing changes. `--dry-run` stops after the checks.
+- Then the current state is saved to `<state_dir>/backups/before-restore-<time>.zip` (restore that file to go back) and an old config that gets replaced to `backups/config-<time>.toml`.
+- Restored playlists and their pins replace the current ones (`undo` works); playlists, state entries and audio files that exist only here, or already exist here (audio), stay. Scrobble positions never move back, so no play is sent twice. A damaged local state file is kept as `<name>.unreadable`.
+- `[paths]`, `sync.mpd_playlists_dir`, `ytmusic.auth_file` and the `dir`/`config` keys of sinks keep this machine's values unless `--with-paths` is given; this machine's secrets always stay. Comments in config.toml are lost when the two configs have to be merged.
+- Players are not refreshed; run `musicctl players sync`. Restore only your own backups: musicctl uses the config in them, including `extra_args` for the downloaders.
 
 #### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--shuffle]`
 Opens the playlist in a player (`[play] player`, else the first installed). Without a name in a terminal, pick it with fzf.

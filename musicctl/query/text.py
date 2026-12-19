@@ -52,8 +52,10 @@ def _rows(text: str) -> list[dict[str, str]]:
         raise UsageError(f"stdin is not valid JSON: {exc}") from exc
     if isinstance(data, dict):
         data = data.get("data")
-    if isinstance(data, dict):  # `recommend` and `history` wrap their rows
-        data = next((v for k in ("recommendations", "plays", "tracks") if (v := data.get(k))), [])
+    if isinstance(data, dict):  # `recommend`, `history` and `stats forgotten` wrap their rows
+        data = next(
+            (v for k in ("recommendations", "plays", "tracks", "forgotten") if (v := data.get(k))), []
+        )
     rows = []
     for row in data if isinstance(data, list) else []:
         if isinstance(row, dict):

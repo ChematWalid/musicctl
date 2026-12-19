@@ -39,7 +39,7 @@ the enabled ones automatically:
 | termusic | on if configured | checks that termusic's `music_dirs` cover the library |
 | audacious | off | `.audpl` playlists |
 | folder | off | XSPF/PLS/M3U/JSPF/CSV copies for VLC, mpv, Strawberry, Nuclear... |
-| device | off | phone folder (Syncthing): original audio + relative `.m3u8` |
+| device | off | phone folder (Syncthing): original or converted (`transcode`) audio + relative `.m3u8` |
 | subsonic | off | Navidrome/Gonic playlists via API |
 | jellyfin | off | Jellyfin playlists via API |
 
@@ -87,6 +87,7 @@ limit = 50
 ```sh
 musicctl history                       # recent plays (cliamp by default)
 musicctl stats --source listenbrainz   # top tracks/artists from any provider
+musicctl stats forgotten trends        # also: genres, decades, streaks, coverage, all
 musicctl scrobble                      # send new cliamp plays to ListenBrainz / Last.fm
 ```
 
@@ -99,6 +100,7 @@ to scrobble every 30 minutes.
 ```sh
 musicctl doctor --fix           # find and repair broken entries, links, stale pins, open credentials
 musicctl undo                   # revert the last playlist change (again = redo)
+musicctl backup                 # one portable file with everything but audio and logins (restore FILE brings it back)
 musicctl play                   # pick a playlist with fzf, play it in mpv/cliamp/vlc
 musicctl completion zsh --install   # completes commands, flags and your playlist names
 ```

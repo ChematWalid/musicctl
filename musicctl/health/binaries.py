@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 
 from ..app import App
+from ..sinks.base import options
 from .base import CHECKS, Finding, NoFix
 
 REQUIRED = {"yt-dlp": "YouTube downloads", "ffprobe": "audio metadata"}
@@ -35,6 +36,8 @@ class BinariesCheck(NoFix):
             )
         for sink in app.sinks:
             binary = SINK_BINARIES.get(sink.name)
+            if sink.name == "device" and options(app.cfg, "device").get("transcode"):
+                binary = "ffmpeg"
             if binary and shutil.which(binary) is None:
                 findings.append(
                     Finding(

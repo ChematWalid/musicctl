@@ -21,6 +21,12 @@ musicctl rm "<playlist>" "<track>"
 # Undo the last change to a playlist
 musicctl undo "<playlist>"
 
+# Back up playlists, pins, state and config to one file
+musicctl backup -o "<folder>"
+
+# Restore a backup (the current state is saved first)
+musicctl restore "<backup_file>"
+
 # Merge a playlist into another, skipping duplicates
 musicctl merge "<playlist>" -p "<playlist2>" --no-dupes
 

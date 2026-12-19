@@ -84,11 +84,26 @@ class EvalContext:
         return self.file_plays(default_history(self.cfg), 0).get(c.filename)
 
     @cached_property
-    def lyrics(self) -> dict[str, str]:
-        """Lyrics text per library file (updates the search index)."""
+    def _index(self) -> SearchIndex:
         index = SearchIndex(self.cfg.state_dir)
         index.update(self.cfg.tracks_dir, self.tags, self.progress)
-        return index.lyrics()
+        return index
+
+    @cached_property
+    def lyrics(self) -> dict[str, str]:
+        """Lyrics text per library file (updates the search index)."""
+        return self._index.lyrics()
+
+    @cached_property
+    def synced(self) -> set[str]:
+        """Library files with line-timed lyrics (updates the search index)."""
+        return self._index.synced()
+
+    def history(self, provider: str) -> list[Play]:
+        """Every play recorded by `provider`, oldest first (read once)."""
+        if provider not in self._plays:
+            self._plays[provider] = HISTORY.get(provider).plays(self.cfg)
+        return self._plays[provider]
 
     @cached_property
     def _playlists(self) -> dict[str, list[str]]:
@@ -111,12 +126,10 @@ class EvalContext:
 
     def file_plays(self, provider: str, within_days: int) -> dict[str, FilePlays]:
         """Plays per library file from `provider`, limited to the last `within_days` (0 = all)."""
-        if provider not in self._plays:
-            self._plays[provider] = HISTORY.get(provider).plays(self.cfg)
         key = (provider, within_days)
         if key not in self._window:
             since = self.now - timedelta(days=within_days) if within_days else None
-            plays = [p for p in self._plays[provider] if since is None or p.played_at >= since]
+            plays = [p for p in self.history(provider) if since is None or p.played_at >= since]
             self._window[key] = plays_by_file(plays, self.cfg.tracks_dir)
         return self._window[key]
 

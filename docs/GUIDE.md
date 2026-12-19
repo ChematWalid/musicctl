@@ -95,6 +95,9 @@ musicctl list --names              # names only (scripts)
 musicctl diff Liked YA             # shared / only-in-each
 musicctl diff Liked --remote ytmusic   # what changed on the service since the last push or pull
 musicctl stats --top 10            # disk usage, playlists, top artists/tracks
+musicctl stats forgotten           # favourites you have not played for 6 months
+musicctl stats trends streaks      # plays per month, days in a row
+musicctl stats genres decades coverage   # what the library holds; `stats all` = everything
 musicctl history -l 30             # recent plays
 musicctl play                      # pick with fzf, play in mpv
 musicctl play Liked --player cliamp --shuffle
@@ -113,7 +116,7 @@ The first `search` reads every file once; later ones only what changed.
 `list --where`, `browse --where`, pipelines and smart playlists (`where = "..."`). `AND` may be
 left out. `:` contains · `=` `!=` whole value · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
 a bare word matches artist, title, album or filename. `musicctl query` without arguments lists
-all fields, e.g. `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`.
+all fields, e.g. `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`, `synced:no`, `bitrate<192`.
 
 ### Pipelines
 
@@ -126,6 +129,7 @@ musicctl "library | where script:arabic | sort plays | limit 50 | add Arabic"
 musicctl "add into Liked (recommend --artist 'Chase Atlantic')"     # nested form
 musicctl "search darkness | play"
 musicctl "remote ytmusic Liked | where genre:rap | add Rap"   # a playlist as it is on a service
+musicctl "library | where plays>=3 last_played>180 | sort plays | add Rediscover"   # forgotten favourites
 musicctl recommend --tag "late night" | musicctl add -p Liked       # ordinary shell pipes
 musicctl browse | musicctl remove -p Liked
 ```
@@ -213,6 +217,12 @@ Enable more players in config (`[sinks.<name>] enabled = true`): `cmus`, `audaci
 `folder` (any format to a folder), `device` (Syncthing phone folder with audio),
 `subsonic` (Navidrome), `jellyfin`, `ytmusic` (auto-push). See `musicctl/config.example.toml`.
 
+**Smaller files for the phone or an old car stereo:** add `transcode = "opus 128k"` (or
+`"mp3 320k"`) under `[sinks.device]`, then run `musicctl players sync --only device`. The first run
+takes a while (about 3 s per song and CPU core) and can be stopped and continued; later runs only
+convert new or changed songs. Your library files are not touched. Edits with `--no-refresh` leave
+the conversion for the next `musicctl refresh`.
+
 ---
 
 ## 8. Smart playlists
@@ -292,6 +302,21 @@ spotify-sync --status              # library + timer status
 journalctl --user -u spotify-sync -n 50
 tail -f ~/.local/state/spotify-sync/sync.log
 ```
+
+### Backup, restore, moving to another computer
+
+```sh
+musicctl backup                    # musicctl-backup-<time>.zip here: playlists, pins, state, lyrics, config
+musicctl backup -o /media/usb --audio    # also the songs
+musicctl -n restore FILE.zip       # check a backup and show what would change
+musicctl restore FILE.zip          # playlists and tracks you added since stay
+musicctl restore FILE.zip --with-paths   # also take the folder settings from the backup
+```
+
+Passwords and logins are never in a backup: on a new computer, repeat the logins from section 0.
+Without `--audio`, copy your `Tracks/` folder over yourself **before** running `doctor --fix` there
+(it removes playlist entries without a file). Every restore first saves the current state in
+`~/.local/state/spotify-sync/backups/`; restore that file to go back. Delete old ones when you like.
 
 Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, optional
 `musicctl-scrobble.timer` — `systemctl --user list-timers`.

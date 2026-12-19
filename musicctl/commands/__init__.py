@@ -7,6 +7,7 @@ To add a command: create a module here that builds a `CommandSpec` and calls
 
 from . import add as add
 from . import auth as auth
+from . import backup as backup
 from . import batch as batch
 from . import browse as browse
 from . import completion as completion
@@ -29,6 +30,7 @@ from . import query as query
 from . import recommend as recommend
 from . import refresh as refresh
 from . import remove as remove
+from . import restore as restore
 from . import scrobble as scrobble
 from . import search as search
 from . import show as show
