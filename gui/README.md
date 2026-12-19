@@ -29,15 +29,19 @@ It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, s
 
 ## Use
 
-- **Player bar** (always there): previous, play or pause, next, stop, position, volume, lyrics.
+The covers come from your files (`musicctl cover`); a track without one gets a plain sleeve of its
+own. The window takes its accent from the cover that plays, adjusted until text is readable.
+
+- **Player bar** (always there): the cover, which opens **Now playing**, previous, play or pause, next,
+  stop, position and volume.
 - **Library and playlists**: click selects, Ctrl+click, Shift+click and Ctrl+A select more,
-  double-click plays from there on, right-click shows everything that can be done. Drag a row by its
-  handle to move it. “More” has undo, rename, shuffle, remove duplicates, add other playlists, a new
+  double-click or the play button on the cover plays from there on, right-click shows everything that can be done. Drag a row by its
+  handle to move it. “More” has undo, rename, a lasting shuffle, remove duplicates, add other playlists, a new
   playlist from a part, export and delete. “+” beside Playlists creates, imports and exports all.
   A dot before the number marks a pinned track: you added it by hand, so a sync keeps it.
 - **Search** finds words in tags and lyrics, in the whole library (at most 500 results). **Filter**
   narrows what is shown: `genre:rap plays>3`. Press Enter to apply them.
-- **Now playing**: the lyrics follow the song, word by word when their times are known.
+- **Now playing**: the cover, the next track when the window started the list, and the lyrics. They follow the song, word by word when their times are known.
   Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
 - **Discover**: songs you do not have, from playlists, your history, an artist, a genre or a tag; and
   adding a song by name or link.
@@ -76,13 +80,14 @@ cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo
 | `src/screens/` | one module per screen: arranges components, turns what they return into actions |
 | `src/components/` | reusable pieces: get what they show as arguments, return what the user did |
 | `src/state/` | data, and everything that calls musicctl |
+| `src/colour.rs` | perceptual colours: contrast, and the accent of a cover |
 | `src/theme.rs` | names for all colours, distances, widths and text sizes |
 | `src/text.rs` | times, counts and keys as people read them |
 
 A component never calls musicctl and does not know `Shared` or `Client`. It returns an event:
 
 ```rust
-match player_bar(ui, &self.player.now, position) {
+match player_bar(ui, &self.player.now, position, &art) {
     Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),
     Some(PlayerEvent::Seek(seconds)) => self.player.seek(ui, shared, seconds),
     ..
@@ -92,8 +97,13 @@ match player_bar(ui, &self.player.now, position) {
 In `src/state/`, `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one
 over `musicctl serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was
 read, `changes.rs` runs changes with undo, `jobs.rs` long work, `questions.rs` the dialogs.
+`covers.rs` gives the cover of a track as an `Art`: it asks for those on screen in batches, reads and
+scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
 
 Library logic belongs in musicctl, not here. Tests use a fake `Client` and CPUI's test harness.
+
+The font is [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License 1.1,
+`assets/fonts/OFL.txt`), cut down to Latin letters and renamed. Other scripts use the desktop's fonts.
 
 The toolkit is [CPUI](https://github.com/DEEIX-AI/cpui) (Apache-2.0), pinned to 0.4.0. It is young,
 and its 0.x minor versions may break the API: read its changelog before upgrading.
