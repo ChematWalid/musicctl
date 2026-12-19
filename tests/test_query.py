@@ -16,8 +16,9 @@ from musicctl.core.lock import library_lock
 from musicctl.core.models import PlaylistEntry
 from musicctl.errors import MusicctlError, UsageError
 from musicctl.query import expr
-from musicctl.query.pipeline import Call, parse_pipeline
+from musicctl.query.parser import parse
 from musicctl.query.stages import STAGES, Run, execute, stage
+from musicctl.query.syntax import Call, Or, Pipeline, Source, Term, Word
 from musicctl.query.text import parse_tracks
 from musicctl.search import SearchIndex, match_expression
 from musicctl.services import recommend as rec_service
@@ -26,7 +27,13 @@ from musicctl.smart.rules import parse_rule
 from tests.test_smart import NOW
 from tests.test_smart import library as library  # fixture
 
-RAW = {"where"}
+
+def program(text: str) -> tuple[Pipeline, ...]:
+    return parse(Source(text), dict(STAGES.items()))
+
+
+def call(name: str, *args: str, **kwargs: Any) -> Call:
+    return Call(Word(name), tuple(map(Word, args)), **kwargs)
 
 
 @pytest.fixture
@@ -98,15 +105,16 @@ def test_smart_rules_share_the_filter_language(lib: MusicConfig) -> None:
 
 
 def test_pipeline_syntax() -> None:
-    tree = parse_pipeline("""list "My | Mix" 'b(c' | where (a:1 OR b~"x|y") | add into Liked""", RAW)
+    [tree] = program("""list "My | Mix" 'b(c' | where (a:1 OR b~"x|y") | add into Liked""")
+    either = Or((Term(Word("a"), ":", Word("1")), Term(Word("b"), "~", Word("x|y"))))
     assert tree.calls == (
-        Call("list", ("My | Mix", "b(c")),
-        Call("where", ('(a:1 OR b~"x|y")',)),
-        Call("add", ("into", "Liked")),
+        call("list", "My | Mix", "b(c"),
+        call("where", filter=either, text='(a:1 OR b~"x|y")'),
+        call("add", "into", "Liked"),
     )
-    nested = parse_pipeline("add Liked (list X | where (a:1) | limit 2)", RAW).calls[0]
-    assert nested.args == ("Liked",)
-    assert nested.input == parse_pipeline("list X | where (a:1) | limit 2", RAW)
+    [nested] = program("add Liked (list X | where (a:1) | limit 2)")[0].calls
+    assert nested.args == (Word("Liked"),)
+    assert (nested.input,) == program("list X | where (a:1) | limit 2")
 
 
 @pytest.mark.parametrize(
@@ -114,7 +122,7 @@ def test_pipeline_syntax() -> None:
 )
 def test_bad_pipeline_syntax(bad: str) -> None:
     with pytest.raises(UsageError):
-        parse_pipeline(bad, RAW)
+        program(bad)
 
 
 @pytest.mark.parametrize(

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 
 from ..errors import UsageError
+from ..query import expr
 from ..query.stages import Run, library, matching, pick
 from ..query.text import track_table
 from ..ui.picker import can_pick_tracks
@@ -42,5 +43,6 @@ COMMAND = register(
         run,
         mutates=False,
         interactive=("*",),
+        check=lambda args, interactive: expr.parse(args.where),
     )
 )

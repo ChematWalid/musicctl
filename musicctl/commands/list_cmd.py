@@ -7,7 +7,9 @@ import logging
 
 from ..core.manifest import load_manifest
 from ..errors import EXIT_USAGE
-from ..query.stages import Run, library, matching
+from ..query import expr
+from ..query.stages import Run, library
+from ..query.syntax import Source
 from ..query.text import track_table
 from .base import CommandSpec, Context, register
 
@@ -23,6 +25,16 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--names", action="store_true", help="Print playlist names only, one per line (for scripts)"
     )
+    expr.add_field_options(p)
+
+
+def selection(args: argparse.Namespace) -> expr.Predicate | None:
+    """The filter from `--where` and the field options (None: none was given)."""
+    where, fields = expr.parse(args.where), expr.field_options(args)
+    if not args.where and not fields:
+        return None
+    keeps = expr.check(fields, Source(""))
+    return lambda c, ctx: where(c, ctx) and keeps(c, ctx)
 
 
 def run(ctx: Context) -> int:
@@ -31,10 +43,10 @@ def run(ctx: Context) -> int:
     if ctx.args.names:
         print("\n".join(store.names()))
         return 0
-    if ctx.args.where:
+    if keeps := selection(ctx.args):
         state = Run(ctx.app, progress=ctx.steps())
         pool = library(state, *([ctx.args.playlist] if ctx.args.playlist else []))
-        tracks = matching(pool, ctx.args.where, state)
+        tracks = [t for t in pool if keeps(t, state.ctx)]
         state.close()
         positions = None
         if ctx.args.playlist:  # numbered as in the whole playlist, for `remove` and `playlist move/drop`
@@ -80,6 +92,12 @@ def run(ctx: Context) -> int:
 
 COMMAND = register(
     CommandSpec(
-        "list", "List playlists or tracks inside a playlist", configure, run, aliases=("ls",), mutates=False
+        "list",
+        "List playlists or tracks inside a playlist",
+        configure,
+        run,
+        aliases=("ls",),
+        mutates=False,
+        check=lambda args, interactive: selection(args),
     )
 )

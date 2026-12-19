@@ -63,7 +63,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes); `fill` (`TAGGERS`: clean, cover, gain), `releases` (album/year lookup), `write` (tags per format) |
 | `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer), `transcribe` (whisper.cpp fallback) |
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
-| `query/` | `expr` (filter language), `pipeline` (syntax tree), `stages` (`STAGES` registry and evaluator), `text` (track lists as text, stdin) |
+| `query/` | The language: `syntax` (tree, positions, error text), `lexer`, `parser`, `checker` (tree → plan), `evaluator`, `explain`; `base` (`Stage`, `STAGES`, `Run`), `stages` (the built-in stages), `expr` (`FIELDS` and the filter check), `text` (track lists as text, stdin) |
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
 | `backup.py` | Portable backup archive: secret scrubbing, archive checks, merging restore (`core/toml.py` writes and edits TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
@@ -301,12 +301,38 @@ Remove a track by 1-based index or substring match.
 - `... | musicctl remove -p <pl>` removes the tracks read from stdin.
 
 #### `musicctl list` (alias: `ls`)
-List all playlists (with pinned counts) or numbered tracks inside a playlist. `-w/--where FILTER` lists matching tracks of the playlist or library. In `--json`, `index` is the 1-based position in the playlist, also with `--where`; for the library and in pipelines it only numbers the result.
+List all playlists (with pinned counts) or numbered tracks inside a playlist. `-w/--where FILTER` lists matching tracks of the playlist or library; so do filter fields as options (`--genre pop --plays 0`). In `--json`, `index` is the 1-based position in the playlist, also when filtered; for the library and in pipelines it only numbers the result.
 
-#### `musicctl query "PIPELINE"` (alias: `q`; also `musicctl "PIPELINE"`)
-`SOURCE | FILTER | ACTION`, or nested: `add into Liked (recommend --genre rap)`. Parsed into `Pipeline`/`Call` nodes (`query/pipeline.py`) and checked before anything runs; stages come from the `STAGES` registry (`query/stages.py`). Actions pass their tracks on and lock the library only while writing. Without text: lists stages and filter fields.
+#### `musicctl query "PROGRAM"` (alias: `q`; also `musicctl "PROGRAM"`)
+Runs a program in the language below. `--explain` prints the checked tree (with `--json` as data) and runs nothing; `--words` takes every argument as one word; `--no-refresh` applies to all statements. Without text: lists stages, clauses and filter fields. `query 'STAGE --help'` shows one stage.
 
-Filters (`query/expr.py`) are shared by `where`, `list --where`, `browse --where` and the smart-playlist key `where`; fields come from the `FIELDS` registry.
+##### The language
+`text → lexer → parser → syntax tree → checker → plan → evaluator` (`query/`). The parser names no stage, clause, field or command: what it must know about a name comes from its registry entry (`takes_filter`, `takes_clauses`, `clause`).
+
+```ebnf
+program   = pipeline { ";" pipeline } [ ";" ] ;
+pipeline  = call { "|" call } ;
+call      = NAME body { CLAUSE body } ;              (* clauses: only after a stage with takes_clauses *)
+body      = [ filter ]                               (* a stage or clause with takes_filter *)
+          | TEXT                                     (* a stage with configure=None: up to "|", ";" or ")" *)
+          | { WORD } [ "(" pipeline ")" ] ;          (* every other stage, clause or command *)
+filter    = both { "OR" both } ;
+both      = negated { [ "AND" ] negated } ;
+negated   = "NOT" negated | "(" filter ")" | FIELD OP VALUE | VALUE ;
+OP        = ":" | "=" | "!=" | "~" | "<" | "<=" | ">" | ">=" ;
+```
+
+- **Words** follow the quoting of a shell: `"My Mix"`, `'b(c'`, `\|`. An apostrophe inside a word is text (`Don't`). `|`, `(` and `)` always separate; `;` only at the end of a word, so `Steins;Gate` is one word.
+- **Filter values** are text up to the next space or parenthesis, or quoted at the start. Nothing is escaped there, so a regular expression is written as it is. In parentheses, and in `--where`, `|` and `;` are ordinary characters. `AND`, `OR`, `NOT` and clause words are accepted in any case.
+- **Pipelines** pass tracks on: a `source` starts one, a `filter` or `action` needs tracks, `either` may do both. `add into Liked (recommend --genre rap)` means `recommend --genre rap | add Liked`. Actions pass their tracks on and lock the library only while writing.
+- **Clauses** are stages called without `|`, from left to right: `where FILTER`, `order by KEY [asc|desc]` (the stage `sort`), `limit N`. They may follow `from`, `library` and `history`. A quoted word is never a clause word: `from "limit" limit 5`. `list`, `search` and the other older sources take such words as names, as they always did.
+- **`from PLAYLIST...`** is `list` with clauses; `from library` is the whole library (`from "library"` is a playlist of that name).
+- **Statements:** every command is one, without its global options (`sync spotify ; from library where added<7 | add New`). A name that is both (`list`, `add`...) and stands alone is the stage if that can start a pipeline and accepts the arguments, else the command. Statements run in order and stop at the first exit code other than 0, which becomes the result. Each takes the library lock for itself. With one pipeline `--json` has its `{"tracks", "actions"}` as `data`; otherwise `data` is `{"statements": [{"statement", "exit_code", "data"}]}` with those that finished.
+- **Field options:** every filter field is an option of every source and of `musicctl list`: `list OldMix --genre pop --plays 0`. All must match, as with `field:VALUE`. They select from what the source returns (`history --limit 20 --genre pop`: from the last 20). An option that the stage has itself, also abbreviated, wins: `recommend --genre rap` asks for rap.
+- **Checked before anything runs**, in all statements: names, options, values, filters, the order of stages, and in `serve` what needs a terminal. Errors show the line with a caret and the nearest known name (exit `2`). Playlists are looked up while running, because an earlier statement may create them (in a dry run it does not), and so is what only a command itself can judge, unless it has a `check` (`CommandSpec`).
+- **Without quoting the whole text:** `musicctl from "My Mix" where genre:rap limit 5`. This applies if the first word is a stage but not a command; such lines were errors before, so no other line changed its meaning. Every argument is one word, whatever it contains; `'|'`, `';'`, `'('` and `')'` as arguments of their own separate. After `where`, arguments are filter text as after `--where`. The options of `query` and the global ones may stand anywhere before `--`. `musicctl query A B` still joins its arguments with spaces.
+
+Filters are shared by `where`, `list --where`, `browse --where` and the smart-playlist key `where`; fields come from the `FIELDS` registry (`query/expr.py`).
 
 Any command that prints tracks (human text or `--json`) can be piped into `musicctl add -p NAME` or `musicctl remove -p NAME`. Tracks are matched to library files by file, label, then artist and title; `add` downloads the rest.
 
@@ -318,7 +344,7 @@ JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
 - **Connect:** read `<state_dir>/serve.json` (mode 600, removed on exit): `{"url", "token"}`. The token is new at every start. Send `POST /` with `Authorization: Bearer TOKEN` and `Content-Type: application/json`. Connections may be kept open.
 - **Methods** (named parameters only; batches and notifications work):
   - `capabilities {}`: version, methods, commands, pipeline stages with usage, filter fields. `refused` lists what is not available here: `*` or `true` for everything, otherwise values of the `action` argument.
-  - `query {"pipeline": str, "dry_run": bool = false, "refresh": bool = true}`: run a pipeline.
+  - `query {"pipeline": str, "dry_run": bool = false, "refresh": bool = true}`: run a program (`query`), usually one pipeline.
   - `command {"args": [str, ...]}`: run any command line without `musicctl`, e.g. `["list", "Liked"]`.
   - `start {"args": [str, ...]}`: the same in the background; returns `{"job": int}` at once. For a pipeline use `["query", "list Liked | tag gain"]`.
   - `cancel {"job": int}`: returns `{"job", "running"}`; `running: false` means it had already finished. An unknown job is error `-32602`.
@@ -333,7 +359,7 @@ JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
 - **Cancel** takes effect at the next progress report or wait for the library, and at once for a running downloader, ffmpeg, fpcalc, whisper or helper program, which is killed with everything it started. The envelope then has `error.type` `JobCancelled` and `exit_code` 130. What was finished stays (tagged files, downloaded tracks, playlists already written); a playlist or tag write is never cut short, and unfinished downloads are removed. Players may show the old state until the next change if their reload was cancelled. It does not act immediately during one web request (up to its timeout), one file copy, or while players reload. A job that has no such point left ends normally.
 - **Results:** `query` and `command` return the `--json` envelope. A command that fails is still a JSON-RPC `result`, with `ok: false` and `error.exit_code` (`3`: library busy). A JSON-RPC `error` means a malformed request: `-32700`, `-32600`, `-32601`, `-32602`. Options that print plain text (`list --names`, `export -o -`) return no data.
 - **Refused transport requests:** (`POST` and `GET /events`) `401` wrong token, `403` an `Origin` header or a `Host` that is neither an IP address nor `localhost` (web pages, DNS rebinding), `411` no length, `413` more than 1 MiB, `415` other content type. No CORS headers are sent.
-- **Refused commands:** those that need a terminal or never end (`browse`, `play`, `auth` without `--start` or `--finish`, `lyrics live`, `config edit`, `watch`, `serve`), and the stages `browse` and `play`, before anything runs. With `--background`, `play` is allowed as a command and as a stage.
+- **Refused commands:** those that need a terminal or never end (`browse`, `play`, `auth` without `--start` or `--finish`, `lyrics live`, `config edit`, `watch`, `serve`), and the stages `browse` and `play`, in any statement, before anything runs. With `--background`, `play` is allowed as a command and as a stage.
 - **Concurrency:** one thread per connection; writes take the library lock as in the CLI (`--lock-timeout` works in `args`). Jobs wait as long as another job of the same server uses the library, in no fixed order, and fail with exit code `3` only because of other programs. On exit jobs are cancelled, and a write started with `query` or `command` may finish for up to 30 s.
 - **Warm data:** tags, lyrics index and playlist membership. Every request that uses them compares size, time and inode of the files in `Tracks/` and of the playlists, and reloads after a change. Plays are read again after 60 s. A changed config file is loaded at the next request. `--dry-run` applies to every request.
 - The token allows everything the CLI can do. With another `--host`, it crosses the network unencrypted.
@@ -492,7 +518,8 @@ once, before the parser is built, so plugins can add commands. A worked example 
 
 - **New subcommand:** add `commands/<name>.py` defining `configure(parser)`, `run(ctx) -> int`
   and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they
-  skip the lock, and `interactive` when it needs a terminal, so `serve` refuses it), then import it in `commands/__init__.py`.
+  skip the lock, `interactive` when it needs a terminal, so `serve` refuses it, and `check` if the
+  arguments can be wrong in ways the argument parser does not see), then import it in `commands/__init__.py`.
   For progress and cancel in `serve`, report steps through `ctx.steps()` or `ctx.progress()`, start long programs with
   `core.jobs.run`/`Popen` and threads with `core.jobs.JobThreads`. Never catch `BaseException` without raising it again.
 - **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `musicctl.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.
@@ -503,8 +530,8 @@ once, before the parser is built, so plugins can add commands. A worked example 
 - **New remote playlist source:** add `sources/<name>/` implementing `Source` (`configured`, `fetch` → `RemoteTrack`s, `download`) and register it; `musicctl sync <name>` and the sync engine (index, pins, links, sinks) work unchanged.
 - **New download source:** add a `UrlProvider` (`matches`, `download`) to `download/providers.py`
   or a new module that registers in `URL_PROVIDERS`.
-- **New filter field:** `FIELDS.register(name, Field(kind, get, help))` in `query/expr.py` (entry points: `musicctl.filter_fields`); it works in smart playlists through `where`.
-- **New pipeline stage:** a function decorated with `@stage(name, kind, help, configure)` in `query/stages.py` (entry points: `musicctl.stages`).
+- **New filter field:** `FIELDS.register(name, Field(kind, get, help))` in `query/expr.py` (entry points: `musicctl.filter_fields`); it works in `where`, as an option of sources, and in smart playlists.
+- **New pipeline stage:** a function decorated with `@stage(name, kind, help, configure)` in `query/stages.py` (entry points: `musicctl.stages`). `clause="words"` lets it be called as a clause, `takes_clauses=True` lets clauses follow it, `takes_filter=True` gives it a parsed filter as `args.filter` (`query/base.py`).
 - **New health check:** add `health/<name>.py` implementing `Check` (`run`, `fix`) and register it.
 - **New playlist operation:** add a function in `ops/` that works on `PlaylistStore`
   (`load`/`load_required`/`save`), then expose it with a command.

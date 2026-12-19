@@ -10,12 +10,14 @@ from pathlib import Path
 
 from . import __version__
 from .app import App, open_app
-from .commands import COMMANDS, CommandSpec, Context
+from .commands import COMMANDS, Context
+from .commands.base import commands_by_name, run_command
 from .core.config import load_config
 from .core.jobs import JobCancelled
-from .core.lock import library_lock
 from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError
 from .plugins import Plugins, load_user_plugins
+from .query.base import clauses
+from .query.stages import STAGES
 from .ui.output import Output
 from .ui.progress import BarAwareHandler
 
@@ -31,6 +33,7 @@ EPILOG = """Examples:
   musicctl slice Liked Chill --artist 'Chase Atlantic' --random 25
   musicctl stats
   musicctl "recommend --genre synthwave | add Liked"
+  musicctl "sync spotify ; from library where added<7 order by plays limit 20 | add New"
   musicctl list --where 'artist:alpha plays:0' | musicctl remove -p Liked
 """
 
@@ -115,14 +118,6 @@ def build_parser(
     return parser
 
 
-def run_command(spec: CommandSpec, ctx: Context) -> int:
-    """Run `spec`, holding the library lock when it mutates the library (and is not a dry run)."""
-    if not spec.mutates or ctx.dry_run:
-        return spec.run(ctx)
-    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
-        return spec.run(ctx)
-
-
 def dispatch(
     args: argparse.Namespace, out: Output, open_library: Callable[[], App]
 ) -> tuple[int, BaseException | None]:
@@ -143,14 +138,38 @@ def dispatch(
 
 
 def expand_pipeline(argv: list[str]) -> list[str]:
-    """Let `musicctl "list Liked | add Mix"` stand for `musicctl query "..."`: no command name has a space."""
-    skip = False
-    for i, arg in enumerate(argv):
-        if skip or arg.startswith("-"):
-            skip = not skip and arg in ("-c", "--config", "--lock-timeout")
-            continue
-        return [*argv[:i], "query", *argv[i:]] if len(arg.split()) > 1 else argv
-    return argv
+    """
+    Let a program stand where a command is expected: `musicctl "list Liked | add Mix"`, which no
+    command name can look like, and `musicctl from "My Mix" limit 5`, if `from` is a stage but not a
+    command. The second keeps the words as the shell split them; options of `query` may be anywhere.
+    """
+    parser = argparse.ArgumentParser(add_help=False)
+    add_global_options(parser, suppress_defaults=False)
+    COMMANDS.get("query").configure(parser)
+
+    def option_size(arg: str) -> int:
+        """How many arguments the option `arg` takes up, itself included (0: not an option here)."""
+        name, has_value, _value = arg.partition("=")
+        action = parser._option_string_actions.get(name)
+        return 0 if action is None else 1 if has_value or action.nargs == 0 else 2
+
+    start = 0
+    while start < len(argv) and argv[start].startswith("-"):
+        start += option_size(argv[start]) or 1
+    if start >= len(argv):
+        return argv
+    before, rest = argv[:start], argv[start:]
+    if len(rest[0].split()) > 1:
+        return [*before, "query", *rest]
+    if rest[0] in commands_by_name() or rest[0] not in STAGES.names():
+        return argv
+    options: list[str] = []
+    words: list[str] = []
+    while rest and rest[0] != "--":
+        size = option_size(rest[0])
+        (options if size else words).extend(rest[: size or 1])
+        rest = rest[size or 1 :]
+    return [*before, "query", "--words", *options, "--", *words, *rest]
 
 
 def load_plugins(argv: list[str]) -> Plugins:
@@ -161,13 +180,14 @@ def load_plugins(argv: list[str]) -> Plugins:
         config = early.parse_known_args(argv)[0].config
     except argparse.ArgumentError:
         config = None  # the full parser reports it
-    return load_user_plugins(config, check=lambda: build_parser().format_help())
+    return load_user_plugins(config, check=lambda: (build_parser().format_help(), clauses()))
 
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point. Returns the process exit code."""
-    argv = expand_pipeline(sys.argv[1:] if argv is None else argv)
-    plugins = load_plugins(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    plugins = load_plugins(argv)  # first: they can add stages and commands
+    argv = expand_pipeline(argv)
     try:
         args = build_parser().parse_args(argv)
     except SystemExit as exc:

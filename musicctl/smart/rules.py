@@ -8,7 +8,7 @@ from functools import cached_property
 from typing import Any
 
 from ..errors import UsageError
-from ..query.expr import Node, parse
+from ..query.expr import Predicate, parse
 
 SORT_KEYS = ("plays", "last_played", "added", "artist", "title", "duration", "year", "random", "none")
 
@@ -57,8 +57,8 @@ class SmartRule:
     history: str = ""
 
     @cached_property
-    def filter(self) -> Node:
-        """The parsed `where` expression."""
+    def filter(self) -> Predicate:
+        """The `where` expression as a test for one track."""
         return parse(self.where)
 
     @property

@@ -24,6 +24,7 @@ musicctl list Liked
 musicctl recommend --from Liked --size 15 --save
 musicctl merge Ezikiel YA -p Combined --no-dupes
 musicctl sync              # mirror configured Spotify playlists (what the daily timer runs)
+musicctl "sync spotify ; from library where added<7 order by plays limit 20 | add New"   # a small language (docs/GUIDE.md)
 ```
 
 Configuration: `~/.config/musicctl/config.toml` (falls back to `~/.config/spotify-sync/config.toml`; `musicctl config migrate` copies it over, `musicctl config init` writes the example). See SPEC.md §2.
