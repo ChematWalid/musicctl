@@ -42,12 +42,12 @@ def resolve_spotdl_python(spotdl_bin: str) -> str | None:
     return None
 
 
-def read_m3u_paths(m3u_file: Path) -> list[Path]:
-    """Audio paths listed in a spotDL `--m3u` output file (empty if it was not written)."""
+def read_m3u_paths(m3u_file: Path, folder: Path) -> list[Path]:
+    """Audio paths listed in the `--m3u` output file of a spotDL that ran in `folder` (none: not written)."""
     if not m3u_file.is_file():
         return []
     lines = (line.strip() for line in m3u_file.read_text(encoding="utf-8").splitlines())
-    return [Path(line) for line in lines if line and not line.startswith("#")]
+    return [folder / line for line in lines if line and not line.startswith("#")]
 
 
 def find_spotdl() -> str:
@@ -71,6 +71,8 @@ def spotdl_python() -> str:
     return py_bin
 
 
+# Relative, for a spotDL that runs in Tracks/: it removes dots around folder names ("~/.music").
+OUTPUT_TEMPLATE = "{artists} - {title}.{output-ext}"
 PROGRESS_PREFIX = "__PROGRESS__ "
 
 

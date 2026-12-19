@@ -340,8 +340,8 @@ def test_close_cancels_jobs_and_ends_streams(
 
 # A spotDL that writes half a file through a program of its own and never ends.
 FAKE_SPOTDL = """#!{python}
-import subprocess, sys, time
-folder = sys.argv[sys.argv.index("--output") + 1].rpartition("/")[0]
+import os, subprocess, sys, time
+folder = os.getcwd()
 open(folder + "/Copied - Meanwhile.mp3", "w").close()
 code = "import sys, time; f = open(sys.argv[1], 'w'); f.write('x'); f.flush(); time.sleep(60)"
 subprocess.Popen([sys.executable, "-c", code, folder + "/Slow - Song.mp3"])

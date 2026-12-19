@@ -13,7 +13,7 @@ from ..core.models import TrackResult
 from ..helpers import HELPERS_DIR
 from .probe import probe_audio
 from .progress import ProgressCallback
-from .spotdl_env import find_spotdl, loggable, read_m3u_paths, resolve_spotdl_python
+from .spotdl_env import OUTPUT_TEMPLATE, find_spotdl, loggable, read_m3u_paths, resolve_spotdl_python
 
 log = logging.getLogger("musicctl")
 
@@ -27,7 +27,7 @@ def spotdl_download_args(query: str, cfg: MusicConfig, m3u_path: Path) -> list[s
         "download",
         query,
         "--output",
-        str(cfg.tracks_dir / "{artists} - {title}.{output-ext}"),
+        OUTPUT_TEMPLATE,
         "--overwrite",
         "skip",
         "--m3u",
@@ -97,11 +97,11 @@ def download_via_spotdl(
         log.debug("Running spotdl: %s", loggable(cmd))
         if on_progress:
             on_progress(5.0, "Resolving track")
-        proc = Popen(cmd, cfg.tracks_dir, stdout=PIPE, stderr=STDOUT, bufsize=1)
+        proc = Popen(cmd, cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=PIPE, stderr=STDOUT, bufsize=1)
         output = stream_output(proc, on_progress)
         if proc.wait() != 0:
             raise RuntimeError(f"spotdl failed for query: {query}\n" + "\n".join(output[-10:]))
-        paths = read_m3u_paths(m3u_path)
+        paths = read_m3u_paths(m3u_path, cfg.tracks_dir)
 
     if not paths or not paths[0].is_file():
         raise RuntimeError(f"spotdl produced no output file for: {query}")
