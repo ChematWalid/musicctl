@@ -95,18 +95,21 @@ class Parser:
         calls = self.call()
         while (token := self.lexer.word(self.pos)).kind == "|":
             self.pos = token.end
-            calls += self.call()
+            calls += self.call(piped=True)
         return Pipeline(tuple(calls), start, self.pos)
 
-    def call(self) -> list[Call]:
-        """NAME body clause*"""
+    def call(self, piped: bool = False) -> list[Call]:
+        """NAME body clause*; after `|`, a clause of several words also names its stage: `| sort by`."""
         token = self.lexer.word(self.lexer.skip(self.pos))
         if not isinstance(token.value, Word):
             raise self._expected("a stage or command", token)
-        self.pos = token.end
-        stage = self.stages.get(token.value.text)
-        outer, self.in_clauses = self.in_clauses, stage is not None and stage.takes_clauses
-        calls = [self.body(token.value, stage)]
+        outer, self.in_clauses = self.in_clauses, piped
+        clause = self._clause()
+        first = clause if clause and clause.end > token.end else token.value
+        self.pos = max(first.end, token.end)
+        stage = self.stages.get(first.text)
+        self.in_clauses = stage is not None and stage.takes_clauses
+        calls = [self.body(first, stage)]
         while name := self._clause():
             self.pos = name.end
             calls.append(self.body(name, self.stages[name.text]))
