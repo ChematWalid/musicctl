@@ -105,6 +105,7 @@ PARITY_LINES = [
     "والله، يحرم النوم على عيني",  # ligature before punctuation
     "لحالي مش ب-cliqua",  # Latin after a hyphen
     "(حبيبي) تملي",  # mirrored brackets
+    "(حبيبي معاك! يا-حبيبي 2024حبيبي مرحبا، حُبِّي؟ ...",  # punctuation and digits stuck to words
 ]
 
 

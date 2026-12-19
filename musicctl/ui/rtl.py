@@ -40,8 +40,9 @@ class VisualToken:
 def terminal_mode() -> str:
     """
     How much right-to-left work the terminal does, hence how much is left to us:
-    `off` (full bidi: Konsole, mlterm), `kitty` (shapes and flips Arabic runs but lays lines out
-    left to right: we only reorder runs), or `visual` (nothing: Alacritty...; we do everything).
+    `off` (full bidi: Konsole, mlterm), `kitty` (joins and flips the Arabic letters of each word,
+    nothing else: we order the words, and the punctuation and digits attached to them), or
+    `visual` (nothing: Alacritty...; we do everything).
     """
     if any(os.environ.get(var) for var in _TERMINALS_WITH_BIDI):
         return "off"
@@ -87,6 +88,23 @@ def visual_word(word: str) -> str:
     )
 
 
+# What kitty flips as one piece: letters, and the Arabic comma, question mark and digits.
+_KITTY_RUN = re.compile(
+    r"(?P<rtl>[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]+)|(?P<ltr>[0-9A-Za-z\u00C0-\u024F]+)|."
+)
+
+
+@lru_cache(maxsize=4096)
+def _kitty_word(word: str) -> str:
+    """
+    One word of a right-to-left run for kitty: its parts in drawing order, Arabic letters in
+    reading order. Vowel marks are dropped as in `visual_word`: they take no cell of their own.
+    """
+    letters = "".join(ch for ch in word if not unicodedata.combining(ch))
+    parts = [m.group() if m.lastgroup else m.group().translate(_MIRROR) for m in _KITTY_RUN.finditer(letters)]
+    return "".join(reversed(parts))
+
+
 def _reverse(text: str) -> str:
     """Right-to-left run in drawing order, with paired punctuation mirrored."""
     return text[::-1].translate(_MIRROR)
@@ -105,9 +123,12 @@ def visual_order(words: list[str], mode: str = "visual") -> list[VisualToken]:
             runs.append([(idx, word, direction)])
     if base == "rtl":
         runs.reverse()
-    if mode == "kitty":  # kitty shapes and flips each run itself: keep letters and run contents logical
-        return [VisualToken(idx, word, False) for run in runs for idx, word, _d in run]
     ordered = [item for run in runs for item in (reversed(run) if run[0][2] == "rtl" else run)]
+    if mode == "kitty":
+        return [
+            VisualToken(idx, _kitty_word(word) if direction == "rtl" else word, direction == "rtl")
+            for idx, word, direction in ordered
+        ]
     return [
         VisualToken(idx, _token_text(word, direction), direction == "rtl") for idx, word, direction in ordered
     ]
