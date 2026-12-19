@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import fcntl
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
 
+from musicctl import __version__
 from musicctl.cli import main
 from musicctl.errors import EXIT_BUSY
 
@@ -99,3 +101,10 @@ def test_json_envelope_on_success_and_failure(sandbox: Path, capsys: pytest.Capt
     assert _run(sandbox, "rm", "Liked", "zzz", "--json") == 1  # partial failure without an exception
     partial = json.loads(capsys.readouterr().out)
     assert partial["ok"] is False and "zzz" in partial["meta"]["warnings"][0]
+
+
+def test_cli_and_gui_have_one_version() -> None:
+    root = Path(__file__).parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+    gui = tomllib.loads((root / "gui" / "Cargo.toml").read_text())["package"]
+    assert __version__ == project["version"] == gui["version"]  # a release tag must match all three

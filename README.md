@@ -10,6 +10,8 @@ Manage a local music library (one deduplicated `Tracks/` pool and many playlists
 uv tool install -e . --force
 ```
 
+Or install the wheel of a [release](https://github.com/ChematWalid/musicctl/releases): `uv tool install ./musicctl-*.whl`. The desktop GUI is in the same place (see [gui/README.md](gui/README.md)).
+
 This installs two commands: `musicctl` and `spotify-sync` (an alias of `musicctl sync spotify`, kept for the systemd timer).
 
 External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffprobe`, and optionally `cliamp` and `rmpc`/MPD.
@@ -159,3 +161,9 @@ Unit files for the daily sync and the daily recommendation are in [`contrib/syst
 uv sync --group dev
 uv run pytest && uv run ruff check . && uv run mypy musicctl
 ```
+
+### Releasing
+
+1. Set the same version in `pyproject.toml`, `musicctl/__init__.py` and `gui/Cargo.toml`, then run `uv lock` and `cargo check` in `gui/` to update the lock files.
+2. Merge it, wait for a green CI on `main`, and try the build: `gh workflow run release.yml` (publishes nothing).
+3. Tag that commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. The workflow builds the wheel, the sdist and the Linux GUI, and publishes them with checksums as a GitHub Release. A tag that differs from the versions fails.
