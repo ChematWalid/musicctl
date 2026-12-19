@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -80,11 +81,14 @@ elif "list" in args:
     print(json.dumps([{{k: p[k] for k in keys}} for p in bus["players"]]))
 else:
     connection, _object, interface, method, *rest = args[args.index("--") + 1 :]
-    props = next(p for p in bus["players"] if p["connection"] == connection)["props"]
+    player = next(p for p in bus["players"] if p["connection"] == connection)
+    props = player["props"]
     if method == "GetAll":
         print(json.dumps({{"data": [props]}}))
         sys.exit()
     bus["calls"].append([connection, method, *rest])
+    if player.get("broken"):
+        sys.exit("Pause is refused")
     if method in ("Play", "Pause", "Stop"):
         props["PlaybackStatus"]["data"] = {{"Play": "Playing", "Pause": "Paused", "Stop": "Stopped"}}[method]
     elif method == "SetPosition":
@@ -259,6 +263,63 @@ def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Pat
     play_in_background(cfg, "mpv", "/x/Other.mp3\n")  # preferred to a foreign one that plays
     ours = status(cfg)
     assert (ours.player, ours.title, ours.file) == ("mpv", "Other.mp3", None)
+
+
+def test_starting_playback_pauses_every_other_player(
+    players: Path, sandbox: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = bus(players, vlc="Playing", audacious="Paused", cliamp="Playing", firefox="Playing")
+    assert run(sandbox, "--json", "play", "Mix", "--background") == 0
+    assert json.loads(capsys.readouterr().out)["meta"]["warnings"] == []
+    assert calls() == [[":1.1", "Pause"], [":1.3", "Pause"]]  # neither the paused one nor the browser
+    assert status(cfg).player == "mpv" and status(cfg, "vlc").state == "paused"
+    calls = bus(players, vlc="Playing")
+    assert run(sandbox, "-q", "list Mix | play --background") == 0
+    assert calls() == [[":1.1", "Pause"]]
+    calls = bus(players, vlc="Playing")
+    script(players / "mpv", "#!/bin/sh\nexit 7\n")
+    assert run(sandbox, "-n", "play", "Mix") == 0 and calls() == []
+    assert run(sandbox, "play", "Mix", "--player", "audacious") == 2 and calls() == []  # not installed
+    assert run(sandbox, "play", "Mix") == 7  # in the foreground
+    assert calls() == [[":1.1", "Pause"]]
+
+
+def test_resuming_pauses_the_others_and_pausing_does_not(players: Path, cfg: MusicConfig) -> None:
+    play_in_background(cfg, "mpv", "/x/A.mp3\n")
+    calls = bus(players, vlc="Playing", audacious="Playing")
+    assert act(cfg, "toggle").state == "paused" and act(cfg, "volume", 40).volume == 40
+    assert calls() == []
+    assert act(cfg, "toggle").state == "playing"
+    assert calls() == [[":1.1", "Pause"], [":1.2", "Pause"]]
+    assert act(cfg, "resume", name="vlc").state == "playing"
+    assert status(cfg, "mpv").state == "paused" and len(started_players(cfg)) == 1
+    assert calls()[2:] == [[":1.1", "Play"]]
+
+
+def test_an_mpv_of_another_library_is_paused_not_replaced(players: Path, cfg: MusicConfig) -> None:
+    other = replace(cfg, state_dir=cfg.state_dir.with_name("state2"))
+    play_in_background(other, "mpv", "/x/B.mp3\n")
+    try:
+        play_in_background(cfg, "mpv", "/x/A.mp3\n")
+        assert (status(other).state, status(cfg).state) == ("paused", "playing")
+        assert len(started_players(other)) == len(started_players(cfg)) == 1
+    finally:
+        for player in started_players(other):
+            player.terminate()
+
+
+def test_a_player_that_refuses_to_pause_is_reported(
+    players: Path, sandbox: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bus(players, vlc="Playing", cliamp="Playing")
+    file = players / "bus.json"
+    data = json.loads(file.read_text())
+    data["players"][0]["broken"] = True
+    file.write_text(json.dumps(data))
+    assert run(sandbox, "--json", "play", "Mix", "--background") == 0
+    [warning] = json.loads(capsys.readouterr().out)["meta"]["warnings"]
+    assert warning == "vlc may still be playing: vlc did not accept pause: Pause is refused"
+    assert (status(cfg).player, status(cfg, "cliamp").state) == ("mpv", "paused")
 
 
 def test_a_player_that_ignores_a_command_is_an_error(

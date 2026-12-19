@@ -102,7 +102,7 @@ musicctl stats genres decades coverage   # what the library holds; `stats all` =
 musicctl history -l 30             # recent plays
 musicctl play                      # pick with fzf, play in mpv
 musicctl play Liked --player cliamp --shuffle
-musicctl play Liked --background   # returns at once; works without a terminal
+musicctl play Liked --background   # returns at once; works without a terminal; pauses other players
 musicctl player                    # what plays now (--json for scripts)
 musicctl player toggle             # also pause, resume, next, previous, stop
 musicctl player seek +30           # or 90, or -10

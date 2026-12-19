@@ -415,7 +415,8 @@ Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index
 
 #### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--shuffle] [--background]`
 Opens the playlist in a player (`[play] player`, else the first installed). Without a name in a terminal, pick it with fzf.
-- `--background` (also of the `play` stage) returns `{"player"}` as soon as the first track plays. The player has no window, runs in its own session and replaces whatever musicctl started before, never other players. It quits after the last track; cliamp waits for `player stop`.
+- `--background` (also of the `play` stage) returns `{"player"}` as soon as the first track plays. The player has no window, runs in its own session and replaces whatever musicctl started before. It quits after the last track; cliamp waits for `player stop`.
+- Every other player that plays is paused first, with or without `--background`, and never closed: those of `[watch] players` and the four above, and an mpv musicctl started for another library. One that cannot be paused is a warning; browsers are left alone, and an mpv started by hand is only seen with the mpv-mpris plugin. `player resume`, `toggle` and any other action that makes a player start again do the same.
 - Exit `1` with the player's own message when nothing plays within 10 s (broken files, no audio device). VLC, cliamp and Audacious need the session bus; cliamp runs only once, so close an open one first. Audacious runs as its own instance (`-9`, settings in `~/.config/audacious-9`).
 - Temporary playlists and mpv's control socket live in `$XDG_RUNTIME_DIR/musicctl/` (else `<state_dir>/players/`), closed to other users, and go away with the player, also after a crash.
 

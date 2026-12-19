@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 
 from ..errors import UsageError
-from ..services.control import play_in_background
-from ..services.player import PLAYERS, choose_player, play, player_command
+from ..services.control import play, play_in_background
+from ..services.player import PLAYERS, choose_player, player_command
 from ..ui.picker import pick
 from .base import CommandSpec, Context, register
 
@@ -21,7 +21,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--background",
         action="store_true",
-        help="Return at once, without a window; replaces what musicctl played before (see `musicctl player`)",
+        help="Return at once, without a window; replaces what musicctl played before and pauses other players (see `musicctl player`)",
     )
 
 

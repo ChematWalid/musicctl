@@ -48,6 +48,12 @@ BACKGROUND: dict[str, list[str]] = {
 SHUFFLE_FLAGS = {"mpv": ["--shuffle"], "vlc": ["--random"]}
 
 
+def require_installed(player: str) -> None:
+    """Raises `UsageError` when the program of `player` is missing."""
+    if shutil.which(PLAYERS[player][0]) is None:
+        raise UsageError(f"{player} is not installed.")
+
+
 def choose_player(cfg: MusicConfig, requested: str = "") -> str:
     """Requested, configured, or first installed player."""
     wanted = requested or cfg.section("play").get("player")
@@ -143,10 +149,11 @@ def _players_dir(cfg: MusicConfig) -> Path:
     return folders[-1].absolute()
 
 
-def started_players(cfg: MusicConfig) -> list[Started]:
-    """Players musicctl started for this library that still run, newest first."""
+def started_players(cfg: MusicConfig, every_library: bool = False) -> list[Started]:
+    """Players musicctl started for this library (or, in the same runtime folder, any) that still run, newest first."""
+    own = _players_dir(cfg)
     found = []
-    for file in _players_dir(cfg).glob("*/player.json"):
+    for file in own.parent.glob("*/*/player.json") if every_library else own.glob("*/player.json"):
         try:
             player = Started(**json.loads(file.read_text(encoding="utf-8")), folder=file.parent)
             since = file.stat().st_mtime_ns
@@ -192,8 +199,7 @@ def spawn(
     Raises:
         UsageError: If it is not installed.
     """
-    if shutil.which(PLAYERS[player][0]) is None:
-        raise UsageError(f"{player} is not installed.")
+    require_installed(player)
     background = output is not None
     folder = Path(tempfile.mkdtemp(dir=_players_dir(cfg)))
     try:
@@ -235,16 +241,3 @@ def spawn(
         started.terminate()
         raise
     return proc, started
-
-
-def play(cfg: MusicConfig, player: str, playlist: Path | str, shuffle: bool = False) -> int:
-    """Play `playlist` (see `spawn`) in this terminal; returns the player's exit code when it ends."""
-    proc, started = spawn(cfg, player, playlist, shuffle)
-    try:
-        return proc.wait()
-    except BaseException:
-        proc.kill()
-        proc.wait()
-        raise
-    finally:
-        shutil.rmtree(started.folder, ignore_errors=True)

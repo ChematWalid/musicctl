@@ -30,8 +30,8 @@ from ..ops.tracks import absolute_entries, localize, remove_files
 from ..ops.transform import insert_entries
 from ..registry import nearest
 from ..remotes import REMOTES
-from ..services.control import play_in_background
-from ..services.player import PLAYERS, choose_player, play
+from ..services.control import play, play_in_background
+from ..services.player import PLAYERS, choose_player
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
 from ..smart.engine import DESCENDING_BY_DEFAULT, SORTERS, Candidate, candidates, default_history, sort_tracks
 from ..smart.rules import SmartRule
