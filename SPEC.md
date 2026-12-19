@@ -53,8 +53,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates`, `audio_duplicates` (same song in several files) |
-| `services/` | `recommend` (ytmusicapi), `player`, `stats`, `ytmusic` (auth + push) |
-| `history/` | `HistoryProvider` registry: `cliamp`, `listenbrainz`, `lastfm`; `scrobble` (per-target cursors), `stats` (top lists, plays per library file) |
+| `services/` | `recommend` (ytmusicapi), `player`, `stats`, `watch` (MPRIS listener), `ytmusic` (auth + push) |
+| `history/` | `HistoryProvider` registry: `cliamp`, `mpris` (plays recorded by `watch`), `listenbrainz`, `lastfm`; `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents (last 20 per playlist) for `undo` |
@@ -271,6 +271,15 @@ Recent plays from any provider (`--source`, `-l/--limit`).
 #### `musicctl scrobble [listenbrainz] [lastfm]`
 Submit new cliamp plays (≥ 30 s) to the named or every configured target. Each target keeps a cursor in `scrobble_state.json`; a failed submission keeps its plays queued for the next run (exit `1`). `contrib/systemd/musicctl-scrobble.timer` runs it every 30 minutes. Credentials: secret `listenbrainz.token`; Last.fm `lastfm.api_key` + `lastfm.api_secret` and `musicctl auth lastfm` (then `--finish`).
 
+#### `musicctl watch [listenbrainz] [lastfm] [--smart]`
+Scrobble live, until SIGTERM or Ctrl+C. Needs `busctl` (systemd) and the session bus.
+- Follows the MPRIS players in `[watch] players` (default: `mpv`, `cliamp`, `vlc`, `audacious`; mpv needs the mpv-mpris plugin). Browsers are left out because they also report videos. Signals only wake it; the state of every player is then read in full.
+- A play counts after half the track or 4 minutes of listening. Pauses and skipped parts do not count, tracks under 30 s never do, a track on repeat counts again. Files without an artist tag count only when they are in `Tracks/`.
+- Counted plays are appended to `<state_dir>/plays.jsonl`, readable as history provider `mpris` (`history --source mpris`, `[history] source`), then submitted. Its cursors in `scrobble_state.json` are named `mpris:<target>` and follow the order of recording, because plays of two players can overlap.
+- A play in cliamp is not recorded: it makes `watch` submit cliamp's own history through the cursors `scrobble` uses, so the timer may stay enabled. `scrobble.lock` keeps the two apart.
+- "Now playing" is sent after 3 s. Failed submissions stay queued on disk and are retried after 1 to 30 minutes, at the next play, and at the next start. `musicctl scrobble --from mpris` sends them by hand.
+- `--smart` rebuilds smart playlists after every play. With `--dry-run` it only logs. A second watcher exits with `3`.
+
 #### `musicctl remove` (alias: `rm`)
 Remove a track by 1-based index or substring match.
 - Supports `musicctl remove "<target>" -p <pl1> <pl2>...` or `musicctl remove <playlist> <target>`.
@@ -380,6 +389,8 @@ Remove a track from `local_additions.json` (`musicctl unpin <playlist> <filename
 
 - `spotify-sync.timer` ([service](~/.config/systemd/user/spotify-sync.service), [timer](~/.config/systemd/user/spotify-sync.timer)): Daily Spotify playlist sync.
 - `musicctl-daily-recommend.timer` ([service](~/.config/systemd/user/musicctl-daily-recommend.service), [timer](~/.config/systemd/user/musicctl-daily-recommend.timer)): Daily `<Weekday> Recommendation` generator (`--daily --size 20`).
+
+- `musicctl-watch.service` (optional, in `contrib/systemd/`): live scrobbling with `musicctl watch`.
 
 Both timers use `OnCalendar=daily` and `Persistent=true`.
 

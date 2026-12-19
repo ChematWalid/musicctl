@@ -1,0 +1,12 @@
+[Unit]
+Description=Scrobble what mpv, VLC, Audacious and cliamp play, live
+
+[Service]
+# Add --smart to rebuild smart playlists after every play.
+ExecStart=%h/.local/bin/musicctl watch
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

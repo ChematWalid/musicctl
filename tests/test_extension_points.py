@@ -65,6 +65,7 @@ def test_every_builtin_command_is_registered() -> None:
         "undo",
         "tag",
         "unpin",
+        "watch",
     }
     assert set(COMMANDS.names()) == expected
 
@@ -94,6 +95,7 @@ def test_lock_free_commands_are_marked() -> None:
         "show",
         "smart",
         "stats",
+        "watch",
     }
 
 

@@ -1,9 +1,10 @@
 """
-Submitting local plays (cliamp) to scrobble targets (ListenBrainz, Last.fm).
+Submitting local plays (cliamp, or those `musicctl watch` recorded) to scrobble targets.
 
-Each target keeps a cursor (`scrobble_state.json`: last submitted play time). Plays after
-the cursor are submitted; the cursor only moves when a target accepts them, so failures
-are retried on the next run instead of being lost.
+Each target keeps a cursor per source (`scrobble_state.json`: last submitted play). Plays
+after the cursor are submitted; the cursor only moves when a target accepts them, so failures
+are retried on the next run instead of being lost. `scrobble.lock` keeps the periodic command
+and the watcher from sending the same plays or overwriting each other's cursors.
 """
 
 from __future__ import annotations
@@ -12,18 +13,23 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import datetime
+from itertools import batched
 from pathlib import Path
 from typing import Protocol
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
+from ..core.lock import library_lock
 from ..errors import MusicctlError
+from . import mpris
 from .base import HISTORY, Play
 
 log = logging.getLogger("musicctl")
 
 STATE_FILENAME = "scrobble_state.json"
+LOCK_FILENAME = "scrobble.lock"
 MIN_SECONDS = 30
+BATCH = 50
 
 
 class ScrobbleTarget(Protocol):
@@ -89,30 +95,61 @@ def targets(cfg: MusicConfig, names: list[str]) -> list[ScrobbleTarget]:
     return result
 
 
+def announce(cfg: MusicConfig, names: list[str], play: Play) -> None:
+    """Show `play` as the current track on every target that supports it."""
+    for target in targets(cfg, names):
+        if not hasattr(target, "now_playing"):
+            continue
+        try:
+            target.now_playing(cfg, play)
+        except MusicctlError as exc:
+            log.info("Now playing was not sent to %s: %s", target.name, exc)
+
+
+def _cursor_key(source: str, target: str) -> str:
+    # The other sources have always shared one cursor; a new key would send their history again.
+    return f"{source}:{target}" if source == mpris.NAME else target
+
+
 def scrobble(
     cfg: MusicConfig, names: list[str], source: str = "cliamp", dry_run: bool = False
 ) -> list[ScrobbleResult]:
-    """Submit new plays from the local `source` to each target; returns per-target results."""
+    """
+    Submit new plays from the local `source` to each target; returns per-target results.
+
+    Raises:
+        LibraryBusyError: If another process is still submitting after 60 seconds.
+    """
+    if dry_run:
+        return _scrobble(cfg, names, source, dry_run)
+    with library_lock(cfg.state_dir, timeout=60, filename=LOCK_FILENAME):
+        return _scrobble(cfg, names, source, dry_run)
+
+
+def _scrobble(cfg: MusicConfig, names: list[str], source: str, dry_run: bool) -> list[ScrobbleResult]:
     cursors = load_cursors(cfg)
     chosen = targets(cfg, names)
     if not chosen:
         raise MusicctlError("No scrobble target configured: set [listenbrainz] user or [lastfm] user.")
-    seen = [cursors.get(t.name) for t in chosen]
+    seen = [cursors.get(_cursor_key(source, t.name)) for t in chosen]
     oldest = None if None in seen else min(c for c in seen if c is not None)
     all_plays = [p for p in HISTORY.get(source).plays(cfg, since=oldest) if eligible(p)]
     results: list[ScrobbleResult] = []
     for target in chosen:
-        cursor = cursors.get(target.name)
-        pending = [p for p in all_plays if cursor is None or p.played_at > cursor]
+        key = _cursor_key(source, target.name)
+        cursor = cursors.get(key)
+        pending = sorted(
+            (p for p in all_plays if cursor is None or p.cursor > cursor), key=lambda p: p.cursor
+        )
         result = ScrobbleResult(target.name, len(pending), 0)
         if pending and not dry_run:
             try:
-                result.submitted = target.submit(cfg, pending)
-                cursors[target.name] = pending[-1].played_at
+                for batch in batched(pending, BATCH):
+                    result.submitted += target.submit(cfg, list(batch))
+                    cursors[key] = batch[-1].cursor
+                    save_cursors(cfg, cursors)  # a later failure must not send this batch again
             except MusicctlError as exc:
                 result.error = str(exc)
                 log.warning("Scrobbling to %s failed (will retry next run): %s", target.name, exc)
         results.append(result)
-    if not dry_run:
-        save_cursors(cfg, cursors)
     return results

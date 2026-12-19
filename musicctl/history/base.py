@@ -21,6 +21,7 @@ class Play:
         path: Local file path when the player knows it.
         duration: Track length in seconds (0 if unknown).
         player: Name of the player that recorded it.
+        logged_at: When it was recorded, if the provider tells (later than `played_at`).
     """
 
     played_at: datetime
@@ -29,6 +30,12 @@ class Play:
     path: str = ""
     duration: int = 0
     player: str = ""
+    logged_at: datetime | None = None
+
+    @property
+    def cursor(self) -> datetime:
+        """Position in the provider's recording order (plays of two players can overlap)."""
+        return self.logged_at or self.played_at
 
     @property
     def label(self) -> str:

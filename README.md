@@ -97,7 +97,8 @@ musicctl scrobble                      # send new cliamp plays to ListenBrainz /
 
 Set `[listenbrainz] user` (token in `MUSICCTL_LISTENBRAINZ_TOKEN` or secrets.toml) and/or
 `[lastfm] user` (+ `musicctl auth lastfm`). Enable `contrib/systemd/musicctl-scrobble.timer`
-to scrobble every 30 minutes.
+to scrobble every 30 minutes, or `musicctl-watch.service` to scrobble mpv, VLC, Audacious and
+cliamp live (`musicctl watch`).
 
 ## Everyday tools
 

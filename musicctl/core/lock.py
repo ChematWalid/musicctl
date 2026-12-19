@@ -21,7 +21,9 @@ class LibraryBusyError(MusicctlError):
 
 
 @contextmanager
-def library_lock(state_dir: Path, timeout: float = 10.0, poll: float = 0.25) -> Iterator[Path]:
+def library_lock(
+    state_dir: Path, timeout: float = 10.0, poll: float = 0.25, filename: str = LOCK_FILENAME
+) -> Iterator[Path]:
     """
     Hold an exclusive `flock` on `<state_dir>/sync.lock` for the duration of the block.
 
@@ -33,12 +35,13 @@ def library_lock(state_dir: Path, timeout: float = 10.0, poll: float = 0.25) -> 
         state_dir: Directory holding the lock file (created if missing).
         timeout: Seconds to wait for the lock before giving up.
         poll: Seconds between acquisition attempts.
+        filename: Another lock file, for work that must not overlap but leaves the library alone.
 
     Yields:
         Path of the lock file.
     """
     state_dir.mkdir(parents=True, exist_ok=True)
-    lock_path = state_dir / LOCK_FILENAME
+    lock_path = state_dir / filename
     deadline = time.monotonic() + timeout
     with lock_path.open("a+") as handle:
         while True:
@@ -47,9 +50,13 @@ def library_lock(state_dir: Path, timeout: float = 10.0, poll: float = 0.25) -> 
                 break
             except BlockingIOError as exc:
                 if time.monotonic() >= deadline:
+                    what, why = (
+                        ("Library", "a spotify-sync run is probably in progress. Try again later.")
+                        if filename == LOCK_FILENAME
+                        else (filename.removesuffix(".lock"), "it is already running.")
+                    )
                     raise LibraryBusyError(
-                        f"Library is locked by another process ({lock_path}); "
-                        "a spotify-sync run is probably in progress. Try again later."
+                        f"{what} is locked by another process ({lock_path}); {why}"
                     ) from exc
                 time.sleep(poll)
         handle.seek(0)

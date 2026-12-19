@@ -165,6 +165,10 @@ def test_lastfm_signature_and_scrobble(
         query["method"] == ["track.scrobble"] and query["sk"] == ["sk1"] and query["artist[0]"] == ["Alpha"]
     )
     assert "api_sig" in query and query["format"] == ["json"]
+    lastfm_mod.LastFM().now_playing(cfg, Play(at(10), "Alpha", "One", duration=200))
+    current: dict[str, Any] = server.requests[-1][3]
+    assert (current["method"], current["track"]) == (["track.updateNowPlaying"], ["One"])
+    assert "timestamp" not in current and "api_sig" in current
 
 
 def test_history_and_stats_commands(

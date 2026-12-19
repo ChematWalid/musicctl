@@ -43,6 +43,7 @@ from . import sync as sync
 from . import tag as tag
 from . import undo as undo
 from . import unpin as unpin
+from . import watch as watch
 from .base import COMMANDS as COMMANDS
 from .base import CommandSpec as CommandSpec
 from .base import Context as Context

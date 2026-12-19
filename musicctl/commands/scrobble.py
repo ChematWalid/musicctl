@@ -17,14 +17,29 @@ log = logging.getLogger("musicctl")
 SCROBBLE_TARGETS = ("listenbrainz", "lastfm")
 
 
-def configure(p: argparse.ArgumentParser) -> None:
-    """Arguments for `scrobble`."""
+def add_targets(p: argparse.ArgumentParser) -> None:
+    """`[TARGET ...]`."""
     p.add_argument(
         "targets",
         nargs="*",
         metavar="TARGET",
         help="listenbrainz and/or lastfm (default: every configured one)",
     )
+
+
+def selected_targets(ctx: Context) -> list[str]:
+    """Targets named on the command line. Raises `UsageError` for unknown ones."""
+    unknown = [t for t in ctx.args.targets if t not in SCROBBLE_TARGETS]
+    if unknown:
+        raise UsageError(
+            f"Unknown scrobble target(s): {', '.join(unknown)} (choose from {', '.join(SCROBBLE_TARGETS)})"
+        )
+    return list(ctx.args.targets)
+
+
+def configure(p: argparse.ArgumentParser) -> None:
+    """Arguments for `scrobble`."""
+    add_targets(p)
     p.add_argument(
         "--from", dest="source", default="cliamp", help="Local history provider to read (default: cliamp)"
     )
@@ -47,12 +62,7 @@ def refresh_smart_if_idle(ctx: Context) -> list[str]:
 
 def run(ctx: Context) -> int:
     """Execute `scrobble`. Returns 1 if any target failed (its plays stay queued)."""
-    unknown = [t for t in ctx.args.targets if t not in SCROBBLE_TARGETS]
-    if unknown:
-        raise UsageError(
-            f"Unknown scrobble target(s): {', '.join(unknown)} (choose from {', '.join(SCROBBLE_TARGETS)})"
-        )
-    results = scrobble(ctx.cfg, list(ctx.args.targets), source=ctx.args.source, dry_run=ctx.dry_run)
+    results = scrobble(ctx.cfg, selected_targets(ctx), source=ctx.args.source, dry_run=ctx.dry_run)
     lines = [
         f"{r.target}: {r.pending} pending, {r.submitted} submitted"
         + (f" (error: {r.error})" if r.error else "")

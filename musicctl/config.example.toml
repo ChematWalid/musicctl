@@ -32,7 +32,11 @@ playlists = []
 # auth_file = "~/.config/musicctl/ytmusic_auth.json"
 
 [history]
-source = "cliamp"                        # cliamp | listenbrainz | lastfm (used by stats, recommend --from-history)
+source = "cliamp"                        # cliamp | mpris | listenbrainz | lastfm (used by stats, recommend --from-history)
+
+[watch]
+# Players followed by `musicctl watch` (live scrobbling), by MPRIS name.
+players = ["mpv", "cliamp", "vlc", "audacious"]
 
 [listenbrainz]
 # user = "me"                            # token: secret "listenbrainz.token"
