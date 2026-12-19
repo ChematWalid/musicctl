@@ -312,3 +312,8 @@ def test_label_lookup_uses_playlist_labels(cfg: MusicConfig) -> None:
     store = open_app(cfg).store
     store.save("P", [PlaylistEntry(1, "Fancy Name", "../Tracks/Alpha - One.mp3")])
     assert [t.filename for t in parse_tracks(store, "1. Fancy Name\n")] == ["Alpha - One.mp3"]
+
+
+def test_sidecar_files_are_never_taken_for_the_track(cfg: MusicConfig) -> None:
+    (cfg.tracks_dir / "Only Lyrics - Here.lrc").write_text("[00:01.00]la\n")
+    assert [t.filename for t in parse_tracks(open_app(cfg).store, "Only Lyrics - Here\n")] == [""]
