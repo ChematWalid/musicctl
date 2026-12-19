@@ -2,7 +2,7 @@
 The lyrics pipeline: small steps run per track, in order.
 
 1. embed  - timed lyrics found only in .lrc/SYLT are written into the tag players read (USLT)
-2. lines  - tracks with plain/no lyrics get line timing from the line sources
+2. lines  - tracks with plain, machine-made or no lyrics get line timing from the line sources
 3. words  - tracks without `.words.lrc` get word timing from the word sources
 
 Sources come from `[lyrics] line_sources` / `word_sources` (registry names, in order).
@@ -82,8 +82,10 @@ def audio_files(tracks_dir: Path) -> list[Path]:
 
 
 def state_of(path: Path) -> str:
-    """`ready` (timed LRC in the tag players read), `fixable` (timed elsewhere), `plain` or `missing`."""
+    """`ready` (timed LRC in the tag players read), `fixable` (timed elsewhere), `machine`, `plain` or `missing`."""
     lyrics = read(path)
+    if lyrics.machine:
+        return "machine"
     if lyrics.kind == "synced":
         return "ready" if lyrics.uslt_synced or path.suffix.lower() != ".mp3" else "fixable"
     return "plain" if lyrics.kind == "plain" else "missing"
@@ -133,9 +135,9 @@ class Pipeline:
             self.report.embedded += 1
 
     def lines(self, path: Path, state: str) -> None:
-        """Step 2: fetch line timing for plain/missing tracks."""
+        """Step 2: fetch line timing for plain, missing and machine-transcribed tracks."""
         if (
-            state not in ("plain", "missing")
+            state not in ("plain", "missing", "machine")
             or not self.options.fetch_lines
             or self.line_misses.recently_missed(path.name)
         ):

@@ -59,7 +59,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents (last 20 per playlist) for `undo` |
 | `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes); `fill` (`TAGGERS`: clean, cover, gain), `releases` (album/year lookup), `write` (tags per format) |
-| `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer) |
+| `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer), `transcribe` (whisper.cpp fallback) |
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
 | `query/` | `expr` (filter language), `pipeline` (syntax tree), `stages` (`STAGES` registry and evaluator), `text` (track lists as text, stdin) |
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
@@ -355,13 +355,17 @@ Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). Files
 - `gain`: ReplayGain 2 track gain (reference -18 LUFS) and sample peak, measured with ffmpeg's `ebur128` filter on all CPU cores. Opus gets `R128_TRACK_GAIN` (-23 LUFS) instead. `--overwrite` measures again. Silent files get no gain.
 - **MusicBrainz:** 1 request per 1.1 s. Title, artist, version and length must match; compilations and other artists' releases are not used. Songs it does not know are asked again after 30 days (`release_misses.json`, `cover_misses.json`); network errors are never cached, and 5 in a row stop the lookups of that run.
 
-#### `musicctl lyrics [live|check|fix|plugin]`
+#### `musicctl lyrics [live|check|fix|plugin|transcribe]`
 - **Word timing everywhere:** word-timed lyrics (`<track>.words.lrc`, enhanced LRC from NetEase) are highlighted word by word; songs with only line timing get words estimated by syllables.
 - `live` (default; **Alt+y** shows/hides it from the i3 scratchpad via `contrib/i3/`, staying in sync while hidden): follows cliamp; sung words in mauve, the current word filling; past lines fade, next lines dim; `+`/`-` per-track offset, `q` quit.
 - `plugin`: installs and trusts the cliamp **Lyrics visualizer** (`musicctl/lyrics/cliamp_lyrics.lua`) — press `v` in cliamp until "Lyrics" (`V` fullscreen). Config `[plugins.lyrics] offset`, `truecolor`, `rtl`.
 - **Arabic / right-to-left:** both views shape Arabic (joined letters, lam-alef) and lay lines out right to left (English words inside keep their order); the sweep runs right to left. Turned off automatically on terminals that do bidi themselves (Konsole, mlterm) — `[plugins.lyrics] rtl = false` for the plugin.
-- `check`: tracks by state (`ready`, `fixable`, `plain`, `missing`).
+- `check`: tracks by state (`ready`, `fixable`, `machine`, `plain`, `missing`).
 - `fix [--no-fetch] [--no-words]`: pipeline per track — embed timed lines into USLT (+ SYLT, `.lrc`), fetch line timing (`[lyrics] line_sources`, default lrclib → netease), fetch word timing (`[lyrics] word_sources`, default netease). Misses are cached 30 days.
+- `transcribe [TRACK...] [--language LANG] [--force] [--no-fetch]`: opt-in speech-to-text for tracks without lyrics, named or piped in; never run by `sync` or `fix`. Looks for real lyrics first (as `fix` does), then runs `[lyrics] whisper_cli` (default `whisper-cli`, whisper.cpp) with `[lyrics] whisper_model` at lowest priority on at most 4 threads. Nothing is ever downloaded.
+  - Writes only the `.lrc`, with `[by:musicctl speech-to-text, machine-generated]` as first line; tags are untouched. This is the state `machine`: searchable, shown by `show` as `lyrics_by`, and replaced by `fix` once a source has real lyrics.
+  - Known hallucinations are dropped (`[Music]`, subtitle credits, a line repeated 5+ times in a row); nothing is written when no words remain.
+  - Tracks with any other lyrics are always skipped; `--force` only redoes machine-made ones. The library lock is held only while writing. Exit `1` when a track failed; the others are still done.
 - **Sync:** new downloads go through the same pipeline after every sync (`[lyrics] after_sync = false` to disable).
 
 #### `musicctl refresh`
