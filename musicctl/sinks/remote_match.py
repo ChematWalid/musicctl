@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 
@@ -12,6 +13,8 @@ from ..core.models import PlaylistEntry
 from ..core.naming import normalize_key
 
 log = logging.getLogger("musicctl")
+
+IDS_PER_REQUEST = 100  # ids travel in the URL; servers reject request lines over 8 KB
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,30 @@ class IdCache:
                 }
             except (OSError, json.JSONDecodeError) as exc:
                 log.warning("Rebuilding unreadable %s: %s", self.path, exc)
+
+    def match(
+        self,
+        entries: list[PlaylistEntry],
+        find: Callable[[PlaylistEntry], str | None],
+        existing: Callable[[set[str]], set[str]],
+    ) -> dict[str, str]:
+        """
+        Filename -> server id for the `entries` the server has.
+
+        Cached ids that `existing` no longer returns (item deleted, library rescanned) are searched again.
+        """
+        cached = {e.filename: self.ids[e.filename] for e in entries if e.filename in self.ids}
+        valid = existing(set(cached.values())) if cached else set()
+        found: dict[str, str] = {}
+        for entry in {e.filename: e for e in entries}.values():
+            item_id = cached.get(entry.filename)
+            if item_id not in valid:
+                item_id = find(entry)
+            if item_id:
+                found[entry.filename] = self.ids[entry.filename] = item_id
+            else:
+                self.ids.pop(entry.filename, None)
+        return found
 
     def save(self) -> None:
         """Persist the cache."""

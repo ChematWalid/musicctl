@@ -58,6 +58,7 @@ musicctl auth ytmusic --clipboard  # once: copy a 'browse' request's headers in 
 musicctl push ytmusic Liked YA   # or --all; re-running replaces the same playlists
 ```
 
+To bring edits made on the phone back, run `musicctl pull ytmusic Liked` (also `subsonic`, `jellyfin`; `--remove` also applies removals). Pull before you push: a push replaces the remote playlist.
 To push automatically on every change, set `[sinks.ytmusic] enabled = true`.
 To mirror YouTube Music playlists into the local library, set `[ytmusic] playlists = ["library"]` and run `musicctl sync ytmusic`.
 

@@ -71,6 +71,8 @@ added_within_days = 14
 sort = "added"
 
 # ---- Player / app / server sinks (musicctl players) ------------------------
+# subsonic, jellyfin and ytmusic can also be pulled from (`musicctl pull`), even when not enabled.
+# When enabled, every local change replaces the playlist there: pull first if you edited it there.
 # Defaults: cliamp on, mpd on when mpd_playlists_dir is set, cmus/termusic on when
 # their config exists; the rest are opt-in.
 

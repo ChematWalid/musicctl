@@ -45,11 +45,11 @@ class Context:
         """A step-progress bar for long operations (disabled in JSON/quiet mode)."""
         return StepBar(enabled=self.out.shows_progress)
 
-    def refresh(self, playlists: list[str]) -> dict[str, bool]:
-        """Refresh enabled sinks for `playlists`, unless `--no-refresh` was given."""
+    def refresh(self, playlists: list[str], skip: str = "") -> dict[str, bool]:
+        """Refresh enabled sinks (except `skip`) for `playlists`, unless `--no-refresh` was given."""
         if not playlists or getattr(self.args, "no_refresh", False):
             return self.app.no_refresh_result()
-        return self.app.refresh(playlists, dry_run=self.dry_run)
+        return self.app.refresh(playlists, dry_run=self.dry_run, skip=skip)
 
 
 @dataclass(frozen=True)

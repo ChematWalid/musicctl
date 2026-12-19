@@ -93,6 +93,7 @@ musicctl list                      # playlists with track counts
 musicctl list Liked                # numbered tracks ([pinned] marks local additions)
 musicctl list --names              # names only (scripts)
 musicctl diff Liked YA             # shared / only-in-each
+musicctl diff Liked --remote ytmusic   # what changed on the service since the last push or pull
 musicctl stats --top 10            # disk usage, playlists, top artists/tracks
 musicctl history -l 30             # recent plays
 musicctl play                      # pick with fzf, play in mpv
@@ -124,6 +125,7 @@ musicctl "list OldMix | where genre:pop plays:0 | remove from OldMix"
 musicctl "library | where script:arabic | sort plays | limit 50 | add Arabic"
 musicctl "add into Liked (recommend --artist 'Chase Atlantic')"     # nested form
 musicctl "search darkness | play"
+musicctl "remote ytmusic Liked | where genre:rap | add Rap"   # a playlist as it is on a service
 musicctl recommend --tag "late night" | musicctl add -p Liked       # ordinary shell pipes
 musicctl browse | musicctl remove -p Liked
 ```
@@ -155,7 +157,21 @@ musicctl sync --prune-orphans      # also delete tracks no playlist uses
 musicctl sync ytmusic --playlist "https://music.youtube.com/playlist?list=..."
 musicctl push ytmusic Liked YA     # local -> your YouTube Music account (Metrolist)
 musicctl push ytmusic --all --privacy UNLISTED
+musicctl pull ytmusic Liked        # edits made on the phone -> local (also: subsonic, jellyfin)
+musicctl pull ytmusic --remove     # every playlist pushed or pulled before; drop what you removed there
 ```
+
+**Pulling.** `pull` adds the songs that are new on the service: missing ones are downloaded, and all
+are pinned so the next Spotify sync keeps them. Songs you removed there are only listed; `--remove`
+drops them here too. A song counts as removed only if the service showed it after an earlier push or
+pull, so songs it never had are safe, and a first pull removes nothing. If the playlist cannot be
+read completely, nothing changes. If videos became unreadable since, removals are held back (exit
+code 1). One `undo` reverts a pull (removed songs are then no longer pinned). Order is not compared,
+and repeats count once. Use `-n` to preview.
+
+`push` replaces the remote playlist: pull first if you edited it there. The same is true for sinks
+that push automatically (`[sinks.ytmusic] enabled = true`...). A song that is still in a synced
+Spotify playlist comes back with the next sync, even after `pull --remove`.
 
 What sync does: fetch → download missing (progress bar) → rebuild playlists in remote order
 (+ your pins) → refresh players → rebuild smart playlists → tag genres of new downloads

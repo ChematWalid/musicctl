@@ -1,4 +1,4 @@
-"""YouTube Music account access: authentication and pushing local playlists (seen by Metrolist etc.)."""
+"""YouTube Music account access: login, pushing local playlists (seen by Metrolist etc.), reading them back."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
@@ -17,6 +18,7 @@ from ..core.progress import StepProgress
 from ..download.spotdl_env import run_json_helper, spotdl_python
 from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
+from ..remotes import RemoteItem, RemotePlaylist, load_base, push_finished, push_started
 from ..sync.index import load_index
 
 log = logging.getLogger("musicctl")
@@ -104,6 +106,39 @@ def known_video_ids(cfg: MusicConfig, state: PushState) -> dict[str, str]:
     return {**from_sync, **state.videos}
 
 
+def _remote_playlist(data: dict[str, Any]) -> RemotePlaylist:
+    """Convert the output of `ytm_read.read_playlist`."""
+    items = [
+        RemoteItem(
+            t["id"],
+            t["title"],
+            ", ".join(t["artists"]),
+            t["duration"],
+            f"https://music.youtube.com/watch?v={t['id']}" if t["id"] else "",
+        )
+        for t in data["tracks"]
+    ]
+    return RemotePlaylist(data["id"], items, data["hidden"])
+
+
+def read_playlist(cfg: MusicConfig, name: str, playlist_id: str = "") -> RemotePlaylist:
+    """
+    Every track of a playlist: `playlist_id` (a public one needs no login), else your own playlist `name`.
+
+    Raises:
+        MusicctlError: If it does not exist, or YouTube did not send all of it.
+    """
+    auth = auth_file(cfg) if playlist_id and not auth_file(cfg).is_file() else require_auth(cfg)
+    data = run_json_helper(
+        HELPERS_DIR / "ytm_read.py",
+        str(auth) if auth.is_file() else "",
+        playlist_id,
+        name,
+        what=f"Reading '{name}' from YouTube Music",
+    )
+    return _remote_playlist(data)
+
+
 def push_playlist(
     cfg: MusicConfig,
     name: str,
@@ -121,10 +156,12 @@ def push_playlist(
     known = known_video_ids(cfg, state)
     payload = {
         "name": name,
-        "playlist_id": state.playlists.get(name),
+        # A playlist that was only pulled so far is updated too, not duplicated.
+        "playlist_id": state.playlists.get(name) or load_base(cfg.state_dir, "ytmusic", name).id or None,
         "privacy": privacy,
         "tracks": [{"label": e.label, "video_id": known.get(e.filename)} for e in entries],
     }
+    push_started(cfg.state_dir, "ytmusic", name)
     with tempfile.TemporaryDirectory(prefix="musicctl-push-") as tmp:
         payload_file = Path(tmp) / "payload.json"  # a command-line argument is limited to 128 KB
         payload_file.write_text(json.dumps(payload), encoding="utf-8")
@@ -140,5 +177,8 @@ def push_playlist(
         if vid:
             state.videos[entry.filename] = str(vid)
     state.save()
+    if remote := result.get("remote"):  # absent when it could not be read back
+        ids = {e.filename: str(vid) for e, vid in zip(entries, result["video_ids"], strict=True) if vid}
+        push_finished(cfg.state_dir, "ytmusic", name, ids, lambda: _remote_playlist(remote))
     not_found = sum(1 for vid in result["video_ids"] if not vid)
     return len(entries) - not_found, not_found

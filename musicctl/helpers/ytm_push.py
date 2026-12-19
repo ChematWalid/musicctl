@@ -3,12 +3,14 @@ Create or replace a YouTube Music playlist.
 
 Usage: ytm_push.py AUTH_FILE PAYLOAD_FILE
 PAYLOAD_FILE (JSON): {"name", "playlist_id" (or null), "privacy", "tracks": [{"label", "video_id" (or null)}]}
-Prints: {"playlist_id", "video_ids": [resolved id or null per track]}
+Prints: {"playlist_id", "video_ids": [resolved id or null per track],
+         "remote": the playlist as read back (see ytm_read.py), or null}
 """
 
 import json
 import sys
 
+from ytm_read import read_playlist
 from ytmusicapi import YTMusic
 
 ytm = YTMusic(sys.argv[1])
@@ -52,4 +54,11 @@ else:
     if not isinstance(playlist_id, str):
         sys.exit(f"create_playlist failed: {playlist_id}")
 report(len(tracks) + 1, len(tracks) + 1, "Playlist updated")
-print(json.dumps({"playlist_id": playlist_id, "video_ids": video_ids}))
+try:
+    remote = read_playlist(ytm, playlist_id)
+except Exception as exc:  # noqa: BLE001 - the push itself succeeded; reported on stderr
+    print(
+        f"could not read the playlist back ({type(exc).__name__}); pull cannot see removals", file=sys.stderr
+    )
+    remote = None
+print(json.dumps({"playlist_id": playlist_id, "video_ids": video_ids, "remote": remote}))
