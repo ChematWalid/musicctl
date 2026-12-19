@@ -23,6 +23,8 @@ musicctl auth ytmusic --clipboard   # copy a 'browse' request's headers in DevTo
 musicctl auth lastfm                # open the URL, approve, then:
 musicctl auth lastfm --finish
 musicctl auth spotify               # only for private playlists / Liked Songs
+musicctl auth status                # which logins work (--check asks the services)
+musicctl auth lastfm --logout       # delete a saved login
 
 # check everything is healthy
 musicctl doctor

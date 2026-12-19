@@ -150,6 +150,9 @@ musicctl config set <key> <value>
 # Log in to a service
 musicctl auth <service>
 
+# Show which logins work
+musicctl auth status --check
+
 # Tracks of a playlist that match a filter, sorted
 musicctl "from '<playlist>' where <filter> order by title limit <n>"
 

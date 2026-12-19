@@ -6,6 +6,7 @@ import json
 import logging
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from ...core import jobs
 from ...core.config import MusicConfig
@@ -37,25 +38,36 @@ def run_auth(spotdl_bin: str, cfg: MusicConfig) -> int:
 
 def start_auth(cfg: MusicConfig) -> str:
     """Step 1 of a login without a terminal: the URL to open."""
-    return str(_helper(cfg, ""))
+    return str(_helper(cfg, reply=""))
 
 
 def finish_auth(cfg: MusicConfig, reply: str) -> None:
     """Step 2: `reply` is the address the browser was sent to after approving; saves spotDL's token."""
     if "code=" not in reply:
         raise MusicctlError("Expected the whole address the browser was sent to; it contains `code=`.")
-    _helper(cfg, reply)
+    _helper(cfg, reply=reply)
 
 
-def _helper(cfg: MusicConfig, reply: str) -> str | bool:
+def token_file() -> Path:
+    """Where spotDL keeps the token (the rule of its `get_spotdl_path`)."""
+    old, new = Path("~/.spotdl").expanduser(), Path("~/.config/spotdl").expanduser()
+    return (old if old.exists() and not new.exists() else new) / ".spotipy"
+
+
+def check_auth(cfg: MusicConfig) -> dict[str, Any]:
+    """Ask Spotify whose token is saved: `{"account"}`, or `{"refused": reason}`."""
+    answer: dict[str, Any] = _helper(cfg, reply="", check=True)
+    return answer
+
+
+def _helper(cfg: MusicConfig, **request: Any) -> Any:
     client_id, client_secret = credentials(cfg)
     # On stdin: other users can read command lines.
-    given = {"client_id": client_id, "client_secret": client_secret, "reply": reply}
+    given = {"client_id": client_id, "client_secret": client_secret, **request}
     cmd = [spotdl_python(), str(HELPERS_DIR / "spotify_auth.py")]
     proc = jobs.run(cmd, input=json.dumps(given), capture_output=True)
     if proc.returncode != 0:
         raise MusicctlError(
             f"Spotify login failed: {(proc.stderr.strip().splitlines() or ['no output'])[-1]}"
         )
-    answer: str | bool = json.loads(proc.stdout)
-    return answer
+    return json.loads(proc.stdout)

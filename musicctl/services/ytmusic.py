@@ -85,6 +85,17 @@ def finish_auth(cfg: MusicConfig, headers: str) -> None:
         raise MusicctlError((proc.stderr.strip().splitlines() or ["YouTube Music login failed"])[-1])
 
 
+def check_auth(cfg: MusicConfig) -> dict[str, Any]:
+    """Ask YouTube Music whose login is saved: `{"account"}`, or `{"refused": reason}`."""
+    answer: dict[str, Any] = run_json_helper(
+        HELPERS_DIR / "ytm_account.py",
+        str(auth_file(cfg)),
+        what="Checking the YouTube Music login",
+        attempts=1,
+    )
+    return answer
+
+
 class PushState:
     """`ytmusic_push.json`: playlist name -> YT playlist id, local filename -> video id."""
 
