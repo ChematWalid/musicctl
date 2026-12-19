@@ -321,8 +321,8 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - Overrides: `--format`, `--bitrate`, `--link-mode`, `--no-delete`, `--prune-orphans`, `--playlist-numbering`
 - `--no-refresh`: skip reloading players afterwards (by default every enabled sink refreshes the synced playlists)
 - Pins from `local_additions.json` are merged at their recorded position (`start`, `end`, 1-based or negative index).
-- `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed. Nothing is removed after a partial fetch (`--playlist`, or a query that failed), and `undo` restores a removed playlist.
-- `prune_orphans` keeps any track referenced by any playlist, including musicctl-only playlists.
+- `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed. Nothing is removed after a partial fetch (`--playlist`, or a query that failed or found nothing), a playlist that exists but came back empty keeps its local copy, and `undo` restores a removed playlist.
+- `prune_orphans` keeps any track referenced by any playlist (including musicctl-only playlists) or pinned in a deleted one.
 - Logs to `<state_dir>/sync.log` (rotated at 5 MiB).
 
 #### `musicctl players`

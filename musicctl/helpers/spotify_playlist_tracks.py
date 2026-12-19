@@ -45,4 +45,6 @@ for url in json.loads(sys.argv[1]):
                     "list_position": pos,
                 }
             )
+    if pos == 0:
+        out.append({"list_name": name})  # marks an empty playlist
 print(json.dumps(out, ensure_ascii=False))

@@ -29,6 +29,7 @@ out = []
 for pid in dict.fromkeys(playlist_ids()):
     playlist = ytm.get_playlist(pid, limit=None)
     name = playlist.get("title") or pid
+    before = len(out)
     for pos, track in enumerate(playlist.get("tracks") or [], start=1):
         vid = track.get("videoId")
         artists = [a["name"] for a in track.get("artists") or [] if a.get("name")]
@@ -46,4 +47,6 @@ for pid in dict.fromkeys(playlist_ids()):
                 "list_position": pos,
             }
         )
+    if len(out) == before:
+        out.append({"list_name": name})  # marks an empty playlist
 print(json.dumps(out, ensure_ascii=False))

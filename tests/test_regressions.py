@@ -6,6 +6,8 @@ import json
 import logging
 import os
 import stat
+import sys
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -35,7 +37,7 @@ from musicctl.sinks.base import SINKS
 from musicctl.smart.engine import EvalContext, evaluate
 from musicctl.smart.rules import parse_rule
 from musicctl.smart.tags import Tags
-from musicctl.sources.base import FetchRequest, RemoteTrack
+from musicctl.sources.base import SOURCES, FetchRequest, RemoteTrack
 from musicctl.sources.spotify import download as spotify_download
 from musicctl.sources.spotify import fetch as spotify_fetch
 from musicctl.sync.engine import SyncEngine, SyncOptions
@@ -422,3 +424,131 @@ def test_pin_track_still_replaces_an_existing_pin(cfg: MusicConfig) -> None:
     for position in ("start", "end"):
         pin_track(cfg.state_dir, "Mix", "a.mp3", "a", 1, position)
     assert [p["position"] for p in load_manifest(cfg.state_dir)["Mix"]] == ["end"]
+
+
+# --- second audit -----------------------------------------------------------------------------
+
+
+def cli(cfg: MusicConfig, *argv: str) -> int:
+    return main(["-c", str(cfg.path), *argv])
+
+
+@pytest.fixture
+def spotdl(tmp_path: Path) -> Any:
+    """
+    Installs a fake `spotdl` and returns a function that sets what it answers.
+
+    Helper scripts run with the interpreter named in spotdl's shebang, so that is faked too; it
+    runs the real helper against stub `spotapi`/`ytmusicapi` modules when `modules` is given.
+    """
+
+    def install(helper: Any = (), saved: Any = (), modules: dict[str, str] | None = None) -> None:
+        stubs = tmp_path / "stubs"
+        stubs.mkdir(exist_ok=True)
+        for name, code in (modules or {}).items():
+            (stubs / f"{name}.py").write_text(code)
+        interpreter = tmp_path / "fakepython"
+        interpreter.write_text(
+            f"""#!{sys.executable}
+import json, os, runpy, sys
+sys.path.insert(0, {str(stubs)!r})
+if sys.argv[1].endswith(".py") and os.listdir({str(stubs)!r}):
+    sys.argv = sys.argv[1:]
+    runpy.run_path(sys.argv[0], run_name="__main__")
+elif sys.argv[1].endswith(".py"):
+    print({json.dumps(helper)!r})
+elif sys.argv[2] == "save":
+    open(sys.argv[sys.argv.index("--save-file") + 1], "w").write({json.dumps(saved)!r})
+else:
+    print("Processing query: x")
+    sys.exit(1)
+"""
+        )
+        target = Path(os.environ["HOME"]) / ".local/bin/spotdl"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(f"#!{interpreter}\n")
+        interpreter.chmod(0o755)
+        target.chmod(0o755)
+
+    return install
+
+
+def test_pinned_audio_survives_removal_of_its_remote_playlist(cfg: MusicConfig) -> None:
+    both = [remote("One", "Alpha", "Gone", 1), remote("Two", "Beta", "Stays", 1)]
+    run(cfg, FakeSource(both))
+    make(cfg, "Gone", "Gamma - Three", pin=True)
+    run(cfg, FakeSource(both[1:]), remove_deleted_playlists=True, prune_orphans=True)
+    assert sorted(p.name for p in cfg.tracks_dir.iterdir()) == ["Beta - Two.mp3", "Gamma - Three.mp3"]
+
+
+def test_leftover_pins_of_a_rewritten_playlist_do_not_stop_pruning(cfg: MusicConfig) -> None:
+    make(cfg, "Monday Recommendation", "Gamma - Three", pin=True)
+    open_app(cfg).store.save("Monday Recommendation", [])
+    run(cfg, FakeSource([remote("One", "Alpha", "Mix", 1)]), prune_orphans=True)
+    assert [p.name for p in cfg.tracks_dir.iterdir()] == ["Alpha - One.mp3"]
+
+
+def test_playlists_with_the_same_file_name_do_not_overwrite_each_other(cfg: MusicConfig) -> None:
+    run(cfg, FakeSource([remote("One", "Alpha", "Rock/Pop", 1), remote("Two", "Beta", "Rock?Pop", 1)]))
+    assert files(cfg, "Rock_Pop") == ["Alpha - One.mp3"]
+    assert files(cfg, "Rock_Pop (2)") == ["Beta - Two.mp3"]
+
+
+SPOTAPI = """
+class _Response:
+    response = {profile}
+class _Client:
+    def get(self, url, headers): return _Response
+class _Base:
+    access_token, client = "", _Client()
+    def get_session(self): pass
+class PublicPlaylist:
+    base = _Base()
+    def __init__(self, pid): self.pid = pid
+    def get_playlist_info(self): return {{"data": {{"playlistV2": {{"name": self.pid}}}}}}
+    def paginate_playlist(self):
+        track = {{"__typename": "Track", "uri": "spotify:track:1", "name": "One",
+                 "artists": {{"items": [{{"profile": {{"name": "Alpha"}}}}]}}}}
+        yield {{"items": [] if self.pid in {empty} else [{{"itemV2": {{"data": track}}}}]}}
+"""
+
+
+def sync_spotify(cfg: MusicConfig, *queries: str) -> None:
+    raw = {**cfg.raw, "spotify": {"queries": list(queries)}}
+    app = open_app(replace(cfg, raw=raw))
+    SyncEngine(app.cfg, app.store, app.sinks, SOURCES.get("spotify")).run(
+        FetchRequest(), SyncOptions(remove_deleted_playlists=True)
+    )
+
+
+def test_playlist_that_came_back_empty_is_kept(cfg: MusicConfig, spotdl: Any) -> None:
+    urls = [f"https://open.spotify.com/playlist/{name}" for name in ("Full", "Emptied", "Deleted")]
+    spotdl(modules={"spotapi": SPOTAPI.format(profile={}, empty=())})
+    sync_spotify(cfg, *urls)
+    assert open_app(cfg).store.names() == ["Deleted", "Emptied", "Full"]
+    spotdl(modules={"spotapi": SPOTAPI.format(profile={}, empty=("Emptied",))})
+    for _ in range(2):  # still remembered as synced the second time
+        sync_spotify(cfg, *urls[:2])
+        assert files(cfg, "Emptied") == ["Alpha - One.mp3"]
+    assert open_app(cfg).store.names() == ["Emptied", "Full"]
+    spotdl(modules={"spotapi": SPOTAPI.format(profile={}, empty=())})
+    sync_spotify(cfg, urls[0])
+    assert open_app(cfg).store.names() == ["Full"]
+
+
+def test_profile_without_playlists_removes_nothing(cfg: MusicConfig, spotdl: Any) -> None:
+    profile, full = "https://open.spotify.com/user/me", "https://open.spotify.com/playlist/Full"
+    listed = {"public_playlists": [{"name": "Mine", "uri": "spotify:playlist:Mine"}]}
+    spotdl(modules={"spotapi": SPOTAPI.format(profile=listed, empty=())})
+    sync_spotify(cfg, profile, full)
+    spotdl(modules={"spotapi": SPOTAPI.format(profile={"error": "unavailable"}, empty=())})
+    sync_spotify(cfg, profile, full)
+    assert open_app(cfg).store.names() == ["Full", "Mine"]
+
+
+def test_ytmusic_playlist_that_came_back_empty_is_reported(cfg: MusicConfig, spotdl: Any) -> None:
+    api = "class YTMusic:\n    def get_playlist(self, pid, limit): return {'title': 'Emptied', 'tracks': []}"
+    spotdl(modules={"ytmusicapi": api})
+    request = FetchRequest(queries=("PL1",))
+    assert SOURCES.get("ytmusic").fetch(cfg, request, cfg.state_dir) == []
+    assert request.empty == ["Emptied"]

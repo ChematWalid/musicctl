@@ -71,11 +71,19 @@ class FetchRequest:
         include_liked: Also fetch the user's liked/saved tracks where supported.
         failed: Filled in by the source: queries it could not fetch. Nothing is removed
             from the library when this is not empty.
+        empty: Filled in by the source: names of playlists that exist but returned no tracks
+            (their local copies are kept).
     """
 
     queries: tuple[str, ...] = ()
     include_liked: bool = False
     failed: list[str] = field(default_factory=list)
+    empty: list[str] = field(default_factory=list)
+
+    def tracks(self, songs: list[dict[str, Any]]) -> list[RemoteTrack]:
+        """Parse helper output; songs with only a `list_name` mark empty playlists and go to `empty`."""
+        self.empty.extend(str(s["list_name"]) for s in songs if s.keys() == {"list_name"})
+        return [RemoteTrack.from_spotdl(s) for s in songs if s.keys() != {"list_name"}]
 
 
 @runtime_checkable
