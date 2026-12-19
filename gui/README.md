@@ -3,6 +3,12 @@
 A native desktop window for musicctl, for Linux. `musicctl` does all the work: the GUI calls it
 with `--json` and shows the answers.
 
+## Install a release
+
+Download `musicctl-gui-*-linux.tar.gz` from the [releases](https://github.com/ChematWalid/musicctl/releases)
+(x86-64, glibc 2.28 or later), unpack it and run `./install.sh` inside. It needs no Rust. Install
+`musicctl` itself too (see the main README).
+
 ## Build and run
 
 You need Rust 1.89 or later (`rustup`), and a working `musicctl` (see the main README).
@@ -15,7 +21,8 @@ cargo build --release --locked
 MUSICCTL=/path/to/musicctl ./target/release/musicctl-gui
 ```
 
-`./install.sh` builds it and adds it to your application menu (rofi, GNOME, KDE...), with its icon.
+`./install.sh` installs it and adds it to your application menu (rofi, GNOME, KDE...), with its icon.
+In a source checkout it builds it first.
 It installs into `~/.local` only.
 
 It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, such as Noto Sans Arabic.
@@ -40,7 +47,7 @@ It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, s
 - Playing a selection of thousands of tracks: the command line gets too long and an error says so.
   Playing a whole playlist or the unfiltered library has no limit.
 - A mirrored layout for right-to-left languages. The text itself is shaped and ordered correctly.
-- Release binaries.
+- Release binaries for anything but x86-64 Linux.
 
 ## Development
 
