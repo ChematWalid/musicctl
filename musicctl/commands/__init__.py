@@ -24,6 +24,7 @@ from . import lyrics as lyrics
 from . import merge as merge
 from . import play as play
 from . import players as players
+from . import playlist as playlist
 from . import plugins as plugins
 from . import pull as pull
 from . import push as push

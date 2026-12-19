@@ -53,7 +53,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `remotes.py` | `Remote` registry (services whose playlists can be read: `ytmusic`, `subsonic`, `jellyfin`) and the base state of the last push/pull (`<state_dir>/remotes/<service>/<playlist>.json`) |
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
-| `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates`, `audio_duplicates` (same song in several files) |
+| `ops/` | Playlist operations on the store: `edit` (add/remove), `playlists` (create/rename/delete/move/drop), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates`, `audio_duplicates` (same song in several files) |
 | `services/` | `recommend` (ytmusicapi), `player`, `stats`, `watch` (MPRIS listener), `ytmusic` (auth + push) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `mpris` (plays recorded by `watch`), `listenbrainz`, `lastfm`; `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
@@ -245,6 +245,17 @@ Shuffle a playlist in-place or into a new/existing destination playlist.
 - `-o, --out, --into DEST` — Destination playlist (created if missing; default: in-place)
 - `--no-refresh`
 
+#### `musicctl playlist create|rename|delete|move|drop`
+Manage whole playlists, and edit one by position. Each command takes one snapshot per playlist, so `undo` reverts it.
+- `create NAME`: an empty playlist. `rename OLD NEW`: a new name that is taken (in any case) is refused with exit `2`, nothing is overwritten; changing only the case works. Unsafe characters become `_`; a name may have 200 bytes.
+- `delete NAME...`: nothing is deleted unless all exist. `undo NAME` restores tracks and pins.
+- `move NAME POSITION... --to POS`: the tracks keep their order and the first one ends up at `POS` (`start`, `end`, 1-based or negative, as in `add --at`). `drop NAME POSITION...` removes exactly these entries, also one of several identical ones; a file is unpinned when no entry of it remains. Positions are those of `list NAME`; a wrong one changes nothing.
+- `--json`: `{"playlist"}`, `{"playlist", "from"}`, `{"deleted": [name]}`, `{"playlist", "moved": [file]}`, `{"playlist", "removed": [file]}`.
+- **Rename** moves the index file, link folder, pins, undo history, copies in local players, and the link to the copy on a service (which keeps its title there, and is updated by later pushes and pulls).
+- **Synced playlists:** a source knows a playlist only by its name. A renamed one becomes your own: no sync changes or removes it, and the next sync creates the old name again. Rename it on the service too, and sync continues with the renamed one and its pins. A deleted one comes back at the next sync. Pins recorded for moved tracks follow them; the source's own tracks return to the source's order. Each case is warned about.
+- **Services:** nothing is deleted or renamed there. `create` does not refresh players, because a push would empty a playlist of that name on a service; players that import playlists (`cliamp`) show it after the first `add`.
+- **Config:** it is never edited. A warning names the keys that still use the old name (`[sinks.X] playlists`, `[smart."X"]`); a smart playlist that was renamed or deleted comes back at its next rebuild.
+
 #### `musicctl diff`
 Compare two playlists (`Shared`, `Only in first`, `Only in second`), or one playlist with its copy on a service: `diff NAME --remote SERVICE` (read-only).
 
@@ -287,7 +298,7 @@ Remove a track by 1-based index or substring match.
 - `... | musicctl remove -p <pl>` removes the tracks read from stdin.
 
 #### `musicctl list` (alias: `ls`)
-List all playlists (with pinned counts) or numbered tracks inside a playlist. `-w/--where FILTER` lists matching tracks of the playlist or library.
+List all playlists (with pinned counts) or numbered tracks inside a playlist. `-w/--where FILTER` lists matching tracks of the playlist or library. In `--json`, `index` is the 1-based position in the playlist, also with `--where`; for the library and in pipelines it only numbers the result.
 
 #### `musicctl query "PIPELINE"` (alias: `q`; also `musicctl "PIPELINE"`)
 `SOURCE | FILTER | ACTION`, or nested: `add into Liked (recommend --genre rap)`. Parsed into `Pipeline`/`Call` nodes (`query/pipeline.py`) and checked before anything runs; stages come from the `STAGES` registry (`query/stages.py`). Actions pass their tracks on and lock the library only while writing. Without text: lists stages and filter fields.
@@ -349,7 +360,7 @@ Health checks (one module each in `health/`): missing external programs, playlis
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
 
 #### `musicctl undo [PLAYLIST] [--list]`
-Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
+Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
 
 #### `musicctl backup [-o FILE|DIR] [--audio]`
 Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index, scrobble positions, lyrics and genre caches...), `.lrc`/`.words.lrc` files, `config.toml` and, with `--audio`, the audio. Not included: `secrets.toml`, the YouTube Music login, the Last.fm session (each is listed in the output), undo snapshots, and the rebuildable tag cache and search index. Secret values in config.toml (`client_secret`, passwords, tokens, API keys, logins in URLs) are emptied; a config whose secrets cannot be removed is left out. Names in the archive are relative; playlist entries are written as `../tracks/<file>`. Exit `1` when something could not be read (it is named).

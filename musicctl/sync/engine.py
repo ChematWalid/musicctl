@@ -20,7 +20,6 @@ from ..core.manifest import load_manifest
 from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
-from ..core.positions import resolve_insert_index
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PLAYLIST_FALLBACK_NAME, PlaylistStore
 from ..sinks import Sink
@@ -245,28 +244,12 @@ class SyncEngine:
             path = find_existing(track, index, self.cfg.tracks_dir, disk, self.merged)
             if path is not None:
                 entries.append(PlaylistEntry(track.duration, track.expected_stem, self._relpath(path)))
-        self._insert_pins(name, entries)
+        self.store.insert_pins(entries, load_manifest(self.cfg.state_dir).get(name, []))
         stats = self.store.save(name, entries, dry_run=options.dry_run, prune=options.sync_delete)
         report.links_created += stats.created
         report.links_removed += stats.removed
         report.playlists.append(name)
         log.info("Synced playlist '%s' (%d tracks).", name, len(entries))
-
-    def _insert_pins(self, name: str, entries: list[PlaylistEntry]) -> None:
-        """Merge tracks pinned by musicctl into `entries` at their recorded positions."""
-        for pin in load_manifest(self.cfg.state_dir).get(name, []):
-            filename = pin.get("file")
-            if not filename:
-                continue
-            path = self.cfg.tracks_dir / filename
-            if not path.is_file() or any(e.filename == filename for e in entries):
-                continue
-            try:
-                idx = resolve_insert_index(pin.get("position", "end"), len(entries))
-            except ValueError:
-                idx = len(entries)
-            label = str(pin.get("title") or path.stem)
-            entries.insert(idx, PlaylistEntry(int(pin.get("duration") or 0), label, self._relpath(path)))
 
     def _relpath(self, path: Path) -> str:
         return self.store.entry_for_path(path)

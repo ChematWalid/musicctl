@@ -1,0 +1,449 @@
+"""`musicctl playlist`: every place that stores a name, pins across syncs, empty playlists, undo."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from musicctl.app import open_app
+from musicctl.cli import main
+from musicctl.core.config import MusicConfig
+from musicctl.core.manifest import load_manifest, pin_track
+from musicctl.core.models import PlaylistEntry
+from musicctl.core.snapshots import Snapshots
+from musicctl.health import CHECKS
+from musicctl.remotes import Base, load_base, save_base
+from musicctl.server import Service
+from musicctl.services.ytmusic import PushState
+from musicctl.sync.state import SyncedPlaylists
+from tests.fakes import FakeServer
+from tests.test_regressions import cli, extend, make
+from tests.test_server_sinks import ok
+from tests.test_sync_engine import FakeSource, files, remote, run
+
+A, B, C, D = "Alpha - One.mp3", "Beta - Two.mp3", "Gamma - Three.mp3", "Delta - Four.mp3"
+
+
+def write(cfg: MusicConfig, name: str, *names: str) -> None:
+    open_app(cfg).store.save(name, [PlaylistEntry(1, n[:-4], f"../Tracks/{n}") for n in names])
+
+
+def call(cfg: MusicConfig, capsys: pytest.CaptureFixture[str], *argv: str, code: int = 0) -> dict[str, Any]:
+    capsys.readouterr()
+    assert cli(cfg, *argv, "--json") == code
+    envelope: dict[str, Any] = json.loads(capsys.readouterr().out)
+    return envelope
+
+
+def names(cfg: MusicConfig) -> list[str]:
+    return open_app(cfg).store.names()
+
+
+def tree(root: Path) -> dict[str, bytes]:
+    return {
+        str(p.relative_to(root)): p.read_bytes()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and p.suffix != ".lock"
+    }
+
+
+@pytest.fixture
+def players(sandbox: Path) -> MusicConfig:
+    """A library with four file sinks."""
+    return extend(
+        sandbox,
+        f'\n[sinks.folder]\nenabled = true\ndir = "{sandbox}/folder"\n'
+        f'[sinks.device]\nenabled = true\ndir = "{sandbox}/device"\n'
+        f'[sinks.cmus]\nenabled = true\ndir = "{sandbox}/cmus"\n',
+    )
+
+
+def copies(sandbox: Path, name: str) -> list[bool]:
+    paths = (f"mpd/{name}.m3u", f"folder/{name}.xspf", f"device/{name}.m3u8", f"cmus/{name}")
+    return [(sandbox / p).is_file() for p in paths]
+
+
+# --- create and empty playlists ------------------------------------------------------------
+
+
+def test_create_makes_an_empty_playlist_that_survives(
+    players: MusicConfig, sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = players
+    assert call(cfg, capsys, "playlist", "create", "New/Mix")["data"] == {"playlist": "New_Mix"}
+    assert call(cfg, capsys, "list")["data"] == [{"name": "New_Mix", "tracks": 0, "pinned": 0}]
+    assert call(cfg, capsys, "list", "New_Mix")["data"] == []
+    assert call(cfg, capsys, "list", "New_Mix", "--where", "artist:alpha")["data"] == []
+    assert copies(sandbox, "New_Mix") == [True] * 4
+    run(cfg, FakeSource([remote("One", "Alpha", "Other", 1)]), remove_deleted_playlists=True)
+    app = open_app(cfg)
+    assert app.store.names() == ["New_Mix", "Other"]
+    assert not [f for n in ("playlist-entries", "playlist-links") for f in CHECKS.get(n).run(app)]
+    assert call(cfg, capsys, "playlist", "create", "new_mix", code=2)["error"]["type"] == "UsageError"
+
+
+def test_undo_tells_an_empty_playlist_from_a_missing_one(cfg: MusicConfig) -> None:
+    assert cli(cfg, "playlist", "create", "Mix") == 0
+    make(cfg, "Mix", "Alpha - One")
+    assert cli(cfg, "undo", "Mix") == 0
+    assert names(cfg) == ["Mix"] and files(cfg, "Mix") == []
+    (cfg.playlists_dir / "Blank.m3u8").write_text("")  # an existing file without even a header
+    make(cfg, "Blank", "Alpha - One")
+    assert cli(cfg, "undo", "Blank") == 0
+    assert names(cfg) == ["Blank", "Mix"]
+
+
+def test_undo_of_create_removes_it(cfg: MusicConfig) -> None:
+    assert cli(cfg, "playlist", "create", "Mix") == 0
+    assert cli(cfg, "undo") == 0
+    assert names(cfg) == []
+
+
+def test_create_never_empties_a_playlist_on_a_service(
+    sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    cfg = extend(sandbox, f'\n[sinks.subsonic]\nenabled = true\nurl = "{url}"\nuser = "me"\n')
+    assert cli(cfg, "playlist", "create", "Jazz") == 0
+    assert server.requests == []
+
+
+# --- names ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("new", ["mix", "OTHER", "Mix", "...", "", "x" * 201, "Stray"])
+def test_rename_refuses_unusable_names_and_changes_nothing(cfg: MusicConfig, new: str) -> None:
+    write(cfg, "Mix", A)
+    write(cfg, "Other", B)
+    (cfg.playlists_dir / "Stray").mkdir()
+    (cfg.playlists_dir / "Stray" / "mine.mp3").write_bytes(b"x")
+    before = tree(cfg.tracks_dir.parent)
+    old = "Other" if new == "mix" else "Mix"
+    assert cli(cfg, "playlist", "rename", old, new) == 2
+    assert tree(cfg.tracks_dir.parent) == before
+
+
+def test_rename_can_change_only_the_case(cfg: MusicConfig) -> None:
+    make(cfg, "mix", "Alpha - One", pin=True)
+    assert cli(cfg, "playlist", "rename", "MIX", "Mix") == 0
+    assert names(cfg) == ["Mix"] and list(load_manifest(cfg.state_dir)) == ["Mix"]
+    assert sorted(os.listdir(cfg.playlists_dir)) == ["Mix", "Mix.m3u8"]
+
+
+def test_wrong_arguments_are_refused(cfg: MusicConfig) -> None:
+    write(cfg, "Mix", A, B)
+    before = tree(cfg.playlists_dir)
+    for argv in (
+        ["create", "A", "B"],
+        ["rename", "Mix"],
+        ["move", "Mix", "1"],
+        ["move", "Mix", "--to", "1"],
+        ["move", "Mix", "1", "--to", "middle"],
+        ["move", "Mix", "1", "3", "--to", "2"],
+        ["drop", "Mix"],
+        ["drop", "Mix", "1", "0"],
+        ["drop", "Mix", "1", "-1"],
+        ["drop", "Mix", "one"],
+        ["drop", "Mix", "1", "--to", "2"],
+        ["drop", "Nope", "1"],
+        ["delete", "Mix", "Nope"],
+    ):
+        assert cli(cfg, "playlist", *argv) == 2, argv
+    assert tree(cfg.playlists_dir) == before
+
+
+# --- rename --------------------------------------------------------------------------------
+
+
+def test_rename_moves_everything_stored_under_the_name(
+    players: MusicConfig, sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = players
+    make(cfg, "Old", "Alpha - One", "Beta - Two", pin=True)
+    save_base(cfg.state_dir, "subsonic", "Old", Base("p1", {A: "s1"}, 0))
+    push = PushState(cfg.state_dir)
+    push.playlists["Old"] = "PL1"
+    push.save()
+    pins = load_manifest(cfg.state_dir)["Old"]
+    envelope = call(cfg, capsys, "playlist", "rename", "old", "New")
+    assert envelope["data"] == {"playlist": "New", "from": "Old"}
+    assert any("keeps its title on subsonic, ytmusic" in w for w in envelope["meta"]["warnings"])
+    assert files(cfg, "New") == [A, B] and sorted(os.listdir(cfg.playlists_dir / "New")) == [A, B]
+    assert load_manifest(cfg.state_dir) == {"New": pins}
+    assert load_base(cfg.state_dir, "subsonic", "New").id == "p1"
+    assert PushState(cfg.state_dir).playlists == {"New": "PL1"}
+    assert copies(sandbox, "New") == [True] * 4 and copies(sandbox, "Old") == [False] * 4
+    assert sorted(os.listdir(sandbox / "device" / "Tracks")) == [A, B]
+    left = [p for p in sandbox.rglob("*") if "Old" in p.name]
+    left += [p for p in sandbox.rglob("*") if p.is_file() and b"Old" in p.read_bytes()]
+    assert [p.name.split(".", 1)[1] for p in left] == ["renamed.json"]  # only what `undo` needs
+
+
+def test_undo_and_redo_of_a_rename(cfg: MusicConfig) -> None:
+    make(cfg, "Old", "Alpha - One", pin=True)
+    pins = load_manifest(cfg.state_dir)["Old"]
+    assert cli(cfg, "playlist", "rename", "Old", "New") == 0
+    assert cli(cfg, "-n", "undo") == 0
+    assert names(cfg) == ["New"]
+    for expected in ("Old", "New", "Old"):
+        assert cli(cfg, "undo") == 0
+        assert names(cfg) == [expected] and load_manifest(cfg.state_dir) == {expected: pins}
+
+
+def test_undo_history_of_a_deleted_playlist_survives_a_rename_to_its_name(cfg: MusicConfig) -> None:
+    write(cfg, "New", A)
+    write(cfg, "Old", B)
+    assert cli(cfg, "playlist", "delete", "New") == 0
+    assert cli(cfg, "playlist", "rename", "Old", "New") == 0
+    assert cli(cfg, "undo", "New") == 0
+    assert names(cfg) == ["Old"]
+    assert cli(cfg, "undo", "New") == 0
+    assert files(cfg, "New") == [A] and files(cfg, "Old") == [B]
+
+
+def test_renamed_synced_playlist_is_kept_and_the_old_one_returns(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = FakeSource([remote("One", "Alpha", "Mix", 1), remote("Two", "Beta", "Other", 1)])
+    run(cfg, source)
+    make(cfg, "Mix", "Gamma - Three", pin=True)
+    envelope = call(cfg, capsys, "playlist", "rename", "Mix", "Mine")
+    assert any("the next sync creates it again" in w for w in envelope["meta"]["warnings"])
+    assert SyncedPlaylists(cfg.state_dir).get("fake") == ["Other"]
+    run(cfg, source, remove_deleted_playlists=True)
+    assert files(cfg, "Mine") == [A, C] and files(cfg, "Mix") == [A]
+    renamed_there = FakeSource([remote("Two", "Beta", "Mine", 1)])
+    run(cfg, renamed_there, remove_deleted_playlists=True)
+    assert files(cfg, "Mine") == [B, C]  # linked again, pin kept
+
+
+def test_config_that_names_the_playlist_is_reported(
+    sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = extend(
+        sandbox,
+        f'\n[sinks.device]\nenabled = true\ndir = "{sandbox}/device"\nplaylists = ["Mix"]\n'
+        '[smart."Best"]\nsource = "mix"\n[smart."Auto"]\nwhere = "playlist:mix"\n',
+    )
+    write(cfg, "Mix", A)
+    write(cfg, "Auto", B)
+    config = (sandbox / "config.toml").read_text()
+    warning = call(cfg, capsys, "playlist", "rename", "Mix", "New")["meta"]["warnings"][0]
+    for key in ("[sinks.device] playlists", '[smart."Best"] source', '[smart."Auto"] where'):
+        assert key in warning
+    assert "comes back" in call(cfg, capsys, "playlist", "delete", "auto")["meta"]["warnings"][0]
+    assert "smart playlist" in call(cfg, capsys, "playlist", "create", "Auto")["meta"]["warnings"][0]
+    assert (sandbox / "config.toml").read_text() == config
+
+
+# --- delete --------------------------------------------------------------------------------
+
+
+def test_delete_and_undo_bring_back_tracks_pins_and_players(
+    players: MusicConfig, sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = players
+    make(cfg, "Mix", "Alpha - One", "Beta - Two", pin=True)
+    write(cfg, "Keep", C)
+    pins = load_manifest(cfg.state_dir)
+    assert call(cfg, capsys, "playlist", "delete", "mix", "Mix")["data"] == {"deleted": ["Mix"]}
+    assert names(cfg) == ["Keep"] and load_manifest(cfg.state_dir) == {}
+    assert copies(sandbox, "Mix") == [False] * 4 and not (cfg.playlists_dir / "Mix").exists()
+    assert cli(cfg, "undo", "Mix") == 0
+    assert files(cfg, "Mix") == [A, B] and load_manifest(cfg.state_dir) == pins
+    assert copies(sandbox, "Mix") == [True] * 4
+
+
+def test_delete_keeps_the_copy_on_a_service_and_says_so(
+    sandbox: Path,
+    fake: tuple[FakeServer, str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    cfg = extend(sandbox, f'\n[sinks.subsonic]\nenabled = true\nurl = "{url}"\nuser = "me"\n')
+    server.routes[("GET", "/rest/getPlaylists")] = ok(playlists={"playlist": [{"id": "p", "name": "Mix"}]})
+    write(cfg, "Mix", A)
+    save_base(cfg.state_dir, "subsonic", "Mix", Base("p", {A: "s1"}, 0))
+    warnings = call(cfg, capsys, "playlist", "delete", "Mix")["meta"]["warnings"]
+    assert warnings == ["'Mix' was deleted here only; delete it yourself on subsonic."]
+    assert server.requests == []
+
+
+def test_a_new_playlist_is_not_removed_because_a_deleted_one_was_synced(cfg: MusicConfig) -> None:
+    run(cfg, FakeSource([remote("One", "Alpha", "Mix", 1), remote("Two", "Beta", "Other", 1)]))
+    assert cli(cfg, "playlist", "delete", "Mix") == 0
+    write(cfg, "Mix", C)
+    run(cfg, FakeSource([remote("Two", "Beta", "Other", 1)]), remove_deleted_playlists=True)
+    assert files(cfg, "Mix") == [C]
+
+
+@pytest.mark.parametrize(
+    ("stderr", "warned"), [("remove X.toml: no such file or directory", 0), ("locked", 1)]
+)
+def test_cliamp_may_not_have_the_deleted_playlist(
+    cfg: MusicConfig,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    stderr: str,
+    warned: int,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (tmp_path / "bin").mkdir()
+    cliamp = tmp_path / "bin" / "cliamp"
+    cliamp.write_text(f"#!/bin/sh\necho '{stderr}' >&2\nexit 1\n")
+    cliamp.chmod(0o755)
+    write(cfg, "Mix", A)
+    monkeypatch.setenv("PATH", str(tmp_path / "bin"))
+    assert len(call(cfg, capsys, "playlist", "delete", "Mix")["meta"]["warnings"]) == warned
+
+
+# --- move and drop -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("positions", "to", "expected"),
+    [
+        (["1"], "3", [B, A, A, C]),
+        (["3"], "start", [A, A, B, C]),
+        (["4", "2"], "1", [B, C, A, A]),
+        (["1", "2"], "end", [A, C, A, B]),
+        (["1"], "-2", [B, A, A, C]),
+        (["2", "2"], "99", [A, A, C, B]),
+    ],
+)
+def test_move(
+    cfg: MusicConfig,
+    positions: list[str],
+    to: str,
+    expected: list[str],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    write(cfg, "Mix", A, B, A, C)
+    taken = len(Snapshots(cfg.state_dir).list("Mix"))
+    data = call(cfg, capsys, "playlist", "move", "mix", *positions, "--to", to)["data"]
+    assert files(cfg, "Mix") == expected
+    assert data["playlist"] == "Mix" and len(data["moved"]) == len(set(positions))
+    assert len(Snapshots(cfg.state_dir).list("Mix")) == taken + 1
+    assert cli(cfg, "undo") == 0
+    assert files(cfg, "Mix") == [A, B, A, C]
+
+
+@pytest.mark.parametrize(
+    ("position", "to"), [(p, t) for p in ("1", "2", "3", "4") for t in ("start", "2", "3", "-1", "end")]
+)
+@pytest.mark.parametrize("recorded", [("start", "end"), (1, 4), ("1", "-2"), (2, 3)])
+def test_moved_pins_stay_where_they_were_put(
+    cfg: MusicConfig, position: str, to: str, recorded: tuple[str | int, str | int]
+) -> None:
+    source = FakeSource([remote("One", "Alpha", "Mix", 1), remote("Two", "Beta", "Mix", 2)])
+    for name, at in zip((C, D), recorded, strict=True):
+        pin_track(cfg.state_dir, "Mix", name, name[:-4], 1, position=at)
+    run(cfg, source)
+    before = files(cfg, "Mix")
+    if before[int(position) - 1] in (A, B):
+        return  # tracks of the service follow the service
+    assert cli(cfg, "playlist", "move", "Mix", position, "--to", to) == 0
+    moved = files(cfg, "Mix")
+    run(cfg, source)
+    assert files(cfg, "Mix") == moved
+    assert cli(cfg, "undo", "Mix") == 0
+    if moved != before:
+        run(cfg, source)
+        assert files(cfg, "Mix") == before
+
+
+def test_moving_several_pins_to_the_start_keeps_their_order_after_a_sync(cfg: MusicConfig) -> None:
+    source = FakeSource([remote("One", "Alpha", "Mix", 1), remote("Two", "Beta", "Mix", 2)])
+    run(cfg, source)
+    make(cfg, "Mix", "Gamma - Three", "Delta - Four", pin=True)
+    assert cli(cfg, "playlist", "move", "Mix", "3", "4", "--to", "start") == 0
+    run(cfg, source)
+    assert files(cfg, "Mix") == [C, D, A, B]
+
+
+def test_moving_a_track_of_the_service_warns(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    run(cfg, FakeSource([remote("One", "Alpha", "Mix", 1), remote("Two", "Beta", "Mix", 2)]))
+    make(cfg, "Mix", "Gamma - Three", pin=True)
+    assert not call(cfg, capsys, "playlist", "move", "Mix", "3", "--to", "1")["meta"]["warnings"]
+    assert call(cfg, capsys, "playlist", "move", "Mix", "3", "--to", "1")["meta"]["warnings"]
+    assert call(cfg, capsys, "playlist", "drop", "Mix", "1")["meta"]["warnings"]
+
+
+def test_drop_removes_one_of_several_copies_and_unpins_with_the_last(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write(cfg, "Mix", A, B, A, C)
+    pin_track(cfg.state_dir, "Mix", A, "Alpha - One", 1)
+    pin_track(cfg.state_dir, "Mix", C, "Gamma - Three", 1)
+    assert call(cfg, capsys, "playlist", "drop", "Mix", "3")["data"] == {"playlist": "Mix", "removed": [A]}
+    assert files(cfg, "Mix") == [A, B, C]
+    assert {p["file"] for p in load_manifest(cfg.state_dir)["Mix"]} == {A, C}
+    assert (cfg.playlists_dir / "Mix" / A).is_file()
+    assert cli(cfg, "playlist", "drop", "Mix", "1", "2", "3") == 0
+    assert names(cfg) == ["Mix"] and files(cfg, "Mix") == [] and load_manifest(cfg.state_dir) == {}
+    assert cli(cfg, "undo") == 0
+    assert files(cfg, "Mix") == [A, B, C] and len(load_manifest(cfg.state_dir)["Mix"]) == 2
+
+
+def test_dropping_a_pin_does_not_shift_the_others(cfg: MusicConfig) -> None:
+    source = FakeSource([remote("One", "Alpha", "Mix", 1), remote("Two", "Beta", "Mix", 2)])
+    pin_track(cfg.state_dir, "Mix", C, "Gamma - Three", 1, position=1)
+    pin_track(cfg.state_dir, "Mix", D, "Delta - Four", 1, position=2)
+    run(cfg, source)
+    assert files(cfg, "Mix") == [C, D, A, B]
+    assert cli(cfg, "playlist", "drop", "Mix", "1") == 0
+    run(cfg, source)
+    assert files(cfg, "Mix") == [D, A, B]
+
+
+# --- list, dry run, serve, completion ------------------------------------------------------
+
+
+def test_list_numbers_tracks_by_their_position(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    write(cfg, "Mix", A, B, A, C)
+    rows = call(cfg, capsys, "list", "Mix")["data"]
+    assert [(r["index"], r["file"]) for r in rows] == [(1, A), (2, B), (3, A), (4, C)]
+    rows = call(cfg, capsys, "list", "Mix", "--where", "NOT artist:beta")["data"]
+    assert [(r["index"], r["file"]) for r in rows] == [(1, A), (3, A), (4, C)]
+
+
+def test_dry_run_changes_nothing(players: MusicConfig, sandbox: Path) -> None:
+    make(players, "Mix", "Alpha - One", "Beta - Two", pin=True)
+    before = tree(sandbox)
+    for argv in (
+        ["create", "New"],
+        ["rename", "Mix", "New"],
+        ["delete", "Mix"],
+        ["move", "Mix", "1", "--to", "end"],
+        ["drop", "Mix", "1"],
+    ):
+        assert cli(players, "playlist", *argv, "--dry-run") == 0
+    assert tree(sandbox) == before
+
+
+def test_available_through_serve(cfg: MusicConfig) -> None:
+    write(cfg, "Mix", A, B)
+    service = Service(cfg.tracks_dir.parent / "config.toml")
+    for args, data in (
+        (["create", "New"], {"playlist": "New"}),
+        (["move", "Mix", "2", "--to", "1"], {"playlist": "Mix", "moved": [B]}),
+        (["rename", "Mix", "Other"], {"playlist": "Other", "from": "Mix"}),
+        (["delete", "New"], {"deleted": ["New"]}),
+    ):
+        envelope = service.command(["playlist", *args])
+        assert envelope["ok"] and envelope["data"] == data
+    assert service.command(["undo"])["data"]["playlist"] == "New"
+
+
+def test_completion_offers_playlists(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["completion", "bash"]) == 0
+    script = capsys.readouterr().out
+    assert "_shtab_musicctl_playlist_pos_0_choices=(create rename delete move drop)" in script
+    assert "_shtab_musicctl_playlist_pos_1_COMPGEN=_musicctl_playlists" in script

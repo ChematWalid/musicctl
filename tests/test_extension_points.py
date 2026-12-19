@@ -46,6 +46,7 @@ def test_every_builtin_command_is_registered() -> None:
         "merge",
         "play",
         "players",
+        "playlist",
         "plugins",
         "pull",
         "push",

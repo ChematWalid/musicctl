@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from ..errors import PlaylistNotFoundError
 from ..formats.m3u import M3U, M3UCodec
@@ -15,6 +16,7 @@ from .fsutil import LINK_MODES, atomic_write_text, ensure_link
 from .manifest import load_manifest
 from .models import PlaylistEntry, TrackResult
 from .naming import AUDIO_EXTENSIONS, sanitize_filename
+from .positions import resolve_insert_index
 from .snapshots import Snapshots
 
 PLAYLIST_FALLBACK_NAME = "Unnamed Playlist"
@@ -109,12 +111,38 @@ class PlaylistStore:
         if not dry_run:
             path = self.index_path(name)
             new_text = self.codec.dumps(entries)
-            old_text = path.read_text(encoding="utf-8") if path.is_file() else ""
+            old_text = self._text(name) if path.is_file() else ""
             if old_text != new_text:
                 self._snapshot(name, old_text)
             atomic_write_text(path, new_text)
+        self.export(name, entries, dry_run)
+
+    def export(self, name: str, entries: list[PlaylistEntry], dry_run: bool = False) -> None:
+        """Notify the exporters of a playlist's contents."""
         for export in self.exporters:
             export(name, entries, dry_run)
+
+    def _text(self, name: str) -> str:
+        """Contents of an existing index file, never "" (which in a snapshot means: did not exist)."""
+        return self.index_path(name).read_text(encoding="utf-8") or self.codec.dumps([])
+
+    def insert_pins(self, entries: list[PlaylistEntry], pins: list[dict[str, Any]]) -> None:
+        """Insert `pins` in order at their recorded positions, unless listed already or without a file."""
+        for pin in pins:
+            filename = pin.get("file")
+            if not filename:
+                continue
+            path = self.cfg.tracks_dir / filename
+            if not path.is_file() or any(e.filename == filename for e in entries):
+                continue
+            try:
+                idx = resolve_insert_index(pin.get("position", "end"), len(entries))
+            except ValueError:
+                idx = len(entries)
+            label = str(pin.get("title") or path.stem)
+            entries.insert(
+                idx, PlaylistEntry(int(pin.get("duration") or 0), label, self.entry_for_path(path))
+            )
 
     def _snapshot(self, name: str, text: str) -> None:
         state_dir = self.cfg.state_dir
@@ -171,8 +199,21 @@ class PlaylistStore:
         if dry_run:
             return
         if self.exists(name):
-            self._snapshot(name, self.index_path(name).read_text(encoding="utf-8"))
+            self._snapshot(name, self._text(name))
         folder = self.folder(name)
         if folder.is_dir():
             shutil.rmtree(folder)
         self.index_path(name).unlink(missing_ok=True)
+
+    def rename(self, old: str, new: str, leave: Collection[str] = ()) -> None:
+        """
+        Rename a playlist's index file, link folder and snapshots (see `Snapshots.rename` for `leave`).
+
+        The caller makes sure that `new` is free, and moves what else is stored under the name.
+        """
+        state_dir = self.cfg.state_dir
+        pins = load_manifest(state_dir).get(old, [])
+        Snapshots(state_dir).rename(old, new, self._text(old), pins, leave)
+        if self.folder(old).is_dir():
+            self.folder(old).rename(self.folder(new))
+        self.index_path(old).rename(self.index_path(new))

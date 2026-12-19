@@ -127,6 +127,24 @@ def known_playlists(state_dir: Path, remote: str) -> list[str]:
     return sorted(p.stem for p in (state_dir / "remotes" / remote).glob("*.json"))
 
 
+def linked_remotes(state_dir: Path, playlist: str) -> list[str]:
+    """Services `playlist` was pushed to or pulled from before."""
+    return sorted(p.parent.name for p in (state_dir / "remotes").glob("*/*.json") if p.stem == playlist)
+
+
+def move_bases(state_dir: Path, old: str, new: str) -> None:
+    """Keep the base states of a renamed playlist; those of an earlier playlist called `new` are dropped."""
+    forget_bases(state_dir, new)
+    for remote in linked_remotes(state_dir, old):
+        _base_path(state_dir, remote, old).replace(_base_path(state_dir, remote, new))
+
+
+def forget_bases(state_dir: Path, playlist: str) -> None:
+    """Drop the base states of `playlist`."""
+    for remote in linked_remotes(state_dir, playlist):
+        _base_path(state_dir, remote, playlist).unlink()
+
+
 def push_started(state_dir: Path, remote: str, playlist: str) -> None:
     """Call before changing a remote playlist: until `push_finished`, missing tracks prove nothing."""
     base = load_base(state_dir, remote, playlist)

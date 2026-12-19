@@ -27,8 +27,10 @@ _LINE = re.compile(
 _JSON = re.compile(r'\s*(?:\{\s*"|\[\s*[{\]])')  # and not an artist such as [ALEXANDROS]
 
 
-def track_table(tracks: list[Candidate]) -> tuple[list[dict[str, Any]], str]:
-    """`(JSON rows, numbered lines)` for `tracks`."""
+def track_table(
+    tracks: list[Candidate], positions: list[int] | None = None
+) -> tuple[list[dict[str, Any]], str]:
+    """`(JSON rows, numbered lines)` for `tracks`, numbered by `positions` (default: 1, 2, 3...)."""
     rows = [
         {
             "index": i,
@@ -39,7 +41,7 @@ def track_table(tracks: list[Candidate]) -> tuple[list[dict[str, Any]], str]:
             "url": t.url,
             "duration": t.duration,
         }
-        for i, t in enumerate(tracks, start=1)
+        for i, t in zip(positions or range(1, len(tracks) + 1), tracks, strict=True)
     ]
     lines = [f"{r['index']:4d}. {r['label']}" + (f"  ({r['url']})" if r["url"] else "") for r in rows]
     return rows, "\n".join(lines)

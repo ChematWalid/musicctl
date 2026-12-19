@@ -17,6 +17,7 @@ from .core.config import MusicConfig
 from .core.models import PlaylistEntry
 from .core.progress import StepProgress, no_progress
 from .core.store import Exporter, PlaylistStore
+from .remotes import REMOTES
 from .sinks import Sink, enabled_sinks
 from .smart.engine import EvalContext
 from .smart.warm import WarmContext
@@ -47,6 +48,12 @@ class App:
         """Ask each enabled sink (except `skip`) to reload `playlists` (resolved, de-duplicated)."""
         names = list(dict.fromkeys(self.store.resolve(p) for p in playlists))
         return {sink.name: sink.refresh(self.cfg, names, dry_run) for sink in self.sinks if sink.name != skip}
+
+    def remove_from_players(self, playlist: str, dry_run: bool = False) -> None:
+        """Drop `playlist` from local players. On a service it stays: it may be the original that was pulled."""
+        for sink in self.sinks:
+            if sink.name not in REMOTES.names():
+                sink.remove(self.cfg, playlist, dry_run)
 
     def no_refresh_result(self) -> dict[str, bool]:
         """The `refreshed` payload reported when refreshing was skipped."""

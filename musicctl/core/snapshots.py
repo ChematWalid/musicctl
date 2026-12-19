@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Collection
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -18,8 +19,9 @@ class Snapshots:
     """
     `<state_dir>/snapshots/<playlist>/<timestamp>.m3u8`, newest last; at most 20 per playlist.
 
-    An empty file means the playlist did not exist. The pins of that moment are next to it in
-    `<timestamp>.pins.json` (missing in snapshots of older versions).
+    An empty file means the playlist did not exist (an existing one has at least the M3U header).
+    The pins of that moment are next to it in `<timestamp>.pins.json` (missing in snapshots of older
+    versions). After a rename, `<timestamp>.renamed.json` says what the playlist was called.
     """
 
     def __init__(self, state_dir: Path) -> None:
@@ -28,15 +30,46 @@ class Snapshots:
     def _dir(self, playlist: str) -> Path:
         return self.root / playlist
 
-    def take(self, playlist: str, previous: str, pins: list[dict[str, Any]]) -> None:
+    def take(self, playlist: str, previous: str, pins: list[dict[str, Any]]) -> Path:
         """Store `previous` (the text about to be replaced) with its `pins`, and trim old snapshots."""
         folder = self._dir(playlist)
         folder.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         (folder / f"{stamp}.pins.json").write_text(json.dumps(pins, ensure_ascii=False), encoding="utf-8")
-        (folder / f"{stamp}.m3u8").write_text(previous, encoding="utf-8")
+        snapshot = folder / f"{stamp}.m3u8"
+        snapshot.write_text(previous, encoding="utf-8")
         for old in self.list(playlist)[:-KEEP_PER_PLAYLIST]:
             self.drop(old)
+        return snapshot
+
+    def rename(
+        self, old: str, new: str, text: str, pins: list[dict[str, Any]], leave: Collection[str] = ()
+    ) -> None:
+        """
+        Move the snapshots of `old` (except the timestamps in `leave`) to `new`, and add one of the rename.
+
+        The added one remembers which snapshots an earlier playlist called `new` already had, so
+        that undoing the rename can leave them there.
+        """
+        source, target = self._dir(old), self._dir(new)
+        before = [p.stem for p in self.list(new)]
+        target.mkdir(parents=True, exist_ok=True)
+        if source.is_dir():
+            for path in list(source.iterdir()):
+                if path.name.split(".")[0] not in leave:
+                    path.replace(target / path.name)
+            if not any(source.iterdir()):
+                source.rmdir()
+        marker = self.take(new, text, pins).with_suffix(".renamed.json")
+        marker.write_text(json.dumps({"from": old, "before": before}, ensure_ascii=False), encoding="utf-8")
+
+    def renamed(self, snapshot: Path) -> tuple[str, list[str]] | None:
+        """`(old name, timestamps to leave behind)` if `snapshot` was taken by a rename."""
+        path = snapshot.with_suffix(".renamed.json")
+        if not path.is_file():
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return str(data["from"]), list(data["before"])
 
     def pins(self, snapshot: Path) -> list[dict[str, Any]] | None:
         """Pins stored with `snapshot` (None if it has none on record)."""
@@ -46,7 +79,8 @@ class Snapshots:
     def drop(self, snapshot: Path) -> None:
         """Delete one snapshot."""
         snapshot.unlink()
-        snapshot.with_suffix(".pins.json").unlink(missing_ok=True)
+        for suffix in (".pins.json", ".renamed.json"):
+            snapshot.with_suffix(suffix).unlink(missing_ok=True)
 
     def list(self, playlist: str) -> list[Path]:
         """Snapshots of `playlist`, oldest first."""
