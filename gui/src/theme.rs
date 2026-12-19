@@ -125,7 +125,7 @@ fn accented(theme: Theme, tint: Tint) -> Theme {
 fn fitted(theme: &Theme, accent: Lab, backs: &[Color]) -> Color {
     let dark = theme.is_dark();
     let (low, high) = if dark { (0.7, 0.86) } else { (0.45, 0.6) };
-    let lab = Lab::lch(accent.l.clamp(low, high), (accent.chroma() * 1.25).clamp(0.08, 0.2), accent.hue());
+    let lab = Lab::lch(accent.l.clamp(low, high), (accent.chroma() * 1.25).clamp(0.11, 0.2), accent.hue());
     // A little more, as a lighter accent also lightens the rows that it tints.
     readable(lab, backs, READABLE + 0.1, dark)
 }
