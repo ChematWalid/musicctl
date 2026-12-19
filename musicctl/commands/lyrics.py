@@ -17,6 +17,7 @@ from ..lyrics.player import CliampFollower
 from ..lyrics.plugin import install_plugin
 from ..lyrics.transcribe import TranscribeReport, Whisper, skip_reason, transcribe_all
 from ..query.text import read_tracks
+from ..ui.rtl import terminal_mode
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")
@@ -130,10 +131,13 @@ def run(ctx: Context) -> int:
         return 0
     if ctx.args.action == "plugin":
         target = install_plugin()
-        ctx.out.emit(
-            {"installed": str(target)},
-            f"Installed and trusted {target}. Restart cliamp, then press v until 'Lyrics' appears (V = fullscreen).",
-        )
+        text = f"Installed and trusted {target}. Restart cliamp, then press v until 'Lyrics' appears (V = fullscreen)."
+        rtl = {"kitty": '"kitty"', "off": "false"}.get(terminal_mode())
+        if rtl and target.suffix == ".wasm":  # cliamp 3 does not tell plugins which terminal it runs in
+            text += (
+                f"\nFor Arabic in this terminal, set rtl = {rtl} under [plugins.lyrics] in cliamp's config."
+            )
+        ctx.out.emit({"installed": str(target)}, text)
         return 0
     files = audio_files(ctx.cfg.tracks_dir)
     bar = ctx.steps()

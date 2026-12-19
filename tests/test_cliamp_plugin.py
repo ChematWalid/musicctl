@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from musicctl.cli import main
+from musicctl.commands import lyrics as commands_lyrics
 from musicctl.lyrics import plugin as plugin_mod
 
 HARNESS = Path(__file__).parent / "lua" / "harness.lua"
@@ -56,17 +57,50 @@ def test_no_lyrics_message(tmp_path: Path) -> None:
     assert visible(render(tmp_path, "Missing.mp3", 1.0)) == ["No synced lyrics — run: musicctl lyrics fix"]
 
 
-def test_plugin_install_copies_and_trusts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("version", "source"),
+    [
+        ("v2.5.0", plugin_mod.LUA_SOURCE),
+        ("v3.0.2", plugin_mod.WASM_SOURCE),
+        ("v12.0.0", plugin_mod.WASM_SOURCE),
+        ("dev", plugin_mod.WASM_SOURCE),
+    ],
+)
+def test_plugin_install_copies_and_trusts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str, source: Path
+) -> None:
     monkeypatch.setenv("CLIAMP_CONFIG_DIR", str(tmp_path / "cliamp"))
+    target = tmp_path / "cliamp" / "plugins" / f"lyrics{source.suffix}"
+    target.parent.mkdir(parents=True)
+    target.write_text("an older version")  # updating must work too
     calls: list[list[str]] = []
     monkeypatch.setattr(plugin_mod.shutil, "which", lambda name: "/usr/bin/cliamp")
     monkeypatch.setattr(
         plugin_mod.subprocess,
         "run",
-        lambda cmd, **kw: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""),
+        lambda cmd, **kw: (
+            calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, f"cliamp version {version}\n", "")
+        ),
     )
     assert main(["lyrics", "plugin"]) == 0
-    assert calls == [["cliamp", "plugins", "install", "--yes", str(plugin_mod.PLUGIN_SOURCE)]]
+    assert target.read_bytes() == source.read_bytes()
+    assert calls == [["cliamp", "--version"], ["cliamp", "plugins", "trust", "lyrics", "--yes"]]
+
+
+def test_plugin_install_needs_cliamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CLIAMP_CONFIG_DIR", str(tmp_path / "cliamp"))
+    monkeypatch.setattr(plugin_mod.shutil, "which", lambda name: None)
+    assert main(["lyrics", "plugin"]) == 1
+    assert not (tmp_path / "cliamp").exists()
+
+
+def test_plugin_install_tells_kitty_users_what_to_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(commands_lyrics, "install_plugin", lambda: tmp_path / "lyrics.wasm")
+    monkeypatch.setattr(commands_lyrics, "terminal_mode", lambda: "kitty")
+    assert main(["lyrics", "plugin"]) == 0
+    assert 'rtl = "kitty"' in capsys.readouterr().out
 
 
 def test_arabic_is_shaped_right_to_left_and_filled_from_the_right(tmp_path: Path) -> None:
@@ -86,7 +120,6 @@ def test_plugin_mirrors_parentheses_like_python(tmp_path: Path) -> None:
 
 
 DUMP = Path(__file__).parent / "lua" / "dump.lua"
-PLUGIN = Path(__file__).parents[1] / "musicctl" / "lyrics" / "cliamp_lyrics.lua"
 # Real lyric lines that once rendered differently in the plugin and in the Alt+y view.
 PARITY_LINES = [
     "مهما يطول النوى لا أنسى ذِكراها",  # vowel marks
@@ -113,7 +146,7 @@ def test_plugin_matches_live_view_glyph_for_glyph(tmp_path: Path, text: str) -> 
     (tmp_path / "S.lrc").write_text(f"[00:01.00]{text}\n", encoding="utf-8")
     for env, mode in ((VISUAL_ENV, "visual"), (KITTY_ENV, "kitty")):
         out = subprocess.run(
-            [LUA, str(DUMP), str(PLUGIN), str(tmp_path / "S.mp3")],
+            [LUA, str(DUMP), str(plugin_mod.LUA_SOURCE), str(tmp_path / "S.mp3")],
             capture_output=True,
             text=True,
             check=True,
