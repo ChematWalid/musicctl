@@ -1,0 +1,266 @@
+//! The whole window against a musicctl that only says what it is told to.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use cpui_test::{Harness, Role};
+use serde_json::{Value, json};
+
+use super::*;
+use crate::state::client::{Client, Event, JobId};
+use crate::state::envelope::Envelope;
+use crate::state::library::Source;
+
+/// Playlist "Mix" with three entries, two of them the same file. Records what it is asked to do.
+#[derive(Default)]
+pub struct Fake {
+    pub calls: Mutex<Vec<String>>,
+    /// Answers to commands that start with this text, instead of success.
+    pub answers: Mutex<Vec<(String, Value)>>,
+    events: Mutex<Vec<Value>>,
+    pub ended: Mutex<Vec<(JobId, Value)>>,
+}
+
+impl Fake {
+    pub fn say(&self, event: Value) {
+        self.events.lock().unwrap().push(event);
+    }
+
+    fn result(&self, line: &str) -> Value {
+        let answers = self.answers.lock().unwrap();
+        if let Some((_, answer)) = answers.iter().find(|(start, _)| line.starts_with(start)) {
+            return answer.clone();
+        }
+        let row = |index, title| {
+            json!({"index": index, "label": format!("A - {title}"), "artist": "A", "title": title,
+                   "file": format!("{title}.mp3"), "duration": 60})
+        };
+        let data = match line {
+            "list" => json!([{"name": "Mix", "tracks": 3}, {"name": "Other", "tracks": 0}]),
+            "player status" => json!({"player": null, "state": "stopped"}),
+            _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
+            _ => json!({}),
+        };
+        json!({"ok": true, "data": data, "error": null, "meta": {"warnings": []}})
+    }
+}
+
+impl Client for Fake {
+    fn command(&self, args: &[String]) -> Result<Envelope, String> {
+        let line = args.join(" ");
+        let reads = ["list", "show", "player status"].iter().any(|read| line.starts_with(read));
+        if !reads {
+            self.calls.lock().unwrap().push(line.clone());
+        }
+        Ok(serde_json::from_value(self.result(&line)).unwrap())
+    }
+    fn start(&self, args: &[String]) -> Result<JobId, String> {
+        let line = args.join(" ");
+        self.calls.lock().unwrap().push(line.clone());
+        if self.ended.lock().unwrap().is_empty() {
+            self.say(json!({"type": "finished", "job": 1, "envelope": self.result(&line)}));
+        }
+        std::thread::sleep(Duration::from_millis(30)); // the event overtakes the answer
+        Ok(json!(1))
+    }
+    fn cancel(&self, _: &JobId) -> Result<(), String> {
+        Ok(())
+    }
+    fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String> {
+        let ended = self.ended.lock().unwrap().drain(..).collect::<Vec<_>>();
+        Ok(ended.into_iter().map(|(job, e)| (job, serde_json::from_value(e).unwrap())).collect())
+    }
+    fn own_player(&self, player: &str) {
+        self.calls.lock().unwrap().push(format!("own {player}"));
+    }
+    fn listen(&self, report: &dyn Fn(Event)) {
+        report(Event::Connected);
+        for _ in 0..1000 {
+            for event in self.events.lock().unwrap().drain(..) {
+                report(serde_json::from_value(event).unwrap());
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+pub fn wait(harness: &mut Harness<Gui>, done: impl Fn(&Gui) -> bool) {
+    for _ in 0..500 {
+        harness.frame();
+        if done(&harness.app) {
+            harness.settle();
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("timed out");
+}
+
+fn idle(gui: &Gui) -> bool {
+    let shared = &gui.shared;
+    !shared.editing && !shared.stale && !gui.browse.tracks.loading && !gui.browse.tracks.is_new()
+}
+
+/// A window that shows "Mix".
+pub fn start() -> (Arc<Fake>, Harness<Gui>) {
+    let client = Arc::new(Fake::default());
+    let mut harness = Harness::new(Gui::new(client.clone()));
+    harness.resize(1200, 760);
+    wait(&mut harness, idle);
+    harness.app.browse.source = Source::Playlist("Mix".into());
+    harness.app.shared.stale = true;
+    wait(&mut harness, idle);
+    (client, harness)
+}
+
+fn calls(client: &Fake) -> Vec<String> {
+    std::mem::take(&mut *client.calls.lock().unwrap())
+}
+
+#[test]
+fn removing_asks_first_and_drops_one_of_two_equal_entries() {
+    let (client, mut harness) = start();
+    harness.app.browse.select([2]);
+    harness.frame();
+    harness.click(Role::Button, "Remove…");
+    harness.click(Role::Button, "Cancel");
+    harness.settle();
+    assert!(calls(&client).is_empty());
+
+    harness.click(Role::Button, "Remove…");
+    harness.click(Role::Button, "Remove");
+    harness.frame();
+    wait(&mut harness, |gui| idle(gui) && gui.shared.undo.is_some());
+    assert_eq!(calls(&client), ["playlist drop -- Mix 3"]);
+
+    harness.click(Role::Button, "Undo");
+    harness.frame();
+    wait(&mut harness, idle);
+    assert_eq!(calls(&client), ["undo -- Mix"]);
+}
+
+#[test]
+fn keys_in_the_menu_of_tracks_keep_the_selection() {
+    let (client, mut harness) = start();
+    let rows = harness.all(Role::Row);
+    harness.click_at(rows[1].center());
+    harness.app.browse.select([0, 1, 2]);
+    harness.frame();
+    harness.secondary_click_at(rows[1].center());
+    harness.key(cpui::Key::Up);
+    harness.key(cpui::Key::Enter);
+    harness.settle();
+    harness.click(Role::Button, "Remove");
+    harness.frame();
+    wait(&mut harness, idle);
+    let calls = calls(&client);
+    assert_eq!(calls.last().unwrap(), "playlist drop -- Mix 1 2 3", "{calls:?}");
+}
+
+#[test]
+fn the_menu_of_a_playlist_changes_it() {
+    let (client, mut harness) = start();
+    for (item, call) in [("Shuffle the order", "shuffle -- Mix"), ("Remove duplicates", "dedupe -- Mix")] {
+        harness.click(Role::Button, "More");
+        harness.click(Role::MenuItem, item);
+        wait(&mut harness, |gui| idle(gui) && !client.calls.lock().unwrap().is_empty());
+        assert_eq!(calls(&client), [call]);
+    }
+}
+
+#[test]
+fn moving_keeps_the_selection_on_the_moved_tracks() {
+    let (client, mut harness) = start();
+    harness.app.browse.select([0]);
+    harness.frame();
+    harness.click(Role::Button, "Move down");
+    wait(&mut harness, idle);
+    assert_eq!(calls(&client), ["playlist move --to=2 -- Mix 1"]);
+    harness.click(Role::Button, "Move down");
+    wait(&mut harness, idle);
+    assert_eq!(calls(&client), ["playlist move --to=3 -- Mix 2"]);
+}
+
+#[test]
+fn errors_are_shown_and_playlists_read_again() {
+    let (client, mut harness) = start();
+    let error = json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": "LockTimeout", "message": "A sync is running", "exit_code": 4}});
+    client.answers.lock().unwrap().push(("playlist drop".into(), error));
+    harness.app.browse.select([0]);
+    harness.frame();
+    harness.click(Role::Button, "Remove…");
+    harness.click(Role::Button, "Remove");
+    wait(&mut harness, |gui| gui.shared.error.is_some() && idle(gui));
+    assert_eq!(harness.app.shared.error.as_deref(), Some("A sync is running"));
+    assert!(harness.app.shared.undo.is_none());
+    harness.click(Role::Button, "Dismiss");
+    assert!(harness.app.shared.error.is_none());
+}
+
+#[test]
+fn a_job_may_finish_before_it_has_a_number() {
+    let (client, mut harness) = start();
+    harness.app.page = Page::Services;
+    harness.frame();
+    harness.click(Role::Button, "Sync everything");
+    wait(&mut harness, |gui| gui.shared.jobs.running() == 0);
+    assert_eq!(calls(&client), ["sync"]);
+    assert!(harness.app.shared.error.is_none());
+}
+
+#[test]
+fn a_missed_result_is_asked_for() {
+    let (client, mut harness) = start();
+    client.ended.lock().unwrap().push((json!(1), json!({"ok": true, "meta": {"warnings": []}})));
+    harness.app.page = Page::Services;
+    harness.frame();
+    harness.click(Role::Button, "Sync everything");
+    // Not `wait`: the spinner of a running job never settles.
+    for _ in 0..10 {
+        harness.frame();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(harness.app.shared.jobs.running(), 1);
+    client.say(json!({"type": "missed"}));
+    wait(&mut harness, |gui| gui.shared.jobs.running() == 0);
+}
+
+#[test]
+fn events_move_the_player_and_refresh_the_lists() {
+    let (client, mut harness) = start();
+    client.say(json!({"type": "player", "player": "mpv", "state": "playing", "title": "Song",
+        "position": 10.0, "duration": 60.0, "volume": 50, "can_seek": true}));
+    wait(&mut harness, |gui| gui.player.now.player.is_some());
+    harness.click(Role::Button, "Pause");
+    wait(&mut harness, |_| !client.calls.lock().unwrap().is_empty());
+    assert_eq!(calls(&client), ["player toggle"]);
+
+    let gone = json!({"ok": true, "data": [], "meta": {"warnings": []}});
+    client.answers.lock().unwrap().push(("list".into(), gone));
+    client.say(json!({"type": "library", "playlists": null}));
+    wait(&mut harness, |gui| idle(gui) && gui.browse.source == Source::Library);
+}
+
+/// Every screen can be drawn before anything was read, at the smallest size.
+#[test]
+fn all_screens_are_drawn() {
+    let (_, mut harness) = start();
+    harness.resize(900, 480);
+    for name in [
+        "Now playing",
+        "Discover",
+        "Query",
+        "Smart playlists",
+        "Statistics",
+        "Sync and services",
+        "Maintenance",
+        "Settings",
+        "Activity",
+        "Library",
+    ] {
+        harness.click(Role::Link, name);
+        harness.settle();
+    }
+    assert_eq!(harness.app.page, Page::Tracks);
+}

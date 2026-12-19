@@ -1,0 +1,48 @@
+//! Where the events of musicctl go.
+
+use cpui::Ui;
+
+use super::Gui;
+use crate::args;
+use crate::state::client::Event;
+use crate::state::library;
+
+impl Gui {
+    /// Something that musicctl reported.
+    pub fn event(&mut self, ui: &mut Ui<'_>, event: Event) {
+        match event {
+            Event::Connected => {
+                self.shared.offline = None;
+                self.catch_up(ui);
+                self.shared.control(ui, args!["status"]);
+            }
+            Event::Lost(why) => {
+                self.shared.offline = Some(why);
+                self.lose_jobs(ui);
+            }
+            Event::Progress { job, done, total, message } => {
+                self.shared.jobs.progress(&job, done, total, message);
+            }
+            Event::Log { job, level, message } => {
+                let text = if level.is_empty() { message } else { format!("{level}: {message}") };
+                self.shared.jobs.log(&job, text);
+            }
+            Event::Finished { job, envelope } => self.finish(ui, &job, Ok(envelope)),
+            Event::Library => self.shared.stale = true,
+            Event::Missed => self.catch_up(ui),
+            Event::Player(now) => self.player.update(ui, now),
+            Event::Unknown => {}
+        }
+    }
+
+    /// Reads playlists and tracks again after a change, one read at a time however many changes come.
+    pub(super) fn refresh(&mut self, ui: &Ui<'_>) {
+        if self.shared.stale && !self.shared.playlists.loading && !self.browse.tracks.loading {
+            self.shared.stale = false;
+            let mut slot = std::mem::take(&mut self.shared.playlists);
+            self.shared.load(ui, &mut slot, |gui| &mut gui.shared.playlists, library::playlists);
+            self.shared.playlists = slot;
+            self.browse.reload(ui, &self.shared);
+        }
+    }
+}

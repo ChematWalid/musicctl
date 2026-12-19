@@ -1,0 +1,25 @@
+//! What keys and toasts can ask for.
+
+use cpui::Keymap;
+
+cpui::actions! {
+    pub enum Command {
+        /// Undoes the last change to a playlist, or the undo.
+        Undo = "undo",
+        PlayPause = "play-pause",
+        Search = "search",
+        MoveUp = "move-up",
+        MoveDown = "move-down",
+        Activity = "activity",
+    }
+}
+
+pub fn keymap() -> Keymap {
+    // No arrow keys or Space: lists and buttons take those, whatever is held with them.
+    Keymap::new()
+        .bind("mod-z", Command::Undo)
+        .bind("mod-p", Command::PlayPause)
+        .bind("mod-f", Command::Search)
+        .bind("alt-u", Command::MoveUp)
+        .bind("alt-d", Command::MoveDown)
+}
