@@ -18,6 +18,21 @@ musicctl list "<playlist>"
 # Remove a track (by number or text) from a playlist
 musicctl rm "<playlist>" "<track>"
 
+# Create an empty playlist
+musicctl playlist create "<new_name>"
+
+# Rename a playlist
+musicctl playlist rename "<playlist>" "<new_name>"
+
+# Delete a playlist (undo brings it back)
+musicctl playlist delete "<playlist>"
+
+# Move a track to another position in a playlist
+musicctl playlist move "<playlist>" <position> --to <new_position>
+
+# Remove the track at a position from a playlist
+musicctl playlist drop "<playlist>" <position>
+
 # Undo the last change to a playlist
 musicctl undo "<playlist>"
 

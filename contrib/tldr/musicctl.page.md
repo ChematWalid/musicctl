@@ -15,6 +15,10 @@
 
 `musicctl rm {{playlist}} {{3}} && musicctl undo`
 
+- Rename a playlist, or move its track number 5 to the top:
+
+`musicctl playlist {{rename old_name new_name|move playlist 5 --to 1}}`
+
 - Sync Spotify playlists now (what the daily timer runs):
 
 `musicctl sync`

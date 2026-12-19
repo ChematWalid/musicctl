@@ -33,7 +33,7 @@ class CliampSink:
             proc = subprocess.run(
                 [cliamp_bin, "playlist", "delete", playlist], capture_output=True, text=True, check=False
             )
-            if proc.returncode != 0:
+            if proc.returncode != 0 and "no such file" not in proc.stderr:  # cliamp may never have had it
                 log.warning("cliamp delete failed for %s: %s", playlist, proc.stderr.strip())
 
     def refresh(self, cfg: MusicConfig, playlists: list[str], dry_run: bool) -> bool:

@@ -38,3 +38,12 @@ class SyncedPlaylists:
         data = self._read()
         data[source] = sorted(names)
         atomic_write_text(self.path, json.dumps(data, indent=2, ensure_ascii=False))
+
+    def sources_of(self, playlist: str) -> list[str]:
+        """Sources that wrote `playlist` in their last sync."""
+        return [source for source, names in self._read().items() if playlist in names]
+
+    def forget(self, playlist: str) -> None:
+        """Make `playlist` the user's own: no sync may remove it as deleted on the service."""
+        for source in self.sources_of(playlist):
+            self.set(source, [n for n in self.get(source) if n != playlist])

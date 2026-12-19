@@ -148,7 +148,18 @@ musicctl shuffle Liked -o "Liked Shuffled"            # into another playlist
 musicctl slice Liked Chill --artist "Chase Atlantic" --random 25
 musicctl slice Liked Top50 --range 1:50
 musicctl slice Liked Fresh --exclude YA --sort duration --reverse
+
+musicctl playlist create "Road Trip"                  # an empty one
+musicctl playlist rename "Road Trip" Driving          # links, pins, undo history and players follow
+musicctl playlist delete Driving                      # `musicctl undo Driving` brings it back
+musicctl playlist move Liked 12 13 --to 1             # positions as `musicctl list Liked` shows them
+musicctl playlist drop Liked 7                        # exactly this entry, even if the song is there twice
 ```
+
+A playlist that comes from Spotify or YouTube Music returns under its old name at the next sync when
+you rename or delete it only here; the renamed one stays and is yours. Rename it on the service too to
+keep it in sync. Nothing is deleted on a service, and config.toml is not edited: musicctl warns when it
+still uses the old name.
 
 `duplicates --merge` updates every playlist and never deletes: the replaced files are in
 `~/.local/state/spotify-sync/trash/`. Live, remix and acoustic versions are kept apart. Install

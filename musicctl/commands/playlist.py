@@ -1,0 +1,83 @@
+"""`musicctl playlist`: create, rename or delete playlists, and move or drop tracks by position."""
+
+from __future__ import annotations
+
+import argparse
+import shlex
+
+from ..errors import UsageError
+from ..ops import playlists as ops
+from .args import add_no_refresh
+from .base import CommandSpec, Context, register
+
+USAGE = {
+    "create": "create NAME",
+    "rename": "rename OLD NEW",
+    "delete": "delete NAME...",
+    "move": "move NAME POSITION... --to POS",
+    "drop": "drop NAME POSITION...",
+}
+
+
+def configure(p: argparse.ArgumentParser) -> None:
+    """Arguments for `playlist`."""
+    p.formatter_class = argparse.RawDescriptionHelpFormatter
+    p.epilog = "Actions:\n" + "\n".join(f"  musicctl playlist {u}" for u in USAGE.values())
+    p.add_argument("action", choices=list(USAGE))
+    p.add_argument(
+        "playlists",
+        nargs="+",
+        metavar="NAME",
+        help="Playlist name(s); for move and drop, one name and the positions that `list NAME` shows",
+    )
+    p.add_argument(
+        "--to", metavar="POS", help="move: new position of the first moved track: start, end, 5, -1 (last)"
+    )
+    add_no_refresh(p)
+
+
+def _positions(raw: list[str]) -> list[int]:
+    try:
+        return [int(p) for p in raw]
+    except ValueError as exc:
+        raise UsageError(f"Positions are numbers, as shown by `musicctl list NAME`: {exc}") from exc
+
+
+def run(ctx: Context) -> int:
+    """Execute `playlist`."""
+    action, (name, *rest), to = ctx.args.action, ctx.args.playlists, ctx.args.to
+    counts = {"create": not rest, "rename": len(rest) == 1, "delete": True}
+    if not counts.get(action, bool(rest)) or (to is not None) != (action == "move"):
+        raise UsageError(f"Usage: musicctl playlist {USAGE[action]}")
+
+    if action == "create":
+        name = ops.create(ctx.store, name, ctx.dry_run)
+        # Not refreshed: a service would empty a playlist of that name which it already has.
+        ctx.out.emit({"playlist": name}, f"Created '{name}'.")
+    elif action == "rename":
+        old, new = ops.rename(ctx.app, name, rest[0], ctx.dry_run)
+        if not ctx.dry_run:
+            ctx.refresh([new])
+        ctx.out.emit({"playlist": new, "from": old}, f"Renamed '{old}' to '{new}'.")
+    elif action == "delete":
+        names = ops.delete(ctx.app, [name, *rest], ctx.dry_run)
+        text = "\n".join(f"Deleted '{n}'. To restore it: musicctl undo {shlex.quote(n)}" for n in names)
+        ctx.out.emit({"deleted": names}, text)
+    else:
+        name, positions = ctx.store.resolve(name), _positions(rest)
+        if action == "move":
+            files = ops.move(ctx.store, name, positions, to, ctx.dry_run)
+            data, done = {"playlist": name, "moved": files}, "Moved in"
+        else:
+            files = ops.drop(ctx.store, name, positions, ctx.dry_run)
+            data, done = {"playlist": name, "removed": files}, "Removed from"
+        ctx.refresh([name])
+        ctx.out.emit(data, f"{done} '{name}': {', '.join(files)}")
+    return 0
+
+
+COMMAND = register(
+    CommandSpec(
+        "playlist", "Create, rename or delete playlists; move or drop tracks by position", configure, run
+    )
+)

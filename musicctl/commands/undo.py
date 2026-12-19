@@ -8,7 +8,7 @@ from ..core.manifest import set_pins
 from ..core.merged import merged_files, repoint, repoint_pins
 from ..core.snapshots import Snapshots
 from ..errors import UsageError
-from ..remotes import REMOTES
+from ..ops.playlists import rename
 from .base import CommandSpec, Context, register
 
 
@@ -38,6 +38,18 @@ def run(ctx: Context) -> int:
     if not available:
         raise UsageError(f"No snapshot of '{name}' to restore.")
     snapshot = available[-1]
+    if renamed := snaps.renamed(snapshot):
+        previous, leave = renamed
+        rename(ctx.app, name, previous, ctx.dry_run, leave)
+        if not ctx.dry_run:
+            snaps.drop(snaps.root / previous / snapshot.name)
+        ctx.refresh([previous])
+        tracks = len(ctx.store.load(name if ctx.dry_run else previous))
+        ctx.out.emit(
+            {"playlist": previous, "from": name, "tracks": tracks, "removed": False},
+            f"Renamed '{name}' back to '{previous}'. Run undo again to redo.",
+        )
+        return 0
     text, pins = snapshot.read_text(encoding="utf-8"), snaps.pins(snapshot)
     merged = merged_files(ctx.cfg)
     entries = repoint(ctx.store.codec.loads(text), merged)
@@ -46,9 +58,7 @@ def run(ctx: Context) -> int:
         message = f"Restored '{name}' ({len(entries)} tracks). Run undo again to redo."
     else:  # the last change created it
         ctx.store.delete(name, dry_run=ctx.dry_run)
-        for sink in ctx.app.sinks:
-            if sink.name not in REMOTES.names():  # on a service it may be the original that was pulled
-                sink.remove(ctx.cfg, name, ctx.dry_run)
+        ctx.app.remove_from_players(name, ctx.dry_run)
         message = f"Removed '{name}', which the last change had created. Run undo again to redo."
     if not ctx.dry_run:
         if pins is not None:

@@ -36,7 +36,13 @@ def run(ctx: Context) -> int:
         pool = library(state, *([ctx.args.playlist] if ctx.args.playlist else []))
         tracks = matching(pool, ctx.args.where, state)
         state.close()
-        ctx.out.emit(*track_table(tracks))
+        positions = None
+        if ctx.args.playlist:  # numbered as in the whole playlist, for `remove` and `playlist move/drop`
+            found = {t.filename: t for t in tracks}
+            listed = enumerate(store.load(store.resolve(ctx.args.playlist)), start=1)
+            hits = [(i, found[e.filename]) for i, e in listed if e.filename in found]
+            positions, tracks = [i for i, _t in hits], [t for _i, t in hits]
+        ctx.out.emit(*track_table(tracks, positions))
         return 0
     manifest = load_manifest(ctx.cfg.state_dir)
     if not ctx.args.playlist:
