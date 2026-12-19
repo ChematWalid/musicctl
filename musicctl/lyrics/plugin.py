@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ..errors import MusicctlError
 
-PLUGIN_SOURCE = Path(__file__).with_name("cliamp_lyrics.lua")
+PLUGIN_SOURCE = Path(__file__).with_name("wasm") / "lyrics.wasm"
 PLUGIN_NAME = "lyrics"
 
 
@@ -22,17 +22,15 @@ def cliamp_config_dir() -> Path:
 
 
 def install_plugin() -> Path:
-    """Copy the plugin into cliamp's plugin folder and trust this exact version (explicit request = consent)."""
-    target = cliamp_config_dir() / "plugins" / f"{PLUGIN_NAME}.lua"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(PLUGIN_SOURCE, target)
+    """Install and trust the Wasm Lyrics plugin in cliamp (explicit request = consent)."""
     if shutil.which("cliamp") is None:
-        raise MusicctlError(f"Copied to {target}, but cliamp is not installed to trust it.")
+        raise MusicctlError("cliamp is not installed.")
     proc = subprocess.run(
-        ["cliamp", "plugins", "trust", PLUGIN_NAME, "--yes"], capture_output=True, text=True, check=False
+        ["cliamp", "plugins", "install", "--yes", str(PLUGIN_SOURCE)],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if proc.returncode != 0:
-        raise MusicctlError(
-            f"Copied to {target}, but `cliamp plugins trust {PLUGIN_NAME}` failed: {proc.stderr.strip()}"
-        )
-    return target
+        raise MusicctlError(f"`cliamp plugins install` failed: {proc.stderr.strip()}")
+    return cliamp_config_dir() / "plugins" / f"{PLUGIN_NAME}.wasm"

@@ -66,10 +66,7 @@ def test_plugin_install_copies_and_trusts(tmp_path: Path, monkeypatch: pytest.Mo
         lambda cmd, **kw: calls.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""),
     )
     assert main(["lyrics", "plugin"]) == 0
-    assert (
-        tmp_path / "cliamp" / "plugins" / "lyrics.lua"
-    ).read_text() == plugin_mod.PLUGIN_SOURCE.read_text()
-    assert calls == [["cliamp", "plugins", "trust", "lyrics", "--yes"]]
+    assert calls == [["cliamp", "plugins", "install", "--yes", str(plugin_mod.PLUGIN_SOURCE)]]
 
 
 def test_arabic_is_shaped_right_to_left_and_filled_from_the_right(tmp_path: Path) -> None:
