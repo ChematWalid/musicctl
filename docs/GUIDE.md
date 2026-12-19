@@ -353,6 +353,13 @@ Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, opt
 
 ---
 
+## 10b. Desktop window (Linux)
+
+`gui/` holds a native window to browse, search, filter, play, and add to or remove from playlists.
+Build and use it as described in [gui/README.md](../gui/README.md).
+
+---
+
 ## 11. Scripting
 
 ```sh

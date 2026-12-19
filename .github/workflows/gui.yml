@@ -1,0 +1,20 @@
+name: GUI
+on:
+  push:
+    branches: [main]
+    paths: ["gui/**", ".github/workflows/gui.yml"]
+  pull_request:
+    paths: ["gui/**", ".github/workflows/gui.yml"]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked
