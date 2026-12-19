@@ -6,9 +6,13 @@ import io
 import json
 import logging
 import os
+import sqlite3
 import stat
 import sys
+import threading
 import wave
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -40,6 +44,7 @@ from musicctl.ops.transform import insert_entries
 from musicctl.query.pipeline import Call, parse_pipeline
 from musicctl.query.stages import Run, execute
 from musicctl.query.text import parse_tracks
+from musicctl.search import SearchIndex
 from musicctl.services import ytmusic as ytm
 from musicctl.sinks.base import SINKS
 from musicctl.smart.engine import EvalContext, evaluate
@@ -839,3 +844,45 @@ def test_move_inserts_a_repeated_track_once(cfg: MusicConfig) -> None:
     make(cfg, "B", "Alpha - One", "Beta - Two")
     assert cli(cfg, "merge", "A", "B", "-p", "C", "--move") == 0
     assert files(cfg, "C") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+
+
+def test_concurrent_index_updates_do_not_crash(cfg: MusicConfig) -> None:
+    for i in range(300):
+        (cfg.tracks_dir / f"A{i} - T.mp3").write_bytes(b"x")
+    tags = {p.name: Tags() for p in cfg.tracks_dir.iterdir()}
+    SearchIndex(cfg.state_dir).update(cfg.tracks_dir, {"Alpha - One.mp3": Tags()})
+    (cfg.tracks_dir / "Alpha - One.mp3").write_bytes(b"changed")
+    gate = threading.Barrier(3)
+
+    def update() -> None:
+        index = SearchIndex(cfg.state_dir)
+        gate.wait()
+        index.update(cfg.tracks_dir, tags)
+
+    with ThreadPoolExecutor(3) as pool:
+        for future in [pool.submit(update) for _ in range(3)]:
+            future.result()
+    hits = [h.filename for h in SearchIndex(cfg.state_dir).search("t", limit=1000)]
+    assert len(hits) == len(set(hits)) and set(hits) >= {n for n in tags if n.endswith(" - T.mp3")}
+
+
+@pytest.mark.parametrize("damage", ["header", "inside"])
+def test_damaged_search_index_is_rebuilt(cfg: MusicConfig, damage: str) -> None:
+    path = cfg.state_dir / "search.db"
+    assert cli(cfg, "search", "alpha") == 0
+    content = path.read_bytes()
+    path.write_bytes(b"not a database" * 100 if damage == "header" else content[:4096] + b"\xff" * 20000)
+    path.with_name("search.db-journal").write_bytes(b"left over")
+    found = execute("search alpha", Run(open_app(cfg), refresh=False))
+    assert [t.filename for t in found] == ["Alpha - One.mp3"]
+
+
+def test_locked_search_index_is_not_deleted(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    index = SearchIndex(cfg.state_dir)
+    before = index.path.stat().st_ino
+    monkeypatch.setattr(SearchIndex, "_connect", lambda self: sqlite3.connect(self.path, timeout=0))
+    with closing(sqlite3.connect(index.path)) as other:
+        other.execute("BEGIN EXCLUSIVE")
+        with pytest.raises(sqlite3.OperationalError):
+            SearchIndex(cfg.state_dir)
+    assert index.path.stat().st_ino == before
