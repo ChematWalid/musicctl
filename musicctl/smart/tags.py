@@ -5,13 +5,14 @@ from __future__ import annotations
 import json
 import logging
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
 
 import mutagen
 from mutagen import MutagenError
 from mutagen.easyid3 import EasyID3
+from mutagen.id3 import ID3
 
 from ..core.fsutil import atomic_write_text
 from ..core.naming import AUDIO_EXTENSIONS
@@ -32,6 +33,8 @@ class Tags:
     genre: str = ""
     year: int = 0
     duration: int = 0
+    album: str = ""
+    cover: bool = False
     mtime: float = 0.0
 
 
@@ -58,8 +61,22 @@ def read_tags(path: Path) -> Tags:
         genre=first("genre"),
         year=int(year_match.group(1)) if year_match else 0,
         duration=int(getattr(getattr(audio, "info", None), "length", 0) or 0),
+        album=first("album"),
+        cover=has_cover(path),
         mtime=mtime,
     )
+
+
+def has_cover(path: Path) -> bool:
+    """Whether `path` embeds cover art (ID3 APIC, FLAC picture, Vorbis picture block or MP4 covr)."""
+    try:
+        if path.suffix.lower() == ".mp3":
+            return bool(ID3(path).getall("APIC"))  # type: ignore[no-untyped-call]
+        audio = mutagen.File(path)
+    except (MutagenError, OSError):
+        return False
+    tags = getattr(audio, "tags", None) or {}
+    return bool(getattr(audio, "pictures", None)) or "covr" in tags or "metadata_block_picture" in tags
 
 
 def _id3_only(path: Path) -> Any:
@@ -81,9 +98,9 @@ class TagCache:
         self.dirty = False
         if self.path.is_file():
             try:
-                self.entries = {
-                    k: Tags(**v) for k, v in json.loads(self.path.read_text(encoding="utf-8")).items()
-                }
+                stored = json.loads(self.path.read_text(encoding="utf-8"))
+                # Entries written before a field existed are read again.
+                self.entries = {k: Tags(**v) for k, v in stored.items() if len(v) == len(fields(Tags))}
             except (OSError, json.JSONDecodeError, TypeError) as exc:
                 log.warning("Rebuilding unreadable %s: %s", self.path, exc)
 
@@ -106,8 +123,10 @@ class TagCache:
         )
         result: dict[str, Tags] = {}
         for idx, path in enumerate(files, start=1):
-            result[path.name] = self.get(path)
-            progress(idx, len(files), f"Reading tags: {path.name}")
+            known = self.entries.get(path.name)
+            result[path.name] = tags = self.get(path)
+            if tags is not known:  # silent when everything is cached
+                progress(idx, len(files), f"Reading tags: {path.name}")
         if set(self.entries) - set(result):
             self.entries = {k: v for k, v in self.entries.items() if k in result}
             self.dirty = True

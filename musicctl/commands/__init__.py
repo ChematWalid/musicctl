@@ -8,6 +8,7 @@ To add a command: create a module here that builds a `CommandSpec` and calls
 from . import add as add
 from . import auth as auth
 from . import batch as batch
+from . import browse as browse
 from . import completion as completion
 from . import config_cmd as config_cmd
 from . import dedupe as dedupe
@@ -22,10 +23,13 @@ from . import merge as merge
 from . import play as play
 from . import players as players
 from . import push as push
+from . import query as query
 from . import recommend as recommend
 from . import refresh as refresh
 from . import remove as remove
 from . import scrobble as scrobble
+from . import search as search
+from . import show as show
 from . import shuffle as shuffle
 from . import slice_cmd as slice_cmd
 from . import smart as smart

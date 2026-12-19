@@ -1,0 +1,138 @@
+"""
+Full-text search over tags and lyrics: an SQLite FTS5 index in `<state_dir>/search.db`.
+
+The index is a cache: `update` re-reads only files whose audio or `.lrc` changed, and
+deleting the database merely makes the next search rebuild it.
+"""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+from contextlib import closing
+from dataclasses import dataclass
+from pathlib import Path
+
+from .core.naming import fold
+from .core.progress import StepProgress, no_progress
+from .lyrics.files import read, sidecar
+from .smart.tags import Tags
+
+DB_FILENAME = "search.db"
+BATCH = 200
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY, name TEXT UNIQUE, stamp TEXT, lyrics TEXT);
+CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(title, artist, album, genre, lyrics);
+"""
+
+
+@dataclass(frozen=True)
+class Hit:
+    """One search result; `line` is the best matching lyric line ("" when only tags matched)."""
+
+    filename: str
+    line: str
+
+
+def _stamp(path: Path) -> str:
+    lrc = sidecar(path)
+    return f"{path.stat().st_mtime_ns}:{lrc.stat().st_mtime_ns if lrc.is_file() else 0}"
+
+
+def _lyrics_text(path: Path) -> str:
+    lyrics = read(path)
+    return "\n".join(line.text for line in lyrics.lines if line.text) or lyrics.plain.strip()
+
+
+def match_expression(query: str) -> str:
+    """FTS5 expression: every word must occur, `"quoted words"` as a phrase, the last word as a prefix."""
+    terms = []
+    for phrase, word in re.findall(r'"([^"]*)"|([^\s"]+)', fold(query)):
+        tokens = re.findall(r"\w+", phrase or word)
+        if tokens:
+            terms.append(f'"{" ".join(tokens)}"')
+    prefix = "*" if terms and not query.rstrip().endswith('"') else ""
+    return " ".join(terms) + prefix
+
+
+class SearchIndex:
+    """Opens (creating if needed) the index of one library."""
+
+    def __init__(self, state_dir: Path) -> None:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        self.path = state_dir / DB_FILENAME
+        with closing(self._connect()) as db, db:
+            db.executescript(_SCHEMA)
+
+    def _connect(self) -> sqlite3.Connection:
+        return sqlite3.connect(self.path, timeout=30)
+
+    def update(self, tracks_dir: Path, tags: dict[str, Tags], progress: StepProgress = no_progress) -> None:
+        """Bring the index in line with `tags` (filename -> tags of every library file)."""
+        with closing(self._connect()) as db:
+            known = {
+                name: (rowid, stamp) for rowid, name, stamp in db.execute("SELECT id, name, stamp FROM files")
+            }
+            stamps = {name: _stamp(tracks_dir / name) for name in tags}
+            stale = [n for n in known if n not in stamps]
+            changed = [n for n, stamp in stamps.items() if known.get(n, (0, ""))[1] != stamp]
+            with db:
+                for name in stale:
+                    self._forget(db, known[name][0])
+            for start in range(0, len(changed), BATCH):
+                with db:  # commit in batches so an interrupted first run is not lost
+                    for offset, name in enumerate(changed[start : start + BATCH], start=1):
+                        if name in known:
+                            self._forget(db, known[name][0])
+                        self._add(db, tracks_dir / name, stamps[name], tags[name])
+                        progress(start + offset, len(changed), f"Indexing: {name}")
+
+    def _forget(self, db: sqlite3.Connection, rowid: int) -> None:
+        db.execute("DELETE FROM files WHERE id = ?", (rowid,))
+        db.execute("DELETE FROM fts WHERE rowid = ?", (rowid,))
+
+    def _add(self, db: sqlite3.Connection, path: Path, stamp: str, tags: Tags) -> None:
+        artist, sep, title = path.stem.partition(" - ")
+        lyrics = _lyrics_text(path)
+        rowid = db.execute(
+            "INSERT INTO files(name, stamp, lyrics) VALUES (?, ?, ?)", (path.name, stamp, lyrics)
+        ).lastrowid
+        texts = (
+            tags.title or (title if sep else path.stem),
+            tags.artist or artist,
+            tags.album,
+            tags.genre,
+            lyrics,
+        )
+        db.execute(
+            "INSERT INTO fts(rowid, title, artist, album, genre, lyrics) VALUES (?, ?, ?, ?, ?, ?)",
+            (rowid, *map(fold, texts)),
+        )
+
+    def lyrics(self) -> dict[str, str]:
+        """Filename -> lyrics text of every indexed file."""
+        with closing(self._connect()) as db:
+            return dict(db.execute("SELECT name, lyrics FROM files"))
+
+    def search(self, query: str, limit: int = 20) -> list[Hit]:
+        """Best matches first (title and artist matches weigh more than lyrics)."""
+        expression = match_expression(query)
+        if not expression:
+            return []
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT files.name, files.lyrics FROM fts JOIN files ON files.id = fts.rowid "
+                "WHERE fts MATCH ? ORDER BY bm25(fts, 10, 8, 4, 2, 1), files.name LIMIT ?",
+                (expression, limit),
+            ).fetchall()
+        words = re.findall(r"\w+", fold(query))
+        return [Hit(name, _best_line(lyrics, words)) for name, lyrics in rows]
+
+
+def _best_line(lyrics: str, words: list[str]) -> str:
+    def score(line: str) -> int:
+        folded = fold(line)
+        return sum(w in folded for w in words)
+
+    best = max(lyrics.splitlines(), key=score, default="")
+    return best if score(best) * 2 > len(words) else ""

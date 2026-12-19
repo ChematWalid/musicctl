@@ -7,6 +7,8 @@ import logging
 
 from ..errors import EXIT_PARTIAL, EXIT_USAGE
 from ..ops.edit import remove_tracks
+from ..ops.tracks import remove_files
+from ..query.text import read_tracks
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
 
@@ -15,7 +17,12 @@ log = logging.getLogger("musicctl")
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `remove`."""
-    p.add_argument("first", help="Track index/substring (with -p), or playlist name (positional)")
+    p.add_argument(
+        "first",
+        nargs="?",
+        default="",
+        help="Track index/substring (with -p), or playlist name (positional); omit with -p to read tracks from stdin",
+    )
     p.add_argument(
         "second", nargs="?", default="", help="Track index/substring when playlist is passed positionally"
     )
@@ -26,6 +33,7 @@ def configure(p: argparse.ArgumentParser) -> None:
 def run(ctx: Context) -> int:
     """Execute `remove`. Returns 1 when nothing matched."""
     args = ctx.args
+    piped = {t.filename for t in read_tracks(ctx.store)} if args.playlist and not args.first else None
     if args.playlist:
         playlists, target = list(args.playlist), args.first
     elif args.second:
@@ -38,11 +46,14 @@ def run(ctx: Context) -> int:
 
     removed_by_playlist: dict[str, list[str]] = {}
     for pl in playlists:
-        removed = remove_tracks(ctx.store, pl, target, dry_run=ctx.dry_run)
+        if piped is None:
+            removed = remove_tracks(ctx.store, pl, target, dry_run=ctx.dry_run)
+        else:
+            removed = remove_files(ctx.store, pl, piped, dry_run=ctx.dry_run)
         if removed:
             removed_by_playlist[pl] = removed
         else:
-            log.warning("No matching tracks found for '%s' in '%s'.", target, pl)
+            log.warning("No matching tracks found for '%s' in '%s'.", target or "stdin", pl)
 
     if not removed_by_playlist:
         return EXIT_PARTIAL

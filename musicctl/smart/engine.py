@@ -24,6 +24,7 @@ from ..core.store import PlaylistStore
 from ..history import HISTORY
 from ..history.base import Play
 from ..history.stats import FilePlays, plays_by_file
+from ..search import SearchIndex
 from .rules import SmartRule
 from .tags import TagCache, Tags
 
@@ -43,6 +44,7 @@ class Candidate:
     tags: Tags = field(default_factory=Tags)
     plays: int = 0
     last_played: datetime | None = None
+    url: str = ""
 
 
 class EvalContext:
@@ -72,6 +74,33 @@ class EvalContext:
     def tags(self) -> dict[str, Tags]:
         """Tags of every library file."""
         return self.tag_cache.scan(self.cfg.tracks_dir, self.progress)
+
+    def tags_of(self, c: Candidate) -> Tags:
+        """Tags of one track (empty when it is not in the library)."""
+        return self.tags.get(c.filename, c.tags) if c.filename else c.tags
+
+    def plays_of(self, c: Candidate) -> FilePlays | None:
+        """All recorded plays of one track in the default history (None when never played)."""
+        return self.file_plays(default_history(self.cfg), 0).get(c.filename)
+
+    @cached_property
+    def lyrics(self) -> dict[str, str]:
+        """Lyrics text per library file (updates the search index)."""
+        index = SearchIndex(self.cfg.state_dir)
+        index.update(self.cfg.tracks_dir, self.tags, self.progress)
+        return index.lyrics()
+
+    @cached_property
+    def _playlists(self) -> dict[str, list[str]]:
+        found: dict[str, list[str]] = {}
+        for name in self.store.names():
+            for filename in self.members(name):
+                found.setdefault(filename, []).append(name)
+        return found
+
+    def playlists_of(self, c: Candidate) -> str:
+        """Names of the playlists containing the track, one per line."""
+        return "\n".join(self._playlists.get(c.filename, []))
 
     def members(self, playlist: str) -> set[str]:
         """Filenames in a playlist (resolved case-insensitively)."""
@@ -169,6 +198,12 @@ def match_added(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
     )
 
 
+@smart_filter
+def match_where(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
+    """The `where` expression matches."""
+    return rule.filter.match(c, ctx)
+
+
 SORTERS: dict[str, Callable[[Candidate], object]] = {
     "plays": lambda c: c.plays,
     "last_played": lambda c: c.last_played or datetime.min.replace(tzinfo=UTC),
@@ -196,16 +231,21 @@ def _pool(rule: SmartRule, ctx: EvalContext) -> list[tuple[str, str, int]]:
     return [(p.name, p.stem, 0) for p in files]
 
 
-def candidates(rule: SmartRule, ctx: EvalContext) -> list[Candidate]:
-    """Build candidates with exactly the data the rule needs."""
-    provider = rule.history or str(ctx.cfg.section("history").get("source", "cliamp"))
+def default_history(cfg: MusicConfig) -> str:
+    """`[history] source`, else cliamp."""
+    return str(cfg.section("history").get("source", "cliamp"))
+
+
+def candidates(rule: SmartRule, ctx: EvalContext, with_tags: bool = False) -> list[Candidate]:
+    """Build candidates with exactly the data the rule needs (tags always, if `with_tags`)."""
+    provider = rule.history or default_history(ctx.cfg)
     plays = ctx.file_plays(provider, rule.played_within_days) if rule.needs_history else {}
     out: list[Candidate] = []
     for filename, label, duration in _pool(rule, ctx):
         path = ctx.cfg.tracks_dir / filename
         if not path.is_file():
             continue
-        tags = ctx.tags.get(filename, Tags()) if rule.needs_tags else Tags()
+        tags = ctx.tags.get(filename, Tags()) if with_tags or rule.needs_tags else Tags()
         artist, _sep, title = label.partition(" - ")
         fp = plays.get(filename)
         out.append(
@@ -224,16 +264,21 @@ def candidates(rule: SmartRule, ctx: EvalContext) -> list[Candidate]:
     return out
 
 
+def sort_tracks(tracks: list[Candidate], key: str, reverse: bool = False) -> None:
+    """Sort in place by a `SORTERS` key, `random`, or (no key) only reverse when asked."""
+    if key == "random":
+        random.shuffle(tracks)
+    elif key in SORTERS:
+        descending = (key in DESCENDING_BY_DEFAULT) != reverse
+        tracks.sort(key=SORTERS[key], reverse=descending)  # type: ignore[arg-type]
+    elif reverse:
+        tracks.reverse()
+
+
 def evaluate(rule: SmartRule, ctx: EvalContext) -> list[Candidate]:
     """Candidates passing every filter, sorted and limited per the rule."""
     selected = [c for c in candidates(rule, ctx) if all(f(rule, c, ctx) for f in FILTERS)]
-    if rule.sort == "random":
-        random.shuffle(selected)
-    elif rule.sort in SORTERS:
-        descending = (rule.sort in DESCENDING_BY_DEFAULT) != rule.reverse
-        selected.sort(key=SORTERS[rule.sort], reverse=descending)  # type: ignore[arg-type]
-    elif rule.reverse:
-        selected.reverse()
+    sort_tracks(selected, rule.sort, rule.reverse)
     return selected[: rule.limit] if rule.limit > 0 else selected
 
 

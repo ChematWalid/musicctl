@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +32,7 @@ class MusicConfig:
     generate_m3u: bool
     playlist_numbering: bool
     raw: dict[str, Any]
+    path: Path | None = None  # the file it was loaded from
 
     def section(self, *keys: str) -> dict[str, Any]:
         """
@@ -66,7 +67,7 @@ def load_config(config_path: Path | None = None) -> MusicConfig:
     if path.is_file():
         with path.open("rb") as f:
             data = tomllib.load(f)
-    return config_from_dict(data)
+    return replace(config_from_dict(data), path=path)
 
 
 def config_from_dict(data: dict[str, Any]) -> MusicConfig:
