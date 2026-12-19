@@ -444,6 +444,7 @@ fn covers_are_asked_for_once_and_only_near_the_screen() {
 #[test]
 fn the_play_button_on_a_cover_stays_under_the_pointer() {
     let (_client, mut harness) = start();
+    wait(&mut harness, |gui| idle(gui) && gui.shared.covers.known("One.mp3").is_some());
     let rows = harness.all(Role::Row);
     harness.move_to(rows.last().unwrap().center());
     harness.settle();

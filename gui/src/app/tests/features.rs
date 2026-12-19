@@ -107,6 +107,9 @@ fn every_service_has_its_own_login() {
     answer(&client, "auth lastfm --start", json!({"url": "https://two"}));
     until(&mut harness, "Not connected");
     harness.click(Role::Button, "Log in to Spotify");
+    // It moves the other button.
+    until(&mut harness, "https://one");
+    harness.settle();
     harness.click(Role::Button, "Log in to Last.fm");
     until(&mut harness, "https://two");
     assert!(shows(&harness, "https://one"), "the other login is still there");
@@ -227,6 +230,10 @@ fn a_rule_is_previewed_while_it_is_written_then_saved_and_built() {
     harness.click(Role::Button, "Save and build");
     harness.click(Role::TextInput, "Name");
     assert!(!calls(&client).iter().any(|line| line.starts_with("smart save")), "the name is taken");
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("mix");
+    harness.settle();
+    assert!(shows(&harness, "There is a playlist of this name. The rule would replace its tracks."));
     harness.shortcut(cpui::Shortcut::command('a'));
     harness.type_text("Mine");
     harness.settle();

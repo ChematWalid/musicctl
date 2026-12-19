@@ -57,10 +57,13 @@ impl Editor {
         self.read_choices(ui, shared);
         self.look(ui, shared);
         let name = self.rule.name.trim();
-        let same = |rule: &Rule| rule.name.to_lowercase() == name.to_lowercase();
-        let taken = match self.is_new && rules.iter().any(same) {
-            true => "There is a smart playlist of this name.",
-            false => "",
+        let same = |other: &str| self.is_new && other.to_lowercase() == name.to_lowercase();
+        let taken = if rules.iter().any(|rule| same(&rule.name)) {
+            "There is a smart playlist of this name."
+        } else if shared.known_playlists().iter().any(|list| same(&list.name)) {
+            "There is a playlist of this name. The rule would replace its tracks."
+        } else {
+            ""
         };
         let mut event = None;
         ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
@@ -90,7 +93,7 @@ impl Editor {
             artists: options(&self.artists),
         };
         ui.row().fill().gap(space::LARGE).children(|ui| {
-            ui.scroll().fill().gap(space::MEDIUM).children(|ui| {
+            ui.scroll().fill().pr(space::LARGE).gap(space::MEDIUM).children(|ui| {
                 smart_rule_form(ui, &mut self.rule, self.is_new.then_some(taken), &choices);
             });
             ui.vertical_separator();

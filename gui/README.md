@@ -49,12 +49,13 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   query is wrong. **Play** and **Save as playlist** take the result, or the tracks selected in it; a
   query that changed something is not run again for that.
 - **Smart playlists**: make one from a ready rule or from scratch, with the tracks it finds shown
-  while you write it. Each rule is described in words. Deleting one asks whether its playlist goes too.
+  while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Statistics**, **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
   **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins).
 - **Settings**: options, the whole config, and the accounts: whether each login still works, whose it
   is, log in and log out.
-- **Activity**: what musicctl did and does now, from this window, terminals and timers. Work of this
+- **Activity**: what musicctl did and does now, from this window, terminals and timers, with the cover
+  of the playlist or song it was about. Work of this
   window also has its progress, results and log; the bar above the player cancels it.
 
 What went wrong is said on the page where it happened, until you close the message or leave the page.

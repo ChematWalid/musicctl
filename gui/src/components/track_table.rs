@@ -92,7 +92,8 @@ impl TrackTable<'_> {
                                 // For the keyboard, where the arrows select one row.
                                 let only = current.is_none() && before.iter().eq([&i]);
                                 if (hovered == Some(i) || only) && !droppable {
-                                    let play = play_button(ui, track);
+                                    // The same button before and after its cover is loaded.
+                                    let play = ui.key("play", |ui| play_button(ui, track));
                                     played = play.clicked().then_some(i).or(played);
                                     on_button = play.hovered().then_some(i).or(on_button);
                                 } else if let Some((_, playing)) = current {
