@@ -1,7 +1,7 @@
 # `musicctl` & `spotify-sync` — Technical Specification
 
 **Version:** `0.1.0`  
-**Language:** Python 3.14 (stdlib + `spotdl`/`yt-dlp`/`ytmusicapi`/`ffprobe` CLI/venv integrations)  
+**Language:** Python 3.12 or newer (stdlib + `spotdl`/`yt-dlp`/`ytmusicapi`/`ffprobe` CLI/venv integrations)  
 **Entry points:**
 - `~/.local/bin/musicctl`
 - `~/.local/bin/spotify-sync`
@@ -58,7 +58,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `history/` | `HistoryProvider` registry: `cliamp`, `mpris` (plays recorded by `watch`), `listenbrainz`, `lastfm`; `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
-| `core/snapshots.py` | Previous playlist contents (last 20 per playlist) for `undo` |
+| `core/snapshots.py` | Previous playlist contents and pins (last 20 per playlist) for `undo` |
 | `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes); `fill` (`TAGGERS`: clean, cover, gain), `releases` (album/year lookup), `write` (tags per format) |
 | `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer), `transcribe` (whisper.cpp fallback) |
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
@@ -119,9 +119,9 @@ During `spotify-sync`:
 
 ---
 
-## 4. Downloader & Progress Pipeline (`downloader.py`, `progress.py`)
+## 4. Downloader & Progress Pipeline (`download/`, `ui/progress.py`)
 
-1. **Local reuse:** Checks `Tracks/` using Unicode-safe normalization (`normalize_key`, preserving Arabic/Japanese/Cyrillic letters & digits) requiring the primary artist and the whole title to match (ignoring noise such as `(Official Audio)` or `(feat. X)`). Local files outside `Tracks/` are hardlinked or copied into it.
+1. **Local reuse:** Checks `Tracks/` using Unicode-safe normalization (`normalize_key`, preserving Arabic/Japanese/Cyrillic letters & digits) requiring the primary artist to be one of the credited artists and the whole title to match (ignoring noise such as `(Official Audio)`, `(2011 Remaster)` or `(feat. X)`, and a leading "The"). `sync` uses the same rule. Local files outside `Tracks/` are hardlinked or copied into it.
 2. **YouTube URLs (`youtube.com`, `youtu.be`, `music.youtube.com`):** Runs `yt-dlp -x --audio-format <format> --audio-quality 0 --embed-thumbnail --add-metadata --newline --progress` and parses `[download] XX.X%` into the progress bar (`10%–90%`, plus `92%–100%` for conversion/tagging).
 3. **Spotify URLs & `Artist - Title`:** Runs `spotdl` inside its `uv` Python environment with a runtime hook on `SongTracker.yt_dlp_progress_hook` and `SongTracker.update` to stream real byte-level `downloaded_bytes / total_bytes` progress (`20%–80%`) while preserving Spotify cover art, ID3 tags, and `.lrc` lyrics. Falls back to `yt-dlp ytsearch1:` if `spotdl` fails.
 4. **Metadata probing:** Calls `ffprobe` on the resulting file to extract exact `Artist - Title` label and `duration` in seconds.
@@ -131,7 +131,7 @@ During `spotify-sync`:
 ## 5. CLI Reference (`musicctl`)
 
 ### Global Options (work before or after `COMMAND`)
-- `-c, --config PATH` — Custom `config.toml`
+- `-c, --config PATH` — Custom `config.toml`. It must exist (exit `2`); only `config init`, `edit` and `path` accept a new file. Without `-c`, a missing config means defaults.
 - `-n, --dry-run` — Preview without modifying files or calling `cliamp`/`rmpc`
 - `-v, --verbose` — Debug logging
 - `-q, --quiet` — Errors only
@@ -198,7 +198,7 @@ Write playlists for other players/apps.
 Recommend songs via YouTube Music radio (`ytmusicapi`).
 - `-s, --size N` — Number of recommendations (default: `15`)
 - `--from PL [PL ...]` — Seed from specific playlist(s)
-- `--from-history` — Seed from most-played songs (`--source` picks the history provider)
+- `--from-history` — Seed from most-played songs (`[history] source` picks the provider)
 - `--seed SONG [SONG ...]` — Explicit seed track(s)
 - `--artist A [...]` — Artist radio: the artist and similar ones
 - `--genre G [...]`, `--tag T [...]` — Tracks of YouTube Music playlists found for a genre, mood or theme
@@ -316,13 +316,13 @@ JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
 #### `musicctl sync` (formerly the separate `spotify-sync` script)
 Mirror remote playlists into the library. `spotify-sync [flags]` still works and equals
 `musicctl --lock-timeout 3600 sync spotify [flags]`.
-- Positional: `SOURCE...` (default: every configured source; currently `spotify`)
+- Positional: `SOURCE...` (default: every configured source; built in: `spotify`, `ytmusic`)
 - `--playlist URL [...]`, `--include-liked`, `--auth`, `--status`
 - Overrides: `--format`, `--bitrate`, `--link-mode`, `--no-delete`, `--prune-orphans`, `--playlist-numbering`
 - `--no-refresh`: skip reloading players afterwards (by default every enabled sink refreshes the synced playlists)
 - Pins from `local_additions.json` are merged at their recorded position (`start`, `end`, 1-based or negative index).
-- `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed. Nothing is removed after a partial fetch (`--playlist`, or a query that failed), and `undo` restores a removed playlist.
-- `prune_orphans` keeps any track referenced by any playlist, including musicctl-only playlists.
+- `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed. Nothing is removed after a partial fetch (`--playlist`, or a query that failed or found nothing), a playlist that exists but came back empty keeps its local copy, and `undo` restores a removed playlist.
+- `prune_orphans` keeps any track referenced by any playlist (including musicctl-only playlists) or pinned in a deleted one.
 - Logs to `<state_dir>/sync.log` (rotated at 5 MiB).
 
 #### `musicctl players`
@@ -340,7 +340,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - Sink `ytmusic` (opt-in) pushes changed playlists automatically. **Metrolist** (and other YouTube Music clients) show them after logging in with the same account.
 
 #### `musicctl smart [list|preview|refresh] [NAME...]`
-Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
+Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `where` (a filter expression), `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
 
 #### `musicctl doctor [--fix] [--only CHECK...] [--list]`
 Health checks (one module each in `health/`): missing external programs, playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
@@ -349,7 +349,7 @@ Health checks (one module each in `health/`): missing external programs, playlis
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
 
 #### `musicctl undo [PLAYLIST] [--list]`
-Every change to a playlist file first snapshots the previous contents (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links included; running it again redoes.
+Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
 
 #### `musicctl backup [-o FILE|DIR] [--audio]`
 Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index, scrobble positions, lyrics and genre caches...), `.lrc`/`.words.lrc` files, `config.toml` and, with `--audio`, the audio. Not included: `secrets.toml`, the YouTube Music login, the Last.fm session (each is listed in the output), undo snapshots, and the rebuildable tag cache and search index. Secret values in config.toml (`client_secret`, passwords, tokens, API keys, logins in URLs) are emptied; a config whose secrets cannot be removed is left out. Names in the archive are relative; playlist entries are written as `../tracks/<file>`. Exit `1` when something could not be read (it is named).
@@ -416,7 +416,7 @@ Both timers use `OnCalendar=daily` and `Persistent=true`.
 - **argparse instead of Typer/Rich.** Global options must work both before and after the
   subcommand (spec §5), which Typer does not support; completion comes from `shtab`, progress
   bars from a small built-in renderer. No colour is printed, so `NO_COLOR` needs no handling.
-- **JSON state files instead of SQLite.** History is re-read from its source, scrobbling
+- **JSON state files; SQLite only for the search index,** a cache that can be deleted. History is re-read from its source, scrobbling
   uses per-target cursors, and ids/caches are small maps; atomic JSON files keep every state
   file inspectable and remove a migration layer.
 - **YouTube Music push = command + opt-in sink.** Pushing changes an online account, so it
@@ -458,7 +458,7 @@ once, before the parser is built, so plugins can add commands. A worked example 
 - **New player/app/service:** add `sinks/<name>.py` implementing `Sink` (`default_enabled`,
   `export`, `refresh`) and register it. It receives every playlist write automatically and can
   be toggled with `[sinks.<name>] enabled = true|false`.
-- **New playlist format:** add `formats/<name>.py` implementing `PlaylistCodec` (`read`, `dumps`).
+- **New playlist format:** add `formats/<name>.py` implementing `PlaylistFormat` (`parse`, `render`) and register it in `FORMATS`.
 - **New remote playlist source:** add `sources/<name>/` implementing `Source` (`configured`, `fetch` → `RemoteTrack`s, `download`) and register it; `musicctl sync <name>` and the sync engine (index, pins, links, sinks) work unchanged.
 - **New download source:** add a `UrlProvider` (`matches`, `download`) to `download/providers.py`
   or a new module that registers in `URL_PROVIDERS`.

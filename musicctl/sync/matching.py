@@ -8,6 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from ..core.naming import AUDIO_EXTENSIONS, normalize_key
+from ..download.local import is_track
 from ..sources.base import RemoteTrack
 
 log = logging.getLogger("musicctl")
@@ -28,15 +29,8 @@ def scan_tracks(tracks_dir: Path, merged: Mapping[str, str] = NONE_MERGED) -> di
 
 
 def matches(track: RemoteTrack, stem: str) -> bool:
-    """Whether `stem` contains both the track's title and primary artist (normalised)."""
-    stem_key = normalize_key(stem)
-    title_key = normalize_key(track.title)
-    artist_key = normalize_key(track.primary_artist)
-    if title_key and title_key not in stem_key:
-        return False
-    if artist_key and artist_key not in stem_key:
-        return False
-    return bool(title_key or artist_key)
+    """Whether `stem` names the track (same title, by its primary artist), however the downloader wrote it."""
+    return bool(track.title or track.primary_artist) and is_track(stem, track.primary_artist, track.title)
 
 
 def find_existing(

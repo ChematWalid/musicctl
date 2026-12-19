@@ -14,6 +14,7 @@ from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
 from ..errors import UsageError
 from ..smart.engine import Candidate
+from ..smart.tags import TagCache
 
 log = logging.getLogger("musicctl")
 
@@ -22,6 +23,8 @@ _LINE = re.compile(
     r"^\s*(?:\d+\.\s+|\d{4}-\d\d-\d\d \d\d:\d\d\s+)?(?P<label>.*?)"
     r"(?:\s\[pinned\])?(?:\s\s\((?P<url>https?://\S+)\))?\s*$"
 )
+
+_JSON = re.compile(r'\s*(?:\{\s*"|\[\s*[{\]])')  # and not an artist such as [ALEXANDROS]
 
 
 def track_table(tracks: list[Candidate]) -> tuple[list[dict[str, Any]], str]:
@@ -42,11 +45,11 @@ def track_table(tracks: list[Candidate]) -> tuple[list[dict[str, Any]], str]:
     return rows, "\n".join(lines)
 
 
-def _rows(text: str) -> list[dict[str, str]]:
-    """`label`/`file`/`url` rows from human output, plain `Artist - Title` lines, or a JSON envelope."""
-    if not text.lstrip().startswith(("{", "[")):
+def _rows(text: str) -> list[dict[str, Any]]:
+    """`label`/`file`/`url`/`duration` rows from human output, plain `Artist - Title` lines, or JSON."""
+    if not _JSON.match(text):
         matches = (_LINE.match(line) for line in text.splitlines() if line.strip())
-        return [{"label": m["label"], "url": m["url"] or "", "file": ""} for m in matches if m]
+        return [{"label": m["label"], "url": m["url"] or ""} for m in matches if m]
     try:
         data = json.loads(text)
     except ValueError as exc:
@@ -61,28 +64,37 @@ def _rows(text: str) -> list[dict[str, str]]:
     for row in data if isinstance(data, list) else []:
         if isinstance(row, dict):
             label = row.get("label") or f"{row.get('artist') or ''} - {row.get('title') or ''}"
-            rows.append(
-                {"label": str(label), "url": str(row.get("url") or ""), "file": str(row.get("file") or "")}
-            )
+            texts = {key: str(row.get(key) or "") for key in ("url", "file")}
+            length = row.get("duration")
+            duration = int(length) if isinstance(length, int | float) else 0
+            rows.append({"label": str(label), **texts, "duration": duration})
     return rows
 
 
 def parse_tracks(store: PlaylistStore, text: str) -> list[Candidate]:
     """Tracks named in `text`; those not in the library have no `filename`."""
+    return find_tracks(store, _rows(text))
+
+
+def find_tracks(store: PlaylistStore, rows: list[dict[str, Any]]) -> list[Candidate]:
+    """Tracks for `rows` (a `label`, and maybe `file`, `url` and `duration`)."""
     tracks_dir = store.cfg.tracks_dir
     by_label: dict[str, str] = {}
+    durations: dict[str, int] = {}
     for name in store.names():
         for e in store.load(name):
             by_label.setdefault(e.label.casefold(), e.filename)
+            durations[e.filename] = durations.get(e.filename) or e.duration
     if tracks_dir.is_dir():
         audio = (p for p in tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS)
         by_label |= {p.stem.casefold(): p.name for p in audio}
     merged = merged_files(store.cfg)
+    cache = TagCache(store.cfg.state_dir)
     found = []
-    for row in _rows(text):
+    for row in rows:
         label = row["label"].strip()
         artist, sep, title = (part.strip() for part in label.partition(" - "))
-        filename = row["file"] or by_label.get(label.casefold(), "")
+        filename = row.get("file") or by_label.get(label.casefold(), "")
         if "/" in filename or not (tracks_dir / filename).is_file():
             filename = ""
         if not filename and not (sep and artist and title):
@@ -91,7 +103,21 @@ def parse_tracks(store: PlaylistStore, text: str) -> list[Candidate]:
         if not filename:
             existing = find_existing_in_tracks(tracks_dir, artist.split(",")[0].strip(), title, merged)
             filename = existing.name if existing else ""
-        found.append(Candidate(filename, label, artist if sep else "", title or label, 0, 0, url=row["url"]))
+        duration = row.get("duration") or durations.get(filename)
+        if filename and not duration:
+            duration = cache.get(tracks_dir / filename).duration
+        found.append(
+            Candidate(
+                filename,
+                label,
+                artist if sep else "",
+                title or label,
+                duration or 0,
+                0,
+                url=row.get("url", ""),
+            )
+        )
+    cache.save()
     return found
 
 

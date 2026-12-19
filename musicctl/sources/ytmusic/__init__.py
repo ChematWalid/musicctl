@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 from ...core.config import MusicConfig
 from ...core.progress import StepProgress, no_progress
@@ -41,13 +42,13 @@ class YouTubeMusicSource:
             request.failed.append("library")
         if not selectors:
             return []
-        songs = run_json_helper(
+        songs: list[dict[str, Any]] = run_json_helper(
             HELPERS_DIR / "ytm_playlists.py",
             str(auth) if auth.is_file() else "",
             json.dumps(selectors),
             what="Fetching YouTube Music playlists",
         )
-        return [RemoteTrack.from_spotdl(song) for song in songs]
+        return request.tracks(songs)
 
     def download(
         self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: StepProgress = no_progress

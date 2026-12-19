@@ -9,6 +9,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from ..errors import UsageError
+
 DEFAULT_CONFIG_PATH = Path("~/.config/musicctl/config.toml").expanduser()
 LEGACY_CONFIG_PATH = Path("~/.config/spotify-sync/config.toml").expanduser()
 
@@ -16,6 +18,17 @@ LEGACY_CONFIG_PATH = Path("~/.config/spotify-sync/config.toml").expanduser()
 def expand_path(raw: str | Path) -> Path:
     """Expand `~` and resolve to an absolute Path."""
     return Path(os.path.expanduser(str(raw))).resolve()
+
+
+def _table(raw: dict[str, Any], *keys: str) -> dict[str, Any]:
+    node: Any = raw
+    for key in keys:
+        if not isinstance(node, dict):
+            raise ValueError(f"Config key {'.'.join(keys)} is not a table")
+        node = node.get(key, {})
+    if not isinstance(node, dict):
+        raise ValueError(f"Config key {'.'.join(keys)} must be a table, got {type(node).__name__}")
+    return node
 
 
 @dataclass(frozen=True)
@@ -41,14 +54,7 @@ class MusicConfig:
         Raises:
             ValueError: If a value on the path exists but is not a table.
         """
-        node: Any = self.raw
-        for key in keys:
-            if not isinstance(node, dict):
-                raise ValueError(f"Config key {'.'.join(keys)} is not a table")
-            node = node.get(key, {})
-        if not isinstance(node, dict):
-            raise ValueError(f"Config key {'.'.join(keys)} must be a table, got {type(node).__name__}")
-        return node
+        return _table(self.raw, *keys)
 
 
 def resolve_config_path(config_path: Path | None = None) -> Path:
@@ -60,9 +66,22 @@ def resolve_config_path(config_path: Path | None = None) -> Path:
     return LEGACY_CONFIG_PATH
 
 
-def load_config(config_path: Path | None = None) -> MusicConfig:
-    """Load config.toml (falling back to sensible defaults if missing)."""
+def existing_config_path(config_path: Path | None) -> Path:
+    """
+    The same, for reading: a missing default config means "all defaults", an explicit one must exist.
+
+    Raises:
+        UsageError: If `config_path` is given but is not a file (defaults would be the real library).
+    """
     path = resolve_config_path(config_path)
+    if config_path is not None and not path.is_file():
+        raise UsageError(f"There is no config file at {path}; `musicctl -c FILE config init` creates one.")
+    return path
+
+
+def load_config(config_path: Path | None = None, must_exist: bool = True) -> MusicConfig:
+    """Load config.toml. Without one, defaults apply; see `existing_config_path` for `must_exist`."""
+    path = existing_config_path(config_path) if must_exist else resolve_config_path(config_path)
     data: dict[str, Any] = {}
     if path.is_file():
         with path.open("rb") as f:
@@ -71,10 +90,15 @@ def load_config(config_path: Path | None = None) -> MusicConfig:
 
 
 def config_from_dict(data: dict[str, Any]) -> MusicConfig:
-    """Build a `MusicConfig` from an already-parsed TOML document (missing keys use defaults)."""
-    paths = data.get("paths", {})
-    dl = data.get("download", {})
-    sync = data.get("sync", {})
+    """
+    Build a `MusicConfig` from an already-parsed TOML document (missing keys use defaults).
+
+    Raises:
+        ValueError: If `paths`, `download` or `sync` is not a table.
+    """
+    paths = _table(data, "paths")
+    dl = _table(data, "download")
+    sync = _table(data, "sync")
 
     mpd_raw = sync.get("mpd_playlists_dir")
     return MusicConfig(
@@ -95,5 +119,5 @@ def with_overrides(cfg: MusicConfig, overrides: dict[str, dict[str, Any]]) -> Mu
     """Return a copy of `cfg` with `{table: {key: value}}` overrides applied (e.g. from CLI flags)."""
     data = copy.deepcopy(cfg.raw)
     for table, values in overrides.items():
-        data.setdefault(table, {}).update(values)
+        data[table] = _table(data, table) | values
     return config_from_dict(data)

@@ -48,7 +48,7 @@ token = "..."
 | `-n`, `--dry-run` | show what would happen, change nothing |
 | `--json` | one JSON envelope `{ok, command, data, error, meta}` (for scripts) |
 | `-q` / `-v` | quiet / debug logging |
-| `-c FILE` | use another config file |
+| `-c FILE` | use another config file (must exist) |
 | `--lock-timeout S` | wait S seconds if a sync is running (default 10) |
 
 Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist · `3` library busy.
@@ -176,7 +176,7 @@ are pinned so the next Spotify sync keeps them. Songs you removed there are only
 drops them here too. A song counts as removed only if the service showed it after an earlier push or
 pull, so songs it never had are safe, and a first pull removes nothing. If the playlist cannot be
 read completely, nothing changes. If videos became unreadable since, removals are held back (exit
-code 1). One `undo` reverts a pull (removed songs are then no longer pinned). Order is not compared,
+code 1). One `undo` reverts a pull, pins included. Order is not compared,
 and repeats count once. Use `-n` to preview.
 
 `push` replaces the remote playlist: pull first if you edited it there. The same is true for sinks

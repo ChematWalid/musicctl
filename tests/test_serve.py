@@ -235,3 +235,8 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
     _, errors = proc.communicate(timeout=20)
     assert proc.returncode == 0 and not state.exists()
     assert info["token"] not in errors
+
+
+def test_server_without_a_config_file_uses_defaults() -> None:
+    answer = Service().command(["config", "show"])
+    assert answer["ok"] and answer["data"] == {}

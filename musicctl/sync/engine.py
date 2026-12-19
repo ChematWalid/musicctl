@@ -9,6 +9,7 @@ source no longer has -> optionally prune unreferenced audio -> save the index.
 from __future__ import annotations
 
 import logging
+import re
 import tempfile
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -83,7 +84,7 @@ def group_playlists(tracks: list[RemoteTrack]) -> tuple[dict[str, list[RemoteTra
     """
     Group occurrences by playlist and collect unique tracks.
 
-    Playlists sharing a name but not a URL become `Name`, `Name (2)`, ...
+    Playlists sharing a (file) name but not a URL become `Name`, `Name (2)`, ...
 
     Returns:
         `(playlist name -> occurrences, unique key -> track)`.
@@ -93,7 +94,7 @@ def group_playlists(tracks: list[RemoteTrack]) -> tuple[dict[str, list[RemoteTra
     name_counts: dict[str, int] = defaultdict(int)
     unique: dict[str, RemoteTrack] = {}
     for track in tracks:
-        raw_name = track.playlist or "Spotify Playlist"
+        raw_name = sanitize_filename(track.playlist or "Spotify Playlist", PLAYLIST_FALLBACK_NAME)
         key = track.playlist_url or raw_name
         if key not in url_to_name:
             name_counts[raw_name] += 1
@@ -104,6 +105,12 @@ def group_playlists(tracks: list[RemoteTrack]) -> tuple[dict[str, list[RemoteTra
         if uid and uid not in unique:
             unique[uid] = track
     return dict(playlists), unique
+
+
+def _is_empty_remotely(name: str, request: FetchRequest) -> bool:
+    """Whether local playlist `name` (maybe numbered `(2)`) is one the source reported as having no tracks."""
+    empty = {sanitize_filename(n, PLAYLIST_FALLBACK_NAME) for n in request.empty}
+    return re.sub(r" \(\d+\)$", "", name) in empty or name in empty
 
 
 class SyncEngine:
@@ -146,22 +153,21 @@ class SyncEngine:
 
         disk = scan_tracks(self.cfg.tracks_dir, self.merged)
         for name, occurrences in sorted(playlists.items()):
-            self._write_playlist(
-                sanitize_filename(name, PLAYLIST_FALLBACK_NAME), occurrences, index, disk, options, report
-            )
+            self._write_playlist(name, occurrences, index, disk, options, report)
 
         partial = bool(request.queries or request.failed)
         if options.remove_deleted_playlists and partial:
             log.warning("Not every %s playlist was fetched; keeping the others.", self.source.name)
         elif options.remove_deleted_playlists:
-            self._remove_deleted(report, options)
+            self._remove_deleted(request, report, options)
         if options.prune_orphans:
             self._prune_orphans(index, options, report)
         if not options.dry_run:
             save_index(self.cfg.state_dir, index)
             synced = SyncedPlaylists(self.cfg.state_dir)
             earlier = synced.get(self.source.name) if partial else []
-            synced.set(self.source.name, list({*earlier, *report.playlists}))
+            kept = [n for n in synced.get(self.source.name) if _is_empty_remotely(n, request)]
+            synced.set(self.source.name, list({*earlier, *kept, *report.playlists}))
         return report
 
     def _download(
@@ -265,11 +271,14 @@ class SyncEngine:
     def _relpath(self, path: Path) -> str:
         return self.store.entry_for_path(path)
 
-    def _remove_deleted(self, report: SyncReport, options: SyncOptions) -> None:
+    def _remove_deleted(self, request: FetchRequest, report: SyncReport, options: SyncOptions) -> None:
         """Delete playlists this source synced before but no longer returns (never other playlists)."""
         current = set(report.playlists)
         for name in SyncedPlaylists(self.cfg.state_dir).get(self.source.name):
             if name in current or not self.store.exists(name):
+                continue
+            if _is_empty_remotely(name, request):
+                log.warning("%s: '%s' came back empty; keeping the local copy.", self.source.name, name)
                 continue
             log.info(
                 "%s deleted playlist no longer on %s: %s",
@@ -283,8 +292,12 @@ class SyncEngine:
             report.playlists_removed.append(name)
 
     def _prune_orphans(self, index: dict[str, str], options: SyncOptions, report: SyncReport) -> None:
-        """Delete audio no playlist (synced or local) references, and drop their index entries."""
-        referenced = {e.filename for name in self.store.names() for e in self.store.load(name)}
+        """Delete audio no playlist references (pins of deleted ones count), and drop their index entries."""
+        names = set(self.store.names())
+        referenced = {e.filename for name in names for e in self.store.load(name)}
+        for name, pins in load_manifest(self.cfg.state_dir).items():
+            if name not in names:  # an existing playlist already lists its pins
+                referenced |= {str(pin.get("file")) for pin in pins}
         tracks_dir = self.cfg.tracks_dir
         for path in sorted(tracks_dir.iterdir()) if tracks_dir.is_dir() else []:
             if path.is_file() and path.suffix.lower() in AUDIO_EXTENSIONS and path.name not in referenced:

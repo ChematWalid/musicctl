@@ -9,7 +9,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from ..core.config import DEFAULT_CONFIG_PATH, LEGACY_CONFIG_PATH, resolve_config_path
+from ..core.config import DEFAULT_CONFIG_PATH, LEGACY_CONFIG_PATH, existing_config_path, resolve_config_path
 from ..errors import UsageError
 from .base import CommandSpec, Context, register
 
@@ -34,6 +34,7 @@ def run(ctx: Context) -> int:
             f"{path}{'' if path.is_file() else ' (missing: defaults apply)'}",
         )
     elif action == "show":
+        existing_config_path(ctx.args.config)
         ctx.out.emit(ctx.cfg.raw, json.dumps(ctx.cfg.raw, indent=2, ensure_ascii=False))
     elif action == "init":
         if path.exists():
@@ -68,5 +69,6 @@ COMMAND = register(
         run,
         mutates=False,
         interactive=("edit",),
+        needs_config=False,
     )
 )

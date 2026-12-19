@@ -3,17 +3,24 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 from pathlib import Path
 
 import pytest
 from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3
 
+from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig, load_config
+from musicctl.lyrics import files as lyrics
+from musicctl.lyrics.lrc import LyricLine
+from musicctl.query.stages import Run, execute
 from musicctl.tagging import GENRE_PROVIDERS
 from musicctl.tagging import musicbrainz as mb
 from musicctl.tagging.genres import tag_genres
+from musicctl.tagging.write import write_fields
 from tests.fakes import FakeServer
 
 
@@ -143,3 +150,22 @@ def test_adding_a_provider_retries_artists_without_genres(
     assert second.calls == ["Gamma"]  # only the artist that had no genre is looked up again
     assert len(provider.calls) == before  # ...and only with the provider not tried yet
     assert report.tagged == 1 and genre(tagged.tracks_dir / "Gamma - Three.mp3") == ["Jazz"]
+
+
+def test_writing_tags_keeps_the_added_time_but_is_noticed(tagged: MusicConfig) -> None:
+    path = tagged.tracks_dir / "Gamma - Three.mp3"
+    old = time.time() - 90 * 86400
+    os.utime(path, (old, old))
+
+    def found(pipeline: str) -> bool:
+        tracks = execute(pipeline, Run(open_app(tagged), refresh=False))
+        return path.name in [t.filename for t in tracks]
+
+    assert not found("library | where genre:rock") and not found('search "quiet words"')  # caches are filled
+    assert not found("library | where added<30")
+    write_fields(path, {"genre": ["Rock"]})
+    assert found("library | where genre:rock")
+    lyrics.write(path, [LyricLine(1000, "quiet words")])
+    lyrics.sidecar(path).unlink()  # leaves only the change of the audio file itself
+    assert found('search "quiet words"')
+    assert not found("library | where added<30")

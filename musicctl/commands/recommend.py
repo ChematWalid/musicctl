@@ -7,6 +7,7 @@ import logging
 from contextlib import nullcontext
 
 from ..core.lock import library_lock
+from ..core.manifest import pin_tracks
 from ..errors import EXIT_PARTIAL
 from ..ops.tracks import localize
 from ..ops.transform import insert_entries
@@ -90,14 +91,17 @@ def run(ctx: Context) -> int:
 def _save(ctx: Context, recs: list[Recommendation], save_name: str, targets: list[str]) -> int:
     """Download `recs` and add them to `save_name` and/or `targets`."""
     args = ctx.args
-    if save_name and (args.daily or args.overwrite) and not ctx.dry_run:
-        ctx.store.save(save_name, [])
-
     all_targets = ([save_name] if save_name else []) + targets
     tracks = [Candidate("", r.label, r.artist, r.title, 0, 0, url=r.url) for r in recs]
     entries, failed = localize(ctx.store, tracks, ctx.dry_run, ctx.progress(len(recs)))
     downloaded = len(entries)
-    for pl in all_targets:
+    replace = bool(save_name) and (args.daily or args.overwrite)
+    if replace and entries:  # in one save, so a failed download keeps the old tracks and `undo` finds them
+        unique = list({e.filename: e for e in entries}.values())
+        ctx.store.save(save_name, unique, dry_run=ctx.dry_run)
+        if not args.no_pin and not ctx.dry_run:
+            pin_tracks(ctx.cfg.state_dir, save_name, [(e, "end") for e in unique])
+    for pl in (targets if replace else all_targets) if entries else []:
         insert_entries(
             ctx.store,
             pl,

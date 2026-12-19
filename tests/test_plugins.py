@@ -266,3 +266,10 @@ def test_files_run_once_and_hidden_ones_never(sandbox: Path, directory: Path) ->
     for _ in range(2):
         assert main(["-c", str(sandbox / "config.toml"), "list"]) == 0
     assert runs.read_text(encoding="utf-8") == f"{directory / 'a.py'}\n"
+
+
+def test_plugins_do_not_run_when_the_given_config_is_missing(directory: Path, tmp_path: Path) -> None:
+    ran = tmp_path / "ran"
+    write(directory / "p.py", f"open({str(ran)!r}, 'w').close()\n")
+    assert main(["-c", str(tmp_path / "typo.toml"), "list"]) == 2
+    assert not ran.exists()

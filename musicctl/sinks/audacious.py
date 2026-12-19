@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import subprocess
 import zlib
 from pathlib import Path
@@ -39,7 +40,10 @@ def render_audpl(name: str, entries: list[PlaylistEntry], root: Path) -> str:
 
 
 def _running() -> bool:
-    return subprocess.run(["pgrep", "-x", "audacious"], capture_output=True, check=False).returncode == 0
+    pgrep = shutil.which("pgrep")
+    if pgrep is None:
+        return False
+    return subprocess.run([pgrep, "-x", "audacious"], capture_output=True, check=False).returncode == 0
 
 
 class AudaciousSink:

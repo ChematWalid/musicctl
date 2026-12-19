@@ -12,6 +12,7 @@ from ..errors import PlaylistNotFoundError
 from ..formats.m3u import M3U, M3UCodec
 from .config import MusicConfig
 from .fsutil import LINK_MODES, atomic_write_text, ensure_link
+from .manifest import load_manifest
 from .models import PlaylistEntry, TrackResult
 from .naming import AUDIO_EXTENSIONS, sanitize_filename
 from .snapshots import Snapshots
@@ -108,12 +109,16 @@ class PlaylistStore:
         if not dry_run:
             path = self.index_path(name)
             new_text = self.codec.dumps(entries)
-            old_text = path.read_text(encoding="utf-8") if path.is_file() else None
-            if old_text is not None and old_text != new_text:
-                Snapshots(self.cfg.state_dir).take(name, old_text)
+            old_text = path.read_text(encoding="utf-8") if path.is_file() else ""
+            if old_text != new_text:
+                self._snapshot(name, old_text)
             atomic_write_text(path, new_text)
         for export in self.exporters:
             export(name, entries, dry_run)
+
+    def _snapshot(self, name: str, text: str) -> None:
+        state_dir = self.cfg.state_dir
+        Snapshots(state_dir).take(name, text, load_manifest(state_dir).get(name, []))
 
     def link_name(self, filename: str, position: int, total: int) -> str:
         """Name of the link for the `position`-th (1-based) of `total` entries (numbered if configured)."""
@@ -166,7 +171,7 @@ class PlaylistStore:
         if dry_run:
             return
         if self.exists(name):
-            Snapshots(self.cfg.state_dir).take(name, self.index_path(name).read_text(encoding="utf-8"))
+            self._snapshot(name, self.index_path(name).read_text(encoding="utf-8"))
         folder = self.folder(name)
         if folder.is_dir():
             shutil.rmtree(folder)

@@ -94,3 +94,9 @@ def test_players_list_and_sync_command(sandbox: Path, capsys: pytest.CaptureFixt
     assert main([*cfg_arg, "players", "sync", "--only", "cmus"]) == 0
     assert (sandbox / "cmus" / "Mix").is_file()
     assert open_app(load_config(sandbox / "config.toml")).sinks
+
+
+def test_audacious_counts_as_closed_without_pgrep(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PATH", str(sandbox))
+    cfg = config_with(sandbox, f'\n[sinks.audacious]\nenabled = true\ndir = "{sandbox / "aud"}"\n')
+    assert SINKS.get("audacious").refresh(cfg, ["Liked"], dry_run=False) is True

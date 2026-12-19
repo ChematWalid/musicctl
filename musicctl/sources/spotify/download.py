@@ -32,7 +32,7 @@ def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_fil
         *common_args(cfg),
     ]
     log.debug("Running: %s", loggable(cmd))
-    return subprocess.run(cmd, check=False).returncode
+    return subprocess.run(cmd, stdout=2, check=False).returncode  # to stderr: stdout is for --json
 
 
 def download_tracks(

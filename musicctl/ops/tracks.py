@@ -72,9 +72,9 @@ def remove_files(
     wanted = set(filenames)
     removed = [e.filename for e in entries if e.filename in wanted]
     if removed and not dry_run:
+        store.save(name, [e for e in entries if e.filename not in wanted])  # its snapshot keeps the pins
         for filename in dict.fromkeys(removed):
             unpin_track(store.cfg.state_dir, name, filename)
-        store.save(name, [e for e in entries if e.filename not in wanted])
     return removed
 
 

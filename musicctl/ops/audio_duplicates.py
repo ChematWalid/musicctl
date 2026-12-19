@@ -23,7 +23,7 @@ from mutagen import MutagenError
 from ..core.cleaning import clean_artist, version_words
 from ..core.config import MusicConfig
 from ..core.manifest import load_manifest, save_manifest
-from ..core.merged import record_merged, repoint
+from ..core.merged import record_merged, repoint, repoint_pins
 from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
@@ -245,17 +245,7 @@ def _repoint_state(cfg: MusicConfig, merged: Mapping[str, str]) -> None:
     """Replace merged filenames in the pins, the sync index and the YouTube Music ids."""
     pins = load_manifest(cfg.state_dir)
     if any(pin.get("file") in merged for entries in pins.values() for pin in entries):
-        for playlist, entries in pins.items():
-            present = {pin.get("file") for pin in entries}
-            kept_pins = []
-            for pin in entries:
-                kept = merged.get(str(pin.get("file")))
-                if kept is None:
-                    kept_pins.append(pin)
-                elif kept not in present:
-                    present.add(kept)
-                    kept_pins.append({**pin, "file": kept})
-            pins[playlist] = kept_pins
+        pins = {playlist: repoint_pins(entries, merged) for playlist, entries in pins.items()}
         save_manifest(cfg.state_dir, pins)
 
     index = load_index(cfg.state_dir)

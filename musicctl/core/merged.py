@@ -6,6 +6,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from ..errors import MusicctlError
 from .config import MusicConfig
@@ -56,4 +57,18 @@ def repoint(entries: list[PlaylistEntry], merged: Mapping[str, str]) -> list[Pla
         elif kept not in present:
             present.add(kept)
             result.append(replace(entry, path_str=str(Path(entry.path_str).with_name(kept))))
+    return result
+
+
+def repoint_pins(pins: list[dict[str, Any]], merged: Mapping[str, str]) -> list[dict[str, Any]]:
+    """The same for the pins of one playlist."""
+    present = {pin.get("file") for pin in pins}
+    result = []
+    for pin in pins:
+        kept = merged.get(str(pin.get("file")))
+        if kept is None:
+            result.append(pin)
+        elif kept not in present:
+            present.add(kept)
+            result.append({**pin, "file": kept})
     return result

@@ -18,7 +18,7 @@ from .spotdl_cli import common_args
 
 log = logging.getLogger("musicctl")
 
-USER_URL = re.compile(r"https?://open\.spotify\.com/user/([A-Za-z0-9]+)")
+USER_URL = re.compile(r"https?://open\.spotify\.com/user/([^/?#\s]+)")
 PLAYLIST_URL = re.compile(r"https?://open\.spotify\.com/playlist/[A-Za-z0-9]+")
 PLAYLIST_ID = re.compile(r"playlist/([A-Za-z0-9]+)")
 IGNORE_ENTRY = re.compile(r"playlist/([A-Za-z0-9]+)|^([A-Za-z0-9]+)$")
@@ -34,7 +34,7 @@ def configured_queries(cfg: MusicConfig, request: FetchRequest) -> list[str]:
 
 
 def expand_profiles(queries: list[str], failed: list[str]) -> list[str]:
-    """Replace Spotify profile URLs with that user's public playlist URLs (adds unreachable ones to `failed`)."""
+    """Replace Spotify profile URLs with that user's public playlist URLs (adds unreachable and empty ones to `failed`)."""
     expanded: list[str] = []
     for query in queries:
         match = USER_URL.match(query.strip())
@@ -51,6 +51,9 @@ def expand_profiles(queries: list[str], failed: list[str]) -> list[str]:
             log.error("%s", exc)
             failed.append(query)
             continue
+        if not items:
+            log.warning("No public playlists found for Spotify user %s.", user_id)
+            failed.append(query)
         for item in items:
             log.info("  Found public playlist: %s (%s)", item.get("name"), item.get("url"))
             expanded.append(item["url"])
@@ -126,8 +129,8 @@ def fetch_all(spotdl_bin: str, cfg: MusicConfig, request: FetchRequest, workdir:
             songs += fetched
     for idx, query in enumerate(others):
         saved = fetch_with_spotdl_save(spotdl_bin, cfg, query, workdir / f"query_{idx}.spotdl")
-        if saved is None:
+        if not saved:  # spotDL does not tell an empty playlist from one it could not read
             request.failed.append(query)
         else:
             songs += saved
-    return [RemoteTrack.from_spotdl(song) for song in songs]
+    return request.tracks(songs)

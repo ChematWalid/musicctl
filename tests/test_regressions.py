@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
+import io
 import json
 import logging
 import os
+import socket
+import sqlite3
 import stat
+import sys
+import threading
+import wave
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -16,26 +25,35 @@ from mutagen.id3 import ID3
 from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig, load_config
+from musicctl.core.fsutil import atomic_write_text
 from musicctl.core.manifest import load_manifest, pin_track
+from musicctl.core.merged import record_merged
 from musicctl.core.models import PlaylistEntry, TrackResult
 from musicctl.core.snapshots import Snapshots
 from musicctl.download.local import find_existing_in_tracks
-from musicctl.errors import MusicctlError
+from musicctl.errors import MusicctlError, UsageError
 from musicctl.formats.m3u import M3U
 from musicctl.health import CHECKS
+from musicctl.health.duplicates import duplicate_key
 from musicctl.history import HISTORY, Play
 from musicctl.history import lastfm as lastfm_mod
 from musicctl.history.scrobble import save_cursors, scrobble
+from musicctl.inputs.batch import load_batch_file
 from musicctl.lyrics import fix as lyrics_fix
 from musicctl.lyrics.sources import LYRIC_SOURCES
 from musicctl.ops.edit import add_track
 from musicctl.ops.transform import insert_entries
+from musicctl.query.pipeline import Call, parse_pipeline
+from musicctl.query.stages import Run, execute
+from musicctl.query.text import parse_tracks
+from musicctl.search import SearchIndex
 from musicctl.services import ytmusic as ytm
+from musicctl.sinks import http
 from musicctl.sinks.base import SINKS
 from musicctl.smart.engine import EvalContext, evaluate
 from musicctl.smart.rules import parse_rule
 from musicctl.smart.tags import Tags
-from musicctl.sources.base import FetchRequest, RemoteTrack
+from musicctl.sources.base import SOURCES, FetchRequest, RemoteTrack
 from musicctl.sources.spotify import download as spotify_download
 from musicctl.sources.spotify import fetch as spotify_fetch
 from musicctl.sync.engine import SyncEngine, SyncOptions
@@ -43,6 +61,7 @@ from musicctl.tagging import GENRE_PROVIDERS
 from musicctl.tagging import genres as genres_mod
 from tests.fakes import FakeServer
 from tests.test_server_sinks import jellyfin_items, ok
+from tests.test_smart import FakeHistory
 from tests.test_sync_engine import FakeSource, files, remote, run
 
 
@@ -111,7 +130,7 @@ def test_undo_dry_run_keeps_the_snapshot(cfg: MusicConfig) -> None:
     make(cfg, "Mix", "Alpha - One", "Beta - Two")
     before = len(Snapshots(cfg.state_dir).list("Mix"))
     main(["-c", str(cfg.tracks_dir.parent / "config.toml"), "-n", "undo", "Mix"])
-    assert len(Snapshots(cfg.state_dir).list("Mix")) == before == 1
+    assert len(Snapshots(cfg.state_dir).list("Mix")) == before == 2
 
 
 def test_device_sink_refuses_to_prune_the_master_library(sandbox: Path) -> None:
@@ -422,3 +441,510 @@ def test_pin_track_still_replaces_an_existing_pin(cfg: MusicConfig) -> None:
     for position in ("start", "end"):
         pin_track(cfg.state_dir, "Mix", "a.mp3", "a", 1, position)
     assert [p["position"] for p in load_manifest(cfg.state_dir)["Mix"]] == ["end"]
+
+
+# --- second audit -----------------------------------------------------------------------------
+
+
+def cli(cfg: MusicConfig, *argv: str) -> int:
+    return main(["-c", str(cfg.path), *argv])
+
+
+@pytest.fixture
+def spotdl(tmp_path: Path) -> Any:
+    """
+    Installs a fake `spotdl` and returns a function that sets what it answers.
+
+    Helper scripts run with the interpreter named in spotdl's shebang, so that is faked too; it
+    runs the real helper against stub `spotapi`/`ytmusicapi` modules when `modules` is given.
+    """
+
+    def install(helper: Any = (), saved: Any = (), modules: dict[str, str] | None = None) -> None:
+        stubs = tmp_path / "stubs"
+        stubs.mkdir(exist_ok=True)
+        for name, code in (modules or {}).items():
+            (stubs / f"{name}.py").write_text(code)
+        interpreter = tmp_path / "fakepython"
+        interpreter.write_text(
+            f"""#!{sys.executable}
+import json, os, runpy, sys
+sys.path.insert(0, {str(stubs)!r})
+if sys.argv[1].endswith(".py") and os.listdir({str(stubs)!r}):
+    sys.argv = sys.argv[1:]
+    runpy.run_path(sys.argv[0], run_name="__main__")
+elif sys.argv[1].endswith(".py"):
+    print({json.dumps(helper)!r})
+elif sys.argv[2] == "save":
+    open(sys.argv[sys.argv.index("--save-file") + 1], "w").write({json.dumps(saved)!r})
+else:
+    print("Processing query: x")
+    sys.exit(1)
+"""
+        )
+        target = Path(os.environ["HOME"]) / ".local/bin/spotdl"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(f"#!{interpreter}\n")
+        interpreter.chmod(0o755)
+        target.chmod(0o755)
+
+    return install
+
+
+def test_pinned_audio_survives_removal_of_its_remote_playlist(cfg: MusicConfig) -> None:
+    both = [remote("One", "Alpha", "Gone", 1), remote("Two", "Beta", "Stays", 1)]
+    run(cfg, FakeSource(both))
+    make(cfg, "Gone", "Gamma - Three", pin=True)
+    run(cfg, FakeSource(both[1:]), remove_deleted_playlists=True, prune_orphans=True)
+    assert sorted(p.name for p in cfg.tracks_dir.iterdir()) == ["Beta - Two.mp3", "Gamma - Three.mp3"]
+
+
+def test_leftover_pins_of_a_rewritten_playlist_do_not_stop_pruning(cfg: MusicConfig) -> None:
+    make(cfg, "Monday Recommendation", "Gamma - Three", pin=True)
+    open_app(cfg).store.save("Monday Recommendation", [])
+    run(cfg, FakeSource([remote("One", "Alpha", "Mix", 1)]), prune_orphans=True)
+    assert [p.name for p in cfg.tracks_dir.iterdir()] == ["Alpha - One.mp3"]
+
+
+def test_playlists_with_the_same_file_name_do_not_overwrite_each_other(cfg: MusicConfig) -> None:
+    run(cfg, FakeSource([remote("One", "Alpha", "Rock/Pop", 1), remote("Two", "Beta", "Rock?Pop", 1)]))
+    assert files(cfg, "Rock_Pop") == ["Alpha - One.mp3"]
+    assert files(cfg, "Rock_Pop (2)") == ["Beta - Two.mp3"]
+
+
+SPOTAPI = """
+class _Response:
+    response = {profile}
+class _Client:
+    def get(self, url, headers): return _Response
+class _Base:
+    access_token, client = "", _Client()
+    def get_session(self): pass
+class PublicPlaylist:
+    base = _Base()
+    def __init__(self, pid): self.pid = pid
+    def get_playlist_info(self): return {{"data": {{"playlistV2": {{"name": self.pid}}}}}}
+    def paginate_playlist(self):
+        track = {{"__typename": "Track", "uri": "spotify:track:1", "name": "One",
+                 "artists": {{"items": [{{"profile": {{"name": "Alpha"}}}}]}}}}
+        yield {{"items": [] if self.pid in {empty} else [{{"itemV2": {{"data": track}}}}]}}
+"""
+
+
+def sync_spotify(cfg: MusicConfig, *queries: str) -> None:
+    raw = {**cfg.raw, "spotify": {"queries": list(queries)}}
+    app = open_app(replace(cfg, raw=raw))
+    SyncEngine(app.cfg, app.store, app.sinks, SOURCES.get("spotify")).run(
+        FetchRequest(), SyncOptions(remove_deleted_playlists=True)
+    )
+
+
+def test_playlist_that_came_back_empty_is_kept(cfg: MusicConfig, spotdl: Any) -> None:
+    urls = [f"https://open.spotify.com/playlist/{name}" for name in ("Full", "Emptied", "Deleted")]
+    spotdl(modules={"spotapi": SPOTAPI.format(profile={}, empty=())})
+    sync_spotify(cfg, *urls)
+    assert open_app(cfg).store.names() == ["Deleted", "Emptied", "Full"]
+    spotdl(modules={"spotapi": SPOTAPI.format(profile={}, empty=("Emptied",))})
+    for _ in range(2):  # still remembered as synced the second time
+        sync_spotify(cfg, *urls[:2])
+        assert files(cfg, "Emptied") == ["Alpha - One.mp3"]
+    assert open_app(cfg).store.names() == ["Emptied", "Full"]
+    spotdl(modules={"spotapi": SPOTAPI.format(profile={}, empty=())})
+    sync_spotify(cfg, urls[0])
+    assert open_app(cfg).store.names() == ["Full"]
+
+
+def test_profile_without_playlists_removes_nothing(cfg: MusicConfig, spotdl: Any) -> None:
+    profile, full = "https://open.spotify.com/user/me", "https://open.spotify.com/playlist/Full"
+    listed = {"public_playlists": [{"name": "Mine", "uri": "spotify:playlist:Mine"}]}
+    spotdl(modules={"spotapi": SPOTAPI.format(profile=listed, empty=())})
+    sync_spotify(cfg, profile, full)
+    spotdl(modules={"spotapi": SPOTAPI.format(profile={"error": "unavailable"}, empty=())})
+    sync_spotify(cfg, profile, full)
+    assert open_app(cfg).store.names() == ["Full", "Mine"]
+
+
+def test_ytmusic_playlist_that_came_back_empty_is_reported(cfg: MusicConfig, spotdl: Any) -> None:
+    api = "class YTMusic:\n    def get_playlist(self, pid, limit): return {'title': 'Emptied', 'tracks': []}"
+    spotdl(modules={"ytmusicapi": api})
+    request = FetchRequest(queries=("PL1",))
+    assert SOURCES.get("ytmusic").fetch(cfg, request, cfg.state_dir) == []
+    assert request.empty == ["Emptied"]
+
+
+RECS = [
+    {"artist": a, "title": t, "video_id": "v", "url": "https://music.youtube.com/watch?v=v", "seed": "s"}
+    for a, t in (("Alpha", "One"), ("Beta", "Two"))
+]
+
+
+@pytest.mark.parametrize("existing", [["Alpha - One", "Beta - Two"], []])
+def test_recommend_overwrite_without_any_download_changes_nothing(
+    cfg: MusicConfig, spotdl: Any, existing: list[str]
+) -> None:
+    spotdl([{**RECS[0], "artist": "New", "title": "Song"}])
+    make(cfg, "Recs", *existing)
+    before = open_app(cfg).store.names()
+    assert cli(cfg, "recommend", "--genre", "g", "--save", "Recs", "--overwrite") == 1
+    assert files(cfg, "Recs") == [f"{e}.mp3" for e in existing]
+    assert open_app(cfg).store.names() == before
+
+
+def test_undo_after_recommend_overwrite_restores_the_old_tracks(cfg: MusicConfig, spotdl: Any) -> None:
+    spotdl(RECS)
+    make(cfg, "Recs", "Gamma - Three")
+    argv = ["recommend", "--genre", "g", "--include-known", "--save", "Recs", "--overwrite"]
+    assert cli(cfg, *argv) == 0
+    assert files(cfg, "Recs") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+    assert cli(cfg, "undo", "Recs") == 0
+    assert files(cfg, "Recs") == ["Gamma - Three.mp3"]
+
+
+def test_import_replace_with_nothing_resolved_keeps_the_playlist(cfg: MusicConfig, tmp_path: Path) -> None:
+    make(cfg, "Liked", "Alpha - One", "Beta - Two")
+    (tmp_path / "list.csv").write_text("artist,title\nNobody,Nothing\n")
+    argv = ["import", str(tmp_path / "list.csv"), "-p", "Liked", "--replace", "--no-download"]
+    assert cli(cfg, *argv) == 1
+    assert files(cfg, "Liked") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+
+
+def test_exporting_no_tracks_keeps_the_existing_file(cfg: MusicConfig, tmp_path: Path) -> None:
+    make(cfg, "Liked", "Alpha - One")
+    out = tmp_path / "out.m3u8"
+    assert cli(cfg, f"list Liked | export {out}") == 0
+    before = out.read_text()
+    assert cli(cfg, f"list Liked | where artist:nobody | export {out}") == 1
+    assert out.read_text() == before
+
+
+class PartlyFailingSource(FakeSource):
+    def download(
+        self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: Any = None
+    ) -> list[Path]:
+        return super().download(cfg, [t for t in tracks if t.title != "Home"], workdir, progress)
+
+
+def test_failed_download_is_not_replaced_by_a_longer_title(cfg: MusicConfig) -> None:
+    tracks = [remote("Home", "Zeta", "Mix", 1), remote("Home Again", "Zeta", "Mix", 2)]
+    report: Any = run(cfg, PartlyFailingSource(tracks))
+    assert files(cfg, "Mix") == ["Zeta - Home Again.mp3"]
+    assert report.failed_downloads == 1
+
+
+@pytest.mark.parametrize(
+    ("in_library", "artist", "title"),
+    [
+        ("Taylor Swift - All Too Well", "Taylor Swift", "All Too Well (10 Minute Version)"),
+        ("Zed - Song", "Zed", "Song (2004 Remix)"),
+        ("Zed - Song", "Zed", "Song ft. Guest (Acoustic)"),
+        ("Nick Drake - Day Is Done", "Drake", "Day Is Done"),
+        ("Zed - Intro", "!!!", "Intro"),
+        ("Alpha - Song", "Alpha, Beta", "Song"),
+    ],
+)
+def test_other_recordings_are_not_reused(cfg: MusicConfig, in_library: str, artist: str, title: str) -> None:
+    (cfg.tracks_dir / f"{in_library}.mp3").write_bytes(b"x")
+    assert find_existing_in_tracks(cfg.tracks_dir, artist, title) is None
+
+
+@pytest.mark.parametrize(
+    ("in_library", "artist", "title"),
+    [
+        ("Zed - Song", "Zed", "Song (Official Audio) ft. Guest"),
+        ("Zed - Song (2011 Remaster)", "Zed", "Song"),
+        ("Beatles - Help!", "The Beatles", "Help!"),
+        ("The Beatles - Help!", "Beatles", "Help!"),
+        ("Duo & Co, Guest - Song (feat. Guest) - Guest Remix", "Duo & Co", "Song - Guest Remix"),
+        ("Alpha, Beta - Song", "Beta & Alpha", "Song"),
+        ("ACDC, Guest - Song", "AC/DC", "Song"),
+        ("Zed x Guest - Song", "Zed", "Song"),
+        ("!!!, Guest - Intro", "!!!", "Intro"),
+        ("Channel - Zed - Song", "Zed", "Song"),
+        ("Zed - Song (feat. Alpha & Beta)", "Beta", "Song"),
+        ("AuRa, Guest - Song", "Au/Ra", "Song"),
+        ("Axwell Ingrosso, Axwell - Song", "Axwell /\\ Ingrosso", "Song"),
+    ],
+)
+def test_the_same_recording_is_reused(cfg: MusicConfig, in_library: str, artist: str, title: str) -> None:
+    (cfg.tracks_dir / f"{in_library}.mp3").write_bytes(b"x")
+    found = find_existing_in_tracks(cfg.tracks_dir, artist, title)
+    assert found is not None and found.stem == in_library
+
+
+def test_different_songs_featuring_someone_are_not_duplicates() -> None:
+    assert duplicate_key("A ft. B - X") != duplicate_key("A ft. C - Y")
+    assert duplicate_key("A - X (1)") == duplicate_key("A - X (Official Audio)")
+
+
+def test_undo_and_redo_of_remove_include_the_pin(cfg: MusicConfig) -> None:
+    mix = [remote("One", "Alpha", "Mix", 1)]
+    run(cfg, FakeSource(mix))
+    make(cfg, "Mix", "Gamma - Three", pin=True)
+    for argv in (["remove", "-p", "Mix", "--", "Gamma"], ["undo", "Mix"]):
+        assert cli(cfg, *argv) == 0
+    pinned = load_manifest(cfg.state_dir)
+    assert [p["file"] for p in pinned["Mix"]] == ["Gamma - Three.mp3"]
+    assert cli(cfg, "undo", "Mix") == 0  # redo
+    assert load_manifest(cfg.state_dir) == {}
+    assert cli(cfg, "undo", "Mix") == 0
+    assert load_manifest(cfg.state_dir) == pinned
+    run(cfg, FakeSource(mix))
+    assert files(cfg, "Mix") == ["Alpha - One.mp3", "Gamma - Three.mp3"]
+
+
+def test_undo_of_piped_remove_restores_the_pin(cfg: MusicConfig) -> None:
+    make(cfg, "Mix", "Alpha - One", "Gamma - Three", pin=True)
+    before = load_manifest(cfg.state_dir)
+    assert cli(cfg, "list Mix | where artist:gamma | remove Mix") == 0
+    assert cli(cfg, "undo", "Mix") == 0
+    assert load_manifest(cfg.state_dir) == before
+
+
+def test_undo_of_add_survives_the_next_sync(cfg: MusicConfig) -> None:
+    mix = [remote("One", "Alpha", "Mix", 1)]
+    run(cfg, FakeSource(mix))
+    assert cli(cfg, "add", "Gamma - Three", "-p", "Mix") == 0
+    assert cli(cfg, "undo", "Mix") == 0
+    run(cfg, FakeSource(mix))
+    assert files(cfg, "Mix") == ["Alpha - One.mp3"]
+
+
+def test_undo_of_a_snapshot_without_pins_leaves_pins_alone(cfg: MusicConfig) -> None:
+    make(cfg, "Mix", "Alpha - One", "Gamma - Three", pin=True)
+    for path in cfg.state_dir.rglob("*.pins.json"):  # as written by older versions
+        path.unlink()
+    before = load_manifest(cfg.state_dir)
+    assert cli(cfg, "undo", "Mix") == 0
+    assert files(cfg, "Mix") == ["Alpha - One.mp3"]
+    assert load_manifest(cfg.state_dir) == before
+
+
+def test_undo_of_a_created_playlist_removes_it_and_nothing_else(sandbox: Path) -> None:
+    cfg = extend(sandbox, "\n[sinks.mpd]\nenabled = true\n")
+    make(cfg, "Liked", "Alpha - One", "Beta - Two")
+    assert cli(cfg, "merge", "Liked", "-p", "New") == 0
+    assert (sandbox / "mpd" / "New.m3u").exists()
+    assert cli(cfg, "-n", "undo") == 0
+    assert open_app(cfg).store.names() == ["Liked", "New"]
+    assert cli(cfg, "undo") == 0
+    assert open_app(cfg).store.names() == ["Liked"]
+    assert files(cfg, "Liked") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+    assert not (sandbox / "mpd" / "New.m3u").exists() and not (cfg.playlists_dir / "New").exists()
+    assert "New" not in load_manifest(cfg.state_dir)
+    assert cli(cfg, "undo") == 0  # redo
+    assert files(cfg, "New") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+    assert len(load_manifest(cfg.state_dir)["New"]) == 2
+
+
+def test_undo_of_a_created_playlist_keeps_the_one_on_the_server(
+    sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    cfg = extend(sandbox, f'\n[sinks.subsonic]\nenabled = true\nurl = "{url}"\nuser = "me"\n')
+    server.routes[("GET", "/rest/getPlaylists")] = ok(playlists={"playlist": [{"id": "p", "name": "Pulled"}]})
+    open_app(cfg).store.save("Pulled", [PlaylistEntry(1, "Alpha - One", "../Tracks/Alpha - One.mp3")])
+    assert cli(cfg, "undo") == 0
+    assert open_app(cfg).store.names() == []
+    assert server.requests == []
+
+
+def test_undo_restores_pins_of_files_merged_since(cfg: MusicConfig) -> None:
+    make(cfg, "Mix", "Alpha - One", "Gamma - Three", pin=True)
+    assert cli(cfg, "remove", "-p", "Mix", "--", "Gamma") == 0
+    (cfg.tracks_dir / "Gamma - Three.mp3").unlink()
+    record_merged(cfg.state_dir, {"Gamma - Three.mp3": "Beta - Two.mp3"})
+    assert cli(cfg, "undo", "Mix") == 0
+    assert [p["file"] for p in load_manifest(cfg.state_dir)["Mix"]] == ["Alpha - One.mp3", "Beta - Two.mp3"]
+
+
+def test_import_does_not_confuse_files_with_the_same_name(
+    cfg: MusicConfig, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for album in ("a", "b"):
+        (tmp_path / album).mkdir()
+        (tmp_path / album / "01.mp3").write_bytes(f"audio of {album}".encode())
+    (tmp_path / "list.m3u8").write_text(
+        "#EXTM3U\n#EXTINF:5,A - First\na/01.mp3\n#EXTINF:6,B - Second\nb/01.mp3\n"
+    )
+    argv = ["--json", "import", str(tmp_path / "list.m3u8"), "-p", "Imp", "--force", "--no-download"]
+    assert cli(cfg, *argv) == 1
+    assert [(cfg.tracks_dir / f).read_bytes() for f in files(cfg, "Imp")] == [b"audio of a"]
+    assert "B - Second" in capsys.readouterr().out
+    assert cli(cfg, *argv) == 1  # the first one is recognised, not copied again
+    assert [(cfg.tracks_dir / f).read_bytes() for f in files(cfg, "Imp")] == [b"audio of a"] * 2
+
+
+def test_batch_keeps_commas_in_playlist_names(tmp_path: Path) -> None:
+    path = tmp_path / "x.json"
+    track = {"title": "T", "artists": ["A"]}
+    path.write_text(json.dumps([{"name": "Rock, Pop", "tracks": [track, {**track, "playlist": "X, Y"}]}]))
+    assert [item.playlists for item in load_batch_file(path)] == [("Rock, Pop",), ("X", "Y")]
+
+
+def test_actions_after_add_see_the_localized_tracks(
+    cfg: MusicConfig, spotdl: Any, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spotdl([*RECS, {**RECS[0], "artist": "New", "title": "Song"}])
+    out = tmp_path / "out.m3u8"
+    assert cli(cfg, f"recommend --genre g --include-known | add Mix | add Other | export {out}") == 1
+    assert files(cfg, "Mix") == files(cfg, "Other") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+    assert out.read_text().count(".mp3") == 2
+    assert capsys.readouterr().err.count("Failed to download") == 1  # not tried again by the second add
+
+
+@pytest.mark.parametrize("flags", [[], ["--json"]])
+def test_piped_tracks_keep_their_duration(
+    cfg: MusicConfig, flags: list[str], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = open_app(cfg).store
+    store.save("Liked", [PlaylistEntry(215, "Alpha - One", "../Tracks/Alpha - One.mp3")])
+    with wave.open(str(cfg.tracks_dir / "New - Song.wav"), "wb") as audio:
+        audio.setparams((1, 1, 8000, 0, "NONE", ""))
+        audio.writeframes(b"\0" * 8000 * 3)
+    assert cli(cfg, *flags, "list", "Liked") == 0
+    monkeypatch.setattr("sys.stdin", io.StringIO(capsys.readouterr().out))
+    assert cli(cfg, "add", "-p", "Mix") == 0
+    monkeypatch.setattr("sys.stdin", io.StringIO("New - Song"))  # in no playlist: read from the file
+    assert cli(cfg, "add", "-p", "Mix") == 0
+    assert [e.duration for e in store.load("Mix")] == [215, 3]
+
+
+def test_labels_starting_with_a_bracket_are_tracks(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    (cfg.tracks_dir / "[ALEXANDROS] - Wataridori.mp3").write_bytes(b"x")
+    store = open_app(cfg).store
+    found = parse_tracks(store, "[ALEXANDROS] - Wataridori\nAlpha - One\n")
+    assert [t.filename for t in found] == ["[ALEXANDROS] - Wataridori.mp3", "Alpha - One.mp3"]
+    assert [t.label for t in parse_tracks(store, '[\n  {"label": "Alpha - One"}\n]')] == ["Alpha - One"]
+    with pytest.raises(UsageError):
+        parse_tracks(store, '{"data": [{"label": "Alpha')
+
+    assert cfg.path is not None
+    cfg.path.write_text(cfg.path.read_text() + '\n[history]\nsource = "brackets"\n')
+    plays = [Play(datetime.now(UTC), "[ALEXANDROS]", "Wataridori")]
+    monkeypatch.setitem(HISTORY._items, "brackets", FakeHistory(plays))
+    tracks = execute("history", Run(open_app(load_config(cfg.path)), refresh=False))
+    assert [t.filename for t in tracks] == ["[ALEXANDROS] - Wataridori.mp3"]
+
+
+def test_apostrophes_in_pipeline_words(cfg: MusicConfig) -> None:
+    assert parse_pipeline("search don't 'stop it' | add \"It's\" rock'n'roll", set()).calls == (
+        Call("search", ("don't", "stop it")),
+        Call("add", ("It's", "rock'n'roll")),
+    )
+    nested = parse_pipeline("add Don't (search I'm)", set()).calls[0]
+    assert nested.args == ("Don't",) and nested.input is not None
+    assert nested.input.calls == (Call("search", ("I'm",)),)
+    assert cli(cfg, "search don't worry") == 0
+
+
+@pytest.mark.parametrize("where", ['artist:"Chase', "artist:'Chase Atlantic", '"', 'a "b'])
+def test_unclosed_quote_in_a_filter_is_an_error(cfg: MusicConfig, where: str) -> None:
+    assert cli(cfg, "list", "--where", where) == 2
+
+
+def test_move_inserts_a_repeated_track_once(cfg: MusicConfig) -> None:
+    make(cfg, "A", "Alpha - One")
+    make(cfg, "B", "Alpha - One", "Beta - Two")
+    assert cli(cfg, "merge", "A", "B", "-p", "C", "--move") == 0
+    assert files(cfg, "C") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+
+
+def test_concurrent_index_updates_do_not_crash(cfg: MusicConfig) -> None:
+    for i in range(300):
+        (cfg.tracks_dir / f"A{i} - T.mp3").write_bytes(b"x")
+    tags = {p.name: Tags() for p in cfg.tracks_dir.iterdir()}
+    SearchIndex(cfg.state_dir).update(cfg.tracks_dir, {"Alpha - One.mp3": Tags()})
+    (cfg.tracks_dir / "Alpha - One.mp3").write_bytes(b"changed")
+    gate = threading.Barrier(3)
+
+    def update() -> None:
+        index = SearchIndex(cfg.state_dir)
+        gate.wait()
+        index.update(cfg.tracks_dir, tags)
+
+    with ThreadPoolExecutor(3) as pool:
+        for future in [pool.submit(update) for _ in range(3)]:
+            future.result()
+    hits = [h.filename for h in SearchIndex(cfg.state_dir).search("t", limit=1000)]
+    assert len(hits) == len(set(hits)) and set(hits) >= {n for n in tags if n.endswith(" - T.mp3")}
+
+
+@pytest.mark.parametrize("damage", ["header", "inside"])
+def test_damaged_search_index_is_rebuilt(cfg: MusicConfig, damage: str) -> None:
+    path = cfg.state_dir / "search.db"
+    assert cli(cfg, "search", "alpha") == 0
+    content = path.read_bytes()
+    path.write_bytes(b"not a database" * 100 if damage == "header" else content[:4096] + b"\xff" * 20000)
+    path.with_name("search.db-journal").write_bytes(b"left over")
+    found = execute("search alpha", Run(open_app(cfg), refresh=False))
+    assert [t.filename for t in found] == ["Alpha - One.mp3"]
+
+
+def test_locked_search_index_is_not_deleted(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    index = SearchIndex(cfg.state_dir)
+    before = index.path.stat().st_ino
+    monkeypatch.setattr(SearchIndex, "_connect", lambda self: sqlite3.connect(self.path, timeout=0))
+    with closing(sqlite3.connect(index.path)) as other:
+        other.execute("BEGIN EXCLUSIVE")
+        with pytest.raises(sqlite3.OperationalError):
+            SearchIndex(cfg.state_dir)
+    assert index.path.stat().st_ino == before
+
+
+def test_starting_lastfm_auth_keeps_the_working_session(
+    cfg: MusicConfig, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", "k")
+    monkeypatch.setenv("MUSICCTL_LASTFM_API_SECRET", "s")
+    monkeypatch.setattr(lastfm_mod, "API", url + "/2.0/")
+    server.routes[("GET", "/2.0/")] = {"token": "t", "session": {"key": "sk2", "name": "me"}}
+    path = lastfm_mod.session_path(cfg)
+    atomic_write_text(path, json.dumps({"key": "sk1", "name": "me"}))
+    assert cli(cfg, "auth", "lastfm") == 0
+    assert json.loads(path.read_text()) == {"key": "sk1", "name": "me", "pending_token": "t"}
+    path.write_text("{damaged")
+    assert cli(cfg, "auth", "lastfm") == 0
+    assert cli(cfg, "auth", "lastfm", "--finish") == 0
+    assert json.loads(path.read_text()) == {"key": "sk2", "name": "me"}
+
+
+@pytest.mark.parametrize("answer", [b"", b"HTTP/1.1 200 OK\r\nContent-Length: 99\r\n\r\n{"])
+def test_dropped_connection_is_retried_then_reported(answer: bytes, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(http, "BACKOFF_SECONDS", 0.0)
+    requests: list[bytes] = []
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def drop() -> None:
+            for _ in range(http.MAX_ATTEMPTS):
+                conn, _address = server.accept()
+                with conn:
+                    requests.append(conn.recv(4096))
+                    conn.sendall(answer)
+
+        thread = threading.Thread(target=drop, daemon=True)
+        thread.start()
+        with pytest.raises(MusicctlError):
+            http.request_json("GET", f"http://127.0.0.1:{server.getsockname()[1]}/x")
+        thread.join(5)
+    assert len(requests) == http.MAX_ATTEMPTS
+
+
+def test_json_sync_prints_only_json(cfg: MusicConfig, spotdl: Any, capfd: pytest.CaptureFixture[str]) -> None:
+    song = {
+        "name": "New", "artists": ["Zeta"], "artist": "Zeta", "song_id": "id1", "duration": 5,
+        "url": "https://open.spotify.com/track/1", "list_name": "Mix", "list_url": "u", "list_position": 1,
+    }  # fmt: skip
+    spotdl(saved=[song])
+    assert cfg.path is not None
+    cfg.path.write_text(cfg.path.read_text() + '\n[spotify]\nqueries = ["saved"]\n')
+    assert cli(cfg, "--json", "sync") == 1
+    out, err = capfd.readouterr()
+    assert json.loads(out)["command"] == "sync"
+    assert "Processing query" in err
+
+
+@pytest.mark.parametrize("tail", ["", "/", "?si=1", "/playlists"])
+def test_profile_urls_keep_the_whole_user_name(tail: str) -> None:
+    match = spotify_fetch.USER_URL.match(f"https://open.spotify.com/user/john_doe.x-1{tail}")
+    assert match is not None and match.group(1) == "john_doe.x-1"
