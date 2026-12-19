@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use cpui::{Response, Ui};
+use cpui::{Color, Response, Ui};
 
 use super::lyric_line::lyric_line;
 use crate::state::library::Line;
@@ -36,26 +36,27 @@ impl Lyrics {
         self.scrolled_at = None;
     }
 
-    /// `position` is in seconds. Returns the start of the line that was clicked.
+    /// `position` is in seconds; `size` is that of the text and `unsung` its colour before and after it
+    /// is sung. Returns the start of the line that was clicked.
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,
         lines: &[Line],
         position: Option<f64>,
         playing: bool,
+        (size, unsung): (f32, Color),
     ) -> Option<f64> {
         let current = position.and_then(|at| current(lines, at));
         let mut clicked = None;
         let (mut first, mut sung) = (None, None);
-        let ((), area) = ui.scroll().fill().gap(space::SNUG).py(space::WIDE).children_with_response(|ui| {
+        let ((), area) = ui.scroll().fill().gap(size * 0.6).py(space::WIDE).children_with_response(|ui| {
             for (i, line) in lines.iter().enumerate() {
                 let is_sung = current == Some(i);
                 ui.key(i, |ui| {
                     // The column is there for its place: a paragraph of links does not tell its own.
-                    let (shown, place) = ui
-                        .column()
-                        .w_fill()
-                        .children_with_response(|ui| lyric_line(ui, line, position.filter(|_| is_sung)));
+                    let (shown, place) = ui.column().w_fill().children_with_response(|ui| {
+                        lyric_line(ui, line, position.filter(|_| is_sung), (size, unsung))
+                    });
                     if shown.clicked() {
                         clicked = Some(line.start);
                     }

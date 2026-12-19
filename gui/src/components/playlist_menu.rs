@@ -36,7 +36,6 @@ pub fn library_menu(ui: &mut Ui<'_>) -> Option<LibraryEvent> {
 
 /// What the user asked of one playlist.
 pub enum PlaylistEvent {
-    PlayShuffled,
     Undo,
     Rename,
     /// Change the order of its tracks at random.
@@ -56,10 +55,6 @@ pub fn playlist_menu(ui: &mut Ui<'_>, locked: bool) -> Option<PlaylistEvent> {
     let more = ui.button("More").icon(IconName::More).outline().response();
     let mut event = None;
     ui.dropdown_menu(&more).children(|ui| {
-        if ui.menu_item("Play shuffled").icon(IconName::Shuffle).clicked() {
-            event = Some(PlaylistEvent::PlayShuffled);
-        }
-        ui.menu_separator();
         for (text, icon, chosen) in [
             ("Undo last change", IconName::Undo, PlaylistEvent::Undo),
             ("Rename…", IconName::Edit, PlaylistEvent::Rename),

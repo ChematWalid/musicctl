@@ -2,12 +2,19 @@
 
 use cpui::Ui;
 
+use super::cover::cover_with;
+use crate::state::covers::Art;
 use crate::state::library::Details;
-use crate::theme::space;
+use crate::theme::{DISPLAY, space};
 
-pub fn track_details(ui: &mut Ui<'_>, track: &Details) {
-    ui.title(&track.title).w_fill().selectable();
-    ui.text(&track.artist).muted().w_fill().selectable();
+/// `art` is its cover, `side` wide.
+pub fn track_details(ui: &mut Ui<'_>, track: &Details, art: &Art, side: f32) {
+    let of = if track.album.is_empty() { &track.title } else { &track.album };
+    cover_with(ui, art, &track.file, side, &format!("Cover of {of}"), |_| {});
+    ui.column().w_fill().gap(space::HAIR).children(|ui| {
+        ui.title(&track.title).font(DISPLAY).w_fill().selectable();
+        ui.text(&track.artist).muted().w_fill().selectable();
+    });
     ui.description_list().children(|list| {
         let year = if track.year == 0 { String::new() } else { track.year.to_string() };
         for (label, value) in [

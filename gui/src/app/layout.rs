@@ -10,21 +10,22 @@ use crate::components::player_bar::{PlayerEvent, player_bar};
 use crate::components::problem::{dismissible, offline};
 use crate::components::sidebar::{SidebarEvent, SidebarProps, sidebar};
 use crate::screens::activity;
+use crate::state::covers::Art;
 use crate::state::questions::{PROMPT, QUESTION};
-use crate::theme::space;
+use crate::theme::{size, space};
 
 impl Gui {
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
                 self.sidebar(ui);
-                ui.vertical_separator();
-                ui.column().fill().p(space::LARGE).gap(space::MEDIUM).children(|ui| self.content(ui));
+                // Now playing has colours of its own up to its edges.
+                let padding = if self.page == Page::Playing { 0.0 } else { space::PAGE };
+                ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| self.content(ui));
                 if self.page == Page::Tracks {
-                    self.tracks.details_pane(ui, &self.browse);
+                    self.tracks.details_pane(ui, &mut self.shared, &self.browse);
                 }
             });
-            ui.separator();
             self.activity_strip(ui);
             self.player_bar(ui);
         });
@@ -33,10 +34,14 @@ impl Gui {
     }
 
     fn sidebar(&mut self, ui: &mut Ui<'_>) {
+        let names = self.shared.playlist_names();
+        let covers = &mut self.shared.covers;
+        let art: Vec<_> = names.iter().map(|name| covers.playlist(ui, name, size::COVER_SIDEBAR)).collect();
         let props = SidebarProps {
             page: self.page,
             source: &self.browse.source,
             playlists: self.shared.known_playlists(),
+            art: &art,
             error: self.shared.playlists.error.as_deref(),
             running: self.shared.jobs.running(),
         };
@@ -57,10 +62,13 @@ impl Gui {
         {
             self.shared.error = None;
         }
+        let tint = self.tint(ui);
         let shared = &mut self.shared;
         ui.key(self.page as u8, |ui| match self.page {
-            Page::Tracks => self.tracks.show(ui, shared, &mut self.browse, &mut self.playlists),
-            Page::Playing => self.playing.show(ui, shared, &self.player),
+            Page::Tracks => {
+                self.tracks.show(ui, shared, &mut self.browse, &mut self.playlists, &self.player);
+            }
+            Page::Playing => self.playing.show(ui, shared, &self.player, tint),
             Page::Query => self.query.show(ui, shared),
             Page::Discover => self.discover.show(ui, shared),
             Page::Services => self.services.show(ui, shared),
@@ -86,7 +94,11 @@ impl Gui {
     fn player_bar(&mut self, ui: &mut Ui<'_>) {
         let position = self.player.position(ui);
         let shared = &mut self.shared;
-        match player_bar(ui, &self.player.now, position) {
+        let art = match &self.player.now.file {
+            Some(file) => shared.covers.track(ui, file, size::COVER_PLAYER),
+            None => Art::None,
+        };
+        match player_bar(ui, &self.player.now, position, &art) {
             Some(PlayerEvent::Previous) => shared.control(ui, args!["previous"]),
             Some(PlayerEvent::Toggle) => self.player.toggle(ui, shared),
             Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),

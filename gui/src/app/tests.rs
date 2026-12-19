@@ -15,6 +15,8 @@ use crate::state::library::Source;
 #[derive(Default)]
 pub struct Fake {
     pub calls: Mutex<Vec<String>>,
+    /// The files whose covers it was asked for, by command.
+    covers: Mutex<Vec<Vec<String>>>,
     /// Answers to commands that start with this text, instead of success.
     pub answers: Mutex<Vec<(String, Value)>>,
     events: Mutex<Vec<Value>>,
@@ -38,6 +40,7 @@ impl Fake {
         let data = match line {
             "list" => json!([{"name": "Mix", "tracks": 3}, {"name": "Other", "tracks": 0}]),
             "player status" => json!({"player": null, "state": "stopped"}),
+            _ if line.starts_with("query -- list") => json!({"tracks": [row(1, "One")]}),
             _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
             _ => json!({}),
         };
@@ -48,8 +51,18 @@ impl Fake {
 impl Client for Fake {
     fn command(&self, args: &[String]) -> Result<Envelope, String> {
         let line = args.join(" ");
-        let reads = ["list", "show", "player status"].iter().any(|read| line.starts_with(read));
-        if !reads {
+        if args[0] == "cover" {
+            // All have the same one, except these.
+            let icon = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png");
+            let files = &args[2..];
+            let has = |file: &str| !["Two.mp3", "Song.mp3"].contains(&file);
+            let rows = files.iter().map(|f| json!({"file": f, "cover": has(f).then_some(icon)}));
+            let envelope = json!({"ok": true, "data": rows.collect::<Vec<_>>(), "error": null, "meta": {}});
+            self.covers.lock().unwrap().push(files.to_vec());
+            return Ok(serde_json::from_value(envelope).unwrap());
+        }
+        let reads = ["list", "show", "player status", "query -- list"];
+        if !reads.iter().any(|read| line.starts_with(read)) {
             self.calls.lock().unwrap().push(line.clone());
         }
         Ok(serde_json::from_value(self.result(&line)).unwrap())
@@ -299,11 +312,12 @@ fn play(client: &Fake, harness: &mut Harness<Gui>, file: &str, position: f64) {
     wait(harness, now);
 }
 
-/// Asserts that the line is near the middle of the lyrics.
+/// Asserts that the line is near the middle of the lyrics, which are as high as all above the player bar.
 #[track_caller]
 fn assert_in_middle(harness: &Harness<Gui>, line: u32) {
     let y = harness.get(Role::Link, &format!("Line {line}")).center().1;
-    assert!((y - 380.0).abs() < 30.0, "line {line} is at {y}");
+    let middle = (760.0 - size::PLAYER_BAR) / 2.0;
+    assert!((y - middle).abs() < 20.0, "line {line} is at {y}");
 }
 
 #[test]
@@ -361,4 +375,40 @@ fn lyrics_move_smoothly() {
     let steps: Vec<_> = at.windows(2).map(|y| y[0] - y[1]).filter(|step| step.abs() > 0.5).collect();
     assert!(steps.len() > 5 && steps.iter().all(|step| (0.0..12.0).contains(step)), "{steps:?}");
     assert_in_middle(&harness, 51);
+}
+
+#[test]
+fn covers_are_asked_for_once_and_only_near_the_screen() {
+    let (client, mut harness) = start();
+    let art = |h: &mut Harness<Gui>, file: &str| {
+        let known = h.app.shared.covers.known(file);
+        known.map(|path| path.is_some())
+    };
+    wait(&mut harness, |gui| gui.shared.covers.known("One.mp3").is_some());
+    assert_eq!((art(&mut harness, "One.mp3"), art(&mut harness, "Two.mp3")), (Some(true), Some(false)));
+
+    let rows: Vec<_> = (0..400)
+        .map(|i| json!({"index": i + 1, "label": format!("A - {i}"), "artist": "A", "title": format!("{i}"), "file": format!("{i}.mp3")}))
+        .collect();
+    let many = json!({"ok": true, "data": rows, "error": null, "meta": {}});
+    client.answers.lock().unwrap().push(("list -- Mix".into(), many));
+    client.covers.lock().unwrap().clear();
+    client.say(json!({"type": "library"}));
+    wait(&mut harness, |gui| idle(gui) && gui.shared.covers.known("5.mp3").is_some());
+    let asked = std::mem::take(&mut *client.covers.lock().unwrap());
+    assert!(asked.iter().all(|files| files.len() <= 100), "in batches");
+    let mut files = asked.concat();
+    let count = files.len();
+    assert!((10..150).contains(&count), "{count} of 400 rows are near the screen");
+    files.sort_unstable();
+    files.dedup();
+    assert_eq!(files.len(), count, "each once");
+    for _ in 0..5 {
+        harness.frame();
+    }
+    assert!(client.covers.lock().unwrap().is_empty(), "nothing new is on screen");
+
+    // Another library may have other covers.
+    client.say(json!({"type": "library"}));
+    wait(&mut harness, |_| client.covers.lock().unwrap().concat().contains(&"5.mp3".to_owned()));
 }

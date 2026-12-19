@@ -6,6 +6,7 @@ mod layout;
 mod page;
 #[cfg(test)]
 mod tests;
+mod tint;
 
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
@@ -13,7 +14,7 @@ use std::sync::mpsc::Receiver;
 use cpui::{App, Bitmap, Edges, Options, Ui};
 
 pub use self::commands::{Command, keymap};
-pub use self::page::{PAGES, Page};
+pub use self::page::{MUSIC, Page, TOOLS};
 use crate::screens::discover::Discover;
 use crate::screens::playing::Playing;
 use crate::screens::playlists::Playlists;
@@ -29,7 +30,7 @@ use crate::state::client::Client;
 use crate::state::library::Source;
 use crate::state::player::Player;
 use crate::state::shared::{Shared, Task};
-use crate::theme::{self, size};
+use crate::theme::{self, Tint, size};
 
 pub fn options() -> Options {
     // `assets/musicctl-gui.svg` at 128 px. On Wayland the icon comes from the menu entry instead.
@@ -39,7 +40,8 @@ pub fn options() -> Options {
         .icon(icon)
         .size(size::WINDOW.0, size::WINDOW.1)
         .min_size(size::WINDOW_MIN.0, size::WINDOW_MIN.1)
-        .themes(theme::light(), theme::dark())
+        .themes(theme::light(Tint::default()), theme::dark(Tint::default()))
+        .fonts(theme::fonts())
         .keymap(keymap())
 }
 
@@ -48,6 +50,7 @@ pub struct Gui {
     pub shared: Shared,
     inbox: Receiver<Task>,
     started: bool,
+    tint: tint::Fade,
     pub page: Page,
     pub player: Player,
     pub browse: Browse,
@@ -71,6 +74,7 @@ impl Gui {
             shared,
             inbox,
             started: false,
+            tint: tint::Fade::default(),
             page: Page::Tracks,
             player: Player::default(),
             browse: Browse::default(),
@@ -115,6 +119,8 @@ impl App for Gui {
             self.page = Page::Tracks;
             self.tracks.focus_search = true;
         }
+        self.take_colour(ui);
         self.layout(ui);
+        self.shared.load_covers(ui);
     }
 }

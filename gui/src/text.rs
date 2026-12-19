@@ -6,6 +6,22 @@ pub fn count_tracks(count: usize) -> String {
     format!("{count} track{}", if count == 1 { "" } else { "s" })
 }
 
+pub fn count_plays(count: usize) -> String {
+    format!("{count} play{}", if count == 1 { "" } else { "s" })
+}
+
+/// A long time, in words: "1 hour 5 min".
+pub fn long_time(seconds: u64) -> String {
+    match (seconds / 3600, seconds / 60 % 60) {
+        (0, 0) => format!("{seconds} s"),
+        (0, minutes) => format!("{minutes} min"),
+        (1, 0) => "1 hour".to_owned(),
+        (1, minutes) => format!("1 hour {minutes} min"),
+        (hours, minutes) if hours >= 24 || minutes == 0 => format!("{hours} hours"),
+        (hours, minutes) => format!("{hours} hours {minutes} min"),
+    }
+}
+
 /// Minutes and seconds.
 pub fn clock(seconds: f64) -> String {
     let seconds = seconds.max(0.0) as u64;
@@ -57,6 +73,12 @@ mod tests {
             (clock(65.9), clock(3_605.0), clock(-1.0)),
             ("1:05".into(), "1:00:05".into(), "0:00".into())
         );
+    }
+
+    #[test]
+    fn long_times() {
+        let words = [40, 65, 3_900, 7_260, 100_000].map(long_time);
+        assert_eq!(words, ["40 s", "1 min", "1 hour 5 min", "2 hours 1 min", "27 hours"]);
     }
 
     #[test]

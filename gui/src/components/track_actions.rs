@@ -9,6 +9,8 @@ use crate::state::library::Playlist;
 pub enum TrackAction {
     /// The selected tracks, or all of them when there are none.
     Play,
+    /// Play all that is shown in random order.
+    Shuffle,
     Add(Target),
     Remove,
     /// Before this row, counted from 0.
@@ -41,23 +43,34 @@ impl TrackActions<'_> {
         self.selected == 0 || self.editing
     }
 
-    /// Buttons for the row above the tracks.
+    /// Buttons for the row above the tracks: for all of them, or for those selected.
     pub fn buttons(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {
         let mut action = None;
-        let play = ui.button(if self.selected == 0 { "Play all" } else { "Play" });
-        if play.icon(IconName::Play).primary().disabled(self.shown == 0).clicked() {
+        let empty = self.shown == 0;
+        if self.selected == 0 {
+            if ui.button("Play").icon(IconName::Play).primary().disabled(empty).clicked() {
+                action = Some(TrackAction::Play);
+            }
+            if ui.button("Shuffle").icon(IconName::Shuffle).outline().disabled(empty).clicked() {
+                action = Some(TrackAction::Shuffle);
+            }
+            return action;
+        }
+        if ui.button(format_args!("Play {} selected", self.selected)).icon(IconName::Play).primary().clicked()
+        {
             action = Some(TrackAction::Play);
         }
-        let locked = self.locked();
-        let add = ui.button("Add to…").icon(IconName::Plus).outline().disabled(locked).response();
+        let add = ui.button("Add to…").icon(IconName::Plus).outline().disabled(self.editing).response();
         ui.dropdown_menu(&add).children(|ui| {
             if let Some(target) = target_items(ui, self.playlists) {
                 action = Some(TrackAction::Add(target));
             }
         });
-        if self.in_playlist && ui.button("Remove…").icon(IconName::Trash).outline().disabled(locked).clicked()
-        {
-            action = Some(TrackAction::Remove);
+        if self.in_playlist {
+            let remove = ui.button("Remove…").icon(IconName::Trash).icon_only().outline();
+            if remove.tooltip("Remove from this playlist").disabled(self.editing).clicked() {
+                action = Some(TrackAction::Remove);
+            }
         }
         if self.sortable {
             let (up, down) = self.gaps;
@@ -65,7 +78,7 @@ impl TrackActions<'_> {
                 [("Move up", IconName::ArrowUp, up), ("Move down", IconName::ArrowDown, down)]
             {
                 let button = ui.button(name).icon(icon).icon_only().outline().tooltip(name);
-                if button.disabled(locked || gap.is_none()).clicked() {
+                if button.disabled(self.editing || gap.is_none()).clicked() {
                     action = gap.map(TrackAction::Move);
                 }
             }

@@ -3,6 +3,7 @@
 use cpui::{IconName, Ui};
 
 use super::playlists::Playlists;
+use crate::components::collection_header::CollectionHeader;
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
 use crate::components::playlist_menu::{Target, playlist_menu};
@@ -11,10 +12,11 @@ use crate::components::track_actions::{TrackAction, TrackActions};
 use crate::components::track_details::track_details;
 use crate::components::track_table::TrackTable;
 use crate::state::browse::Browse;
-use crate::state::library::Source;
+use crate::state::library::{Source, Track};
+use crate::state::player::Player;
 use crate::state::shared::Shared;
-use crate::text::count_tracks;
-use crate::theme::{size, space};
+use crate::text::{count_tracks, long_time};
+use crate::theme::{self, size, space};
 
 #[derive(Default)]
 pub struct Tracks {
@@ -32,14 +34,14 @@ impl Tracks {
         shared: &mut Shared,
         browse: &mut Browse,
         playlists: &mut Playlists,
+        player: &Player,
     ) {
         if browse.is_gone(shared) {
             browse.open(ui, shared, Source::Library);
         }
         self.search(ui, shared, browse);
-        self.title(ui, browse);
-        toolbar(ui, shared, browse, playlists);
-        self.table(ui, shared, browse);
+        self.header(ui, shared, browse, playlists);
+        self.table(ui, shared, browse, player);
     }
 
     fn search(&mut self, ui: &mut Ui<'_>, shared: &Shared, browse: &mut Browse) {
@@ -62,35 +64,57 @@ impl Tracks {
         }
     }
 
-    fn title(&mut self, ui: &mut Ui<'_>, browse: &Browse) {
-        ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-            let title = match &browse.source {
-                Source::Library => "Library".to_owned(),
-                Source::Playlist(name) => name.clone(),
-                Source::Search(words) => format!("Results for “{words}”"),
-            };
-            ui.title(title).truncate();
-            let count = browse.shown().len();
-            let count = if browse.tracks.loading {
-                "Loading…".to_owned()
-            } else if browse.tracks.value.is_none() {
-                String::new()
-            } else if browse.selection.is_empty() {
-                count_tracks(count)
-            } else {
-                format!("{} of {count} selected", browse.selection.len())
-            };
-            ui.text(count).muted();
-            ui.spacer();
-            let open = self.has_details(ui);
-            let details = ui.button(if open { "Hide details" } else { "Show details" });
-            if details.icon(IconName::Info).ghost().small().clicked() {
-                self.pane = Some(!open);
+    fn header(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        browse: &mut Browse,
+        playlists: &mut Playlists,
+    ) {
+        let title = match &browse.source {
+            Source::Library => "Library".to_owned(),
+            Source::Playlist(name) => name.clone(),
+            Source::Search(words) => format!("Results for “{words}”"),
+        };
+        let shown = browse.shown();
+        let about = if browse.tracks.value.is_none() {
+            if browse.tracks.loading { "Loading…".to_owned() } else { String::new() }
+        } else if browse.selection.is_empty() {
+            how_much(shown.iter())
+        } else {
+            format!("{} of {} selected", browse.selection.len(), count_tracks(shown.len()))
+        };
+        // The same for every window, as the covers are kept by size.
+        let art = match browse.tracks.value {
+            Some(_) => {
+                let files = shown.iter().map(|track| track.file.as_str());
+                shared.covers.several(ui, files, 4, size::COVER_HEADER / 2.0)
             }
+            None => None,
+        };
+        // One cover alone fills the whole square.
+        let art = match art {
+            Some(art) if art.len() < 4 => {
+                let files = shown.iter().map(|track| track.file.as_str());
+                shared.covers.several(ui, files, 1, size::COVER_HEADER)
+            }
+            art => art,
+        };
+        let low = ui.window_size().1 < size::ROOMY_FROM;
+        let header = CollectionHeader { title: &title, about: &about, art: art.as_deref(), low };
+        header.show(ui, |ui| {
+            ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
+                toolbar(ui, shared, browse, playlists);
+                let open = self.has_details(ui, browse);
+                let name = if open { "Hide details" } else { "Show details" };
+                if ui.button(name).icon(IconName::Info).icon_only().ghost().tooltip(name).clicked() {
+                    self.pane = Some(!open);
+                }
+            });
         });
     }
 
-    fn table(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse) {
+    fn table(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, player: &Player) {
         if browse.shown().is_empty() {
             nothing(ui, browse);
             return;
@@ -104,7 +128,12 @@ impl Tracks {
         };
         // Each source has its own scroll position and focus.
         let key = format!("{:?}", browse.source);
-        let events = ui.key(key, |ui| table.show(ui, &mut browse.selection));
+        let events = ui.key(key, |ui| {
+            let covers = &mut shared.covers;
+            table.show_with_covers(ui, &mut browse.selection, player.current(), |ui, file| {
+                covers.track(ui, file, size::COVER_ROW)
+            })
+        });
         if let Some(row) = events.activated {
             browse.play_from(ui, shared, row);
         }
@@ -129,19 +158,20 @@ impl Tracks {
         }
     }
 
-    fn has_details(&self, ui: &Ui<'_>) -> bool {
-        self.pane.unwrap_or(ui.window_size().0 >= size::DETAILS_FROM)
+    /// Where there is room they open by themselves, once a track is selected.
+    fn has_details(&self, ui: &Ui<'_>, browse: &Browse) -> bool {
+        self.pane.unwrap_or(ui.window_size().0 >= size::DETAILS_FROM && !browse.inspected.is_empty())
     }
 
     /// The details of the track selected last, beside the page.
-    pub fn details_pane(&self, ui: &mut Ui<'_>, browse: &Browse) {
-        if !self.has_details(ui) {
+    pub fn details_pane(&self, ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse) {
+        if !self.has_details(ui, browse) {
             return;
         }
-        ui.vertical_separator();
         let narrow = ui.window_size().0 < size::DETAILS_FROM;
         let width = if narrow { size::DETAILS_NARROW } else { size::DETAILS };
-        ui.column().w(width).h_fill().children(|ui| {
+        let shelf = theme::shelf(&ui.theme());
+        ui.column().w(width).h_fill().bg(shelf).children(|ui| {
             let details = &browse.details;
             if details.value.is_none() && details.error.is_none() {
                 if browse.inspected.is_empty() {
@@ -154,7 +184,11 @@ impl Tracks {
             ui.key(&browse.inspected, |ui| {
                 let pane = ui.scroll().fill().p(space::LARGE).gap(space::MEDIUM);
                 pane.children(|ui| match &details.value {
-                    Some(track) => track_details(ui, track),
+                    Some(track) => {
+                        let side = width - 2.0 * space::LARGE;
+                        let art = shared.covers.track(ui, &track.file, side);
+                        track_details(ui, track, &art, side);
+                    }
                     None => loaded(ui, details, |_, _| {}),
                 });
             });
@@ -162,11 +196,20 @@ impl Tracks {
     }
 }
 
+/// The number of tracks and their length.
+fn how_much<'a>(tracks: impl ExactSizeIterator<Item = &'a Track>) -> String {
+    let count = count_tracks(tracks.len());
+    match tracks.map(|track| u64::from(track.duration)).sum() {
+        0 => count,
+        seconds => format!("{count}, {}", long_time(seconds)),
+    }
+}
+
 /// The buttons above the tracks.
 fn toolbar(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, playlists: &mut Playlists) {
     let mut action = None;
     // Wraps where the window is narrow.
-    ui.flow().w_fill().gap(space::SMALL).children(|ui| {
+    ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         action = actions(browse, shared).buttons(ui);
         if let Source::Playlist(name) = &browse.source
             && let Some(event) = playlist_menu(ui, shared.editing)
@@ -195,6 +238,7 @@ fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
 fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: TrackAction) {
     match action {
         TrackAction::Play => browse.play_selected(ui, shared),
+        TrackAction::Shuffle => browse.shuffle(ui, shared),
         TrackAction::Add(Target::Existing(name)) => browse.add(ui, shared, &name),
         TrackAction::Add(Target::New) => browse.add_to_new(ui, shared),
         TrackAction::Remove => browse.remove(ui, shared),

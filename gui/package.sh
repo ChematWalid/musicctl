@@ -22,5 +22,6 @@ for crate in "$HOME"/.cargo/registry/src/*/*/; do
         [ -f "$file" ] && printf '\n===== %s =====\n\n' "${file#"$HOME"/.cargo/registry/src/*/}" && cat "$file"
     done
 done > "$stage/THIRD-PARTY-LICENSES.txt" || true
+cat assets/fonts/OFL.txt >> "$stage/THIRD-PARTY-LICENSES.txt"
 grep -q '===== cpui-' "$stage/THIRD-PARTY-LICENSES.txt"
 tar -C /tmp --owner=0 --group=0 -czf "../dist/$name.tar.gz" "$name"
