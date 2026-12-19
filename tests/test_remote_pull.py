@@ -14,6 +14,7 @@ from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.manifest import load_manifest
+from musicctl.core.merged import record_merged
 from musicctl.core.models import TrackResult
 from musicctl.download import spotdl_env
 from musicctl.ops.edit import add_track
@@ -324,6 +325,19 @@ def test_local_removal_is_not_undone_by_a_pull(library: MusicConfig, service: Se
     for _ in range(2):
         assert pulled(library, service) == 0
         assert mix(library) == ["Beta - Two"]
+
+
+def test_removal_is_recognised_after_merging_duplicates(library: MusicConfig, subsonic: Subsonic) -> None:
+    assert push(library, subsonic)
+    old = next(p for p in library.tracks_dir.iterdir() if p.stem == "Alpha - One")
+    kept = old.with_name(f"Other name{old.suffix}")
+    old.rename(kept)
+    record_merged(library.state_dir, {old.name: kept.name})
+    index = library.playlists_dir / "Mix.m3u8"
+    index.write_text(index.read_text(encoding="utf-8").replace(old.name, kept.name), encoding="utf-8")
+    subsonic.tracks = ids(subsonic, "Beta - Two")
+    assert pulled(library, subsonic, "--remove") == 0
+    assert mix(library) == ["Beta - Two"]
 
 
 def test_missing_or_partial_remote_playlist_changes_nothing(

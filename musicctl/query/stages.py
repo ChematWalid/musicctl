@@ -14,8 +14,8 @@ import random
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass, field
+from contextlib import contextmanager, nullcontext
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal, NoReturn
 
@@ -29,6 +29,7 @@ from ..errors import EXIT_PARTIAL, UsageError
 from ..formats import FORMATS, format_for_path
 from ..formats.base import TrackRef
 from ..history import HISTORY
+from ..ops.audio_duplicates import DuplicateReport, MergeResult, find_duplicates, merge_duplicates
 from ..ops.pull import remote_tracks
 from ..ops.tracks import absolute_entries, localize, remove_files
 from ..ops.transform import insert_entries
@@ -38,6 +39,8 @@ from ..services.player import choose_player, player_command
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
 from ..smart.engine import SORTERS, Candidate, EvalContext, candidates, default_history, sort_tracks
 from ..smart.rules import SmartRule
+from ..tagging.fill import TAGGERS, TagReport, TagRun, fill
+from ..tagging.genres import GenreReport, tag_genres
 from ..ui.picker import pick_tracks
 from ..ui.progress import ProgressTracker
 from . import expr
@@ -334,6 +337,57 @@ def _add_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--no-pin", action="store_true", help="Do not protect the tracks from the next sync")
 
 
+def duplicates_options(p: argparse.ArgumentParser) -> None:
+    """Options of the `duplicates` stage and command."""
+    p.add_argument(
+        "--merge",
+        action="store_true",
+        help="Point playlists at the best file of each group and move the others to the trash folder",
+    )
+
+
+def duplicates(tracks: list[Candidate] | None, run: Run, merge: bool = False) -> DuplicateReport:
+    """Find duplicate files among `tracks` (None: the library), merge them if asked, and report."""
+    with run.writing() if merge else nullcontext():
+        names = None if tracks is None else {t.filename for t in tracks}
+        tags = {n: t for n, t in run.ctx.tags.items() if names is None or n in names}
+        found = find_duplicates(run.cfg.tracks_dir, tags, run.progress)
+        merging = merge and not run.dry_run
+        result = merge_duplicates(run.store, found.groups) if merging else MergeResult()
+    if result.playlists and run.refresh:
+        run.app.refresh(result.playlists)
+    if result.failed:
+        run.exit_code = EXIT_PARTIAL
+    lines = [f"keep {g.keep}\n" + "\n".join(f"     {name}" for name in g.others) for g in found.groups]
+    lines += [f"not merged, they sound different: {' | '.join(pair)}" for pair in found.different_audio]
+    count = sum(len(g.others) for g in found.groups)
+    if merging and count:
+        lines.append(
+            f"Merged {len(result.merged)} of {count} file(s), updated {len(result.playlists)} playlist(s); "
+            f"the old files are in {result.trash}"
+        )
+    else:
+        hint = " (merge them with --merge)" if count and not merge else ""
+        lines.append(f"{count} duplicate file(s) in {len(found.groups)} group(s){hint}")
+    if found.groups and not found.groups[0].confirmed:
+        lines.append("Compared by name and length only: install fpcalc (Chromaprint) to compare the sound.")
+    run.report("duplicates", "\n".join(lines), **asdict(found), **asdict(result))
+    return found
+
+
+@stage("duplicates", "either", "Tracks stored in several files, the best one first", duplicates_options)
+def _duplicates(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    pool = tracks if args.piped else library(run)
+    found = duplicates(pool, run, args.merge)
+    by_name = {t.filename: t for t in pool}
+    if not args.merge:  # only a selection, not an action
+        run.reports.pop()
+        run.messages.pop()
+    elif not run.dry_run:
+        return [by_name[g.keep] for g in found.groups]
+    return [by_name[name] for g in found.groups for name in (g.keep, *g.others)]
+
+
 def _targets(names: list[str], *fillers: str) -> list[str]:
     """Playlist names without a leading filler word (`add into Liked`)."""
     return names[1:] if len(names) > 1 and names[0].lower() in fillers else names
@@ -366,6 +420,32 @@ def _remove(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
         for name in _targets(args.playlists, "from"):
             removed = remove_files(run.store, name, [t.filename for t in tracks], run.dry_run)
             run.report("remove", f"{name}: removed {len(removed)}", playlist=name, removed=removed)
+    return tracks
+
+
+def _tag_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("what", choices=["genres", *TAGGERS])
+
+
+@stage("tag", "action", "Fill tags of the library tracks: genres, clean, cover or gain", _tag_options)
+def _tag(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    files = [run.cfg.tracks_dir / name for name in dict.fromkeys(t.filename for t in tracks) if name]
+    if not files:
+        return _nothing("tag", tracks, run)
+    report: GenreReport | TagReport
+    with run.writing():
+        if args.what == "genres":
+            limit = int(run.cfg.section("tagging").get("max_genres", 2))
+            report = tag_genres(
+                run.cfg, max_genres=limit, dry_run=run.dry_run, files=files, progress=run.progress
+            )
+        else:
+            report = fill(args.what, TagRun(run.cfg, files, dry_run=run.dry_run, progress=run.progress))
+    if report.failed:
+        run.exit_code = EXIT_PARTIAL
+    verb = "would tag" if run.dry_run else "tagged"
+    message = f"tag {args.what}: {verb} {report.tagged} of {report.files_considered}, failed {report.failed}"
+    run.report("tag", message, what=args.what, **asdict(report))
     return tracks
 
 

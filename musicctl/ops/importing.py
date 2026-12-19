@@ -8,6 +8,7 @@ from pathlib import Path, PurePath
 
 from ..core.config import MusicConfig
 from ..core.fsutil import link_or_copy
+from ..core.merged import merged_files
 from ..core.models import TrackResult
 from ..download import ProgressCallback, resolve_and_download
 from ..download.local import find_existing_in_tracks
@@ -66,11 +67,12 @@ def find_in_library(cfg: MusicConfig, ref: TrackRef, base_dir: Path) -> Path | N
     if local is not None and local.resolve().parent == cfg.tracks_dir:
         return local.resolve()
     name = PurePath(from_uri(ref.location)).name if ref.location and "://" not in ref.location else ""
+    name = merged_files(cfg).get(name, name)
     if name and (cfg.tracks_dir / name).is_file():
         return cfg.tracks_dir / name
     if ref.title:
         return find_existing_in_tracks(
-            cfg.tracks_dir, artist=ref.artist.split(",")[0].strip(), title=ref.title
+            cfg.tracks_dir, ref.artist.split(",")[0].strip(), ref.title, merged_files(cfg)
         )
     return None
 

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..core.config import MusicConfig
+from ..core.merged import merged_files
 from ..core.naming import normalize_key, sanitize_filename
 from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
@@ -139,6 +140,7 @@ def fetch_recommendations(
     seed_keys = {normalize_key(s["text"]) for s in seeds if s["kind"] == "song"}
     seen_keys: set[str] = set()
     recs: list[Recommendation] = []
+    merged = merged_files(cfg)
 
     for item in raw_items:
         artist = item["artist"]
@@ -148,7 +150,7 @@ def fetch_recommendations(
             continue
         if not include_known:
             primary_artist = artist.split(",")[0].strip()
-            if find_existing_in_tracks(cfg.tracks_dir, artist=primary_artist, title=title) is not None:
+            if find_existing_in_tracks(cfg.tracks_dir, primary_artist, title, merged) is not None:
                 continue
         seen_keys.add(key)
         recs.append(

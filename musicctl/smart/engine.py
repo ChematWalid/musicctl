@@ -17,6 +17,7 @@ from functools import cached_property
 from pathlib import Path
 
 from ..core.config import MusicConfig
+from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
@@ -130,7 +131,7 @@ class EvalContext:
         if key not in self._window:
             since = self.now - timedelta(days=within_days) if within_days else None
             plays = [p for p in self.history(provider) if since is None or p.played_at >= since]
-            self._window[key] = plays_by_file(plays, self.cfg.tracks_dir)
+            self._window[key] = plays_by_file(plays, self.cfg.tracks_dir, merged_files(self.cfg))
         return self._window[key]
 
     def save(self) -> None:

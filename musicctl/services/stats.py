@@ -7,6 +7,7 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
 
+from ..core.merged import merged_files
 from ..core.naming import AUDIO_EXTENSIONS
 from ..history.stats import analyze, played_files
 from ..smart.engine import EvalContext
@@ -119,7 +120,7 @@ def trends(ctx: EvalContext, source: str, top_n: int) -> list[dict[str, Any]]:
     today = ctx.now.astimezone().date()
     last = today.year * 12 + today.month - 1
     plays = ctx.history(source)
-    files = played_files(plays, ctx.cfg.tracks_dir)
+    files = played_files(plays, ctx.cfg.tracks_dir, merged_files(ctx.cfg))
     by_month: dict[int, list[tuple[Any, str]]] = {m: [] for m in range(last - TREND_MONTHS + 1, last + 1)}
     for play, name in zip(plays, files, strict=True):
         day = play.played_at.astimezone()

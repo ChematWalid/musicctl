@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path, PurePath
 from typing import Any
 
 from ..core.manifest import pin_tracks, unpin_track
+from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
 from ..core.store import PlaylistStore
 from ..download.local import find_track
@@ -105,6 +106,8 @@ def compare(store: PlaylistStore, remote: str, playlist: str) -> Comparison:
     fetched = service.fetch(store.cfg, name if exists else playlist, base.id)
     if not exists or base.id != fetched.id:
         base = Base()  # a deleted local or re-created remote playlist: the old state proves nothing
+    merged = merged_files(store.cfg)
+    base = replace(base, tracks={merged.get(f, f): item_id for f, item_id in base.tracks.items()})
     result = Comparison(remote, name, fetched, base, hidden=fetched.hidden)
 
     local = {e.filename: Path(e.filename) for e in store.load(name)}

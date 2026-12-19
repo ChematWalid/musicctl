@@ -26,6 +26,8 @@
 ~/.config/cliamp/playlists/     # cliamp local TOML playlists (auto-refreshed)
 ~/.local/state/spotify-sync/
 ├── tracks_index.json           # Spotify song_id -> filename in Tracks/
+├── merged_files.json          # Merged duplicate -> file that replaced it
+├── trash/                     # Files replaced by `musicctl duplicates --merge` (never emptied)
 ├── local_additions.json        # Locally added/pinned tracks preserved by spotify-sync
 ├── sync.log                    # Rotating log (5 MiB)
 └── sync.lock                   # flock() lockfile preventing concurrent syncs
@@ -50,13 +52,13 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `remotes.py` | `Remote` registry (services whose playlists can be read: `ytmusic`, `subsonic`, `jellyfin`) and the base state of the last push/pull (`<state_dir>/remotes/<service>/<playlist>.json`) |
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
-| `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates` |
+| `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates`, `audio_duplicates` (same song in several files) |
 | `services/` | `recommend` (ytmusicapi), `player`, `stats`, `ytmusic` (auth + push) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `listenbrainz`, `lastfm`; `scrobble` (per-target cursors), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents (last 20 per playlist) for `undo` |
-| `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes) |
+| `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes); `fill` (`TAGGERS`: clean, cover, gain), `releases` (album/year lookup), `write` (tags per format) |
 | `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer) |
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
 | `query/` | `expr` (filter language), `pipeline` (syntax tree), `stages` (`STAGES` registry and evaluator), `text` (track lists as text, stdin) |
@@ -217,6 +219,14 @@ Remove duplicate tracks from playlist(s).
 - Positional: `playlists...`
 - `--keep first|last` (default: `first`), `--no-refresh`
 
+#### `musicctl duplicates [--merge]`
+Find the same song stored in several audio files, and merge them. Without `--merge` (or with `--dry-run`) nothing changes.
+- **Match:** same primary artist and title without download noise (tags and filename), at most 3 s apart, and the same version words: live, remix, acoustic, slowed... never merge with the plain song. If `fpcalc` (Chromaprint) is installed, the sound must match too; pairs that only look alike are listed and left alone.
+- **Kept file:** lossless first, then bitrate (Opus, AAC and Vorbis count for more than MP3), then the most complete tags.
+- **Merge:** playlists (undoable), link folders, pins, `tracks_index.json`, YouTube Music ids and lyrics offsets point to the kept file. It also gets the other file's `.lrc`/`.words.lrc` if it has none. Then the other files move to `<state_dir>/trash/<time>/`. Nothing is deleted.
+- `merged_files.json` remembers the old names, so `sync`, `add`, `import`, `recommend`, play counts and `undo` use the kept file. To get a file back, move it from the trash to `Tracks/`.
+- Pipelines: `"list Liked | duplicates"` selects, `"list Liked | duplicates --merge"` merges. Only files in the input are compared.
+
 #### `musicctl slice` (alias: `subplaylist`)
 Create a sub-playlist from an existing playlist.
 - Positional: `source`, `[dest]` (or `-o / --out / --into NAME`)
@@ -337,6 +347,13 @@ Opens the playlist in a player (`[play] player`, else the first installed). With
 Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`).
 #### `musicctl tag genres`
 Fill missing genre tags (`--overwrite` replaces existing ones) from artist genres: MusicBrainz first (no account, ≤ 1 request/s), then Last.fm when `lastfm.api_key` is set, then configured plugin providers (`--source` picks the order). Results are cached per artist in `genre_cache.json` (unknown artists are retried after 30 days); `--max N` genres per file (default `[tagging] max_genres` = 2). Tags are written in place, so playlist hardlinks keep pointing at the tagged file. `--dry-run` shows examples without writing. With `[tagging] auto_genres = true`, a sync that downloaded tracks tags new files automatically.
+
+#### `musicctl tag clean|cover|gain`
+Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). Files are written in place: names, hardlinks, lyrics, other tags and the "added" time stay. `--dry-run` previews. Exit `1` when a file failed. As a pipeline action: `"list Liked | tag gain"`.
+- `clean`: strips download noise from artist and title ("(Official Video)", "[HD]", "| Official Audio", "VEVO", the artist repeated in the title). "(feat. X)", "(Live)" and "(Official Remix)" stay. Fills a missing album and year from MusicBrainz.
+- `cover`: embeds missing art from the Cover Art Archive (500 px).
+- `gain`: ReplayGain 2 track gain (reference -18 LUFS) and sample peak, measured with ffmpeg's `ebur128` filter on all CPU cores. Opus gets `R128_TRACK_GAIN` (-23 LUFS) instead. `--overwrite` measures again. Silent files get no gain.
+- **MusicBrainz:** 1 request per 1.1 s. Title, artist, version and length must match; compilations and other artists' releases are not used. Songs it does not know are asked again after 30 days (`release_misses.json`, `cover_misses.json`); network errors are never cached, and 5 in a row stop the lookups of that run.
 
 #### `musicctl lyrics [live|check|fix|plugin]`
 - **Word timing everywhere:** word-timed lyrics (`<track>.words.lrc`, enhanced LRC from NetEase) are highlighted word by word; songs with only line timing get words estimated by syllables.

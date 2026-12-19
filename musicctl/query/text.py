@@ -8,6 +8,7 @@ import re
 import sys
 from typing import Any
 
+from ..core.merged import merged_files
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
@@ -76,6 +77,7 @@ def parse_tracks(store: PlaylistStore, text: str) -> list[Candidate]:
     if tracks_dir.is_dir():
         audio = (p for p in tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS)
         by_label |= {p.stem.casefold(): p.name for p in audio}
+    merged = merged_files(store.cfg)
     found = []
     for row in _rows(text):
         label = row["label"].strip()
@@ -87,7 +89,7 @@ def parse_tracks(store: PlaylistStore, text: str) -> list[Candidate]:
             log.warning("Not a track, ignored: %s", label)
             continue
         if not filename:
-            existing = find_existing_in_tracks(tracks_dir, artist=artist.split(",")[0].strip(), title=title)
+            existing = find_existing_in_tracks(tracks_dir, artist.split(",")[0].strip(), title, merged)
             filename = existing.name if existing else ""
         found.append(Candidate(filename, label, artist if sep else "", title or label, 0, 0, url=row["url"]))
     return found

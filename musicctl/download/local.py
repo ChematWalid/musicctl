@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise
@@ -20,9 +20,16 @@ def _is_track(stem: str, artist_key: str, title_key: str) -> bool:
     return any(normalize_key(strip_noise(t)) == title_key for t in titles)
 
 
-def find_existing_in_tracks(tracks_dir: Path, artist: str = "", title: str = "") -> Path | None:
-    """Audio file in `tracks_dir` for `artist` and `title` (None without a title)."""
-    return find_track(tracks_dir.iterdir(), artist, title) if tracks_dir.is_dir() else None
+def find_existing_in_tracks(
+    tracks_dir: Path, artist: str = "", title: str = "", merged: Mapping[str, str] | None = None
+) -> Path | None:
+    """Audio file in `tracks_dir` for `artist` and `title`, also by the names `merged` into it."""
+    if not tracks_dir.is_dir():
+        return None
+    if found := find_track(tracks_dir.iterdir(), artist, title):
+        return found
+    old = find_track(map(Path, merged or {}), artist, title)
+    return tracks_dir / merged[old.name] if merged and old else None
 
 
 def find_track(paths: Iterable[Path], artist: str, title: str) -> Path | None:

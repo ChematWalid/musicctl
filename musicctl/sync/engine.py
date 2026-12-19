@@ -16,6 +16,7 @@ from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..core.manifest import load_manifest
+from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
 from ..core.positions import resolve_insert_index
@@ -121,6 +122,7 @@ class SyncEngine:
         self.store = store
         self.sinks = sinks
         self.source = source
+        self.merged = merged_files(cfg)
 
     def run(self, request: FetchRequest, options: SyncOptions) -> SyncReport:
         """Perform the sync and return its report."""
@@ -134,13 +136,15 @@ class SyncEngine:
                 return report
             playlists, unique = group_playlists(tracks)
             report.unique_tracks = len(unique)
-            disk = scan_tracks(self.cfg.tracks_dir)
+            disk = scan_tracks(self.cfg.tracks_dir, self.merged)
             missing = [
-                t for t in unique.values() if find_existing(t, index, self.cfg.tracks_dir, disk) is None
+                t
+                for t in unique.values()
+                if find_existing(t, index, self.cfg.tracks_dir, disk, self.merged) is None
             ]
             self._download(missing, index, workdir, options, report)
 
-        disk = scan_tracks(self.cfg.tracks_dir)
+        disk = scan_tracks(self.cfg.tracks_dir, self.merged)
         for name, occurrences in sorted(playlists.items()):
             self._write_playlist(
                 sanitize_filename(name, PLAYLIST_FALLBACK_NAME), occurrences, index, disk, options, report
@@ -189,7 +193,7 @@ class SyncEngine:
         before = {p.name for p in tracks_dir.iterdir() if p.is_file()}
         reported = self.source.download(self.cfg, to_fetch, workdir, self.progress)
         new_files = {p.name for p in tracks_dir.iterdir() if p.is_file()} - before
-        disk = scan_tracks(tracks_dir)
+        disk = scan_tracks(tracks_dir, self.merged)
         for track in to_fetch:
             if track.source_id:
                 self._record_download(track, index, disk, reported, new_files, failures, report)
@@ -205,7 +209,7 @@ class SyncEngine:
         failures: FailureLog,
         report: SyncReport,
     ) -> None:
-        found = find_existing(track, index, self.cfg.tracks_dir, disk)
+        found = find_existing(track, index, self.cfg.tracks_dir, disk, self.merged)
         if found is None:
             found = next((p for p in reported if p.is_file() and matches(track, p.stem)), None)
         if found is None:
@@ -232,7 +236,7 @@ class SyncEngine:
         ordered = sorted(occurrences, key=lambda t: (t.position is None, t.position or 0))
         entries: list[PlaylistEntry] = []
         for track in ordered:
-            path = find_existing(track, index, self.cfg.tracks_dir, disk)
+            path = find_existing(track, index, self.cfg.tracks_dir, disk, self.merged)
             if path is not None:
                 entries.append(PlaylistEntry(track.duration, track.expected_stem, self._relpath(path)))
         self._insert_pins(name, entries)

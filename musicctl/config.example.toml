@@ -44,6 +44,8 @@ source = "cliamp"                        # cliamp | listenbrainz | lastfm (used 
 auto_genres = false                      # after a sync that downloaded tracks, fill missing genre tags
 max_genres = 2
 # Genres come from MusicBrainz (no account) then Last.fm (if lastfm.api_key is set), then plugins.
+# musicbrainz_api = "https://musicbrainz.org/ws/2"    # servers used by `tag`, e.g. your own mirror
+# coverart_api = "https://coverartarchive.org"
 
 [lyrics]
 after_sync = true                        # embed/fetch timed lyrics for new downloads
