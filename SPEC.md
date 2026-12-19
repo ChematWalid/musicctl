@@ -41,6 +41,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `cli.py` | Global options, parser assembled from the command registry, dispatch, error → exit code, library lock |
 | `app.py` | Composition root: builds `App` (config + `PlaylistStore` + enabled sinks) |
 | `registry.py` | Generic `Registry[T]` used by every extension point, with entry-point plugin loading |
+| `plugins.py` | Loads the user's plugin directory into the registries (trust checks, rollback) |
 | `errors.py` | Typed exceptions carrying exit codes |
 | `commands/` | One module per subcommand, each registering a `CommandSpec` |
 | `core/` | `config`, `models` (`PlaylistEntry`, `TrackResult`), `naming`, `positions`, `fsutil` (atomic writes, links), `store` (canonical playlists), `lock`, `manifest` (pins) |
@@ -82,6 +83,7 @@ Both tools read `[paths]`, `[download]`, and `[sync]`:
 - `download.extra_args` — `["--generate-lrc"]`
 - `sync.link_mode` — `"hardlink"` (or `"symlink"`, `"m3u"`)
 - `sync.mpd_playlists_dir` — `"~/.mpd/playlists"`
+- `plugins.enabled` — default `true`; `false` stops loading the plugin directory
 - `spotify.ignore_playlists` — list of Spotify playlist URLs/IDs skipped during daily sync
 
 ---
@@ -289,6 +291,9 @@ Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.ex
 #### `musicctl doctor [--fix] [--only CHECK...] [--list]`
 Health checks (one module each in `health/`): missing external programs, playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
 
+#### `musicctl plugins`
+Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
+
 #### `musicctl undo [PLAYLIST] [--list]`
 Every change to a playlist file first snapshots the previous contents (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links included; running it again redoes.
 
@@ -301,7 +306,7 @@ Opens the playlist in a player (`[play] player`, else the first installed). With
 #### `musicctl completion zsh|bash|tcsh`
 Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`).
 #### `musicctl tag genres`
-Fill missing genre tags (`--overwrite` replaces existing ones) from artist genres: MusicBrainz first (no account, ≤ 1 request/s), then Last.fm when `lastfm.api_key` is set (`--source` picks the order). Results are cached per artist in `genre_cache.json` (unknown artists are retried after 30 days); `--max N` genres per file (default `[tagging] max_genres` = 2). Tags are written in place, so playlist hardlinks keep pointing at the tagged file. `--dry-run` shows examples without writing. With `[tagging] auto_genres = true`, a sync that downloaded tracks tags new files automatically.
+Fill missing genre tags (`--overwrite` replaces existing ones) from artist genres: MusicBrainz first (no account, ≤ 1 request/s), then Last.fm when `lastfm.api_key` is set, then configured plugin providers (`--source` picks the order). Results are cached per artist in `genre_cache.json` (unknown artists are retried after 30 days); `--max N` genres per file (default `[tagging] max_genres` = 2). Tags are written in place, so playlist hardlinks keep pointing at the tagged file. `--dry-run` shows examples without writing. With `[tagging] auto_genres = true`, a sync that downloaded tracks tags new files automatically.
 
 #### `musicctl lyrics [live|check|fix|plugin]`
 - **Word timing everywhere:** word-timed lyrics (`<track>.words.lrc`, enhanced LRC from NetEase) are highlighted word by word; songs with only line timing get words estimated by syllables.
@@ -346,7 +351,22 @@ Both timers use `OnCalendar=daily` and `Persistent=true`.
 
 Every extension point is a `Registry`. Built-ins register on import; external packages can
 register through Python entry points (`musicctl.commands`, `musicctl.sinks`,
-`musicctl.formats`, `musicctl.providers`) without editing this repo.
+`musicctl.formats`, `musicctl.providers`, `musicctl.history`, `musicctl.checks`,
+`musicctl.sources`, `musicctl.filter_fields`, `musicctl.stages`, `musicctl.lyric_sources`,
+`musicctl.genre_providers`) without editing this repo.
+
+**User plugins** (`plugins.py`): `cli.main` runs every `*.py` file in `~/.config/musicctl/plugins/`
+once, before the parser is built, so plugins can add commands. A worked example is in
+`docs/GUIDE.md` (section 12).
+
+- The directory is fixed: it does not follow `-c` or the current directory.
+- The directory, its files and their parent directories must belong to the user or root and not be
+  writable by group or others (sticky parents such as `/tmp` are fine). Otherwise they are refused.
+- No `.pyc` files are read or written for plugins.
+- If a plugin raises, registers an item of the wrong type, or breaks the command parser, everything it
+  registered is undone and a warning is logged (also in the JSON `meta.warnings`).
+- `[plugins] enabled = false` switches it off. If the config cannot be read, nothing is loaded.
+- A new registry must be added to `REGISTRIES` in `plugins.py`.
 
 - **New subcommand:** add `commands/<name>.py` defining `configure(parser)`, `run(ctx) -> int`
   and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they

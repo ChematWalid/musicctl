@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from ...registry import Registry
 from ..lrc import LyricLine
@@ -27,6 +27,7 @@ class FetchedLyrics:
     words: list[WordLine] = field(default_factory=list)
 
 
+@runtime_checkable
 class LyricSource(Protocol):
     """Fetches lyrics from one service.
 

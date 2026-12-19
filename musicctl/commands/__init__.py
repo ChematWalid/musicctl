@@ -22,6 +22,7 @@ from . import lyrics as lyrics
 from . import merge as merge
 from . import play as play
 from . import players as players
+from . import plugins as plugins
 from . import push as push
 from . import query as query
 from . import recommend as recommend

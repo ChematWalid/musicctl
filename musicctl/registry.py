@@ -3,8 +3,8 @@ Generic name -> implementation registry with plugin discovery.
 
 Every extension point (commands, sinks, playlist formats, download providers) is a
 `Registry`. Built-ins register themselves on import; third-party packages can add more
-through Python entry points in the registry's group (e.g. `musicctl.sinks`) without
-touching this codebase.
+through Python entry points in the registry's group (e.g. `musicctl.sinks`), and users
+through files in their plugin directory (`plugins.py`), without touching this codebase.
 """
 
 from __future__ import annotations
@@ -68,6 +68,10 @@ class Registry[T]:
         """Iterate `(name, implementation)` pairs in registration order."""
         self.load_plugins()
         return iter(list(self._items.items()))
+
+    def restore(self, items: dict[str, T]) -> None:
+        """Go back to an earlier `dict(registry.items())` (undoes a broken plugin's registrations)."""
+        self._items = dict(items)
 
     def load_plugins(self) -> None:
         """Import every entry point in `entry_point_group` once; plugins register on import."""

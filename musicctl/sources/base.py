@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 from ..core.config import MusicConfig
 from ..core.progress import StepProgress, no_progress
@@ -78,6 +78,7 @@ class FetchRequest:
     failed: list[str] = field(default_factory=list)
 
 
+@runtime_checkable
 class Source(Protocol):
     """Lists remote playlists and downloads their tracks into `Tracks/`.
 

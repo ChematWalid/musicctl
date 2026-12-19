@@ -19,7 +19,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         nargs="+",
         choices=GENRE_PROVIDERS.names(),
         default=[],
-        help="Providers in order (default: musicbrainz, then lastfm if configured)",
+        help="Providers in order (default: musicbrainz, then the other configured ones)",
     )
     p.add_argument("--overwrite", action="store_true", help="Replace existing genre tags too")
     p.add_argument("--max", type=int, default=0, help="Genres per file (default: [tagging] max_genres or 2)")
