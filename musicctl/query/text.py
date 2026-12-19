@@ -8,6 +8,7 @@ import re
 import sys
 from typing import Any
 
+from ..core.naming import AUDIO_EXTENSIONS
 from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
 from ..errors import UsageError
@@ -71,7 +72,8 @@ def parse_tracks(store: PlaylistStore, text: str) -> list[Candidate]:
         for e in store.load(name):
             by_label.setdefault(e.label.casefold(), e.filename)
     if tracks_dir.is_dir():
-        by_label |= {p.stem.casefold(): p.name for p in tracks_dir.iterdir()}
+        audio = (p for p in tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS)
+        by_label |= {p.stem.casefold(): p.name for p in audio}
     found = []
     for row in _rows(text):
         label = row["label"].strip()
