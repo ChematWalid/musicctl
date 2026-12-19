@@ -4,14 +4,16 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use cpui::{Align, App, IconName, Options, TableColumn, Ui};
+use cpui::{Align, App, Bitmap, IconName, Options, TableColumn, Ui};
 
 use crate::client::{Client, Details, Playlist, Source, Track};
 
 const REMOVE_DIALOG: &str = "remove";
 
 pub fn options() -> Options {
-    Options::new("musicctl").app_id("musicctl-gui").size(1200, 760).min_size(900, 480)
+    // `assets/musicctl-gui.svg` at 128 px. On Wayland the icon comes from the menu entry instead.
+    let icon = Bitmap::from_png(include_bytes!("../assets/icon.png")).expect("icon.png is a valid PNG");
+    Options::new("musicctl").app_id("musicctl-gui").icon(icon).size(1200, 760).min_size(900, 480)
 }
 
 /// The result of a call made on another thread.
