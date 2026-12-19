@@ -20,6 +20,17 @@ def expand_path(raw: str | Path) -> Path:
     return Path(os.path.expanduser(str(raw))).resolve()
 
 
+def _table(raw: dict[str, Any], *keys: str) -> dict[str, Any]:
+    node: Any = raw
+    for key in keys:
+        if not isinstance(node, dict):
+            raise ValueError(f"Config key {'.'.join(keys)} is not a table")
+        node = node.get(key, {})
+    if not isinstance(node, dict):
+        raise ValueError(f"Config key {'.'.join(keys)} must be a table, got {type(node).__name__}")
+    return node
+
+
 @dataclass(frozen=True)
 class MusicConfig:
     """Resolved paths and audio/sync settings."""
@@ -43,14 +54,7 @@ class MusicConfig:
         Raises:
             ValueError: If a value on the path exists but is not a table.
         """
-        node: Any = self.raw
-        for key in keys:
-            if not isinstance(node, dict):
-                raise ValueError(f"Config key {'.'.join(keys)} is not a table")
-            node = node.get(key, {})
-        if not isinstance(node, dict):
-            raise ValueError(f"Config key {'.'.join(keys)} must be a table, got {type(node).__name__}")
-        return node
+        return _table(self.raw, *keys)
 
 
 def resolve_config_path(config_path: Path | None = None) -> Path:
@@ -86,10 +90,15 @@ def load_config(config_path: Path | None = None, must_exist: bool = True) -> Mus
 
 
 def config_from_dict(data: dict[str, Any]) -> MusicConfig:
-    """Build a `MusicConfig` from an already-parsed TOML document (missing keys use defaults)."""
-    paths = data.get("paths", {})
-    dl = data.get("download", {})
-    sync = data.get("sync", {})
+    """
+    Build a `MusicConfig` from an already-parsed TOML document (missing keys use defaults).
+
+    Raises:
+        ValueError: If `paths`, `download` or `sync` is not a table.
+    """
+    paths = _table(data, "paths")
+    dl = _table(data, "download")
+    sync = _table(data, "sync")
 
     mpd_raw = sync.get("mpd_playlists_dir")
     return MusicConfig(
@@ -110,5 +119,5 @@ def with_overrides(cfg: MusicConfig, overrides: dict[str, dict[str, Any]]) -> Mu
     """Return a copy of `cfg` with `{table: {key: value}}` overrides applied (e.g. from CLI flags)."""
     data = copy.deepcopy(cfg.raw)
     for table, values in overrides.items():
-        data.setdefault(table, {}).update(values)
+        data[table] = _table(data, table) | values
     return config_from_dict(data)

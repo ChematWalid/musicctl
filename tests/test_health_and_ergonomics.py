@@ -186,3 +186,12 @@ def test_completion_install_writes_file(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setitem(completion.INSTALL_PATHS, "zsh", target)
     assert main(["completion", "zsh", "--install"]) == 0
     assert target.read_text().startswith("#compdef musicctl")
+
+
+@pytest.mark.parametrize("table", ["paths", "download", "sync"])
+def test_config_table_of_the_wrong_type_is_named(
+    sandbox: Path, table: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (sandbox / "bad.toml").write_text(f'{table} = "x"\n')
+    assert main(["-c", str(sandbox / "bad.toml"), "list"]) == 2
+    assert f"Config key {table} must be a table" in capsys.readouterr().err

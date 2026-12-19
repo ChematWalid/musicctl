@@ -219,3 +219,10 @@ def test_lyrics_fix_and_check_through_the_cli(
     ):
         assert main([*cfg, *argv, "--json"]) == 0, argv
         assert json.loads(capsys.readouterr().out)["ok"] is True
+
+
+def test_live_without_cliamp_is_an_error_message(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from musicctl.cli import main
+
+    assert main(["-c", str(sandbox / "config.toml"), "lyrics", "live"]) == 1
+    assert "cliamp is not installed" in capsys.readouterr().err
