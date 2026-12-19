@@ -21,6 +21,7 @@ def atomic_write_text(path: Path, content: str, mode: int | None = None) -> None
 
     `mode` sets the permissions; nobody else can read the file before they are set.
     """
+    data = content.encode()  # first: text that cannot be encoded must leave nothing behind
     path.parent.mkdir(parents=True, exist_ok=True)
     # One name per writer: `musicctl serve` may write the same cache from two threads.
     tmp = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
@@ -30,7 +31,7 @@ def atomic_write_text(path: Path, content: str, mode: int | None = None) -> None
     ) as f:
         if mode is not None:
             os.fchmod(f.fileno(), mode)
-        f.write(content.encode())
+        f.write(data)
     tmp.replace(path)
 
 

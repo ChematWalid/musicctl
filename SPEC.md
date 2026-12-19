@@ -67,7 +67,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
 | `backup.py` | Portable backup archive: secret scrubbing, archive checks, merging restore (`core/toml.py` writes and edits TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
-| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh`, `warm` (data `serve` keeps in memory) |
+| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh`, `starters` (ready-made rules), `warm` (data `serve` keeps in memory) |
 | `core/jobs.py` | `Job`: progress and cancel for the command running in this context, its child processes (`Popen`, `run`) and threads (`JobThreads`) |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
@@ -393,7 +393,13 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - `musicctl push ytmusic NAME...|--all [--privacy PRIVATE|UNLISTED|PUBLIC]`: create or replace playlists on the account. Video ids come from earlier pushes or YT-synced tracks, otherwise a song search; mapping kept in `ytmusic_push.json`. Exit `1` when some tracks were not found.
 - Sink `ytmusic` (opt-in) pushes changed playlists automatically. **Metrolist** (and other YouTube Music clients) show them after logging in with the same account.
 
-#### `musicctl smart [list|preview|refresh] [NAME...]`
+#### `musicctl smart [list|preview|refresh|save|delete|starters] [NAME...]`
+- `list`: `[{"name", "built", "tracks", ...}]` with every setting of the rule, also those at their default. `built` tells whether the playlist exists, `tracks` how many it has (else `null`).
+- `preview [NAME...]`: `{name: [label]}`; `preview --rule JSON` does it for a rule that is not saved, under the name `""`.
+- `save NAME --rule JSON` creates or replaces a rule and returns it as `list` does. JSON is an object with the settings below (not `name`, `built` or `tracks`); a missing one gets its default. The rule is checked completely first (exit `2`). Only the settings that differ are written, as in `config set`; comments and other tables stay. The name is stored as a playlist name (`AC/DC` becomes `AC_DC`); case does not matter for an existing rule. The playlist is built by `refresh`. A warning tells when an ordinary playlist of that name exists.
+- `delete NAME [--playlist]` removes the rule, and with the flag its playlist too (`undo NAME` restores the playlist, not the rule): `{"deleted": name, "playlist": name | null}`.
+- `starters`: rules to begin with, `[{"name", "about", "rule"}]`; `rule` can be given to `--rule` (registry `smart/starters.py`).
+
 Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `where` (a filter expression), `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
 
 #### `musicctl doctor [--fix] [--only CHECK...] [--list]`

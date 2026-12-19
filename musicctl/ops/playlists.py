@@ -23,13 +23,19 @@ log = logging.getLogger("musicctl")
 MAX_NAME_BYTES = 200  # file systems allow 255, including the extension and the suffix of temporary files
 
 
-def _free_name(store: PlaylistStore, raw: str, renaming: str = "") -> str:
-    """`raw` as a playlist name that nothing uses yet, except the playlist `renaming` itself."""
+def usable_name(raw: str) -> str:
+    """`raw` as a playlist is stored, without unsafe characters. Raises `UsageError` when nothing is left."""
     name = sanitize_filename(raw, "")
     if not name:
         raise UsageError(f"Not a usable playlist name: {raw!r}")
     if len(name.encode()) > MAX_NAME_BYTES:
         raise UsageError(f"The playlist name is too long (at most {MAX_NAME_BYTES} bytes).")
+    return name
+
+
+def _free_name(store: PlaylistStore, raw: str, renaming: str = "") -> str:
+    """`raw` as a playlist name that nothing uses yet, except the playlist `renaming` itself."""
+    name = usable_name(raw)
     if name == renaming:
         raise UsageError(f"The playlist is already called '{name}'.")
     for other in store.names():

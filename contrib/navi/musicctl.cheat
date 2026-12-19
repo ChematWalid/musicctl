@@ -123,6 +123,9 @@ musicctl players sync --only <sink>
 # Preview / rebuild smart playlists
 musicctl smart <smart_action> <smart>
 
+# Delete a smart playlist (rule and playlist)
+musicctl smart delete <smart> --playlist
+
 # Fill missing genre tags (preview first with -n)
 musicctl tag genres
 

@@ -57,6 +57,8 @@ def set_key(text: str, key: tuple[str, ...], value: Any) -> str:
     """
     `text` with one setting changed (`None`: removed); comments, order and formatting stay.
 
+    A dict adds a new table at the end; `None` also removes a whole table.
+
     Every place that could be the right one is tried until the result means exactly what was asked
     for, so an unusual layout can only lead to an error, never to a wrong file.
 
@@ -73,8 +75,18 @@ def set_key(text: str, key: tuple[str, ...], value: Any) -> str:
         del table[key[-1]]
     else:
         table[key[-1]] = value
+    accepted = {_meaning(wanted)}
+    if value is None:  # the tables around it may go too, when nothing else is in them
+        for depth in range(len(key) - 1, 0, -1):
+            parent = wanted
+            for part in key[: depth - 1]:
+                parent = parent[part]
+            if parent[key[depth - 1]]:
+                break
+            del parent[key[depth - 1]]
+            accepted.add(_meaning(wanted))
     for candidate in _edits(text, key, value):
-        if _meaning(candidate) == _meaning(wanted):
+        if _meaning(candidate) in accepted:
             return candidate
     raise ValueError(f"cannot change {dotted(key)} without rewriting the file; use `musicctl config edit`")
 
@@ -88,16 +100,24 @@ def _meaning(document: str | dict[str, Any]) -> str:
     return json.dumps(data, sort_keys=True, default=repr)
 
 
+def _nested(key: tuple[str, ...], value: Any) -> dict[str, Any]:
+    """The document that holds only `key`."""
+    for part in reversed(key):
+        value = {part: value}
+    document: dict[str, Any] = value
+    return document
+
+
 def _edits(text: str, key: tuple[str, ...], value: Any) -> Iterator[str]:
     """Candidates for `set_key`: the old setting replaced, else the new one added to its table."""
     newline = "\r\n" if "\r\n" in text else "\n"
     if text and not text.endswith("\n"):
         text += newline
+    if isinstance(value, dict):
+        table = dump_toml(_nested(key, value)).replace("\n", newline)
+        yield f"{text}{newline if text else ''}{table}"
+        return
     lines = text.splitlines(keepends=True)
-
-    def joined(start: int, end: int, new: str) -> str:
-        return "".join(lines[:start]) + new + "".join(lines[end:])
-
     for start, line in enumerate(lines):
         head = re.match(r"""\s*(?:[\w.\s-]|"(?:\\.|[^"\\])*"|'[^']*')+=\s*""", line)
         if head is None or not any(name in head[0] for name in (key[-1], _key(key[-1]))):
@@ -105,22 +125,43 @@ def _edits(text: str, key: tuple[str, ...], value: Any) -> Iterator[str]:
         for end in range(start + 1, len(lines) + 1):
             old = "".join(lines[start:end])
             if _meaning(old):  # the whole value, which may span lines
-                yield joined(start, end, "" if value is None else head[0] + _inline(value) + _comment(old))
+                new = "" if value is None else head[0] + _inline(value) + _comment(old)
+                yield _spliced(lines, start, end, new)
                 break
+    headers = [i for i, line in enumerate(lines) if re.match(r"\s*\[", line)]
     if value is None:
+        yield from _without_table(lines, headers, key)
         return
     setting = f"{_key(key[-1])} = {_inline(value)}{newline}"
-    headers = [i for i, line in enumerate(lines) if re.match(r"\s*\[", line)]
-    for start, end in pairwise([*headers, len(lines)]):
-        while end > start + 1 and re.match(r"\s*(#|$)", lines[end - 1]):
-            end -= 1  # comments at the end of a table often belong to the next one
-        yield joined(end, end, setting)
-        yield joined(start + 1, start + 1, setting)  # `end` may have been a line of a nested list
+    for start, following in pairwise([*headers, len(lines)]):
+        end = _content_end(lines, start, following)
+        yield _spliced(lines, end, end, setting)
+        yield _spliced(lines, start + 1, start + 1, setting)  # `end` may be a line of a nested list
     if len(key) > 1:
         gap = newline if text else ""
         yield f"{text}{gap}[{dotted(key[:-1])}]{newline}{setting}"
     first = headers[0] if headers else len(lines)
-    yield joined(first, first, f"{dotted(key)} = {_inline(value)}{newline}")
+    yield _spliced(lines, first, first, f"{dotted(key)} = {_inline(value)}{newline}")
+
+
+def _without_table(lines: list[str], headers: list[int], key: tuple[str, ...]) -> Iterator[str]:
+    """Candidates for removing the table `[key]`."""
+    wanted = _meaning(_nested(key, {}))
+    for i, start in enumerate(headers):
+        if _meaning(lines[start]) == wanted:
+            for following in [*headers[i + 1 :], len(lines)]:  # some are lines of a nested list
+                yield _spliced(lines, start, _content_end(lines, start, following), "")
+
+
+def _spliced(lines: list[str], start: int, end: int, new: str) -> str:
+    return "".join(lines[:start]) + new + "".join(lines[end:])
+
+
+def _content_end(lines: list[str], start: int, end: int) -> int:
+    """`end` without comments before it: at the end of a table they often belong to the next one."""
+    while end > start + 1 and re.match(r"\s*(#|$)", lines[end - 1]):
+        end -= 1
+    return end
 
 
 def _comment(setting: str) -> str:

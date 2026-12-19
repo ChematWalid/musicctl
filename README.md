@@ -77,7 +77,8 @@ years, `tag cover` embeds missing art, and `tag gain` writes ReplayGain tags (ne
 
 ## Smart playlists
 
-Define rules in config.toml and they rebuild after every sync and scrobble:
+Define rules in config.toml, or with `musicctl smart save NAME --rule JSON` (`musicctl smart starters` has
+examples), and they rebuild after every sync and scrobble:
 
 ```toml
 [smart."On Repeat"]

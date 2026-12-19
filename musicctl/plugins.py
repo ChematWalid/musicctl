@@ -35,6 +35,7 @@ from .query.stages import STAGES, Stage
 from .registry import Registry
 from .remotes import REMOTES, Remote
 from .sinks import SINKS, Sink
+from .smart.starters import STARTERS, Starter
 from .sources import SOURCES
 from .sources.base import Source
 from .tagging import GENRE_PROVIDERS
@@ -54,6 +55,7 @@ REGISTRIES: tuple[tuple[Registry[Any], Any], ...] = (
     (SOURCES, Source),
     (FIELDS, Field),
     (STAGES, Stage),
+    (STARTERS, Starter),
     (LYRIC_SOURCES, LyricSource),
     (GENRE_PROVIDERS, GenreProvider),
     (REMOTES, Remote),

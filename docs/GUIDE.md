@@ -322,6 +322,9 @@ not_in_playlist = ["Gym"]
 musicctl smart                     # list rules
 musicctl smart preview "On Repeat" # show without writing
 musicctl smart refresh             # write them (also automatic after sync/scrobble)
+musicctl smart starters            # ready-made rules, with the command that saves each
+musicctl smart save "Rap Mix" --rule '{"genre": ["rap"], "sort": "plays", "limit": 50}'
+musicctl smart delete "Rap Mix" --playlist   # the rule and its playlist
 ```
 
 Filters: `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`,
@@ -541,6 +544,7 @@ Lyric sources are used when the config names them: `[lyrics] line_sources = ["fo
 | filter field (lower-case name) | `musicctl.query.expr.FIELDS` | `--where`, `--NAME` on sources, smart playlists |
 | pipeline stage | `musicctl.query.stages.STAGES` (or `@stage`) | pipelines; `clause=`, `takes_clauses=` and `takes_filter=` extend the grammar |
 | lyric source | `musicctl.lyrics.sources.LYRIC_SOURCES` | `[lyrics] line_sources`, `word_sources` |
+| starter for smart playlists | `musicctl.smart.starters.STARTERS` | `smart starters` |
 | genre provider | `musicctl.tagging.GENRE_PROVIDERS` | `tag genres`, after MusicBrainz and Last.fm |
 
 Register an instance, not a class. The methods each type needs are described in the `base.py` next to its
