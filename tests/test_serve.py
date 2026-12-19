@@ -36,6 +36,7 @@ def server(sandbox: Path) -> Iterator[RpcServer]:
     rpc = RpcServer(Service(sandbox / "config.toml"))
     threading.Thread(target=rpc.serve_forever, daemon=True).start()
     yield rpc
+    rpc.service.close()
     rpc.shutdown()
     rpc.server_close()
 
@@ -89,11 +90,11 @@ def test_requests_a_web_page_could_send_are_refused(
 
 
 def test_other_http_methods_do_nothing(server: RpcServer) -> None:
-    for method in ("GET", "OPTIONS"):
+    for method, status in (("GET", 404), ("OPTIONS", 501)):
         connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=20)
-        connection.request(method, "/")
+        connection.request(method, "/", headers={"Authorization": f"Bearer {server.token}"})
         response = connection.getresponse()
-        assert response.status == 501 and "Access-Control-Allow-Origin" not in response.headers
+        assert response.status == status and "Access-Control-Allow-Origin" not in response.headers
         connection.close()
 
 
@@ -139,6 +140,7 @@ def test_interactive_commands_and_stages_are_refused_before_anything_runs(server
         ["serve"],
         ["watch"],
         ["auth", "lastfm"],
+        ["auth", "spotify"],
     ):
         assert "needs a terminal" in call(server, "command", args=args)["error"]["message"]
     for pipeline in ("list Mix | add Copy | play", "add Copy (browse)"):
@@ -148,7 +150,7 @@ def test_interactive_commands_and_stages_are_refused_before_anything_runs(server
 
 def test_capabilities_describe_everything(server: RpcServer) -> None:
     found = call(server, "capabilities")
-    assert set(found["methods"]) == {"capabilities", "query", "command"}
+    assert set(found["methods"]) == {"capabilities", "query", "command", "start", "cancel", "jobs"}
     assert set(found["commands"]) == set(COMMANDS.names())
     assert found["commands"]["lyrics"]["refused"] == ["live"]
     assert found["stages"]["play"]["refused"] and not found["stages"]["add"]["refused"]

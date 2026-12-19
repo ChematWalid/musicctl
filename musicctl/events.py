@@ -1,0 +1,131 @@
+"""What `musicctl serve` tells its clients without being asked (`GET /events`)."""
+
+from __future__ import annotations
+
+import logging
+import queue
+import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import suppress
+from typing import Any
+
+from .core.config import MusicConfig
+from .smart.warm import stamp
+
+log = logging.getLogger("musicctl")
+
+QUEUE_SIZE = 1000
+POLL_SECONDS = 1.0
+TRACKS_SECONDS = 5.0  # a download or tag run changes Tracks/ all the time
+CLOSE_SECONDS = 2.0
+
+type Event = dict[str, Any]
+type Events = queue.Queue[Event | None]
+type EventSource = Callable[[Callable[[], MusicConfig], threading.Event], Iterator[Event]]
+"""
+`source(config, stop)` returns an iterator of events and must end soon after `stop` is set. It is
+called when the first client starts to listen, before that client gets its answer; the iterator runs
+in a thread of its own until the last client is gone.
+"""
+
+
+def library_changes(config: Callable[[], MusicConfig], stop: threading.Event) -> Iterator[Event]:
+    """`library` events for changes of playlists and tracks, whoever makes them."""
+    cfg = config()
+    first = stamp(cfg.tracks_dir, cfg.playlists_dir)
+
+    def poll() -> Iterator[Event]:
+        before, tracks_changed, last = first, False, 0.0
+        while not stop.wait(POLL_SECONDS):
+            cfg = config()
+            now = stamp(cfg.tracks_dir, cfg.playlists_dir)
+            names = set()
+            for path, *_ in now ^ before:
+                folder, _sep, name = path.rpartition("/")
+                if name.startswith("."):
+                    continue  # unfinished
+                if folder != str(cfg.playlists_dir):
+                    tracks_changed = True  # or the config names other folders now
+                elif name.endswith(".m3u8"):
+                    names.add(name.removesuffix(".m3u8"))
+            before = now
+            if tracks_changed and time.monotonic() - last >= TRACKS_SECONDS:
+                tracks_changed, last = False, time.monotonic()
+                yield {"type": "library", "playlists": None}
+            elif names:
+                yield {"type": "library", "playlists": sorted(names)}
+
+    return poll()
+
+
+# A player status source (events with `"type": "player"`) only needs to be added here.
+EVENT_SOURCES: list[EventSource] = [library_changes]
+
+
+class EventHub:
+    """Passes events to every listening client; a slow one loses events instead of blocking others."""
+
+    def __init__(self, config: Callable[[], MusicConfig]) -> None:
+        self._config = config
+        self._lock = threading.Lock()
+        self._clients: list[Events] = []
+        self._stop = threading.Event()  # ends the sources
+        self._closed = False
+
+    def subscribe(self) -> Events:
+        """A queue that receives every event from now on, and None when the server stops."""
+        events: Events = queue.Queue(QUEUE_SIZE)
+        with self._lock:
+            if self._closed:
+                events.put(None)
+                return events
+            if not self._clients:
+                self._stop = threading.Event()
+                for source in EVENT_SOURCES:
+                    found = source(self._config, self._stop)
+                    threading.Thread(target=self._forward, args=(found, self._stop), daemon=True).start()
+            self._clients.append(events)
+        return events
+
+    def unsubscribe(self, events: Events) -> None:
+        """Forget a client; the event sources end with the last one."""
+        with self._lock:
+            if events in self._clients:
+                self._clients.remove(events)
+            if not self._clients:
+                self._stop.set()
+
+    def publish(self, event: Event) -> None:
+        """Queue `event` for every client."""
+        with self._lock:
+            for client in self._clients:
+                self._put(client, event)
+
+    def close(self) -> None:
+        """End every stream, giving the clients a moment to read what is queued."""
+        with self._lock:
+            self._closed = True
+            self._stop.set()
+            for client in self._clients:
+                self._put(client, None)
+        deadline = time.monotonic() + CLOSE_SECONDS
+        while self._clients and time.monotonic() < deadline:
+            time.sleep(0.02)
+
+    def _put(self, client: Events, event: Event | None) -> None:
+        if client.full():
+            with suppress(queue.Empty):
+                while True:
+                    client.get_nowait()
+            client.put_nowait({"type": "missed"})
+        client.put_nowait(event)
+
+    def _forward(self, events: Iterator[Event], stop: threading.Event) -> None:
+        try:
+            for event in events:
+                if stop.is_set():
+                    return
+                self.publish(event)
+        except Exception:  # the other events must keep coming
+            log.exception("An event source failed")
