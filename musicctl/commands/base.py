@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from ..app import App
 from ..core.config import MusicConfig
+from ..core.lock import library_lock
 from ..core.store import PlaylistStore
 from ..registry import Registry
 from ..ui.output import Output
@@ -67,6 +68,8 @@ class CommandSpec:
             (`("*",)`: always); `musicctl serve` refuses them, unless the command has a
             `--background` option and it is given.
         needs_config: Whether the file given with `-c` must exist.
+        check: Finds mistakes that the argument parser cannot see, such as in a filter, before any
+            statement of a program runs. Gets the arguments and whether a user is there.
     """
 
     name: str
@@ -77,6 +80,7 @@ class CommandSpec:
     mutates: bool = True
     interactive: tuple[str, ...] = ()
     needs_config: bool = True
+    check: Callable[[argparse.Namespace, bool], object] | None = None
 
     def is_interactive(self, args: argparse.Namespace) -> bool:
         """Whether running it with `args` needs a terminal or never ends by itself."""
@@ -85,7 +89,20 @@ class CommandSpec:
         return "*" in self.interactive or getattr(args, "action", None) in self.interactive
 
 
+def run_command(spec: CommandSpec, ctx: Context) -> int:
+    """Run `spec`, holding the library lock when it mutates the library (and is not a dry run)."""
+    if not spec.mutates or ctx.dry_run:
+        return spec.run(ctx)
+    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
+        return spec.run(ctx)
+
+
 COMMANDS: Registry[CommandSpec] = Registry("command", "musicctl.commands")
+
+
+def commands_by_name() -> dict[str, CommandSpec]:
+    """Every command under its name and its aliases."""
+    return {name: spec for key, spec in COMMANDS.items() for name in (key, *spec.aliases)}
 
 
 def register(spec: CommandSpec) -> CommandSpec:

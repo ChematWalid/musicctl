@@ -43,8 +43,9 @@ from musicctl.lyrics import fix as lyrics_fix
 from musicctl.lyrics.sources import LYRIC_SOURCES
 from musicctl.ops.edit import add_track
 from musicctl.ops.transform import insert_entries
-from musicctl.query.pipeline import Call, parse_pipeline
+from musicctl.query.parser import parse
 from musicctl.query.stages import Run, execute
+from musicctl.query.syntax import Source
 from musicctl.query.text import parse_tracks
 from musicctl.search import SearchIndex
 from musicctl.services import ytmusic as ytm
@@ -827,13 +828,16 @@ def test_labels_starting_with_a_bracket_are_tracks(cfg: MusicConfig, monkeypatch
 
 
 def test_apostrophes_in_pipeline_words(cfg: MusicConfig) -> None:
-    assert parse_pipeline("search don't 'stop it' | add \"It's\" rock'n'roll", set()).calls == (
-        Call("search", ("don't", "stop it")),
-        Call("add", ("It's", "rock'n'roll")),
-    )
-    nested = parse_pipeline("add Don't (search I'm)", set()).calls[0]
-    assert nested.args == ("Don't",) and nested.input is not None
-    assert nested.input.calls == (Call("search", ("I'm",)),)
+    def words(text: str) -> list[list[str]]:
+        return [[w.text for w in c.args] for c in parse(Source(text), {})[0].calls]
+
+    assert words("search don't 'stop it' | add \"It's\" rock'n'roll") == [
+        ["don't", "stop it"],
+        ["It's", "rock'n'roll"],
+    ]
+    [nested] = parse(Source("add Don't (search I'm)"), {})[0].calls
+    assert [w.text for w in nested.args] == ["Don't"] and nested.input is not None
+    assert [w.text for w in nested.input.calls[0].args] == ["I'm"]
     assert cli(cfg, "search don't worry") == 0
 
 

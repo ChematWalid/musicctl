@@ -35,8 +35,14 @@ _active: ProgressTracker | None = None
 
 
 def display_width(text: str) -> int:
-    """Terminal columns used by `text` (East Asian wide/full-width characters take two)."""
-    return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
+    """Terminal columns used by `text` (East Asian wide characters take two, combining marks none)."""
+    return sum(_columns(ch) for ch in text)
+
+
+def _columns(ch: str) -> int:
+    if unicodedata.category(ch) in ("Mn", "Me"):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
 
 
 def fit(text: str, columns: int) -> str:
@@ -45,7 +51,7 @@ def fit(text: str, columns: int) -> str:
         return text
     out, used = [], 0
     for ch in text:
-        width = 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+        width = _columns(ch)
         if used + width > columns - 1:
             break
         out.append(ch)

@@ -1,9 +1,8 @@
 """
-Pipeline stages and their evaluator.
+The built-in pipeline stages.
 
 A stage turns the tracks of the previous stage into new tracks; actions pass their input on,
-so they can be chained. To add one, write a function and decorate it with `@stage(...)`
-(plugins: entry-point group `musicctl.stages`).
+so they can be chained. `base.py` describes how to add one.
 """
 
 from __future__ import annotations
@@ -11,19 +10,17 @@ from __future__ import annotations
 import argparse
 import logging
 import random
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager, nullcontext
-from dataclasses import asdict, dataclass, field
+from collections.abc import Callable
+from contextlib import nullcontext
+from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Literal, NoReturn
+from typing import Literal
 
-from ..app import App
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
-from ..core.lock import library_lock
-from ..core.progress import StepProgress, no_progress
+from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
-from ..errors import EXIT_PARTIAL, UsageError
+from ..errors import EXIT_PARTIAL
 from ..formats import FORMATS, format_for_path
 from ..formats.base import TrackRef
 from ..history import HISTORY
@@ -31,162 +28,26 @@ from ..ops.audio_duplicates import DuplicateReport, MergeResult, find_duplicates
 from ..ops.pull import remote_tracks
 from ..ops.tracks import absolute_entries, localize, remove_files
 from ..ops.transform import insert_entries
-from ..registry import Registry
+from ..remotes import REMOTES
 from ..services.control import play_in_background
-from ..services.player import choose_player, play
+from ..services.player import PLAYERS, choose_player, play
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
-from ..smart.engine import SORTERS, Candidate, candidates, default_history, sort_tracks
+from ..smart.engine import DESCENDING_BY_DEFAULT, SORTERS, Candidate, candidates, default_history, sort_tracks
 from ..smart.rules import SmartRule
 from ..tagging.fill import TAGGERS, TagReport, TagRun, fill
 from ..tagging.genres import GenreReport, tag_genres
 from ..ui.picker import pick_tracks
 from ..ui.progress import ProgressTracker
 from . import expr
-from .pipeline import Pipeline, parse_pipeline
+from .base import STAGES as STAGES
+from .base import RaisingParser as RaisingParser
+from .base import Run as Run
+from .base import Stage as Stage
+from .base import stage as stage
+from .evaluator import execute as execute
 from .text import find_tracks
 
 log = logging.getLogger("musicctl")
-
-
-@dataclass
-class Run:
-    """State of one pipeline run: services for stages, and what its actions reported."""
-
-    app: App
-    dry_run: bool = False
-    refresh: bool = True
-    lock_timeout: float = 10.0
-    show_progress: bool = False
-    progress: StepProgress = no_progress
-    reports: list[dict[str, Any]] = field(default_factory=list)
-    messages: list[str] = field(default_factory=list)
-    exit_code: int = 0
-
-    def __post_init__(self) -> None:
-        self.ctx = self.app.context(self.progress)
-
-    @property
-    def cfg(self) -> MusicConfig:
-        """Loaded configuration."""
-        return self.app.cfg
-
-    @property
-    def store(self) -> PlaylistStore:
-        """Playlist store."""
-        return self.app.store
-
-    @contextmanager
-    def writing(self) -> Iterator[None]:
-        """Hold the library lock (not in dry runs)."""
-        if self.dry_run:
-            yield
-            return
-        with library_lock(self.cfg.state_dir, timeout=self.lock_timeout):
-            yield
-
-    def report(self, action: str, message: str, playlist: str = "", **data: Any) -> None:
-        """Record an action's result; a changed `playlist` is refreshed in the players."""
-        self.reports.append({"action": action, **({"playlist": playlist} if playlist else {}), **data})
-        self.messages.append(message)
-        if playlist and self.refresh:
-            self.app.refresh([playlist], dry_run=self.dry_run)
-
-    def close(self) -> None:
-        """Persist caches."""
-        self.ctx.save()
-
-
-StageFn = Callable[[argparse.Namespace, list[Candidate], Run], list[Candidate]]
-
-
-@dataclass(frozen=True)
-class Stage:
-    """A pipeline stage.
-
-    Attributes:
-        kind: `source` starts a pipeline, `filter` and `action` need input, `either` may do both.
-        configure: Declares arguments (None: the stage takes its text unparsed, as `args.text`).
-        interactive: Waits for the user, so `musicctl serve` refuses it without `--background`.
-    """
-
-    kind: Literal["source", "filter", "action", "either"]
-    help: str
-    configure: Callable[[argparse.ArgumentParser], None] | None
-    run: StageFn
-    interactive: bool = False
-
-
-STAGES: Registry[Stage] = Registry("pipeline stage", "musicctl.stages")
-
-
-class RaisingParser(argparse.ArgumentParser):
-    """Raises `UsageError` instead of ending the process."""
-
-    def error(self, message: str) -> NoReturn:
-        """Report a bad argument."""
-        raise UsageError(f"{self.prog}: {message} ({self.format_usage().strip()})")
-
-
-def stage(
-    name: str,
-    kind: Literal["source", "filter", "action", "either"],
-    help_text: str,
-    configure: Callable[[argparse.ArgumentParser], None] | None = lambda p: None,
-    interactive: bool = False,
-) -> Callable[[StageFn], StageFn]:
-    """Register the decorated function as stage `name`."""
-
-    def decorator(fn: StageFn) -> StageFn:
-        STAGES.register(name, Stage(kind, help_text, configure, fn, interactive))
-        return fn
-
-    return decorator
-
-
-def _evaluate(pipeline: Pipeline, run: Run, tracks: list[Candidate] | None = None) -> list[Candidate]:
-    for call in pipeline.calls:
-        found = STAGES.get(call.name)
-        if call.input is not None:
-            if tracks is not None:
-                raise UsageError(f"'{call.name}' gets input twice: from '|' and from '(...)'")
-            tracks = _evaluate(call.input, run)
-        if tracks is None and found.kind in ("filter", "action"):
-            raise UsageError(f"'{call.name}' needs tracks: start with a source such as 'list Liked'")
-        if tracks is not None and found.kind == "source":
-            raise UsageError(f"'{call.name}' produces tracks: it can only start a pipeline")
-        if found.configure is None:
-            args = argparse.Namespace(text=" ".join(call.args))
-        else:
-            parser = RaisingParser(prog=call.name, description=found.help)
-            found.configure(parser)
-            args = parser.parse_args(call.args)
-        args.piped = tracks is not None
-        tracks = found.run(args, tracks or [], run)
-    return tracks or []
-
-
-def execute(text: str, run: Run) -> list[Candidate]:
-    """
-    Parse and run a pipeline, returning the tracks of its last stage.
-
-    Raises:
-        UsageError: On syntax errors, unknown stages or wrong arguments. Syntax and stage
-            names are checked before anything runs.
-    """
-    pipeline = parse_pipeline(text, {n for n, s in STAGES.items() if s.configure is None})
-
-    def check(p: Pipeline) -> None:
-        for call in p.calls:
-            waits = STAGES.get(call.name).interactive and "--background" not in call.args
-            if waits and not run.app.interactive:
-                raise UsageError(f"'{call.name}' needs a terminal; it is not available here")
-            if call.name == "where":
-                expr.parse(" ".join(call.args))
-            if call.input is not None:
-                check(call.input)
-
-    check(pipeline)
-    return _evaluate(pipeline, run)
 
 
 def library(run: Run, *playlists: str) -> list[Candidate]:
@@ -205,8 +66,8 @@ def pick(tracks: list[Candidate], run: Run) -> list[Candidate]:
 
 def matching(tracks: list[Candidate], where: str, run: Run) -> list[Candidate]:
     """The `tracks` that pass the filter expression `where`."""
-    node = expr.parse(where)
-    return [t for t in tracks if node.match(t, run.ctx)]
+    matches = expr.parse(where)
+    return [t for t in tracks if matches(t, run.ctx)]
 
 
 def add_seed_options(p: argparse.ArgumentParser) -> None:
@@ -250,7 +111,17 @@ def _list(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[C
     return library(run, *args.playlists)
 
 
-@stage("library", "source", "Every track in the library")
+def _from_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("playlists", nargs="+", metavar="PLAYLIST|library")
+
+
+@stage("from", "source", "Tracks of playlists, or `from library`", _from_options, takes_clauses=True)
+def _from(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    everything = args.playlists == ["library"] and "library" not in args.quoted
+    return library(run, *([] if everything else args.playlists))
+
+
+@stage("library", "source", "Every track in the library", takes_clauses=True)
 def _library(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return library(run)
 
@@ -271,7 +142,7 @@ def _search(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
     return [by_name[h.filename] for h in hits if h.filename in by_name]
 
 
-@stage("history", "source", "Recently played tracks, newest first", _limit_option)
+@stage("history", "source", "Recently played tracks, newest first", _limit_option, takes_clauses=True)
 def _history(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     plays = HISTORY.get(default_history(run.cfg)).plays(run.cfg)[::-1]
     labels = list(dict.fromkeys(p.label for p in plays))[: args.limit]
@@ -285,7 +156,7 @@ def _recommend(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> l
 
 
 def _remote_options(p: argparse.ArgumentParser) -> None:
-    p.add_argument("service", help="ytmusic, subsonic or jellyfin")
+    p.add_argument("service", choices=REMOTES.names(), metavar="SERVICE", help=", ".join(REMOTES.names()))
     p.add_argument("playlist")
 
 
@@ -299,24 +170,35 @@ def _browse(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
     return pick(tracks if args.piped else library(run), run)
 
 
-@stage("where", "filter", "Tracks matching a filter: genre:rap AND (plays>3 OR added<30)", None)
+@stage(
+    "where",
+    "filter",
+    "Tracks matching a filter: genre:rap AND (plays>3 OR added<30)",
+    None,
+    takes_filter=True,
+    clause="where",
+)
 def _where(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    return matching(tracks, args.text, run)
+    return [t for t in tracks if args.filter(t, run.ctx)]
 
 
 def _sort_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("key", choices=sorted(SORTERS))
+    p.add_argument("direction", nargs="?", choices=["asc", "desc"])
     p.add_argument("--reverse", action="store_true")
 
 
-@stage("sort", "filter", "Sort (plays, last_played and added: highest first)", _sort_options)
+@stage(
+    "sort", "filter", "Sort (plays, last_played and added: highest first)", _sort_options, clause="order by"
+)
 def _sort(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     if args.key in ("plays", "last_played"):
         for t in tracks:
             played = run.ctx.plays_of(t)
             t.plays, t.last_played = (played.count, played.last_played) if played else (0, None)
     result = list(tracks)
-    sort_tracks(result, args.key, args.reverse)
+    other_way = args.direction and (args.direction == "desc") != (args.key in DESCENDING_BY_DEFAULT)
+    sort_tracks(result, args.key, args.reverse != bool(other_way))
     return result
 
 
@@ -324,7 +206,7 @@ def _count(p: argparse.ArgumentParser) -> None:
     p.add_argument("count", type=int, metavar="N")
 
 
-@stage("limit", "filter", "The first N tracks", _count)
+@stage("limit", "filter", "The first N tracks", _count, clause="limit")
 def _limit(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return tracks[: max(args.count, 0)]
 
@@ -334,9 +216,17 @@ def _random(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
     return random.sample(tracks, max(min(args.count, len(tracks)), 0))
 
 
+def _position(text: str) -> str:
+    """`text` if it is a playlist position."""
+    resolve_insert_index(text, 0)
+    return text
+
+
 def _add_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("playlists", nargs="+", metavar="[into] PLAYLIST")
-    p.add_argument("--at", default="end", metavar="POS", help="'start', 'end' or a 1-based index")
+    p.add_argument(
+        "--at", default="end", type=_position, metavar="POS", help="'start', 'end' or a 1-based index"
+    )
     p.add_argument("--force", action="store_true", help="Add tracks that are already in the playlist")
     p.add_argument("--no-pin", action="store_true", help="Do not protect the tracks from the next sync")
 
@@ -454,7 +344,7 @@ def _tag(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
 
 
 def _play_options(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--player", default="", help="mpv, cliamp, vlc or audacious")
+    p.add_argument("--player", default="", choices=PLAYERS, metavar="PLAYER", help=", ".join(PLAYERS))
     p.add_argument("--background", action="store_true", help="Return at once, without a window")
 
 
@@ -472,8 +362,14 @@ def _play(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[C
     return tracks
 
 
+def _playlist_file(text: str) -> Path:
+    """`text` if its suffix names a playlist format."""
+    format_for_path(Path(text))
+    return Path(text)
+
+
 def _export_options(p: argparse.ArgumentParser) -> None:
-    p.add_argument("file", type=Path, help=f"Output file ({', '.join(FORMATS.names())})")
+    p.add_argument("file", type=_playlist_file, help=f"Output file ({', '.join(FORMATS.names())})")
 
 
 @stage("export", "action", "Write the library tracks to a playlist file", _export_options)

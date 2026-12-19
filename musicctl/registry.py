@@ -9,8 +9,9 @@ through files in their plugin directory (`plugins.py`), without touching this co
 
 from __future__ import annotations
 
+import difflib
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from importlib.metadata import entry_points
 from typing import TypeVar
 
@@ -19,6 +20,12 @@ from .errors import UnknownNameError
 log = logging.getLogger("musicctl")
 
 T = TypeVar("T")
+
+
+def nearest(name: str, names: Iterable[str]) -> str:
+    """ ", did you mean 'x'?" for the most similar of `names` ("" when none is)."""
+    close = difflib.get_close_matches(name.lower(), list(names), 1)
+    return f", did you mean {close[0]!r}?" if close else ""
 
 
 class Registry[T]:
@@ -57,7 +64,8 @@ class Registry[T]:
             return self._items[name]
         except KeyError:
             known = ", ".join(sorted(self._items)) or "none"
-            raise UnknownNameError(f"Unknown {self.kind} {name!r} (known: {known})") from None
+            hint = nearest(name, self._items)
+            raise UnknownNameError(f"Unknown {self.kind} {name!r}{hint} (known: {known})") from None
 
     def names(self) -> list[str]:
         """Registered names in registration order."""

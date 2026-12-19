@@ -229,7 +229,7 @@ def match_added(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
 @smart_filter
 def match_where(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
     """The `where` expression matches."""
-    return rule.filter.match(c, ctx)
+    return rule.filter(c, ctx)
 
 
 SORTERS: dict[str, Callable[[Candidate], object]] = {
