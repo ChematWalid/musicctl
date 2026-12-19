@@ -178,6 +178,8 @@ def test_history_and_stats_commands(
     assert main([*cfg, "history", "--json", "-l", "2"]) == 0
     out = json.loads(capsys.readouterr().out)["data"]
     assert [p["title"] for p in out["plays"]] == ["Ad", "One"]  # newest first
+    played_at = datetime.fromisoformat(out["plays"][0]["played_at"])
+    assert played_at.utcoffset() == played_at.replace(tzinfo=None).astimezone().utcoffset()  # local time
     assert main([*cfg, "stats", "--json"]) == 0
     stats = json.loads(capsys.readouterr().out)["data"]
     assert stats["total_plays"] == 4 and stats["top_tracks"][0] == {"track": "Alpha - One", "plays": 2}

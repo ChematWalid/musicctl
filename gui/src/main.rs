@@ -2,13 +2,18 @@
 
 mod app;
 mod client;
+mod jobs;
+mod library;
+mod player;
+mod screens;
+mod server;
+mod shared;
+mod widgets;
 
 use std::ffi::OsString;
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
-
-use client::Client;
 
 const USAGE: &str = "Usage: musicctl-gui [-c CONFIG]
 
@@ -41,10 +46,9 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let program = std::env::var_os("MUSICCTL").unwrap_or_else(|| OsString::from("musicctl"));
-    let client = Arc::new(client::Subprocess::new(program, config));
+    let client = Arc::new(server::Server::new(program, config));
     let result = cpui::run(app::options(), app::Gui::new(client.clone()));
-    // The player has no window of its own, so nothing else could stop it.
-    let stopped = client.stop();
+    let stopped = client.close();
     match result.map_err(|e| e.to_string()).and(stopped) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

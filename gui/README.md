@@ -1,7 +1,7 @@
 # musicctl-gui
 
-A native desktop window for musicctl, for Linux. `musicctl` does all the work: the GUI calls it
-with `--json` and shows the answers.
+A native desktop window for musicctl, for Linux. `musicctl` does all the work: the GUI asks its
+server (`musicctl serve`) and shows the answers.
 
 ## Install a release
 
@@ -29,21 +29,35 @@ It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, s
 
 ## Use
 
-- Pick the library or a playlist on the left.
-- **Search** finds words in tags and lyrics, in the whole library (at most 500 results).
-- **Filter** narrows what is shown, in musicctl's filter language: `genre:rap plays>3`.
-  `musicctl query` lists the fields. Press Enter to apply; the filter stays until you clear it.
-- Click selects a track and shows its tags and lyrics. Ctrl+click, Shift+click and Ctrl+A select more.
-- **Play** plays the selection, or everything shown; a double-click plays one track. The player is
-  the one musicctl chooses (`[play] player`). **Stop**, or closing the window, ends it.
-- **Add to…** and **Remove…** change playlists. `musicctl undo PLAYLIST` reverts the last change.
+- **Player bar** (always there): previous, play or pause, next, stop, position, volume, lyrics.
+- **Library and playlists**: click selects, Ctrl+click, Shift+click and Ctrl+A select more,
+  double-click plays from there on, right-click shows everything that can be done. Drag a row by its
+  handle to move it. “More” has undo, rename, shuffle, remove duplicates, add other playlists, a new
+  playlist from a part, export and delete. “+” beside Playlists creates, imports and exports all.
+  A dot before the number marks a pinned track: you added it by hand, so a sync keeps it.
+- **Search** finds words in tags and lyrics, in the whole library (at most 500 results). **Filter**
+  narrows what is shown: `genre:rap plays>3`. Press Enter to apply them.
+- **Now playing**: the lyrics follow the song, word by word when their times are known.
+- **Discover**: songs you do not have, from playlists, your history, an artist, a genre or a tag; and
+  adding a song by name or link.
+- **Query**: any `musicctl query` program. The screen lists the steps and fields.
+- **Smart playlists**, **Statistics**, **Sync and services** (sync, push, pull, compare, other players,
+  scrobbling), **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins) and **Settings**
+  (options, logins, the whole config).
+- **Activity**: long work, its progress, results and log. The bar above the player cancels it.
+
+Keys: Ctrl+Z undoes the last change to a playlist, Ctrl+P plays or pauses, Ctrl+F searches, Alt+U and
+Alt+D move the selected tracks up and down, Ctrl+Enter runs a query. Tab and the arrows reach the rest.
+
+The window follows the light or dark setting of the desktop. Closing it ends running work and the
+player it started. It uses the `musicctl serve` that already runs for the same config, if there is
+one, and leaves that running.
 
 ## Missing
 
-- Pause, seek, next, volume, and what is playing now.
 - Players that need a terminal: use mpv, VLC or Audacious, not cliamp.
-- Creating, renaming, reordering and undoing playlists; sync, downloads, recommendations, settings.
-- A second entry of the same track in a playlist: it is shown once, and removed with the first.
+- `musicctl browse` (fzf), shell completion, and starting `watch` or `serve`: use a terminal.
+- Tokens and passwords of ListenBrainz, Subsonic and Jellyfin: write them in `secrets.toml`.
 - Playing a selection of thousands of tracks: the command line gets too long and an error says so.
   Playing a whole playlist or the unfiltered library has no limit.
 - A mirrored layout for right-to-left languages. The text itself is shaped and ordered correctly.
@@ -55,9 +69,17 @@ It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, s
 cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```
 
-`src/client.rs` holds the `Client` trait, the only way to the library, and `Subprocess`, which
-implements it with the command. A JSON-RPC client can replace it without changes to the window in
-`src/app.rs`.
+| File | Holds |
+|------|-------|
+| `src/client.rs` | the `Client` trait, the only way to musicctl, and its answers and events |
+| `src/server.rs` | `Client` over `musicctl serve`: finds or starts the server, HTTP, live events |
+| `src/app.rs` | the window: sidebar, pages, where events and shortcuts go |
+| `src/shared.rs` | what all screens use: playlists, calls off the window's thread, undo, dialogs |
+| `src/jobs.rs`, `src/player.rs` | long work and its progress; the player bar |
+| `src/library.rs`, `src/widgets.rs` | reading tracks, quoting; drawing answers and errors |
+| `src/screens/` | one file per screen, each with its own state |
+
+Library logic belongs in musicctl, not here. Tests use a fake `Client` and CPUI's test harness.
 
 The toolkit is [CPUI](https://github.com/DEEIX-AI/cpui) (Apache-2.0), pinned to 0.4.0. It is young,
 and its 0.x minor versions may break the API: read its changelog before upgrading.

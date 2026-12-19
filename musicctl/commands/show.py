@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 
 from ..errors import UsageError
-from ..lyrics.files import read
+from ..lyrics.files import read, read_words
 from ..query.stages import Run, library
 from .base import CommandSpec, Context, register
 
@@ -30,7 +30,18 @@ def run(ctx: Context) -> int:
     plays = state.ctx.plays_of(track)
     lyrics = state.ctx.lyrics.get(track.filename, "")
     state.close()
-    machine = bool(lyrics) and read(ctx.cfg.tracks_dir / track.filename).machine
+    path = ctx.cfg.tracks_dir / track.filename
+    machine = bool(lyrics) and read(path).machine
+    timed = [
+        {
+            "start": line.ms / 1000,
+            "end": line.end / 1000,
+            "text": line.text,
+            # Only measured times: a guess for each word would look like a fact.
+            "words": [] if line.estimated else [{"start": w.ms / 1000, "text": w.text} for w in line.words],
+        }
+        for line in (read_words(path) if lyrics else [])
+    ]
     row = {
         "artist": track.artist,
         "title": track.title,
@@ -45,7 +56,8 @@ def run(ctx: Context) -> int:
     }
     text = [f"{k:<10} {', '.join(v) if isinstance(v, list) else v}" for k, v in row.items() if v]
     ctx.out.emit(
-        row | {"lyrics": lyrics}, "\n".join([*text, "", *lyrics.splitlines()[: ctx.args.lines]]).rstrip()
+        row | {"lyrics": lyrics, "timed": timed},
+        "\n".join([*text, "", *lyrics.splitlines()[: ctx.args.lines]]).rstrip(),
     )
     return 0
 

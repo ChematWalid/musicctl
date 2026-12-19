@@ -1,498 +1,360 @@
-//! The window: playlists on the left, tracks in the middle, one track's details on the right.
+//! The window: what is in it, and where events of musicctl and commands of the user go.
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::Receiver;
 
-use cpui::{Align, App, Bitmap, IconName, Options, TableColumn, Ui};
+use cpui::{App, Bitmap, Edges, IconName, Keymap, Options, Ui};
 
-use crate::client::{Client, Details, Playlist, Source, Track};
+use crate::client::{Client, Event};
+use crate::jobs;
+use crate::library::{self, Source};
+use crate::player::{self, Player};
+use crate::screens::browse::Browse;
+use crate::screens::discover::Discover;
+use crate::screens::playing::Playing;
+use crate::screens::query::Query;
+use crate::screens::services::Services;
+use crate::screens::settings::Settings;
+use crate::screens::smart::Smart;
+use crate::screens::stats::Stats;
+use crate::screens::upkeep::Upkeep;
+use crate::shared::{Shared, Task};
+use crate::widgets::problem;
 
-const REMOVE_DIALOG: &str = "remove";
+cpui::actions! {
+    pub enum Command {
+        /// Undoes the last change to a playlist, or the undo.
+        Undo = "undo",
+        PlayPause = "play-pause",
+        Search = "search",
+        MoveUp = "move-up",
+        MoveDown = "move-down",
+        Activity = "activity",
+    }
+}
 
 pub fn options() -> Options {
     // `assets/musicctl-gui.svg` at 128 px. On Wayland the icon comes from the menu entry instead.
     let icon = Bitmap::from_png(include_bytes!("../assets/icon.png")).expect("icon.png is a valid PNG");
-    Options::new("musicctl").app_id("musicctl-gui").icon(icon).size(1200, 760).min_size(900, 480)
+    Options::new("musicctl")
+        .app_id("musicctl-gui")
+        .icon(icon)
+        .size(1200, 760)
+        .min_size(900, 480)
+        .keymap(keymap())
 }
 
-/// The result of a call made on another thread.
-enum Message {
-    Playlists(Result<Vec<Playlist>, String>),
-    /// Tracks for the request with this number.
-    Tracks(u64, Result<Vec<Track>, String>),
-    Details(String, Result<Details, String>),
-    /// A playlist was changed.
-    Edited(Result<String, String>),
-    /// The player of the request with this number exited.
-    Played(u64, Result<(), String>),
-    Stopped(Result<(), String>),
+pub fn keymap() -> Keymap {
+    // No arrow keys or Space: lists and buttons take those, whatever is held with them.
+    Keymap::new()
+        .bind("mod-z", Command::Undo)
+        .bind("mod-p", Command::PlayPause)
+        .bind("mod-f", Command::Search)
+        .bind("alt-u", Command::MoveUp)
+        .bind("alt-d", Command::MoveDown)
+}
+
+/// What the middle of the window shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    /// The tracks of `Browse::source`.
+    Tracks,
+    Playing,
+    Query,
+    Discover,
+    Services,
+    Smart,
+    Stats,
+    Upkeep,
+    Settings,
+    Activity,
 }
 
 pub struct Gui {
-    client: Arc<dyn Client>,
-    sender: Sender<Message>,
-    inbox: Receiver<Message>,
+    pub shared: Shared,
+    inbox: Receiver<Task>,
     started: bool,
-
-    playlists: Vec<Playlist>,
-    /// What the table shows; `search` and `filter` are only what is typed.
-    source: Source,
-    applied_filter: String,
-    search: String,
-    filter: String,
-    tracks: Vec<Track>,
-    selection: BTreeSet<usize>,
-    details: Option<Details>,
-    /// File whose details are wanted.
-    inspected: String,
-
-    /// Number of the latest request for tracks; answers to earlier ones are dropped.
-    request: u64,
-    loading: bool,
-    editing: bool,
-    playing: Option<u64>,
-    plays: u64,
-    /// The playlist and tracks the removal dialog asks about.
-    removal: Option<(String, Vec<Track>)>,
-    error: Option<String>,
+    pub page: Page,
+    pub player: Player,
+    pub browse: Browse,
+    pub playing: Playing,
+    pub query: Query,
+    pub discover: Discover,
+    pub services: Services,
+    pub smart: Smart,
+    pub stats: Stats,
+    pub upkeep: Upkeep,
+    pub settings: Settings,
 }
 
 impl Gui {
     pub fn new(client: Arc<dyn Client>) -> Gui {
-        let (sender, inbox) = channel();
+        let (shared, inbox) = Shared::new(client);
         Gui {
-            client,
-            sender,
+            shared,
             inbox,
             started: false,
-            playlists: Vec::new(),
-            source: Source::Library,
-            applied_filter: String::new(),
-            search: String::new(),
-            filter: String::new(),
-            tracks: Vec::new(),
-            selection: BTreeSet::new(),
-            details: None,
-            inspected: String::new(),
-            request: 0,
-            loading: false,
-            editing: false,
-            playing: None,
-            plays: 0,
-            removal: None,
-            error: None,
+            page: Page::Tracks,
+            player: Player::default(),
+            browse: Browse::default(),
+            playing: Playing::default(),
+            query: Query::default(),
+            discover: Discover::default(),
+            services: Services::default(),
+            smart: Smart::default(),
+            stats: Stats::default(),
+            upkeep: Upkeep::default(),
+            settings: Settings::default(),
         }
     }
 
-    /// Runs `job` on another thread; its message arrives in a later frame.
-    fn spawn(&self, ui: &Ui<'_>, job: impl FnOnce(&dyn Client) -> Message + Send + 'static) {
-        let (client, sender, waker) = (self.client.clone(), self.sender.clone(), ui.waker());
-        std::thread::spawn(move || {
-            // Sending fails only when the window is gone.
-            let _ = sender.send(job(&*client));
-            waker.wake();
-        });
+    /// Shows the tracks of `source` that pass the typed filter.
+    pub fn open(&mut self, ui: &Ui<'_>, source: Source) {
+        self.page = Page::Tracks;
+        self.browse.open(ui, &self.shared, source);
     }
 
-    fn load_playlists(&self, ui: &Ui<'_>) {
-        self.spawn(ui, |client| Message::Playlists(client.playlists()));
-    }
-
-    fn load_tracks(&mut self, ui: &Ui<'_>) {
-        self.request += 1;
-        self.loading = true;
-        let (id, source, filter) = (self.request, self.source.clone(), self.applied_filter.clone());
-        self.spawn(ui, move |client| Message::Tracks(id, client.tracks(&source, &filter)));
-    }
-
-    /// Shows other tracks: those of `source` that pass the typed filter.
-    fn open(&mut self, ui: &Ui<'_>, source: Source) {
-        if !matches!(source, Source::Search(_)) {
-            self.search.clear();
+    /// Something that musicctl reported.
+    pub fn event(&mut self, ui: &mut Ui<'_>, event: Event) {
+        match event {
+            Event::Connected => {
+                self.shared.offline = None;
+                self.catch_up(ui);
+                self.shared.control(ui, crate::args!["status"]);
+            }
+            Event::Lost(why) => {
+                self.shared.offline = Some(why);
+                self.lose_jobs(ui);
+            }
+            Event::Progress { job, done, total, message } => {
+                self.shared.jobs.progress(&job, done, total, message);
+            }
+            Event::Log { job, level, message } => {
+                let text = if level.is_empty() { message } else { format!("{level}: {message}") };
+                self.shared.jobs.log(&job, text);
+            }
+            Event::Finished { job, envelope } => self.finish(ui, &job, Ok(envelope)),
+            Event::Library => self.shared.stale = true,
+            Event::Missed => self.catch_up(ui),
+            Event::Player(now) => self.player.update(ui, now),
+            Event::Unknown => {}
         }
-        self.source = source;
-        self.applied_filter = self.filter.trim().to_owned();
-        self.tracks.clear();
-        self.selection.clear();
-        self.details = None;
-        self.inspected.clear();
-        self.error = None;
-        self.load_tracks(ui);
     }
 
-    fn inspect(&mut self, ui: &Ui<'_>, file: String) {
-        self.inspected.clone_from(&file);
-        self.spawn(ui, move |client| {
-            let details = client.show(&file);
-            Message::Details(file, details)
-        });
-    }
-
-    fn selected(&self) -> Vec<Track> {
-        self.selection.iter().filter_map(|&i| self.tracks.get(i)).cloned().collect()
-    }
-
-    fn play(&mut self, ui: &Ui<'_>, tracks: &[Track]) {
-        // No files stand for the whole source, which needs no long command line.
-        let everything = self.applied_filter.is_empty() && tracks.len() == self.tracks.len();
-        let files: Vec<_> =
-            if everything { Vec::new() } else { tracks.iter().map(|t| t.file.clone()).collect() };
-        self.plays += 1;
-        self.playing = Some(self.plays);
-        let (id, source) = (self.plays, self.source.clone());
-        self.spawn(ui, move |client| Message::Played(id, client.play(&source, &files)));
-    }
-
-    fn edit(
-        &mut self,
-        ui: &Ui<'_>,
-        job: impl FnOnce(&dyn Client) -> Result<String, String> + Send + 'static,
-    ) {
-        self.editing = true;
-        self.spawn(ui, |client| Message::Edited(job(client)));
-    }
-
-    fn receive(&mut self, ui: &mut Ui<'_>, message: Message) {
-        let failed = match message {
-            Message::Playlists(Ok(playlists)) => {
-                self.playlists = playlists;
-                None
-            }
-            Message::Tracks(id, _) if id != self.request => None,
-            Message::Tracks(_, result) => {
-                self.loading = false;
-                // Rows may have moved: select the same tracks, not the same rows.
-                let selected: BTreeSet<_> = self.selected().into_iter().map(|t| t.file).collect();
-                let (tracks, error) = match result {
-                    Ok(tracks) => (tracks, None),
-                    Err(error) => (Vec::new(), Some(error)),
-                };
-                self.tracks = tracks;
-                self.selection =
-                    (0..self.tracks.len()).filter(|&i| selected.contains(&self.tracks[i].file)).collect();
-                error
-            }
-            Message::Details(file, _) if file != self.inspected => None,
-            Message::Details(_, Ok(details)) => {
-                self.details = Some(details);
-                None
-            }
-            Message::Edited(result) => {
-                self.editing = false;
-                // Also after an error: part of the change may have been made.
-                self.load_playlists(ui);
-                self.load_tracks(ui);
-                if !self.inspected.is_empty() {
-                    self.inspect(ui, self.inspected.clone());
-                }
-                result.map(|summary| ui.toast(summary).success()).err()
-            }
-            Message::Played(id, result) if self.playing == Some(id) => {
-                self.playing = None;
-                result.err()
-            }
-            Message::Played(..) => None,
-            Message::Playlists(Err(e)) | Message::Details(_, Err(e)) => Some(e),
-            Message::Stopped(result) => result.err(),
-        };
-        if failed.is_some() {
-            self.error = failed;
+    /// Reads playlists and tracks again after a change, one read at a time however many changes come.
+    fn refresh(&mut self, ui: &Ui<'_>) {
+        if self.shared.stale && !self.shared.playlists.loading && !self.browse.tracks.loading {
+            self.shared.stale = false;
+            let mut slot = std::mem::take(&mut self.shared.playlists);
+            self.shared.load(ui, &mut slot, |gui| &mut gui.shared.playlists, library::playlists);
+            self.shared.playlists = slot;
+            self.browse.reload(ui, &self.shared);
         }
     }
 
     fn sidebar(&mut self, ui: &mut Ui<'_>) {
-        let mut source = self.source.clone();
+        // The selected entry: a page, or a playlist.
+        let on_tracks = self.page == Page::Tracks;
+        let mut page = (self.page, on_tracks.then(|| self.browse.source.clone()));
+        let before = page.clone();
         ui.scroll().w(220).h_fill().p(12).gap(2).bg_surface().children(|ui| {
-            ui.sidebar_item(&mut source, Source::Library, "Library").icon(IconName::Music);
-            ui.sidebar_label("Playlists");
-            for playlist in &self.playlists {
+            let library = (Page::Tracks, Some(Source::Library));
+            ui.sidebar_item(&mut page, library, "Library").icon(IconName::Music);
+            for (item, name, icon) in [
+                (Page::Playing, "Now playing", IconName::Mic),
+                (Page::Discover, "Discover", IconName::Sparkle),
+                (Page::Query, "Query", IconName::Terminal),
+                (Page::Smart, "Smart playlists", IconName::Star),
+                (Page::Stats, "Statistics", IconName::History),
+                (Page::Services, "Sync and services", IconName::Sync),
+                (Page::Upkeep, "Maintenance", IconName::Wrench),
+                (Page::Settings, "Settings", IconName::Settings),
+            ] {
+                ui.sidebar_item(&mut page, (item, None), name).icon(icon);
+            }
+            let running = self.shared.jobs.running();
+            let item = ui.sidebar_item(&mut page, (Page::Activity, None), "Activity").icon(IconName::Clock);
+            drop(if running > 0 { item.badge(running) } else { item });
+            ui.row().w_fill().items_center().justify_between().children(|ui| {
+                ui.sidebar_label("Playlists");
+                self.browse.playlists_menu(ui, &mut self.shared);
+            });
+            for playlist in self.shared.playlists.value.iter().flatten() {
                 ui.key(&playlist.name, |ui| {
-                    ui.sidebar_item(&mut source, Source::Playlist(playlist.name.clone()), &playlist.name)
+                    let source = Source::Playlist(playlist.name.clone());
+                    ui.sidebar_item(&mut page, (Page::Tracks, Some(source)), &playlist.name)
                         .badge(playlist.tracks);
                 });
             }
+            if let Some(error) = &self.shared.playlists.error {
+                ui.text(error).muted().text_sm().w_fill();
+            }
         });
-        if source != self.source {
-            self.open(ui, source);
+        if page != before {
+            match page.1 {
+                Some(source) => self.open(ui, source),
+                None => self.page = page.0,
+            }
         }
     }
 
-    fn inputs(&mut self, ui: &mut Ui<'_>) {
-        ui.row().w_fill().gap(8).children(|ui| {
-            let search = ui
-                .text_input(&mut self.search)
-                .placeholder("Search tags and lyrics")
-                .aria_label("Search")
-                .w_fill()
-                .submitted();
-            let filter = ui
-                .text_input(&mut self.filter)
-                .placeholder("Filter, e.g. genre:rap plays>3")
-                .aria_label("Filter")
-                .w_fill()
-                .tooltip("Press Enter to apply. `musicctl query` lists all fields.")
-                .submitted();
-            if search {
-                let words = self.search.trim();
-                let source =
-                    if words.is_empty() { Source::Library } else { Source::Search(words.to_owned()) };
-                self.open(ui, source);
-            } else if filter {
-                self.open(ui, self.source.clone());
-            }
-        });
-    }
-
-    fn toolbar(&mut self, ui: &mut Ui<'_>) {
-        ui.row().w_fill().gap(8).items_center().children(|ui| {
-            let title = match &self.source {
-                Source::Library => "Library".to_owned(),
-                Source::Playlist(name) => name.clone(),
-                Source::Search(words) => format!("Results for “{words}”"),
-            };
-            ui.title(title).truncate();
-            let count = if self.loading {
-                "Loading…".to_owned()
-            } else if self.selection.is_empty() {
-                count_tracks(self.tracks.len())
-            } else {
-                format!("{} of {} selected", self.selection.len(), self.tracks.len())
-            };
-            ui.text(count).muted();
-        });
-        // Wraps where the window is narrow.
-        ui.flow().w_fill().gap(8).children(|ui| {
-            let play = ui.button(if self.selection.is_empty() { "Play all" } else { "Play" });
-            if play.icon(IconName::Play).primary().disabled(self.tracks.is_empty()).clicked() {
-                let tracks = if self.selection.is_empty() { self.tracks.clone() } else { self.selected() };
-                self.play(ui, &tracks);
-            }
-            if self.playing.is_some() && ui.button("Stop").icon(IconName::Stop).outline().clicked() {
-                self.playing = None;
-                self.spawn(ui, |client| Message::Stopped(client.stop()));
-            }
-            let locked = self.selection.is_empty() || self.editing;
-            let add = ui
-                .button("Add to…")
-                .icon(IconName::Plus)
-                .outline()
-                .disabled(locked || self.playlists.is_empty())
-                .response();
-            let mut target = None;
-            ui.dropdown_menu(&add).children(|ui| {
-                for playlist in &self.playlists {
-                    if ui.key(&playlist.name, |ui| ui.menu_item(&playlist.name).clicked()) {
-                        target = Some(playlist.name.clone());
-                    }
-                }
+    fn content(&mut self, ui: &mut Ui<'_>) {
+        if let Some(why) = &self.shared.offline {
+            ui.alert(format_args!("{why}. Trying again…")).warning().title("No connection to musicctl");
+        }
+        if let Some(error) = &self.shared.error {
+            let closed = ui.row().w_fill().gap(8).items_center().children(|ui| {
+                ui.column().w_fill().children(|ui| problem(ui, error));
+                ui.button("Dismiss").icon(IconName::Close).icon_only().ghost().tooltip("Dismiss").clicked()
             });
-            if let Some(playlist) = target {
-                let tracks = self.selected();
-                self.edit(ui, move |client| client.add(&playlist, &tracks));
+            if closed {
+                self.shared.error = None;
             }
-            if let Source::Playlist(name) = &self.source
-                && ui.button("Remove…").icon(IconName::Trash).outline().disabled(locked).clicked()
-            {
-                self.removal = Some((name.clone(), self.selected()));
-                ui.open_dialog(REMOVE_DIALOG);
-            }
+        }
+        let shared = &mut self.shared;
+        ui.key(self.page as u8, |ui| match self.page {
+            Page::Tracks => self.browse.show(ui, shared),
+            Page::Playing => self.playing.show(ui, shared, &self.player),
+            Page::Query => self.query.show(ui, shared),
+            Page::Discover => self.discover.show(ui, shared),
+            Page::Services => self.services.show(ui, shared),
+            Page::Smart => self.smart.show(ui, shared),
+            Page::Stats => self.stats.show(ui, shared),
+            Page::Upkeep => self.upkeep.show(ui, shared),
+            Page::Settings => self.settings.show(ui, shared),
+            Page::Activity => jobs::screen(ui, shared),
         });
     }
-
-    fn confirm_removal(&mut self, ui: &mut Ui<'_>) {
-        let Some((playlist, tracks)) = &self.removal else {
-            return;
-        };
-        let what = match tracks.as_slice() {
-            [track] => format!("“{}”", track.label),
-            tracks => count_tracks(tracks.len()),
-        };
-        let confirmed = ui
-            .alert_dialog(REMOVE_DIALOG, format_args!("Remove from {playlist}?"))
-            // Starts with an English word, so that an Arabic title does not turn it right to left.
-            .description(format_args!(
-                "Takes {what} out of this playlist. The audio files stay in the library."
-            ))
-            .confirm("Remove")
-            .danger()
-            .confirmed();
-        if confirmed && let Some((playlist, tracks)) = self.removal.take() {
-            self.edit(ui, move |client| client.remove(&playlist, &tracks));
-        }
-    }
-
-    fn table(&mut self, ui: &mut Ui<'_>) {
-        if self.tracks.is_empty() {
-            if self.loading {
-                ui.empty("Loading…");
-            } else if self.error.is_none() {
-                ui.empty("No tracks").icon(IconName::Music);
-            }
-            return;
-        }
-        let matches = matches!(self.source, Source::Search(_));
-        let mut columns = vec![
-            TableColumn::new("Title").w_fill(),
-            TableColumn::new("Artist").w_fill(),
-            TableColumn::new("Length").w(80).align(Align::End),
-        ];
-        if matches {
-            columns.insert(2, TableColumn::new("Lyrics").w_fill());
-        }
-        // Each source has its own scroll position and focus.
-        let table = ui.key(format!("{:?}", self.source), |ui| {
-            ui.table(&columns, self.tracks.len()).selection(&mut self.selection).h_fill().show(|row, i| {
-                let track = &self.tracks[i];
-                row.text(&track.title).truncate();
-                row.text(&track.artist).truncate();
-                if matches {
-                    row.text(&track.line).muted().truncate();
-                }
-                row.text(format_args!("{}:{:02}", track.duration / 60, track.duration % 60)).muted();
-            })
-        });
-        if let Some(track) = table.activated().and_then(|i| self.tracks.get(i)).cloned() {
-            self.play(ui, &[track]);
-        }
-        if table.changed()
-            && let [track] = self.selected().as_slice()
-        {
-            self.inspect(ui, track.file.clone());
-        }
-    }
-
-    fn details(&self, ui: &mut Ui<'_>) {
-        let Some(track) = &self.details else {
-            ui.empty("Select a track").description("Its tags and lyrics appear here.");
-            return;
-        };
-        ui.key(&track.file, |ui| {
-            ui.scroll().fill().p(16).gap(12).children(|ui| {
-                ui.title(&track.title).w_fill().selectable();
-                ui.text(&track.artist).muted().w_fill().selectable();
-                ui.description_list().children(|list| {
-                    let year = if track.year == 0 { String::new() } else { track.year.to_string() };
-                    for (label, value) in [
-                        ("Album", &track.album),
-                        ("Genre", &track.genre),
-                        ("Year", &year),
-                        ("Length", &track.length),
-                        ("Plays", &track.plays.to_string()),
-                        ("Playlists", &track.playlists.join(", ")),
-                        ("File", &track.file),
-                    ] {
-                        if !value.is_empty() {
-                            list.item(label).text(value);
-                        }
-                    }
-                });
-                ui.separator();
-                if track.lyrics.is_empty() {
-                    ui.text("No lyrics").muted();
-                }
-                // One text per line: each is aligned by its own direction.
-                ui.column().w_fill().gap(4).children(|ui| {
-                    for line in track.lyrics.lines() {
-                        ui.text(line).w_fill().selectable();
-                    }
-                });
-            });
-        });
-    }
-}
-
-fn count_tracks(count: usize) -> String {
-    format!("{count} track{}", if count == 1 { "" } else { "s" })
 }
 
 impl App for Gui {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         if !self.started {
             self.started = true;
-            self.load_playlists(ui);
-            self.load_tracks(ui);
+            self.shared.listen(ui);
+            ui.set_toast_insets(Edges { bottom: player::BAR, ..Edges::default() });
         }
-        while let Ok(message) = self.inbox.try_recv() {
-            self.receive(ui, message);
+        while let Ok(task) = self.inbox.try_recv() {
+            task(self, ui);
         }
-        ui.row().fill().children(|ui| {
-            self.sidebar(ui);
-            ui.vertical_separator();
-            ui.column().fill().p(16).gap(12).children(|ui| {
-                self.inputs(ui);
-                self.toolbar(ui);
-                if let Some(error) = &self.error
-                    && ui.alert(error).danger().closable().closed()
-                {
-                    self.error = None;
+        self.refresh(ui);
+        if ui.action(Command::Undo) {
+            self.shared.undo(ui);
+        }
+        if ui.action(Command::Activity) {
+            self.page = Page::Activity;
+        }
+        if ui.action(Command::Search) {
+            self.page = Page::Tracks;
+            self.browse.focus_search = true;
+        }
+        ui.column().fill().children(|ui| {
+            ui.row().fill().children(|ui| {
+                self.sidebar(ui);
+                ui.vertical_separator();
+                ui.column().fill().p(16).gap(12).children(|ui| self.content(ui));
+                if self.page == Page::Tracks {
+                    self.browse.details_pane(ui);
                 }
-                self.table(ui);
             });
-            ui.vertical_separator();
-            ui.column().w(320).h_fill().children(|ui| self.details(ui));
+            ui.separator();
+            jobs::strip(ui, &mut self.shared);
+            self.player.bar(ui, &mut self.shared, &mut self.page);
         });
-        self.confirm_removal(ui);
+        self.shared.dialogs(ui);
+        self.browse.dialogs(ui, &mut self.shared);
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
 
     use cpui_test::{Harness, Role};
+    use serde_json::{Value, json};
 
     use super::*;
+    use crate::client::{Envelope, JobId};
 
-    /// One playlist with two tracks; records the changes it is asked to make.
+    /// Playlist "Mix" with three entries, two of them the same file. Records what it is asked to do.
     #[derive(Default)]
-    struct Fake {
-        calls: Mutex<Vec<String>>,
+    pub struct Fake {
+        pub calls: Mutex<Vec<String>>,
+        /// Answers to commands that start with this text, instead of success.
+        pub answers: Mutex<Vec<(String, Value)>>,
+        events: Mutex<Vec<Value>>,
+        pub ended: Mutex<Vec<(JobId, Value)>>,
     }
 
-    fn track(title: &str) -> Track {
-        Track {
-            label: format!("A - {title}"),
-            artist: "A".into(),
-            title: title.into(),
-            file: format!("{title}.mp3"),
-            duration: 60,
-            line: String::new(),
+    impl Fake {
+        pub fn say(&self, event: Value) {
+            self.events.lock().unwrap().push(event);
+        }
+
+        fn result(&self, line: &str) -> Value {
+            let answers = self.answers.lock().unwrap();
+            if let Some((_, answer)) = answers.iter().find(|(start, _)| line.starts_with(start)) {
+                return answer.clone();
+            }
+            let row = |index, title| {
+                json!({"index": index, "label": format!("A - {title}"), "artist": "A", "title": title,
+                       "file": format!("{title}.mp3"), "duration": 60})
+            };
+            let data = match line {
+                "list" => json!([{"name": "Mix", "tracks": 3}, {"name": "Other", "tracks": 0}]),
+                "player status" => json!({"player": null, "state": "stopped"}),
+                _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
+                _ => json!({}),
+            };
+            json!({"ok": true, "data": data, "error": null, "meta": {"warnings": []}})
         }
     }
 
     impl Client for Fake {
-        fn playlists(&self) -> Result<Vec<Playlist>, String> {
-            Ok(vec![Playlist { name: "Mix".into(), tracks: 2 }])
+        fn command(&self, args: &[String]) -> Result<Envelope, String> {
+            let line = args.join(" ");
+            let reads = ["list", "show", "player status"].iter().any(|read| line.starts_with(read));
+            if !reads {
+                self.calls.lock().unwrap().push(line.clone());
+            }
+            Ok(serde_json::from_value(self.result(&line)).unwrap())
         }
-        fn tracks(&self, _: &Source, filter: &str) -> Result<Vec<Track>, String> {
-            if filter == "bad" { Err("Bad filter".into()) } else { Ok(vec![track("One"), track("Two")]) }
+        fn start(&self, args: &[String]) -> Result<JobId, String> {
+            let line = args.join(" ");
+            self.calls.lock().unwrap().push(line.clone());
+            if self.ended.lock().unwrap().is_empty() {
+                self.say(json!({"type": "finished", "job": 1, "envelope": self.result(&line)}));
+            }
+            std::thread::sleep(Duration::from_millis(30)); // the event overtakes the answer
+            Ok(json!(1))
         }
-        fn show(&self, _: &str) -> Result<Details, String> {
-            Err("No details".into())
-        }
-        fn add(&self, _: &str, _: &[Track]) -> Result<String, String> {
-            unreachable!()
-        }
-        fn remove(&self, playlist: &str, tracks: &[Track]) -> Result<String, String> {
-            let files: Vec<_> = tracks.iter().map(|t| t.file.as_str()).collect();
-            self.calls.lock().unwrap().push(format!("{playlist}: {}", files.join(" ")));
-            Ok("Removed".into())
-        }
-        fn play(&self, _: &Source, _: &[String]) -> Result<(), String> {
-            unreachable!()
-        }
-        fn stop(&self) -> Result<(), String> {
+        fn cancel(&self, _: &JobId) -> Result<(), String> {
             Ok(())
+        }
+        fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String> {
+            let ended = self.ended.lock().unwrap().drain(..).collect::<Vec<_>>();
+            Ok(ended.into_iter().map(|(job, e)| (job, serde_json::from_value(e).unwrap())).collect())
+        }
+        fn own_player(&self, player: &str) {
+            self.calls.lock().unwrap().push(format!("own {player}"));
+        }
+        fn listen(&self, report: &dyn Fn(Event)) {
+            report(Event::Connected);
+            for _ in 0..1000 {
+                for event in self.events.lock().unwrap().drain(..) {
+                    report(serde_json::from_value(event).unwrap());
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
         }
     }
 
-    fn wait(harness: &mut Harness<Gui>, done: impl Fn(&Gui) -> bool) {
+    pub fn wait(harness: &mut Harness<Gui>, done: impl Fn(&Gui) -> bool) {
         for _ in 0..500 {
             harness.frame();
             if done(&harness.app) {
-                harness.frame();
+                harness.settle();
                 return;
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -500,58 +362,161 @@ mod tests {
         panic!("timed out");
     }
 
-    fn start() -> (Arc<Fake>, Harness<Gui>) {
+    fn idle(gui: &Gui) -> bool {
+        let shared = &gui.shared;
+        !shared.editing && !shared.stale && !gui.browse.tracks.loading && !gui.browse.tracks.is_new()
+    }
+
+    /// A window that shows "Mix".
+    pub fn start() -> (Arc<Fake>, Harness<Gui>) {
         let client = Arc::new(Fake::default());
         let mut harness = Harness::new(Gui::new(client.clone()));
         harness.resize(1200, 760);
-        wait(&mut harness, |gui| !gui.loading && !gui.playlists.is_empty());
+        wait(&mut harness, idle);
+        harness.app.browse.source = Source::Playlist("Mix".into());
+        harness.app.shared.stale = true;
+        wait(&mut harness, idle);
         (client, harness)
     }
 
-    #[test]
-    fn removing_asks_first() {
-        let (client, mut harness) = start();
-        assert!(harness.find(Role::Button, "Remove…").is_none(), "nothing to remove from in the library");
-        harness.app.source = Source::Playlist("Mix".into());
-        harness.app.selection = BTreeSet::from([1]);
-        harness.frame();
+    fn calls(client: &Fake) -> Vec<String> {
+        std::mem::take(&mut *client.calls.lock().unwrap())
+    }
 
+    #[test]
+    fn removing_asks_first_and_drops_one_of_two_equal_entries() {
+        let (client, mut harness) = start();
+        harness.app.browse.select([2]);
+        harness.frame();
         harness.click(Role::Button, "Remove…");
         harness.click(Role::Button, "Cancel");
         harness.settle();
-        assert!(!harness.app.editing);
+        assert!(calls(&client).is_empty());
 
         harness.click(Role::Button, "Remove…");
-        assert!(client.calls.lock().unwrap().is_empty());
         harness.click(Role::Button, "Remove");
-        wait(&mut harness, |gui| !gui.editing && !gui.loading);
-        assert_eq!(*client.calls.lock().unwrap(), ["Mix: Two.mp3"]);
-        assert!(harness.app.error.is_none());
+        harness.frame();
+        wait(&mut harness, |gui| idle(gui) && gui.shared.undo.is_some());
+        assert_eq!(calls(&client), ["playlist drop -- Mix 3"]);
+
+        harness.click(Role::Button, "Undo");
+        harness.frame();
+        wait(&mut harness, idle);
+        assert_eq!(calls(&client), ["undo -- Mix"]);
     }
 
     #[test]
-    fn late_answers_are_dropped_and_errors_shown() {
-        let (_, mut harness) = start();
-        let late = Message::Tracks(harness.app.request - 1, Ok(Vec::new()));
-        harness.app.sender.send(late).unwrap();
+    fn keys_in_the_menu_of_tracks_keep_the_selection() {
+        let (client, mut harness) = start();
+        let rows = harness.all(Role::Row);
+        harness.click_at(rows[1].center());
+        harness.app.browse.select([0, 1, 2]);
         harness.frame();
-        assert_eq!(harness.app.tracks.len(), 2);
-
-        harness.click(Role::TextInput, "Filter");
-        harness.type_text("bad");
+        harness.secondary_click_at(rows[1].center());
+        harness.key(cpui::Key::Up);
         harness.key(cpui::Key::Enter);
-        wait(&mut harness, |gui| !gui.loading);
-        assert_eq!(harness.app.error.as_deref(), Some("Bad filter"));
-        assert!(harness.app.tracks.is_empty());
+        harness.settle();
+        harness.click(Role::Button, "Remove");
+        harness.frame();
+        wait(&mut harness, idle);
+        let calls = calls(&client);
+        assert_eq!(calls.last().unwrap(), "playlist drop -- Mix 1 2 3", "{calls:?}");
     }
 
     #[test]
-    fn the_selection_follows_its_tracks() {
-        let (_, mut harness) = start();
-        harness.app.selection = BTreeSet::from([1]);
-        let moved = Message::Tracks(harness.app.request, Ok(vec![track("Two"), track("New")]));
-        harness.app.sender.send(moved).unwrap();
+    fn moving_keeps_the_selection_on_the_moved_tracks() {
+        let (client, mut harness) = start();
+        harness.app.browse.select([0]);
         harness.frame();
-        assert_eq!(harness.app.selection, BTreeSet::from([0]));
+        harness.click(Role::Button, "Move down");
+        wait(&mut harness, idle);
+        assert_eq!(calls(&client), ["playlist move --to=2 -- Mix 1"]);
+        harness.click(Role::Button, "Move down");
+        wait(&mut harness, idle);
+        assert_eq!(calls(&client), ["playlist move --to=3 -- Mix 2"]);
+    }
+
+    #[test]
+    fn errors_are_shown_and_playlists_read_again() {
+        let (client, mut harness) = start();
+        let error = json!({"ok": false, "data": null, "meta": {"warnings": []},
+            "error": {"type": "LockTimeout", "message": "A sync is running", "exit_code": 4}});
+        client.answers.lock().unwrap().push(("playlist drop".into(), error));
+        harness.app.browse.select([0]);
+        harness.frame();
+        harness.click(Role::Button, "Remove…");
+        harness.click(Role::Button, "Remove");
+        wait(&mut harness, |gui| gui.shared.error.is_some() && idle(gui));
+        assert_eq!(harness.app.shared.error.as_deref(), Some("A sync is running"));
+        assert!(harness.app.shared.undo.is_none());
+        harness.click(Role::Button, "Dismiss");
+        assert!(harness.app.shared.error.is_none());
+    }
+
+    #[test]
+    fn a_job_may_finish_before_it_has_a_number() {
+        let (client, mut harness) = start();
+        harness.app.page = Page::Services;
+        harness.frame();
+        harness.click(Role::Button, "Sync everything");
+        wait(&mut harness, |gui| gui.shared.jobs.running() == 0);
+        assert_eq!(calls(&client), ["sync"]);
+        assert!(harness.app.shared.error.is_none());
+    }
+
+    #[test]
+    fn a_missed_result_is_asked_for() {
+        let (client, mut harness) = start();
+        client.ended.lock().unwrap().push((json!(1), json!({"ok": true, "meta": {"warnings": []}})));
+        harness.app.page = Page::Services;
+        harness.frame();
+        harness.click(Role::Button, "Sync everything");
+        // Not `wait`: the spinner of a running job never settles.
+        for _ in 0..10 {
+            harness.frame();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(harness.app.shared.jobs.running(), 1);
+        client.say(json!({"type": "missed"}));
+        wait(&mut harness, |gui| gui.shared.jobs.running() == 0);
+    }
+
+    #[test]
+    fn events_move_the_player_and_refresh_the_lists() {
+        let (client, mut harness) = start();
+        client.say(json!({"type": "player", "player": "mpv", "state": "playing", "title": "Song",
+            "position": 10.0, "duration": 60.0, "volume": 50, "can_seek": true}));
+        wait(&mut harness, |gui| gui.player.now.player.is_some());
+        harness.click(Role::Button, "Pause");
+        wait(&mut harness, |_| !client.calls.lock().unwrap().is_empty());
+        assert_eq!(calls(&client), ["player toggle"]);
+
+        let gone = json!({"ok": true, "data": [], "meta": {"warnings": []}});
+        client.answers.lock().unwrap().push(("list".into(), gone));
+        client.say(json!({"type": "library", "playlists": null}));
+        wait(&mut harness, |gui| idle(gui) && gui.browse.source == Source::Library);
+    }
+
+    /// Every screen can be drawn before anything was read, at the smallest size.
+    #[test]
+    fn all_screens_are_drawn() {
+        let (_, mut harness) = start();
+        harness.resize(900, 480);
+        for name in [
+            "Now playing",
+            "Discover",
+            "Query",
+            "Smart playlists",
+            "Statistics",
+            "Sync and services",
+            "Maintenance",
+            "Settings",
+            "Activity",
+            "Library",
+        ] {
+            harness.click(Role::Link, name);
+            harness.settle();
+        }
+        assert_eq!(harness.app.page, Page::Tracks);
     }
 }

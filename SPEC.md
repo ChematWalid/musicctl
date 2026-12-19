@@ -281,7 +281,7 @@ Sections replace the overview (`all` = overview and every section); in `--json` 
 - Tags come from the tag cache and lyrics from the search index, so only the first run reads every file. The filter fields `synced` and `bitrate` find the tracks behind the numbers.
 
 #### `musicctl history`
-Recent plays from any provider (`--source`, `-l/--limit`).
+Recent plays from any provider (`--source`, `-l/--limit`). `played_at` in `--json` is local time with its offset.
 
 #### `musicctl scrobble [listenbrainz] [lastfm]`
 Submit new cliamp plays (≥ 30 s) to the named or every configured target. Each target keeps a cursor in `scrobble_state.json`; a failed submission keeps its plays queued for the next run (exit `1`). `contrib/systemd/musicctl-scrobble.timer` runs it every 30 minutes. Credentials: secret `listenbrainz.token`; Last.fm `lastfm.api_key` + `lastfm.api_secret` and `musicctl auth lastfm` (then `--finish`).
@@ -337,7 +337,7 @@ Filters are shared by `where`, `list --where`, `browse --where` and the smart-pl
 Any command that prints tracks (human text or `--json`) can be piped into `musicctl add -p NAME` or `musicctl remove -p NAME`. Tracks are matched to library files by file, label, then artist and title; `add` downloads the rest.
 
 #### `musicctl search WORDS`, `show TRACK`, `browse [PLAYLIST...]`
-`search` uses an SQLite FTS5 index (`<state_dir>/search.db`, a disposable cache updated by file mtime) over title, artist, album, genre and lyrics; accents and Arabic vowel marks are ignored. `show` prints one track's tags, plays, playlists and lyrics. `browse` picks tracks in fzf with `show` as preview and prints them.
+`search` uses an SQLite FTS5 index (`<state_dir>/search.db`, a disposable cache updated by file mtime) over title, artist, album, genre and lyrics; accents and Arabic vowel marks are ignored. `show` prints one track's tags, plays, playlists and lyrics; with `--json` also `timed`: the lyric lines as `{"start", "end", "text", "words": [{"start", "text"}]}` in seconds (`words` is empty when only the lines are timed). `browse` picks tracks in fzf with `show` as preview and prints them.
 
 #### `musicctl serve [--host 127.0.0.1] [--port 8765]`
 JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
@@ -430,7 +430,7 @@ Opens the playlist in a player (`[play] player`, else the first installed). With
 - `set KEY VALUE` / `unset KEY`: change one setting, e.g. `config set sync.link_mode symlink` or `config set 'smart."On Repeat".limit' 30`. VALUE is TOML, else plain text. Comments, order and formatting stay, and so do the file's mode and a symlink to it. The result must load, and the type must match the example config or the present value; otherwise nothing is written. Secrets are refused: they belong in `secrets.toml`. Settings inside inline tables or `[[lists]]` need `config edit`.
 - `show` prints `***` for secrets (`client_secret`, passwords, tokens, API keys, logins in URLs, such options in `extra_args`).
 
-`init` writes `musicctl/config.example.toml` (never overwrites); `migrate` copies the legacy spotify-sync config to `~/.config/musicctl/config.toml` (the old file stays).
+`path --json` also returns `state_dir`, where a running server leaves its `serve.json`. `init` writes `musicctl/config.example.toml` (never overwrites); `migrate` copies the legacy spotify-sync config to `~/.config/musicctl/config.toml` (the old file stays).
 
 #### `musicctl completion zsh|bash|tcsh`
 Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`).
@@ -492,8 +492,10 @@ Both timers use `OnCalendar=daily` and `Persistent=true`.
 ## 6c. Desktop GUI (`gui/`)
 
 A separate Rust crate (Linux, CPUI), not part of the Python wheel and with its own CI workflow. It holds no
-library logic: its `Client` trait (`gui/src/client.rs`) runs `musicctl --json` (`list`, `search`, `show`,
-`add`, `remove`, `query`). Keep the fields it reads in those answers. Build and use: `gui/README.md`.
+library logic: its `Client` trait (`gui/src/client.rs`) runs commands through `musicctl serve`, with
+`start`, `cancel`, `jobs` and `GET /events` for long work and live changes. It uses the server named in
+`<state_dir>/serve.json` if that serves the same config, else starts its own and stops it on exit. Keep the
+fields it reads in the answers. Build and use: `gui/README.md`.
 
 ## 7. Extending `musicctl`
 
