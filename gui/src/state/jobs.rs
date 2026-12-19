@@ -1,16 +1,18 @@
-//! Commands that take long: their progress above the player bar, and the Activity screen.
+//! Commands that take long: their progress, log and result.
 
-use cpui::{IconName, Ui};
+use cpui::Ui;
+use serde_json::Value;
 
+use super::client::JobId;
+use super::envelope::Envelope;
+use super::loaded::{Answer, answer};
+use super::shared::Shared;
 use crate::app::{Command, Gui, Page};
-use crate::client::{Envelope, JobId};
-use crate::shared::{Answer, Shared, answer};
-use crate::widgets::{facts, problem};
 
 /// Jobs kept in the list after they ended.
 const KEEP: usize = 30;
 /// Key of the toast about a failed job.
-const PROBLEM: &str = "problem";
+pub const PROBLEM: &str = "problem";
 const CANCELLED: &str = "Cancelled.";
 
 type Done = Box<dyn FnOnce(&mut Gui, &mut Ui<'_>, Result<Envelope, String>) + Send>;
@@ -24,21 +26,38 @@ pub struct Jobs {
     early: Vec<(JobId, Envelope)>,
 }
 
-struct Job {
-    number: u64,
+pub struct Job {
+    pub number: u64,
     /// `None` until the server has accepted it.
     id: Option<JobId>,
-    title: String,
-    done: f64,
-    total: f64,
-    message: String,
-    log: Vec<String>,
-    cancelled: bool,
-    result: Option<Answer<serde_json::Value>>,
+    pub title: String,
+    pub done: f64,
+    pub total: f64,
+    pub message: String,
+    pub log: Vec<String>,
+    pub cancelled: bool,
+    pub result: Option<Answer<Value>>,
     then: Option<Done>,
 }
 
+impl Job {
+    /// From 0 to 1, when the command counts its steps.
+    pub fn fraction(&self) -> Option<f64> {
+        (self.total > 0.0).then(|| self.done / self.total)
+    }
+
+    /// Whether it can be cancelled now.
+    pub fn can_cancel(&self) -> bool {
+        !self.cancelled && self.id.is_some()
+    }
+}
+
 impl Jobs {
+    /// Newest first.
+    pub fn all(&self) -> &[Job] {
+        &self.list
+    }
+
     pub fn running(&self) -> usize {
         self.list.iter().filter(|job| job.result.is_none()).count()
     }
@@ -122,7 +141,7 @@ impl Shared {
         self.start(ui, title.clone(), args, move |gui, ui, result| report(gui, ui, &title, result));
     }
 
-    fn cancel(&mut self, ui: &Ui<'_>, number: u64) {
+    pub fn cancel(&mut self, ui: &Ui<'_>, number: u64) {
         let Some(job) = self.jobs.list.iter_mut().find(|job| job.number == number) else { return };
         let Some(id) = job.id.clone() else { return };
         job.cancelled = true;
@@ -143,7 +162,7 @@ pub fn report(gui: &Gui, ui: &mut Ui<'_>, title: &str, result: Result<Envelope, 
     if gui.page == Page::Activity || result.as_ref().is_err_and(|e| e == CANCELLED) {
         return;
     }
-    let Answer { value, error, warnings } = answer::<serde_json::Value>(result);
+    let Answer { value, error, warnings } = answer::<Value>(result);
     if value.is_some_and(|v| !v.is_null()) && error.is_none() && warnings.is_empty() {
         ui.toast(format_args!("Finished: {title}")).success().action("Details", Command::Activity);
         return;
@@ -221,116 +240,5 @@ impl Gui {
             let lost = "musicctl stopped while this ran. Part of it may have been done.";
             self.end(ui, number, Err(lost.into()));
         }
-    }
-}
-
-/// The jobs that run now, in one line.
-pub fn strip(ui: &mut Ui<'_>, shared: &mut Shared) {
-    let running = shared.jobs.running();
-    let Some(job) = shared.jobs.list.iter().rev().find(|job| job.result.is_none()) else { return };
-    let number = job.number;
-    let mut cancel = false;
-    ui.row().w_fill().px(16).py(8).gap(12).items_center().bg_surface().children(|ui| {
-        ui.spinner();
-        ui.text(&job.title).truncate();
-        let of = job.total > 0.0;
-        ui.progress(of.then(|| job.done / job.total)).w(120).aria_label(&job.title);
-        if of {
-            // Downloads count to 100: the same as a percentage.
-            let count = match job.total {
-                100.0 => format!("{} %", job.done),
-                total => format!("{} of {total}", job.done),
-            };
-            ui.text(count).muted().text_sm().tabular_nums(true);
-        }
-        ui.text(&job.message).muted().text_sm().truncate().w_fill();
-        if running > 1 {
-            ui.text(format_args!("and {} more", running - 1)).muted().text_sm();
-        }
-        if ui.button("Show").ghost().small().aria_label("Show activity").clicked() {
-            ui.trigger(Command::Activity);
-        }
-        cancel = cancel_button(ui, job);
-    });
-    if cancel {
-        shared.cancel(ui, number);
-    }
-}
-
-fn cancel_button(ui: &mut Ui<'_>, job: &Job) -> bool {
-    let text = if job.cancelled { "Cancelling…" } else { "Cancel" };
-    ui.button(text)
-        .outline()
-        .small()
-        .aria_label(format_args!("Cancel {}", job.title))
-        .disabled(job.cancelled || job.id.is_none())
-        .clicked()
-}
-
-/// The Activity screen.
-pub fn screen(ui: &mut Ui<'_>, shared: &mut Shared) {
-    ui.close_toast(PROBLEM);
-    ui.title("Activity");
-    if shared.jobs.list.is_empty() {
-        ui.empty("Nothing has run yet")
-            .icon(IconName::Clock)
-            .description("Syncs, downloads and other long work appear here with their results.");
-        return;
-    }
-    let mut cancel = None;
-    ui.scroll().fill().gap(12).children(|ui| {
-        for (i, job) in shared.jobs.list.iter().enumerate() {
-            ui.key(job.number, |ui| {
-                ui.card().w_fill().children(|ui| {
-                    ui.row().w_fill().gap(8).items_center().children(|ui| {
-                        ui.heading(&job.title).truncate().w_fill();
-                        match &job.result {
-                            None => {
-                                ui.spinner();
-                                if cancel_button(ui, job) {
-                                    cancel = Some(job.number);
-                                }
-                            }
-                            Some(_) if job.cancelled => drop(ui.badge("Cancelled")),
-                            Some(Answer { error: Some(_), value: None, .. }) => {
-                                drop(ui.badge("Failed").danger());
-                            }
-                            Some(Answer { error, warnings, .. })
-                                if error.is_some() || !warnings.is_empty() =>
-                            {
-                                drop(ui.badge("Finished with problems").warning());
-                            }
-                            Some(_) => drop(ui.badge("Finished").success()),
-                        }
-                    });
-                    if job.result.is_none() {
-                        ui.progress((job.total > 0.0).then(|| job.done / job.total)).w_fill();
-                        if !job.message.is_empty() {
-                            ui.text(&job.message).muted().text_sm().w_fill();
-                        }
-                    }
-                    if let Some(Answer { value, error, warnings }) = &job.result {
-                        for text in error.iter().chain(warnings) {
-                            problem(ui, text);
-                        }
-                        if let Some(value) = value.as_ref().filter(|value| !value.is_null()) {
-                            ui.collapsible("Results").default_open(i == 0).children(|ui| facts(ui, value));
-                        }
-                    }
-                    if !job.log.is_empty() {
-                        ui.collapsible(format!("Log ({})", job.log.len())).children(|ui| {
-                            ui.column().w_fill().gap(2).children(|ui| {
-                                for line in &job.log {
-                                    ui.text(line).mono().text_sm().muted().w_fill().selectable();
-                                }
-                            });
-                        });
-                    }
-                });
-            });
-        }
-    });
-    if let Some(number) = cancel {
-        shared.cancel(ui, number);
     }
 }

@@ -1,0 +1,130 @@
+//! The server as a program: where it says it runs, its start and its end.
+
+use std::ffi::OsString;
+use std::io::{BufRead, BufReader};
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+use serde::Deserialize;
+
+use super::Server;
+use super::http::{Address, has_jobs};
+use crate::state::envelope::Envelope;
+
+/// A server that loads a large library for the first time reads every file.
+const START_LIMIT: Duration = Duration::from_secs(300);
+/// On exit, `serve` lets a running change finish for up to 30 s.
+const STOP_LIMIT: Duration = Duration::from_secs(40);
+
+/// Ends the server when this program is gone, however it ended: `cat` sees its stdin close. The
+/// server replaces the shell, so it is our direct child.
+const KEEPER: &str = r#"exec 3<&0; { cat <&3; kill $$; } >/dev/null 2>&1 & exec "$@" 3<&- </dev/null"#;
+
+impl Server {
+    fn musicctl(&self) -> Vec<OsString> {
+        let mut line = vec![self.program.clone()];
+        if let Some(config) = &self.config {
+            line.extend(["--config".into(), config.clone()]);
+        }
+        line
+    }
+
+    /// The config file musicctl uses, and where its servers write their address.
+    pub(super) fn config_path(&self) -> Result<(PathBuf, PathBuf), String> {
+        #[derive(Deserialize)]
+        struct Paths {
+            path: PathBuf,
+            state_dir: PathBuf,
+        }
+        let line = self.musicctl();
+        let output = Command::new(&line[0])
+            .args(&line[1..])
+            .args(["--json", "config", "path"])
+            // JSON is UTF-8 whatever the locale, also where the desktop starts programs without one.
+            .env("PYTHONUTF8", "1")
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("Cannot run {}: {e}", self.program.to_string_lossy()))?;
+        let envelope: Envelope = serde_json::from_slice(&output.stdout).map_err(|e| {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            last_line(&stderr).unwrap_or_else(|| format!("Unexpected answer from musicctl: {e}"))
+        })?;
+        let paths: Paths = envelope.data()?;
+        Ok((paths.path, paths.state_dir.join("serve.json")))
+    }
+
+    pub(super) fn launch(&self, state_file: &Path) -> Result<(Address, (Child, ChildStdin)), String> {
+        let before = read_state(state_file);
+        let mut child = Command::new("/bin/sh")
+            .args(["-c", KEEPER, "sh"])
+            .args(self.musicctl())
+            .args(["serve", "--port", "0"])
+            .env("PYTHONUTF8", "1")
+            // Ctrl+C in a terminal is for the window, which then ends the server.
+            .process_group(0)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("Cannot start the musicctl server: {e}"))?;
+        let (Some(keeper), Some(stderr)) = (child.stdin.take(), child.stderr.take()) else {
+            return Err("Cannot start the musicctl server: no pipes".into());
+        };
+        // Read to the end, also after the start: a full pipe would block the server.
+        let log = std::thread::spawn(move || {
+            let mut last = None;
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                last = last_line(&line).or(last);
+            }
+            last
+        });
+        let started = Instant::now();
+        loop {
+            if let Some(address) = read_state(state_file).filter(|a| Some(a) != before.as_ref()) {
+                let own = (child, keeper);
+                if has_jobs(&address) {
+                    return Ok((address, own));
+                }
+                stop(own);
+                return Err("This musicctl is too old for this window: update it.".into());
+            }
+            if child.try_wait().is_ok_and(|status| status.is_some()) {
+                drop(keeper);
+                let why = log.join().ok().flatten().unwrap_or_default();
+                return Err(format!("The musicctl server does not start: {why}"));
+            }
+            if self.is_closing() || started.elapsed() > START_LIMIT {
+                stop((child, keeper));
+                return Err("The musicctl server does not start: it takes too long.".into());
+            }
+            sleep(Duration::from_millis(50));
+        }
+    }
+}
+
+pub fn read_state(path: &Path) -> Option<Address> {
+    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+}
+
+/// Asks our server to end, and waits for it.
+pub fn stop((mut server, keeper): (Child, ChildStdin)) {
+    drop(keeper);
+    let asked = Instant::now();
+    while asked.elapsed() < STOP_LIMIT {
+        if !matches!(server.try_wait(), Ok(None)) {
+            return;
+        }
+        sleep(Duration::from_millis(20));
+    }
+    eprintln!("musicctl-gui: the musicctl server did not end; killing it");
+    let _ = server.kill();
+    let _ = server.wait();
+}
+
+fn last_line(text: &str) -> Option<String> {
+    let line = text.lines().rfind(|line| !line.trim().is_empty())?;
+    Some(line.trim().trim_start_matches("ERROR: ").to_owned())
+}

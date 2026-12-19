@@ -5,10 +5,11 @@ use std::time::Duration;
 use cpui::{Align, FontWeight, IconName, Ui};
 
 use crate::args;
-use crate::library::{self, Details, Line};
-use crate::player::Player;
-use crate::shared::{Loaded, Shared};
-use crate::widgets::loaded;
+use crate::components::loaded::loaded;
+use crate::state::library::{self, Details, Line};
+use crate::state::loaded::Loaded;
+use crate::state::player::Player;
+use crate::state::shared::Shared;
 
 #[derive(Default)]
 pub struct Playing {
@@ -27,7 +28,7 @@ impl Playing {
             self.line = None;
             self.details.clear();
             if let Some(file) = now.file.clone() {
-                let show = move |client: &dyn crate::client::Client| library::show(client, &file);
+                let show = move |client: &dyn crate::state::client::Client| library::show(client, &file);
                 shared.load(ui, &mut self.details, |gui| &mut gui.playing.details, show);
             }
         }
@@ -94,7 +95,7 @@ impl Playing {
         if let Some(start) = seek.filter(|_| now.can_seek != Some(false)) {
             shared.control(ui, args!["seek", format!("{start:.2}")]);
         }
-        if now.state == crate::client::State::Playing {
+        if now.state == crate::state::client::State::Playing {
             ui.request_repaint_after(Duration::from_millis(60));
         }
     }

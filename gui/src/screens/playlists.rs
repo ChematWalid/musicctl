@@ -6,8 +6,8 @@ use cpui::{FileDialog, IconName, Ui};
 
 use super::browse::Browse;
 use crate::args;
-use crate::library::Source;
-use crate::shared::Shared;
+use crate::state::library::Source;
+use crate::state::shared::Shared;
 
 const MERGE: &str = "merge";
 const SLICE: &str = "slice";

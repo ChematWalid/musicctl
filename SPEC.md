@@ -518,7 +518,7 @@ Both timers use `OnCalendar=daily` and `Persistent=true`.
 ## 6c. Desktop GUI (`gui/`)
 
 A separate Rust crate (Linux, CPUI), not part of the Python wheel and with its own CI workflow. It holds no
-library logic: its `Client` trait (`gui/src/client.rs`) runs commands through `musicctl serve`, with
+library logic: its `Client` trait (`gui/src/state/client.rs`) runs commands through `musicctl serve`, with
 `start`, `cancel`, `jobs` and `GET /events` for long work and live changes. It uses the server named in
 `<state_dir>/serve.json` if that serves the same config, else starts its own and stops it on exit. Keep the
 fields it reads in the answers. Build and use: `gui/README.md`.

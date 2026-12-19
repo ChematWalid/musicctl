@@ -1,0 +1,154 @@
+//! Commands that change something: what they say when they are done, and undo.
+
+use cpui::Ui;
+use serde_json::Value;
+
+use super::envelope::Envelope;
+use super::library::Source;
+use super::shared::Shared;
+use crate::app::{Command, Gui};
+use crate::args;
+
+impl Shared {
+    /// Runs a command that cannot be undone, and says `done`.
+    pub fn act(&mut self, ui: &Ui<'_>, args: Vec<String>, done: impl Into<String>) {
+        self.act_then(ui, args, done, |_, _| {});
+    }
+
+    pub fn act_then(
+        &mut self,
+        ui: &Ui<'_>,
+        args: Vec<String>,
+        done: impl Into<String>,
+        then: impl FnOnce(&mut Gui, &mut Ui<'_>) + Send + 'static,
+    ) {
+        self.editing = true;
+        let done = done.into();
+        self.call(
+            ui,
+            move |client| client.command(&args),
+            move |gui, ui, result| {
+                gui.shared.editing = false;
+                gui.shared.stale = true;
+                match result {
+                    Ok(e) if e.ok => {
+                        let toast = ui.toast(done).success();
+                        drop(match e.meta.warnings.as_slice() {
+                            [] => toast,
+                            warnings => toast.description(warnings.join("\n")).persistent(),
+                        });
+                        then(gui, ui);
+                    }
+                    Ok(e) => gui.shared.error = Some(e.message()),
+                    Err(error) => gui.shared.error = Some(error),
+                }
+            },
+        );
+    }
+
+    /// Runs a command that changes `playlist`; its toast offers to undo that.
+    pub fn edit(&mut self, ui: &Ui<'_>, playlist: &str, args: Vec<String>, done: impl Into<String>) {
+        self.edit_then(ui, playlist, args, done, |_, _, _| {});
+    }
+
+    /// `then` gets the playlist's name as it was saved.
+    pub fn edit_then(
+        &mut self,
+        ui: &Ui<'_>,
+        playlist: &str,
+        args: Vec<String>,
+        done: impl Into<String>,
+        then: impl FnOnce(&mut Gui, &mut Ui<'_>, String) + Send + 'static,
+    ) {
+        self.editing = true;
+        let (playlist, done) = (playlist.to_owned(), done.into());
+        self.call(
+            ui,
+            move |client| client.command(&args),
+            move |gui, ui, result| {
+                let saved = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
+                let saved = saved.unwrap_or(&playlist).to_owned();
+                if gui.shared.edited(ui, saved.clone(), &done, "Undo", result) {
+                    then(gui, ui, saved);
+                }
+            },
+        );
+    }
+
+    /// Restores the playlist changed last; a second time, the change itself.
+    pub fn undo(&mut self, ui: &mut Ui<'_>) {
+        if let Some(playlist) = self.undo.clone()
+            && !self.editing
+        {
+            self.undo_in(ui, playlist, "Redo");
+        }
+    }
+
+    /// Restores `playlist` as it was before its last change.
+    pub fn undo_in(&mut self, ui: &mut Ui<'_>, playlist: String, next: &'static str) {
+        self.editing = true;
+        let args = args!["undo", "--", playlist.as_str()];
+        self.call(
+            ui,
+            move |client| client.command(&args),
+            move |gui, ui, result| {
+                let restored = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
+                let restored = restored.unwrap_or(&playlist).to_owned();
+                let done = format!("Undid the last change of {restored}");
+                if gui.shared.edited(ui, restored.clone(), &done, next, result)
+                    && restored != playlist
+                    && gui.browse.source == Source::Playlist(playlist)
+                {
+                    gui.open(ui, Source::Playlist(restored));
+                }
+            },
+        );
+    }
+
+    /// Offers to undo a change that a job made to `playlist`.
+    pub fn changed(&mut self, ui: &mut Ui<'_>, playlist: &str, done: &str) {
+        self.stale = true;
+        self.undo = Some(playlist.to_owned());
+        ui.toast(format_args!("Finished: {done}")).success().action("Undo", Command::Undo).key("edit");
+    }
+
+    /// Reports a finished change; false when it failed.
+    fn edited(
+        &mut self,
+        ui: &mut Ui<'_>,
+        playlist: String,
+        done: &str,
+        next: &str,
+        result: Result<Envelope, String>,
+    ) -> bool {
+        self.editing = false;
+        // Also after an error: part of the change may have been made.
+        self.stale = true;
+        match result.and_then(|e| if e.ok { Ok(e) } else { Err(e.message()) }) {
+            Ok(envelope) => {
+                self.undo = Some(playlist);
+                let mut notes = envelope.meta.warnings.clone();
+                notes.extend(counts(&envelope.data));
+                let keep = !envelope.meta.warnings.is_empty();
+                // One key: an older toast would undo the newer change.
+                let toast = ui.toast(done).success().action(next, Command::Undo).key("edit");
+                let toast = if notes.is_empty() { toast } else { toast.description(notes.join("\n")) };
+                if keep {
+                    toast.persistent();
+                }
+                true
+            }
+            Err(error) => {
+                self.error = Some(error);
+                false
+            }
+        }
+    }
+}
+
+/// How many tracks a command added, when it left some out.
+fn counts(data: &Value) -> Option<String> {
+    let report = data["actions"].get(0).or_else(|| data["results"].as_object()?.values().next())?;
+    let (added, skipped) = (report["added"].as_u64()?, report["skipped"].as_u64()?);
+    (skipped > 0).then(|| format!("{added} added, {skipped} left out because they are there already"))
+}

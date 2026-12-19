@@ -6,10 +6,13 @@ use cpui::{IconName, Ui};
 use serde::Deserialize;
 
 use crate::args;
-use crate::jobs::report;
-use crate::library::{Source, count_tracks};
-use crate::shared::{Loaded, Shared};
-use crate::widgets::{header, loaded};
+use crate::components::header::header;
+use crate::components::loaded::loaded;
+use crate::state::jobs::report;
+use crate::state::library::Source;
+use crate::state::loaded::Loaded;
+use crate::state::shared::Shared;
+use crate::text::count_tracks;
 
 #[derive(Default)]
 pub struct Smart {

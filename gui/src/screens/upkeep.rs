@@ -5,8 +5,13 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::args;
-use crate::shared::{Loaded, Shared};
-use crate::widgets::{facts, header, loaded, problem, scalar};
+use crate::components::facts::facts;
+use crate::components::header::header;
+use crate::components::loaded::loaded;
+use crate::components::problem::problem;
+use crate::state::loaded::Loaded;
+use crate::state::shared::Shared;
+use crate::text::scalar;
 
 #[derive(Default)]
 pub struct Upkeep {
@@ -188,7 +193,7 @@ impl Upkeep {
                     gui.upkeep.health.begin();
                     // Its findings are those from before the repair: look again.
                     gui.shared.start(ui, "Fix problems", args!["doctor", "--fix"], |gui, ui, result| {
-                        crate::jobs::report(gui, ui, "Fix problems", result);
+                        crate::state::jobs::report(gui, ui, "Fix problems", result);
                         check(ui, &mut gui.shared, &mut gui.upkeep.health);
                     });
                 });

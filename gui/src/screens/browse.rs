@@ -7,9 +7,12 @@ use cpui::{Align, IconName, TableColumn, Ui};
 use super::playlists::Forms;
 use crate::app::Command;
 use crate::args;
-use crate::library::{self, Details, Source, Track, clock, count_tracks, move_target, pick, quote};
-use crate::shared::{Loaded, Shared};
-use crate::widgets::loaded;
+use crate::components::loaded::loaded;
+use crate::state::library::{self, Details, Source, Track};
+use crate::state::loaded::Loaded;
+use crate::state::pipeline::{move_target, pick, quote};
+use crate::state::shared::Shared;
+use crate::text::{clock, count_tracks};
 
 /// Narrower windows show the details only on request.
 const WIDE: f32 = 1100.0;

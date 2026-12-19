@@ -1,14 +1,14 @@
-//! Tracks and playlists as musicctl lists them, and the pipelines that pick some of them.
+//! Tracks and playlists as musicctl lists them.
 
 use std::collections::HashMap;
 
 use serde::Deserialize;
 
+use super::client::Client;
 use crate::args;
-use crate::client::Client;
 
 /// Most results a search returns.
-const SEARCH_LIMIT: usize = 500;
+pub const SEARCH_LIMIT: usize = 500;
 
 /// Where the listed tracks come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -135,63 +135,6 @@ fn merge_hits(hits: Vec<Hit>, tracks: Vec<Track>) -> Vec<Track> {
     hits.into_iter().filter_map(|hit| Some(Track { line: hit.line, ..by_file.remove(&hit.file)? })).collect()
 }
 
-/// Start of a pipeline: `files` (none: everything) of `source`, in its order. The user's filter never
-/// becomes part of a pipeline, where a `|` in it would start another stage.
-pub fn pick(source: &Source, files: &[String]) -> String {
-    let tracks = match source {
-        Source::Library => "library".to_owned(),
-        Source::Playlist(name) => format!("list -- {}", quote(name)),
-        Source::Search(words) => format!("search --limit {SEARCH_LIMIT} -- {}", quote(words)),
-    };
-    if files.is_empty() { tracks } else { format!("{tracks} | where file~{}", file_pattern(files)) }
-}
-
-/// `text` as one argument of a pipeline stage (`musicctl/query/lexer.py`).
-pub fn quote(text: &str) -> String {
-    format!("\"{}\"", text.replace('\\', r"\\").replace('"', "\\\""))
-}
-
-/// Quoted regular expression that matches exactly `files`. Filter values have no escape for quotes,
-/// so special characters are written as `\xNN`, which the pipeline and the filter parser pass on.
-fn file_pattern(files: &[String]) -> String {
-    let mut pattern = String::from("\"^(?-i:");
-    for (i, file) in files.iter().enumerate() {
-        if i > 0 {
-            pattern.push('|');
-        }
-        for c in file.chars() {
-            if c.is_ascii_alphanumeric() || !c.is_ascii() || " -_,&".contains(c) {
-                pattern.push(c);
-            } else {
-                pattern.push_str(&format!("\\x{:02x}", u32::from(c)));
-            }
-        }
-    }
-    pattern + ")\\Z\""
-}
-
-/// The `--to` of `playlist move` that drops the entries at `positions` (from 1) into the gap before
-/// row `gap` (from 0) of the list as it is now. `None`: they are there already.
-pub fn move_target(positions: &[usize], gap: usize) -> Option<usize> {
-    let before = positions.iter().filter(|&&p| p <= gap).count();
-    let to = gap - before + 1;
-    let there = positions.iter().enumerate().all(|(i, &p)| p == to + i);
-    (!there && !positions.is_empty()).then_some(to)
-}
-
-pub fn count_tracks(count: usize) -> String {
-    format!("{count} track{}", if count == 1 { "" } else { "s" })
-}
-
-/// Minutes and seconds.
-pub fn clock(seconds: f64) -> String {
-    let seconds = seconds.max(0.0) as u64;
-    match seconds / 3600 {
-        0 => format!("{}:{:02}", seconds / 60, seconds % 60),
-        hours => format!("{hours}:{:02}:{:02}", seconds / 60 % 60, seconds % 60),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,45 +162,5 @@ mod tests {
         };
         assert_eq!(rows(false), [(1, "A".into()), (2, "label gone".into()), (3, "A".into())]);
         assert_eq!(rows(true), [(1, "A".into()), (3, "A".into())]);
-    }
-
-    #[test]
-    fn pipelines_quote_text() {
-        assert_eq!(pick(&Source::Library, &[]), "library");
-        let name = Source::Playlist(r#"Don't | "x" \ (y)"#.into());
-        assert_eq!(pick(&name, &[]), r#"list -- "Don't | \"x\" \\ (y)""#);
-        assert_eq!(
-            pick(&Source::Search("a b".into()), &["It\"s (é) $1.mp3".into(), "b".into()]),
-            r#"search --limit 500 -- "a b" | where file~"^(?-i:It\x22s \x28é\x29 \x241\x2emp3|b)\Z""#
-        );
-    }
-
-    #[test]
-    fn moves_go_to_the_gap() {
-        // a b c d e: the result of removing the entries and inserting them as a block at the target.
-        let moved = |positions: &[usize], gap| {
-            move_target(positions, gap).map(|to| {
-                let mut rest: Vec<_> =
-                    "abcde".chars().enumerate().filter(|(i, _)| !positions.contains(&(i + 1))).collect();
-                let block = positions.iter().map(|&p| (p, "abcde".chars().nth(p - 1).unwrap()));
-                rest.splice(to - 1..to - 1, block);
-                rest.into_iter().map(|(_, c)| c).collect::<String>()
-            })
-        };
-        assert_eq!(moved(&[1], 3).as_deref(), Some("bcade"));
-        assert_eq!(moved(&[4], 1).as_deref(), Some("adbce"));
-        assert_eq!(moved(&[1, 5], 3).as_deref(), Some("bcaed"));
-        assert_eq!(moved(&[2], 5).as_deref(), Some("acdeb"));
-        assert_eq!(moved(&[2], 1), None);
-        assert_eq!(moved(&[2], 2), None);
-        assert_eq!(moved(&[2, 3], 2), None);
-    }
-
-    #[test]
-    fn clocks() {
-        assert_eq!(
-            (clock(65.9), clock(3_605.0), clock(-1.0)),
-            ("1:05".into(), "1:00:05".into(), "0:00".into())
-        );
     }
 }

@@ -6,8 +6,10 @@ use cpui::{Field, IconName, Ui};
 use serde_json::Value;
 
 use crate::args;
-use crate::shared::{Loaded, Shared};
-use crate::widgets::{header, loaded};
+use crate::components::header::header;
+use crate::components::loaded::loaded;
+use crate::state::loaded::Loaded;
+use crate::state::shared::Shared;
 
 #[derive(Default)]
 pub struct Settings {

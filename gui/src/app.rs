@@ -5,10 +5,12 @@ use std::sync::mpsc::Receiver;
 
 use cpui::{App, Bitmap, Edges, IconName, Keymap, Options, Ui};
 
-use crate::client::{Client, Event};
-use crate::jobs;
-use crate::library::{self, Source};
-use crate::player::{self, Player};
+use crate::args;
+use crate::components::activity::{StripEvent, activity_strip};
+use crate::components::dialogs::{confirm, prompt};
+use crate::components::player_bar::{PlayerEvent, player_bar};
+use crate::components::problem::problem;
+use crate::screens::activity;
 use crate::screens::browse::Browse;
 use crate::screens::discover::Discover;
 use crate::screens::playing::Playing;
@@ -18,8 +20,11 @@ use crate::screens::settings::Settings;
 use crate::screens::smart::Smart;
 use crate::screens::stats::Stats;
 use crate::screens::upkeep::Upkeep;
-use crate::shared::{Shared, Task};
-use crate::widgets::problem;
+use crate::state::client::{Client, Event};
+use crate::state::library::{self, Source};
+use crate::state::player::Player;
+use crate::state::questions::{PROMPT, QUESTION};
+use crate::state::shared::{Shared, Task};
 
 cpui::actions! {
     pub enum Command {
@@ -120,7 +125,7 @@ impl Gui {
             Event::Connected => {
                 self.shared.offline = None;
                 self.catch_up(ui);
-                self.shared.control(ui, crate::args!["status"]);
+                self.shared.control(ui, args!["status"]);
             }
             Event::Lost(why) => {
                 self.shared.offline = Some(why);
@@ -222,8 +227,59 @@ impl Gui {
             Page::Stats => self.stats.show(ui, shared),
             Page::Upkeep => self.upkeep.show(ui, shared),
             Page::Settings => self.settings.show(ui, shared),
-            Page::Activity => jobs::screen(ui, shared),
+            Page::Activity => activity::show(ui, shared),
         });
+    }
+
+    fn activity_strip(&mut self, ui: &mut Ui<'_>) {
+        // The one that started first.
+        let Some(job) = self.shared.jobs.all().iter().rev().find(|job| job.result.is_none()) else { return };
+        let number = job.number;
+        match activity_strip(ui, job, self.shared.jobs.running() - 1) {
+            Some(StripEvent::Show) => ui.trigger(Command::Activity),
+            Some(StripEvent::Cancel) => self.shared.cancel(ui, number),
+            None => {}
+        }
+    }
+
+    fn player_bar(&mut self, ui: &mut Ui<'_>) {
+        let position = self.player.position(ui);
+        let shared = &mut self.shared;
+        match player_bar(ui, &self.player.now, position) {
+            Some(PlayerEvent::Previous) => shared.control(ui, args!["previous"]),
+            Some(PlayerEvent::Toggle) => self.player.toggle(ui, shared),
+            Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),
+            Some(PlayerEvent::Stop) => shared.control(ui, args!["stop"]),
+            Some(PlayerEvent::Seek(seconds)) => self.player.seek(ui, shared, seconds),
+            Some(PlayerEvent::Volume(volume)) => self.player.set_volume(ui, shared, volume),
+            Some(PlayerEvent::Lyrics) => self.page = Page::Playing,
+            None => {}
+        }
+        if ui.action(Command::PlayPause) {
+            self.player.toggle(ui, &mut self.shared);
+        }
+    }
+
+    /// The open dialog of [`Shared::ask`](crate::state::shared::Shared::ask) or
+    /// [`Shared::prompt`](crate::state::shared::Shared::prompt).
+    fn questions(&mut self, ui: &mut Ui<'_>) {
+        let shared = &mut self.shared;
+        shared.chosen(ui);
+        let questions = &mut shared.questions;
+        if let Some(question) = &questions.question
+            && confirm(ui, QUESTION, &question.title, &question.text, &question.confirm)
+            && let Some(question) = questions.question.take()
+        {
+            shared.later(ui, question.run);
+        }
+        let questions = &mut shared.questions;
+        if let Some(asked) = &mut questions.prompt
+            && prompt(ui, PROMPT, &asked.title, &asked.label, &mut asked.value, &asked.confirm)
+            && let Some(asked) = questions.prompt.take()
+        {
+            let value = asked.value.trim().to_owned();
+            shared.later(ui, move |gui, ui| (asked.run)(gui, ui, value));
+        }
     }
 }
 
@@ -232,7 +288,7 @@ impl App for Gui {
         if !self.started {
             self.started = true;
             self.shared.listen(ui);
-            ui.set_toast_insets(Edges { bottom: player::BAR, ..Edges::default() });
+            ui.set_toast_insets(Edges { bottom: crate::theme::size::PLAYER_BAR, ..Edges::default() });
         }
         while let Ok(task) = self.inbox.try_recv() {
             task(self, ui);
@@ -258,10 +314,10 @@ impl App for Gui {
                 }
             });
             ui.separator();
-            jobs::strip(ui, &mut self.shared);
-            self.player.bar(ui, &mut self.shared, &mut self.page);
+            self.activity_strip(ui);
+            self.player_bar(ui);
         });
-        self.shared.dialogs(ui);
+        self.questions(ui);
         self.browse.dialogs(ui, &mut self.shared);
     }
 }
@@ -275,7 +331,8 @@ pub mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::client::{Envelope, JobId};
+    use crate::state::client::JobId;
+    use crate::state::envelope::Envelope;
 
     /// Playlist "Mix" with three entries, two of them the same file. Records what it is asked to do.
     #[derive(Default)]

@@ -7,9 +7,13 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::args;
-use crate::library::{Track, clock, count_tracks};
-use crate::shared::{Loaded, Shared, answer};
-use crate::widgets::{facts, loaded, scalar, words};
+use crate::components::facts::facts;
+use crate::components::loaded::loaded;
+use crate::state::library::Track;
+use crate::state::loaded::{Loaded, answer};
+use crate::state::shared::Shared;
+use crate::text::{clock, count_tracks};
+use crate::text::{scalar, words};
 
 const EXAMPLES: [&str; 4] = [
     "from library where genre:rap AND plays>3 sort by plays limit 20",
@@ -85,7 +89,7 @@ fn line(action: &Value) -> String {
 
 impl Query {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        crate::widgets::header(
+        crate::components::header::header(
             ui,
             "Query",
             "Pick tracks and do something with them: steps separated by “|”, whole queries by “;”.",

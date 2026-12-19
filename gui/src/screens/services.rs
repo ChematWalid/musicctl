@@ -5,8 +5,11 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::args;
-use crate::shared::{Loaded, Shared};
-use crate::widgets::{facts, header, loaded};
+use crate::components::facts::facts;
+use crate::components::header::header;
+use crate::components::loaded::loaded;
+use crate::state::loaded::Loaded;
+use crate::state::shared::Shared;
 
 /// Services whose playlists can be compared and pulled.
 const REMOTES: [(&str, &str); 3] =

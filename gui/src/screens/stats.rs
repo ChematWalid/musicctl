@@ -4,8 +4,13 @@ use cpui::{Align, IconName, TableColumn, Ui};
 use serde_json::Value;
 
 use crate::args;
-use crate::shared::{Loaded, Shared};
-use crate::widgets::{facts, header, loaded, plain_table, scalar, words};
+use crate::components::facts::facts;
+use crate::components::header::header;
+use crate::components::loaded::loaded;
+use crate::components::plain_table::plain_table;
+use crate::state::loaded::Loaded;
+use crate::state::shared::Shared;
+use crate::text::{scalar, words};
 
 #[derive(Default)]
 pub struct Stats {
