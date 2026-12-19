@@ -141,12 +141,18 @@ musicctl browse | musicctl remove -p Liked
 ```sh
 musicctl merge Ezikiel YA -p Combined --no-dupes      # combine
 musicctl dedupe Liked --keep first                    # drop repeats
+musicctl duplicates                                   # same song in several files? (preview)
+musicctl duplicates --merge                           # keep the best file, the others go to the trash
 musicctl shuffle Liked                                # in place
 musicctl shuffle Liked -o "Liked Shuffled"            # into another playlist
 musicctl slice Liked Chill --artist "Chase Atlantic" --random 25
 musicctl slice Liked Top50 --range 1:50
 musicctl slice Liked Fresh --exclude YA --sort duration --reverse
 ```
+
+`duplicates --merge` updates every playlist and never deletes: the replaced files are in
+`~/.local/state/spotify-sync/trash/`. Live, remix and acoustic versions are kept apart. Install
+`fpcalc` (package `chromaprint`) to compare the sound as well as names and length.
 
 ---
 

@@ -1,0 +1,43 @@
+"""`musicctl duplicates`: find audio files that hold the same song, and merge them."""
+
+from __future__ import annotations
+
+import argparse
+
+from ..query.stages import Run, duplicates, duplicates_options
+from .args import add_no_refresh
+from .base import CommandSpec, Context, register
+
+
+def configure(p: argparse.ArgumentParser) -> None:
+    """Arguments for `duplicates`."""
+    duplicates_options(p)
+    add_no_refresh(p)
+
+
+def run(ctx: Context) -> int:
+    """Execute `duplicates`: a preview, unless `--merge` was given."""
+    bar = ctx.steps()
+    state = Run(
+        ctx.app,
+        dry_run=ctx.dry_run,
+        refresh=not ctx.args.no_refresh,
+        lock_timeout=ctx.args.lock_timeout,
+        progress=bar,
+    )
+    duplicates(None, state, merge=ctx.args.merge)
+    state.close()
+    bar.finish("Comparison done")
+    ctx.out.emit(state.reports[-1], state.messages[-1])
+    return state.exit_code
+
+
+COMMAND = register(
+    CommandSpec(
+        "duplicates",
+        "Find duplicate audio files in the library (--merge keeps the best one)",
+        configure,
+        run,
+        mutates=False,  # the merge takes the lock itself
+    )
+)

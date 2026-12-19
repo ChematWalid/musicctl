@@ -15,6 +15,7 @@ from . import config_cmd as config_cmd
 from . import dedupe as dedupe
 from . import diff as diff
 from . import doctor as doctor
+from . import duplicates as duplicates
 from . import export as export
 from . import history as history
 from . import import_cmd as import_cmd

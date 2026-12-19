@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..core.fsutil import link_or_copy
+from ..core.merged import merged_files
 from ..core.models import TrackResult
 from ..errors import UsageError
 from .local import find_existing_in_tracks
@@ -69,7 +70,7 @@ def resolve_and_download(
     if provider is None and query and not artist and not title and " - " in query:
         artist, title = (part.strip() for part in query.split(" - ", 1))
 
-    existing = find_existing_in_tracks(cfg.tracks_dir, artist=artist, title=title)
+    existing = find_existing_in_tracks(cfg.tracks_dir, artist, title, merged_files(cfg))
     if existing is not None:
         if on_progress:
             on_progress(100.0, "Already in Tracks/")

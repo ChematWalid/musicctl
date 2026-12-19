@@ -14,8 +14,8 @@ import random
 import subprocess
 import tempfile
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass, field
+from contextlib import contextmanager, nullcontext
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Literal, NoReturn
 
@@ -29,6 +29,7 @@ from ..errors import EXIT_PARTIAL, UsageError
 from ..formats import FORMATS, format_for_path
 from ..formats.base import TrackRef
 from ..history import HISTORY
+from ..ops.audio_duplicates import DuplicateReport, MergeResult, find_duplicates, merge_duplicates
 from ..ops.pull import remote_tracks
 from ..ops.tracks import absolute_entries, localize, remove_files
 from ..ops.transform import insert_entries
@@ -332,6 +333,57 @@ def _add_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--at", default="end", metavar="POS", help="'start', 'end' or a 1-based index")
     p.add_argument("--force", action="store_true", help="Add tracks that are already in the playlist")
     p.add_argument("--no-pin", action="store_true", help="Do not protect the tracks from the next sync")
+
+
+def duplicates_options(p: argparse.ArgumentParser) -> None:
+    """Options of the `duplicates` stage and command."""
+    p.add_argument(
+        "--merge",
+        action="store_true",
+        help="Point playlists at the best file of each group and move the others to the trash folder",
+    )
+
+
+def duplicates(tracks: list[Candidate] | None, run: Run, merge: bool = False) -> DuplicateReport:
+    """Find duplicate files among `tracks` (None: the library), merge them if asked, and report."""
+    with run.writing() if merge else nullcontext():
+        names = None if tracks is None else {t.filename for t in tracks}
+        tags = {n: t for n, t in run.ctx.tags.items() if names is None or n in names}
+        found = find_duplicates(run.cfg.tracks_dir, tags, run.progress)
+        merging = merge and not run.dry_run
+        result = merge_duplicates(run.store, found.groups) if merging else MergeResult()
+    if result.playlists and run.refresh:
+        run.app.refresh(result.playlists)
+    if result.failed:
+        run.exit_code = EXIT_PARTIAL
+    lines = [f"keep {g.keep}\n" + "\n".join(f"     {name}" for name in g.others) for g in found.groups]
+    lines += [f"not merged, they sound different: {' | '.join(pair)}" for pair in found.different_audio]
+    count = sum(len(g.others) for g in found.groups)
+    if merging and count:
+        lines.append(
+            f"Merged {len(result.merged)} of {count} file(s), updated {len(result.playlists)} playlist(s); "
+            f"the old files are in {result.trash}"
+        )
+    else:
+        hint = " (merge them with --merge)" if count and not merge else ""
+        lines.append(f"{count} duplicate file(s) in {len(found.groups)} group(s){hint}")
+    if found.groups and not found.groups[0].confirmed:
+        lines.append("Compared by name and length only: install fpcalc (Chromaprint) to compare the sound.")
+    run.report("duplicates", "\n".join(lines), **asdict(found), **asdict(result))
+    return found
+
+
+@stage("duplicates", "either", "Tracks stored in several files, the best one first", duplicates_options)
+def _duplicates(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    pool = tracks if args.piped else library(run)
+    found = duplicates(pool, run, args.merge)
+    by_name = {t.filename: t for t in pool}
+    if not args.merge:  # only a selection, not an action
+        run.reports.pop()
+        run.messages.pop()
+    elif not run.dry_run:
+        return [by_name[g.keep] for g in found.groups]
+    return [by_name[name] for g in found.groups for name in (g.keep, *g.others)]
 
 
 def _targets(names: list[str], *fillers: str) -> list[str]:

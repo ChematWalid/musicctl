@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -42,29 +43,36 @@ class FilePlays:
     last_played: datetime
 
 
-def played_files(plays: list[Play], tracks_dir: Path) -> list[str | None]:
+def played_files(
+    plays: list[Play], tracks_dir: Path, merged: Mapping[str, str] | None = None
+) -> list[str | None]:
     """
     The filename in `tracks_dir` of each play: by path when the player recorded one,
     otherwise by normalised `Artist - Title` against file stems (None when not in the library).
+    Plays of a duplicate in `merged` count for the file that replaced it.
     """
-    by_key = {
+    merged = merged or {}
+    by_key = {normalize_key(Path(old).stem): kept for old, kept in merged.items()} | {
         normalize_key(p.stem): p.name
         for p in (tracks_dir.iterdir() if tracks_dir.is_dir() else [])
         if p.suffix.lower() in AUDIO_EXTENSIONS
     }
-    return [
-        Path(play.path).name
-        if play.path and (tracks_dir / Path(play.path).name).is_file()
-        else by_key.get(normalize_key(play.label))
-        for play in plays
-    ]
+    names: list[str | None] = []
+    for play in plays:
+        played = Path(play.path).name
+        played = merged.get(played, played)
+        found = played if played and (tracks_dir / played).is_file() else by_key.get(normalize_key(play.label))
+        names.append(found)
+    return names
 
 
-def plays_by_file(plays: list[Play], tracks_dir: Path) -> dict[str, FilePlays]:
+def plays_by_file(
+    plays: list[Play], tracks_dir: Path, merged: Mapping[str, str] | None = None
+) -> dict[str, FilePlays]:
     """Play count and last play of every library file that was played."""
     counts: Counter[str] = Counter()
     last: dict[str, datetime] = {}
-    for play, name in zip(plays, played_files(plays, tracks_dir), strict=True):
+    for play, name in zip(plays, played_files(plays, tracks_dir, merged), strict=True):
         if name is None:
             continue
         counts[name] += 1

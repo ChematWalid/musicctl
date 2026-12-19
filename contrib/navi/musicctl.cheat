@@ -33,6 +33,9 @@ musicctl merge "<playlist>" -p "<playlist2>" --no-dupes
 # Remove duplicate tracks from a playlist
 musicctl dedupe "<playlist>"
 
+# Find the same song stored in several files (add --merge to keep the best one)
+musicctl duplicates
+
 # Shuffle a playlist into a new one
 musicctl shuffle "<playlist>" -o "<new_name>"
 

@@ -26,6 +26,8 @@
 ~/.config/cliamp/playlists/     # cliamp local TOML playlists (auto-refreshed)
 ~/.local/state/spotify-sync/
 ├── tracks_index.json           # Spotify song_id -> filename in Tracks/
+├── merged_files.json          # Merged duplicate -> file that replaced it
+├── trash/                     # Files replaced by `musicctl duplicates --merge` (never emptied)
 ├── local_additions.json        # Locally added/pinned tracks preserved by spotify-sync
 ├── sync.log                    # Rotating log (5 MiB)
 └── sync.lock                   # flock() lockfile preventing concurrent syncs
@@ -50,7 +52,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `remotes.py` | `Remote` registry (services whose playlists can be read: `ytmusic`, `subsonic`, `jellyfin`) and the base state of the last push/pull (`<state_dir>/remotes/<service>/<playlist>.json`) |
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
-| `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates` |
+| `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates`, `audio_duplicates` (same song in several files) |
 | `services/` | `recommend` (ytmusicapi), `player`, `stats`, `ytmusic` (auth + push) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `listenbrainz`, `lastfm`; `scrobble` (per-target cursors), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
@@ -216,6 +218,14 @@ Add all tracks from source playlist(s) into target playlist(s).
 Remove duplicate tracks from playlist(s).
 - Positional: `playlists...`
 - `--keep first|last` (default: `first`), `--no-refresh`
+
+#### `musicctl duplicates [--merge]`
+Find the same song stored in several audio files, and merge them. Without `--merge` (or with `--dry-run`) nothing changes.
+- **Match:** same primary artist and title without download noise (tags and filename), at most 3 s apart, and the same version words: live, remix, acoustic, slowed... never merge with the plain song. If `fpcalc` (Chromaprint) is installed, the sound must match too; pairs that only look alike are listed and left alone.
+- **Kept file:** lossless first, then bitrate (Opus, AAC and Vorbis count for more than MP3), then the most complete tags.
+- **Merge:** playlists (undoable), link folders, pins, `tracks_index.json`, YouTube Music ids and lyrics offsets point to the kept file. It also gets the other file's `.lrc`/`.words.lrc` if it has none. Then the other files move to `<state_dir>/trash/<time>/`. Nothing is deleted.
+- `merged_files.json` remembers the old names, so `sync`, `add`, `import`, `recommend`, play counts and `undo` use the kept file. To get a file back, move it from the trash to `Tracks/`.
+- Pipelines: `"list Liked | duplicates"` selects, `"list Liked | duplicates --merge"` merges. Only files in the input are compared.
 
 #### `musicctl slice` (alias: `subplaylist`)
 Create a sub-playlist from an existing playlist.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 
+from ..core.merged import merged_files, repoint
 from ..core.snapshots import Snapshots
 from ..errors import UsageError
 from .base import CommandSpec, Context, register
@@ -34,7 +35,7 @@ def run(ctx: Context) -> int:
     available = snaps.list(name)
     if not available:
         raise UsageError(f"No snapshot of '{name}' to restore.")
-    entries = ctx.store.codec.loads(available[-1].read_text(encoding="utf-8"))
+    entries = repoint(ctx.store.codec.loads(available[-1].read_text(encoding="utf-8")), merged_files(ctx.cfg))
     ctx.store.save(name, entries, dry_run=ctx.dry_run)
     if not ctx.dry_run:
         available[-1].unlink()

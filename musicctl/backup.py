@@ -32,6 +32,7 @@ from . import __version__
 from .core.config import MusicConfig, config_from_dict
 from .core.fsutil import atomic_write_text
 from .core.lock import library_lock
+from .core.merged import FILENAME as MERGED
 from .core.models import PlaylistEntry
 from .core.naming import AUDIO_EXTENSIONS, sanitize_filename
 from .core.progress import StepProgress, no_progress
@@ -271,6 +272,8 @@ def _parse_state(name: str, text: str) -> dict[str, Any]:
     filenames: list[Any] = []
     if name == INDEX:
         filenames = list(data.values())
+    elif name == MERGED:
+        filenames = [*data, *data.values()]
     elif name == PINS:
         if not all(isinstance(p, dict) for pins in data.values() for p in pins):
             raise ValueError("unexpected contents")
