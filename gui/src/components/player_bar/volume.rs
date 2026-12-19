@@ -19,6 +19,7 @@ pub fn volume(ui: &mut Ui<'_>, volume: Option<f64>, narrow: bool) -> Option<f64>
         .step(1.0)
         .aria_label("Volume")
         .w(if narrow { size::VOLUME_NARROW } else { size::VOLUME })
+        .min_h(size::HIT)
         .disabled(volume.is_none())
         .response();
     super::released(ui, "volume", dragged, shown, &slider)

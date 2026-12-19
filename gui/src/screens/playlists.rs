@@ -2,7 +2,6 @@
 
 use cpui::Ui;
 
-use crate::args;
 use crate::components::playlist_forms::{IMPORT, MERGE, SLICE, import_form, merge_form, slice_form};
 use crate::components::playlist_menu::{LibraryEvent, PlaylistEvent};
 use crate::state::playlists::{Import, Merge, Slice};
@@ -35,9 +34,6 @@ impl Playlists {
     /// Something asked of the playlist `name`.
     pub fn on_playlist(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, name: &str, event: PlaylistEvent) {
         match event {
-            PlaylistEvent::PlayShuffled => {
-                shared.play(ui, args!["play", "--shuffle", "--background", "--", name]);
-            }
             PlaylistEvent::Undo => shared.undo_in(ui, name.to_owned(), "Redo"),
             PlaylistEvent::Rename => shared.rename_playlist(ui, name),
             PlaylistEvent::Shuffle => shared.shuffle_playlist(ui, name),
