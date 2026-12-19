@@ -20,7 +20,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
-from ..errors import EXIT_PARTIAL
+from ..errors import EXIT_PARTIAL, UsageError
 from ..formats import FORMATS, format_for_path
 from ..formats.base import TrackRef
 from ..history import HISTORY
@@ -28,6 +28,7 @@ from ..ops.audio_duplicates import DuplicateReport, MergeResult, find_duplicates
 from ..ops.pull import remote_tracks
 from ..ops.tracks import absolute_entries, localize, remove_files
 from ..ops.transform import insert_entries
+from ..registry import nearest
 from ..remotes import REMOTES
 from ..services.control import play_in_background
 from ..services.player import PLAYERS, choose_player, play
@@ -43,6 +44,7 @@ from .base import STAGES as STAGES
 from .base import RaisingParser as RaisingParser
 from .base import Run as Run
 from .base import Stage as Stage
+from .base import clauses
 from .base import stage as stage
 from .evaluator import execute as execute
 from .text import find_tracks
@@ -117,8 +119,13 @@ def _from_options(p: argparse.ArgumentParser) -> None:
 
 @stage("from", "source", "Tracks of playlists, or `from library`", _from_options, takes_clauses=True)
 def _from(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    everything = args.playlists == ["library"] and "library" not in args.quoted
-    return library(run, *([] if everything else args.playlists))
+    if args.playlists == ["library"] and "library" not in args.quoted:
+        return library(run)
+    for name in args.playlists:  # `from library limt 3`: a mistyped clause looks like a playlist
+        hint = "" if run.store.exists(run.store.resolve(name)) else nearest(name, clauses())
+        if hint:
+            raise UsageError(f"There is no playlist {name!r}{hint}")
+    return library(run, *args.playlists)
 
 
 @stage("library", "source", "Every track in the library", takes_clauses=True)
