@@ -398,6 +398,12 @@ Both timers use `OnCalendar=daily` and `Persistent=true`.
 - **Server sinks (Subsonic, Jellyfin) are tested against fake HTTP servers only;** no media
   server is installed on this machine.
 
+## 6c. Desktop GUI (`gui/`)
+
+A separate Rust crate (Linux, CPUI), not part of the Python wheel and with its own CI workflow. It holds no
+library logic: its `Client` trait (`gui/src/client.rs`) runs `musicctl --json` (`list`, `search`, `show`,
+`add`, `remove`, `query`). Keep the fields it reads in those answers. Build and use: `gui/README.md`.
+
 ## 7. Extending `musicctl`
 
 Every extension point is a `Registry`. Built-ins register on import; external packages can
