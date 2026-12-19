@@ -8,9 +8,11 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import suppress
+from dataclasses import asdict
 from typing import Any
 
 from .core.config import MusicConfig
+from .services.control import follow
 from .smart.warm import stamp
 
 log = logging.getLogger("musicctl")
@@ -59,8 +61,12 @@ def library_changes(config: Callable[[], MusicConfig], stop: threading.Event) ->
     return poll()
 
 
-# A player status source (events with `"type": "player"`) only needs to be added here.
-EVENT_SOURCES: list[EventSource] = [library_changes]
+def player_changes(config: Callable[[], MusicConfig], stop: threading.Event) -> Iterator[Event]:
+    """`player` events: the status now and after every change."""
+    return ({"type": "player", **asdict(status)} for status in follow(config(), stop))
+
+
+EVENT_SOURCES: list[EventSource] = [library_changes, player_changes]
 
 
 class EventHub:

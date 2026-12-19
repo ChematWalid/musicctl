@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,7 @@ from musicctl.download.resolver import resolve_and_download
 from musicctl.download.spotdl import download_via_spotdl
 from musicctl.events import EventHub
 from musicctl.server import RpcServer, Service
+from musicctl.services.control import Status
 from tests.test_serve import call
 
 log = logging.getLogger("musicctl")
@@ -41,6 +43,7 @@ def rpc(
     caplog.set_level(logging.INFO, "musicctl")
     monkeypatch.setattr(server, "HEARTBEAT_SECONDS", 1)
     monkeypatch.setattr(events, "POLL_SECONDS", 0.05)
+    monkeypatch.setattr(events, "EVENT_SOURCES", [events.library_changes])
     found = RpcServer(Service(sandbox / "config.toml"))
     threading.Thread(target=found.serve_forever, daemon=True).start()
     yield found
@@ -261,7 +264,16 @@ def test_library_events_name_changed_playlists_once(rpc: RpcServer, sandbox: Pat
     assert client.until(lambda e: True) == [{"type": "library", "playlists": None}]
 
 
+def test_player_events_carry_the_status(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(events, "follow", lambda cfg, stop: iter([Status("mpv", "playing", title="One")]))
+    hub = EventHub(lambda: cfg)
+    event = hub.subscribe().get(timeout=10)
+    hub.close()
+    assert event == {"type": "player", **asdict(Status("mpv", "playing", title="One"))}
+
+
 def test_polling_only_while_somebody_listens(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(events, "EVENT_SOURCES", [events.library_changes])
     monkeypatch.setattr(events, "POLL_SECONDS", 0.01)
     looked: list[int] = []
     monkeypatch.setattr(events, "stamp", lambda *dirs: looked.append(1) or frozenset())
@@ -283,6 +295,7 @@ def test_slow_client_is_told_and_does_not_block_others(
     cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(events, "QUEUE_SIZE", 3)
+    monkeypatch.setattr(events, "EVENT_SOURCES", [])
     hub = EventHub(lambda: cfg)
     slow, fast = hub.subscribe(), hub.subscribe()
     for i in range(5):
