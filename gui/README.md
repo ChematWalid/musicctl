@@ -15,6 +15,9 @@ cargo build --release --locked
 MUSICCTL=/path/to/musicctl ./target/release/musicctl-gui
 ```
 
+`./install.sh` builds it and adds it to your application menu (rofi, GNOME, KDE...), with its icon.
+It installs into `~/.local` only.
+
 It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, such as Noto Sans Arabic.
 
 ## Use

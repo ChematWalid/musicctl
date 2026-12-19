@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=musicctl
+GenericName=Music Library
+Comment=Browse, search and play your music library and playlists
+Exec=musicctl-gui
+Icon=musicctl-gui
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;songs;playlist;lyrics;library;
+StartupWMClass=musicctl-gui
