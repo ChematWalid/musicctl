@@ -3,6 +3,15 @@
 from __future__ import annotations
 
 from ...core.config import MusicConfig
+from ...core.secrets import get_secret
+
+
+def credentials(cfg: MusicConfig) -> tuple[str, str]:
+    """Id and secret of the user's own Spotify app ("" when not set); the secret may be in secrets.toml."""
+    sp = cfg.section("spotify")
+    return str(sp.get("client_id") or ""), get_secret("spotify.client_secret") or str(
+        sp.get("client_secret") or ""
+    )
 
 
 def common_args(cfg: MusicConfig) -> list[str]:
@@ -12,10 +21,11 @@ def common_args(cfg: MusicConfig) -> list[str]:
     args: list[str] = []
     if sp.get("user_auth", False):
         args.append("--user-auth")
-    if sp.get("client_id"):
-        args += ["--client-id", str(sp["client_id"])]
-    if sp.get("client_secret"):
-        args += ["--client-secret", str(sp["client_secret"])]
+    client_id, client_secret = credentials(cfg)
+    if client_id:
+        args += ["--client-id", client_id]
+    if client_secret:
+        args += ["--client-secret", client_secret]
     if dl.get("format"):
         args += ["--format", str(dl["format"])]
     if dl.get("bitrate"):

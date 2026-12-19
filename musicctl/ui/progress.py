@@ -8,6 +8,8 @@ import sys
 import time
 import unicodedata
 
+from ..core.jobs import report
+
 
 def format_duration(seconds: float) -> str:
     """Format seconds as MM:SS or HH:MM:SS."""
@@ -80,6 +82,7 @@ class ProgressTracker:
     def update(self, pct: float, detail: str = "", completed: int | None = None) -> None:
         """Redraw the line (terminal) or print it when enough has changed (pipe)."""
         global _active
+        report(round(pct), 100, detail)
         if not self.enabled:
             return
         self.line = self._render(pct, detail, completed)
@@ -137,6 +140,7 @@ class StepBar:
         self.tracker: ProgressTracker | None = None
 
     def __call__(self, done: int, total: int, detail: str) -> None:
+        report(done, total, detail)
         if not self.enabled or total <= 0:
             return
         if self.tracker is None:

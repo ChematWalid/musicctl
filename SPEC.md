@@ -42,7 +42,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | :--- | :--- |
 | `cli.py` | Global options, parser assembled from the command registry, dispatch, error → exit code, library lock |
 | `app.py` | Composition root: builds `App` (config + `PlaylistStore` + enabled sinks) |
-| `server.py` | JSON-RPC daemon of `musicctl serve` |
+| `server.py` | JSON-RPC daemon of `musicctl serve`, with jobs and the event stream |
+| `events.py` | `EventHub` (a bounded queue per client) and `EVENT_SOURCES`, which watch for changes while a client listens |
 | `registry.py` | Generic `Registry[T]` used by every extension point, with entry-point plugin loading |
 | `plugins.py` | Loads the user's plugin directory into the registries (trust checks, rollback) |
 | `errors.py` | Typed exceptions carrying exit codes |
@@ -64,9 +65,10 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
 | `query/` | `expr` (filter language), `pipeline` (syntax tree), `stages` (`STAGES` registry and evaluator), `text` (track lists as text, stdin) |
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
-| `backup.py` | Portable backup archive: secret scrubbing, archive checks, merging restore (`core/toml.py` writes TOML) |
+| `backup.py` | Portable backup archive: secret scrubbing, archive checks, merging restore (`core/toml.py` writes and edits TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
 | `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh`, `warm` (data `serve` keeps in memory) |
+| `core/jobs.py` | `Job`: progress and cancel for the command running in this context, its child processes (`Popen`, `run`) and threads (`JobThreads`) |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
 | `entrypoints.py` | `spotify-sync` console script → `musicctl sync spotify` |
@@ -146,6 +148,7 @@ During `spotify-sync`:
 - `1` — Partial failure (e.g., some batch rows failed) or no matches found
 - `2` — Invalid CLI arguments or missing input/playlist file
 - `3` — Library locked by a running `spotify-sync`/`musicctl` (see `--lock-timeout`)
+- `130` — Interrupted with Ctrl+C, or a job of `serve` that was cancelled
 
 ### Concurrency
 Mutating commands hold an exclusive `flock` on `<state_dir>/sync.lock`, the same lock `spotify-sync` uses (which now waits up to 1 h instead of failing). Read-only commands (`list`, `diff`, `stats`) and `--dry-run` skip it. All `.m3u8`/`.m3u` writes are atomic (temp file + rename).
@@ -317,10 +320,21 @@ JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
   - `capabilities {}`: version, methods, commands, pipeline stages with usage, filter fields. `refused` lists what is not available here: `*` or `true` for everything, otherwise values of the `action` argument.
   - `query {"pipeline": str, "dry_run": bool = false, "refresh": bool = true}`: run a pipeline.
   - `command {"args": [str, ...]}`: run any command line without `musicctl`, e.g. `["list", "Liked"]`.
+  - `start {"args": [str, ...]}`: the same in the background; returns `{"job": int}` at once. For a pipeline use `["query", "list Liked | tag gain"]`.
+  - `cancel {"job": int}`: returns `{"job", "running"}`; `running: false` means it had already finished. An unknown job is error `-32602`.
+  - `jobs {}`: running jobs and the last 20 finished ones, oldest first: `[{"job", "running", "progress": {"done", "total", "message"} | null, "envelope": {...} | null}]`. Arguments are not repeated, because they may hold a login.
+- **Events:** `GET /events` with the same `Authorization` header answers with Server-Sent Events until either side closes. Each `data:` line is one JSON object; a line with only `:` comes every 15 s and means nothing. Apart from the player status, nothing is sent about the time before the request: connect first, then call `jobs`. Ignore unknown types.
+  - `{"type": "progress", "job", "done", "total", "message"}`: whole numbers. `total` counts steps, or is 100 for downloads (then `done` is a percentage). One job may go through several rounds (downloads, then genres...).
+  - `{"type": "log", "job", "level": "info"|"warning"|"error", "message"}`
+  - `{"type": "finished", "job", "envelope"}`: the last event of a job.
+  - `{"type": "library", "playlists": [names] | null}`: these playlists were written or deleted, by any program; `null`: tracks or anything else changed, at most every 5 s. Files are compared once a second, only while somebody listens.
+  - `{"type": "player", ...}`: the fields of `player status`, once at the start and after every change of track, state, volume or a seek; not while the position just advances.
+  - `{"type": "missed"}`: the client read too slowly (1000 events waited) and lost the events before this one; call `jobs` and load the library again.
+- **Cancel** takes effect at the next progress report or wait for the library, and at once for a running downloader, ffmpeg, fpcalc, whisper or helper program, which is killed with everything it started. The envelope then has `error.type` `JobCancelled` and `exit_code` 130. What was finished stays (tagged files, downloaded tracks, playlists already written); a playlist or tag write is never cut short, and unfinished downloads are removed. Players may show the old state until the next change if their reload was cancelled. It does not act immediately during one web request (up to its timeout), one file copy, or while players reload. A job that has no such point left ends normally.
 - **Results:** `query` and `command` return the `--json` envelope. A command that fails is still a JSON-RPC `result`, with `ok: false` and `error.exit_code` (`3`: library busy). A JSON-RPC `error` means a malformed request: `-32700`, `-32600`, `-32601`, `-32602`. Options that print plain text (`list --names`, `export -o -`) return no data.
-- **Refused transport requests:** `401` wrong token, `403` an `Origin` header or a `Host` that is neither an IP address nor `localhost` (web pages, DNS rebinding), `411` no length, `413` more than 1 MiB, `415` other content type. No CORS headers are sent.
-- **Refused commands:** those that need a terminal or never end (`browse`, `play`, `auth`, `lyrics live`, `config edit`, `watch`, `serve`), and the stages `browse` and `play`, before anything runs. With `--background`, `play` is allowed as a command and as a stage.
-- **Concurrency:** one thread per connection; writes take the library lock as in the CLI (`--lock-timeout` works in `args`). On exit a running write may finish for up to 30 s.
+- **Refused transport requests:** (`POST` and `GET /events`) `401` wrong token, `403` an `Origin` header or a `Host` that is neither an IP address nor `localhost` (web pages, DNS rebinding), `411` no length, `413` more than 1 MiB, `415` other content type. No CORS headers are sent.
+- **Refused commands:** those that need a terminal or never end (`browse`, `play`, `auth` without `--start` or `--finish`, `lyrics live`, `config edit`, `watch`, `serve`), and the stages `browse` and `play`, before anything runs. With `--background`, `play` is allowed as a command and as a stage.
+- **Concurrency:** one thread per connection; writes take the library lock as in the CLI (`--lock-timeout` works in `args`). Jobs wait as long as another job of the same server uses the library, in no fixed order, and fail with exit code `3` only because of other programs. On exit jobs are cancelled, and a write started with `query` or `command` may finish for up to 30 s.
 - **Warm data:** tags, lyrics index and playlist membership. Every request that uses them compares size, time and inode of the files in `Tracks/` and of the playlists, and reloads after a change. Plays are read again after 60 s. A changed config file is loaded at the next request. `--dry-run` applies to every request.
 - The token allows everything the CLI can do. With another `--host`, it crosses the network unencrypted.
 
@@ -346,6 +360,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 
 #### YouTube Music (`auth`, `sync ytmusic`, `push ytmusic`)
 - `musicctl auth ytmusic [--clipboard | --headers-file FILE]`: one-time browser-headers login (interactive paste when neither flag is given); credentials saved mode 600 to `~/.config/musicctl/ytmusic_auth.json`. (`musicctl auth spotify` runs the spotDL OAuth.)
+- Logins without a terminal, also through `serve`: `musicctl auth SERVICE --start` returns `{"instructions"}`, plus `"url"` for Spotify and Last.fm; then `--finish [VALUE]`. Last.fm needs no value and returns `{"user"}`. Spotify takes the address the browser was sent to (`http://127.0.0.1:9900/?code=...`), YouTube Music the copied request headers; both return `{"ok": true}` and read stdin when VALUE is missing, which keeps it out of the process list. The values are never logged.
 - `musicctl sync ytmusic [--playlist ID|URL]`: mirror `[ytmusic] playlists` (`"library"` = your playlists, needs auth; public playlist ids/URLs need none). Uses the same engine as Spotify (index ids `ytm:<videoId>`, pins, links, sinks, known-failure log); downloads with yt-dlp.
 - `musicctl push ytmusic NAME...|--all [--privacy PRIVATE|UNLISTED|PUBLIC]`: create or replace playlists on the account. Video ids come from earlier pushes or YT-synced tracks, otherwise a song search; mapping kept in `ytmusic_push.json`. Exit `1` when some tracks were not found.
 - Sink `ytmusic` (opt-in) pushes changed playlists automatically. **Metrolist** (and other YouTube Music clients) show them after logging in with the same account.
@@ -385,7 +400,10 @@ Opens the playlist in a player (`[play] player`, else the first installed). With
 - `stop` quits a player musicctl started; others get an MPRIS `Stop`.
 - mpv is reached through its JSON IPC socket, so it needs no plugin, but only when musicctl started it (with or without `--background`; this replaces an `input-ipc-server` of `mpv.conf`). All others are reached over MPRIS (`busctl`).
 
-#### `musicctl config [path|show|init|edit|migrate]`
+#### `musicctl config [path|show|set|unset|init|edit|migrate]`
+- `set KEY VALUE` / `unset KEY`: change one setting, e.g. `config set sync.link_mode symlink` or `config set 'smart."On Repeat".limit' 30`. VALUE is TOML, else plain text. Comments, order and formatting stay, and so do the file's mode and a symlink to it. The result must load, and the type must match the example config or the present value; otherwise nothing is written. Secrets are refused: they belong in `secrets.toml`. Settings inside inline tables or `[[lists]]` need `config edit`.
+- `show` prints `***` for secrets (`client_secret`, passwords, tokens, API keys, logins in URLs, such options in `extra_args`).
+
 `init` writes `musicctl/config.example.toml` (never overwrites); `migrate` copies the legacy spotify-sync config to `~/.config/musicctl/config.toml` (the old file stays).
 
 #### `musicctl completion zsh|bash|tcsh`
@@ -475,6 +493,8 @@ once, before the parser is built, so plugins can add commands. A worked example 
 - **New subcommand:** add `commands/<name>.py` defining `configure(parser)`, `run(ctx) -> int`
   and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they
   skip the lock, and `interactive` when it needs a terminal, so `serve` refuses it), then import it in `commands/__init__.py`.
+  For progress and cancel in `serve`, report steps through `ctx.steps()` or `ctx.progress()`, start long programs with
+  `core.jobs.run`/`Popen` and threads with `core.jobs.JobThreads`. Never catch `BaseException` without raising it again.
 - **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `musicctl.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.
 - **New player/app/service:** add `sinks/<name>.py` implementing `Sink` (`default_enabled`,
   `export`, `refresh`) and register it. It receives every playlist write automatically and can

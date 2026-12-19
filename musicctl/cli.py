@@ -12,8 +12,9 @@ from . import __version__
 from .app import App, open_app
 from .commands import COMMANDS, CommandSpec, Context
 from .core.config import load_config
+from .core.jobs import JobCancelled
 from .core.lock import library_lock
-from .errors import EXIT_USAGE, MusicctlError
+from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError
 from .plugins import Plugins, load_user_plugins
 from .ui.output import Output
 from .ui.progress import BarAwareHandler
@@ -134,9 +135,11 @@ def dispatch(
     except (FileNotFoundError, ValueError) as exc:
         log.error("%s", exc)
         return EXIT_USAGE, exc
+    except JobCancelled as exc:
+        return EXIT_CANCELLED, exc
     except KeyboardInterrupt as exc:
         log.error("Interrupted.")
-        return 130, exc
+        return EXIT_CANCELLED, exc
 
 
 def expand_pipeline(argv: list[str]) -> list[str]:

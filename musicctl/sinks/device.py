@@ -18,13 +18,14 @@ import os
 import shutil
 from collections import Counter
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from pathlib import Path
 
 from mutagen import MutagenError
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text, link_or_copy
+from ..core.jobs import JobThreads
 from ..core.lock import LibraryBusyError, library_lock
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
@@ -196,7 +197,7 @@ class DeviceSink:
             convert(src, dest, profile)
             return [*version, dest.stat().st_size]
 
-        pool = ThreadPoolExecutor(WORKERS)
+        pool = JobThreads(WORKERS)
         try:
             jobs = {pool.submit(work, src, dest): (src, dest) for dest, src in stale.items()}
             for done, job in enumerate(as_completed(jobs), start=1):

@@ -36,7 +36,7 @@ from .core.merged import FILENAME as MERGED
 from .core.models import PlaylistEntry
 from .core.naming import AUDIO_EXTENSIONS, sanitize_filename
 from .core.progress import StepProgress, no_progress
-from .core.secrets import SECRETS_PATH
+from .core.secrets import SECRET_KEY, SECRETS_PATH, URL_LOGIN
 from .core.store import PlaylistStore
 from .core.toml import dump_toml
 from .errors import MusicctlError, UsageError
@@ -59,7 +59,6 @@ MAX_TEXT_BYTES = 64 * 1024**2
 
 # serve.json holds the access token of a running `musicctl serve`
 _SECRET_FILE = re.compile(r"session|auth|token|secret|passw|cookie|credential|^serve\.json$", re.IGNORECASE)
-_SECRET_KEY = re.compile(r"secret|passw|token|api[_-]?key", re.IGNORECASE)
 _SECRET_ASSIGNMENT = re.compile(  # key = value, also in comments and inline tables
     r"""((?:^|[{,.#])\s*(["']?)[\w -]*(?:secret|passw|token|api[_-]?key)[\w -]*\2\s*=\s*)"""
     r"""("(?:\\.|[^"\\\n])*"|'[^'\n]*'|[^\s,}\]#"']+)""",
@@ -68,7 +67,6 @@ _SECRET_ASSIGNMENT = re.compile(  # key = value, also in comments and inline tab
 _SECRET_OPTION = re.compile(  # in extra_args: ["--client-secret", "x"] or "--password=x"
     r"""(--[\w-]*(?:secret|passw|token|api-?key)[\w-]*(?:=|["']\s*,\s*["']))[^"'\s]+""", re.IGNORECASE
 )
-_URL_LOGIN = re.compile(r"""(?<=://)[^/\s"'@]*:[^/\s"'@]*@""")
 _PATH_KEYS = {"dir", "config", "auth_file", "mpd_playlists_dir"}
 
 type KeyPath = tuple[str, ...]
@@ -127,7 +125,7 @@ class BackupReport:
 
 
 def _without_secrets(text: str) -> str:
-    return _URL_LOGIN.sub("", _SECRET_OPTION.sub(r"\1", _SECRET_ASSIGNMENT.sub(r'\1""', text)))
+    return URL_LOGIN.sub("", _SECRET_OPTION.sub(r"\1", _SECRET_ASSIGNMENT.sub(r'\1""', text)))
 
 
 def scrub_config(text: str) -> tuple[str, list[str]]:
@@ -139,7 +137,7 @@ def scrub_config(text: str) -> tuple[str, list[str]]:
     """
     clean = _without_secrets(text)
     after = dict(_leaves(tomllib.loads(clean)))
-    left = [".".join(k) for k, v in after.items() if _SECRET_KEY.search(k[-1]) and v]
+    left = [".".join(k) for k, v in after.items() if SECRET_KEY.search(k[-1]) and v]
     if left:
         raise ValueError(f"cannot remove the secret {', '.join(left)}; move it to {SECRETS_PATH}")
     return clean, [".".join(k) for k, v in _leaves(tomllib.loads(text)) if after.get(k) != v]

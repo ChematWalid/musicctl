@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import logging
 import os
 import time
 from collections.abc import Iterator
@@ -10,8 +11,13 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ..errors import EXIT_BUSY, MusicctlError
+from .jobs import check_cancelled, current_job
+
+log = logging.getLogger("musicctl")
 
 LOCK_FILENAME = "sync.lock"
+
+_held: set[Path] = set()  # lock files this process holds
 
 
 class LibraryBusyError(MusicctlError):
@@ -29,7 +35,8 @@ def library_lock(
 
     Waits up to `timeout` seconds for a running sync to finish, then raises
     `LibraryBusyError`. Uses the same lock file as `spotify-sync`, so playlist edits
-    never interleave with a daily sync.
+    never interleave with a daily sync. A job of `musicctl serve` does not count the time
+    another job of the same server holds the lock.
 
     Args:
         state_dir: Directory holding the lock file (created if missing).
@@ -43,13 +50,21 @@ def library_lock(
     state_dir.mkdir(parents=True, exist_ok=True)
     lock_path = state_dir / filename
     deadline = time.monotonic() + timeout
+    announced = False
     with lock_path.open("a+") as handle:
         while True:
+            check_cancelled()
             try:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except BlockingIOError as exc:
-                if time.monotonic() >= deadline:
+                job = current_job()
+                if job is not None and job.waits and lock_path in _held:
+                    deadline = time.monotonic() + timeout
+                    if not announced:
+                        log.info("Waiting for another job to finish with the library...")
+                    announced = True
+                elif time.monotonic() >= deadline:
                     what, why = (
                         ("Library", "a spotify-sync run is probably in progress. Try again later.")
                         if filename == LOCK_FILENAME
@@ -63,7 +78,9 @@ def library_lock(
         handle.truncate()
         handle.write(str(os.getpid()))
         handle.flush()
+        _held.add(lock_path)
         try:
             yield lock_path
         finally:
+            _held.discard(lock_path)
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)

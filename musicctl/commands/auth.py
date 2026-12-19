@@ -1,22 +1,57 @@
-"""`musicctl auth`: log in to Spotify (spotDL OAuth) or YouTube Music (browser headers)."""
+"""`musicctl auth`: log in to Spotify, YouTube Music (browser headers) or Last.fm."""
 
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
+from typing import Any
 
 from ..download.spotdl_env import find_spotdl
-from ..history.lastfm import finish_auth, start_auth
-from ..services.ytmusic import run_auth as ytmusic_auth
-from ..sources.spotify.auth import run_auth as spotify_auth
+from ..errors import UsageError
+from ..history import lastfm
+from ..services import ytmusic
+from ..sources.spotify import auth as spotify
 from .base import CommandSpec, Context, register
+
+YTMUSIC_STEPS = (
+    "Open https://music.youtube.com in a browser where you are logged in. In the developer tools (F12), "
+    "tab Network, click a POST request named 'browse' and copy its request headers. "
+    "Then give the copied text to `musicctl auth ytmusic --finish`."
+)
+SPOTIFY_STEPS = (
+    "Open the URL and approve access. The browser then shows an error page, because nothing answers at "
+    "http://127.0.0.1:9900/. Give the whole address of that page to `musicctl auth spotify --finish`."
+)
+LASTFM_STEPS = "Open the URL, approve access, then run `musicctl auth lastfm --finish`."
+
+
+class _Finish(argparse.Action):
+    """`--finish [VALUE]`: chooses the action and keeps its value."""
+
+    def __call__(self, parser: Any, namespace: argparse.Namespace, values: Any, option: Any = None) -> None:
+        namespace.action, namespace.value = "finish", values or ""
 
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `auth`."""
     p.add_argument("service", choices=["spotify", "ytmusic", "lastfm"], help="Service to log in to")
-    p.add_argument(
-        "--finish", action="store_true", help="lastfm: complete login after approving access in the browser"
+    p.set_defaults(action="login", value="")  # `serve` refuses the action "login"
+    step = p.add_mutually_exclusive_group()
+    step.add_argument(
+        "--start",
+        action="store_const",
+        const="start",
+        dest="action",
+        help="Step 1 of a login without a terminal: print the URL to open or what to do",
+    )
+    step.add_argument(
+        "--finish",
+        action=_Finish,
+        nargs="?",
+        metavar="VALUE",
+        help="Step 2; spotify: the address the browser was sent to, ytmusic: the copied request headers "
+        "(without VALUE, read from stdin), lastfm: nothing",
     )
     source = p.add_mutually_exclusive_group()
     source.add_argument(
@@ -27,19 +62,52 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
 
 
-def run(ctx: Context) -> int:
-    """Execute `auth` (interactive)."""
-    if ctx.args.service == "spotify":
-        return spotify_auth(find_spotdl(), ctx.cfg)
-    if ctx.args.service == "lastfm":
-        if ctx.args.finish:
-            print(f"Last.fm authorised for {finish_auth(ctx.cfg)}.")
-        else:
-            print(
-                f"Open this URL, approve access, then run `musicctl auth lastfm --finish`:\n{start_auth(ctx.cfg)}"
-            )
+def _start(ctx: Context) -> int:
+    if ctx.args.service == "ytmusic":
+        ctx.out.emit({"instructions": YTMUSIC_STEPS}, YTMUSIC_STEPS)
         return 0
-    return ytmusic_auth(ctx.cfg, headers_file=ctx.args.headers_file, from_clipboard=ctx.args.clipboard)
+    url, steps = (
+        (spotify.start_auth(ctx.cfg), SPOTIFY_STEPS)
+        if ctx.args.service == "spotify"
+        else (lastfm.start_auth(ctx.cfg), LASTFM_STEPS)
+    )
+    ctx.out.emit({"url": url, "instructions": steps}, f"{steps}\n{url}")
+    return 0
+
+
+def _finish(ctx: Context) -> int:
+    service = ctx.args.service
+    if service == "lastfm":
+        user = lastfm.finish_auth(ctx.cfg)
+        ctx.out.emit({"user": user}, f"Last.fm authorised for {user}.")
+        return 0
+    value = ctx.args.value.strip()
+    if not value:
+        if sys.stdin.isatty():
+            print("Paste the text, then press Enter and Ctrl-D.", file=sys.stderr)
+        value = sys.stdin.read().strip()
+    if not value:
+        raise UsageError(f"Nothing to finish with; see `musicctl auth {service} --start`.")
+    if service == "spotify":
+        spotify.finish_auth(ctx.cfg, value)
+    else:
+        ytmusic.finish_auth(ctx.cfg, value)
+    ctx.out.emit({"ok": True}, f"Logged in to {service}.")
+    return 0
+
+
+def run(ctx: Context) -> int:
+    """Execute `auth`."""
+    args = ctx.args
+    if args.action != "login" and (args.clipboard or args.headers_file):
+        raise UsageError("--clipboard and --headers-file log in at once; leave out --start and --finish.")
+    if args.action == "finish":
+        return _finish(ctx)
+    if args.action == "start" or args.service == "lastfm":
+        return _start(ctx)
+    if args.service == "spotify":
+        return spotify.run_auth(find_spotdl(), ctx.cfg)
+    return ytmusic.run_auth(ctx.cfg, headers_file=args.headers_file, from_clipboard=args.clipboard)
 
 
 COMMAND = register(
@@ -49,6 +117,6 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
-        interactive=("*",),
+        interactive=("login",),
     )
 )

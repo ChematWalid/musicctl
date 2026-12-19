@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import logging
-import subprocess
 from pathlib import Path
 
+from ...core import jobs
 from ...core.config import MusicConfig
 from ...core.progress import StepProgress, no_progress
 from ...download.spotdl_env import loggable, read_m3u_paths
@@ -32,7 +32,7 @@ def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_fil
         *common_args(cfg),
     ]
     log.debug("Running: %s", loggable(cmd))
-    return subprocess.run(cmd, stdout=2, check=False).returncode  # to stderr: stdout is for --json
+    return jobs.run(cmd, writes_to=cfg.tracks_dir, stdout=2).returncode  # to stderr: stdout is for --json
 
 
 def download_tracks(

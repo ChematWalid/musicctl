@@ -17,7 +17,7 @@ PLAYS_SECONDS = 60.0
 Stamp = frozenset[tuple[str, int, int, int]]
 
 
-def _stamp(*dirs: Path) -> Stamp:
+def stamp(*dirs: Path) -> Stamp:
     """Name, size, mtime and inode of every file directly in `dirs`."""
     files = set()
     for directory in dirs:
@@ -52,14 +52,14 @@ class WarmContext:
         """A context for one request."""
         with self._lock:
             # Taken before reading, so a change made during the rebuild causes another one.
-            stamp = _stamp(cfg.tracks_dir, cfg.playlists_dir)
-            if self._context is None or stamp != self._stamp:
+            found = stamp(cfg.tracks_dir, cfg.playlists_dir)
+            if self._context is None or found != self._stamp:
                 fresh = EvalContext(cfg, store)
                 if self._context is not None:
                     fresh.tag_cache = self._context.tag_cache
                 _ = fresh.lyrics, fresh.playlists  # these load the tags and the search index too
                 fresh.save()
-                self._context, self._stamp, self._plays_read = fresh, stamp, time.monotonic()
+                self._context, self._stamp, self._plays_read = fresh, found, time.monotonic()
             elif time.monotonic() - self._plays_read > PLAYS_SECONDS:
                 self._context.forget_plays()
                 self._plays_read = time.monotonic()

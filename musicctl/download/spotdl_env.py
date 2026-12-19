@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from ..core.jobs import Popen
+from ..core.jobs import run as run_process
 from ..core.progress import StepProgress
 from ..errors import MusicctlError
 from .tools import find_bin
@@ -83,9 +85,9 @@ def run_in_spotdl_env(
     """
     cmd = [spotdl_python(), str(script), *args]
     if progress is None:
-        return subprocess.run(cmd, capture_output=True, text=True, check=False)
+        return run_process(cmd, capture_output=True)
     with tempfile.TemporaryFile("w+", encoding="utf-8") as out:
-        proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.PIPE, text=True, bufsize=1)
+        proc = Popen(cmd, stdout=out, stderr=subprocess.PIPE, bufsize=1)
         assert proc.stderr is not None
         errors = [line for line in proc.stderr if not _forward_progress(line, progress)]
         code = proc.wait()

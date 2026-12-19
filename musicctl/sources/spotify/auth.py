@@ -1,30 +1,61 @@
-"""Interactive Spotify OAuth through spotDL (needed only for private playlists / liked songs)."""
+"""Spotify OAuth through spotDL (needed only for private playlists / liked songs)."""
 
 from __future__ import annotations
 
+import json
 import logging
-import subprocess
 import tempfile
 from pathlib import Path
 
+from ...core import jobs
 from ...core.config import MusicConfig
+from ...download.spotdl_env import spotdl_python
+from ...errors import MusicctlError
+from ...helpers import HELPERS_DIR
+from .spotdl_cli import credentials
 
 log = logging.getLogger("musicctl")
 
 
 def run_auth(spotdl_bin: str, cfg: MusicConfig) -> int:
     """Launch spotDL's login flow; the token is cached by spotDL. Returns spotDL's exit code."""
-    sp = cfg.section("spotify")
+    client_id, client_secret = credentials(cfg)
     with tempfile.TemporaryDirectory(prefix="musicctl-auth-") as tmp:
         cmd = [spotdl_bin, "save", "saved", "--save-file", str(Path(tmp) / "auth_test.spotdl"), "--user-auth"]
-        if sp.get("client_id"):
-            cmd += ["--client-id", str(sp["client_id"])]
-        if sp.get("client_secret"):
-            cmd += ["--client-secret", str(sp["client_secret"])]
+        if client_id:
+            cmd += ["--client-id", client_id]
+        if client_secret:
+            cmd += ["--client-secret", client_secret]
         log.info("Launching spotDL interactive Spotify authentication...")
-        result = subprocess.run(cmd, check=False)
+        result = jobs.run(cmd)
     if result.returncode == 0:
         log.info("Authentication successful and cached for future syncs.")
     else:
         log.error("Authentication exited with code %d.", result.returncode)
     return result.returncode
+
+
+def start_auth(cfg: MusicConfig) -> str:
+    """Step 1 of a login without a terminal: the URL to open."""
+    return str(_helper(cfg, ""))
+
+
+def finish_auth(cfg: MusicConfig, reply: str) -> None:
+    """Step 2: `reply` is the address the browser was sent to after approving; saves spotDL's token."""
+    if "code=" not in reply:
+        raise MusicctlError("Expected the whole address the browser was sent to; it contains `code=`.")
+    _helper(cfg, reply)
+
+
+def _helper(cfg: MusicConfig, reply: str) -> str | bool:
+    client_id, client_secret = credentials(cfg)
+    # On stdin: other users can read command lines.
+    given = {"client_id": client_id, "client_secret": client_secret, "reply": reply}
+    cmd = [spotdl_python(), str(HELPERS_DIR / "spotify_auth.py")]
+    proc = jobs.run(cmd, input=json.dumps(given), capture_output=True)
+    if proc.returncode != 0:
+        raise MusicctlError(
+            f"Spotify login failed: {(proc.stderr.strip().splitlines() or ['no output'])[-1]}"
+        )
+    answer: str | bool = json.loads(proc.stdout)
+    return answer

@@ -15,6 +15,7 @@ musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
 # where is my config? create / edit it
 musicctl config path
 musicctl config edit            # $EDITOR
+musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
 musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
 
 # logins (only what you use)
@@ -426,6 +427,17 @@ musicctl serve &                   # JSON-RPC on 127.0.0.1:8765
 S=~/.local/state/spotify-sync/serve.json
 curl -s "$(jq -r .url $S)" -H "Authorization: Bearer $(jq -r .token $S)" -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"query","params":{"pipeline":"search swim | limit 5"}}' | jq .result.data.tracks
+```
+
+Long work runs as a job: `start` returns its number at once, and the event stream shows progress,
+messages, the result, and every change of your playlists, whoever makes it.
+
+```sh
+T="Authorization: Bearer $(jq -r .token $S)"; U=$(jq -r .url $S)
+curl -N -H "$T" "${U}events" &     # data: {"type": "progress", "job": 1, "done": 3, "total": 12, "message": "..."}
+rpc() { curl -s "$U" -H "$T" -H 'Content-Type: application/json' -d "{\"jsonrpc\":\"2.0\",\"id\":1,$1}"; }
+rpc '"method":"start","params":{"args":["tag","gain"]}'     # {"job": 1}
+rpc '"method":"cancel","params":{"job":1}'
 ```
 
 ---

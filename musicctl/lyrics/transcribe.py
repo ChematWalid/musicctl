@@ -12,11 +12,11 @@ import logging
 import os
 import re
 import shutil
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from ..core import jobs
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
@@ -104,8 +104,8 @@ class Whisper:
 def _run_quietly(cmd: list[str]) -> str:
     """Run `cmd` at the lowest priority and return its stderr; raise with its last line if it fails."""
     lower_priority = (lambda: os.nice(19)) if hasattr(os, "nice") else None
-    proc = subprocess.run(cmd, capture_output=True, check=False, preexec_fn=lower_priority)
-    errors = proc.stderr.decode("utf-8", errors="replace").strip()
+    proc = jobs.run(cmd, capture_output=True, errors="replace", preexec_fn=lower_priority)
+    errors = proc.stderr.strip()
     if proc.returncode != 0:
         # whisper-cli prints its whole help after "error: ..."
         lines = [line for line in errors.splitlines() if "error" in line.lower()] or errors.splitlines()[-1:]

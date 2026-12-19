@@ -6,6 +6,7 @@ EXIT_OK = 0
 EXIT_PARTIAL = 1
 EXIT_USAGE = 2
 EXIT_BUSY = 3
+EXIT_CANCELLED = 130
 
 
 class MusicctlError(Exception):

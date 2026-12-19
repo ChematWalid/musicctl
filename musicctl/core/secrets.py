@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import stat
 import tomllib
 from pathlib import Path
@@ -19,6 +20,26 @@ from ..errors import MusicctlError
 log = logging.getLogger("musicctl")
 
 SECRETS_PATH = Path("~/.config/musicctl/secrets.toml")
+SECRET_KEY = re.compile(r"secret|passw|token|api[_-]?key", re.IGNORECASE)
+URL_LOGIN = re.compile(r"""(?<=://)[^/\s"'@]*:[^/\s"'@]*@""")
+HIDDEN = "***"
+
+
+def redact(value: Any, key: str = "") -> Any:
+    """A setting (or table, or list of program options) with every secret in it replaced by `HIDDEN`."""
+    if isinstance(value, dict):
+        return {k: redact(v, k) for k, v in value.items()}
+    if SECRET_KEY.search(key) and value:
+        return HIDDEN
+    if isinstance(value, list):  # --client-secret X
+        options = [v if isinstance(v, str) and v.startswith("--") and "=" not in v else "" for v in value]
+        return [redact(v, option) for option, v in zip(["", *options], value, strict=False)]
+    if isinstance(value, str):
+        option, equals, _rest = value.partition("=")  # --password=X
+        if equals and option.startswith("--") and SECRET_KEY.search(option):
+            return f"{option}={HIDDEN}"
+        return URL_LOGIN.sub(f"{HIDDEN}@", value)
+    return value
 
 
 def env_name(name: str) -> str:

@@ -144,6 +144,9 @@ musicctl watch
 # Check library health and repair what is safe
 musicctl doctor --fix
 
+# Change one setting (comments in the file stay)
+musicctl config set <key> <value>
+
 # Log in to a service
 musicctl auth <service>
 

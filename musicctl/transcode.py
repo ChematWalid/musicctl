@@ -6,7 +6,6 @@ import base64
 import hashlib
 import re
 import shutil
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -18,6 +17,7 @@ from mutagen.id3 import APIC, ID3
 from mutagen.mp4 import MP4Cover
 from mutagen.oggopus import OggOpus
 
+from .core import jobs
 from .core.fsutil import link_or_copy
 from .errors import MusicctlError
 from .smart.tags import read_tags
@@ -88,9 +88,7 @@ def _ffmpeg(src: Path, out: Path, profile: Profile) -> None:
     cmd = [ffmpeg, "-nostdin", "-v", "error", "-y", "-i", str(src), "-map", "0:a:0"]
     cmd += ["-map_metadata", "0", "-map_metadata", "0:s:a:0"]  # Ogg files keep their tags on the stream
     cmd += ["-threads", "1", "-c:a", ENCODERS[profile.codec], "-b:a", f"{profile.kbps}k"]
-    proc = subprocess.run(
-        [*cmd, "-f", profile.codec, str(out)], capture_output=True, text=True, errors="replace", check=False
-    )
+    proc = jobs.run([*cmd, "-f", profile.codec, str(out)], capture_output=True, errors="replace")
     if proc.returncode != 0:
         reason = (proc.stderr.strip().splitlines() or [f"exit code {proc.returncode}"])[-1]
         raise MusicctlError(f"ffmpeg could not convert {src.name}: {reason}")

@@ -20,7 +20,7 @@ from ..sources import SOURCES
 from ..sources.base import FetchRequest
 from ..sources.spotify.auth import run_auth
 from ..sync.engine import SyncEngine, SyncOptions, SyncReport
-from ..sync.logfile import attach_sync_log
+from ..sync.logfile import sync_log
 from ..tagging.genres import tag_genres
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
@@ -131,7 +131,12 @@ def run(ctx: Context) -> int:
     if args.no_m3u:
         log.warning("--no-m3u is ignored: the .m3u8 files are musicctl's playlist store.")
 
-    attach_sync_log(cfg.state_dir)
+    with sync_log(cfg.state_dir):
+        return _sync(ctx, cfg)
+
+
+def _sync(ctx: Context, cfg: MusicConfig) -> int:
+    args = ctx.args
     app = open_app(cfg)
     request = FetchRequest(queries=tuple(args.playlist), include_liked=args.include_liked)
     options = SyncOptions.from_config(cfg, dry_run=ctx.dry_run)

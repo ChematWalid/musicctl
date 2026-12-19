@@ -12,24 +12,24 @@ from __future__ import annotations
 import json
 import logging
 import sys
-import threading
 from dataclasses import dataclass, field
 from typing import Any
 
 from .. import __version__
+from ..core.jobs import current_job
 
 
 class _Collector(logging.Handler):
-    """Collects the WARNING+ log messages of its thread for the JSON envelope."""
+    """Collects the WARNING+ log messages of its job for the JSON envelope."""
 
     def __init__(self) -> None:
         super().__init__(level=logging.WARNING)
         self.warnings: list[str] = []
         self.errors: list[str] = []
-        self.thread_id = threading.get_ident()
+        self.job = current_job()
 
     def emit(self, record: logging.LogRecord) -> None:
-        if record.thread != self.thread_id:
+        if current_job() is not self.job:
             return  # another request of `musicctl serve`
         (self.errors if record.levelno >= logging.ERROR else self.warnings).append(record.getMessage())
 

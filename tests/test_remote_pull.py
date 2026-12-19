@@ -178,7 +178,8 @@ FAKE_YTDLP = """#!{python}
 import os, sys
 template = sys.argv[sys.argv.index("-o") + 1]
 if "FAIL" in sys.argv[-1]: sys.exit("video unavailable")
-path = template.replace("%(ext)s", "mp3")
+folder = next(a for a in sys.argv if a.startswith("home:")).removeprefix("home:")
+path = folder + "/" + template.replace("%(ext)s", "mp3")
 open(path, "w").write(sys.argv[-1])
 print(path)
 """

@@ -141,6 +141,7 @@ On failure `ok` is false and `error` holds `type`, `message` and `exit_code`.
 | 1 | Partial failure, no matches, or an unreadable state file |
 | 2 | Invalid arguments or missing input/playlist |
 | 3 | Library locked by a running sync (`--lock-timeout` to wait longer) |
+| 130 | Interrupted, or a cancelled job of `serve` |
 
 `sync` returns 1 when a source returned nothing or a track failed to download for the first time. Tracks that keep failing (3 times) are only retried weekly (`download_failures.json`).
 
