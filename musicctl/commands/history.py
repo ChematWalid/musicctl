@@ -25,7 +25,12 @@ def run(ctx: Context) -> int:
     source = history_source(ctx)
     plays = HISTORY.get(source).plays(ctx.cfg)[-ctx.args.limit :][::-1]
     rows = [
-        {"played_at": p.played_at.isoformat(), "artist": p.artist, "title": p.title, "player": p.player}
+        {
+            "played_at": p.played_at.astimezone().isoformat(),
+            "artist": p.artist,
+            "title": p.title,
+            "player": p.player,
+        }
         for p in plays
     ]
     text = (
