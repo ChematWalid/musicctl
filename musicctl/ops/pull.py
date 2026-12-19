@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path, PurePath
 from typing import Any
@@ -107,7 +107,7 @@ def compare(store: PlaylistStore, remote: str, playlist: str) -> Comparison:
     if not exists or base.id != fetched.id:
         base = Base()  # a deleted local or re-created remote playlist: the old state proves nothing
     merged = merged_files(store.cfg)
-    base.tracks = {merged.get(f, f): item_id for f, item_id in base.tracks.items()}
+    base = replace(base, tracks={merged.get(f, f): item_id for f, item_id in base.tracks.items()})
     result = Comparison(remote, name, fetched, base, hidden=fetched.hidden)
 
     local = {e.filename: Path(e.filename) for e in store.load(name)}

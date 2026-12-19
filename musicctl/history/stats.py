@@ -61,7 +61,9 @@ def played_files(
     for play in plays:
         played = Path(play.path).name
         played = merged.get(played, played)
-        found = played if played and (tracks_dir / played).is_file() else by_key.get(normalize_key(play.label))
+        found = (
+            played if played and (tracks_dir / played).is_file() else by_key.get(normalize_key(play.label))
+        )
         names.append(found)
     return names
 
