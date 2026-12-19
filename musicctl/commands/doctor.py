@@ -31,7 +31,7 @@ def run(ctx: Context) -> int:
             "\n".join(f"{n:<18} {c.description}" for n, c in CHECKS.items()),
         )
         return 0
-    checks = [(n, c) for n, c in CHECKS.items() if not ctx.args.only or n in ctx.args.only]
+    checks = [(n, CHECKS.get(n)) for n in ctx.args.only] or list(CHECKS.items())
     findings: list[Finding] = []
     bar = ctx.steps()
     for idx, (name, check) in enumerate(checks, start=1):

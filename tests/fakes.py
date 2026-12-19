@@ -22,7 +22,9 @@ class FakeServer:
             def _serve(self) -> None:
                 url = urlparse(self.path)
                 length = int(self.headers.get("Content-Length") or 0)
-                body = json.loads(self.rfile.read(length)) if length else None
+                raw = self.rfile.read(length).decode()
+                is_form = "urlencoded" in self.headers.get("Content-Type", "")
+                body = (parse_qs(raw) if is_form else json.loads(raw)) if length else None
                 server.requests.append((self.command, url.path, parse_qs(url.query), body))
                 payload = server.routes.get((self.command, url.path), {})
                 if callable(payload):

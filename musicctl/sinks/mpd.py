@@ -29,7 +29,9 @@ class MPDSink:
         """Write the MPD copy of `playlist`."""
         if cfg.mpd_playlists_dir is None or dry_run:
             return
-        mpd_entries = [PlaylistEntry(e.duration, e.label, e.filename) for e in entries]
+        # A leading "#" would make the line a comment; MPD also accepts absolute paths.
+        paths = [str(cfg.tracks_dir / f) if (f := e.filename).startswith("#") else f for e in entries]
+        mpd_entries = [PlaylistEntry(e.duration, e.label, p) for e, p in zip(entries, paths, strict=True)]
         atomic_write_text(cfg.mpd_playlists_dir / f"{playlist}.m3u", M3U.dumps(mpd_entries))
 
     def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:

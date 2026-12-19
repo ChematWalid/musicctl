@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ...core.config import MusicConfig
 from ...core.progress import StepProgress, no_progress
-from ...download.spotdl_env import read_m3u_paths
+from ...download.spotdl_env import loggable, read_m3u_paths
 from ..base import RemoteTrack
 from .spotdl_cli import common_args
 
@@ -31,7 +31,7 @@ def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_fil
         "--simple-tui",
         *common_args(cfg),
     ]
-    log.debug("Running: %s", " ".join(cmd))
+    log.debug("Running: %s", loggable(cmd))
     return subprocess.run(cmd, check=False).returncode
 
 

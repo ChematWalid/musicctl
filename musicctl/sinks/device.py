@@ -57,6 +57,9 @@ class DeviceSink:
         root = self._dir(cfg)
         if root is None or dry_run:
             return False
+        if (root / "Tracks").resolve() == cfg.tracks_dir:
+            log.error("[sinks.device] dir is the library itself (%s); choose another folder.", root)
+            return False
         referenced = {e.filename for pl in root.glob("*.m3u8") for e in M3U.read(pl)}
         tracks = root / "Tracks"
         for path in tracks.iterdir() if tracks.is_dir() else []:

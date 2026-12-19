@@ -19,6 +19,13 @@ log = logging.getLogger("musicctl")
 RETRY_DELAY_SECONDS = 3.0
 
 
+def loggable(cmd: list[str]) -> str:
+    """`cmd` as one line with the Spotify client secret masked (sync.log keeps debug output)."""
+    return " ".join(
+        "***" if prev == "--client-secret" else arg for prev, arg in zip(["", *cmd], cmd, strict=False)
+    )
+
+
 def resolve_spotdl_python(spotdl_bin: str) -> str | None:
     """Interpreter of a spotdl install, read from its shebang (None if unreadable)."""
     try:

@@ -13,7 +13,7 @@ from ..core.config import DEFAULT_CONFIG_PATH, LEGACY_CONFIG_PATH, resolve_confi
 from ..errors import UsageError
 from .base import CommandSpec, Context, register
 
-EXAMPLE = Path(__file__).resolve().parents[2] / "contrib" / "config.example.toml"
+EXAMPLE = Path(__file__).resolve().parents[1] / "config.example.toml"
 
 
 def configure(p: argparse.ArgumentParser) -> None:

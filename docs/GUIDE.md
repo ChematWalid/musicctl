@@ -164,7 +164,7 @@ musicctl import exportify.csv --no-download     # only use what you already have
 
 Enable more players in config (`[sinks.<name>] enabled = true`): `cmus`, `audacious`,
 `folder` (any format to a folder), `device` (Syncthing phone folder with audio),
-`subsonic` (Navidrome), `jellyfin`, `ytmusic` (auto-push). See `contrib/config.example.toml`.
+`subsonic` (Navidrome), `jellyfin`, `ytmusic` (auto-push). See `musicctl/config.example.toml`.
 
 ---
 

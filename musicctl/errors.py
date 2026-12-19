@@ -20,6 +20,10 @@ class UsageError(MusicctlError):
     exit_code = EXIT_USAGE
 
 
+class UnknownNameError(UsageError, LookupError):
+    """A name in the config or on the command line matches no registered implementation."""
+
+
 class PlaylistNotFoundError(MusicctlError, FileNotFoundError):
     """A playlist that must already exist was not found."""
 

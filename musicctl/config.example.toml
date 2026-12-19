@@ -1,4 +1,4 @@
-# Example musicctl configuration (~/.config/spotify-sync/config.toml).
+# Example musicctl configuration (~/.config/musicctl/config.toml).
 # Every table is optional; missing keys use the defaults shown.
 
 [paths]
@@ -43,8 +43,10 @@ source = "cliamp"                        # cliamp | listenbrainz | lastfm (used 
 [tagging]
 auto_genres = false                      # after a sync that downloaded tracks, fill missing genre tags
 max_genres = 2
-auto_lyrics = false                      # after a sync, embed/fetch timed lyrics for new downloads
 # Genres come from MusicBrainz (no account) then Last.fm (if lastfm.api_key is set).
+
+[lyrics]
+after_sync = true                        # embed/fetch timed lyrics for new downloads
 
 # ---- Smart playlists (musicctl smart refresh; rebuilt after every sync/scrobble) -----
 # Filters (all optional, all must match): source, artist, title (regex), genre, year_min/max,

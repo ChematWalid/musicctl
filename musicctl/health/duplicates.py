@@ -2,21 +2,16 @@
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 
 from ..app import App
-from ..core.naming import AUDIO_EXTENSIONS, normalize_key
+from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise
 from .base import CHECKS, Finding, NoFix
-
-_NOISE = re.compile(
-    r"\s*[\(\[](official|audio|lyrics?|video|hq|hd|remaster(ed)?|\d+)[^\)\]]*[\)\]]", re.IGNORECASE
-)
 
 
 def duplicate_key(stem: str) -> str:
     """Normalised `Artist - Title` without noise like "(Official Audio)" or "(1)"."""
-    return normalize_key(_NOISE.sub("", stem))
+    return normalize_key(strip_noise(stem))
 
 
 class DuplicatesCheck(NoFix):

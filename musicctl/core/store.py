@@ -162,9 +162,11 @@ class PlaylistStore:
         return stats
 
     def delete(self, name: str, dry_run: bool = False) -> None:
-        """Delete a playlist's index file and link folder."""
+        """Delete a playlist's index file and link folder (snapshotted, so `undo` restores it)."""
         if dry_run:
             return
+        if self.exists(name):
+            Snapshots(self.cfg.state_dir).take(name, self.index_path(name).read_text(encoding="utf-8"))
         folder = self.folder(name)
         if folder.is_dir():
             shutil.rmtree(folder)

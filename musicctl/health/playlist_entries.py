@@ -14,6 +14,10 @@ class PlaylistEntriesCheck:
 
     def run(self, app: App) -> list[Finding]:
         """One finding per playlist with missing files."""
+        if not app.cfg.tracks_dir.is_dir():
+            return [
+                Finding(self.name, "error", f"Tracks folder is missing: {app.cfg.tracks_dir} (not mounted?)")
+            ]
         findings = []
         for name in app.store.names():
             missing = [

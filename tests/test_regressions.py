@@ -1,0 +1,424 @@
+"""One test per bug found in the 2026-12 audit; each failed before its fix."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import stat
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+from mutagen.id3 import ID3
+
+from musicctl.app import open_app
+from musicctl.cli import main
+from musicctl.core.config import MusicConfig, load_config
+from musicctl.core.manifest import load_manifest, pin_track
+from musicctl.core.models import PlaylistEntry, TrackResult
+from musicctl.core.snapshots import Snapshots
+from musicctl.download.local import find_existing_in_tracks
+from musicctl.errors import MusicctlError
+from musicctl.formats.m3u import M3U
+from musicctl.health import CHECKS
+from musicctl.history import HISTORY, Play
+from musicctl.history import lastfm as lastfm_mod
+from musicctl.history.scrobble import save_cursors, scrobble
+from musicctl.lyrics import fix as lyrics_fix
+from musicctl.lyrics.sources import LYRIC_SOURCES
+from musicctl.ops.edit import add_track
+from musicctl.ops.transform import insert_entries
+from musicctl.services import ytmusic as ytm
+from musicctl.sinks.base import SINKS
+from musicctl.smart.engine import EvalContext, evaluate
+from musicctl.smart.rules import parse_rule
+from musicctl.smart.tags import Tags
+from musicctl.sources.base import FetchRequest, RemoteTrack
+from musicctl.sources.spotify import download as spotify_download
+from musicctl.sources.spotify import fetch as spotify_fetch
+from musicctl.sync.engine import SyncEngine, SyncOptions
+from musicctl.tagging import GENRE_PROVIDERS
+from musicctl.tagging import genres as genres_mod
+from tests.fakes import FakeServer
+from tests.test_server_sinks import jellyfin_items, ok
+from tests.test_sync_engine import FakeSource, files, remote, run
+
+
+def extend(sandbox: Path, extra: str) -> MusicConfig:
+    path = sandbox / "config.toml"
+    path.write_text(path.read_text() + extra, encoding="utf-8")
+    return load_config(path)
+
+
+def make(cfg: MusicConfig, name: str, *stems: str, pin: bool = False) -> None:
+    store = open_app(cfg).store
+    for stem in stems:
+        add_track(store, name, TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1), pin=pin)
+
+
+# --- data loss -----------------------------------------------------------------------------
+
+
+def test_syncing_selected_playlists_never_deletes_the_others(cfg: MusicConfig) -> None:
+    both = [remote("One", "Alpha", "Keep", 1), remote("Two", "Beta", "Other", 1)]
+    run(cfg, FakeSource(both))
+    app = open_app(cfg)
+    request = FetchRequest(queries=("https://example/pl/Other",))
+    SyncEngine(cfg, app.store, app.sinks, FakeSource(both[1:])).run(
+        request, SyncOptions(remove_deleted_playlists=True)
+    )
+    assert open_app(cfg).store.names() == ["Keep", "Other"]
+    run(cfg, FakeSource(both[1:]), remove_deleted_playlists=True)  # a full sync still removes it
+    assert open_app(cfg).store.names() == ["Other"]
+
+
+def test_failed_spotify_query_aborts_removal(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def boom(*args: object, **kwargs: object) -> object:
+        raise MusicctlError("network down")
+
+    monkeypatch.setattr(spotify_fetch, "run_json_helper", boom)
+    monkeypatch.setattr(
+        spotify_fetch,
+        "fetch_with_spotdl_save",
+        lambda *a: [{"name": "One", "artist": "Alpha", "song_id": "x"}],
+    )
+
+    class Spotify(FakeSource):
+        def fetch(self, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:
+            return spotify_fetch.fetch_all("spotdl", cfg, request, workdir)
+
+    run(cfg, FakeSource([remote("Two", "Beta", "Public", 1)]))
+    cfg = extend(
+        cfg.tracks_dir.parent, '\n[spotify]\nqueries = ["https://open.spotify.com/playlist/abc", "saved"]\n'
+    )
+    run(cfg, Spotify([]), remove_deleted_playlists=True)
+    assert "Public" in open_app(cfg).store.names()
+
+
+def test_deleted_playlist_can_be_undone(cfg: MusicConfig) -> None:
+    make(cfg, "Mix", "Alpha - One")
+    store = open_app(cfg).store
+    store.delete("Mix")
+    assert main(["-c", str(cfg.tracks_dir.parent / "config.toml"), "undo", "--no-refresh"]) == 0
+    assert files(cfg, "Mix") == ["Alpha - One.mp3"]
+
+
+def test_undo_dry_run_keeps_the_snapshot(cfg: MusicConfig) -> None:
+    make(cfg, "Mix", "Alpha - One", "Beta - Two")
+    before = len(Snapshots(cfg.state_dir).list("Mix"))
+    main(["-c", str(cfg.tracks_dir.parent / "config.toml"), "-n", "undo", "Mix"])
+    assert len(Snapshots(cfg.state_dir).list("Mix")) == before == 1
+
+
+def test_device_sink_refuses_to_prune_the_master_library(sandbox: Path) -> None:
+    cfg = extend(sandbox, f'\n[sinks.device]\nenabled = true\ndir = "{sandbox}"\n')
+    assert SINKS.get("device").refresh(cfg, [], dry_run=False) is False
+    assert len(list(cfg.tracks_dir.iterdir())) == 4
+
+
+def test_doctor_does_not_fix_anything_when_tracks_dir_is_missing(cfg: MusicConfig) -> None:
+    make(cfg, "Mix", "Alpha - One", pin=True)
+    cfg.tracks_dir.rename(cfg.tracks_dir.with_name("unmounted"))
+    app = open_app(cfg)
+    for check in ("playlist-entries", "pins"):
+        assert not [f for f in CHECKS.get(check).run(app) if f.fixable]
+    assert CHECKS.get("playlist-entries").run(app)[0].severity == "error"
+
+
+def test_smart_refresh_refuses_to_empty_playlists_when_tracks_dir_is_missing(cfg: MusicConfig) -> None:
+    sandbox = cfg.tracks_dir.parent
+    cfg = extend(sandbox, '\n[smart."All"]\nsort = "artist"\n')
+    argv = ["-c", str(sandbox / "config.toml"), "smart", "refresh", "--no-refresh"]
+    assert main(argv) == 0 and len(files(cfg, "All")) == 4
+    cfg.tracks_dir.rename(sandbox / "unmounted")
+    assert main(argv) != 0
+    assert len(files(cfg, "All")) == 4
+
+
+# --- wrong results -------------------------------------------------------------------------
+
+
+def test_smart_duration_rules_read_the_real_length(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    lengths = {
+        "Alpha - One.mp3": 100,
+        "Beta - Two.mp3": 300,
+        "Gamma - Three.mp3": 200,
+        "Delta - Four.mp3": 400,
+    }
+    monkeypatch.setattr("musicctl.smart.tags.read_tags", lambda p: Tags(duration=lengths[p.name]))
+    ctx = EvalContext(cfg, open_app(cfg).store)
+    long = evaluate(parse_rule("Long", {"duration_min": 250, "sort": "duration"}), ctx)
+    assert [c.duration for c in long] == [300, 400]
+    assert [c.filename for c in evaluate(parse_rule("S", {"duration_max": 150}), ctx)] == ["Alpha - One.mp3"]
+
+
+class DownSource:
+    name = "down"
+    provides_words = False
+    min_interval = 0.0
+    fail = True
+
+    def configured(self, cfg: MusicConfig) -> bool:
+        return True
+
+    def fetch(self, query: object) -> object:
+        raise MusicctlError("offline")
+
+    def artist_genres(self, cfg: MusicConfig, artist: str) -> list[str]:
+        if self.fail:
+            raise MusicctlError("offline")
+        return ["rock"]
+
+
+def test_offline_lyrics_lookup_is_retried_next_run(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(LYRIC_SOURCES._items, "down", DownSource())
+    options = lyrics_fix.FixOptions(line_sources=("down",), word_sources=("down",))
+    lyrics_fix.fix(cfg, [cfg.tracks_dir / "Alpha - One.mp3"], options)
+    for name in ("lyrics_line_misses", "lyrics_word_misses"):
+        assert json.loads((cfg.state_dir / f"{name}.json").read_text()) == {}
+
+
+def test_offline_genre_lookup_is_retried_next_run(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = DownSource()
+    monkeypatch.setitem(GENRE_PROVIDERS._items, "down", source)
+    track = cfg.tracks_dir / "Alpha - One.mp3"
+    track.write_bytes(b"")
+    ID3().save(track)
+    assert genres_mod.tag_genres(cfg, ["down"], files=[track]).tagged == 0
+    source.fail = False
+    assert genres_mod.tag_genres(cfg, ["down"], files=[track]).tagged == 1
+
+
+def test_new_scrobble_target_gets_the_full_history(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    plays = [Play(datetime(2026, 11, d, tzinfo=UTC), "A", f"T{d}") for d in (1, 2, 3)]
+
+    class Local:
+        def plays(self, cfg: MusicConfig, since: datetime | None = None) -> list[Play]:
+            return [p for p in plays if since is None or p.played_at > since]
+
+    class Target:
+        def __init__(self, name: str) -> None:
+            self.name, self.got = name, []
+
+        def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
+            self.got += [p.title for p in plays]
+            return len(plays)
+
+    old, new = Target("listenbrainz"), Target("lastfm")
+    for name, item in (("src", Local()), ("listenbrainz", old), ("lastfm", new)):
+        monkeypatch.setitem(HISTORY._items, name, item)
+    cfg.state_dir.mkdir()
+    save_cursors(cfg, {"listenbrainz": plays[1].played_at})
+    scrobble(cfg, ["listenbrainz", "lastfm"], source="src")
+    assert (old.got, new.got) == (["T3"], ["T1", "T2", "T3"])
+
+
+def test_server_sinks_push_every_playlist_even_when_one_is_incomplete(
+    sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    monkeypatch.setenv("MUSICCTL_JELLYFIN_TOKEN", "tok")
+    cfg = extend(
+        sandbox,
+        f'\n[sinks.subsonic]\nurl = "{url}"\nuser = "me"\n[sinks.jellyfin]\nurl = "{url}"\nuser_id = "u"\n',
+    )
+    make(cfg, "Partial", "Gamma - Three")
+    make(cfg, "Whole", "Alpha - One")
+    server.routes[("GET", "/rest/getPlaylists")] = ok(playlists={})
+    server.routes[("GET", "/rest/search3")] = ok(
+        searchResult3={"song": [{"id": "s1", "title": "One", "artist": "Alpha"}]}
+    )
+    server.routes[("GET", "/rest/createPlaylist")] = ok()
+    server.routes[("GET", "/Items")] = jellyfin_items([])
+    for sink in ("subsonic", "jellyfin"):
+        assert SINKS.get(sink).refresh(cfg, ["Partial", "Whole"], dry_run=False) is False
+    assert len([r for r in server.requests if r[1] == "/rest/createPlaylist"]) == 2
+    assert len([r for r in server.requests if r[1] == "/Playlists"]) == 2
+
+
+def test_jellyfin_splits_long_id_lists(
+    sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from musicctl.sinks.jellyfin import JellyfinClient
+
+    server, url = fake
+    server.routes[("GET", "/Playlists/p/Items")] = {
+        "Items": [{"PlaylistItemId": f"e{i:031d}"} for i in range(450)]
+    }
+    ids = [f"i{i:031d}" for i in range(450)]
+    JellyfinClient(url, "u", "t").replace_items("p", ids)
+    posts = [r[2]["Ids"][0].split(",") for r in server.requests if r[0] == "POST"]
+    assert [i for chunk in posts for i in chunk] == ids
+    assert max(len(chunk) for chunk in posts) <= 200
+    assert len([r for r in server.requests if r[0] == "DELETE"]) == len(posts)
+
+
+def test_title_must_match_as_a_whole_not_as_a_substring(tmp_path: Path) -> None:
+    for stem in ("Alpha - Let It Go", "Beta - One (Official Audio)", "Gamma, Delta - Two", "eps_three_song"):
+        (tmp_path / f"{stem}.mp3").touch()
+    assert find_existing_in_tracks(tmp_path, "Alpha", "Go") is None
+    assert find_existing_in_tracks(tmp_path, "Alpha", "Let it go") is not None
+    assert find_existing_in_tracks(tmp_path, "Beta", "One") is not None
+    assert find_existing_in_tracks(tmp_path, "Gamma", "Two (feat. Delta)") is not None
+    assert find_existing_in_tracks(tmp_path, "Delta", "Two") is not None
+
+
+def test_adding_a_file_from_outside_copies_it_into_the_library(cfg: MusicConfig, tmp_path: Path) -> None:
+    outside = tmp_path / "Downloads" / "Zeta - New.mp3"
+    outside.parent.mkdir()
+    outside.write_bytes(b"audio")
+    config = str(cfg.tracks_dir.parent / "config.toml")
+    assert main(["-c", config, "-n", "add", str(outside), "-p", "Mix"]) == 0
+    assert not (cfg.tracks_dir / outside.name).exists()
+    assert main(["-c", config, "add", str(outside), "-p", "Mix", "--no-refresh"]) == 0
+    assert (cfg.tracks_dir / outside.name).read_bytes() == b"audio"
+    assert open_app(cfg).store.load("Mix")[0].path_str == "../Tracks/Zeta - New.mp3"
+    clash = tmp_path / "Other" / "Zeta - New.mp3"
+    clash.parent.mkdir()
+    clash.write_bytes(b"different song")
+    assert main(["-c", config, "add", str(clash), "-p", "Mix", "--no-refresh"]) != 0
+    assert (cfg.tracks_dir / outside.name).read_bytes() == b"audio"
+
+
+def test_m3u_survives_line_breaks_in_labels_and_hash_names(cfg: MusicConfig) -> None:
+    entries = [PlaylistEntry(5, "A\nB - C\u2028D", "../Tracks/A\u2028B.mp3")]
+    [entry] = M3U.loads(M3U.dumps(entries))
+    assert (entry.label, entry.path_str) == ("A B - C D", "../Tracks/A\u2028B.mp3")
+    hashed = [PlaylistEntry(5, "Garbage - #1 Crush", "#1 Crush.mp3")]
+    assert [e.filename for e in M3U.loads(M3U.dumps(hashed))] == ["#1 Crush.mp3"]
+
+
+def test_import_accepts_a_byte_order_mark(cfg: MusicConfig, tmp_path: Path) -> None:
+    source = tmp_path / "win.m3u8"
+    source.write_text("\ufeff#EXTM3U\n#EXTINF:1,Alpha - One\nAlpha - One.mp3\n", encoding="utf-8")
+    config = str(cfg.tracks_dir.parent / "config.toml")
+    assert main(["-c", config, "import", str(source), "--no-download", "--no-refresh"]) == 0
+    assert files(cfg, "win") == ["Alpha - One.mp3"]
+
+
+def test_pins_of_a_merged_block_keep_their_order_after_sync(cfg: MusicConfig) -> None:
+    run(cfg, FakeSource([remote("Four", "Delta", "Mix", 1)]))
+    block = [
+        PlaylistEntry(1, s, f"../Tracks/{s}.mp3") for s in ("Alpha - One", "Beta - Two", "Gamma - Three")
+    ]
+    insert_entries(open_app(cfg).store, "Mix", block, position="start")
+    expected = files(cfg, "Mix")
+    run(cfg, FakeSource([remote("Four", "Delta", "Mix", 1)]))
+    assert files(cfg, "Mix") == expected
+
+
+# --- robustness and security ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "table", [{"year_min": "2000"}, {"title": "("}, {"limit": True}, {"artist": 5}, {"never_played": "no"}]
+)
+def test_bad_smart_rule_values_are_usage_errors(table: dict[str, Any]) -> None:
+    with pytest.raises(MusicctlError, match="Mix"):
+        parse_rule("Mix", table)
+
+
+def test_unknown_names_are_reported_without_a_traceback(sandbox: Path) -> None:
+    extend(sandbox, '\n[history]\nsource = "nope"\n')
+    config = str(sandbox / "config.toml")
+    assert main(["-c", config, "stats"]) == 2
+    assert main(["-c", config, "doctor", "--only", "typo"]) == 2
+
+
+def test_config_init_example_ships_inside_the_package() -> None:
+    import musicctl
+    from musicctl.commands.config_cmd import EXAMPLE
+
+    assert EXAMPLE.is_file()
+    assert EXAMPLE.is_relative_to(Path(musicctl.__file__).parent)
+
+
+def test_client_secret_is_never_logged(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    cfg = extend(sandbox, '\n[spotify]\nclient_id = "id"\nclient_secret = "hunter2"\n')
+
+    class Done:
+        returncode, stdout, stderr = 0, "", ""
+
+    for module in (spotify_download, spotify_fetch):
+        monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: Done())
+    with caplog.at_level(logging.DEBUG, "musicctl"):
+        spotify_download._spotdl_download("spotdl", cfg, ["u"], sandbox / "x")
+        spotify_fetch.fetch_with_spotdl_save("spotdl", cfg, "saved", sandbox / "y")
+    assert "--client-secret" in caplog.text and "hunter2" not in caplog.text
+
+
+def test_large_youtube_push_does_not_use_the_command_line(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = load_config(sandbox / "config.toml")
+    auth = ytm.auth_file(cfg)
+    auth.parent.mkdir(parents=True)
+    auth.write_text("{}")
+    seen: dict[str, Any] = {}
+
+    def helper(script: Path, *args: str, **kwargs: object) -> dict[str, Any]:
+        seen["longest"] = max(map(len, args))
+        seen["payload"] = json.loads(Path(args[1]).read_text(encoding="utf-8"))
+        return {"playlist_id": "P", "video_ids": ["v"] * len(seen["payload"]["tracks"])}
+
+    monkeypatch.setattr(ytm, "run_json_helper", helper)
+    entries = [PlaylistEntry(1, "فنان - أغنية " * 5, f"../Tracks/{i}.mp3") for i in range(2000)]
+    assert ytm.push_playlist(cfg, "Big", entries) == (2000, 0)
+    assert seen["longest"] < 4096 and len(seen["payload"]["tracks"]) == 2000
+
+
+def test_lastfm_scrobbles_travel_in_the_request_body(
+    cfg: MusicConfig, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", "key")
+    monkeypatch.setenv("MUSICCTL_LASTFM_API_SECRET", "secret")
+    monkeypatch.setattr(lastfm_mod, "API", url + "/2.0/")
+    cfg.state_dir.mkdir()
+    lastfm_mod.session_path(cfg).write_text('{"key": "sk1"}')
+    server.routes[("POST", "/2.0/")] = {"scrobbles": {"@attr": {"accepted": 1}}}
+    lastfm_mod.LastFM().submit(cfg, [Play(datetime(2026, 1, 1, tzinfo=UTC), "Alpha", "One")])
+    _method, _path, query, body = server.requests[-1]
+    assert query == {} and body["sk"] == ["sk1"] and body["artist[0]"] == ["Alpha"]
+
+
+def test_youtube_login_file_is_private_even_when_login_fails(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+
+    from musicctl.helpers import HELPERS_DIR
+
+    stub = tmp_path / "stub" / "ytmusicapi"
+    stub.mkdir(parents=True)
+    (stub / "__init__.py").write_text(
+        "def setup(filepath, headers_raw):\n    open(filepath, 'w').write('{\"cookie\": \"session=1\"}')\n"
+    )
+    (stub / "exceptions.py").write_text("class YTMusicUserError(Exception): pass\n")
+    headers = tmp_path / "headers.txt"
+    headers.write_text("cookie: session=1\n")
+    out = tmp_path / "auth.json"
+    out.write_text("previous good login")
+    proc = subprocess.run(
+        [sys.executable, str(HELPERS_DIR / "ytm_auth.py"), str(out), str(headers)],
+        env={**os.environ, "PYTHONPATH": str(stub.parent)},
+        capture_output=True,
+        text=True,
+        umask=0o022,
+    )
+    assert proc.returncode != 0 and "SAPISID" in proc.stderr
+    assert out.read_text() == "previous good login"  # a failed login must not replace a working one
+    leftovers = [p for p in tmp_path.iterdir() if p.name.startswith("auth.json") and p != out]
+    assert all(stat.S_IMODE(p.stat().st_mode) == 0o600 for p in leftovers)
+
+
+def test_pin_track_still_replaces_an_existing_pin(cfg: MusicConfig) -> None:
+    for position in ("start", "end"):
+        pin_track(cfg.state_dir, "Mix", "a.mp3", "a", 1, position)
+    assert [p["position"] for p in load_manifest(cfg.state_dir)["Mix"]] == ["end"]

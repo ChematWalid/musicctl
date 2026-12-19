@@ -31,11 +31,13 @@ def run(ctx: Context) -> int:
             f"{name}: {len(stamps)} snapshot(s)\n" + "\n".join(f"  {s}" for s in stamps),
         )
         return 0
-    text = snaps.pop(name)
-    if text is None:
+    available = snaps.list(name)
+    if not available:
         raise UsageError(f"No snapshot of '{name}' to restore.")
-    entries = ctx.store.codec.loads(text)
+    entries = ctx.store.codec.loads(available[-1].read_text(encoding="utf-8"))
     ctx.store.save(name, entries, dry_run=ctx.dry_run)
+    if not ctx.dry_run:
+        available[-1].unlink()
     ctx.refresh([name])
     ctx.out.emit(
         {"playlist": name, "tracks": len(entries)},

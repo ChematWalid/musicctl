@@ -4,22 +4,28 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..core.naming import AUDIO_EXTENSIONS, normalize_key
+from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise
+
+
+def _is_track(stem: str, artist_key: str, title_key: str) -> bool:
+    """Whether `stem` names the track: the artist appears and the whole title matches."""
+    stem_key = normalize_key(stem)
+    if artist_key not in stem_key:
+        return False
+    parts = stem.split(" - ")
+    if len(parts) == 1:  # no `Artist - Title` structure to compare against
+        return title_key in stem_key
+    titles = (" - ".join(parts[i:]) for i in range(1, len(parts)))
+    return any(normalize_key(strip_noise(t)) == title_key for t in titles)
 
 
 def find_existing_in_tracks(tracks_dir: Path, artist: str = "", title: str = "") -> Path | None:
-    """Check if a matching audio file already exists in `tracks_dir`."""
-    if not tracks_dir.is_dir() or (not artist and not title):
+    """Audio file in `tracks_dir` for `artist` and `title` (None without a title)."""
+    title_key = normalize_key(strip_noise(title))
+    if not tracks_dir.is_dir() or not title_key:
         return None
-    a_key = normalize_key(artist)
-    t_key = normalize_key(title)
+    artist_key = normalize_key(artist)
     for entry in tracks_dir.iterdir():
-        if not entry.is_file() or entry.suffix.lower() not in AUDIO_EXTENSIONS:
-            continue
-        stem_norm = normalize_key(entry.stem)
-        if t_key and t_key not in stem_norm:
-            continue
-        if a_key and a_key not in stem_norm:
-            continue
-        return entry
+        if entry.suffix.lower() in AUDIO_EXTENSIONS and _is_track(entry.stem, artist_key, title_key):
+            return entry
     return None

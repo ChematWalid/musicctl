@@ -43,7 +43,7 @@ the enabled ones automatically:
 | subsonic | off | Navidrome/Gonic playlists via API |
 | jellyfin | off | Jellyfin playlists via API |
 
-Configure them under `[sinks.<name>]` (see [`contrib/config.example.toml`](contrib/config.example.toml)).
+Configure them under `[sinks.<name>]` (see [`musicctl/config.example.toml`](musicctl/config.example.toml)).
 Server passwords/tokens go in env vars (`MUSICCTL_SUBSONIC_PASSWORD`, `MUSICCTL_JELLYFIN_TOKEN`)
 or `~/.config/musicctl/secrets.toml` (chmod 600), never in config.toml.
 

@@ -14,6 +14,8 @@ from collections.abc import Callable, Iterator
 from importlib.metadata import entry_points
 from typing import TypeVar
 
+from .errors import UnknownNameError
+
 log = logging.getLogger("musicctl")
 
 T = TypeVar("T")
@@ -49,13 +51,13 @@ class Registry[T]:
         return decorator
 
     def get(self, name: str) -> T:
-        """Return the implementation for `name`. Raises `KeyError` with known names."""
+        """Return the implementation for `name`. Raises `UnknownNameError` with known names."""
         self.load_plugins()
         try:
             return self._items[name]
         except KeyError:
             known = ", ".join(sorted(self._items)) or "none"
-            raise KeyError(f"Unknown {self.kind} {name!r} (known: {known})") from None
+            raise UnknownNameError(f"Unknown {self.kind} {name!r} (known: {known})") from None
 
     def names(self) -> list[str]:
         """Registered names in registration order."""

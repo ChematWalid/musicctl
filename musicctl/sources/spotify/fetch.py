@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from ...core.config import MusicConfig
-from ...download.spotdl_env import run_json_helper
+from ...download.spotdl_env import loggable, run_json_helper
 from ...errors import MusicctlError
 from ...helpers import HELPERS_DIR
 from ..base import FetchRequest, RemoteTrack
@@ -33,8 +33,8 @@ def configured_queries(cfg: MusicConfig, request: FetchRequest) -> list[str]:
     return queries
 
 
-def expand_profiles(queries: list[str]) -> list[str]:
-    """Replace Spotify profile URLs with the URLs of that user's public playlists."""
+def expand_profiles(queries: list[str], failed: list[str]) -> list[str]:
+    """Replace Spotify profile URLs with that user's public playlist URLs (adds unreachable ones to `failed`)."""
     expanded: list[str] = []
     for query in queries:
         match = USER_URL.match(query.strip())
@@ -49,6 +49,7 @@ def expand_profiles(queries: list[str]) -> list[str]:
             )
         except MusicctlError as exc:
             log.error("%s", exc)
+            failed.append(query)
             continue
         for item in items:
             log.info("  Found public playlist: %s (%s)", item.get("name"), item.get("url"))
@@ -73,32 +74,32 @@ def drop_ignored(cfg: MusicConfig, queries: list[str]) -> list[str]:
     return kept
 
 
-def fetch_public(urls: list[str]) -> list[dict[str, Any]]:
-    """All tracks of public playlists in one spotapi call (no per-track API requests)."""
+def fetch_public(urls: list[str]) -> list[dict[str, Any]] | None:
+    """All tracks of public playlists in one spotapi call (no per-track API requests); None on failure."""
     try:
         songs: list[dict[str, Any]] = run_json_helper(
             HELPERS_DIR / "spotify_playlist_tracks.py", json.dumps(urls), what="Fetching public playlists"
         )
     except MusicctlError as exc:
         log.error("%s", exc)
-        return []
+        return None
     return songs
 
 
 def fetch_with_spotdl_save(
     spotdl_bin: str, cfg: MusicConfig, query: str, save_path: Path
-) -> list[dict[str, Any]]:
-    """Metadata for a non-public query (`saved`, `all-user-playlists`, albums...) via `spotdl save`."""
+) -> list[dict[str, Any]] | None:
+    """Metadata for a non-public query (`saved`, `all-user-playlists`, albums...) via `spotdl save`; None on failure."""
     cmd = [spotdl_bin, "save", query, "--save-file", str(save_path), "--lyrics", *common_args(cfg)]
     log.info("Fetching playlist metadata for query: %s", query)
-    log.debug("Running: %s", " ".join(cmd))
+    log.debug("Running: %s", loggable(cmd))
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         log.error("spotdl save failed for '%s': %s", query, proc.stderr.strip() or proc.stdout.strip())
-        return []
+        return None
     if not save_path.is_file():
         log.warning("No snapshot file produced for query '%s'.", query)
-        return []
+        return None
     songs: list[dict[str, Any]] = json.loads(save_path.read_text(encoding="utf-8"))
     if query == "saved":
         for song in songs:
@@ -110,7 +111,7 @@ def fetch_with_spotdl_save(
 
 def fetch_all(spotdl_bin: str, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:
     """Resolve queries and return every track occurrence across the requested playlists."""
-    queries = drop_ignored(cfg, expand_profiles(configured_queries(cfg, request)))
+    queries = drop_ignored(cfg, expand_profiles(configured_queries(cfg, request), request.failed))
     public = [q for q in queries if PLAYLIST_URL.match(q.strip())]
     others = [q for q in queries if not PLAYLIST_URL.match(q.strip())]
 
@@ -118,8 +119,15 @@ def fetch_all(spotdl_bin: str, cfg: MusicConfig, request: FetchRequest, workdir:
     if public:
         log.info("Fetching %d public playlist(s) via spotapi...", len(public))
         fetched = fetch_public(public)
-        log.info("Fetched %d track entries across %d playlist(s).", len(fetched), len(public))
-        songs += fetched
+        if fetched is None:
+            request.failed.extend(public)
+        else:
+            log.info("Fetched %d track entries across %d playlist(s).", len(fetched), len(public))
+            songs += fetched
     for idx, query in enumerate(others):
-        songs += fetch_with_spotdl_save(spotdl_bin, cfg, query, workdir / f"query_{idx}.spotdl")
+        saved = fetch_with_spotdl_save(spotdl_bin, cfg, query, workdir / f"query_{idx}.spotdl")
+        if saved is None:
+            request.failed.append(query)
+        else:
+            songs += saved
     return [RemoteTrack.from_spotdl(song) for song in songs]

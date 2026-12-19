@@ -1,8 +1,8 @@
 """
 Create or replace a YouTube Music playlist.
 
-Usage: ytm_push.py AUTH_FILE PAYLOAD_JSON
-PAYLOAD: {"name", "playlist_id" (or null), "privacy", "tracks": [{"label", "video_id" (or null)}]}
+Usage: ytm_push.py AUTH_FILE PAYLOAD_FILE
+PAYLOAD_FILE (JSON): {"name", "playlist_id" (or null), "privacy", "tracks": [{"label", "video_id" (or null)}]}
 Prints: {"playlist_id", "video_ids": [resolved id or null per track]}
 """
 
@@ -12,7 +12,8 @@ import sys
 from ytmusicapi import YTMusic
 
 ytm = YTMusic(sys.argv[1])
-payload = json.loads(sys.argv[2])
+with open(sys.argv[2], encoding="utf-8") as f:
+    payload = json.load(f)
 
 
 def search(label):

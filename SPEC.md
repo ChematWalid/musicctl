@@ -111,7 +111,7 @@ During `spotify-sync`:
 
 ## 4. Downloader & Progress Pipeline (`downloader.py`, `progress.py`)
 
-1. **Local reuse:** Checks `Tracks/` using Unicode-safe normalization (`normalize_key`, preserving Arabic/Japanese/Cyrillic letters & digits) requiring both primary artist and title to match.
+1. **Local reuse:** Checks `Tracks/` using Unicode-safe normalization (`normalize_key`, preserving Arabic/Japanese/Cyrillic letters & digits) requiring the primary artist and the whole title to match (ignoring noise such as `(Official Audio)` or `(feat. X)`). Local files outside `Tracks/` are hardlinked or copied into it.
 2. **YouTube URLs (`youtube.com`, `youtu.be`, `music.youtube.com`):** Runs `yt-dlp -x --audio-format <format> --audio-quality 0 --embed-thumbnail --add-metadata --newline --progress` and parses `[download] XX.X%` into the progress bar (`10%–90%`, plus `92%–100%` for conversion/tagging).
 3. **Spotify URLs & `Artist - Title`:** Runs `spotdl` inside its `uv` Python environment with a runtime hook on `SongTracker.yt_dlp_progress_hook` and `SongTracker.update` to stream real byte-level `downloaded_bytes / total_bytes` progress (`20%–80%`) while preserving Spotify cover art, ID3 tags, and `.lrc` lyrics. Falls back to `yt-dlp ytsearch1:` if `spotdl` fails.
 4. **Metadata probing:** Calls `ffprobe` on the resulting file to extract exact `Artist - Title` label and `duration` in seconds.
@@ -251,13 +251,13 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - Overrides: `--format`, `--bitrate`, `--link-mode`, `--no-delete`, `--prune-orphans`, `--playlist-numbering`
 - `--no-refresh`: skip reloading players afterwards (by default every enabled sink refreshes the synced playlists)
 - Pins from `local_additions.json` are merged at their recorded position (`start`, `end`, 1-based or negative index).
-- `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed.
+- `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed. Nothing is removed after a partial fetch (`--playlist`, or a query that failed), and `undo` restores a removed playlist.
 - `prune_orphans` keeps any track referenced by any playlist, including musicctl-only playlists.
 - Logs to `<state_dir>/sync.log` (rotated at 5 MiB).
 
 #### `musicctl players`
 - `musicctl players` lists every sink with on/off state; `musicctl players sync [--only SINK...]` pushes all playlists to the enabled (or named) sinks.
-- Sinks: `cliamp`, `mpd`, `cmus`, `termusic` (checks `music_dirs`), `audacious` (opt-in; applied while Audacious is closed), `folder` (opt-in; `dir`, `format`, `absolute`), `device` (opt-in; `dir`, `playlists`; original audio + relative `.m3u8`), `subsonic` and `jellyfin` (opt-in API push; credentials via secrets). See `contrib/config.example.toml`.
+- Sinks: `cliamp`, `mpd`, `cmus`, `termusic` (checks `music_dirs`), `audacious` (opt-in; applied while Audacious is closed), `folder` (opt-in; `dir`, `format`, `absolute`), `device` (opt-in; `dir`, `playlists`; original audio + relative `.m3u8`), `subsonic` and `jellyfin` (opt-in API push; credentials via secrets). See `musicctl/config.example.toml`.
 - File sinks update on every playlist change; server sinks push once per command (refresh step).
 - `subsonic`/`jellyfin` are tested against fake HTTP servers only (no server installed here).
 
@@ -268,7 +268,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - Sink `ytmusic` (opt-in) pushes changed playlists automatically. **Metrolist** (and other YouTube Music clients) show them after logging in with the same account.
 
 #### `musicctl smart [list|preview|refresh] [NAME...]`
-Rule-based playlists defined as `[smart."Name"]` tables (see `contrib/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
+Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
 
 #### `musicctl doctor [--fix] [--only CHECK...] [--list]`
 Health checks (one module each in `health/`): missing external programs, playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
@@ -280,7 +280,7 @@ Every change to a playlist file first snapshots the previous contents (`<state_d
 Opens the playlist in a player (`[play] player`, else the first installed). Without a name in a terminal, pick it with fzf.
 
 #### `musicctl config [path|show|init|edit|migrate]`
-`init` writes `contrib/config.example.toml` (never overwrites); `migrate` copies the legacy spotify-sync config to `~/.config/musicctl/config.toml` (the old file stays).
+`init` writes `musicctl/config.example.toml` (never overwrites); `migrate` copies the legacy spotify-sync config to `~/.config/musicctl/config.toml` (the old file stays).
 
 #### `musicctl completion zsh|bash|tcsh`
 Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`).

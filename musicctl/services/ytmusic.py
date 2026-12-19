@@ -125,13 +125,16 @@ def push_playlist(
         "privacy": privacy,
         "tracks": [{"label": e.label, "video_id": known.get(e.filename)} for e in entries],
     }
-    result = run_json_helper(
-        HELPERS_DIR / "ytm_push.py",
-        str(auth),
-        json.dumps(payload),
-        what=f"Pushing '{name}' to YouTube Music",
-        progress=progress,
-    )
+    with tempfile.TemporaryDirectory(prefix="musicctl-push-") as tmp:
+        payload_file = Path(tmp) / "payload.json"  # a command-line argument is limited to 128 KB
+        payload_file.write_text(json.dumps(payload), encoding="utf-8")
+        result = run_json_helper(
+            HELPERS_DIR / "ytm_push.py",
+            str(auth),
+            str(payload_file),
+            what=f"Pushing '{name}' to YouTube Music",
+            progress=progress,
+        )
     state.playlists[name] = str(result["playlist_id"])
     for entry, vid in zip(entries, result["video_ids"], strict=True):
         if vid:

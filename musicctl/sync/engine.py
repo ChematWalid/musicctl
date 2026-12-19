@@ -146,13 +146,18 @@ class SyncEngine:
                 sanitize_filename(name, PLAYLIST_FALLBACK_NAME), occurrences, index, disk, options, report
             )
 
-        if options.remove_deleted_playlists:
+        partial = bool(request.queries or request.failed)
+        if options.remove_deleted_playlists and partial:
+            log.warning("Not every %s playlist was fetched; keeping the others.", self.source.name)
+        elif options.remove_deleted_playlists:
             self._remove_deleted(report, options)
         if options.prune_orphans:
             self._prune_orphans(index, options, report)
         if not options.dry_run:
             save_index(self.cfg.state_dir, index)
-            SyncedPlaylists(self.cfg.state_dir).set(self.source.name, report.playlists)
+            synced = SyncedPlaylists(self.cfg.state_dir)
+            earlier = synced.get(self.source.name) if partial else []
+            synced.set(self.source.name, list({*earlier, *report.playlists}))
         return report
 
     def _download(

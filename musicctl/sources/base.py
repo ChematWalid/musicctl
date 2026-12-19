@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -69,10 +69,13 @@ class FetchRequest:
     Attributes:
         queries: Source-specific queries (URLs, profile links, special words); empty = configured ones.
         include_liked: Also fetch the user's liked/saved tracks where supported.
+        failed: Filled in by the source: queries it could not fetch. Nothing is removed
+            from the library when this is not empty.
     """
 
     queries: tuple[str, ...] = ()
     include_liked: bool = False
+    failed: list[str] = field(default_factory=list)
 
 
 class Source(Protocol):
@@ -89,7 +92,7 @@ class Source(Protocol):
         ...
 
     def fetch(self, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:
-        """Every track occurrence of every requested playlist, in playlist order."""
+        """Every track occurrence of every requested playlist, in playlist order (failures go to `request.failed`)."""
         ...
 
     def download(
