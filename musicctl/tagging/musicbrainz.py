@@ -6,6 +6,7 @@ import logging
 import urllib.request
 from functools import cache
 
+from .. import __version__
 from ..core.config import MusicConfig
 from ..core.naming import normalize_key
 from ..errors import MusicctlError
@@ -15,7 +16,7 @@ from .base import GENRE_PROVIDERS
 log = logging.getLogger("musicctl")
 
 API = "https://musicbrainz.org/ws/2"
-USER_AGENT = "musicctl/0.1 (https://github.com/ChematWalid/musicctl)"
+USER_AGENT = f"musicctl/{__version__}"
 MIN_SCORE = 90
 
 

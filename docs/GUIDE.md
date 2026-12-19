@@ -270,10 +270,18 @@ Filters: `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration
 musicctl tag genres -n             # preview genres (MusicBrainz, then Last.fm)
 musicctl tag genres                # write them into the files
 musicctl tag genres --overwrite --max 3
+musicctl tag clean -n              # "(Official Video)" out of the tags, missing album/year in
+musicctl tag cover                 # embed missing cover art (Cover Art Archive)
+musicctl tag gain                  # ReplayGain: same volume for every track (needs ffmpeg)
+musicctl "list Liked | tag gain"   # only these tracks
 musicctl history --source lastfm
 musicctl stats --source listenbrainz
 musicctl scrobble                  # cliamp plays -> ListenBrainz / Last.fm
 ```
+
+These never rename files and keep lyrics, other tags and the "added" date. `clean` and `cover` ask
+MusicBrainz once per second, so the first run over a big library takes a while; it can be
+stopped and repeated. Turn on ReplayGain in the player (mpv: `replaygain=track`).
 
 Scrobble every 30 min:
 

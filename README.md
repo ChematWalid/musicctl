@@ -68,6 +68,10 @@ spotDL rarely writes genre tags. `musicctl tag genres` fills them from MusicBrai
 needed) and Last.fm (if configured), cached per artist; `-n` previews without writing. Set
 `[tagging] auto_genres = true` to tag new downloads after each sync.
 
+`musicctl tag clean` removes "(Official Video)" and the like from tags and fills missing albums and
+years, `tag cover` embeds missing art, and `tag gain` writes ReplayGain tags (needs ffmpeg).
+`musicctl duplicates` finds the same song stored in several files; `--merge` keeps the best one.
+
 ## Smart playlists
 
 Define rules in config.toml and they rebuild after every sync and scrobble:

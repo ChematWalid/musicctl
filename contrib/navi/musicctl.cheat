@@ -96,6 +96,9 @@ musicctl smart <smart_action> <smart>
 # Fill missing genre tags (preview first with -n)
 musicctl tag genres
 
+# Repair tags: clean (names, album, year), cover (art) or gain (ReplayGain)
+musicctl tag <tag_what>
+
 # Recent plays
 musicctl history --limit <n>
 
@@ -120,6 +123,7 @@ $ smart: musicctl smart list
 $ smart_action: printf 'preview\nrefresh\nlist\n'
 $ sink: musicctl players --json | python3 -c 'import json,sys; print("\n".join(r["name"] for r in json.load(sys.stdin)["data"]))'
 $ format: printf 'xspf\nm3u8\npls\njspf\ncsv\n'
+$ tag_what: printf 'clean\ncover\ngain\n'
 $ service: printf 'ytmusic\nspotify\nlastfm\n'
 $ n: printf '10\n15\n20\n30\n50\n'
 $ file: ls *.m3u *.m3u8 *.pls *.xspf *.jspf *.csv 2>/dev/null

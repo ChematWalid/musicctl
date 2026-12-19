@@ -39,6 +39,8 @@ from ..services.player import choose_player, player_command
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
 from ..smart.engine import SORTERS, Candidate, EvalContext, candidates, default_history, sort_tracks
 from ..smart.rules import SmartRule
+from ..tagging.fill import TAGGERS, TagReport, TagRun, fill
+from ..tagging.genres import GenreReport, tag_genres
 from ..ui.picker import pick_tracks
 from ..ui.progress import ProgressTracker
 from . import expr
@@ -418,6 +420,32 @@ def _remove(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
         for name in _targets(args.playlists, "from"):
             removed = remove_files(run.store, name, [t.filename for t in tracks], run.dry_run)
             run.report("remove", f"{name}: removed {len(removed)}", playlist=name, removed=removed)
+    return tracks
+
+
+def _tag_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("what", choices=["genres", *TAGGERS])
+
+
+@stage("tag", "action", "Fill tags of the library tracks: genres, clean, cover or gain", _tag_options)
+def _tag(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    files = [run.cfg.tracks_dir / name for name in dict.fromkeys(t.filename for t in tracks) if name]
+    if not files:
+        return _nothing("tag", tracks, run)
+    report: GenreReport | TagReport
+    with run.writing():
+        if args.what == "genres":
+            limit = int(run.cfg.section("tagging").get("max_genres", 2))
+            report = tag_genres(
+                run.cfg, max_genres=limit, dry_run=run.dry_run, files=files, progress=run.progress
+            )
+        else:
+            report = fill(args.what, TagRun(run.cfg, files, dry_run=run.dry_run, progress=run.progress))
+    if report.failed:
+        run.exit_code = EXIT_PARTIAL
+    verb = "would tag" if run.dry_run else "tagged"
+    message = f"tag {args.what}: {verb} {report.tagged} of {report.files_considered}, failed {report.failed}"
+    run.report("tag", message, what=args.what, **asdict(report))
     return tracks
 
 

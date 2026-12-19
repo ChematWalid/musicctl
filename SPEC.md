@@ -58,7 +58,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents (last 20 per playlist) for `undo` |
-| `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes) |
+| `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes); `fill` (`TAGGERS`: clean, cover, gain), `releases` (album/year lookup), `write` (tags per format) |
 | `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer) |
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
 | `query/` | `expr` (filter language), `pipeline` (syntax tree), `stages` (`STAGES` registry and evaluator), `text` (track lists as text, stdin) |
@@ -347,6 +347,13 @@ Opens the playlist in a player (`[play] player`, else the first installed). With
 Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`).
 #### `musicctl tag genres`
 Fill missing genre tags (`--overwrite` replaces existing ones) from artist genres: MusicBrainz first (no account, ≤ 1 request/s), then Last.fm when `lastfm.api_key` is set, then configured plugin providers (`--source` picks the order). Results are cached per artist in `genre_cache.json` (unknown artists are retried after 30 days); `--max N` genres per file (default `[tagging] max_genres` = 2). Tags are written in place, so playlist hardlinks keep pointing at the tagged file. `--dry-run` shows examples without writing. With `[tagging] auto_genres = true`, a sync that downloaded tracks tags new files automatically.
+
+#### `musicctl tag clean|cover|gain`
+Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). Files are written in place: names, hardlinks, lyrics, other tags and the "added" time stay. `--dry-run` previews. Exit `1` when a file failed. As a pipeline action: `"list Liked | tag gain"`.
+- `clean`: strips download noise from artist and title ("(Official Video)", "[HD]", "| Official Audio", "VEVO", the artist repeated in the title). "(feat. X)", "(Live)" and "(Official Remix)" stay. Fills a missing album and year from MusicBrainz.
+- `cover`: embeds missing art from the Cover Art Archive (500 px).
+- `gain`: ReplayGain 2 track gain (reference -18 LUFS) and sample peak, measured with ffmpeg's `ebur128` filter on all CPU cores. Opus gets `R128_TRACK_GAIN` (-23 LUFS) instead. `--overwrite` measures again. Silent files get no gain.
+- **MusicBrainz:** 1 request per 1.1 s. Title, artist, version and length must match; compilations and other artists' releases are not used. Songs it does not know are asked again after 30 days (`release_misses.json`, `cover_misses.json`); network errors are never cached, and 5 in a row stop the lookups of that run.
 
 #### `musicctl lyrics [live|check|fix|plugin]`
 - **Word timing everywhere:** word-timed lyrics (`<track>.words.lrc`, enhanced LRC from NetEase) are highlighted word by word; songs with only line timing get words estimated by syllables.

@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 log = logging.getLogger("musicctl")
@@ -58,3 +60,17 @@ def link_or_copy(src: Path, dst: Path) -> None:
         tmp = dst.with_name(f".{dst.name}.tmp")  # an interrupted copy must not look like the file
         shutil.copy2(src, tmp)
         tmp.replace(dst)
+
+
+@contextmanager
+def keep_added_time(path: Path) -> Iterator[None]:
+    """
+    Restore the mtime of `path` (when it was "added") after a write, plus 1 ms.
+
+    The extra millisecond makes caches keyed by mtime read the file again.
+    """
+    before = path.stat()
+    try:
+        yield
+    finally:
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000))

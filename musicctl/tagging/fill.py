@@ -1,0 +1,261 @@
+"""
+`tag clean`, `tag cover` and `tag gain`: repairing the metadata of library files.
+
+To add one, write a function taking a `TagRun` and put it in `TAGGERS`.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+import os
+import re
+import subprocess
+from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass, field
+from functools import partial
+from pathlib import Path
+
+from ..core.cleaning import clean_song
+from ..core.config import MusicConfig
+from ..core.naming import AUDIO_EXTENSIONS
+from ..core.progress import StepProgress, no_progress
+from ..download.tools import find_bin
+from ..errors import MusicctlError
+from ..lyrics.cache import MissCache
+from ..sinks.http import get_bytes
+from ..smart.tags import Tags, read_tags
+from .musicbrainz import USER_AGENT
+from .releases import Releases, Song
+from .write import has_gain, open_tags, write_cover, write_fields, write_gain
+
+log = logging.getLogger("musicctl")
+
+COVER_API = "https://coverartarchive.org"
+TAGGABLE = AUDIO_EXTENSIONS - {".wav"}  # WAV has no tags players agree on
+SILENCE_LUFS = -70.0  # what ebur128 reports when nothing was loud enough to measure
+MAX_EXAMPLES = 10
+
+
+@dataclass
+class TagReport:
+    """Outcome of a run."""
+
+    files_considered: int = 0
+    tagged: int = 0
+    nothing_to_do: int = 0
+    not_found: int = 0
+    failed: int = 0
+    examples: list[str] = field(default_factory=list)
+
+    def summary(self, dry_run: bool) -> str:
+        """One line of counts, then examples."""
+        counts = (
+            f"{self.files_considered} files: {'would tag' if dry_run else 'tagged'} {self.tagged}, "
+            f"nothing to do {self.nothing_to_do}, not found {self.not_found}, failed {self.failed}"
+        )
+        return "\n".join([counts, *(f"  {e}" for e in self.examples)])
+
+
+@dataclass
+class TagRun:
+    """Files to work on, switches, and the report being filled."""
+
+    cfg: MusicConfig
+    files: list[Path]
+    overwrite: bool = False
+    dry_run: bool = False
+    progress: StepProgress = no_progress
+    report: TagReport = field(default_factory=TagReport)
+
+    def write(self, path: Path, what: str, write: Callable[[], None]) -> None:
+        """Run `write` (not in dry runs) and count the result."""
+        if not self.dry_run:
+            try:
+                write()
+            except MusicctlError as exc:
+                self.fail(path, exc)
+                return
+        self.report.tagged += 1
+        if len(self.report.examples) < MAX_EXAMPLES:
+            self.report.examples.append(f"{path.stem}: {what}")
+
+    def fail(self, path: Path, exc: MusicctlError) -> None:
+        """Count and log a failure."""
+        log.warning("%s: %s", path.name, exc)
+        self.report.failed += 1
+
+
+def _song(path: Path, tags: Tags) -> Song:
+    """What to look up for `path`: its cleaned tags, else its `Artist - Title` filename."""
+    artist, _sep, title = path.stem.partition(" - ")
+    artist, title = clean_song(tags.artist or artist, tags.title or title)
+    return Song(artist.split(",")[0].strip(), title, tags.duration, tags.album)
+
+
+def _cleaned(path: Path) -> dict[str, list[str]]:
+    """Artist and title values that change when download noise is removed."""
+    tags = open_tags(path, easy=True)
+    artists, titles = (list(tags.get(name) or []) for name in ("artist", "title"))
+    if not titles:
+        return {}
+    first, title = clean_song(artists[0] if artists else "", titles[0])
+    new = {"artist": [first, *artists[1:]] if artists else [], "title": [title, *titles[1:]]}
+    return {
+        name: values for name, values in new.items() if values != {"artist": artists, "title": titles}[name]
+    }
+
+
+def _album_and_year(song: Song, tags: Tags, releases: Releases, misses: MissCache) -> dict[str, list[str]]:
+    """The album and year `tags` lack, as far as MusicBrainz knows them."""
+    if (tags.album and tags.year) or misses.recently_missed(song.key):
+        return {}
+    release = releases.find(song)
+    found = {}
+    if release and not tags.album:
+        found["album"] = [release.album]
+    if release and release.year and not tags.year:
+        found["date"] = [str(release.year)]
+    if not found:
+        misses.miss(song.key)
+    return found
+
+
+def clean(run: TagRun) -> None:
+    """Strip download noise from artist and title; fill a missing album and year from MusicBrainz."""
+    releases = Releases(run.cfg)
+    misses = MissCache(run.cfg.state_dir, "release_misses")
+    try:
+        for idx, path in enumerate(run.files, start=1):
+            run.progress(idx, len(run.files), path.name)
+            tags = read_tags(path)
+            fields: dict[str, list[str]] = {}
+            failed = False
+            try:
+                fields = _cleaned(path)
+                fields |= _album_and_year(_song(path, tags), tags, releases, misses)
+            except MusicctlError as exc:  # unreachable is not a miss: the next run asks again
+                run.fail(path, exc)
+                failed = True
+            if fields:
+                what = ", ".join(f"{name} = {'/'.join(values)}" for name, values in fields.items())
+                run.write(path, what, partial(write_fields, path, fields))
+            elif not failed and tags.album and tags.year:
+                run.report.nothing_to_do += 1
+            elif not failed:
+                run.report.not_found += 1
+    finally:
+        if not run.dry_run:
+            misses.save()
+
+
+def cover(run: TagRun) -> None:
+    """Embed the front cover from the Cover Art Archive in files without one."""
+    api = str(run.cfg.section("tagging").get("coverart_api", COVER_API))
+    releases = Releases(run.cfg)
+    misses = MissCache(run.cfg.state_dir, "cover_misses")
+    try:
+        for idx, path in enumerate(run.files, start=1):
+            run.progress(idx, len(run.files), path.name)
+            tags = read_tags(path)
+            song = _song(path, tags)
+            if tags.cover:
+                run.report.nothing_to_do += 1
+                continue
+            if misses.recently_missed(song.key):
+                run.report.not_found += 1
+                continue
+            try:
+                release = releases.find(song)
+                url = f"{api}/release-group/{release.group}/front-500" if release else ""
+                image = get_bytes(url, {"User-Agent": USER_AGENT}) if url else None
+            except MusicctlError as exc:
+                run.fail(path, exc)
+                continue
+            if image is None or release is None:
+                misses.miss(song.key)
+                run.report.not_found += 1
+                continue
+            run.write(path, f"cover of {release.album}", partial(write_cover, path, image))
+    finally:
+        if not run.dry_run:
+            misses.save()
+
+
+def measure(ffmpeg: str, path: Path) -> tuple[float, float]:
+    """
+    Integrated loudness (LUFS) and sample peak (1.0 = full scale) of the first audio stream.
+
+    Raises:
+        MusicctlError: If ffmpeg cannot decode the file.
+    """
+    filters = "astats=measure_perchannel=none:measure_overall=Peak_level,ebur128=framelog=verbose"
+    cmd = [ffmpeg, "-nostdin", "-nostats", "-hide_banner", "-i", str(path), "-map", "0:a:0"]
+    proc = subprocess.run(
+        [*cmd, "-af", filters, "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        check=False,
+    )
+    peak = re.findall(r"Peak level dB: (-?[\d.]+|-inf)", proc.stderr)
+    loudness = re.findall(r"^\s+I:\s+(-?[\d.]+) LUFS", proc.stderr, re.MULTILINE)
+    if proc.returncode != 0 or not peak or not loudness:
+        last = proc.stderr.strip().splitlines()[-1:] or ["no output"]
+        raise MusicctlError(f"ffmpeg could not measure the loudness: {last[0]}")
+    return float(loudness[-1]), math.pow(10, float(peak[-1]) / 20)
+
+
+def gain(run: TagRun) -> None:
+    """Write ReplayGain 2 track gain and peak (Opus: R128 gain), measured by ffmpeg's ebur128 filter."""
+    ffmpeg = find_bin("ffmpeg")
+    todo = []
+    for path in run.files:
+        try:
+            if has_gain(path) and not run.overwrite:
+                run.report.nothing_to_do += 1
+            else:
+                todo.append(path)
+        except MusicctlError as exc:
+            run.fail(path, exc)
+    if run.dry_run:
+        for path in todo:
+            run.write(path, "needs a gain", lambda: None)
+        return
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        jobs: list[tuple[Path, Future[tuple[float, float]]]] = [
+            (path, pool.submit(measure, ffmpeg, path)) for path in todo
+        ]
+        try:
+            for idx, (path, job) in enumerate(jobs, start=1):
+                run.progress(idx, len(jobs), path.name)
+                try:
+                    loudness, peak = job.result()
+                except MusicctlError as exc:
+                    run.fail(path, exc)
+                    continue
+                if loudness <= SILENCE_LUFS:
+                    log.warning("%s: silent or too short, no gain written", path.name)
+                    run.report.not_found += 1
+                    continue
+                what = f"{loudness:.1f} LUFS, peak {peak:.3f}"
+                run.write(path, what, partial(write_gain, path, loudness, peak))
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+
+
+TAGGERS: dict[str, Callable[[TagRun], None]] = {"clean": clean, "cover": cover, "gain": gain}
+
+
+def library_files(cfg: MusicConfig) -> list[Path]:
+    """Every audio file in `Tracks/`."""
+    return sorted(p for p in cfg.tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS)
+
+
+def fill(what: str, run: TagRun) -> TagReport:
+    """Run one of `TAGGERS` over the files that can hold tags."""
+    run.files = [p for p in run.files if p.suffix.lower() in TAGGABLE]
+    run.report.files_considered = len(run.files)
+    TAGGERS[what](run)
+    return run.report

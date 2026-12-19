@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import time
@@ -44,7 +45,7 @@ def _send(req: urllib.request.Request, method: str, safe_url: str) -> bytes:
             if exc.code not in RETRY_STATUSES or attempt == MAX_ATTEMPTS:
                 raise MusicctlError(f"{method} {safe_url} failed: HTTP {exc.code} {exc.reason}") from exc
             delay = _retry_delay(exc, attempt)
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (OSError, http.client.HTTPException) as exc:  # also a connection lost mid-answer
             if attempt == MAX_ATTEMPTS:
                 raise MusicctlError(f"{method} {safe_url} failed: {exc}") from exc
             delay = BACKOFF_SECONDS * 2 ** (attempt - 1)
@@ -53,6 +54,21 @@ def _send(req: urllib.request.Request, method: str, safe_url: str) -> bytes:
         )
         time.sleep(delay)
     raise AssertionError("unreachable")
+
+
+def get_bytes(url: str, headers: dict[str, str]) -> bytes | None:
+    """
+    Download `url`; None when the server answers that it does not exist (404).
+
+    Raises:
+        MusicctlError: On connection errors and other HTTP errors.
+    """
+    try:
+        return _send(urllib.request.Request(url, headers=headers), "GET", url.split("?", 1)[0])
+    except MusicctlError as exc:
+        if isinstance(exc.__cause__, urllib.error.HTTPError) and exc.__cause__.code == 404:
+            return None
+        raise
 
 
 def request_json(
