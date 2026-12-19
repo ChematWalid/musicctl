@@ -87,6 +87,7 @@ limit = 50
 ```sh
 musicctl history                       # recent plays (cliamp by default)
 musicctl stats --source listenbrainz   # top tracks/artists from any provider
+musicctl stats forgotten trends        # also: genres, decades, streaks, coverage, all
 musicctl scrobble                      # send new cliamp plays to ListenBrainz / Last.fm
 ```
 

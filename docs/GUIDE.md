@@ -95,6 +95,9 @@ musicctl list --names              # names only (scripts)
 musicctl diff Liked YA             # shared / only-in-each
 musicctl diff Liked --remote ytmusic   # what changed on the service since the last push or pull
 musicctl stats --top 10            # disk usage, playlists, top artists/tracks
+musicctl stats forgotten           # favourites you have not played for 6 months
+musicctl stats trends streaks      # plays per month, days in a row
+musicctl stats genres decades coverage   # what the library holds; `stats all` = everything
 musicctl history -l 30             # recent plays
 musicctl play                      # pick with fzf, play in mpv
 musicctl play Liked --player cliamp --shuffle
@@ -113,7 +116,7 @@ The first `search` reads every file once; later ones only what changed.
 `list --where`, `browse --where`, pipelines and smart playlists (`where = "..."`). `AND` may be
 left out. `:` contains · `=` `!=` whole value · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
 a bare word matches artist, title, album or filename. `musicctl query` without arguments lists
-all fields, e.g. `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`.
+all fields, e.g. `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`, `synced:no`, `bitrate<192`.
 
 ### Pipelines
 
@@ -126,6 +129,7 @@ musicctl "library | where script:arabic | sort plays | limit 50 | add Arabic"
 musicctl "add into Liked (recommend --artist 'Chase Atlantic')"     # nested form
 musicctl "search darkness | play"
 musicctl "remote ytmusic Liked | where genre:rap | add Rap"   # a playlist as it is on a service
+musicctl "library | where plays>=3 last_played>180 | sort plays | add Rediscover"   # forgotten favourites
 musicctl recommend --tag "late night" | musicctl add -p Liked       # ordinary shell pipes
 musicctl browse | musicctl remove -p Liked
 ```

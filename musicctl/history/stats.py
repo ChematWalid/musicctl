@@ -42,24 +42,29 @@ class FilePlays:
     last_played: datetime
 
 
-def plays_by_file(plays: list[Play], tracks_dir: Path) -> dict[str, FilePlays]:
+def played_files(plays: list[Play], tracks_dir: Path) -> list[str | None]:
     """
-    Map plays to filenames in `tracks_dir`: by path when the player recorded one,
-    otherwise by normalised `Artist - Title` against file stems.
+    The filename in `tracks_dir` of each play: by path when the player recorded one,
+    otherwise by normalised `Artist - Title` against file stems (None when not in the library).
     """
     by_key = {
         normalize_key(p.stem): p.name
         for p in (tracks_dir.iterdir() if tracks_dir.is_dir() else [])
         if p.suffix.lower() in AUDIO_EXTENSIONS
     }
+    return [
+        Path(play.path).name
+        if play.path and (tracks_dir / Path(play.path).name).is_file()
+        else by_key.get(normalize_key(play.label))
+        for play in plays
+    ]
+
+
+def plays_by_file(plays: list[Play], tracks_dir: Path) -> dict[str, FilePlays]:
+    """Play count and last play of every library file that was played."""
     counts: Counter[str] = Counter()
     last: dict[str, datetime] = {}
-    for play in plays:
-        name = (
-            Path(play.path).name
-            if play.path and (tracks_dir / Path(play.path).name).is_file()
-            else by_key.get(normalize_key(play.label))
-        )
+    for play, name in zip(plays, played_files(plays, tracks_dir), strict=True):
         if name is None:
             continue
         counts[name] += 1

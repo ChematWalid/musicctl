@@ -246,8 +246,14 @@ Merge edits made on `ytmusic`, `subsonic` or `jellyfin` into local playlists (de
 - The local playlist is written once, so one `undo` reverts it. Other enabled sinks are refreshed, the pulled service is not.
 - Order is not compared; repeated tracks count once.
 
-#### `musicctl stats`
+#### `musicctl stats [SECTION...]`
 Show `Tracks/` count & size, playlist counts, and top played tracks/artists. `--source cliamp|listenbrainz|lastfm` (default `[history] source`, else cliamp).
+Sections replace the overview (`all` = overview and every section); in `--json` each adds one key to the overview's keys:
+- `forgotten`: library tracks with at least 3 plays and none in the last 180 days (`stats forgotten --json | musicctl add -p NAME` works).
+- `genres`, `decades`: tracks and plays per genre (a track counts for its first genre) and release decade.
+- `trends`: plays, favourite artist and genre in each of the last 12 months. `streaks`: current and longest run of days with a play. Both use the local time zone.
+- `coverage`: share of tracks with synced lyrics, any lyrics, genre, year and cover art; formats with average bitrate; bitrate steps.
+- Tags come from the tag cache and lyrics from the search index, so only the first run reads every file. The filter fields `synced` and `bitrate` find the tracks behind the numbers.
 
 #### `musicctl history`
 Recent plays from any provider (`--source`, `-l/--limit`).

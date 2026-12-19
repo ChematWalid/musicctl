@@ -15,14 +15,20 @@ from pathlib import Path
 
 from .core.naming import fold
 from .core.progress import StepProgress, no_progress
-from .lyrics.files import read, sidecar
+from .lyrics.files import FileLyrics, read, sidecar
 from .smart.tags import Tags
 
 DB_FILENAME = "search.db"
 BATCH = 200
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY, name TEXT UNIQUE, stamp TEXT, lyrics TEXT);
-CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(title, artist, album, genre, lyrics);
+_VERSION = 1  # raise it when the tables change: an index of another version is rebuilt
+_SCHEMA = f"""
+BEGIN IMMEDIATE;
+DROP TABLE IF EXISTS files;
+DROP TABLE IF EXISTS fts;
+CREATE TABLE files(id INTEGER PRIMARY KEY, name TEXT UNIQUE, stamp TEXT, lyrics TEXT, synced INTEGER);
+CREATE VIRTUAL TABLE fts USING fts5(title, artist, album, genre, lyrics);
+PRAGMA user_version = {_VERSION};
+COMMIT;
 """
 
 
@@ -39,8 +45,7 @@ def _stamp(path: Path) -> str:
     return f"{path.stat().st_mtime_ns}:{lrc.stat().st_mtime_ns if lrc.is_file() else 0}"
 
 
-def _lyrics_text(path: Path) -> str:
-    lyrics = read(path)
+def _lyrics_text(lyrics: FileLyrics) -> str:
     return "\n".join(line.text for line in lyrics.lines if line.text) or lyrics.plain.strip()
 
 
@@ -61,8 +66,9 @@ class SearchIndex:
     def __init__(self, state_dir: Path) -> None:
         state_dir.mkdir(parents=True, exist_ok=True)
         self.path = state_dir / DB_FILENAME
-        with closing(self._connect()) as db, db:
-            db.executescript(_SCHEMA)
+        with closing(self._connect()) as db:
+            if db.execute("PRAGMA user_version").fetchone()[0] != _VERSION:
+                db.executescript(_SCHEMA)
 
     def _connect(self) -> sqlite3.Connection:
         return sqlite3.connect(self.path, timeout=30)
@@ -70,9 +76,9 @@ class SearchIndex:
     def update(self, tracks_dir: Path, tags: dict[str, Tags], progress: StepProgress = no_progress) -> None:
         """Bring the index in line with `tags` (filename -> tags of every library file)."""
         with closing(self._connect()) as db:
-            known = {
-                name: (rowid, stamp) for rowid, name, stamp in db.execute("SELECT id, name, stamp FROM files")
-            }
+            # Rows an older musicctl added to this index have no `synced`: read those files again.
+            rows = db.execute("SELECT id, name, iif(synced IS NULL, '', stamp) FROM files")
+            known = {name: (rowid, stamp) for rowid, name, stamp in rows}
             stamps = {name: _stamp(tracks_dir / name) for name in tags}
             stale = [n for n in known if n not in stamps]
             changed = [n for n, stamp in stamps.items() if known.get(n, (0, ""))[1] != stamp]
@@ -93,9 +99,11 @@ class SearchIndex:
 
     def _add(self, db: sqlite3.Connection, path: Path, stamp: str, tags: Tags) -> None:
         artist, sep, title = path.stem.partition(" - ")
-        lyrics = _lyrics_text(path)
+        found = read(path)
+        lyrics = _lyrics_text(found)
         rowid = db.execute(
-            "INSERT INTO files(name, stamp, lyrics) VALUES (?, ?, ?)", (path.name, stamp, lyrics)
+            "INSERT INTO files(name, stamp, lyrics, synced) VALUES (?, ?, ?, ?)",
+            (path.name, stamp, lyrics, found.kind == "synced"),
         ).lastrowid
         texts = (
             tags.title or (title if sep else path.stem),
@@ -113,6 +121,11 @@ class SearchIndex:
         """Filename -> lyrics text of every indexed file."""
         with closing(self._connect()) as db:
             return dict(db.execute("SELECT name, lyrics FROM files"))
+
+    def synced(self) -> set[str]:
+        """Files whose lyrics have line timing."""
+        with closing(self._connect()) as db:
+            return {name for (name,) in db.execute("SELECT name FROM files WHERE synced")}
 
     def search(self, query: str, limit: int = 20) -> list[Hit]:
         """Best matches first (title and artist matches weigh more than lyrics)."""
