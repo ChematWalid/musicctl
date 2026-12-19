@@ -1,0 +1,69 @@
+"""`musicctl restore`: bring back a `musicctl backup`, on this or another machine."""
+
+from __future__ import annotations
+
+import argparse
+import zipfile
+from dataclasses import asdict
+from pathlib import Path
+
+from ..backup import RestoreReport, apply_restore, plan_restore
+from ..errors import UsageError
+from .base import CommandSpec, Context, register
+
+
+def configure(p: argparse.ArgumentParser) -> None:
+    """Arguments for `restore`."""
+    p.add_argument("file", type=Path, help="File written by `musicctl backup`")
+    p.add_argument(
+        "--with-paths",
+        action="store_true",
+        help="Also take folder settings from the backup (default: keep this machine's)",
+    )
+
+
+def _summary(report: RestoreReport, dry_run: bool) -> str:
+    lines = [
+        f"{'Would restore' if dry_run else 'Restored'} {len(report.playlists)} playlist(s) in "
+        f"{report.playlists_dir}, {len(report.state)} state file(s), {report.lyrics} lyrics file(s), "
+        f"{report.audio_added} audio file(s); config: {report.config}."
+    ]
+    if report.audio_kept:
+        lines.append(f"{report.audio_kept} audio file(s) were already here and stay as they are.")
+    if report.paths_not_used:
+        lines.append(
+            f"This machine's folders are kept; not used: {', '.join(report.paths_not_used)} "
+            "(--with-paths uses them)."
+        )
+    if report.missing_audio:
+        lines.append(
+            f"{report.missing_audio} track(s) of these playlists have no audio file here. "
+            "Copy the audio to Tracks/ before you run `doctor --fix`, which removes such entries."
+        )
+    if not dry_run:
+        lines.append(f"The previous state is in {report.safety_backup}")
+        lines.append("Run `musicctl players sync` to update your players.")
+    return "\n".join(lines)
+
+
+def run(ctx: Context) -> int:
+    """Execute `restore`."""
+    path = ctx.args.file.expanduser()
+    if not path.is_file():
+        raise UsageError(f"No such file: {path}")
+    try:
+        archive = zipfile.ZipFile(path)
+    except (zipfile.BadZipFile, ValueError, NotImplementedError) as exc:
+        raise UsageError(f"{path} is not a musicctl backup: {exc}") from exc
+    with archive as zf:
+        plan = plan_restore(ctx.cfg, zf, with_paths=ctx.args.with_paths)
+        report = plan.report
+        if not ctx.dry_run:
+            bar = ctx.steps()
+            report = apply_restore(ctx.cfg, zf, plan, progress=bar)
+            bar.finish("Restored")
+    ctx.out.emit(asdict(report), _summary(report, ctx.dry_run))
+    return 0
+
+
+COMMAND = register(CommandSpec("restore", "Bring back a backup made with `backup`", configure, run))

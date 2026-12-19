@@ -99,6 +99,7 @@ to scrobble every 30 minutes.
 ```sh
 musicctl doctor --fix           # find and repair broken entries, links, stale pins, open credentials
 musicctl undo                   # revert the last playlist change (again = redo)
+musicctl backup                 # one portable file with everything but audio and logins (restore FILE brings it back)
 musicctl play                   # pick a playlist with fzf, play it in mpv/cliamp/vlc
 musicctl completion zsh --install   # completes commands, flags and your playlist names
 ```

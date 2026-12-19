@@ -29,6 +29,7 @@ def test_every_builtin_command_is_registered() -> None:
     expected = {
         "add",
         "auth",
+        "backup",
         "batch",
         "browse",
         "completion",
@@ -51,6 +52,7 @@ def test_every_builtin_command_is_registered() -> None:
         "recommend",
         "refresh",
         "remove",
+        "restore",
         "scrobble",
         "search",
         "show",

@@ -299,6 +299,21 @@ journalctl --user -u spotify-sync -n 50
 tail -f ~/.local/state/spotify-sync/sync.log
 ```
 
+### Backup, restore, moving to another computer
+
+```sh
+musicctl backup                    # musicctl-backup-<time>.zip here: playlists, pins, state, lyrics, config
+musicctl backup -o /media/usb --audio    # also the songs
+musicctl -n restore FILE.zip       # check a backup and show what would change
+musicctl restore FILE.zip          # playlists and tracks you added since stay
+musicctl restore FILE.zip --with-paths   # also take the folder settings from the backup
+```
+
+Passwords and logins are never in a backup: on a new computer, repeat the logins from section 0.
+Without `--audio`, copy your `Tracks/` folder over yourself **before** running `doctor --fix` there
+(it removes playlist entries without a file). Every restore first saves the current state in
+`~/.local/state/spotify-sync/backups/`; restore that file to go back. Delete old ones when you like.
+
 Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, optional
 `musicctl-scrobble.timer` — `systemctl --user list-timers`.
 

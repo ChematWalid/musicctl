@@ -61,6 +61,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
 | `query/` | `expr` (filter language), `pipeline` (syntax tree), `stages` (`STAGES` registry and evaluator), `text` (track lists as text, stdin) |
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
+| `backup.py` | Portable backup archive: secret scrubbing, archive checks, merging restore (`core/toml.py` writes TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
 | `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh` |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
@@ -309,6 +310,16 @@ Shows the plugin directory and, per file, what it registered or why it was not l
 
 #### `musicctl undo [PLAYLIST] [--list]`
 Every change to a playlist file first snapshots the previous contents (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links included; running it again redoes.
+
+#### `musicctl backup [-o FILE|DIR] [--audio]`
+Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index, scrobble positions, lyrics and genre caches...), `.lrc`/`.words.lrc` files, `config.toml` and, with `--audio`, the audio. Not included: `secrets.toml`, the YouTube Music login, the Last.fm session (each is listed in the output), undo snapshots, and the rebuildable tag cache and search index. Secret values in config.toml (`client_secret`, passwords, tokens, API keys, logins in URLs) are emptied; a config whose secrets cannot be removed is left out. Names in the archive are relative; playlist entries are written as `../tracks/<file>`. Exit `1` when something could not be read (it is named).
+
+#### `musicctl restore FILE [--with-paths]`
+- The whole archive is checked first (names, links, sizes, checksums, every JSON/playlist/TOML file, free space); on any problem nothing changes. `--dry-run` stops after the checks.
+- Then the current state is saved to `<state_dir>/backups/before-restore-<time>.zip` (restore that file to go back) and an old config that gets replaced to `backups/config-<time>.toml`.
+- Restored playlists and their pins replace the current ones (`undo` works); playlists, state entries and audio files that exist only here, or already exist here (audio), stay. Scrobble positions never move back, so no play is sent twice. A damaged local state file is kept as `<name>.unreadable`.
+- `[paths]`, `sync.mpd_playlists_dir`, `ytmusic.auth_file` and the `dir`/`config` keys of sinks keep this machine's values unless `--with-paths` is given; this machine's secrets always stay. Comments in config.toml are lost when the two configs have to be merged.
+- Players are not refreshed; run `musicctl players sync`. Restore only your own backups: musicctl uses the config in them, including `extra_args` for the downloaders.
 
 #### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--shuffle]`
 Opens the playlist in a player (`[play] player`, else the first installed). Without a name in a terminal, pick it with fzf.
