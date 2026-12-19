@@ -45,6 +45,7 @@ def test_every_builtin_command_is_registered() -> None:
         "play",
         "players",
         "plugins",
+        "pull",
         "push",
         "query",
         "recommend",

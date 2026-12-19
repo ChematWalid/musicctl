@@ -32,6 +32,7 @@ from .lyrics.sources import LYRIC_SOURCES, LyricSource
 from .query.expr import FIELDS, Field
 from .query.stages import STAGES, Stage
 from .registry import Registry
+from .remotes import REMOTES, Remote
 from .sinks import SINKS, Sink
 from .sources import SOURCES
 from .sources.base import Source
@@ -54,6 +55,7 @@ REGISTRIES: tuple[tuple[Registry[Any], Any], ...] = (
     (STAGES, Stage),
     (LYRIC_SOURCES, LyricSource),
     (GENRE_PROVIDERS, GenreProvider),
+    (REMOTES, Remote),
 )
 
 

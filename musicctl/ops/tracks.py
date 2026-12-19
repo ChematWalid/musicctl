@@ -17,10 +17,17 @@ log = logging.getLogger("musicctl")
 
 
 def localize(
-    store: PlaylistStore, tracks: list[Candidate], dry_run: bool, tracker: ProgressTracker
+    store: PlaylistStore,
+    tracks: list[Candidate],
+    dry_run: bool,
+    tracker: ProgressTracker,
+    by_url: bool = False,
 ) -> tuple[list[PlaylistEntry], int]:
     """
     Playlist entries for `tracks`, downloading those that are not in the library yet.
+
+    `by_url` downloads exactly the track's `url` where it has one, instead of searching for its
+    label. Downloaded tracks get their `filename` filled in (not in dry runs).
 
     Returns:
         `(entries in order, number of failed downloads)`.
@@ -39,7 +46,7 @@ def localize(
         try:
             found = resolve_and_download(
                 store.cfg,
-                query=track.label,
+                query=track.url if by_url and track.url else track.label,
                 artist=track.artist.split(",")[0].strip(),
                 title=track.title,
                 dry_run=dry_run,
@@ -49,6 +56,8 @@ def localize(
             log.warning("Failed to download '%s': %s", track.label, exc)
             failed += 1
             continue
+        if not dry_run:
+            track.filename = found.path.name
         entries.append(store.entry_for(found))
     tracker.finish(detail=f"{len(entries)} ready, {failed} failed")
     return entries, failed

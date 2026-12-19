@@ -47,9 +47,10 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `core/` | `config`, `models` (`PlaylistEntry`, `TrackResult`), `naming`, `positions`, `fsutil` (atomic writes, links), `store` (canonical playlists), `lock`, `manifest` (pins) |
 | `formats/` | Playlist formats (`PlaylistFormat` over `TrackRef`): `m3u` (M3U/M3U8, also the store's canonical format), `pls`, `xspf`, `jspf`, `csv` (Exportify/TuneMyMusic/Soundiiz/generic) |
 | `sinks/` | Player/app/server mirrors (`Sink`): `mpd`, `cliamp`, `cmus`, `termusic`, `audacious`, `folder` (any format, for VLC/mpv/Strawberry/Nuclear), `device` (Syncthing folder), `subsonic` (Navidrome API), `jellyfin` (REST); shared `http`, `remote_match` (id cache) |
+| `remotes.py` | `Remote` registry (services whose playlists can be read: `ytmusic`, `subsonic`, `jellyfin`) and the base state of the last push/pull (`<state_dir>/remotes/<service>/<playlist>.json`) |
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
-| `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `importing`, `exporting`, `duplicates` |
+| `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates` |
 | `services/` | `recommend` (ytmusicapi), `player`, `stats`, `ytmusic` (auth + push) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `listenbrainz`, `lastfm`; `scrobble` (per-target cursors), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
@@ -232,7 +233,16 @@ Shuffle a playlist in-place or into a new/existing destination playlist.
 - `--no-refresh`
 
 #### `musicctl diff`
-Compare two playlists (`Shared`, `Only in first`, `Only in second`).
+Compare two playlists (`Shared`, `Only in first`, `Only in second`), or one playlist with its copy on a service: `diff NAME --remote SERVICE` (read-only).
+
+#### `musicctl pull SERVICE [PLAYLIST...] [--remove] [--no-refresh]`
+Merge edits made on `ytmusic`, `subsonic` or `jellyfin` into local playlists (default: every playlist pushed or pulled before).
+- Three-way: local, remote, and the base state (tracks *seen* in the remote playlist after the last push or pull; a push reads the playlist back).
+- Remote only and not in the base: downloaded if missing (the exact video on YouTube Music), appended and pinned. In the base but no longer here: removed locally, not added again. In the base but no longer remote: removed remotely, dropped only with `--remove`. Local only and not in the base: never matched or new, always kept.
+- Removals are withheld (exit `1`) when they are not proven: the last push did not finish, or the remote has more unreadable entries than at the last push or pull.
+- Every playlist is read completely before anything changes; a missing or incomplete one aborts the command. YouTube Music counts hidden videos it does not list: the list is accepted when a second read is identical.
+- The local playlist is written once, so one `undo` reverts it. Other enabled sinks are refreshed, the pulled service is not.
+- Order is not compared; repeated tracks count once.
 
 #### `musicctl stats`
 Show `Tracks/` count & size, playlist counts, and top played tracks/artists. `--source cliamp|listenbrainz|lastfm` (default `[history] source`, else cliamp).
@@ -277,6 +287,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - `musicctl players` lists every sink with on/off state; `musicctl players sync [--only SINK...]` pushes all playlists to the enabled (or named) sinks.
 - Sinks: `cliamp`, `mpd`, `cmus`, `termusic` (checks `music_dirs`), `audacious` (opt-in; applied while Audacious is closed), `folder` (opt-in; `dir`, `format`, `absolute`), `device` (opt-in; `dir`, `playlists`; original audio + relative `.m3u8`), `subsonic` and `jellyfin` (opt-in API push; credentials via secrets). See `musicctl/config.example.toml`.
 - File sinks update on every playlist change; server sinks push once per command (refresh step).
+- `subsonic`/`jellyfin` cache server ids per file; before each push, ids the server no longer has are searched again. Ids are sent 100 per request.
 - `subsonic`/`jellyfin` are tested against fake HTTP servers only (no server installed here).
 
 #### YouTube Music (`auth`, `sync ytmusic`, `push ytmusic`)
@@ -371,6 +382,7 @@ once, before the parser is built, so plugins can add commands. A worked example 
 - **New subcommand:** add `commands/<name>.py` defining `configure(parser)`, `run(ctx) -> int`
   and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they
   skip the lock), then import it in `commands/__init__.py`.
+- **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `musicctl.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.
 - **New player/app/service:** add `sinks/<name>.py` implementing `Sink` (`default_enabled`,
   `export`, `refresh`) and register it. It receives every playlist write automatically and can
   be toggled with `[sinks.<name>] enabled = true|false`.

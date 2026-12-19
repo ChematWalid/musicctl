@@ -8,7 +8,8 @@ from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
-from ..services.ytmusic import push_playlist
+from ..remotes import REMOTES, RemotePlaylist
+from ..services.ytmusic import PushState, known_video_ids, push_playlist, read_playlist
 from .base import SINKS, options
 
 log = logging.getLogger("musicctl")
@@ -52,8 +53,24 @@ class YouTubeMusicSink:
             log.info("YouTube Music: pushed '%s' (%d tracks)", name, pushed)
         return complete
 
+    def fetch(self, cfg: MusicConfig, name: str, remote_id: str = "") -> RemotePlaylist:
+        """Read the playlist pushed as `name`, or the one of that title in your library."""
+        return read_playlist(cfg, name, PushState(cfg.state_dir).playlists.get(name, remote_id))
+
+    def known_ids(self, cfg: MusicConfig) -> dict[str, str]:
+        """Video ids from earlier pushes, pulls and syncs."""
+        return known_video_ids(cfg, PushState(cfg.state_dir))
+
+    def remember(self, cfg: MusicConfig, ids: dict[str, str]) -> None:
+        """Keep the video ids of pulled tracks for later pushes."""
+        state = PushState(cfg.state_dir)
+        state.videos.update(ids)
+        state.save()
+
     def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
         """Remote playlists are kept: deleting from an online account is left to the user."""
 
 
-SINKS.register("ytmusic", YouTubeMusicSink())
+SINK = YouTubeMusicSink()
+SINKS.register("ytmusic", SINK)
+REMOTES.register("ytmusic", SINK)

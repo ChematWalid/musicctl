@@ -27,10 +27,10 @@ class App:
     store: PlaylistStore
     sinks: tuple[Sink, ...]
 
-    def refresh(self, playlists: list[str], dry_run: bool = False) -> dict[str, bool]:
-        """Ask each enabled sink to reload `playlists` (resolved, de-duplicated)."""
+    def refresh(self, playlists: list[str], dry_run: bool = False, skip: str = "") -> dict[str, bool]:
+        """Ask each enabled sink (except `skip`) to reload `playlists` (resolved, de-duplicated)."""
         names = list(dict.fromkeys(self.store.resolve(p) for p in playlists))
-        return {sink.name: sink.refresh(self.cfg, names, dry_run) for sink in self.sinks}
+        return {sink.name: sink.refresh(self.cfg, names, dry_run) for sink in self.sinks if sink.name != skip}
 
     def no_refresh_result(self) -> dict[str, bool]:
         """The `refreshed` payload reported when refreshing was skipped."""

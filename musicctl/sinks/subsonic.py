@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import secrets
+from itertools import batched
 from typing import Any
 
 from ..core.config import MusicConfig
@@ -18,14 +19,27 @@ from ..core.models import PlaylistEntry
 from ..core.secrets import require_secret
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
+from ..remotes import (
+    REMOTES,
+    RemoteItem,
+    RemotePlaylist,
+    find_playlist,
+    linked_playlist,
+    push_finished,
+    push_started,
+)
 from .base import SINKS, options
 from .http import build_url, request_json
-from .remote_match import Candidate, IdCache, pick_match, search_text
+from .remote_match import IDS_PER_REQUEST, Candidate, IdCache, pick_match, search_text
 
 log = logging.getLogger("musicctl")
 
 API_VERSION = "1.16.1"
 CLIENT = "musicctl"
+
+
+class SubsonicError(MusicctlError):
+    """The server answered, but refused the request."""
 
 
 class SubsonicClient:
@@ -43,7 +57,7 @@ class SubsonicClient:
         body: dict[str, Any] = (data or {}).get("subsonic-response", {})
         if body.get("status") != "ok":
             error = body.get("error", {})
-            raise MusicctlError(f"Subsonic {endpoint} failed: {error.get('message', 'unknown error')}")
+            raise SubsonicError(f"Subsonic {endpoint} failed: {error.get('message', 'unknown error')}")
         return body
 
     def find_song(self, entry: PlaylistEntry) -> str | None:
@@ -65,6 +79,51 @@ class SubsonicClient:
         """Playlist name -> id."""
         playlists = self.call("getPlaylists").get("playlists", {}).get("playlist", [])
         return {str(p["name"]): str(p["id"]) for p in playlists}
+
+    def read_playlist(self, playlist_id: str) -> RemotePlaylist:
+        """Every song of a playlist (the API has no pages: one answer holds them all)."""
+        body = self.call("getPlaylist", [("id", playlist_id)]).get("playlist")
+        if body is None:
+            raise MusicctlError("Subsonic getPlaylist returned no playlist.")
+        songs = body.get("entry", [])
+        items = [
+            RemoteItem(
+                str(s["id"]),
+                s.get("title", ""),
+                s.get("artist", ""),
+                s.get("duration", 0),
+                path=s.get("path", ""),
+            )
+            for s in songs
+        ]
+        return RemotePlaylist(playlist_id, items, max(0, body.get("songCount", 0) - len(songs)))
+
+    def existing_songs(self, ids: set[str], playlist_id: str) -> set[str]:
+        """Those `ids` the server still has; only songs not already in the playlist cost a request."""
+        listed = {i.id for i in self.read_playlist(playlist_id).items} if playlist_id else set()
+        return {i for i in ids if i in listed or self._has_song(i)}
+
+    def _has_song(self, song_id: str) -> bool:
+        try:
+            self.call("getSong", [("id", song_id)])
+        except SubsonicError:
+            return False
+        return True
+
+    def replace_playlist(self, name: str, playlist_id: str, song_ids: list[str]) -> str:
+        """
+        Make the playlist (created when `playlist_id` is empty) contain exactly `song_ids`. Returns its id.
+
+        Ids are sent in chunks: form POST would need the optional `formPost` extension.
+        """
+        chunks = [list(c) for c in batched(song_ids, IDS_PER_REQUEST)] or [[]]
+        target = ("playlistId", playlist_id) if playlist_id else ("name", name)
+        body = self.call("createPlaylist", [target, *(("songId", s) for s in chunks[0])])
+        # Servers older than API 1.14 do not return the new playlist.
+        new_id = playlist_id or body.get("playlist", {}).get("id") or self.playlist_ids().get(name, "")
+        for chunk in chunks[1:]:
+            self.call("updatePlaylist", [("playlistId", str(new_id)), *(("songIdToAdd", s) for s in chunk)])
+        return str(new_id)
 
 
 class SubsonicSink:
@@ -96,7 +155,7 @@ class SubsonicSink:
             client = self._client(cfg)
             cache = IdCache(cfg.state_dir, "subsonic")
             existing = client.playlist_ids()
-            complete = all([self._push(client, cache, cfg, name, existing.get(name)) for name in names])
+            complete = all([self._push(client, cache, cfg, name, existing) for name in names])
             cache.save()
         except MusicctlError as exc:
             log.warning("%s", exc)
@@ -104,22 +163,34 @@ class SubsonicSink:
         return complete
 
     def _push(
-        self, client: SubsonicClient, cache: IdCache, cfg: MusicConfig, name: str, playlist_id: str | None
+        self, client: SubsonicClient, cache: IdCache, cfg: MusicConfig, name: str, existing: dict[str, str]
     ) -> bool:
-        song_ids: list[str] = []
-        missing = 0
-        for entry in M3U.read(cfg.playlists_dir / f"{name}.m3u8"):
-            sid = cache.ids.get(entry.filename) or client.find_song(entry)
-            if sid is None:
-                missing += 1
-                continue
-            cache.ids[entry.filename] = sid
-            song_ids.append(sid)
-        params = [("playlistId", playlist_id)] if playlist_id else [("name", name)]
-        client.call("createPlaylist", params + [("songId", s) for s in song_ids])
+        entries = M3U.read(cfg.playlists_dir / f"{name}.m3u8")
+        playlist_id = linked_playlist(cfg.state_dir, self.name, name, existing)
+        ids = cache.match(entries, client.find_song, lambda i: client.existing_songs(i, playlist_id))
+        song_ids = [ids[e.filename] for e in entries if e.filename in ids]
+        missing = len(entries) - len(song_ids)
+        push_started(cfg.state_dir, self.name, name)
+        pushed = client.replace_playlist(name, playlist_id, song_ids)
+        push_finished(cfg.state_dir, self.name, name, ids, lambda: client.read_playlist(pushed))
         if missing:
             log.warning("Subsonic: %d track(s) of '%s' are not on the server (rescan it?)", missing, name)
         return missing == 0
+
+    def fetch(self, cfg: MusicConfig, name: str, remote_id: str = "") -> RemotePlaylist:
+        """Read one playlist from the server."""
+        client = self._client(cfg)
+        return client.read_playlist(find_playlist(name, remote_id, client.playlist_ids()))
+
+    def known_ids(self, cfg: MusicConfig) -> dict[str, str]:
+        """Ids cached by earlier pushes and pulls."""
+        return IdCache(cfg.state_dir, self.name).ids
+
+    def remember(self, cfg: MusicConfig, ids: dict[str, str]) -> None:
+        """Cache the ids of pulled tracks."""
+        cache = IdCache(cfg.state_dir, self.name)
+        cache.ids.update(ids)
+        cache.save()
 
     def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
         """Delete the server playlist if it exists."""
@@ -133,4 +204,6 @@ class SubsonicSink:
             log.warning("%s", exc)
 
 
-SINKS.register("subsonic", SubsonicSink())
+SINK = SubsonicSink()
+SINKS.register("subsonic", SINK)
+REMOTES.register("subsonic", SINK)

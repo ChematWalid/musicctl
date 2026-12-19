@@ -29,6 +29,7 @@ from ..errors import EXIT_PARTIAL, UsageError
 from ..formats import FORMATS, format_for_path
 from ..formats.base import TrackRef
 from ..history import HISTORY
+from ..ops.pull import remote_tracks
 from ..ops.tracks import absolute_entries, localize, remove_files
 from ..ops.transform import insert_entries
 from ..registry import Registry
@@ -274,6 +275,16 @@ def _history(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> lis
 def _recommend(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     _seeds, recs = recommend(run.cfg, run.store, args)
     return [Candidate("", r.label, r.artist, r.title, 0, 0, url=r.url) for r in recs]
+
+
+def _remote_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("service", help="ytmusic, subsonic or jellyfin")
+    p.add_argument("playlist")
+
+
+@stage("remote", "source", "Tracks of a playlist as it is now on a service", _remote_options)
+def _remote(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    return remote_tracks(run.store, args.service, args.playlist)
 
 
 @stage("browse", "either", "Pick tracks with fzf (from the input, or the whole library)")

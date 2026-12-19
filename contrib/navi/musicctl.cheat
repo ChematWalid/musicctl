@@ -54,6 +54,12 @@ musicctl push ytmusic "<playlist>"
 # Push every playlist to YouTube Music
 musicctl push ytmusic --all
 
+# Show what changed in a playlist on YouTube Music
+musicctl diff "<playlist>" --remote ytmusic
+
+# Pull edits made on YouTube Music into the local playlist
+musicctl pull ytmusic "<playlist>"
+
 # Recommend 15 songs from a playlist (print only)
 musicctl recommend --from "<playlist>" --size 15
 
