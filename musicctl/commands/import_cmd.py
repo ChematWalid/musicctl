@@ -52,7 +52,9 @@ def import_file(ctx: Context, path: Path, options: ImportOptions) -> tuple[str, 
     tracker.finish(detail=f"{len(entries)}/{len(refs)} resolved")
 
     name = ctx.store.resolve(ctx.args.playlist or path.stem)
-    if ctx.args.replace:
+    if refs and not entries:  # nothing resolved: keep what is there, also with --replace
+        counts = {"added": 0, "skipped": 0, "total": len(ctx.store.load(name))}
+    elif ctx.args.replace:
         ctx.store.save(name, entries, dry_run=ctx.dry_run)
         counts = {"added": len(entries), "skipped": 0, "total": len(entries)}
     else:

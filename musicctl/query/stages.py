@@ -480,6 +480,8 @@ def _export_options(p: argparse.ArgumentParser) -> None:
 def _export(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     target = args.file.expanduser().resolve()
     refs = [TrackRef.from_label(e.label, e.path_str, e.duration) for e in absolute_entries(run.store, tracks)]
+    if not refs:
+        return _nothing("export", tracks, run)
     content = format_for_path(target).render(target.stem, refs)
     if not run.dry_run:
         atomic_write_text(target, content)

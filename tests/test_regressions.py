@@ -552,3 +552,48 @@ def test_ytmusic_playlist_that_came_back_empty_is_reported(cfg: MusicConfig, spo
     request = FetchRequest(queries=("PL1",))
     assert SOURCES.get("ytmusic").fetch(cfg, request, cfg.state_dir) == []
     assert request.empty == ["Emptied"]
+
+
+RECS = [
+    {"artist": a, "title": t, "video_id": "v", "url": "https://music.youtube.com/watch?v=v", "seed": "s"}
+    for a, t in (("Alpha", "One"), ("Beta", "Two"))
+]
+
+
+@pytest.mark.parametrize("existing", [["Alpha - One", "Beta - Two"], []])
+def test_recommend_overwrite_without_any_download_changes_nothing(
+    cfg: MusicConfig, spotdl: Any, existing: list[str]
+) -> None:
+    spotdl([{**RECS[0], "artist": "New", "title": "Song"}])
+    make(cfg, "Recs", *existing)
+    before = open_app(cfg).store.names()
+    assert cli(cfg, "recommend", "--genre", "g", "--save", "Recs", "--overwrite") == 1
+    assert files(cfg, "Recs") == [f"{e}.mp3" for e in existing]
+    assert open_app(cfg).store.names() == before
+
+
+def test_undo_after_recommend_overwrite_restores_the_old_tracks(cfg: MusicConfig, spotdl: Any) -> None:
+    spotdl(RECS)
+    make(cfg, "Recs", "Gamma - Three")
+    argv = ["recommend", "--genre", "g", "--include-known", "--save", "Recs", "--overwrite"]
+    assert cli(cfg, *argv) == 0
+    assert files(cfg, "Recs") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+    assert cli(cfg, "undo", "Recs") == 0
+    assert files(cfg, "Recs") == ["Gamma - Three.mp3"]
+
+
+def test_import_replace_with_nothing_resolved_keeps_the_playlist(cfg: MusicConfig, tmp_path: Path) -> None:
+    make(cfg, "Liked", "Alpha - One", "Beta - Two")
+    (tmp_path / "list.csv").write_text("artist,title\nNobody,Nothing\n")
+    argv = ["import", str(tmp_path / "list.csv"), "-p", "Liked", "--replace", "--no-download"]
+    assert cli(cfg, *argv) == 1
+    assert files(cfg, "Liked") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+
+
+def test_exporting_no_tracks_keeps_the_existing_file(cfg: MusicConfig, tmp_path: Path) -> None:
+    make(cfg, "Liked", "Alpha - One")
+    out = tmp_path / "out.m3u8"
+    assert cli(cfg, f"list Liked | export {out}") == 0
+    before = out.read_text()
+    assert cli(cfg, f"list Liked | where artist:nobody | export {out}") == 1
+    assert out.read_text() == before
