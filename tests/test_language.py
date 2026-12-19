@@ -68,6 +68,14 @@ def test_clauses_are_the_stages_they_stand_for(cli: Cli, lib: MusicConfig) -> No
     assert titles(lib, "history where title:one") == ["One"]
 
 
+def test_a_clause_of_two_words_is_also_a_stage(lib: MusicConfig) -> None:
+    for words in ("sort by", "order by", "ORDER  by"):
+        expected = program("from library | sort title | limit 1")
+        assert program(f"from library | {words} title | limit 1") == expected
+    assert program('library | "sort" by') == [[("library", []), ("sort", ["by"])]]
+    assert titles(lib, "from library | sort by title | limit 1") == ["Four"]
+
+
 def test_quoted_words_are_never_keywords() -> None:
     assert program("""from "where" 'limit' ord"er" by limit 2""") == [
         [("from", ["where", "limit", "order", "by"]), ("limit", ["2"])]

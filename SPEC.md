@@ -315,7 +315,8 @@ Runs a program in the language below. `--explain` prints the checked tree (with 
 ```ebnf
 program   = pipeline { ";" pipeline } [ ";" ] ;
 pipeline  = call { "|" call } ;
-call      = NAME body { CLAUSE body } ;              (* clauses: only after a stage with takes_clauses *)
+call      = NAME body { CLAUSE body }                (* clauses: only after a stage with takes_clauses *)
+          | CLAUSE body ;                            (* after "|", a clause of two words *)
 body      = [ filter ]                               (* a stage or clause with takes_filter *)
           | TEXT                                     (* a stage with configure=None: up to "|", ";" or ")" *)
           | { WORD } [ "(" pipeline ")" ] ;          (* every other stage, clause or command *)
@@ -328,7 +329,7 @@ OP        = ":" | "=" | "!=" | "~" | "<" | "<=" | ">" | ">=" ;
 - **Words** follow the quoting of a shell: `"My Mix"`, `'b(c'`, `\|`. An apostrophe inside a word is text (`Don't`). `|`, `(` and `)` always separate; `;` only at the end of a word, so `Steins;Gate` is one word.
 - **Filter values** are text up to the next space or parenthesis, or quoted at the start. Nothing is escaped there, so a regular expression is written as it is. In parentheses, and in `--where`, `|` and `;` are ordinary characters. `AND`, `OR`, `NOT` and clause words are accepted in any case.
 - **Pipelines** pass tracks on: a `source` starts one, a `filter` or `action` needs tracks, `either` may do both. `add into Liked (recommend --genre rap)` means `recommend --genre rap | add Liked`. Actions pass their tracks on and lock the library only while writing.
-- **Clauses** are stages called without `|`, from left to right: `where FILTER`, `order by KEY [asc|desc]` or `sort by ...` (the stage `sort`), `limit N`. They may follow `from`, `library` and `history`. A quoted word is never a clause word: `from "limit" limit 5`. `list`, `search` and the other older sources take such words as names, as they always did.
+- **Clauses** are stages called without `|`, from left to right: `where FILTER`, `order by KEY [asc|desc]` or `sort by ...` (the stage `sort`), `limit N`. They may follow `from`, `library` and `history`. Those of two words also name their stage after `|`: `list | sort by title`. A quoted word is never a clause word: `from "limit" limit 5`. `list`, `search` and the other older sources take such words as names, as they always did.
 - **`from PLAYLIST...`** is `list` with clauses; `from library` is the whole library (`from "library"` is a playlist of that name).
 - **Statements:** every command is one, without its global options (`sync spotify ; from library where added<7 | add New`). A name that is both (`list`, `add`...) and stands alone is the stage if that can start a pipeline and accepts the arguments, else the command. Statements run in order and stop at the first exit code other than 0, which becomes the result. Each takes the library lock for itself. With one pipeline `--json` has its `{"tracks", "actions"}` as `data`; otherwise `data` is `{"statements": [{"statement", "exit_code", "data"}]}` with those that finished.
 - **Field options:** every filter field is an option of every source and of `musicctl list`: `list OldMix --genre pop --plays 0`. All must match, as with `field:VALUE`. They select from what the source returns (`history --limit 20 --genre pop`: from the last 20). An option that the stage has itself, also abbreviated, wins: `recommend --genre rap` asks for rap.
