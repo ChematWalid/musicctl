@@ -35,6 +35,8 @@ pub struct Track {
     pub title: String,
     /// Filename in the library; identifies the track.
     pub file: String,
+    /// Where a song that is not in the library can be had.
+    pub url: String,
     /// Seconds.
     pub duration: u32,
     /// Kept in the playlist by `sync`, because it was added by hand.

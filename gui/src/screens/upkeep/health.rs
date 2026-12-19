@@ -43,7 +43,12 @@ impl Health {
                 check(ui, shared, slot);
             }
             if fixable > 0
-                && ui.button(format_args!("Fix {fixable}…")).icon(IconName::Wrench).outline().clicked()
+                && ui
+                    .button(format_args!("Fix {fixable}…"))
+                    .icon(IconName::Wrench)
+                    .outline()
+                    .disabled(slot.loading)
+                    .clicked()
             {
                 let text = "Repairs what can be repaired. Changes to playlists can be undone.";
                 shared.ask(ui, "Fix problems?", text, "Fix", |gui, ui| {

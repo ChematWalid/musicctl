@@ -4,16 +4,19 @@ use std::collections::BTreeSet;
 
 use cpui::{IconName, Key, Ui};
 use serde::Deserialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::args;
 use crate::components::facts::facts;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
-use crate::components::query_reference::query_reference;
+use crate::components::query_reference::{Language, query_reference};
 use crate::components::track_table::TrackTable;
+use crate::state::covers::Art;
+use crate::state::envelope::read;
 use crate::state::library::Track;
 use crate::state::loaded::{Loaded, answer};
+use crate::state::player::Player;
 use crate::state::shared::Shared;
 use crate::text::{count_tracks, scalar, words};
 use crate::theme::{size, space};
@@ -29,15 +32,10 @@ const EXAMPLES: [&str; 4] = [
 pub struct Query {
     text: String,
     result: Loaded<Answer>,
-    help: Loaded<Help>,
+    /// The query that gave the result.
+    asked: String,
+    help: Loaded<Language>,
     selection: BTreeSet<usize>,
-}
-
-/// What can be typed, with what it does.
-#[derive(Deserialize)]
-struct Help {
-    stages: Map<String, Value>,
-    fields: Map<String, Value>,
 }
 
 #[derive(Deserialize)]
@@ -83,7 +81,7 @@ fn line(action: &Value) -> String {
 }
 
 impl Query {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, player: &Player) {
         header(
             ui,
             "Query",
@@ -123,16 +121,12 @@ impl Query {
         }
         loaded(ui, &self.result, |_, _| {});
         if self.result.is_new() && self.help.is_new() {
-            shared.read(ui, &mut self.help, |g| &mut g.query.help, args!["query"]);
+            shared.load(ui, &mut self.help, |g| &mut g.query.help, |client| read(client.capabilities()?));
         }
         let Some(Answer { tracks, actions, commands }) = &self.result.value else {
             if !self.result.loading {
                 ui.scroll().fill().gap(space::LARGE).children(|ui| {
-                    loaded(ui, &self.help, |ui, help| {
-                        for (title, entries) in [("Steps", &help.stages), ("Fields", &help.fields)] {
-                            query_reference(ui, title, entries);
-                        }
-                    });
+                    loaded(ui, &self.help, query_reference);
                 });
             }
             return;
@@ -149,17 +143,47 @@ impl Query {
             });
         }
         let Some(tracks) = tracks else { return };
-        ui.text(count_tracks(tracks.len())).muted();
+        let chosen: Vec<_> = self.selection.iter().filter_map(|&row| tracks.get(row)).collect();
+        let some = !chosen.is_empty();
+        ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
+            let all: Vec<_> = if some { chosen } else { tracks.iter().collect() };
+            // Songs that are not in the library can be saved, which downloads them, but not played.
+            let files: Vec<_> = all.iter().map(|t| t.file.clone()).filter(|file| !file.is_empty()).collect();
+            let (play, save) = match some {
+                true => ("Play selected", "Save selected as playlist…"),
+                false => ("Play", "Save as playlist…"),
+            };
+            if ui.button(play).icon(IconName::Play).outline().disabled(files.is_empty()).clicked() {
+                shared.play_found(ui, (!some).then(|| self.asked.clone()), files);
+            }
+            if ui.button(save).icon(IconName::Plus).outline().disabled(all.is_empty()).clicked() {
+                shared.save_found(ui, &all.into_iter().cloned().collect::<Vec<_>>());
+            }
+            let count = count_tracks(tracks.len());
+            let count = if some { format!("{} of {count} selected", self.selection.len()) } else { count };
+            ui.text(count).muted();
+        });
         if tracks.is_empty() {
             return;
         }
         let table = TrackTable { tracks, numbered: false, lyrics: false, sortable: false, menu_open: false };
-        table.show(ui, &mut self.selection);
+        let covers = &mut shared.covers;
+        let events = table.show(ui, &mut self.selection, player.current(), |ui, file| {
+            // Songs found online have none here.
+            if file.is_empty() { Art::None } else { covers.track(ui, file, size::COVER_ROW) }
+        });
+        if let Some(track) = events.activated.and_then(|row| tracks.get(row))
+            && !track.file.is_empty()
+        {
+            shared.play_found(ui, None, vec![track.file.clone()]);
+        }
     }
 
     fn run(&mut self, ui: &Ui<'_>, shared: &mut Shared) {
         self.selection.clear();
+        self.result.value = None;
         let text = self.text.trim().to_owned();
+        self.asked.clone_from(&text);
         let request = self.result.begin();
         // A job: a step may download.
         let title = format!("Query: {}", text.lines().next().unwrap_or_default());

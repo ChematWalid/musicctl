@@ -4,10 +4,12 @@ use cpui::Ui;
 use serde_json::Value;
 
 use super::envelope::Envelope;
+use super::jobs::report;
 use super::library::Source;
 use super::shared::Shared;
 use crate::app::{Command, Gui};
 use crate::args;
+use crate::text::count_tracks;
 
 impl Shared {
     /// Runs a command that cannot be undone, and says `done`.
@@ -109,7 +111,7 @@ impl Shared {
     pub fn changed(&mut self, ui: &mut Ui<'_>, playlist: &str, done: &str) {
         self.stale = true;
         self.undo = Some(playlist.to_owned());
-        ui.toast(format_args!("Finished: {done}")).success().action("Undo", Command::Undo).key("edit");
+        ui.toast(done).success().action("Undo", Command::Undo).key("edit");
     }
 
     /// Reports a finished change; false when it failed.
@@ -143,6 +145,19 @@ impl Shared {
                 false
             }
         }
+    }
+}
+
+/// Says how saving the playlist `name` went; a part of it may be missing.
+pub(super) fn report_saved(gui: &mut Gui, ui: &mut Ui<'_>, name: &str, result: Result<Envelope, String>) {
+    let import = result.as_ref().ok().and_then(|e| e.data["imports"].get(0));
+    let saved = import.and_then(|it| it["playlist"].as_str()).unwrap_or(name).to_owned();
+    let count = import.and_then(|it| it["added"].as_u64()).unwrap_or_default();
+    if result.as_ref().is_ok_and(|e| e.ok) {
+        gui.shared.changed(ui, &saved, &format!("{saved} has {} now", count_tracks(count as usize)));
+    } else {
+        gui.shared.stale = true;
+        report(gui, ui, &format!("Save {name}"), result);
     }
 }
 

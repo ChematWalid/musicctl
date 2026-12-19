@@ -1,0 +1,106 @@
+//! What can be done with the result of a query: never by running a query again that changes something.
+
+use cpui::Ui;
+use serde_json::{Value, json};
+
+use super::changes::report_saved;
+use super::client::Client;
+use super::downloads::temporary_file;
+use super::library::{Source, Track};
+use super::pipeline::pick;
+use super::shared::Shared;
+use crate::args;
+
+impl Shared {
+    /// Plays what `query` found, in its order if asking again is harmless; else, or without a
+    /// `query`, the `files`, in the order of the library.
+    pub fn play_found(&mut self, ui: &Ui<'_>, query: Option<String>, files: Vec<String>) {
+        self.play_with(ui, move |client| {
+            let again = query.filter(|query| repeats(client, query));
+            let tracks = match &again {
+                Some(query) => query.trim().trim_end_matches(';').to_owned(),
+                None => pick(&Source::Library, &files),
+            };
+            args!["query", "--", format!("{tracks} | play --background")]
+        });
+    }
+
+    /// Asks for a name and makes a playlist of exactly `tracks`.
+    pub fn save_found(&mut self, ui: &mut Ui<'_>, tracks: &[Track]) {
+        let file = playlist_file(tracks);
+        self.prompt(ui, "Save as playlist", "Name", "", "Save", move |gui, ui, name| {
+            let same = |playlist: &str| playlist.to_lowercase() == name.to_lowercase();
+            let shared = &mut gui.shared;
+            if !shared.known_playlists().iter().any(|playlist| same(&playlist.name)) {
+                shared.import_tracks(ui, &file, &name);
+                return;
+            }
+            let text = "A playlist of this name is there already. Its tracks are replaced. \
+                        Its “More” menu can undo it.";
+            shared.ask(ui, format!("Replace {name}?"), text, "Replace", move |gui, ui| {
+                gui.shared.import_tracks(ui, &file, &name);
+            });
+        });
+    }
+
+    fn import_tracks(&mut self, ui: &Ui<'_>, text: &str, name: &str) {
+        let file = match temporary_file(text, "jspf") {
+            Ok(file) => file,
+            Err(error) => {
+                self.error = Some(format!("Cannot pass the tracks to musicctl: {error}"));
+                return;
+            }
+        };
+        let args = args!["import", "--replace", format!("--playlist={name}"), "--", file.to_string_lossy()];
+        let name = name.to_owned();
+        self.start(ui, format!("Save {name}"), args, move |gui, ui, result| {
+            if let Err(error) = std::fs::remove_file(&file) {
+                eprintln!("musicctl-gui: {}: {error}", file.display());
+            }
+            report_saved(gui, ui, &name, result);
+        });
+    }
+}
+
+/// Whether `query` only picks tracks, and picks the same ones again.
+fn repeats(client: &dyn Client, query: &str) -> bool {
+    let tree = client.command(&args!["query", "--explain", "--", query]).and_then(|e| e.data::<Value>());
+    let Ok(tree) = tree else { return false };
+    let [statement] = tree["statements"].as_array().map_or(&[][..], Vec::as_slice) else { return false };
+    let mut stages = statement["stages"].as_array().into_iter().flatten().peekable();
+    stages.peek().is_some()
+        && stages.all(|stage| {
+            let changes = ["random", "recommend", "remote"].iter().any(|name| stage["stage"] == *name);
+            stage["kind"] != "action" && !changes && stage["args"]["merge"] != true
+        })
+}
+
+/// `tracks` as a JSPF playlist: it keeps order and repetitions, and links of songs that are not here.
+fn playlist_file(tracks: &[Track]) -> String {
+    let track = |track: &Track| {
+        // musicctl decodes a file name twice.
+        let file = track.file.replace('%', "%2525");
+        let location = if file.is_empty() { &track.url } else { &file };
+        json!({"location": [location], "title": track.title, "creator": track.artist,
+               "duration": u64::from(track.duration) * 1000})
+    };
+    json!({"playlist": {"title": "", "track": tracks.iter().map(track).collect::<Vec<_>>()}}).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_are_named_so_that_musicctl_finds_them() {
+        let here = Track { file: "100%.mp3".into(), title: "T".into(), duration: 2, ..Track::default() };
+        let there = Track { url: "https://x/y".into(), ..Track::default() };
+        let file: Value = serde_json::from_str(&playlist_file(&[here, there])).unwrap();
+        let tracks = &file["playlist"]["track"];
+        assert_eq!(
+            (&tracks[0]["location"][0], &tracks[0]["duration"]),
+            (&"100%2525.mp3".into(), &2000.into())
+        );
+        assert_eq!(tracks[1]["location"][0], "https://x/y");
+    }
+}

@@ -177,6 +177,10 @@ impl Client for Server {
         self.call("cancel", &json!({"job": job})).map(drop)
     }
 
+    fn capabilities(&self) -> Result<Value, String> {
+        self.call("capabilities", &json!({}))
+    }
+
     fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String> {
         #[derive(Deserialize)]
         struct Job {

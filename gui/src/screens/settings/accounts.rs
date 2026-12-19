@@ -1,9 +1,12 @@
 //! Logins to online services.
 
+use std::collections::HashMap;
+
 use cpui::Ui;
-use serde_json::Value;
 
 use crate::components::account_card::{AccountCard, AccountEvent, Login};
+use crate::components::loaded::loaded;
+use crate::state::accounts::Account;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
 
@@ -44,29 +47,47 @@ const ACCOUNTS: [(&str, AccountCard<'static>); 3] = [
 
 #[derive(Default)]
 pub struct Accounts {
-    login: Loaded<Value>,
-    /// Service of the login that was started.
-    pub service: &'static str,
-    /// What the user pasted to finish the login. Secret.
-    code: String,
+    pub status: Loaded<Vec<Account>>,
+    /// The logins that have started, by service.
+    pub logins: HashMap<&'static str, Login>,
 }
 
 impl Accounts {
+    /// Someone logged in or out. What was known about those services no longer holds, and if it is
+    /// `done`, neither does a login that was started here.
+    pub fn changed(&mut self, concerned: impl Fn(&str) -> bool, done: bool) {
+        if done {
+            self.logins.retain(|service, _| !concerned(service));
+        }
+        if let Some(known) = &mut self.status.value {
+            known.retain(|account| !concerned(&account.service));
+        }
+        self.status.reload();
+    }
+
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        // A login may have ended since this was shown last.
+        if ui.local_mut("opened", || true, std::mem::take) {
+            self.status.reload();
+        }
+        // Also while a check is under way: that can take long and asks about the logins of before.
+        if self.status.is_new() {
+            shared.read_accounts(ui, &mut self.status, |g| &mut g.settings.accounts.status);
+        }
+        loaded(ui, &self.status, |_, _| {});
         for (service, card) in ACCOUNTS {
-            let login = (self.service == service).then_some(Login {
-                started: &self.login,
-                code: &mut self.code,
-                busy: shared.editing,
-            });
-            match ui.key(service, |ui| card.show(ui, login)) {
+            let known = self.status.value.iter().flatten().find(|account| account.service == service);
+            let login = self.logins.get_mut(service);
+            match ui.key(service, |ui| card.show(ui, known, login, shared.editing)) {
                 Some(AccountEvent::LogIn) => {
-                    (self.service, self.code) = (service, String::new());
-                    shared.start_login(ui, service, &mut self.login, |g| &mut g.settings.accounts.login);
+                    let login = self.logins.entry(service).or_default();
+                    *login = Login::default();
+                    shared.start_login(ui, service, &mut login.started);
                 }
+                Some(AccountEvent::LogOut) => shared.log_out(ui, service, card.name),
                 Some(AccountEvent::OpenPage(url)) => shared.open_url(ui, url),
                 Some(AccountEvent::Finish(code)) => shared.finish_login(ui, service, card.name, &code),
-                Some(AccountEvent::NothingCopied) => shared.error = Some("The clipboard is empty.".into()),
+                Some(AccountEvent::Cancel) => drop(self.logins.remove(service)),
                 None => {}
             }
         }

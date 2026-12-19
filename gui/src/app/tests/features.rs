@@ -1,0 +1,380 @@
+//! Accounts, activity, smart playlists and queries, through the window.
+
+use super::*;
+
+/// What a command that starts with `line` returns from now on.
+fn answer(client: &Fake, line: &str, data: Value) {
+    let envelope = json!({"ok": true, "data": data, "error": null, "meta": {"warnings": []}});
+    client.answers.lock().unwrap().insert(0, (line.into(), envelope));
+}
+
+fn until(harness: &mut Harness<Gui>, text: &str) {
+    for _ in 0..500 {
+        harness.frame();
+        if shows(harness, text) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("never shown: {text}");
+}
+
+/// Waits for `line` among the calls; returns those since the last time.
+fn until_called(client: &Fake, harness: &mut Harness<Gui>, line: &str) -> Vec<String> {
+    let called = || client.calls.lock().unwrap().iter().any(|call| call.starts_with(line));
+    for _ in 0..500 {
+        // Not `wait` at once: the spinner of a running job never settles.
+        harness.frame();
+        if called() && harness.app.shared.jobs.running() == 0 {
+            wait(harness, |_| true);
+            return calls(client);
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("never called: {line}");
+}
+
+fn entry(id: &str, origin: &str, command: &str, title: &str, state: &str) -> Value {
+    json!({"id": id, "at": "2026-01-02T03:04:05+00:00", "origin": origin, "command": command,
+           "title": title, "seconds": 2.0, "state": state, "error": null, "summary": null})
+}
+
+fn account(service: &str, state: &str, name: Value, detail: Value) -> Value {
+    json!({"service": service, "state": state, "account": name, "detail": detail})
+}
+
+fn open_accounts(client: &Fake, harness: &mut Harness<Gui>, saved: &Value, checked: &Value) {
+    answer(client, "auth status", saved.clone());
+    answer(client, "auth status --check", checked.clone());
+    harness.click(Role::Link, "Settings");
+    harness.click(Role::Tab, "Accounts");
+}
+
+#[test]
+fn accounts_tell_what_is_saved_and_then_what_the_services_say() {
+    let (client, mut harness) = start();
+    let saved = json!([
+        account("spotify", "connected", Value::Null, Value::Null),
+        account("ytmusic", "disconnected", Value::Null, Value::Null),
+        account("lastfm", "unconfigured", Value::Null, "No API key".into())
+    ]);
+    let mut checked = saved.clone();
+    checked[0] = account("spotify", "expired", Value::Null, "It was revoked".into());
+    open_accounts(&client, &mut harness, &saved, &checked);
+    until(&mut harness, "Login expired");
+    for text in ["It was revoked", "Not connected", "Not set up", "No API key"] {
+        assert!(shows(&harness, text), "{text}");
+    }
+    assert!(harness.find(Role::Button, "Log in to Last.fm").is_none());
+    let asked: Vec<_> = calls(&client).into_iter().filter(|line| line.starts_with("auth")).collect();
+    assert_eq!(asked, ["auth status", "auth status --check"]);
+}
+
+#[test]
+fn logging_out_asks_and_a_login_elsewhere_is_noticed() {
+    let (client, mut harness) = start();
+    let connected = json!([account("spotify", "connected", "me".into(), Value::Null)]);
+    let gone = json!([account("spotify", "disconnected", Value::Null, Value::Null)]);
+    open_accounts(&client, &mut harness, &connected, &connected);
+    until(&mut harness, "Connected as me");
+    calls(&client);
+    harness.click(Role::Button, "Log out of Spotify");
+    harness.click(Role::Button, "Stay logged in");
+    harness.settle();
+    assert!(calls(&client).is_empty());
+
+    answer(&client, "auth status", gone);
+    harness.click(Role::Button, "Log out of Spotify");
+    harness.click(Role::Button, "Log out now");
+    until(&mut harness, "Not connected");
+    assert_eq!(calls(&client)[0], "auth spotify --logout");
+
+    answer(&client, "auth status", connected);
+    let login = entry("1", "terminal", "auth spotify --finish ***", "Log in to Spotify", "done");
+    client.say(json!({"type": "activity", "entry": login}));
+    until(&mut harness, "Connected as me");
+}
+
+#[test]
+fn every_service_has_its_own_login() {
+    let (client, mut harness) = start();
+    let none = json!([
+        account("spotify", "disconnected", Value::Null, Value::Null),
+        account("lastfm", "disconnected", Value::Null, Value::Null)
+    ]);
+    open_accounts(&client, &mut harness, &none, &none);
+    answer(&client, "auth spotify --start", json!({"url": "https://one"}));
+    answer(&client, "auth lastfm --start", json!({"url": "https://two"}));
+    until(&mut harness, "Not connected");
+    harness.click(Role::Button, "Log in to Spotify");
+    // It moves the other button.
+    until(&mut harness, "https://one");
+    harness.settle();
+    harness.click(Role::Button, "Log in to Last.fm");
+    until(&mut harness, "https://two");
+    assert!(shows(&harness, "https://one"), "the other login is still there");
+}
+
+#[test]
+fn activity_shows_every_place_and_each_run_once() {
+    let (client, mut harness) = start();
+    harness.click(Role::Link, "Activity");
+    until(&mut harness, "Nothing has run yet");
+    let sync =
+        |state| json!({"type": "activity", "entry": entry("a", "timer", "sync", "Nightly sync", state)});
+    client.say(sync("running"));
+    until(&mut harness, "Nightly sync");
+    assert!(shows(&harness, "Timer · started"));
+    assert!(shows(&harness, "so far"));
+    client.say(sync("failed"));
+    until(&mut harness, "Failed");
+    assert_eq!(harness.app.shared.runs().len(), 1, "the same run");
+
+    // This window's own job and its entry in the log are one run.
+    harness.click(Role::Link, "Sync and services");
+    harness.click(Role::Button, "Sync everything");
+    wait(&mut harness, |gui| gui.shared.jobs.running() == 0);
+    let mut own = entry("b", "gui", "sync", "Sync every source", "done");
+    let started = harness.app.shared.jobs.all()[0].started;
+    own["at"] = json!(iso(started));
+    client.say(json!({"type": "activity", "entry": own}));
+    wait(&mut harness, |gui| gui.shared.runs().iter().any(|run| run.job.is_some() && run.entry.is_some()));
+    assert_eq!(harness.app.shared.runs().len(), 2);
+}
+
+/// Seconds since 1970 as musicctl writes them, for times of today.
+fn iso(time: f64) -> String {
+    let days = (time / 86_400.0).floor();
+    let (mut year, mut day) = (1970, days as i64);
+    let length = |year: i64| if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { 366 } else { 365 };
+    while day >= length(year) {
+        day -= length(year);
+        year += 1;
+    }
+    let months = [31, length(year) - 337, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let mut month = 0;
+    while day >= months[month] {
+        day -= months[month];
+        month += 1;
+    }
+    let rest = time - days * 86_400.0;
+    let (hours, minutes) = ((rest / 3600.0) as u32, (rest / 60.0) as u32 % 60);
+    format!("{year}-{:02}-{:02}T{hours:02}:{minutes:02}:{:06.3}+00:00", month + 1, day + 1, rest % 60.0)
+}
+
+#[test]
+fn a_job_cannot_be_started_twice() {
+    let (client, mut harness) = start();
+    // It does not end by itself.
+    client.ended.lock().unwrap().push((json!(1), json!({"ok": true, "meta": {"warnings": []}})));
+    harness.click(Role::Link, "Sync and services");
+    for _ in 0..3 {
+        harness.click(Role::Button, "Sync everything");
+        harness.frame();
+    }
+    assert_eq!(harness.app.shared.jobs.running(), 1);
+}
+
+/// A window with the rules "Built" and "New", of which only the first was built.
+fn start_smart() -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start();
+    answer(
+        &client,
+        "smart list",
+        json!([{"name": "Built", "tracks": 4, "played_min": 3, "limit": 50, "sort": "plays"},
+        {"name": "New", "tracks": null, "genre": ["Jazz"]}]),
+    );
+    answer(
+        &client,
+        "smart starters",
+        json!([{"name": "Forgotten", "about": "Long ago", "rule": {"played_min": 3}}]),
+    );
+    answer(&client, "smart preview", json!({"": ["A - One", "B - Two"]}));
+    answer(&client, "smart save", json!({"name": "Mine"}));
+    answer(&client, "smart refresh", json!([{"name": "New", "tracks": 2}]));
+    harness.click(Role::Link, "Smart playlists");
+    until(&mut harness, "Not built yet");
+    harness.settle();
+    calls(&client);
+    (client, harness)
+}
+
+#[test]
+fn opening_a_rule_that_was_never_built_builds_it() {
+    let (client, mut harness) = start_smart();
+    assert!(shows(&harness, "Played at least 3 times; at most 50, most played first"));
+    answer(&client, "list -- New", json!([]));
+    answer(&client, "list", json!([{"name": "New", "tracks": 2}]));
+    harness.click(Role::Button, "Build and open New");
+    wait(&mut harness, |gui| gui.browse.source == Source::Playlist("New".into()));
+    assert!(calls(&client).contains(&"smart refresh -- New".to_owned()));
+    assert_eq!(harness.app.page, Page::Tracks);
+}
+
+#[test]
+fn a_rule_is_previewed_while_it_is_written_then_saved_and_built() {
+    let (client, mut harness) = start_smart();
+    harness.click(Role::Button, "New smart playlist");
+    harness.click(Role::MenuItem, "Forgotten");
+    harness.settle();
+    harness.advance(Duration::from_secs(1));
+    until(&mut harness, "Two");
+    let preview = until_called(&client, &mut harness, "smart preview");
+    let preview = preview.iter().rfind(|line| line.starts_with("smart preview --rule=")).unwrap();
+    assert!(preview.contains(r#""played_min":3"#), "{preview}");
+
+    harness.click(Role::TextInput, "Name");
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("built");
+    harness.settle();
+    harness.click(Role::Button, "Save and build");
+    harness.click(Role::TextInput, "Name");
+    assert!(!calls(&client).iter().any(|line| line.starts_with("smart save")), "the name is taken");
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("mix");
+    harness.settle();
+    assert!(shows(&harness, "There is a playlist of this name. The rule would replace its tracks."));
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("Mine");
+    harness.settle();
+    harness.click(Role::Button, "Save and build");
+    let lines = until_called(&client, &mut harness, "smart refresh");
+    let saved = lines.iter().find(|line| line.starts_with("smart save")).unwrap();
+    assert!(saved.ends_with("-- Mine") && saved.contains(r#""played_min":3"#), "{saved}");
+    assert!(lines.contains(&"smart refresh -- Mine".to_owned()));
+}
+
+#[test]
+fn a_rule_is_deleted_alone_unless_the_playlist_is_chosen_too() {
+    let (client, mut harness) = start_smart();
+    harness.click(Role::Button, "Delete Built");
+    harness.click(Role::Button, "Delete");
+    assert!(
+        until_called(&client, &mut harness, "smart delete").contains(&"smart delete -- Built".to_owned())
+    );
+    wait(&mut harness, idle);
+    harness.click(Role::Button, "Delete Built");
+    harness.click(Role::CheckBox, "Also delete the playlist");
+    harness.click(Role::Button, "Delete");
+    let lines = until_called(&client, &mut harness, "smart delete");
+    assert!(lines.contains(&"smart delete --playlist -- Built".to_owned()), "{lines:?}");
+}
+
+/// A window with the result of `query`, whose stages are `(name, kind)`.
+fn start_query(query: &str, stages: &[(&str, &str)]) -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start();
+    let row = |title| {
+        json!({"index": 1, "label": title, "artist": "A", "title": title, "file": format!("{title}.mp3"),
+               "duration": 60})
+    };
+    let stages: Vec<_> =
+        stages.iter().map(|(stage, kind)| json!({"stage": stage, "kind": kind, "args": {}})).collect();
+    answer(&client, "query", json!({"tracks": [row("Two"), row("One")], "actions": []}));
+    answer(&client, "query --explain", json!({"statements": [{"statement": query, "stages": stages}]}));
+    harness.click(Role::Link, "Query");
+    harness.click(Role::MultilineTextInput, "Query");
+    harness.type_text(query);
+    harness.click(Role::Button, "Run");
+    until(&mut harness, "2 tracks");
+    calls(&client);
+    (client, harness)
+}
+
+#[test]
+fn the_result_of_a_harmless_query_is_played_in_its_order() {
+    let (client, mut harness) =
+        start_query("library | sort title;", &[("library", "source"), ("sort", "transform")]);
+    harness.click(Role::Button, "Play");
+    let lines = until_called(&client, &mut harness, "query -- ");
+    assert!(lines.contains(&"query -- library | sort title | play --background".to_owned()), "{lines:?}");
+}
+
+#[test]
+fn a_query_that_changes_something_is_never_run_twice() {
+    let (client, mut harness) = start_query("library | add Mix", &[("library", "source"), ("add", "action")]);
+    harness.click(Role::Button, "Play");
+    let lines = until_called(&client, &mut harness, "query -- ");
+    assert!(lines.iter().all(|line| line.contains("--explain") || !line.contains("add Mix")), "{lines:?}");
+    assert!(lines.iter().any(|line| line.ends_with("| play --background")), "{lines:?}");
+
+    harness.click(Role::Button, "Save as playlist…");
+    harness.settle();
+    harness.click(Role::TextInput, "Name");
+    harness.type_text("Mine");
+    harness.click(Role::Button, "Save");
+    let lines = until_called(&client, &mut harness, "import");
+    assert!(lines[0].starts_with("import --replace --playlist=Mine -- "), "{lines:?}");
+}
+
+#[test]
+fn the_query_reference_leaves_out_what_is_refused() {
+    let (_, mut harness) = start();
+    harness.click(Role::Link, "Query");
+    until(&mut harness, "Every track");
+    assert!(!shows(&harness, "browse"));
+}
+
+#[test]
+fn settings_follow_changes_from_elsewhere() {
+    let (client, mut harness) = start();
+    harness.click(Role::Link, "Settings");
+    until_called(&client, &mut harness, "config");
+    let set = entry("c", "terminal", "config set play.player vlc", "Change a setting", "done");
+    client.say(json!({"type": "activity", "entry": set}));
+    until_called(&client, &mut harness, "config");
+}
+
+#[test]
+fn a_player_that_was_not_updated_is_named_above_older_messages() {
+    let (client, mut harness) = start();
+    let players = json!([{"name": "cliamp", "enabled": true}, {"name": "folder", "enabled": false}]);
+    answer(&client, "players", players);
+    let took = |client: &Fake, ok: bool| {
+        answer(client, "players sync", json!({"playlists": 1, "sinks": {"folder": ok, "cliamp": true}}));
+    };
+    harness.click(Role::Link, "Sync and services");
+    harness.click(Role::Tab, "Players");
+    until(&mut harness, "folder");
+    // The failure from before must not take in the new one: it would stay below the good news.
+    for ok in [false, true, false] {
+        took(&client, ok);
+        harness.click(Role::Button, "Update folder");
+        until_called(&client, &mut harness, "players sync --only=folder");
+    }
+    let bottom = |text: &str| {
+        let toasts = [Role::Alert, Role::Status].into_iter().flat_map(|role| harness.all(role));
+        let shown = toasts.filter(|it| it.name().is_some_and(|name| name.contains(text)));
+        shown.map(|it| it.rect().bottom()).fold(0.0, f32::max)
+    };
+    let failed = bottom("Problems: Update folder");
+    assert!(shows(&harness, "Not updated: folder."));
+    assert!(failed > bottom("Finished: Update folder"), "the newest is nearest the edge");
+    harness.click(Role::Link, "Query");
+    harness.settle();
+    assert!(!shows(&harness, "Not updated: folder."), "it belongs to the page where it came up");
+}
+
+#[test]
+fn an_import_without_some_songs_is_not_called_finished() {
+    let (client, mut harness) = start();
+    let envelope = json!({"ok": false, "data": {"missing": ["Nobody - Not There"]}, "meta": {"warnings": []},
+        "error": {"type": "ExitCode", "message": "", "exit_code": 1}});
+    client.answers.lock().unwrap().insert(0, ("sync".into(), envelope));
+    harness.click(Role::Link, "Sync and services");
+    harness.click(Role::Button, "Sync everything");
+    until(&mut harness, "Finished with problems: ");
+}
+
+#[test]
+fn an_error_about_a_login_leads_to_the_accounts() {
+    let (client, mut harness) = start();
+    answer(&client, "auth status", json!([account("ytmusic", "disconnected", Value::Null, Value::Null)]));
+    harness.app.shared.error = Some("Not logged in: run `musicctl auth ytmusic`".into());
+    until(&mut harness, "That did not work");
+    harness.settle();
+    // A message gets its place in the frame after the one where it was measured.
+    harness.frame();
+    harness.click(Role::Button, "Open Accounts");
+    until(&mut harness, "YouTube Music");
+    assert!(!shows(&harness, "That did not work"));
+}

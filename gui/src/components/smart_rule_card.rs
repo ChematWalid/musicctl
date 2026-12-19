@@ -1,54 +1,51 @@
 //! A playlist that fills itself.
 
-use cpui::Ui;
+use cpui::{IconName, Ui};
 
-use super::loaded::loaded;
-use crate::state::loaded::Loaded;
-use crate::state::smart::{Preview, Rule};
+use super::cover::cover;
+use crate::state::covers::Art;
+use crate::state::smart::Rule;
 use crate::text::count_tracks;
-use crate::theme::space;
-
-/// Most tracks that a preview names.
-const PREVIEW_LIMIT: usize = 50;
+use crate::theme::{size, space};
 
 #[derive(Clone, Copy)]
 pub enum RuleEvent {
     /// Show the playlist.
     Open,
-    /// Show which tracks the rule finds now.
-    Preview,
     Rebuild,
+    Edit,
+    Delete,
 }
 
-/// `preview` is there when it was asked for.
-pub fn smart_rule_card(ui: &mut Ui<'_>, rule: &Rule, preview: Option<&Loaded<Preview>>) -> Option<RuleEvent> {
+/// `art` is the cover of the playlist. While `busy`, the playlist is being filled.
+pub fn smart_rule_card(ui: &mut Ui<'_>, rule: &Rule, art: &Art, busy: bool) -> Option<RuleEvent> {
     let mut event = None;
-    ui.card().w_fill().children(|ui| {
-        ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-            ui.column().w_fill().gap(space::HAIR).children(|ui| {
-                ui.text(&rule.name).font_medium().truncate().w_fill();
-                ui.text(rule.describe()).muted().text_sm();
+    ui.row().w_fill().py(space::SMALL).gap(space::SMALL).items_center().children(|ui| {
+        cover(ui, art, &rule.name, size::COVER_ROW);
+        ui.column().w_fill().gap(space::HAIR).children(|ui| {
+            ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
+                ui.text(&rule.name).font_medium().truncate();
+                ui.badge(rule.tracks.map_or("Not built yet".into(), count_tracks));
             });
-            for (text, chosen) in
-                [("Open", RuleEvent::Open), ("Preview", RuleEvent::Preview), ("Rebuild", RuleEvent::Rebuild)]
-            {
-                let label = format!("{text} {}", rule.name);
-                if ui.button(text).outline().small().aria_label(label).clicked() {
-                    event = Some(chosen);
-                }
-            }
+            ui.text(rule.describe()).muted().text_sm().w_fill();
         });
-        if let Some(preview) = preview {
-            loaded(ui, preview, |ui, found| {
-                let labels = found.values().next().map_or(&[][..], Vec::as_slice);
-                ui.text(format_args!("{} now", count_tracks(labels.len()))).muted();
-                for label in labels.iter().take(PREVIEW_LIMIT) {
-                    ui.text(label).text_sm().truncate().w_fill();
-                }
-                if labels.len() > PREVIEW_LIMIT {
-                    ui.text(format_args!("and {} more", labels.len() - PREVIEW_LIMIT)).muted();
-                }
-            });
+        let built = rule.tracks.is_some();
+        let mut button = |text: &str, icon, off, chosen| {
+            let label = format!("{text} {}", rule.name);
+            let button = ui.button(text).icon(icon).outline().small().disabled(off).aria_label(label);
+            if button.clicked() {
+                event = Some(chosen);
+            }
+        };
+        let open = if built { "Open" } else { "Build and open" };
+        button(open, IconName::Music, busy && !built, RuleEvent::Open);
+        if built {
+            button("Rebuild", IconName::Refresh, busy, RuleEvent::Rebuild);
+        }
+        button("Edit", IconName::Edit, false, RuleEvent::Edit);
+        let delete = ui.button("Delete").icon(IconName::Trash).icon_only().ghost().small().disabled(busy);
+        if delete.tooltip("Delete…").aria_label(format_args!("Delete {}", rule.name)).clicked() {
+            event = Some(RuleEvent::Delete);
         }
     });
     event

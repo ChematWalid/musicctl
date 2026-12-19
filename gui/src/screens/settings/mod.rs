@@ -11,6 +11,7 @@ use self::options::Options;
 use crate::args;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
+use crate::state::activity::{Entry, RunState};
 use crate::state::config::flatten;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
@@ -21,7 +22,7 @@ pub struct Settings {
     tab: Tab,
     config: Loaded<Value>,
     options: Options,
-    accounts: Accounts,
+    pub accounts: Accounts,
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -71,8 +72,15 @@ impl Settings {
         self.config.reload();
     }
 
-    /// The login that was started is done.
-    pub fn logged_in(&mut self) {
-        self.accounts.service = "";
+    pub fn show_accounts(&mut self) {
+        self.tab = Tab::Accounts;
+    }
+
+    /// `entry` ran: it may have changed the config file, and the logins if it was about them.
+    pub fn reload(&mut self, entry: &Entry) {
+        self.config.reload();
+        if entry.has("auth") && !entry.has("status") && !entry.has("--start") {
+            self.accounts.changed(|service| entry.has(service), entry.state == RunState::Done);
+        }
     }
 }

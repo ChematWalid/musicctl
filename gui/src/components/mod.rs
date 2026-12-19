@@ -25,6 +25,7 @@ pub mod section;
 pub mod setting_field;
 pub mod sidebar;
 pub mod smart_rule_card;
+pub mod smart_rule_form;
 pub mod song_names;
 pub mod stats;
 pub mod track_actions;

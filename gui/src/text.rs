@@ -1,5 +1,7 @@
 //! Values as people read them.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use serde_json::Value;
 
 pub fn count_tracks(count: usize) -> String {
@@ -31,6 +33,59 @@ pub fn clock(seconds: f64) -> String {
     }
 }
 
+/// Seconds since 1970, now.
+pub fn now() -> f64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |passed| passed.as_secs_f64())
+}
+
+/// Seconds since 1970 of an ISO 8601 time with offset, as Python writes it.
+pub fn unix_time(iso: &str) -> Option<f64> {
+    let (date, time) = iso.split_once('T')?;
+    let at = time.find(['+', '-', 'Z'])?;
+    let (time, offset) = time.split_at(at);
+    let seconds = |text: &str| {
+        let parts = text.split(':').map(|part| part.parse::<f64>().ok());
+        parts.zip([3600.0, 60.0, 1.0]).try_fold(0.0, |sum, (part, unit)| Some(sum + part? * unit))
+    };
+    let offset = match offset.split_at(1) {
+        ("+", offset) => seconds(offset)?,
+        ("-", offset) => -seconds(offset)?,
+        _ => 0.0,
+    };
+    let mut date = date.split('-').map(|part| part.parse::<i64>().ok());
+    let (year, month, day) = (date.next()??, date.next()??, date.next()??);
+    // Days since 1970-01-01, with years that begin in March, so that a leap day is their last.
+    let (year, month) = if month > 2 { (year, month - 3) } else { (year - 1, month + 9) };
+    let days = year * 365 + year / 4 - year / 100 + year / 400 + (month * 153 + 2) / 5 + day - 719_469;
+    Some(days as f64 * 86_400.0 + seconds(time)? - offset)
+}
+
+/// How long ago something was; `None` after a week, when its date says more.
+pub fn ago(seconds: f64) -> Option<String> {
+    let count = |n: f64, unit: &str| {
+        let n = n as u64;
+        Some(format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" }))
+    };
+    match seconds {
+        s if s < 60.0 => Some("just now".into()),
+        s if s < 3_600.0 => count(s / 60.0, "minute"),
+        s if s < 86_400.0 => count(s / 3_600.0, "hour"),
+        s if s < 7.0 * 86_400.0 => count(s / 86_400.0, "day"),
+        _ => None,
+    }
+}
+
+/// How long something took.
+pub fn took(seconds: f64) -> String {
+    let whole = seconds.round() as u64;
+    match whole {
+        0 => "less than a second".into(),
+        1..60 => format!("{whole} s"),
+        60..3_600 => format!("{} min {} s", whole / 60, whole % 60),
+        _ => format!("{} h {} min", whole / 3_600, whole / 60 % 60),
+    }
+}
+
 /// A value that fits in a line; `None` for lists, objects and nothing.
 pub fn scalar(value: &Value) -> Option<String> {
     match value {
@@ -58,9 +113,13 @@ pub fn words(key: &str) -> String {
     if !key.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
         return key.to_owned();
     }
-    let text = key.replace('_', " ");
+    capital(&key.replace('_', " "))
+}
+
+/// `text` with a capital first letter.
+pub fn capital(text: &str) -> String {
     let mut chars = text.chars();
-    chars.next().map_or(String::new(), |first| first.to_ascii_uppercase().to_string() + chars.as_str())
+    chars.next().map_or(String::new(), |first| first.to_uppercase().to_string() + chars.as_str())
 }
 
 #[cfg(test)]
@@ -73,6 +132,18 @@ mod tests {
             (clock(65.9), clock(3_605.0), clock(-1.0)),
             ("1:05".into(), "1:00:05".into(), "0:00".into())
         );
+    }
+
+    #[test]
+    fn times_are_read_and_worded() {
+        assert_eq!(unix_time("1970-01-01T00:00:00+00:00"), Some(0.0));
+        assert_eq!(unix_time("2024-02-29T13:30:00.500+01:30"), Some(1_709_208_000.5));
+        assert_eq!(unix_time("2026-12-19T19:06:56Z"), Some(1_797_707_216.0));
+        assert_eq!(unix_time("yesterday"), None);
+        assert_eq!(ago(125.0).as_deref(), Some("2 minutes ago"));
+        assert_eq!(ago(3_700.0).as_deref(), Some("1 hour ago"));
+        assert_eq!(ago(700_000.0), None);
+        assert_eq!((took(0.2), took(200.0)), ("less than a second".into(), "3 min 20 s".into()));
     }
 
     #[test]

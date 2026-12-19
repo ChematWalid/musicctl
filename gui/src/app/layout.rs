@@ -1,15 +1,14 @@
 //! What is where in the window, and what the pieces around the page do.
 
-use cpui::Ui;
+use cpui::{Edges, Ui};
 
 use super::{Command, Gui, Page};
 use crate::args;
 use crate::components::activity::{StripEvent, activity_strip};
 use crate::components::dialogs::{confirm, prompt};
 use crate::components::player_bar::{PlayerEvent, player_bar};
-use crate::components::problem::{dismissible, offline};
+use crate::components::problem::offline;
 use crate::components::sidebar::{SidebarEvent, SidebarProps, sidebar};
-use crate::screens::activity;
 use crate::state::covers::Art;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::theme::{size, space};
@@ -43,7 +42,7 @@ impl Gui {
             playlists: self.shared.known_playlists(),
             art: &art,
             error: self.shared.playlists.error.as_deref(),
-            running: self.shared.jobs.running(),
+            running: self.shared.running(),
         };
         match sidebar(ui, &props) {
             Some(SidebarEvent::Page(page)) => self.page = page,
@@ -57,11 +56,7 @@ impl Gui {
         if let Some(why) = &self.shared.offline {
             offline(ui, why);
         }
-        if let Some(error) = &self.shared.error
-            && dismissible(ui, error)
-        {
-            self.shared.error = None;
-        }
+        self.error(ui);
         let tint = self.tint(ui);
         let shared = &mut self.shared;
         ui.key(self.page as u8, |ui| match self.page {
@@ -69,20 +64,38 @@ impl Gui {
                 self.tracks.show(ui, shared, &mut self.browse, &mut self.playlists, &self.player);
             }
             Page::Playing => self.playing.show(ui, shared, &self.player, tint),
-            Page::Query => self.query.show(ui, shared),
+            Page::Query => self.query.show(ui, shared, &self.player),
             Page::Discover => self.discover.show(ui, shared),
             Page::Services => self.services.show(ui, shared),
             Page::Smart => self.smart.show(ui, shared),
             Page::Stats => self.stats.show(ui, shared),
             Page::Upkeep => self.upkeep.show(ui, shared),
             Page::Settings => self.settings.show(ui, shared),
-            Page::Activity => activity::show(ui, shared),
+            Page::Activity => self.activity.show(ui, shared),
         });
+    }
+
+    /// Says why the last action failed, over the page where that was and only there.
+    fn error(&mut self, ui: &mut Ui<'_>) {
+        if let Some(error) = self.shared.error.take() {
+            let login = error.contains("`musicctl auth ");
+            let key = self.error.next(ui, self.page);
+            let toast = ui.toast("That did not work").danger().description(&error).key(key).persistent();
+            if login {
+                toast.action("Open Accounts", Command::Accounts);
+            }
+        }
+        self.error.keep_to(ui, self.page);
+        self.shared.problem.keep_to(ui, self.page);
     }
 
     fn activity_strip(&mut self, ui: &mut Ui<'_>) {
         // The one that started first.
-        let Some(job) = self.shared.jobs.all().iter().rev().find(|job| job.result.is_none()) else { return };
+        let job = self.shared.jobs.all().iter().rev().find(|job| job.result.is_none());
+        // Messages stay clear of both bars.
+        let bottom = size::PLAYER_BAR + if job.is_some() { size::ACTIVITY_STRIP } else { 0.0 };
+        ui.set_toast_insets(Edges { bottom, ..Edges::default() });
+        let Some(job) = job else { return };
         let number = job.number;
         match activity_strip(ui, job, self.shared.jobs.running() - 1) {
             Some(StripEvent::Show) => ui.trigger(Command::Activity),

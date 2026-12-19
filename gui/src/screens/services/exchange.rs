@@ -15,6 +15,9 @@ use crate::theme::{size, space};
 const REMOTES: [(&str, &str); 3] =
     [("ytmusic", "YouTube Music"), ("subsonic", "Subsonic / Navidrome"), ("jellyfin", "Jellyfin")];
 
+/// Title of the job that pushes.
+const PUSH: &str = "Push to YouTube Music";
+
 #[derive(Default)]
 pub struct Exchange {
     push: Vec<String>,
@@ -42,10 +45,11 @@ impl Exchange {
                     .placeholder("Choose playlists")
                     .aria_label("Playlists to push")
                     .w(size::INPUT_NAMES);
-                let chosen =
-                    ui.button("Push").icon(IconName::Upload).primary().disabled(self.push.is_empty());
+                let busy = shared.jobs.runs(PUSH);
+                let chosen = ui.button("Push").icon(IconName::Upload).primary();
+                let chosen = chosen.disabled(self.push.is_empty() || busy);
                 let chosen = chosen.clicked().then(|| self.push.clone());
-                let all = ui.button("Push all").outline().clicked().then(|| args!["--all"]);
+                let all = ui.button("Push all").outline().disabled(busy).clicked().then(|| args!["--all"]);
                 if let Some(which) = chosen.or(all) {
                     let what = if which == ["--all"] { "all playlists".into() } else { which.join(", ") };
                     let args = if which == ["--all"] {
@@ -58,7 +62,7 @@ impl Exchange {
                          This pushes {what}."
                     );
                     shared.ask(ui, "Push to YouTube Music?", text, "Push", move |gui, ui| {
-                        gui.shared.run(ui, format!("Push {what}"), args);
+                        gui.shared.run(ui, PUSH, args);
                     });
                 }
             });
@@ -73,7 +77,8 @@ impl Exchange {
                     .aria_label("Playlists to pull")
                     .w(size::INPUT_NAMES);
                 let one = self.pull.len() == 1;
-                let compare = ui.button("Compare").icon(IconName::Eye).outline().disabled(!one);
+                let compare = ui.button("Compare").icon(IconName::Eye).outline();
+                let compare = compare.disabled(!one || self.difference.loading);
                 if compare.tooltip("Choose one playlist to compare").clicked() {
                     let args = args!["diff", format!("--remote={service}"), "--", self.pull[0].as_str()];
                     let title = format!("Compare {} with {service}", self.pull[0]);
@@ -85,12 +90,13 @@ impl Exchange {
                         args,
                     );
                 }
-                if ui.button("Pull").icon(IconName::Download).primary().clicked() {
+                let title = format!("Pull from {service}");
+                let pull = ui.button("Pull").icon(IconName::Download).primary();
+                if pull.disabled(shared.jobs.runs(&title)).clicked() {
                     let mut args = args!["pull"];
                     args.extend(self.remove.then(|| "--remove".into()));
                     args.extend(args!["--", service]);
                     args.extend(self.pull.iter().cloned());
-                    let title = format!("Pull from {service}");
                     if self.remove {
                         let text = "Tracks that are gone there are also removed from your playlists here. \
                                     Each playlist's “More” menu can undo it.";

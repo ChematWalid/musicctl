@@ -4,6 +4,7 @@ use cpui::Ui;
 
 use super::Gui;
 use crate::args;
+use crate::state::activity::{Entry, RunState};
 use crate::state::client::Event;
 use crate::state::library;
 
@@ -35,12 +36,29 @@ impl Gui {
             }
             Event::Missed => self.catch_up(ui),
             Event::Player(now) => self.player.update(ui, now),
+            Event::Activity { entry } => {
+                if entry.state != RunState::Running {
+                    self.outdated(&entry);
+                }
+                self.shared.record(entry);
+            }
             Event::Unknown => {}
         }
     }
 
+    /// `entry` ended, here or elsewhere: what it may have changed is read again when it is shown.
+    fn outdated(&mut self, entry: &Entry) {
+        self.smart.reload();
+        self.settings.reload(entry);
+        self.services.reload();
+        self.stats.reload();
+    }
+
     /// Reads playlists and tracks again after a change, one read at a time however many changes come.
     pub(super) fn refresh(&mut self, ui: &Ui<'_>) {
+        if self.shared.activity.is_new() && !self.shared.activity.loading {
+            self.shared.read_activity(ui);
+        }
         if self.shared.stale && !self.shared.playlists.loading && !self.browse.tracks.loading {
             self.shared.stale = false;
             let mut slot = std::mem::take(&mut self.shared.playlists);

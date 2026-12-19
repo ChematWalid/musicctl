@@ -39,44 +39,28 @@ pub struct TrackTableEvents {
 /// Dragged rows of a playlist: their positions, from 1.
 struct Rows(Vec<usize>);
 
-/// Tells the cover of a file.
-type Covering<'a> = dyn FnMut(&Ui<'_>, &str) -> Art + 'a;
-
 impl TrackTable<'_> {
-    /// Without covers.
-    pub fn show(&self, ui: &mut Ui<'_>, selection: &mut BTreeSet<usize>) -> TrackTableEvents {
-        self.rows(ui, selection, None, None)
-    }
-
     /// `current` is the file that is in the player, and whether it plays now. `art` tells the cover
     /// of a file; it is asked only for rows on screen, or near it.
-    pub fn show_with_covers(
+    pub fn show(
         &self,
         ui: &mut Ui<'_>,
         selection: &mut BTreeSet<usize>,
         current: Option<(&str, bool)>,
         mut art: impl FnMut(&Ui<'_>, &str) -> Art,
     ) -> TrackTableEvents {
-        self.rows(ui, selection, current, Some(&mut art))
-    }
-
-    fn rows(
-        &self,
-        ui: &mut Ui<'_>,
-        selection: &mut BTreeSet<usize>,
-        current: Option<(&str, bool)>,
-        mut art: Option<&mut Covering<'_>>,
-    ) -> TrackTableEvents {
         let tracks = self.tracks;
         let before = selection.clone();
         // Cells that take drops also take clicks, so that a click would not select their row.
-        let droppable = self.sortable && ui.is_dragging();
-        let (mut dropped, mut played) = (None, None);
+        // In the frame of the drop the drag is over already, but its cells must still be there.
+        let dragging = ui.is_dragging();
+        let dragged = ui.local_mut("dragging", || false, |before| std::mem::replace(before, dragging));
+        let droppable = self.sortable && (dragging || dragged);
+        let (mut dropped, mut played, mut on_button) = (None, None, None);
         let columns = self.columns();
         // The row under the pointer is known only after the table: use the last frame's.
         let hovered = ui.local("hovered", || None::<usize>);
-        let with_covers = art.is_some();
-        let table = bare(ui, with_covers, |ui| {
+        let table = bare(ui, |ui| {
             let table = ui.table(&columns, tracks.len()).row_height(size::TRACK_ROW);
             table.selection(selection).h_fill().show(|row, i| {
                 let track = &tracks[i];
@@ -86,7 +70,14 @@ impl TrackTable<'_> {
                         let t = ui.theme();
                         let quiet = Theme { foreground: t.border_strong, ..t };
                         let shown = if hovered == Some(i) { t } else { quiet };
-                        ui.with_theme(shown, |ui| grip(ui, tracks, &before, i));
+                        ui.with_theme(shown, |ui| {
+                            let handle = |ui: &mut Ui<'_>| grip(ui, tracks, &before, i);
+                            if !droppable {
+                                handle(ui);
+                            } else if let Some(drop) = drop_cell(ui, i, handle) {
+                                dropped = Some(drop);
+                            }
+                        });
                     });
                 }
                 if self.numbered {
@@ -96,20 +87,19 @@ impl TrackTable<'_> {
                 row.cell(|ui| {
                     let mut names = |ui: &mut Ui<'_>| {
                         ui.row().fill().gap(space::MEDIUM).items_center().children(|ui| {
-                            if let Some(art) = &mut art {
-                                let art = art(ui, &track.file);
-                                cover_with(ui, &art, &track.file, size::COVER_ROW, "", |ui| {
-                                    // For the keyboard, where the arrows select one row.
-                                    let only = current.is_none() && before.iter().eq([&i]);
-                                    if (hovered == Some(i) || only) && !droppable {
-                                        if play_button(ui, track) {
-                                            played = Some(i);
-                                        }
-                                    } else if let Some((_, playing)) = current {
-                                        playing_mark(ui, size::COVER_ROW, playing);
-                                    }
-                                });
-                            }
+                            let art = art(ui, &track.file);
+                            cover_with(ui, &art, &track.file, size::COVER_ROW, "", |ui| {
+                                // For the keyboard, where the arrows select one row.
+                                let only = current.is_none() && before.iter().eq([&i]);
+                                if (hovered == Some(i) || only) && !droppable {
+                                    // The same button before and after its cover is loaded.
+                                    let play = ui.key("play", |ui| play_button(ui, track));
+                                    played = play.clicked().then_some(i).or(played);
+                                    on_button = play.hovered().then_some(i).or(on_button);
+                                } else if let Some((_, playing)) = current {
+                                    playing_mark(ui, size::COVER_ROW, playing);
+                                }
+                            });
                             title_and_artist(ui, &track.title, &track.artist, current.is_some());
                         });
                     };
@@ -122,10 +112,13 @@ impl TrackTable<'_> {
                 if self.lyrics {
                     row.text(&track.line).muted().truncate();
                 }
-                row.text(clock(f64::from(track.duration))).muted().tabular_nums(true);
+                // A playlist that a rule filled does not know the lengths.
+                let length = (track.duration > 0).then(|| clock(f64::from(track.duration)));
+                row.text(length.unwrap_or_default()).muted().tabular_nums(true);
             })
         });
-        let now_hovered = table.hovered();
+        // A row is not hovered while its button is: the button would go away under the pointer.
+        let now_hovered = on_button.or(table.hovered());
         if now_hovered != hovered {
             ui.local_mut("hovered", || None, |kept| *kept = now_hovered);
             ui.request_repaint();
@@ -166,13 +159,10 @@ impl TrackTable<'_> {
     }
 }
 
-/// Draws a table, with covers that make the rows: without a frame and lines, as CPUI has no option
+/// Draws a table whose covers make the rows: without a frame and lines, as CPUI has no option
 /// for that, its covers in line with what is above it, and its header, which is as high as a row and
 /// says nothing new, above what is visible.
-pub fn bare<R>(ui: &mut Ui<'_>, with_covers: bool, table: impl FnOnce(&mut Ui<'_>) -> R) -> R {
-    if !with_covers {
-        return table(ui);
-    }
+pub fn bare<R>(ui: &mut Ui<'_>, table: impl FnOnce(&mut Ui<'_>) -> R) -> R {
     let t = ui.theme();
     let plain = Theme { border: t.border.alpha(0.0), ..t };
     let out = -space::MEDIUM;
@@ -186,7 +176,7 @@ pub fn bare<R>(ui: &mut Ui<'_>, with_covers: bool, table: impl FnOnce(&mut Ui<'_
 }
 
 /// Covers the cover.
-fn play_button(ui: &mut Ui<'_>, track: &Track) -> bool {
+fn play_button(ui: &mut Ui<'_>, track: &Track) -> Response {
     let t = ui.theme();
     let over = Theme {
         muted: COVER_SCRIM,
@@ -198,7 +188,7 @@ fn play_button(ui: &mut Ui<'_>, track: &Track) -> bool {
     ui.column().size(size::COVER_ROW, size::COVER_ROW).bg(COVER_SCRIM).children(|ui| {
         ui.with_theme(over, |ui| {
             let play = ui.button(format_args!("Play {}", track.title)).icon(IconName::Play);
-            play.icon_only().ghost().tab_stop(false).tooltip("Play from here").clicked()
+            play.icon_only().ghost().tab_stop(false).tooltip("Play from here").response()
         })
     })
 }

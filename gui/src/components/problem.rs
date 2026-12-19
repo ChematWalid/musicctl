@@ -24,14 +24,6 @@ pub fn problem(ui: &mut Ui<'_>, text: &str) {
     });
 }
 
-/// A [`problem`] with a button to close it; returns whether it was pressed.
-pub fn dismissible(ui: &mut Ui<'_>, text: &str) -> bool {
-    ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        ui.column().w_fill().children(|ui| problem(ui, text));
-        ui.button("Dismiss").icon(IconName::Close).icon_only().ghost().tooltip("Dismiss").clicked()
-    })
-}
-
 /// Says `why` musicctl does not answer.
 pub fn offline(ui: &mut Ui<'_>, why: &str) {
     ui.alert(format_args!("{why}. Trying again…")).warning().title("No connection to musicctl");

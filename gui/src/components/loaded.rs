@@ -11,7 +11,8 @@ pub fn loaded<T>(ui: &mut Ui<'_>, slot: &Loaded<T>, show: impl FnOnce(&mut Ui<'_
     for text in slot.error.iter().chain(&slot.warnings) {
         problem(ui, text);
     }
-    if slot.loading {
+    // What was read before stays while it is read again: nothing moves.
+    if slot.loading && slot.value.is_none() {
         ui.row().gap(space::SMALL).items_center().children(|ui| {
             ui.spinner();
             ui.text("Loading…").muted();

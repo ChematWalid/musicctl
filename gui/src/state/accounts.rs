@@ -1,30 +1,129 @@
-//! Logins: their start, the page to allow access on, and their end.
+//! Logins: whether they work, their start, the page to allow access on, and their end.
 
 use cpui::Ui;
+use serde::Deserialize;
 use serde_json::Value;
 
-use super::loaded::Loaded;
+use super::loaded::{Answer, Loaded, answer};
 use super::shared::Shared;
+use crate::app::Gui;
 use crate::args;
 
+/// The login of one service, as `musicctl auth status` tells it.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Account {
+    pub service: String,
+    pub state: Connection,
+    /// The user's name there, when known.
+    #[serde(default)]
+    pub account: Option<String>,
+    /// Why it does not work, or what could not be checked.
+    #[serde(default)]
+    pub detail: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Connection {
+    Connected,
+    /// The service no longer accepts the saved login.
+    Expired,
+    Disconnected,
+    /// Something is missing before a login is possible.
+    Unconfigured,
+}
+
+impl Account {
+    /// Whether there is a saved login, good or not.
+    pub fn is_saved(&self) -> bool {
+        matches!(self.state, Connection::Connected | Connection::Expired)
+    }
+}
+
+type Accounts = Loaded<Vec<Account>>;
+
 impl Shared {
-    /// Starts a login; `slot` (see [`Shared::read`]) gets the page to open.
-    pub fn start_login(
-        &self,
-        ui: &Ui<'_>,
-        service: &str,
-        slot: &mut Loaded<Value>,
-        find: fn(&mut crate::app::Gui) -> &mut Loaded<Value>,
-    ) {
-        self.read(ui, slot, find, args!["auth", service, "--start"]);
+    /// Reads the saved logins, then asks the services whether they still accept them.
+    pub fn read_accounts(&self, ui: &Ui<'_>, slot: &mut Accounts, find: fn(&mut Gui) -> &mut Accounts) {
+        let request = slot.begin();
+        let ask = |check: bool| {
+            let mut args = args!["auth", "status"];
+            args.extend(check.then(|| "--check".into()));
+            move |client: &dyn super::client::Client| answer::<Vec<Account>>(client.command(&args))
+        };
+        self.call(ui, ask(false), move |gui, ui, mut saved| {
+            let slot = find(gui);
+            let Some(accounts) = &mut saved.value else {
+                slot.finish(request, saved);
+                return;
+            };
+            // The file of a login does not tell whose it is or whether it was refused; the last
+            // answer of the service does, until the next one comes.
+            for account in accounts.iter_mut().filter(|it| it.state == Connection::Connected) {
+                let mut known = slot.value.iter().flatten();
+                let same = |old: &&Account| old.service == account.service;
+                if let Some(old) = known.find(same).filter(|old| old.is_saved()) {
+                    account.clone_from(old);
+                }
+            }
+            if !slot.is_latest(request) {
+                return;
+            }
+            slot.finish(request, saved);
+            let request = slot.begin();
+            gui.shared.call(ui, ask(true), move |gui, _, checked| {
+                let slot = find(gui);
+                // Without an answer, what is saved stays shown.
+                let value = checked.value.or_else(|| slot.value.clone());
+                slot.finish(request, Answer { value, ..checked });
+            });
+        });
+    }
+
+    /// Starts a login; its page to open goes to its slot.
+    pub fn start_login(&self, ui: &Ui<'_>, service: &'static str, slot: &mut Loaded<Value>) {
+        let request = slot.begin();
+        let args = args!["auth", service, "--start"];
+        self.call(
+            ui,
+            move |client| answer(client.command(&args)),
+            move |gui, _, started| {
+                if let Some(login) = gui.settings.accounts.logins.get_mut(service) {
+                    login.started.finish(request, started);
+                }
+            },
+        );
     }
 
     /// Ends the login to `service`, called `name`, with what the user copied; may be empty.
-    pub fn finish_login(&mut self, ui: &Ui<'_>, service: &str, name: &str, code: &str) {
+    pub fn finish_login(&mut self, ui: &Ui<'_>, service: &'static str, name: &str, code: &str) {
         let code = code.trim();
         let last = if code.is_empty() { "--finish".into() } else { format!("--finish={code}") };
-        let args = args!["auth", service, last];
-        self.act_then(ui, args, format!("Logged in to {name}"), |gui, _| gui.settings.logged_in());
+        self.change_login(ui, service, args!["auth", service, last], format!("Logged in to {name}"));
+    }
+
+    pub fn log_out(&mut self, ui: &Ui<'_>, service: &'static str, name: &str) {
+        self.change_login(ui, service, args!["auth", service, "--logout"], format!("Logged out of {name}"));
+    }
+
+    /// Runs `args`; what goes wrong is shown at the service's card.
+    fn change_login(&mut self, ui: &Ui<'_>, service: &'static str, args: Vec<String>, done: String) {
+        self.editing = true;
+        self.call(
+            ui,
+            move |client| client.command(&args).and_then(|e| if e.ok { Ok(()) } else { Err(e.message()) }),
+            move |gui, ui, result| {
+                gui.shared.editing = false;
+                let accounts = &mut gui.settings.accounts;
+                accounts.changed(|it| it == service, result.is_ok());
+                match result {
+                    Ok(()) => {
+                        ui.toast(done).success();
+                    }
+                    Err(error) => accounts.logins.entry(service).or_default().error = Some(error),
+                }
+            },
+        );
     }
 
     /// Opens a web page in the browser.

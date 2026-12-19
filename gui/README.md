@@ -45,11 +45,20 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
 - **Discover**: songs you do not have, from playlists, your history, an artist, a genre or a tag; and
   adding a song by name or link.
-- **Query**: any `musicctl query` program. The screen lists the steps and fields.
-- **Smart playlists**, **Statistics**, **Sync and services** (sync, push, pull, compare, other players,
-  scrobbling), **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins) and **Settings**
-  (options, logins, the whole config).
-- **Activity**: long work, its progress, results and log. The bar above the player cancels it.
+- **Query**: any `musicctl query` program. The screen lists the steps and fields, and marks where a
+  query is wrong. **Play** and **Save as playlist** take the result, or the tracks selected in it; a
+  query that changed something is not run again for that.
+- **Smart playlists**: make one from a ready rule or from scratch, with the tracks it finds shown
+  while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
+- **Statistics**, **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
+  **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins).
+- **Settings**: options, the whole config, and the accounts: whether each login still works, whose it
+  is, log in and log out.
+- **Activity**: what musicctl did and does now, from this window, terminals and timers, with the cover
+  of the playlist or song it was about. Work of this
+  window also has its progress, results and log; the bar above the player cancels it.
+
+What went wrong is said on the page where it happened, until you close the message or leave the page.
 
 Keys: Ctrl+Z undoes the last change to a playlist, Ctrl+P plays or pauses, Ctrl+F searches, Alt+U and
 Alt+D move the selected tracks up and down, Ctrl+Enter runs a query. Tab and the arrows reach the rest.
@@ -62,6 +71,7 @@ one, and leaves that running.
 
 - Players that need a terminal: use mpv, VLC or Audacious, not cliamp.
 - `musicctl browse` (fzf), shell completion, and starting `watch` or `serve`: use a terminal.
+- Cancelling work that another place started: cancel it there.
 - Tokens and passwords of ListenBrainz, Subsonic and Jellyfin: write them in `secrets.toml`.
 - Playing a selection of thousands of tracks: the command line gets too long and an error says so.
   Playing a whole playlist or the unfiltered library has no limit.
@@ -96,7 +106,8 @@ match player_bar(ui, &self.player.now, position, &art) {
 
 In `src/state/`, `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one
 over `musicctl serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was
-read, `changes.rs` runs changes with undo, `jobs.rs` long work, `questions.rs` the dialogs.
+read, `changes.rs` runs changes with undo, `jobs.rs` long work, `activity.rs` the log of
+every place, `questions.rs` the dialogs, `notice.rs` messages that stay.
 `covers.rs` gives the cover of a track as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
 

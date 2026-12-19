@@ -101,7 +101,13 @@ impl Shared {
             // This desktop has no file dialog.
             (Some(run), None) => {
                 self.prompt(ui, "Choose a file or folder", "Full path", "", "OK", move |gui, ui, path| {
-                    run(gui, ui, vec![PathBuf::from(path)]);
+                    let path = PathBuf::from(path);
+                    if path.is_absolute() {
+                        run(gui, ui, vec![path]);
+                    } else {
+                        // The server would look for it in the folder where it was started.
+                        gui.shared.error = Some(format!("Not a full path: {}", path.display()));
+                    }
                 });
             }
             _ => {}

@@ -14,8 +14,13 @@ impl Shared {
 
     /// Sets a key that the user types with its value.
     pub fn set_typed_key(&mut self, ui: &mut Ui<'_>) {
-        self.prompt(ui, "Set a key", "Key and value", "", "Save", |gui, ui, text| {
-            match text.split_once('=') {
+        self.prompt(
+            ui,
+            "Set a key",
+            "Key and value, e.g. sync.link_mode = \"m3u\"",
+            "",
+            "Save",
+            |gui, ui, text| match text.split_once('=') {
                 Some((key, value)) => {
                     let (key, value) = (key.trim(), value.trim());
                     let args = args!["config", "set", "--", key, value];
@@ -25,8 +30,8 @@ impl Shared {
                     let how = "Write it as key = value, e.g. sync.link_mode = \"m3u\".";
                     gui.shared.error = Some(how.into());
                 }
-            }
-        });
+            },
+        );
     }
 }
 

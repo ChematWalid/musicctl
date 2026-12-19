@@ -17,7 +17,8 @@ impl Backup {
         let about = "Playlists, pins, lyrics and settings in one file. Never passwords.";
         section(ui, "Save a backup", about, |ui| {
             ui.checkbox(&mut self.audio, "Also the audio files (large)");
-            if ui.button("Save to…").icon(IconName::Archive).primary().clicked() {
+            let save = ui.button("Save to…").icon(IconName::Archive).primary();
+            if save.disabled(shared.jobs.runs("Backup")).clicked() {
                 let audio = self.audio;
                 let dialog = FileDialog::open_folder().title("Save the backup in");
                 shared.choose(ui, dialog, move |gui, ui, folder| {
@@ -31,7 +32,8 @@ impl Backup {
                      saved first.";
         section(ui, "Restore a backup", about, |ui| {
             ui.checkbox(&mut self.with_paths, "Also use the folders of the backup");
-            if ui.button("Choose a backup…").icon(IconName::FolderOpen).outline().clicked() {
+            let choose = ui.button("Choose a backup…").icon(IconName::FolderOpen).outline();
+            if choose.disabled(shared.jobs.runs("Restore")).clicked() {
                 let with_paths = self.with_paths;
                 let dialog = FileDialog::open_file().title("Restore a backup");
                 shared.choose(ui, dialog, move |gui, ui, files| {

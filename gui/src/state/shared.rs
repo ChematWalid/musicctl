@@ -6,11 +6,13 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use cpui::Ui;
 use serde::de::DeserializeOwned;
 
+use super::activity::Activity;
 use super::client::Client;
 use super::covers::Covers;
 use super::jobs::Jobs;
 use super::library::{Playlist, Track};
 use super::loaded::{Loaded, answer};
+use super::notice::Notice;
 use super::questions::Questions;
 use crate::app::Gui;
 
@@ -22,8 +24,12 @@ pub struct Shared {
     sender: Sender<Task>,
     pub playlists: Loaded<Vec<Playlist>>,
     pub jobs: Jobs,
+    /// The log of what ran, from every place. Newest first.
+    pub activity: Activity,
     /// Why the last action failed.
     pub error: Option<String>,
+    /// Why the last job failed.
+    pub problem: Notice,
     /// Why musicctl does not answer now.
     pub offline: Option<String>,
     /// A playlist is being changed.
@@ -46,7 +52,9 @@ impl Shared {
             sender,
             playlists: Loaded::default(),
             jobs: Jobs::default(),
+            activity: Activity::default(),
             error: None,
+            problem: Notice::new("problem"),
             offline: None,
             editing: false,
             undo: None,

@@ -11,6 +11,8 @@ cpui::actions! {
         MoveUp = "move-up",
         MoveDown = "move-down",
         Activity = "activity",
+        /// Shows the logins.
+        Accounts = "accounts",
     }
 }
 

@@ -130,7 +130,7 @@ impl Tracks {
         let key = format!("{:?}", browse.source);
         let events = ui.key(key, |ui| {
             let covers = &mut shared.covers;
-            table.show_with_covers(ui, &mut browse.selection, player.current(), |ui, file| {
+            table.show(ui, &mut browse.selection, player.current(), |ui, file| {
                 covers.track(ui, file, size::COVER_ROW)
             })
         });

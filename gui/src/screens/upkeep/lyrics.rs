@@ -23,7 +23,9 @@ impl Lyrics {
         let about = "Looks online for lyrics with times, and puts them into the files.";
         section(ui, "Find lyrics", about, |ui| {
             ui.row().gap(space::SMALL).children(|ui| {
-                if ui.button("Find missing lyrics").icon(IconName::Download).primary().clicked() {
+                let busy = self.result.loading;
+                let find = ui.button("Find missing lyrics").icon(IconName::Download).primary();
+                if find.disabled(busy).clicked() {
                     let args = args!["lyrics", "fix"];
                     shared.read_job(
                         ui,
@@ -33,7 +35,7 @@ impl Lyrics {
                         args,
                     );
                 }
-                if ui.button("Only count").outline().clicked() {
+                if ui.button("Only count").outline().disabled(busy).clicked() {
                     let args = args!["lyrics", "check"];
                     shared.read_job(
                         ui,
@@ -57,14 +59,15 @@ impl Lyrics {
                     .placeholder("Language, e.g. ar")
                     .aria_label("Language")
                     .w(size::INPUT_WORD);
-                let ready = !self.track.trim().is_empty();
+                let title = format!("Transcribe {}", self.track.trim());
+                let ready = !self.track.trim().is_empty() && !shared.jobs.runs(&title);
                 if ui.button("Transcribe").icon(IconName::Mic).primary().disabled(!ready).clicked() {
                     let mut args = args!["lyrics"];
                     if !self.language.trim().is_empty() {
                         args.push(format!("--language={}", self.language.trim()));
                     }
                     args.extend(args!["--", "transcribe", self.track.trim()]);
-                    shared.run(ui, format!("Transcribe {}", self.track.trim()), args);
+                    shared.run(ui, title, args);
                 }
             });
         });

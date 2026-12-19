@@ -3,6 +3,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::activity::Entry;
 use super::envelope::Envelope;
 
 /// A command line without `musicctl`: `args!["list", "--", name]`.
@@ -23,6 +24,8 @@ pub trait Client: Send + Sync {
     /// Starts a command line that takes long; its progress and result arrive as events.
     fn start(&self, args: &[String]) -> Result<JobId, String>;
     fn cancel(&self, job: &JobId) -> Result<(), String>;
+    /// What the server offers and refuses: methods, commands, pipeline stages and filter fields.
+    fn capabilities(&self) -> Result<Value, String>;
     /// The results of the jobs that ended.
     fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String>;
     /// Remembers that `player` was started from this window, and must end with it.
@@ -63,6 +66,10 @@ pub enum Event {
     /// Playlists or tracks changed, by anyone.
     Library,
     Player(Playback),
+    /// A run began or ended, anywhere.
+    Activity {
+        entry: Entry,
+    },
     /// Events were lost, because they were read too slowly.
     Missed,
     /// Of a newer server.
