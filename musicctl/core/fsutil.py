@@ -15,12 +15,22 @@ log = logging.getLogger("musicctl")
 LINK_MODES = frozenset({"hardlink", "symlink"})
 
 
-def atomic_write_text(path: Path, content: str) -> None:
-    """Write `content` to `path` via a temp file + rename so readers never see a partial file."""
+def atomic_write_text(path: Path, content: str, mode: int | None = None) -> None:
+    """
+    Write `content` to `path` via a temp file + rename so readers never see a partial file.
+
+    `mode` sets the permissions; nobody else can read the file before they are set.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     # One name per writer: `musicctl serve` may write the same cache from two threads.
     tmp = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
-    tmp.write_text(content, encoding="utf-8")
+    tmp.unlink(missing_ok=True)
+    with os.fdopen(
+        os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666 if mode is None else 0o600), "wb"
+    ) as f:
+        if mode is not None:
+            os.fchmod(f.fileno(), mode)
+        f.write(content.encode())
     tmp.replace(path)
 
 
