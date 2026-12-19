@@ -28,10 +28,16 @@ pub mod space {
     pub const MEDIUM: f32 = 12.0;
     /// The edge of a screen, and the groups on it.
     pub const LARGE: f32 = 16.0;
+    /// Above the first and below the last line of lyrics.
+    pub const WIDE: f32 = 40.0;
 }
 
 /// Text sizes besides those of the [`Theme`].
-pub mod text {}
+pub mod text {
+    pub const LYRIC: f32 = 18.0;
+    /// The line that is sung now.
+    pub const LYRIC_SUNG: f32 = 24.0;
+}
 
 /// Widths and heights.
 pub mod size {
@@ -58,9 +64,25 @@ pub mod size {
     pub const COLUMN_GRIP: f32 = 24.0;
     pub const COLUMN_INDEX: f32 = 44.0;
     pub const COLUMN_LENGTH: f32 = 80.0;
+    pub const COLUMN_NAME: f32 = 90.0;
+    pub const COLUMN_NUMBER: f32 = 110.0;
+    pub const COLUMN_TIME: f32 = 150.0;
 
+    /// Inputs, by what goes into them.
+    pub const INPUT_COUNT: f32 = 110.0;
+    pub const INPUT_NUMBER: f32 = 120.0;
     pub const INPUT_WORD: f32 = 160.0;
+    pub const INPUT_KIND: f32 = 180.0;
+    pub const INPUT_SERVICE: f32 = 200.0;
+    pub const INPUT_CHOICE: f32 = 260.0;
+    pub const INPUT_SEED: f32 = 280.0;
+    pub const INPUT_NAMES: f32 = 300.0;
+    pub const INPUT_CODE: f32 = 320.0;
+    /// Forms: their lines would be too long to read across a wide window.
+    pub const FORM: f32 = 640.0;
+    pub const FORM_SHORT: f32 = 560.0;
 
+    pub const STAT_TILE: f32 = 170.0;
     /// The line between rows where dragged ones would go.
     pub const DROP_LINE: f32 = 2.0;
     /// Longest message and command result before they scroll.

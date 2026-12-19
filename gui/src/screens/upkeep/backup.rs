@@ -1,0 +1,50 @@
+//! Backups of playlists and settings.
+
+use cpui::{FileDialog, IconName, Ui};
+
+use crate::args;
+use crate::components::section::section;
+use crate::state::shared::Shared;
+
+#[derive(Default)]
+pub struct Backup {
+    audio: bool,
+    with_paths: bool,
+}
+
+impl Backup {
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        let about = "Playlists, pins, lyrics and settings in one file. Never passwords.";
+        section(ui, "Save a backup", about, |ui| {
+            ui.checkbox(&mut self.audio, "Also the audio files (large)");
+            if ui.button("Save to…").icon(IconName::Archive).primary().clicked() {
+                let audio = self.audio;
+                let dialog = FileDialog::open_folder().title("Save the backup in");
+                shared.choose(ui, dialog, move |gui, ui, folder| {
+                    let mut args = args!["backup", format!("--output={}", folder[0].display())];
+                    args.extend(audio.then(|| "--audio".into()));
+                    gui.shared.run(ui, "Backup", args);
+                });
+            }
+        });
+        let about = "Replaces playlists, pins and settings with those of the backup. What is here now is \
+                     saved first.";
+        section(ui, "Restore a backup", about, |ui| {
+            ui.checkbox(&mut self.with_paths, "Also use the folders of the backup");
+            if ui.button("Choose a backup…").icon(IconName::FolderOpen).outline().clicked() {
+                let with_paths = self.with_paths;
+                let dialog = FileDialog::open_file().title("Restore a backup");
+                shared.choose(ui, dialog, move |gui, ui, files| {
+                    let file = files[0].to_string_lossy().into_owned();
+                    let mut args = args!["restore"];
+                    args.extend(with_paths.then(|| "--with-paths".into()));
+                    args.extend(args!["--", file.as_str()]);
+                    let text = format!("Replaces your playlists and settings with those in {file}.");
+                    gui.shared.ask(ui, "Restore this backup?", text, "Restore", |gui, ui| {
+                        gui.shared.run(ui, "Restore", args);
+                    });
+                });
+            }
+        });
+    }
+}

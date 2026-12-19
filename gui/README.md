@@ -69,15 +69,28 @@ one, and leaves that running.
 cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```
 
-| File | Holds |
-|------|-------|
-| `src/client.rs` | the `Client` trait, the only way to musicctl, and its answers and events |
-| `src/server.rs` | `Client` over `musicctl serve`: finds or starts the server, HTTP, live events |
-| `src/app.rs` | the window: sidebar, pages, where events and shortcuts go |
-| `src/shared.rs` | what all screens use: playlists, calls off the window's thread, undo, dialogs |
-| `src/jobs.rs`, `src/player.rs` | long work and its progress; the player bar |
-| `src/library.rs`, `src/widgets.rs` | reading tracks, quoting; drawing answers and errors |
-| `src/screens/` | one file per screen, each with its own state |
+| Where | Holds |
+|-------|-------|
+| `src/app/` | the window: its pages, keys and layout, and where the events of musicctl go |
+| `src/screens/` | one module per screen: arranges components, turns what they return into actions |
+| `src/components/` | reusable pieces: get what they show as arguments, return what the user did |
+| `src/state/` | data, and everything that calls musicctl |
+| `src/theme.rs` | names for all colours, distances, widths and text sizes |
+| `src/text.rs` | times, counts and keys as people read them |
+
+A component never calls musicctl and does not know `Shared` or `Client`. It returns an event:
+
+```rust
+match player_bar(ui, &self.player.now, position) {
+    Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),
+    Some(PlayerEvent::Seek(seconds)) => self.player.seek(ui, shared, seconds),
+    ..
+}
+```
+
+In `src/state/`, `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one
+over `musicctl serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was
+read, `changes.rs` runs changes with undo, `jobs.rs` long work, `questions.rs` the dialogs.
 
 Library logic belongs in musicctl, not here. Tests use a fake `Client` and CPUI's test harness.
 
