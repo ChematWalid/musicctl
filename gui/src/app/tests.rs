@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use cpui_test::{Harness, Role};
+use cpui_test::{Harness, Role, Setup};
 use serde_json::{Value, json};
 
 use super::*;
@@ -103,8 +103,12 @@ fn idle(gui: &Gui) -> bool {
 
 /// A window that shows "Mix".
 pub fn start() -> (Arc<Fake>, Harness<Gui>) {
+    start_with(Setup::new())
+}
+
+fn start_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
     let client = Arc::new(Fake::default());
-    let mut harness = Harness::new(Gui::new(client.clone()));
+    let mut harness = Harness::with(setup, Gui::new(client.clone()));
     harness.resize(1200, 760);
     wait(&mut harness, idle);
     harness.app.browse.source = Source::Playlist("Mix".into());
@@ -263,4 +267,98 @@ fn all_screens_are_drawn() {
         harness.settle();
     }
     assert_eq!(harness.app.page, Page::Tracks);
+}
+
+/// A window that shows the lyrics of a song: a line every 2 s, 100 of them.
+fn start_lyrics(position: f64) -> (Arc<Fake>, Harness<Gui>) {
+    start_lyrics_with(Setup::new(), position)
+}
+
+fn start_lyrics_with(setup: Setup, position: f64) -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start_with(setup);
+    let lines: Vec<_> = (0..100)
+        .map(|n| json!({"start": n * 2, "end": n * 2 + 2, "text": format!("Line {n}"), "words": []}))
+        .collect();
+    let song = json!({"ok": true, "meta": {"warnings": []},
+        "data": {"title": "Song", "file": "Song.mp3", "timed": lines}});
+    client.answers.lock().unwrap().push(("show".into(), song));
+    play(&client, &mut harness, "Song.mp3", position);
+    harness.click(Role::Link, "Now playing");
+    wait(&mut harness, |gui| gui.playing.is_ready());
+    (client, harness)
+}
+
+/// The player says that it plays `file` from `position`.
+fn play(client: &Fake, harness: &mut Harness<Gui>, file: &str, position: f64) {
+    client.say(json!({"type": "player", "player": "mpv", "state": "playing", "title": "Song",
+        "file": file, "position": position, "duration": 200.0, "can_seek": true}));
+    let now = |gui: &Gui| {
+        let now = &gui.player.now;
+        now.file.as_deref() == Some(file) && now.position == Some(position)
+    };
+    wait(harness, now);
+}
+
+/// Asserts that the line is near the middle of the lyrics.
+#[track_caller]
+fn assert_in_middle(harness: &Harness<Gui>, line: u32) {
+    let y = harness.get(Role::Link, &format!("Line {line}")).center().1;
+    assert!((y - 380.0).abs() < 30.0, "line {line} is at {y}");
+}
+
+#[test]
+fn lyrics_follow_the_song() {
+    let (client, mut harness) = start_lyrics(101.0);
+    assert_in_middle(&harness, 50);
+    harness.advance(Duration::from_secs(10));
+    assert_in_middle(&harness, 55);
+
+    play(&client, &mut harness, "Song.mp3", 41.0);
+    assert_in_middle(&harness, 20);
+    play(&client, &mut harness, "Other.mp3", 141.0);
+    wait(&mut harness, |gui| gui.playing.is_ready());
+    assert_in_middle(&harness, 70);
+
+    harness.click(Role::Link, "Library");
+    harness.advance(Duration::from_secs(20));
+    harness.click(Role::Link, "Now playing");
+    assert_in_middle(&harness, 80);
+}
+
+#[test]
+fn lyrics_stay_where_the_user_scrolls_them() {
+    let (client, mut harness) = start_lyrics(101.0);
+    let y = |harness: &Harness<Gui>| harness.get(Role::Link, "Line 60").center().1;
+    harness.scroll_at((700.0, 380.0), 0.0, 300.0);
+    harness.settle();
+    let before = y(&harness);
+    harness.advance(Duration::from_secs(4));
+    assert!((y(&harness) - before).abs() < 20.0);
+    harness.advance(Duration::from_secs(2));
+    assert_in_middle(&harness, 53);
+    assert!(harness.find(Role::Button, "Follow the song").is_none());
+
+    harness.scroll_at((700.0, 380.0), 0.0, 300.0);
+    harness.frame();
+    harness.click(Role::Button, "Follow the song");
+    harness.settle();
+    assert_in_middle(&harness, 53);
+
+    harness.click(Role::Link, "Line 56");
+    wait(&mut harness, |_| !client.calls.lock().unwrap().is_empty());
+    assert_eq!(calls(&client), ["player seek 112.00"]);
+}
+
+/// With motion on, a new line moves there over several frames and never back.
+#[test]
+fn lyrics_move_smoothly() {
+    let (_, mut harness) = start_lyrics_with(Setup::new().motion(true), 101.0);
+    let mut at = vec![harness.get(Role::Link, "Line 51").center().1];
+    for _ in 0..90 {
+        harness.advance(Duration::from_millis(16));
+        at.push(harness.get(Role::Link, "Line 51").center().1);
+    }
+    let steps: Vec<_> = at.windows(2).map(|y| y[0] - y[1]).filter(|step| step.abs() > 0.5).collect();
+    assert!(steps.len() > 5 && steps.iter().all(|step| (0.0..12.0).contains(step)), "{steps:?}");
+    assert_in_middle(&harness, 51);
 }

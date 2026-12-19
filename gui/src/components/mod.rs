@@ -9,6 +9,7 @@ pub mod facts;
 pub mod header;
 pub mod loaded;
 pub mod lyric_line;
+pub mod lyrics;
 pub mod option_row;
 pub mod plain_table;
 pub mod player_bar;

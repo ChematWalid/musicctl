@@ -38,6 +38,7 @@ It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, s
 - **Search** finds words in tags and lyrics, in the whole library (at most 500 results). **Filter**
   narrows what is shown: `genre:rap plays>3`. Press Enter to apply them.
 - **Now playing**: the lyrics follow the song, word by word when their times are known.
+  Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
 - **Discover**: songs you do not have, from playlists, your history, an artist, a genre or a tag; and
   adding a song by name or link.
 - **Query**: any `musicctl query` program. The screen lists the steps and fields.
