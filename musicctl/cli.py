@@ -5,10 +5,11 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from . import __version__
-from .app import open_app
+from .app import App, open_app
 from .commands import COMMANDS, CommandSpec, Context
 from .core.config import load_config
 from .core.lock import library_lock
@@ -89,9 +90,11 @@ def add_global_options(parser: argparse.ArgumentParser, suppress_defaults: bool)
     )
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(
+    parser_class: type[argparse.ArgumentParser] = argparse.ArgumentParser,
+) -> argparse.ArgumentParser:
     """Assemble the parser from every registered command."""
-    parser = argparse.ArgumentParser(
+    parser = parser_class(
         prog="musicctl",
         description="Manage a local music library and keep playlists in sync across players and services.",
         epilog=EPILOG,
@@ -117,6 +120,23 @@ def run_command(spec: CommandSpec, ctx: Context) -> int:
         return spec.run(ctx)
     with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
         return spec.run(ctx)
+
+
+def dispatch(
+    args: argparse.Namespace, out: Output, open_library: Callable[[], App]
+) -> tuple[int, BaseException | None]:
+    """Run the parsed command; returns its exit code and the expected error that ended it, if any."""
+    try:
+        return run_command(args.spec, Context(app=open_library(), args=args, out=out)), None
+    except MusicctlError as exc:
+        log.error("%s", exc)
+        return exc.exit_code, exc
+    except (FileNotFoundError, ValueError) as exc:
+        log.error("%s", exc)
+        return EXIT_USAGE, exc
+    except KeyboardInterrupt as exc:
+        log.error("Interrupted.")
+        return 130, exc
 
 
 def expand_pipeline(argv: list[str]) -> list[str]:
@@ -155,18 +175,6 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging(args.verbose, args.quiet)
     out = Output(json_mode=args.json_out, quiet=args.quiet, command=args.spec.name, dry_run=args.dry_run)
     plugins.log_problems()
-    error: BaseException | None = None
-    try:
-        app = open_app(load_config(args.config))
-        code = run_command(args.spec, Context(app=app, args=args, out=out))
-    except MusicctlError as exc:
-        log.error("%s", exc)
-        code, error = exc.exit_code, exc
-    except (FileNotFoundError, ValueError) as exc:
-        log.error("%s", exc)
-        code, error = EXIT_USAGE, exc
-    except KeyboardInterrupt as exc:
-        log.error("Interrupted.")
-        code, error = 130, exc
+    code, error = dispatch(args, out, lambda: open_app(load_config(args.config)))
     out.finish(code, error)
     return code

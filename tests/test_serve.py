@@ -1,0 +1,237 @@
+"""The JSON-RPC daemon: protocol, protection against web pages, warm data and refusals."""
+
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import signal
+import stat
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from musicctl.cli import main
+from musicctl.commands import COMMANDS
+from musicctl.core.config import MusicConfig
+from musicctl.core.lock import library_lock
+from musicctl.server import MAX_REQUEST_BYTES, RpcServer, Service
+
+JSON = {"Content-Type": "application/json"}
+
+
+@pytest.fixture
+def server(sandbox: Path) -> Iterator[RpcServer]:
+    """A running server for the sandbox library, with playlist Mix (Alpha, Beta)."""
+    config = str(sandbox / "config.toml")
+    tracks = sandbox / "Tracks"
+    for name in ("Alpha - One", "Beta - Two"):
+        assert main(["-c", config, "-q", "add", str(tracks / f"{name}.mp3"), "-p", "Mix"]) == 0
+    rpc = RpcServer(Service(sandbox / "config.toml"))
+    threading.Thread(target=rpc.serve_forever, daemon=True).start()
+    yield rpc
+    rpc.shutdown()
+    rpc.server_close()
+
+
+def post(server: RpcServer, body: Any, headers: dict[str, str] | None = None) -> tuple[int, Any]:
+    """Status and decoded body; `headers` replace the correct ones."""
+    data = body if isinstance(body, bytes) else json.dumps(body).encode()
+    connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=20)
+    sent = JSON | {"Authorization": f"Bearer {server.token}"} | (headers or {})
+    connection.request("POST", "/", data, sent)
+    response = connection.getresponse()
+    assert not [h for h in response.headers if h.lower().startswith("access-control")]
+    raw = response.read()
+    connection.close()
+    return response.status, json.loads(raw) if raw else None
+
+
+def call(server: RpcServer, method: str, **params: Any) -> Any:
+    status, reply = post(server, {"jsonrpc": "2.0", "id": 7, "method": method, "params": params})
+    assert (status, reply["jsonrpc"], reply["id"]) == (200, "2.0", 7)
+    return reply.get("result", reply.get("error"))
+
+
+def labels(envelope: dict[str, Any]) -> list[str]:
+    assert envelope["ok"], envelope
+    return [t["label"] for t in envelope["data"]["tracks"]]
+
+
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [
+        ({"Authorization": "Bearer wrong"}, 401),
+        ({"Authorization": ""}, 401),
+        ({"Authorization": "Bearer é"}, 401),
+        ({"Origin": "https://evil.example"}, 403),
+        ({"Origin": "null"}, 403),
+        ({"Host": "evil.example:8765"}, 403),
+        ({"Host": "127.0.0.1.evil.example"}, 403),
+        ({"Content-Type": "text/plain"}, 415),
+        ({"Content-Length": str(MAX_REQUEST_BYTES + 1)}, 413),
+        ({"Content-Length": "-1"}, 411),
+        ({"Host": "localhost:1"}, 200),
+        ({"Host": "[::1]:1"}, 200),
+    ],
+)
+def test_requests_a_web_page_could_send_are_refused(
+    server: RpcServer, headers: dict[str, str], status: int
+) -> None:
+    encoded = {k: v.encode() for k, v in headers.items()}
+    assert post(server, {"jsonrpc": "2.0", "id": 1, "method": "capabilities"}, encoded)[0] == status  # type: ignore[arg-type]
+
+
+def test_other_http_methods_do_nothing(server: RpcServer) -> None:
+    for method in ("GET", "OPTIONS"):
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=20)
+        connection.request(method, "/")
+        response = connection.getresponse()
+        assert response.status == 501 and "Access-Control-Allow-Origin" not in response.headers
+        connection.close()
+
+
+def test_json_rpc_errors_batches_and_notifications(server: RpcServer) -> None:
+    ping = {"jsonrpc": "2.0", "method": "command", "params": {"args": ["list"]}}
+    assert post(server, b"{")[1]["error"]["code"] == -32700
+    assert post(server, b"[" * 200_000)[1]["error"]["code"] == -32700
+    for bad in ([], 1, {"id": 1, "method": "query"}, {"jsonrpc": "2.0", "id": [], "method": "query"}):
+        assert post(server, bad)[1]["error"]["code"] == -32600
+    assert call(server, "nope")["code"] == -32601
+    for params in ({}, {"pipeline": 1}, {"pipeline": "list", "x": 1}, {"pipeline": "list", "dry_run": "no"}):
+        assert call(server, "query", **params)["code"] == -32602
+    assert call(server, "command", args=[1])["code"] == -32602
+    assert post(server, ping) == (204, None)
+    replies = post(server, [ping, ping | {"id": "a"}, ping | {"id": None}, 5])[1]
+    assert [r["id"] for r in replies] == ["a", None, None] and "error" in replies[2]
+
+
+def test_command_returns_what_json_mode_prints(
+    server: RpcServer, sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for args, code in ((["list", "Mix"], 0), (["list", "--where", "artist:beta"], 0), (["list", "No"], 2)):
+        capsys.readouterr()
+        assert main(["-c", str(sandbox / "config.toml"), "--json", *args]) == code
+        assert call(server, "command", args=args) == json.loads(capsys.readouterr().out)
+    config = call(server, "command", args=["config", "path"])
+    assert config["data"]["path"] == str(sandbox / "config.toml")
+
+
+def test_usage_errors_do_not_end_the_server(server: RpcServer) -> None:
+    for args in (["list", "--nope"], ["nope"], [], ["--help"], ["query", "list --help"], ["-c", "x", "list"]):
+        reply = call(server, "command", args=args)
+        assert (reply["ok"], reply["error"]["exit_code"]) == (False, 2)
+    assert labels(call(server, "query", pipeline="list Mix")) == ["Alpha - One", "Beta - Two"]
+
+
+def test_interactive_commands_and_stages_are_refused_before_anything_runs(server: RpcServer) -> None:
+    for args in (
+        ["play", "Mix"],
+        ["browse"],
+        ["lyrics"],
+        ["config", "edit"],
+        ["serve"],
+        ["watch"],
+        ["auth", "lastfm"],
+    ):
+        assert "needs a terminal" in call(server, "command", args=args)["error"]["message"]
+    for pipeline in ("list Mix | add Copy | play", "add Copy (browse)"):
+        assert "needs a terminal" in call(server, "query", pipeline=pipeline)["error"]["message"]
+    assert not call(server, "command", args=["list", "Copy"])["ok"]
+
+
+def test_capabilities_describe_everything(server: RpcServer) -> None:
+    found = call(server, "capabilities")
+    assert set(found["methods"]) == {"capabilities", "query", "command"}
+    assert set(found["commands"]) == set(COMMANDS.names())
+    assert found["commands"]["lyrics"]["refused"] == ["live"]
+    assert found["stages"]["play"]["refused"] and not found["stages"]["add"]["refused"]
+    assert found["stages"]["limit"]["usage"] == "limit N"
+    assert "genre" in found["fields"]
+
+
+def test_warm_data_follows_files_playlists_lyrics_and_config(server: RpcServer, sandbox: Path) -> None:
+    tracks, config = sandbox / "Tracks", sandbox / "config.toml"
+    assert labels(call(server, "query", pipeline="search gamma")) == ["Gamma - Three"]
+    (tracks / "Gamma - Three.mp3").rename(tracks / "Gamma - Five.mp3")
+    assert labels(call(server, "query", pipeline="search gamma")) == ["Gamma - Five"]
+    (tracks / "Gamma - Five.lrc").write_text("[00:01.00]hello old friend\n", encoding="utf-8")
+    assert labels(call(server, "query", pipeline='library | where lyrics:"old friend"')) == ["Gamma - Five"]
+    assert main(["-c", str(config), "-q", "rm", "Mix", "1"]) == 0  # another process
+    assert labels(call(server, "query", pipeline="library | where playlist:Mix")) == ["Beta - Two"]
+    (sandbox / "Other").mkdir()
+    config.write_text(config.read_text().replace(str(tracks), str(sandbox / "Other")))
+    assert labels(call(server, "query", pipeline="library")) == []
+    (sandbox / "Other" / "Zeta - Six.mp3").write_bytes(b"ID3")
+    config.unlink()  # must not switch to the default library
+    assert labels(call(server, "query", pipeline="library")) == ["Zeta - Six"]
+
+
+def test_unchanged_library_is_not_read_again(server: RpcServer, monkeypatch: pytest.MonkeyPatch) -> None:
+    call(server, "query", pipeline="library")
+    monkeypatch.setattr("musicctl.smart.tags.TagCache.scan", lambda *a: pytest.fail("read again"))
+    assert len(labels(call(server, "query", pipeline="library"))) == 4
+
+
+def test_writes_wait_for_the_library_lock(server: RpcServer, cfg: MusicConfig) -> None:
+    args = ["--lock-timeout", "0", "query", "list Mix | add Copy"]
+    with library_lock(cfg.state_dir):
+        assert call(server, "command", args=args)["error"]["exit_code"] == 3
+        assert call(server, "query", pipeline="list Mix | add Copy", dry_run=True)["ok"]
+    assert call(server, "command", args=args)["ok"]
+
+
+def test_concurrent_writes_and_reads_lose_nothing(server: RpcServer) -> None:
+    replies: list[Any] = []
+
+    def work(i: int) -> None:
+        replies.append(call(server, "query", pipeline=f"list Mix | add New{i % 3}", refresh=False))
+        replies.append(call(server, "query", pipeline="search alpha"))
+        replies.append(call(server, "command", args=["list", f"missing{i}"]))
+
+    threads = [threading.Thread(target=work, args=(i,)) for i in range(9)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(replies) == 27
+    failed = [r["error"]["message"] for r in replies if not r["ok"]]
+    # Each failure names its own playlist: errors of parallel requests do not mix.
+    assert sorted(m.rsplit("/", 1)[1] for m in failed) == [f"missing{i}.m3u8" for i in range(9)]
+    for i in range(3):
+        assert labels(call(server, "query", pipeline=f"list New{i}")) == ["Alpha - One", "Beta - Two"]
+
+
+def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path) -> None:
+    state = sandbox / "state" / "serve.json"
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "-n", "serve", "--port", "0"],
+        env={**os.environ, "PATH": "/usr/bin:/bin"},
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 20
+        while not state.is_file() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert stat.S_IMODE(state.stat().st_mode) == 0o600
+        info = json.loads(state.read_text())
+        host, _, port = info["url"].removeprefix("http://").rstrip("/").partition(":")
+        assert host == "127.0.0.1"
+        connection = http.client.HTTPConnection(host, int(port), timeout=20)
+        body = {"jsonrpc": "2.0", "id": 1, "method": "query", "params": {"pipeline": "library | add All"}}
+        connection.request("POST", "/", json.dumps(body), JSON | {"Authorization": f"Bearer {info['token']}"})
+        result = json.loads(connection.getresponse().read())["result"]
+        assert result["ok"] and result["meta"]["dry_run"]  # -n applies to every request
+        assert not (sandbox / "Playlists" / "All.m3u8").exists()
+    finally:
+        proc.send_signal(signal.SIGTERM)
+    _, errors = proc.communicate(timeout=20)
+    assert proc.returncode == 0 and not state.exists()
+    assert info["token"] not in errors

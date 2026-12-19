@@ -12,7 +12,7 @@ from .base import CHECKS, Finding
 
 
 class SecretsPermissionsCheck:
-    """secrets.toml, the YouTube Music login and the Last.fm session are mode 600."""
+    """secrets.toml, the YouTube Music login, the Last.fm session and the `serve` token are mode 600."""
 
     name = "secrets"
     description = "Credential files are private (mode 600)"
@@ -22,6 +22,7 @@ class SecretsPermissionsCheck:
             SECRETS_PATH.expanduser(),
             auth_file(app.cfg),
             app.cfg.state_dir / "lastfm_session.json",
+            app.cfg.state_dir / "serve.json",
         ]
         return [p for p in candidates if p.is_file()]
 

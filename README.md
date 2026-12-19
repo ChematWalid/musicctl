@@ -122,6 +122,9 @@ Every command accepts `--json` and then prints a single envelope:
 
 On failure `ok` is false and `error` holds `type`, `message` and `exit_code`.
 
+`musicctl serve` answers the same commands as JSON-RPC on localhost, without the start-up time
+(protocol in [SPEC.md](SPEC.md)).
+
 ## Help in the terminal
 
 - `tldr musicctl` — custom tealdeer page: `ln -s ~/.local/share/musicctl/contrib/tldr/musicctl.page.md ~/.local/share/tealdeer/pages/`

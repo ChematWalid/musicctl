@@ -7,8 +7,6 @@ import logging
 import sys
 
 from ..errors import EXIT_PARTIAL
-from ..search import SearchIndex
-from ..smart.engine import EvalContext
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")
@@ -24,10 +22,8 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 def run(ctx: Context) -> int:
     """Execute `search`. Returns 1 when nothing matched."""
-    bar = ctx.steps()
-    ectx = EvalContext(ctx.cfg, ctx.store, progress=bar)
-    index = SearchIndex(ctx.cfg.state_dir)
-    index.update(ctx.cfg.tracks_dir, ectx.tags, bar)
+    ectx = ctx.app.context(ctx.steps())
+    index = ectx.index
     ectx.save()
     hits = index.search(" ".join(ctx.args.words), ctx.args.limit)
     if not hits:

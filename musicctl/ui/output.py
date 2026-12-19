@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -18,14 +19,17 @@ from .. import __version__
 
 
 class _Collector(logging.Handler):
-    """Collects WARNING+ log messages for the JSON envelope."""
+    """Collects the WARNING+ log messages of its thread for the JSON envelope."""
 
     def __init__(self) -> None:
         super().__init__(level=logging.WARNING)
         self.warnings: list[str] = []
         self.errors: list[str] = []
+        self.thread_id = threading.get_ident()
 
     def emit(self, record: logging.LogRecord) -> None:
+        if record.thread != self.thread_id:
+            return  # another request of `musicctl serve`
         (self.errors if record.levelno >= logging.ERROR else self.warnings).append(record.getMessage())
 
 
@@ -58,8 +62,11 @@ class Output:
 
     def finish(self, exit_code: int, error: BaseException | None = None) -> None:
         """Print the JSON envelope (JSON mode only)."""
-        if not self.json_mode:
-            return
+        if self.json_mode:
+            print(json.dumps(self.envelope(exit_code, error), indent=2, ensure_ascii=False, default=str))
+
+    def envelope(self, exit_code: int, error: BaseException | None = None) -> dict[str, Any]:
+        """The result as a JSON-ready object; ends the collection of warnings."""
         logging.getLogger("musicctl").removeHandler(self._collector)
         failure = None
         if exit_code != 0:
@@ -69,11 +76,10 @@ class Output:
                 "message": message,
                 "exit_code": exit_code,
             }
-        envelope = {
+        return {
             "ok": exit_code == 0,
             "command": self.command,
             "data": self.data,
             "error": failure,
             "meta": {"version": __version__, "dry_run": self.dry_run, "warnings": self._collector.warnings},
         }
-        print(json.dumps(envelope, indent=2, ensure_ascii=False, default=str))

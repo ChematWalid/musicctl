@@ -383,6 +383,16 @@ for pl in $(musicctl list --names); do musicctl dedupe "$pl"; done   # names wit
 musicctl list --names | while read -r pl; do musicctl export "$pl" -f xspf -o out/; done
 ```
 
+For many quick calls (status bars, a GUI), keep the library in memory instead of starting musicctl
+each time. Protocol: `musicctl serve` in SPEC.md.
+
+```sh
+musicctl serve &                   # JSON-RPC on 127.0.0.1:8765
+S=~/.local/state/spotify-sync/serve.json
+curl -s "$(jq -r .url $S)" -H "Authorization: Bearer $(jq -r .token $S)" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"query","params":{"pipeline":"search swim | limit 5"}}' | jq .result.data.tracks
+```
+
 ---
 
 ## 12. Your own plugins

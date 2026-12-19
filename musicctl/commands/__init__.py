@@ -34,6 +34,7 @@ from . import remove as remove
 from . import restore as restore
 from . import scrobble as scrobble
 from . import search as search
+from . import serve as serve
 from . import show as show
 from . import shuffle as shuffle
 from . import slice_cmd as slice_cmd

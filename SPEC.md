@@ -42,6 +42,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | :--- | :--- |
 | `cli.py` | Global options, parser assembled from the command registry, dispatch, error → exit code, library lock |
 | `app.py` | Composition root: builds `App` (config + `PlaylistStore` + enabled sinks) |
+| `server.py` | JSON-RPC daemon of `musicctl serve` |
 | `registry.py` | Generic `Registry[T]` used by every extension point, with entry-point plugin loading |
 | `plugins.py` | Loads the user's plugin directory into the registries (trust checks, rollback) |
 | `errors.py` | Typed exceptions carrying exit codes |
@@ -65,7 +66,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
 | `backup.py` | Portable backup archive: secret scrubbing, archive checks, merging restore (`core/toml.py` writes TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
-| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh` |
+| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh`, `warm` (data `serve` keeps in memory) |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
 | `entrypoints.py` | `spotify-sync` console script → `musicctl sync spotify` |
@@ -298,6 +299,20 @@ Any command that prints tracks (human text or `--json`) can be piped into `music
 #### `musicctl search WORDS`, `show TRACK`, `browse [PLAYLIST...]`
 `search` uses an SQLite FTS5 index (`<state_dir>/search.db`, a disposable cache updated by file mtime) over title, artist, album, genre and lyrics; accents and Arabic vowel marks are ignored. `show` prints one track's tags, plays, playlists and lyrics. `browse` picks tracks in fzf with `show` as preview and prints them.
 
+#### `musicctl serve [--host 127.0.0.1] [--port 8765]`
+JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
+- **Connect:** read `<state_dir>/serve.json` (mode 600, removed on exit): `{"url", "token"}`. The token is new at every start. Send `POST /` with `Authorization: Bearer TOKEN` and `Content-Type: application/json`. Connections may be kept open.
+- **Methods** (named parameters only; batches and notifications work):
+  - `capabilities {}`: version, methods, commands, pipeline stages with usage, filter fields. `refused` lists what is not available here: `*` or `true` for everything, otherwise values of the `action` argument.
+  - `query {"pipeline": str, "dry_run": bool = false, "refresh": bool = true}`: run a pipeline.
+  - `command {"args": [str, ...]}`: run any command line without `musicctl`, e.g. `["list", "Liked"]`.
+- **Results:** `query` and `command` return the `--json` envelope. A command that fails is still a JSON-RPC `result`, with `ok: false` and `error.exit_code` (`3`: library busy). A JSON-RPC `error` means a malformed request: `-32700`, `-32600`, `-32601`, `-32602`. Options that print plain text (`list --names`, `export -o -`) return no data.
+- **Refused transport requests:** `401` wrong token, `403` an `Origin` header or a `Host` that is neither an IP address nor `localhost` (web pages, DNS rebinding), `411` no length, `413` more than 1 MiB, `415` other content type. No CORS headers are sent.
+- **Refused commands:** those that need a terminal or never end (`browse`, `play`, `auth`, `lyrics live`, `config edit`, `watch`, `serve`), and the stages `browse` and `play`, before anything runs.
+- **Concurrency:** one thread per connection; writes take the library lock as in the CLI (`--lock-timeout` works in `args`). On exit a running write may finish for up to 30 s.
+- **Warm data:** tags, lyrics index and playlist membership. Every request that uses them compares size, time and inode of the files in `Tracks/` and of the playlists, and reloads after a change. Plays are read again after 60 s. A changed config file is loaded at the next request. `--dry-run` applies to every request.
+- The token allows everything the CLI can do. With another `--host`, it crosses the network unencrypted.
+
 #### `musicctl sync` (formerly the separate `spotify-sync` script)
 Mirror remote playlists into the library. `spotify-sync [flags]` still works and equals
 `musicctl --lock-timeout 3600 sync spotify [flags]`.
@@ -438,7 +453,7 @@ once, before the parser is built, so plugins can add commands. A worked example 
 
 - **New subcommand:** add `commands/<name>.py` defining `configure(parser)`, `run(ctx) -> int`
   and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they
-  skip the lock), then import it in `commands/__init__.py`.
+  skip the lock, and `interactive` when it needs a terminal, so `serve` refuses it), then import it in `commands/__init__.py`.
 - **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `musicctl.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.
 - **New player/app/service:** add `sinks/<name>.py` implementing `Sink` (`default_enabled`,
   `export`, `refresh`) and register it. It receives every playlist write automatically and can

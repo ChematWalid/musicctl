@@ -30,6 +30,8 @@ def normalize_key(text: str) -> str:
 
 def fold(text: str) -> str:
     """Casefolded text without accents or Arabic vowel marks, for forgiving comparisons."""
+    if text.isascii():
+        return text.lower()  # the slow part below is for whole lyrics in other scripts
     decomposed = unicodedata.normalize("NFKD", text.casefold())
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
