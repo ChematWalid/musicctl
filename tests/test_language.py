@@ -95,6 +95,11 @@ def test_bad_clauses(lib: MusicConfig, bad: str) -> None:
         titles(lib, bad)
 
 
+def test_mistyped_clause_is_suggested(lib: MusicConfig) -> None:
+    with pytest.raises(UsageError, match="no playlist 'limt', did you mean 'limit'"):
+        titles(lib, "from library limt 3")
+
+
 def test_plugin_stages_can_have_clauses_filters_and_raw_text(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(STAGES, "_items", dict(STAGES._items))
 
