@@ -34,7 +34,7 @@ class Pipeline:
 
 
 def _scan(text: str) -> list[tuple[int, str, int]]:
-    """`(position, character, depth)` of every `|`, `(` and `)` outside quotes."""
+    """`(position, character, depth)` of every `|`, `(`, `)` and apostrophe (Don't) outside quotes."""
     marks = []
     quote, depth, escaped = "", 0, False
     for i, ch in enumerate(text):
@@ -45,7 +45,9 @@ def _scan(text: str) -> list[tuple[int, str, int]]:
         elif quote:
             quote = "" if ch == quote else quote
         elif ch == '"' or (ch == "'" and (i == 0 or not text[i - 1].isalnum())):
-            quote = ch  # an apostrophe inside a word (Don't) is not a quote
+            quote = ch
+        elif ch == "'":
+            marks.append((i, ch, depth))
         elif ch in "|()":
             depth -= ch == ")"
             if depth < 0:
@@ -65,12 +67,15 @@ def _parse_call(text: str, raw_stages: set[str]) -> Call:
     if name in raw_stages:
         return Call(name, (rest.strip(),))
     nested = None
-    opening = next((i for i, ch, depth in _scan(rest) if ch == "(" and depth == 0), None)
+    marks = _scan(rest)
+    opening = next((i for i, ch, depth in marks if ch == "(" and depth == 0), None)
     if opening is not None:
         if not rest.rstrip().endswith(")"):
             raise UsageError(f"Pipeline: nothing may follow the (...) of '{name}'")
         nested = parse_pipeline(rest.rstrip()[opening + 1 : -1], raw_stages)
         rest = rest[:opening]
+    for i in (i for i, ch, _depth in reversed(marks) if ch == "'" and i < len(rest)):
+        rest = f"{rest[:i]}\\{rest[i:]}"
     try:
         args = shlex.split(rest)
     except ValueError as exc:

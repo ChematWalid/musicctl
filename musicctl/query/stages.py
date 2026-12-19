@@ -44,7 +44,7 @@ from ..ui.picker import pick_tracks
 from ..ui.progress import ProgressTracker
 from . import expr
 from .pipeline import Pipeline, parse_pipeline
-from .text import parse_tracks
+from .text import find_tracks
 
 log = logging.getLogger("musicctl")
 
@@ -275,7 +275,7 @@ def _search(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
 def _history(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     plays = HISTORY.get(default_history(run.cfg)).plays(run.cfg)[::-1]
     labels = list(dict.fromkeys(p.label for p in plays))[: args.limit]
-    return parse_tracks(run.store, "\n".join(labels))
+    return find_tracks(run.store, [{"label": label} for label in labels])
 
 
 @stage("recommend", "source", "Songs you do not have yet, from YouTube Music", add_seed_options)
@@ -413,7 +413,7 @@ def _add(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
             run.report("add", message, playlist=name, failed=failed, **result)
     if failed:
         run.exit_code = EXIT_PARTIAL
-    return tracks
+    return tracks if run.dry_run else [t for t in tracks if t.filename]
 
 
 @stage("remove", "action", "Remove from playlists", _playlists("+"))

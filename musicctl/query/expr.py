@@ -195,6 +195,9 @@ def unquote(text: str) -> str:
 class _Parser:
     def __init__(self, text: str) -> None:
         self.tokens = list(_TOKEN.finditer(text.strip()))
+        for value in (t["value"] or t["word"] or "" for t in self.tokens):
+            if value[:1] in ('"', "'") and unquote(value) == value:
+                raise UsageError(f"Filter: missing closing {value[0]} in {value}")
         self.pos = 0
 
     def peek(self) -> str:

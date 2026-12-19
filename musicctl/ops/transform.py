@@ -38,16 +38,18 @@ def insert_entries(
     policy = resolver(dup_mode, sum(1 for e in incoming if e.filename in existing), dest_name)
 
     to_insert: list[PlaylistEntry] = []
+    placed: set[str] = set()
     skipped = 0
     for e in incoming:
         if e.filename in existing:
-            if policy == "skip":
+            if policy == "skip" or (policy == "move" and e.filename in placed):
                 skipped += 1
                 continue
             if policy == "move":
                 dest_entries = [d for d in dest_entries if d.filename != e.filename]
         to_insert.append(e)
         existing.add(e.filename)
+        placed.add(e.filename)
 
     idx = resolve_insert_index(position, len(dest_entries))
     # Sync re-inserts pins one by one, so a block at a fixed index needs consecutive positions.

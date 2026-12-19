@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import json
 import logging
 import os
 import stat
 import sys
+import wave
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,7 +25,7 @@ from musicctl.core.merged import record_merged
 from musicctl.core.models import PlaylistEntry, TrackResult
 from musicctl.core.snapshots import Snapshots
 from musicctl.download.local import find_existing_in_tracks
-from musicctl.errors import MusicctlError
+from musicctl.errors import MusicctlError, UsageError
 from musicctl.formats.m3u import M3U
 from musicctl.health import CHECKS
 from musicctl.health.duplicates import duplicate_key
@@ -35,6 +37,9 @@ from musicctl.lyrics import fix as lyrics_fix
 from musicctl.lyrics.sources import LYRIC_SOURCES
 from musicctl.ops.edit import add_track
 from musicctl.ops.transform import insert_entries
+from musicctl.query.pipeline import Call, parse_pipeline
+from musicctl.query.stages import Run, execute
+from musicctl.query.text import parse_tracks
 from musicctl.services import ytmusic as ytm
 from musicctl.sinks.base import SINKS
 from musicctl.smart.engine import EvalContext, evaluate
@@ -48,6 +53,7 @@ from musicctl.tagging import GENRE_PROVIDERS
 from musicctl.tagging import genres as genres_mod
 from tests.fakes import FakeServer
 from tests.test_server_sinks import jellyfin_items, ok
+from tests.test_smart import FakeHistory
 from tests.test_sync_engine import FakeSource, files, remote, run
 
 
@@ -765,3 +771,71 @@ def test_batch_keeps_commas_in_playlist_names(tmp_path: Path) -> None:
     track = {"title": "T", "artists": ["A"]}
     path.write_text(json.dumps([{"name": "Rock, Pop", "tracks": [track, {**track, "playlist": "X, Y"}]}]))
     assert [item.playlists for item in load_batch_file(path)] == [("Rock, Pop",), ("X", "Y")]
+
+
+def test_actions_after_add_see_the_localized_tracks(
+    cfg: MusicConfig, spotdl: Any, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spotdl([*RECS, {**RECS[0], "artist": "New", "title": "Song"}])
+    out = tmp_path / "out.m3u8"
+    assert cli(cfg, f"recommend --genre g --include-known | add Mix | add Other | export {out}") == 1
+    assert files(cfg, "Mix") == files(cfg, "Other") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+    assert out.read_text().count(".mp3") == 2
+    assert capsys.readouterr().err.count("Failed to download") == 1  # not tried again by the second add
+
+
+@pytest.mark.parametrize("flags", [[], ["--json"]])
+def test_piped_tracks_keep_their_duration(
+    cfg: MusicConfig, flags: list[str], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = open_app(cfg).store
+    store.save("Liked", [PlaylistEntry(215, "Alpha - One", "../Tracks/Alpha - One.mp3")])
+    with wave.open(str(cfg.tracks_dir / "New - Song.wav"), "wb") as audio:
+        audio.setparams((1, 1, 8000, 0, "NONE", ""))
+        audio.writeframes(b"\0" * 8000 * 3)
+    assert cli(cfg, *flags, "list", "Liked") == 0
+    monkeypatch.setattr("sys.stdin", io.StringIO(capsys.readouterr().out))
+    assert cli(cfg, "add", "-p", "Mix") == 0
+    monkeypatch.setattr("sys.stdin", io.StringIO("New - Song"))  # in no playlist: read from the file
+    assert cli(cfg, "add", "-p", "Mix") == 0
+    assert [e.duration for e in store.load("Mix")] == [215, 3]
+
+
+def test_labels_starting_with_a_bracket_are_tracks(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    (cfg.tracks_dir / "[ALEXANDROS] - Wataridori.mp3").write_bytes(b"x")
+    store = open_app(cfg).store
+    found = parse_tracks(store, "[ALEXANDROS] - Wataridori\nAlpha - One\n")
+    assert [t.filename for t in found] == ["[ALEXANDROS] - Wataridori.mp3", "Alpha - One.mp3"]
+    assert [t.label for t in parse_tracks(store, '[\n  {"label": "Alpha - One"}\n]')] == ["Alpha - One"]
+    with pytest.raises(UsageError):
+        parse_tracks(store, '{"data": [{"label": "Alpha')
+
+    assert cfg.path is not None
+    cfg.path.write_text(cfg.path.read_text() + '\n[history]\nsource = "brackets"\n')
+    plays = [Play(datetime.now(UTC), "[ALEXANDROS]", "Wataridori")]
+    monkeypatch.setitem(HISTORY._items, "brackets", FakeHistory(plays))
+    tracks = execute("history", Run(open_app(load_config(cfg.path)), refresh=False))
+    assert [t.filename for t in tracks] == ["[ALEXANDROS] - Wataridori.mp3"]
+
+
+def test_apostrophes_in_pipeline_words(cfg: MusicConfig) -> None:
+    assert parse_pipeline("search don't 'stop it' | add \"It's\" rock'n'roll", set()).calls == (
+        Call("search", ("don't", "stop it")),
+        Call("add", ("It's", "rock'n'roll")),
+    )
+    nested = parse_pipeline("add Don't (search I'm)", set()).calls[0]
+    assert nested.args == ("Don't",) and nested.input is not None
+    assert nested.input.calls == (Call("search", ("I'm",)),)
+    assert cli(cfg, "search don't worry") == 0
+
+
+@pytest.mark.parametrize("where", ['artist:"Chase', "artist:'Chase Atlantic", '"', 'a "b'])
+def test_unclosed_quote_in_a_filter_is_an_error(cfg: MusicConfig, where: str) -> None:
+    assert cli(cfg, "list", "--where", where) == 2
+
+
+def test_move_inserts_a_repeated_track_once(cfg: MusicConfig) -> None:
+    make(cfg, "A", "Alpha - One")
+    make(cfg, "B", "Alpha - One", "Beta - Two")
+    assert cli(cfg, "merge", "A", "B", "-p", "C", "--move") == 0
+    assert files(cfg, "C") == ["Alpha - One.mp3", "Beta - Two.mp3"]
