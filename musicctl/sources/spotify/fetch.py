@@ -18,7 +18,7 @@ from .spotdl_cli import common_args
 
 log = logging.getLogger("musicctl")
 
-USER_URL = re.compile(r"https?://open\.spotify\.com/user/([A-Za-z0-9]+)")
+USER_URL = re.compile(r"https?://open\.spotify\.com/user/([^/?#\s]+)")
 PLAYLIST_URL = re.compile(r"https?://open\.spotify\.com/playlist/[A-Za-z0-9]+")
 PLAYLIST_ID = re.compile(r"playlist/([A-Za-z0-9]+)")
 IGNORE_ENTRY = re.compile(r"playlist/([A-Za-z0-9]+)|^([A-Za-z0-9]+)$")

@@ -928,3 +928,23 @@ def test_dropped_connection_is_retried_then_reported(answer: bytes, monkeypatch:
             http.request_json("GET", f"http://127.0.0.1:{server.getsockname()[1]}/x")
         thread.join(5)
     assert len(requests) == http.MAX_ATTEMPTS
+
+
+def test_json_sync_prints_only_json(cfg: MusicConfig, spotdl: Any, capfd: pytest.CaptureFixture[str]) -> None:
+    song = {
+        "name": "New", "artists": ["Zeta"], "artist": "Zeta", "song_id": "id1", "duration": 5,
+        "url": "https://open.spotify.com/track/1", "list_name": "Mix", "list_url": "u", "list_position": 1,
+    }  # fmt: skip
+    spotdl(saved=[song])
+    assert cfg.path is not None
+    cfg.path.write_text(cfg.path.read_text() + '\n[spotify]\nqueries = ["saved"]\n')
+    assert cli(cfg, "--json", "sync") == 1
+    out, err = capfd.readouterr()
+    assert json.loads(out)["command"] == "sync"
+    assert "Processing query" in err
+
+
+@pytest.mark.parametrize("tail", ["", "/", "?si=1", "/playlists"])
+def test_profile_urls_keep_the_whole_user_name(tail: str) -> None:
+    match = spotify_fetch.USER_URL.match(f"https://open.spotify.com/user/john_doe.x-1{tail}")
+    assert match is not None and match.group(1) == "john_doe.x-1"
