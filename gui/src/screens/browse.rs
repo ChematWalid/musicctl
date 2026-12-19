@@ -344,6 +344,7 @@ impl Browse {
         let done = format!("Removed {what} from {name}");
         let mut args = args!["playlist", "drop", "--", name.as_str()];
         args.extend(tracks.iter().map(|t| t.index.to_string()));
+        let asked: Vec<_> = tracks.iter().map(|t| (t.index, t.file.clone())).collect();
         let playlist = name.clone();
         shared.ask(
             ui,
@@ -352,6 +353,15 @@ impl Browse {
             format!("Takes {what} out of this playlist. The audio files stay in the library."),
             "Remove",
             move |gui, ui| {
+                // A sync may have moved other tracks to these positions while the question was open.
+                let shown = gui.browse.tracks.value.as_deref().unwrap_or_default();
+                let there = |(index, file): &(usize, String)| {
+                    shown.iter().any(|t| t.index == *index && t.file == *file)
+                };
+                if !asked.iter().all(there) {
+                    gui.shared.error = Some(format!("{playlist} has changed. Nothing was removed."));
+                    return;
+                }
                 gui.browse.selection.clear();
                 gui.shared.edit(ui, &playlist, args, done);
             },
