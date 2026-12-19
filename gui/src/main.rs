@@ -1,14 +1,11 @@
 //! Desktop GUI for musicctl.
 
 mod app;
-mod client;
-mod jobs;
-mod library;
-mod player;
+mod components;
 mod screens;
-mod server;
-mod shared;
-mod widgets;
+mod state;
+mod text;
+mod theme;
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -46,7 +43,7 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let program = std::env::var_os("MUSICCTL").unwrap_or_else(|| OsString::from("musicctl"));
-    let client = Arc::new(server::Server::new(program, config));
+    let client = Arc::new(state::server::Server::new(program, config));
     let result = cpui::run(app::options(), app::Gui::new(client.clone()));
     let stopped = client.close();
     match result.map_err(|e| e.to_string()).and(stopped) {

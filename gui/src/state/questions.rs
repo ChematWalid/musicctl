@@ -1,0 +1,110 @@
+//! Questions to the user: yes or no, a line of text, files. The window draws them.
+
+use std::path::PathBuf;
+
+use cpui::{FileDialog, FileDialogOutcome, Ui};
+
+use super::shared::{Shared, Task};
+use crate::app::Gui;
+
+/// Ids of the dialogs.
+pub const QUESTION: &str = "question";
+pub const PROMPT: &str = "prompt";
+const FILES: &str = "files";
+
+type UseFiles = Box<dyn FnOnce(&mut Gui, &mut Ui<'_>, Vec<PathBuf>) + Send>;
+type UseText = Box<dyn FnOnce(&mut Gui, &mut Ui<'_>, String) + Send>;
+
+/// Asks before something is destroyed or replaced.
+pub struct Question {
+    pub title: String,
+    pub text: String,
+    pub confirm: String,
+    pub run: Task,
+}
+
+/// Asks for a line of text.
+pub struct Prompt {
+    pub title: String,
+    pub label: String,
+    pub value: String,
+    pub confirm: String,
+    pub run: UseText,
+}
+
+/// What the user is asked now.
+#[derive(Default)]
+pub struct Questions {
+    pub question: Option<Question>,
+    pub prompt: Option<Prompt>,
+    files: Option<UseFiles>,
+}
+
+impl Shared {
+    /// Asks before `run`.
+    pub fn ask(
+        &mut self,
+        ui: &mut Ui<'_>,
+        title: impl Into<String>,
+        text: impl Into<String>,
+        confirm: &str,
+        run: impl FnOnce(&mut Gui, &mut Ui<'_>) + Send + 'static,
+    ) {
+        let (title, text) = (title.into(), text.into());
+        self.questions.question = Some(Question { title, text, confirm: confirm.into(), run: Box::new(run) });
+        ui.open_dialog(QUESTION);
+    }
+
+    /// Asks for a line of text, at first `value`, and gives it to `run`.
+    pub fn prompt(
+        &mut self,
+        ui: &mut Ui<'_>,
+        title: impl Into<String>,
+        label: &str,
+        value: impl Into<String>,
+        confirm: &str,
+        run: impl FnOnce(&mut Gui, &mut Ui<'_>, String) + Send + 'static,
+    ) {
+        self.questions.prompt = Some(Prompt {
+            title: title.into(),
+            label: label.into(),
+            value: value.into(),
+            confirm: confirm.into(),
+            run: Box::new(run),
+        });
+        ui.open_dialog(PROMPT);
+    }
+
+    /// Lets the user choose files, and gives them to `run`.
+    pub fn choose(
+        &mut self,
+        ui: &mut Ui<'_>,
+        dialog: FileDialog,
+        run: impl FnOnce(&mut Gui, &mut Ui<'_>, Vec<PathBuf>) + Send + 'static,
+    ) {
+        self.questions.files = Some(Box::new(run));
+        ui.show_file_dialog(FILES, dialog);
+    }
+
+    /// Passes on the files that were chosen.
+    pub fn chosen(&mut self, ui: &mut Ui<'_>) {
+        let files = match ui.file_dialog_outcome(FILES) {
+            None => return,
+            Some(FileDialogOutcome::Chosen(files)) => Some(files.to_vec()),
+            Some(FileDialogOutcome::Cancelled) => Some(Vec::new()),
+            Some(_) => None,
+        };
+        match (self.questions.files.take(), files) {
+            (Some(run), Some(files)) if !files.is_empty() => {
+                self.later(ui, move |gui, ui| run(gui, ui, files));
+            }
+            // This desktop has no file dialog.
+            (Some(run), None) => {
+                self.prompt(ui, "Choose a file or folder", "Full path", "", "OK", move |gui, ui, path| {
+                    run(gui, ui, vec![PathBuf::from(path)]);
+                });
+            }
+            _ => {}
+        }
+    }
+}

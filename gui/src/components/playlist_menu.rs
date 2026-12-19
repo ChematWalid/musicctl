@@ -1,0 +1,117 @@
+//! The menus about playlists.
+
+use cpui::{IconName, Ui};
+
+use crate::state::library::Playlist;
+use crate::state::playlists::FORMATS;
+
+/// What the user asked of the playlists as a whole.
+pub enum LibraryEvent {
+    New,
+    Import,
+    /// In this format.
+    ExportAll(&'static str),
+}
+
+/// The "+" next to the list of playlists.
+pub fn library_menu(ui: &mut Ui<'_>) -> Option<LibraryEvent> {
+    let add = ui.button("New or import").icon(IconName::Plus).icon_only().ghost().small();
+    let add = add.tooltip("New playlist, import, export").response();
+    let mut event = None;
+    ui.dropdown_menu(&add).children(|ui| {
+        if ui.menu_item("New playlist…").icon(IconName::Plus).clicked() {
+            event = Some(LibraryEvent::New);
+        }
+        if ui.menu_item("Import files…").icon(IconName::Download).clicked() {
+            event = Some(LibraryEvent::Import);
+        }
+        ui.submenu("Export all as").icon(IconName::Upload).children(|ui| {
+            if let Some(format) = formats(ui) {
+                event = Some(LibraryEvent::ExportAll(format));
+            }
+        });
+    });
+    event
+}
+
+/// What the user asked of one playlist.
+pub enum PlaylistEvent {
+    PlayShuffled,
+    Undo,
+    Rename,
+    /// Change the order of its tracks at random.
+    Shuffle,
+    RemoveDuplicates,
+    /// Add other playlists to it.
+    Merge,
+    /// Make a new playlist of a part.
+    Slice,
+    /// In this format.
+    Export(&'static str),
+    Delete,
+}
+
+/// The "More" button of a playlist; `locked` while a playlist is being changed.
+pub fn playlist_menu(ui: &mut Ui<'_>, locked: bool) -> Option<PlaylistEvent> {
+    let more = ui.button("More").icon(IconName::More).outline().response();
+    let mut event = None;
+    ui.dropdown_menu(&more).children(|ui| {
+        if ui.menu_item("Play shuffled").icon(IconName::Shuffle).clicked() {
+            event = Some(PlaylistEvent::PlayShuffled);
+        }
+        ui.menu_separator();
+        for (text, icon, chosen) in [
+            ("Undo last change", IconName::Undo, PlaylistEvent::Undo),
+            ("Rename…", IconName::Edit, PlaylistEvent::Rename),
+            ("Shuffle the order", IconName::Shuffle, PlaylistEvent::Shuffle),
+            ("Remove duplicates", IconName::Copy, PlaylistEvent::RemoveDuplicates),
+            ("Add other playlists…", IconName::GitMerge, PlaylistEvent::Merge),
+            ("New playlist from this…", IconName::Scissors, PlaylistEvent::Slice),
+        ] {
+            if ui.menu_item(text).icon(icon).disabled(locked).clicked() {
+                event = Some(chosen);
+            }
+        }
+        ui.submenu("Export as").icon(IconName::Upload).children(|ui| {
+            if let Some(format) = formats(ui) {
+                event = Some(PlaylistEvent::Export(format));
+            }
+        });
+        ui.menu_separator();
+        if ui.menu_item("Delete…").icon(IconName::Trash).danger().disabled(locked).clicked() {
+            event = Some(PlaylistEvent::Delete);
+        }
+    });
+    event
+}
+
+/// A playlist to put tracks into.
+pub enum Target {
+    New,
+    Existing(String),
+}
+
+/// Menu items to choose where tracks go.
+pub fn target_items(ui: &mut Ui<'_>, playlists: &[Playlist]) -> Option<Target> {
+    let mut target = None;
+    if ui.menu_item("New playlist…").icon(IconName::Plus).clicked() {
+        target = Some(Target::New);
+    }
+    ui.menu_separator();
+    for Playlist { name, .. } in playlists {
+        if ui.key(name, |ui| ui.menu_item(name).clicked()) {
+            target = Some(Target::Existing(name.clone()));
+        }
+    }
+    target
+}
+
+fn formats(ui: &mut Ui<'_>) -> Option<&'static str> {
+    let mut chosen = None;
+    for (format, text) in FORMATS {
+        if ui.menu_item(text).clicked() {
+            chosen = Some(format);
+        }
+    }
+    chosen
+}

@@ -1,0 +1,126 @@
+//! Slots for what is read from musicctl: empty, loading, read, or why it failed.
+
+use serde::de::DeserializeOwned;
+
+use super::envelope::{Envelope, read};
+
+/// Something read from musicctl.
+pub struct Loaded<T> {
+    pub value: Option<T>,
+    pub error: Option<String>,
+    pub warnings: Vec<String>,
+    pub loading: bool,
+    /// Number of the latest request; answers to earlier ones are dropped.
+    request: u64,
+    outdated: bool,
+}
+
+impl<T> Default for Loaded<T> {
+    fn default() -> Self {
+        Loaded { value: None, error: None, warnings: Vec::new(), loading: false, request: 0, outdated: false }
+    }
+}
+
+impl<T> Loaded<T> {
+    /// Whether it is to be read: for the first time, or [again](Self::reload).
+    pub fn is_new(&self) -> bool {
+        self.request == 0 || self.outdated
+    }
+
+    pub fn begin(&mut self) -> u64 {
+        self.request += 1;
+        self.loading = true;
+        self.outdated = false;
+        self.request
+    }
+
+    pub fn finish(&mut self, request: u64, answer: Answer<T>) {
+        if request == self.request {
+            let Answer { value, error, warnings } = answer;
+            *self = Loaded { value, error, warnings, request, ..Loaded::default() };
+        }
+    }
+
+    /// Has it read again, and keeps showing the old value until then.
+    pub fn reload(&mut self) {
+        self.outdated = true;
+    }
+
+    /// Empties it and drops an answer that is still to come.
+    pub fn clear(&mut self) {
+        *self = Loaded { request: self.request + 1, ..Loaded::default() };
+    }
+}
+
+/// What a command returned: after a partial failure, data and an error.
+pub struct Answer<T> {
+    pub value: Option<T>,
+    pub error: Option<String>,
+    pub warnings: Vec<String>,
+}
+
+impl<T> From<Result<T, String>> for Answer<T> {
+    fn from(result: Result<T, String>) -> Self {
+        let (value, error) = match result {
+            Ok(value) => (Some(value), None),
+            Err(error) => (None, Some(error)),
+        };
+        Answer { value, error, warnings: Vec::new() }
+    }
+}
+
+pub fn answer<T: DeserializeOwned>(result: Result<Envelope, String>) -> Answer<T> {
+    let envelope = match result {
+        Ok(envelope) => envelope,
+        Err(error) => return Err(error).into(),
+    };
+    let nothing = envelope.data.is_null();
+    // With data, a bare exit code says only that some of it is bad news.
+    let error = match &envelope.error {
+        Some(e) if nothing || !e.is_bare() => Some(envelope.message()),
+        _ => None,
+    };
+    let warnings = if nothing && error.is_some() { Vec::new() } else { envelope.meta.warnings };
+    match read(envelope.data) {
+        _ if nothing && error.is_some() => Answer { value: None, error, warnings },
+        Ok(value) => Answer { value: Some(value), error, warnings },
+        Err(unreadable) => Answer { value: None, error: error.or(Some(unreadable)), warnings },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn late_answers_are_dropped() {
+        let mut slot = Loaded::default();
+        let (first, second) = (slot.begin(), slot.begin());
+        slot.finish(first, Ok(1).into());
+        assert!(slot.loading && slot.value.is_none());
+        slot.finish(second, Ok(2).into());
+        assert_eq!(slot.value, Some(2));
+        slot.clear();
+        slot.finish(second, Ok(3).into());
+        assert_eq!(slot.value, None);
+    }
+
+    #[test]
+    fn partial_failures_keep_their_data() {
+        let envelope = |data: &str, kind: &str, message: &str| {
+            let text = format!(
+                r#"{{"ok": false, "data": {data}, "error": {{"type": "{kind}", "message": "{message}",
+                "exit_code": 1}}, "meta": {{"warnings": ["w"]}}}}"#
+            );
+            answer::<Vec<u8>>(Ok(serde_json::from_str(&text).unwrap()))
+        };
+        let findings = envelope("[1]", "ExitCode", "");
+        assert_eq!((findings.value, findings.error), (Some(vec![1]), None));
+        assert_eq!(findings.warnings, ["w"]);
+        let partial = envelope("[1]", "SyncError", "half");
+        assert_eq!((partial.value, partial.error), (Some(vec![1]), Some("half".into())));
+        let failed = envelope("null", "ExitCode", "");
+        assert_eq!((failed.value, failed.error), (None, Some("w".into())));
+        assert!(failed.warnings.is_empty(), "shown once");
+    }
+}

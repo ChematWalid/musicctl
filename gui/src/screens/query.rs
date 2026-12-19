@@ -2,14 +2,21 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{Align, IconName, Key, TableColumn, Ui};
+use cpui::{IconName, Key, Ui};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::args;
-use crate::library::{Track, clock, count_tracks};
-use crate::shared::{Loaded, Shared, answer};
-use crate::widgets::{facts, loaded, scalar, words};
+use crate::components::facts::facts;
+use crate::components::header::header;
+use crate::components::loaded::loaded;
+use crate::components::query_reference::query_reference;
+use crate::components::track_table::TrackTable;
+use crate::state::library::Track;
+use crate::state::loaded::{Loaded, answer};
+use crate::state::shared::Shared;
+use crate::text::{count_tracks, scalar, words};
+use crate::theme::{size, space};
 
 const EXAMPLES: [&str; 4] = [
     "from library where genre:rap AND plays>3 sort by plays limit 20",
@@ -66,14 +73,6 @@ impl TryFrom<Value> for Answer {
     }
 }
 
-fn reference(ui: &mut Ui<'_>, entries: &Map<String, Value>) {
-    ui.description_list().children(|list| {
-        for (name, about) in entries {
-            list.key(name, |list| list.item(name).text(about.as_str().unwrap_or_default()));
-        }
-    });
-}
-
 fn line(action: &Value) -> String {
     let facts = action.as_object().into_iter().flatten();
     let facts = facts.filter_map(|(key, value)| match key.as_str() {
@@ -85,7 +84,7 @@ fn line(action: &Value) -> String {
 
 impl Query {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        crate::widgets::header(
+        header(
             ui,
             "Query",
             "Pick tracks and do something with them: steps separated by “|”, whole queries by “;”.",
@@ -99,7 +98,7 @@ impl Query {
             .placeholder(EXAMPLES[0])
             .aria_label("Query")
             .w_fill();
-        ui.flow().w_fill().gap(8).children(|ui| {
+        ui.flow().w_fill().gap(space::SMALL).children(|ui| {
             let ready = !self.text.trim().is_empty() && !self.result.loading;
             run |= ui
                 .button("Run")
@@ -128,11 +127,10 @@ impl Query {
         }
         let Some(Answer { tracks, actions, commands }) = &self.result.value else {
             if !self.result.loading {
-                ui.scroll().fill().gap(16).children(|ui| {
+                ui.scroll().fill().gap(space::LARGE).children(|ui| {
                     loaded(ui, &self.help, |ui, help| {
                         for (title, entries) in [("Steps", &help.stages), ("Fields", &help.fields)] {
-                            ui.heading(title);
-                            ui.key(title, |ui| reference(ui, entries));
+                            query_reference(ui, title, entries);
                         }
                     });
                 });
@@ -143,7 +141,8 @@ impl Query {
             ui.key(i, |ui| drop(ui.text(action).w_fill().selectable()));
         }
         if !commands.is_empty() {
-            ui.scroll().w_fill().max_h(if tracks.is_some() { 120.0 } else { f32::MAX }).children(|ui| {
+            let height = if tracks.is_some() { size::RESULT_MAX } else { f32::MAX };
+            ui.scroll().w_fill().max_h(height).children(|ui| {
                 for (i, data) in commands.iter().enumerate() {
                     ui.key(i, |ui| facts(ui, data));
                 }
@@ -154,16 +153,8 @@ impl Query {
         if tracks.is_empty() {
             return;
         }
-        let columns = [
-            TableColumn::new("Title").w_fill(),
-            TableColumn::new("Artist").w_fill(),
-            TableColumn::new("Length").w(80).align(Align::End),
-        ];
-        ui.table(&columns, tracks.len()).selection(&mut self.selection).h_fill().show(|row, i| {
-            row.text(&tracks[i].title).truncate();
-            row.text(&tracks[i].artist).truncate();
-            row.text(clock(f64::from(tracks[i].duration))).muted();
-        });
+        let table = TrackTable { tracks, numbered: false, lyrics: false, sortable: false, menu_open: false };
+        table.show(ui, &mut self.selection);
     }
 
     fn run(&mut self, ui: &Ui<'_>, shared: &mut Shared) {

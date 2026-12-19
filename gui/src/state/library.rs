@@ -1,0 +1,166 @@
+//! Tracks and playlists as musicctl lists them.
+
+use std::collections::HashMap;
+
+use serde::Deserialize;
+
+use super::client::Client;
+use crate::args;
+
+/// Most results a search returns.
+pub const SEARCH_LIMIT: usize = 500;
+
+/// Where the listed tracks come from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Source {
+    Library,
+    Playlist(String),
+    /// Words found in tags or lyrics, anywhere in the library.
+    Search(String),
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Playlist {
+    pub name: String,
+    pub tracks: usize,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Track {
+    /// Position in the playlist, from 1.
+    pub index: usize,
+    pub label: String,
+    pub artist: String,
+    pub title: String,
+    /// Filename in the library; identifies the track.
+    pub file: String,
+    /// Seconds.
+    pub duration: u32,
+    /// Kept in the playlist by `sync`, because it was added by hand.
+    pub pinned: bool,
+    /// The lyric line a search matched, if any.
+    #[serde(skip)]
+    pub line: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Details {
+    pub artist: String,
+    pub title: String,
+    pub album: String,
+    pub genre: String,
+    pub year: u32,
+    pub length: String,
+    pub plays: u32,
+    pub playlists: Vec<String>,
+    pub file: String,
+    pub lyrics: String,
+    pub timed: Vec<Line>,
+}
+
+/// A lyric line; times in seconds.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Line {
+    pub start: f64,
+    pub text: String,
+    /// Empty when only the line is timed.
+    #[serde(default)]
+    pub words: Vec<Word>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Word {
+    pub start: f64,
+    /// With the space that follows it.
+    pub text: String,
+}
+
+pub fn playlists(client: &dyn Client) -> Result<Vec<Playlist>, String> {
+    client.command(&args!["list"])?.data()
+}
+
+/// Tracks of `source` that pass `filter` (musicctl's filter language; may be empty).
+pub fn tracks(client: &dyn Client, source: &Source, filter: &str) -> Result<Vec<Track>, String> {
+    // A blank (not empty) filter matches everything, and makes `list` without a name mean the
+    // library instead of the playlists.
+    let mut args = args!["list", format!("--where={filter} ")];
+    if let Source::Playlist(name) = source {
+        args.extend(args!["--", name.as_str()]);
+    }
+    let listed: Vec<Track> = client.command(&args)?.data()?;
+    match source {
+        Source::Library => Ok(listed),
+        Source::Playlist(name) => {
+            // Only the plain list has the pins, and the entries whose file is gone.
+            let entries = client.command(&args!["list", "--", name.as_str()])?.data()?;
+            Ok(merge_entries(entries, listed, !filter.trim().is_empty()))
+        }
+        Source::Search(words) => {
+            let search = args!["search", format!("--limit={SEARCH_LIMIT}"), "--", words.as_str()];
+            let found = client.command(&search)?;
+            if found.is_empty_result() {
+                return Ok(Vec::new());
+            }
+            Ok(merge_hits(found.data()?, listed))
+        }
+    }
+}
+
+pub fn show(client: &dyn Client, file: &str) -> Result<Details, String> {
+    client.command(&args!["show", "--", file])?.data()
+}
+
+/// The playlist's `entries` with the names in `listed`, which has the files that pass the filter.
+fn merge_entries(entries: Vec<Track>, listed: Vec<Track>, filtered: bool) -> Vec<Track> {
+    let names: HashMap<_, _> = listed.into_iter().map(|t| (t.file, (t.artist, t.title))).collect();
+    let merge = |entry: Track| match names.get(&entry.file) {
+        Some((artist, title)) => Some(Track { artist: artist.clone(), title: title.clone(), ..entry }),
+        None if filtered => None,
+        None => Some(Track { title: entry.label.clone(), ..entry }),
+    };
+    entries.into_iter().filter_map(merge).collect()
+}
+
+#[derive(Deserialize)]
+struct Hit {
+    file: String,
+    line: String,
+}
+
+/// The `tracks` that were found, best match first.
+fn merge_hits(hits: Vec<Hit>, tracks: Vec<Track>) -> Vec<Track> {
+    let mut by_file: HashMap<_, _> = tracks.into_iter().map(|t| (t.file.clone(), t)).collect();
+    hits.into_iter().filter_map(|hit| Some(Track { line: hit.line, ..by_file.remove(&hit.file)? })).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn track(file: &str) -> Track {
+        Track { label: format!("label {file}"), file: file.into(), ..Track::default() }
+    }
+
+    #[test]
+    fn hits_keep_their_order_and_the_filter() {
+        let hit = |file: &str| Hit { file: file.into(), line: format!("in {file}") };
+        let merged = merge_hits(vec![hit("b"), hit("filtered"), hit("a")], vec![track("a"), track("b")]);
+        let lines: Vec<_> = merged.iter().map(|t| t.line.as_str()).collect();
+        assert_eq!(lines, ["in b", "in a"]);
+    }
+
+    #[test]
+    fn playlists_keep_duplicates_and_missing_files() {
+        let entry = |index, file| Track { index, pinned: true, ..track(file) };
+        let entries = vec![entry(1, "a"), entry(2, "gone"), entry(3, "a")];
+        let listed = vec![Track { title: "A".into(), ..track("a") }];
+        let rows = |filtered| -> Vec<_> {
+            let merged = merge_entries(entries.clone(), listed.clone(), filtered);
+            merged.into_iter().map(|t| (t.index, t.title)).collect()
+        };
+        assert_eq!(rows(false), [(1, "A".into()), (2, "label gone".into()), (3, "A".into())]);
+        assert_eq!(rows(true), [(1, "A".into()), (3, "A".into())]);
+    }
+}

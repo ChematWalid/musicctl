@@ -1,0 +1,308 @@
+//! The tracks that are shown, those that are selected, and what is done with them.
+
+use std::collections::{BTreeSet, HashMap};
+
+use cpui::Ui;
+
+use super::library::{self, Details, Source, Track};
+use super::loaded::Loaded;
+use super::pipeline::{move_target, pick, quote};
+use super::shared::Shared;
+use crate::args;
+use crate::text::count_tracks;
+
+pub struct Browse {
+    /// What is shown; `search` and `filter` are only what is typed.
+    pub source: Source,
+    pub applied_filter: String,
+    pub search: String,
+    pub filter: String,
+    pub tracks: Loaded<Vec<Track>>,
+    /// Rows, from 0.
+    pub selection: BTreeSet<usize>,
+    /// Rows to select once the tracks were read again, after a move.
+    moved: Option<BTreeSet<usize>>,
+    pub details: Loaded<Details>,
+    /// File whose details are wanted.
+    pub inspected: String,
+}
+
+impl Default for Browse {
+    fn default() -> Self {
+        Browse {
+            source: Source::Library,
+            applied_filter: String::new(),
+            search: String::new(),
+            filter: String::new(),
+            tracks: Loaded::default(),
+            selection: BTreeSet::new(),
+            moved: None,
+            details: Loaded::default(),
+            inspected: String::new(),
+        }
+    }
+}
+
+impl Browse {
+    pub fn open(&mut self, ui: &Ui<'_>, shared: &Shared, source: Source) {
+        if !matches!(source, Source::Search(_)) {
+            self.search.clear();
+        }
+        self.source = source;
+        self.applied_filter = self.filter.trim().to_owned();
+        self.tracks.clear();
+        self.selection.clear();
+        self.moved = None;
+        self.details.clear();
+        self.inspected.clear();
+        self.load(ui, shared);
+    }
+
+    fn load(&mut self, ui: &Ui<'_>, shared: &Shared) {
+        let request = self.tracks.begin();
+        let (source, filter) = (self.source.clone(), self.applied_filter.clone());
+        shared.call(
+            ui,
+            move |client| library::tracks(client, &source, &filter),
+            move |gui, _, result| gui.browse.receive(request, result),
+        );
+    }
+
+    /// Reads what is shown again.
+    pub fn reload(&mut self, ui: &Ui<'_>, shared: &Shared) {
+        self.load(ui, shared);
+        if !self.inspected.is_empty() {
+            self.inspect(ui, shared, self.inspected.clone());
+        }
+    }
+
+    fn receive(&mut self, request: u64, result: Result<Vec<Track>, String>) {
+        let before = self.tracks.value.take().unwrap_or_default();
+        self.tracks.value = Some(before.clone());
+        self.tracks.finish(request, result.into());
+        if self.tracks.loading {
+            return; // a late answer
+        }
+        let tracks = self.tracks.value.as_deref().unwrap_or_default();
+        self.selection = match self.moved.take() {
+            Some(rows) => rows.into_iter().filter(|&i| i < tracks.len()).collect(),
+            None => follow(&before, tracks, &self.selection),
+        };
+        if self.selection.is_empty() {
+            self.details.clear();
+            self.inspected.clear();
+        }
+    }
+
+    /// Reads the tags and lyrics of `file`.
+    pub fn inspect(&mut self, ui: &Ui<'_>, shared: &Shared, file: String) {
+        self.inspected.clone_from(&file);
+        shared.load(ui, &mut self.details, |gui| &mut gui.browse.details, move |c| library::show(c, &file));
+    }
+
+    /// The tracks that are shown, as far as they were read.
+    pub fn shown(&self) -> &[Track] {
+        self.tracks.value.as_deref().unwrap_or_default()
+    }
+
+    pub fn selected(&self) -> Vec<&Track> {
+        self.selection.iter().filter_map(|&i| self.shown().get(i)).collect()
+    }
+
+    /// The playlist whose order the table shows, and so can change.
+    pub fn sortable(&self) -> Option<&str> {
+        match &self.source {
+            Source::Playlist(name) if self.applied_filter.is_empty() => Some(name),
+            _ => None,
+        }
+    }
+
+    /// Where "up" and "down" put the selected rows; `None` at the ends.
+    pub fn gaps(&self) -> (Option<usize>, Option<usize>) {
+        let count = self.shown().len();
+        let first = self.selection.first().and_then(|first| first.checked_sub(1));
+        let last = self.selection.last().map(|last| last + 2).filter(|&gap| gap <= count);
+        (first, last)
+    }
+
+    /// Plays `files` of what is shown, in its order; all of it when there are none.
+    pub fn play(&self, ui: &Ui<'_>, shared: &mut Shared, files: &[String]) {
+        let shown = self.shown();
+        let everything = files.is_empty() || files.len() == shown.len();
+        // No files stand for the whole source, which needs no long command line.
+        let files = match everything {
+            true if self.applied_filter.is_empty() => Vec::new(),
+            true => shown.iter().map(|t| t.file.clone()).collect(),
+            false => files.to_vec(),
+        };
+        if !shown.is_empty() {
+            let pipeline = format!("{} | play --background", pick(&self.source, &files));
+            shared.play(ui, args!["query", "--", pipeline]);
+        }
+    }
+
+    pub fn play_selected(&self, ui: &Ui<'_>, shared: &mut Shared) {
+        let files: Vec<_> = self.selected().iter().map(|t| t.file.clone()).collect();
+        self.play(ui, shared, &files);
+    }
+
+    /// Plays from `row` on, so that "Next" has somewhere to go.
+    pub fn play_from(&self, ui: &Ui<'_>, shared: &mut Shared, row: usize) {
+        let files: Vec<_> = self.shown()[row..].iter().map(|t| t.file.clone()).collect();
+        self.play(ui, shared, &files);
+    }
+
+    /// Adds the selected tracks to the playlist `target`.
+    pub fn add(&self, ui: &Ui<'_>, shared: &mut Shared, target: &str) {
+        let files: Vec<_> = self.selected().iter().map(|t| t.file.clone()).collect();
+        if files.is_empty() {
+            return; // no files would mean all tracks
+        }
+        let pipeline = format!("{} | add -- {}", pick(&self.source, &files), quote(target));
+        shared.edit(ui, target, args!["query", "--", pipeline], format!("Added to {target}"));
+    }
+
+    /// Adds the selected tracks to a playlist that the user names.
+    pub fn add_to_new(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        shared.prompt(ui, "New playlist", "Name", "", "Create", |gui, ui, name| {
+            gui.browse.add(ui, &mut gui.shared, &name);
+        });
+    }
+
+    /// Asks, then takes the selected entries out of the playlist.
+    pub fn remove(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        let Source::Playlist(name) = &self.source else { return };
+        let tracks = self.selected();
+        let what = match tracks.as_slice() {
+            [] => return,
+            [track] => format!("“{}”", track.label),
+            tracks => count_tracks(tracks.len()),
+        };
+        let done = format!("Removed {what} from {name}");
+        let mut args = args!["playlist", "drop", "--", name.as_str()];
+        args.extend(tracks.iter().map(|t| t.index.to_string()));
+        let asked: Vec<_> = tracks.iter().map(|t| (t.index, t.file.clone())).collect();
+        let playlist = name.clone();
+        shared.ask(
+            ui,
+            format!("Remove from {name}?"),
+            // Starts with an English word, so that an Arabic title does not turn it right to left.
+            format!("Takes {what} out of this playlist. The audio files stay in the library."),
+            "Remove",
+            move |gui, ui| {
+                // A sync may have moved other tracks to these positions while the question was open.
+                let shown = gui.browse.shown();
+                let there = |(index, file): &(usize, String)| {
+                    shown.iter().any(|t| t.index == *index && t.file == *file)
+                };
+                if !asked.iter().all(there) {
+                    gui.shared.error = Some(format!("{playlist} has changed. Nothing was removed."));
+                    return;
+                }
+                gui.browse.selection.clear();
+                gui.shared.edit(ui, &playlist, args, done);
+            },
+        );
+    }
+
+    /// Moves the selected entries before the row `gap`.
+    pub fn move_selected(&mut self, ui: &Ui<'_>, shared: &mut Shared, gap: usize) {
+        self.move_to_gap(ui, shared, &self.positions(), gap);
+    }
+
+    /// Moves the selected entries to a position that the user types.
+    pub fn move_to_typed(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        let first = self.selection.first().map_or(String::new(), |i| (i + 1).to_string());
+        shared.prompt(ui, "Move tracks", "New position", first, "Move", |gui, ui, to| {
+            let (browse, shared) = (&mut gui.browse, &mut gui.shared);
+            let positions = browse.positions();
+            let last = browse.shown().len() + 1 - positions.len().max(1);
+            match to.parse::<usize>() {
+                Ok(to) if (1..=last).contains(&to) => browse.move_to(ui, shared, &positions, to),
+                _ => shared.error = Some(format!("The new position is a number from 1 to {last}.")),
+            }
+        });
+    }
+
+    /// Of the selected entries in the playlist, from 1.
+    fn positions(&self) -> Vec<usize> {
+        self.selected().iter().map(|t| t.index).collect()
+    }
+
+    /// Moves the entries at `positions` before the row `gap`.
+    pub fn move_to_gap(&mut self, ui: &Ui<'_>, shared: &mut Shared, positions: &[usize], gap: usize) {
+        if let Some(to) = move_target(positions, gap) {
+            self.move_to(ui, shared, positions, to);
+        }
+    }
+
+    fn move_to(&mut self, ui: &Ui<'_>, shared: &mut Shared, positions: &[usize], to: usize) {
+        let Some(name) = self.sortable().map(str::to_owned) else { return };
+        if positions.is_empty() || shared.editing {
+            return;
+        }
+        let mut args = args!["playlist", "move", format!("--to={to}"), "--", name.as_str()];
+        args.extend(positions.iter().map(ToString::to_string));
+        let rows = (to - 1..to - 1 + positions.len()).collect();
+        let done = format!("Moved {} in {name}", count_tracks(positions.len()));
+        shared.edit_then(ui, &name, args, done, |gui, _, _| gui.browse.moved = Some(rows));
+    }
+
+    /// Lets a sync remove the selected tracks again.
+    pub fn unpin(&self, ui: &Ui<'_>, shared: &mut Shared) {
+        let Source::Playlist(name) = &self.source else { return };
+        for track in self.selected().iter().filter(|t| t.pinned) {
+            let done = format!("Unpinned “{}”", track.label);
+            shared.act(ui, args!["unpin", "--", name.as_str(), track.file.as_str()], done);
+        }
+    }
+
+    /// Whether its playlist was deleted or renamed.
+    pub fn is_gone(&self, shared: &Shared) -> bool {
+        match &self.source {
+            Source::Playlist(name) if !shared.stale && !shared.playlists.loading => {
+                let known = shared.playlists.value.as_ref();
+                known.is_some_and(|playlists| playlists.iter().all(|p| p.name != *name))
+            }
+            _ => false,
+        }
+    }
+}
+
+/// The selection in `tracks` of the entries that were selected in `before`.
+fn follow(before: &[Track], tracks: &[Track], selection: &BTreeSet<usize>) -> BTreeSet<usize> {
+    // The same file may be there twice: the second one stays the second one.
+    fn nth(tracks: &[Track]) -> Vec<(&str, usize)> {
+        let mut seen = HashMap::new();
+        let count = |t| {
+            let n = seen.entry(t).or_insert(0);
+            *n += 1;
+            (t, *n)
+        };
+        tracks.iter().map(|t| t.file.as_str()).map(count).collect()
+    }
+    let before = nth(before);
+    let selected: BTreeSet<_> = selection.iter().filter_map(|&i| before.get(i)).collect();
+    nth(tracks).iter().enumerate().filter(|(_, t)| selected.contains(t)).map(|(i, _)| i).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    impl Browse {
+        pub fn select<const N: usize>(&mut self, rows: [usize; N]) {
+            self.selection = rows.into();
+        }
+    }
+
+    #[test]
+    fn the_selection_follows_its_entries() {
+        let list = |files: &str| -> Vec<_> {
+            files.chars().map(|c| Track { file: c.to_string(), ..Track::default() }).collect()
+        };
+        // The second "a" is selected, not the first.
+        assert_eq!(follow(&list("aba"), &list("baac"), &[2].into()), [2].into());
+        assert_eq!(follow(&list("abc"), &list("xc"), &[0, 2].into()), [1].into());
+    }
+}
