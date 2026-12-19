@@ -16,4 +16,11 @@ stage=/tmp/$name
 mkdir -p "$stage/assets" ../dist
 cp "$CARGO_TARGET_DIR/release/musicctl-gui" install.sh README.md ../LICENSE "$stage"
 cp assets/musicctl-gui.desktop assets/musicctl-gui.svg "$stage/assets"
+# the licences of the crates in the program, which must come with it
+for crate in "$HOME"/.cargo/registry/src/*/*/; do
+    for file in "$crate"LICEN[CS]E* "$crate"COPYING* "$crate"NOTICE*; do
+        [ -f "$file" ] && printf '\n===== %s =====\n\n' "${file#"$HOME"/.cargo/registry/src/*/}" && cat "$file"
+    done
+done > "$stage/THIRD-PARTY-LICENSES.txt" || true
+grep -q '===== cpui-' "$stage/THIRD-PARTY-LICENSES.txt"
 tar -C /tmp --owner=0 --group=0 -czf "../dist/$name.tar.gz" "$name"
