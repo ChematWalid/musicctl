@@ -125,6 +125,12 @@ def run(ctx: Context) -> int:
 
 COMMAND = register(
     CommandSpec(
-        "add", "Download/reuse a track (or --from-playlist) and add it to playlist(s)", configure, run
+        "add",
+        "Download/reuse a track (or --from-playlist) and add it to playlist(s)",
+        configure,
+        run,
+        title=lambda args: (
+            f"Add {args.query or ' - '.join(filter(None, (args.artist, args.title))) or ', '.join(args.from_playlist) or 'tracks'} to {', '.join(args.playlist)}"
+        ),
     )
 )

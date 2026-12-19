@@ -79,6 +79,13 @@ def run(ctx: Context) -> int:
 
 COMMAND = register(
     CommandSpec(
-        "export", "Export playlists to M3U, PLS, XSPF, JSPF or CSV files", configure, run, mutates=False
+        "export",
+        "Export playlists to M3U, PLS, XSPF, JSPF or CSV files",
+        configure,
+        run,
+        mutates=False,
+        title=lambda args: (
+            "" if str(args.output) == "-" else f"Export {', '.join(args.playlists) or 'every playlist'}"
+        ),
     )
 )

@@ -74,5 +74,12 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("scrobble", "Submit new plays to ListenBrainz / Last.fm", configure, run, mutates=False)
+    CommandSpec(
+        "scrobble",
+        "Submit new plays to ListenBrainz / Last.fm",
+        configure,
+        run,
+        mutates=False,
+        title="Submit new plays",
+    )
 )

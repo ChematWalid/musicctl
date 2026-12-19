@@ -11,6 +11,7 @@ from contextlib import suppress
 from dataclasses import asdict
 from typing import Any
 
+from .core.activity import ActivityLog, Entry
 from .core.config import MusicConfig
 from .services.control import follow
 from .smart.warm import stamp
@@ -20,6 +21,7 @@ log = logging.getLogger("musicctl")
 QUEUE_SIZE = 1000
 POLL_SECONDS = 1.0
 TRACKS_SECONDS = 5.0  # a download or tag run changes Tracks/ all the time
+RUNNING_SECONDS = 5.0
 CLOSE_SECONDS = 2.0
 
 type Event = dict[str, Any]
@@ -66,7 +68,35 @@ def player_changes(config: Callable[[], MusicConfig], stop: threading.Event) -> 
     return ({"type": "player", **asdict(status)} for status in follow(config(), stop))
 
 
-EVENT_SOURCES: list[EventSource] = [library_changes, player_changes]
+def activity_changes(config: Callable[[], MusicConfig], stop: threading.Event) -> Iterator[Event]:
+    """`activity` events for runs that start or end, of every process."""
+
+    def read() -> tuple[object, list[Entry]]:
+        journal = ActivityLog(config().state_dir)
+        return journal.stamp(), journal.entries()
+
+    seen, entries = read()
+    before = {e.id: e.state for e in entries}
+
+    def poll() -> Iterator[Event]:
+        nonlocal seen, before
+        last = time.monotonic()
+        while not stop.wait(POLL_SECONDS):
+            # A process that was killed leaves the file as it is: look now and then while something runs.
+            due = "running" in before.values() and time.monotonic() - last >= RUNNING_SECONDS
+            if ActivityLog(config().state_dir).stamp() == seen and not due:
+                continue
+            last = time.monotonic()
+            seen, entries = read()
+            for entry in reversed(entries):
+                if before.get(entry.id) != entry.state:
+                    yield {"type": "activity", "entry": asdict(entry)}
+            before = {e.id: e.state for e in entries}
+
+    return poll()
+
+
+EVENT_SOURCES: list[EventSource] = [library_changes, player_changes, activity_changes]
 
 
 class EventHub:

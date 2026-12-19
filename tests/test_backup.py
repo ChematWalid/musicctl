@@ -38,6 +38,9 @@ played_min = 3
 """
 
 
+UNCHANGED = ["activity.jsonl", "activity.lock", "config.toml", "st", "sync.lock"]
+
+
 def run(root: Path, *args: str) -> int:
     return main(["-c", str(root / "config.toml"), *args])
 
@@ -256,7 +259,7 @@ def test_unsafe_archives_change_nothing(full: Path, tmp_path: Path, name: str, d
     rebuild(archive, lambda m: m.update({name: data}))
     new = library(tmp_path / "new")
     assert run(new, "restore", str(archive)) == 1
-    assert sorted(p.name for p in new.rglob("*")) == ["config.toml", "st", "sync.lock"]
+    assert sorted(p.name for p in new.rglob("*")) == UNCHANGED
 
 
 def test_links_damage_and_foreign_files_are_refused(full: Path, tmp_path: Path) -> None:
@@ -270,7 +273,7 @@ def test_links_damage_and_foreign_files_are_refused(full: Path, tmp_path: Path) 
     assert run(new, "restore", str(archive)) == 1
     archive.write_bytes(raw[: len(raw) // 2])
     assert run(new, "restore", str(archive)) == 2
-    assert sorted(p.name for p in new.rglob("*")) == ["config.toml", "st", "sync.lock"]
+    assert sorted(p.name for p in new.rglob("*")) == UNCHANGED
 
 
 def test_dump_toml_round_trips() -> None:

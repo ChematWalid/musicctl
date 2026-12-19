@@ -57,6 +57,21 @@ def run(ctx: Context) -> int:
     return EXIT_PARTIAL if report.failed else 0
 
 
+TITLES = {
+    "genres": "Fill in genres",
+    "clean": "Clean up tags",
+    "cover": "Embed missing covers",
+    "gain": "Measure the loudness",
+}
+"""What the activity log calls the actions."""
+
+
 COMMAND = register(
-    CommandSpec("tag", "Fill audio tags: genres, clean names, album/year, covers, ReplayGain", configure, run)
+    CommandSpec(
+        "tag",
+        "Fill audio tags: genres, clean names, album/year, covers, ReplayGain",
+        configure,
+        run,
+        title=lambda args: TITLES[args.what],
+    )
 )

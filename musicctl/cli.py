@@ -18,6 +18,7 @@ from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError
 from .plugins import Plugins, load_user_plugins
 from .query.base import clauses
 from .query.stages import STAGES
+from .recording import recorded
 from .ui.output import Output
 from .ui.progress import BarAwareHandler
 
@@ -119,11 +120,18 @@ def build_parser(
 
 
 def dispatch(
-    args: argparse.Namespace, out: Output, open_library: Callable[[], App]
+    args: argparse.Namespace, argv: list[str], out: Output, open_library: Callable[[], App]
 ) -> tuple[int, BaseException | None]:
-    """Run the parsed command; returns its exit code and the expected error that ended it, if any."""
+    """
+    Run and record the parsed command.
+
+    Returns its exit code and the expected error that ended it, if any.
+    """
     try:
-        return run_command(args.spec, Context(app=open_library(), args=args, out=out)), None
+        app = open_library()
+        with recorded(app.cfg, args, argv, out) as outcome:
+            outcome.code = run_command(args.spec, Context(app=app, args=args, out=out))
+        return outcome.code, None
     except MusicctlError as exc:
         log.error("%s", exc)
         return exc.exit_code, exc
@@ -202,6 +210,6 @@ def main(argv: list[str] | None = None) -> int:
     def app() -> App:
         return open_app(load_config(args.config, must_exist=args.spec.needs_config))
 
-    code, error = dispatch(args, out, app)
+    code, error = dispatch(args, argv, out, app)
     out.finish(code, error)
     return code

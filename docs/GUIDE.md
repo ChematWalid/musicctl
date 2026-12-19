@@ -23,6 +23,8 @@ musicctl auth ytmusic --clipboard   # copy a 'browse' request's headers in DevTo
 musicctl auth lastfm                # open the URL, approve, then:
 musicctl auth lastfm --finish
 musicctl auth spotify               # only for private playlists / Liked Songs
+musicctl auth status                # which logins work (--check asks the services)
+musicctl auth lastfm --logout       # delete a saved login
 
 # check everything is healthy
 musicctl doctor
@@ -102,7 +104,7 @@ musicctl stats genres decades coverage   # what the library holds; `stats all` =
 musicctl history -l 30             # recent plays
 musicctl play                      # pick with fzf, play in mpv
 musicctl play Liked --player cliamp --shuffle
-musicctl play Liked --background   # returns at once; works without a terminal
+musicctl play Liked --background   # returns at once; works without a terminal; pauses other players
 musicctl player                    # what plays now (--json for scripts)
 musicctl player toggle             # also pause, resume, next, previous, stop
 musicctl player seek +30           # or 90, or -10
@@ -320,6 +322,9 @@ not_in_playlist = ["Gym"]
 musicctl smart                     # list rules
 musicctl smart preview "On Repeat" # show without writing
 musicctl smart refresh             # write them (also automatic after sync/scrobble)
+musicctl smart starters            # ready-made rules, with the command that saves each
+musicctl smart save "Rap Mix" --rule '{"genre": ["rap"], "sort": "plays", "limit": 50}'
+musicctl smart delete "Rap Mix" --playlist   # the rule and its playlist
 ```
 
 Filters: `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`,
@@ -454,6 +459,8 @@ For many quick calls (status bars, a GUI), keep the library in memory instead of
 each time. Protocol: `musicctl serve` in SPEC.md.
 
 ```sh
+musicctl activity                  # what musicctl did, from the app, the terminal and timers
+musicctl cover -- 'Artist - Title.mp3'   # its album art as an image file
 musicctl serve &                   # JSON-RPC on 127.0.0.1:8765
 S=~/.local/state/spotify-sync/serve.json
 curl -s "$(jq -r .url $S)" -H "Authorization: Bearer $(jq -r .token $S)" -H 'Content-Type: application/json' \
@@ -539,6 +546,7 @@ Lyric sources are used when the config names them: `[lyrics] line_sources = ["fo
 | filter field (lower-case name) | `musicctl.query.expr.FIELDS` | `--where`, `--NAME` on sources, smart playlists |
 | pipeline stage | `musicctl.query.stages.STAGES` (or `@stage`) | pipelines; `clause=`, `takes_clauses=` and `takes_filter=` extend the grammar |
 | lyric source | `musicctl.lyrics.sources.LYRIC_SOURCES` | `[lyrics] line_sources`, `word_sources` |
+| starter for smart playlists | `musicctl.smart.starters.STARTERS` | `smart starters` |
 | genre provider | `musicctl.tagging.GENRE_PROVIDERS` | `tag genres`, after MusicBrainz and Last.fm |
 
 Register an instance, not a class. The methods each type needs are described in the `base.py` next to its

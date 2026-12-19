@@ -14,6 +14,7 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
@@ -28,6 +29,17 @@ API = "https://ws.audioscrobbler.com/2.0/"
 AUTH_URL = "https://www.last.fm/api/auth/?api_key={key}&token={token}"
 PAGE = 200
 SCROBBLE_BATCH = 50
+
+
+REFUSED = (4, 9, 14, 15)  # API errors that a new login solves
+
+
+class LastFMError(MusicctlError):
+    """An error the API answered with; `code` is Last.fm's own number."""
+
+    def __init__(self, method: str | None, answer: dict[str, Any]) -> None:
+        super().__init__(f"Last.fm {method} failed: {answer.get('message')}")
+        self.code = answer["error"]
 
 
 def sign(params: dict[str, str], secret: str) -> str:
@@ -59,13 +71,35 @@ def call(params: dict[str, str], method: str = "GET", signed: bool = False) -> d
     if signed:
         params["api_sig"] = sign(params, require_secret("lastfm.api_secret"))
     params["format"] = "json"
-    if method == "POST":
-        data = request_json("POST", API, form=params)
-    else:
-        data = request_json("GET", build_url(API, "", list(params.items())))
+    try:
+        if method == "POST":
+            data = request_json("POST", API, form=params)
+        else:
+            data = request_json("GET", build_url(API, "", list(params.items())))
+    except MusicctlError as exc:
+        data = _answer(exc)  # an HTTP error comes with the reason
+        if "error" not in data:
+            raise
     if isinstance(data, dict) and "error" in data:
-        raise MusicctlError(f"Last.fm {params.get('method')} failed: {data.get('message')}")
+        raise LastFMError(params.get("method"), data)
     return data or {}
+
+
+def _answer(exc: MusicctlError) -> dict[str, Any]:
+    """The JSON object that came with a failed request ({} when there is none)."""
+    if not isinstance(exc.__cause__, HTTPError):
+        return {}
+    try:
+        data = json.loads(exc.__cause__.read())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def session_user(cfg: MusicConfig) -> str:
+    """Ask Last.fm whose session is saved. Raises `LastFMError` when it is not accepted."""
+    info = call({"method": "user.getInfo", "sk": str(_stored(cfg).get("key"))}, signed=True)
+    return str(info["user"]["name"])
 
 
 def start_auth(cfg: MusicConfig) -> str:

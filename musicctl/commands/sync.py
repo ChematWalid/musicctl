@@ -184,6 +184,19 @@ def _sync(ctx: Context, cfg: MusicConfig) -> int:
     return code
 
 
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run ("" when it only prints)."""
+    if args.status:
+        return ""
+    return "Log in to Spotify" if args.auth else f"Sync {', '.join(args.sources) or 'every source'}"
+
+
 COMMAND = register(
-    CommandSpec("sync", "Mirror remote playlists (Spotify...) into the library", configure, run)
+    CommandSpec(
+        "sync",
+        "Mirror remote playlists (Spotify...) into the library",
+        configure,
+        run,
+        title=title,
+    )
 )

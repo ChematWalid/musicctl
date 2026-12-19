@@ -90,4 +90,12 @@ def run(ctx: Context) -> int:
     return EXIT_PARTIAL if any(r["unresolved"] for r in results) else 0
 
 
-COMMAND = register(CommandSpec("import", "Import playlist files (M3U, PLS, XSPF, JSPF, CSV)", configure, run))
+COMMAND = register(
+    CommandSpec(
+        "import",
+        "Import playlist files (M3U, PLS, XSPF, JSPF, CSV)",
+        configure,
+        run,
+        title=lambda args: f"Import {', '.join(f.name for f in args.files)}",
+    )
+)

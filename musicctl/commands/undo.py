@@ -69,4 +69,12 @@ def run(ctx: Context) -> int:
     return 0
 
 
-COMMAND = register(CommandSpec("undo", "Restore a playlist to before its last change", configure, run))
+COMMAND = register(
+    CommandSpec(
+        "undo",
+        "Restore a playlist to before its last change",
+        configure,
+        run,
+        title=lambda args: "" if args.list else f"Undo the last change of {args.playlist or 'a playlist'}",
+    )
+)

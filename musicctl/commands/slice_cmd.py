@@ -64,6 +64,11 @@ def run(ctx: Context) -> int:
 
 COMMAND = register(
     CommandSpec(
-        "slice", "Create a sub-playlist from another playlist", configure, run, aliases=("subplaylist",)
+        "slice",
+        "Create a sub-playlist from another playlist",
+        configure,
+        run,
+        aliases=("subplaylist",),
+        title=lambda args: f"Create {args.dest_flag or args.dest or 'a playlist'} from {args.source}",
     )
 )

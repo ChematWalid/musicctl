@@ -38,6 +38,7 @@ COMMAND = register(
         "Find duplicate audio files in the library (--merge keeps the best one)",
         configure,
         run,
-        mutates=False,  # the merge takes the lock itself
+        mutates=False,
+        title=lambda args: "Merge duplicate files" if args.merge else "",  # the merge takes the lock itself
     )
 )

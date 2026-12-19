@@ -1,9 +1,10 @@
 """
 Spotify login in two steps, with the app credentials and token file of spotDL.
 
-Usage: spotify_auth.py < {"client_id", "client_secret", "reply"}
+Usage: spotify_auth.py < {"client_id", "client_secret", "reply", "check"}
 Without `reply` it prints the URL to open. `reply` is the address the browser was sent to afterwards
 (or only its code); the token is saved where `spotdl --user-auth` looks for it.
+With `check` it prints {"account": name} for the saved token, or {"refused": reason}.
 """
 
 import json
@@ -11,7 +12,9 @@ import os
 import sys
 
 from spotdl.utils.config import DEFAULT_CONFIG, ConfigError, get_cache_path, get_config
+from spotipy import Spotify
 from spotipy.cache_handler import CacheFileHandler
+from spotipy.exceptions import SpotifyException
 from spotipy.oauth2 import SpotifyOAuth, SpotifyOauthError
 
 given = json.load(sys.stdin)
@@ -28,6 +31,29 @@ auth = SpotifyOAuth(
     scope="user-library-read,user-follow-read,playlist-read-private",
     cache_handler=CacheFileHandler(get_cache_path()),
 )
+
+
+def account():
+    """Whose token is saved; renews it when it is due."""
+    try:
+        token = auth.validate_token(auth.cache_handler.get_cached_token())
+        if token is None:
+            return {"refused": "The saved login lacks a permission that is needed now."}
+        user = Spotify(auth=token["access_token"]).me()
+    except SpotifyOauthError as exc:
+        if exc.error != "invalid_grant":
+            raise
+        return {"refused": "Spotify no longer accepts this login."}
+    except SpotifyException as exc:
+        if exc.http_status != 401:
+            raise
+        return {"refused": "Spotify no longer accepts this login."}
+    return {"account": user.get("display_name") or user["id"]}
+
+
+if given.get("check"):
+    print(json.dumps(account()))
+    sys.exit()
 if not given["reply"]:
     print(json.dumps(auth.get_authorize_url()))
     sys.exit()

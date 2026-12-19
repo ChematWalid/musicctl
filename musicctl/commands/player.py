@@ -69,6 +69,17 @@ def run(ctx: Context) -> int:
     return 0
 
 
+TITLES = {
+    "pause": "Pause",
+    "resume": "Resume playback",
+    "toggle": "Pause or resume",
+    "next": "Next track",
+    "previous": "Previous track",
+    "stop": "Stop playback",
+}
+"""What the activity log calls the actions. Not `seek` and `volume`: one drag of a slider is many of them."""
+
+
 COMMAND = register(
     CommandSpec(
         "player",
@@ -77,5 +88,6 @@ COMMAND = register(
         run,
         mutates=False,
         check=lambda args, interactive: _number(args.action, args.value),
+        title=lambda args: TITLES.get(args.action, ""),
     )
 )

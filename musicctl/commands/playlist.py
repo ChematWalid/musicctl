@@ -83,6 +83,19 @@ def run(ctx: Context) -> int:
     return 0
 
 
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run."""
+    name, *rest = args.playlists
+    texts = {
+        "create": f"Create the playlist {name}",
+        "rename": f"Rename {name} to {' '.join(rest)}",
+        "delete": f"Delete {', '.join(args.playlists)}",
+        "move": f"Move tracks in {name}",
+        "drop": f"Remove tracks from {name}",
+    }
+    return texts[args.action]
+
+
 COMMAND = register(
     CommandSpec(
         "playlist",
@@ -90,5 +103,6 @@ COMMAND = register(
         configure,
         run,
         check=check,
+        title=title,
     )
 )

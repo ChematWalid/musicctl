@@ -1,24 +1,41 @@
-"""`musicctl smart`: list, preview or rebuild rule-based playlists."""
+"""`musicctl smart`: list, preview, save, delete or rebuild rule-based playlists."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
+import tomllib
+from collections.abc import Callable
+from contextlib import nullcontext
+from dataclasses import asdict, replace
+from typing import Any
 
 from ..core.lock import library_lock
+from ..core.toml import set_key
 from ..errors import UsageError
-from ..smart.engine import EvalContext, evaluate
+from ..history import HISTORY
+from ..ops.playlists import delete, usable_name
+from ..smart.engine import evaluate
 from ..smart.refresh import configured_rules, refresh_rules
-from ..smart.rules import SmartRule
+from ..smart.rules import SmartRule, parse_rule, put_rule, same_name, stored_name
+from ..smart.starters import STARTERS
 from .base import CommandSpec, Context, register
+from .config_cmd import rewrite_config
 
 log = logging.getLogger("musicctl")
 
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `smart`."""
-    p.add_argument("action", choices=["list", "preview", "refresh"], nargs="?", default="list")
+    p.add_argument("action", choices=list(ACTIONS), nargs="?", default="list")
     p.add_argument("names", nargs="*", metavar="NAME", help="Smart playlist(s) (default: all)")
+    p.add_argument(
+        "--rule",
+        metavar="JSON",
+        help='save, preview: the rule, e.g. \'{"genre": ["rap"], "sort": "plays", "limit": 50}\'',
+    )
+    p.add_argument("--playlist", action="store_true", help="delete: delete the playlist too")
     p.add_argument("--no-refresh", action="store_true", help="Skip refreshing players after rebuilding")
 
 
@@ -26,39 +43,60 @@ def _select(ctx: Context) -> list[SmartRule]:
     rules = configured_rules(ctx.cfg)
     if not ctx.args.names:
         return rules
-    by_name = {r.name.casefold(): r for r in rules}
-    missing = [n for n in ctx.args.names if n.casefold() not in by_name]
+    by_name = {same_name(r.name): r for r in rules}
+    missing = [n for n in ctx.args.names if same_name(n) not in by_name]
     if missing:
         raise UsageError(
             f"No smart playlist named {', '.join(missing)} (defined: {', '.join(r.name for r in rules) or 'none'})"
         )
-    return [by_name[n.casefold()] for n in ctx.args.names]
+    return [by_name[same_name(n)] for n in ctx.args.names]
 
 
-def run(ctx: Context) -> int:
-    """Execute `smart`."""
+def _given_rule(args: argparse.Namespace, name: str) -> SmartRule:
+    """The rule in `--rule`, checked like one in the config."""
+    try:
+        table = json.loads(args.rule)
+    except (ValueError, RecursionError) as exc:
+        raise UsageError(f"--rule is not valid JSON: {exc}") from exc
+    if not isinstance(table, dict):
+        raise UsageError('--rule must be a JSON object such as {"genre": ["rap"]}')
+    rule = parse_rule(name, table)
+    if rule.history:
+        HISTORY.get(rule.history)
+    return rule
+
+
+def _row(ctx: Context, rule: SmartRule) -> dict[str, Any]:
+    """A rule as `list` and `save` return it."""
+    playlist = ctx.store.resolve(rule.name)
+    built = ctx.store.exists(playlist)
+    tracks = len(ctx.store.load(playlist)) if built else None
+    return {"name": rule.name, "built": built, "tracks": tracks, **asdict(rule)}
+
+
+def _list(ctx: Context) -> None:
     rules = _select(ctx)
-    if ctx.args.action == "list" and not rules:
-        log.info('No smart playlists. Add [smart."Name"] tables to config.toml.')
-    if ctx.args.action == "list":
-        rows = [{"name": r.name, "sort": r.sort, "limit": r.limit} for r in rules]
-        ctx.out.emit(
-            rows,
-            "\n".join(r.name for r in rules),
-        )
-        return 0
-    if ctx.args.action == "preview":
-        bar = ctx.steps()
-        ectx = EvalContext(ctx.cfg, ctx.store, progress=bar)
-        previews = {r.name: [c.label for c in evaluate(r, ectx)] for r in rules}
-        bar.finish("Tags ready")
-        ectx.save()
-        text = "\n".join(
-            f"{name} ({len(labels)}):\n" + "\n".join(f"  {label}" for label in labels[:30])
-            for name, labels in previews.items()
-        )
-        ctx.out.emit(previews, text)
-        return 0
+    if not rules:
+        log.info("No smart playlists. `musicctl smart starters` shows some to begin with.")
+    ctx.out.emit([_row(ctx, r) for r in rules], "\n".join(r.name for r in rules))
+
+
+def _preview(ctx: Context) -> None:
+    rules = _select(ctx) if ctx.args.rule is None else [_given_rule(ctx.args, "")]
+    bar = ctx.steps()
+    ectx = ctx.app.context(bar)
+    previews = {r.name: [c.label for c in evaluate(r, ectx)] for r in rules}
+    bar.finish("Tags ready")
+    ectx.save()
+    text = "\n".join(
+        f"{name or 'Preview'} ({len(labels)}):\n" + "\n".join(f"  {label}" for label in labels[:30])
+        for name, labels in previews.items()
+    )
+    ctx.out.emit(previews, text)
+
+
+def _refresh(ctx: Context) -> None:
+    rules = _select(ctx)
     if ctx.dry_run:
         results = refresh_rules(ctx.cfg, ctx.store, rules, dry_run=True, progress=ctx.steps())
     else:
@@ -66,11 +104,120 @@ def run(ctx: Context) -> int:
             results = refresh_rules(ctx.cfg, ctx.store, rules, progress=ctx.steps())
     ctx.refresh([r.name for r in results])
     ctx.out.emit([vars(r) for r in results], "\n".join(f"{r.name}: {r.tracks} track(s)" for r in results))
+
+
+def _save(ctx: Context) -> None:
+    wanted = usable_name(ctx.args.names[0])
+    rule = _given_rule(ctx.args, wanted)
+    added = False
+
+    def edit(text: str) -> str:
+        nonlocal rule, added
+        stored = stored_name(tomllib.loads(text), wanted)
+        rule, added = replace(rule, name=stored or wanted), stored is None
+        return put_rule(text, rule)
+
+    rewrite_config(ctx, edit)
+    row = _row(ctx, rule)
+    if added and row["built"]:
+        log.warning("The playlist '%s' exists already: the next rebuild replaces its tracks.", rule.name)
+    ctx.out.emit(row, f"Saved '{rule.name}'. Build it with: musicctl smart refresh")
+
+
+def _delete(ctx: Context) -> None:
+    [name] = ctx.args.names
+    deleted = ""
+
+    def edit(text: str) -> str:
+        nonlocal deleted
+        stored = stored_name(tomllib.loads(text), name)
+        if stored is None:
+            raise UsageError(f"No smart playlist named {name}")
+        deleted = stored
+        return set_key(text, ("smart", stored), None)
+
+    with_playlist = ctx.args.playlist
+    locked = with_playlist and not ctx.dry_run
+    # Locked first: when the library is busy, the rule stays too.
+    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout) if locked else nullcontext():
+        app = replace(ctx.app, cfg=rewrite_config(ctx, edit))
+        playlist = ctx.store.resolve(deleted)
+        gone = with_playlist and ctx.store.exists(playlist)
+        if gone:
+            delete(app, [playlist], ctx.dry_run)
+    text = f"Deleted the rule '{deleted}'"
+    text += (
+        f" and its playlist (musicctl undo '{playlist}' restores it)." if gone else "; its playlist stays."
+    )
+    ctx.out.emit({"deleted": deleted, "playlist": playlist if gone else None}, text)
+
+
+def _starters(ctx: Context) -> None:
+    rows = []
+    for name, starter in STARTERS.items():
+        rule = asdict(parse_rule(name, starter.rule))
+        del rule["name"]
+        rows.append({"name": name, "about": starter.about, "rule": rule})
+    text = "\n".join(
+        f"{name}: {s.about}\n  musicctl smart save '{name}' --rule '{json.dumps(s.rule)}'"
+        for name, s in STARTERS.items()
+    )
+    ctx.out.emit(rows, text)
+
+
+ACTIONS: dict[str, Callable[[Context], None]] = {
+    "list": _list,
+    "preview": _preview,
+    "refresh": _refresh,
+    "save": _save,
+    "delete": _delete,
+    "starters": _starters,
+}
+
+
+def check(args: argparse.Namespace, interactive: bool = True) -> None:
+    """Raises `UsageError` when the action cannot have these arguments, or for a bad rule."""
+    action, names = args.action, args.names
+    if action == "save" and (len(names) != 1 or args.rule is None):
+        raise UsageError("Usage: musicctl smart save NAME --rule JSON")
+    if action == "delete" and len(names) != 1:
+        raise UsageError("Usage: musicctl smart delete NAME [--playlist]")
+    if action == "starters" and names:
+        raise UsageError("`smart starters` takes no names.")
+    if args.playlist and action != "delete":
+        raise UsageError("--playlist belongs to `smart delete`.")
+    if args.rule is not None:
+        if action != "save" and (action != "preview" or names):
+            raise UsageError("--rule belongs to `smart save NAME` or to `smart preview` without a name.")
+        _given_rule(args, names[0] if names else "")
+
+
+def run(ctx: Context) -> int:
+    """Execute `smart`."""
+    check(ctx.args)
+    ACTIONS[ctx.args.action](ctx)
     return 0
+
+
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run ("" when it changes nothing)."""
+    names = ", ".join(args.names)
+    texts = {
+        "save": f"Save the smart playlist {names}",
+        "delete": f"Delete the smart playlist {names}",
+        "refresh": f"Rebuild {names or 'the smart playlists'}",
+    }
+    return texts.get(args.action, "")
 
 
 COMMAND = register(
     CommandSpec(
-        "smart", "List, preview or rebuild smart (rule-based) playlists", configure, run, mutates=False
+        "smart",
+        "List, preview, save, delete or rebuild smart (rule-based) playlists",
+        configure,
+        run,
+        mutates=False,
+        check=check,
+        title=title,
     )
 )

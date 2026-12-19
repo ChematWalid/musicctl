@@ -43,11 +43,11 @@ class Output:
     command: str = ""
     dry_run: bool = False
     data: Any = None
+    message: str = ""
     _collector: _Collector = field(default_factory=_Collector, repr=False)
 
     def __post_init__(self) -> None:
-        if self.json_mode:
-            logging.getLogger("musicctl").addHandler(self._collector)
+        logging.getLogger("musicctl").addHandler(self._collector)
 
     @property
     def shows_progress(self) -> bool:
@@ -56,16 +56,23 @@ class Output:
 
     def emit(self, payload: Any, message: str) -> None:
         """Record `payload` for the JSON envelope, or print `message` (unless quiet)."""
+        self.message = message
         if self.json_mode:
             self.data = payload
         elif not self.quiet:
             print(message)
 
+    def problem(self) -> str:
+        """The last error logged during the run, else the last warning ("" if there is none)."""
+        return next(reversed(self._collector.errors or self._collector.warnings), "")
+
     def finish(self, exit_code: int, error: BaseException | None = None) -> None:
         """Print the JSON envelope, or in a dry run for humans say (on stderr) that it was one."""
         if self.json_mode:
             print(json.dumps(self.envelope(exit_code, error), indent=2, ensure_ascii=False, default=str))
-        elif self.dry_run and not self.quiet:
+            return
+        logging.getLogger("musicctl").removeHandler(self._collector)
+        if self.dry_run and not self.quiet:
             print("Dry run: no playlist or file was changed.", file=sys.stderr)
 
     def envelope(self, exit_code: int, error: BaseException | None = None) -> dict[str, Any]:

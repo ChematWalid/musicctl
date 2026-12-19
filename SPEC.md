@@ -29,6 +29,8 @@
 ├── merged_files.json          # Merged duplicate -> file that replaced it
 ├── trash/                     # Files replaced by `musicctl duplicates --merge` (never emptied)
 ├── local_additions.json        # Locally added/pinned tracks preserved by spotify-sync
+├── activity.jsonl             # What musicctl did (`musicctl activity`), bounded, mode 600
+├── covers/                    # Cache of embedded art (`musicctl cover`)
 ├── sync.log                    # Rotating log (5 MiB)
 └── sync.lock                   # flock() lockfile preventing concurrent syncs
 ```
@@ -44,6 +46,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `app.py` | Composition root: builds `App` (config + `PlaylistStore` + enabled sinks) |
 | `server.py` | JSON-RPC daemon of `musicctl serve`, with jobs and the event stream |
 | `events.py` | `EventHub` (a bounded queue per client) and `EVENT_SOURCES`, which watch for changes while a client listens |
+| `recording.py` | Records each run in the activity log (`core/activity.py`), without its secrets |
 | `registry.py` | Generic `Registry[T]` used by every extension point, with entry-point plugin loading |
 | `plugins.py` | Loads the user's plugin directory into the registries (trust checks, rollback) |
 | `errors.py` | Typed exceptions carrying exit codes |
@@ -55,7 +58,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `ops/` | Playlist operations on the store: `edit` (add/remove), `playlists` (create/rename/delete/move/drop), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates`, `audio_duplicates` (same song in several files) |
-| `services/` | `recommend` (ytmusicapi), `player` (starts players), `control` (status and commands, over MPRIS or mpv's socket), `mpris` (session bus), `stats`, `watch` (MPRIS listener), `ytmusic` (auth + push) |
+| `services/` | `recommend` (ytmusicapi), `player` (starts players), `control` (status and commands, over MPRIS or mpv's socket), `mpris` (session bus), `stats`, `watch` (MPRIS listener), `ytmusic` (auth + push), `accounts` (state of the logins, logout), `covers` (embedded art and its cache) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `mpris` (plays recorded by `watch`), `listenbrainz`, `lastfm`; `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
@@ -67,7 +70,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
 | `backup.py` | Portable backup archive: secret scrubbing, archive checks, merging restore (`core/toml.py` writes and edits TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
-| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh`, `warm` (data `serve` keeps in memory) |
+| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh`, `starters` (ready-made rules), `warm` (data `serve` keeps in memory) |
 | `core/jobs.py` | `Job`: progress and cancel for the command running in this context, its child processes (`Popen`, `run`) and threads (`JobThreads`) |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
@@ -339,9 +342,22 @@ Any command that prints tracks (human text or `--json`) can be piped into `music
 #### `musicctl search WORDS`, `show TRACK`, `browse [PLAYLIST...]`
 `search` uses an SQLite FTS5 index (`<state_dir>/search.db`, a disposable cache updated by file mtime) over title, artist, album, genre and lyrics; accents and Arabic vowel marks are ignored. `show` prints one track's tags, plays, playlists and lyrics; with `--json` also `timed`: the lyric lines as `{"start", "end", "text", "words": [{"start", "text"}]}` in seconds (`words` is empty when only the lines are timed). `browse` picks tracks in fzf with `show` as preview and prints them.
 
+#### `musicctl cover FILE...`
+The embedded cover art of tracks as image files: `[{"file", "cover": absolute path | null}]` in the order given. FILE is a file name in `Tracks/` (a path is refused with exit `2`; write `--` before names, because one may begin with `-`). `null`: no such track, or no picture in it.
+- The picture is copied as it is, the front cover if there are several. Only JPEG, PNG and WebP (judged by their first bytes) of at most 20 MiB count.
+- Cache: `<state_dir>/covers/`, closed to other users. Each different picture is stored once, named by its SHA-256; `index.json` remembers the picture of each track by size and modification time, so known tracks are not opened. Pictures no track uses are removed, and the oldest ones above 512 MiB; ask again when a file is gone.
+
+#### `musicctl activity [--limit N]`
+What musicctl did, from every place, newest first (default: 50): `[{"id", "at" (start, ISO 8601 with offset), "origin": "gui"|"terminal"|"timer"|"serve", "command", "title" (plain words), "seconds", "state": "running"|"done"|"failed"|"cancelled", "error", "summary"}]`; `error` and `summary` may be `null`.
+- **Recorded:** every run that changes, plays, sends or downloads something, and logins (`--start`, `--finish` and `--logout` are one run each). Not recorded: what only reads, dry runs, `player seek` and `volume` (a slider sends many), `watch`, `serve`, `browse`, command lines with a mistake, and runs whose config cannot be loaded. A program is one run, named after the statements that change something.
+- **State:** `failed` is every exit code except `0` and `130`, so also a partial failure such as one missing download; `summary` then tells what was done. A run whose process was killed is `failed` too.
+- **Origin:** `gui` for requests with the header `X-Musicctl-Client: gui`, `serve` for other requests, `timer` for a process that systemd started without a terminal, else `terminal`.
+- **Secrets:** the value of `auth --finish` (given or from stdin), passwords in URLs and options, and URL parameters such as `code`, `token` and `key` are replaced by `***`. Words of an error message that contain a part of such a value are, too.
+- **File:** `<state_dir>/activity.jsonl`, mode 600, a line at the start and at the end of each run, written under `activity.lock`. Above 1 MiB it is cut to the last 500 runs, at most 512 KiB. Texts are cut at 500 characters. It is not in backups. If it cannot be written, the command runs anyway and warns.
+
 #### `musicctl serve [--host 127.0.0.1] [--port 8765]`
 JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
-- **Connect:** read `<state_dir>/serve.json` (mode 600, removed on exit): `{"url", "token"}`. The token is new at every start. Send `POST /` with `Authorization: Bearer TOKEN` and `Content-Type: application/json`. Connections may be kept open.
+- **Connect:** read `<state_dir>/serve.json` (mode 600, removed on exit): `{"url", "token"}`. The token is new at every start. Send `POST /` with `Authorization: Bearer TOKEN` and `Content-Type: application/json`. Connections may be kept open. The header `X-Musicctl-Client: gui` marks requests of the desktop app in `activity`.
 - **Methods** (named parameters only; batches and notifications work):
   - `capabilities {}`: version, methods, commands, pipeline stages with usage, filter fields. `refused` lists what is not available here: `*` or `true` for everything, otherwise values of the `action` argument.
   - `query {"pipeline": str, "dry_run": bool = false, "refresh": bool = true}`: run a program (`query`), usually one pipeline.
@@ -355,11 +371,12 @@ JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
   - `{"type": "finished", "job", "envelope"}`: the last event of a job.
   - `{"type": "library", "playlists": [names] | null}`: these playlists were written or deleted, by any program; `null`: tracks or anything else changed, at most every 5 s. Files are compared once a second, only while somebody listens.
   - `{"type": "player", ...}`: the fields of `player status`, once at the start and after every change of track, state, volume or a seek; not while the position just advances.
+  - `{"type": "activity", "entry"}`: a run of any process started or ended; `entry` is a row of `activity`. A run that takes less than a second may only be reported once, when it has ended.
   - `{"type": "missed"}`: the client read too slowly (1000 events waited) and lost the events before this one; call `jobs` and load the library again.
 - **Cancel** takes effect at the next progress report or wait for the library, and at once for a running downloader, ffmpeg, fpcalc, whisper or helper program, which is killed with everything it started. The envelope then has `error.type` `JobCancelled` and `exit_code` 130. What was finished stays (tagged files, downloaded tracks, playlists already written); a playlist or tag write is never cut short, and unfinished downloads are removed. Players may show the old state until the next change if their reload was cancelled. It does not act immediately during one web request (up to its timeout), one file copy, or while players reload. A job that has no such point left ends normally.
 - **Results:** `query` and `command` return the `--json` envelope. A command that fails is still a JSON-RPC `result`, with `ok: false` and `error.exit_code` (`3`: library busy). A JSON-RPC `error` means a malformed request: `-32700`, `-32600`, `-32601`, `-32602`. Options that print plain text (`list --names`, `export -o -`) return no data.
 - **Refused transport requests:** (`POST` and `GET /events`) `401` wrong token, `403` an `Origin` header or a `Host` that is neither an IP address nor `localhost` (web pages, DNS rebinding), `411` no length, `413` more than 1 MiB, `415` other content type. No CORS headers are sent.
-- **Refused commands:** those that need a terminal or never end (`browse`, `play`, `auth` without `--start` or `--finish`, `lyrics live`, `config edit`, `watch`, `serve`), and the stages `browse` and `play`, in any statement, before anything runs. With `--background`, `play` is allowed as a command and as a stage.
+- **Refused commands:** those that need a terminal or never end (`browse`, `play`, `auth SERVICE` without `--start`, `--finish` or `--logout`, `lyrics live`, `config edit`, `watch`, `serve`), and the stages `browse` and `play`, in any statement, before anything runs. With `--background`, `play` is allowed as a command and as a stage.
 - **Concurrency:** one thread per connection; writes take the library lock as in the CLI (`--lock-timeout` works in `args`). Jobs wait as long as another job of the same server uses the library, in no fixed order, and fail with exit code `3` only because of other programs. On exit jobs are cancelled, and a write started with `query` or `command` may finish for up to 30 s.
 - **Warm data:** tags, lyrics index and playlist membership. Every request that uses them compares size, time and inode of the files in `Tracks/` and of the playlists, and reloads after a change. Plays are read again after 60 s. A changed config file is loaded at the next request. `--dry-run` applies to every request.
 - The token allows everything the CLI can do. With another `--host`, it crosses the network unencrypted.
@@ -387,11 +404,19 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 #### YouTube Music (`auth`, `sync ytmusic`, `push ytmusic`)
 - `musicctl auth ytmusic [--clipboard | --headers-file FILE]`: one-time browser-headers login (interactive paste when neither flag is given); credentials saved mode 600 to `~/.config/musicctl/ytmusic_auth.json`. (`musicctl auth spotify` runs the spotDL OAuth.)
 - Logins without a terminal, also through `serve`: `musicctl auth SERVICE --start` returns `{"instructions"}`, plus `"url"` for Spotify and Last.fm; then `--finish [VALUE]`. Last.fm needs no value and returns `{"user"}`. Spotify takes the address the browser was sent to (`http://127.0.0.1:9900/?code=...`), YouTube Music the copied request headers; both return `{"ok": true}` and read stdin when VALUE is missing, which keeps it out of the process list. The values are never logged.
+- `musicctl auth status [--check]`: `[{"service": "spotify"|"ytmusic"|"lastfm", "state", "account", "detail"}]`; `account` and `detail` may be `null`. `state` is `connected`, `expired` (a saved login that no longer works; `detail` says why), `disconnected`, or `unconfigured` (`detail` names what is missing: spotDL, API keys). Without `--check` only the saved files are read, so an ended YouTube Music login still counts as connected, and only Last.fm has a name. `--check` asks the services; when one cannot be reached, its state stays and `detail` says so. Secrets are never shown.
+- `musicctl auth SERVICE --logout`: deletes the saved login here (for Spotify the token of spotDL, which spotDL uses too) and returns `{"service", "state"}`. The service is not told: access can be withdrawn in the account settings there.
 - `musicctl sync ytmusic [--playlist ID|URL]`: mirror `[ytmusic] playlists` (`"library"` = your playlists, needs auth; public playlist ids/URLs need none). Uses the same engine as Spotify (index ids `ytm:<videoId>`, pins, links, sinks, known-failure log); downloads with yt-dlp.
 - `musicctl push ytmusic NAME...|--all [--privacy PRIVATE|UNLISTED|PUBLIC]`: create or replace playlists on the account. Video ids come from earlier pushes or YT-synced tracks, otherwise a song search; mapping kept in `ytmusic_push.json`. Exit `1` when some tracks were not found.
 - Sink `ytmusic` (opt-in) pushes changed playlists automatically. **Metrolist** (and other YouTube Music clients) show them after logging in with the same account.
 
-#### `musicctl smart [list|preview|refresh] [NAME...]`
+#### `musicctl smart [list|preview|refresh|save|delete|starters] [NAME...]`
+- `list`: `[{"name", "built", "tracks", ...}]` with every setting of the rule, also those at their default. `built` tells whether the playlist exists, `tracks` how many it has (else `null`).
+- `preview [NAME...]`: `{name: [label]}`; `preview --rule JSON` does it for a rule that is not saved, under the name `""`.
+- `save NAME --rule JSON` creates or replaces a rule and returns it as `list` does. JSON is an object with the settings below (not `name`, `built` or `tracks`); a missing one gets its default. The rule is checked completely first (exit `2`). Only the settings that differ are written, as in `config set`; comments and other tables stay. The name is stored as a playlist name (`AC/DC` becomes `AC_DC`); case does not matter for an existing rule. The playlist is built by `refresh`. A warning tells when an ordinary playlist of that name exists.
+- `delete NAME [--playlist]` removes the rule, and with the flag its playlist too (`undo NAME` restores the playlist, not the rule): `{"deleted": name, "playlist": name | null}`.
+- `starters`: rules to begin with, `[{"name", "about", "rule"}]`; `rule` can be given to `--rule` (registry `smart/starters.py`).
+
 Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `where` (a filter expression), `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
 
 #### `musicctl doctor [--fix] [--only CHECK...] [--list]`
@@ -415,7 +440,8 @@ Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index
 
 #### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--shuffle] [--background]`
 Opens the playlist in a player (`[play] player`, else the first installed). Without a name in a terminal, pick it with fzf.
-- `--background` (also of the `play` stage) returns `{"player"}` as soon as the first track plays. The player has no window, runs in its own session and replaces whatever musicctl started before, never other players. It quits after the last track; cliamp waits for `player stop`.
+- `--background` (also of the `play` stage) returns `{"player"}` as soon as the first track plays. The player has no window, runs in its own session and replaces whatever musicctl started before. It quits after the last track; cliamp waits for `player stop`.
+- Every other player that plays is paused first, with or without `--background`, and never closed: those of `[watch] players` and the four above, and an mpv musicctl started for another library. One that cannot be paused is a warning; browsers are left alone, and an mpv started by hand is only seen with the mpv-mpris plugin. `player resume`, `toggle` and any other action that makes a player start again do the same.
 - Exit `1` with the player's own message when nothing plays within 10 s (broken files, no audio device). VLC, cliamp and Audacious need the session bus; cliamp runs only once, so close an open one first. Audacious runs as its own instance (`-9`, settings in `~/.config/audacious-9`).
 - Temporary playlists and mpv's control socket live in `$XDG_RUNTIME_DIR/musicctl/` (else `<state_dir>/players/`), closed to other users, and go away with the player, also after a crash.
 
@@ -521,7 +547,8 @@ once, before the parser is built, so plugins can add commands. A worked example 
 - **New subcommand:** add `commands/<name>.py` defining `configure(parser)`, `run(ctx) -> int`
   and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they
   skip the lock, `interactive` when it needs a terminal, so `serve` refuses it, and `check` if the
-  arguments can be wrong in ways the argument parser does not see), then import it in `commands/__init__.py`.
+  arguments can be wrong in ways the argument parser does not see). `title` says in plain words what a run
+  does, for the activity log ("" for runs that only read), and `secrets` which arguments it must not contain. Then import it in `commands/__init__.py`.
   For progress and cancel in `serve`, report steps through `ctx.steps()` or `ctx.progress()`, start long programs with
   `core.jobs.run`/`Popen` and threads with `core.jobs.JobThreads`. Never catch `BaseException` without raising it again.
 - **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `musicctl.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.

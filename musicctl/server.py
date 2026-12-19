@@ -20,6 +20,7 @@ import secrets
 import threading
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import replace
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -50,6 +51,9 @@ IDLE_SECONDS = 60
 HEARTBEAT_SECONDS = 15.0
 STOP_SECONDS = 30
 JOBS_KEPT = 20  # finished ones
+CLIENT_HEADER = "X-Musicctl-Client"
+
+_client: ContextVar[str] = ContextVar("musicctl_client", default="")
 
 PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS = -32700, -32600, -32601, -32602
 
@@ -58,7 +62,7 @@ class ServerJob(Job):
     """A command started with `start`; what happens in it is published as events."""
 
     def __init__(self, ident: int, publish: Callable[[Event], None]) -> None:
-        super().__init__(waits=True, on_progress=self._progress)
+        super().__init__(waits=True, on_progress=self._progress, client=_client.get())
         self.ident = ident
         self.publish = publish
         self.thread: threading.Thread | None = None
@@ -164,7 +168,7 @@ class Service:
 
     def command(self, args: list[str]) -> dict[str, Any]:
         """Run a musicctl command line such as `["list", "Liked"]`; returns the `--json` envelope."""
-        return self._run(args, Job())
+        return self._run(args, Job(client=_client.get()))
 
     def start(self, args: list[str]) -> dict[str, Any]:
         """Run a musicctl command line in the background; progress and result come as events."""
@@ -236,7 +240,7 @@ class Service:
             parsed.config = self.given  # `config` reports it
             if parsed.spec.is_interactive(parsed):
                 raise UsageError(f"{parsed.spec.name} needs a terminal; it is not available here.")
-            code, error = dispatch(parsed, out, self.app)
+            code, error = dispatch(parsed, args, out, self.app)
             return out.envelope(code, error)
         except MusicctlError as exc:
             return out.envelope(exc.exit_code, exc)
@@ -246,8 +250,15 @@ class Service:
             log.exception("Request failed")
             return out.envelope(EXIT_PARTIAL, exc)
 
-    def answer(self, body: bytes) -> Any:
-        """The JSON-RPC response to a request or batch; None when nothing is to be answered."""
+    def answer(self, body: bytes, client: str = "") -> Any:
+        """The JSON-RPC response to a request or batch of `client`; None when nothing is to be answered."""
+        token = _client.set(client)
+        try:
+            return self._answer(body)
+        finally:
+            _client.reset(token)
+
+    def _answer(self, body: bytes) -> Any:
         try:
             request = json.loads(body)
         except (ValueError, RecursionError):
@@ -363,7 +374,8 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = True  # the body was not read
             self._send(refusal[0], {"error": refusal[1]})
             return
-        response = self.server.service.answer(self.rfile.read(int(self.headers["Content-Length"])))
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        response = self.server.service.answer(body, self.headers.get(CLIENT_HEADER, ""))
         self._send(HTTPStatus.OK if response is not None else HTTPStatus.NO_CONTENT, response)
 
     def do_GET(self) -> None:

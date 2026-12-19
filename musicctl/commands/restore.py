@@ -66,4 +66,12 @@ def run(ctx: Context) -> int:
     return 0
 
 
-COMMAND = register(CommandSpec("restore", "Bring back a backup made with `backup`", configure, run))
+COMMAND = register(
+    CommandSpec(
+        "restore",
+        "Bring back a backup made with `backup`",
+        configure,
+        run,
+        title=lambda args: f"Restore the backup {args.file.name}",
+    )
+)

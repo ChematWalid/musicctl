@@ -5,6 +5,7 @@ To add a command: create a module here that builds a `CommandSpec` and calls
 `register(...)`, then import it below (the order sets `--help` order).
 """
 
+from . import activity as activity
 from . import add as add
 from . import auth as auth
 from . import backup as backup
@@ -12,6 +13,7 @@ from . import batch as batch
 from . import browse as browse
 from . import completion as completion
 from . import config_cmd as config_cmd
+from . import cover as cover
 from . import dedupe as dedupe
 from . import diff as diff
 from . import doctor as doctor

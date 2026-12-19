@@ -1,9 +1,10 @@
-"""`musicctl auth`: log in to Spotify, YouTube Music (browser headers) or Last.fm."""
+"""`musicctl auth`: log in to and out of Spotify, YouTube Music (browser headers) or Last.fm."""
 
 from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -11,9 +12,11 @@ from ..download.spotdl_env import find_spotdl
 from ..errors import UsageError
 from ..history import lastfm
 from ..services import ytmusic
+from ..services.accounts import ACCOUNTS, AccountStatus, account_status, log_out
 from ..sources.spotify import auth as spotify
 from .base import CommandSpec, Context, register
 
+NAMES = {"spotify": "Spotify", "ytmusic": "YouTube Music", "lastfm": "Last.fm"}
 YTMUSIC_STEPS = (
     "Open https://music.youtube.com in a browser where you are logged in. In the developer tools (F12), "
     "tab Network, click a POST request named 'browse' and copy its request headers. "
@@ -33,9 +36,23 @@ class _Finish(argparse.Action):
         namespace.action, namespace.value = "finish", values or ""
 
 
+class _Service(argparse.Action):
+    """The service; `status` is an action on all of them."""
+
+    def __call__(self, parser: Any, namespace: argparse.Namespace, values: Any, option: Any = None) -> None:
+        namespace.service = values
+        if values == "status" and namespace.action == "login":
+            namespace.action = "status"
+
+
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `auth`."""
-    p.add_argument("service", choices=["spotify", "ytmusic", "lastfm"], help="Service to log in to")
+    p.add_argument(
+        "service",
+        choices=[*ACCOUNTS, "status"],
+        action=_Service,
+        help="Service to log in to; status: show every login",
+    )
     p.set_defaults(action="login", value="")  # `serve` refuses the action "login"
     step = p.add_mutually_exclusive_group()
     step.add_argument(
@@ -53,6 +70,10 @@ def configure(p: argparse.ArgumentParser) -> None:
         help="Step 2; spotify: the address the browser was sent to, ytmusic: the copied request headers "
         "(without VALUE, read from stdin), lastfm: nothing",
     )
+    step.add_argument(
+        "--logout", action="store_const", const="logout", dest="action", help="Delete the saved login"
+    )
+    p.add_argument("--check", action="store_true", help="status: ask the services (default: no network)")
     source = p.add_mutually_exclusive_group()
     source.add_argument(
         "--clipboard", action="store_true", help="ytmusic: read the copied request headers from the clipboard"
@@ -85,7 +106,7 @@ def _finish(ctx: Context) -> int:
     if not value:
         if sys.stdin.isatty():
             print("Paste the text, then press Enter and Ctrl-D.", file=sys.stderr)
-        value = sys.stdin.read().strip()
+        value = ctx.args.value = sys.stdin.read().strip()  # so that the activity log knows the secret
     if not value:
         raise UsageError(f"Nothing to finish with; see `musicctl auth {service} --start`.")
     if service == "spotify":
@@ -96,11 +117,35 @@ def _finish(ctx: Context) -> int:
     return 0
 
 
+def _line(found: AccountStatus) -> str:
+    who = f" as {found.account}" if found.account else ""
+    return f"{found.service:<8} {found.state}{who}{f' ({found.detail})' if found.detail else ''}"
+
+
+def _status(ctx: Context) -> int:
+    found = [account_status(ctx.cfg, service, ctx.args.check) for service in ACCOUNTS]
+    ctx.out.emit([asdict(x) for x in found], "\n".join(map(_line, found)))
+    return 0
+
+
+def _logout(ctx: Context) -> int:
+    service = ctx.args.service
+    found = account_status(ctx.cfg, service) if ctx.dry_run else log_out(ctx.cfg, service)
+    ctx.out.emit({"service": service, "state": found.state}, _line(found))
+    return 0
+
+
 def run(ctx: Context) -> int:
     """Execute `auth`."""
     args = ctx.args
+    if (args.service == "status") != (args.action == "status") or (args.check and args.action != "status"):
+        raise UsageError("Use `auth status [--check]`, or name a service to log in to or out of.")
     if args.action != "login" and (args.clipboard or args.headers_file):
-        raise UsageError("--clipboard and --headers-file log in at once; leave out --start and --finish.")
+        raise UsageError("--clipboard and --headers-file log in at once; leave out the other options.")
+    if args.action == "status":
+        return _status(ctx)
+    if args.action == "logout":
+        return _logout(ctx)
     if args.action == "finish":
         return _finish(ctx)
     if args.action == "start" or args.service == "lastfm":
@@ -110,13 +155,27 @@ def run(ctx: Context) -> int:
     return ytmusic.run_auth(ctx.cfg, headers_file=args.headers_file, from_clipboard=args.clipboard)
 
 
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run."""
+    name = NAMES.get(args.service, "")
+    texts = {
+        "login": f"Log in to {name}",
+        "start": f"Begin to log in to {name}",
+        "finish": f"Log in to {name}",
+        "logout": f"Log out of {name}",
+    }
+    return texts.get(args.action, "") if name else ""
+
+
 COMMAND = register(
     CommandSpec(
         "auth",
-        "Log in to Spotify, YouTube Music or Last.fm",
+        "Log in to Spotify, YouTube Music or Last.fm, log out, or show the logins",
         configure,
         run,
         mutates=False,
         interactive=("login",),
+        title=title,
+        secrets=lambda args: [args.value],
     )
 )

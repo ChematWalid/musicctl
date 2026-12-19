@@ -9,6 +9,8 @@ import re
 import shutil
 import subprocess
 import tomllib
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,7 @@ from ..app import open_app
 from ..core.config import (
     DEFAULT_CONFIG_PATH,
     LEGACY_CONFIG_PATH,
+    MusicConfig,
     config_from_dict,
     existing_config_path,
     resolve_config_path,
@@ -100,6 +103,27 @@ def _parse_value(key: tuple[str, ...], text: str, old: Any) -> Any:
     return value
 
 
+def rewrite_config(ctx: Context, change: Callable[[str], str]) -> MusicConfig:
+    """
+    Replace the text of the config file with `change(text)` and return the new config.
+
+    Nothing is written in a dry run, or when the result does not load. A symlink and the file's mode stay.
+    """
+    path = existing_config_path(ctx.args.config)
+    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout, filename="config.lock"):
+        new = change(path.read_bytes().decode() if path.is_file() else "")
+        cfg = config_from_dict(tomllib.loads(new))
+        open_app(cfg)
+        if not ctx.dry_run:
+            target = path.resolve()  # a symlinked config stays a symlink
+            try:
+                mode = target.stat().st_mode & 0o7777 if target.is_file() else None
+                atomic_write_text(target, new, mode)
+            except OSError as exc:
+                raise MusicctlError(f"Cannot write {target}: {exc}") from exc
+    return replace(cfg, path=path)
+
+
 def _change(ctx: Context, path: Path) -> int:
     """`config set KEY VALUE` and `config unset KEY`."""
     args = ctx.args
@@ -113,11 +137,11 @@ def _change(ctx: Context, path: Path) -> int:
             f"{name} is a secret and does not belong in config.toml: "
             f"put it in {SECRETS_PATH} as {secret}, or in {env_name(secret)}."
         )
-    existing_config_path(args.config)
-    with library_lock(ctx.cfg.state_dir, timeout=args.lock_timeout, filename="config.lock"):
-        text = path.read_bytes().decode() if path.is_file() else ""
+    value = None
+
+    def edit(text: str) -> str:
+        nonlocal value
         old = _find(tomllib.loads(text), key)
-        value = None
         if args.action == "set":
             value = _parse_value(key, args.value, old)
         elif old is None:
@@ -125,17 +149,11 @@ def _change(ctx: Context, path: Path) -> int:
         elif isinstance(old, dict):
             raise UsageError(f"{name} is a table; unset its settings one by one.")
         new = set_key(text, key, value)
-        cfg = config_from_dict(tomllib.loads(new))
-        open_app(cfg)
         if key[0] == "smart":
-            configured_rules(cfg)
-        if not ctx.dry_run:
-            target = path.resolve()  # a symlinked config stays a symlink
-            try:
-                mode = target.stat().st_mode & 0o7777 if target.is_file() else None
-                atomic_write_text(target, new, mode)
-            except OSError as exc:
-                raise MusicctlError(f"Cannot write {target}: {exc}") from exc
+            configured_rules(config_from_dict(tomllib.loads(new)))
+        return new
+
+    rewrite_config(ctx, edit)
     data = {"path": str(path), "key": name}
     if value is None:
         ctx.out.emit(data, f"{name} removed from {path}")
@@ -185,6 +203,24 @@ def run(ctx: Context) -> int:
     return 0
 
 
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run."""
+    texts = {
+        "set": f"Change the setting {args.key}",
+        "unset": f"Remove the setting {args.key}",
+        "init": "Create the configuration",
+        "edit": "Edit the configuration",
+        "migrate": "Copy the old configuration",
+    }
+    return texts.get(args.action, "")
+
+
+def secrets(args: argparse.Namespace) -> list[str]:
+    """What the activity log must not contain: somebody may try to set a password here."""
+    found = SECRET_KEY.search(f"{args.key} {args.value}")
+    return [args.value or "", (args.key or "").partition("=")[2]] if found else []
+
+
 COMMAND = register(
     CommandSpec(
         "config",
@@ -194,5 +230,7 @@ COMMAND = register(
         mutates=False,
         interactive=("edit",),
         needs_config=False,
+        title=title,
+        secrets=secrets,
     )
 )

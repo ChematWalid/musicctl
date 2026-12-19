@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import re
+import tomllib
 from dataclasses import dataclass, fields
 from functools import cached_property
 from typing import Any
 
+from ..core.naming import sanitize_filename
+from ..core.toml import set_key
 from ..errors import UsageError
 from ..query.expr import Predicate, parse
 
+MAX_DAYS = 700_000  # more would be before the year 1, which no date can hold
 SORT_KEYS = ("plays", "last_played", "added", "artist", "title", "duration", "year", "random", "none")
 
 
@@ -120,9 +124,12 @@ def parse_rule(name: str, table: dict[str, Any]) -> SmartRule:
             values[key] = _convert(_TYPES[key], value)
         except ValueError as exc:
             raise UsageError(f"Smart playlist '{name}': {key} must be {exc}, got {value!r}") from exc
+    for key in ("played_within_days", "added_within_days"):
+        if values.get(key, 0) > MAX_DAYS:
+            raise UsageError(f"Smart playlist '{name}': {key} is too large (at most {MAX_DAYS})")
     try:
         re.compile(values.get("title", ""))
-    except re.error as exc:
+    except (re.error, OverflowError, RecursionError) as exc:
         raise UsageError(f"Smart playlist '{name}': invalid title pattern: {exc}") from exc
     rule = SmartRule(name=name, **values)
     try:
@@ -132,6 +139,41 @@ def parse_rule(name: str, table: dict[str, Any]) -> SmartRule:
     if rule.sort not in SORT_KEYS:
         raise UsageError(f"Smart playlist '{name}': sort must be one of {', '.join(SORT_KEYS)}")
     return rule
+
+
+def rule_table(rule: SmartRule) -> dict[str, Any]:
+    """The TOML table of `rule`: what differs from the defaults."""
+    values = {f.name: (getattr(rule, f.name), f.default) for f in fields(SmartRule) if f.name != "name"}
+    return {k: list(v) if isinstance(v, tuple) else v for k, (v, default) in values.items() if v != default}
+
+
+def same_name(name: str) -> str:
+    """Comparable form of a rule name: two that are written to the same playlist are the same rule."""
+    return sanitize_filename(name).casefold()
+
+
+def stored_name(document: dict[str, Any], name: str) -> str | None:
+    """Key of the rule `name` in a parsed config (None when it has none)."""
+    section = document.get("smart", {})
+    keys = [k for k, table in section.items() if isinstance(table, dict)] if isinstance(section, dict) else []
+    return next((k for k in keys if same_name(k) == same_name(name)), None)
+
+
+def put_rule(text: str, rule: SmartRule) -> str:
+    """The config `text` with `rule` in place of the one of that name, or added; comments stay."""
+    key, table = ("smart", rule.name), rule_table(rule)
+    old = tomllib.loads(text).get("smart", {}).get(rule.name)
+    if old is None:
+        return set_key(text, key, table)
+    try:
+        new = text
+        for name in sorted({**old, **table}, key=lambda n: n not in table):  # new ones first: never empty
+            value = table.get(name)
+            if old.get(name) != value or type(old.get(name)) is not type(value):  # true equals 1
+                new = set_key(new, (*key, name), value)
+        return new
+    except ValueError:  # written in a way that cannot be changed key by key
+        return set_key(set_key(text, key, None), key, table)
 
 
 def rules_from_config(section: dict[str, Any]) -> list[SmartRule]:

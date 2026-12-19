@@ -63,7 +63,12 @@ class BusPlayer:
 
 
 def _busctl(*args: str) -> Any:
-    proc = subprocess.run([*BUSCTL, *args], capture_output=True, text=True, check=False, timeout=CALL_TIMEOUT)
+    try:
+        proc = subprocess.run(
+            [*BUSCTL, *args], capture_output=True, text=True, check=False, timeout=CALL_TIMEOUT
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError(f"no reply within {CALL_TIMEOUT} s") from exc
     if proc.returncode != 0:
         raise OSError(proc.stderr.strip() or f"busctl exited with {proc.returncode}")
     return json.loads(proc.stdout) if proc.stdout.strip() else None

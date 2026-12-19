@@ -6,6 +6,7 @@ import argparse
 import logging
 from typing import Any
 
+from ..errors import UsageError
 from ..query.base import clauses
 from ..query.checker import CommandPlan, Plan, check
 from ..query.evaluator import evaluate
@@ -108,6 +109,35 @@ def run(ctx: Context) -> int:
     return 0
 
 
+def _titles(plan: Plan) -> list[str]:
+    if isinstance(plan, CommandPlan):
+        return [plan.spec.title_of(plan.args)]
+    steps = [s for s in plan.steps if s.stage.kind == "action" or getattr(s.args, "merge", False)]
+    names = [", ".join(getattr(s.args, "playlists", [])) for s in steps]
+    return [
+        f"{s.name.capitalize()} tracks{f' ({n})' if n else ''}" for s, n in zip(steps, names, strict=True)
+    ]
+
+
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run: what its statements change ("" if nothing, or if it is wrong)."""
+    if args.explain:
+        return ""
+    try:
+        plans = checked(args, interactive=True)
+    except UsageError as exc:
+        log.debug("Not recorded, because it will not run: %s", exc)
+        return ""
+    return "; ".join(t for plan in plans for t in _titles(plan) if t)
+
+
+def secrets(args: argparse.Namespace) -> list[str]:
+    """What the activity log must not contain: the secrets of every statement."""
+    plans = checked(args, interactive=True)
+    found = [s for p in plans if isinstance(p, CommandPlan) for s in p.spec.secrets_of(p.args)]
+    return [*found, *args.text] if found else []  # the program may have written them in another way
+
+
 COMMAND = register(
     CommandSpec(
         "query",
@@ -117,5 +147,7 @@ COMMAND = register(
         aliases=("q",),
         mutates=False,  # actions and statements take the lock themselves
         check=checked,
+        title=title,
+        secrets=secrets,
     )
 )

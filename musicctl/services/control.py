@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import closing
 from dataclasses import dataclass, replace
 from functools import partial
@@ -27,9 +27,17 @@ from typing import IO, Any, Literal, Protocol
 
 from ..core.config import MusicConfig
 from ..core.lock import library_lock
-from ..errors import MusicctlError, UsageError
+from ..errors import MusicctlError
 from .mpris import BUS_ERRORS, BusPlayer, bus_players, monitor, names_of, read_track
-from .player import PLAYERS, Started, last_controlled, remember_controlled, spawn, started_players
+from .player import (
+    PLAYERS,
+    Started,
+    last_controlled,
+    remember_controlled,
+    require_installed,
+    spawn,
+    started_players,
+)
 from .watch import SETTLE_SECONDS, watched_players
 
 log = logging.getLogger("musicctl")
@@ -86,6 +94,11 @@ class Control(Protocol):
     @property
     def started(self) -> Started | None:
         """Set when musicctl started it."""
+        ...
+
+    @property
+    def pid(self) -> int:
+        """Tells it apart from the other players."""
         ...
 
     def status(self) -> Status:
@@ -147,6 +160,11 @@ class MprisControl:
         """Short name."""
         return self.bus.name
 
+    @property
+    def pid(self) -> int:
+        """Its process, or the one musicctl started it with."""
+        return self.started.pid if self.started else self.bus.pid
+
     def status(self) -> Status:
         """Its current state."""
         try:
@@ -205,6 +223,11 @@ class MpvControl:
     cfg: MusicConfig
     started: Started
     name: str = "mpv"
+
+    @property
+    def pid(self) -> int:
+        """The process musicctl started it with."""
+        return self.started.pid
 
     def _ask(self, *commands: tuple[Any, ...]) -> list[dict[str, Any]]:
         """The reply to each command."""
@@ -289,16 +312,19 @@ def _controls(cfg: MusicConfig, name: str, bus: bool) -> Iterator[Control]:
     if not bus or (mpvs and len(mpvs) == len(started)):
         return  # no need to ask the bus
     try:
-        found = {p.pid: p for p in bus_players([name] if name else watched_players(cfg) + list(PLAYERS))}
+        yield from sorted(_on_bus(cfg, name, started), key=lambda c: c.started is None)
     except MusicctlError as exc:
         log.warning("Only mpv started by musicctl can be controlled. %s", exc)
-        return
+
+
+def _on_bus(cfg: MusicConfig, name: str, started: list[Started]) -> list[MprisControl]:
+    """Players called `name` (default: all known ones) on the session bus. Raises `MusicctlError` without it."""
+    found = {p.pid: p for p in bus_players([name] if name else watched_players(cfg) + list(PLAYERS))}
     controls = [
         MprisControl(cfg, p, next((s for s in started if s.owns(pid)), None)) for pid, p in found.items()
     ]
-    for control in sorted(controls, key=lambda c: c.started is None):
-        if control.started is None or control.started.player != "mpv":  # mpv-mpris: it has its socket
-            yield control
+    # mpv-mpris: an mpv that musicctl started has its socket
+    return [c for c in controls if c.started is None or c.started.player != "mpv"]
 
 
 def _find(cfg: MusicConfig, name: str = "", bus: bool = True) -> tuple[Control, Status] | None:
@@ -378,8 +404,16 @@ def act(cfg: MusicConfig, action: str, value: float = 0.0, relative: bool = Fals
         # At the very end, players go on to the next track.
         end = max(0.0, before.duration - 1) if before.duration else float("inf")
         value = min(end, max(0.0, value + ((before.position or 0) if relative else 0)))
-    control.send(action, value)
+    now = _carry_out(control, action, before, value)
     remember_controlled(cfg, control.name)
+    if now.state == "playing" and (action == "resume" or before.state != "playing"):
+        pause_others(cfg, {control.pid})
+    return now
+
+
+def _carry_out(control: Control, action: str, before: Status, value: float = 0.0) -> Status:
+    """Send `action` and return the status once the player has reacted. Raises `MusicctlError` if it does not."""
+    control.send(action, value)
     deadline = time.monotonic() + REACT_SECONDS
     while True:
         now = control.status()
@@ -393,22 +427,72 @@ def act(cfg: MusicConfig, action: str, value: float = 0.0, relative: bool = Fals
     return now
 
 
+def pause_others(cfg: MusicConfig, keep: Collection[int] = ()) -> None:
+    """
+    Pause every known player that plays, so that two never sound at once; none is closed.
+
+    One that cannot be paused is logged as a warning. An mpv is only seen when musicctl started it, for
+    any library, or when it has the mpv-mpris plugin.
+
+    Args:
+        keep: `Control.pid` of players to leave alone.
+    """
+    started = started_players(cfg, every_library=True)
+    controls: list[Control] = [MpvControl(cfg, p) for p in started if p.player == "mpv"]
+    try:
+        controls += _on_bus(cfg, "", started)
+    except MusicctlError as exc:
+        log.info("Only an mpv started by musicctl is paused. %s", exc)
+    for control in controls:
+        if control.pid in keep:
+            continue
+        try:
+            before = control.status()
+            if before.state == "playing":
+                _carry_out(control, "pause", before)
+                log.info("Paused %s.", control.name)
+        except MusicctlError as exc:
+            log.warning("%s may still be playing: %s", control.name, exc)
+
+
+def play(cfg: MusicConfig, player: str, playlist: Path | str, shuffle: bool = False) -> int:
+    """
+    Play `playlist` (see `spawn`) in this terminal, with every other player paused.
+
+    Returns:
+        The player's exit code when it ends.
+    """
+    require_installed(player)
+    pause_others(cfg)
+    proc, started = spawn(cfg, player, playlist, shuffle)
+    try:
+        return proc.wait()
+    except BaseException:
+        proc.kill()
+        proc.wait()
+        raise
+    finally:
+        shutil.rmtree(started.folder, ignore_errors=True)
+
+
 def play_in_background(cfg: MusicConfig, player: str, playlist: Path | str, shuffle: bool = False) -> None:
     """
-    Play `playlist` (see `spawn`) without waiting for the end, instead of what musicctl played before.
+    Play `playlist` (see `spawn`) without waiting for the end, instead of what musicctl played before;
+    every other player is paused.
 
     Raises:
         MusicctlError: If the player is not installed or plays nothing within `START_SECONDS`.
     """
-    if shutil.which(PLAYERS[player][0]) is None:
-        raise UsageError(f"{player} is not installed.")
+    require_installed(player)
     if player != "mpv":
         bus_players([])  # without the bus nobody could control it
     with (
         library_lock(cfg.state_dir, timeout=3 * START_SECONDS, filename=LOCK_FILENAME),
         tempfile.TemporaryFile() as output,
     ):
-        for old in started_players(cfg):
+        replaced = started_players(cfg)
+        pause_others(cfg, {p.pid for p in replaced})
+        for old in replaced:
             old.terminate()
         proc, started = spawn(cfg, player, playlist, shuffle, output)
         try:

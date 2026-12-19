@@ -123,6 +123,9 @@ musicctl players sync --only <sink>
 # Preview / rebuild smart playlists
 musicctl smart <smart_action> <smart>
 
+# Delete a smart playlist (rule and playlist)
+musicctl smart delete <smart> --playlist
+
 # Fill missing genre tags (preview first with -n)
 musicctl tag genres
 
@@ -149,6 +152,12 @@ musicctl config set <key> <value>
 
 # Log in to a service
 musicctl auth <service>
+
+# Show which logins work
+musicctl auth status --check
+
+# Show what musicctl did, from the app, the terminal and timers
+musicctl activity
 
 # Tracks of a playlist that match a filter, sorted
 musicctl "from '<playlist>' where <filter> order by title limit <n>"

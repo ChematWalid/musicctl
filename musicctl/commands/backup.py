@@ -46,5 +46,11 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("backup", "Save playlists, pins, state and config in one portable file", configure, run)
+    CommandSpec(
+        "backup",
+        "Save playlists, pins, state and config in one portable file",
+        configure,
+        run,
+        title="Make a backup",
+    )
 )

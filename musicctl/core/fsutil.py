@@ -16,8 +16,13 @@ LINK_MODES = frozenset({"hardlink", "symlink"})
 
 
 def atomic_write_text(path: Path, content: str, mode: int | None = None) -> None:
+    """`atomic_write_bytes` for text (UTF-8)."""
+    atomic_write_bytes(path, content.encode(), mode)
+
+
+def atomic_write_bytes(path: Path, data: bytes, mode: int | None = None) -> None:
     """
-    Write `content` to `path` via a temp file + rename so readers never see a partial file.
+    Write `data` to `path` via a temp file + rename so readers never see a partial file.
 
     `mode` sets the permissions; nobody else can read the file before they are set.
     """
@@ -30,7 +35,7 @@ def atomic_write_text(path: Path, content: str, mode: int | None = None) -> None
     ) as f:
         if mode is not None:
             os.fchmod(f.fileno(), mode)
-        f.write(content.encode())
+        f.write(data)
     tmp.replace(path)
 
 
