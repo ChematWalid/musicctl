@@ -374,6 +374,27 @@ def test_client_secret_is_never_logged(
     assert "--client-secret" in caplog.text and "hunter2" not in caplog.text
 
 
+def test_spotdl_gets_no_folder_whose_dots_it_would_remove(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = load_config(sandbox / "config.toml")
+    calls: list[tuple[list[str], dict[str, object]]] = []
+
+    class Done:
+        returncode = 0
+
+    def run(cmd: list[str], **options: object) -> Done:
+        calls.append((cmd, options))
+        Path(cmd[cmd.index("--m3u") + 1]).write_text("#EXTM3U\nA - B.mp3\n")
+        return Done()
+
+    monkeypatch.setattr(spotify_download.jobs, "run", run)
+    track = RemoteTrack("1", "u", "B", ("A",), 1, "P", "p", 1)
+    assert spotify_download.download_tracks("spotdl", cfg, [track], sandbox) == [cfg.tracks_dir / "A - B.mp3"]
+    cmd, options = calls[0]
+    assert "/" not in cmd[cmd.index("--output") + 1] and options["cwd"] == cfg.tracks_dir
+
+
 def test_large_youtube_push_does_not_use_the_command_line(
     sandbox: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

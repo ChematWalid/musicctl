@@ -8,7 +8,7 @@ from pathlib import Path
 from ...core import jobs
 from ...core.config import MusicConfig
 from ...core.progress import StepProgress, no_progress
-from ...download.spotdl_env import loggable, read_m3u_paths
+from ...download.spotdl_env import OUTPUT_TEMPLATE, loggable, read_m3u_paths
 from ..base import RemoteTrack
 from .spotdl_cli import common_args
 
@@ -23,7 +23,7 @@ def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_fil
         "download",
         *urls,
         "--output",
-        str(cfg.tracks_dir / "{artists} - {title}.{output-ext}"),
+        OUTPUT_TEMPLATE,
         "--overwrite",
         "skip",
         "--m3u",
@@ -32,7 +32,8 @@ def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_fil
         *common_args(cfg),
     ]
     log.debug("Running: %s", loggable(cmd))
-    return jobs.run(cmd, writes_to=cfg.tracks_dir, stdout=2).returncode  # to stderr: stdout is for --json
+    # stdout goes to stderr: stdout is for --json
+    return jobs.run(cmd, writes_to=cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=2).returncode
 
 
 def download_tracks(
@@ -69,9 +70,9 @@ def download_tracks(
             for idx, url in enumerate(urls):
                 single = workdir / f"downloaded_{start}_{idx}.m3u8"
                 _spotdl_download(spotdl_bin, cfg, [url], single)
-                reported += read_m3u_paths(single)
+                reported += read_m3u_paths(single, cfg.tracks_dir)
         elif code != 0:
             log.warning("spotdl download exited with code %d.", code)
-        reported += read_m3u_paths(m3u_file)
+        reported += read_m3u_paths(m3u_file, cfg.tracks_dir)
         progress(end, len(tracks), f"Downloaded batch {start + 1}-{end}")
     return reported
