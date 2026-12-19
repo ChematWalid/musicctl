@@ -13,7 +13,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from .core.config import MusicConfig
 from .core.fsutil import atomic_write_text
@@ -58,6 +58,7 @@ class RemotePlaylist:
     hidden: int = 0
 
 
+@runtime_checkable
 class Remote(Protocol):
     """A service whose playlists can be pulled."""
 
