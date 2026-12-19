@@ -45,7 +45,11 @@ impl Duplicates {
             if find.disabled(self.found.loading).clicked() {
                 look(ui, shared, &mut self.found, args!["duplicates"]);
             }
-            if groups > 0 && ui.button("Merge all…").icon(IconName::GitMerge).outline().clicked() {
+            let merge = groups > 0 && {
+                let merge = ui.button("Merge all…").icon(IconName::GitMerge).outline();
+                merge.disabled(self.found.loading).clicked()
+            };
+            if merge {
                 let text = "Keeps one file of each group, the one named first. The others go to a trash \
                             folder, and playlists use the file that stays.";
                 shared.ask(ui, "Merge duplicates?", text, "Merge", |gui, ui| {

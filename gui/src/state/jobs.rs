@@ -3,16 +3,16 @@
 use cpui::Ui;
 use serde_json::Value;
 
+use super::activity::{RunState, command_line};
 use super::client::JobId;
 use super::envelope::Envelope;
 use super::loaded::{Answer, answer};
 use super::shared::Shared;
 use crate::app::{Command, Gui, Page};
+use crate::text::now;
 
 /// Jobs kept in the list after they ended.
 const KEEP: usize = 30;
-/// Key of the toast about a failed job.
-pub const PROBLEM: &str = "problem";
 const CANCELLED: &str = "Cancelled.";
 
 type Done = Box<dyn FnOnce(&mut Gui, &mut Ui<'_>, Result<Envelope, String>) + Send>;
@@ -20,7 +20,7 @@ type Done = Box<dyn FnOnce(&mut Gui, &mut Ui<'_>, Result<Envelope, String>) + Se
 #[derive(Default)]
 pub struct Jobs {
     /// Newest first.
-    list: Vec<Job>,
+    pub(super) list: Vec<Job>,
     started: u64,
     /// Results that came before the server said which job they belong to.
     early: Vec<(JobId, Envelope)>,
@@ -31,6 +31,13 @@ pub struct Job {
     /// `None` until the server has accepted it.
     id: Option<JobId>,
     pub title: String,
+    /// As the log of what ran has it.
+    pub(super) command: String,
+    /// Seconds since 1970.
+    pub started: f64,
+    pub ended: Option<f64>,
+    /// The log's id of this run.
+    pub entry: Option<String>,
     pub done: f64,
     pub total: f64,
     pub message: String,
@@ -46,6 +53,15 @@ impl Job {
         (self.total > 0.0).then(|| self.done / self.total)
     }
 
+    pub fn state(&self) -> RunState {
+        match &self.result {
+            None => RunState::Running,
+            Some(_) if self.cancelled => RunState::Cancelled,
+            Some(Answer { value: None, error: Some(_), .. }) => RunState::Failed,
+            Some(_) => RunState::Done,
+        }
+    }
+
     /// Whether it can be cancelled now.
     pub fn can_cancel(&self) -> bool {
         !self.cancelled && self.id.is_some()
@@ -56,6 +72,11 @@ impl Jobs {
     /// Newest first.
     pub fn all(&self) -> &[Job] {
         &self.list
+    }
+
+    /// Whether a job of this title runs.
+    pub fn runs(&self, title: &str) -> bool {
+        self.list.iter().any(|job| job.result.is_none() && job.title == title)
     }
 
     pub fn running(&self) -> usize {
@@ -97,6 +118,10 @@ impl Shared {
                 number,
                 id: None,
                 title: title.into(),
+                command: command_line(&args),
+                started: now(),
+                ended: None,
+                entry: None,
                 done: 0.0,
                 total: 0.0,
                 message: String::new(),
@@ -158,13 +183,20 @@ impl Shared {
 }
 
 /// Says how a job ended.
-pub fn report(gui: &Gui, ui: &mut Ui<'_>, title: &str, result: Result<Envelope, String>) {
+pub fn report(gui: &mut Gui, ui: &mut Ui<'_>, title: &str, result: Result<Envelope, String>) {
     if gui.page == Page::Activity || result.as_ref().is_err_and(|e| e == CANCELLED) {
         return;
     }
+    let partly = result.as_ref().is_ok_and(|envelope| !envelope.ok);
     let Answer { value, error, warnings } = answer::<Value>(result);
     if value.is_some_and(|v| !v.is_null()) && error.is_none() && warnings.is_empty() {
-        ui.toast(format_args!("Finished: {title}")).success().action("Details", Command::Activity);
+        let text = if partly { "Finished with problems" } else { "Finished" };
+        let toast = ui.toast(format_args!("{text}: {title}")).action("Details", Command::Activity);
+        if partly {
+            toast.warning()
+        } else {
+            toast.success()
+        };
         return;
     }
     let why = error.unwrap_or_else(|| warnings.join("\n"));
@@ -172,13 +204,19 @@ pub fn report(gui: &Gui, ui: &mut Ui<'_>, title: &str, result: Result<Envelope, 
         ui.toast(format_args!("Finished: {title}")).success();
         return;
     }
-    let first = why.lines().next().unwrap_or_default().to_owned();
+    let key = gui.shared.problem.next(ui, gui.page);
     ui.toast(format_args!("Problems: {title}"))
         .warning()
-        .description(first)
+        .description(gist(&why))
         .action("Details", Command::Activity)
-        .key(PROBLEM)
+        .key(key)
         .persistent();
+}
+
+/// The first line of `why`, with the next one if that only announces it ("yt-dlp failed:").
+fn gist(why: &str) -> String {
+    let count = why.lines().take_while(|line| line.trim_end().ends_with(':')).count() + 1;
+    why.lines().take(count).collect::<Vec<_>>().join("\n")
 }
 
 impl Gui {
@@ -203,6 +241,7 @@ impl Gui {
         }
         let cancelled = job.cancelled && !result.as_ref().is_ok_and(|e| e.ok);
         job.cancelled = cancelled;
+        job.ended = Some(now());
         job.result = Some(answer(result.clone()));
         let then = job.then.take();
         let title = job.title.clone();
@@ -217,6 +256,7 @@ impl Gui {
     /// Takes the results whose events did not come, and reads the library again.
     pub fn catch_up(&mut self, ui: &Ui<'_>) {
         self.shared.stale = true;
+        self.shared.activity.reload();
         if self.shared.jobs.running() > 0 {
             self.shared.call(
                 ui,
@@ -240,5 +280,17 @@ impl Gui {
             let lost = "musicctl stopped while this ran. Part of it may have been done.";
             self.end(ui, number, Err(lost.into()));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::gist;
+
+    #[test]
+    fn a_heading_alone_is_no_reason() {
+        assert_eq!(gist("yt-dlp failed:\nNo network\nRetrying"), "yt-dlp failed:\nNo network");
+        assert_eq!(gist("No network\nRetrying"), "No network");
+        assert_eq!(gist("failed:"), "failed:");
     }
 }

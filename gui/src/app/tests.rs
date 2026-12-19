@@ -6,6 +6,8 @@ use std::time::Duration;
 use cpui_test::{Harness, Role, Setup};
 use serde_json::{Value, json};
 
+mod features;
+
 use super::*;
 use crate::state::client::{Client, Event, JobId};
 use crate::state::envelope::Envelope;
@@ -21,6 +23,7 @@ pub struct Fake {
     pub answers: Mutex<Vec<(String, Value)>>,
     events: Mutex<Vec<Value>>,
     pub ended: Mutex<Vec<(JobId, Value)>>,
+    started: Mutex<u64>,
 }
 
 impl Fake {
@@ -39,6 +42,7 @@ impl Fake {
         };
         let data = match line {
             "list" => json!([{"name": "Mix", "tracks": 3}, {"name": "Other", "tracks": 0}]),
+            "activity --limit=200" => json!([]),
             "player status" => json!({"player": null, "state": "stopped"}),
             _ if line.starts_with("query -- list") => json!({"tracks": [row(1, "One")]}),
             _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
@@ -61,7 +65,7 @@ impl Client for Fake {
             self.covers.lock().unwrap().push(files.to_vec());
             return Ok(serde_json::from_value(envelope).unwrap());
         }
-        let reads = ["list", "show", "player status", "query -- list"];
+        let reads = ["list", "show", "player status", "query -- list", "activity"];
         if !reads.iter().any(|read| line.starts_with(read)) {
             self.calls.lock().unwrap().push(line.clone());
         }
@@ -70,14 +74,24 @@ impl Client for Fake {
     fn start(&self, args: &[String]) -> Result<JobId, String> {
         let line = args.join(" ");
         self.calls.lock().unwrap().push(line.clone());
+        let job = {
+            let mut started = self.started.lock().unwrap();
+            *started += 1;
+            *started
+        };
         if self.ended.lock().unwrap().is_empty() {
-            self.say(json!({"type": "finished", "job": 1, "envelope": self.result(&line)}));
+            self.say(json!({"type": "finished", "job": job, "envelope": self.result(&line)}));
         }
         std::thread::sleep(Duration::from_millis(30)); // the event overtakes the answer
-        Ok(json!(1))
+        Ok(json!(job))
     }
     fn cancel(&self, _: &JobId) -> Result<(), String> {
         Ok(())
+    }
+    fn capabilities(&self) -> Result<Value, String> {
+        Ok(json!({"stages": {"library": {"kind": "source", "help": "Every track", "usage": "library"},
+            "browse": {"kind": "either", "help": "Pick", "usage": "browse", "refused": true}},
+            "fields": {"genre": {"kind": "text", "help": "genre"}}}))
     }
     fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String> {
         let ended = self.ended.lock().unwrap().drain(..).collect::<Vec<_>>();
@@ -88,7 +102,8 @@ impl Client for Fake {
     }
     fn listen(&self, report: &dyn Fn(Event)) {
         report(Event::Connected);
-        for _ in 0..1000 {
+        // Longer than any test, also on a busy machine.
+        for _ in 0..20_000 {
             for event in self.events.lock().unwrap().drain(..) {
                 report(serde_json::from_value(event).unwrap());
             }
@@ -128,6 +143,15 @@ fn start_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
     harness.app.shared.stale = true;
     wait(&mut harness, idle);
     (client, harness)
+}
+
+/// Whether some widget says `text`.
+fn shows(harness: &Harness<Gui>, text: &str) -> bool {
+    [Role::Label, Role::Alert, Role::Status, Role::Button, Role::Heading]
+        .into_iter()
+        .flat_map(|role| harness.all(role))
+        // An alert with a title has its text as the value.
+        .any(|it| [it.name(), it.node.value()].into_iter().flatten().any(|words| words.contains(text)))
 }
 
 fn calls(client: &Fake) -> Vec<String> {
@@ -208,11 +232,15 @@ fn errors_are_shown_and_playlists_read_again() {
     harness.frame();
     harness.click(Role::Button, "Remove…");
     harness.click(Role::Button, "Remove");
-    wait(&mut harness, |gui| gui.shared.error.is_some() && idle(gui));
-    assert_eq!(harness.app.shared.error.as_deref(), Some("A sync is running"));
+    let before = harness.get(Role::Button, "More").rect();
+    wait(&mut harness, |gui| idle(gui) && gui.error.is_shown());
     assert!(harness.app.shared.undo.is_none());
-    harness.click(Role::Button, "Dismiss");
-    assert!(harness.app.shared.error.is_none());
+    assert!(shows(&harness, "A sync is running"));
+    assert_eq!(harness.get(Role::Button, "More").rect(), before, "it pushes nothing away");
+    // It belongs to this page.
+    harness.click(Role::Link, "Query");
+    harness.settle();
+    assert!(!shows(&harness, "A sync is running"));
 }
 
 #[test]

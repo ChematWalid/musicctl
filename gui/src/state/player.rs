@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use cpui::Ui;
 
-use super::client::{Playback, State};
+use super::client::{Client, Playback, State};
 use super::library::Track;
 use super::shared::Shared;
 use crate::args;
@@ -58,11 +58,16 @@ impl Player {
 impl Shared {
     /// Plays music in the background until it ends or the window closes.
     pub fn play(&mut self, ui: &Ui<'_>, args: Vec<String>) {
+        self.play_with(ui, |_| args);
+    }
+
+    /// [Plays](Self::play) with the command line that `args` finds.
+    pub fn play_with(&mut self, ui: &Ui<'_>, args: impl FnOnce(&dyn Client) -> Vec<String> + Send + 'static) {
         self.queue.clear();
         self.call(
             ui,
             move |client| {
-                let envelope = client.command(&args)?;
+                let envelope = client.command(&args(client))?;
                 if let Some(player) = envelope.started_player() {
                     client.own_player(player);
                 }

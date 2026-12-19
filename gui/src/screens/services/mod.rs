@@ -32,6 +32,11 @@ enum Tab {
 }
 
 impl Services {
+    /// Something ran that may have changed which players are on.
+    pub fn reload(&mut self) {
+        self.players.sinks.reload();
+    }
+
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
         header(ui, "Sync and services", "Keep your library, streaming services and players the same.");
         let tabs = [

@@ -11,10 +11,11 @@ mod tint;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
-use cpui::{App, Bitmap, Edges, Options, Ui};
+use cpui::{App, Bitmap, Options, Ui};
 
 pub use self::commands::{Command, keymap};
 pub use self::page::{MUSIC, Page, TOOLS};
+use crate::screens::activity::Activity;
 use crate::screens::discover::Discover;
 use crate::screens::playing::Playing;
 use crate::screens::playlists::Playlists;
@@ -28,6 +29,7 @@ use crate::screens::upkeep::Upkeep;
 use crate::state::browse::Browse;
 use crate::state::client::Client;
 use crate::state::library::Source;
+use crate::state::notice::Notice;
 use crate::state::player::Player;
 use crate::state::shared::{Shared, Task};
 use crate::theme::{self, Tint, size};
@@ -52,6 +54,8 @@ pub struct Gui {
     started: bool,
     tint: tint::Fade,
     pub page: Page,
+    /// Why the last action failed.
+    error: Notice,
     pub player: Player,
     pub browse: Browse,
     // Screens.
@@ -65,6 +69,7 @@ pub struct Gui {
     pub stats: Stats,
     pub upkeep: Upkeep,
     pub settings: Settings,
+    pub activity: Activity,
 }
 
 impl Gui {
@@ -76,6 +81,7 @@ impl Gui {
             started: false,
             tint: tint::Fade::default(),
             page: Page::Tracks,
+            error: Notice::new("error"),
             player: Player::default(),
             browse: Browse::default(),
             tracks: Tracks::default(),
@@ -88,6 +94,7 @@ impl Gui {
             stats: Stats::default(),
             upkeep: Upkeep::default(),
             settings: Settings::default(),
+            activity: Activity::default(),
         }
     }
 
@@ -103,7 +110,6 @@ impl App for Gui {
         if !self.started {
             self.started = true;
             self.shared.listen(ui);
-            ui.set_toast_insets(Edges { bottom: size::PLAYER_BAR, ..Edges::default() });
         }
         while let Ok(task) = self.inbox.try_recv() {
             task(self, ui);
@@ -114,6 +120,10 @@ impl App for Gui {
         }
         if ui.action(Command::Activity) {
             self.page = Page::Activity;
+        }
+        if ui.action(Command::Accounts) {
+            self.page = Page::Settings;
+            self.settings.show_accounts();
         }
         if ui.action(Command::Search) {
             self.page = Page::Tracks;

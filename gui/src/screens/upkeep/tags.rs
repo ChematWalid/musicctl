@@ -22,7 +22,9 @@ impl Tags {
         ] {
             ui.key(action, |ui| {
                 option_row(ui, title, about, |ui| {
-                    if ui.button("Start").outline().aria_label(format_args!("Start: {title}")).clicked() {
+                    let job = format!("Tags: {title}");
+                    let start = ui.button("Start").outline().aria_label(format_args!("Start: {title}"));
+                    if start.disabled(shared.jobs.runs(&job)).clicked() {
                         let mut args = args!["tag", action];
                         let replace = self.overwrite && matches!(action, "genres" | "gain");
                         args.extend(replace.then(|| "--overwrite".into()));
@@ -34,7 +36,7 @@ impl Tags {
                             text,
                             "Start",
                             move |gui, ui| {
-                                gui.shared.run(ui, format!("Tags: {title}"), args);
+                                gui.shared.run(ui, job, args);
                             },
                         );
                     }

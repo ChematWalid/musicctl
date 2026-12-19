@@ -145,7 +145,7 @@ impl Recommend {
         });
         let columns = [TableColumn::new("Title").w_fill(), TableColumn::new("Because of").w_fill()];
         let covers = &mut shared.covers;
-        bare(ui, true, |ui| {
+        bare(ui, |ui| {
             let table = ui.table(&columns, songs.len()).row_height(size::TRACK_ROW);
             table.selection(&mut self.selection).h_fill().show(|row, i| {
                 let song = &songs[i];

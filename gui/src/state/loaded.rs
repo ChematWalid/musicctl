@@ -34,11 +34,16 @@ impl<T> Loaded<T> {
         self.request
     }
 
+    /// Takes the answer to `request`, unless a later one was made.
     pub fn finish(&mut self, request: u64, answer: Answer<T>) {
-        if request == self.request {
+        if self.is_latest(request) {
             let Answer { value, error, warnings } = answer;
-            *self = Loaded { value, error, warnings, request, ..Loaded::default() };
+            *self = Loaded { value, error, warnings, loading: false, request, outdated: self.outdated };
         }
+    }
+
+    pub fn is_latest(&self, request: u64) -> bool {
+        request == self.request
     }
 
     /// Has it read again, and keeps showing the old value until then.
@@ -100,6 +105,10 @@ mod tests {
         assert!(slot.loading && slot.value.is_none());
         slot.finish(second, Ok(2).into());
         assert_eq!(slot.value, Some(2));
+        let third = slot.begin();
+        slot.reload();
+        slot.finish(third, Ok(3).into());
+        assert!(slot.is_new(), "it changed while it was read");
         slot.clear();
         slot.finish(second, Ok(3).into());
         assert_eq!(slot.value, None);
