@@ -50,6 +50,7 @@ class Service:
 
     def __init__(self, config: Path | None = None, dry_run: bool = False) -> None:
         self.config = resolve_config_path(config)
+        self.given = self.config if config else None  # without `-c` the file may be missing
         self.dry_run = dry_run
         self.parser = build_parser(RaisingParser)
         self.methods: dict[str, Callable[..., Any]] = {
@@ -67,7 +68,7 @@ class Service:
             mtime = self.config.stat().st_mtime_ns if self.config.is_file() else None
             # Without its file the config would fall back to the default library: keep the open one.
             if self._app is None or (mtime is not None and mtime != self._config_mtime):
-                opened = open_app(load_config(self.config))
+                opened = open_app(load_config(self.given))
                 self._app = replace(opened, warm=WarmContext(), interactive=False)
                 self._config_mtime = mtime
             return self._app
@@ -112,7 +113,7 @@ class Service:
             out.dry_run = parsed.dry_run = parsed.dry_run or self.dry_run
             if parsed.config is not None:
                 raise UsageError("The config file is chosen when the server starts.")
-            parsed.config = self.config  # `config` reports it
+            parsed.config = self.given  # `config` reports it
             if parsed.spec.is_interactive(parsed):
                 raise UsageError(f"{parsed.spec.name} needs a terminal; it is not available here.")
             code, error = dispatch(parsed, out, self.app)

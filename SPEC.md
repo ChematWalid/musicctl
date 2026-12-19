@@ -131,7 +131,7 @@ During `spotify-sync`:
 ## 5. CLI Reference (`musicctl`)
 
 ### Global Options (work before or after `COMMAND`)
-- `-c, --config PATH` — Custom `config.toml`
+- `-c, --config PATH` — Custom `config.toml`. It must exist (exit `2`); only `config init`, `edit` and `path` accept a new file. Without `-c`, a missing config means defaults.
 - `-n, --dry-run` — Preview without modifying files or calling `cliamp`/`rmpc`
 - `-v, --verbose` — Debug logging
 - `-q, --quiet` — Errors only

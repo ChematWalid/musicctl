@@ -175,6 +175,10 @@ def main(argv: list[str] | None = None) -> int:
     configure_logging(args.verbose, args.quiet)
     out = Output(json_mode=args.json_out, quiet=args.quiet, command=args.spec.name, dry_run=args.dry_run)
     plugins.log_problems()
-    code, error = dispatch(args, out, lambda: open_app(load_config(args.config)))
+
+    def app() -> App:
+        return open_app(load_config(args.config, must_exist=args.spec.needs_config))
+
+    code, error = dispatch(args, out, app)
     out.finish(code, error)
     return code

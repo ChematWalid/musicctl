@@ -9,6 +9,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from ..errors import UsageError
+
 DEFAULT_CONFIG_PATH = Path("~/.config/musicctl/config.toml").expanduser()
 LEGACY_CONFIG_PATH = Path("~/.config/spotify-sync/config.toml").expanduser()
 
@@ -60,9 +62,22 @@ def resolve_config_path(config_path: Path | None = None) -> Path:
     return LEGACY_CONFIG_PATH
 
 
-def load_config(config_path: Path | None = None) -> MusicConfig:
-    """Load config.toml (falling back to sensible defaults if missing)."""
+def existing_config_path(config_path: Path | None) -> Path:
+    """
+    The same, for reading: a missing default config means "all defaults", an explicit one must exist.
+
+    Raises:
+        UsageError: If `config_path` is given but is not a file (defaults would be the real library).
+    """
     path = resolve_config_path(config_path)
+    if config_path is not None and not path.is_file():
+        raise UsageError(f"There is no config file at {path}; `musicctl -c FILE config init` creates one.")
+    return path
+
+
+def load_config(config_path: Path | None = None, must_exist: bool = True) -> MusicConfig:
+    """Load config.toml. Without one, defaults apply; see `existing_config_path` for `must_exist`."""
+    path = existing_config_path(config_path) if must_exist else resolve_config_path(config_path)
     data: dict[str, Any] = {}
     if path.is_file():
         with path.open("rb") as f:

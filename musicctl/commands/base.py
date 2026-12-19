@@ -65,6 +65,7 @@ class CommandSpec:
         mutates: Whether it changes the library (then it runs under the library lock).
         interactive: Values of its `action` argument that need a terminal or run until stopped
             (`("*",)`: always); `musicctl serve` refuses them.
+        needs_config: Whether the file given with `-c` must exist.
     """
 
     name: str
@@ -74,6 +75,7 @@ class CommandSpec:
     aliases: tuple[str, ...] = ()
     mutates: bool = True
     interactive: tuple[str, ...] = ()
+    needs_config: bool = True
 
     def is_interactive(self, args: argparse.Namespace) -> bool:
         """Whether running it with `args` needs a terminal or never ends by itself."""

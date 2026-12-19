@@ -137,6 +137,29 @@ def test_config_init_writes_example(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert "[sinks.device]" in target.read_text()
 
 
+@pytest.mark.parametrize("action", [["list"], ["list Liked | stats"], ["sync"], ["config", "show"]])
+def test_explicit_config_file_must_exist(
+    sandbox: Path, action: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    default = sandbox / "config.toml"  # must not be used instead
+    monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", default)
+    for missing in (sandbox / "typo.toml", Path("")):
+        assert main(["-c", str(missing), *action]) == 2
+        assert f"no config file at {missing.resolve()}" in capsys.readouterr().err
+    assert not (sandbox / "typo.toml").exists()
+
+
+def test_config_path_accepts_a_new_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["-c", str(tmp_path / "new.toml"), "config", "path", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["data"]["exists"] is False
+
+
+def test_missing_default_config_means_defaults(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["config", "show", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["data"] == {}
+    assert main(["list"]) == 0
+
+
 def test_completion_scripts_mention_commands(capsys: pytest.CaptureFixture[str]) -> None:
     for shell in ("zsh", "bash"):
         assert main(["completion", shell]) == 0

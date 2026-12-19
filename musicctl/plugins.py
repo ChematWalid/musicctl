@@ -25,6 +25,7 @@ from typing import Any, Literal
 from .commands.base import COMMANDS, CommandSpec
 from .core import config
 from .download.providers import URL_PROVIDERS, UrlProvider
+from .errors import UsageError
 from .formats import FORMATS, PlaylistFormat
 from .health import CHECKS, Check
 from .history import HISTORY, HistoryProvider
@@ -121,11 +122,11 @@ def _load_directory(directory: Path, config_path: Path | None, check: Callable[[
     if not directory.is_dir():
         return Plugins(directory, "missing")
     try:
-        if not _enabled(config.resolve_config_path(config_path)):
+        if not _enabled(config.existing_config_path(config_path)):
             return Plugins(directory, "off")
         problem = untrusted(directory)
         paths = sorted(p for p in directory.glob("*.py") if p.name[0] not in "._")
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, UsageError) as exc:
         problem = str(exc)
     if problem:
         return Plugins(directory, "refused", problem)

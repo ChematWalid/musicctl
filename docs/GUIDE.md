@@ -48,7 +48,7 @@ token = "..."
 | `-n`, `--dry-run` | show what would happen, change nothing |
 | `--json` | one JSON envelope `{ok, command, data, error, meta}` (for scripts) |
 | `-q` / `-v` | quiet / debug logging |
-| `-c FILE` | use another config file |
+| `-c FILE` | use another config file (must exist) |
 | `--lock-timeout S` | wait S seconds if a sync is running (default 10) |
 
 Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist · `3` library busy.
