@@ -61,6 +61,9 @@ def test_clauses_are_the_stages_they_stand_for(cli: Cli, lib: MusicConfig) -> No
     assert titles(lib, clause) == ["Three"]
     assert titles(lib, "library ORDER  BY plays asc LIMIT 2 | limit 1") != ["One"]
     assert titles(lib, "library order by plays limit 1") == ["One"]  # as `sort plays`: most first
+    assert program("from library where genre:rock sort by title") == program(
+        "from library where genre:rock order by title"
+    )
     assert titles(lib, "from Liked limit 1 order by title") == ["One"]  # left to right
     assert titles(lib, "history where title:one") == ["One"]
 
@@ -104,7 +107,7 @@ def test_plugin_stages_can_have_clauses_filters_and_raw_text(monkeypatch: pytest
     monkeypatch.setattr(STAGES, "_items", dict(STAGES._items))
 
     @stage("top", "source", "x", takes_clauses=True)
-    @stage("unless", "filter", "x", None, takes_filter=True, clause="but not")
+    @stage("unless", "filter", "x", None, takes_filter=True, clauses=("but not",))
     @stage("say", "action", "x", None)
     def anything(args: Any, tracks: list[Candidate], run: Run) -> list[Candidate]:
         return tracks
@@ -114,7 +117,7 @@ def test_plugin_stages_can_have_clauses_filters_and_raw_text(monkeypatch: pytest
     assert [s.name for s in plan.steps] == ["top", "unless", "limit", "say", "limit"]
     assert plan.steps[1].filter == Term(Word("artist"), ":", Word("a"))
     assert plan.steps[3].args.text == """"a b" (c | d; e) 'x|y'"""
-    stage("other", "filter", "x", None, takes_filter=True, clause="but not")(anything)
+    stage("other", "filter", "x", None, takes_filter=True, clauses=("but not",))(anything)
     with pytest.raises(ValueError, match="Duplicate clause"):
         clauses()
 

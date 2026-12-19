@@ -34,8 +34,8 @@ class StageSyntax(Protocol):
         """Clauses may follow its arguments without `|`."""
 
     @property
-    def clause(self) -> str:
-        """The words that call it as a clause ("": it is none)."""
+    def clauses(self) -> tuple[str, ...]:
+        """Phrases that call it as a clause."""
 
 
 class Parser:
@@ -49,7 +49,7 @@ class Parser:
         self.depth = 0
         self.groups = 0  # parentheses of a filter around the cursor
         self.in_clauses = False  # here a clause keyword ends arguments and filters
-        phrases = {" ".join(s.clause.lower().split()): name for name, s in stages.items() if s.clause}
+        phrases = {" ".join(c.lower().split()): name for name, s in stages.items() for c in s.clauses}
         self.phrases = phrases
         longest_first = sorted(phrases, key=len, reverse=True)
         words = "|".join(r"\s+".join(map(re.escape, p.split())) for p in longest_first)

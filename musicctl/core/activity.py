@@ -147,14 +147,14 @@ class ActivityLog:
                 self._shorten()
 
     def _shorten(self) -> None:
+        """Keep the newest runs, and every one that still runs however old it is."""
         kept: list[str] = []
-        room = KEPT_BYTES
-        for row in list(self._rows().values())[: -KEPT_ENTRIES - 1 : -1]:
+        count, room = KEPT_ENTRIES, KEPT_BYTES
+        for row in reversed(self._rows().values()):
             line = _line(*row)
-            room -= len(line.encode())
-            if room < 0:
-                break
-            kept.append(line)
+            count, room = count - 1, room - len(line.encode())
+            if (count >= 0 and room >= 0) or _current(*row).state == "running":
+                kept.append(line)
         atomic_write_text(self.path, "".join(reversed(kept)), 0o600)
 
     @contextmanager

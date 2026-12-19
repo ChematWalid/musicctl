@@ -87,7 +87,7 @@ class Stage:
         takes_filter: It is followed by a filter (then `configure` is None), given as `args.filter`.
         takes_clauses: Clauses may follow its arguments without `|`: `from Liked limit 5`. Their
             keywords then end its arguments, so only choose it for a new stage.
-        clause: The words that call it as a clause ("": it is none).
+        clauses: Each is a phrase that calls it as a clause (none: it is no clause).
     """
 
     kind: Literal["source", "filter", "action", "either"]
@@ -97,7 +97,7 @@ class Stage:
     interactive: bool = False
     takes_filter: bool = False
     takes_clauses: bool = False
-    clause: str = ""
+    clauses: tuple[str, ...] = ()
 
     @property
     def takes_text(self) -> bool:
@@ -112,8 +112,9 @@ def clauses() -> dict[str, str]:
     """Clause words -> stage name. Raises `ValueError` when two stages have the same words."""
     found: dict[str, str] = {}
     for name, s in STAGES.items():
-        if s.clause and found.setdefault(s.clause, name) != name:
-            raise ValueError(f"Duplicate clause: {s.clause!r}")
+        for phrase in s.clauses:
+            if found.setdefault(phrase, name) != name:
+                raise ValueError(f"Duplicate clause: {phrase!r}")
     return found
 
 
@@ -137,14 +138,14 @@ def stage(
     interactive: bool = False,
     takes_filter: bool = False,
     takes_clauses: bool = False,
-    clause: str = "",
+    clauses: tuple[str, ...] = (),
 ) -> Callable[[StageFn], StageFn]:
     """Register the decorated function as stage `name` (see `Stage`)."""
 
     def decorator(fn: StageFn) -> StageFn:
         STAGES.register(
             name,
-            Stage(kind, help_text, configure, fn, interactive, takes_filter, takes_clauses, clause),
+            Stage(kind, help_text, configure, fn, interactive, takes_filter, takes_clauses, clauses),
         )
         return fn
 
