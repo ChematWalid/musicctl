@@ -78,6 +78,7 @@ pub struct Playback {
     pub state: State,
     pub artist: Option<String>,
     pub title: Option<String>,
+    pub album: Option<String>,
     pub file: Option<String>,
     pub position: Option<f64>,
     pub duration: Option<f64>,

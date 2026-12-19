@@ -8,7 +8,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
-cpui = { version = "=0.4.0", features = ["png"] }
+cpui = { version = "=0.4.0", features = ["jpeg", "png", "webp"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = { version = "=1.0.157", features = ["preserve_order"] }
 

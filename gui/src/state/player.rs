@@ -5,6 +5,7 @@ use std::time::Duration;
 use cpui::Ui;
 
 use super::client::{Playback, State};
+use super::library::Track;
 use super::shared::Shared;
 use crate::args;
 
@@ -18,6 +19,12 @@ pub struct Player {
 impl Player {
     pub fn update(&mut self, ui: &Ui<'_>, now: Playback) {
         (self.now, self.at) = (now, ui.elapsed());
+    }
+
+    /// The file that is in the player, and whether it plays now.
+    pub fn current(&self) -> Option<(&str, bool)> {
+        let file = self.now.file.as_deref().filter(|_| self.now.player.is_some())?;
+        Some((file, self.now.state == State::Playing))
     }
 
     /// Seconds into the track. The player reports only jumps, so the rest is counted here.
@@ -51,6 +58,7 @@ impl Player {
 impl Shared {
     /// Plays music in the background until it ends or the window closes.
     pub fn play(&mut self, ui: &Ui<'_>, args: Vec<String>) {
+        self.queue.clear();
         self.call(
             ui,
             move |client| {
@@ -67,9 +75,20 @@ impl Shared {
                     }
                     gui.shared.control(ui, args!["status"]);
                 }
-                Err(error) => gui.shared.error = Some(error),
+                Err(error) => {
+                    gui.shared.queue.clear();
+                    gui.shared.error = Some(error);
+                }
             },
         );
+    }
+
+    /// What plays after `file`, if that is known.
+    pub fn after(&self, file: &str) -> Option<&Track> {
+        let mut places = (0..self.queue.len()).filter(|&i| self.queue[i].file == file);
+        // Where the same track is there twice, which of them plays is not known.
+        let place = places.next().filter(|_| places.next().is_none())?;
+        self.queue.get(place + 1)
     }
 
     /// See [`Client::own_player`](super::client::Client::own_player).

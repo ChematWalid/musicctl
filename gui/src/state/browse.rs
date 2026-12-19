@@ -1,6 +1,6 @@
 //! The tracks that are shown, those that are selected, and what is done with them.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use cpui::Ui;
 
@@ -138,7 +138,21 @@ impl Browse {
         if !shown.is_empty() {
             let pipeline = format!("{} | play --background", pick(&self.source, &files));
             shared.play(ui, args!["query", "--", pipeline]);
+            let chosen: HashSet<_> = files.iter().collect();
+            let played = |track: &&Track| chosen.is_empty() || chosen.contains(&track.file);
+            shared.queue = shown.iter().filter(played).cloned().collect();
         }
+    }
+
+    /// Plays all of what is shown in random order.
+    pub fn shuffle(&self, ui: &Ui<'_>, shared: &mut Shared) {
+        let shown = self.shown();
+        let files = match self.applied_filter.is_empty() {
+            true => Vec::new(),
+            false => shown.iter().map(|t| t.file.clone()).collect(),
+        };
+        let pipeline = format!("{} | random {} | play --background", pick(&self.source, &files), shown.len());
+        shared.play(ui, args!["query", "--", pipeline]);
     }
 
     pub fn play_selected(&self, ui: &Ui<'_>, shared: &mut Shared) {

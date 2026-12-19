@@ -13,6 +13,7 @@ impl Gui {
         match event {
             Event::Connected => {
                 self.shared.offline = None;
+                self.shared.covers.forget();
                 self.catch_up(ui);
                 self.shared.control(ui, args!["status"]);
             }
@@ -28,7 +29,10 @@ impl Gui {
                 self.shared.jobs.log(&job, text);
             }
             Event::Finished { job, envelope } => self.finish(ui, &job, Ok(envelope)),
-            Event::Library => self.shared.stale = true,
+            Event::Library => {
+                self.shared.stale = true;
+                self.shared.covers.forget();
+            }
             Event::Missed => self.catch_up(ui),
             Event::Player(now) => self.player.update(ui, now),
             Event::Unknown => {}

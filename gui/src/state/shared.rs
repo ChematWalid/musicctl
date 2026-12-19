@@ -7,8 +7,9 @@ use cpui::Ui;
 use serde::de::DeserializeOwned;
 
 use super::client::Client;
+use super::covers::Covers;
 use super::jobs::Jobs;
-use super::library::Playlist;
+use super::library::{Playlist, Track};
 use super::loaded::{Loaded, answer};
 use super::questions::Questions;
 use crate::app::Gui;
@@ -32,6 +33,9 @@ pub struct Shared {
     /// Playlists or tracks may have changed since they were read.
     pub stale: bool,
     pub questions: Questions,
+    pub covers: Covers,
+    /// What was asked to be played, in its order; empty when that is not known.
+    pub queue: Vec<Track>,
 }
 
 impl Shared {
@@ -48,6 +52,8 @@ impl Shared {
             undo: None,
             stale: false,
             questions: Questions::default(),
+            covers: Covers::default(),
+            queue: Vec::new(),
         };
         (shared, inbox)
     }
