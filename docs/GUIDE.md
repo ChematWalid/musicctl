@@ -101,6 +101,11 @@ musicctl stats genres decades coverage   # what the library holds; `stats all` =
 musicctl history -l 30             # recent plays
 musicctl play                      # pick with fzf, play in mpv
 musicctl play Liked --player cliamp --shuffle
+musicctl play Liked --background   # returns at once; works without a terminal
+musicctl player                    # what plays now (--json for scripts)
+musicctl player toggle             # also pause, resume, next, previous, stop
+musicctl player seek +30           # or 90, or -10
+musicctl player volume 60          # 0 to 100
 
 musicctl search darkness my old    # title, artist, album, genre AND lyrics ("..." = phrase)
 musicctl list --where 'genre:rap plays:0'     # filter the library (or: list Liked --where ...)
@@ -109,6 +114,25 @@ musicctl browse                    # fzf with preview; Tab selects several
 ```
 
 The first `search` reads every file once; later ones only what changed.
+
+`player` controls what musicctl started, else the player that plays (mpv, VLC, Audacious, cliamp;
+`--player NAME` for others). An mpv you opened yourself needs the mpv-mpris plugin. Media keys in i3 or Sway:
+
+```
+bindsym XF86AudioPlay exec --no-startup-id ~/.local/bin/musicctl player toggle
+bindsym XF86AudioNext exec --no-startup-id ~/.local/bin/musicctl player next
+bindsym XF86AudioPrev exec --no-startup-id ~/.local/bin/musicctl player previous
+bindsym $mod+F9 exec --no-startup-id ~/.local/bin/musicctl player stop
+```
+
+Waybar, in `config` (add `"custom/musicctl"` to a module list):
+
+```json
+"custom/musicctl": {
+  "exec": "musicctl --json player | jq -r 'if .data.player then \"\\(.data.artist // \"\") \\(.data.title // \"\")\" else \"\" end'",
+  "interval": 5, "escape": true, "on-click": "musicctl player toggle"
+}
+```
 
 ### Filters
 
@@ -127,7 +151,7 @@ musicctl "recommend --genre synthwave --size 15 | add Liked"
 musicctl "list OldMix | where genre:pop plays:0 | remove from OldMix"
 musicctl "library | where script:arabic | sort plays | limit 50 | add Arabic"
 musicctl "add into Liked (recommend --artist 'Chase Atlantic')"     # nested form
-musicctl "search darkness | play"
+musicctl "search darkness | play"                             # or: play --background
 musicctl "remote ytmusic Liked | where genre:rap | add Rap"   # a playlist as it is on a service
 musicctl "library | where plays>=3 last_played>180 | sort plays | add Rediscover"   # forgotten favourites
 musicctl recommend --tag "late night" | musicctl add -p Liked       # ordinary shell pipes

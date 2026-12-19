@@ -1,0 +1,80 @@
+"""`musicctl player`: control the player and show what it plays."""
+
+from __future__ import annotations
+
+import argparse
+import math
+from dataclasses import asdict
+
+from ..errors import UsageError
+from ..services.control import ACTIONS, Status, act, status
+from .base import CommandSpec, Context, register
+
+NEEDS = {"seek": "a position in seconds, or +N or -N", "volume": "a number from 0 to 100"}
+
+
+def configure(p: argparse.ArgumentParser) -> None:
+    """Arguments for `player`."""
+    p.add_argument("action", nargs="?", choices=["status", *ACTIONS], default="status")
+    p.add_argument("value", nargs="?", help="seek: SECONDS, +N or -N; volume: 0 to 100")
+    p.add_argument(
+        "--player",
+        default="",
+        metavar="NAME",
+        help="mpv, vlc... (default: the one musicctl started, else the one that plays)",
+    )
+
+
+def _number(action: str, text: str | None) -> float:
+    """The value of `action`, 0 for those that take none."""
+    if action not in NEEDS:
+        if text is not None:
+            raise UsageError(f"`player {action}` takes no value.")
+        return 0.0
+    try:
+        number = float(text or "")
+    except ValueError:
+        number = math.nan
+    if not math.isfinite(number) or (action == "volume" and not 0 <= number <= 100):
+        raise UsageError(f"`player {action}` needs {NEEDS[action]}.")
+    return number
+
+
+def _clock(seconds: float) -> str:
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
+
+
+def describe(now: Status) -> str:
+    """One line for people."""
+    if now.player is None:
+        return "Nothing is playing."
+    if now.state == "stopped":
+        return f"{now.player}: stopped"
+    times = "/".join(_clock(t) for t in (now.position, now.duration) if t is not None)
+    volume = "" if now.volume is None else f", volume {now.volume}"
+    track = " - ".join(x for x in (now.artist, now.title) if x) or "unknown track"
+    return f"{now.player}: {now.state} {track} [{times}]{volume}"
+
+
+def run(ctx: Context) -> int:
+    """Execute `player`."""
+    action, text = ctx.args.action, ctx.args.value
+    value = _number(action, text)
+    if action == "status" or ctx.dry_run:
+        now = status(ctx.cfg, ctx.args.player)
+    else:
+        relative = action == "seek" and text.strip()[0] in "+-"
+        now = act(ctx.cfg, action, value, relative, ctx.args.player)
+    ctx.out.emit(asdict(now), describe(now))
+    return 0
+
+
+COMMAND = register(
+    CommandSpec(
+        "player",
+        "Show what plays; pause, resume, skip, seek, set the volume or stop",
+        configure,
+        run,
+        mutates=False,
+    )
+)

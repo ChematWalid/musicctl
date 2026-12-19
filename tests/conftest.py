@@ -30,6 +30,8 @@ def isolate_from_real_library(
     monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
     monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
     monkeypatch.setenv("PATH", "/nonexistent")
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)  # running players, the session bus
+    monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
 
 

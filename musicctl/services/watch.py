@@ -8,11 +8,8 @@ the track or 4 minutes of listening; pauses and skipped parts are not listening.
 
 from __future__ import annotations
 
-import json
 import logging
 import queue
-import shutil
-import subprocess
 import threading
 import time
 from collections.abc import Callable
@@ -21,7 +18,6 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import unquote, urlsplit
 
 from ..core.config import MusicConfig
 from ..core.lock import library_lock
@@ -30,19 +26,12 @@ from ..errors import MusicctlError
 from ..history import HISTORY, Play
 from ..history.mpris import MPRIS, NAME
 from ..history.scrobble import announce, eligible, scrobble, targets
+from .mpris import BUS_ERRORS, bus_players, monitor, names_of, read_track
 from .player import PLAYERS
 
 log = logging.getLogger("musicctl")
 
 LOCK_FILENAME = "watch.lock"
-BUS_PREFIX = "org.mpris.MediaPlayer2."
-BUSCTL = ("busctl", "--user", "--json=short")
-CHANGES = (
-    "type='signal',path='/org/mpris/MediaPlayer2'",
-    "type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',"
-    "arg0namespace='org.mpris.MediaPlayer2'",
-)
-CALL_TIMEOUT = 5
 SETTLE_SECONDS = 0.2  # players announce a new track in several signals
 RESYNC_SECONDS = 30.0
 ANNOUNCE_SECONDS = 3.0  # skipping through tracks announces nothing
@@ -76,35 +65,22 @@ class Playback:
         return (self.track_id, self.path, self.artist, self.title)
 
 
-def _busctl(*args: str) -> Any:
-    proc = subprocess.run([*BUSCTL, *args], capture_output=True, text=True, check=False, timeout=CALL_TIMEOUT)
-    if proc.returncode != 0:
-        raise OSError(proc.stderr.strip() or f"busctl exited with {proc.returncode}")
-    return json.loads(proc.stdout)
-
-
 def to_playback(player: str, props: dict[str, Any], tracks_dir: Path) -> Playback | None:
     """Playback for MPRIS player properties; None when stopped or when it is not a known song."""
     status = props.get("PlaybackStatus", {}).get("data")
-    meta = {k: v.get("data") for k, v in props.get("Metadata", {}).get("data", {}).items()}
     if status not in ("Playing", "Paused"):
         return None
-    artist, title = meta.get("xesam:artist") or "", str(meta.get("xesam:title") or "")
-    if isinstance(artist, list):
-        artist = ", ".join(a for a in artist if a)
-    url = urlsplit(str(meta.get("xesam:url") or ""))
-    path = unquote(url.path) if url.scheme == "file" else ""
-    if not (artist and title) and path and (tracks_dir / Path(path).name).is_file():
-        artist, _, title = Path(path).stem.partition(" - ")
+    track = read_track(props)
+    artist, title = names_of(track.artist, track.title, track.path, tracks_dir)
     if not (artist and title):
         return None
     return Playback(
         player,
-        str(artist),
+        artist,
         title,
-        path,
-        str(meta.get("mpris:trackid") or ""),
-        int(meta.get("mpris:length") or 0) // 1_000_000,
+        track.path,
+        track.track_id,
+        track.microseconds // 1_000_000,
         status == "Playing",
         int(props.get("Position", {}).get("data") or 0) / 1_000_000,
     )
@@ -114,34 +90,20 @@ def read_players(names: list[str], tracks_dir: Path) -> dict[int, Playback]:
     """
     Process id -> playback of every running player in `names`.
 
-    Keyed by process because one VLC owns several names, even on several connections.
-
     Raises:
-        OSError, ValueError, subprocess.SubprocessError: If the session bus cannot be read.
+        MusicctlError: If the session bus cannot be read.
     """
-    found = {}
-    for row in _busctl("--acquired", "list"):
-        name, process = row["name"], row["pid"]
-        player = name.removeprefix(BUS_PREFIX).split(".")[0]
-        if not name.startswith(BUS_PREFIX) or player not in names or process in found:
+    found: dict[int, Playback] = {}
+    for player in bus_players(names):
+        if player.pid in found:
             continue
         try:
-            reply = _busctl(
-                "--auto-start=no",
-                "call",
-                row["connection"],
-                "/org/mpris/MediaPlayer2",
-                "org.freedesktop.DBus.Properties",
-                "GetAll",
-                "s",
-                "org.mpris.MediaPlayer2.Player",
-            )
-            playback = to_playback(player, reply["data"][0], tracks_dir)
-        except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
-            log.info("%s did not answer: %s", player, exc)  # usually it has just quit
+            playback = to_playback(player.name, player.properties(), tracks_dir)
+        except BUS_ERRORS as exc:
+            log.info("%s did not answer: %s", player.name, exc)  # usually it has just quit
             continue
         if playback is not None:
-            found[process] = playback
+            found[player.pid] = playback
     return found
 
 
@@ -322,24 +284,6 @@ def watched_players(cfg: MusicConfig) -> list[str]:
     return names
 
 
-def _terminate_when(stopped: threading.Event, proc: subprocess.Popen[bytes]) -> None:
-    stopped.wait()
-    proc.terminate()
-
-
-def _monitor(wake: Callable[[], object], stopped: threading.Event) -> None:
-    """Call `wake` for every signal of a player, for ever."""
-    while not stopped.is_set():
-        command = [*BUSCTL, *(f"--match={rule}" for rule in CHANGES), "monitor"]
-        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
-            assert proc.stdout is not None
-            threading.Thread(target=_terminate_when, args=(stopped, proc), daemon=True).start()
-            for _ in proc.stdout:
-                wake()
-        if not stopped.wait(2.0):
-            log.warning("The player monitor ended; starting it again.")
-
-
 def _has_own_history(player: str) -> bool:
     return player in HISTORY.names() and HISTORY.get(player).local
 
@@ -357,13 +301,8 @@ def watch(
         MusicctlError: Without busctl or a session bus.
         LibraryBusyError: If another watcher is running.
     """
-    if shutil.which(BUSCTL[0]) is None:
-        raise MusicctlError("watch needs busctl (part of systemd) to follow players.")
     players = watched_players(cfg)
-    try:
-        read_players(players, cfg.tracks_dir)
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        raise MusicctlError(f"Cannot reach the session bus: {exc}") from exc
+    bus_players(players)
     if dry_run:
         return _watch(cfg, players, None)
     with library_lock(cfg.state_dir, timeout=0, filename=LOCK_FILENAME):
@@ -388,13 +327,13 @@ def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:
         changes.put(None)
 
     with on_stop(stop):
-        monitor = threading.Thread(target=_monitor, args=(lambda: changes.put(None), stopped), daemon=True)
-        monitor.start()
+        signals = threading.Thread(target=monitor, args=(lambda: changes.put(None), stopped), daemon=True)
+        signals.start()
         log.info("Watching %s", ", ".join(players))
         while not stopped.is_set():
             try:
                 states = read_players(players, cfg.tracks_dir)
-            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            except MusicctlError as exc:
                 if not stopped.is_set():
                     log.warning("Cannot read the players: %s", exc)
                 states = {}
@@ -408,7 +347,7 @@ def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:
                     changes.get_nowait()
             except queue.Empty:
                 pass
-        monitor.join(timeout=2)
+        signals.join(timeout=2)
     return count
 
 
