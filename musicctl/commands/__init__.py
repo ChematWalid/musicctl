@@ -12,6 +12,7 @@ from . import batch as batch
 from . import browse as browse
 from . import completion as completion
 from . import config_cmd as config_cmd
+from . import cover as cover
 from . import dedupe as dedupe
 from . import diff as diff
 from . import doctor as doctor

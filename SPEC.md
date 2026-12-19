@@ -55,7 +55,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `ops/` | Playlist operations on the store: `edit` (add/remove), `playlists` (create/rename/delete/move/drop), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates`, `audio_duplicates` (same song in several files) |
-| `services/` | `recommend` (ytmusicapi), `player` (starts players), `control` (status and commands, over MPRIS or mpv's socket), `mpris` (session bus), `stats`, `watch` (MPRIS listener), `ytmusic` (auth + push), `accounts` (state of the logins, logout) |
+| `services/` | `recommend` (ytmusicapi), `player` (starts players), `control` (status and commands, over MPRIS or mpv's socket), `mpris` (session bus), `stats`, `watch` (MPRIS listener), `ytmusic` (auth + push), `accounts` (state of the logins, logout), `covers` (embedded art and its cache) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `mpris` (plays recorded by `watch`), `listenbrainz`, `lastfm`; `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
@@ -338,6 +338,11 @@ Any command that prints tracks (human text or `--json`) can be piped into `music
 
 #### `musicctl search WORDS`, `show TRACK`, `browse [PLAYLIST...]`
 `search` uses an SQLite FTS5 index (`<state_dir>/search.db`, a disposable cache updated by file mtime) over title, artist, album, genre and lyrics; accents and Arabic vowel marks are ignored. `show` prints one track's tags, plays, playlists and lyrics; with `--json` also `timed`: the lyric lines as `{"start", "end", "text", "words": [{"start", "text"}]}` in seconds (`words` is empty when only the lines are timed). `browse` picks tracks in fzf with `show` as preview and prints them.
+
+#### `musicctl cover FILE...`
+The embedded cover art of tracks as image files: `[{"file", "cover": absolute path | null}]` in the order given. FILE is a file name in `Tracks/` (a path is refused with exit `2`; write `--` before names, because one may begin with `-`). `null`: no such track, or no picture in it.
+- The picture is copied as it is, the front cover if there are several. Only JPEG, PNG and WebP (judged by their first bytes) of at most 20 MiB count.
+- Cache: `<state_dir>/covers/`, closed to other users. Each different picture is stored once, named by its SHA-256; `index.json` remembers the picture of each track by size and modification time, so known tracks are not opened. Pictures no track uses are removed, and the oldest ones above 512 MiB; ask again when a file is gone.
 
 #### `musicctl serve [--host 127.0.0.1] [--port 8765]`
 JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.

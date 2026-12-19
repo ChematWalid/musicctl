@@ -16,12 +16,16 @@ LINK_MODES = frozenset({"hardlink", "symlink"})
 
 
 def atomic_write_text(path: Path, content: str, mode: int | None = None) -> None:
+    """`atomic_write_bytes` for text (UTF-8)."""
+    atomic_write_bytes(path, content.encode(), mode)
+
+
+def atomic_write_bytes(path: Path, data: bytes, mode: int | None = None) -> None:
     """
-    Write `content` to `path` via a temp file + rename so readers never see a partial file.
+    Write `data` to `path` via a temp file + rename so readers never see a partial file.
 
     `mode` sets the permissions; nobody else can read the file before they are set.
     """
-    data = content.encode()  # first: text that cannot be encoded must leave nothing behind
     path.parent.mkdir(parents=True, exist_ok=True)
     # One name per writer: `musicctl serve` may write the same cache from two threads.
     tmp = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
