@@ -255,6 +255,20 @@ def test_show(lib: MusicConfig, sandbox: Path, capsys: pytest.CaptureFixture[str
     assert "Rock" in out and "Liked" in out and "Hello darkness" in out
 
 
+def test_show_json_has_lyric_times(
+    lib: MusicConfig, sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def timed() -> list[dict[str, Any]]:
+        assert main(["-c", str(sandbox / "config.toml"), "--json", "show", "alpha"]) == 0
+        lines: list[dict[str, Any]] = json.loads(capsys.readouterr().out)["data"]["timed"]
+        return lines
+
+    (lib.tracks_dir / "Alpha - One.lrc").write_text("[00:01.50]Hello old friend\n[00:04.00]Again\n")
+    assert timed()[0] == {"start": 1.5, "end": 4.0, "text": "Hello old friend", "words": []}
+    (lib.tracks_dir / "Alpha - One.words.lrc").write_text("[00:01.50]<00:01.50>Hello <00:02.25>friend\n")
+    assert timed()[0]["words"] == [{"start": 1.5, "text": "Hello "}, {"start": 2.25, "text": "friend"}]
+
+
 @pytest.fixture
 def radio(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, str]]]:
     """Replaces the YouTube Music helper; records the seeds it was asked for."""
