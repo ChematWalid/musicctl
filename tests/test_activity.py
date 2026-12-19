@@ -210,7 +210,7 @@ def test_a_killed_process_does_not_run_forever(cfg: MusicConfig) -> None:
 
 def test_many_processes_write_one_bounded_file(cfg: MusicConfig) -> None:
     code = (
-        "import sys, pathlib; from musicctl.core import activity as a; a.MAX_BYTES = 20000; a.KEPT_BYTES = 10000\n"
+        "import sys, pathlib; from musicctl.core import activity as a; a.MAX_BYTES = 120000; a.KEPT_BYTES = 80000\n"
         "log = a.ActivityLog(pathlib.Path(sys.argv[1]))\n"
         "for i in range(150):\n"
         "    entry = log.start('terminal', sys.argv[2], str(i)); log.finish(entry, 'done', 0, None, None)\n"
@@ -219,12 +219,26 @@ def test_many_processes_write_one_bounded_file(cfg: MusicConfig) -> None:
     running = [subprocess.Popen([sys.executable, "-c", code, str(cfg.state_dir), str(n)]) for n in range(5)]
     assert [p.wait(60) for p in running] == [0] * 5
     path = cfg.state_dir / "activity.jsonl"
-    assert 5000 < path.stat().st_size < 21000 and path.stat().st_mode & 0o777 == 0o600
+    assert 40000 < path.stat().st_size < 121000 and path.stat().st_mode & 0o777 == 0o600
     for line in path.read_text().splitlines():
         json.loads(line)
     last = {e["command"]: e for e in reversed(log_of(cfg))}
     assert all(e["state"] == "done" for e in last.values())
     assert log_of(cfg)[0]["title"] == "149"
+
+
+def test_a_long_run_stays_while_newer_ones_are_dropped(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(activity, "MAX_BYTES", 6000)
+    monkeypatch.setattr(activity, "KEPT_BYTES", 3000)
+    journal = activity.ActivityLog(cfg.state_dir)
+    journal.start("timer", "sync", "Sync")
+    for i in range(60):
+        journal.finish(journal.start("terminal", "play", str(i)), "done", 0, None, None)
+    found = journal.entries()
+    assert len(found) < 30 and found[0].title == "59"
+    assert (found[-1].title, found[-1].state) == ("Sync", "running")
 
 
 def test_damage_and_an_unwritable_log_do_not_stop_commands(
