@@ -66,10 +66,11 @@ impl TrackActions<'_> {
                 action = Some(TrackAction::Add(target));
             }
         });
-        if self.in_playlist
-            && ui.button("Remove…").icon(IconName::Trash).outline().disabled(self.editing).clicked()
-        {
-            action = Some(TrackAction::Remove);
+        if self.in_playlist {
+            let remove = ui.button("Remove…").icon(IconName::Trash).icon_only().outline();
+            if remove.tooltip("Remove from this playlist").disabled(self.editing).clicked() {
+                action = Some(TrackAction::Remove);
+            }
         }
         if self.sortable {
             let (up, down) = self.gaps;

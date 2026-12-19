@@ -59,6 +59,11 @@ impl Playing {
         // Below the cover: the names, and what comes next.
         let (names, after) = (if height < size::ROOMY_FROM { 88.0 } else { 150.0 }, 64.0);
         let room = height - 2.0 * space::WIDE - names - if next.is_some() { after } else { 0.0 };
+        let wordless = now.file.is_none()
+            || self.details.value.as_ref().is_some_and(|t| t.timed.is_empty() && t.lyrics.is_empty());
+        // In a low window, what would be below the cover is beside it when no lyrics are there.
+        let beside = wordless && height < size::ROOMY_FROM;
+        let room = if beside { height - 2.0 * space::WIDE } else { room };
         // In steps: each size is read from the file again.
         let side = (room.min(width * 0.4).min(size::COVER_STAGE) / 20.0).floor().max(6.0) * 20.0;
         let art = match &now.file {
@@ -66,25 +71,32 @@ impl Playing {
             None => Art::None,
         };
         let next_art = next.as_ref().map(|next| shared.covers.track(ui, &next.file, size::COVER_ROW));
-        let stage = TrackStage { now, art: &art, side, next: next.as_ref().zip(next_art.as_ref()) };
-        let wordless = now.file.is_none()
-            || self.details.value.as_ref().is_some_and(|t| t.timed.is_empty() && t.lyrics.is_empty());
+        let names = if beside { width - side - 3.0 * space::WIDE } else { side };
+        let after = next.as_ref().zip(next_art.as_ref());
+        let stage = TrackStage { now, art: &art, side, width: names.min(size::COVER_STAGE), after };
+        let lines = if beside || side >= 300.0 { 2 } else { 1 };
         if wordless {
-            ui.column().fill().center().gap(space::LARGE).children(|ui| {
-                stage.show(ui);
-                stage.show_next(ui);
-                let why = match now.file {
-                    Some(_) => "No lyrics. Maintenance → Lyrics can look for them.",
-                    None => "This track is not in your library, so its lyrics are not known.",
-                };
-                ui.text(why).muted().text_sm();
+            let why = match now.file {
+                Some(_) => "No lyrics. Maintenance → Lyrics can look for them.",
+                None => "This track is not in your library, so its lyrics are not known.",
+            };
+            let around = if beside { ui.row() } else { ui.column() };
+            let gap = if beside { space::WIDE } else { space::LARGE };
+            around.fill().center().gap(gap).children(|ui| {
+                stage.cover(ui);
+                ui.column().gap(space::LARGE).children(|ui| {
+                    stage.names(ui, lines);
+                    stage.next(ui);
+                    ui.text(why).muted().text_sm();
+                });
             });
             return;
         }
         ui.row().fill().px(space::WIDE).gap(space::WIDE).children(|ui| {
             ui.column().h_fill().py(space::WIDE).justify_center().gap(space::LARGE).children(|ui| {
-                stage.show(ui);
-                stage.show_next(ui);
+                stage.cover(ui);
+                stage.names(ui, lines);
+                stage.next(ui);
             });
             let size = if width - side < 560.0 { text::LYRIC_NARROW } else { text::LYRIC };
             ui.column().fill().children(|ui| self.words(ui, shared, player, (size, colours)));

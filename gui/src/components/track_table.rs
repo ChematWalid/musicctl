@@ -99,7 +99,9 @@ impl TrackTable<'_> {
                             if let Some(art) = &mut art {
                                 let art = art(ui, &track.file);
                                 cover_with(ui, &art, &track.file, size::COVER_ROW, "", |ui| {
-                                    if hovered == Some(i) && !droppable {
+                                    // For the keyboard, where the arrows select one row.
+                                    let only = current.is_none() && before.iter().eq([&i]);
+                                    if (hovered == Some(i) || only) && !droppable {
                                         if play_button(ui, track) {
                                             played = Some(i);
                                         }
