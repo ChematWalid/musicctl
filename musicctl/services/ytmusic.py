@@ -13,6 +13,7 @@ from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
+from ..core.jobs import run as run_process
 from ..core.models import PlaylistEntry
 from ..core.progress import StepProgress
 from ..download.spotdl_env import run_json_helper, spotdl_python
@@ -72,6 +73,16 @@ def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard:
     if headers_file is not None:
         return subprocess.run([*cmd, str(headers_file.expanduser())], check=False).returncode
     return subprocess.run(cmd, check=False).returncode
+
+
+def finish_auth(cfg: MusicConfig, headers: str) -> None:
+    """Save a login from the text of copied request headers."""
+    path = auth_file(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [spotdl_python(), str(HELPERS_DIR / "ytm_auth.py"), str(path)]
+    proc = run_process(cmd, input=headers, capture_output=True)
+    if proc.returncode != 0:
+        raise MusicctlError((proc.stderr.strip().splitlines() or ["YouTube Music login failed"])[-1])
 
 
 class PushState:
