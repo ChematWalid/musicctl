@@ -316,10 +316,33 @@ local function mirrored_neutral(word)
     return table.concat(out)
 end
 
+-- One word of a right-to-left run for kitty: its parts in drawing order, Arabic letters in
+-- reading order (kitty flips them, with the Arabic comma, question mark and digits).
+local function kitty_word(word)
+    local runs = {}
+    for _, cp in ipairs(strip_marks(decode(word))) do
+        local kind = "neutral"
+        if (cp >= 0x0590 and cp <= 0x08FF) or (cp >= 0xFB1D and cp <= 0xFDFF) or (cp >= 0xFE70 and cp <= 0xFEFC) then
+            kind = "rtl"
+        elseif is_digit_cp(cp) or (cp >= 0x41 and cp <= 0x5A) or (cp >= 0x61 and cp <= 0x7A) or (cp >= 0xC0 and cp <= 0x24F) then
+            kind = "ltr"
+        end
+        local last = runs[#runs]
+        if last and kind ~= "neutral" and last.kind == kind then
+            last.text = last.text .. encode(cp)
+        else
+            runs[#runs + 1] = { kind = kind, text = encode(kind == "neutral" and mirror(cp) or cp) }
+        end
+    end
+    local out = {}
+    for r = #runs, 1, -1 do out[#out + 1] = runs[r].text end
+    return table.concat(out)
+end
+
 -- How the terminal treats Arabic decides how much we do ourselves:
 --   "visual" (Alacritty...): no shaping/bidi at all -> shape, reverse and reorder everything here.
---   "kitty":  shapes and reverses Arabic runs itself, but lays every line out left to right
---             -> leave letters alone, only reorder the runs of right-to-left lines.
+--   "kitty":  joins and flips the Arabic letters of each word, nothing else -> we order the
+--             words, and the punctuation and digits attached to them.
 --   "off":    full bidi (Konsole, WezTerm with bidi) -> pass text through.
 -- Auto-detected from $TERM; override with [plugins.lyrics] rtl = "visual" | "kitty" | false.
 local function rtl_mode()
@@ -344,11 +367,12 @@ local function visual_order(words, mode)
     for r = 1, #runs do order[r] = runs[base == "rtl" and (#runs - r + 1) or r] end
     for _, run in ipairs(order) do
         local first, last, step = 1, #run, 1
-        if run.dir == "rtl" and mode == "visual" then first, last, step = #run, 1, -1 end
+        if run.dir == "rtl" then first, last, step = #run, 1, -1 end
         for k = first, last, step do
             local word = words[run[k]]
             if mode == "kitty" then
-                out[#out + 1] = { index = run[k], text = word, rtl = false }  -- kitty flips the run itself
+                local rtl = run.dir == "rtl"
+                out[#out + 1] = { index = run[k], text = rtl and kitty_word(word) or word, rtl = rtl }
             else
                 local text = (run.dir == "rtl" and direction(word) == nil) and mirrored_neutral(word) or visual_word(word)
                 out[#out + 1] = { index = run[k], text = text, rtl = run.dir == "rtl" }

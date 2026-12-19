@@ -35,9 +35,21 @@ def test_parentheses_are_mirrored_in_right_to_left_text() -> None:
     assert visual_line("حبيبي [love]") == "[love] ﻲﺒﻴﺒﺣ"  # left-to-right words keep their brackets
 
 
-def test_kitty_mode_only_reorders_runs() -> None:
-    # kitty shapes and flips Arabic runs itself but lays lines out left to right
-    assert visual_line("قلبي معاك (حبيبي)", "kitty") == "قلبي معاك (حبيبي)"
-    assert visual_line("حبيبي love you 2024 يا عمري", "kitty") == "يا عمري love you 2024 حبيبي"
+def test_kitty_mode_orders_words_and_leaves_letters_to_kitty() -> None:
+    # seen in kitty 0.51.1: it joins and flips the Arabic letters of each word, and nothing else
+    assert visual_line("قلبي معاك (حبيبي)", "kitty") == "(حبيبي) معاك قلبي"
+    assert visual_line("حبيبي love you 2024 يا عمري", "kitty") == "عمري يا love you 2024 حبيبي"
     assert visual_line("Hello حبيبي world", "kitty") == "Hello حبيبي world"
     assert visual_line("حبيبي", "off") == "حبيبي"
+
+
+def test_kitty_mode_places_attached_punctuation_and_digits() -> None:
+    assert visual_line("حبيبي!", "kitty") == "!حبيبي"
+    assert visual_line("(حبيبي معاك", "kitty") == "معاك حبيبي)"
+    assert visual_line("حبيبي2024", "kitty") == "2024حبيبي"
+    assert visual_line("مرحبا، حبيبي؟", "kitty") == "حبيبي؟ مرحبا،"  # kitty flips these with the letters
+    assert visual_line("حُبِّي", "kitty") == "حبي"  # a mark takes no cell; widths must match
+
+
+def test_kitty_mode_fills_arabic_words_from_the_right() -> None:
+    assert [t.rtl for t in visual_order(["انا", "بحبك", "baby"], "kitty")] == [False, True, True]
