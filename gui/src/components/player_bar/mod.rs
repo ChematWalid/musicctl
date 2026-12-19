@@ -46,10 +46,15 @@ pub fn player_bar(ui: &mut Ui<'_>, now: &Playback, position: Option<f64>, art: &
                 event = Some(PlayerEvent::Lyrics);
             }
         });
-        ui.column().w_fill().h_fill().items_center().justify_center().children(|ui| {
-            event = transport::transport(ui, now).or(event);
-            ui.row().w_fill().max_w(size::SEEK).gap(space::SMALL).items_center().children(|ui| {
-                event = seek::seek(ui, now, position).map(PlayerEvent::Seek).or(event);
+        ui.column().w_fill().items_center().children(|ui| {
+            let controls = ui.column().w_fill().max_w(size::SEEK).h(size::HIT + seek::HEIGHT).items_center();
+            controls.children(|ui| {
+                // First, so that the buttons are above the part of it that reaches under them.
+                let row = ui.row().absolute().left(0).right(0).bottom(0).h(seek::HEIGHT);
+                row.gap(space::SMALL).items_center().children(|ui| {
+                    event = seek::seek(ui, now, position).map(PlayerEvent::Seek).or(event);
+                });
+                event = transport::transport(ui, now).or(event);
             });
         });
         ui.row().w(side).pr(space::SMALL).gap(space::TIGHT).items_center().justify_end().children(|ui| {
