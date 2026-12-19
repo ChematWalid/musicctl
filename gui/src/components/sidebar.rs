@@ -51,7 +51,12 @@ pub fn sidebar(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent
             event = library_menu(ui).map(SidebarEvent::Playlists);
         });
         if roomy {
-            ui.scroll().w_fill().h_fill().pr(space::SMALL).gap(space::HAIR).children(|ui| playlists(ui, &mut selected, props));
+            ui.scroll()
+                .w_fill()
+                .h_fill()
+                .pr(space::SMALL)
+                .gap(space::HAIR)
+                .children(|ui| playlists(ui, &mut selected, props));
             ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
         } else {
             playlists(ui, &mut selected, props);

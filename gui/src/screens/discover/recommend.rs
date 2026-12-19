@@ -158,8 +158,10 @@ impl Recommend {
                 row.cell(|ui| {
                     if !song.seed.is_empty() {
                         let art = covers.song(ui, &song.seed, size::COVER_SMALL);
-                        cover(ui, &art, &song.seed, size::COVER_SMALL);
-                        ui.text(&song.seed).muted().truncate().w_fill();
+                        ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
+                            cover(ui, &art, &song.seed, size::COVER_SMALL);
+                            ui.text(&song.seed).muted().truncate();
+                        });
                     }
                 });
             });
