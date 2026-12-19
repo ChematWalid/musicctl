@@ -296,6 +296,16 @@ def test_resuming_pauses_the_others_and_pausing_does_not(players: Path, cfg: Mus
     assert calls()[2:] == [[":1.1", "Play"]]
 
 
+@pytest.mark.parametrize("action", ["next", "previous"])
+def test_going_to_another_track_pauses_the_others(players: Path, cfg: MusicConfig, action: str) -> None:
+    play_in_background(cfg, "mpv", "/x/A.mp3\n/x/B.mp3\n/x/C.mp3\n")
+    if action == "previous":
+        act(cfg, "next")
+    calls = bus(players, vlc="Playing")
+    assert act(cfg, action).state == "playing"
+    assert calls() == [[":1.1", "Pause"]]
+
+
 def test_an_mpv_of_another_library_is_paused_not_replaced(players: Path, cfg: MusicConfig) -> None:
     other = replace(cfg, state_dir=cfg.state_dir.with_name("state2"))
     play_in_background(other, "mpv", "/x/B.mp3\n")

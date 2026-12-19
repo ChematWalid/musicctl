@@ -406,7 +406,7 @@ def act(cfg: MusicConfig, action: str, value: float = 0.0, relative: bool = Fals
         value = min(end, max(0.0, value + ((before.position or 0) if relative else 0)))
     now = _carry_out(control, action, before, value)
     remember_controlled(cfg, control.name)
-    if now.state == "playing" and (action == "resume" or before.state != "playing"):
+    if now.state == "playing" and (action in ("resume", "next", "previous") or before.state != "playing"):
         pause_others(cfg, {control.pid})
     return now
 
