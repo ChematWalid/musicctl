@@ -120,9 +120,13 @@ def clauses() -> dict[str, str]:
 class RaisingParser(argparse.ArgumentParser):
     """Raises `UsageError` instead of ending the process."""
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.color = False  # Python 3.14 would put escape codes into the message
+
     def error(self, message: str) -> NoReturn:
         """Report a bad argument."""
-        raise UsageError(f"{self.prog}: {message} ({self.format_usage().strip()})")
+        raise UsageError(f"{self.prog}: {message} ({' '.join(self.format_usage().split())})")
 
 
 def stage(

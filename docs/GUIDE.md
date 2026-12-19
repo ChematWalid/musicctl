@@ -143,9 +143,9 @@ left out. `:` contains · `=` `!=` whole value · `~` regex (quote it) · `<` `<
 a bare word matches artist, title, album or filename. `musicctl query` without arguments lists
 all fields, e.g. `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`, `synced:no`, `bitrate<192`.
 
-### Pipelines
+### The language
 
-Combine anything that produces tracks with anything that uses them:
+`musicctl` is a small language. A pipeline passes tracks from a source through filters to actions:
 
 ```sh
 musicctl "recommend --genre synthwave --size 15 | add Liked"
@@ -158,6 +158,35 @@ musicctl "library | where plays>=3 last_played>180 | sort plays | add Rediscover
 musicctl recommend --tag "late night" | musicctl add -p Liked       # ordinary shell pipes
 musicctl browse | musicctl remove -p Liked
 ```
+
+After `from`, `library` and `history`, clauses need no `|`. Filter fields are options of every source:
+
+```sh
+musicctl "from OldMix where artist:alpha order by title limit 1"
+musicctl "from library order by plays desc limit 50 | add Top"
+musicctl "list OldMix --genre pop --plays 0 | remove OldMix"
+musicctl list OldMix --genre pop                         # also on the command
+musicctl from "My Mix" where 'plays>3' limit 5           # without quoting everything
+```
+
+`;` separates statements, and every command is one. They run in order and stop at the first that fails:
+
+```sh
+musicctl "sync spotify ; from library where added<7 | add New ; dedupe New"
+musicctl query --explain "from Liked where NOT genre:rap | add Calm"     # show how it is read, run nothing
+```
+
+The whole text is checked before anything runs, and a mistake is shown where it is:
+
+```
+ERROR: Unknown pipeline stage 'wher', did you mean 'where'? (known: ...)
+  library | wher genre:rap | add Rap
+            ^^^^
+```
+
+Put a name in quotes if it has spaces or is a clause word: `from "My Mix" "limit" limit 5`. In the
+shell, put the whole text in quotes if it has `|`, `;`, `<`, `>` or parentheses. `musicctl query` lists
+all stages, clauses and fields; the grammar is in [SPEC.md](../SPEC.md).
 
 ---
 
@@ -498,15 +527,15 @@ Lyric sources are used when the config names them: `[lyrics] line_sources = ["fo
 
 | To add | Register in | Used by |
 | --- | --- | --- |
-| command | `musicctl.commands.COMMANDS` | `musicctl NAME` |
+| command | `musicctl.commands.COMMANDS` | `musicctl NAME`, statements |
 | player or app | `musicctl.sinks.SINKS` | every playlist write, `[sinks.NAME]` |
 | playlist file format | `musicctl.formats.FORMATS` | `import`, `export` |
 | download site | `musicctl.download.providers.URL_PROVIDERS` | `add URL` |
 | play history | `musicctl.history.HISTORY` | `--source NAME`, `[history] source` |
 | health check | `musicctl.health.CHECKS` | `doctor` |
 | remote playlists | `musicctl.sources.SOURCES` | `sync NAME` |
-| filter field (lower-case name) | `musicctl.query.expr.FIELDS` | `--where`, pipelines, smart playlists |
-| pipeline stage | `musicctl.query.stages.STAGES` (or `@stage`) | pipelines |
+| filter field (lower-case name) | `musicctl.query.expr.FIELDS` | `--where`, `--NAME` on sources, smart playlists |
+| pipeline stage | `musicctl.query.stages.STAGES` (or `@stage`) | pipelines; `clause=`, `takes_clauses=` and `takes_filter=` extend the grammar |
 | lyric source | `musicctl.lyrics.sources.LYRIC_SOURCES` | `[lyrics] line_sources`, `word_sources` |
 | genre provider | `musicctl.tagging.GENRE_PROVIDERS` | `tag genres`, after MusicBrainz and Last.fm |
 

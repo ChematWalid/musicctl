@@ -76,5 +76,6 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        check=lambda args, interactive: _number(args.action, args.value),
     )
 )

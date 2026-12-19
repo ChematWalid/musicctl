@@ -150,6 +150,18 @@ musicctl config set <key> <value>
 # Log in to a service
 musicctl auth <service>
 
+# Tracks of a playlist that match a filter, sorted
+musicctl "from '<playlist>' where <filter> order by title limit <n>"
+
+# Copy matching tracks to another playlist
+musicctl "from '<playlist>' where <filter> | add '<playlist2>'"
+
+# Run several statements, stopping at the first that fails
+musicctl "sync ; from library where added<7 | add '<new_name>'"
+
+# Show how a program is read, without running it
+musicctl query --explain "<program>"
+
 # Machine-readable output for scripts
 musicctl --json list
 
@@ -161,5 +173,6 @@ $ sink: musicctl players --json | python3 -c 'import json,sys; print("\n".join(r
 $ format: printf 'xspf\nm3u8\npls\njspf\ncsv\n'
 $ tag_what: printf 'clean\ncover\ngain\n'
 $ service: printf 'ytmusic\nspotify\nlastfm\n'
+$ filter: printf 'genre:rap\nplays:0\nplays>3\nadded<30\nhas_lyrics:no\n'
 $ n: printf '10\n15\n20\n30\n50\n'
 $ file: ls *.m3u *.m3u8 *.pls *.xspf *.jspf *.csv 2>/dev/null

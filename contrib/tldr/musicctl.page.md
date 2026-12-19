@@ -39,6 +39,10 @@
 
 `musicctl recommend --from-history --size {{20}} --save`
 
+- Combine commands: filter, sort and add tracks; `;` separates statements:
+
+`musicctl "sync ; from library where {{genre:rap plays:0}} order by title limit {{20}} | add {{playlist}}"`
+
 - Import or export a playlist file (m3u, pls, xspf, jspf, csv):
 
 `musicctl {{import|export}} {{path/to/file.xspf|playlist}}`

@@ -319,7 +319,7 @@ fn play_pipeline(source: &Source, files: &[String]) -> String {
     format!("{tracks} | where file~{} | play", file_pattern(files))
 }
 
-/// `text` as one argument of a pipeline stage (`musicctl/query/pipeline.py`).
+/// `text` as one argument of a pipeline stage (`musicctl/query/lexer.py`).
 fn quote(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', r"\\").replace('"', "\\\""))
 }

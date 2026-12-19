@@ -24,8 +24,9 @@ T = TypeVar("T")
 
 def nearest(name: str, names: Iterable[str]) -> str:
     """ ", did you mean 'x'?" for the most similar of `names` ("" when none is)."""
-    close = difflib.get_close_matches(name.lower(), list(names), 1)
-    return f", did you mean {close[0]!r}?" if close else ""
+    bare = {n.lstrip("-"): n for n in names}  # the dashes of two options say nothing about likeness
+    close = difflib.get_close_matches(name.lstrip("-").lower(), bare, 1, cutoff=0.65)
+    return f", did you mean {bare[close[0]]!r}?" if close else ""
 
 
 class Registry[T]:

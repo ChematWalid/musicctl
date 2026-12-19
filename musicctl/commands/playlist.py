@@ -43,13 +43,20 @@ def _positions(raw: list[str]) -> list[int]:
         raise UsageError(f"Positions are numbers, as shown by `musicctl list NAME`: {exc}") from exc
 
 
-def run(ctx: Context) -> int:
-    """Execute `playlist`."""
-    action, (name, *rest), to = ctx.args.action, ctx.args.playlists, ctx.args.to
+def check(args: argparse.Namespace, interactive: bool = True) -> None:
+    """Raises `UsageError` when the action cannot have these arguments."""
+    action, (_name, *rest), to = args.action, args.playlists, args.to
     counts = {"create": not rest, "rename": len(rest) == 1, "delete": True}
     if not counts.get(action, bool(rest)) or (to is not None) != (action == "move"):
         raise UsageError(f"Usage: musicctl playlist {USAGE[action]}")
+    if action in ("move", "drop"):
+        _positions(rest)
 
+
+def run(ctx: Context) -> int:
+    """Execute `playlist`."""
+    check(ctx.args)
+    action, (name, *rest), to = ctx.args.action, ctx.args.playlists, ctx.args.to
     if action == "create":
         name = ops.create(ctx.store, name, ctx.dry_run)
         # Not refreshed: a service would empty a playlist of that name which it already has.
@@ -78,6 +85,10 @@ def run(ctx: Context) -> int:
 
 COMMAND = register(
     CommandSpec(
-        "playlist", "Create, rename or delete playlists; move or drop tracks by position", configure, run
+        "playlist",
+        "Create, rename or delete playlists; move or drop tracks by position",
+        configure,
+        run,
+        check=check,
     )
 )

@@ -15,6 +15,11 @@ from ..ui.progress import display_width
 SHOWN = 60  # characters shown on each side of a mistake in a long line
 
 
+def _printable(text: str) -> str:
+    """`text` on one line, without anything a terminal would act on."""
+    return "".join(ch if ch.isprintable() else " " for ch in text)
+
+
 @dataclass(frozen=True)
 class Source:
     """A program text.
@@ -41,24 +46,18 @@ class Source:
         self, message: str, start: int, end: int | None = None, kind: type[UsageError] = UsageError
     ) -> UsageError:
         """An error that shows the line with a caret under `start:end` (nothing to show: only the message)."""
+        message = _printable(message)  # it may quote the text
         if not self.text.strip():
             return kind(message)
         line_start = self.text.rfind("\n", 0, start) + 1
-        line_end = self.text.find("\n", start)
+        line_end = len(self.text[:start]) + len(self.text[start:].partition("\n")[0])
         first = max(line_start, start - SHOWN)
-        last = min(
-            line_end if line_end >= 0 else len(self.text), max(start, end or 0) + SHOWN, start + 2 * SHOWN
-        )
-        last = max(last, first)
-
-        def shown(a: int, b: int) -> str:
-            return "".join(ch if ch.isprintable() else " " for ch in self.text[a:b])
-
+        last = min(line_end, max(start, end or 0) + SHOWN, start + 2 * SHOWN)
         cut = "…" if first > line_start else ""
-        rest = "…" if last < (line_end if line_end >= 0 else len(self.text)) else ""
-        indent = " " * display_width(cut + shown(first, start))
-        carets = "^" * max(1, display_width(shown(start, min(end or start, last))))
-        return kind(f"{message}\n  {cut}{shown(first, last)}{rest}\n  {indent}{carets}")
+        rest = "…" if last < line_end else ""
+        indent = " " * display_width(cut + _printable(self.text[first:start]))
+        carets = "^" * max(1, display_width(_printable(self.text[start : min(end or start, last)])))
+        return kind(f"{message}\n  {cut}{_printable(self.text[first:last])}{rest}\n  {indent}{carets}")
 
 
 @dataclass(frozen=True)

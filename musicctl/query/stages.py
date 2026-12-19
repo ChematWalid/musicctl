@@ -216,16 +216,27 @@ def _random(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
     return random.sample(tracks, max(min(args.count, len(tracks)), 0))
 
 
-def _position(text: str) -> str:
-    """`text` if it is a playlist position."""
-    resolve_insert_index(text, 0)
-    return text
+def _valid(check: Callable[[str], object]) -> Callable[[str], str]:
+    """An argument type that only runs `check`, which raises `ValueError` for bad text."""
+
+    def convert(text: str) -> str:
+        try:
+            check(text)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError(str(exc)) from exc
+        return text
+
+    return convert
 
 
 def _add_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("playlists", nargs="+", metavar="[into] PLAYLIST")
     p.add_argument(
-        "--at", default="end", type=_position, metavar="POS", help="'start', 'end' or a 1-based index"
+        "--at",
+        default="end",
+        type=_valid(lambda text: resolve_insert_index(text, 0)),
+        metavar="POS",
+        help="'start', 'end' or a 1-based index",
     )
     p.add_argument("--force", action="store_true", help="Add tracks that are already in the playlist")
     p.add_argument("--no-pin", action="store_true", help="Do not protect the tracks from the next sync")
@@ -362,19 +373,17 @@ def _play(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[C
     return tracks
 
 
-def _playlist_file(text: str) -> Path:
-    """`text` if its suffix names a playlist format."""
-    format_for_path(Path(text))
-    return Path(text)
-
-
 def _export_options(p: argparse.ArgumentParser) -> None:
-    p.add_argument("file", type=_playlist_file, help=f"Output file ({', '.join(FORMATS.names())})")
+    p.add_argument(
+        "file",
+        type=_valid(lambda text: format_for_path(Path(text))),
+        help=f"Output file ({', '.join(FORMATS.names())})",
+    )
 
 
 @stage("export", "action", "Write the library tracks to a playlist file", _export_options)
 def _export(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    target = args.file.expanduser().resolve()
+    target = Path(args.file).expanduser().resolve()
     refs = [TrackRef.from_label(e.label, e.path_str, e.duration) for e in absolute_entries(run.store, tracks)]
     if not refs:
         return _nothing("export", tracks, run)

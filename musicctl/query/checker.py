@@ -88,16 +88,15 @@ class _Checker:
         if spec is None or more or first.input:
             return PipelinePlan(text, tuple(self.steps(pipeline)))
         wants_help = any(w.text in ("-h", "--help") for w in first.args)
-        if stage is None or (stage.kind in ("filter", "action") and not wants_help):
-            return self.command(first, spec, text)
-        try:
-            return PipelinePlan(text, tuple(self.steps(pipeline)))
-        except UsageError:
+        if stage and (wants_help or stage.kind not in ("filter", "action")):
             try:
-                return self.command(first, spec, text)
+                return PipelinePlan(text, tuple(self.steps(pipeline)))
             except UsageError:
-                pass
-            raise
+                if self.refusal(first, spec):
+                    raise
+        elif stage and (why := self.refusal(first, spec)):
+            raise self.error(first, f"{self.needs_tracks(first)}. As a command, {why}")
+        return self.command(first, spec, text)
 
     def steps(self, pipeline: Pipeline) -> list[Step]:
         """The stages of a pipeline in the order they run."""
@@ -112,9 +111,7 @@ class _Checker:
                 steps = self.steps(call.input)
             step = self.step(call, stage, piped=bool(steps))
             if not steps and stage.kind in ("filter", "action"):
-                raise self.error(
-                    call, f"'{call.name.text}' needs tracks: start with a source such as 'list Liked'"
-                )
+                raise self.error(call, self.needs_tracks(call))
             if steps and stage.kind == "source":
                 raise self.error(call, f"'{call.name.text}' produces tracks: it can only start a pipeline")
             waits = stage.interactive and not getattr(step.args, "background", False)
@@ -145,15 +142,32 @@ class _Checker:
         selects = stage.kind == "source" and node is not None
         return Step(call.name.text, stage, args, node, keeps if selects else None)
 
-    def command(self, call: Call, spec: CommandSpec, text: str) -> CommandPlan:
-        """A command with its arguments parsed. Global options belong to the whole program."""
+    def command_arguments(self, call: Call, spec: CommandSpec) -> argparse.Namespace:
+        """The arguments of a command. Global options belong to the whole program."""
         parser = RaisingParser(prog=spec.name, description=spec.help)
         spec.configure(parser)
-        args = self.arguments(parser, call)
+        return self.arguments(parser, call)
+
+    def refusal(self, call: Call, spec: CommandSpec) -> str:
+        """Why `call` cannot be the command `spec` ("" if it can)."""
+        try:
+            self.command_arguments(call, spec)
+        except UsageError as exc:
+            return str(exc).partition(" (usage: ")[0]
+        return ""
+
+    def command(self, call: Call, spec: CommandSpec, text: str) -> CommandPlan:
+        """A command that may run here, checked beyond its argument parser."""
+        args = self.command_arguments(call, spec)
         if spec.is_interactive(args) and not self.interactive:
             raise self.error(call, f"'{call.name.text}' needs a terminal; it is not available here")
         if spec.check:
-            spec.check(args, self.interactive)
+            try:
+                spec.check(args, self.interactive)
+            except UsageError as exc:
+                if "\n" in str(exc):  # points into a text of its own, such as that of `--where`
+                    raise
+                raise self.blame(call, str(exc), type(exc)) from None
         return CommandPlan(text, spec, args)
 
     def arguments(self, parser: argparse.ArgumentParser, call: Call) -> argparse.Namespace:
@@ -197,6 +211,10 @@ class _Checker:
         what = "stage or command" if alone and self.commands else "pipeline stage"
         message = f"Unknown {what} {name!r}{nearest(name, known)} (known: {', '.join(sorted(known))})"
         return self.source.error(message, call.name.start, call.name.end, UnknownNameError)
+
+    def needs_tracks(self, call: Call) -> str:
+        """Why a filter or action cannot come first."""
+        return f"'{call.name.text}' needs tracks: start with a source such as 'list Liked'"
 
     def error(self, call: Call, message: str) -> UsageError:
         """A mistake about the stage or command itself."""

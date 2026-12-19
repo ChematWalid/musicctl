@@ -302,8 +302,6 @@ def _usage(name: str, stage: Stage) -> str:
     if stage.configure is None:
         return f"{name} FILTER"
     parser = RaisingParser(prog=name, add_help=False)
-    # Python 3.14 colours it when the server runs in a terminal
-    parser.color = False  # type: ignore[attr-defined]
     stage.configure(parser)
     return " ".join(parser.format_usage().removeprefix("usage: ").split())
 
