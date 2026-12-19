@@ -199,6 +199,17 @@ def run(ctx: Context) -> int:
     return 0
 
 
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run ("" when it changes nothing)."""
+    names = ", ".join(args.names)
+    texts = {
+        "save": f"Save the smart playlist {names}",
+        "delete": f"Delete the smart playlist {names}",
+        "refresh": f"Rebuild {names or 'the smart playlists'}",
+    }
+    return texts.get(args.action, "")
+
+
 COMMAND = register(
     CommandSpec(
         "smart",
@@ -207,5 +218,6 @@ COMMAND = register(
         run,
         mutates=False,
         check=check,
+        title=title,
     )
 )

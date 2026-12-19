@@ -47,7 +47,7 @@ def tree(root: Path) -> dict[str, bytes]:
     return {
         str(p.relative_to(root)): p.read_bytes()
         for p in sorted(root.rglob("*"))
-        if p.is_file() and p.suffix != ".lock"
+        if p.is_file() and p.suffix != ".lock" and p.name != "activity.jsonl"
     }
 
 
@@ -181,6 +181,7 @@ def test_rename_moves_everything_stored_under_the_name(
     assert sorted(os.listdir(sandbox / "device" / "Tracks")) == [A, B]
     left = [p for p in sandbox.rglob("*") if "Old" in p.name]
     left += [p for p in sandbox.rglob("*") if p.is_file() and b"Old" in p.read_bytes()]
+    left.remove(cfg.state_dir / "activity.jsonl")
     assert [p.name.split(".", 1)[1] for p in left] == ["renamed.json"]  # only what `undo` needs
 
 

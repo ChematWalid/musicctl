@@ -172,6 +172,14 @@ def run(ctx: Context) -> int:
     return EXIT_PARTIAL if report.failed else 0
 
 
+TITLES = {
+    "fix": "Repair the lyrics",
+    "plugin": "Install the cliamp lyrics plugin",
+    "transcribe": "Transcribe lyrics",
+}
+"""What the activity log calls the actions that change something."""
+
+
 COMMAND = register(
     CommandSpec(
         "lyrics",
@@ -180,5 +188,6 @@ COMMAND = register(
         run,
         mutates=False,
         interactive=("live",),
+        title=lambda args: TITLES.get(args.action, ""),
     )
 )

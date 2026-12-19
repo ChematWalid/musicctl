@@ -24,5 +24,11 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("refresh", "Refresh players (cliamp, MPD...) from current .m3u8 files", configure, run)
+    CommandSpec(
+        "refresh",
+        "Refresh players (cliamp, MPD...) from current .m3u8 files",
+        configure,
+        run,
+        title="Refresh the players",
+    )
 )

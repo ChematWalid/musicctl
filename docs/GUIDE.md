@@ -459,6 +459,8 @@ For many quick calls (status bars, a GUI), keep the library in memory instead of
 each time. Protocol: `musicctl serve` in SPEC.md.
 
 ```sh
+musicctl activity                  # what musicctl did, from the app, the terminal and timers
+musicctl cover -- 'Artist - Title.mp3'   # its album art as an image file
 musicctl serve &                   # JSON-RPC on 127.0.0.1:8765
 S=~/.local/state/spotify-sync/serve.json
 curl -s "$(jq -r .url $S)" -H "Authorization: Bearer $(jq -r .token $S)" -H 'Content-Type: application/json' \

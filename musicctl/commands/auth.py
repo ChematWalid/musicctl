@@ -16,6 +16,7 @@ from ..services.accounts import ACCOUNTS, AccountStatus, account_status, log_out
 from ..sources.spotify import auth as spotify
 from .base import CommandSpec, Context, register
 
+NAMES = {"spotify": "Spotify", "ytmusic": "YouTube Music", "lastfm": "Last.fm"}
 YTMUSIC_STEPS = (
     "Open https://music.youtube.com in a browser where you are logged in. In the developer tools (F12), "
     "tab Network, click a POST request named 'browse' and copy its request headers. "
@@ -105,7 +106,7 @@ def _finish(ctx: Context) -> int:
     if not value:
         if sys.stdin.isatty():
             print("Paste the text, then press Enter and Ctrl-D.", file=sys.stderr)
-        value = sys.stdin.read().strip()
+        value = ctx.args.value = sys.stdin.read().strip()  # so that the activity log knows the secret
     if not value:
         raise UsageError(f"Nothing to finish with; see `musicctl auth {service} --start`.")
     if service == "spotify":
@@ -154,6 +155,18 @@ def run(ctx: Context) -> int:
     return ytmusic.run_auth(ctx.cfg, headers_file=args.headers_file, from_clipboard=args.clipboard)
 
 
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run."""
+    name = NAMES.get(args.service, "")
+    texts = {
+        "login": f"Log in to {name}",
+        "start": f"Begin to log in to {name}",
+        "finish": f"Log in to {name}",
+        "logout": f"Log out of {name}",
+    }
+    return texts.get(args.action, "") if name else ""
+
+
 COMMAND = register(
     CommandSpec(
         "auth",
@@ -162,5 +175,7 @@ COMMAND = register(
         run,
         mutates=False,
         interactive=("login",),
+        title=title,
+        secrets=lambda args: [args.value],
     )
 )

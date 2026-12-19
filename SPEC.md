@@ -29,6 +29,8 @@
 ├── merged_files.json          # Merged duplicate -> file that replaced it
 ├── trash/                     # Files replaced by `musicctl duplicates --merge` (never emptied)
 ├── local_additions.json        # Locally added/pinned tracks preserved by spotify-sync
+├── activity.jsonl             # What musicctl did (`musicctl activity`), bounded, mode 600
+├── covers/                    # Cache of embedded art (`musicctl cover`)
 ├── sync.log                    # Rotating log (5 MiB)
 └── sync.lock                   # flock() lockfile preventing concurrent syncs
 ```
@@ -44,6 +46,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `app.py` | Composition root: builds `App` (config + `PlaylistStore` + enabled sinks) |
 | `server.py` | JSON-RPC daemon of `musicctl serve`, with jobs and the event stream |
 | `events.py` | `EventHub` (a bounded queue per client) and `EVENT_SOURCES`, which watch for changes while a client listens |
+| `recording.py` | Records each run in the activity log (`core/activity.py`), without its secrets |
 | `registry.py` | Generic `Registry[T]` used by every extension point, with entry-point plugin loading |
 | `plugins.py` | Loads the user's plugin directory into the registries (trust checks, rollback) |
 | `errors.py` | Typed exceptions carrying exit codes |
@@ -344,9 +347,17 @@ The embedded cover art of tracks as image files: `[{"file", "cover": absolute pa
 - The picture is copied as it is, the front cover if there are several. Only JPEG, PNG and WebP (judged by their first bytes) of at most 20 MiB count.
 - Cache: `<state_dir>/covers/`, closed to other users. Each different picture is stored once, named by its SHA-256; `index.json` remembers the picture of each track by size and modification time, so known tracks are not opened. Pictures no track uses are removed, and the oldest ones above 512 MiB; ask again when a file is gone.
 
+#### `musicctl activity [--limit N]`
+What musicctl did, from every place, newest first (default: 50): `[{"id", "at" (start, ISO 8601 with offset), "origin": "gui"|"terminal"|"timer"|"serve", "command", "title" (plain words), "seconds", "state": "running"|"done"|"failed"|"cancelled", "error", "summary"}]`; `error` and `summary` may be `null`.
+- **Recorded:** every run that changes, plays, sends or downloads something, and logins (`--start`, `--finish` and `--logout` are one run each). Not recorded: what only reads, dry runs, `player seek` and `volume` (a slider sends many), `watch`, `serve`, `browse`, command lines with a mistake, and runs whose config cannot be loaded. A program is one run, named after the statements that change something.
+- **State:** `failed` is every exit code except `0` and `130`, so also a partial failure such as one missing download; `summary` then tells what was done. A run whose process was killed is `failed` too.
+- **Origin:** `gui` for requests with the header `X-Musicctl-Client: gui`, `serve` for other requests, `timer` for a process that systemd started without a terminal, else `terminal`.
+- **Secrets:** the value of `auth --finish` (given or from stdin), passwords in URLs and options, and URL parameters such as `code`, `token` and `key` are replaced by `***`. Words of an error message that contain a part of such a value are, too.
+- **File:** `<state_dir>/activity.jsonl`, mode 600, a line at the start and at the end of each run, written under `activity.lock`. Above 1 MiB it is cut to the last 500 runs, at most 512 KiB. Texts are cut at 500 characters. It is not in backups. If it cannot be written, the command runs anyway and warns.
+
 #### `musicctl serve [--host 127.0.0.1] [--port 8765]`
 JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
-- **Connect:** read `<state_dir>/serve.json` (mode 600, removed on exit): `{"url", "token"}`. The token is new at every start. Send `POST /` with `Authorization: Bearer TOKEN` and `Content-Type: application/json`. Connections may be kept open.
+- **Connect:** read `<state_dir>/serve.json` (mode 600, removed on exit): `{"url", "token"}`. The token is new at every start. Send `POST /` with `Authorization: Bearer TOKEN` and `Content-Type: application/json`. Connections may be kept open. The header `X-Musicctl-Client: gui` marks requests of the desktop app in `activity`.
 - **Methods** (named parameters only; batches and notifications work):
   - `capabilities {}`: version, methods, commands, pipeline stages with usage, filter fields. `refused` lists what is not available here: `*` or `true` for everything, otherwise values of the `action` argument.
   - `query {"pipeline": str, "dry_run": bool = false, "refresh": bool = true}`: run a program (`query`), usually one pipeline.
@@ -360,6 +371,7 @@ JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
   - `{"type": "finished", "job", "envelope"}`: the last event of a job.
   - `{"type": "library", "playlists": [names] | null}`: these playlists were written or deleted, by any program; `null`: tracks or anything else changed, at most every 5 s. Files are compared once a second, only while somebody listens.
   - `{"type": "player", ...}`: the fields of `player status`, once at the start and after every change of track, state, volume or a seek; not while the position just advances.
+  - `{"type": "activity", "entry"}`: a run of any process started or ended; `entry` is a row of `activity`. A run that takes less than a second may only be reported once, when it has ended.
   - `{"type": "missed"}`: the client read too slowly (1000 events waited) and lost the events before this one; call `jobs` and load the library again.
 - **Cancel** takes effect at the next progress report or wait for the library, and at once for a running downloader, ffmpeg, fpcalc, whisper or helper program, which is killed with everything it started. The envelope then has `error.type` `JobCancelled` and `exit_code` 130. What was finished stays (tagged files, downloaded tracks, playlists already written); a playlist or tag write is never cut short, and unfinished downloads are removed. Players may show the old state until the next change if their reload was cancelled. It does not act immediately during one web request (up to its timeout), one file copy, or while players reload. A job that has no such point left ends normally.
 - **Results:** `query` and `command` return the `--json` envelope. A command that fails is still a JSON-RPC `result`, with `ok: false` and `error.exit_code` (`3`: library busy). A JSON-RPC `error` means a malformed request: `-32700`, `-32600`, `-32601`, `-32602`. Options that print plain text (`list --names`, `export -o -`) return no data.
@@ -535,7 +547,8 @@ once, before the parser is built, so plugins can add commands. A worked example 
 - **New subcommand:** add `commands/<name>.py` defining `configure(parser)`, `run(ctx) -> int`
   and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they
   skip the lock, `interactive` when it needs a terminal, so `serve` refuses it, and `check` if the
-  arguments can be wrong in ways the argument parser does not see), then import it in `commands/__init__.py`.
+  arguments can be wrong in ways the argument parser does not see). `title` says in plain words what a run
+  does, for the activity log ("" for runs that only read), and `secrets` which arguments it must not contain. Then import it in `commands/__init__.py`.
   For progress and cancel in `serve`, report steps through `ctx.steps()` or `ctx.progress()`, start long programs with
   `core.jobs.run`/`Popen` and threads with `core.jobs.JobThreads`. Never catch `BaseException` without raising it again.
 - **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `musicctl.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.

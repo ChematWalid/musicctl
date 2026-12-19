@@ -35,4 +35,12 @@ def run(ctx: Context) -> int:
     return 0
 
 
-COMMAND = register(CommandSpec("dedupe", "Remove duplicate tracks from playlist(s)", configure, run))
+COMMAND = register(
+    CommandSpec(
+        "dedupe",
+        "Remove duplicate tracks from playlist(s)",
+        configure,
+        run,
+        title=lambda args: f"Remove duplicates from {', '.join(args.playlists)}",
+    )
+)

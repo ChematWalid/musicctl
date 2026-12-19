@@ -37,10 +37,14 @@ class Job:
 
     Attributes:
         waits: Whether it waits for other jobs of this process as long as they need the library.
+        client: The program that asked for it, as it calls itself.
     """
 
-    def __init__(self, waits: bool = False, on_progress: StepProgress = no_progress) -> None:
+    def __init__(
+        self, waits: bool = False, on_progress: StepProgress = no_progress, client: str = ""
+    ) -> None:
         self.waits = waits
+        self.client = client
         self.on_progress = on_progress
         self._cancelled = False
         self._children: set[Popen] = set()

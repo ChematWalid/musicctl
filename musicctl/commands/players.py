@@ -63,5 +63,12 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("players", "List player sinks or push all playlists to them", configure, run, mutates=False)
+    CommandSpec(
+        "players",
+        "List player sinks or push all playlists to them",
+        configure,
+        run,
+        mutates=False,
+        title=lambda args: "Push every playlist to the players" if args.action == "sync" else "",
+    )
 )

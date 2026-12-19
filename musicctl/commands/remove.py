@@ -63,6 +63,20 @@ def run(ctx: Context) -> int:
     return 0
 
 
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run."""
+    if args.playlist:
+        return f"Remove {args.first or 'tracks'} from {', '.join(args.playlist)}"
+    return f"Remove {args.second or 'tracks'} from {args.first or 'a playlist'}"
+
+
 COMMAND = register(
-    CommandSpec("remove", "Remove a track from one or more playlists", configure, run, aliases=("rm",))
+    CommandSpec(
+        "remove",
+        "Remove a track from one or more playlists",
+        configure,
+        run,
+        aliases=("rm",),
+        title=title,
+    )
 )

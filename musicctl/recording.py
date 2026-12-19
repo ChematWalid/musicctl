@@ -1,0 +1,119 @@
+"""Records each run that changes, plays or sends something in the activity log, without its secrets."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import re
+import shlex
+import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from .core.activity import ActivityLog, Origin, State
+from .core.config import MusicConfig
+from .core.jobs import current_job
+from .core.secrets import HIDDEN, redact
+from .errors import EXIT_CANCELLED
+from .ui.output import Output
+
+log = logging.getLogger("musicctl")
+
+_URL_SECRET = re.compile(
+    r"([?&#][^=&#\s]*(?:secret|passw|token|key|code|sig|state)[^=&#\s]*=)[^&#\s'\"]+", re.IGNORECASE
+)
+MAX_SUMMARY_LINES = 3
+SHARED = 6  # an error message may quote only a part of a secret
+
+
+def origin() -> Origin:
+    """Who asked for the command that is running."""
+    job = current_job()
+    if job is not None:
+        return "gui" if job.client == "gui" else "serve"
+    # systemd names the process it has started itself; everything started from that inherits the variable
+    by_systemd = os.environ.get("SYSTEMD_EXEC_PID") in (str(os.getpid()), str(os.getppid()))
+    return "timer" if by_systemd and not (sys.stdin and sys.stdin.isatty()) else "terminal"
+
+
+def _clean(text: str) -> str:
+    return _URL_SECRET.sub(rf"\1{HIDDEN}", str(redact(text)))
+
+
+def command_line(argv: list[str], hidden: list[str]) -> str:
+    """`argv` as one line for the log; `hidden` are argument values that must not be in it."""
+    words = []
+    for word in redact(argv):
+        for value in hidden:
+            if word == value or word.endswith(f"={value}"):
+                word = word.removesuffix(value) + HIDDEN
+        words.append(_clean(word))
+    return _without(shlex.join(words), hidden)
+
+
+def _without(text: str, hidden: list[str]) -> str:
+    """`text` without the words that have `SHARED` characters in a row with a `hidden` value."""
+    secret = "\n".join(hidden)
+
+    def checked(found: re.Match[str]) -> str:
+        word = found[0]
+        return HIDDEN if any(word[i : i + SHARED] in secret for i in range(len(word) - SHARED + 1)) else word
+
+    return re.sub(r"\S+", checked, text)
+
+
+def _summary(message: str) -> str | None:
+    """The result in one line: what the command prints for people, without its details (indented lines)."""
+    lines = [line for line in message.splitlines() if line.strip() and not line[0].isspace()]
+    if len(lines) > MAX_SUMMARY_LINES:  # totals come last
+        lines = [f"{lines[-1]} (and {len(lines) - 1} more lines)"]
+    return _clean("; ".join(lines)) or None
+
+
+class Outcome:
+    """Receives the exit code of a recorded run."""
+
+    code: int = 0
+
+
+@contextmanager
+def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: Output) -> Iterator[Outcome]:
+    """Record the run inside the block. A log that cannot be written is a warning, never a failure."""
+    outcome = Outcome()
+    title = "" if args.dry_run else args.spec.title_of(args)
+    if not title:
+        yield outcome
+        return
+    hidden = args.spec.secrets_of(args)
+    journal, began = ActivityLog(cfg.state_dir), time.monotonic()
+    try:
+        entry = journal.start(origin(), command_line(argv, hidden), _without(_clean(title), hidden))
+    except OSError as exc:
+        log.warning("This run is not recorded: %s", exc)
+        yield outcome
+        return
+    state: State = "failed"
+    error: str | None = None
+    try:
+        yield outcome
+        if outcome.code == 0:
+            state = "done"
+        else:
+            state = "cancelled" if outcome.code == EXIT_CANCELLED else "failed"
+            error = out.problem() or f"It ended with exit code {outcome.code}."
+    except KeyboardInterrupt:  # also a cancelled job
+        state = "cancelled"
+        raise
+    except BaseException as exc:
+        error = str(exc) or type(exc).__name__
+        raise
+    finally:
+        hidden = args.spec.secrets_of(args)  # by now it may have read one from stdin
+        error = error and _without(_clean(error), hidden)
+        summary = None if hidden else _summary(out.message)
+        try:
+            journal.finish(entry, state, time.monotonic() - began, error, summary)
+        except OSError as exc:
+            log.warning("The end of this run is not recorded: %s", exc)

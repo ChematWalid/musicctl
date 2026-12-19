@@ -27,6 +27,7 @@ def test_registry_rejects_duplicates_and_lists_known_names() -> None:
 
 def test_every_builtin_command_is_registered() -> None:
     expected = {
+        "activity",
         "add",
         "auth",
         "backup",
@@ -34,6 +35,7 @@ def test_every_builtin_command_is_registered() -> None:
         "browse",
         "completion",
         "config",
+        "cover",
         "dedupe",
         "diff",
         "doctor",
@@ -76,10 +78,12 @@ def test_every_builtin_command_is_registered() -> None:
 def test_lock_free_commands_are_marked() -> None:
     lock_free = {n for n, spec in COMMANDS.items() if not spec.mutates}
     assert lock_free == {
+        "activity",
         "auth",
         "browse",
         "completion",
         "config",
+        "cover",
         "diff",
         "doctor",
         "duplicates",

@@ -33,5 +33,11 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("shuffle", "Shuffle a playlist in-place or into a new playlist", configure, run)
+    CommandSpec(
+        "shuffle",
+        "Shuffle a playlist in-place or into a new playlist",
+        configure,
+        run,
+        title=lambda args: f"Shuffle {args.playlist}",
+    )
 )

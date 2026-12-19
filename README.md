@@ -129,6 +129,9 @@ Every command accepts `--json` and then prints a single envelope:
 
 On failure `ok` is false and `error` holds `type`, `message` and `exit_code`.
 
+`musicctl activity` shows what was done: by you, the desktop app and the timers. `musicctl cover FILE`
+gives the album art of a track as an image file.
+
 `musicctl serve` answers the same commands as JSON-RPC on localhost, without the start-up time
 (protocol in [SPEC.md](SPEC.md)).
 

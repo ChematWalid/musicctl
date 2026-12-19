@@ -51,4 +51,12 @@ def run(ctx: Context) -> int:
     return run_merge(ctx, ctx.args.sources, ctx.args.playlist, dup_mode(ctx.args, default="ask"))
 
 
-COMMAND = register(CommandSpec("merge", "Add one or more playlists into target playlist(s)", configure, run))
+COMMAND = register(
+    CommandSpec(
+        "merge",
+        "Add one or more playlists into target playlist(s)",
+        configure,
+        run,
+        title=lambda args: f"Merge {', '.join(args.sources)} into {', '.join(args.playlist)}",
+    )
+)

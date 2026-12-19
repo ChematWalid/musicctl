@@ -120,6 +120,15 @@ def _save(ctx: Context, recs: list[Recommendation], save_name: str, targets: lis
     return EXIT_PARTIAL if failed and not downloaded else 0
 
 
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run ("" when it only prints)."""
+    if args.daily:
+        return "Make the daily recommendations"
+    if args.save:
+        return f"Save recommendations as {args.save}"
+    return f"Add recommendations to {', '.join(args.playlist)}" if args.playlist else ""
+
+
 COMMAND = register(
     CommandSpec(
         "recommend",
@@ -127,6 +136,7 @@ COMMAND = register(
         configure,
         run,
         aliases=("rec",),
-        mutates=False,  # takes the lock itself, only while saving
+        mutates=False,
+        title=title,  # takes the lock itself, only while saving
     )
 )

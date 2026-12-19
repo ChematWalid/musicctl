@@ -63,5 +63,12 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("doctor", "Check library health (and --fix what is safe)", configure, run, mutates=False)
+    CommandSpec(
+        "doctor",
+        "Check library health (and --fix what is safe)",
+        configure,
+        run,
+        mutates=False,
+        title=lambda args: "Repair the library" if args.fix and not args.list else "",
+    )
 )

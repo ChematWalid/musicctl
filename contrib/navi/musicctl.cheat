@@ -156,6 +156,9 @@ musicctl auth <service>
 # Show which logins work
 musicctl auth status --check
 
+# Show what musicctl did, from the app, the terminal and timers
+musicctl activity
+
 # Tracks of a playlist that match a filter, sorted
 musicctl "from '<playlist>' where <filter> order by title limit <n>"
 

@@ -68,6 +68,10 @@ class CommandSpec:
             (`("*",)`: always); `musicctl serve` refuses them, unless the command has a
             `--background` option and it is given.
         needs_config: Whether the file given with `-c` must exist.
+        title: What the activity log calls a run, in plain words, or a function that tells it from the
+            arguments. "" means that the run is not recorded, because it only reads; without a title,
+            commands that mutate are recorded under their `help`.
+        secrets: The values among the arguments that the activity log must not contain.
         check: Finds mistakes that the argument parser cannot see, such as in a filter, before any
             statement of a program runs. Gets the arguments and whether a user is there.
     """
@@ -81,6 +85,18 @@ class CommandSpec:
     interactive: tuple[str, ...] = ()
     needs_config: bool = True
     check: Callable[[argparse.Namespace, bool], object] | None = None
+    title: str | Callable[[argparse.Namespace], str] | None = None
+    secrets: Callable[[argparse.Namespace], list[str]] | None = None
+
+    def title_of(self, args: argparse.Namespace) -> str:
+        """What the activity log calls a run with `args` ("": do not record it)."""
+        if self.title is None:
+            return self.help if self.mutates else ""
+        return self.title if isinstance(self.title, str) else self.title(args)
+
+    def secrets_of(self, args: argparse.Namespace) -> list[str]:
+        """The values in `args` that must not be recorded."""
+        return [s for s in self.secrets(args) if s] if self.secrets else []
 
     def is_interactive(self, args: argparse.Namespace) -> bool:
         """Whether running it with `args` needs a terminal or never ends by itself."""

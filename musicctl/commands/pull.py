@@ -89,5 +89,11 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("pull", "Merge edits made on ytmusic/subsonic/jellyfin into local playlists", configure, run)
+    CommandSpec(
+        "pull",
+        "Merge edits made on ytmusic/subsonic/jellyfin into local playlists",
+        configure,
+        run,
+        title=lambda args: f"Pull {', '.join(args.playlists) or 'playlists'} from {args.remote}",
+    )
 )

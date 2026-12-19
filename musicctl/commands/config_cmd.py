@@ -203,6 +203,24 @@ def run(ctx: Context) -> int:
     return 0
 
 
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run."""
+    texts = {
+        "set": f"Change the setting {args.key}",
+        "unset": f"Remove the setting {args.key}",
+        "init": "Create the configuration",
+        "edit": "Edit the configuration",
+        "migrate": "Copy the old configuration",
+    }
+    return texts.get(args.action, "")
+
+
+def secrets(args: argparse.Namespace) -> list[str]:
+    """What the activity log must not contain: somebody may try to set a password here."""
+    found = SECRET_KEY.search(f"{args.key} {args.value}")
+    return [args.value or "", (args.key or "").partition("=")[2]] if found else []
+
+
 COMMAND = register(
     CommandSpec(
         "config",
@@ -212,5 +230,7 @@ COMMAND = register(
         mutates=False,
         interactive=("edit",),
         needs_config=False,
+        title=title,
+        secrets=secrets,
     )
 )

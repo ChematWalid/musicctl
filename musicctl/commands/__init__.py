@@ -5,6 +5,7 @@ To add a command: create a module here that builds a `CommandSpec` and calls
 `register(...)`, then import it below (the order sets `--help` order).
 """
 
+from . import activity as activity
 from . import add as add
 from . import auth as auth
 from . import backup as backup

@@ -47,6 +47,11 @@ def run(ctx: Context) -> int:
 
 COMMAND = register(
     CommandSpec(
-        "push", "Push playlists to YouTube Music (for Metrolist & co.)", configure, run, mutates=False
+        "push",
+        "Push playlists to YouTube Music (for Metrolist & co.)",
+        configure,
+        run,
+        mutates=False,
+        title=lambda args: f"Push {', '.join(args.playlists) or 'every playlist'} to {args.service}",
     )
 )
