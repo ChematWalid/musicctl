@@ -89,9 +89,8 @@ def remove_tracks(store: PlaylistStore, playlist: str, target: str, dry_run: boo
         return removed
 
     remaining = {e.filename for e in entries}
+    store.save(name, entries)  # before unpinning: its snapshot keeps the pins for `undo`
     for filename in removed:
         if filename not in remaining:
             unpin_track(store.cfg.state_dir, name, filename)
-
-    store.save(name, entries)
     return removed

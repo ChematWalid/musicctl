@@ -75,6 +75,13 @@ def pin_tracks(state_dir: Path, playlist: str, pins: list[tuple[PlaylistEntry, s
     save_manifest(state_dir, data)
 
 
+def set_pins(state_dir: Path, playlist: str, pins: list[dict[str, Any]]) -> None:
+    """Replace all pins of `playlist`."""
+    data = load_manifest(state_dir)
+    data.pop(playlist, None)
+    save_manifest(state_dir, data | ({playlist: pins} if pins else {}))
+
+
 def unpin_track(state_dir: Path, playlist: str, filename: str) -> bool:
     """Remove a track from the local-additions manifest. Returns True if removed."""
     data = load_manifest(state_dir)

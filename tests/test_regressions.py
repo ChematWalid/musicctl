@@ -19,6 +19,7 @@ from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.manifest import load_manifest, pin_track
+from musicctl.core.merged import record_merged
 from musicctl.core.models import PlaylistEntry, TrackResult
 from musicctl.core.snapshots import Snapshots
 from musicctl.download.local import find_existing_in_tracks
@@ -114,7 +115,7 @@ def test_undo_dry_run_keeps_the_snapshot(cfg: MusicConfig) -> None:
     make(cfg, "Mix", "Alpha - One", "Beta - Two")
     before = len(Snapshots(cfg.state_dir).list("Mix"))
     main(["-c", str(cfg.tracks_dir.parent / "config.toml"), "-n", "undo", "Mix"])
-    assert len(Snapshots(cfg.state_dir).list("Mix")) == before == 1
+    assert len(Snapshots(cfg.state_dir).list("Mix")) == before == 2
 
 
 def test_device_sink_refuses_to_prune_the_master_library(sandbox: Path) -> None:
@@ -657,3 +658,85 @@ def test_the_same_recording_is_reused(cfg: MusicConfig, in_library: str, artist:
 def test_different_songs_featuring_someone_are_not_duplicates() -> None:
     assert duplicate_key("A ft. B - X") != duplicate_key("A ft. C - Y")
     assert duplicate_key("A - X (1)") == duplicate_key("A - X (Official Audio)")
+
+
+def test_undo_and_redo_of_remove_include_the_pin(cfg: MusicConfig) -> None:
+    mix = [remote("One", "Alpha", "Mix", 1)]
+    run(cfg, FakeSource(mix))
+    make(cfg, "Mix", "Gamma - Three", pin=True)
+    for argv in (["remove", "-p", "Mix", "--", "Gamma"], ["undo", "Mix"]):
+        assert cli(cfg, *argv) == 0
+    pinned = load_manifest(cfg.state_dir)
+    assert [p["file"] for p in pinned["Mix"]] == ["Gamma - Three.mp3"]
+    assert cli(cfg, "undo", "Mix") == 0  # redo
+    assert load_manifest(cfg.state_dir) == {}
+    assert cli(cfg, "undo", "Mix") == 0
+    assert load_manifest(cfg.state_dir) == pinned
+    run(cfg, FakeSource(mix))
+    assert files(cfg, "Mix") == ["Alpha - One.mp3", "Gamma - Three.mp3"]
+
+
+def test_undo_of_piped_remove_restores_the_pin(cfg: MusicConfig) -> None:
+    make(cfg, "Mix", "Alpha - One", "Gamma - Three", pin=True)
+    before = load_manifest(cfg.state_dir)
+    assert cli(cfg, "list Mix | where artist:gamma | remove Mix") == 0
+    assert cli(cfg, "undo", "Mix") == 0
+    assert load_manifest(cfg.state_dir) == before
+
+
+def test_undo_of_add_survives_the_next_sync(cfg: MusicConfig) -> None:
+    mix = [remote("One", "Alpha", "Mix", 1)]
+    run(cfg, FakeSource(mix))
+    assert cli(cfg, "add", "Gamma - Three", "-p", "Mix") == 0
+    assert cli(cfg, "undo", "Mix") == 0
+    run(cfg, FakeSource(mix))
+    assert files(cfg, "Mix") == ["Alpha - One.mp3"]
+
+
+def test_undo_of_a_snapshot_without_pins_leaves_pins_alone(cfg: MusicConfig) -> None:
+    make(cfg, "Mix", "Alpha - One", "Gamma - Three", pin=True)
+    for path in cfg.state_dir.rglob("*.pins.json"):  # as written by older versions
+        path.unlink()
+    before = load_manifest(cfg.state_dir)
+    assert cli(cfg, "undo", "Mix") == 0
+    assert files(cfg, "Mix") == ["Alpha - One.mp3"]
+    assert load_manifest(cfg.state_dir) == before
+
+
+def test_undo_of_a_created_playlist_removes_it_and_nothing_else(sandbox: Path) -> None:
+    cfg = extend(sandbox, "\n[sinks.mpd]\nenabled = true\n")
+    make(cfg, "Liked", "Alpha - One", "Beta - Two")
+    assert cli(cfg, "merge", "Liked", "-p", "New") == 0
+    assert (sandbox / "mpd" / "New.m3u").exists()
+    assert cli(cfg, "-n", "undo") == 0
+    assert open_app(cfg).store.names() == ["Liked", "New"]
+    assert cli(cfg, "undo") == 0
+    assert open_app(cfg).store.names() == ["Liked"]
+    assert files(cfg, "Liked") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+    assert not (sandbox / "mpd" / "New.m3u").exists() and not (cfg.playlists_dir / "New").exists()
+    assert "New" not in load_manifest(cfg.state_dir)
+    assert cli(cfg, "undo") == 0  # redo
+    assert files(cfg, "New") == ["Alpha - One.mp3", "Beta - Two.mp3"]
+    assert len(load_manifest(cfg.state_dir)["New"]) == 2
+
+
+def test_undo_of_a_created_playlist_keeps_the_one_on_the_server(
+    sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    cfg = extend(sandbox, f'\n[sinks.subsonic]\nenabled = true\nurl = "{url}"\nuser = "me"\n')
+    server.routes[("GET", "/rest/getPlaylists")] = ok(playlists={"playlist": [{"id": "p", "name": "Pulled"}]})
+    open_app(cfg).store.save("Pulled", [PlaylistEntry(1, "Alpha - One", "../Tracks/Alpha - One.mp3")])
+    assert cli(cfg, "undo") == 0
+    assert open_app(cfg).store.names() == []
+    assert server.requests == []
+
+
+def test_undo_restores_pins_of_files_merged_since(cfg: MusicConfig) -> None:
+    make(cfg, "Mix", "Alpha - One", "Gamma - Three", pin=True)
+    assert cli(cfg, "remove", "-p", "Mix", "--", "Gamma") == 0
+    (cfg.tracks_dir / "Gamma - Three.mp3").unlink()
+    record_merged(cfg.state_dir, {"Gamma - Three.mp3": "Beta - Two.mp3"})
+    assert cli(cfg, "undo", "Mix") == 0
+    assert [p["file"] for p in load_manifest(cfg.state_dir)["Mix"]] == ["Alpha - One.mp3", "Beta - Two.mp3"]
