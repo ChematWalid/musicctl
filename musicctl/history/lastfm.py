@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,8 @@ from ..core.secrets import require_secret
 from ..errors import MusicctlError
 from ..sinks.http import build_url, request_json
 from .base import HISTORY, Play
+
+log = logging.getLogger("musicctl")
 
 API = "https://ws.audioscrobbler.com/2.0/"
 AUTH_URL = "https://www.last.fm/api/auth/?api_key={key}&token={token}"
@@ -38,6 +41,18 @@ def session_path(cfg: MusicConfig) -> Path:
     return cfg.state_dir / "lastfm_session.json"
 
 
+def _stored(cfg: MusicConfig) -> dict[str, str]:
+    """Session key and pending token from `session_path` (empty when missing or damaged)."""
+    path = session_path(cfg)
+    if not path.is_file():
+        return {}
+    try:
+        return dict(json.loads(path.read_text(encoding="utf-8")))
+    except (ValueError, TypeError) as exc:
+        log.warning("Ignoring unreadable %s: %s", path, exc)
+        return {}
+
+
 def call(params: dict[str, str], method: str = "GET", signed: bool = False) -> dict[str, Any]:
     """Call the API with `format=json`; raises on Last.fm error responses."""
     params = {**params, "api_key": require_secret("lastfm.api_key")}
@@ -54,9 +69,9 @@ def call(params: dict[str, str], method: str = "GET", signed: bool = False) -> d
 
 
 def start_auth(cfg: MusicConfig) -> str:
-    """Step 1: get a request token, remember it, return the URL the user must open."""
+    """Step 1: get a request token, remember it next to a working session, return the URL to open."""
     token = str(call({"method": "auth.getToken"}, signed=True)["token"])
-    atomic_write_text(session_path(cfg), json.dumps({"pending_token": token}))
+    atomic_write_text(session_path(cfg), json.dumps({**_stored(cfg), "pending_token": token}))
     session_path(cfg).chmod(0o600)
     return AUTH_URL.format(key=require_secret("lastfm.api_key"), token=token)
 
@@ -64,7 +79,7 @@ def start_auth(cfg: MusicConfig) -> str:
 def finish_auth(cfg: MusicConfig) -> str:
     """Step 2: exchange the approved token for a session key; returns the user name."""
     path = session_path(cfg)
-    pending = json.loads(path.read_text()).get("pending_token") if path.is_file() else None
+    pending = _stored(cfg).get("pending_token")
     if not pending:
         raise MusicctlError("Run `musicctl auth lastfm` first and approve access in the browser.")
     session = call({"method": "auth.getSession", "token": str(pending)}, signed=True)["session"]
@@ -116,8 +131,7 @@ class LastFM:
         )
 
     def _session_key(self, cfg: MusicConfig) -> str:
-        path = session_path(cfg)
-        key = json.loads(path.read_text()).get("key") if path.is_file() else None
+        key = _stored(cfg).get("key")
         if not key:
             raise MusicctlError(
                 "Last.fm is not authorised: run `musicctl auth lastfm`, approve, then `--finish`."

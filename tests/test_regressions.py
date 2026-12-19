@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import os
+import socket
 import sqlite3
 import stat
 import sys
@@ -24,6 +25,7 @@ from mutagen.id3 import ID3
 from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig, load_config
+from musicctl.core.fsutil import atomic_write_text
 from musicctl.core.manifest import load_manifest, pin_track
 from musicctl.core.merged import record_merged
 from musicctl.core.models import PlaylistEntry, TrackResult
@@ -46,6 +48,7 @@ from musicctl.query.stages import Run, execute
 from musicctl.query.text import parse_tracks
 from musicctl.search import SearchIndex
 from musicctl.services import ytmusic as ytm
+from musicctl.sinks import http
 from musicctl.sinks.base import SINKS
 from musicctl.smart.engine import EvalContext, evaluate
 from musicctl.smart.rules import parse_rule
@@ -886,3 +889,42 @@ def test_locked_search_index_is_not_deleted(cfg: MusicConfig, monkeypatch: pytes
         with pytest.raises(sqlite3.OperationalError):
             SearchIndex(cfg.state_dir)
     assert index.path.stat().st_ino == before
+
+
+def test_starting_lastfm_auth_keeps_the_working_session(
+    cfg: MusicConfig, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", "k")
+    monkeypatch.setenv("MUSICCTL_LASTFM_API_SECRET", "s")
+    monkeypatch.setattr(lastfm_mod, "API", url + "/2.0/")
+    server.routes[("GET", "/2.0/")] = {"token": "t", "session": {"key": "sk2", "name": "me"}}
+    path = lastfm_mod.session_path(cfg)
+    atomic_write_text(path, json.dumps({"key": "sk1", "name": "me"}))
+    assert cli(cfg, "auth", "lastfm") == 0
+    assert json.loads(path.read_text()) == {"key": "sk1", "name": "me", "pending_token": "t"}
+    path.write_text("{damaged")
+    assert cli(cfg, "auth", "lastfm") == 0
+    assert cli(cfg, "auth", "lastfm", "--finish") == 0
+    assert json.loads(path.read_text()) == {"key": "sk2", "name": "me"}
+
+
+@pytest.mark.parametrize("answer", [b"", b"HTTP/1.1 200 OK\r\nContent-Length: 99\r\n\r\n{"])
+def test_dropped_connection_is_retried_then_reported(answer: bytes, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(http, "BACKOFF_SECONDS", 0.0)
+    requests: list[bytes] = []
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def drop() -> None:
+            for _ in range(http.MAX_ATTEMPTS):
+                conn, _address = server.accept()
+                with conn:
+                    requests.append(conn.recv(4096))
+                    conn.sendall(answer)
+
+        thread = threading.Thread(target=drop, daemon=True)
+        thread.start()
+        with pytest.raises(MusicctlError):
+            http.request_json("GET", f"http://127.0.0.1:{server.getsockname()[1]}/x")
+        thread.join(5)
+    assert len(requests) == http.MAX_ATTEMPTS
