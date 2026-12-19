@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, fields
+from functools import cached_property
 from typing import Any
 
 from ..errors import UsageError
+from ..query.expr import Node, parse
 
 SORT_KEYS = ("plays", "last_played", "added", "artist", "title", "duration", "year", "random", "none")
 
@@ -27,6 +29,7 @@ class SmartRule:
         played_min / played_max: Play-count bounds within `played_within_days` (all history when 0).
         never_played: Only tracks with no plays in the window.
         added_within_days: Files added to Tracks/ in the last N days.
+        where: Filter expression (see `musicctl.query.expr`), combined with the other filters.
         sort / reverse / limit: Ordering and size of the result.
         history: History provider for play counts (default: `[history] source` or cliamp).
     """
@@ -47,10 +50,16 @@ class SmartRule:
     played_within_days: int = 0
     never_played: bool = False
     added_within_days: int = 0
+    where: str = ""
     sort: str = "none"
     reverse: bool = False
     limit: int = 0
     history: str = ""
+
+    @cached_property
+    def filter(self) -> Node:
+        """The parsed `where` expression."""
+        return parse(self.where)
 
     @property
     def needs_history(self) -> bool:
@@ -116,6 +125,10 @@ def parse_rule(name: str, table: dict[str, Any]) -> SmartRule:
     except re.error as exc:
         raise UsageError(f"Smart playlist '{name}': invalid title pattern: {exc}") from exc
     rule = SmartRule(name=name, **values)
+    try:
+        _ = rule.filter
+    except UsageError as exc:
+        raise UsageError(f"Smart playlist '{name}': {exc}") from exc
     if rule.sort not in SORT_KEYS:
         raise UsageError(f"Smart playlist '{name}': sort must be one of {', '.join(SORT_KEYS)}")
     return rule

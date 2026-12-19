@@ -1,0 +1,75 @@
+"""Applying a selection of tracks (from a pipeline, stdin or a recommendation) to playlists."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterable
+from pathlib import Path
+
+from ..core.manifest import unpin_track
+from ..core.models import PlaylistEntry, TrackResult
+from ..core.store import PlaylistStore
+from ..download import resolve_and_download
+from ..smart.engine import Candidate
+from ..ui.progress import ProgressTracker
+
+log = logging.getLogger("musicctl")
+
+
+def localize(
+    store: PlaylistStore, tracks: list[Candidate], dry_run: bool, tracker: ProgressTracker
+) -> tuple[list[PlaylistEntry], int]:
+    """
+    Playlist entries for `tracks`, downloading those that are not in the library yet.
+
+    Returns:
+        `(entries in order, number of failed downloads)`.
+    """
+    entries: list[PlaylistEntry] = []
+    failed = 0
+    for idx, track in enumerate(tracks):
+
+        def on_progress(pct: float, stage: str, _idx: int = idx, _label: str = track.label) -> None:
+            tracker.update((_idx + pct / 100) / len(tracks) * 100, f"{_label}: {stage}", _idx + 1)
+
+        if track.filename:
+            path = store.cfg.tracks_dir / track.filename
+            entries.append(store.entry_for(TrackResult(path, track.label, track.duration, reused=True)))
+            continue
+        try:
+            found = resolve_and_download(
+                store.cfg,
+                query=track.label,
+                artist=track.artist.split(",")[0].strip(),
+                title=track.title,
+                dry_run=dry_run,
+                on_progress=on_progress,
+            )
+        except Exception as exc:  # noqa: BLE001 - one failed download must not abort the rest; logged + counted
+            log.warning("Failed to download '%s': %s", track.label, exc)
+            failed += 1
+            continue
+        entries.append(store.entry_for(found))
+    tracker.finish(detail=f"{len(entries)} ready, {failed} failed")
+    return entries, failed
+
+
+def remove_files(
+    store: PlaylistStore, playlist: str, filenames: Iterable[str], dry_run: bool = False
+) -> list[str]:
+    """Remove every entry of `playlist` whose file is in `filenames`, and unpin them. Returns the files removed."""
+    name = store.resolve(playlist)
+    entries = store.load_required(name)
+    wanted = set(filenames)
+    removed = [e.filename for e in entries if e.filename in wanted]
+    if removed and not dry_run:
+        for filename in dict.fromkeys(removed):
+            unpin_track(store.cfg.state_dir, name, filename)
+        store.save(name, [e for e in entries if e.filename not in wanted])
+    return removed
+
+
+def absolute_entries(store: PlaylistStore, tracks: list[Candidate]) -> list[PlaylistEntry]:
+    """Entries with absolute paths for the tracks that exist in the library."""
+    root = Path(store.cfg.tracks_dir)
+    return [PlaylistEntry(t.duration, t.label, str(root / t.filename)) for t in tracks if t.filename]

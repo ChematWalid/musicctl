@@ -7,6 +7,8 @@ import logging
 
 from ..core.manifest import load_manifest
 from ..errors import EXIT_USAGE
+from ..query.stages import Run, library, matching
+from ..query.text import track_table
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")
@@ -15,6 +17,9 @@ log = logging.getLogger("musicctl")
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `list`."""
     p.add_argument("playlist", nargs="?", default="", help="Optional playlist name to inspect")
+    p.add_argument(
+        "-w", "--where", default="", metavar="FILTER", help="Only matching tracks, e.g. 'genre:pop plays:0'"
+    )
     p.add_argument(
         "--names", action="store_true", help="Print playlist names only, one per line (for scripts)"
     )
@@ -25,6 +30,13 @@ def run(ctx: Context) -> int:
     store = ctx.store
     if ctx.args.names:
         print("\n".join(store.names()))
+        return 0
+    if ctx.args.where:
+        state = Run(ctx.app, progress=ctx.steps())
+        pool = library(state, *([ctx.args.playlist] if ctx.args.playlist else []))
+        tracks = matching(pool, ctx.args.where, state)
+        state.close()
+        ctx.out.emit(*track_table(tracks))
         return 0
     manifest = load_manifest(ctx.cfg.state_dir)
     if not ctx.args.playlist:

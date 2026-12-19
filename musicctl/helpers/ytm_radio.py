@@ -1,35 +1,62 @@
-"""Print YouTube Music radio tracks for seed songs as JSON. Usage: ytm_radio.py '["Artist - Title", ...]'"""
+"""
+Print YouTube Music suggestions for seeds as JSON, alternating between the seeds.
+
+Usage: ytm_radio.py '[{"kind": "song" | "artist" | "theme", "text": "..."}, ...]'
+"""
 
 import json
+import random
 import sys
+from itertools import chain, zip_longest
 
 from ytmusicapi import YTMusic
 
-seeds = json.loads(sys.argv[1])
 ytm = YTMusic()
-results = []
 
-for seed in seeds:
+
+def song_radio(text):
+    """Radio of the best search match."""
+    found = ytm.search(text, filter="songs", limit=1) or ytm.search(text, filter="videos", limit=1)
+    video_id = found[0].get("videoId") if found else None
+    return ytm.get_watch_playlist(videoId=video_id, limit=25).get("tracks", []) if video_id else []
+
+
+def artist_radio(text):
+    """Radio of the artist: their songs and similar artists."""
+    found = ytm.search(text, filter="artists", limit=1)
+    radio = found[0].get("radioId") if found else None
+    return ytm.get_watch_playlist(playlistId=radio, limit=50).get("tracks", []) if radio else song_radio(text)
+
+
+def theme_tracks(text):
+    """Shuffled tracks of the best editorial and community playlists for a genre, mood or theme."""
+    tracks = []
+    for kind in ("featured_playlists", "community_playlists"):
+        for playlist in ytm.search(text, filter=kind, limit=2)[:2]:
+            if playlist.get("browseId"):
+                tracks += ytm.get_playlist(playlist["browseId"], limit=100).get("tracks", [])
+    random.shuffle(tracks)
+    return tracks
+
+
+def to_item(track, seed):
+    """The fields musicctl needs, or None for unavailable tracks."""
+    video_id = track.get("videoId")
+    title = track.get("title") or ""
+    artists = ", ".join(a.get("name", "") for a in (track.get("artists") or []) if a.get("name"))
+    if not (video_id and title and artists):
+        return None
+    url = f"https://music.youtube.com/watch?v={video_id}"
+    return {"artist": artists, "title": title, "video_id": video_id, "url": url, "seed": seed}
+
+
+FETCH = {"song": song_radio, "artist": artist_radio, "theme": theme_tracks}
+per_seed = []
+for seed in json.loads(sys.argv[1]):
     try:
-        found = ytm.search(seed, filter="songs", limit=1) or ytm.search(seed, filter="videos", limit=1)
-        video_id = found[0].get("videoId") if found else None
-        if not video_id:
-            continue
-        for track in ytm.get_watch_playlist(videoId=video_id, limit=25).get("tracks", []):
-            tvid = track.get("videoId")
-            title = track.get("title") or ""
-            artists = ", ".join(a.get("name", "") for a in (track.get("artists") or []) if a.get("name"))
-            if tvid and title and artists:
-                results.append(
-                    {
-                        "artist": artists,
-                        "title": title,
-                        "video_id": tvid,
-                        "url": f"https://music.youtube.com/watch?v={tvid}",
-                        "seed": seed,
-                    }
-                )
+        items = (to_item(t, seed["text"]) for t in FETCH[seed["kind"]](seed["text"]))
+        per_seed.append([i for i in items if i])
     except Exception as exc:  # noqa: BLE001 - one bad seed must not abort the others; reported on stderr
-        print(f"seed {seed!r} failed: {exc}", file=sys.stderr)
+        print(f"seed {seed['text']!r} failed: {exc}", file=sys.stderr)
 
-print(json.dumps(results, ensure_ascii=False))
+print(json.dumps([i for i in chain.from_iterable(zip_longest(*per_seed)) if i], ensure_ascii=False))

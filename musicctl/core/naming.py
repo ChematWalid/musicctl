@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 AUDIO_EXTENSIONS = frozenset({".mp3", ".opus", ".flac", ".m4a", ".ogg", ".wav"})
 _UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -25,6 +26,12 @@ def strip_noise(text: str) -> str:
 def normalize_key(text: str) -> str:
     """Casefolded alphanumerics only; keeps non-Latin letters (Arabic, Japanese, Cyrillic...)."""
     return "".join(ch for ch in text.casefold() if ch.isalnum())
+
+
+def fold(text: str) -> str:
+    """Casefolded text without accents or Arabic vowel marks, for forgiving comparisons."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
 def sanitize_filename(name: str, fallback: str = "Unknown") -> str:

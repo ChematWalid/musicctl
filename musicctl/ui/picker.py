@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import shlex
 import shutil
 import subprocess
 import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..smart.engine import Candidate
 
 
 def can_pick() -> bool:
@@ -19,3 +25,20 @@ def pick(options: list[str], prompt: str, multi: bool = False) -> list[str]:
     cmd = ["fzf", f"--prompt={prompt}> ", "--height=40%", "--reverse"] + (["--multi"] if multi else [])
     proc = subprocess.run(cmd, input="\n".join(options), capture_output=True, text=True, check=False)
     return [line for line in proc.stdout.splitlines() if line] if proc.returncode == 0 else []
+
+
+def can_pick_tracks() -> bool:
+    """True when fzf can draw: it uses the terminal directly, so stdout may be a pipe."""
+    return sys.stderr.isatty() and shutil.which("fzf") is not None
+
+
+def pick_tracks(tracks: list[Candidate], config: Path | None) -> list[Candidate]:
+    """Let the user choose library tracks (Tab selects several) next to a `musicctl show` preview."""
+    if not tracks or not can_pick_tracks():
+        return []
+    lines = [f"{i}\t{t.filename}\t{' '.join(t.label.split())}" for i, t in enumerate(tracks)]
+    musicctl = [sys.executable, "-m", "musicctl", *(["-c", str(config)] if config else [])]
+    preview = f"{shlex.join(musicctl)} show -- {{2}}"
+    cmd = ["fzf", "--multi", "--reverse", "--delimiter=\t", "--with-nth=3..", f"--preview={preview}"]
+    proc = subprocess.run(cmd, input="\n".join(lines), stdout=subprocess.PIPE, text=True, check=False)
+    return [tracks[int(line.split("\t", 1)[0])] for line in proc.stdout.splitlines() if line]

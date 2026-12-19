@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..core.config import MusicConfig
@@ -34,6 +34,33 @@ class Recommendation:
     def label(self) -> str:
         """`Artist - Title`."""
         return f"{self.artist} - {self.title}"
+
+
+@dataclass(frozen=True)
+class SeedSpec:
+    """What recommendations are based on; without any of these, the listening history.
+
+    Attributes:
+        artists: Artist radios (the artist and similar ones).
+        genres / tags: Tracks of YouTube Music playlists found for the genre, mood or theme.
+    """
+
+    playlists: list[str] = field(default_factory=list)
+    songs: list[str] = field(default_factory=list)
+    history: bool = False
+    artists: list[str] = field(default_factory=list)
+    genres: list[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
+
+
+def resolve_seeds(store: PlaylistStore, spec: SeedSpec, history_source: str) -> list[dict[str, str]]:
+    """`{"kind": "song" | "artist" | "theme", "text"}` seeds for the YouTube Music helper."""
+    seeds = [{"kind": "artist", "text": a} for a in spec.artists]
+    seeds += [{"kind": "theme", "text": t} for t in (*spec.genres, *spec.tags)]
+    if not seeds or spec.songs or spec.playlists or spec.history:
+        songs = pick_seeds(store, spec.playlists, spec.songs, spec.history, history_source=history_source)
+        seeds += [{"kind": "song", "text": s} for s in songs]
+    return seeds
 
 
 def next_available_playlist_name(store: PlaylistStore, base_name: str, overwrite: bool = False) -> str:
@@ -98,16 +125,18 @@ def pick_seeds(
 
 def fetch_recommendations(
     cfg: MusicConfig,
-    seeds: list[str],
+    seeds: list[dict[str, str]],
     size: int = 15,
     include_known: bool = False,
 ) -> list[Recommendation]:
-    """Query YouTube Music radio/up-next for `seeds` and return `size` recommendations."""
+    """Query YouTube Music for `seeds` (see `resolve_seeds`) and return `size` recommendations."""
     if not seeds:
-        raise ValueError("No seed songs found. Play some tracks first or pass --from / --seed.")
+        raise ValueError(
+            "No seed songs found. Play some tracks first or pass --from, --seed, --artist, --genre or --tag."
+        )
 
     raw_items = run_json_helper(HELPERS_DIR / "ytm_radio.py", json.dumps(seeds), what="YouTube Music radio")
-    seed_keys = {normalize_key(s) for s in seeds}
+    seed_keys = {normalize_key(s["text"]) for s in seeds if s["kind"] == "song"}
     seen_keys: set[str] = set()
     recs: list[Recommendation] = []
 

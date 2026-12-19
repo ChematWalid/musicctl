@@ -27,6 +27,8 @@ EPILOG = """Examples:
   musicctl dedupe Liked
   musicctl slice Liked Chill --artist 'Chase Atlantic' --random 25
   musicctl stats
+  musicctl "recommend --genre synthwave | add Liked"
+  musicctl list --where 'artist:alpha plays:0' | musicctl remove -p Liked
 """
 
 
@@ -116,9 +118,20 @@ def run_command(spec: CommandSpec, ctx: Context) -> int:
         return spec.run(ctx)
 
 
+def expand_pipeline(argv: list[str]) -> list[str]:
+    """Let `musicctl "list Liked | add Mix"` stand for `musicctl query "..."`: no command name has a space."""
+    skip = False
+    for i, arg in enumerate(argv):
+        if skip or arg.startswith("-"):
+            skip = not skip and arg in ("-c", "--config", "--lock-timeout")
+            continue
+        return [*argv[:i], "query", *argv[i:]] if len(arg.split()) > 1 else argv
+    return argv
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point. Returns the process exit code."""
-    args = build_parser().parse_args(argv)
+    args = build_parser().parse_args(expand_pipeline(sys.argv[1:] if argv is None else argv))
     configure_logging(args.verbose, args.quiet)
     out = Output(json_mode=args.json_out, quiet=args.quiet, command=args.spec.name, dry_run=args.dry_run)
     error: BaseException | None = None

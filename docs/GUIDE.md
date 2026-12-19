@@ -97,6 +97,35 @@ musicctl stats --top 10            # disk usage, playlists, top artists/tracks
 musicctl history -l 30             # recent plays
 musicctl play                      # pick with fzf, play in mpv
 musicctl play Liked --player cliamp --shuffle
+
+musicctl search darkness my old    # title, artist, album, genre AND lyrics ("..." = phrase)
+musicctl list --where 'genre:rap plays:0'     # filter the library (or: list Liked --where ...)
+musicctl show "swim"               # tags, plays, playlists and lyrics of one track
+musicctl browse                    # fzf with preview; Tab selects several
+```
+
+The first `search` reads every file once; later ones only what changed.
+
+### Filters
+
+`genre:rap AND (plays>3 OR added<30) NOT artist:"Chase Atlantic"` — the same language works in
+`list --where`, `browse --where`, pipelines and smart playlists (`where = "..."`). `AND` may be
+left out. `:` contains · `=` `!=` whole value · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
+a bare word matches artist, title, album or filename. `musicctl query` without arguments lists
+all fields, e.g. `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`.
+
+### Pipelines
+
+Combine anything that produces tracks with anything that uses them:
+
+```sh
+musicctl "recommend --genre synthwave --size 15 | add Liked"
+musicctl "list OldMix | where genre:pop plays:0 | remove from OldMix"
+musicctl "library | where script:arabic | sort plays | limit 50 | add Arabic"
+musicctl "add into Liked (recommend --artist 'Chase Atlantic')"     # nested form
+musicctl "search darkness | play"
+musicctl recommend --tag "late night" | musicctl add -p Liked       # ordinary shell pipes
+musicctl browse | musicctl remove -p Liked
 ```
 
 ---
@@ -142,6 +171,8 @@ Config: `[spotify] queries`, `ignore_playlists` · `[ytmusic] playlists = ["libr
 musicctl recommend --from Liked --size 15             # print
 musicctl recommend --from-history --size 20 --save    # new playlist "Recommendation"
 musicctl recommend --seed "Chase Atlantic - Swim" -p YA --at start
+musicctl recommend --genre synthwave --size 15        # also --tag "late night"
+musicctl recommend --artist "Chase Atlantic" -p Liked # the artist and similar ones
 musicctl recommend --daily                            # "<Weekday> Recommendation" (timer)
 ```
 
@@ -196,7 +227,7 @@ musicctl smart refresh             # write them (also automatic after sync/scrob
 
 Filters: `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`,
 `in_playlist`, `not_in_playlist`, `played_min/max`, `played_within_days`, `never_played`,
-`added_within_days`. Sort: `plays`, `last_played`, `added`, `artist`, `title`, `duration`,
+`added_within_days`, `where` (see Filters in section 3). Sort: `plays`, `last_played`, `added`, `artist`, `title`, `duration`,
 `year`, `random` (+ `reverse`, `limit`).
 
 ---

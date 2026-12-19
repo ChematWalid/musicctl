@@ -6,7 +6,11 @@ import argparse
 from typing import Any
 
 from ..download import resolve_and_download
+from ..errors import EXIT_PARTIAL
 from ..ops.edit import add_track
+from ..ops.tracks import localize
+from ..ops.transform import insert_entries
+from ..query.text import read_tracks
 from ..ui.prompt import ask_duplicate_policy
 from .args import add_dup_flags, add_no_pin, add_no_refresh, add_position, add_target_playlists, dup_mode
 from .base import CommandSpec, Context, register
@@ -16,7 +20,10 @@ from .merge import run_merge
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `add`."""
     p.add_argument(
-        "query", nargs="?", default="", help="YouTube URL, Spotify URL, local file, or 'Artist - Title'"
+        "query",
+        nargs="?",
+        default="",
+        help="YouTube URL, Spotify URL, local file, or 'Artist - Title' (omit to read tracks from stdin)",
     )
     p.add_argument("-a", "--artist", default="", help="Artist name")
     p.add_argument("-t", "--title", default="", help="Song title")
@@ -36,10 +43,37 @@ def configure(p: argparse.ArgumentParser) -> None:
     add_no_refresh(p)
 
 
+def add_piped(ctx: Context) -> int:
+    """`PRODUCER | musicctl add -p NAME`: add every track read from stdin, in order."""
+    args = ctx.args
+    tracks = read_tracks(ctx.store)
+    entries, failed = localize(ctx.store, tracks, ctx.dry_run, ctx.progress(len(tracks)))
+    results = {
+        name: insert_entries(
+            ctx.store,
+            name,
+            entries,
+            position=args.at,
+            dup_mode=dup_mode(args, default="skip"),
+            pin=not args.no_pin,
+            dry_run=ctx.dry_run,
+        )
+        for name in args.playlist
+    }
+    refreshed = ctx.refresh(args.playlist)
+    ctx.out.emit(
+        {"results": results, "failed": failed, "refreshed": refreshed},
+        "\n".join(f"{n}: added {r['added']}, skipped {r['skipped']}" for n, r in results.items()),
+    )
+    return EXIT_PARTIAL if failed else 0
+
+
 def run(ctx: Context) -> int:
     """Execute `add`."""
     args = ctx.args
     policy = dup_mode(args, default="ask")
+    if not (args.query or args.artist or args.title or args.from_playlist):
+        return add_piped(ctx)
     if args.from_playlist:
         return run_merge(ctx, args.from_playlist, args.playlist, policy)
 

@@ -49,7 +49,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `ops/` | Playlist operations on the store: `edit` (add/remove), `transform` (insert/merge/dedupe/slice/shuffle/diff), `importing`, `exporting`, `duplicates` |
-| `services/` | `recommend` (ytmusicapi), `stats`, `ytmusic` (auth + push) |
+| `services/` | `recommend` (ytmusicapi), `player`, `stats`, `ytmusic` (auth + push) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `listenbrainz`, `lastfm`; `scrobble` (per-target cursors), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
@@ -57,6 +57,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes) |
 | `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer) |
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
+| `query/` | `expr` (filter language), `pipeline` (syntax tree), `stages` (`STAGES` registry and evaluator), `text` (track lists as text, stdin) |
+| `search.py` | SQLite FTS5 index over tags and lyrics |
 | `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh` |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
@@ -144,7 +146,7 @@ Mutating commands hold an exclusive `flock` on `<state_dir>/sync.lock`, the same
 
 #### `musicctl add`
 Add a single track (or `--from-playlist`) to one or more playlists.
-- Positional: `query` (YouTube URL, Spotify URL, local file path, or `'Artist - Title'`)
+- Positional: `query` (YouTube URL, Spotify URL, local file path, or `'Artist - Title'`); without it, tracks are read from stdin
 - `-a, --artist`, `-t, --title` — Explicit metadata
 - `--from-playlist SRC [SRC ...]` — Add all tracks from existing playlist(s)
 - `-p, --playlist, --into NAME [NAME ...]` — Target playlist(s) (required; created if missing)
@@ -190,6 +192,9 @@ Recommend songs via YouTube Music radio (`ytmusicapi`).
 - `--from PL [PL ...]` — Seed from specific playlist(s)
 - `--from-history` — Seed from most-played songs (`--source` picks the history provider)
 - `--seed SONG [SONG ...]` — Explicit seed track(s)
+- `--artist A [...]` — Artist radio: the artist and similar ones
+- `--genre G [...]`, `--tag T [...]` — Tracks of YouTube Music playlists found for a genre, mood or theme
+- Several seeds alternate in the result. Printing does not take the library lock.
 - `--save [NAME]` — Save into a new playlist (default `Recommendation`, auto-suffixed `(2)`, `(3)`... to avoid collisions)
 - `--overwrite` — Overwrite `--save` target instead of suffixing
 - `--daily` — Daily mode: overwrites `<Weekday> Recommendation` and auto-downloads
@@ -239,9 +244,20 @@ Submit new cliamp plays (≥ 30 s) to the named or every configured target. Each
 #### `musicctl remove` (alias: `rm`)
 Remove a track by 1-based index or substring match.
 - Supports `musicctl remove "<target>" -p <pl1> <pl2>...` or `musicctl remove <playlist> <target>`.
+- `... | musicctl remove -p <pl>` removes the tracks read from stdin.
 
 #### `musicctl list` (alias: `ls`)
-List all playlists (with pinned counts) or numbered tracks inside a playlist.
+List all playlists (with pinned counts) or numbered tracks inside a playlist. `-w/--where FILTER` lists matching tracks of the playlist or library.
+
+#### `musicctl query "PIPELINE"` (alias: `q`; also `musicctl "PIPELINE"`)
+`SOURCE | FILTER | ACTION`, or nested: `add into Liked (recommend --genre rap)`. Parsed into `Pipeline`/`Call` nodes (`query/pipeline.py`) and checked before anything runs; stages come from the `STAGES` registry (`query/stages.py`). Actions pass their tracks on and lock the library only while writing. Without text: lists stages and filter fields.
+
+Filters (`query/expr.py`) are shared by `where`, `list --where`, `browse --where` and the smart-playlist key `where`; fields come from the `FIELDS` registry.
+
+Any command that prints tracks (human text or `--json`) can be piped into `musicctl add -p NAME` or `musicctl remove -p NAME`. Tracks are matched to library files by file, label, then artist and title; `add` downloads the rest.
+
+#### `musicctl search WORDS`, `show TRACK`, `browse [PLAYLIST...]`
+`search` uses an SQLite FTS5 index (`<state_dir>/search.db`, a disposable cache updated by file mtime) over title, artist, album, genre and lyrics; accents and Arabic vowel marks are ignored. `show` prints one track's tags, plays, playlists and lyrics. `browse` picks tracks in fzf with `show` as preview and prints them.
 
 #### `musicctl sync` (formerly the separate `spotify-sync` script)
 Mirror remote playlists into the library. `spotify-sync [flags]` still works and equals
@@ -342,7 +358,8 @@ register through Python entry points (`musicctl.commands`, `musicctl.sinks`,
 - **New remote playlist source:** add `sources/<name>/` implementing `Source` (`configured`, `fetch` → `RemoteTrack`s, `download`) and register it; `musicctl sync <name>` and the sync engine (index, pins, links, sinks) work unchanged.
 - **New download source:** add a `UrlProvider` (`matches`, `download`) to `download/providers.py`
   or a new module that registers in `URL_PROVIDERS`.
-- **New smart-playlist filter:** add a field to `SmartRule` and a `@smart_filter` function in `smart/engine.py`.
+- **New filter field:** `FIELDS.register(name, Field(kind, get, help))` in `query/expr.py` (entry points: `musicctl.filter_fields`); it works in smart playlists through `where`.
+- **New pipeline stage:** a function decorated with `@stage(name, kind, help, configure)` in `query/stages.py` (entry points: `musicctl.stages`).
 - **New health check:** add `health/<name>.py` implementing `Check` (`run`, `fix`) and register it.
 - **New playlist operation:** add a function in `ops/` that works on `PlaylistStore`
   (`load`/`load_required`/`save`), then expose it with a command.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import threading
 from collections.abc import Iterator
 from http.server import HTTPServer
@@ -29,6 +30,7 @@ def isolate_from_real_library(
     monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
     monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
     monkeypatch.setenv("PATH", "/nonexistent")
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
 
 
 @pytest.fixture
