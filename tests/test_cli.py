@@ -36,6 +36,14 @@ def test_global_flags_work_before_the_command(sandbox: Path) -> None:
     assert not (sandbox / "Playlists" / "Liked.m3u8").exists()
 
 
+def test_dry_run_says_so_on_stderr(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _local_add(sandbox, "Liked", "Alpha - One", "--dry-run") == 0
+    captured = capsys.readouterr()
+    assert "Dry run" in captured.err and "Dry run" not in captured.out  # stdout may feed a pipe
+    _local_add(sandbox, "Liked", "Alpha - One")
+    assert "Dry run" not in capsys.readouterr().err
+
+
 def test_mutating_command_reports_busy_library(sandbox: Path) -> None:
     state = sandbox / "state"
     state.mkdir()

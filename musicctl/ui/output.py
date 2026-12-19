@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 import threading
 from dataclasses import dataclass, field
 from typing import Any
@@ -61,9 +62,11 @@ class Output:
             print(message)
 
     def finish(self, exit_code: int, error: BaseException | None = None) -> None:
-        """Print the JSON envelope (JSON mode only)."""
+        """Print the JSON envelope, or in a dry run for humans say (on stderr) that it was one."""
         if self.json_mode:
             print(json.dumps(self.envelope(exit_code, error), indent=2, ensure_ascii=False, default=str))
+        elif self.dry_run and not self.quiet:
+            print("Dry run: no playlist or file was changed.", file=sys.stderr)
 
     def envelope(self, exit_code: int, error: BaseException | None = None) -> dict[str, Any]:
         """The result as a JSON-ready object; ends the collection of warnings."""
