@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -114,13 +113,10 @@ func detectRTL(val string) string {
 	switch strings.ToLower(strings.TrimSpace(val)) {
 	case "false", "off":
 		return "off"
-	case "visual", "kitty":
-		return strings.ToLower(strings.TrimSpace(val))
-	}
-	if os.Getenv("TERM") == "xterm-kitty" {
+	case "kitty":
 		return "kitty"
 	}
-	return "visual"
+	return "visual" // cliamp gives plugins no environment, so $TERM cannot be checked here
 }
 
 func handle(method string, params json.RawMessage) (any, error) {
@@ -553,7 +549,7 @@ func visualWord(word string) string {
 	}
 	var runs []run
 	for _, cp := range cps {
-		ltr := isDigitCP(cp) || (cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z') || (cp >= 0xC0 && cp <= 0x24F)
+		ltr := isDigitCP(cp) || isLatin(cp)
 		if len(runs) > 0 && runs[len(runs)-1].ltr == ltr {
 			runs[len(runs)-1].cps = append(runs[len(runs)-1].cps, cp)
 		} else {
@@ -583,6 +579,34 @@ func mirroredNeutral(word string) string {
 		out.WriteRune(mirrorRune(cps[k]))
 	}
 	return out.String()
+}
+
+func isLatin(cp rune) bool {
+	return (cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z') || (cp >= 0xC0 && cp <= 0x24F)
+}
+
+// kittyWord is one word of a right-to-left run for kitty: its parts in drawing order, Arabic
+// letters in reading order (kitty flips them, with the Arabic comma, question mark and digits).
+func kittyWord(word string) string {
+	out, last := "", ""
+	end := 0 // bytes of the first part of out, which the next character of the same kind joins
+	for _, cp := range stripMarks([]rune(word)) {
+		kind := "neutral"
+		if (cp >= 0x0590 && cp <= 0x08FF) || (cp >= 0xFB1D && cp <= 0xFDFF) || (cp >= 0xFE70 && cp <= 0xFEFC) {
+			kind = "rtl"
+		} else if isDigitCP(cp) || isLatin(cp) {
+			kind = "ltr"
+		} else {
+			cp = mirrorRune(cp)
+		}
+		if kind == "neutral" || kind != last {
+			end = 0
+		}
+		out = out[:end] + string(cp) + out[end:]
+		end += utf8.RuneLen(cp)
+		last = kind
+	}
+	return out
 }
 
 type orderedToken struct {
@@ -628,18 +652,18 @@ func visualOrder(words []string, mode string) []orderedToken {
 		}
 		for k := first; ; k += step {
 			wIdx := rn.idx[k]
-			w := words[wIdx]
-			if mode == "kitty" {
-				out = append(out, orderedToken{index: wIdx, text: w, rtl: false})
-			} else {
-				var text string
-				if rn.dir == "rtl" && direction(w) == "" {
-					text = mirroredNeutral(w)
-				} else {
-					text = visualWord(w)
-				}
-				out = append(out, orderedToken{index: wIdx, text: text, rtl: rn.dir == "rtl"})
+			text := words[wIdx]
+			rtl := rn.dir == "rtl"
+			switch {
+			case mode == "kitty" && rtl:
+				text = kittyWord(text)
+			case mode == "kitty":
+			case rtl && direction(text) == "":
+				text = mirroredNeutral(text)
+			default:
+				text = visualWord(text)
 			}
+			out = append(out, orderedToken{index: wIdx, text: text, rtl: rtl})
 			if k == last {
 				break
 			}

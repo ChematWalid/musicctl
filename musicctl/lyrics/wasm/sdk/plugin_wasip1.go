@@ -1,3 +1,6 @@
+// Copied from cliamp (sdk/go, https://github.com/bjarneo/cliamp).
+// Copyright (c) Bjarne Øverli. MIT License, the same terms as the LICENSE of musicctl.
+
 // Package cliamp provides the ABI 1 guest functions for Go WASI reactors.
 package cliamp
 
