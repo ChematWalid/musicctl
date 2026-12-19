@@ -544,7 +544,7 @@ Lyric sources are used when the config names them: `[lyrics] line_sources = ["fo
 | health check | `musicctl.health.CHECKS` | `doctor` |
 | remote playlists | `musicctl.sources.SOURCES` | `sync NAME` |
 | filter field (lower-case name) | `musicctl.query.expr.FIELDS` | `--where`, `--NAME` on sources, smart playlists |
-| pipeline stage | `musicctl.query.stages.STAGES` (or `@stage`) | pipelines; `clause=`, `takes_clauses=` and `takes_filter=` extend the grammar |
+| pipeline stage | `musicctl.query.stages.STAGES` (or `@stage`) | pipelines; `clauses=`, `takes_clauses=` and `takes_filter=` extend the grammar |
 | lyric source | `musicctl.lyrics.sources.LYRIC_SOURCES` | `[lyrics] line_sources`, `word_sources` |
 | starter for smart playlists | `musicctl.smart.starters.STARTERS` | `smart starters` |
 | genre provider | `musicctl.tagging.GENRE_PROVIDERS` | `tag genres`, after MusicBrainz and Last.fm |

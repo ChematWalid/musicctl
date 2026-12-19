@@ -183,7 +183,7 @@ def _browse(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
     "Tracks matching a filter: genre:rap AND (plays>3 OR added<30)",
     None,
     takes_filter=True,
-    clause="where",
+    clauses=("where",),
 )
 def _where(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return [t for t in tracks if args.filter(t, run.ctx)]
@@ -196,7 +196,11 @@ def _sort_options(p: argparse.ArgumentParser) -> None:
 
 
 @stage(
-    "sort", "filter", "Sort (plays, last_played and added: highest first)", _sort_options, clause="order by"
+    "sort",
+    "filter",
+    "Sort (plays, last_played and added: highest first)",
+    _sort_options,
+    clauses=("order by", "sort by"),
 )
 def _sort(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     if args.key in ("plays", "last_played"):
@@ -213,7 +217,7 @@ def _count(p: argparse.ArgumentParser) -> None:
     p.add_argument("count", type=int, metavar="N")
 
 
-@stage("limit", "filter", "The first N tracks", _count, clause="limit")
+@stage("limit", "filter", "The first N tracks", _count, clauses=("limit",))
 def _limit(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return tracks[: max(args.count, 0)]
 
