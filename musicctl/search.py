@@ -103,7 +103,7 @@ class SearchIndex:
         lyrics = _lyrics_text(found)
         rowid = db.execute(
             "INSERT INTO files(name, stamp, lyrics, synced) VALUES (?, ?, ?, ?)",
-            (path.name, stamp, lyrics, found.kind == "synced"),
+            (path.name, stamp, lyrics, found.kind == "synced" and not found.machine),
         ).lastrowid
         texts = (
             tags.title or (title if sep else path.stem),

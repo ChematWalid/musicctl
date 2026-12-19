@@ -51,6 +51,10 @@ max_genres = 2
 after_sync = true                        # embed/fetch timed lyrics for new downloads
 # line_sources = ["lrclib", "netease"]   # tried in order; name a plugin's source here to use it
 # word_sources = ["netease"]
+# Speech-to-text for songs without lyrics anywhere, only when you run `musicctl lyrics transcribe`.
+# Needs whisper.cpp; nothing is downloaded for you. Models: https://huggingface.co/ggerganov/whisper.cpp
+# whisper_model = "~/.local/share/whisper/ggml-small.bin"
+# whisper_cli = "whisper-cli"            # name on PATH, or path to the program
 
 [plugins]
 enabled = true                           # run the *.py files in ~/.config/musicctl/plugins/

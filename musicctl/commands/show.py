@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 
 from ..errors import UsageError
+from ..lyrics.files import read
 from ..query.stages import Run, library
 from .base import CommandSpec, Context, register
 
@@ -29,6 +30,7 @@ def run(ctx: Context) -> int:
     plays = state.ctx.plays_of(track)
     lyrics = state.ctx.lyrics.get(track.filename, "")
     state.close()
+    machine = bool(lyrics) and read(ctx.cfg.tracks_dir / track.filename).machine
     row = {
         "artist": track.artist,
         "title": track.title,
@@ -39,6 +41,7 @@ def run(ctx: Context) -> int:
         "plays": plays.count if plays else 0,
         "playlists": state.ctx.playlists_of(track).splitlines(),
         "file": track.filename,
+        "lyrics_by": "speech-to-text (may be wrong)" if machine else "",
     }
     text = [f"{k:<10} {', '.join(v) if isinstance(v, list) else v}" for k, v in row.items() if v]
     ctx.out.emit(

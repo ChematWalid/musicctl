@@ -1,0 +1,183 @@
+"""
+Last resort for songs without lyrics anywhere: whisper.cpp writes a machine-made `.lrc`.
+
+Only the `.lrc` sidecar is written, with `MACHINE_TAG` as its first line; audio tags stay untouched,
+so `lyrics fix` can tell these lyrics from real ones and replace them.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from ..core.config import MusicConfig
+from ..core.fsutil import atomic_write_text
+from ..core.lock import library_lock
+from ..core.naming import fold
+from ..core.progress import StepProgress, no_progress
+from ..download.tools import find_bin
+from ..errors import MusicctlError, UsageError
+from .files import MACHINE_TAG, sidecar, words_path
+from .fix import state_of
+from .lrc import LyricLine, render
+
+log = logging.getLogger("musicctl")
+
+MAX_THREADS = 4
+LOOP_REPEATS = 5  # a line repeated this often in a row is a decoder loop, not a chorus
+
+# "[Music]" anywhere, or a whole segment like "(upbeat music)" or "*applause*"
+_NON_SPEECH = re.compile(r"\[[^\]]*\]|^\W*(?:\([^)]*\)|\*[^*]*\*)\W*$")
+_CREDITS = re.compile(
+    r"amara\.org|\bsubtitles? by\b|\bsubtitled by\b|\bcaptions? by\b|\btranscri(?:bed|ption) by\b"
+    r"|sous-titr(?:es|age)|untertitel|ترجمة نانسي|اشتركوا في القناة"
+    r"|^(?:thanks|thank you)(?: so much| very much)? for watching\W*$",
+    re.IGNORECASE,
+)
+_SILENCE_FILLERS = {"you", "thank you", "thanks", "bye", "so", "شكرا"}  # what Whisper says over silence
+
+
+@dataclass(frozen=True)
+class Whisper:
+    """The programs, model and language used for a run."""
+
+    cli: str
+    model: Path
+    ffmpeg: str
+    language: str = "auto"
+
+    @classmethod
+    def from_config(cls, cfg: MusicConfig, language: str = "auto") -> Whisper:
+        """
+        Settings from `[lyrics] whisper_cli` / `whisper_model`.
+
+        Raises:
+            UsageError: If whisper-cli or the model file is missing (nothing is ever downloaded).
+        """
+        section = cfg.section("lyrics")
+        name = str(section.get("whisper_cli", "whisper-cli"))
+        cli = shutil.which(os.path.expanduser(name))
+        if cli is None:
+            raise UsageError(
+                f"'{name}' not found. Install whisper.cpp (https://github.com/ggml-org/whisper.cpp) "
+                "or set [lyrics] whisper_cli to its whisper-cli program."
+            )
+        configured = str(section.get("whisper_model", ""))
+        model = Path(configured).expanduser()
+        if not model.is_file():
+            problem = f"{model} does not exist" if configured else "it is not set"
+            raise UsageError(
+                f"[lyrics] whisper_model must name a whisper.cpp model file, but {problem}. "
+                "Download one, e.g. ggml-small.bin, from https://huggingface.co/ggerganov/whisper.cpp"
+            )
+        return cls(cli, model, find_bin("ffmpeg"), language)
+
+    def transcribe(self, path: Path) -> list[LyricLine]:
+        """Timed lines heard in `path`, without known hallucinations (empty when nothing real remains)."""
+        with TemporaryDirectory(prefix="musicctl-") as tmp:
+            wav, out = Path(tmp, "audio.wav"), Path(tmp, "out")
+            to_wav = ["-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le"]
+            _run_quietly([self.ffmpeg, "-nostdin", "-v", "error", "-i", str(path), *to_wav, str(wav)])
+            threads = max(1, min(MAX_THREADS, (os.cpu_count() or 2) // 2))
+            files = ["-m", str(self.model), "-f", str(wav), "-of", str(out)]
+            result = out.with_suffix(".json")
+            # -mc 0: without the previous text as context, a wrong line is far less often repeated forever.
+            # No --suppress-nst: it turns "(buzzing)" over noise into invented words.
+            options = ["-l", self.language, "-t", str(threads), "-mc", "0", "-np", "-oj"]
+            errors = _run_quietly([self.cli, *files, *options])
+            if not result.is_file():
+                raise MusicctlError(f"whisper-cli wrote no result: {errors}")
+            # whisper.cpp may cut a multi-byte character in two
+            data = json.loads(result.read_bytes().decode("utf-8", errors="replace"), strict=False)
+        if not data["model"]["multilingual"] and self.language not in ("en", "english"):
+            raise MusicctlError(f"{self.model.name} only knows English; use another model or --language en")
+        return clean([LyricLine(int(s["offsets"]["from"]), s["text"]) for s in data["transcription"]])
+
+
+def _run_quietly(cmd: list[str]) -> str:
+    """Run `cmd` at the lowest priority and return its stderr; raise with its last line if it fails."""
+    lower_priority = (lambda: os.nice(19)) if hasattr(os, "nice") else None
+    proc = subprocess.run(cmd, capture_output=True, check=False, preexec_fn=lower_priority)
+    errors = proc.stderr.decode("utf-8", errors="replace").strip()
+    if proc.returncode != 0:
+        # whisper-cli prints its whole help after "error: ..."
+        lines = [line for line in errors.splitlines() if "error" in line.lower()] or errors.splitlines()[-1:]
+        raise MusicctlError(f"{Path(cmd[0]).name} failed ({proc.returncode}): {' '.join(lines[:1])}")
+    return errors
+
+
+def clean(lines: list[LyricLine]) -> list[LyricLine]:
+    """Drop what Whisper is known to invent: sound descriptions, subtitle credits, endless repeats."""
+    runs: list[list[LyricLine]] = []
+    for line in lines:
+        text = " ".join(_NON_SPEECH.sub(" ", line.text).replace("\ufffd", "").strip(" ♪♫*-").split())
+        if not re.search(r"\w", text) or _CREDITS.search(text):
+            continue
+        if runs and _key(runs[-1][0].text) == _key(text):
+            runs[-1].append(LyricLine(line.ms, text))
+        else:
+            runs.append([LyricLine(line.ms, text)])
+    heard = {_key(run[0].text) for run in runs}
+    if heard <= _SILENCE_FILLERS or (len(heard) == 1 and len(runs[0]) >= LOOP_REPEATS):
+        return []
+    return [line for run in runs for line in (run[:1] if len(run) >= LOOP_REPEATS else run)]
+
+
+def _key(text: str) -> str:
+    return " ".join(re.findall(r"\w+", fold(text)))
+
+
+def skip_reason(path: Path, force: bool) -> str:
+    """Why `path` must not be transcribed ("" when it may be); `force` only redoes machine-made lyrics."""
+    state = state_of(path)
+    if state == "machine":
+        return "" if force else "already transcribed (--force redoes it)"
+    lrc = sidecar(path)
+    untimed = lrc.is_file() and lrc.read_bytes().strip()  # `state_of` only sees timed sidecars
+    return "has lyrics" if state != "missing" or untimed or words_path(path).is_file() else ""
+
+
+@dataclass
+class TranscribeReport:
+    """Filenames by outcome."""
+
+    written: list[str] = field(default_factory=list)
+    no_speech: list[str] = field(default_factory=list)
+    skipped: dict[str, str] = field(default_factory=dict)
+    failed: dict[str, str] = field(default_factory=dict)
+
+
+def transcribe_all(
+    cfg: MusicConfig,
+    whisper: Whisper,
+    files: list[Path],
+    report: TranscribeReport,
+    force: bool = False,
+    lock_timeout: float = 10.0,
+    progress: StepProgress = no_progress,
+) -> None:
+    """Transcribe `files` one by one into `report`; the library is locked only while a result is written."""
+    for done, path in enumerate(files):
+        progress(done, len(files), f"Transcribing: {path.name}")
+        try:
+            lines = whisper.transcribe(path)
+            if not lines:
+                report.no_speech.append(path.name)
+                continue
+            with library_lock(cfg.state_dir, timeout=lock_timeout):
+                # a sync may have found real lyrics in the meantime
+                if reason := skip_reason(path, force):
+                    report.skipped[path.name] = reason
+                    continue
+                atomic_write_text(sidecar(path), f"{MACHINE_TAG}\n{render(lines)}")
+            report.written.append(path.name)
+        except (MusicctlError, OSError, ValueError, KeyError, TypeError) as exc:
+            log.warning("Transcribing %s failed: %s", path.name, exc)
+            report.failed[path.name] = str(exc)

@@ -298,13 +298,29 @@ systemctl --user daemon-reload && systemctl --user enable --now musicctl-scrobbl
 musicctl lyrics fix        # embed timed lyrics, fetch missing lines + word timing (once)
 musicctl lyrics plugin     # install the cliamp "Lyrics" visualizer, then in cliamp: v (V = fullscreen)
 musicctl lyrics            # same view in its own terminal (q quits, +/- fix timing)
-musicctl lyrics check      # counts: ready / fixable / plain / missing
+musicctl lyrics check      # counts: ready / fixable / machine / plain / missing
 ```
 
 - **Alt+y** shows/hides a floating lyrics window (i3 scratchpad: it keeps running while hidden, so it reappears instantly; `q` inside quits).
 - Words light up as they are sung; songs without word timing get an estimated sweep.
 - Arabic is joined and right-to-left in both views (the sweep goes right to left). The plugin adapts to the terminal cliamp runs in (kitty shapes Arabic itself, Alacritty does not); force it with `rtl = "kitty"`, `"visual"` or `false` under `[plugins.lyrics]` in cliamp's config.
 - New downloads get all of this automatically after each sync.
+
+### No lyrics anywhere? Speech-to-text
+
+Install [whisper.cpp](https://github.com/ggml-org/whisper.cpp), download a
+[model](https://huggingface.co/ggerganov/whisper.cpp) and set `whisper_model` under `[lyrics]` in the config. Then:
+
+```sh
+musicctl lyrics transcribe "swim" --language en             # one song (leave --language out to detect it)
+musicctl list Liked --where has_lyrics:no | musicctl lyrics transcribe
+```
+
+- It only runs when you ask, at low priority, and takes about a minute or more per song (much longer on a busy machine).
+- The result is a guess. With the small `base` model only about half of the words of a clear English
+  song were right, and almost none of an Egyptian Arabic one: use `small` or larger, above all for Arabic.
+- Real lyrics are never overwritten, and `lyrics fix` replaces a guess when it finds real ones.
+- After correcting a `.lrc` by hand, delete its first line (`[by:musicctl speech-to-text...]`) so it counts as yours.
 
 ## 10. Maintenance
 

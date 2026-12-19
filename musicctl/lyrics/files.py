@@ -18,6 +18,7 @@ from .words import WordLine, estimate, parse_enhanced, render_enhanced
 log = logging.getLogger("musicctl")
 
 Kind = Literal["synced", "plain", "none"]
+MACHINE_TAG = "[by:musicctl speech-to-text, machine-generated]"  # first line of a transcribed `.lrc`
 
 
 @dataclass(frozen=True)
@@ -28,11 +29,13 @@ class FileLyrics:
         lines: Timed lines (empty when not synced).
         plain: Untimed text when no timing is available.
         uslt_synced: Whether the USLT tag itself carries LRC timestamps (what cliamp reads).
+        machine: Whether speech-to-text wrote them (`lyrics transcribe`).
     """
 
     lines: list[LyricLine]
     plain: str = ""
     uslt_synced: bool = False
+    machine: bool = False
 
     @property
     def kind(self) -> Kind:
@@ -65,7 +68,7 @@ def read(path: Path) -> FileLyrics:
     if lrc.is_file():
         text = lrc.read_text(encoding="utf-8", errors="replace")
         if is_synced(text):
-            return FileLyrics(parse(text))
+            return FileLyrics(parse(text), machine=MACHINE_TAG in text)
     sylt = next((f for k, f in tags.items() if k.startswith("SYLT")), None) if tags else None
     if sylt is not None and sylt.format == 2 and sylt.text:
         return FileLyrics(decode_sylt([(str(text), int(ms)) for text, ms in sylt.text]))
