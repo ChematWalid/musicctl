@@ -440,3 +440,21 @@ fn covers_are_asked_for_once_and_only_near_the_screen() {
     client.say(json!({"type": "library"}));
     wait(&mut harness, |_| client.covers.lock().unwrap().concat().contains(&"5.mp3".to_owned()));
 }
+
+#[test]
+fn the_play_button_on_a_cover_stays_under_the_pointer() {
+    let (_client, mut harness) = start();
+    let rows = harness.all(Role::Row);
+    harness.move_to(rows.last().unwrap().center());
+    harness.settle();
+    let button = harness.get(Role::Button, "Play One").center();
+    harness.move_to(button);
+    // It went away and came back with every frame.
+    for _ in 0..4 {
+        harness.frame();
+        assert!(harness.find(Role::Button, "Play One").is_some());
+    }
+    harness.click_at(button);
+    harness.frame();
+    assert!(!harness.app.shared.queue.is_empty(), "it plays");
+}

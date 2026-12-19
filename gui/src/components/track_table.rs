@@ -56,7 +56,7 @@ impl TrackTable<'_> {
         let dragging = ui.is_dragging();
         let dragged = ui.local_mut("dragging", || false, |before| std::mem::replace(before, dragging));
         let droppable = self.sortable && (dragging || dragged);
-        let (mut dropped, mut played) = (None, None);
+        let (mut dropped, mut played, mut on_button) = (None, None, None);
         let columns = self.columns();
         // The row under the pointer is known only after the table: use the last frame's.
         let hovered = ui.local("hovered", || None::<usize>);
@@ -92,9 +92,9 @@ impl TrackTable<'_> {
                                 // For the keyboard, where the arrows select one row.
                                 let only = current.is_none() && before.iter().eq([&i]);
                                 if (hovered == Some(i) || only) && !droppable {
-                                    if play_button(ui, track) {
-                                        played = Some(i);
-                                    }
+                                    let play = play_button(ui, track);
+                                    played = play.clicked().then_some(i).or(played);
+                                    on_button = play.hovered().then_some(i).or(on_button);
                                 } else if let Some((_, playing)) = current {
                                     playing_mark(ui, size::COVER_ROW, playing);
                                 }
@@ -111,10 +111,13 @@ impl TrackTable<'_> {
                 if self.lyrics {
                     row.text(&track.line).muted().truncate();
                 }
-                row.text(clock(f64::from(track.duration))).muted().tabular_nums(true);
+                // A playlist that a rule filled does not know the lengths.
+                let length = (track.duration > 0).then(|| clock(f64::from(track.duration)));
+                row.text(length.unwrap_or_default()).muted().tabular_nums(true);
             })
         });
-        let now_hovered = table.hovered();
+        // A row is not hovered while its button is: the button would go away under the pointer.
+        let now_hovered = on_button.or(table.hovered());
         if now_hovered != hovered {
             ui.local_mut("hovered", || None, |kept| *kept = now_hovered);
             ui.request_repaint();
@@ -172,7 +175,7 @@ pub fn bare<R>(ui: &mut Ui<'_>, table: impl FnOnce(&mut Ui<'_>) -> R) -> R {
 }
 
 /// Covers the cover.
-fn play_button(ui: &mut Ui<'_>, track: &Track) -> bool {
+fn play_button(ui: &mut Ui<'_>, track: &Track) -> Response {
     let t = ui.theme();
     let over = Theme {
         muted: COVER_SCRIM,
@@ -184,7 +187,7 @@ fn play_button(ui: &mut Ui<'_>, track: &Track) -> bool {
     ui.column().size(size::COVER_ROW, size::COVER_ROW).bg(COVER_SCRIM).children(|ui| {
         ui.with_theme(over, |ui| {
             let play = ui.button(format_args!("Play {}", track.title)).icon(IconName::Play);
-            play.icon_only().ghost().tab_stop(false).tooltip("Play from here").clicked()
+            play.icon_only().ghost().tab_stop(false).tooltip("Play from here").response()
         })
     })
 }
