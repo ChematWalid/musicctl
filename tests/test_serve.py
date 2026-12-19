@@ -19,7 +19,7 @@ import pytest
 
 from musicctl.cli import main
 from musicctl.commands import COMMANDS
-from musicctl.core.config import MusicConfig
+from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.lock import library_lock
 from musicctl.server import MAX_REQUEST_BYTES, RpcServer, Service
 
@@ -242,3 +242,9 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
 def test_server_without_a_config_file_uses_defaults() -> None:
     answer = Service().command(["config", "show"])
     assert answer["ok"] and answer["data"] == {}
+
+
+def test_a_client_can_find_the_server_of_a_config(sandbox: Path) -> None:
+    answer = Service(sandbox / "config.toml").command(["config", "path"])["data"]
+    assert answer["path"] == str(sandbox / "config.toml")
+    assert answer["state_dir"] == str(load_config(sandbox / "config.toml").state_dir)

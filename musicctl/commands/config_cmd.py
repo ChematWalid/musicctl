@@ -153,7 +153,7 @@ def run(ctx: Context) -> int:
         raise UsageError(f"`config {action}` takes no further arguments.")
     if action == "path":
         ctx.out.emit(
-            {"path": str(path), "exists": path.is_file()},
+            {"path": str(path), "exists": path.is_file(), "state_dir": str(ctx.cfg.state_dir)},
             f"{path}{'' if path.is_file() else ' (missing: defaults apply)'}",
         )
     elif action == "show":
