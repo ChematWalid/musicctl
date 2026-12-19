@@ -39,7 +39,7 @@ the enabled ones automatically:
 | termusic | on if configured | checks that termusic's `music_dirs` cover the library |
 | audacious | off | `.audpl` playlists |
 | folder | off | XSPF/PLS/M3U/JSPF/CSV copies for VLC, mpv, Strawberry, Nuclear... |
-| device | off | phone folder (Syncthing): original audio + relative `.m3u8` |
+| device | off | phone folder (Syncthing): original or converted (`transcode`) audio + relative `.m3u8` |
 | subsonic | off | Navidrome/Gonic playlists via API |
 | jellyfin | off | Jellyfin playlists via API |
 

@@ -213,6 +213,12 @@ Enable more players in config (`[sinks.<name>] enabled = true`): `cmus`, `audaci
 `folder` (any format to a folder), `device` (Syncthing phone folder with audio),
 `subsonic` (Navidrome), `jellyfin`, `ytmusic` (auto-push). See `musicctl/config.example.toml`.
 
+**Smaller files for the phone or an old car stereo:** add `transcode = "opus 128k"` (or
+`"mp3 320k"`) under `[sinks.device]`, then run `musicctl players sync --only device`. The first run
+takes a while (about 3 s per song and CPU core) and can be stopped and continued; later runs only
+convert new or changed songs. Your library files are not touched. Edits with `--no-refresh` leave
+the conversion for the next `musicctl refresh`.
+
 ---
 
 ## 8. Smart playlists

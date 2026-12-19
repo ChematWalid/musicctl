@@ -55,4 +55,6 @@ def link_or_copy(src: Path, dst: Path) -> None:
         os.link(src, dst)
     except OSError as exc:
         log.debug("Hardlink %s -> %s failed (%s); copying", src, dst, exc)
-        shutil.copy2(src, dst)
+        tmp = dst.with_name(f".{dst.name}.tmp")  # an interrupted copy must not look like the file
+        shutil.copy2(src, tmp)
+        tmp.replace(dst)

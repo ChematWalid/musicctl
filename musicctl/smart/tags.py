@@ -35,6 +35,7 @@ class Tags:
     duration: int = 0
     album: str = ""
     cover: bool = False
+    bitrate: int = 0  # average, kbit/s
     mtime: float = 0.0
 
 
@@ -63,8 +64,16 @@ def read_tags(path: Path) -> Tags:
         duration=int(getattr(getattr(audio, "info", None), "length", 0) or 0),
         album=first("album"),
         cover=has_cover(path),
+        bitrate=_bitrate(path, getattr(audio, "info", None)),
         mtime=mtime,
     )
+
+
+def _bitrate(path: Path, info: Any) -> int:
+    """Average kbit/s (from the file size for formats where mutagen does not report it)."""
+    length = getattr(info, "length", 0) or 0
+    bits = getattr(info, "bitrate", 0) or (path.stat().st_size * 8 / length if length else 0)
+    return round(bits / 1000)
 
 
 def has_cover(path: Path) -> bool:
