@@ -30,6 +30,7 @@ def _split_playlists(raw: Any) -> tuple[str, ...]:
 
 
 def _normalize_row_dict(row: dict[str, Any], default_playlist: str = "") -> BatchItem:
+    """`default_playlist` is one name, taken as it is: it may contain commas."""
     norm = {str(k).strip().lower(): v for k, v in row.items() if k is not None}
 
     url = str(norm.get("url") or norm.get("link") or "").strip()
@@ -44,7 +45,7 @@ def _normalize_row_dict(row: dict[str, Any], default_playlist: str = "") -> Batc
         artist = str(raw_artists).strip()
 
     title = str(norm.get("title") or norm.get("name") or norm.get("song") or "").strip()
-    playlists = _split_playlists(norm.get("playlist") or norm.get("playlists") or default_playlist)
+    playlists = _split_playlists(norm.get("playlist") or norm.get("playlists") or [default_playlist])
     position = str(
         norm.get("position")
         if norm.get("position") is not None

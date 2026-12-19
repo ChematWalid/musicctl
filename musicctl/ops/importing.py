@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+import filecmp
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 
 from ..core.config import MusicConfig
-from ..core.fsutil import link_or_copy
 from ..core.merged import merged_files
 from ..core.models import TrackResult
 from ..download import ProgressCallback, resolve_and_download
 from ..download.local import find_existing_in_tracks
 from ..download.probe import probe_audio
 from ..download.providers import provider_for
+from ..download.resolver import into_library
+from ..errors import UsageError
 from ..formats.base import TrackRef
 from ..formats.uri import from_uri
 
@@ -68,8 +70,9 @@ def find_in_library(cfg: MusicConfig, ref: TrackRef, base_dir: Path) -> Path | N
         return local.resolve()
     name = PurePath(from_uri(ref.location)).name if ref.location and "://" not in ref.location else ""
     name = merged_files(cfg).get(name, name)
-    if name and (cfg.tracks_dir / name).is_file():
-        return cfg.tracks_dir / name
+    same_name = cfg.tracks_dir / name
+    if name and same_name.is_file() and (local is None or filecmp.cmp(local, same_name, shallow=False)):
+        return same_name
     if ref.title:
         return find_existing_in_tracks(
             cfg.tracks_dir, ref.artist.split(",")[0].strip(), ref.title, merged_files(cfg)
@@ -96,9 +99,12 @@ def resolve_ref(
 
     local = _local_file(ref, base_dir)
     if local is not None:
-        target = cfg.tracks_dir / local.name
-        if not options.dry_run:
-            link_or_copy(local, target)
+        try:
+            target = into_library(cfg, local, options.dry_run)
+        except UsageError as exc:  # another song has that file name
+            log.warning("%s", exc)
+            report.unresolved.append(ref.label or ref.location)
+            return None
         report.copied += 1
         return _result(local if options.dry_run else target, ref, reused=True)
 

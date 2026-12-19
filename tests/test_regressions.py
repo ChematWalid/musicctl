@@ -30,6 +30,7 @@ from musicctl.health.duplicates import duplicate_key
 from musicctl.history import HISTORY, Play
 from musicctl.history import lastfm as lastfm_mod
 from musicctl.history.scrobble import save_cursors, scrobble
+from musicctl.inputs.batch import load_batch_file
 from musicctl.lyrics import fix as lyrics_fix
 from musicctl.lyrics.sources import LYRIC_SOURCES
 from musicctl.ops.edit import add_track
@@ -740,3 +741,27 @@ def test_undo_restores_pins_of_files_merged_since(cfg: MusicConfig) -> None:
     record_merged(cfg.state_dir, {"Gamma - Three.mp3": "Beta - Two.mp3"})
     assert cli(cfg, "undo", "Mix") == 0
     assert [p["file"] for p in load_manifest(cfg.state_dir)["Mix"]] == ["Alpha - One.mp3", "Beta - Two.mp3"]
+
+
+def test_import_does_not_confuse_files_with_the_same_name(
+    cfg: MusicConfig, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for album in ("a", "b"):
+        (tmp_path / album).mkdir()
+        (tmp_path / album / "01.mp3").write_bytes(f"audio of {album}".encode())
+    (tmp_path / "list.m3u8").write_text(
+        "#EXTM3U\n#EXTINF:5,A - First\na/01.mp3\n#EXTINF:6,B - Second\nb/01.mp3\n"
+    )
+    argv = ["--json", "import", str(tmp_path / "list.m3u8"), "-p", "Imp", "--force", "--no-download"]
+    assert cli(cfg, *argv) == 1
+    assert [(cfg.tracks_dir / f).read_bytes() for f in files(cfg, "Imp")] == [b"audio of a"]
+    assert "B - Second" in capsys.readouterr().out
+    assert cli(cfg, *argv) == 1  # the first one is recognised, not copied again
+    assert [(cfg.tracks_dir / f).read_bytes() for f in files(cfg, "Imp")] == [b"audio of a"] * 2
+
+
+def test_batch_keeps_commas_in_playlist_names(tmp_path: Path) -> None:
+    path = tmp_path / "x.json"
+    track = {"title": "T", "artists": ["A"]}
+    path.write_text(json.dumps([{"name": "Rock, Pop", "tracks": [track, {**track, "playlist": "X, Y"}]}]))
+    assert [item.playlists for item in load_batch_file(path)] == [("Rock, Pop",), ("X", "Y")]
