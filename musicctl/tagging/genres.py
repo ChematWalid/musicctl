@@ -9,11 +9,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import mutagen
-from mutagen import MutagenError
-from mutagen.easyid3 import EasyID3
-from mutagen.id3 import ID3NoHeaderError
-
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.naming import AUDIO_EXTENSIONS
@@ -21,6 +16,7 @@ from ..core.progress import StepProgress, no_progress
 from ..errors import MusicctlError
 from ..smart.tags import read_tags
 from .base import GENRE_PROVIDERS, GenreProvider
+from .write import write_fields
 
 log = logging.getLogger("musicctl")
 
@@ -90,33 +86,6 @@ def primary_artist(path: Path) -> str:
     """First credited artist from the tags, else from the `Artist - Title` filename."""
     artist = read_tags(path).artist or path.stem.partition(" - ")[0]
     return artist.split(",")[0].split("/")[0].strip()
-
-
-def write_genres(path: Path, genres: list[str]) -> None:
-    """Set the genre tag in place (the inode is kept, so playlist hardlinks stay valid)."""
-    try:
-        if path.suffix.lower() == ".mp3":
-            _write_id3_genres(path, genres)
-            return
-        audio = mutagen.File(path, easy=True)
-        if audio is None:
-            raise MusicctlError(f"Unsupported audio file: {path.name}")
-        if audio.tags is None:
-            audio.add_tags()
-        audio["genre"] = genres
-        audio.save()
-    except MutagenError as exc:
-        raise MusicctlError(f"Cannot write tags to {path.name}: {exc}") from exc
-
-
-def _write_id3_genres(path: Path, genres: list[str]) -> None:
-    """MP3: edit the ID3 tag directly (works even when mutagen cannot parse the audio frames)."""
-    try:
-        tags = EasyID3(path)  # type: ignore[no-untyped-call]
-    except ID3NoHeaderError:
-        tags = EasyID3()  # type: ignore[no-untyped-call]
-    tags["genre"] = genres
-    tags.save(path)
 
 
 def _providers(cfg: MusicConfig, names: list[str]) -> list[GenreProvider]:
@@ -207,7 +176,7 @@ def tag_genres(
                 report.examples.append(f"{path.stem}: {', '.join(chosen)}")
             if not dry_run:
                 try:
-                    write_genres(path, chosen)
+                    write_fields(path, {"genre": chosen})
                 except MusicctlError as exc:
                     log.warning("%s", exc)
                     report.failed += 1

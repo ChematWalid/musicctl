@@ -10,7 +10,7 @@ from typing import Literal
 from mutagen import MutagenError
 from mutagen.id3 import ID3, SYLT, USLT, ID3NoHeaderError
 
-from ..core.fsutil import atomic_write_text
+from ..core.fsutil import atomic_write_text, keep_added_time
 from ..errors import MusicctlError
 from .lrc import LyricLine, is_synced, parse, render
 from .words import WordLine, estimate, parse_enhanced, render_enhanced
@@ -106,7 +106,8 @@ def write(path: Path, lines: list[LyricLine]) -> None:
     tags.add(
         SYLT(encoding=3, lang="XXX", format=2, type=1, desc="", text=[(line.text, line.ms) for line in lines])
     )
-    tags.save(path)
+    with keep_added_time(path):
+        tags.save(path)
 
 
 def words_path(path: Path) -> Path:
