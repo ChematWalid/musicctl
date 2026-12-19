@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 import logging
 import re
-import subprocess
 from pathlib import Path
 from typing import Any
 
+from ...core import jobs
 from ...core.config import MusicConfig
 from ...download.spotdl_env import loggable, run_json_helper
 from ...errors import MusicctlError
@@ -96,7 +96,7 @@ def fetch_with_spotdl_save(
     cmd = [spotdl_bin, "save", query, "--save-file", str(save_path), "--lyrics", *common_args(cfg)]
     log.info("Fetching playlist metadata for query: %s", query)
     log.debug("Running: %s", loggable(cmd))
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    proc = jobs.run(cmd, capture_output=True)
     if proc.returncode != 0:
         log.error("spotdl save failed for '%s': %s", query, proc.stderr.strip() or proc.stdout.strip())
         return None

@@ -10,15 +10,16 @@ import logging
 import math
 import os
 import re
-import subprocess
 from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
 from ..core.cleaning import clean_song
 from ..core.config import MusicConfig
+from ..core.jobs import JobThreads
+from ..core.jobs import run as run_process
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..download.tools import find_bin
@@ -192,13 +193,7 @@ def measure(ffmpeg: str, path: Path) -> tuple[float, float]:
     """
     filters = "astats=measure_perchannel=none:measure_overall=Peak_level,ebur128=framelog=verbose"
     cmd = [ffmpeg, "-nostdin", "-nostats", "-hide_banner", "-i", str(path), "-map", "0:a:0"]
-    proc = subprocess.run(
-        [*cmd, "-af", filters, "-f", "null", "-"],
-        capture_output=True,
-        text=True,
-        errors="replace",
-        check=False,
-    )
+    proc = run_process([*cmd, "-af", filters, "-f", "null", "-"], capture_output=True, errors="replace")
     peak = re.findall(r"Peak level dB: (-?[\d.]+|-inf)", proc.stderr)
     loudness = re.findall(r"^\s+I:\s+(-?[\d.]+) LUFS", proc.stderr, re.MULTILINE)
     if proc.returncode != 0 or not peak or not loudness:
@@ -223,7 +218,7 @@ def gain(run: TagRun) -> None:
         for path in todo:
             run.write(path, "needs a gain", lambda: None)
         return
-    with ThreadPoolExecutor(os.cpu_count()) as pool:
+    with JobThreads(os.cpu_count()) as pool:
         jobs: list[tuple[Path, Future[tuple[float, float]]]] = [
             (path, pool.submit(measure, ffmpeg, path)) for path in todo
         ]

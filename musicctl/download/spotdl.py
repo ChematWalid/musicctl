@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
-import subprocess
 import tempfile
 from pathlib import Path
+from subprocess import PIPE, STDOUT
 
 from ..core.config import MusicConfig
+from ..core.jobs import Popen
 from ..core.models import TrackResult
 from ..helpers import HELPERS_DIR
 from .probe import probe_audio
@@ -45,7 +46,7 @@ def spotdl_download_args(query: str, cfg: MusicConfig, m3u_path: Path) -> list[s
     return args
 
 
-def stream_output(proc: subprocess.Popen[str], on_progress: ProgressCallback | None) -> list[str]:
+def stream_output(proc: Popen, on_progress: ProgressCallback | None) -> list[str]:
     """Forward `__PCT__` progress lines to `on_progress`; return the remaining output lines."""
     lines: list[str] = []
     assert proc.stdout is not None
@@ -96,7 +97,7 @@ def download_via_spotdl(
         log.debug("Running spotdl: %s", loggable(cmd))
         if on_progress:
             on_progress(5.0, "Resolving track")
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        proc = Popen(cmd, cfg.tracks_dir, stdout=PIPE, stderr=STDOUT, bufsize=1)
         output = stream_output(proc, on_progress)
         if proc.wait() != 0:
             raise RuntimeError(f"spotdl failed for query: {query}\n" + "\n".join(output[-10:]))

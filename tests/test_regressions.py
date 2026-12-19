@@ -366,7 +366,7 @@ def test_client_secret_is_never_logged(
         returncode, stdout, stderr = 0, "", ""
 
     for module in (spotify_download, spotify_fetch):
-        monkeypatch.setattr(module.subprocess, "run", lambda *a, **k: Done())
+        monkeypatch.setattr(module.jobs, "run", lambda *a, **k: Done())
     with caplog.at_level(logging.DEBUG, "musicctl"):
         spotify_download._spotdl_download("spotdl", cfg, ["u"], sandbox / "x")
         spotify_fetch.fetch_with_spotdl_save("spotdl", cfg, "saved", sandbox / "y")

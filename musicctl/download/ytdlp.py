@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import logging
 import re
-import subprocess
+import tempfile
 from pathlib import Path
+from subprocess import PIPE, STDOUT
 
 from ..core.config import MusicConfig
+from ..core.jobs import Popen
 from ..core.models import TrackResult
 from ..core.naming import sanitize_filename
 from .probe import probe_audio
@@ -33,9 +35,9 @@ def download_via_ytdlp(
     cfg.tracks_dir.mkdir(parents=True, exist_ok=True)
 
     if artist and title:
-        out_tpl = str(cfg.tracks_dir / f"{sanitize_filename(artist)} - {sanitize_filename(title)}.%(ext)s")
+        out_tpl = f"{sanitize_filename(artist)} - {sanitize_filename(title)}.%(ext)s"
     else:
-        out_tpl = str(cfg.tracks_dir / "%(artist,uploader)s - %(title)s.%(ext)s")
+        out_tpl = "%(artist,uploader)s - %(title)s.%(ext)s"
 
     if dry_run:
         label = f"{artist} - {title}" if artist and title else target
@@ -51,44 +53,41 @@ def download_via_ytdlp(
         "0",
         "--embed-thumbnail",
         "--add-metadata",
+        "--paths",
+        f"home:{cfg.tracks_dir}",
         "-o",
         out_tpl,
         "--print",
         "after_move:filepath",
         "--newline",
         "--progress",
-        target,
     ]
-    log.debug("Running yt-dlp: %s", " ".join(cmd))
+    log.debug("Running yt-dlp: %s", " ".join([*cmd, target]))
     if on_progress:
         on_progress(5.0, "Fetching video info")
 
     pct_re = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%")
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
-    )
     lines: list[str] = []
-    assert proc.stdout is not None
-    for raw_line in proc.stdout:
-        line = raw_line.strip()
-        if not line:
-            continue
-        lines.append(line)
-        m = pct_re.search(line)
-        if m and on_progress:
-            # Map download 0..100% -> 10..90% (leaving 90..100% for ffmpeg/tagging)
-            dl_pct = float(m.group(1))
-            on_progress(10.0 + dl_pct * 0.8, f"Downloading ({dl_pct:.0f}%)")
-        elif "[ExtractAudio]" in line and on_progress:
-            on_progress(92.0, "Converting audio")
-        elif ("[Metadata]" in line or "[EmbedThumbnail]" in line) and on_progress:
-            on_progress(97.0, "Embedding metadata")
+    # Unfinished files stay in a folder of their own, on the same disk, until yt-dlp moves the result.
+    with tempfile.TemporaryDirectory(prefix=".musicctl-", dir=cfg.tracks_dir) as tmp:
+        proc = Popen([*cmd, "--paths", f"temp:{tmp}", target], stdout=PIPE, stderr=STDOUT, bufsize=1)
+        assert proc.stdout is not None
+        for raw_line in proc.stdout:
+            line = raw_line.strip()
+            if not line:
+                continue
+            lines.append(line)
+            m = pct_re.search(line)
+            if m and on_progress:
+                # Map download 0..100% -> 10..90% (leaving 90..100% for ffmpeg/tagging)
+                dl_pct = float(m.group(1))
+                on_progress(10.0 + dl_pct * 0.8, f"Downloading ({dl_pct:.0f}%)")
+            elif "[ExtractAudio]" in line and on_progress:
+                on_progress(92.0, "Converting audio")
+            elif ("[Metadata]" in line or "[EmbedThumbnail]" in line) and on_progress:
+                on_progress(97.0, "Embedding metadata")
 
-    ret = proc.wait()
+        ret = proc.wait()
     if ret != 0:
         raise RuntimeError("yt-dlp failed:\n" + "\n".join(lines[-10:]))
 

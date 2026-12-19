@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -10,8 +12,9 @@ LOG_FILENAME = "sync.log"
 MAX_BYTES = 5 * 1024 * 1024
 
 
-def attach_sync_log(state_dir: Path) -> logging.Handler:
-    """Add a DEBUG-level rotating file handler for the `musicctl` logger and return it."""
+@contextmanager
+def sync_log(state_dir: Path) -> Iterator[None]:
+    """Also write the messages of the `musicctl` logger, from DEBUG up, to a rotating file."""
     state_dir.mkdir(parents=True, exist_ok=True)
     handler = RotatingFileHandler(
         state_dir / LOG_FILENAME, maxBytes=MAX_BYTES, backupCount=1, encoding="utf-8"
@@ -27,4 +30,8 @@ def attach_sync_log(state_dir: Path) -> logging.Handler:
         for existing in logging.getLogger().handlers:
             if existing.level == logging.NOTSET:
                 existing.setLevel(logging.getLogger().level)
-    return handler
+    try:
+        yield
+    finally:
+        logger.removeHandler(handler)
+        handler.close()

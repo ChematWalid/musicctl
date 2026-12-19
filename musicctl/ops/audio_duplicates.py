@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import logging
 import shutil
-import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -20,6 +19,7 @@ from pathlib import Path
 import mutagen
 from mutagen import MutagenError
 
+from ..core import jobs
 from ..core.cleaning import clean_artist, version_words
 from ..core.config import MusicConfig
 from ..core.manifest import load_manifest, save_manifest
@@ -115,7 +115,7 @@ class Fingerprints:
     def _of(self, path: Path) -> list[int]:
         if path not in self._known:
             cmd = [str(self.binary), "-raw", "-json", "-length", "0", str(path)]
-            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            proc = jobs.run(cmd, capture_output=True)
             try:
                 self._known[path] = json.loads(proc.stdout)["fingerprint"]
             except (ValueError, KeyError):
