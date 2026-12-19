@@ -63,6 +63,21 @@ musicctl diff "<playlist>" "<playlist2>"
 # Play a playlist (shuffled) in mpv
 musicctl play "<playlist>" --player mpv --shuffle
 
+# Play a playlist in the background
+musicctl play "<playlist>" --background
+
+# Show what plays now
+musicctl player
+
+# Pause or resume the player
+musicctl player toggle
+
+# Skip to the next track
+musicctl player next
+
+# Stop the player
+musicctl player stop
+
 # Sync Spotify playlists now (what the daily timer runs)
 musicctl sync spotify
 

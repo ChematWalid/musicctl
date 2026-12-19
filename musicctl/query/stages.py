@@ -11,8 +11,6 @@ from __future__ import annotations
 import argparse
 import logging
 import random
-import subprocess
-import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field
@@ -34,7 +32,8 @@ from ..ops.pull import remote_tracks
 from ..ops.tracks import absolute_entries, localize, remove_files
 from ..ops.transform import insert_entries
 from ..registry import Registry
-from ..services.player import choose_player, player_command
+from ..services.control import play_in_background
+from ..services.player import choose_player, play
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
 from ..smart.engine import SORTERS, Candidate, candidates, default_history, sort_tracks
 from ..smart.rules import SmartRule
@@ -107,7 +106,7 @@ class Stage:
     Attributes:
         kind: `source` starts a pipeline, `filter` and `action` need input, `either` may do both.
         configure: Declares arguments (None: the stage takes its text unparsed, as `args.text`).
-        interactive: Waits for the user, so `musicctl serve` refuses it.
+        interactive: Waits for the user, so `musicctl serve` refuses it without `--background`.
     """
 
     kind: Literal["source", "filter", "action", "either"]
@@ -178,7 +177,8 @@ def execute(text: str, run: Run) -> list[Candidate]:
 
     def check(p: Pipeline) -> None:
         for call in p.calls:
-            if STAGES.get(call.name).interactive and not run.app.interactive:
+            waits = STAGES.get(call.name).interactive and "--background" not in call.args
+            if waits and not run.app.interactive:
                 raise UsageError(f"'{call.name}' needs a terminal; it is not available here")
             if call.name == "where":
                 expr.parse(" ".join(call.args))
@@ -455,6 +455,7 @@ def _tag(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
 
 def _play_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--player", default="", help="mpv, cliamp, vlc or audacious")
+    p.add_argument("--background", action="store_true", help="Return at once, without a window")
 
 
 @stage("play", "action", "Play the library tracks", _play_options, interactive=True)
@@ -463,12 +464,11 @@ def _play(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[C
     if not entries:
         return _nothing("play", tracks, run)
     player = choose_player(run.cfg, args.player)
-    with tempfile.TemporaryDirectory(prefix="musicctl-play-") as tmp:
-        file = Path(tmp) / "Selection.m3u8"
-        file.write_text(run.store.codec.dumps(entries), encoding="utf-8")
-        if not run.dry_run:
-            subprocess.run(player_command(player, str(file)), check=False)
-    run.report("play", f"Played {len(entries)} track(s) in {player}", player=player, tracks=len(entries))
+    if not run.dry_run:
+        start = play_in_background if args.background else play
+        start(run.cfg, player, run.store.codec.dumps(entries))
+    verb = "Playing" if args.background else "Played"
+    run.report("play", f"{verb} {len(entries)} track(s) in {player}", player=player, tracks=len(entries))
     return tracks
 
 

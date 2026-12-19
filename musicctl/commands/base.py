@@ -64,7 +64,8 @@ class CommandSpec:
         aliases: Alternative names.
         mutates: Whether it changes the library (then it runs under the library lock).
         interactive: Values of its `action` argument that need a terminal or run until stopped
-            (`("*",)`: always); `musicctl serve` refuses them.
+            (`("*",)`: always); `musicctl serve` refuses them, unless the command has a
+            `--background` option and it is given.
         needs_config: Whether the file given with `-c` must exist.
     """
 
@@ -79,6 +80,8 @@ class CommandSpec:
 
     def is_interactive(self, args: argparse.Namespace) -> bool:
         """Whether running it with `args` needs a terminal or never ends by itself."""
+        if getattr(args, "background", False):
+            return False
         return "*" in self.interactive or getattr(args, "action", None) in self.interactive
 
 

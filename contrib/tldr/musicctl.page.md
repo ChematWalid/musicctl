@@ -23,6 +23,10 @@
 
 `musicctl sync`
 
+- Play a playlist in the background, then control the player:
+
+`musicctl play {{playlist}} --background && musicctl player {{toggle|next|previous|seek +30|volume 60|stop}}`
+
 - Push a playlist to YouTube Music (Metrolist shows it):
 
 `musicctl push ytmusic {{playlist}}`

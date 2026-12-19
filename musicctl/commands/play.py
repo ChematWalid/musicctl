@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
 
 from ..errors import UsageError
-from ..services.player import PLAYERS, choose_player, player_command
+from ..services.control import play_in_background
+from ..services.player import PLAYERS, choose_player, play, player_command
 from ..ui.picker import pick
 from .base import CommandSpec, Context, register
 
@@ -18,21 +18,31 @@ def configure(p: argparse.ArgumentParser) -> None:
         "--player", choices=sorted(PLAYERS), help="Player (default: [play] player, else the first installed)"
     )
     p.add_argument("--shuffle", action="store_true", help="Shuffle (mpv, vlc)")
+    p.add_argument(
+        "--background",
+        action="store_true",
+        help="Return at once, without a window; replaces what musicctl played before (see `musicctl player`)",
+    )
 
 
 def run(ctx: Context) -> int:
-    """Execute `play` (blocks until the player exits)."""
+    """Execute `play` (blocks until the player exits, unless `--background`)."""
     name = ctx.args.playlist or next(iter(pick(ctx.store.names(), "playlist")), "")
     if not name:
         raise UsageError("Name a playlist to play.")
     resolved = ctx.store.resolve(name)
     ctx.store.load_required(resolved)
     player = choose_player(ctx.cfg, ctx.args.player or "")
-    cmd = player_command(player, str(ctx.store.index_path(resolved)), ctx.args.shuffle)
+    playlist, background = ctx.store.index_path(resolved), ctx.args.background
+    cmd = player_command(player, str(playlist), ctx.args.shuffle, background)
     if ctx.dry_run:
         ctx.out.emit({"command": cmd}, " ".join(cmd))
         return 0
-    return subprocess.run(cmd, check=False).returncode
+    if not background:
+        return play(ctx.cfg, player, playlist, ctx.args.shuffle)
+    play_in_background(ctx.cfg, player, playlist, ctx.args.shuffle)
+    ctx.out.emit({"player": player}, f"Playing {resolved} in {player}.")
+    return 0
 
 
 COMMAND = register(
