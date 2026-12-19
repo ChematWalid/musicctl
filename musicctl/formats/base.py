@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path, PurePath
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from ..registry import Registry
 
@@ -43,6 +43,7 @@ class TrackRef:
         return cls(location=location, artist=artist.strip(), title=title.strip(), duration=duration)
 
 
+@runtime_checkable
 class PlaylistFormat(Protocol):
     """Parses and renders one playlist file format.
 

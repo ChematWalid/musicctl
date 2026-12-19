@@ -120,7 +120,8 @@ def _write_id3_genres(path: Path, genres: list[str]) -> None:
 
 
 def _providers(cfg: MusicConfig, names: list[str]) -> list[GenreProvider]:
-    chosen = names or [n for n in ("musicbrainz", "lastfm") if GENRE_PROVIDERS.get(n).configured(cfg)]
+    known = dict.fromkeys(("musicbrainz", "lastfm", *GENRE_PROVIDERS.names()))  # plugins come last
+    chosen = names or [n for n in known if GENRE_PROVIDERS.get(n).configured(cfg)]
     return [GENRE_PROVIDERS.get(n) for n in chosen]
 
 

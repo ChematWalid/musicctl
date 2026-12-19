@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+from typing import Any, Protocol, runtime_checkable
 
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
 from ..registry import Registry
 
 
+@runtime_checkable
 class Sink(Protocol):
     """Mirrors canonical playlists into one player/app/service.
 

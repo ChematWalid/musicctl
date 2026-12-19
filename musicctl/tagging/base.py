@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from ..core.config import MusicConfig
 from ..registry import Registry
 
 
+@runtime_checkable
 class GenreProvider(Protocol):
     """Looks up genres for an artist.
 

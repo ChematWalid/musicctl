@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from ..core.config import MusicConfig
 from ..registry import Registry
@@ -46,6 +46,7 @@ class Play:
         return cls(played_at, artist.strip(), title.strip(), path, duration, player)
 
 
+@runtime_checkable
 class HistoryProvider(Protocol):
     """Reads plays from a player or service.
 

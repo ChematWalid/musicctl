@@ -294,13 +294,96 @@ musicctl list --names | while read -r pl; do musicctl export "$pl" -f xspf -o ou
 
 ---
 
-## 12. Where things live
+## 12. Your own plugins
+
+Put Python files in `~/.config/musicctl/plugins/`. Each `*.py` file runs once at startup and
+registers what it adds. This complete example adds a filter field, a pipeline stage and a lyric
+source; save it as `~/.config/musicctl/plugins/mine.py`:
+
+```python
+"""Filter field `live`, pipeline stage `one-per-artist`, lyric source `folder`."""
+
+from pathlib import Path
+
+from musicctl.lyrics import lrc
+from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics
+from musicctl.query.expr import FIELDS, Field
+from musicctl.query.stages import stage
+
+FIELDS.register(
+    "live", Field("flag", lambda track, ctx: "live" in track.title.lower(), "yes/no: a live version")
+)
+
+
+@stage("one-per-artist", "filter", "The first track of every artist")
+def one_per_artist(args, tracks, run):
+    first = {}
+    for track in tracks:
+        first.setdefault(track.artist, track)
+    return list(first.values())
+
+
+class FolderLyrics:
+    """Reads ~/Lyrics/Artist - Title.lrc."""
+
+    name = "folder"
+    provides_words = False
+
+    def fetch(self, query):
+        file = Path.home() / "Lyrics" / f"{query.artist} - {query.title}.lrc"
+        return FetchedLyrics(lines=lrc.parse(file.read_text(encoding="utf-8")) if file.is_file() else [])
+
+
+LYRIC_SOURCES.register("folder", FolderLyrics())
+```
+
+Then:
+
+```sh
+musicctl plugins                                        # what each file added, or why it was not loaded
+musicctl list --where 'live:yes'
+musicctl "library | one-per-artist | add Sampler"
+```
+
+Lyric sources are used when the config names them: `[lyrics] line_sources = ["folder", "lrclib", "netease"]`
+(`word_sources` for word timing).
+
+| To add | Register in | Used by |
+| --- | --- | --- |
+| command | `musicctl.commands.COMMANDS` | `musicctl NAME` |
+| player or app | `musicctl.sinks.SINKS` | every playlist write, `[sinks.NAME]` |
+| playlist file format | `musicctl.formats.FORMATS` | `import`, `export` |
+| download site | `musicctl.download.providers.URL_PROVIDERS` | `add URL` |
+| play history | `musicctl.history.HISTORY` | `--source NAME`, `[history] source` |
+| health check | `musicctl.health.CHECKS` | `doctor` |
+| remote playlists | `musicctl.sources.SOURCES` | `sync NAME` |
+| filter field (lower-case name) | `musicctl.query.expr.FIELDS` | `--where`, pipelines, smart playlists |
+| pipeline stage | `musicctl.query.stages.STAGES` (or `@stage`) | pipelines |
+| lyric source | `musicctl.lyrics.sources.LYRIC_SOURCES` | `[lyrics] line_sources`, `word_sources` |
+| genre provider | `musicctl.tagging.GENRE_PROVIDERS` | `tag genres`, after MusicBrainz and Last.fm |
+
+Register an instance, not a class. The methods each type needs are described in the `base.py` next to its
+registry. Raise `musicctl.errors.MusicctlError` for expected failures such as a service being down.
+
+- **A plugin is a program that runs with your rights.** Only install files you have read.
+- The directory and its files must belong to you (or root) and must not be writable by anyone else;
+  otherwise they are refused with a warning (`chmod go-w FILE`).
+- Plugins are never read from the current directory or from next to a `-c` config.
+- A broken plugin is skipped with a warning; everything else keeps working.
+- Files starting with `_` or `.` are ignored. A plugin is one file; it cannot import a file next to it.
+- `[plugins] enabled = false` in the config switches the directory off. Plugins installed as Python
+  packages (entry points) are not affected.
+
+---
+
+## 13. Where things live
 
 | What | Where |
 | --- | --- |
 | Audio (one copy each) | `~/E/Songs/Tracks/` |
 | Playlists (`.m3u8` + link folders) | `~/E/Songs/Playlists/` |
 | Config | `~/.config/musicctl/config.toml` (fallback `~/.config/spotify-sync/config.toml`) |
+| Plugins | `~/.config/musicctl/plugins/*.py` |
 | Secrets | `~/.config/musicctl/secrets.toml`, `ytmusic_auth.json` |
 | State, caches, snapshots, sync.log | `~/.local/state/spotify-sync/` |
 | Completion / navi / tldr | `~/.zsh/completions/_musicctl`, `~/.local/share/navi/cheats/musicctl.cheat`, `~/.local/share/tealdeer/pages/musicctl.page.md` |

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Literal, Protocol, runtime_checkable
 
 from ..app import App
 from ..registry import Registry
@@ -30,6 +30,7 @@ class Finding:
     fixable: bool = False
 
 
+@runtime_checkable
 class Check(Protocol):
     """A health check.
 

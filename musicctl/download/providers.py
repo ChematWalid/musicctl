@@ -8,7 +8,7 @@ means adding one module that registers a provider; the resolver picks it up.
 from __future__ import annotations
 
 import re
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from ..core.config import MusicConfig
 from ..core.models import TrackResult
@@ -18,6 +18,7 @@ from .spotdl import download_via_spotdl
 from .ytdlp import download_via_ytdlp
 
 
+@runtime_checkable
 class UrlProvider(Protocol):
     """Downloads tracks from URLs it recognises."""
 

@@ -13,6 +13,7 @@ from .commands import COMMANDS, CommandSpec, Context
 from .core.config import load_config
 from .core.lock import library_lock
 from .errors import EXIT_USAGE, MusicctlError
+from .plugins import Plugins, load_user_plugins
 from .ui.output import Output
 from .ui.progress import BarAwareHandler
 
@@ -129,11 +130,31 @@ def expand_pipeline(argv: list[str]) -> list[str]:
     return argv
 
 
+def load_plugins(argv: list[str]) -> Plugins:
+    """Load the user's plugins. Runs before the full parser is built, so plugins can add commands."""
+    early = argparse.ArgumentParser(add_help=False, exit_on_error=False)
+    add_global_options(early, suppress_defaults=False)
+    try:
+        config = early.parse_known_args(argv)[0].config
+    except argparse.ArgumentError:
+        config = None  # the full parser reports it
+    return load_user_plugins(config, check=lambda: build_parser().format_help())
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point. Returns the process exit code."""
-    args = build_parser().parse_args(expand_pipeline(sys.argv[1:] if argv is None else argv))
+    argv = expand_pipeline(sys.argv[1:] if argv is None else argv)
+    plugins = load_plugins(argv)
+    try:
+        args = build_parser().parse_args(argv)
+    except SystemExit as exc:
+        if exc.code:  # an unknown command or option may be one that a broken plugin was meant to add
+            configure_logging(verbose=False, quiet=False)
+            plugins.log_problems()
+        raise
     configure_logging(args.verbose, args.quiet)
     out = Output(json_mode=args.json_out, quiet=args.quiet, command=args.spec.name, dry_run=args.dry_run)
+    plugins.log_problems()
     error: BaseException | None = None
     try:
         app = open_app(load_config(args.config))
