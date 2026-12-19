@@ -1,6 +1,7 @@
 //! Desktop GUI for musicctl.
 
 mod app;
+mod colour;
 mod components;
 mod screens;
 mod state;
