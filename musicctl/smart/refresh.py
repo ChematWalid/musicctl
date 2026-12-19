@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from ..core.config import MusicConfig
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
+from ..errors import MusicctlError
 from .engine import EvalContext, evaluate, to_entries
 from .rules import SmartRule, rules_from_config
 
@@ -34,7 +35,14 @@ def refresh_rules(
     dry_run: bool = False,
     progress: StepProgress = no_progress,
 ) -> list[RefreshResult]:
-    """Evaluate `rules` and overwrite their playlists."""
+    """
+    Evaluate `rules` and overwrite their playlists.
+
+    Raises:
+        MusicctlError: If Tracks/ is missing (an unmounted drive would empty every playlist).
+    """
+    if rules and not dry_run and not cfg.tracks_dir.is_dir():
+        raise MusicctlError(f"Tracks folder is missing: {cfg.tracks_dir}; smart playlists were not rebuilt.")
     ctx = EvalContext(cfg, store, progress=progress)
     results: list[RefreshResult] = []
     for rule in rules:

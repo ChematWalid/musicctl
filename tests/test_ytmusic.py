@@ -89,7 +89,7 @@ def test_push_uses_known_video_ids_and_records_new_ones(
     payloads: list[dict[str, Any]] = []
 
     def fake_helper(script: Path, auth: str, payload: str, what: str, progress: Any = None) -> Any:
-        payloads.append(json.loads(payload))
+        payloads.append(json.loads(Path(payload).read_text()))
         return {"playlist_id": "PLnew", "video_ids": ["vA", "vB", None]}
 
     monkeypatch.setattr(yt_service, "run_json_helper", fake_helper)

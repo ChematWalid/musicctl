@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import filecmp
 import logging
 from pathlib import Path
 
 from ..core.config import MusicConfig
+from ..core.fsutil import link_or_copy
 from ..core.models import TrackResult
 from ..errors import UsageError
 from .local import find_existing_in_tracks
@@ -16,6 +18,23 @@ from .spotdl import download_via_spotdl
 from .ytdlp import download_via_ytdlp
 
 log = logging.getLogger("musicctl")
+
+
+def into_library(cfg: MusicConfig, src: Path, dry_run: bool = False) -> Path:
+    """
+    `src`'s place in `Tracks/`, linking or copying it there when it lives elsewhere.
+
+    Raises:
+        UsageError: If `Tracks/` already has a different file with that name.
+    """
+    target = cfg.tracks_dir / src.name
+    if src == target or dry_run:
+        return target
+    if not target.exists():
+        link_or_copy(src, target)
+    elif not filecmp.cmp(src, target, shallow=False):
+        raise UsageError(f"{target} already exists and is a different file; rename {src.name} first.")
+    return target
 
 
 def resolve_and_download(
@@ -40,10 +59,11 @@ def resolve_and_download(
     """
     if query and Path(query).expanduser().is_file():
         src = Path(query).expanduser().resolve()
+        label, dur = probe_audio(src)
+        path = into_library(cfg, src, dry_run)
         if on_progress:
             on_progress(100.0, "Reusing local file")
-        label, dur = probe_audio(src)
-        return TrackResult(path=src, label=label, duration=dur, reused=True)
+        return TrackResult(path=path, label=label, duration=dur, reused=True)
 
     provider = provider_for(query) if query else None
     if provider is None and query and not artist and not title and " - " in query:

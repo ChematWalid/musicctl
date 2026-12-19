@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import MusicctlError
+from .models import PlaylistEntry
 
 
 class ManifestError(MusicctlError):
@@ -52,19 +53,25 @@ def pin_track(
     position: str | int = "end",
 ) -> None:
     """Record a locally added track so daily spotify-sync keeps it."""
+    pin_tracks(state_dir, playlist, [(PlaylistEntry(duration, title, filename), position)])
+
+
+def pin_tracks(state_dir: Path, playlist: str, pins: list[tuple[PlaylistEntry, str | int]]) -> None:
+    """Record several `(entry, position)` pins with one write; a file pinned again is replaced."""
+    if not pins:
+        return
     data = load_manifest(state_dir)
-    entries = data.setdefault(playlist, [])
-    entries = [e for e in entries if e.get("file") != filename]
-    entries.append(
-        {
-            "file": filename,
-            "title": title,
-            "duration": duration,
+    new = {
+        entry.filename: {
+            "file": entry.filename,
+            "title": entry.label,
+            "duration": entry.duration,
             "position": position,
             "added_at": datetime.now(UTC).isoformat(timespec="seconds"),
         }
-    )
-    data[playlist] = entries
+        for entry, position in pins
+    }
+    data[playlist] = [e for e in data.get(playlist, []) if e.get("file") not in new] + list(new.values())
     save_manifest(state_dir, data)
 
 

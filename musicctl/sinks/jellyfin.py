@@ -8,6 +8,7 @@ optional `playlists = [...]`; API key from secret `jellyfin.token`.
 from __future__ import annotations
 
 import logging
+from itertools import batched
 from typing import Any
 
 from ..core.config import MusicConfig
@@ -20,6 +21,8 @@ from .http import build_url, request_json
 from .remote_match import Candidate, IdCache, pick_match, search_text
 
 log = logging.getLogger("musicctl")
+
+IDS_PER_REQUEST = 100  # ids travel in the URL; servers reject request lines over 8 KB
 
 
 class JellyfinClient:
@@ -69,14 +72,11 @@ class JellyfinClient:
             "Items", []
         )
         entry_ids = [str(i["PlaylistItemId"]) for i in current if i.get("PlaylistItemId")]
-        if entry_ids:
-            self.call("DELETE", f"/Playlists/{playlist_id}/Items", [("EntryIds", ",".join(entry_ids))])
-        if item_ids:
-            self.call(
-                "POST",
-                f"/Playlists/{playlist_id}/Items",
-                [("Ids", ",".join(item_ids)), ("userId", self.user_id)],
-            )
+        path = f"/Playlists/{playlist_id}/Items"
+        for chunk in batched(entry_ids, IDS_PER_REQUEST):
+            self.call("DELETE", path, [("EntryIds", ",".join(chunk))])
+        for chunk in batched(item_ids, IDS_PER_REQUEST):
+            self.call("POST", path, [("Ids", ",".join(chunk)), ("userId", self.user_id)])
 
 
 class JellyfinSink:
@@ -108,7 +108,7 @@ class JellyfinSink:
             client = self._client(cfg)
             cache = IdCache(cfg.state_dir, "jellyfin")
             existing = client.playlist_ids()
-            complete = all(self._push(client, cache, cfg, name, existing.get(name)) for name in names)
+            complete = all([self._push(client, cache, cfg, name, existing.get(name)) for name in names])
             cache.save()
         except MusicctlError as exc:
             log.warning("%s", exc)

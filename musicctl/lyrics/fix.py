@@ -98,14 +98,19 @@ def query_for(path: Path) -> TrackQuery:
 
 
 def _ask(sources: list[LyricSource], query: TrackQuery, want_words: bool) -> FetchedLyrics:
+    """First answer with the wanted timing; raises when nothing was found but a source was unreachable."""
+    unreachable: list[str] = []
     for source in sources:
         try:
             found = source.fetch(query)
         except MusicctlError as exc:
             log.warning("%s lookup failed for %s - %s: %s", source.name, query.artist, query.title, exc)
+            unreachable.append(source.name)
             continue
         if (want_words and found.words) or (not want_words and found.lines):
             return found
+    if unreachable:
+        raise MusicctlError(f"{', '.join(unreachable)} unavailable; will retry next run")
     return FetchedLyrics()
 
 

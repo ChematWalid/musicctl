@@ -160,7 +160,7 @@ def test_lastfm_signature_and_scrobble(
     lastfm_mod.session_path(cfg).write_text(json.dumps({"key": "sk1", "name": "me"}))
     server.routes[("POST", "/2.0/")] = {"scrobbles": {"@attr": {"accepted": 1, "ignored": 0}}}
     assert lastfm_mod.LastFM().submit(cfg, [Play(at(10), "Alpha", "One", duration=200)]) == 1
-    query: dict[str, Any] = server.requests[-1][2]
+    query: dict[str, Any] = server.requests[-1][3]
     assert (
         query["method"] == ["track.scrobble"] and query["sk"] == ["sk1"] and query["artist[0]"] == ["Alpha"]
     )

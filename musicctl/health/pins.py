@@ -14,7 +14,9 @@ class PinsCheck:
     description = "Pinned tracks still exist"
 
     def run(self, app: App) -> list[Finding]:
-        """One finding per stale pin."""
+        """One finding per stale pin (none while Tracks/ itself is missing: see `playlist-entries`)."""
+        if not app.cfg.tracks_dir.is_dir():
+            return []
         return [
             Finding(
                 self.name,

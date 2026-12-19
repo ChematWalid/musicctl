@@ -43,12 +43,3 @@ class Snapshots:
             if snaps and (newest is None or snaps[-1].name > newest[0]):
                 newest = (snaps[-1].name, folder.name)
         return newest[1] if newest else None
-
-    def pop(self, playlist: str) -> str | None:
-        """Remove and return the newest snapshot's text (None if there is none)."""
-        snaps = self.list(playlist)
-        if not snaps:
-            return None
-        text = snaps[-1].read_text(encoding="utf-8")
-        snaps[-1].unlink()
-        return text

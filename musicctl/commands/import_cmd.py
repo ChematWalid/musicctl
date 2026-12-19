@@ -40,7 +40,7 @@ def import_file(ctx: Context, path: Path, options: ImportOptions) -> tuple[str, 
     """Resolve every track of `path` and write them into the target playlist."""
     if not path.is_file():
         raise UsageError(f"File not found: {path}")
-    refs = format_for_path(path).parse(path.read_text(encoding="utf-8"))
+    refs = format_for_path(path).parse(path.read_text(encoding="utf-8-sig"))
     report = ImportReport()
     tracker = ctx.progress(len(refs))
     entries: list[PlaylistEntry] = []

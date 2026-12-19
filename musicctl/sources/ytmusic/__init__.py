@@ -38,6 +38,7 @@ class YouTubeMusicSource:
         if "library" in selectors and not auth.is_file():
             log.error("'library' needs `musicctl auth ytmusic`; skipping it.")
             selectors.remove("library")
+            request.failed.append("library")
         if not selectors:
             return []
         songs = run_json_helper(

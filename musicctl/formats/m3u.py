@@ -38,7 +38,7 @@ class M3UCodec:
         """Parse extended M3U text into store entries, tolerating plain M3U lines."""
         entries: list[PlaylistEntry] = []
         duration, label = 0, ""
-        for line in text.splitlines():
+        for line in text.split("\n"):  # splitlines() would also split on U+2028 etc. inside names
             s = line.strip()
             if not s or s.startswith(HEADER):
                 continue
@@ -55,7 +55,8 @@ class M3UCodec:
         """Serialise store entries with a trailing newline."""
         lines = [HEADER]
         for e in entries:
-            lines += [f"{EXTINF}{e.duration},{e.label}", e.path_str]
+            path = f"./{e.path_str}" if e.path_str.startswith("#") else e.path_str  # else read as a comment
+            lines += [f"{EXTINF}{e.duration},{' '.join(e.label.split())}", path]
         return "\n".join(lines) + "\n"
 
     def parse(self, text: str) -> list[TrackRef]:

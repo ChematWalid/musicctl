@@ -12,7 +12,7 @@ from ..core.models import TrackResult
 from ..helpers import HELPERS_DIR
 from .probe import probe_audio
 from .progress import ProgressCallback
-from .spotdl_env import find_spotdl, read_m3u_paths, resolve_spotdl_python
+from .spotdl_env import find_spotdl, loggable, read_m3u_paths, resolve_spotdl_python
 
 log = logging.getLogger("musicctl")
 
@@ -93,7 +93,7 @@ def download_via_spotdl(
             if py_bin and on_progress
             else [spotdl, *args]
         )
-        log.debug("Running spotdl: %s", " ".join(cmd))
+        log.debug("Running spotdl: %s", loggable(cmd))
         if on_progress:
             on_progress(5.0, "Resolving track")
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)

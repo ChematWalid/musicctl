@@ -127,7 +127,13 @@ def _providers(cfg: MusicConfig, names: list[str]) -> list[GenreProvider]:
 def lookup(
     cfg: MusicConfig, providers: list[GenreProvider], artist: str, last_call: dict[str, float]
 ) -> list[str]:
-    """First non-empty answer among providers, respecting each provider's rate limit."""
+    """
+    First non-empty answer among providers, respecting each provider's rate limit.
+
+    Raises:
+        MusicctlError: If nothing was found but a provider could not be reached.
+    """
+    unreachable: list[str] = []
     for provider in providers:
         wait = provider.min_interval - (time.monotonic() - last_call.get(provider.name, 0.0))
         if wait > 0:
@@ -136,10 +142,13 @@ def lookup(
             genres = provider.artist_genres(cfg, artist)
         except MusicctlError as exc:
             log.warning("%s lookup failed for %s: %s", provider.name, artist, exc)
+            unreachable.append(provider.name)
             genres = []
         last_call[provider.name] = time.monotonic()
         if genres:
             return genres
+    if unreachable:
+        raise MusicctlError(f"{', '.join(unreachable)} unavailable for {artist}; will retry next run")
     return []
 
 
@@ -163,6 +172,7 @@ def tag_genres(
         else sorted(p for p in cfg.tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS)
     )
     last_call: dict[str, float] = {}
+    unavailable: set[str] = set()
     try:
         for idx, path in enumerate(targets, start=1):
             progress(idx, len(targets), path.name)
@@ -171,13 +181,22 @@ def tag_genres(
                 report.already_tagged += 1
                 continue
             artist = primary_artist(path)
+            if artist in unavailable:
+                report.failed += 1
+                continue
             provider_names = [p.name for p in providers]
             genres = cache.get(artist, now, provider_names)
             if genres is None:
                 tried = set(cache.tried(artist)) if cache.get(artist, now, []) is not None else set()
                 pending = [p for p in providers if p.name not in tried] or providers
-                genres = lookup(cfg, pending, artist, last_call)
                 report.lookups += 1
+                try:
+                    genres = lookup(cfg, pending, artist, last_call)
+                except MusicctlError as exc:
+                    log.warning("%s", exc)
+                    unavailable.add(artist)
+                    report.failed += 1
+                    continue
                 cache.put(artist, genres, now, sorted(tried | {p.name for p in pending}))
             if not genres:
                 report.no_genre_found += 1

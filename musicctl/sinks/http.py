@@ -55,19 +55,28 @@ def _send(req: urllib.request.Request, method: str, safe_url: str) -> bytes:
     raise AssertionError("unreachable")
 
 
-def request_json(method: str, url: str, headers: dict[str, str] | None = None, body: Any = None) -> Any:
+def request_json(
+    method: str,
+    url: str,
+    headers: dict[str, str] | None = None,
+    body: Any = None,
+    form: dict[str, str] | None = None,
+) -> Any:
     """
-    Send a request and decode a JSON response (None for empty bodies).
+    Send a request (with a JSON `body` or URL-encoded `form`) and decode a JSON response (None for empty bodies).
 
     Raises:
         MusicctlError: On connection errors, HTTP errors or invalid JSON.
     """
     data = json.dumps(body).encode() if body is not None else None
+    if form is not None:
+        data = urllib.parse.urlencode(form).encode()
     req = urllib.request.Request(
         url, data=data, method=method, headers={"Accept": "application/json", **(headers or {})}
     )
     if data is not None:
-        req.add_header("Content-Type", "application/json")
+        kind = "application/json" if form is None else "application/x-www-form-urlencoded"
+        req.add_header("Content-Type", kind)
     safe_url = url.split("?", 1)[0]
     raw = _send(req, method, safe_url)
     if not raw:

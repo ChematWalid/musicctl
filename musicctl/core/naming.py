@@ -6,6 +6,20 @@ import re
 
 AUDIO_EXTENSIONS = frozenset({".mp3", ".opus", ".flac", ".m4a", ".ogg", ".wav"})
 _UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_NOISE = re.compile(
+    r"\s*[\(\[](official|audio|lyrics?|video|hq|hd|remaster(ed)?|feat\.?|ft\.?|featuring|\d+)\b[^\)\]]*[\)\]]"
+    r"|\s+(feat|ft)\.\s.*$"
+    r"|\s+-\s+(\d{4}\s+)?remaster(ed)?\b.*$",
+    re.IGNORECASE,
+)
+
+
+def strip_noise(text: str) -> str:
+    """`text` without "(Official Audio)", "[HD]", "(feat. X)", "- 2011 Remaster" and similar.
+
+    Version markers such as "(Live)" or "(Remix)" stay: those are different recordings.
+    """
+    return _NOISE.sub("", text).strip() or text
 
 
 def normalize_key(text: str) -> str:

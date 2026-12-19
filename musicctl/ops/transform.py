@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from ..core.manifest import pin_track
+from ..core.manifest import pin_tracks
 from ..core.models import PlaylistEntry
 from ..core.positions import parse_range, resolve_insert_index
 from ..core.store import PlaylistStore
@@ -50,11 +50,13 @@ def insert_entries(
         existing.add(e.filename)
 
     idx = resolve_insert_index(position, len(dest_entries))
+    # Sync re-inserts pins one by one, so a block at a fixed index needs consecutive positions.
+    fixed = resolve_insert_index(position, len(dest_entries) + 1) == idx
     dest_entries[idx:idx] = to_insert
     store.save(dest_name, dest_entries, dry_run=dry_run)
     if pin and not dry_run:
-        for e in to_insert:
-            pin_track(store.cfg.state_dir, dest_name, e.filename, e.label, e.duration, position=position)
+        pins = [(e, idx + 1 + i if fixed and i else position) for i, e in enumerate(to_insert)]
+        pin_tracks(store.cfg.state_dir, dest_name, pins)
     return {"added": len(to_insert), "skipped": skipped, "total": len(dest_entries)}
 
 
@@ -152,8 +154,7 @@ def slice_into(
     dest_name = store.resolve(dest)
     store.save(dest_name, selected, dry_run=dry_run)
     if pin and not dry_run:
-        for e in selected:
-            pin_track(store.cfg.state_dir, dest_name, e.filename, e.label, e.duration, position="end")
+        pin_tracks(store.cfg.state_dir, dest_name, [(e, "end") for e in selected])
     return {"tracks": len(selected)}
 
 

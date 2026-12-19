@@ -21,7 +21,7 @@ def test_registry_rejects_duplicates_and_lists_known_names() -> None:
     reg.register("a", 1)
     with pytest.raises(ValueError, match="Duplicate thing"):
         reg.register("a", 2)
-    with pytest.raises(KeyError, match="known: a"):
+    with pytest.raises(LookupError, match="known: a"):
         reg.get("b")
 
 

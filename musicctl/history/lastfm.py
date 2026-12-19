@@ -45,7 +45,7 @@ def call(params: dict[str, str], method: str = "GET", signed: bool = False) -> d
         params["api_sig"] = sign(params, require_secret("lastfm.api_secret"))
     params["format"] = "json"
     if method == "POST":
-        data = request_json("POST", build_url(API, "", list(params.items())))
+        data = request_json("POST", API, form=params)
     else:
         data = request_json("GET", build_url(API, "", list(params.items())))
     if isinstance(data, dict) and "error" in data:

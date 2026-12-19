@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, fields
 from typing import Any
 
@@ -64,11 +65,32 @@ class SmartRule:
     @property
     def needs_tags(self) -> bool:
         """Whether evaluating the rule requires audio tags."""
-        return bool(self.genre or self.year_min or self.year_max or self.sort == "year")
+        return bool(
+            self.genre
+            or self.year_min
+            or self.year_max
+            or self.duration_min
+            or self.duration_max
+            or self.sort in ("year", "duration")
+        )
 
 
-_TUPLE_FIELDS = {f.name for f in fields(SmartRule) if f.type == "tuple[str, ...]"}
-_KNOWN = {f.name for f in fields(SmartRule)} - {"name"}
+_TYPES = {f.name: f.type for f in fields(SmartRule) if f.name != "name"}
+
+
+def _convert(kind: object, value: Any) -> Any:
+    """`value` as the field type `kind`; raises `ValueError` naming what was expected."""
+    if kind == "tuple[str, ...]":
+        items = [value] if isinstance(value, str) else value
+        if isinstance(items, list) and all(isinstance(v, str) for v in items):
+            return tuple(items)
+        raise ValueError("a string or a list of strings")
+    expected, label = {"int": (int, "a whole number"), "bool": (bool, "true or false")}.get(
+        str(kind), (str, "a string")
+    )
+    if type(value) is not expected:
+        raise ValueError(label)
+    return value
 
 
 def parse_rule(name: str, table: dict[str, Any]) -> SmartRule:
@@ -78,17 +100,21 @@ def parse_rule(name: str, table: dict[str, Any]) -> SmartRule:
     Raises:
         UsageError: On unknown keys or invalid values (the message names the playlist).
     """
-    unknown = set(table) - _KNOWN
+    unknown = set(table) - set(_TYPES)
     if unknown:
         raise UsageError(
-            f"Smart playlist '{name}': unknown key(s) {', '.join(sorted(unknown))} (known: {', '.join(sorted(_KNOWN))})"
+            f"Smart playlist '{name}': unknown key(s) {', '.join(sorted(unknown))} (known: {', '.join(sorted(_TYPES))})"
         )
     values: dict[str, Any] = {}
     for key, value in table.items():
-        if key in _TUPLE_FIELDS:
-            values[key] = (str(value),) if isinstance(value, str) else tuple(str(v) for v in value)
-        else:
-            values[key] = value
+        try:
+            values[key] = _convert(_TYPES[key], value)
+        except ValueError as exc:
+            raise UsageError(f"Smart playlist '{name}': {key} must be {exc}, got {value!r}") from exc
+    try:
+        re.compile(values.get("title", ""))
+    except re.error as exc:
+        raise UsageError(f"Smart playlist '{name}': invalid title pattern: {exc}") from exc
     rule = SmartRule(name=name, **values)
     if rule.sort not in SORT_KEYS:
         raise UsageError(f"Smart playlist '{name}': sort must be one of {', '.join(SORT_KEYS)}")

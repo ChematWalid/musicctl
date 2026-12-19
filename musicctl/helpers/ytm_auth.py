@@ -16,6 +16,8 @@ from ytmusicapi import setup
 from ytmusicapi.exceptions import YTMusicUserError
 
 output = sys.argv[1]
+pending = f"{output}.new"  # only replaces a working login once this one is complete
+os.umask(0o077)  # the file holds session cookies: never readable by others, not even briefly
 headers_raw = None
 if len(sys.argv) > 2:
     with open(sys.argv[2], encoding="utf-8") as f:
@@ -37,7 +39,7 @@ if (
     )
     headers_raw = headers_raw.rstrip("\n") + "\nX-Goog-AuthUser: 0\n"
 try:
-    setup(filepath=output, headers_raw=headers_raw)
+    setup(filepath=pending, headers_raw=headers_raw)
 except YTMusicUserError as exc:
     sys.exit(f"YouTube Music login failed: {exc}")
 ORIGIN = "https://music.youtube.com"
@@ -84,6 +86,10 @@ def _write(path, headers):
         json.dump(headers, f, ensure_ascii=True, indent=4)
 
 
-ensure_browser_authorization(output)
-os.chmod(output, 0o600)
+try:
+    ensure_browser_authorization(pending)
+    os.replace(pending, output)
+finally:
+    if os.path.exists(pending):
+        os.remove(pending)
 print(f"Saved credentials to {output} (mode 600).")

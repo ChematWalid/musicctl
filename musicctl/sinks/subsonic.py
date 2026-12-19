@@ -96,7 +96,7 @@ class SubsonicSink:
             client = self._client(cfg)
             cache = IdCache(cfg.state_dir, "subsonic")
             existing = client.playlist_ids()
-            complete = all(self._push(client, cache, cfg, name, existing.get(name)) for name in names)
+            complete = all([self._push(client, cache, cfg, name, existing.get(name)) for name in names])
             cache.save()
         except MusicctlError as exc:
             log.warning("%s", exc)
