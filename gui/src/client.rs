@@ -1,274 +1,154 @@
-//! The only connection to the library: every fact and every change comes from `musicctl`.
-
-use std::collections::HashMap;
-use std::ffi::OsString;
-use std::io::Write;
-use std::os::unix::process::CommandExt;
-use std::process::{Command, Stdio};
-use std::sync::{Mutex, PoisonError};
-use std::time::Duration;
+//! What the window needs from musicctl: every fact and every change comes through [`Client`].
 
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-/// Most results a search returns.
-const SEARCH_LIMIT: usize = 500;
-
-/// Where the listed tracks come from.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Source {
-    Library,
-    Playlist(String),
-    /// Words found in tags or lyrics, anywhere in the library.
-    Search(String),
+/// A command line without `musicctl`: `args!["list", "--", name]`.
+#[macro_export]
+macro_rules! args {
+    ($($arg:expr),* $(,)?) => { Vec::from([$(String::from($arg)),*]) };
 }
 
-#[derive(Clone, Debug, Deserialize)]
-pub struct Playlist {
-    pub name: String,
-    pub tracks: usize,
-}
+/// Identifies a job; whatever JSON value the server chose.
+pub type JobId = Value;
 
-#[derive(Clone, Debug, Deserialize)]
-pub struct Track {
-    pub label: String,
-    pub artist: String,
-    pub title: String,
-    /// Filename in the library; identifies the track.
-    pub file: String,
-    /// Seconds.
-    pub duration: u32,
-    /// The lyric line a search matched, if any.
-    #[serde(skip)]
-    pub line: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-pub struct Details {
-    pub artist: String,
-    pub title: String,
-    pub album: String,
-    pub genre: String,
-    pub year: u32,
-    pub length: String,
-    pub plays: u32,
-    pub playlists: Vec<String>,
-    pub file: String,
-    pub lyrics: String,
-}
-
-/// What the interface needs from musicctl. Calls block, so make them off the UI thread.
+/// The connection to musicctl. Calls block, so make them off the UI thread.
 /// Errors are messages for the user.
 pub trait Client: Send + Sync {
-    fn playlists(&self) -> Result<Vec<Playlist>, String>;
-    /// Tracks of `source` that pass `filter` (musicctl's filter language; may be empty).
-    fn tracks(&self, source: &Source, filter: &str) -> Result<Vec<Track>, String>;
-    fn show(&self, file: &str) -> Result<Details, String>;
-    /// Returns a summary of what changed. It starts with an English word: a name in Arabic there
-    /// would turn the whole sentence right to left.
-    fn add(&self, playlist: &str, tracks: &[Track]) -> Result<String, String>;
-    /// Returns a summary of what changed, like `add`.
-    fn remove(&self, playlist: &str, tracks: &[Track]) -> Result<String, String>;
-    /// Plays `files` in the order of `source` (no files: all of it), instead of what plays now.
-    /// Returns when the player exits.
-    fn play(&self, source: &Source, files: &[String]) -> Result<(), String>;
-    /// Stops the player `play` started, if it still runs.
-    fn stop(&self) -> Result<(), String>;
-}
-
-/// Runs the `musicctl` command once per call.
-pub struct Subprocess {
-    program: OsString,
-    config: Option<OsString>,
-    /// Process group of the running player.
-    player: Mutex<Option<u32>>,
-}
-
-impl Subprocess {
-    pub fn new(program: OsString, config: Option<OsString>) -> Subprocess {
-        Subprocess { program, config, player: Mutex::new(None) }
-    }
-
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(&self.program);
-        command.arg("--json");
-        if let Some(config) = &self.config {
-            command.arg("--config").arg(config);
-        }
-        command.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        // JSON is UTF-8 whatever the locale, also where the desktop starts programs without one.
-        command.env("PYTHONUTF8", "1");
-        command
-    }
-
-    fn start_error(&self, error: &std::io::Error) -> String {
-        format!("Cannot run {}: {error}", self.program.to_string_lossy())
-    }
-
-    fn call(&self, args: &[&str], stdin: Option<&Value>) -> Result<Envelope, String> {
-        let mut command = self.command(args);
-        if stdin.is_some() {
-            command.stdin(Stdio::piped());
-        }
-        let mut child = command.spawn().map_err(|e| self.start_error(&e))?;
-        if let (Some(value), Some(mut pipe)) = (stdin, child.stdin.take()) {
-            // A failed write means musicctl exited early; its own message says why.
-            let _ = pipe.write_all(value.to_string().as_bytes());
-        }
-        let output = child.wait_with_output().map_err(|e| self.start_error(&e))?;
-        parse_envelope(&output.stdout, &output.stderr)
-    }
-
-    /// `musicctl COMMAND --playlist=NAME` with the tracks on stdin, as JSON.
-    fn edit(&self, command: &str, playlist: &str, tracks: &[Track]) -> Result<Envelope, String> {
-        let rows: Vec<_> = tracks.iter().map(|t| json!({"label": t.label, "file": t.file})).collect();
-        self.call(&[command, &format!("--playlist={playlist}")], Some(&Value::from(rows)))
-    }
-}
-
-impl Client for Subprocess {
-    fn playlists(&self) -> Result<Vec<Playlist>, String> {
-        self.call(&["list"], None)?.data()
-    }
-
-    fn tracks(&self, source: &Source, filter: &str) -> Result<Vec<Track>, String> {
-        // A blank (not empty) filter matches everything, and makes `list` without a name mean
-        // the library instead of the playlists.
-        let filter = format!("--where={filter} ");
-        let mut args = vec!["list", &filter];
-        if let Source::Playlist(name) = source {
-            args.extend(["--", name]);
-        }
-        let Source::Search(words) = source else {
-            return self.call(&args, None)?.data();
-        };
-        let limit = format!("--limit={SEARCH_LIMIT}");
-        let found = self.call(&["search", &limit, "--", words], None)?;
-        if found.is_empty_result() {
-            return Ok(Vec::new());
-        }
-        Ok(merge_hits(found.data()?, self.call(&args, None)?.data()?))
-    }
-
-    fn show(&self, file: &str) -> Result<Details, String> {
-        self.call(&["show", "--", file], None)?.data()
-    }
-
-    fn add(&self, playlist: &str, tracks: &[Track]) -> Result<String, String> {
-        let envelope = self.edit("add", playlist, tracks)?;
-        let Some(result) = envelope.data["results"].as_object().and_then(|r| r.values().next()) else {
-            return Err(envelope.message());
-        };
-        let summary = format!("Added {} to {playlist}, skipped {}", result["added"], result["skipped"]);
-        if envelope.ok { Ok(summary) } else { Err(format!("{summary}. {}", envelope.message())) }
-    }
-
-    fn remove(&self, playlist: &str, tracks: &[Track]) -> Result<String, String> {
-        #[derive(Deserialize)]
-        struct Removed {
-            removed: HashMap<String, Vec<String>>,
-        }
-        let removed: Removed = self.edit("remove", playlist, tracks)?.data()?;
-        let count: usize = removed.removed.values().map(Vec::len).sum();
-        Ok(format!("Removed {count} from {playlist}"))
-    }
-
-    fn play(&self, source: &Source, files: &[String]) -> Result<(), String> {
-        let mut command = self.command(&["query", &play_pipeline(source, files)]);
-        // Its own process group, so that `stop` reaches the player musicctl starts.
-        command.process_group(0);
-        let child = {
-            self.stop()?;
-            let mut player = self.player.lock().unwrap_or_else(PoisonError::into_inner);
-            let child = command.spawn().map_err(|e| self.start_error(&e))?;
-            *player = Some(child.id());
-            child
-        };
-        let pid = child.id();
-        let output = child.wait_with_output();
-        let mut player = self.player.lock().unwrap_or_else(PoisonError::into_inner);
-        if *player == Some(pid) {
-            *player = None;
-        }
-        let output = output.map_err(|e| self.start_error(&e))?;
-        let envelope = parse_envelope(&output.stdout, &output.stderr)?;
-        if envelope.ok { Ok(()) } else { Err(envelope.message()) }
-    }
-
-    fn stop(&self) -> Result<(), String> {
-        // Taken first: `play` needs the lock to see that its player has ended.
-        let player = self.player.lock().unwrap_or_else(PoisonError::into_inner).take();
-        interrupt(player)
-    }
-}
-
-/// Sends Ctrl+C to a process group: musicctl then ends the player and removes its temporary files.
-/// A program started by a script with `&` ignores Ctrl+C, so what still runs after 2 s is terminated.
-fn interrupt(group: Option<u32>) -> Result<(), String> {
-    let Some(group) = group else {
-        return Ok(());
-    };
-    // Whether the group existed.
-    let kill = |signal: &str| {
-        Command::new("kill")
-            .args([signal, "--", &format!("-{group}")])
-            .stderr(Stdio::null())
-            .status()
-            .map(|status| status.success())
-            .map_err(|e| format!("Cannot stop the player: {e}"))
-    };
-    kill("-INT")?;
-    for _ in 0..20 {
-        if !kill("-0")? {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    kill("-TERM").map(|_| ())
-}
-
-/// What `musicctl --json` prints, see `musicctl/ui/output.py`.
-#[derive(Debug, Deserialize)]
-struct Envelope {
-    ok: bool,
-    data: Value,
-    error: Option<Failure>,
-    meta: Meta,
+    /// Runs a command line and waits for its result. `Err` means that no result came back; a
+    /// command that failed is an [`Envelope`] that says so.
+    fn command(&self, args: &[String]) -> Result<Envelope, String>;
+    /// Starts a command line that takes long; its progress and result arrive as events.
+    fn start(&self, args: &[String]) -> Result<JobId, String>;
+    fn cancel(&self, job: &JobId) -> Result<(), String>;
+    /// The results of the jobs that ended.
+    fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String>;
+    /// Remembers that `player` was started from this window, and must end with it.
+    fn own_player(&self, player: &str);
+    /// Reports what happens, until the window closes.
+    fn listen(&self, report: &dyn Fn(Event));
 }
 
 #[derive(Debug, Deserialize)]
-struct Failure {
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Event {
+    /// The server answers. Anything may have changed since it last did.
+    #[serde(skip)]
+    Connected,
+    /// The server is gone or does not start; another attempt follows.
+    #[serde(skip)]
+    Lost(String),
+    Progress {
+        job: JobId,
+        #[serde(default)]
+        done: Option<f64>,
+        #[serde(default)]
+        total: Option<f64>,
+        #[serde(default)]
+        message: String,
+    },
+    Log {
+        #[serde(default)]
+        job: JobId,
+        #[serde(default)]
+        level: String,
+        message: String,
+    },
+    Finished {
+        job: JobId,
+        envelope: Envelope,
+    },
+    /// Playlists or tracks changed, by anyone.
+    Library,
+    Player(Playback),
+    /// Events were lost, because they were read too slowly.
+    Missed,
+    /// Of a newer server.
+    #[serde(other)]
+    Unknown,
+}
+
+/// What plays; times in seconds.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Playback {
+    pub player: Option<String>,
+    pub state: State,
+    pub artist: Option<String>,
+    pub title: Option<String>,
+    pub file: Option<String>,
+    pub position: Option<f64>,
+    pub duration: Option<f64>,
+    pub volume: Option<f64>,
+    pub can_seek: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum State {
+    Playing,
+    Paused,
+    #[default]
+    Stopped,
+}
+
+/// What `musicctl --json` answers, see `musicctl/ui/output.py`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Envelope {
+    pub ok: bool,
+    #[serde(default)]
+    pub data: Value,
+    #[serde(default)]
+    pub error: Option<Failure>,
+    pub meta: Meta,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Failure {
     #[serde(rename = "type")]
-    kind: String,
-    message: String,
-    exit_code: i32,
+    pub kind: String,
+    pub message: String,
+    pub exit_code: i32,
 }
 
-#[derive(Debug, Deserialize)]
-struct Meta {
-    warnings: Vec<String>,
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Meta {
+    pub warnings: Vec<String>,
+    pub dry_run: bool,
 }
 
 impl Envelope {
-    fn data<T: DeserializeOwned>(self) -> Result<T, String> {
+    /// The data of a command that succeeded.
+    pub fn data<T: DeserializeOwned>(self) -> Result<T, String> {
         if !self.ok {
             return Err(self.message());
         }
-        serde_json::from_value(self.data).map_err(|e| format!("Unexpected answer from musicctl: {e}"))
+        read(self.data)
+    }
+
+    /// The player that the command started.
+    pub fn started_player(&self) -> Option<&str> {
+        // The `play` command says it at the top, a pipeline in the report of its stage, a program in
+        // that of one of its statements.
+        fn find(data: &Value) -> Option<&str> {
+            let parts = ["actions", "statements"].iter().filter_map(|list| data[list].as_array());
+            let mut parts = parts.flatten().rev();
+            data["player"]
+                .as_str()
+                .or_else(|| parts.find_map(|part| find(part).or_else(|| find(&part["data"]))))
+        }
+        find(&self.data)
     }
 
     /// Whether the command worked but had nothing to return (exit code 1 without an exception).
-    fn is_empty_result(&self) -> bool {
-        self.data.is_null()
-            && self
-                .error
-                .as_ref()
-                .is_some_and(|e| e.exit_code == 1 && e.kind == "ExitCode" && e.message.is_empty())
+    pub fn is_empty_result(&self) -> bool {
+        self.data.is_null() && self.error.as_ref().is_some_and(|e| e.exit_code == 1 && e.is_bare())
     }
 
     /// Why the command failed.
-    fn message(&self) -> String {
+    pub fn message(&self) -> String {
         match &self.error {
             Some(e) if !e.message.is_empty() => e.message.clone(),
             _ if !self.meta.warnings.is_empty() => self.meta.warnings.join("\n"),
@@ -278,109 +158,35 @@ impl Envelope {
     }
 }
 
-/// The envelope at the end of `stdout`, after anything a player printed. Without one, the error is
-/// the last line of `stderr`.
-fn parse_envelope(stdout: &[u8], stderr: &[u8]) -> Result<Envelope, String> {
-    let text = String::from_utf8_lossy(stdout);
-    // Only the envelope's own brace stands alone on a line: what is inside it is indented.
-    let start = text.rfind("\n{\n").map_or(0, |i| i + 1);
-    serde_json::from_str(&text[start..]).map_err(|e| {
-        let stderr = String::from_utf8_lossy(stderr);
-        match stderr.lines().rfind(|line| !line.trim().is_empty()) {
-            Some(line) => line.trim().to_owned(),
-            None => format!("Unexpected answer from musicctl: {e}"),
-        }
-    })
-}
-
-#[derive(Deserialize)]
-struct Hit {
-    file: String,
-    line: String,
-}
-
-/// The `tracks` that were found, best match first.
-fn merge_hits(hits: Vec<Hit>, tracks: Vec<Track>) -> Vec<Track> {
-    let mut by_file: HashMap<_, _> = tracks.into_iter().map(|t| (t.file.clone(), t)).collect();
-    hits.into_iter().filter_map(|hit| Some(Track { line: hit.line, ..by_file.remove(&hit.file)? })).collect()
-}
-
-/// Pipeline that plays `files` (none: everything) of `source`. The user's filter never becomes part
-/// of a pipeline, where a `|` in it would start another stage.
-fn play_pipeline(source: &Source, files: &[String]) -> String {
-    let tracks = match source {
-        Source::Library => "library".to_owned(),
-        Source::Playlist(name) => format!("list -- {}", quote(name)),
-        Source::Search(words) => format!("search --limit {SEARCH_LIMIT} -- {}", quote(words)),
-    };
-    if files.is_empty() {
-        return format!("{tracks} | play");
+impl Failure {
+    /// Only an exit code: the command said what is wrong in its data or warnings.
+    pub fn is_bare(&self) -> bool {
+        self.kind == "ExitCode" && self.message.is_empty()
     }
-    format!("{tracks} | where file~{} | play", file_pattern(files))
 }
 
-/// `text` as one argument of a pipeline stage (`musicctl/query/lexer.py`).
-fn quote(text: &str) -> String {
-    format!("\"{}\"", text.replace('\\', r"\\").replace('"', "\\\""))
-}
-
-/// Quoted regular expression that matches exactly `files`. Filter values have no escape for quotes,
-/// so special characters are written as `\xNN`, which the pipeline and the filter parser pass on.
-fn file_pattern(files: &[String]) -> String {
-    let mut pattern = String::from("\"^(?-i:");
-    for (i, file) in files.iter().enumerate() {
-        if i > 0 {
-            pattern.push('|');
-        }
-        for c in file.chars() {
-            if c.is_ascii_alphanumeric() || !c.is_ascii() || " -_,&".contains(c) {
-                pattern.push(c);
-            } else {
-                pattern.push_str(&format!("\\x{:02x}", u32::from(c)));
-            }
-        }
-    }
-    pattern + ")\\Z\""
+pub fn read<T: DeserializeOwned>(value: Value) -> Result<T, String> {
+    serde_json::from_value(value).map_err(|e| format!("Unexpected answer from musicctl: {e}"))
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
-
-    fn envelope(stdout: &str) -> Envelope {
-        parse_envelope(stdout.as_bytes(), b"").unwrap()
-    }
+    use serde_json::json;
 
     const NOTHING: &str = r#"{"ok": false, "command": "search", "data": null,
         "error": {"type": "ExitCode", "message": "", "exit_code": 1},
         "meta": {"version": "0.1.0", "dry_run": false, "warnings": ["Nothing found."]}}"#;
 
-    #[test]
-    fn reads_rows() {
-        let tracks: Vec<Track> = envelope(
-            r#"{"ok": true, "command": "list", "data": [{"index": 1, "label": "فيروز - نسم",
-            "artist": "فيروز", "title": "نسم", "file": "فيروز - نسم.mp3", "url": "", "duration": 125}],
-            "error": null, "meta": {"version": "0.1.0", "dry_run": false, "warnings": []}}"#,
-        )
-        .data()
-        .unwrap();
-        assert_eq!((tracks[0].title.as_str(), tracks[0].duration), ("نسم", 125));
-    }
-
-    #[test]
-    fn skips_what_the_player_printed() {
-        let noisy = "{\nAV: 00:01\n{\n  \"ok\": true,\n  \"data\": {\n  },\n  \"error\": null,\n  \"meta\": {\n    \"warnings\": []\n  }\n}\n";
-        assert!(envelope(noisy).ok);
+    fn envelope(text: &str) -> Envelope {
+        serde_json::from_str(text).unwrap()
     }
 
     #[test]
     fn errors_have_a_message() {
         let failed = NOTHING.replace(r#""message": """#, r#""message": "Library is busy""#);
-        assert_eq!(envelope(&failed).data::<Vec<Track>>().unwrap_err(), "Library is busy");
+        assert_eq!(envelope(&failed).data::<Value>().unwrap_err(), "Library is busy");
         assert_eq!(envelope(NOTHING).message(), "Nothing found.");
-        let usage = b"usage: musicctl\nmusicctl: error: bad choice\n";
-        assert_eq!(parse_envelope(b"", usage).unwrap_err(), "musicctl: error: bad choice");
-        assert!(parse_envelope(b"", b"").is_err());
     }
 
     #[test]
@@ -390,73 +196,29 @@ mod tests {
     }
 
     #[test]
-    fn hits_keep_their_order_and_the_filter() {
-        let track = |file: &str| Track {
-            label: String::new(),
-            artist: String::new(),
-            title: String::new(),
-            file: file.into(),
-            duration: 0,
-            line: String::new(),
+    fn events_are_read_also_from_a_newer_server() {
+        let read = |text: &str| serde_json::from_str::<Event>(text).unwrap();
+        assert!(matches!(read(r#"{"type":"library","playlists":null}"#), Event::Library));
+        let player =
+            read(r#"{"type":"player","player":"mpv","state":"paused","position":1.5,"volume":null}"#);
+        assert!(matches!(player, Event::Player(Playback { state: State::Paused, volume: None, .. })));
+        assert!(matches!(read(r#"{"type":"weather","sun":true}"#), Event::Unknown));
+    }
+
+    #[test]
+    fn players_are_found_in_every_result() {
+        let started = |data: Value| {
+            let envelope = json!({"ok": true, "data": data, "meta": {"warnings": []}});
+            read::<Envelope>(envelope).unwrap().started_player().map(str::to_owned)
         };
-        let hit = |file: &str| Hit { file: file.into(), line: format!("in {file}") };
-        let merged = merge_hits(vec![hit("b"), hit("filtered"), hit("a")], vec![track("a"), track("b")]);
-        let lines: Vec<_> = merged.iter().map(|t| t.line.as_str()).collect();
-        assert_eq!(lines, ["in b", "in a"]);
-    }
-
-    #[test]
-    fn pipelines_quote_text() {
-        assert_eq!(play_pipeline(&Source::Library, &[]), "library | play");
-        let name = Source::Playlist(r#"Don't | "x" \ (y)"#.into());
-        assert_eq!(play_pipeline(&name, &[]), r#"list -- "Don't | \"x\" \\ (y)" | play"#);
+        let pipeline =
+            json!({"tracks": [], "actions": [{"action": "add"}, {"action": "play", "player": "mpv"}]});
+        assert_eq!(started(json!({"player": "mpv"})).as_deref(), Some("mpv"));
+        assert_eq!(started(pipeline.clone()).as_deref(), Some("mpv"));
         assert_eq!(
-            play_pipeline(&Source::Search("a b".into()), &["It\"s (é) $1.mp3".into(), "b".into()]),
-            r#"search --limit 500 -- "a b" | where file~"^(?-i:It\x22s \x28é\x29 \x241\x2emp3|b)\Z" | play"#
+            started(json!({"statements": [{"data": pipeline}, {"data": null}]})).as_deref(),
+            Some("mpv")
         );
-    }
-
-    /// Runs `script` as musicctl.
-    fn fake(script: &str) -> Subprocess {
-        use std::os::unix::fs::PermissionsExt;
-        use std::sync::atomic::{AtomicU32, Ordering};
-        static COUNT: AtomicU32 = AtomicU32::new(0);
-        let n = COUNT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("musicctl-gui-test-{}-{n}", std::process::id()));
-        std::fs::write(&path, format!("#!/bin/sh\nrm -- \"$0\"\n{script}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
-        Subprocess::new(path.into(), Some("/my config.toml".into()))
-    }
-
-    const REPLY: &str = r#"printf '{"ok": true, "data": {"results": {"P": {"added": 1, "skipped": 0}}}, "error": null, "meta": {"warnings": []}}'"#;
-
-    #[test]
-    fn user_text_is_one_argument() {
-        let check = r#"[ "$1|$2|$3|$4|$5|$#" = "--json|--config|/my config.toml|add|--playlist=-x; \$(y)|5" ] || exit 9
-            [ "$(cat)" = '[{"file":"a.mp3","label":"a"}]' ] || exit 9"#;
-        let track: Track =
-            serde_json::from_str(r#"{"label":"a","artist":"","title":"a","file":"a.mp3","duration":1}"#)
-                .unwrap();
-        let summary = fake(&format!("{check}\n{REPLY}")).add("-x; $(y)", &[track]);
-        assert_eq!(summary.unwrap(), "Added 1 to -x; $(y), skipped 0");
-    }
-
-    #[test]
-    fn a_missing_program_is_an_error() {
-        let client = Subprocess::new("/nonexistent/musicctl".into(), None);
-        assert!(client.playlists().unwrap_err().starts_with("Cannot run /nonexistent/musicctl"));
-    }
-
-    #[test]
-    fn stop_ends_a_player_that_ignores_ctrl_c() {
-        let client = fake("trap '' INT\nsleep 60");
-        std::thread::scope(|scope| {
-            let playing = scope.spawn(|| client.play(&Source::Library, &[]));
-            while client.player.lock().unwrap().is_none() {
-                std::thread::yield_now();
-            }
-            client.stop().unwrap();
-            assert!(playing.join().unwrap().is_err());
-        });
+        assert_eq!(started(Value::Null), None);
     }
 }
