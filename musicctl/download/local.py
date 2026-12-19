@@ -2,22 +2,40 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise
 
+_CREDITS = re.compile(r"\s*[,&/;]\s*|\s+(?:feat\.?|ft\.?|featuring|x|and|with|vs\.?)\s+", re.IGNORECASE)
+_FEATURED = re.compile(r"\b(?:feat|ft|featuring)\b\.?\s+([^()\[\]]+)", re.IGNORECASE)
 
-def _is_track(stem: str, artist_key: str, title_key: str) -> bool:
-    """Whether `stem` names the track: the artist appears and the whole title matches."""
-    stem_key = normalize_key(stem)
-    if artist_key not in stem_key:
-        return False
+
+def _artist_key(name: str) -> str:
+    """Comparison key of one artist; names without letters ("!!!") compare as written."""
+    name = re.sub(r"^the\s+", "", name.strip(), flags=re.IGNORECASE)
+    return normalize_key(name) or name
+
+
+def _credits(names: str) -> set[str]:
+    """Keys of the artists in `names` ("A, B & C")."""
+    return {_artist_key(n) for n in _CREDITS.split(names) if n.strip()}
+
+
+def is_track(stem: str, artist: str, title: str) -> bool:
+    """Whether `stem` names the track: `artist` is one of its artists and the whole title matches."""
+    title_key = normalize_key(strip_noise(title))
     parts = stem.split(" - ")
     if len(parts) == 1:  # no `Artist - Title` structure to compare against
-        return title_key in stem_key
-    titles = (" - ".join(parts[i:]) for i in range(1, len(parts)))
-    return any(normalize_key(strip_noise(t)) == title_key for t in titles)
+        return normalize_key(artist) in normalize_key(stem) and title_key in normalize_key(stem)
+    for i in range(1, len(parts)):
+        if normalize_key(strip_noise(" - ".join(parts[i:]))) == title_key:
+            # Whole names too: "AC/DC" and "Florence and the Machine" are one artist.
+            names = [*parts[:i], *_FEATURED.findall(stem)]
+            credited = {key for n in names for key in (_artist_key(n), *_credits(n))}
+            return not artist or _artist_key(artist) in credited or _credits(artist) <= credited
+    return False
 
 
 def find_existing_in_tracks(
@@ -34,11 +52,9 @@ def find_existing_in_tracks(
 
 def find_track(paths: Iterable[Path], artist: str, title: str) -> Path | None:
     """First audio file of `paths` named like `artist` and `title` (None without a title)."""
-    title_key = normalize_key(strip_noise(title))
-    if not title_key:
+    if not normalize_key(title):
         return None
-    artist_key = normalize_key(artist)
     for entry in paths:
-        if entry.suffix.lower() in AUDIO_EXTENSIONS and _is_track(entry.stem, artist_key, title_key):
+        if entry.suffix.lower() in AUDIO_EXTENSIONS and is_track(entry.stem, artist, title):
             return entry
     return None

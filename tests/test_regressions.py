@@ -25,6 +25,7 @@ from musicctl.download.local import find_existing_in_tracks
 from musicctl.errors import MusicctlError
 from musicctl.formats.m3u import M3U
 from musicctl.health import CHECKS
+from musicctl.health.duplicates import duplicate_key
 from musicctl.history import HISTORY, Play
 from musicctl.history import lastfm as lastfm_mod
 from musicctl.history.scrobble import save_cursors, scrobble
@@ -597,3 +598,62 @@ def test_exporting_no_tracks_keeps_the_existing_file(cfg: MusicConfig, tmp_path:
     before = out.read_text()
     assert cli(cfg, f"list Liked | where artist:nobody | export {out}") == 1
     assert out.read_text() == before
+
+
+class PartlyFailingSource(FakeSource):
+    def download(
+        self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: Any = None
+    ) -> list[Path]:
+        return super().download(cfg, [t for t in tracks if t.title != "Home"], workdir, progress)
+
+
+def test_failed_download_is_not_replaced_by_a_longer_title(cfg: MusicConfig) -> None:
+    tracks = [remote("Home", "Zeta", "Mix", 1), remote("Home Again", "Zeta", "Mix", 2)]
+    report: Any = run(cfg, PartlyFailingSource(tracks))
+    assert files(cfg, "Mix") == ["Zeta - Home Again.mp3"]
+    assert report.failed_downloads == 1
+
+
+@pytest.mark.parametrize(
+    ("in_library", "artist", "title"),
+    [
+        ("Taylor Swift - All Too Well", "Taylor Swift", "All Too Well (10 Minute Version)"),
+        ("Zed - Song", "Zed", "Song (2004 Remix)"),
+        ("Zed - Song", "Zed", "Song ft. Guest (Acoustic)"),
+        ("Nick Drake - Day Is Done", "Drake", "Day Is Done"),
+        ("Zed - Intro", "!!!", "Intro"),
+        ("Alpha - Song", "Alpha, Beta", "Song"),
+    ],
+)
+def test_other_recordings_are_not_reused(cfg: MusicConfig, in_library: str, artist: str, title: str) -> None:
+    (cfg.tracks_dir / f"{in_library}.mp3").write_bytes(b"x")
+    assert find_existing_in_tracks(cfg.tracks_dir, artist, title) is None
+
+
+@pytest.mark.parametrize(
+    ("in_library", "artist", "title"),
+    [
+        ("Zed - Song", "Zed", "Song (Official Audio) ft. Guest"),
+        ("Zed - Song (2011 Remaster)", "Zed", "Song"),
+        ("Beatles - Help!", "The Beatles", "Help!"),
+        ("The Beatles - Help!", "Beatles", "Help!"),
+        ("Duo & Co, Guest - Song (feat. Guest) - Guest Remix", "Duo & Co", "Song - Guest Remix"),
+        ("Alpha, Beta - Song", "Beta & Alpha", "Song"),
+        ("ACDC, Guest - Song", "AC/DC", "Song"),
+        ("Zed x Guest - Song", "Zed", "Song"),
+        ("!!!, Guest - Intro", "!!!", "Intro"),
+        ("Channel - Zed - Song", "Zed", "Song"),
+        ("Zed - Song (feat. Alpha & Beta)", "Beta", "Song"),
+        ("AuRa, Guest - Song", "Au/Ra", "Song"),
+        ("Axwell Ingrosso, Axwell - Song", "Axwell /\\ Ingrosso", "Song"),
+    ],
+)
+def test_the_same_recording_is_reused(cfg: MusicConfig, in_library: str, artist: str, title: str) -> None:
+    (cfg.tracks_dir / f"{in_library}.mp3").write_bytes(b"x")
+    found = find_existing_in_tracks(cfg.tracks_dir, artist, title)
+    assert found is not None and found.stem == in_library
+
+
+def test_different_songs_featuring_someone_are_not_duplicates() -> None:
+    assert duplicate_key("A ft. B - X") != duplicate_key("A ft. C - Y")
+    assert duplicate_key("A - X (1)") == duplicate_key("A - X (Official Audio)")

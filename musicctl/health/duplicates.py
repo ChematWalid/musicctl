@@ -11,7 +11,7 @@ from .base import CHECKS, Finding, NoFix
 
 def duplicate_key(stem: str) -> str:
     """Normalised `Artist - Title` without noise like "(Official Audio)" or "(1)"."""
-    return normalize_key(strip_noise(stem))
+    return " - ".join(normalize_key(strip_noise(part)) for part in stem.split(" - "))
 
 
 class DuplicatesCheck(NoFix):
