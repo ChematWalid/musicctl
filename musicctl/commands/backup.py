@@ -10,6 +10,7 @@ from pathlib import Path
 
 from ..backup import create_backup
 from ..errors import EXIT_PARTIAL
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")
@@ -33,11 +34,11 @@ def run(ctx: Context) -> int:
     bar.finish("Backup written")
     for problem in report.problems:
         log.warning("Not in the backup: %s", problem)
-    audio = f"{report.audio} audio file(s)" if ctx.args.audio else "no audio (add it with --audio)"
+    audio = count(report.audio, "audio file") if ctx.args.audio else "no audio (add it with --audio)"
     ctx.out.emit(
         asdict(report),
-        f"{'Would write' if ctx.dry_run else 'Wrote'} {target}: {report.playlists} playlist(s), "
-        f"{len(report.state)} state file(s), {report.lyrics} lyrics file(s), "
+        f"{'Would write' if ctx.dry_run else 'Wrote'} {target}: {count(report.playlists, 'playlist')}, "
+        f"{count(len(report.state), 'state file')}, {count(report.lyrics, 'lyrics file')}, "
         f"{'config, ' if report.config else 'no config, '}{audio}.\n"
         "Passwords, tokens and logins are never included; on a new machine set them up again."
         + "".join(f"\n  left out: {name}" for name in report.secrets_left_out),
@@ -52,5 +53,6 @@ COMMAND = register(
         configure,
         run,
         title="Make a backup",
+        kind="task",
     )
 )

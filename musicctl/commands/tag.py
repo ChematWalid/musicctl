@@ -73,5 +73,6 @@ COMMAND = register(
         configure,
         run,
         title=lambda args: TITLES[args.what],
+        kind="task",
     )
 )

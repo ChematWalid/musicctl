@@ -107,7 +107,8 @@ match player_bar(ui, &self.player.now, position, &art) {
 In `src/state/`, `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one
 over `musicctl serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was
 read, `changes.rs` runs changes with undo, `jobs.rs` long work, `activity.rs` the log of
-every place, `questions.rs` the dialogs, `notice.rs` messages that stay.
+every place (by day, repeated runs as one, what can be done again), `questions.rs` the dialogs,
+`notice.rs` messages that stay.
 `covers.rs` gives the cover of a track as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
 

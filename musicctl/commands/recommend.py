@@ -14,6 +14,7 @@ from ..ops.transform import insert_entries
 from ..query.stages import add_seed_options, recommend
 from ..services.recommend import Recommendation, daily_playlist_name, next_available_playlist_name
 from ..smart.engine import Candidate
+from ..ui.plural import count
 from .args import add_dup_flags, add_no_pin, add_no_refresh, dup_mode
 from .base import CommandSpec, Context, register
 
@@ -47,7 +48,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         nargs="+",
         default=[],
         metavar="DEST",
-        help="Add recommendations directly to playlist(s)",
+        help="Add recommendations directly to playlists",
     )
     p.add_argument("--at", default="end", metavar="POS", help="Insert position when using -p/--playlist")
     add_dup_flags(p)
@@ -115,7 +116,7 @@ def _save(ctx: Context, recs: list[Recommendation], save_name: str, targets: lis
     refreshed = ctx.refresh(all_targets)
     ctx.out.emit(
         {"playlists": all_targets, "downloaded": downloaded, "failed": failed, "refreshed": refreshed},
-        f"Recommendations saved to {', '.join(all_targets)} ({downloaded} tracks, {failed} failed).",
+        f"Recommendations saved to {', '.join(all_targets)} ({count(downloaded, 'song')}, {failed} failed).",
     )
     return EXIT_PARTIAL if failed and not downloaded else 0
 
@@ -138,5 +139,6 @@ COMMAND = register(
         aliases=("rec",),
         mutates=False,
         title=title,  # takes the lock itself, only while saving
+        kind="task",
     )
 )

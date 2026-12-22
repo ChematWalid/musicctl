@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..app import App
 from ..core.fsutil import LINK_MODES
 from ..core.naming import AUDIO_EXTENSIONS
+from ..ui.plural import count
 from .base import CHECKS, Finding
 
 
@@ -43,7 +44,7 @@ class PlaylistLinksCheck:
                     Finding(
                         self.name,
                         "warning",
-                        f"{name}: {len(missing)} missing, {len(stray)} stray, {len(broken)} broken link(s)",
+                        f"{name}: {len(missing)} missing, {len(stray)} stray, {count(len(broken), 'broken link')}",
                         name,
                         True,
                     )

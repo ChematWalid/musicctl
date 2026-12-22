@@ -16,7 +16,7 @@ class Play:
 
     Attributes:
         played_at: When playback happened (timezone-aware, UTC).
-        artist: Artist(s), comma-separated.
+        artist: Artists, comma-separated.
         title: Track title.
         path: Local file path when the player knows it.
         duration: Track length in seconds (0 if unknown).

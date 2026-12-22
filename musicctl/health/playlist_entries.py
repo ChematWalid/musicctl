@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..app import App
+from ..ui.plural import count
 from .base import CHECKS, Finding
 
 
@@ -27,7 +28,11 @@ class PlaylistEntriesCheck:
                 preview = ", ".join(missing[:3]) + ("..." if len(missing) > 3 else "")
                 findings.append(
                     Finding(
-                        self.name, "error", f"{name}: {len(missing)} missing file(s): {preview}", name, True
+                        self.name,
+                        "error",
+                        f"{name}: {count(len(missing), 'missing file')}: {preview}",
+                        name,
+                        True,
                     )
                 )
         return findings

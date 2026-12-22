@@ -10,6 +10,7 @@ from ..errors import UsageError
 from ..history import HISTORY
 from ..services.stats import SECTIONS, gather_library_stats
 from ..smart.engine import EvalContext
+from ..ui.plural import count
 from .args import history_source
 from .base import CommandSpec, Context, register
 
@@ -71,8 +72,8 @@ def _streaks(s: dict[str, Any]) -> list[str]:
     period = f" ({s['longest_from']} to {s['longest_to']})" if s["longest"] else ""
     return [
         "Listening streaks:",
-        f"  Current: {s['current']} day(s)",
-        f"  Longest: {s['longest']} day(s){period}",
+        f"  Current: {count(s['current'], 'day')}",
+        f"  Longest: {count(s['longest'], 'day')}{period}",
         f"  Days with music: {s['active_days']}",
     ]
 
@@ -103,7 +104,7 @@ def run(ctx: Context) -> int:
     wanted = list(dict.fromkeys(ctx.args.sections))
     unknown = [s for s in wanted if s not in (*SECTIONS, "all")]
     if unknown:
-        raise UsageError(f"Unknown section(s): {', '.join(unknown)} (known: {', '.join(SECTIONS)}, all)")
+        raise UsageError(f"Unknown section: {', '.join(unknown)} (known: {', '.join(SECTIONS)}, all)")
     sections = list(SECTIONS) if "all" in wanted else wanted
     bar = ctx.steps()
     data = EvalContext(ctx.cfg, ctx.store, progress=bar)

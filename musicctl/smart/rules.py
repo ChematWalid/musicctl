@@ -116,7 +116,7 @@ def parse_rule(name: str, table: dict[str, Any]) -> SmartRule:
     unknown = set(table) - set(_TYPES)
     if unknown:
         raise UsageError(
-            f"Smart playlist '{name}': unknown key(s) {', '.join(sorted(unknown))} (known: {', '.join(sorted(_TYPES))})"
+            f"Smart playlist '{name}': unknown key: {', '.join(sorted(unknown))} (known: {', '.join(sorted(_TYPES))})"
         )
     values: dict[str, Any] = {}
     for key, value in table.items():

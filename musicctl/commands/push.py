@@ -13,7 +13,7 @@ from .base import CommandSpec, Context, register
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `push`."""
     p.add_argument("service", choices=["ytmusic"], help="Where to push")
-    p.add_argument("playlists", nargs="*", metavar="NAME", help="Playlist(s) to push")
+    p.add_argument("playlists", nargs="*", metavar="NAME", help="Playlists to push")
     p.add_argument("--all", action="store_true", help="Push every playlist")
     p.add_argument(
         "--privacy", choices=PRIVACY_CHOICES, default="PRIVATE", help="Privacy of newly created playlists"
@@ -24,7 +24,7 @@ def run(ctx: Context) -> int:
     """Execute `push`. Returns 1 when some tracks were not found on the service."""
     names = ctx.store.names() if ctx.args.all else [ctx.store.resolve(n) for n in ctx.args.playlists]
     if not names:
-        raise UsageError("Name playlist(s) to push, or pass --all.")
+        raise UsageError("Name the playlists to push, or pass --all.")
     results: list[dict[str, Any]] = []
     for name in names:
         entries = ctx.store.load_required(name)
@@ -53,5 +53,6 @@ COMMAND = register(
         run,
         mutates=False,
         title=lambda args: f"Push {', '.join(args.playlists) or 'every playlist'} to {args.service}",
+        kind="task",
     )
 )

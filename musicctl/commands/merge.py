@@ -38,8 +38,8 @@ def run_merge(ctx: Context, sources: list[str], destinations: list[str], policy:
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `merge`."""
-    p.add_argument("sources", nargs="+", metavar="SRC", help="Source playlist(s)")
-    add_target_playlists(p, required=True, help_text="Target playlist(s)", metavar="DEST")
+    p.add_argument("sources", nargs="+", metavar="SRC", help="Source playlists")
+    add_target_playlists(p, required=True, help_text="Target playlists", metavar="DEST")
     add_position(p, "Position: 'start', 'end', or 1-based index")
     add_dup_flags(p)
     add_no_pin(p)
@@ -54,7 +54,7 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "merge",
-        "Add one or more playlists into target playlist(s)",
+        "Add one or more playlists into target playlists",
         configure,
         run,
         title=lambda args: f"Merge {', '.join(args.sources)} into {', '.join(args.playlist)}",

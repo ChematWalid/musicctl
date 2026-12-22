@@ -10,6 +10,7 @@ from ..core.lock import LibraryBusyError, library_lock
 from ..errors import EXIT_PARTIAL, UsageError
 from ..history.scrobble import scrobble
 from ..smart.refresh import configured_rules, refresh_rules
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")
@@ -32,7 +33,7 @@ def selected_targets(ctx: Context) -> list[str]:
     unknown = [t for t in ctx.args.targets if t not in SCROBBLE_TARGETS]
     if unknown:
         raise UsageError(
-            f"Unknown scrobble target(s): {', '.join(unknown)} (choose from {', '.join(SCROBBLE_TARGETS)})"
+            f"Unknown scrobble target: {', '.join(unknown)} (choose from {', '.join(SCROBBLE_TARGETS)})"
         )
     return list(ctx.args.targets)
 
@@ -57,7 +58,7 @@ def refresh_smart_if_idle(ctx: Context) -> list[str]:
         log.info("Library busy; smart playlists will be rebuilt by the running sync.")
         return []
     ctx.refresh([r.name for r in results])
-    return [f"smart: rebuilt {len(results)} playlist(s)"]
+    return [f"smart: rebuilt {count(len(results), 'playlist')}"]
 
 
 def run(ctx: Context) -> int:
@@ -81,5 +82,6 @@ COMMAND = register(
         run,
         mutates=False,
         title="Submit new plays",
+        kind="task",
     )
 )

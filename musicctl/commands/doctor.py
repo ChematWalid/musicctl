@@ -9,6 +9,7 @@ from typing import Any
 from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL
 from ..health import CHECKS, Finding
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 ICONS = {"error": "✗", "warning": "!", "info": "·"}
@@ -53,7 +54,7 @@ def run(ctx: Context) -> int:
         for f in findings
     ]
     lines.append(
-        f"\n{len(findings)} finding(s)" + (f", fixed: {fixed}" if fixed else "")
+        f"\n{count(len(findings), 'finding')}" + (f", fixed: {fixed}" if fixed else "")
         if findings
         else "All checks passed."
     )
@@ -70,5 +71,6 @@ COMMAND = register(
         run,
         mutates=False,
         title=lambda args: "Repair the library" if args.fix and not args.list else "",
+        kind="task",
     )
 )

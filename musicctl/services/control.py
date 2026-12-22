@@ -13,6 +13,7 @@ import os
 import queue
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import tempfile
@@ -28,6 +29,8 @@ from typing import IO, Any, Literal, Protocol
 from ..core.config import MusicConfig
 from ..core.lock import library_lock
 from ..errors import MusicctlError
+from . import last_played, player_settings
+from .last_played import Place
 from .mpris import BUS_ERRORS, BusPlayer, bus_players, monitor, names_of, read_track
 from .player import (
     PLAYERS,
@@ -38,12 +41,14 @@ from .player import (
     spawn,
     started_players,
 )
+from .player_settings import PlayerSettings
 from .watch import SETTLE_SECONDS, watched_players
 
 log = logging.getLogger("musicctl")
 
 LOCK_FILENAME = "player.lock"
 START_SECONDS = 10.0
+RESTART_SECONDS = 3.0  # later in a song, `previous` goes to its beginning
 REACT_SECONDS = 2.0
 IPC_TIMEOUT = 2.0
 POLL_SECONDS = 0.05
@@ -64,6 +69,7 @@ class Status:
         file: File name, when the track is in `Tracks/`.
         position: Seconds into the track, like `duration`.
         volume: 0 to 100.
+        has_next: Whether `next` leads to another song, like `has_previous`.
     """
 
     player: str | None = None
@@ -76,11 +82,21 @@ class Status:
     duration: float | None = None
     volume: int | None = None
     can_seek: bool = False
+    has_next: bool | None = None
+    has_previous: bool | None = None
 
     @property
     def track(self) -> tuple[str | None, ...]:
         """Identity of the track."""
         return (self.file, self.artist, self.title, self.album)
+
+
+class LastTrackError(MusicctlError):
+    """`next` on the last track. Nothing went wrong, and the player goes on as `status` says."""
+
+    def __init__(self, status: Status) -> None:
+        super().__init__("This is the last track.")
+        self.status = status
 
 
 class Control(Protocol):
@@ -117,7 +133,7 @@ class Control(Protocol):
 
 def _status(
     cfg: MusicConfig,
-    player: str,
+    player: str | None,
     state: State,
     tags: tuple[str, str, str],
     path: str,
@@ -173,7 +189,7 @@ class MprisControl:
             track = read_track(props)
             position, volume = values.get("Position"), values.get("Volume")
             states: dict[Any, State] = {"Playing": "playing", "Paused": "paused"}
-            return _status(
+            now = _status(
                 self.cfg,
                 self.name,
                 states.get(values.get("PlaybackStatus"), "stopped"),
@@ -183,6 +199,7 @@ class MprisControl:
                 None if volume is None else volume * 100,
                 bool(values.get("CanSeek")),
             )
+            return replace(now, has_next=values.get("CanGoNext"), has_previous=values.get("CanGoPrevious"))
         except BUS_ERRORS as exc:
             raise MusicctlError(f"{self.name} did not answer: {exc}") from exc
 
@@ -193,9 +210,6 @@ class MprisControl:
                 self.bus.set_volume(value / 100)
                 return
             props = self.bus.properties()
-            if action in ("next", "previous"):
-                if props.get(f"CanGo{action.title()}", {}).get("data") is False:
-                    raise MusicctlError(f"{self.name} has no {action} track.")
             if action == "seek":
                 track_id = read_track(props).track_id
                 if not track_id:
@@ -214,6 +228,7 @@ MPV_COMMANDS: dict[str, tuple[Any, ...]] = {
     "next": ("playlist-next",),
     "previous": ("playlist-prev",),
 }
+PLACE = ("playlist-pos", "playlist-count", "loop-playlist")
 
 
 @dataclass(frozen=True)
@@ -255,12 +270,12 @@ class MpvControl:
     def status(self) -> Status:
         """Its current state."""
         names = ("path", "pause", "metadata", "media-title", "time-pos", "duration", "volume", "seekable")
-        replies = self._ask(*(("get_property", name) for name in names))
-        path, pause, metadata, title, position, duration, volume, seekable = (r.get("data") for r in replies)
+        replies = [r.get("data") for r in self._ask(*(("get_property", name) for name in (*names, *PLACE)))]
+        path, pause, metadata, title, position, duration, volume, seekable, *place = replies
         tags = {key.lower(): str(value) for key, value in (metadata or {}).items()}
         if path is None:  # between two files
             return Status("mpv", volume=None if volume is None else round(volume))
-        return _status(
+        now = _status(
             self.cfg,
             self.name,
             "paused" if pause else "playing",
@@ -270,6 +285,11 @@ class MpvControl:
             volume,
             bool(seekable),
         )
+        index, tracks, loop = place
+        if index is None or tracks is None:
+            return now
+        repeats = loop not in (None, False, "no", 1)  # `1`: once, as without it
+        return replace(now, has_next=repeats or index + 1 < tracks, has_previous=repeats or index > 0)
 
     def send(self, action: str, value: float) -> None:
         """Ask for `action`."""
@@ -285,7 +305,7 @@ class MpvControl:
 
     def watch(self, wake: Callable[[], object], stopped: threading.Event) -> None:
         """Call `wake` for every change, until `stopped` or mpv ends."""
-        names = ("path", "pause", "metadata", "duration", "volume")
+        names = ("path", "pause", "metadata", "duration", "volume", *PLACE)
         requests = [json.dumps({"command": ("observe_property", i, n)}) for i, n in enumerate(names, 1)]
         try:
             with closing(socket.socket(socket.AF_UNIX)) as connection:
@@ -371,6 +391,8 @@ def _reacted(action: str, before: Status, now: Status, target: float) -> bool:
             moved = off <= abs(now.position - before.position) or abs(target - before.position) < 0.5
             return off <= REACT_SECONDS + 1 and moved
         case _:
+            if now.position is None and before.position is not None:
+                return False  # still loading: it could not seek, and may even name the old track
             moved = now.track != before.track or (now.position or 0) < (before.position or 0)
             return now.state != "stopped" and moved
 
@@ -385,6 +407,7 @@ def act(cfg: MusicConfig, action: str, value: float = 0.0, relative: bool = Fals
         name: The player; default as in `status`.
 
     Raises:
+        LastTrackError: For `next` on the last track.
         MusicctlError: If no player runs, or it cannot do this, or does not.
     """
     found = _find(cfg, name)
@@ -392,8 +415,15 @@ def act(cfg: MusicConfig, action: str, value: float = 0.0, relative: bool = Fals
         raise MusicctlError(f"{name} is not running." if name else "No player is running.")
     control, before = found
     if action == "stop" and control.started is not None:
+        _note(cfg, control, before)
         control.started.terminate()
         return Status()
+    if action == "next" and before.has_next is False:
+        raise LastTrackError(before)
+    if action == "previous" and _restarts(before):
+        action = "seek"
+    elif action == "previous" and before.has_previous is False:
+        return before
     if action == "volume" and before.volume is None:
         raise MusicctlError(f"{control.name} has no volume control.")
     if action == "seek":
@@ -406,9 +436,46 @@ def act(cfg: MusicConfig, action: str, value: float = 0.0, relative: bool = Fals
         value = min(end, max(0.0, value + ((before.position or 0) if relative else 0)))
     now = _carry_out(control, action, before, value)
     remember_controlled(cfg, control.name)
+    _note(cfg, control, now)
+    if action == "volume" and control.started is not None:  # not that of a player the user opened
+        player_settings.save(cfg.state_dir, PlayerSettings(now.volume))
     if now.state == "playing" and (action in ("resume", "next", "previous") or before.state != "playing"):
         pause_others(cfg, {control.pid})
     return now
+
+
+def _restarts(now: Status) -> bool:
+    """Whether `previous` goes to the beginning of the track, not to the one before it."""
+    if not now.can_seek or now.position is None or now.state == "stopped":
+        return False
+    return now.position > RESTART_SECONDS or now.has_previous is False
+
+
+def _note(cfg: MusicConfig, control: Control, now: Status) -> None:
+    """Keep the place in the list for `play --resume`; mpv does that itself."""
+    if control.started is not None and control.started.player != "mpv":
+        last_played.note(cfg.state_dir, now.file, now.position)
+
+
+def last(cfg: MusicConfig) -> Status | None:
+    """What `play --resume` would play, as a `Status` without a player (None: nothing)."""
+    place = last_played.resumable(cfg.state_dir)
+    if place is None:
+        return None
+    songs = place.songs()
+    song = songs[place.position - 1]
+    artist, separator, title = song.label.partition(" - ")
+    now = _status(
+        cfg,
+        None,
+        "stopped",
+        (artist, title, "") if separator else ("", song.label, ""),
+        song.path_str,
+        (place.seconds, song.duration if song.duration > 0 else None),
+        player_settings.load(cfg.state_dir).volume,
+        False,
+    )
+    return replace(now, has_next=place.position < len(songs), has_previous=place.position > 1)
 
 
 def _carry_out(control: Control, action: str, before: Status, value: float = 0.0) -> Status:
@@ -455,18 +522,28 @@ def pause_others(cfg: MusicConfig, keep: Collection[int] = ()) -> None:
             log.warning("%s may still be playing: %s", control.name, exc)
 
 
-def play(cfg: MusicConfig, player: str, playlist: Path | str, shuffle: bool = False) -> int:
+def play(cfg: MusicConfig, player: str, playlist: str, position: int = 1, seconds: float = 0.0) -> int:
     """
-    Play `playlist` (see `spawn`) in this terminal, with every other player paused.
+    Play the M3U text `playlist` in this terminal, with every other player paused.
+
+    Args:
+        position: Of the song to begin with, from 1.
+        seconds: Where in that song.
 
     Returns:
-        The player's exit code when it ends.
+        The player's exit code when it ends, 0 if it was stopped from elsewhere.
     """
     require_installed(player)
     pause_others(cfg)
-    proc, started = spawn(cfg, player, playlist, shuffle)
+    place, volume = Place(playlist, position, seconds), player_settings.load(cfg.state_dir).volume
+    proc, started = spawn(cfg, player, place, volume)
     try:
-        return proc.wait()
+        if player != "mpv":
+            last_played.save(cfg.state_dir, place)
+            threading.Thread(target=_tune_in, args=(cfg, started, place, volume), daemon=True).start()
+        code = proc.wait()
+        # `player stop` or another list ended it: no failure (4 is what mpv says then).
+        return 0 if code == -signal.SIGTERM or (player == "mpv" and code == 4) else code
     except BaseException:
         proc.kill()
         proc.wait()
@@ -475,10 +552,11 @@ def play(cfg: MusicConfig, player: str, playlist: Path | str, shuffle: bool = Fa
         shutil.rmtree(started.folder, ignore_errors=True)
 
 
-def play_in_background(cfg: MusicConfig, player: str, playlist: Path | str, shuffle: bool = False) -> None:
+def play_in_background(
+    cfg: MusicConfig, player: str, playlist: str, position: int = 1, seconds: float = 0.0
+) -> None:
     """
-    Play `playlist` (see `spawn`) without waiting for the end, instead of what musicctl played before;
-    every other player is paused.
+    Play like `play`, but without waiting for the end, instead of what musicctl played before.
 
     Raises:
         MusicctlError: If the player is not installed or plays nothing within `START_SECONDS`.
@@ -486,6 +564,7 @@ def play_in_background(cfg: MusicConfig, player: str, playlist: Path | str, shuf
     require_installed(player)
     if player != "mpv":
         bus_players([])  # without the bus nobody could control it
+    place = Place(playlist, position, seconds)
     with (
         library_lock(cfg.state_dir, timeout=3 * START_SECONDS, filename=LOCK_FILENAME),
         tempfile.TemporaryFile() as output,
@@ -493,13 +572,51 @@ def play_in_background(cfg: MusicConfig, player: str, playlist: Path | str, shuf
         replaced = started_players(cfg)
         pause_others(cfg, {p.pid for p in replaced})
         for old in replaced:
+            _keep_volume(cfg, old)
             old.terminate()
-        proc, started = spawn(cfg, player, playlist, shuffle, output)
+        volume = player_settings.load(cfg.state_dir).volume
+        proc, started = spawn(cfg, player, place, volume, output)
         try:
             _wait_until_playing(cfg, proc, started, output)
         except BaseException:
             started.terminate()
             raise
+        if player != "mpv":
+            last_played.save(cfg.state_dir, place)
+            _tune(cfg, started, place, volume)
+
+
+def _keep_volume(cfg: MusicConfig, old: Started) -> None:
+    """Save the volume of a player that is about to end: it may have been changed in the player itself."""
+    try:
+        control = _control_of(cfg, old)
+        now = control.status() if control else Status()
+    except MusicctlError as exc:
+        log.info("%s", exc)  # it has just quit
+        return
+    if now.volume is not None and now.state != "stopped":  # VLC says 0 when it plays nothing
+        player_settings.save(cfg.state_dir, PlayerSettings(now.volume))
+
+
+def _tune(cfg: MusicConfig, started: Started, place: Place, volume: int | None) -> None:
+    """Set in a player that plays what only mpv takes when it starts."""
+    try:
+        control = _control_of(cfg, started)
+        if control is not None and volume is not None:
+            control.send("volume", volume)
+        if control is not None and place.seconds:
+            control.send("seek", place.seconds)
+    except MusicctlError as exc:
+        log.warning("%s", exc)
+
+
+def _tune_in(cfg: MusicConfig, started: Started, place: Place, volume: int | None) -> None:
+    """`_tune` as soon as it plays."""
+    deadline = time.monotonic() + START_SECONDS
+    while time.monotonic() < deadline and started.alive:
+        if _is_playing(cfg, started):
+            return _tune(cfg, started, place, volume)
+        time.sleep(POLL_SECONDS)
 
 
 def _wait_until_playing(
@@ -528,15 +645,18 @@ def _read(output: IO[bytes]) -> bytes:
     return os.pread(output.fileno(), 1 << 20, 0)
 
 
+def _control_of(cfg: MusicConfig, started: Started) -> Control | None:
+    """How to reach `started` (None: not on the bus yet). Raises `MusicctlError` without a bus."""
+    if started.player == "mpv":
+        return MpvControl(cfg, started)
+    bus = next((p for p in bus_players([started.player]) if started.owns(p.pid)), None)
+    return MprisControl(cfg, bus, started) if bus else None
+
+
 def _is_playing(cfg: MusicConfig, started: Started) -> bool:
     try:
-        control: Control | None = MpvControl(cfg, started) if started.player == "mpv" else None
-        if control is None:
-            found = [p for p in bus_players([started.player]) if started.owns(p.pid)]
-            if not found:
-                return False
-            control = MprisControl(cfg, found[0], started)
-        now = control.status()
+        control = _control_of(cfg, started)
+        now = control.status() if control else Status()
     except MusicctlError:  # still starting
         return False
     return now.state == "playing" and (now.position or 0) > 0
@@ -585,6 +705,8 @@ def follow(cfg: MusicConfig, stopped: threading.Event) -> Iterator[Status]:
             found = _find(cfg, bus=bus)
             now, before, read_at = found[1] if found else Status(), read_at, time.monotonic()
             if last is None or _changed(last, now, read_at - before):
+                if found:
+                    _note(cfg, *found)
                 yield now
             last = now
             _wait(cfg, wakes, followed, stopped)

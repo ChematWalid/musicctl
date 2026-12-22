@@ -21,8 +21,8 @@ from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.errors import MusicctlError
 from musicctl.server import Service
-from musicctl.services import control
-from musicctl.services.control import Status, act, follow, play_in_background, status
+from musicctl.services import control, player_settings
+from musicctl.services.control import LastTrackError, Status, act, follow, last, play_in_background, status
 from musicctl.services.player import started_players
 
 MPV = """#!{python}
@@ -42,7 +42,7 @@ def answer(name, *args):
     global at
     if name == "get_property":
         path = os.path.join(base, tracks[at])
-        known = state | {{"path": path, "media-title": os.path.basename(path), "metadata": {{}}}}
+        known = state | {{"playlist-pos": at, "playlist-count": len(tracks), "path": path, "media-title": os.path.basename(path), "metadata": {{}}}}
         return known.get(args[0])
     if name == "set_property":
         state[args[0]] = args[1]
@@ -96,6 +96,20 @@ else:
     elif method == "Set":
         props["Volume"]["data"] = float(rest[-1])
     file.write_text(json.dumps(bus))
+"""
+
+
+VLC = """#!{python}
+import json, os, pathlib, signal, sys
+signal.signal(signal.SIGTERM, lambda *_: sys.exit())
+file = pathlib.Path("{folder}/bus.json")
+bus = json.loads(file.read_text())
+songs = [x for x in open(sys.argv[-1]).read().splitlines() if x[:1] != "#"]
+bus["players"][0]["pid"] = os.getpid()
+bus["players"][0]["props"]["PlaybackStatus"]["data"] = "Playing"
+bus["players"][0]["props"]["Metadata"]["data"]["xesam:url"] = {{"data": "file://" + songs[0]}}
+file.write_text(json.dumps(bus))
+signal.pause()
 """
 
 
@@ -186,6 +200,8 @@ def test_background_mpv_is_controlled_through_its_socket(
         "duration": 200.0,
         "volume": 100,
         "can_seek": True,
+        "has_next": True,
+        "has_previous": False,
     }
     assert act(cfg, "pause").state == act(cfg, "pause").state == "paused"
     assert (act(cfg, "toggle").state, act(cfg, "toggle").state) == ("playing", "paused")
@@ -196,8 +212,9 @@ def test_background_mpv_is_controlled_through_its_socket(
     assert act(cfg, "seek", 500).position == 199  # not the end, where the next track starts
     assert act(cfg, "volume", 30).volume == 30
     assert act(cfg, "next").title == "Two"
-    with pytest.raises(MusicctlError, match="no next track"):
+    with pytest.raises(LastTrackError) as end:
         act(cfg, "next")
+    assert end.value.status.title == "Two"
     assert act(cfg, "previous").title == "One"
     assert run(sandbox, "-n", "player", "stop") == 0 and started.alive
     assert act(cfg, "stop") == Status()
@@ -216,7 +233,7 @@ def test_temporary_playlist_lives_as_long_as_the_player(
     mpv = int(Path(f"/proc/{second.pid}/task/{second.pid}/children").read_text())
     os.kill(mpv, signal.SIGKILL)
     wait_for(lambda: not second.folder.exists())
-    play_in_background(cfg, "mpv", sandbox / "Playlists" / "Mix.m3u8")
+    play_in_background(cfg, "mpv", (sandbox / "Playlists" / "Mix.m3u8").read_text())
     [third] = started_players(cfg)
     os.killpg(third.pid, signal.SIGKILL)  # nobody is left to clean up
     wait_for(lambda: not third.alive)
@@ -243,14 +260,19 @@ def test_a_player_that_does_not_start_is_an_error(
 def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Path, cfg: MusicConfig) -> None:
     calls = bus(players, audacious="Paused", vlc="Playing", radio="Playing")
     assert status(cfg) == Status(
-        "vlc", "playing", "Älpha", "Öne 2", position=5.0, duration=100.0, volume=50, can_seek=True
+        *("vlc", "playing", "Älpha", "Öne 2"),
+        position=5.0,
+        duration=100.0,
+        volume=50,
+        can_seek=True,
+        has_next=False,
     )
     assert status(cfg, "audacious").state == "paused"
     assert status(cfg, "cliamp") == Status()
     assert act(cfg, "pause").state == "paused"
     assert act(cfg, "seek", 7, relative=True).position == 12
     assert act(cfg, "volume", 80).volume == 80
-    with pytest.raises(MusicctlError, match="vlc has no next track"):
+    with pytest.raises(LastTrackError):
         act(cfg, "next", name="vlc")
     with pytest.raises(MusicctlError, match="radio has no volume control"):
         act(cfg, "volume", 10, name="radio")
@@ -263,6 +285,20 @@ def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Pat
     play_in_background(cfg, "mpv", "/x/Other.mp3\n")  # preferred to a foreign one that plays
     ours = status(cfg)
     assert (ours.player, ours.title, ours.file) == ("mpv", "Other.mp3", None)
+
+
+def test_players_without_options_for_it_begin_and_go_on_like_mpv(players: Path, cfg: MusicConfig) -> None:
+    calls = bus(players, vlc="Paused")
+    script(players / "vlc", VLC.format(python=sys.executable, folder=players))
+    player_settings.save(cfg.state_dir, player_settings.PlayerSettings(40))
+    songs = [cfg.tracks_dir / f"{name}.mp3" for name in ("Alpha - One", "Beta - Two", "Gamma - Three")]
+    play_in_background(cfg, "vlc", "".join(f"{song}\n" for song in songs), 2, 30)
+    assert [(c[1], c[-1]) for c in calls()] == [("Set", "0.4"), ("SetPosition", "30000000")]
+    assert status(cfg).file == "Beta - Two.mp3"
+    act(cfg, "seek", 50)
+    act(cfg, "stop")
+    now = last(cfg)
+    assert now and (now.title, now.position, now.has_next, now.has_previous) == ("Two", 50, True, True)
 
 
 def test_starting_playback_pauses_every_other_player(

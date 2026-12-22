@@ -1,0 +1,240 @@
+"""Playback with a real mpv, without sound: volume, previous and next, where a list begins and goes on."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import tempfile
+import threading
+import time
+import wave
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+
+from musicctl.cli import main
+from musicctl.core.config import MusicConfig
+from musicctl.server import Service
+from musicctl.services import control, last_played, player_settings
+from musicctl.services.control import Status, act, last, status
+from musicctl.services.player import started_players
+
+REAL = shutil.which("mpv")
+pytestmark = pytest.mark.skipif(REAL is None, reason="needs mpv")
+NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
+SECONDS = 100
+
+
+@pytest.fixture
+def mix(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """The playlist Mix of three silent songs, and mpv without the user's settings."""
+    bindir = sandbox / "bin"
+    bindir.mkdir()
+    (bindir / "mpv").write_text(f'#!/bin/sh\nexec {REAL} --no-config --ao=null "$@"\n')
+    (bindir / "mpv").chmod(0o755)
+    runtime = tempfile.mkdtemp(prefix="mc")  # socket paths must be short
+    monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
+    monkeypatch.setenv("PATH", str(bindir))
+    for name in NAMES:
+        silent(sandbox / "Tracks" / f"{name}.mp3", SECONDS)
+        assert run(sandbox, "-q", "add", str(sandbox / "Tracks" / f"{name}.mp3"), "-p", "Mix") == 0
+    yield sandbox
+    for player in started_players(cfg):
+        player.terminate()
+    shutil.rmtree(runtime)
+
+
+def silent(path: Path, seconds: float) -> None:
+    with wave.open(str(path), "wb") as f:  # mpv looks at the content, not at the name
+        f.setparams((1, 1, 8000, 0, "NONE", ""))
+        f.writeframes(b"\x80" * int(8000 * seconds))
+
+
+def run(sandbox: Path, *args: str) -> int:
+    return main(["-c", str(sandbox / "config.toml"), *args])
+
+
+def until(cfg: MusicConfig, reached: Callable[[Status], bool]) -> Status:
+    deadline = time.monotonic() + 10
+    while not reached(now := status(cfg)):
+        assert time.monotonic() < deadline, now
+        time.sleep(0.02)
+    return now
+
+
+def test_the_volume_stays_with_the_next_list(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    assert act(cfg, "volume", 40).volume == 40
+    assert run(mix, "-q", "list Mix | limit 1 | play --background") == 0
+    assert status(cfg).volume == 40
+
+
+def test_previous_goes_to_the_start_of_the_song_first(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    act(cfg, "seek", 60)
+    now = act(cfg, "previous")  # on the first song
+    assert now.title == "One" and (now.position or 0) < 3
+    assert act(cfg, "previous").title == "One"
+    act(cfg, "next")
+    act(cfg, "seek", 60)
+    now = act(cfg, "previous")
+    assert now.title == "Two" and (now.position or 0) < 3
+    assert act(cfg, "previous").title == "One"  # the second press
+
+
+def test_next_on_the_last_song_is_no_error(
+    mix: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(mix, "-q", "list Mix | limit 1 | play --background") == 0
+    capsys.readouterr()
+    assert run(mix, "player", "next") == 0
+    assert capsys.readouterr().out == "This is the last track.\n"
+    assert status(cfg).title == "One"
+
+
+def test_previous_and_next_when_the_list_repeats(mix: Path, cfg: MusicConfig) -> None:
+    mpv = mix / "bin" / "mpv"
+    mpv.write_text(mpv.read_text().replace("--no-config", "--no-config --loop-playlist=inf"))
+    assert run(mix, "-q", "list Mix | limit 2 | play --background --start 2") == 0
+    now = status(cfg)
+    assert (now.title, now.has_next, now.has_previous) == ("Two", True, True)
+    assert act(cfg, "next").title == "One"
+    assert act(cfg, "previous").title == "Two"
+
+
+@pytest.mark.parametrize("text", ["{", "[]", '{"volume": "loud"}', '{"volume": 1e999}'])
+def test_a_broken_settings_file_does_not_stop_the_music(mix: Path, cfg: MusicConfig, text: str) -> None:
+    (cfg.state_dir / player_settings.FILENAME).write_text(text)
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    assert status(cfg).volume == 100  # mpv's own
+    act(cfg, "volume", 0)
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    assert status(cfg).volume == 0
+
+
+def test_the_volume_of_mpv_itself_is_kept(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    [started] = started_players(cfg)
+    control.MpvControl(cfg, started).send("volume", 130)  # as its keys do
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    assert status(cfg).volume == 100
+
+
+def test_a_list_begins_at_any_song(mix: Path, cfg: MusicConfig) -> None:
+    for words in (["play", "Mix", "--start", "2"], ["list Mix | play --background --start 2"]):
+        assert run(mix, "-q", *words, *(["--background"] if len(words) > 1 else [])) == 0
+        now = status(cfg)
+        assert (now.title, now.has_next, now.has_previous) == ("Two", True, True)
+        assert act(cfg, "previous").title == "One"
+    for start in ("0", "4", "-1"):
+        assert run(mix, "play", "Mix", "--background", f"--start={start}") == 2
+        assert run(mix, f"list Mix | play --background --start={start}") == 2
+    assert run(mix, "-q", "play", "Mix", "--background", "--shuffle", "--start", "3") == 0
+    now = status(cfg)
+    assert (now.title, now.has_next, now.has_previous) == ("Three", True, False)
+
+
+def test_a_song_that_is_there_twice_begins_by_its_place(mix: Path, cfg: MusicConfig) -> None:
+    index = mix / "Playlists" / "Mix.m3u8"
+    header, info, song, *others = index.read_text().splitlines()
+    index.write_text("\n".join([header, info, song, *others, info, song, ""]))
+    assert run(mix, "-q", "play", "Mix", "--background", "--start", "4") == 0
+    now = status(cfg)
+    assert (now.title, now.has_next, now.has_previous) == ("One", False, True)
+
+
+def test_resume_goes_on_at_the_same_song_and_second(
+    mix: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert last(cfg) is None
+    assert run(mix, "play", "--resume", "--background") == 1
+    assert "nothing to go on with" in capsys.readouterr().err
+    assert run(mix, "--json", "player", "last") == 0
+    assert json.loads(capsys.readouterr().out)["data"] is None
+
+    assert run(mix, "-q", "play", "Mix", "--background", "--start", "2") == 0
+    act(cfg, "volume", 30)
+    act(cfg, "seek", 40)
+    act(cfg, "stop")
+    capsys.readouterr()
+    assert run(mix, "--json", "player", "last") == 0
+    data = json.loads(capsys.readouterr().out)["data"]
+    assert data.keys() == {*Status.__dataclass_fields__}
+    assert 38 < data["position"] < 45
+    assert data | {"position": 0} == {
+        "player": None,
+        "state": "stopped",
+        "artist": "Beta",
+        "title": "Two",
+        "album": None,
+        "file": "Beta - Two.mp3",
+        "position": 0,
+        "duration": data["duration"],
+        "volume": 30,
+        "can_seek": False,
+        "has_next": True,
+        "has_previous": True,
+    }
+    assert Service(mix / "config.toml").command(["play", "--resume", "--background"])["ok"]
+    now = status(cfg)
+    assert now.title == "Two" and 38 < (now.position or 0) < 45
+    assert act(cfg, "next").position == pytest.approx(0, abs=2)  # only the first song begins later
+    act(cfg, "previous")
+    assert act(cfg, "previous").title == "One"
+    for more in (["Mix"], ["--start", "1"], ["--shuffle"]):
+        assert run(mix, "play", "--resume", "--background", *more) == 2
+
+
+def test_mpv_keeps_its_place_without_musicctl(mix: Path, cfg: MusicConfig) -> None:
+    def place() -> tuple[str | None, float]:
+        now = last(cfg) or Status()
+        return now.title, now.position or 0
+
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    [started] = started_players(cfg)
+    mpv = control.MpvControl(cfg, started)
+    mpv.send("next", 0)
+    until(cfg, lambda now: now.title == place()[0] == "Two" and (now.position or 0) > 0)
+    mpv.send("seek", 50)
+    mpv.send("pause", 0)
+    until(cfg, lambda _: 48 < place()[1] < 52)
+    mpv.send("seek", 70)
+    started.terminate()  # as at a logout
+    assert place()[0] == "Two" and place()[1] > 68  # mpv seeks to a frame, not to a time
+
+    assert run(mix, "-q", "play", "Mix", "--background", "--start", "3") == 0
+    [started] = started_players(cfg)
+    control.MpvControl(cfg, started).send("seek", SECONDS - 0.3)
+    until(cfg, lambda now: now.player is None and place() == ("One", 0))  # it has played all
+
+
+def test_resume_leaves_out_files_that_are_gone(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background", "--start", "2") == 0
+    act(cfg, "seek", 40)
+    act(cfg, "stop")
+    (mix / "Tracks" / "Alpha - One.mp3").unlink()
+    now = last(cfg)
+    assert now and (now.title, now.has_next, now.has_previous) == ("Two", True, False)
+    assert (now.position or 0) > 38
+    (mix / "Tracks" / "Beta - Two.mp3").unlink()
+    now = last(cfg)
+    assert now and (now.title, now.position) == ("Three", 0)
+    (mix / "Tracks" / "Gamma - Three.mp3").unlink()
+    assert last(cfg) is None
+    (cfg.state_dir / last_played.FILENAME).write_text('{"text": 1}')
+    assert last(cfg) is None
+
+
+def test_music_in_the_terminal_is_kept_too(mix: Path, cfg: MusicConfig) -> None:
+    player_settings.save(cfg.state_dir, player_settings.PlayerSettings(20))
+    codes: list[int] = []
+    thread = threading.Thread(target=lambda: codes.append(run(mix, "-q", "play", "Mix", "--start", "2")))
+    thread.start()
+    assert until(cfg, lambda now: now.title == "Two" and now.position is not None).volume == 20
+    act(cfg, "seek", 30)
+    act(cfg, "stop")
+    thread.join(timeout=10)
+    assert codes == [0]
+    now = last(cfg)
+    assert now and now.title == "Two" and (now.position or 0) > 28

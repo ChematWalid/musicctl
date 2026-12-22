@@ -16,7 +16,7 @@ class TrackRef:
     Attributes:
         location: Path or URL exactly as written in the file ("" if the format has none, e.g. CSV exports).
         title: Track title.
-        artist: Artist(s), comma-separated.
+        artist: Artists, comma-separated.
         album: Album name.
         duration: Seconds (0 when unknown).
     """

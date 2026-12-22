@@ -11,6 +11,7 @@ import fcntl
 import json
 import logging
 import os
+import re
 import time
 import uuid
 from collections.abc import Iterator
@@ -34,6 +35,11 @@ LOCK_SECONDS = 2.0
 
 Origin = Literal["gui", "terminal", "timer", "serve"]
 State = Literal["running", "done", "failed", "cancelled"]
+Kind = Literal["change", "task", "playback"]
+OLD_PLAYBACK = re.compile(
+    r"Play .*|Pause|Pause or resume|Resume playback|Next track|Previous track|Stop playback"
+)
+"""Titles of playback in logs from before entries had a kind."""
 
 
 @dataclass(frozen=True)
@@ -45,6 +51,8 @@ class Entry:
         command: What was typed or sent, without secrets.
         title: The same in plain words.
         seconds: Duration; so far, while it runs.
+        kind: `task`: long work that can be done again as it is (a sync, a download). `playback`: only
+            recorded when it failed; what was played is in the history.
     """
 
     id: str
@@ -56,6 +64,7 @@ class Entry:
     state: State = "running"
     error: str | None = None
     summary: str | None = None
+    kind: Kind = "change"
 
 
 def _process(pid: int) -> str:
@@ -81,20 +90,24 @@ class ActivityLog:
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / FILENAME
 
-    def start(self, origin: Origin, command: str, title: str) -> Entry:
-        """Record that a run begins. Raises `OSError` when the log cannot be written."""
+    def start(self, origin: Origin, command: str, title: str, kind: Kind = "change") -> Entry:
+        """Record that a run begins (playback: only return it). Raises `OSError` when the log cannot be written."""
         at = datetime.now().astimezone().isoformat(timespec="milliseconds")
-        entry = Entry(uuid.uuid4().hex, at, origin, _short(command), _short(title))
-        self._append(entry)
+        entry = Entry(uuid.uuid4().hex, at, origin, _short(command), _short(title), kind=kind)
+        if kind != "playback":
+            self._append(entry)
         return entry
 
     def finish(
         self, entry: Entry, state: State, seconds: float, error: str | None, summary: str | None
     ) -> None:
-        """Record how a run ended. Raises `OSError` when the log cannot be written."""
+        """Record how a run ended; its title may be another one now. Raises `OSError` when the log cannot be written."""
+        if entry.kind == "playback" and state != "failed":
+            return
         self._append(
             replace(
                 entry,
+                title=_short(entry.title),
                 state=state,
                 seconds=round(seconds, 3),
                 error=_short(error) if error else None,
@@ -125,13 +138,14 @@ class ActivityLog:
             try:
                 row = json.loads(line)
                 process = str(row.pop("process"))
+                row.setdefault("kind", "playback" if OLD_PLAYBACK.fullmatch(row["title"]) else "change")
                 entry = Entry(**row)
                 datetime.fromisoformat(entry.at)
             except (ValueError, TypeError, KeyError, AttributeError):
                 log.debug("Ignoring a damaged line of %s", self.path)
                 continue
             rows[entry.id] = entry, process
-        return rows
+        return {ident: row for ident, row in rows.items() if _counts(row[0])}
 
     def _append(self, entry: Entry) -> None:
         line = _line(entry, _process(os.getpid()))
@@ -171,6 +185,12 @@ class ActivityLog:
                         raise TimeoutError(f"{handle.name} stays locked") from None
                     time.sleep(0.01)
             yield
+
+
+def _counts(entry: Entry) -> bool:
+    """Whether it belongs in the log. Older versions also wrote playback that worked, or met the end of a list."""
+    at_the_end = (entry.error or "").endswith((" has no next track.", " has no previous track."))
+    return entry.kind != "playback" or (entry.state == "failed" and not at_the_end)
 
 
 def _line(entry: Entry, process: str) -> str:

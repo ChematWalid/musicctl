@@ -40,7 +40,7 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "activity",
-        "Show what musicctl did: commands, playback, syncs and logins from every place",
+        "Show what musicctl did: changes, downloads, syncs and logins from every place",
         configure,
         run,
         mutates=False,

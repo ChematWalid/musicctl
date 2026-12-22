@@ -32,6 +32,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
 from ..transcode import TMP_PREFIX, Profile, convert, parse_profile
+from ..ui.plural import count
 from .base import SINKS, options
 
 log = logging.getLogger("musicctl")
@@ -189,7 +190,7 @@ class DeviceSink:
         return self._run(stale, profile, converted) if stale else []
 
     def _run(self, stale: dict[Path, Path], profile: Profile, converted: ConvertedFiles) -> list[Path]:
-        log.info("Converting %d track(s) to %s for the device...", len(stale), profile)
+        log.info("Converting %s to %s for the device...", count(len(stale), "song"), profile)
         failed: list[Path] = []
 
         def work(src: Path, dest: Path) -> list[str | int]:

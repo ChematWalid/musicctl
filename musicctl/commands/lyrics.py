@@ -189,5 +189,6 @@ COMMAND = register(
         mutates=False,
         interactive=("live",),
         title=lambda args: TITLES.get(args.action, ""),
+        kind="task",
     )
 )

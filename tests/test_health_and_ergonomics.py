@@ -103,9 +103,9 @@ def test_doctor_fixes_secret_permissions(sandbox: Path, monkeypatch: pytest.Monk
 def test_play_builds_player_command(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
     add(sandbox, "Mix", "Alpha - One")
     capsys.readouterr()
-    assert run(sandbox, "-n", "play", "mix", "--player", "mpv", "--shuffle", "--json") == 0
+    assert run(sandbox, "-n", "play", "mix", "--player", "mpv", "--start", "1", "--json") == 0
     cmd = json.loads(capsys.readouterr().out)["data"]["command"]
-    assert cmd == ["mpv", "--no-video", f"--playlist={sandbox / 'Playlists' / 'Mix.m3u8'}", "--shuffle"]
+    assert cmd == ["mpv", "--no-video", f"--playlist={sandbox / 'Playlists' / 'Mix.m3u8'}"]
     assert run(sandbox, "play", "nope", "--player", "mpv") == 2
 
 

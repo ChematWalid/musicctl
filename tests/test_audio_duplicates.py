@@ -126,7 +126,7 @@ def test_preview_changes_nothing(lib: MusicConfig, capsys: pytest.CaptureFixture
         assert entries_of(lib, "Mix") == [OLD]
         assert not (lib.state_dir / "merged_files.json").exists()
     out = capsys.readouterr().out
-    assert f"keep {KEPT}\n     {OLD}" in out and "1 duplicate file(s) in 1 group(s) (merge them" in out
+    assert f"keep {KEPT}\n     {OLD}" in out and "1 duplicate file in 1 group (merge them" in out
 
 
 def test_merge_repoints_everything_and_trashes_the_copy(lib: MusicConfig) -> None:

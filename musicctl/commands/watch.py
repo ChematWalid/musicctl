@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 
 from ..services.watch import watch
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 from .scrobble import add_targets, refresh_smart_if_idle, selected_targets
 
@@ -22,8 +23,8 @@ def run(ctx: Context) -> int:
         if ctx.args.smart:
             refresh_smart_if_idle(ctx)
 
-    count = watch(ctx.cfg, selected_targets(ctx), after_play, dry_run=ctx.dry_run)
-    ctx.out.emit({"plays": count}, f"Counted {count} play(s).")
+    plays = watch(ctx.cfg, selected_targets(ctx), after_play, dry_run=ctx.dry_run)
+    ctx.out.emit({"plays": plays}, f"Counted {count(plays, 'play')}.")
     return 0
 
 

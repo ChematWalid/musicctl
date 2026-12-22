@@ -27,6 +27,10 @@
 
 `musicctl play {{playlist}} --background && musicctl player {{toggle|next|previous|seek +30|volume 60|stop}}`
 
+- Go on with the last list where it stopped:
+
+`musicctl play --resume`
+
 - Push a playlist to YouTube Music (Metrolist shows it):
 
 `musicctl push ytmusic {{playlist}}`

@@ -5,7 +5,9 @@ use cpui::{IconName, Ui};
 use super::cover::cover;
 use super::facts::facts;
 use super::problem::problem;
-use crate::state::activity::{Run, RunState, duration};
+use super::remedy::remedy;
+use crate::app::Command;
+use crate::state::activity::{Filter, Group, Run, RunState, duration};
 use crate::state::covers::Art;
 use crate::state::jobs::Job;
 use crate::state::loaded::Answer;
@@ -60,10 +62,19 @@ fn cancel_button(ui: &mut Ui<'_>, job: &Job) -> bool {
         .clicked()
 }
 
-/// How `run` goes or went. `art` is the cover of what it was about, if that is known. `open` shows
-/// its results. Returns whether to cancel it.
-pub fn activity_item(ui: &mut Ui<'_>, run: &Run<'_>, art: Option<&Art>, open: bool) -> bool {
-    let mut cancel = false;
+pub enum ItemEvent {
+    Cancel,
+    /// Do it again.
+    Again,
+    /// Do what helps against its error.
+    Remedy(Command),
+}
+
+/// How a run goes or went. `art` is the cover of what it was about, if that is known. `open` shows
+/// its results.
+pub fn activity_item(ui: &mut Ui<'_>, group: &Group<'_>, art: Option<&Art>, open: bool) -> Option<ItemEvent> {
+    let run = &group.run;
+    let mut event = None;
     let title = run.job.map(|job| &job.title).or(run.entry.map(|entry| &entry.title));
     let title = title.map_or("", String::as_str);
     ui.row().w_fill().py(space::SMALL).gap(space::MEDIUM).items_start().children(|ui| {
@@ -79,11 +90,11 @@ pub fn activity_item(ui: &mut Ui<'_>, run: &Run<'_>, art: Option<&Art>, open: bo
             ui.row().w_fill().min_h(size::COVER_ROW).gap(space::SMALL).items_center().children(|ui| {
                 ui.column().w_fill().gap(space::HAIR).children(|ui| {
                     ui.text(title).font_medium().truncate().w_fill();
-                    ui.text(circumstances(run)).muted().text_sm();
+                    ui.text(circumstances(group)).muted().text_sm();
                 });
                 outcome(ui, run);
                 if let Some(job) = run.job.filter(|job| job.result.is_none()) {
-                    cancel = cancel_button(ui, job);
+                    event = cancel_button(ui, job).then_some(ItemEvent::Cancel);
                 }
             });
             match run.job {
@@ -100,13 +111,38 @@ pub fn activity_item(ui: &mut Ui<'_>, run: &Run<'_>, art: Option<&Art>, open: bo
             if let Some(summary) = run.entry.and_then(|entry| entry.summary.as_ref()) {
                 ui.text(summary).muted().w_fill().selectable();
             }
+            event = ways_out(ui, run, title).or(event.take());
         });
     });
-    cancel
+    event
 }
 
-/// Where, when and how long.
-fn circumstances(run: &Run<'_>) -> String {
+/// What can be done about a run that failed.
+fn ways_out(ui: &mut Ui<'_>, run: &Run<'_>, title: &str) -> Option<ItemEvent> {
+    let failed = run.matches(Filter::Failed);
+    let remedy = run.error().filter(|_| failed).and_then(remedy);
+    let again = run.state() == RunState::Failed && run.entry.is_some_and(|entry| entry.again().is_some());
+    if remedy.is_none() && !again {
+        return None;
+    }
+    let mut event = None;
+    ui.row().gap(space::SMALL).children(|ui| {
+        if let Some((name, command)) = remedy
+            && ui.button(name).outline().small().clicked()
+        {
+            event = Some(ItemEvent::Remedy(command));
+        }
+        let name = format_args!("Try again: {title}");
+        if again && ui.button("Try again").outline().small().aria_label(name).clicked() {
+            event = Some(ItemEvent::Again);
+        }
+    });
+    event
+}
+
+/// Where, when and how long, or how often.
+fn circumstances(group: &Group<'_>) -> String {
+    let run = &group.run;
     let origin = match run.entry.map(|entry| entry.origin.as_str()) {
         None | Some("gui") => "This app",
         Some("terminal") => "Terminal",
@@ -121,6 +157,7 @@ fn circumstances(run: &Run<'_>) -> String {
     let took = took(duration(run));
     match run.state() {
         RunState::Running => format!("{origin} · started {when} · {took} so far"),
+        _ if group.times > 1 => format!("{origin} · {} times, last {when}", group.times),
         _ => format!("{origin} · {when} · took {took}"),
     }
 }

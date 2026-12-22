@@ -26,7 +26,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "second", nargs="?", default="", help="Track index/substring when playlist is passed positionally"
     )
-    p.add_argument("-p", "--playlist", nargs="+", default=[], metavar="NAME", help="Target playlist(s)")
+    p.add_argument("-p", "--playlist", nargs="+", default=[], metavar="NAME", help="Target playlists")
     add_no_refresh(p)
 
 
@@ -39,9 +39,7 @@ def run(ctx: Context) -> int:
     elif args.second:
         playlists, target = [args.first], args.second
     else:
-        log.error(
-            "Specify target playlist(s) with -p/--playlist, or use: musicctl remove <playlist> <target>"
-        )
+        log.error("Name the playlist with -p/--playlist, or use: musicctl remove <playlist> <target>")
         return EXIT_USAGE
 
     removed_by_playlist: dict[str, list[str]] = {}

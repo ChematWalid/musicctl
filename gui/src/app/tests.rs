@@ -287,6 +287,37 @@ fn events_move_the_player_and_refresh_the_lists() {
     wait(&mut harness, |gui| idle(gui) && gui.browse.source == Source::Library);
 }
 
+#[test]
+fn next_is_off_on_the_last_song_and_previous_is_not() {
+    let (client, mut harness) = start();
+    let says = |next: Value| {
+        client.say(json!({"type": "player", "player": "mpv", "state": "playing", "title": "Song",
+            "has_next": next, "has_previous": false}));
+    };
+    let off = |harness: &Harness<Gui>, name| harness.get(Role::Button, name).node.is_disabled();
+    says(json!(false));
+    wait(&mut harness, |gui| gui.player.now.has_next == Some(false));
+    assert!(off(&harness, "Next") && !off(&harness, "Previous"));
+    assert_eq!(harness.get(Role::Button, "Next").node.description(), Some("This is the last song"));
+    harness.click(Role::Button, "Next");
+    harness.settle();
+    assert!(calls(&client).is_empty());
+    for next in [json!(true), Value::Null] {
+        says(next.clone());
+        wait(&mut harness, |gui| json!(gui.player.now.has_next) == next);
+        assert!(!off(&harness, "Next"));
+    }
+}
+
+#[test]
+fn what_played_last_can_only_be_resumed() {
+    let (client, mut harness) = start();
+    client.say(json!({"type": "player", "player": null, "state": "stopped", "title": "Song"}));
+    wait(&mut harness, |gui| gui.player.now.title.is_some());
+    let off = |name| harness.get(Role::Button, name).node.is_disabled();
+    assert!(!off("Resume") && off("Previous") && off("Next") && off("Stop"));
+}
+
 /// Every screen can be drawn before anything was read, at the smallest size.
 #[test]
 fn all_screens_are_drawn() {

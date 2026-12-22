@@ -7,6 +7,7 @@ import logging
 
 from ..errors import EXIT_USAGE
 from ..ops.transform import SliceSpec, slice_into
+from ..ui.plural import count
 from .args import add_no_pin, add_no_refresh
 from .base import CommandSpec, Context, register
 
@@ -27,7 +28,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument("--artist", default="", help="Filter by artist substring")
     p.add_argument("--match", default="", help="Filter by title/filename substring")
     p.add_argument(
-        "--exclude", nargs="+", default=[], metavar="PL", help="Exclude tracks present in these playlist(s)"
+        "--exclude", nargs="+", default=[], metavar="PL", help="Exclude tracks present in these playlists"
     )
     p.add_argument(
         "--sort", choices=["artist", "title", "duration"], default="", help="Sort resulting tracks"
@@ -57,7 +58,7 @@ def run(ctx: Context) -> int:
     ctx.refresh([dest])
     ctx.out.emit(
         {"source": args.source, "dest": dest, **res},
-        f"Created sub-playlist '{dest}' with {res['tracks']} track(s).",
+        f"Created sub-playlist '{dest}' with {count(res['tracks'], 'song')}.",
     )
     return 0
 

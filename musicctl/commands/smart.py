@@ -20,6 +20,7 @@ from ..smart.engine import evaluate
 from ..smart.refresh import configured_rules, refresh_rules
 from ..smart.rules import SmartRule, parse_rule, put_rule, same_name, stored_name
 from ..smart.starters import STARTERS
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 from .config_cmd import rewrite_config
 
@@ -29,7 +30,7 @@ log = logging.getLogger("musicctl")
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `smart`."""
     p.add_argument("action", choices=list(ACTIONS), nargs="?", default="list")
-    p.add_argument("names", nargs="*", metavar="NAME", help="Smart playlist(s) (default: all)")
+    p.add_argument("names", nargs="*", metavar="NAME", help="Smart playlists (default: all)")
     p.add_argument(
         "--rule",
         metavar="JSON",
@@ -103,7 +104,9 @@ def _refresh(ctx: Context) -> None:
         with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
             results = refresh_rules(ctx.cfg, ctx.store, rules, progress=ctx.steps())
     ctx.refresh([r.name for r in results])
-    ctx.out.emit([vars(r) for r in results], "\n".join(f"{r.name}: {r.tracks} track(s)" for r in results))
+    ctx.out.emit(
+        [vars(r) for r in results], "\n".join(f"{r.name}: {count(r.tracks, 'song')}" for r in results)
+    )
 
 
 def _save(ctx: Context) -> None:
@@ -219,5 +222,6 @@ COMMAND = register(
         mutates=False,
         check=check,
         title=title,
+        kind=lambda args: "task" if args.action == "refresh" else "change",
     )
 )

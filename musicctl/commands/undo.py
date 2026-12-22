@@ -9,6 +9,7 @@ from ..core.merged import merged_files, repoint, repoint_pins
 from ..core.snapshots import Snapshots
 from ..errors import UsageError
 from ..ops.playlists import rename
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 
@@ -31,7 +32,7 @@ def run(ctx: Context) -> int:
         stamps = [p.stem for p in snaps.list(name)]
         ctx.out.emit(
             {"playlist": name, "snapshots": stamps},
-            f"{name}: {len(stamps)} snapshot(s)\n" + "\n".join(f"  {s}" for s in stamps),
+            f"{name}: {count(len(stamps), 'snapshot')}\n" + "\n".join(f"  {s}" for s in stamps),
         )
         return 0
     available = snaps.list(name)

@@ -35,6 +35,30 @@ pub struct Entry {
     pub error: Option<String>,
     #[serde(default)]
     pub summary: Option<String>,
+    #[serde(default)]
+    pub kind: Kind,
+}
+
+/// What sort of run it is, see `Entry` in `musicctl/core/activity.py`.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    #[default]
+    Change,
+    /// Long work that can be done again as it is.
+    Task,
+    /// Only there when it failed.
+    Playback,
+}
+
+/// Which runs are shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Filter {
+    #[default]
+    All,
+    Running,
+    Failed,
+    Timers,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -50,6 +74,26 @@ impl Entry {
     /// Seconds since 1970.
     pub fn started(&self) -> f64 {
         unix_time(&self.at).unwrap_or_default()
+    }
+
+    /// The command line that does it again; `None` if that cannot be done, or might do something
+    /// else than it did then: the positions in a playlist may be others by now.
+    pub fn again(&self) -> Option<Vec<String>> {
+        let args = words(&self.command)?;
+        // The server has a configuration of its own.
+        let elsewhere = args.iter().any(|arg| arg == "-c" || arg.starts_with("--config"));
+        let can = match self.kind {
+            Kind::Change => false,
+            Kind::Task => true,
+            // Without it, it belongs in the terminal.
+            Kind::Playback => self.command.contains("--background"),
+        };
+        (can && !elsewhere && self.state == RunState::Failed).then_some(args)
+    }
+
+    /// Seconds between its own clock and UTC, from "2026-01-02T03:04:05+01:00".
+    fn offset(&self) -> Option<f64> {
+        Some(unix_time(&format!("{}Z", self.at.get(..19)?))? - unix_time(&self.at)?)
     }
 
     /// Whether `word` is one of its command line.
@@ -102,10 +146,67 @@ impl Run<'_> {
                 || self.entry.is_some_and(|entry| entry.state == RunState::Failed))
     }
 
-    /// Whether it belongs in a list of only those in `state`; problems count as failures.
-    pub fn matches(&self, state: RunState) -> bool {
-        self.state() == state || (state == RunState::Failed && self.has_problems())
+    /// Problems count as failures.
+    pub fn matches(&self, filter: Filter) -> bool {
+        match filter {
+            Filter::All => true,
+            Filter::Running => self.state() == RunState::Running,
+            Filter::Failed => self.state() == RunState::Failed || self.has_problems(),
+            Filter::Timers => self.entry.is_some_and(|entry| entry.origin == "timer"),
+        }
     }
+
+    /// Why it failed.
+    pub fn error(&self) -> Option<&str> {
+        let own = self.job.and_then(|job| job.result.as_ref()).and_then(|result| result.error.as_deref());
+        own.or(self.entry.and_then(|entry| entry.error.as_deref()))
+    }
+
+    /// Whether `other` is the same task that went the same way.
+    fn repeats(&self, other: &Run<'_>) -> bool {
+        let what = |run: &Run<'_>| {
+            let command = run.entry.map(|entry| entry.command.clone());
+            let command = command.or(run.job.map(|job| job.command.clone()));
+            (command, run.entry.map(|entry| entry.origin.clone()), run.error().map(str::to_owned))
+        };
+        self.state() != RunState::Running
+            && self.state() == other.state()
+            && self.has_problems() == other.has_problems()
+            && what(self) == what(other)
+    }
+}
+
+/// The same task several times in a row.
+pub struct Group<'a> {
+    /// The last time.
+    pub run: Run<'a>,
+    pub times: usize,
+}
+
+/// `runs`, newest first, under the names of their days in the time zone of the user.
+pub fn by_day<'a>(runs: impl Iterator<Item = Run<'a>>, now: f64) -> Vec<(String, Vec<Group<'a>>)> {
+    let mut days: Vec<(String, Vec<Group<'a>>)> = Vec::new();
+    let mut offset = 0.0;
+    for run in runs {
+        // Of a job that is not in the log yet, the time zone is that of its neighbour.
+        offset = run.entry.and_then(Entry::offset).unwrap_or(offset);
+        let day = |time: f64| ((time + offset) / 86_400.0).floor();
+        let date = run.entry.and_then(|entry| entry.at.get(..10));
+        let name = match day(now) - day(run.started()) {
+            days if days <= 0.0 => "Today",
+            1.0 => "Yesterday",
+            _ => date.unwrap_or("Earlier"),
+        };
+        if days.last().is_none_or(|(last, _)| last != name) {
+            days.push((name.to_owned(), Vec::new()));
+        }
+        let Some((_, groups)) = days.last_mut() else { continue };
+        match groups.last_mut() {
+            Some(group) if group.run.repeats(&run) => group.times += 1,
+            _ => groups.push(Group { run, times: 1 }),
+        }
+    }
+    days
 }
 
 impl Shared {
@@ -206,6 +307,29 @@ pub fn command_line(args: &[String]) -> String {
     }
 }
 
+/// The arguments in `line` of the log, the reverse of [`command_line`]; `None` if it is not complete.
+fn words(line: &str) -> Option<Vec<String>> {
+    if line.contains("***") || line.ends_with('…') {
+        return None; // a secret was taken out, or it was too long
+    }
+    let mut words = Vec::new();
+    let mut word: Option<String> = None;
+    let mut quote = None;
+    for c in line.chars() {
+        match quote {
+            Some(open) if c == open => quote = None,
+            None if c == '\'' || c == '"' => {
+                quote = Some(c);
+                word.get_or_insert_default();
+            }
+            None if c == ' ' => words.extend(word.take()),
+            _ => word.get_or_insert_default().push(c),
+        }
+    }
+    words.extend(word);
+    quote.is_none().then_some(words)
+}
+
 /// The song that `command` adds, or the one of `playlists` that it names.
 fn subject<'a>(command: &str, playlists: &'a [Playlist]) -> Option<Subject<'a>> {
     let song = command.strip_prefix("add ").and_then(|rest| rest.split_once("-- '"));
@@ -258,5 +382,49 @@ mod tests {
         assert_eq!(command_line(&args), r#"query -- 'from "Don'"'"'t" | play' a/b.mp3 ''"#);
         let long = command_line(&args!["x".repeat(600)]);
         assert_eq!((long.chars().count(), long.ends_with('…')), (500, true));
+        assert_eq!(words(&long), None);
+        let args = args!["query", "--", "from \"Don't\" | play", "a/b.mp3", ""];
+        assert_eq!(words(&command_line(&args)), Some(args));
+        assert_eq!(words("auth spotify --finish '***'"), None);
+    }
+
+    fn entry(at: &str, command: &str, state: RunState) -> Entry {
+        let entry = serde_json::json!({"id": at, "at": at, "origin": "timer", "command": command,
+            "title": command, "state": "done", "kind": "task"});
+        Entry { state, ..serde_json::from_value(entry).unwrap() }
+    }
+
+    #[test]
+    fn runs_are_under_their_day_and_repeated_ones_are_one() {
+        use RunState::{Done, Failed, Running};
+        // The day changes at midnight where the user is, not at that of UTC.
+        let entries = [
+            entry("2026-03-02T11:00:00+02:00", "sync", Running),
+            entry("2026-03-02T10:00:00+02:00", "sync", Done),
+            entry("2026-03-02T09:00:00+02:00", "sync", Done),
+            entry("2026-03-02T00:30:00+02:00", "sync", Failed),
+            entry("2026-03-01T23:30:00+02:00", "sync", Failed),
+            entry("2026-03-01T22:30:00+02:00", "backup", Failed),
+            entry("2026-02-20T12:00:00+02:00", "sync", Done),
+        ];
+        let runs = entries.iter().map(|entry| Run { job: None, entry: Some(entry) });
+        let days = by_day(runs, unix_time("2026-03-02T12:00:00+02:00").unwrap());
+        let shown: Vec<_> = days
+            .iter()
+            .map(|(name, groups)| (name.as_str(), groups.iter().map(|group| group.times).collect::<Vec<_>>()))
+            .collect();
+        assert_eq!(shown, [("Today", vec![1, 2, 1]), ("Yesterday", vec![1, 1]), ("2026-02-20", vec![1])]);
+    }
+
+    #[test]
+    fn only_what_means_the_same_is_done_again() {
+        let run =
+            |command: &str, kind| Entry { kind, ..entry("2026-03-02T11:00:00Z", command, RunState::Failed) };
+        assert_eq!(run("sync spotify", Kind::Task).again(), Some(args!["sync", "spotify"]));
+        assert_eq!(run("playlist drop -- Mix 3", Kind::Change).again(), None);
+        assert_eq!(run("-c other.toml sync", Kind::Task).again(), None);
+        assert_eq!(run("play Mix", Kind::Playback).again(), None);
+        assert!(run("play Mix --background", Kind::Playback).again().is_some());
+        assert_eq!(entry("2026-03-02T11:00:00Z", "sync", RunState::Done).again(), None);
     }
 }

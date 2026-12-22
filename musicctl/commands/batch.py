@@ -20,7 +20,7 @@ log = logging.getLogger("musicctl")
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `batch`."""
     p.add_argument("file", type=Path, help="Path to .csv or .json file")
-    add_target_playlists(p, required=False, help_text="Default target playlist(s)")
+    add_target_playlists(p, required=False, help_text="Default target playlists")
     add_position(p, "Default position ('start', 'end', or 1-based index)")
     add_dup_flags(p)
     p.add_argument("--yt", action="store_true", help="Force yt-dlp search for text queries")
@@ -108,5 +108,6 @@ COMMAND = register(
         configure,
         run,
         title=lambda args: f"Add the tracks listed in {args.file.name}",
+        kind="task",
     )
 )

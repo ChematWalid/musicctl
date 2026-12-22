@@ -6,15 +6,17 @@ import argparse
 import logging
 from typing import Any
 
+from ..core.activity import Kind
 from ..errors import UsageError
 from ..query.base import clauses
-from ..query.checker import CommandPlan, Plan, check
+from ..query.checker import CommandPlan, Plan, Step, check
 from ..query.evaluator import evaluate
 from ..query.explain import as_data, as_text
 from ..query.expr import FIELDS
-from ..query.stages import STAGES, Run
+from ..query.stages import STAGES, Run, targets
 from ..query.syntax import Source
 from ..query.text import track_table
+from ..ui.plural import count
 from .args import add_no_refresh
 from .base import CommandSpec, Context, commands_by_name, register, run_command
 
@@ -101,7 +103,9 @@ def run(ctx: Context) -> int:
             if code:
                 if number < len(plans):
                     log.warning(
-                        "Stopped after '%s': %d statement(s) not run.", plan.text, len(plans) - number
+                        "Stopped after '%s': %s not run.",
+                        plan.text,
+                        count(len(plans) - number, "statement"),
                     )
                 return code
     finally:
@@ -109,14 +113,37 @@ def run(ctx: Context) -> int:
     return 0
 
 
+def _acts(step: Step) -> bool:
+    """Whether it does more than to choose songs."""
+    return step.stage.kind == "action" or bool(getattr(step.args, "merge", False))
+
+
 def _titles(plan: Plan) -> list[str]:
     if isinstance(plan, CommandPlan):
         return [plan.spec.title_of(plan.args)]
-    steps = [s for s in plan.steps if s.stage.kind == "action" or getattr(s.args, "merge", False)]
-    names = [", ".join(getattr(s.args, "playlists", [])) for s in steps]
-    return [
-        f"{s.name.capitalize()} tracks{f' ({n})' if n else ''}" for s, n in zip(steps, names, strict=True)
-    ]
+    steps = [s for s in plan.steps if _acts(s)]
+    return [f"{s.name.capitalize()} songs{_where(s)}" for s in steps]
+
+
+def _where(step: Step) -> str:
+    word, fillers = ("from", ["from"]) if step.name == "remove" else ("to", ["into", "to"])
+    names = targets(getattr(step.args, "playlists", []), *fillers)
+    return f" {word} {', '.join(names)}" if names else ""
+
+
+def _kinds(plan: Plan) -> list[Kind]:
+    """The kinds of what `_titles` names."""
+    if isinstance(plan, CommandPlan):
+        return [plan.spec.kind_of(plan.args)] if plan.spec.title_of(plan.args) else []
+    kinds: dict[str, Kind] = {"play": "playback", "add": "task", "tag": "task", "duplicates": "task"}
+    return [kinds.get(s.name, "change") for s in plan.steps if _acts(s)]
+
+
+def kind(args: argparse.Namespace) -> Kind:
+    """The kind that asks for most care among those of the statements."""
+    found = [k for plan in checked(args, interactive=True) for k in _kinds(plan)]
+    order: tuple[Kind, ...] = ("change", "task", "playback")
+    return next((k for k in order if k in found), "change")
 
 
 def title(args: argparse.Namespace) -> str:
@@ -148,6 +175,7 @@ COMMAND = register(
         mutates=False,  # actions and statements take the lock themselves
         check=checked,
         title=title,
+        kind=kind,
         secrets=secrets,
     )
 )

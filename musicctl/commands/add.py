@@ -32,9 +32,9 @@ def configure(p: argparse.ArgumentParser) -> None:
         nargs="+",
         default=[],
         metavar="SRC",
-        help="Add all tracks from existing playlist(s)",
+        help="Add all tracks from existing playlists",
     )
-    add_target_playlists(p, required=True, help_text="Target playlist(s)")
+    add_target_playlists(p, required=True, help_text="Target playlists")
     add_position(p, "Position: 'start', 'end' (default), or 1-based index")
     add_dup_flags(p)
     p.add_argument("--yt", action="store_true", help="Force yt-dlp search instead of spotDL")
@@ -126,11 +126,12 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "add",
-        "Download/reuse a track (or --from-playlist) and add it to playlist(s)",
+        "Download/reuse a track (or --from-playlist) and add it to playlists",
         configure,
         run,
         title=lambda args: (
             f"Add {args.query or ' - '.join(filter(None, (args.artist, args.title))) or ', '.join(args.from_playlist) or 'tracks'} to {', '.join(args.playlist)}"
         ),
+        kind="task",
     )
 )

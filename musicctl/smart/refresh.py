@@ -9,6 +9,7 @@ from ..core.config import MusicConfig
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..errors import MusicctlError
+from ..ui.plural import count
 from .engine import EvalContext, evaluate, to_entries
 from .rules import SmartRule, rules_from_config
 
@@ -48,7 +49,7 @@ def refresh_rules(
     for rule in rules:
         entries = to_entries(store, evaluate(rule, ctx))
         store.save(store.resolve(rule.name), entries, dry_run=dry_run)
-        log.info("Smart playlist '%s': %d track(s)", rule.name, len(entries))
+        log.info("Smart playlist '%s': %s", rule.name, count(len(entries), "song"))
         results.append(RefreshResult(rule.name, len(entries)))
     ctx.save()
     return results

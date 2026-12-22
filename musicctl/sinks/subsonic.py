@@ -28,6 +28,7 @@ from ..remotes import (
     push_finished,
     push_started,
 )
+from ..ui.plural import count
 from .base import SINKS, options
 from .http import build_url, request_json
 from .remote_match import IDS_PER_REQUEST, Candidate, IdCache, pick_match, search_text
@@ -174,7 +175,7 @@ class SubsonicSink:
         pushed = client.replace_playlist(name, playlist_id, song_ids)
         push_finished(cfg.state_dir, self.name, name, ids, lambda: client.read_playlist(pushed))
         if missing:
-            log.warning("Subsonic: %d track(s) of '%s' are not on the server (rescan it?)", missing, name)
+            log.warning("Subsonic: %s of '%s' not on the server (rescan it?)", count(missing, "song"), name)
         return missing == 0
 
     def fetch(self, cfg: MusicConfig, name: str, remote_id: str = "") -> RemotePlaylist:
