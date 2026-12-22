@@ -22,7 +22,9 @@ from ..sources.spotify.auth import run_auth
 from ..sync.engine import SyncEngine, SyncOptions, SyncReport
 from ..sync.logfile import sync_log
 from ..tagging.genres import tag_genres
+from ..ui.plural import count
 from .args import add_no_refresh
+from .auth import NAMES
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")
@@ -35,7 +37,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--auth", action="store_true", help="Run interactive Spotify OAuth login and exit")
     p.add_argument("--status", action="store_true", help="Show library & systemd timer status and exit")
-    p.add_argument("--playlist", nargs="+", default=[], metavar="URL", help="Sync only these playlist URL(s)")
+    p.add_argument("--playlist", nargs="+", default=[], metavar="URL", help="Sync only these playlist URLs")
     p.add_argument("--include-liked", action="store_true", help="Also sync Liked Songs (needs --auth once)")
     p.add_argument(
         "--format", choices=["mp3", "opus", "flac", "m4a", "ogg", "wav"], help="Override audio format"
@@ -96,7 +98,7 @@ def selected_sources(ctx: Context, cfg: MusicConfig) -> list[str]:
     names: list[str] = ctx.args.sources or [n for n, s in SOURCES.items() if s.configured(cfg)]
     unknown = [n for n in names if n not in SOURCES.names()]
     if unknown:
-        raise UsageError(f"Unknown source(s): {', '.join(unknown)} (known: {', '.join(SOURCES.names())})")
+        raise UsageError(f"Unknown source: {', '.join(unknown)} (known: {', '.join(SOURCES.names())})")
     if not names:
         raise UsageError("No source configured. Add [spotify] queries to config.toml or name a source.")
     return names
@@ -174,10 +176,11 @@ def _sync(ctx: Context, cfg: MusicConfig) -> int:
             r.name for r in refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run, progress=ctx.steps())
         ]
     refreshed = ctx.refresh(synced) if synced else app.no_refresh_result()
+    ctx.out.result = count(sum(r.downloaded for r in reports), "new song")
     ctx.out.emit(
         {"reports": [asdict(r) for r in reports], "refreshed": refreshed},
         "\n".join(
-            f"{r.source}: {len(r.playlists)} playlist(s), {r.downloaded} downloaded, {r.failed_downloads} failed"
+            f"{r.source}: {count(len(r.playlists), 'playlist')}, {r.downloaded} downloaded, {r.failed_downloads} failed"
             for r in reports
         ),
     )
@@ -188,7 +191,8 @@ def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" when it only prints)."""
     if args.status:
         return ""
-    return "Log in to Spotify" if args.auth else f"Sync {', '.join(args.sources) or 'every source'}"
+    names = ", ".join(NAMES.get(source, source) for source in args.sources)
+    return "Log in to Spotify" if args.auth else f"Sync {names or 'every source'}"
 
 
 COMMAND = register(
@@ -198,5 +202,6 @@ COMMAND = register(
         configure,
         run,
         title=title,
+        kind="task",
     )
 )

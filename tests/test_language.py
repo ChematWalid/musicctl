@@ -176,7 +176,7 @@ def test_statements_run_in_order_and_stop_at_the_first_failure(
     ]
     assert out["data"]["statements"][0]["data"]["Rock"]["removed"] == 0
     assert (out["ok"], out["error"]["exit_code"]) == (False, 1)
-    assert any("1 statement(s) not run" in w for w in out["meta"]["warnings"])
+    assert any("1 statement not run" in w for w in out["meta"]["warnings"])
     assert cli("--json", "dedupe Rock ; list Nope ; library | add Never") == 2
     out = json.loads(capsys.readouterr().out)
     assert len(out["data"]["statements"]) == 1 and "Nope" in out["error"]["message"]

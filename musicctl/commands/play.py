@@ -83,6 +83,7 @@ COMMAND = register(
         mutates=False,
         interactive=("*",),
         check=check,
+        kind="playback",
         title=lambda args: f"Play {args.playlist or 'a playlist'}",
     )
 )

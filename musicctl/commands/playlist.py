@@ -28,7 +28,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         "playlists",
         nargs="+",
         metavar="NAME",
-        help="Playlist name(s); for move and drop, one name and the positions that `list NAME` shows",
+        help="Playlist names; for move and drop, one name and the positions that `list NAME` shows",
     )
     p.add_argument(
         "--to", metavar="POS", help="move: new position of the first moved track: start, end, 5, -1 (last)"

@@ -25,6 +25,7 @@ from ..remotes import (
     push_finished,
     push_started,
 )
+from ..ui.plural import count
 from .base import SINKS, options
 from .http import build_url, request_json
 from .remote_match import IDS_PER_REQUEST, Candidate, IdCache, pick_match, search_text
@@ -180,7 +181,7 @@ class JellyfinSink:
         push_finished(cfg.state_dir, self.name, name, ids, lambda: client.read_playlist(playlist_id))
         if missing:
             log.warning(
-                "Jellyfin: %d track(s) of '%s' are not on the server (rescan the library?)", missing, name
+                "Jellyfin: %s of '%s' not on the server (rescan the library?)", count(missing, "song"), name
             )
         return missing == 0
 

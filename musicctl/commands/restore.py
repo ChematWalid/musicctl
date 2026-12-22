@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ..backup import RestoreReport, apply_restore, plan_restore
 from ..errors import UsageError
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 
@@ -24,12 +25,12 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 def _summary(report: RestoreReport, dry_run: bool) -> str:
     lines = [
-        f"{'Would restore' if dry_run else 'Restored'} {len(report.playlists)} playlist(s) in "
-        f"{report.playlists_dir}, {len(report.state)} state file(s), {report.lyrics} lyrics file(s), "
-        f"{report.audio_added} audio file(s); config: {report.config}."
+        f"{'Would restore' if dry_run else 'Restored'} {count(len(report.playlists), 'playlist')} in "
+        f"{report.playlists_dir}, {count(len(report.state), 'state file')}, {count(report.lyrics, 'lyrics file')}, "
+        f"{count(report.audio_added, 'audio file')}; config: {report.config}."
     ]
     if report.audio_kept:
-        lines.append(f"{report.audio_kept} audio file(s) were already here and stay as they are.")
+        lines.append(f"Already here, so kept as they are: {count(report.audio_kept, 'audio file')}.")
     if report.paths_not_used:
         lines.append(
             f"This machine's folders are kept; not used: {', '.join(report.paths_not_used)} "
@@ -37,7 +38,7 @@ def _summary(report: RestoreReport, dry_run: bool) -> str:
         )
     if report.missing_audio:
         lines.append(
-            f"{report.missing_audio} track(s) of these playlists have no audio file here. "
+            f"In these playlists, {count(report.missing_audio, 'song')} without an audio file here. "
             "Copy the audio to Tracks/ before you run `doctor --fix`, which removes such entries."
         )
     if not dry_run:

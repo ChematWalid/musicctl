@@ -13,6 +13,7 @@ from ...core.config import MusicConfig
 from ...download.spotdl_env import loggable, run_json_helper
 from ...errors import MusicctlError
 from ...helpers import HELPERS_DIR
+from ...ui.plural import count
 from ..base import FetchRequest, RemoteTrack
 from .spotdl_cli import common_args
 
@@ -120,12 +121,12 @@ def fetch_all(spotdl_bin: str, cfg: MusicConfig, request: FetchRequest, workdir:
 
     songs: list[dict[str, Any]] = []
     if public:
-        log.info("Fetching %d public playlist(s) via spotapi...", len(public))
+        log.info("Fetching %s via spotapi...", count(len(public), "public playlist"))
         fetched = fetch_public(public)
         if fetched is None:
             request.failed.extend(public)
         else:
-            log.info("Fetched %d track entries across %d playlist(s).", len(fetched), len(public))
+            log.info("Fetched %d track entries across %s.", len(fetched), count(len(public), "playlist"))
             songs += fetched
     for idx, query in enumerate(others):
         saved = fetch_with_spotdl_save(spotdl_bin, cfg, query, workdir / f"query_{idx}.spotdl")

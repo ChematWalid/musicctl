@@ -6,6 +6,7 @@ import sys
 
 from ..errors import CancelledError
 from ..ops.duplicates import DuplicatePolicy
+from .plural import count
 
 
 def ask_duplicate_policy(policy: DuplicatePolicy, dup_count: int, target: str) -> DuplicatePolicy:
@@ -22,7 +23,9 @@ def ask_duplicate_policy(policy: DuplicatePolicy, dup_count: int, target: str) -
         return policy
     if not sys.stdin.isatty():
         return "skip"
-    answer = input(f"Found {dup_count} duplicate(s) already in '{target}'. [s]kip / [k]eep / [c]ancel? ")
+    answer = input(
+        f"Found {count(dup_count, 'duplicate')} already in '{target}'. [s]kip / [k]eep / [c]ancel? "
+    )
     choice = answer.strip().lower()
     if choice.startswith("k"):
         return "allow"

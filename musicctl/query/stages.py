@@ -39,6 +39,7 @@ from ..smart.rules import SmartRule
 from ..tagging.fill import TAGGERS, TagReport, TagRun, fill
 from ..tagging.genres import GenreReport, tag_genres
 from ..ui.picker import pick_tracks
+from ..ui.plural import count
 from ..ui.progress import ProgressTracker
 from . import expr
 from .base import STAGES as STAGES
@@ -77,16 +78,16 @@ def add_seed_options(p: argparse.ArgumentParser) -> None:
     """What to base recommendations on (shared with `musicctl recommend`)."""
     p.add_argument("-s", "--size", type=int, default=15, help="Number of recommendations (default: 15)")
     p.add_argument(
-        "--from", dest="from_playlists", nargs="+", default=[], metavar="PL", help="Seed from playlist(s)"
+        "--from", dest="from_playlists", nargs="+", default=[], metavar="PL", help="Seed from playlists"
     )
     p.add_argument("--from-history", action="store_true", help="Seed from most-played songs in your history")
     p.add_argument(
-        "--seed", nargs="+", default=[], metavar="SONG", help="Explicit seed track(s) ('Artist - Title')"
+        "--seed", nargs="+", default=[], metavar="SONG", help="Explicit seed tracks ('Artist - Title')"
     )
     p.add_argument(
-        "--artist", nargs="+", default=[], metavar="ARTIST", help="Songs by the artist(s) and similar ones"
+        "--artist", nargs="+", default=[], metavar="ARTIST", help="Songs by the artists and similar ones"
     )
-    p.add_argument("--genre", nargs="+", default=[], metavar="GENRE", help="Songs of the genre(s)")
+    p.add_argument("--genre", nargs="+", default=[], metavar="GENRE", help="Songs of the genres")
     p.add_argument(
         "--tag", nargs="+", default=[], metavar="TAG", help="Songs for a mood or theme, e.g. 'late night'"
     )
@@ -277,15 +278,15 @@ def duplicates(tracks: list[Candidate] | None, run: Run, merge: bool = False) ->
         run.exit_code = EXIT_PARTIAL
     lines = [f"keep {g.keep}\n" + "\n".join(f"     {name}" for name in g.others) for g in found.groups]
     lines += [f"not merged, they sound different: {' | '.join(pair)}" for pair in found.different_audio]
-    count = sum(len(g.others) for g in found.groups)
-    if merging and count:
+    files = sum(len(g.others) for g in found.groups)
+    if merging and files:
         lines.append(
-            f"Merged {len(result.merged)} of {count} file(s), updated {len(result.playlists)} playlist(s); "
+            f"Merged {len(result.merged)} of {count(files, 'file')}, updated {count(len(result.playlists), 'playlist')}; "
             f"the old files are in {result.trash}"
         )
     else:
-        hint = " (merge them with --merge)" if count and not merge else ""
-        lines.append(f"{count} duplicate file(s) in {len(found.groups)} group(s){hint}")
+        hint = " (merge them with --merge)" if files and not merge else ""
+        lines.append(f"{count(files, 'duplicate file')} in {count(len(found.groups), 'group')}{hint}")
     if found.groups and not found.groups[0].confirmed:
         lines.append("Compared by name and length only: install fpcalc (Chromaprint) to compare the sound.")
     run.report("duplicates", "\n".join(lines), **asdict(found), **asdict(result))
@@ -305,7 +306,7 @@ def _duplicates(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> 
     return [by_name[name] for g in found.groups for name in (g.keep, *g.others)]
 
 
-def _targets(names: list[str], *fillers: str) -> list[str]:
+def targets(names: list[str], *fillers: str) -> list[str]:
     """Playlist names without a leading filler word (`add into Liked`)."""
     return names[1:] if len(names) > 1 and names[0].lower() in fillers else names
 
@@ -317,7 +318,7 @@ def _add(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
     with run.writing():
         tracker = ProgressTracker(total=len(tracks), enabled=run.show_progress and not run.dry_run)
         entries, failed = localize(run.store, tracks, run.dry_run, tracker)
-        for name in _targets(args.playlists, "into", "to"):
+        for name in targets(args.playlists, "into", "to"):
             policy: Literal["allow", "skip"] = "allow" if args.force else "skip"
             result = insert_entries(
                 run.store, name, entries, args.at, policy, pin=not args.no_pin, dry_run=run.dry_run
@@ -334,7 +335,7 @@ def _remove(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
     if not tracks:
         return _nothing("remove", tracks, run)
     with run.writing():
-        for name in _targets(args.playlists, "from"):
+        for name in targets(args.playlists, "from"):
             removed = remove_files(run.store, name, [t.filename for t in tracks], run.dry_run)
             run.report("remove", f"{name}: removed {len(removed)}", playlist=name, removed=removed)
     return tracks
@@ -382,7 +383,9 @@ def _play(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[C
         start = play_in_background if args.background else play
         start(run.cfg, player, place.text, place.position)
     verb = "Playing" if args.background else "Played"
-    run.report("play", f"{verb} {len(entries)} track(s) in {player}", player=player, tracks=len(entries))
+    run.report(
+        "play", f"{verb} {count(len(entries), 'song')} in {player}", player=player, tracks=len(entries)
+    )
     return tracks
 
 
@@ -403,7 +406,7 @@ def _export(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
     content = format_for_path(target).render(target.stem, refs)
     if not run.dry_run:
         atomic_write_text(target, content)
-    run.report("export", f"{target}: {len(refs)} track(s)", file=str(target), tracks=len(refs))
+    run.report("export", f"{target}: {count(len(refs), 'song')}", file=str(target), tracks=len(refs))
     return tracks
 
 

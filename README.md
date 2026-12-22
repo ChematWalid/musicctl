@@ -113,6 +113,7 @@ musicctl playlist rename A B    # also: create, delete, move and drop tracks by 
 musicctl backup                 # one portable file with everything but audio and logins (restore FILE brings it back)
 musicctl play                   # pick a playlist with fzf, play it in mpv/cliamp/vlc
 musicctl play Liked --background   # play without a terminal; other players are paused
+musicctl play --resume          # go on with the last list where it stopped
 musicctl player toggle          # pause or resume; also next, previous, seek +30, volume 60, stop
 musicctl completion zsh --install   # completes commands, flags and your playlist names
 ```

@@ -6,6 +6,7 @@ import argparse
 
 from ..errors import UsageError
 from ..sinks import SINKS, Sink, is_enabled
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 
@@ -38,7 +39,7 @@ def sync_sinks(ctx: Context) -> int:
     """Export every playlist to the chosen sinks, then refresh them."""
     unknown = [n for n in ctx.args.only if n not in SINKS.names()]
     if unknown:
-        raise UsageError(f"Unknown sink(s): {', '.join(unknown)} (known: {', '.join(SINKS.names())})")
+        raise UsageError(f"Unknown sink: {', '.join(unknown)} (known: {', '.join(SINKS.names())})")
     sinks: list[Sink] = [SINKS.get(n) for n in ctx.args.only] or list(ctx.app.sinks)
     names = ctx.store.names()
     bar = ctx.steps()
@@ -51,7 +52,7 @@ def sync_sinks(ctx: Context) -> int:
     result = {sink.name: sink.refresh(ctx.cfg, names, ctx.dry_run) for sink in sinks}
     ctx.out.emit(
         {"playlists": len(names), "sinks": result},
-        f"Pushed {len(names)} playlist(s): "
+        f"Pushed {count(len(names), 'playlist')}: "
         + ", ".join(f"{k}={'ok' if v else 'not refreshed'}" for k, v in result.items()),
     )
     return 0
@@ -70,5 +71,6 @@ COMMAND = register(
         run,
         mutates=False,
         title=lambda args: "Push every playlist to the players" if args.action == "sync" else "",
+        kind="task",
     )
 )

@@ -19,7 +19,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         "playlists",
         nargs="*",
         metavar="PLAYLIST",
-        help="Playlist(s) to pull (default: all pushed or pulled before)",
+        help="Playlists to pull (default: all pushed or pulled before)",
     )
     p.add_argument(
         "--remove", action="store_true", help="Also remove the tracks that were removed on the service"
@@ -70,7 +70,7 @@ def run(ctx: Context) -> int:
         n for n in known_playlists(ctx.cfg.state_dir, args.remote) if ctx.store.exists(n)
     ]
     if not names:
-        raise UsageError(f"Nothing was pushed to or pulled from {args.remote} yet: name the playlist(s).")
+        raise UsageError(f"Nothing was pushed to or pulled from {args.remote} yet: name a playlist.")
     unique = {ctx.store.resolve(n): n for n in names}
     comparisons = [compare(ctx.store, args.remote, n) for n in unique.values()]
     if ctx.dry_run:
@@ -95,5 +95,6 @@ COMMAND = register(
         configure,
         run,
         title=lambda args: f"Pull {', '.join(args.playlists) or 'playlists'} from {args.remote}",
+        kind="task",
     )
 )

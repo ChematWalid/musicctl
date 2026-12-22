@@ -170,7 +170,7 @@ def test_command_keeps_the_overview_and_adds_sections(
     assert main([*config, "stats", "all"]) == 0
     text = capsys.readouterr().out
     assert text.startswith(overview.rstrip()) and "3x  Alpha - One  (last 20" in text
-    assert "Synced lyrics" in text and "Longest: 1 day(s)" in text
+    assert "Synced lyrics" in text and "Longest: 1 day" in text
     assert main([*config, "stats", "typo"]) == 2
     capsys.readouterr()
     assert main([*config, "stats", "forgotten", "--json"]) == 0

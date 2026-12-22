@@ -11,6 +11,7 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 
 from .core.activity import ActivityLog, Origin, State
 from .core.config import MusicConfig
@@ -25,6 +26,17 @@ _URL_SECRET = re.compile(
     r"([?&#][^=&#\s]*(?:secret|passw|token|key|code|sig|state)[^=&#\s]*=)[^&#\s'\"]+", re.IGNORECASE
 )
 MAX_SUMMARY_LINES = 3
+DONE = {
+    **{"Add": "Added", "Begin": "Began", "Change": "Changed", "Clean": "Cleaned", "Copy": "Copied"},
+    **{"Create": "Created", "Delete": "Deleted", "Edit": "Edited", "Embed": "Embedded", "Export": "Exported"},
+    **{"Fill": "Filled", "Import": "Imported", "Install": "Installed", "Log": "Logged", "Make": "Made"},
+    **{"Measure": "Measured", "Merge": "Merged", "Move": "Moved", "Pull": "Pulled", "Push": "Pushed"},
+    **{"Rebuild": "Rebuilt", "Refresh": "Refreshed", "Remove": "Removed", "Rename": "Renamed"},
+    **{"Repair": "Repaired", "Restore": "Restored", "Save": "Saved", "Shuffle": "Shuffled"},
+    **{"Submit": "Submitted", "Sync": "Synced", "Tag": "Tagged", "Transcribe": "Transcribed"},
+    **{"Undo": "Undid", "Unpin": "Unpinned"},
+}
+"""The first words of titles, and what they become when the run has ended well."""
 SHARED = 6  # an error message may quote only a part of a secret
 
 
@@ -72,6 +84,13 @@ def _summary(message: str) -> str | None:
     return _clean("; ".join(lines)) or None
 
 
+def done(title: str, result: str) -> str:
+    """`title` of a run that ended well: `Synced Spotify: 12 new songs`."""
+    parts = [part.partition(" ") for part in title.split("; ")]
+    text = "; ".join(f"{DONE.get(verb, verb)}{space}{rest}" for verb, space, rest in parts)
+    return f"{text}: {result}" if result and len(parts) == 1 else text
+
+
 class Outcome:
     """Receives the exit code of a recorded run."""
 
@@ -89,7 +108,8 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
     hidden = args.spec.secrets_of(args)
     journal, began = ActivityLog(cfg.state_dir), time.monotonic()
     try:
-        entry = journal.start(origin(), command_line(argv, hidden), _without(_clean(title), hidden))
+        words = _without(_clean(title), hidden)
+        entry = journal.start(origin(), command_line(argv, hidden), words, args.spec.kind_of(args))
     except OSError as exc:
         log.warning("This run is not recorded: %s", exc)
         yield outcome
@@ -100,6 +120,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         yield outcome
         if outcome.code == 0:
             state = "done"
+            entry = replace(entry, title=done(entry.title, out.result))
         else:
             state = "cancelled" if outcome.code == EXIT_CANCELLED else "failed"
             error = out.problem() or f"It ended with exit code {outcome.code}."

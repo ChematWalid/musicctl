@@ -17,6 +17,7 @@ from ..errors import UsageError
 from ..remotes import forget_bases, linked_remotes, move_bases
 from ..services.ytmusic import PushState
 from ..sync.state import SyncedPlaylists
+from ..ui.plural import count
 
 log = logging.getLogger("musicctl")
 
@@ -218,7 +219,7 @@ def _indexes(name: str, entries: list[PlaylistEntry], positions: Iterable[int]) 
     """0-based, sorted, unique indexes of 1-based `positions`; all must exist."""
     wanted = sorted(set(positions))
     if bad := [str(p) for p in wanted if not 1 <= p <= len(entries)]:
-        raise UsageError(f"'{name}' has {len(entries)} track(s): no position {', '.join(bad)}.")
+        raise UsageError(f"'{name}' has {count(len(entries), 'song')}: no position {', '.join(bad)}.")
     return [p - 1 for p in wanted]
 
 

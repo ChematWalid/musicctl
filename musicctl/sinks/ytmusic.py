@@ -10,6 +10,7 @@ from ..errors import MusicctlError
 from ..formats.m3u import M3U
 from ..remotes import REMOTES, RemotePlaylist
 from ..services.ytmusic import PushState, known_video_ids, push_playlist, read_playlist
+from ..ui.plural import count
 from .base import SINKS, options
 
 log = logging.getLogger("musicctl")
@@ -48,7 +49,7 @@ class YouTubeMusicSink:
                 log.warning("%s", exc)
                 return False
             if missing:
-                log.warning("YouTube Music: %d track(s) of '%s' not found", missing, name)
+                log.warning("YouTube Music: %s of '%s' not found", count(missing, "song"), name)
             complete = complete and missing == 0
             log.info("YouTube Music: pushed '%s' (%d tracks)", name, pushed)
         return complete

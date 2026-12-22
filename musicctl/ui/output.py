@@ -44,6 +44,8 @@ class Output:
     dry_run: bool = False
     data: Any = None
     message: str = ""
+    result: str = ""
+    """What came out in a few words, such as "12 new songs": the activity log puts it behind the title."""
     _collector: _Collector = field(default_factory=_Collector, repr=False)
 
     def __post_init__(self) -> None:

@@ -14,7 +14,7 @@ from .base import CommandSpec, Context, register
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `browse`."""
-    p.add_argument("playlist", nargs="*", help="Playlist(s) to browse (default: the whole library)")
+    p.add_argument("playlist", nargs="*", help="Playlists to browse (default: the whole library)")
     p.add_argument(
         "-w", "--where", default="", metavar="FILTER", help="Only matching tracks, e.g. 'genre:rap'"
     )

@@ -15,7 +15,7 @@ from .base import CommandSpec, Context, register
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `export`."""
-    p.add_argument("playlists", nargs="*", metavar="NAME", help="Playlist(s) to export")
+    p.add_argument("playlists", nargs="*", metavar="NAME", help="Playlists to export")
     p.add_argument("--all", action="store_true", help="Export every playlist")
     p.add_argument(
         "-f", "--format", choices=FORMATS.names(), help="Output format (default: from -o suffix, else m3u8)"
@@ -54,7 +54,7 @@ def run(ctx: Context) -> int:
     args = ctx.args
     names = ctx.store.names() if args.all else [ctx.store.resolve(n) for n in args.playlists]
     if not names:
-        raise UsageError("Name playlist(s) to export, or pass --all.")
+        raise UsageError("Name the playlists to export, or pass --all.")
     if str(args.output) == "-" and len(names) > 1:
         raise UsageError("Exporting to stdout ('-o -') supports a single playlist.")
     fmt = _choose_format(args)

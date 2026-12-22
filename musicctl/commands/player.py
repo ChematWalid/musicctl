@@ -83,11 +83,11 @@ TITLES = {
     "pause": "Pause",
     "resume": "Resume playback",
     "toggle": "Pause or resume",
-    "next": "Next track",
-    "previous": "Previous track",
+    "next": "Go to the next song",
+    "previous": "Go to the previous song",
     "stop": "Stop playback",
 }
-"""What the activity log calls the actions. Not `seek` and `volume`: one drag of a slider is many of them."""
+"""What the activity log calls the actions that fail. Not `seek` and `volume`: one drag of a slider is many of them."""
 
 
 COMMAND = register(
@@ -98,6 +98,7 @@ COMMAND = register(
         run,
         mutates=False,
         check=lambda args, interactive: _number(args.action, args.value),
+        kind="playback",
         title=lambda args: TITLES.get(args.action, ""),
     )
 )

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..app import App
 from ..core.naming import AUDIO_EXTENSIONS
+from ..ui.plural import count
 from .base import CHECKS, Finding, NoFix
 
 
@@ -33,7 +34,7 @@ class OrphansCheck(NoFix):
             Finding(
                 self.name,
                 "info",
-                f"{len(orphans)} track(s) in no playlist: {preview} (remove with `musicctl sync --prune-orphans`)",
+                f"{count(len(orphans), 'song')} in no playlist: {preview} (remove with `musicctl sync --prune-orphans`)",
             )
         ]
 

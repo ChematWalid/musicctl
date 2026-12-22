@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..app import App
+from ..core.activity import Kind
 from ..core.config import MusicConfig
 from ..core.lock import library_lock
 from ..core.store import PlaylistStore
@@ -71,6 +72,8 @@ class CommandSpec:
         title: What the activity log calls a run, in plain words, or a function that tells it from the
             arguments. "" means that the run is not recorded, because it only reads; without a title,
             commands that mutate are recorded under their `help`.
+        kind: What sort of run it is for the activity log (see `core.activity.Entry`), or a function that
+            tells it from the arguments.
         secrets: The values among the arguments that the activity log must not contain.
         check: Finds mistakes that the argument parser cannot see, such as in a filter, before any
             statement of a program runs. Gets the arguments and whether a user is there.
@@ -87,12 +90,17 @@ class CommandSpec:
     check: Callable[[argparse.Namespace, bool], object] | None = None
     title: str | Callable[[argparse.Namespace], str] | None = None
     secrets: Callable[[argparse.Namespace], list[str]] | None = None
+    kind: Kind | Callable[[argparse.Namespace], Kind] = "change"
 
     def title_of(self, args: argparse.Namespace) -> str:
         """What the activity log calls a run with `args` ("": do not record it)."""
         if self.title is None:
             return self.help if self.mutates else ""
         return self.title if isinstance(self.title, str) else self.title(args)
+
+    def kind_of(self, args: argparse.Namespace) -> Kind:
+        """What sort of run it is with `args`."""
+        return self.kind if isinstance(self.kind, str) else self.kind(args)
 
     def secrets_of(self, args: argparse.Namespace) -> list[str]:
         """The values in `args` that must not be recorded."""

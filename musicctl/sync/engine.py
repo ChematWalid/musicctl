@@ -24,6 +24,7 @@ from ..core.progress import StepProgress, no_progress
 from ..core.store import PLAYLIST_FALLBACK_NAME, PlaylistStore
 from ..sinks import Sink
 from ..sources.base import FetchRequest, RemoteTrack, Source
+from ..ui.plural import count
 from .failures import FailureLog
 from .index import load_index, save_index
 from .matching import find_existing, matches, scan_tracks
@@ -183,12 +184,13 @@ class SyncEngine:
         report.skipped_known_failures = len(missing) - len(to_fetch)
         if report.skipped_known_failures:
             log.info(
-                "Skipping %d track(s) that keep failing (retried weekly).", report.skipped_known_failures
+                "Skipping %s that failed again and again (retried weekly).",
+                count(report.skipped_known_failures, "song"),
             )
         if not to_fetch:
             log.info("All %d unique tracks are already present in %s.", report.unique_tracks, tracks_dir)
             return
-        log.info("%d new track(s) to download into %s.", len(to_fetch), tracks_dir)
+        log.info("%s to download into %s.", count(len(to_fetch), "new song"), tracks_dir)
         if options.dry_run:
             for track in to_fetch:
                 log.info("[dry-run] Would download: %s", track.expected_stem)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
 import os
@@ -15,15 +16,18 @@ from typing import Any
 import pytest
 
 from musicctl import events, recording
-from musicctl.cli import main
-from musicctl.commands import COMMANDS, CommandSpec, Context
+from musicctl.cli import build_parser, main
+from musicctl.commands import COMMANDS, CommandSpec, Context, play, player
 from musicctl.core import activity
 from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
 from musicctl.errors import MusicctlError
+from musicctl.query import stages
 from musicctl.server import RpcServer, Service
 from musicctl.services import ytmusic
+from musicctl.services.control import Status
 from musicctl.sources.spotify import auth as spotify
+from musicctl.ui.plural import count
 from tests.test_serve import post
 from tests.test_serve_jobs import Listener, command, rpc  # noqa: F401 - fixtures
 
@@ -45,7 +49,7 @@ def test_a_change_is_recorded_with_its_result(
     assert musicctl(sandbox, "playlist", "create", "Mix") != 0
     failed, done = log_of(cfg)
     assert done["command"] == f"-c {sandbox / 'config.toml'} playlist create Mix"
-    assert (done["title"], done["state"], done["origin"]) == ("Create the playlist Mix", "done", "terminal")
+    assert (done["title"], done["state"], done["origin"]) == ("Created the playlist Mix", "done", "terminal")
     assert "Mix" in done["summary"] and done["error"] is None and 0 <= done["seconds"] < 60
     assert activity.datetime.fromisoformat(done["at"]).tzinfo is not None
     assert failed["state"] == "failed" and "exists" in failed["error"]
@@ -69,7 +73,7 @@ def test_reads_and_dry_runs_are_not_recorded(sandbox: Path, cfg: MusicConfig) ->
     musicctl(sandbox, "playlist", "create", "Mix")
     for args in READS:
         musicctl(sandbox, *args)
-    assert [e["title"] for e in log_of(cfg)] == ["Create the playlist Mix"]
+    assert [e["title"] for e in log_of(cfg)] == ["Created the playlist Mix"]
 
 
 def test_every_command_that_mutates_has_a_title() -> None:
@@ -79,7 +83,74 @@ def test_every_command_that_mutates_has_a_title() -> None:
 def test_programs_are_recorded_by_what_they_change(sandbox: Path, cfg: MusicConfig) -> None:
     assert musicctl(sandbox, "playlist create Mix ; list | limit 2 | add Mix ; list Mix") == 0
     assert musicctl(sandbox, "list | nonsense") == 2  # nothing ran
-    assert [e["title"] for e in log_of(cfg)] == ["Create the playlist Mix; Add tracks (Mix)"]
+    assert [e["title"] for e in log_of(cfg)] == ["Created the playlist Mix; Added songs to Mix"]
+
+
+def test_playback_is_recorded_only_when_it_fails(
+    sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    musicctl(sandbox, "add", str(sandbox / "Tracks" / "Alpha - One.mp3"), "-p", "Mix")
+    before = log_of(cfg)
+    monkeypatch.setattr(play, "play_in_background", lambda *args: None)
+    monkeypatch.setattr(stages, "play_in_background", lambda *args: None)
+    monkeypatch.setattr(player, "act", lambda *args: Status("mpv", "playing"))
+    bindir = sandbox / "bin"
+    bindir.mkdir()
+    (bindir / "mpv").write_text("")
+    (bindir / "mpv").chmod(0o755)
+    monkeypatch.setenv("PATH", str(bindir))
+    runs = [["play", "Mix", "--background"], ["list Mix | play --background"], ["player", "next"]]
+    for args in runs:
+        assert musicctl(sandbox, *args) == 0
+    assert log_of(cfg) == before
+
+    def fail(*args: object) -> None:
+        raise MusicctlError("mpv did not start playing: Could not open audio device")
+
+    for module, name in ((play, "play_in_background"), (stages, "play_in_background"), (player, "act")):
+        monkeypatch.setattr(module, name, fail)
+    for args in runs:
+        assert musicctl(sandbox, *args) == 1
+    found = log_of(cfg)[: -len(before)][::-1]
+    assert [e["title"] for e in found] == ["Play Mix", "Play songs", "Go to the next song"]
+    assert {(e["kind"], e["state"]) for e in found} == {("playback", "failed")}
+    assert musicctl(sandbox, "list Mix | add Other | play --background") == 1
+    assert log_of(cfg)[0]["kind"] == "task"  # it also adds
+
+
+def test_a_sync_says_what_it_brought(cfg: MusicConfig) -> None:
+    assert recording.done("Sync Spotify", "12 new songs") == "Synced Spotify: 12 new songs"
+    assert recording.done("Rename Gym to Workout", "") == "Renamed Gym to Workout"
+    assert (
+        recording.done("Sync Spotify; Add songs to Mix", "1 new song") == "Synced Spotify; Added songs to Mix"
+    )
+    assert [count(n, "song") for n in (0, 1, 2)] == ["0 songs", "1 song", "2 songs"]
+
+
+def test_logs_of_older_versions(cfg: MusicConfig) -> None:
+    row = {"at": "2026-01-02T03:04:05+00:00", "origin": "gui", "command": "x", "seconds": 1, "summary": None}
+    old = [
+        ("Play tracks", "done", None),
+        ("Next track", "failed", "mpv has no next track."),
+        ("Play Mix", "failed", "mpv is not installed."),
+        ("Create the playlist Play", "done", None),
+    ]
+    lines = [
+        json.dumps(row | {"id": str(i), "title": title, "state": state, "error": error, "process": ""})
+        for i, (title, state, error) in enumerate(old)
+    ]
+    cfg.state_dir.mkdir(exist_ok=True)
+    (cfg.state_dir / "activity.jsonl").write_text("\n".join(lines) + "\n")
+    kinds = [(e["title"], e["kind"]) for e in log_of(cfg)]
+    assert kinds == [("Create the playlist Play", "change"), ("Play Mix", "playback")]
+
+
+def test_no_text_has_a_plural_in_brackets() -> None:
+    assert "(s)" not in build_parser().format_help()
+    for name, spec in COMMANDS.items():
+        parser = argparse.ArgumentParser()
+        spec.configure(parser)
+        assert "(s)" not in parser.format_help(), name
 
 
 @pytest.mark.parametrize(
@@ -119,7 +190,7 @@ def test_the_login_address_is_not_recorded(
     monkeypatch.setattr(spotify, "start_auth", lambda cfg: url)
     assert musicctl(sandbox, "auth", "spotify", "--start") == 0
     [entry] = log_of(cfg)
-    assert entry["title"] == "Begin to log in to Spotify" and SECRET not in json.dumps(entry)
+    assert entry["title"] == "Began to log in to Spotify" and SECRET not in json.dumps(entry)
 
 
 def test_origin_is_who_asked(
@@ -155,7 +226,7 @@ def test_events_tell_about_every_process(
     cmd = [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "playlist", "create", "Mix"]
     subprocess.run(cmd, check=True, capture_output=True)
     seen = listener.until(lambda e: e["type"] == "activity" and e["entry"]["state"] == "done")
-    assert {e["entry"]["title"] for e in seen} == {"Create the playlist Mix"}
+    assert {e["entry"]["title"] for e in seen} <= {"Create the playlist Mix", "Created the playlist Mix"}
 
 
 @pytest.mark.parametrize("kind", ["interrupt", "crash", "partial"])

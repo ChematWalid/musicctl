@@ -13,6 +13,7 @@ import os
 import queue
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import tempfile
@@ -528,7 +529,7 @@ def play(cfg: MusicConfig, player: str, playlist: str, position: int = 1, second
         seconds: Where in that song.
 
     Returns:
-        The player's exit code when it ends.
+        The player's exit code when it ends, 0 if it was stopped from elsewhere.
     """
     require_installed(player)
     pause_others(cfg)
@@ -538,7 +539,9 @@ def play(cfg: MusicConfig, player: str, playlist: str, position: int = 1, second
         if player != "mpv":
             last_played.save(cfg.state_dir, place)
             threading.Thread(target=_tune_in, args=(cfg, started, place, volume), daemon=True).start()
-        return proc.wait()
+        code = proc.wait()
+        # `player stop` or another list ended it: no failure (4 is what mpv says then).
+        return 0 if code == -signal.SIGTERM or (player == "mpv" and code == 4) else code
     except BaseException:
         proc.kill()
         proc.wait()

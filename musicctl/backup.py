@@ -46,6 +46,7 @@ from .history.mpris import FILENAME as PLAYS
 from .services.last_played import FILENAME as LAST_PLAYED
 from .services.ytmusic import auth_file
 from .smart.tags import CACHE_FILENAME as TAGS_CACHE
+from .ui.plural import count
 
 log = logging.getLogger("musicctl")
 
@@ -216,7 +217,7 @@ def create_backup(
     texts, files = _collect(cfg, audio, report)
     foreign = sum(sanitize_filename(Path(n).name) != Path(n).name for n in [*texts, *files])
     if foreign:
-        log.warning("%d file name(s) in this backup are not allowed on Windows.", foreign)
+        log.warning("Not allowed on Windows: %s in this backup.", count(foreign, "file name"))
     if dry_run:
         return report
     target.parent.mkdir(parents=True, exist_ok=True)

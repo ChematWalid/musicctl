@@ -29,6 +29,8 @@
 ├── merged_files.json          # Merged duplicate -> file that replaced it
 ├── trash/                     # Files replaced by `musicctl duplicates --merge` (never emptied)
 ├── local_additions.json        # Locally added/pinned tracks preserved by spotify-sync
+├── last_played.json           # The last list, the song in it and the second (`musicctl play --resume`)
+├── player.json                # Volume for the next player
 ├── activity.jsonl             # What musicctl did (`musicctl activity`), bounded, mode 600
 ├── covers/                    # Cache of embedded art (`musicctl cover`)
 ├── sync.log                    # Rotating log (5 MiB)
@@ -349,8 +351,9 @@ The embedded cover art of tracks as image files: `[{"file", "cover": absolute pa
 - Cache: `<state_dir>/covers/`, closed to other users. Each different picture is stored once, named by its SHA-256; `index.json` remembers the picture of each track by size and modification time, so known tracks are not opened. Pictures no track uses are removed, and the oldest ones above 512 MiB; ask again when a file is gone.
 
 #### `musicctl activity [--limit N]`
-What musicctl did, from every place, newest first (default: 50): `[{"id", "at" (start, ISO 8601 with offset), "origin": "gui"|"terminal"|"timer"|"serve", "command", "title" (plain words), "seconds", "state": "running"|"done"|"failed"|"cancelled", "error", "summary"}]`; `error` and `summary` may be `null`.
-- **Recorded:** every run that changes, plays, sends or downloads something, and logins (`--start`, `--finish` and `--logout` are one run each). Not recorded: what only reads, dry runs, `player seek` and `volume` (a slider sends many), `watch`, `serve`, `browse`, command lines with a mistake, and runs whose config cannot be loaded. A program is one run, named after the statements that change something.
+What musicctl did, from every place, newest first (default: 50): `[{"id", "at" (start, ISO 8601 with offset), "origin": "gui"|"terminal"|"timer"|"serve", "command", "title" (plain words), "seconds", "state": "running"|"done"|"failed"|"cancelled", "error", "summary", "kind": "change"|"task"|"playback"}]`; `error` and `summary` may be `null`.
+- **Recorded:** every run that changes, sends or downloads something, and logins (`--start`, `--finish` and `--logout` are one run each). Not recorded: what only reads, dry runs, playback that works (it is in the history), `player seek` and `volume`, `watch`, `serve`, `browse`, command lines with a mistake, and runs whose config cannot be loaded. A program is one run, named after the statements that change something. `title` is an order while it runs and when it failed (`Sync Spotify`), and says what was done afterwards (`Synced Spotify: 12 new songs`).
+- **Kind:** `task` is long work that can be done again as it is (sync, download, push, backup, tags), `playback` is `play` and `player`, `change` everything else. Entries of older versions get theirs from the title; their playback that worked is left out.
 - **State:** `failed` is every exit code except `0` and `130`, so also a partial failure such as one missing download; `summary` then tells what was done. A run whose process was killed is `failed` too.
 - **Origin:** `gui` for requests with the header `X-Musicctl-Client: gui`, `serve` for other requests, `timer` for a process that systemd started without a terminal, else `terminal`.
 - **Secrets:** the value of `auth --finish` (given or from stdin), passwords in URLs and options, and URL parameters such as `code`, `token` and `key` are replaced by `***`. Words of an error message that contain a part of such a value are, too.
@@ -439,15 +442,21 @@ Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index
 - `[paths]`, `sync.mpd_playlists_dir`, `ytmusic.auth_file` and the `dir`/`config` keys of sinks keep this machine's values unless `--with-paths` is given; this machine's secrets always stay. Comments in config.toml are lost when the two configs have to be merged.
 - Players are not refreshed; run `musicctl players sync`. Restore only your own backups: musicctl uses the config in them, including `extra_args` for the downloaders.
 
-#### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--shuffle] [--background]`
+#### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--start N] [--shuffle] [--background]`, `musicctl play --resume [--background]`
 Opens the playlist in a player (`[play] player`, else the first installed). Without a name in a terminal, pick it with fzf.
+- `--start N` (also of the `play` stage) begins with the N-th song, counted from 1 in the list as it is played, so a song that is there twice is no question. The songs before it stay in mpv's list and `player previous` reaches them; other players get the list from there on. No such song: exit `2`. The `list` and `from` stages hold each song once: for the N-th line of a playlist use the command.
+- `--shuffle` plays in random order, with `--start` after that song.
+- `--resume` goes on with the last list at the same song and second, without the files that are gone, and from the beginning when the list had ended. Nothing to go on with: exit `1`. It is saved in `last_played.json` (`{"text": M3U text, "position": from 1, "seconds"}`; not in backups). mpv writes it itself (`services/last_played.lua`) when a song begins, on pause and when it ends, also without a running musicctl; if it is killed or the power fails, the second is that of the last of these moments. For other players musicctl writes it at each `player` command and while `serve` has a listener.
+- The volume of the last player is kept in `player.json` and given to the next one. Until a volume was set, or a list replaced another, the player's own configuration counts.
 - `--background` (also of the `play` stage) returns `{"player"}` as soon as the first track plays. The player has no window, runs in its own session and replaces whatever musicctl started before. It quits after the last track; cliamp waits for `player stop`.
 - Every other player that plays is paused first, with or without `--background`, and never closed: those of `[watch] players` and the four above, and an mpv musicctl started for another library. One that cannot be paused is a warning; browsers are left alone, and an mpv started by hand is only seen with the mpv-mpris plugin. `player resume`, `toggle` and any other action that makes a player start again do the same.
 - Exit `1` with the player's own message when nothing plays within 10 s (broken files, no audio device). VLC, cliamp and Audacious need the session bus; cliamp runs only once, so close an open one first. Audacious runs as its own instance (`-9`, settings in `~/.config/audacious-9`).
 - Temporary playlists and mpv's control socket live in `$XDG_RUNTIME_DIR/musicctl/` (else `<state_dir>/players/`), closed to other users, and go away with the player, also after a crash.
 
-#### `musicctl player [status|pause|resume|toggle|next|previous|seek|volume|stop] [--player NAME]`
-- Every action returns the status after it: `{"player", "state": "playing"|"paused"|"stopped", "artist", "title", "album", "file", "position", "duration", "volume", "can_seek"}`. Times are seconds, unknown values `null`, `file` is set for files in `Tracks/`. Nothing running: `player` is `null`, exit `0` for `status` and `1` for the others.
+#### `musicctl player [status|last|pause|resume|toggle|next|previous|seek|volume|stop] [--player NAME]`
+- `last`: what `play --resume` would play, with the fields of `status` (`player` is `null`, `state` is `stopped`), or `null`.
+- `previous` goes to the start of the song after its first 3 s and on the first song, else to the song before. `next` on the last song says so and changes nothing, exit `0`.
+- Every action returns the status after it: `{"player", "state": "playing"|"paused"|"stopped", "artist", "title", "album", "file", "position", "duration", "volume", "can_seek", "has_next", "has_previous"}`. Times are seconds, unknown values `null`, `file` is set for files in `Tracks/`. Nothing running: `player` is `null`, exit `0` for `status` and `1` for the others.
 - `seek SECONDS|+N|-N` stays inside the track (at most 1 s before its end); `volume` takes 0 to 100. What a player cannot do, or does not do within 2 s, is an error.
 - Player: the one musicctl started, else one that plays, else the paused one that got the last command. Only `[watch] players` and the four above are looked at, unless `--player` names another MPRIS player (`spotify`, `firefox`).
 - `stop` quits a player musicctl started; others get an MPRIS `Stop`.
@@ -549,7 +558,8 @@ once, before the parser is built, so plugins can add commands. A worked example 
   and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they
   skip the lock, `interactive` when it needs a terminal, so `serve` refuses it, and `check` if the
   arguments can be wrong in ways the argument parser does not see). `title` says in plain words what a run
-  does, for the activity log ("" for runs that only read), and `secrets` which arguments it must not contain. Then import it in `commands/__init__.py`.
+  does, for the activity log ("" for runs that only read), and `secrets` which arguments it must not contain; `kind` is `task` for long work that can be repeated.
+  Write numbers with `ui.plural.count(35, "song")`. Then import it in `commands/__init__.py`.
   For progress and cancel in `serve`, report steps through `ctx.steps()` or `ctx.progress()`, start long programs with
   `core.jobs.run`/`Popen` and threads with `core.jobs.JobThreads`. Never catch `BaseException` without raising it again.
 - **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `musicctl.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.

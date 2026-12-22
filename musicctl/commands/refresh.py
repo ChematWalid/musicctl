@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 
@@ -19,7 +20,9 @@ def run(ctx: Context) -> int:
     names = ctx.args.playlist or ctx.store.names()
     res = ctx.app.refresh(names, dry_run=ctx.dry_run)
     status = ", ".join(f"{k}={v}" for k, v in res.items())
-    ctx.out.emit({"playlists": names, "refreshed": res}, f"Refreshed {len(names)} playlist(s): {status}")
+    ctx.out.emit(
+        {"playlists": names, "refreshed": res}, f"Refreshed {count(len(names), 'playlist')}: {status}"
+    )
     return 0
 
 
@@ -30,5 +33,6 @@ COMMAND = register(
         configure,
         run,
         title="Refresh the players",
+        kind="task",
     )
 )

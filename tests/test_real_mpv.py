@@ -229,12 +229,13 @@ def test_resume_leaves_out_files_that_are_gone(mix: Path, cfg: MusicConfig) -> N
 
 def test_music_in_the_terminal_is_kept_too(mix: Path, cfg: MusicConfig) -> None:
     player_settings.save(cfg.state_dir, player_settings.PlayerSettings(20))
-    thread = threading.Thread(target=run, args=(mix, "-q", "play", "Mix", "--start", "2"))
+    codes: list[int] = []
+    thread = threading.Thread(target=lambda: codes.append(run(mix, "-q", "play", "Mix", "--start", "2")))
     thread.start()
     assert until(cfg, lambda now: now.title == "Two" and now.position is not None).volume == 20
     act(cfg, "seek", 30)
     act(cfg, "stop")
     thread.join(timeout=10)
-    assert not thread.is_alive()
+    assert codes == [0]
     now = last(cfg)
     assert now and now.title == "Two" and (now.position or 0) > 28

@@ -105,6 +105,8 @@ musicctl history -l 30             # recent plays
 musicctl play                      # pick with fzf, play in mpv
 musicctl play Liked --player cliamp --shuffle
 musicctl play Liked --background   # returns at once; works without a terminal; pauses other players
+musicctl play Liked --start 12     # begin with the 12th song
+musicctl play --resume             # go on where the last list stopped (musicctl player last shows it)
 musicctl player                    # what plays now (--json for scripts)
 musicctl player toggle             # also pause, resume, next, previous, stop
 musicctl player seek +30           # or 90, or -10

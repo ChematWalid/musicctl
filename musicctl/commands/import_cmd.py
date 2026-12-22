@@ -19,7 +19,7 @@ from .base import CommandSpec, Context, register
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `import`."""
     exts = ", ".join(ext for _n, f in FORMATS.items() for ext in f.extensions)
-    p.add_argument("files", nargs="+", type=Path, metavar="FILE", help=f"Playlist file(s): {exts}")
+    p.add_argument("files", nargs="+", type=Path, metavar="FILE", help=f"Playlist files: {exts}")
     p.add_argument(
         "-p", "--playlist", "--into", default="", metavar="NAME", help="Target playlist (default: file name)"
     )
