@@ -13,15 +13,27 @@ use crate::args;
 
 impl Shared {
     /// Plays what `query` found, in its order if asking again is harmless; else, or without a
-    /// `query`, the `files`, in the order of the library.
-    pub fn play_found(&mut self, ui: &Ui<'_>, query: Option<String>, files: Vec<String>) {
+    /// `query`, the `files`, in the order of the library. Begins at the song `from`, if there is one.
+    pub fn play_found(
+        &mut self,
+        ui: &Ui<'_>,
+        query: Option<String>,
+        mut files: Vec<String>,
+        from: Option<String>,
+    ) {
         self.play_with(ui, move |client| {
             let again = query.filter(|query| repeats(client, query));
             let tracks = match &again {
                 Some(query) => query.trim().trim_end_matches(';').to_owned(),
-                None => pick(&Source::Library, &files),
+                None => {
+                    files.sort_unstable(); // as the library does
+                    files.dedup();
+                    pick(&Source::Library, &files)
+                }
             };
-            args!["query", "--", format!("{tracks} | play --background")]
+            let place = from.and_then(|from| files.iter().position(|file| *file == from));
+            let start = place.map_or(String::new(), |place| format!(" --start {}", place + 1));
+            args!["query", "--", format!("{tracks} | play --background{start}")]
         });
     }
 

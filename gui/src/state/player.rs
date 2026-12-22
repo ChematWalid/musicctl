@@ -11,19 +11,52 @@ use crate::args;
 
 #[derive(Default)]
 pub struct Player {
+    /// What the player says. Without one, the last song, where it stopped.
     pub now: Playback,
     /// When `now` was true.
     at: Duration,
+    /// Counts the updates, to notice an answer that comes too late.
+    updates: u64,
+    /// The last song was asked to go on, which takes a moment.
+    resuming: bool,
 }
 
 impl Player {
-    pub fn update(&mut self, ui: &Ui<'_>, now: Playback) {
-        (self.now, self.at) = (now, ui.elapsed());
+    /// The player says that `now` is true. When nothing plays, the last song is shown instead.
+    pub fn update(&mut self, ui: &Ui<'_>, shared: &Shared, now: Playback) {
+        self.updates += 1;
+        if now.player.is_some() {
+            self.set(ui, now);
+            return;
+        }
+        let update = self.updates;
+        shared.call(
+            ui,
+            |client| client.command(&args!["player", "last"])?.data::<Option<Playback>>(),
+            move |gui, ui, last| {
+                if gui.player.updates == update {
+                    gui.player.show_last(ui, last);
+                }
+            },
+        );
+    }
+
+    fn show_last(&mut self, ui: &Ui<'_>, last: Result<Option<Playback>, String>) {
+        let last = last.unwrap_or_else(|error| {
+            eprintln!("musicctl-gui: the last song is not known: {error}");
+            None
+        });
+        // Its volume cannot be changed before it plays.
+        self.set(ui, Playback { volume: None, ..last.unwrap_or_default() });
+    }
+
+    fn set(&mut self, ui: &Ui<'_>, now: Playback) {
+        (self.now, self.at, self.resuming) = (now, ui.elapsed(), false);
     }
 
     /// The file that is in the player, and whether it plays now.
     pub fn current(&self) -> Option<(&str, bool)> {
-        let file = self.now.file.as_deref().filter(|_| self.now.player.is_some())?;
+        let file = self.now.file.as_deref().filter(|_| self.now.has_song())?;
         Some((file, self.now.state == State::Playing))
     }
 
@@ -37,9 +70,13 @@ impl Player {
         Some(position.min(self.now.duration.unwrap_or(f64::INFINITY)))
     }
 
-    pub fn toggle(&self, ui: &Ui<'_>, shared: &mut Shared) {
+    /// Pauses or goes on, also with the last song after the player ended.
+    pub fn toggle(&mut self, ui: &Ui<'_>, shared: &mut Shared) {
         if self.now.player.is_some() {
             shared.control(ui, args!["toggle"]);
+        } else if self.now.has_song() && !self.resuming {
+            self.resuming = true;
+            shared.play(ui, args!["play", "--resume", "--background"]);
         }
     }
 
@@ -69,7 +106,7 @@ impl Shared {
             move |client| {
                 let envelope = client.command(&args(client))?;
                 if let Some(player) = envelope.started_player() {
-                    client.own_player(player);
+                    client.own_player(Some(player));
                 }
                 if envelope.ok { Ok(envelope.meta.warnings) } else { Err(envelope.message()) }
             },
@@ -83,6 +120,8 @@ impl Shared {
                 Err(error) => {
                     gui.shared.queue.clear();
                     gui.shared.error = Some(error);
+                    // Whether the old music still plays is not known.
+                    gui.shared.control(ui, args!["status"]);
                 }
             },
         );
@@ -97,8 +136,13 @@ impl Shared {
     }
 
     /// See [`Client::own_player`](super::client::Client::own_player).
-    pub fn own_player(&self, player: &str) {
+    pub fn own_player(&self, player: Option<&str>) {
         self.client.own_player(player);
+    }
+
+    /// See [`Client::owned_player`](super::client::Client::owned_player).
+    pub fn owned_player(&self) -> Option<String> {
+        self.client.owned_player()
     }
 
     /// `musicctl player ACTION`.
@@ -107,8 +151,8 @@ impl Shared {
         self.call(
             ui,
             move |client| client.command(&args)?.data(),
-            |gui, ui, result| match result {
-                Ok(playback) => gui.player.update(ui, playback),
+            |gui, ui, result: Result<Playback, String>| match result {
+                Ok(playback) => gui.playback(ui, playback),
                 Err(error) => {
                     ui.toast(error).danger().key("player");
                 }

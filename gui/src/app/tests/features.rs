@@ -3,12 +3,12 @@
 use super::*;
 
 /// What a command that starts with `line` returns from now on.
-fn answer(client: &Fake, line: &str, data: Value) {
+pub fn answer(client: &Fake, line: &str, data: Value) {
     let envelope = json!({"ok": true, "data": data, "error": null, "meta": {"warnings": []}});
     client.answers.lock().unwrap().insert(0, (line.into(), envelope));
 }
 
-fn until(harness: &mut Harness<Gui>, text: &str) {
+pub fn until(harness: &mut Harness<Gui>, text: &str) {
     for _ in 0..500 {
         harness.frame();
         if shows(harness, text) {
@@ -20,7 +20,7 @@ fn until(harness: &mut Harness<Gui>, text: &str) {
 }
 
 /// Waits for `line` among the calls; returns those since the last time.
-fn until_called(client: &Fake, harness: &mut Harness<Gui>, line: &str) -> Vec<String> {
+pub fn until_called(client: &Fake, harness: &mut Harness<Gui>, line: &str) -> Vec<String> {
     let called = || client.calls.lock().unwrap().iter().any(|call| call.starts_with(line));
     for _ in 0..500 {
         // Not `wait` at once: the spinner of a running job never settles.
@@ -304,7 +304,7 @@ fn a_rule_is_deleted_alone_unless_the_playlist_is_chosen_too() {
 }
 
 /// A window with the result of `query`, whose stages are `(name, kind)`.
-fn start_query(query: &str, stages: &[(&str, &str)]) -> (Arc<Fake>, Harness<Gui>) {
+pub fn start_query(query: &str, stages: &[(&str, &str)]) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     let row = |title| {
         json!({"index": 1, "label": title, "artist": "A", "title": title, "file": format!("{title}.mp3"),
@@ -318,7 +318,7 @@ fn start_query(query: &str, stages: &[(&str, &str)]) -> (Arc<Fake>, Harness<Gui>
     harness.click(Role::MultilineTextInput, "Query");
     harness.type_text(query);
     harness.click(Role::Button, "Run");
-    until(&mut harness, "2 tracks");
+    until(&mut harness, "2 songs");
     calls(&client);
     (client, harness)
 }

@@ -37,7 +37,7 @@ impl Playing {
                 shared.load(ui, &mut self.details, |gui| &mut gui.playing.details, show);
             }
         }
-        if now.player.is_none() {
+        if !now.has_song() {
             let hint = "Play something from the library. Its cover and lyrics appear here.";
             empty(ui, IconName::Music, "Nothing is playing", hint);
             return;

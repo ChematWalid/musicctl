@@ -7,7 +7,7 @@ use cpui::{IconName, Ui};
 use serde_json::Value;
 
 use self::accounts::Accounts;
-use self::options::Options;
+use self::options::{Options, window_options};
 use crate::args;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
@@ -15,6 +15,7 @@ use crate::state::activity::{Entry, RunState};
 use crate::state::config::flatten;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
+use crate::state::window::WhenClosed;
 use crate::theme::space;
 
 #[derive(Default)]
@@ -34,7 +35,8 @@ enum Tab {
 }
 
 impl Settings {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+    /// `when_closed` is kept by the window, not by musicctl.
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, when_closed: &mut Option<WhenClosed>) {
         header(ui, "Settings", "Changes are saved in musicctl's config file at once.");
         let tabs =
             [(Tab::Options, "Options"), (Tab::Accounts, "Accounts"), (Tab::Other, "Whole config file")];
@@ -44,7 +46,10 @@ impl Settings {
         }
         ui.key(self.tab as u8, |ui| {
             ui.scroll().fill().gap(space::LARGE).children(|ui| match self.tab {
-                Tab::Options => self.options.show(ui, shared, &self.config),
+                Tab::Options => {
+                    window_options(ui, when_closed);
+                    self.options.show(ui, shared, &self.config);
+                }
                 Tab::Accounts => self.accounts.show(ui, shared),
                 Tab::Other => self.other(ui, shared),
             });

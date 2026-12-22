@@ -69,7 +69,7 @@ pub fn player_bar(ui: &mut Ui<'_>, now: &Playback, position: Option<f64>, art: &
 
 /// The cover, title and artist. Returns whether the cover was clicked: it opens Now playing.
 fn track(ui: &mut Ui<'_>, now: &Playback, art: &Art) -> bool {
-    if now.player.is_none() {
+    if !now.has_song() {
         ui.text("Nothing is playing").muted();
         return false;
     }

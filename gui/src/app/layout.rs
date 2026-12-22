@@ -8,6 +8,7 @@ use crate::components::activity::{StripEvent, activity_strip};
 use crate::components::dialogs::{confirm, prompt};
 use crate::components::player_bar::{PlayerEvent, player_bar};
 use crate::components::problem::offline;
+use crate::components::remedy::remedy;
 use crate::components::sidebar::{SidebarEvent, SidebarProps, sidebar};
 use crate::state::covers::Art;
 use crate::state::questions::{PROMPT, QUESTION};
@@ -29,6 +30,7 @@ impl Gui {
             self.player_bar(ui);
         });
         self.questions(ui);
+        self.closing(ui);
         self.playlists.dialogs(ui, &mut self.shared);
     }
 
@@ -70,7 +72,7 @@ impl Gui {
             Page::Smart => self.smart.show(ui, shared),
             Page::Stats => self.stats.show(ui, shared),
             Page::Upkeep => self.upkeep.show(ui, shared),
-            Page::Settings => self.settings.show(ui, shared),
+            Page::Settings => self.settings.show(ui, shared, &mut self.window.state.when_closed),
             Page::Activity => self.activity.show(ui, shared),
         });
     }
@@ -78,11 +80,10 @@ impl Gui {
     /// Says why the last action failed, over the page where that was and only there.
     fn error(&mut self, ui: &mut Ui<'_>) {
         if let Some(error) = self.shared.error.take() {
-            let login = error.contains("`musicctl auth ");
             let key = self.error.next(ui, self.page);
             let toast = ui.toast("That did not work").danger().description(&error).key(key).persistent();
-            if login {
-                toast.action("Open Accounts", Command::Accounts);
+            if let Some((name, command)) = remedy(&error) {
+                toast.action(name, command);
             }
         }
         self.error.keep_to(ui, self.page);

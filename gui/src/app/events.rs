@@ -5,7 +5,7 @@ use cpui::Ui;
 use super::Gui;
 use crate::args;
 use crate::state::activity::{Entry, RunState};
-use crate::state::client::Event;
+use crate::state::client::{Event, Playback};
 use crate::state::library;
 
 impl Gui {
@@ -35,7 +35,7 @@ impl Gui {
                 self.shared.covers.forget();
             }
             Event::Missed => self.catch_up(ui),
-            Event::Player(now) => self.player.update(ui, now),
+            Event::Player(now) => self.playback(ui, now),
             Event::Activity { entry } => {
                 if entry.state != RunState::Running {
                     self.outdated(&entry);
@@ -44,6 +44,21 @@ impl Gui {
             }
             Event::Unknown => {}
         }
+    }
+
+    /// The player says that `now` is true.
+    pub fn playback(&mut self, ui: &Ui<'_>, now: Playback) {
+        // Music that the last window left playing belongs to this one.
+        let left = self.window.state.left_playing.take();
+        if left.is_some() && left == now.player {
+            self.shared.own_player(left.as_deref());
+        }
+        // The song before it may count as played now.
+        let before = &self.player.now;
+        if (&now.file, &now.title) != (&before.file, &before.title) {
+            self.stats.reload();
+        }
+        self.player.update(ui, &self.shared, now);
     }
 
     /// `entry` ended, here or elsewhere: what it may have changed is read again when it is shown.

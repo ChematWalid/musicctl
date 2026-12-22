@@ -1,6 +1,6 @@
 //! The fields for words to search and for a filter.
 
-use cpui::{IconName, Ui};
+use cpui::{IconName, Key, Ui};
 
 use crate::theme::space;
 
@@ -17,6 +17,8 @@ pub struct SearchBar<'a> {
 pub enum SearchEvent {
     Search,
     Filter,
+    /// Escape in the filter field: no filter, and back to the songs.
+    LeaveFilter,
 }
 
 pub fn search_bar(ui: &mut Ui<'_>, bar: SearchBar<'_>) -> Option<SearchEvent> {
@@ -40,7 +42,11 @@ pub fn search_bar(ui: &mut Ui<'_>, bar: SearchBar<'_>) -> Option<SearchEvent> {
             .w_fill()
             .tooltip("Press Enter to apply. `musicctl query` lists all fields.")
             .response();
-        if search.submitted() || (search.changed() && bar.search.is_empty() && bar.searched) {
+        // The field gives up the keyboard on Escape before it can be asked.
+        let had_keyboard = ui.local_mut("filter", || false, |had| std::mem::replace(had, filter.focused()));
+        if had_keyboard && ui.key_pressed(Key::Escape) {
+            Some(SearchEvent::LeaveFilter)
+        } else if search.submitted() || (search.changed() && bar.search.is_empty() && bar.searched) {
             Some(SearchEvent::Search)
         } else if filter.submitted() || (filter.changed() && bar.filter.is_empty() && bar.filtered) {
             Some(SearchEvent::Filter)

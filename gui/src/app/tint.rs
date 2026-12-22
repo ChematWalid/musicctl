@@ -38,7 +38,7 @@ impl Gui {
     /// Moves the accent towards that of the cover that plays.
     pub(super) fn take_colour(&mut self, ui: &mut Ui<'_>) {
         let now = &self.player.now;
-        let palette = match now.file.as_deref().filter(|_| now.player.is_some()) {
+        let palette = match now.file.as_deref().filter(|_| now.has_song()) {
             Some(file) => self.shared.covers.palette(file),
             None => Some(None),
         };

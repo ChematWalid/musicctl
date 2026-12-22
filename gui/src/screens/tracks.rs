@@ -5,14 +5,17 @@ use cpui::{IconName, Ui};
 use super::playlists::Playlists;
 use crate::components::collection_header::CollectionHeader;
 use crate::components::empty::empty;
+use crate::components::filter_notice::{FilterNotice, filter_notice};
 use crate::components::loaded::loaded;
 use crate::components::playlist_menu::{Target, playlist_menu};
+use crate::components::problem::problem;
 use crate::components::search_bar::{SearchBar, SearchEvent, search_bar};
-use crate::components::track_actions::{TrackAction, TrackActions};
+use crate::components::selection_bar::selection_bar;
+use crate::components::track_actions::{TrackAction, TrackActions, list_buttons};
 use crate::components::track_details::track_details;
 use crate::components::track_table::TrackTable;
 use crate::state::browse::Browse;
-use crate::state::library::{Source, Track};
+use crate::state::library::{Amount, Source};
 use crate::state::player::Player;
 use crate::state::shared::Shared;
 use crate::text::{count_tracks, long_time};
@@ -21,13 +24,22 @@ use crate::theme::{self, size, space};
 #[derive(Default)]
 pub struct Tracks {
     pub focus_search: bool,
+    /// Gives the keyboard to the songs, once they are there.
+    focus_table: bool,
+    /// Whether rows were selected with Ctrl or Shift: then also one gets the bar for a selection.
+    marking: bool,
     /// Whether the tracks' menu was open in the last pass.
     menu: bool,
     /// Whether the details are open, if the user chose.
-    pane: Option<bool>,
+    pub pane: Option<bool>,
 }
 
 impl Tracks {
+    /// `pane` is whether the details are open, if the user chose.
+    pub fn new(pane: Option<bool>) -> Tracks {
+        Tracks { pane, ..Tracks::default() }
+    }
+
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,
@@ -47,7 +59,7 @@ impl Tracks {
     fn search(&mut self, ui: &mut Ui<'_>, shared: &Shared, browse: &mut Browse) {
         let bar = SearchBar {
             searched: matches!(browse.source, Source::Search(_)),
-            filtered: !browse.applied_filter.is_empty(),
+            filtered: !browse.applied_filter.is_empty() || browse.filter_error.is_some(),
             search: &mut browse.search,
             filter: &mut browse.filter,
             focus: std::mem::take(&mut self.focus_search),
@@ -59,8 +71,15 @@ impl Tracks {
                     if words.is_empty() { Source::Library } else { Source::Search(words.to_owned()) };
                 browse.open(ui, shared, source);
             }
-            Some(SearchEvent::Filter) => browse.open(ui, shared, browse.source.clone()),
+            Some(SearchEvent::Filter) => browse.apply_filter(ui, shared),
+            Some(SearchEvent::LeaveFilter) => {
+                browse.clear_filter(ui, shared);
+                self.focus_table = true;
+            }
             None => {}
+        }
+        if let Some(error) = &browse.filter_error {
+            problem(ui, error);
         }
     }
 
@@ -79,10 +98,8 @@ impl Tracks {
         let shown = browse.shown();
         let about = if browse.tracks.value.is_none() {
             if browse.tracks.loading { "Loading…".to_owned() } else { String::new() }
-        } else if browse.selection.is_empty() {
-            how_much(shown.iter())
         } else {
-            format!("{} of {} selected", browse.selection.len(), count_tracks(shown.len()))
+            how_much(browse.whole)
         };
         // The same for every window, as the covers are kept by size.
         let art = match browse.tracks.value {
@@ -115,6 +132,18 @@ impl Tracks {
     }
 
     fn table(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, player: &Player) {
+        if !browse.applied_filter.is_empty() && browse.tracks.value.is_some() {
+            let shown = browse.shown().len();
+            if let Some(FilterNotice::Clear) =
+                filter_notice(ui, shown, browse.whole.songs, &browse.applied_filter)
+            {
+                browse.clear_filter(ui, shared);
+                self.focus_table = true;
+            }
+            if shown == 0 {
+                return;
+            }
+        }
         if browse.shown().is_empty() {
             nothing(ui, browse);
             return;
@@ -137,6 +166,13 @@ impl Tracks {
         if let Some(row) = events.activated {
             browse.play_from(ui, shared, row);
         }
+        if std::mem::take(&mut self.focus_table) {
+            ui.focus(&events.response);
+        }
+        if events.selected {
+            let input = ui.input();
+            self.marking = input.command || input.shift;
+        }
         if events.selected
             && let [track] = browse.selected().as_slice()
         {
@@ -153,6 +189,10 @@ impl Tracks {
             action = actions.menu(ui);
         });
         self.menu = open;
+        let selected = browse.selection.len();
+        if selected > 1 || (selected == 1 && self.marking) {
+            action = selection_bar(ui, &actions).or(action);
+        }
         if let Some(action) = action {
             act(ui, shared, browse, action);
         }
@@ -175,7 +215,7 @@ impl Tracks {
             let details = &browse.details;
             if details.value.is_none() && details.error.is_none() {
                 if browse.inspected.is_empty() {
-                    ui.empty("Select a track").description("Its tags and lyrics appear here.");
+                    ui.empty("Select a song").description("Its tags and lyrics appear here.");
                 } else {
                     ui.empty("Loading…");
                 }
@@ -196,10 +236,10 @@ impl Tracks {
     }
 }
 
-/// The number of tracks and their length.
-fn how_much<'a>(tracks: impl ExactSizeIterator<Item = &'a Track>) -> String {
-    let count = count_tracks(tracks.len());
-    match tracks.map(|track| u64::from(track.duration)).sum() {
+/// The number of songs and their length.
+fn how_much(amount: Amount) -> String {
+    let count = count_tracks(amount.songs);
+    match amount.seconds {
         0 => count,
         seconds => format!("{count}, {}", long_time(seconds)),
     }
@@ -210,7 +250,7 @@ fn toolbar(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, playlists:
     let mut action = None;
     // Wraps where the window is narrow.
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        action = actions(browse, shared).buttons(ui);
+        action = list_buttons(ui, browse.shown().is_empty());
         if let Source::Playlist(name) = &browse.source
             && let Some(event) = playlist_menu(ui, shared.editing)
         {
@@ -237,7 +277,9 @@ fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
 
 fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: TrackAction) {
     match action {
+        TrackAction::PlayAll => browse.play_all(ui, shared),
         TrackAction::Play => browse.play_selected(ui, shared),
+        TrackAction::PlayOnly => browse.play_only(ui, shared),
         TrackAction::Shuffle => browse.shuffle(ui, shared),
         TrackAction::Add(Target::Existing(name)) => browse.add(ui, shared, &name),
         TrackAction::Add(Target::New) => browse.add_to_new(ui, shared),
@@ -245,6 +287,7 @@ fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: TrackA
         TrackAction::Move(gap) => browse.move_selected(ui, shared, gap),
         TrackAction::MoveTo => browse.move_to_typed(ui, shared),
         TrackAction::Unpin => browse.unpin(ui, shared),
+        TrackAction::Deselect => browse.selection.clear(),
     }
 }
 
@@ -256,12 +299,10 @@ fn nothing(ui: &mut Ui<'_>, browse: &Browse) {
         ui.empty("Loading…").children(|ui| {
             ui.spinner();
         });
-    } else if !browse.applied_filter.is_empty() {
-        empty(ui, IconName::Music, "No tracks", "Nothing passes the filter.");
     } else if matches!(browse.source, Source::Playlist(_)) {
-        let about = "Select tracks in the library, then “Add to…”.";
+        let about = "Select songs in the library, then “Add to…”.";
         empty(ui, IconName::Music, "This playlist is empty", about);
     } else {
-        empty(ui, IconName::Music, "No tracks", "");
+        empty(ui, IconName::Music, "No songs", "");
     }
 }

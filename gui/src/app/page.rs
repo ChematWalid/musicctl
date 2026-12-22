@@ -1,9 +1,11 @@
 //! The pages of the window.
 
 use cpui::IconName;
+use serde::{Deserialize, Serialize};
 
 /// What the middle of the window shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Page {
     /// The tracks of `Browse::source`.
     Tracks,

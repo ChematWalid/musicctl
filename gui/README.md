@@ -33,14 +33,17 @@ The covers come from your files (`musicctl cover`); a track without one gets a p
 own. The window takes its accent from the cover that plays, adjusted until text is readable.
 
 - **Player bar** (always there): the cover, which opens **Now playing**, previous, play or pause, next,
-  stop, position and volume.
+  stop, position and volume. When nothing plays it shows the last song: Play goes on where it stopped.
 - **Library and playlists**: click selects, Ctrl+click, Shift+click and Ctrl+A select more,
-  double-click or the play button on the cover plays from there on, right-click shows everything that can be done. Drag a row by its
+  double-click, Enter, or the play button on the cover plays from there on through the list, right-click
+  shows everything that can be done (“Play only this” stops after the song). Several selected songs get
+  a bar below the list, and play alone. “Play” and “Shuffle” at the top always mean the whole list. Drag a row by its
   handle to move it. “More” has undo, rename, a lasting shuffle, remove duplicates, add other playlists, a new
   playlist from a part, export and delete. “+” beside Playlists creates, imports and exports all.
   A dot before the number marks a pinned track: you added it by hand, so a sync keeps it.
 - **Search** finds words in tags and lyrics, in the whole library (at most 500 results). **Filter**
-  narrows what is shown: `genre:rap plays>3`. Press Enter to apply them.
+  narrows the list that is open: `genre:rap plays>3`. Press Enter to apply them. A line above the songs
+  says how many a filter hides; “Clear” or Escape in the field ends it, and so does opening another list.
 - **Now playing**: the cover, the next track when the window started the list, and the lyrics. They follow the song, word by word when their times are known.
   Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
 - **Discover**: songs you do not have, from playlists, your history, an artist, a genre or a tag; and
@@ -52,7 +55,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Statistics**, **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
   **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins).
-- **Settings**: options, the whole config, and the accounts: whether each login still works, whose it
+- **Settings**: what happens to the music when the window closes, options, the whole config, and the accounts: whether each login still works, whose it
   is, log in and log out.
 - **Activity**: what musicctl did and does now, from this window, terminals and timers, with the cover
   of the playlist or song it was about. Work of this
@@ -63,8 +66,11 @@ What went wrong is said on the page where it happened, until you close the messa
 Keys: Ctrl+Z undoes the last change to a playlist, Ctrl+P plays or pauses, Ctrl+F searches, Alt+U and
 Alt+D move the selected tracks up and down, Ctrl+Enter runs a query. Tab and the arrows reach the rest.
 
-The window follows the light or dark setting of the desktop. Closing it ends running work and the
-player it started. It uses the `musicctl serve` that already runs for the same config, if there is
+The window follows the light or dark setting of the desktop. Closing it ends running work. While music
+plays that it started, it asks whether to stop it or keep it playing; a window opened later takes that
+music over. The next start shows the same page and list, in the same size
+(`~/.local/state/musicctl-gui/window.json`; deleting it only resets the window). Nothing plays by itself.
+It uses the `musicctl serve` that already runs for the same config, if there is
 one, and leaves that running.
 
 ## Missing
@@ -108,7 +114,8 @@ In `src/state/`, `client.rs` is the `Client` trait, the only way to musicctl, an
 over `musicctl serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was
 read, `changes.rs` runs changes with undo, `jobs.rs` long work, `activity.rs` the log of
 every place (by day, repeated runs as one, what can be done again), `questions.rs` the dialogs,
-`notice.rs` messages that stay.
+`notice.rs` messages that stay. `window.rs` is what the window remembers: a new choice is one more field
+of `WindowState`, which `app/remember.rs` fills in.
 `covers.rs` gives the cover of a track as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
 

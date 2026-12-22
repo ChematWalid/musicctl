@@ -6,6 +6,7 @@ use std::time::Duration;
 use cpui_test::{Harness, Role, Setup};
 use serde_json::{Value, json};
 
+mod basics;
 mod features;
 
 use super::*;
@@ -24,6 +25,7 @@ pub struct Fake {
     events: Mutex<Vec<Value>>,
     pub ended: Mutex<Vec<(JobId, Value)>>,
     started: Mutex<u64>,
+    pub owned: Mutex<Option<String>>,
 }
 
 impl Fake {
@@ -44,6 +46,7 @@ impl Fake {
             "list" => json!([{"name": "Mix", "tracks": 3}, {"name": "Other", "tracks": 0}]),
             "activity --limit=200" => json!([]),
             "player status" => json!({"player": null, "state": "stopped"}),
+            "player last" => Value::Null,
             _ if line.starts_with("query -- list") => json!({"tracks": [row(1, "One")]}),
             _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
             _ => json!({}),
@@ -65,8 +68,8 @@ impl Client for Fake {
             self.covers.lock().unwrap().push(files.to_vec());
             return Ok(serde_json::from_value(envelope).unwrap());
         }
-        let reads = ["list", "show", "player status", "query -- list", "activity"];
-        if !reads.iter().any(|read| line.starts_with(read)) {
+        let reads = ["list", "show", "player status", "player last", "query -- list", "activity"];
+        if line.contains("| play") || !reads.iter().any(|read| line.starts_with(read)) {
             self.calls.lock().unwrap().push(line.clone());
         }
         Ok(serde_json::from_value(self.result(&line)).unwrap())
@@ -97,8 +100,12 @@ impl Client for Fake {
         let ended = self.ended.lock().unwrap().drain(..).collect::<Vec<_>>();
         Ok(ended.into_iter().map(|(job, e)| (job, serde_json::from_value(e).unwrap())).collect())
     }
-    fn own_player(&self, player: &str) {
-        self.calls.lock().unwrap().push(format!("own {player}"));
+    fn own_player(&self, player: Option<&str>) {
+        self.calls.lock().unwrap().push(format!("own {}", player.unwrap_or("nothing")));
+        *self.owned.lock().unwrap() = player.map(str::to_owned);
+    }
+    fn owned_player(&self) -> Option<String> {
+        self.owned.lock().unwrap().clone()
     }
     fn listen(&self, report: &dyn Fn(Event)) {
         report(Event::Connected);
@@ -136,13 +143,20 @@ pub fn start() -> (Arc<Fake>, Harness<Gui>) {
 
 fn start_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
     let client = Arc::new(Fake::default());
-    let mut harness = Harness::with(setup, Gui::new(client.clone()));
+    let mut harness = Harness::with(setup, Gui::new(client.clone(), Window::default()));
     harness.resize(1200, 760);
     wait(&mut harness, idle);
     harness.app.browse.source = Source::Playlist("Mix".into());
     harness.app.shared.stale = true;
     wait(&mut harness, idle);
     (client, harness)
+}
+
+/// Chooses `item` in the menu of `row`, from 0.
+fn choose(harness: &mut Harness<Gui>, row: usize, item: &str) {
+    let rows = harness.all(Role::Row);
+    harness.secondary_click_at(rows[row].center());
+    harness.click(Role::MenuItem, item);
 }
 
 /// Whether some widget says `text`.
@@ -161,14 +175,12 @@ fn calls(client: &Fake) -> Vec<String> {
 #[test]
 fn removing_asks_first_and_drops_one_of_two_equal_entries() {
     let (client, mut harness) = start();
-    harness.app.browse.select([2]);
-    harness.frame();
-    harness.click(Role::Button, "Remove…");
+    choose(&mut harness, 2, "Remove…");
     harness.click(Role::Button, "Cancel");
     harness.settle();
     assert!(calls(&client).is_empty());
 
-    harness.click(Role::Button, "Remove…");
+    choose(&mut harness, 2, "Remove…");
     harness.click(Role::Button, "Remove");
     harness.frame();
     wait(&mut harness, |gui| idle(gui) && gui.shared.undo.is_some());
@@ -212,12 +224,10 @@ fn the_menu_of_a_playlist_changes_it() {
 #[test]
 fn moving_keeps_the_selection_on_the_moved_tracks() {
     let (client, mut harness) = start();
-    harness.app.browse.select([0]);
-    harness.frame();
-    harness.click(Role::Button, "Move down");
+    choose(&mut harness, 0, "Move down");
     wait(&mut harness, idle);
     assert_eq!(calls(&client), ["playlist move --to=2 -- Mix 1"]);
-    harness.click(Role::Button, "Move down");
+    choose(&mut harness, 1, "Move down");
     wait(&mut harness, idle);
     assert_eq!(calls(&client), ["playlist move --to=3 -- Mix 2"]);
 }
@@ -228,9 +238,7 @@ fn errors_are_shown_and_playlists_read_again() {
     let error = json!({"ok": false, "data": null, "meta": {"warnings": []},
         "error": {"type": "LockTimeout", "message": "A sync is running", "exit_code": 4}});
     client.answers.lock().unwrap().push(("playlist drop".into(), error));
-    harness.app.browse.select([0]);
-    harness.frame();
-    harness.click(Role::Button, "Remove…");
+    choose(&mut harness, 0, "Remove…");
     harness.click(Role::Button, "Remove");
     let before = harness.get(Role::Button, "More").rect();
     wait(&mut harness, |gui| idle(gui) && gui.error.is_shown());
@@ -312,7 +320,9 @@ fn next_is_off_on_the_last_song_and_previous_is_not() {
 #[test]
 fn what_played_last_can_only_be_resumed() {
     let (client, mut harness) = start();
-    client.say(json!({"type": "player", "player": null, "state": "stopped", "title": "Song"}));
+    let last = json!({"ok": true, "meta": {}, "data": {"player": null, "state": "stopped", "title": "Song"}});
+    client.answers.lock().unwrap().push(("player last".into(), last));
+    client.say(json!({"type": "player", "player": null, "state": "stopped"}));
     wait(&mut harness, |gui| gui.player.now.title.is_some());
     let off = |name| harness.get(Role::Button, name).node.is_disabled();
     assert!(!off("Resume") && off("Previous") && off("Next") && off("Stop"));

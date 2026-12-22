@@ -145,16 +145,26 @@ impl Query {
         let Some(tracks) = tracks else { return };
         let chosen: Vec<_> = self.selection.iter().filter_map(|&row| tracks.get(row)).collect();
         let some = !chosen.is_empty();
+        let from = if let [track] = chosen[..] { Some(track.file.clone()) } else { None };
+        // Songs that are not in the library can be saved, which downloads them, but not played.
+        let files = |tracks: &[&Track]| -> Vec<_> {
+            tracks.iter().map(|t| t.file.clone()).filter(|file| !file.is_empty()).collect()
+        };
+        let everything = files(&tracks.iter().collect::<Vec<_>>());
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
             let all: Vec<_> = if some { chosen } else { tracks.iter().collect() };
-            // Songs that are not in the library can be saved, which downloads them, but not played.
-            let files: Vec<_> = all.iter().map(|t| t.file.clone()).filter(|file| !file.is_empty()).collect();
-            let (play, save) = match some {
-                true => ("Play selected", "Save selected as playlist…"),
-                false => ("Play", "Save as playlist…"),
+            let files = files(&all);
+            let (play, save) = match (some, &from) {
+                (_, Some(_)) => ("Play from here", "Save selected as playlist…"),
+                (true, None) => ("Play selected", "Save selected as playlist…"),
+                (false, None) => ("Play", "Save as playlist…"),
             };
             if ui.button(play).icon(IconName::Play).outline().disabled(files.is_empty()).clicked() {
-                shared.play_found(ui, (!some).then(|| self.asked.clone()), files);
+                if some && from.is_none() {
+                    shared.play_found(ui, None, files, None);
+                } else {
+                    shared.play_found(ui, Some(self.asked.clone()), everything.clone(), from);
+                }
             }
             if ui.button(save).icon(IconName::Plus).outline().disabled(all.is_empty()).clicked() {
                 shared.save_found(ui, &all.into_iter().cloned().collect::<Vec<_>>());
@@ -175,7 +185,7 @@ impl Query {
         if let Some(track) = events.activated.and_then(|row| tracks.get(row))
             && !track.file.is_empty()
         {
-            shared.play_found(ui, None, vec![track.file.clone()]);
+            shared.play_found(ui, Some(self.asked.clone()), everything, Some(track.file.clone()));
         }
     }
 
@@ -189,7 +199,7 @@ impl Query {
         let title = format!("Query: {}", text.lines().next().unwrap_or_default());
         shared.start(ui, title, args!["query", "--", text], move |gui, ui, result| {
             if let Some(player) = result.as_ref().ok().and_then(|e| e.started_player()) {
-                gui.shared.own_player(player);
+                gui.shared.own_player(Some(player));
                 gui.shared.control(ui, args!["status"]);
             }
             gui.query.result.finish(request, answer(result));
