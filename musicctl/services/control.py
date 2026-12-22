@@ -391,6 +391,8 @@ def _reacted(action: str, before: Status, now: Status, target: float) -> bool:
             moved = off <= abs(now.position - before.position) or abs(target - before.position) < 0.5
             return off <= REACT_SECONDS + 1 and moved
         case _:
+            if now.position is None and before.position is not None:
+                return False  # still loading: it could not seek, and may even name the old track
             moved = now.track != before.track or (now.position or 0) < (before.position or 0)
             return now.state != "stopped" and moved
 

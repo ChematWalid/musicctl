@@ -195,7 +195,7 @@ def test_mpv_keeps_its_place_without_musicctl(mix: Path, cfg: MusicConfig) -> No
     [started] = started_players(cfg)
     mpv = control.MpvControl(cfg, started)
     mpv.send("next", 0)
-    until(cfg, lambda now: place()[0] == "Two" and (now.position or 0) > 0)
+    until(cfg, lambda now: now.title == place()[0] == "Two" and (now.position or 0) > 0)
     mpv.send("seek", 50)
     mpv.send("pause", 0)
     until(cfg, lambda _: 48 < place()[1] < 52)
@@ -206,8 +206,7 @@ def test_mpv_keeps_its_place_without_musicctl(mix: Path, cfg: MusicConfig) -> No
     assert run(mix, "-q", "play", "Mix", "--background", "--start", "3") == 0
     [started] = started_players(cfg)
     control.MpvControl(cfg, started).send("seek", SECONDS - 0.3)
-    until(cfg, lambda now: now.player is None)  # it has played all
-    assert place() == ("One", 0)
+    until(cfg, lambda now: now.player is None and place() == ("One", 0))  # it has played all
 
 
 def test_resume_leaves_out_files_that_are_gone(mix: Path, cfg: MusicConfig) -> None:

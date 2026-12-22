@@ -23,8 +23,10 @@ end
 
 -- shortcut: the position counts in the list as it was given, right until something reorders mpv's
 -- playlist while it plays. Then save the list from mpv's `playlist` property too.
+local songs = 0
 local function save_now()
     local index = mp.get_property_number("playlist-pos", -1)
+    songs = mp.get_property_number("playlist-count", 0)
     if index >= 0 then save(index + 1, mp.get_property_number("time-pos", 0)) end
 end
 
@@ -40,6 +42,6 @@ mp.observe_property("pause", "bool", function(_, paused)
 end)
 mp.register_event("end-file", function(event)
     -- After the last song the list begins again; if mpv repeats it, the next file is saved anyway.
-    local last = mp.get_property_number("playlist-count", 0) - 1
-    if event.reason == "eof" and mp.get_property_number("playlist-pos", -1) == last then save(1, 0) end
+    -- The properties are those of the next moment by now.
+    if event.reason == "eof" and place.position == songs then save(1, 0) end
 end)
