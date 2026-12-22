@@ -6,7 +6,7 @@ use super::features::{answer, until, until_called};
 use super::*;
 use crate::state::window::WhenClosed;
 
-const FROM_TWO: &str = "query -- list -- \"Mix\" | play --background --start 2";
+const FROM_TWO: &str = "play --background --start 2 -- Mix";
 
 /// Types `text` over what is in the filter field.
 fn type_filter(harness: &mut Harness<Gui>, text: &str) {
@@ -28,7 +28,16 @@ fn start_filtered() -> (Arc<Fake>, Harness<Gui>) {
 
 /// Waits for the line that plays something.
 fn played(client: &Fake, harness: &mut Harness<Gui>) -> String {
-    until_called(client, harness, "query -- ").into_iter().find(|line| line.contains("| play")).unwrap()
+    for _ in 0..500 {
+        harness.frame();
+        let plays = |line: &String| line.starts_with("play ") || line.contains("| play");
+        if let Some(line) = calls(client).into_iter().find(plays) {
+            wait(harness, |_| true);
+            return line;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("nothing was played");
 }
 
 fn ctrl_click(harness: &mut Harness<Gui>, row: usize) {
@@ -104,19 +113,53 @@ fn one_chosen_song_plays_on_through_the_list() {
     choose(&mut harness, 1, "Play");
     assert_eq!(played(&client, &mut harness), FROM_TWO);
     let next = |gui: &Gui, file| gui.shared.after(file).map(|track| track.title.clone());
-    assert_eq!(next(&harness.app, "One.mp3").as_deref(), Some("Two"));
+    assert_eq!(next(&harness.app, "Two.mp3").as_deref(), Some("One"));
 
     let rows = harness.all(Role::Row);
     harness.click_at(rows[1].center());
     harness.key(cpui::Key::Enter);
     assert_eq!(played(&client, &mut harness), FROM_TWO, "Enter does the same");
 
-    // The pipeline has a song that is there twice only once: its place there is the first.
+    // This song is there twice: it is the second one.
     choose(&mut harness, 2, "Play");
-    assert_eq!(played(&client, &mut harness), FROM_TWO.replace('2', "1"));
+    assert_eq!(played(&client, &mut harness), FROM_TWO.replace('2', "3"));
     choose(&mut harness, 1, "Play only this");
     let line = played(&client, &mut harness);
     assert!(line.contains("Two") && line.ends_with("| play --background"), "{line}");
+}
+
+#[test]
+fn a_song_whose_file_is_gone_counts_but_does_not_play() {
+    let (client, mut harness) = start();
+    // The list with names has only songs whose file is there.
+    let rows = [(2, "Two"), (3, "One")].map(|(index, title)| {
+        json!({"index": index, "label": title, "artist": "A", "title": title, "file": format!("{title}.mp3")})
+    });
+    answer(&client, "list --where=  -- Mix", json!(rows));
+    let gone = json!({"index": 1, "label": "Gone", "file": "Gone.mp3", "duration": 60});
+    answer(&client, "list -- Mix", json!([gone, rows[0], rows[1]]));
+    client.say(json!({"type": "library"}));
+    wait(&mut harness, |gui| idle(gui) && gui.browse.shown().first().is_some_and(|track| track.missing));
+    choose(&mut harness, 1, "Play");
+    assert_eq!(played(&client, &mut harness), FROM_TWO);
+    assert_eq!(harness.app.shared.queue.len(), 2);
+    choose(&mut harness, 0, "Play");
+    until(&mut harness, "The file of “Gone” is gone");
+    assert!(calls(&client).is_empty());
+}
+
+#[test]
+fn the_statistics_are_read_again_after_a_song_when_they_are_shown() {
+    let (client, mut harness) = start();
+    harness.click(Role::Link, "Statistics");
+    until_called(&client, &mut harness, "stats");
+    harness.click(Role::Link, "Library");
+    wait(&mut harness, idle);
+    calls(&client);
+    play(&client, &mut harness, "Song.mp3", 1.0);
+    assert!(calls(&client).is_empty(), "not at once");
+    harness.click(Role::Link, "Statistics");
+    until_called(&client, &mut harness, "stats");
 }
 
 #[test]
@@ -151,7 +194,7 @@ fn several_chosen_songs_have_a_bar_and_play_alone() {
     assert!(line.contains("One") && line.contains("Two") && !line.contains("--start"), "{line}");
 
     harness.click(Role::Button, "Play");
-    assert_eq!(played(&client, &mut harness), "query -- list -- \"Mix\" | play --background");
+    assert_eq!(played(&client, &mut harness), "play --background -- Mix");
     ctrl_click(&mut harness, 1);
     assert!(shows(&harness, "1 song selected"));
     harness.click(Role::Button, "Clear the selection");
@@ -173,7 +216,9 @@ fn the_last_song_waits_in_the_player_bar() {
     answer(&client, "play --resume", json!({"player": "mpv"}));
     client.say(json!({"type": "player", "player": null, "state": "stopped"}));
     until(&mut harness, "0:42");
-    assert!(shows(&harness, "Last"));
+    assert!(shows(&harness, "Last") && !shows(&harness, "Nothing is playing"));
+    let off = |name| harness.get(Role::Button, name).node.is_disabled();
+    assert!(off("Previous") && off("Next") && off("Stop"));
     harness.advance(Duration::from_secs(5));
     assert!(shows(&harness, "0:42"), "it does not play");
     assert!(calls(&client).is_empty(), "nothing plays by itself");

@@ -320,7 +320,9 @@ fn next_is_off_on_the_last_song_and_previous_is_not() {
 #[test]
 fn what_played_last_can_only_be_resumed() {
     let (client, mut harness) = start();
-    client.say(json!({"type": "player", "player": null, "state": "stopped", "title": "Song"}));
+    let last = json!({"ok": true, "meta": {}, "data": {"player": null, "state": "stopped", "title": "Song"}});
+    client.answers.lock().unwrap().push(("player last".into(), last));
+    client.say(json!({"type": "player", "player": null, "state": "stopped"}));
     wait(&mut harness, |gui| gui.player.now.title.is_some());
     let off = |name| harness.get(Role::Button, name).node.is_disabled();
     assert!(!off("Resume") && off("Previous") && off("Next") && off("Stop"));

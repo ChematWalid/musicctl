@@ -100,6 +100,13 @@ pub struct Playback {
     pub has_previous: Option<bool>,
 }
 
+impl Playback {
+    /// Whether there is a song: in a player, or without one the last song, which can go on.
+    pub fn has_song(&self) -> bool {
+        self.player.is_some() || self.title.is_some()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum State {

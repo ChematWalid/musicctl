@@ -181,7 +181,7 @@ impl Browse {
 
     /// Plays all that is shown.
     pub fn play_all(&self, ui: &Ui<'_>, shared: &mut Shared) {
-        self.play(ui, shared, &self.shown_files(), "play --background", piped(self.shown()));
+        self.play_list(ui, shared, None);
     }
 
     /// Plays all that is shown in random order.
@@ -210,14 +210,32 @@ impl Browse {
 
     /// Plays all that is shown, beginning at `row`.
     pub fn play_from(&self, ui: &Ui<'_>, shared: &mut Shared, row: usize) {
-        let Some(track) = self.shown().get(row) else { return };
-        let queue = piped(self.shown());
-        let Some(place) = queue.iter().position(|t| t.file == track.file) else {
-            shared.error = Some(format!("The file of “{}” is gone, so it cannot be played.", track.label));
+        match self.shown().get(row) {
+            Some(track) if track.missing => {
+                let why = format!("The file of “{}” is gone, so it cannot be played.", track.label);
+                shared.error = Some(why);
+            }
+            Some(_) => self.play_list(ui, shared, Some(row)),
+            None => {}
+        }
+    }
+
+    /// Plays all that is shown, from the start or from the row `from` on.
+    fn play_list(&self, ui: &Ui<'_>, shared: &mut Shared, from: Option<usize>) {
+        let shown = self.shown();
+        // Of a whole playlist, `play` counts every line, also songs that are there twice or are gone.
+        if let Some(name) = self.sortable().filter(|_| !shown.is_empty()) {
+            let mut args = args!["play", "--background"];
+            args.extend(from.into_iter().flat_map(|row| args!["--start", (row + 1).to_string()]));
+            args.extend(args!["--", name]);
+            shared.play(ui, args);
+            shared.queue = shown.iter().filter(|t| !t.missing).cloned().collect();
             return;
-        };
-        let stage = format!("play --background --start {}", place + 1);
-        self.play(ui, shared, &self.shown_files(), &stage, queue);
+        }
+        let queue = piped(shown);
+        let place = from.and_then(|row| queue.iter().position(|t| t.file == shown[row].file));
+        let start = place.map_or(String::new(), |place| format!(" --start {}", place + 1));
+        self.play(ui, shared, &self.shown_files(), &format!("play --background{start}"), queue);
     }
 
     /// The files that make the list, by name only where a filter is on: none stand for the whole

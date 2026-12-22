@@ -53,6 +53,11 @@ impl Gui {
         if left.is_some() && left == now.player {
             self.shared.own_player(left.as_deref());
         }
+        // The song before it may count as played now.
+        let before = &self.player.now;
+        if (&now.file, &now.title) != (&before.file, &before.title) {
+            self.stats.reload();
+        }
         self.player.update(ui, &self.shared, now);
     }
 

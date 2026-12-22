@@ -11,23 +11,14 @@ use crate::args;
 
 #[derive(Default)]
 pub struct Player {
+    /// What the player says. Without one, the last song, where it stopped.
     pub now: Playback,
     /// When `now` was true.
     at: Duration,
     /// Counts the updates, to notice an answer that comes too late.
     updates: u64,
-    stage: Stage,
-}
-
-#[derive(Clone, Copy, Default, PartialEq)]
-enum Stage {
-    /// `now` is what the player says.
-    #[default]
-    Live,
-    /// Nothing plays: `now` is the last song, where it stopped.
-    Over,
-    /// The last song was asked to go on.
-    Resuming,
+    /// The last song was asked to go on, which takes a moment.
+    resuming: bool,
 }
 
 impl Player {
@@ -35,7 +26,7 @@ impl Player {
     pub fn update(&mut self, ui: &Ui<'_>, shared: &Shared, now: Playback) {
         self.updates += 1;
         if now.player.is_some() {
-            self.set(ui, now, Stage::Live);
+            self.set(ui, now);
             return;
         }
         let update = self.updates;
@@ -55,25 +46,17 @@ impl Player {
             eprintln!("musicctl-gui: the last song is not known: {error}");
             None
         });
-        match last {
-            Some(last) => {
-                // Named as a player, so that it is shown like a paused song everywhere.
-                let player = Some("Last song".to_owned());
-                let last =
-                    Playback { player, state: State::Paused, volume: None, can_seek: Some(false), ..last };
-                self.set(ui, last, Stage::Over);
-            }
-            None => self.set(ui, Playback::default(), Stage::Live),
-        }
+        // Its volume cannot be changed before it plays.
+        self.set(ui, Playback { volume: None, ..last.unwrap_or_default() });
     }
 
-    fn set(&mut self, ui: &Ui<'_>, now: Playback, stage: Stage) {
-        (self.now, self.at, self.stage) = (now, ui.elapsed(), stage);
+    fn set(&mut self, ui: &Ui<'_>, now: Playback) {
+        (self.now, self.at, self.resuming) = (now, ui.elapsed(), false);
     }
 
     /// The file that is in the player, and whether it plays now.
     pub fn current(&self) -> Option<(&str, bool)> {
-        let file = self.now.file.as_deref().filter(|_| self.now.player.is_some())?;
+        let file = self.now.file.as_deref().filter(|_| self.now.has_song())?;
         Some((file, self.now.state == State::Playing))
     }
 
@@ -89,13 +72,11 @@ impl Player {
 
     /// Pauses or goes on, also with the last song after the player ended.
     pub fn toggle(&mut self, ui: &Ui<'_>, shared: &mut Shared) {
-        match self.stage {
-            Stage::Live if self.now.player.is_some() => shared.control(ui, args!["toggle"]),
-            Stage::Over => {
-                self.stage = Stage::Resuming; // it takes a moment: a second press must not start another
-                shared.play(ui, args!["play", "--resume", "--background"]);
-            }
-            Stage::Live | Stage::Resuming => {}
+        if self.now.player.is_some() {
+            shared.control(ui, args!["toggle"]);
+        } else if self.now.has_song() && !self.resuming {
+            self.resuming = true;
+            shared.play(ui, args!["play", "--resume", "--background"]);
         }
     }
 
