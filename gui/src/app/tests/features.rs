@@ -142,6 +142,49 @@ fn activity_shows_every_place_and_each_run_once() {
     assert_eq!(harness.app.shared.runs().len(), 2);
 }
 
+/// An entry of `minutes` ago, of kind `task`.
+fn recent(id: &str, minutes: f64, command: &str, title: &str, error: Value) -> Value {
+    let mut entry = entry(id, "timer", command, title, if error.is_null() { "done" } else { "failed" });
+    entry["at"] = json!(iso(crate::text::now() - minutes * 60.0));
+    entry["error"] = error;
+    entry["kind"] = json!("task");
+    entry
+}
+
+#[test]
+fn failures_are_counted_grouped_and_done_again() {
+    let (client, mut harness) = start();
+    let login = "Last.fm is not authorised: run `musicctl auth lastfm`.";
+    let runs = json!([
+        recent("1", 0.1, "backup", "Made a backup", Value::Null),
+        recent("2", 0.2, "sync spotify", "Sync Spotify", "No network".into()),
+        recent("3", 0.3, "sync spotify", "Sync Spotify", "No network".into()),
+        recent("4", 0.4, "scrobble", "Submit new plays", login.into()),
+    ]);
+    answer(&client, "activity", runs);
+    harness.app.shared.activity.reload();
+    harness.click(Role::Link, "Activity");
+    until(&mut harness, "Timer · 2 times, last just now");
+    let badge = |harness: &Harness<Gui>| {
+        harness.get(Role::RadioButton, "Failed").node.description().map(str::to_owned)
+    };
+    assert_eq!(badge(&harness).as_deref(), Some("3"));
+    harness.click(Role::RadioButton, "Failed");
+    harness.settle();
+    assert!(!shows(&harness, "Made a backup"));
+    harness.click(Role::RadioButton, "All");
+    harness.settle();
+    assert_eq!(badge(&harness), None, "they were seen");
+
+    calls(&client);
+    harness.click(Role::Button, "Try again: Sync Spotify");
+    wait(&mut harness, |gui| gui.shared.jobs.all().first().is_some_and(|job| job.result.is_some()));
+    assert_eq!(calls(&client), ["sync spotify"]);
+    harness.click(Role::Button, "Open Accounts");
+    harness.settle();
+    assert_eq!(harness.app.page, Page::Settings);
+}
+
 /// Seconds since 1970 as musicctl writes them, for times of today.
 fn iso(time: f64) -> String {
     let days = (time / 86_400.0).floor();

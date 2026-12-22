@@ -4,12 +4,13 @@ use std::time::Duration;
 
 use cpui::{IconName, Ui};
 
-use crate::components::activity::activity_item;
+use crate::components::activity::{ItemEvent, activity_item};
 use crate::components::empty::empty;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
-use crate::state::activity::{RunState, Subject};
+use crate::state::activity::{Entry, Filter, Kind, Run, Subject, by_day, duration};
 use crate::state::shared::Shared;
+use crate::text::now;
 use crate::theme::{size, space};
 
 /// How often "2 minutes ago" is counted again.
@@ -17,60 +18,93 @@ const TICK: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 pub struct Activity {
-    /// Only runs in this state.
-    only: Option<RunState>,
+    filter: Filter,
+    /// When the failures were last looked at, in seconds since 1970.
+    seen: f64,
 }
 
 impl Activity {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
         header(ui, "Activity", "What musicctl did, from this app, the terminal and the timers.");
-        ui.segmented(&mut self.only).small().aria_label("Show").children(|group| {
-            group.item(None, "All");
-            group.item(Some(RunState::Running), "Running");
-            group.item(Some(RunState::Failed), "Failed");
-        });
+        if self.filter == Filter::Failed {
+            self.seen = now();
+        }
+        self.filters(ui, shared);
         loaded(ui, &shared.activity, |_, _| {});
         // Apart, as the runs are borrowed from the rest.
         let mut covers = std::mem::take(&mut shared.covers);
         let runs = shared.runs();
         // The results of the newest job are open at first.
         let newest = runs.iter().find_map(|run| run.job).map(|job| job.number);
-        let mut cancel = None;
-        ui.key(self.only.map(|state| state as u8), |ui| {
+        let mut event = None;
+        ui.key(self.filter as u8, |ui| {
             ui.scroll().fill().pr(space::LARGE).gap(space::SMALL).children(|ui| {
-                let shown = runs.iter().filter(|run| self.only.is_none_or(|state| run.matches(state)));
-                let mut none = true;
-                for run in shown {
-                    none = false;
-                    let open = run.job.is_some_and(|job| Some(job.number) == newest);
-                    // A job keeps its key when the log begins to know it.
-                    let key = (
-                        run.job.map(|job| job.number),
-                        run.entry.filter(|_| run.job.is_none()).map(|e| &e.id),
-                    );
-                    let art = run.subject(shared.known_playlists()).map(|subject| match subject {
-                        Subject::Playlist(name) => covers.playlist(ui, name, size::COVER_ROW),
-                        Subject::Song(label) => covers.song(ui, &label, size::COVER_ROW),
-                    });
-                    if ui.key(key, |ui| activity_item(ui, run, art.as_ref(), open)) {
-                        cancel = run.job.map(|job| job.number);
-                    }
+                let days = by_day(runs.iter().filter(|run| run.matches(self.filter)).copied(), now());
+                if days.is_empty() && shared.activity.value.is_some() {
+                    nothing(ui, self.filter);
                 }
-                if none && shared.activity.value.is_some() {
-                    let about = "Syncs, downloads and changes appear here with their results.";
-                    match self.only {
-                        None => empty(ui, IconName::Clock, "Nothing has run yet", about),
-                        Some(RunState::Running) => empty(ui, IconName::Clock, "Nothing runs now", ""),
-                        Some(_) => empty(ui, IconName::Success, "Nothing failed", ""),
+                for (day, groups) in days {
+                    ui.heading(&day);
+                    for group in groups {
+                        let run = group.run;
+                        let open = run.job.is_some_and(|job| Some(job.number) == newest);
+                        // A job keeps its key when the log begins to know it.
+                        let key = (
+                            run.job.map(|job| job.number),
+                            run.entry.filter(|_| run.job.is_none()).map(|e| &e.id),
+                        );
+                        let art = run.subject(shared.known_playlists()).map(|subject| match subject {
+                            Subject::Playlist(name) => covers.playlist(ui, name, size::COVER_ROW),
+                            Subject::Song(label) => covers.song(ui, &label, size::COVER_ROW),
+                        });
+                        if let Some(it) = ui.key(key, |ui| activity_item(ui, &group, art.as_ref(), open)) {
+                            event = Some((it, run.job.map(|job| job.number), run.entry.cloned()));
+                        }
                     }
                 }
             });
         });
         shared.covers = covers;
-        if let Some(number) = cancel {
-            shared.cancel(ui, number);
+        match event {
+            Some((ItemEvent::Cancel, Some(number), _)) => shared.cancel(ui, number),
+            Some((ItemEvent::Again, _, Some(entry))) => again(ui, shared, &entry),
+            Some((ItemEvent::Remedy(command), ..)) => ui.trigger(command),
+            _ => {}
         }
         // A running duration counts in seconds.
         ui.request_repaint_after(if shared.running() > 0 { Duration::from_secs(1) } else { TICK });
+    }
+
+    fn filters(&mut self, ui: &mut Ui<'_>, shared: &Shared) {
+        let ended = |run: &Run<'_>| run.started() + duration(run);
+        let runs = shared.runs();
+        let news = runs.iter().filter(|run| run.matches(Filter::Failed) && ended(run) > self.seen).count();
+        ui.segmented(&mut self.filter).small().aria_label("Show").children(|group| {
+            group.item(Filter::All, "All");
+            group.item(Filter::Running, "Running");
+            let failed = group.item(Filter::Failed, "Failed");
+            // An element is drawn when it is dropped.
+            drop(if news > 0 { failed.badge(news) } else { failed });
+            group.item(Filter::Timers, "From timers");
+        });
+    }
+}
+
+fn again(ui: &Ui<'_>, shared: &mut Shared, entry: &Entry) {
+    match (entry.again(), entry.kind) {
+        // Not a job: it ends with the window.
+        (Some(args), Kind::Playback) => shared.play(ui, args),
+        (Some(args), _) => shared.run(ui, entry.title.clone(), args),
+        (None, _) => {}
+    }
+}
+
+fn nothing(ui: &mut Ui<'_>, filter: Filter) {
+    let about = "Syncs, downloads and changes appear here with their results.";
+    match filter {
+        Filter::All => empty(ui, IconName::Clock, "Nothing has run yet", about),
+        Filter::Running => empty(ui, IconName::Clock, "Nothing runs now", ""),
+        Filter::Failed => empty(ui, IconName::Success, "Nothing failed", ""),
+        Filter::Timers => empty(ui, IconName::Clock, "No timer has run yet", ""),
     }
 }

@@ -91,6 +91,10 @@ pub struct Playback {
     pub duration: Option<f64>,
     pub volume: Option<f64>,
     pub can_seek: Option<bool>,
+    /// Whether Next leads to another song; `None` if the player does not say.
+    pub has_next: Option<bool>,
+    /// The same for Previous.
+    pub has_previous: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -110,9 +114,12 @@ mod tests {
     fn events_are_read_also_from_a_newer_server() {
         let read = |text: &str| serde_json::from_str::<Event>(text).unwrap();
         assert!(matches!(read(r#"{"type":"library","playlists":null}"#), Event::Library));
-        let player =
-            read(r#"{"type":"player","player":"mpv","state":"paused","position":1.5,"volume":null}"#);
-        assert!(matches!(player, Event::Player(Playback { state: State::Paused, volume: None, .. })));
+        let player = read(
+            r#"{"type":"player","player":"mpv","state":"paused","position":1.5,"volume":null,"has_next":false}"#,
+        );
+        let Event::Player(now) = player else { panic!("{player:?}") };
+        assert_eq!((now.state, now.volume), (State::Paused, None));
+        assert_eq!((now.has_next, now.has_previous), (Some(false), None));
         assert!(matches!(read(r#"{"type":"weather","sun":true}"#), Event::Unknown));
     }
 }

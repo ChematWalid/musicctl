@@ -20,6 +20,7 @@ pub mod playlist_menu;
 pub mod pressable;
 pub mod problem;
 pub mod query_reference;
+pub mod remedy;
 pub mod search_bar;
 pub mod section;
 pub mod setting_field;
