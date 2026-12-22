@@ -32,7 +32,7 @@ DONE = {
     **{"Fill": "Filled", "Import": "Imported", "Install": "Installed", "Log": "Logged", "Make": "Made"},
     **{"Measure": "Measured", "Merge": "Merged", "Move": "Moved", "Pull": "Pulled", "Push": "Pushed"},
     **{"Rebuild": "Rebuilt", "Refresh": "Refreshed", "Remove": "Removed", "Rename": "Renamed"},
-    **{"Repair": "Repaired", "Restore": "Restored", "Save": "Saved", "Shuffle": "Shuffled"},
+    **{"Repair": "Repaired", "Restore": "Restored", "Save": "Saved", "Shuffle": "Shuffled", "Sort": "Sorted"},
     **{"Submit": "Submitted", "Sync": "Synced", "Tag": "Tagged", "Transcribe": "Transcribed"},
     **{"Undo": "Undid", "Unpin": "Unpinned"},
 }

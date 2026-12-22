@@ -1,4 +1,4 @@
-"""`musicctl playlist`: create, rename or delete playlists, and move or drop tracks by position."""
+"""`musicctl playlist`: create, rename or delete playlists, and sort them, and move or drop tracks by position."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ USAGE = {
     "delete": "delete NAME...",
     "move": "move NAME POSITION... --to POS",
     "drop": "drop NAME POSITION...",
+    "sort": "sort NAME KEY [--reverse]",
 }
 
 
@@ -28,11 +29,13 @@ def configure(p: argparse.ArgumentParser) -> None:
         "playlists",
         nargs="+",
         metavar="NAME",
-        help="Playlist names; for move and drop, one name and the positions that `list NAME` shows",
+        help="Playlist names; for move and drop, one name and the positions that `list NAME` shows; "
+        "for sort, one name and a key of `list --sort`",
     )
     p.add_argument(
         "--to", metavar="POS", help="move: new position of the first moved track: start, end, 5, -1 (last)"
     )
+    p.add_argument("--reverse", action="store_true", help="sort: the other way round")
     add_no_refresh(p)
 
 
@@ -46,8 +49,12 @@ def _positions(raw: list[str]) -> list[int]:
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
     """Raises `UsageError` when the action cannot have these arguments."""
     action, (_name, *rest), to = args.action, args.playlists, args.to
-    counts = {"create": not rest, "rename": len(rest) == 1, "delete": True}
-    if not counts.get(action, bool(rest)) or (to is not None) != (action == "move"):
+    counts = {"create": not rest, "rename": len(rest) == 1, "delete": True, "sort": len(rest) == 1}
+    if (
+        not counts.get(action, bool(rest))
+        or (to is not None) != (action == "move")
+        or (args.reverse and action != "sort")
+    ):
         raise UsageError(f"Usage: musicctl playlist {USAGE[action]}")
     if action in ("move", "drop"):
         _positions(rest)
@@ -70,6 +77,11 @@ def run(ctx: Context) -> int:
         names = ops.delete(ctx.app, [name, *rest], ctx.dry_run)
         text = "\n".join(f"Deleted '{n}'. To restore it: musicctl undo {shlex.quote(n)}" for n in names)
         ctx.out.emit({"deleted": names}, text)
+    elif action == "sort":
+        name = ctx.store.resolve(name)
+        ops.sort(ctx.app, name, rest[0], ctx.args.reverse, ctx.dry_run)
+        ctx.refresh([name])
+        ctx.out.emit({"playlist": name, "sorted": rest[0]}, f"Sorted '{name}' by {rest[0]}.")
     else:
         name, positions = ctx.store.resolve(name), _positions(rest)
         if action == "move":
@@ -92,6 +104,7 @@ def title(args: argparse.Namespace) -> str:
         "delete": f"Delete {', '.join(args.playlists)}",
         "move": f"Move tracks in {name}",
         "drop": f"Remove tracks from {name}",
+        "sort": f"Sort {name} by {' '.join(rest).replace('_', ' ')}",
     }
     return texts[args.action]
 
@@ -99,7 +112,7 @@ def title(args: argparse.Namespace) -> str:
 COMMAND = register(
     CommandSpec(
         "playlist",
-        "Create, rename or delete playlists; move or drop tracks by position",
+        "Create, rename, delete or sort playlists; move or drop tracks by position",
         configure,
         run,
         check=check,

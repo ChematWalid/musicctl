@@ -67,7 +67,7 @@ enabled = true                           # run the *.py files in ~/.config/music
 # Filters (all optional, all must match): source, artist, title (regex), genre, year_min/max,
 # duration_min/max, in_playlist, not_in_playlist, played_min/max, played_within_days,
 # never_played, added_within_days, where (where = "genre:rap AND plays>3"). Sort: plays | last_played | added | artist | title |
-# duration | year | random | none (+ reverse, limit). Genre rules need genre tags.
+# album | genre | duration | year | random | none (+ reverse, limit). Genre rules need genre tags.
 
 [smart."On Repeat"]
 played_min = 3

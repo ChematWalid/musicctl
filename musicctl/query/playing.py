@@ -16,8 +16,14 @@ from ..services.shuffle import drawer
 
 
 def add_options(p: argparse.ArgumentParser) -> None:
-    """`--start`, `--shuffle`, `--next`, `--queue` and `--background`."""
+    """`--start`, `--song`, `--shuffle`, `--next`, `--queue` and `--background`."""
     p.add_argument("--start", type=int, metavar="N", help="Begin with the N-th song (from 1)")
+    p.add_argument(
+        "--song",
+        default="",
+        metavar="FILE",
+        help="Begin with this file: where the list has changed, the one nearest to --start",
+    )
     p.add_argument(
         "--shuffle",
         nargs="?",
@@ -43,8 +49,8 @@ def check_options(args: argparse.Namespace) -> None:
     """Raises `UsageError` for options that do not fit together."""
     if args.shuffle not in (None, *SHUFFLES):
         raise UsageError(f"--shuffle is {', '.join(SHUFFLES)}, not {args.shuffle!r}.")
-    if (args.next or args.queue) and (args.shuffle or args.start is not None):
-        raise UsageError("--next and --queue add to what plays: they take no --start or --shuffle.")
+    if (args.next or args.queue) and (args.shuffle or args.song or args.start is not None):
+        raise UsageError("--next and --queue add to what plays: they take no --start, --song or --shuffle.")
 
 
 def random_order(app: App) -> Draw:
@@ -57,12 +63,23 @@ def queued(app: App, args: argparse.Namespace, entries: Sequence[PlaylistEntry])
     return (args.next or args.queue) and queue.add(app.cfg, entries, "next" if args.next else "queue")
 
 
+def _start(args: argparse.Namespace, entries: Sequence[PlaylistEntry]) -> int | None:
+    """The place of the song to begin with, from 1; None if none was named."""
+    wanted: int | None = args.start
+    if not args.song:
+        return wanted
+    places = [i for i, entry in enumerate(entries, 1) if entry.filename == args.song]
+    if not places:
+        raise UsageError(f"The list does not have the song {args.song}.")
+    return min(places, key=lambda place: abs(place - (wanted or 1)))
+
+
 def place_for(
     app: App, args: argparse.Namespace, entries: Sequence[PlaylistEntry], source: str = ""
 ) -> Place:
-    """Where to begin in `entries`, in the order of the shuffle mode. Raises `UsageError` for a bad `--start`."""
+    """Where to begin in `entries`, in the order of the shuffle mode. Raises `UsageError` for a bad `--start` or `--song`."""
     mode = next((m for m in SHUFFLES if m == args.shuffle), player_settings.load(app.cfg.state_dir).shuffle)
-    return begin(entries, args.start, mode, random_order(app), source)
+    return begin(entries, _start(args, entries), mode, random_order(app), source)
 
 
 def resumed(app: App, place: Place) -> Place:

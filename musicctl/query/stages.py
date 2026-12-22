@@ -32,8 +32,9 @@ from ..registry import nearest
 from ..remotes import REMOTES
 from ..services.player import PLAYERS, choose_player
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
-from ..smart.engine import DESCENDING_BY_DEFAULT, SORTERS, Candidate, candidates, default_history, sort_tracks
+from ..smart.engine import Candidate, candidates, default_history
 from ..smart.rules import SmartRule
+from ..smart.sorting import DESCENDING_BY_DEFAULT, NEEDS_PLAYS, SORTERS, sort_tracks
 from ..tagging.fill import TAGGERS, TagReport, TagRun, fill
 from ..tagging.genres import GenreReport, tag_genres
 from ..ui.picker import pick_tracks
@@ -108,9 +109,19 @@ def _playlists(nargs: str) -> Callable[[argparse.ArgumentParser], None]:
     return configure
 
 
-@stage("list", "source", "Tracks of playlists (without names: the whole library)", _playlists("*"))
+def _list_options(p: argparse.ArgumentParser) -> None:
+    _playlists("*")(p)
+    p.add_argument("--repeats", action="store_true", help="Keep songs that a playlist has several times")
+
+
+@stage("list", "source", "Tracks of playlists (without names: the whole library)", _list_options)
 def _list(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    return library(run, *args.playlists)
+    found = library(run, *args.playlists)
+    if not (args.repeats and args.playlists):
+        return found
+    by_name = {t.filename: t for t in found}
+    entries = [e for name in args.playlists for e in run.store.load(run.store.resolve(name))]
+    return [by_name[e.filename] for e in entries if e.filename in by_name]
 
 
 def _from_options(p: argparse.ArgumentParser) -> None:
@@ -203,10 +214,8 @@ def _sort_options(p: argparse.ArgumentParser) -> None:
     clauses=("order by", "sort by"),
 )
 def _sort(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    if args.key in ("plays", "last_played"):
-        for t in tracks:
-            played = run.ctx.plays_of(t)
-            t.plays, t.last_played = (played.count, played.last_played) if played else (0, None)
+    if args.key in NEEDS_PLAYS:
+        run.ctx.fill_plays(tracks)
     result = list(tracks)
     other_way = args.direction and (args.direction == "desc") != (args.key in DESCENDING_BY_DEFAULT)
     sort_tracks(result, args.key, args.reverse != bool(other_way))

@@ -14,7 +14,19 @@ from ..errors import UsageError
 from ..query.expr import Predicate, parse
 
 MAX_DAYS = 700_000  # more would be before the year 1, which no date can hold
-SORT_KEYS = ("plays", "last_played", "added", "artist", "title", "duration", "year", "random", "none")
+SORT_KEYS = (
+    "plays",
+    "last_played",
+    "added",
+    "artist",
+    "title",
+    "album",
+    "genre",
+    "duration",
+    "year",
+    "random",
+    "none",
+)
 
 
 @dataclass(frozen=True)
@@ -84,7 +96,7 @@ class SmartRule:
             or self.year_max
             or self.duration_min
             or self.duration_max
-            or self.sort in ("year", "duration")
+            or self.sort in ("year", "duration", "artist", "title", "album", "genre")
         )
 
 
