@@ -30,8 +30,6 @@ from ..ops.tracks import absolute_entries, localize, remove_files
 from ..ops.transform import insert_entries
 from ..registry import nearest
 from ..remotes import REMOTES
-from ..services.control import play, play_in_background
-from ..services.last_played import place_in
 from ..services.player import PLAYERS, choose_player
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
 from ..smart.engine import DESCENDING_BY_DEFAULT, SORTERS, Candidate, candidates, default_history, sort_tracks
@@ -41,7 +39,7 @@ from ..tagging.genres import GenreReport, tag_genres
 from ..ui.picker import pick_tracks
 from ..ui.plural import count
 from ..ui.progress import ProgressTracker
-from . import expr
+from . import expr, playing
 from .base import STAGES as STAGES
 from .base import RaisingParser as RaisingParser
 from .base import Run as Run
@@ -369,23 +367,27 @@ def _tag(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
 
 def _play_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--player", default="", choices=PLAYERS, metavar="PLAYER", help=", ".join(PLAYERS))
-    p.add_argument("--background", action="store_true", help="Return at once, without a window")
-    p.add_argument("--start", type=int, metavar="N", help="Begin with the N-th song (from 1)")
+    playing.add_options(p)
 
 
-@stage("play", "action", "Play the library tracks", _play_options, interactive=True)
+@stage(
+    "play", "action", "Play the library tracks, or add them to what plays", _play_options, interactive=True
+)
 def _play(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    playing.check_options(args)
     entries = absolute_entries(run.store, tracks)
     if not entries:
         return _nothing("play", tracks, run)
-    player, place = choose_player(run.cfg, args.player), place_in(entries, args.start)
+    songs = count(len(entries), "song")
+    if not run.dry_run and playing.queued(run.app, args, entries):
+        run.report("play", f"Added to the queue: {songs}", queued=len(entries))
+        return tracks
+    place = playing.place_for(run.app, args, entries)
+    player = choose_player(run.cfg, args.player)
     if not run.dry_run:
-        start = play_in_background if args.background else play
-        start(run.cfg, player, place.text, place.position)
+        playing.start(run.app, args, place)
     verb = "Playing" if args.background else "Played"
-    run.report(
-        "play", f"{verb} {count(len(entries), 'song')} in {player}", player=player, tracks=len(entries)
-    )
+    run.report("play", f"{verb} {songs} in {player}", player=player, tracks=len(entries))
     return tracks
 
 

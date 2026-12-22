@@ -20,10 +20,14 @@ import pytest
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.errors import MusicctlError
+from musicctl.formats.m3u import M3U
 from musicctl.server import Service
-from musicctl.services import control, player_settings
-from musicctl.services.control import LastTrackError, Status, act, follow, last, play_in_background, status
+from musicctl.services import control, player_settings, queue
+from musicctl.services.control import LastTrackError, Status, act, follow, last, status
+from musicctl.services.modes import set_mode
+from musicctl.services.place import begin
 from musicctl.services.player import started_players
+from musicctl.services.shuffle import drawer
 
 MPV = """#!{python}
 import json, os, socket, sys, threading
@@ -94,7 +98,8 @@ else:
     elif method == "SetPosition":
         props["Position"]["data"] = int(rest[-1])
     elif method == "Set":
-        props["Volume"]["data"] = float(rest[-1])
+        value = {{"d": float, "b": lambda x: x == "true", "s": str}}[rest[-2]](rest[-1])
+        props[rest[2]] = {{"data": value}}
     file.write_text(json.dumps(bus))
 """
 
@@ -111,6 +116,11 @@ bus["players"][0]["props"]["Metadata"]["data"]["xesam:url"] = {{"data": "file://
 file.write_text(json.dumps(bus))
 signal.pause()
 """
+
+
+def play_in_background(cfg: MusicConfig, player: str, text: str, start: int = 1, seconds: float = 0) -> None:
+    place = begin(M3U.loads(text), start, "off", lambda mode, songs: [])
+    control.play_in_background(cfg, player, replace(place, seconds=seconds))
 
 
 def script(path: Path, text: str) -> None:
@@ -156,9 +166,11 @@ def bus(bindir: Path, **states: str) -> Any:
             "Volume": 0.5,
             "CanSeek": name != "radio",
             "CanGoNext": False,
+            "Shuffle": False,
+            "LoopStatus": "None",
         }
         if name == "radio":
-            del props["Volume"]
+            del props["Volume"], props["Shuffle"], props["LoopStatus"]
         players.append(
             {
                 "name": f"org.mpris.MediaPlayer2.{name}",
@@ -202,6 +214,10 @@ def test_background_mpv_is_controlled_through_its_socket(
         "can_seek": True,
         "has_next": True,
         "has_previous": False,
+        "muted": False,
+        "shuffle": "off",
+        "repeat": "off",
+        "queue_version": None,
     }
     assert act(cfg, "pause").state == act(cfg, "pause").state == "paused"
     assert (act(cfg, "toggle").state, act(cfg, "toggle").state) == ("playing", "paused")
@@ -266,6 +282,8 @@ def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Pat
         volume=50,
         can_seek=True,
         has_next=False,
+        shuffle="off",
+        repeat="off",
     )
     assert status(cfg, "audacious").state == "paused"
     assert status(cfg, "cliamp") == Status()
@@ -290,15 +308,45 @@ def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Pat
 def test_players_without_options_for_it_begin_and_go_on_like_mpv(players: Path, cfg: MusicConfig) -> None:
     calls = bus(players, vlc="Paused")
     script(players / "vlc", VLC.format(python=sys.executable, folder=players))
-    player_settings.save(cfg.state_dir, player_settings.PlayerSettings(40))
+    player_settings.update(cfg.state_dir, volume=40, repeat="all")
     songs = [cfg.tracks_dir / f"{name}.mp3" for name in ("Alpha - One", "Beta - Two", "Gamma - Three")]
     play_in_background(cfg, "vlc", "".join(f"{song}\n" for song in songs), 2, 30)
-    assert [(c[1], c[-1]) for c in calls()] == [("Set", "0.4"), ("SetPosition", "30000000")]
+    assert [(c[1], c[-1]) for c in calls()] == [
+        ("Set", "0.4"),
+        ("SetPosition", "30000000"),
+        ("Set", "Playlist"),
+    ]
     assert status(cfg).file == "Beta - Two.mp3"
     act(cfg, "seek", 50)
     act(cfg, "stop")
     now = last(cfg)
     assert now and (now.title, now.position, now.has_next, now.has_previous) == ("Two", 50, True, True)
+
+
+def test_modes_of_foreign_players(players: Path, cfg: MusicConfig) -> None:
+    bus(players, vlc="Playing", radio="Paused")
+    draw = drawer(lambda: pytest.fail("not asked"))
+    assert [set_mode(cfg, "repeat", "", draw).repeat for _ in range(3)] == ["all", "one", "off"]
+    assert [set_mode(cfg, "shuffle", "", draw).shuffle for _ in range(2)] == ["on", "off"]
+    for mode, value, name, why in [
+        ("shuffle", "smart", "vlc", "Smart shuffle needs mpv"),
+        ("mute", "", "vlc", "Mute needs mpv"),
+        ("repeat", "all", "radio", "radio cannot repeat"),
+        ("repeat", "all", "cliamp", "cliamp is not running"),
+    ]:
+        with pytest.raises(MusicctlError, match=why):
+            set_mode(cfg, mode, value, draw, name)
+    assert player_settings.load(cfg.state_dir).repeat is None  # it is not our player
+    with pytest.raises(MusicctlError, match="The queue needs mpv"):
+        queue.read(cfg)
+
+
+def test_modes_are_kept_for_later_when_nothing_plays(cfg: MusicConfig) -> None:
+    draw = drawer(lambda: pytest.fail("not asked"))
+    assert set_mode(cfg, "shuffle", "", draw) == Status(shuffle="on", repeat="off")
+    assert set_mode(cfg, "repeat", "one", draw) == Status(shuffle="on", repeat="one")
+    with pytest.raises(MusicctlError, match="No player"):
+        set_mode(cfg, "mute", "on", draw)
 
 
 def test_starting_playback_pauses_every_other_player(
@@ -378,7 +426,21 @@ def test_a_player_that_ignores_a_command_is_an_error(
 
 
 @pytest.mark.parametrize(
-    "args", [("seek",), ("seek", "x"), ("seek", "nan"), ("volume", "101"), ("volume", "-1"), ("pause", "3")]
+    "args",
+    [
+        ("seek",),
+        ("seek", "x"),
+        ("seek", "nan"),
+        ("volume", "101"),
+        ("volume", "-1"),
+        ("pause", "3"),
+        ("shuffle", "x"),
+        ("repeat", "all", "one"),
+        ("queue", "x"),
+        ("queue", "jump"),
+        ("queue", "move", "1", "x"),
+        ("queue", "remove"),
+    ],
 )
 def test_bad_values_are_usage_errors(sandbox: Path, args: tuple[str, ...]) -> None:
     assert run(sandbox, "player", *args) == 2

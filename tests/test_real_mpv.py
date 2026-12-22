@@ -15,10 +15,14 @@ import pytest
 
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
+from musicctl.core.models import PlaylistEntry
 from musicctl.server import Service
-from musicctl.services import control, last_played, player_settings
+from musicctl.services import control, last_played, player_settings, queue
 from musicctl.services.control import Status, act, last, status
+from musicctl.services.modes import set_mode
+from musicctl.services.place import Place, begin
 from musicctl.services.player import started_players
+from musicctl.services.shuffle import drawer
 
 REAL = shutil.which("mpv")
 pytestmark = pytest.mark.skipif(REAL is None, reason="needs mpv")
@@ -175,6 +179,10 @@ def test_resume_goes_on_at_the_same_song_and_second(
         "can_seek": False,
         "has_next": True,
         "has_previous": True,
+        "muted": None,
+        "shuffle": "off",
+        "repeat": "off",
+        "queue_version": None,
     }
     assert Service(mix / "config.toml").command(["play", "--resume", "--background"])["ok"]
     now = status(cfg)
@@ -227,7 +235,7 @@ def test_resume_leaves_out_files_that_are_gone(mix: Path, cfg: MusicConfig) -> N
 
 
 def test_music_in_the_terminal_is_kept_too(mix: Path, cfg: MusicConfig) -> None:
-    player_settings.save(cfg.state_dir, player_settings.PlayerSettings(20))
+    player_settings.update(cfg.state_dir, volume=20)
     codes: list[int] = []
     thread = threading.Thread(target=lambda: codes.append(run(mix, "-q", "play", "Mix", "--start", "2")))
     thread.start()
@@ -238,3 +246,149 @@ def test_music_in_the_terminal_is_kept_too(mix: Path, cfg: MusicConfig) -> None:
     assert codes == [0]
     now = last(cfg)
     assert now and now.title == "Two" and (now.position or 0) > 28
+
+
+def shown(cfg: MusicConfig) -> str:
+    """The titles in the queue; the current one in brackets, `+` before what was added."""
+    place, _ = queue.read(cfg)
+    assert place is not None
+    titles = [("+" if s.id in place.added else "") + s.label.partition(" - ")[2] for s in place.songs]
+    titles[place.position - 1] = f"[{titles[place.position - 1]}]"
+    return " ".join(titles)
+
+
+def test_shuffle_goes_on_and_off_without_a_break(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background", "--start", "2") == 0
+    act(cfg, "seek", 40)
+    [started] = started_players(cfg)
+    before = status(cfg)
+    for mode in ("on", "smart", "off"):
+        assert run(mix, "-q", "player", "shuffle") == 0
+        now = status(cfg)
+        assert (now.shuffle, now.title) == (mode, "Two") and 0 <= now.position - before.position < 5  # type: ignore[operator]
+        assert now.has_previous is (mode == "off") and now.has_next
+    assert shown(cfg) == "One [Two] Three" and started_players(cfg) == [started]
+    until(cfg, lambda now: now.queue_version not in (None, before.queue_version))
+
+
+def test_modes_stay_for_the_next_list_and_after_a_restart(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background", "--shuffle=smart", "--start", "3") == 0
+    for words in (["repeat", "all"], ["mute"]):
+        assert run(mix, "-q", "player", *words) == 0
+    now = status(cfg)
+    assert (now.title, now.shuffle, now.repeat, now.muted) == ("Three", "smart", "all", True)
+    order = shown(cfg)
+    act(cfg, "stop")
+    ended = last(cfg)
+    assert ended and (ended.shuffle, ended.repeat, ended.has_previous) == ("smart", "all", True)
+    assert run(mix, "-q", "play", "--resume", "--background") == 0
+    assert shown(cfg) == order
+    now = status(cfg)
+    assert (now.shuffle, now.repeat, now.muted) == ("smart", "all", True)
+    assert run(mix, "-q", "player", "shuffle", "off") == 0  # the original order was kept too
+    assert shown(cfg) == "One Two [Three]"
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    assert (status(cfg).shuffle, status(cfg).repeat) == ("off", "all")
+    assert run(mix, "-q", "player", "repeat", "one") == 0
+    assert act(cfg, "next").title == "Two"  # not the same one again
+
+
+def test_shuffle_changed_while_nothing_plays(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "--shuffle", "Mix", "--background", "--start", "2") == 0
+    act(cfg, "stop")
+    assert run(mix, "-q", "player", "shuffle", "off") == 0
+    assert run(mix, "-q", "play", "--resume", "--background") == 0
+    assert shown(cfg) == "One [Two] Three" and status(cfg).shuffle == "off"
+
+
+def test_the_queue_is_changed_while_music_plays(
+    mix: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in ("Four", "Five"):
+        silent(mix / "Tracks" / f"Delta - {name}.mp3", 5)
+
+    def add(title: str, where: str) -> None:
+        assert run(mix, "-q", f"search {title} | play --background {where}") == 0
+
+    assert run(mix, "-q", "play", "Mix", "--background", "--start", "2") == 0
+    act(cfg, "seek", 40)
+    [started] = started_players(cfg)
+    add("four", "--queue")
+    add("five", "--next")
+    add("one", "--next")
+    assert shown(cfg) == "One [Two] +Five +One +Four Three"
+    assert run(mix, "-q", "player", "queue", "move", "6", "3") == 0
+    assert shown(cfg) == "One [Two] +Three +Five +One +Four"
+    assert run(mix, "-q", "player", "queue", "undo") == 0
+    assert run(mix, "-q", "player", "queue", "remove", "1", "4") == 0
+    assert shown(cfg) == "[Two] +Five +Four Three"
+    assert run(mix, "-q", "player", "queue", "undo") == 0
+    assert shown(cfg) == "One [Two] +Five +One +Four Three"
+
+    capsys.readouterr()
+    assert run(mix, "--json", "player", "queue") == 0
+    rows = json.loads(capsys.readouterr().out)["data"]
+    assert rows[2] == {
+        "position": 3,
+        "id": rows[2]["id"],
+        "file": "Delta - Five.mp3",
+        "label": "Delta - Five",
+        "artist": "Delta",
+        "title": "Five",
+        "duration": rows[2]["duration"],
+        "current": False,
+        "added": True,
+        "source": "Mix",
+    }
+    assert [r["position"] for r in rows if r["current"]] == [2]
+    assert run(mix, "player", "queue", "remove", "2") == 2  # it plays
+    assert run(mix, "player", "queue", "jump", "9") == 2
+    assert run(mix, "-q", "player", "queue", "remove", rows[2]["id"]) == 0
+    assert run(mix, "player", "queue", "jump", rows[2]["id"]) == 2  # it is gone
+    assert run(mix, "player", "queue", "jump", "1-1") == 2  # of another player
+    now = status(cfg)
+    assert now.title == "Two" and 38 < (now.position or 0) < 60 and started_players(cfg) == [started]
+
+    place = until_saved(cfg, 5)
+    assert [s.label for s in place.songs if s.id in place.added] == ["Alpha - One", "Delta - Four"]
+    act(cfg, "stop")
+    assert run(mix, "-q", "play", "--resume", "--background") == 0
+    assert shown(cfg) == "One [Two] +One +Four Three"
+    assert run(mix, "-q", "player", "queue", "jump", "4") == 0
+    assert status(cfg).title == "Four"
+    assert run(mix, "-q", "player", "queue", "clear") == 0
+    assert shown(cfg) == "One Two +One [+Four]" and status(cfg).has_next is False
+
+
+def until_saved(cfg: MusicConfig, songs: int) -> Place:
+    deadline = time.monotonic() + 5
+    while (place := last_played.resumable(cfg.state_dir)) is None or len(place.songs) != songs:
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    return place
+
+
+def test_queueing_without_a_player_plays(
+    mix: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(mix, "--json", "player", "queue") == 0
+    assert json.loads(capsys.readouterr().out)["data"] == []
+    assert run(mix, "player", "queue", "clear") == 1
+    assert run(mix, "-q", "play", "Mix", "--background", "--next") == 0
+    assert shown(cfg) == "[One] Two Three"
+    assert run(mix, "--json", "play", "Mix", "--background", "--queue") == 0
+    assert '"queued": 3' in capsys.readouterr().out
+    assert shown(cfg) == "[One] +One +Two +Three Two Three"
+    assert run(mix, "play", "Mix", "--background", "--queue", "--start", "2") == 2
+
+
+def test_a_long_list_is_shuffled_in_a_moment(mix: Path, cfg: MusicConfig) -> None:
+    song = PlaylistEntry(1, "Alpha - One", str(mix / "Tracks" / "Alpha - One.mp3"))
+    draw = drawer(lambda: pytest.fail("not asked"))
+    control.play_in_background(cfg, "mpv", begin([song] * 5000, 4000, "off", draw))
+    began = time.monotonic()
+    assert set_mode(cfg, "shuffle", "on", draw).has_previous is False
+    assert set_mode(cfg, "shuffle", "off", draw).has_previous is True
+    assert time.monotonic() - began < 8
+    place, _ = queue.read(cfg)
+    assert place and place.position == 4000 and [s.id for s in place.songs] == [*range(1, 5001)]
