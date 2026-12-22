@@ -31,6 +31,7 @@ from ..ops.transform import insert_entries
 from ..registry import nearest
 from ..remotes import REMOTES
 from ..services.control import play, play_in_background
+from ..services.last_played import place_in
 from ..services.player import PLAYERS, choose_player
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
 from ..smart.engine import DESCENDING_BY_DEFAULT, SORTERS, Candidate, candidates, default_history, sort_tracks
@@ -368,6 +369,7 @@ def _tag(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
 def _play_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--player", default="", choices=PLAYERS, metavar="PLAYER", help=", ".join(PLAYERS))
     p.add_argument("--background", action="store_true", help="Return at once, without a window")
+    p.add_argument("--start", type=int, metavar="N", help="Begin with the N-th song (from 1)")
 
 
 @stage("play", "action", "Play the library tracks", _play_options, interactive=True)
@@ -375,10 +377,10 @@ def _play(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[C
     entries = absolute_entries(run.store, tracks)
     if not entries:
         return _nothing("play", tracks, run)
-    player = choose_player(run.cfg, args.player)
+    player, place = choose_player(run.cfg, args.player), place_in(entries, args.start)
     if not run.dry_run:
         start = play_in_background if args.background else play
-        start(run.cfg, player, run.store.codec.dumps(entries))
+        start(run.cfg, player, place.text, place.position)
     verb = "Playing" if args.background else "Played"
     run.report("play", f"{verb} {len(entries)} track(s) in {player}", player=player, tracks=len(entries))
     return tracks

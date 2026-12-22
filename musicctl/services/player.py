@@ -2,7 +2,7 @@
 Starting a local player on a playlist, and knowing which ones musicctl started.
 
 Every started player has a folder with a `lock` it holds (as an inherited file descriptor) for as
-long as any of its processes lives, `player.json`, mpv's control socket, and temporary playlists.
+long as any of its processes lives, `player.json`, mpv's control socket, and its temporary playlist.
 """
 
 from __future__ import annotations
@@ -18,13 +18,15 @@ import subprocess
 import tempfile
 import time
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import IO
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..errors import MusicctlError, UsageError
+from . import last_played
+from .last_played import Place
 
 log = logging.getLogger("musicctl")
 
@@ -37,15 +39,15 @@ PLAYERS: dict[str, list[str]] = {
 # Without a window or terminal; each one ends after the last track, except cliamp. Audacious gets an
 # instance of its own (-9): without it, the files would go to the one the user has open.
 BACKGROUND: dict[str, list[str]] = {
+    # Its terminal input stays on: only with that it ends in order when it gets a signal.
     "mpv": [
-        *("mpv", "--no-video", "--force-window=no", "--input-terminal=no", "--msg-level=all=error"),
+        *("mpv", "--no-video", "--force-window=no", "--msg-level=all=error"),
         *("--idle=no", "--keep-open=no", "--pause=no", "--playlist={file}"),
     ],
     "cliamp": ["cliamp", "--daemon", "--auto-play", "{file}"],
     "vlc": ["vlc", "--intf", "dummy", "--extraintf", "dbus", "--play-and-exit", "{file}"],
     "audacious": ["audacious", "-9", "--headless", "--quit-after-play", "--play", "{file}"],
 }
-SHUFFLE_FLAGS = {"mpv": ["--shuffle"], "vlc": ["--random"]}
 
 
 def require_installed(player: str) -> None:
@@ -67,11 +69,11 @@ def choose_player(cfg: MusicConfig, requested: str = "") -> str:
     raise UsageError(f"No supported player installed ({', '.join(PLAYERS)}).")
 
 
-def player_command(player: str, file: str, shuffle: bool = False, background: bool = False) -> list[str]:
-    """Command line that plays the playlist `file`."""
+def player_command(player: str, file: str, position: int = 1, background: bool = False) -> list[str]:
+    """Command line that plays the playlist `file`; of the players, only mpv can begin at `position`."""
     # str.replace, not str.format: playlist names may contain braces
     cmd = [part.replace("{file}", file) for part in (BACKGROUND if background else PLAYERS)[player]]
-    return cmd + (SHUFFLE_FLAGS.get(player, []) if shuffle else [])
+    return cmd + ([f"--playlist-start={position - 1}"] if player == "mpv" and position > 1 else [])
 
 
 MAX_SOCKET_PATH = 107  # Linux limit
@@ -185,15 +187,16 @@ def remember_controlled(cfg: MusicConfig, name: str) -> None:
 def spawn(
     cfg: MusicConfig,
     player: str,
-    playlist: Path | str,
-    shuffle: bool = False,
+    place: Place,
+    volume: int | None = None,
     output: IO[bytes] | None = None,
 ) -> tuple[subprocess.Popen[bytes], Started]:
     """
-    Start `player`.
+    Start `player`. Its playlist is a temporary file that lives as long as the player.
 
     Args:
-        playlist: A playlist file, or the text of a temporary one that lives as long as the player.
+        place: What to play. Only mpv begins at its second.
+        volume: 0 to 100, which only mpv takes (None: what its configuration says).
         output: Runs it in the background, in its own session, and receives what it prints.
 
     Raises:
@@ -203,12 +206,19 @@ def spawn(
     background = output is not None
     folder = Path(tempfile.mkdtemp(dir=_players_dir(cfg)))
     try:
-        if isinstance(playlist, str):
-            file = folder / "Selection.m3u8"
-            file.write_text(playlist, encoding="utf-8")
-        else:
-            file = playlist.absolute()
-        command = player_command(player, str(file), shuffle, background)
+        file = folder / "Selection.m3u8"
+        file.write_text(place.text if player == "mpv" else place.rest(), encoding="utf-8")
+        command = player_command(player, str(file), place.position, background)
+        environment = dict(os.environ)
+        if player == "mpv":
+            environment |= {
+                "MUSICCTL_PLACE": str(folder / "place.json"),
+                "MUSICCTL_LAST_PLAYED": str(cfg.state_dir.absolute() / last_played.FILENAME),
+            }
+            (folder / "place.json").write_text(json.dumps(asdict(place)), encoding="utf-8")
+            cfg.state_dir.mkdir(parents=True, exist_ok=True)
+            command += [f"--script={last_played.SCRIPT}"]
+            command += [] if volume is None else [f"--volume={volume}"]
         socket = folder / "mpv.sock"
         if player == "mpv" and len(os.fsencode(socket)) <= MAX_SOCKET_PATH:
             command.append(f"--input-ipc-server={socket}")
@@ -227,9 +237,10 @@ def spawn(
                     pass_fds=[lock.fileno()],
                     start_new_session=True,
                     cwd="/",
+                    env=environment,
                 )
             else:
-                proc = subprocess.Popen(command, pass_fds=[lock.fileno()])
+                proc = subprocess.Popen(command, pass_fds=[lock.fileno()], env=environment)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
