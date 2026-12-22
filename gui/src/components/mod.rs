@@ -3,11 +3,13 @@
 
 pub mod account_card;
 pub mod activity;
+pub mod close_dialog;
 pub mod collection_header;
 pub mod cover;
 pub mod dialogs;
 pub mod empty;
 pub mod facts;
+pub mod filter_notice;
 pub mod header;
 pub mod loaded;
 pub mod lyric_line;
@@ -23,6 +25,7 @@ pub mod query_reference;
 pub mod remedy;
 pub mod search_bar;
 pub mod section;
+pub mod selection_bar;
 pub mod setting_field;
 pub mod sidebar;
 pub mod smart_rule_card;

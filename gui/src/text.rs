@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 
 pub fn count_tracks(count: usize) -> String {
-    format!("{count} track{}", if count == 1 { "" } else { "s" })
+    format!("{count} song{}", if count == 1 { "" } else { "s" })
 }
 
 pub fn count_plays(count: usize) -> String {

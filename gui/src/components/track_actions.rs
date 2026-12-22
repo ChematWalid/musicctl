@@ -1,16 +1,21 @@
-//! What can be done with the selected tracks, as buttons and as a menu.
+//! What can be done with a list of songs, as buttons, and with those selected in it, as a menu.
 
 use cpui::{IconName, Ui};
 
 use super::playlist_menu::{Target, target_items};
 use crate::app::{Command, keymap};
 use crate::state::library::Playlist;
+use crate::text::count_tracks;
 
 pub enum TrackAction {
-    /// The selected tracks, or all of them when there are none.
-    Play,
-    /// Play all that is shown in random order.
+    /// All that is shown.
+    PlayAll,
+    /// All that is shown, in random order.
     Shuffle,
+    /// The selected songs; one alone goes on with the rest of the list.
+    Play,
+    /// The selected song, and nothing after it.
+    PlayOnly,
     Add(Target),
     Remove,
     /// Before this row, counted from 0.
@@ -18,6 +23,20 @@ pub enum TrackAction {
     /// To a position that the user types.
     MoveTo,
     Unpin,
+    /// Selects nothing.
+    Deselect,
+}
+
+/// Buttons for the whole list, whatever is selected in it.
+pub fn list_buttons(ui: &mut Ui<'_>, empty: bool) -> Option<TrackAction> {
+    let mut action = None;
+    if ui.button("Play").icon(IconName::Play).primary().disabled(empty).clicked() {
+        action = Some(TrackAction::PlayAll);
+    }
+    if ui.button("Shuffle").icon(IconName::Shuffle).outline().disabled(empty).clicked() {
+        action = Some(TrackAction::Shuffle);
+    }
+    action
 }
 
 /// What decides which actions there are.
@@ -43,49 +62,6 @@ impl TrackActions<'_> {
         self.selected == 0 || self.editing
     }
 
-    /// Buttons for the row above the tracks: for all of them, or for those selected.
-    pub fn buttons(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {
-        let mut action = None;
-        let empty = self.shown == 0;
-        if self.selected == 0 {
-            if ui.button("Play").icon(IconName::Play).primary().disabled(empty).clicked() {
-                action = Some(TrackAction::Play);
-            }
-            if ui.button("Shuffle").icon(IconName::Shuffle).outline().disabled(empty).clicked() {
-                action = Some(TrackAction::Shuffle);
-            }
-            return action;
-        }
-        if ui.button(format_args!("Play {} selected", self.selected)).icon(IconName::Play).primary().clicked()
-        {
-            action = Some(TrackAction::Play);
-        }
-        let add = ui.button("Add to…").icon(IconName::Plus).outline().disabled(self.editing).response();
-        ui.dropdown_menu(&add).children(|ui| {
-            if let Some(target) = target_items(ui, self.playlists) {
-                action = Some(TrackAction::Add(target));
-            }
-        });
-        if self.in_playlist {
-            let remove = ui.button("Remove…").icon(IconName::Trash).icon_only().outline();
-            if remove.tooltip("Remove from this playlist").disabled(self.editing).clicked() {
-                action = Some(TrackAction::Remove);
-            }
-        }
-        if self.sortable {
-            let (up, down) = self.gaps;
-            for (name, icon, gap) in
-                [("Move up", IconName::ArrowUp, up), ("Move down", IconName::ArrowDown, down)]
-            {
-                let button = ui.button(name).icon(icon).icon_only().outline().tooltip(name);
-                if button.disabled(self.editing || gap.is_none()).clicked() {
-                    action = gap.map(TrackAction::Move);
-                }
-            }
-        }
-        action
-    }
-
     /// The keys that move the selected rows.
     pub fn keys(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {
         let mut action = None;
@@ -104,8 +80,13 @@ impl TrackActions<'_> {
     pub fn menu(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {
         let mut action = None;
         let locked = self.locked();
-        if ui.menu_item("Play").icon(IconName::Play).disabled(self.selected == 0).clicked() {
+        let play =
+            if self.selected > 1 { format!("Play {}", count_tracks(self.selected)) } else { "Play".into() };
+        if ui.menu_item(play).icon(IconName::Play).disabled(self.selected == 0).clicked() {
             action = Some(TrackAction::Play);
+        }
+        if self.selected == 1 && ui.menu_item("Play only this").clicked() {
+            action = Some(TrackAction::PlayOnly);
         }
         ui.submenu("Add to").icon(IconName::Plus).disabled(locked).children(|ui| {
             if let Some(target) = target_items(ui, self.playlists) {

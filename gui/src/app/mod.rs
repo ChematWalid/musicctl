@@ -4,6 +4,7 @@ mod commands;
 mod events;
 mod layout;
 mod page;
+mod remember;
 #[cfg(test)]
 mod tests;
 mod tint;
@@ -11,7 +12,7 @@ mod tint;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
-use cpui::{App, Bitmap, Options, Ui};
+use cpui::{App, Bitmap, Options, Ui, Window as WindowId};
 
 pub use self::commands::{Command, keymap};
 pub use self::page::{MUSIC, Page, TOOLS};
@@ -32,15 +33,18 @@ use crate::state::library::Source;
 use crate::state::notice::Notice;
 use crate::state::player::Player;
 use crate::state::shared::{Shared, Task};
+use crate::state::window::{Window, WindowState};
 use crate::theme::{self, Tint, size};
 
-pub fn options() -> Options {
+/// How the window opens: as `state` says it was.
+pub fn options(state: &WindowState) -> Options {
     // `assets/musicctl-gui.svg` at 128 px. On Wayland the icon comes from the menu entry instead.
     let icon = Bitmap::from_png(include_bytes!("../../assets/icon.png")).expect("icon.png is a valid PNG");
     Options::new("musicctl")
         .app_id("musicctl-gui")
         .icon(icon)
-        .size(size::WINDOW.0, size::WINDOW.1)
+        .size(state.size.0, state.size.1)
+        .maximized(state.maximised)
         .min_size(size::WINDOW_MIN.0, size::WINDOW_MIN.1)
         .themes(theme::light(Tint::default()), theme::dark(Tint::default()))
         .fonts(theme::fonts())
@@ -52,6 +56,14 @@ pub struct Gui {
     pub shared: Shared,
     inbox: Receiver<Task>,
     started: bool,
+    /// What is kept until the next start.
+    pub window: Window,
+    /// The window was asked to close, and the user is to be asked about the music.
+    closing: bool,
+    /// Whether the answer to that is for every time.
+    always: bool,
+    /// Whether the window is known to fit on its screen.
+    fits: bool,
     tint: tint::Fade,
     pub page: Page,
     /// Why the last action failed.
@@ -73,18 +85,20 @@ pub struct Gui {
 }
 
 impl Gui {
-    pub fn new(client: Arc<dyn Client>) -> Gui {
+    /// Shows what `window` remembers.
+    pub fn new(client: Arc<dyn Client>, window: Window) -> Gui {
         let (shared, inbox) = Shared::new(client);
+        let state = &window.state;
         Gui {
+            page: state.page,
+            browse: Browse::new(state.source.clone()),
+            tracks: Tracks::new(state.details),
             shared,
             inbox,
             started: false,
             tint: tint::Fade::default(),
-            page: Page::Tracks,
             error: Notice::new("error"),
             player: Player::default(),
-            browse: Browse::default(),
-            tracks: Tracks::default(),
             playlists: Playlists::default(),
             playing: Playing::default(),
             query: Query::default(),
@@ -95,10 +109,14 @@ impl Gui {
             upkeep: Upkeep::default(),
             settings: Settings::default(),
             activity: Activity::default(),
+            window,
+            closing: false,
+            always: false,
+            fits: false,
         }
     }
 
-    /// Shows the tracks of `source` that pass the typed filter.
+    /// Shows the songs of `source`.
     pub fn open(&mut self, ui: &Ui<'_>, source: Source) {
         self.page = Page::Tracks;
         self.browse.open(ui, &self.shared, source);
@@ -132,5 +150,10 @@ impl App for Gui {
         self.take_colour(ui);
         self.layout(ui);
         self.shared.load_covers(ui);
+        self.remember(ui);
+    }
+
+    fn close_requested(&mut self, _: WindowId) -> bool {
+        self.may_close()
     }
 }

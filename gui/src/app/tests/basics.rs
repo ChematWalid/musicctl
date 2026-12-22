@@ -1,0 +1,322 @@
+//! Filtering, playing from a list, and what the window keeps, through the window.
+
+use cpui::Window as WindowId;
+
+use super::features::{answer, until, until_called};
+use super::*;
+use crate::state::window::WhenClosed;
+
+const FROM_TWO: &str = "query -- list -- \"Mix\" | play --background --start 2";
+
+/// Types `text` over what is in the filter field.
+fn type_filter(harness: &mut Harness<Gui>, text: &str) {
+    harness.click(Role::TextInput, "Filter");
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text(text);
+}
+
+/// "Mix" with a filter that only "Two" passes.
+fn start_filtered() -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start();
+    let two = json!([{"index": 2, "label": "A - Two", "artist": "A", "title": "Two", "file": "Two.mp3"}]);
+    answer(&client, "list --where=genre:jazz ", two);
+    type_filter(&mut harness, "genre:jazz");
+    harness.key(cpui::Key::Enter);
+    wait(&mut harness, |gui| idle(gui) && gui.browse.applied_filter == "genre:jazz");
+    (client, harness)
+}
+
+/// Waits for the line that plays something.
+fn played(client: &Fake, harness: &mut Harness<Gui>) -> String {
+    until_called(client, harness, "query -- ").into_iter().find(|line| line.contains("| play")).unwrap()
+}
+
+fn ctrl_click(harness: &mut Harness<Gui>, row: usize) {
+    let rows = harness.all(Role::Row);
+    harness.hold_command(true);
+    harness.click_at(rows[row].center());
+    harness.hold_command(false);
+    harness.settle();
+}
+
+#[test]
+fn a_filter_ends_with_the_list_it_was_typed_for() {
+    let (_, mut harness) = start_filtered();
+    assert_eq!(harness.app.browse.shown().len(), 1);
+    harness.click(Role::Link, "Library");
+    wait(&mut harness, |gui| idle(gui) && gui.browse.source == Source::Library);
+    let browse = &harness.app.browse;
+    assert_eq!(browse.shown().len(), 3);
+    assert_eq!((browse.filter.as_str(), browse.applied_filter.as_str()), ("", ""));
+}
+
+#[test]
+fn an_active_filter_is_named_and_cleared_with_one_click() {
+    let (client, mut harness) = start_filtered();
+    assert!(shows(&harness, "Showing 1 of 3 songs · genre:jazz"));
+    assert!(shows(&harness, "3 songs, 3 min"), "the header is about the whole list");
+    // Something changed elsewhere.
+    client.say(json!({"type": "library"}));
+    wait(&mut harness, |gui| gui.shared.stale || gui.browse.tracks.loading);
+    wait(&mut harness, idle);
+    assert_eq!(harness.app.browse.shown().len(), 1, "read again with its filter");
+
+    answer(&client, "list --where=genre:jazz ", json!([]));
+    client.say(json!({"type": "library"}));
+    until(&mut harness, "None of the 3 songs match genre:jazz");
+    harness.click(Role::Button, "Clear the filter");
+    wait(&mut harness, |gui| idle(gui) && gui.browse.shown().len() == 3);
+    assert_eq!(harness.app.browse.filter, "");
+    assert!(harness.find(Role::Button, "Clear the filter").is_none());
+}
+
+#[test]
+fn escape_clears_the_filter_and_goes_back_to_the_songs() {
+    let (_, mut harness) = start_filtered();
+    harness.click(Role::TextInput, "Filter");
+    harness.key(cpui::Key::Escape);
+    wait(&mut harness, |gui| idle(gui) && gui.browse.shown().len() == 3);
+    assert_eq!(harness.app.browse.filter, "");
+    let focused = harness.focused().expect("something has the keyboard");
+    assert_ne!(focused.node.role(), Role::TextInput);
+    harness.key(cpui::Key::Down);
+    assert_eq!(harness.app.browse.selection.len(), 1, "the arrows move in the songs");
+}
+
+#[test]
+fn a_mistake_in_the_filter_keeps_the_list() {
+    let (client, mut harness) = start_filtered();
+    let error = json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": "UsageError", "message": "Unknown field: gnre", "exit_code": 2}});
+    client.answers.lock().unwrap().insert(0, ("list --where=gnre".into(), error));
+    type_filter(&mut harness, "gnre:rap");
+    harness.key(cpui::Key::Enter);
+    until(&mut harness, "Unknown field: gnre");
+    assert!(shows(&harness, "Showing 1 of 3 songs · genre:jazz"), "the old filter is still on");
+    harness.click(Role::Link, "Library");
+    wait(&mut harness, |gui| idle(gui) && gui.browse.source == Source::Library);
+    assert!(!shows(&harness, "Unknown field: gnre"));
+}
+
+#[test]
+fn one_chosen_song_plays_on_through_the_list() {
+    let (client, mut harness) = start();
+    choose(&mut harness, 1, "Play");
+    assert_eq!(played(&client, &mut harness), FROM_TWO);
+    let next = |gui: &Gui, file| gui.shared.after(file).map(|track| track.title.clone());
+    assert_eq!(next(&harness.app, "One.mp3").as_deref(), Some("Two"));
+
+    let rows = harness.all(Role::Row);
+    harness.click_at(rows[1].center());
+    harness.key(cpui::Key::Enter);
+    assert_eq!(played(&client, &mut harness), FROM_TWO, "Enter does the same");
+
+    // The pipeline has a song that is there twice only once: its place there is the first.
+    choose(&mut harness, 2, "Play");
+    assert_eq!(played(&client, &mut harness), FROM_TWO.replace('2', "1"));
+    choose(&mut harness, 1, "Play only this");
+    let line = played(&client, &mut harness);
+    assert!(line.contains("Two") && line.ends_with("| play --background"), "{line}");
+}
+
+#[test]
+fn a_filtered_list_is_played_as_it_is_shown() {
+    let (client, mut harness) = start_filtered();
+    choose(&mut harness, 0, "Play");
+    let line = played(&client, &mut harness);
+    assert!(line.contains("where file~") && line.ends_with("| play --background --start 1"), "{line}");
+}
+
+#[test]
+fn several_chosen_songs_have_a_bar_and_play_alone() {
+    let (client, mut harness) = start();
+    let rows = harness.all(Role::Row);
+    harness.click_at(rows[0].center());
+    harness.settle();
+    assert!(!shows(&harness, "selected"), "a click only shows the details");
+    ctrl_click(&mut harness, 1);
+    assert!(shows(&harness, "2 songs selected"));
+    assert_eq!(harness.all(Role::Row)[0].rect().y, rows[0].rect().y, "no row moves");
+    harness.app.tracks.pane = Some(true);
+    harness.resize(900, 480);
+    harness.settle();
+    let edge = 900.0 - size::DETAILS_NARROW;
+    for name in ["Play 2 songs", "Add to…", "Remove…", "Clear the selection"] {
+        assert!(harness.get(Role::Button, name).rect().right() <= edge, "{name} is cut off");
+    }
+    harness.resize(1200, 760);
+    harness.settle();
+    harness.click(Role::Button, "Play 2 songs");
+    let line = played(&client, &mut harness);
+    assert!(line.contains("One") && line.contains("Two") && !line.contains("--start"), "{line}");
+
+    harness.click(Role::Button, "Play");
+    assert_eq!(played(&client, &mut harness), "query -- list -- \"Mix\" | play --background");
+    ctrl_click(&mut harness, 1);
+    assert!(shows(&harness, "1 song selected"));
+    harness.click(Role::Button, "Clear the selection");
+    harness.settle();
+    assert!(harness.app.browse.selection.is_empty() && !shows(&harness, "selected"));
+}
+
+/// The song that musicctl would go on with.
+fn last_song() -> Value {
+    json!({"player": null, "state": "stopped", "artist": "A", "title": "Last", "file": "Last.mp3",
+           "position": 42.0, "duration": 200.0})
+}
+
+#[test]
+fn the_last_song_waits_in_the_player_bar() {
+    let (client, mut harness) = start();
+    assert!(shows(&harness, "Nothing is playing"));
+    answer(&client, "player last", last_song());
+    answer(&client, "play --resume", json!({"player": "mpv"}));
+    client.say(json!({"type": "player", "player": null, "state": "stopped"}));
+    until(&mut harness, "0:42");
+    assert!(shows(&harness, "Last"));
+    harness.advance(Duration::from_secs(5));
+    assert!(shows(&harness, "0:42"), "it does not play");
+    assert!(calls(&client).is_empty(), "nothing plays by itself");
+
+    answer(&client, "player status", json!({"player": "mpv", "state": "playing", "title": "Last"}));
+    harness.click(Role::Button, "Resume");
+    harness.shortcut(cpui::Shortcut::command('p'));
+    let mut lines = until_called(&client, &mut harness, "own");
+    // The second press comes while it starts, or pauses it.
+    lines.retain(|line| line != "player toggle");
+    assert_eq!(lines, ["play --resume --background", "own mpv"], "once");
+
+    play(&client, &mut harness, "Last.mp3", 43.0);
+    harness.click(Role::Button, "Pause");
+    assert_eq!(until_called(&client, &mut harness, "player"), ["player toggle"]);
+}
+
+/// A window that plays music of its own.
+fn start_playing() -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start();
+    play(&client, &mut harness, "Song.mp3", 1.0);
+    client.own_player(Some("mpv"));
+    calls(&client);
+    (client, harness)
+}
+
+/// Asks the window to close, as its title bar does.
+fn close(harness: &mut Harness<Gui>) -> bool {
+    let closes = harness.app.close_requested(WindowId::MAIN);
+    harness.settle();
+    closes
+}
+
+#[test]
+fn closing_asks_about_the_music_until_the_answer_is_remembered() {
+    let (client, mut harness) = start_playing();
+    assert!(!close(&mut harness));
+    harness.click(Role::Button, "Cancel");
+    harness.settle();
+    assert!(harness.find(Role::Button, "Keep playing").is_none());
+
+    assert!(!close(&mut harness));
+    assert!(harness.click(Role::Button, "Stop the music").close_window);
+    assert!(calls(&client).is_empty(), "the player still ends with the window");
+    let state = &harness.app.window.state;
+    assert_eq!((state.when_closed, &state.left_playing), (None, &None));
+
+    harness.settle();
+    assert!(!close(&mut harness));
+    harness.click(Role::CheckBox, "Remember");
+    assert!(harness.click(Role::Button, "Keep playing").close_window);
+    assert_eq!(calls(&client), ["own nothing"]);
+    let state = &harness.app.window.state;
+    assert_eq!((state.when_closed, state.left_playing.as_deref()), (Some(WhenClosed::Keep), Some("mpv")));
+    client.own_player(Some("mpv"));
+    assert!(close(&mut harness), "it does not ask again");
+}
+
+#[test]
+fn closing_asks_only_about_music_of_this_window_that_plays() {
+    let (client, mut harness) = start();
+    assert!(close(&mut harness));
+    play(&client, &mut harness, "Song.mp3", 1.0);
+    assert!(close(&mut harness), "another program plays");
+    client.own_player(Some("mpv"));
+    harness.app.window.state.when_closed = Some(WhenClosed::Keep);
+    harness.app.player.now.state = crate::state::client::State::Paused;
+    calls(&client);
+    assert!(close(&mut harness));
+    assert!(calls(&client).is_empty(), "a paused player ends with the window");
+}
+
+#[test]
+fn the_choice_for_closing_is_a_setting() {
+    let (_, mut harness) = start();
+    harness.click(Role::Link, "Settings");
+    harness.settle();
+    harness.click(Role::ComboBox, "When the window closes");
+    harness.click(Role::ListBoxOption, "Keep playing");
+    harness.settle();
+    assert_eq!(harness.app.window.state.when_closed, Some(WhenClosed::Keep));
+}
+
+/// A window that finds `state` in its file.
+fn restart(name: &str, state: &Value) -> (std::path::PathBuf, Arc<Fake>, Harness<Gui>) {
+    let folder = std::env::temp_dir().join(format!("musicctl-gui-restart-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("window.json");
+    std::fs::write(&path, state.to_string()).unwrap();
+    let client = Arc::new(Fake::default());
+    let window = Window::load(Some(path.clone()));
+    let mut harness = Harness::new(Gui::new(client.clone(), window));
+    harness.resize(1200, 760);
+    wait(&mut harness, idle);
+    (path, client, harness)
+}
+
+#[test]
+fn a_window_opens_where_the_last_one_was() {
+    let state = json!({"page": "query", "source": {"playlist": "Mix"}, "details": true});
+    let (path, client, mut harness) = restart("same", &state);
+    assert_eq!(harness.app.page, Page::Query);
+    assert_eq!(harness.app.browse.source, Source::Playlist("Mix".into()));
+    assert_eq!(harness.app.browse.shown().len(), 3);
+    assert!(calls(&client).is_empty(), "nothing plays by itself");
+
+    harness.click(Role::Link, "Statistics");
+    harness.frame();
+    let saved = || std::fs::read_to_string(&path).unwrap();
+    assert!(!saved().contains("stats"), "not at once");
+    harness.advance(Duration::from_millis(1100));
+    harness.frame();
+    let kept = Window::load(Some(path.clone())).state;
+    assert_eq!((kept.page, kept.size, kept.details), (Page::Stats, (1200.0, 760.0), Some(true)));
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn a_playlist_that_is_gone_opens_the_library() {
+    let (path, _, mut harness) = restart("gone", &json!({"source": {"playlist": "Deleted"}}));
+    wait(&mut harness, |gui| idle(gui) && gui.browse.source == Source::Library);
+    std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn music_that_was_left_playing_is_taken_over() {
+    let folder = std::env::temp_dir().join(format!("musicctl-gui-left-{}", std::process::id()));
+    let mut window = Window::load(Some(folder.join("window.json")));
+    window.state.left_playing = Some("mpv".into());
+    let client = Arc::new(Fake::default());
+    answer(&client, "player status", json!({"player": "mpv", "state": "playing", "title": "Song"}));
+    let mut harness = Harness::new(Gui::new(client.clone(), window));
+    wait(&mut harness, |gui| gui.player.now.player.is_some());
+    assert_eq!(client.owned_player().as_deref(), Some("mpv"));
+    assert_eq!(harness.app.window.state.left_playing, None);
+}
+
+#[test]
+fn a_song_of_a_query_plays_on_through_its_result() {
+    let (client, mut harness) =
+        super::features::start_query("library | sort title", &[("library", "source"), ("sort", "transform")]);
+    let rows = harness.all(Role::Row);
+    harness.click_at(rows[1].center());
+    harness.key(cpui::Key::Enter);
+    assert_eq!(played(&client, &mut harness), "query -- library | sort title | play --background --start 2");
+}

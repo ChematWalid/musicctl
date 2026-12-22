@@ -13,6 +13,8 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use state::window::{Window, default_path};
+
 const USAGE: &str = "Usage: musicctl-gui [-c CONFIG]
 
 Options:
@@ -45,7 +47,8 @@ fn main() -> ExitCode {
     }
     let program = std::env::var_os("MUSICCTL").unwrap_or_else(|| OsString::from("musicctl"));
     let client = Arc::new(state::server::Server::new(program, config));
-    let result = cpui::run(app::options(), app::Gui::new(client.clone()));
+    let window = Window::load(default_path());
+    let result = cpui::run(app::options(&window.state), app::Gui::new(client.clone(), window));
     let stopped = client.close();
     match result.map_err(|e| e.to_string()).and(stopped) {
         Ok(()) => ExitCode::SUCCESS,

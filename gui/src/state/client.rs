@@ -28,8 +28,11 @@ pub trait Client: Send + Sync {
     fn capabilities(&self) -> Result<Value, String>;
     /// The results of the jobs that ended.
     fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String>;
-    /// Remembers that `player` was started from this window, and must end with it.
-    fn own_player(&self, player: &str);
+    /// Remembers that `player` was started from this window, and must end with it; with `None`, that
+    /// none must.
+    fn own_player(&self, player: Option<&str>);
+    /// The player that must end with the window.
+    fn owned_player(&self) -> Option<String>;
     /// Reports what happens, until the window closes.
     fn listen(&self, report: &dyn Fn(Event));
 }

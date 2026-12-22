@@ -9,6 +9,7 @@ use crate::components::setting_field::{Drafts, Kind, Setting, setting_field};
 use crate::state::config::lookup;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
+use crate::state::window::WhenClosed;
 use crate::theme::{size, space};
 
 #[derive(Default)]
@@ -116,6 +117,23 @@ const OPTIONS: &[(&str, &[Setting])] = &[
         ],
     ),
 ];
+
+/// What the window keeps itself.
+pub fn window_options(ui: &mut Ui<'_>, when_closed: &mut Option<WhenClosed>) {
+    let choices = [
+        (None, "Ask while music plays"),
+        (Some(WhenClosed::Stop), "Stop the music"),
+        (Some(WhenClosed::Keep), "Keep playing"),
+    ];
+    ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
+        ui.heading("This window");
+        let label = "When the window closes";
+        let field = ui.field(label).description("About music that you started here.");
+        field.children(|ui| {
+            ui.select(when_closed, &choices).aria_label(label).w(size::INPUT_CHOICE);
+        });
+    });
+}
 
 impl Options {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, config: &Loaded<Value>) {

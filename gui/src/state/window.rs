@@ -1,0 +1,209 @@
+//! What the window remembers between two starts: where the user was, not settings of musicctl.
+//!
+//! To remember one more thing, add a field to [`WindowState`]. A part of the window that keeps its
+//! choice itself also gets a line in `Gui::remember` and one in `Gui::new` (`src/app`).
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use cpui::Ui;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use super::library::Source;
+use crate::app::Page;
+use crate::theme::size;
+
+/// How long after a change it is saved: resizing makes many.
+const DELAY: Duration = Duration::from_secs(1);
+/// Larger than any screen.
+const LARGEST: f32 = 10_000.0;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WindowState {
+    /// Width and height while it is not maximised.
+    pub size: (f32, f32),
+    pub maximised: bool,
+    pub page: Page,
+    /// What [`Page::Tracks`] shows.
+    pub source: Source,
+    /// Whether the details of a song are open, if the user chose.
+    pub details: Option<bool>,
+    /// What happens to the music when the window closes; `None` asks.
+    pub when_closed: Option<WhenClosed>,
+    /// The player that the last window started and left playing: this one takes it over.
+    pub left_playing: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WhenClosed {
+    /// Stop the music.
+    Stop,
+    /// Keep playing.
+    Keep,
+}
+
+impl Default for WindowState {
+    fn default() -> Self {
+        WindowState {
+            size: size::WINDOW,
+            maximised: false,
+            page: Page::Tracks,
+            source: Source::Library,
+            details: None,
+            when_closed: None,
+            left_playing: None,
+        }
+    }
+}
+
+/// The state with the file it is kept in.
+#[derive(Default)]
+pub struct Window {
+    pub state: WindowState,
+    /// `None` keeps nothing.
+    path: Option<PathBuf>,
+    /// The state when it was last looked at, and when to save what has changed since.
+    seen: WindowState,
+    due: Option<Duration>,
+}
+
+impl Window {
+    /// Reads the state from `path`. What cannot be read is as at the first start.
+    pub fn load(path: Option<PathBuf>) -> Window {
+        let state = path.as_deref().map(read).unwrap_or_default();
+        Window { seen: state.clone(), state, path, due: None }
+    }
+
+    /// Saves a change a moment after it was made. For every frame.
+    pub fn keep(&mut self, ui: &mut Ui<'_>) {
+        let now = ui.elapsed();
+        if self.state != self.seen {
+            self.seen = self.state.clone();
+            self.due = Some(now + DELAY);
+        }
+        match self.due {
+            Some(due) if due <= now => self.save(),
+            Some(due) => ui.request_repaint_after(due - now),
+            None => {}
+        }
+    }
+
+    pub fn save(&mut self) {
+        self.due = None;
+        if let Some(path) = &self.path
+            && let Err(error) = write(path, &self.state)
+        {
+            eprintln!("musicctl-gui: cannot save {}: {error}", path.display());
+        }
+    }
+}
+
+/// `$XDG_STATE_HOME/musicctl-gui/window.json`.
+pub fn default_path() -> Option<PathBuf> {
+    let absolute = |name| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
+    let state = absolute("XDG_STATE_HOME").or_else(|| Some(absolute("HOME")?.join(".local/state")))?;
+    Some(state.join("musicctl-gui/window.json"))
+}
+
+fn read(path: &Path) -> WindowState {
+    let log = |what: &str| eprintln!("musicctl-gui: {}: {what}", path.display());
+    let fields: Map<String, Value> = match std::fs::read(path).map(|text| serde_json::from_slice(&text)) {
+        Ok(Ok(fields)) => fields,
+        Ok(Err(error)) => {
+            log(&format!("ignored, it is broken: {error}"));
+            return WindowState::default();
+        }
+        Err(error) => {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                log(&error.to_string());
+            }
+            return WindowState::default();
+        }
+    };
+    // Field by field: one that a newer version writes differently does not cost the others.
+    let mut state = WindowState::default();
+    let mut good = Map::new();
+    for (name, value) in fields {
+        good.insert(name.clone(), value);
+        match serde_json::from_value(Value::Object(good.clone())) {
+            Ok(read) => state = read,
+            Err(error) => {
+                log(&format!("ignored {name}: {error}"));
+                good.remove(&name);
+            }
+        }
+    }
+    let (width, height) = state.size;
+    state.size = (width.clamp(size::WINDOW_MIN.0, LARGEST), height.clamp(size::WINDOW_MIN.1, LARGEST));
+    state
+}
+
+fn write(path: &Path, state: &WindowState) -> std::io::Result<()> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    // Of this process: a second window writes its own.
+    let new = path.with_extension(format!("{}.tmp", std::process::id()));
+    let written = std::fs::write(&new, serde_json::to_vec_pretty(state)?);
+    written.and_then(|()| std::fs::rename(&new, path)).inspect_err(|_| {
+        let _ = std::fs::remove_file(&new);
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("musicctl-gui-window-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        folder.join("window.json")
+    }
+
+    fn loaded(name: &str, text: &str) -> WindowState {
+        let path = file(name);
+        std::fs::write(&path, text).unwrap();
+        let state = Window::load(Some(path.clone())).state;
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        state
+    }
+
+    #[test]
+    fn it_is_read_as_it_was_written() {
+        let path = file("round");
+        let mut window = Window::load(Some(path.clone()));
+        assert_eq!(window.state, WindowState::default());
+        window.state = WindowState {
+            size: (1000.0, 700.5),
+            maximised: true,
+            page: Page::Stats,
+            source: Source::Playlist("Mix \"é\"".into()),
+            details: Some(false),
+            when_closed: Some(WhenClosed::Keep),
+            left_playing: Some("mpv".into()),
+        };
+        window.save();
+        assert_eq!(Window::load(Some(path.clone())).state, window.state);
+        let folder = path.parent().unwrap();
+        assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1, "nothing else is left there");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn what_is_broken_or_unknown_costs_nothing_else() {
+        for text in ["", "{", "[1]", "null"] {
+            assert_eq!(loaded("broken", text), WindowState::default(), "{text}");
+        }
+        let newer = r#"{"page": "Hologram", "weather": [1], "size": "big", "maximised": true}"#;
+        assert_eq!(loaded("newer", newer), WindowState { maximised: true, ..WindowState::default() });
+    }
+
+    #[test]
+    fn an_impossible_size_is_limited() {
+        assert_eq!(loaded("small", r#"{"size": [-5, 1]}"#).size, size::WINDOW_MIN);
+        assert_eq!(loaded("large", r#"{"size": [1e30, 800]}"#).size, (LARGEST, 800.0));
+    }
+}

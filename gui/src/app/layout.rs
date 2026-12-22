@@ -29,6 +29,7 @@ impl Gui {
             self.player_bar(ui);
         });
         self.questions(ui);
+        self.closing(ui);
         self.playlists.dialogs(ui, &mut self.shared);
     }
 
@@ -70,7 +71,7 @@ impl Gui {
             Page::Smart => self.smart.show(ui, shared),
             Page::Stats => self.stats.show(ui, shared),
             Page::Upkeep => self.upkeep.show(ui, shared),
-            Page::Settings => self.settings.show(ui, shared),
+            Page::Settings => self.settings.show(ui, shared, &mut self.window.state.when_closed),
             Page::Activity => self.activity.show(ui, shared),
         });
     }

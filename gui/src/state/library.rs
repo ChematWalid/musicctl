@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::client::Client;
 use crate::args;
@@ -11,7 +11,8 @@ use crate::args;
 pub const SEARCH_LIMIT: usize = 500;
 
 /// Where the listed tracks come from.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Source {
     Library,
     Playlist(String),
@@ -41,6 +42,9 @@ pub struct Track {
     pub duration: u32,
     /// Kept in the playlist by `sync`, because it was added by hand.
     pub pinned: bool,
+    /// Its file is gone, so it cannot be played.
+    #[serde(skip)]
+    pub missing: bool,
     /// The lyric line a search matched, if any.
     #[serde(skip)]
     pub line: String,
@@ -77,6 +81,34 @@ pub struct Word {
     pub start: f64,
     /// With the space that follows it.
     pub text: String,
+}
+
+/// The songs that are shown, and how much there is without the filter.
+pub struct Listing {
+    pub tracks: Vec<Track>,
+    pub whole: Amount,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Amount {
+    pub songs: usize,
+    pub seconds: u64,
+}
+
+impl Amount {
+    fn of(tracks: &[Track]) -> Amount {
+        Amount { songs: tracks.len(), seconds: tracks.iter().map(|t| u64::from(t.duration)).sum() }
+    }
+}
+
+/// The songs of `source` that pass `filter`, which may be empty.
+pub fn listing(client: &dyn Client, source: &Source, filter: &str) -> Result<Listing, String> {
+    let tracks = tracks(client, source, filter)?;
+    let whole = match filter.is_empty() {
+        true => Amount::of(&tracks),
+        false => Amount::of(&self::tracks(client, source, "")?),
+    };
+    Ok(Listing { tracks, whole })
 }
 
 pub fn playlists(client: &dyn Client) -> Result<Vec<Playlist>, String> {
@@ -120,7 +152,7 @@ fn merge_entries(entries: Vec<Track>, listed: Vec<Track>, filtered: bool) -> Vec
     let merge = |entry: Track| match names.get(&entry.file) {
         Some((artist, title)) => Some(Track { artist: artist.clone(), title: title.clone(), ..entry }),
         None if filtered => None,
-        None => Some(Track { title: entry.label.clone(), ..entry }),
+        None => Some(Track { title: entry.label.clone(), missing: true, ..entry }),
     };
     entries.into_iter().filter_map(merge).collect()
 }

@@ -191,8 +191,12 @@ impl Client for Server {
         Ok(jobs.into_iter().filter_map(|job| Some((job.job, job.envelope?))).collect())
     }
 
-    fn own_player(&self, player: &str) {
-        *self.player.lock().unwrap_or_else(PoisonError::into_inner) = Some(player.to_owned());
+    fn own_player(&self, player: Option<&str>) {
+        *self.player.lock().unwrap_or_else(PoisonError::into_inner) = player.map(str::to_owned);
+    }
+
+    fn owned_player(&self) -> Option<String> {
+        self.player.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn listen(&self, report: &dyn Fn(Event)) {

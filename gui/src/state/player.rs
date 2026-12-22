@@ -14,11 +14,61 @@ pub struct Player {
     pub now: Playback,
     /// When `now` was true.
     at: Duration,
+    /// Counts the updates, to notice an answer that comes too late.
+    updates: u64,
+    stage: Stage,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Stage {
+    /// `now` is what the player says.
+    #[default]
+    Live,
+    /// Nothing plays: `now` is the last song, where it stopped.
+    Over,
+    /// The last song was asked to go on.
+    Resuming,
 }
 
 impl Player {
-    pub fn update(&mut self, ui: &Ui<'_>, now: Playback) {
-        (self.now, self.at) = (now, ui.elapsed());
+    /// The player says that `now` is true. When nothing plays, the last song is shown instead.
+    pub fn update(&mut self, ui: &Ui<'_>, shared: &Shared, now: Playback) {
+        self.updates += 1;
+        if now.player.is_some() {
+            self.set(ui, now, Stage::Live);
+            return;
+        }
+        let update = self.updates;
+        shared.call(
+            ui,
+            |client| client.command(&args!["player", "last"])?.data::<Option<Playback>>(),
+            move |gui, ui, last| {
+                if gui.player.updates == update {
+                    gui.player.show_last(ui, last);
+                }
+            },
+        );
+    }
+
+    fn show_last(&mut self, ui: &Ui<'_>, last: Result<Option<Playback>, String>) {
+        let last = last.unwrap_or_else(|error| {
+            eprintln!("musicctl-gui: the last song is not known: {error}");
+            None
+        });
+        match last {
+            Some(last) => {
+                // Named as a player, so that it is shown like a paused song everywhere.
+                let player = Some("Last song".to_owned());
+                let last =
+                    Playback { player, state: State::Paused, volume: None, can_seek: Some(false), ..last };
+                self.set(ui, last, Stage::Over);
+            }
+            None => self.set(ui, Playback::default(), Stage::Live),
+        }
+    }
+
+    fn set(&mut self, ui: &Ui<'_>, now: Playback, stage: Stage) {
+        (self.now, self.at, self.stage) = (now, ui.elapsed(), stage);
     }
 
     /// The file that is in the player, and whether it plays now.
@@ -37,9 +87,15 @@ impl Player {
         Some(position.min(self.now.duration.unwrap_or(f64::INFINITY)))
     }
 
-    pub fn toggle(&self, ui: &Ui<'_>, shared: &mut Shared) {
-        if self.now.player.is_some() {
-            shared.control(ui, args!["toggle"]);
+    /// Pauses or goes on, also with the last song after the player ended.
+    pub fn toggle(&mut self, ui: &Ui<'_>, shared: &mut Shared) {
+        match self.stage {
+            Stage::Live if self.now.player.is_some() => shared.control(ui, args!["toggle"]),
+            Stage::Over => {
+                self.stage = Stage::Resuming; // it takes a moment: a second press must not start another
+                shared.play(ui, args!["play", "--resume", "--background"]);
+            }
+            Stage::Live | Stage::Resuming => {}
         }
     }
 
@@ -69,7 +125,7 @@ impl Shared {
             move |client| {
                 let envelope = client.command(&args(client))?;
                 if let Some(player) = envelope.started_player() {
-                    client.own_player(player);
+                    client.own_player(Some(player));
                 }
                 if envelope.ok { Ok(envelope.meta.warnings) } else { Err(envelope.message()) }
             },
@@ -83,6 +139,8 @@ impl Shared {
                 Err(error) => {
                     gui.shared.queue.clear();
                     gui.shared.error = Some(error);
+                    // Whether the old music still plays is not known.
+                    gui.shared.control(ui, args!["status"]);
                 }
             },
         );
@@ -97,8 +155,13 @@ impl Shared {
     }
 
     /// See [`Client::own_player`](super::client::Client::own_player).
-    pub fn own_player(&self, player: &str) {
+    pub fn own_player(&self, player: Option<&str>) {
         self.client.own_player(player);
+    }
+
+    /// See [`Client::owned_player`](super::client::Client::owned_player).
+    pub fn owned_player(&self) -> Option<String> {
+        self.client.owned_player()
     }
 
     /// `musicctl player ACTION`.
@@ -107,8 +170,8 @@ impl Shared {
         self.call(
             ui,
             move |client| client.command(&args)?.data(),
-            |gui, ui, result| match result {
-                Ok(playback) => gui.player.update(ui, playback),
+            |gui, ui, result: Result<Playback, String>| match result {
+                Ok(playback) => gui.playback(ui, playback),
                 Err(error) => {
                     ui.toast(error).danger().key("player");
                 }
