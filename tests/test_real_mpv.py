@@ -195,7 +195,7 @@ def test_mpv_keeps_its_place_without_musicctl(mix: Path, cfg: MusicConfig) -> No
     [started] = started_players(cfg)
     mpv = control.MpvControl(cfg, started)
     mpv.send("next", 0)
-    until(cfg, lambda _: place()[0] == "Two")
+    until(cfg, lambda now: place()[0] == "Two" and (now.position or 0) > 0)
     mpv.send("seek", 50)
     mpv.send("pause", 0)
     until(cfg, lambda _: 48 < place()[1] < 52)
