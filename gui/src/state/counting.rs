@@ -18,12 +18,8 @@ const LOOK_AGAIN: Duration = Duration::from_secs(2);
 #[serde(default)]
 pub struct Service {
     pub enabled: bool,
-    /// The user wrote it: musicctl does not change it.
-    pub own: bool,
     /// Somebody counts now.
     pub running: bool,
-    /// That is not the service.
-    pub elsewhere: bool,
     /// Whether systemd has the service running.
     pub ok: Option<bool>,
 }
