@@ -245,7 +245,7 @@ keep it in sync. Nothing is deleted on a service, and config.toml is not edited:
 still uses the old name.
 
 `duplicates --merge` updates every playlist and never deletes: the replaced files are in
-`~/.local/state/spotify-sync/trash/`. Live, remix and acoustic versions are kept apart. Install
+`~/.local/state/musicctl/trash/`. Live, remix and acoustic versions are kept apart. Install
 `fpcalc` (package `chromaprint`) to compare the sound as well as names and length.
 
 ---
@@ -451,7 +451,7 @@ musicctl doctor --fix              # repair what is safe (undoable)
 musicctl doctor --list             # available checks
 spotify-sync --status              # library + timer status
 journalctl --user -u spotify-sync -n 50
-tail -f ~/.local/state/spotify-sync/sync.log
+tail -f ~/.local/state/musicctl/sync.log
 ```
 
 ### Backup, restore, moving to another computer
@@ -467,7 +467,7 @@ musicctl restore FILE.zip --with-paths   # also take the folder settings from th
 Passwords and logins are never in a backup: on a new computer, repeat the logins from section 0.
 Without `--audio`, copy your `Tracks/` folder over yourself **before** running `doctor --fix` there
 (it removes playlist entries without a file). Every restore first saves the current state in
-`~/.local/state/spotify-sync/backups/`; restore that file to go back. Delete old ones when you like.
+`~/.local/state/musicctl/backups/`; restore that file to go back. Delete old ones when you like.
 
 Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, optional
 `musicctl-scrobble.timer`, optional `musicctl-watch.service` — `systemctl --user list-timers`.
@@ -499,7 +499,7 @@ each time. Protocol: `musicctl serve` in SPEC.md.
 musicctl activity                  # what musicctl did, from the app, the terminal and timers
 musicctl cover -- 'Artist - Title.mp3'   # its album art as an image file
 musicctl serve &                   # JSON-RPC on 127.0.0.1:8765
-S=~/.local/state/spotify-sync/serve.json
+S=~/.local/state/musicctl/serve.json
 curl -s "$(jq -r .url $S)" -H "Authorization: Bearer $(jq -r .token $S)" -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"query","params":{"pipeline":"search harbour | limit 5"}}' | jq .result.data.tracks
 ```
@@ -610,5 +610,5 @@ registry. Raise `musicctl.errors.MusicctlError` for expected failures such as a 
 | Config | `~/.config/musicctl/config.toml` (fallback `~/.config/spotify-sync/config.toml`) |
 | Plugins | `~/.config/musicctl/plugins/*.py` |
 | Secrets | `~/.config/musicctl/secrets.toml`, `ytmusic_auth.json` |
-| State, caches, snapshots, sync.log | `~/.local/state/spotify-sync/` |
+| State, caches, snapshots, sync.log | `~/.local/state/musicctl/` |
 | Completion / navi / tldr | `~/.zsh/completions/_musicctl`, `~/.local/share/navi/cheats/musicctl.cheat`, `~/.local/share/tealdeer/pages/musicctl.page.md` |

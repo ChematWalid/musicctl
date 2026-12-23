@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -184,3 +185,12 @@ def test_the_artist_of_an_album_stays_with_the_list() -> None:
 def test_a_list_that_an_older_musicctl_saved_has_its_source() -> None:
     assert last_played.source_of("Mix") == Source("playlist", "Mix")
     assert last_played.source_of("") is last_played.source_of({"kind": "radio", "name": "x"}) is None
+
+
+@pytest.mark.parametrize("text", ['{"text": "", "position": 3, "seconds": 1.5}', "[]", "{", '{"songs": []}'])
+def test_a_place_of_another_version_is_nobodys_problem(
+    tmp_path: Path, text: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    (tmp_path / last_played.FILENAME).write_text(text)
+    assert last_played.resumable(tmp_path) is None
+    assert not [r for r in caplog.records if r.levelname != "INFO"], "the window would show it as an error"

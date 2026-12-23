@@ -1,5 +1,6 @@
 //! The whole window against a musicctl that only says what it is told to.
 
+use std::cell::Cell;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -544,8 +545,13 @@ fn covers_are_asked_for_once_and_only_near_the_screen() {
     client.covers.lock().unwrap().clear();
     client.say(json!({"type": "library"}));
     wait(&mut harness, |gui| idle(gui) && gui.shared.covers.known("5.mp3").is_some());
+    let quiet = Cell::new(0); // frames without a batch on its way
+    wait(&mut harness, |gui| {
+        quiet.set(if gui.shared.covers.is_asking() { 0 } else { quiet.get() + 1 });
+        quiet.get() > 2
+    });
     let asked = std::mem::take(&mut *client.covers.lock().unwrap());
-    assert!(asked.iter().all(|files| files.len() <= 100), "in batches");
+    assert!(asked.iter().all(|files| files.len() <= 8), "the first ones do not wait for all");
     let mut files = asked.concat();
     let count = files.len();
     assert!((10..150).contains(&count), "{count} of 400 rows are near the screen");

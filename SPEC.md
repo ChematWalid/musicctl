@@ -24,7 +24,7 @@ Songs/                          # wherever `[paths]` says
 
 ~/.mpd/playlists/               # MPD-relative .m3u files for rmpc
 ~/.config/cliamp/playlists/     # cliamp local TOML playlists (auto-refreshed)
-~/.local/state/spotify-sync/
+~/.local/state/musicctl/
 ├── tracks_index.json           # Spotify song_id -> filename in Tracks/
 ├── merged_files.json          # Merged duplicate -> file that replaced it
 ├── trash/                     # Files replaced by `musicctl duplicates --merge` (never emptied)
@@ -88,9 +88,9 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 
 Both tools read `[paths]`, `[download]`, and `[sync]`:
 
-- `paths.tracks_dir` — default `~/E/Songs/Tracks`
-- `paths.playlists_dir` — default `~/E/Songs/Playlists`
-- `paths.state_dir` — default `~/.local/state/spotify-sync`
+- `paths.tracks_dir` — default `~/Music/musicctl/Tracks`
+- `paths.playlists_dir` — default `~/Music/musicctl/Playlists`
+- `paths.state_dir` — default `~/.local/state/musicctl`
 - `download.format` — `mp3` (also supports `opus`, `flac`, `m4a`, `ogg`, `wav`)
 - `download.bitrate` — `320k`
 - `download.audio_providers` — `["youtube-music", "youtube"]`
@@ -105,7 +105,7 @@ Both tools read `[paths]`, `[download]`, and `[sync]`:
 
 ## 3. Local-Additions Manifest (`local_additions.json`)
 
-When `musicctl` adds, merges, slices, or recommends tracks into a playlist (unless `--no-pin` is passed), it records the entry in `~/.local/state/spotify-sync/local_additions.json`:
+When `musicctl` adds, merges, slices, or recommends tracks into a playlist (unless `--no-pin` is passed), it records the entry in `~/.local/state/musicctl/local_additions.json`:
 
 ```json
 {

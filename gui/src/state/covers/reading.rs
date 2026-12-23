@@ -13,8 +13,9 @@ use crate::state::client::Client;
 use crate::state::picture::read_picture;
 use crate::state::shared::Shared;
 
-/// Most files in one `cover` command.
-const BATCH: usize = 100;
+/// Most files in one `cover` command. All of them wait for its slowest one: reading a song for the first time
+/// takes up to half a second on a hard disk.
+const BATCH: usize = 8;
 /// Pictures read by one thread before it shows them, and threads at once: what is asked for while
 /// they are busy waits, and is forgotten if it is scrolled out of view until then.
 const READS: usize = 6;

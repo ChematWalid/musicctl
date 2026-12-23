@@ -218,3 +218,16 @@ def test_config_table_of_the_wrong_type_is_named(
     (sandbox / "bad.toml").write_text(f'{table} = "x"\n')
     assert main(["-c", str(sandbox / "bad.toml"), "list"]) == 2
     assert f"Config key {table} must be a table" in capsys.readouterr().err
+
+
+def test_an_empty_folder_setting_is_the_default_and_not_the_working_directory() -> None:
+    empty = config_module.config_from_dict(
+        {"paths": {"tracks_dir": "", "playlists_dir": "", "state_dir": ""}}
+    )
+    default = config_module.config_from_dict({})
+    assert (empty.tracks_dir, empty.playlists_dir, empty.state_dir) == (
+        default.tracks_dir,
+        default.playlists_dir,
+        default.state_dir,
+    )
+    assert default.tracks_dir == Path("~/Music/musicctl/Tracks").expanduser().resolve()
