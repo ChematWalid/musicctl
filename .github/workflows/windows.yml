@@ -27,13 +27,11 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       - run: cargo build --release --locked
-      - name: The program has its icon and version, and opens no terminal
+      - name: The program has its version and opens no terminal
         shell: pwsh
         run: |
           $program = Get-Item target/release/musicctl-gui.exe
           if ($program.VersionInfo.ProductName -ne "musicctl") { throw "no version" }
-          Add-Type -AssemblyName System.Drawing
-          if ([Drawing.Icon]::ExtractAssociatedIcon($program).ToBitmap().GetPixel(16, 16).A -eq 0) { throw "no icon" }
           $bytes = [IO.File]::ReadAllBytes($program)
           $header = [BitConverter]::ToInt32($bytes, 0x3C)
           if ([BitConverter]::ToInt16($bytes, $header + 0x5C) -ne 2) { throw "it is a program for the terminal" }

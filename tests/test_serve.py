@@ -290,16 +290,15 @@ def test_a_client_can_find_the_server_of_a_config(sandbox: Path) -> None:
 
 
 @contextmanager
-def started(sandbox: Path, *options: str) -> Iterator[subprocess.Popen[bytes]]:
+def started(sandbox: Path) -> Iterator[subprocess.Popen[bytes]]:
     """`musicctl serve --with-stdin` once it can be reached; its input is a pipe from here."""
     line = [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"]
-    proc = subprocess.Popen([*line, "--with-stdin", *options], stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    try:
-        wait_for((sandbox / "state" / "serve.json").is_file, alive=lambda: proc.poll() is None)
-        yield proc
-    finally:
-        proc.kill()
-        proc.communicate()
+    with subprocess.Popen([*line, "--with-stdin"], stdin=subprocess.PIPE) as proc:
+        try:
+            wait_for((sandbox / "state" / "serve.json").is_file, alive=lambda: proc.poll() is None)
+            yield proc
+        finally:
+            proc.kill()
 
 
 def test_the_server_ends_with_the_program_that_started_it(sandbox: Path) -> None:

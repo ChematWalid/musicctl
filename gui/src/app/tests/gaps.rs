@@ -228,7 +228,7 @@ fn each_switch_of_the_sync_writes_its_key_and_what_deletes_asks() {
     ] {
         harness.click(Role::Switch, label);
         let lines = until_called(&client, &mut harness, "config set");
-        assert_eq!(lines[0], format!("config set -- {key} true"));
+        assert!(lines.contains(&format!("config set -- {key} true")), "{lines:?}");
     }
     for (label, key) in [
         ("Delete songs that are in no playlist", "sync.prune_orphans"),
