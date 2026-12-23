@@ -7,6 +7,7 @@ import json
 import os
 from collections.abc import Callable
 from contextlib import suppress
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -83,6 +84,17 @@ def test_there_and_back(tmp_path: Path, songs: Path, carry: str) -> None:
     assert sorted(put_back(batch, songs).back) == sorted(name for name in FILES if name.startswith("Juno"))
     assert content(songs) == FILES and (songs / TIDE).stat().st_mtime == 1000
     assert not list(batches(tmp_path)) and not batch.folder.exists()
+
+
+def test_two_batches_of_one_moment(tmp_path: Path, songs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class StoppedClock(datetime):
+        @classmethod
+        def now(cls, tz: object = None) -> datetime:
+            return datetime(2026, 1, 1, tzinfo=UTC)
+
+    monkeypatch.setattr(trash, "datetime", StoppedClock)
+    first, second = (discard(tmp_path, songs, [song], "day")[0] for song in (TIDE, HARBOUR))
+    assert [batch.folder for batch in batches(tmp_path)] == [second.folder, first.folder]
 
 
 def test_lyrics_that_another_song_has_stay(tmp_path: Path, songs: Path) -> None:
