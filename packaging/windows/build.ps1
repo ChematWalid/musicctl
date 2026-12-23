@@ -26,6 +26,7 @@ Invoke-Checked uv run --group windows pyinstaller --noconfirm --clean --log-leve
 $folder = "build/windows/musicctl"
 Copy-Item $window $folder
 Copy-Item LICENSE "$folder/LICENSE.txt"
+Invoke-Checked uv run --group windows python packaging/windows/licences.py > "$folder/THIRD-PARTY-LICENSES.txt"
 Invoke-Checked "$folder/musicctl.exe" --version
 
 $compiler = Get-Command iscc -ErrorAction SilentlyContinue

@@ -641,7 +641,7 @@ Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, opt
 
 ---
 
-## 10b. Desktop window (Linux)
+## 10b. Desktop window
 
 `gui/` holds a native window for everything in this guide: playlists, playing with synced lyrics,
 recommendations, queries, sync, maintenance and settings.
