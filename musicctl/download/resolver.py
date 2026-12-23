@@ -4,22 +4,26 @@ from __future__ import annotations
 
 import filecmp
 import logging
-from functools import partial
+from collections.abc import Collection
 from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..core.fsutil import link_or_copy
 from ..core.merged import merged_files
 from ..core.models import TrackResult
+from ..core.same_song import Recording
 from ..errors import UsageError
 from .local import find_existing_in_tracks
 from .probe import probe_audio
 from .progress import ProgressCallback
 from .providers import provider_for
+from .same_song import Choice, NoSameSongError, check_file, download_same_song, drop_new
 from .spotdl import download_via_spotdl
-from .ytdlp import download_via_ytdlp
 
 log = logging.getLogger("musicctl")
+
+SPOTDL, YOUTUBE = "spotdl", "youtube"
+"""Where a song can be searched, in this order."""
 
 
 def into_library(cfg: MusicConfig, src: Path, dry_run: bool = False) -> Path:
@@ -47,25 +51,60 @@ def _reused(found: Path, path: Path, why: str, on_progress: ProgressCallback | N
     return TrackResult(path=path, label=label, duration=duration, reused=True)
 
 
+def _spotdl_song(
+    cfg: MusicConfig, song: str, wanted: Recording, on_progress: ProgressCallback | None
+) -> TrackResult:
+    """What spotDL finds for `song`. Raises `NoSameSongError` when that is another one, whose file is not kept."""
+    before = {path.name for path in cfg.tracks_dir.iterdir()} if cfg.tracks_dir.is_dir() else set()
+    track = download_via_spotdl(song, cfg, on_progress=on_progress)
+    if other := check_file(track.path, wanted):
+        drop_new(track.path, before)
+        raise NoSameSongError(song, [other])
+    return track
+
+
+def _search(
+    cfg: MusicConfig,
+    song: str,
+    wanted: Recording,
+    names: tuple[str, str],
+    searches: Collection[str],
+    on_progress: ProgressCallback | None,
+) -> TrackResult:
+    """The song from the first of `searches` that finds it."""
+    refused: list[Choice] = []
+    if SPOTDL in searches:
+        try:
+            return _spotdl_song(cfg, song, wanted, on_progress)
+        except Exception as exc:
+            if YOUTUBE not in searches:
+                raise
+            log.warning("spotDL failed (%s); searching YouTube...", exc)
+            refused = exc.choices if isinstance(exc, NoSameSongError) else []
+    return download_same_song(cfg, song, wanted, names, refused, on_progress)
+
+
 def resolve_and_download(
     cfg: MusicConfig,
     query: str = "",
     artist: str = "",
     title: str = "",
-    force_yt: bool = False,
-    fallback_yt: bool = True,
+    searches: Collection[str] = (SPOTDL, YOUTUBE),
     dry_run: bool = False,
     on_progress: ProgressCallback | None = None,
+    seconds: float = 0.0,
 ) -> TrackResult:
     """
     Resolve `query` (or `artist`/`title`) to an audio file in `Tracks/`, downloading if needed.
 
     Order: an existing local path; a file already in `Tracks/` matching artist and title;
-    a registered URL provider; otherwise a text search through spotDL, falling back to
-    yt-dlp search (`force_yt` skips spotDL).
+    a registered URL provider; otherwise a text search through spotDL, then on YouTube
+    (only those in `searches`). What a search finds has to be the song that was asked for,
+    also in its length if `seconds` says it; a link is taken as it is.
 
     Raises:
         UsageError: If nothing to search for was given.
+        NoSameSongError: If the search found only other songs.
     """
     if query and Path(query).expanduser().is_file():
         src = Path(query).expanduser().resolve()
@@ -86,14 +125,8 @@ def resolve_and_download(
     if not search_text:
         raise UsageError("Provide a URL, 'Artist - Title', or --artist/--title.")
 
-    search = f"ytsearch1:{search_text}"
-    ytdlp_search = partial(download_via_ytdlp, search, cfg, artist, title, dry_run, on_progress)
-    if force_yt:
-        return ytdlp_search()
-    try:
-        return download_via_spotdl(search_text, cfg, dry_run=dry_run, on_progress=on_progress)
-    except Exception as exc:
-        if not fallback_yt:
-            raise
-        log.warning("spotDL failed (%s); falling back to yt-dlp search...", exc)
-        return ytdlp_search()
+    if dry_run:  # searching takes time, and only the download shows whether it worked
+        return TrackResult(cfg.tracks_dir / f"{search_text}.{cfg.audio_format}", search_text, 0)
+    seconds = max(seconds, 0)  # playlists write -1 when they do not know it
+    wanted = Recording(title, (artist,), seconds) if artist and title else Recording(search_text, (), seconds)
+    return _search(cfg, search_text, wanted, (artist, title), searches, on_progress)

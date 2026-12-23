@@ -474,6 +474,7 @@
             ]
           }
         ],
+        "failed": [],
         "refreshed": {
           "cliamp": false,
           "mpd": false
