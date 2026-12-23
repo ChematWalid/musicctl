@@ -1,0 +1,81 @@
+"""Running the server until it is told to stop, and telling clients where it is."""
+
+from __future__ import annotations
+
+import ipaddress
+import json
+import logging
+import os
+import threading
+from pathlib import Path
+
+from ..core.config import MusicConfig
+from ..core.lock import LibraryBusyError, library_lock
+from ..core.signals import on_stop
+from ..errors import MusicctlError
+from .service import STOP_SECONDS, Service
+from .transport import RpcServer
+
+log = logging.getLogger("musicctl")
+
+
+STATE_FILENAME = "serve.json"
+
+
+def write_state(path: Path, server: RpcServer) -> None:
+    """Tell clients of this user the address and token; the file is never readable by others."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.unlink(missing_ok=True)
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        json.dump({"url": server.url, "token": server.token}, f)
+    tmp.replace(path)
+
+
+def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False) -> None:
+    """
+    Answer requests until SIGTERM or Ctrl+C.
+
+    Raises:
+        MusicctlError: If the address cannot be used.
+    """
+    service = Service(cfg.path, dry_run)
+    try:
+        server = RpcServer(service, host, port)
+    except (OSError, OverflowError) as exc:
+        raise MusicctlError(f"Cannot listen on {host}:{port}: {exc}") from exc
+    if not _is_loopback(host):
+        log.warning("Listening on %s: requests and the token cross the network unencrypted.", host)
+    devnull = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(devnull, 0)  # no request may wait for the terminal the server was started from
+    path = cfg.state_dir / STATE_FILENAME
+    with server, on_stop(lambda: threading.Thread(target=server.shutdown).start()):
+        service.app().context()  # load the library before the first request
+        write_state(path, server)
+        log.info("Serving %s (address and token: %s)", server.url, path)
+        try:
+            server.serve_forever()
+        finally:
+            _forget_state(path, server)
+            service.close()
+            try:
+                with library_lock(cfg.state_dir, timeout=STOP_SECONDS):
+                    pass  # let a request that is changing the library finish
+            except LibraryBusyError as exc:
+                log.warning("%s", exc)
+
+
+def _is_loopback(host: str) -> bool:
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return host == "localhost"
+
+
+def _forget_state(path: Path, server: RpcServer) -> None:
+    """Remove the state file unless a newer server wrote it."""
+    try:
+        if json.loads(path.read_text(encoding="utf-8")).get("token") == server.token:
+            path.unlink()
+    except (OSError, ValueError) as exc:
+        log.warning("Could not remove %s: %s", path, exc)
