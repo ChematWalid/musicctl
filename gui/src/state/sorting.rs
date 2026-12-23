@@ -44,6 +44,8 @@ struct Sorter {
     directions: [&'static str; 2],
     /// Whether the usual one begins with the highest value.
     descending: bool,
+    /// Whether the history is needed for it.
+    needs_plays: bool,
     /// Whether a song has no such value: it comes last in both directions.
     is_empty: fn(&Track) -> bool,
     compare: fn(&Track, &Track) -> Ordering,
@@ -59,6 +61,7 @@ const SORTERS: [Sorter; 8] = [
         name: "Title",
         directions: LETTERS,
         descending: false,
+        needs_plays: false,
         is_empty: |t| t.sort.title.is_empty(),
         compare: |a, b| a.sort.title.cmp(&b.sort.title),
     },
@@ -68,6 +71,7 @@ const SORTERS: [Sorter; 8] = [
         name: "Artist",
         directions: LETTERS,
         descending: false,
+        needs_plays: false,
         is_empty: |t| t.sort.artist.is_empty(),
         compare: |a, b| {
             let (a, b) = (&a.sort, &b.sort);
@@ -80,6 +84,7 @@ const SORTERS: [Sorter; 8] = [
         name: "Album",
         directions: LETTERS,
         descending: false,
+        needs_plays: false,
         is_empty: |t| t.sort.album.is_empty(),
         compare: |a, b| {
             let (a, b) = (&a.sort, &b.sort);
@@ -92,6 +97,7 @@ const SORTERS: [Sorter; 8] = [
         name: "Date added",
         directions: ["Newest first", "Oldest first"],
         descending: true,
+        needs_plays: false,
         is_empty: |t| t.added.is_none(),
         compare: |a, b| times(a.added, b.added),
     },
@@ -101,6 +107,7 @@ const SORTERS: [Sorter; 8] = [
         name: "Plays",
         directions: ["Most played first", "Least played first"],
         descending: true,
+        needs_plays: true,
         is_empty: |_| false,
         compare: |a, b| a.plays.unwrap_or(0).cmp(&b.plays.unwrap_or(0)),
     },
@@ -110,6 +117,7 @@ const SORTERS: [Sorter; 8] = [
         name: "Last played",
         directions: ["Just played first", "Longest ago first"],
         descending: true,
+        needs_plays: true,
         is_empty: |t| t.last_played.is_none(),
         compare: |a, b| times(a.last_played, b.last_played),
     },
@@ -119,6 +127,7 @@ const SORTERS: [Sorter; 8] = [
         name: "Length",
         directions: ["Shortest first", "Longest first"],
         descending: false,
+        needs_plays: false,
         is_empty: |t| t.duration == 0,
         compare: |a, b| a.duration.cmp(&b.duration),
     },
@@ -128,6 +137,7 @@ const SORTERS: [Sorter; 8] = [
         name: "Year",
         directions: ["Earliest first", "Latest first"],
         descending: false,
+        needs_plays: false,
         is_empty: |t| t.year.is_none(),
         compare: |a, b| a.year.cmp(&b.year),
     },
@@ -165,7 +175,7 @@ impl SortKey {
 
     /// Whether the history is needed for it.
     pub fn needs_plays(self) -> bool {
-        matches!(self, SortKey::Plays | SortKey::LastPlayed)
+        self.sorter().is_some_and(|sorter| sorter.needs_plays)
     }
 }
 

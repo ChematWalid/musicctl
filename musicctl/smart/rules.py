@@ -12,21 +12,10 @@ from ..core.naming import sanitize_filename
 from ..core.toml import set_key
 from ..errors import UsageError
 from ..query.expr import Predicate, parse
+from .sorting import NEEDS_PLAYS, SORTERS
 
 MAX_DAYS = 700_000  # more would be before the year 1, which no date can hold
-SORT_KEYS = (
-    "plays",
-    "last_played",
-    "added",
-    "artist",
-    "title",
-    "album",
-    "genre",
-    "duration",
-    "year",
-    "random",
-    "none",
-)
+SORT_KEYS = (*SORTERS, "random", "none")
 
 
 @dataclass(frozen=True)
@@ -80,12 +69,7 @@ class SmartRule:
     @property
     def needs_history(self) -> bool:
         """Whether evaluating the rule requires play counts."""
-        return (
-            self.never_played
-            or self.played_min > 0
-            or self.played_max >= 0
-            or self.sort in ("plays", "last_played")
-        )
+        return self.never_played or self.played_min > 0 or self.played_max >= 0 or self.sort in NEEDS_PLAYS
 
     @property
     def needs_tags(self) -> bool:
@@ -96,7 +80,7 @@ class SmartRule:
             or self.year_max
             or self.duration_min
             or self.duration_max
-            or self.sort in ("year", "duration", "artist", "title", "album", "genre")
+            or self.sort in SORTERS.keys() - NEEDS_PLAYS - {"added"}
         )
 
 

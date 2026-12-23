@@ -1,6 +1,6 @@
 //! The tracks of the library, of a playlist or of a search, and one track's details.
 
-use cpui::{IconName, Ui};
+use cpui::{IconName, Response, Ui};
 
 use super::list_order::{order_menu, order_notice};
 use super::playlists::Playlists;
@@ -14,7 +14,7 @@ use crate::components::search_bar::{SearchBar, SearchEvent, search_bar};
 use crate::components::selection_bar::selection_bar;
 use crate::components::track_actions::{TrackAction, TrackActions, list_buttons};
 use crate::components::track_details::track_details;
-use crate::components::track_table::TrackTable;
+use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::state::browse::Browse;
 use crate::state::library::{Amount, Source};
 use crate::state::player::Player;
@@ -174,6 +174,25 @@ impl Tracks {
             browse.read_plays(ui, shared);
         }
         order_notice(ui, browse);
+        let events = self.list(ui, shared, browse, player, width);
+        if std::mem::take(&mut self.focus_table) {
+            ui.focus(&events.response);
+        }
+        self.on_events(ui, shared, browse, &events);
+        if let Some(action) = self.selection_actions(ui, shared, browse, &events.response) {
+            act(ui, shared, browse, action);
+        }
+    }
+
+    /// The songs, in a window that leaves them `width`.
+    fn list(
+        &self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        browse: &mut Browse,
+        player: &Player,
+        width: f32,
+    ) -> TrackTableEvents {
         let table = TrackTable {
             tracks: browse.tracks.value.as_deref().unwrap_or_default(),
             numbered: matches!(browse.source, Source::Playlist(_)),
@@ -185,34 +204,48 @@ impl Tracks {
         };
         // Each source has its own scroll position and focus.
         let key = format!("{:?}", browse.source);
-        let events = ui.key(key, |ui| {
+        ui.key(key, |ui| {
             let covers = &mut shared.covers;
             table.show(ui, &mut browse.selection, &mut browse.cursor, player.current(), |ui, file| {
                 covers.track(ui, file, size::COVER_ROW)
             })
-        });
+        })
+    }
+
+    fn on_events(
+        &mut self,
+        ui: &Ui<'_>,
+        shared: &mut Shared,
+        browse: &mut Browse,
+        events: &TrackTableEvents,
+    ) {
         if let Some(row) = events.activated {
             browse.play_from(ui, shared, row);
-        }
-        if std::mem::take(&mut self.focus_table) {
-            ui.focus(&events.response);
         }
         if events.selected {
             let input = ui.input();
             self.marking = input.command || input.shift;
-        }
-        if events.selected {
             self.inspect(ui, shared, browse);
         }
-        if let Some((positions, gap)) = events.moved {
-            browse.move_to_gap(ui, shared, &positions, gap);
+        if let Some((positions, gap)) = &events.moved {
+            browse.move_to_gap(ui, shared, positions, *gap);
         }
         if let Some(key) = events.sorted {
             browse.set_order(browse.order().clicked(key));
         }
+    }
+
+    /// The menu of the songs and the bar for a selection.
+    fn selection_actions(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &Shared,
+        browse: &Browse,
+        table: &Response,
+    ) -> Option<TrackAction> {
         let (mut action, mut open) = (None, false);
         let actions = actions(browse, shared);
-        ui.context_menu(&events.response).children(|ui| {
+        ui.context_menu(table).children(|ui| {
             open = true;
             action = actions.menu(ui);
         });
@@ -221,9 +254,7 @@ impl Tracks {
         if selected > 1 || (selected == 1 && self.marking) {
             action = selection_bar(ui, &actions).or(action);
         }
-        if let Some(action) = action {
-            act(ui, shared, browse, action);
-        }
+        action
     }
 
     /// The details of the track selected last, beside the page.

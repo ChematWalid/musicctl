@@ -78,16 +78,9 @@ impl TrackTable<'_> {
         let sorted = self.sort(&shown);
         let mut sort = sorted;
         let dragging = is_dragging(ui);
-        let mut rowing = Rowing {
-            tracks: self.tracks,
-            selection: &before,
-            current,
-            hovered: ui.local("hovered", || None),
-            droppable: self.sortable && dragging,
-            dropped: None,
-            played: None,
-            on_button: None,
-        };
+        let mut rowing = Rowing::new(self.tracks, &before, current);
+        rowing.hovered = ui.local("hovered", || None);
+        rowing.droppable = self.sortable && dragging;
         // The names of the columns are as high as a row, which is more than they need.
         let cut = if self.is_named() { size::COLUMNS_CUT } else { size::TRACK_ROW };
         let table = bare(ui, cut, |ui| {
@@ -141,7 +134,20 @@ impl TrackTable<'_> {
     }
 }
 
-impl Rowing<'_> {
+impl<'a> Rowing<'a> {
+    fn new(tracks: &'a [Track], selection: &'a BTreeSet<usize>, current: Option<(&'a str, bool)>) -> Self {
+        Rowing {
+            tracks,
+            selection,
+            current,
+            hovered: None,
+            droppable: false,
+            dropped: None,
+            played: None,
+            on_button: None,
+        }
+    }
+
     /// The handle of row `i`, which is quiet until the pointer is on the row.
     fn grip(&mut self, ui: &mut Ui<'_>, i: usize) {
         let t = ui.theme();
