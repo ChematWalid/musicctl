@@ -16,7 +16,7 @@ fn status(more: Value) -> Value {
     now
 }
 
-fn report(client: &Fake, harness: &mut Harness<Gui>, more: Value) {
+pub fn report(client: &Fake, harness: &mut Harness<Gui>, more: Value) {
     let mut now = status(more);
     answer(client, "player", now.clone());
     answer(client, "player queue", queue(&["One", "Two", "One"], 1));

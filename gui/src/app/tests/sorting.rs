@@ -243,7 +243,7 @@ fn plays_are_read_apart_and_sort_when_they_are_there() {
 #[test]
 fn a_narrow_window_has_fewer_columns() {
     let (_, mut harness) = start_sorted();
-    let mut names = |width| {
+    let names = |harness: &mut Harness<Gui>, width| {
         harness.resize(width, 760);
         harness.settle();
         let there = |name: &&str| {
@@ -253,9 +253,11 @@ fn a_narrow_window_has_fewer_columns() {
         };
         ["Title", "Album", "Added", "Plays", "Length"].into_iter().filter(there).collect::<Vec<_>>()
     };
-    assert_eq!(names(1200), ["Title", "Album", "Added", "Plays", "Length"]);
-    assert_eq!(names(1000), ["Title", "Album", "Plays", "Length"]);
-    assert_eq!(names(900), ["Title", "Length"]);
+    assert_eq!(names(&mut harness, 1200), ["Title", "Album", "Added", "Plays", "Length"]);
+    assert_eq!(names(&mut harness, 1000), ["Title", "Album", "Plays", "Length"]);
+    assert_eq!(names(&mut harness, 900), ["Title", "Album", "Plays", "Length"], "a narrow window has a rail");
+    harness.app.window.state.sidebar.width = size::SIDEBAR_MAX;
+    assert_eq!(names(&mut harness, 1000), ["Title", "Length"], "beside a wide sidebar");
 }
 
 #[test]
@@ -340,7 +342,7 @@ fn recommendations_can_be_found_at_once() {
 #[test]
 fn an_example_runs_with_a_click_unless_it_changes_something() {
     let (client, mut harness) = start();
-    harness.click(Role::Link, "Query");
+    open_tool(&mut harness, "Query");
     harness.click(Role::Button, "Write it: Puts them into a playlist");
     harness.settle();
     assert!(calls(&client).is_empty());

@@ -18,7 +18,10 @@ impl Gui {
         if !state.maximised {
             state.size = ui.window_size();
         }
-        state.page = *page;
+        if state.page != *page {
+            state.page = *page;
+            state.sidebar.reveal(*page);
+        }
         state.source.clone_from(&browse.source);
         state.orders.clone_from(&browse.orders);
         state.playlists = overview.look;

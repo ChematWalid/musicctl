@@ -13,6 +13,7 @@ from typing import Any
 
 from .core.activity import ActivityLog, Entry
 from .core.config import MusicConfig
+from .core.favourites import favourites_path
 from .services.control import follow
 from .smart.warm import stamp
 
@@ -34,16 +35,28 @@ in a thread of its own until the last client is gone.
 """
 
 
+def _about_playlists(cfg: MusicConfig) -> list[tuple[int, int] | None]:
+    """The state of the files that say more about playlists than their own: the pins, and the rules."""
+    found: list[tuple[int, int] | None] = []
+    for path in (favourites_path(cfg.state_dir), cfg.path):
+        try:
+            st = path.stat() if path else None
+        except FileNotFoundError:
+            st = None
+        found.append((st.st_mtime_ns, st.st_ino) if st else None)
+    return found
+
+
 def library_changes(config: Callable[[], MusicConfig], stop: threading.Event) -> Iterator[Event]:
-    """`library` events for changes of playlists and tracks, whoever makes them."""
+    """`library` events for changes of playlists, their pins and rules, and tracks, whoever makes them."""
     cfg = config()
-    first = stamp(cfg.tracks_dir, cfg.playlists_dir)
+    first, first_about = stamp(cfg.tracks_dir, cfg.playlists_dir), _about_playlists(cfg)
 
     def poll() -> Iterator[Event]:
-        before, tracks_changed, last = first, False, 0.0
+        before, about, tracks_changed, last = first, first_about, False, 0.0
         while not stop.wait(POLL_SECONDS):
             cfg = config()
-            now = stamp(cfg.tracks_dir, cfg.playlists_dir)
+            now, about_now = stamp(cfg.tracks_dir, cfg.playlists_dir), _about_playlists(cfg)
             names = set()
             for path, *_ in now ^ before:
                 folder, _sep, name = path.rpartition("/")
@@ -53,9 +66,11 @@ def library_changes(config: Callable[[], MusicConfig], stop: threading.Event) ->
                     tracks_changed = True  # or the config names other folders now
                 elif name.endswith(".m3u8"):
                     names.add(name.removesuffix(".m3u8"))
-            before = now
+            before, (about, told) = now, (about_now, about != about_now)
             if tracks_changed and time.monotonic() - last >= TRACKS_SECONDS:
                 tracks_changed, last = False, time.monotonic()
+                yield {"type": "library", "playlists": None}
+            elif told:
                 yield {"type": "library", "playlists": None}
             elif names:
                 yield {"type": "library", "playlists": sorted(names)}

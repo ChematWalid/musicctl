@@ -28,6 +28,7 @@
 ├── tracks_index.json           # Spotify song_id -> filename in Tracks/
 ├── merged_files.json          # Merged duplicate -> file that replaced it
 ├── trash/                     # Files replaced by `musicctl duplicates --merge` (never emptied)
+├── favourites.json             # Playlists at the top of the window's list
 ├── local_additions.json        # Locally added/pinned tracks preserved by spotify-sync
 ├── last_played.json           # The last list, the song in it and the second (`musicctl play --resume`)
 ├── player.json                # Volume, mute, shuffle and repeat for the next player
@@ -258,13 +259,14 @@ Shuffle a playlist in-place or into a new/existing destination playlist.
 - `-o, --out, --into DEST` — Destination playlist (created if missing; default: in-place)
 - `--no-refresh`
 
-#### `musicctl playlist create|rename|delete|move|drop|sort`
+#### `musicctl playlist create|rename|delete|move|drop|sort|pin|unpin`
 Manage whole playlists, and edit one by position. Each command takes one snapshot per playlist, so `undo` reverts it.
 - `create NAME`: an empty playlist. `rename OLD NEW`: a new name that is taken (in any case) is refused with exit `2`, nothing is overwritten; changing only the case works. Unsafe characters become `_`; a name may have 200 bytes.
 - `delete NAME...`: nothing is deleted unless all exist. `undo NAME` restores tracks and pins.
 - `move NAME POSITION... --to POS`: the tracks keep their order and the first one ends up at `POS` (`start`, `end`, 1-based or negative, as in `add --at`). `drop NAME POSITION...` removes exactly these entries, also one of several identical ones; a file is unpinned when no entry of it remains. Positions are those of `list NAME`; a wrong one changes nothing.
 - `sort NAME KEY [--reverse]` puts it in an order of `list --sort` for good; entries whose file is gone go last.
-- `--json`: `{"playlist"}`, `{"playlist", "from"}`, `{"deleted": [name]}`, `{"playlist", "moved": [file]}`, `{"playlist", "removed": [file]}`, `{"playlist", "sorted": key}`.
+- `pin NAME...` keeps playlists at the top of the list in the window, `unpin NAME...` no longer; no track changes, so `undo` has nothing to do. Nothing changes unless all exist. The names are in `favourites.json` in the state directory; they follow `rename` and go with `delete`. Pinned *tracks* are something else (`unpin PLAYLIST FILE`).
+- `--json`: `{"playlist"}`, `{"playlist", "from"}`, `{"deleted": [name]}`, `{"playlist", "moved": [file]}`, `{"playlist", "removed": [file]}`, `{"playlist", "sorted": key}`, `{"playlists": [name]}` for `pin` and `unpin`.
 - **Rename** moves the index file, link folder, pins, undo history, copies in local players, and the link to the copy on a service (which keeps its title there, and is updated by later pushes and pulls).
 - **Synced playlists:** a source knows a playlist only by its name. A renamed one becomes your own: no sync changes or removes it, and the next sync creates the old name again. Rename it on the service too, and sync continues with the renamed one and its pins. A deleted one comes back at the next sync. Pins recorded for moved tracks follow them; the source's own tracks return to the source's order. Each case is warned about.
 - **Services:** nothing is deleted or renamed there. `create` does not refresh players, because a push would empty a playlist of that name on a service; players that import playlists (`cliamp`) show it after the first `add`.
@@ -315,7 +317,7 @@ Remove a track by 1-based index or substring match.
 List all playlists (with pinned counts) or numbered tracks inside a playlist. `-w/--where FILTER` lists matching tracks of the playlist or library; so do filter fields as options (`--genre pop --plays 0`). In `--json`, `index` is the 1-based position in the playlist, also when filtered or sorted; for the library and in pipelines it only numbers the result.
 - `--sort KEY [--reverse]`: `added`, `album` (then disc and number), `artist` (then album and title), `duration`, `genre`, `last_played`, `plays`, `title`, `year`. `added`, `plays` and `last_played` begin with the highest. Text is compared without case, accents and a leading "The". Songs without the value come last in both directions, equal ones keep the order of the list. Without a playlist it sorts the library. The `sort` stage, smart playlists and `playlist sort` use the same orders (`smart/sorting.py`).
 - `--with plays` reads the history for `plays` and `last_played`, which are `null` otherwise.
-- `list` without a playlist and options, and `--playlists`, list playlists. In `--json` each has `name`, `tracks`, `pinned`, `duration` (seconds; `untimed` is the number of entries whose length is not known), `artists` (different ones), `missing` (entries whose file is gone), `updated` and `created` (seconds since 1970; the latter as far as snapshots and pins tell), `kind` (`own`, `smart`: a rule fills it, `daily`: recommendations for one `day`, `followed`: a sync copies it from `source`), `rule` (the name of the rule that fills a smart one), `front` (the first files, whose covers stand for it), `plays` and `last_played` (of all its songs) and `sort_name` (the name as it is compared).
+- `list` without a playlist and options, and `--playlists`, list playlists. In `--json` each has `name`, `tracks`, `pinned`, `favourite` (`playlist pin` keeps it at the top), `duration` (seconds; `untimed` is the number of entries whose length is not known), `artists` (different ones), `missing` (entries whose file is gone), `updated` and `created` (seconds since 1970; the latter as far as snapshots and pins tell), `kind` (`own`, `smart`: a rule fills it, `daily`: recommendations for one `day`, `followed`: a sync copies it from `source`), `rule` (the name of the rule that fills a smart one), `front` (the first files, whose covers stand for it), `plays` and `last_played` (of all its songs) and `sort_name` (the name as it is compared).
 - `--playlists --sort KEY [--reverse]`: `name`, `tracks`, `duration`, `plays`, `last_played`, `updated`, `created`, `artists`. All but `name` and `duration` begin with the highest; what is not known comes last. `--kind KIND` lists only those. `--playlists` is needed because `--sort` and `--with` alone are about songs. The numbers are made in one place, `core/playlist_info.py`.
 - With a filter, `--sort` or `--with`, and in pipelines, `--json` rows also have `artist`, `title`, `url`, `album`, `genre`, `year`, `added` and `last_played` (seconds since 1970), `plays`, and `sort`: the texts, disc and track number that are compared. What is not known is `""` or `null`. The plain list of a playlist reads no tags, and is the only one that has entries whose file is gone.
 
@@ -385,7 +387,7 @@ JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
   - `{"type": "progress", "job", "done", "total", "message"}`: whole numbers. `total` counts steps, or is 100 for downloads (then `done` is a percentage). One job may go through several rounds (downloads, then genres...).
   - `{"type": "log", "job", "level": "info"|"warning"|"error", "message"}`
   - `{"type": "finished", "job", "envelope"}`: the last event of a job.
-  - `{"type": "library", "playlists": [names] | null}`: these playlists were written or deleted, by any program; `null`: tracks or anything else changed, at most every 5 s. Files are compared once a second, only while somebody listens.
+  - `{"type": "library", "playlists": [names] | null}`: these playlists were written or deleted, by any program; `null`: tracks (at most every 5 s), pins of playlists, the config file with its smart playlists, or anything else changed. Files are compared once a second, only while somebody listens.
   - `{"type": "player", ...}`: the fields of `player status`, once at the start and after every change of track, state, volume or a seek; not while the position just advances.
   - `{"type": "activity", "entry"}`: a run of any process started or ended; `entry` is a row of `activity`. A run that takes less than a second may only be reported once, when it has ended.
   - `{"type": "missed"}`: the client read too slowly (1000 events waited) and lost the events before this one; call `jobs` and load the library again.

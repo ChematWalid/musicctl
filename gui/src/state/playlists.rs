@@ -102,6 +102,13 @@ impl Shared {
         );
     }
 
+    /// Keeps the playlist `name` at the top of the sidebar, or no longer.
+    pub fn pin_playlist(&mut self, ui: &Ui<'_>, name: &str, pinned: bool) {
+        let (action, done) =
+            if pinned { ("pin", "is at the top now") } else { ("unpin", "is not pinned now") };
+        self.act(ui, args!["playlist", action, "--", name], format!("{name} {done}"));
+    }
+
     pub fn shuffle_playlist(&mut self, ui: &Ui<'_>, name: &str) {
         self.edit(ui, name, args!["shuffle", "--", name], format!("Shuffled {name}"));
     }

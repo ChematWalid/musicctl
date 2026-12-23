@@ -13,6 +13,7 @@ use serde_json::{Map, Value};
 
 use super::library::Source;
 use super::overview::Look;
+use super::sidebar::SidebarState;
 use super::sorting::Order;
 use crate::nav::Page;
 use crate::theme::size;
@@ -35,6 +36,9 @@ pub struct WindowState {
     pub orders: BTreeMap<String, Order>,
     /// How [`Page::Playlists`] shows them.
     pub playlists: Look,
+    pub sidebar: SidebarState,
+    /// When the failures in the log were last looked at, in seconds since 1970.
+    pub failures_seen: f64,
     /// Whether the details of a song are open.
     pub details: bool,
     /// What happens to the music when the window closes; `None` asks.
@@ -61,6 +65,8 @@ impl Default for WindowState {
             source: Source::Library,
             orders: BTreeMap::new(),
             playlists: Look::default(),
+            sidebar: SidebarState::default(),
+            failures_seen: 0.0,
             details: false,
             when_closed: None,
             left_playing: None,
@@ -147,6 +153,7 @@ fn read(path: &Path) -> WindowState {
     }
     let (width, height) = state.size;
     state.size = (width.clamp(size::WINDOW_MIN.0, LARGEST), height.clamp(size::WINDOW_MIN.1, LARGEST));
+    state.sidebar.width = state.sidebar.width.clamp(size::SIDEBAR_MIN, size::SIDEBAR_MAX);
     state
 }
 
@@ -198,6 +205,13 @@ mod tests {
                 view: View::Table,
                 order: Order { key: PlaylistKey::LastPlayed, reversed: true },
             },
+            sidebar: SidebarState {
+                collapsed: true,
+                width: 300.5,
+                open: ["tools".to_owned()].into(),
+                recent: vec!["ليل".into(), "Mix".into()],
+            },
+            failures_seen: 5.5,
             details: true,
             when_closed: Some(WhenClosed::Keep),
             left_playing: Some("mpv".into()),
@@ -221,6 +235,7 @@ mod tests {
     #[test]
     fn an_impossible_size_is_limited() {
         assert_eq!(loaded("small", r#"{"size": [-5, 1]}"#).size, size::WINDOW_MIN);
+        assert_eq!(loaded("wide", r#"{"sidebar": {"width": 9000}}"#).sidebar.width, size::SIDEBAR_MAX);
         assert_eq!(loaded("large", r#"{"size": [1e30, 800]}"#).size, (LARGEST, 800.0));
     }
 }

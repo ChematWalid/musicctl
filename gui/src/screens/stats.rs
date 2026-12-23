@@ -29,7 +29,8 @@ enum Tab {
 }
 
 impl Stats {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, stats: &mut Statistics) {
+    /// `width` is that of the page.
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, stats: &mut Statistics, width: f32) {
         ui.row().w_fill().items_start().children(|ui| {
             ui.column().w_fill().children(|ui| header(ui, "Statistics", ""));
             if ui.button("Refresh").icon(IconName::Refresh).icon_only().ghost().tooltip("Refresh").clicked() {
@@ -58,7 +59,7 @@ impl Stats {
             let page = ui.scroll().fill().gap(space::WIDE).py(space::SMALL).pr(space::LARGE);
             page.children(|ui| match self.tab {
                 Tab::Overview => loaded(ui, &stats.overview, |ui, overview| {
-                    most_played(ui, covers, overview, &stats.records);
+                    most_played(ui, covers, overview, &stats.records, width);
                 }),
                 Tab::Habits => loaded(ui, &stats.sections, |ui, sections| habits(ui, covers, sections)),
                 _ => loaded(ui, &stats.sections, library),
@@ -83,7 +84,14 @@ fn library_size(stats: &Overview) -> String {
     format!("Your library: {} ({size}) in {playlists}.", count_tracks(stats.unique_tracks))
 }
 
-fn most_played(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Overview, records: &Loaded<Vec<Record>>) {
+/// `width` is that of the page.
+fn most_played(
+    ui: &mut Ui<'_>,
+    covers: &mut Covers,
+    stats: &Overview,
+    records: &Loaded<Vec<Record>>,
+    width: f32,
+) {
     let library = library_size(stats);
     let Some(first) = stats.top_tracks.first() else {
         let hint = format!("Play something, and what you play most appears here. {library}");
@@ -97,8 +105,13 @@ fn most_played(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Overview, records: 
     finding(ui, Some((&art, &first.track)), &format!("“{title}” is what you play most"), &more);
     if let Some(records) = records.value.as_ref().filter(|records| !records.is_empty()) {
         let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_SHELF);
-        shelf(ui, "Records you keep coming back to", records, art);
+        shelf(ui, "Records you keep coming back to", width, records, art);
     }
+    rankings(ui, covers, stats);
+}
+
+/// The songs and the artists that were played most.
+fn rankings(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Overview) {
     let songs: Vec<_> = stats
         .top_tracks
         .iter()

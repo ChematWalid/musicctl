@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use cpui::Ui;
+use cpui::{Theme, Ui};
 
 use super::Gui;
 use crate::state::model::Model;
@@ -52,7 +52,10 @@ impl Gui {
         }
         if self.tint.since.is_some() {
             let tint = self.tint.at(time, seconds);
-            ui.set_themes(theme::light(tint), theme::dark(tint));
+            // Another colour is no reason to move again where nothing should.
+            let motion = ui.theme().motion;
+            let themes = [theme::light(tint), theme::dark(tint)].map(|theme| Theme { motion, ..theme });
+            ui.set_themes(themes[0], themes[1]);
             if tint == self.tint.to {
                 self.tint.since = None;
             }

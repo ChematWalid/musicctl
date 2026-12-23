@@ -25,6 +25,7 @@ pub fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
 pub fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: TrackAction) {
     match action {
         TrackAction::PlayAll => browse.play_all(ui, shared),
+        TrackAction::Toggle => shared.later(ui, |model, ui| model.player.toggle(ui, &mut model.shared)),
         TrackAction::Play => browse.play_selected(ui, shared),
         TrackAction::PlayOnly => browse.play_only(ui, shared),
         TrackAction::PlayNext => browse.enqueue(ui, shared, Place::Next),

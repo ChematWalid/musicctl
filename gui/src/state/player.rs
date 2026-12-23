@@ -63,13 +63,18 @@ impl Player {
     /// Whether `source` plays now (`Some(false)`: paused, or its last song waits); `None` if it is
     /// not what was chosen to play.
     pub fn plays(&self, source: &Source) -> Option<bool> {
+        (self.source().as_ref() == Some(source)).then_some(self.now.state == State::Playing)
+    }
+
+    /// The list that was chosen to play, if the window can show it.
+    pub fn source(&self) -> Option<Source> {
         let playing = self.now.source.as_ref().filter(|_| self.now.has_song())?;
-        let same = match source {
-            Source::Library => playing.kind == SourceKind::Library,
-            Source::Playlist(name) => playing.kind == SourceKind::Playlist && playing.name == *name,
-            Source::Search(words) => playing.kind == SourceKind::Search && playing.name == *words,
-        };
-        same.then_some(self.now.state == State::Playing)
+        match playing.kind {
+            SourceKind::Library => Some(Source::Library),
+            SourceKind::Playlist => Some(Source::Playlist(playing.name.clone())),
+            SourceKind::Search => Some(Source::Search(playing.name.clone())),
+            _ => None,
+        }
     }
 
     /// Seconds into the track. The player reports only jumps, so the rest is counted here.

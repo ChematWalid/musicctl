@@ -22,23 +22,97 @@ pub enum Page {
     Activity,
 }
 
-/// Those about music, in the sidebar below the library, in order.
-pub const MUSIC: [(Page, &str, IconName); 4] = [
-    (Page::Playlists, "Playlists", IconName::Layers),
-    (Page::Playing, "Now playing", IconName::Mic),
-    (Page::Discover, "Discover", IconName::Sparkle),
-    (Page::Stats, "Statistics", IconName::History),
+/// An entry of the sidebar.
+pub struct NavItem {
+    /// [`Page::Tracks`] stands for the whole library.
+    pub page: Page,
+    pub name: &'static str,
+    pub icon: IconName,
+    /// What goes there from the keyboard.
+    pub key: Option<Command>,
+}
+
+/// Entries that belong together.
+pub struct NavGroup {
+    pub id: &'static str,
+    pub title: Option<&'static str>,
+    /// Stands for all of it in the rail.
+    pub icon: IconName,
+    pub items: &'static [NavItem],
+    /// Whether it opens and closes, by its title.
+    pub closable: bool,
+}
+
+const fn item(page: Page, name: &'static str, icon: IconName, key: Option<Command>) -> NavItem {
+    NavItem { page, name, icon, key }
+}
+
+/// What is in the sidebar, in order. The playlists are below the first group.
+pub const NAV: &[NavGroup] = &[
+    NavGroup {
+        id: "music",
+        title: None,
+        icon: IconName::Music,
+        items: &[
+            item(Page::Tracks, "Library", IconName::Music, Some(Command::Library)),
+            item(Page::Playlists, "Playlists", IconName::Layers, Some(Command::Playlists)),
+            item(Page::Discover, "Discover", IconName::Sparkle, Some(Command::Discover)),
+            item(Page::Stats, "Statistics", IconName::History, None),
+        ],
+        closable: false,
+    },
+    NavGroup {
+        id: "tools",
+        title: Some("Tools"),
+        icon: IconName::Wrench,
+        items: &[
+            item(Page::Query, "Query", IconName::Terminal, None),
+            item(Page::Services, "Sync and services", IconName::Sync, None),
+            item(Page::Upkeep, "Maintenance", IconName::Wrench, None),
+            item(Page::Activity, "Activity", IconName::Clock, None),
+        ],
+        closable: true,
+    },
+    NavGroup {
+        id: "settings",
+        title: None,
+        icon: IconName::Settings,
+        items: &[item(Page::Settings, "Settings", IconName::Settings, Some(Command::Settings))],
+        closable: false,
+    },
 ];
 
-/// Those that work on the library, below the playlists.
-pub const TOOLS: [(Page, &str, IconName); 6] = [
-    (Page::Query, "Query", IconName::Terminal),
-    (Page::Smart, "Smart playlists", IconName::Star),
-    (Page::Services, "Sync and services", IconName::Sync),
-    (Page::Upkeep, "Maintenance", IconName::Wrench),
-    (Page::Settings, "Settings", IconName::Settings),
-    (Page::Activity, "Activity", IconName::Clock),
-];
+impl NavGroup {
+    pub fn has(&self, page: Page) -> bool {
+        self.items.iter().any(|item| item.page == page)
+    }
+}
+
+impl Page {
+    #[cfg(test)]
+    pub const ALL: [Page; 11] = [
+        Page::Tracks,
+        Page::Playlists,
+        Page::Playing,
+        Page::Query,
+        Page::Discover,
+        Page::Services,
+        Page::Smart,
+        Page::Stats,
+        Page::Upkeep,
+        Page::Settings,
+        Page::Activity,
+    ];
+
+    /// The entry of [`NAV`] that leads to it; `None` for what plays, which the player bar opens.
+    pub fn entry(self) -> Option<Page> {
+        match self {
+            Page::Playing => None,
+            Page::Smart => Some(Page::Playlists),
+            page => Some(page),
+        }
+    }
+}
 
 cpui::actions! {
     pub enum Command {
@@ -54,7 +128,15 @@ cpui::actions! {
         OwnOrder = "own-order",
         /// Previews the song after the one that could not be played.
         NextPreview = "next-preview",
+        Library = "library",
+        Playlists = "playlists",
+        Discover = "discover",
+        /// Shows what plays.
+        Playing = "playing",
+        Settings = "settings",
         Activity = "activity",
+        /// Makes the sidebar a rail of icons, or wide again.
+        Sidebar = "sidebar",
         /// Shows the logins.
         Accounts = "accounts",
     }
@@ -69,4 +151,11 @@ pub fn keymap() -> Keymap {
         .bind("alt-u", Command::MoveUp)
         .bind("alt-d", Command::MoveDown)
         .bind("i", Command::Details)
+        // The first is for Home.
+        .bind("mod-2", Command::Library)
+        .bind("mod-3", Command::Playlists)
+        .bind("mod-4", Command::Discover)
+        .bind("mod-5", Command::Playing)
+        .bind("mod-,", Command::Settings)
+        .bind("mod-b", Command::Sidebar)
 }

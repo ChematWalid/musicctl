@@ -34,6 +34,8 @@ pub struct Music<'a> {
     pub queue: &'a mut Queue,
     pub words: &'a mut Loaded<Details>,
     pub keys: MoveKeys,
+    /// Width of the page.
+    pub width: f32,
 }
 
 #[derive(Default)]
@@ -75,7 +77,7 @@ impl Playing {
         let now = &music.player.now;
         let next = music.queue.next(now.repeat).cloned();
         let wordless = self.beside == Beside::Lyrics && is_wordless(music.words, now);
-        let measures = Measures::of(ui.window_size(), wordless, next.is_some());
+        let measures = Measures::of((music.width, ui.window_size().1), wordless, next.is_some());
         let art = art_of(ui, shared, now.file.as_deref(), measures.side);
         let next_art = next.as_ref().map(|next| art_of(ui, shared, next.file.as_deref(), size::COVER_ROW));
         let after = next.as_ref().zip(next_art.as_ref());
@@ -199,8 +201,9 @@ struct Measures {
 }
 
 impl Measures {
+    /// `width` is that of the page, and `height` that of the window.
     fn of((width, height): (f32, f32), wordless: bool, has_next: bool) -> Measures {
-        let (width, height) = (width - size::SIDEBAR, height - size::PLAYER_BAR);
+        let height = height - size::PLAYER_BAR;
         // Below the cover: the names, and what comes next.
         let (names, after) = (
             if height < size::ROOMY_FROM { size::STAGE_NAMES_LOW } else { size::STAGE_NAMES },

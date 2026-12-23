@@ -21,6 +21,8 @@ pub struct PlaylistGrid<'a> {
     pub today: Date,
     /// How it is with the playlist of today while there is none.
     pub offer: Option<Today<'a>>,
+    /// Of the page.
+    pub width: f32,
     /// A playlist is being changed.
     pub locked: bool,
 }
@@ -40,10 +42,10 @@ struct Columns {
 }
 
 impl Columns {
-    /// As many as there is room for; the gaps take what is left.
-    fn new(ui: &Ui<'_>) -> Columns {
+    /// As many as fit into a page `width` wide; the gaps take what is left.
+    fn new(width: f32) -> Columns {
         // The space in the first and the last card lies outside of what the covers are in line with.
-        let room = ui.window_size().0 - size::SIDEBAR - 2.0 * space::PAGE;
+        let room = width - 2.0 * space::PAGE;
         let count = ((room / size::CARD) as usize).max(1);
         Columns { count, gap: (room - count as f32 * size::CARD) / count.saturating_sub(1).max(1) as f32 }
     }
@@ -90,7 +92,7 @@ impl PlaylistGrid<'_> {
         mut art: impl FnMut(&Ui<'_>, &Playlist) -> Option<Vec<Art>>,
         playing: impl Fn(&Playlist) -> Option<bool>,
     ) -> Option<GridEvent> {
-        let columns = Columns::new(ui);
+        let columns = Columns::new(self.width);
         let lines = self.lines(columns.count);
         // The card that gets the keyboard once it is drawn.
         let wanted = ui.local("wanted", || None::<usize>);
@@ -117,7 +119,7 @@ impl PlaylistGrid<'_> {
 
     fn offer(&self, ui: &mut Ui<'_>) -> Option<DailyEvent> {
         let offer = self.offer.as_ref()?;
-        let around = ui.column().w_fill().px(space::SMALL).pb(space::SMALL);
+        let around = ui.column().w_fill().px(space::SMALL + size::RING).pb(space::SMALL);
         around.children(|ui| today_card(ui, offer, &Art::None))
     }
 
@@ -176,15 +178,16 @@ fn draw(
     mut card: impl FnMut(&mut Ui<'_>, usize, bool),
 ) -> Response {
     ui.stack().fill().children(|ui| {
-        // Further left, so that the covers and not the cards are in line with what is above.
-        let around = ui.stack().absolute().top(0).bottom(0).left(-space::SMALL).right(0);
+        // Further left, so that the covers and not the cards or their focus rings are in line with what is above.
+        let around = ui.stack().absolute().top(0).bottom(0).left(-space::SMALL - size::RING).right(0);
         around.children(|ui| {
             let list = ui.list(lines.len()).estimated_row_height(size::CARD_LINE).fill();
             list.show(|ui, line| match lines[line] {
                 Line::Title(title) => heading(ui, title),
                 Line::Offer => offer(ui),
                 Line::Cards { from, count, wide } => {
-                    let row = ui.row().w_fill().gap(columns.gap).items_start().pb(space::SMALL);
+                    let row = ui.row().w_fill().gap(columns.gap).items_start();
+                    let row = row.px(size::RING).pt(size::RING).pb(space::SMALL);
                     row.children(|ui| (from..from + count).for_each(|i| card(ui, i, wide && i == from)));
                 }
             })
@@ -193,14 +196,14 @@ fn draw(
 }
 
 fn heading(ui: &mut Ui<'_>, title: &str) {
-    ui.column().w_fill().pl(space::SMALL).pt(space::SMALL).pb(space::TIGHT).children(|ui| {
+    ui.column().w_fill().pl(space::SMALL + size::RING).pt(space::SMALL).pb(space::TIGHT).children(|ui| {
         ui.heading(title);
     });
 }
 
 /// Grey cards in the final size, while the playlists are read: nothing jumps when they come.
-pub fn waiting_cards(ui: &mut Ui<'_>) {
-    let columns = Columns::new(ui);
+pub fn waiting_cards(ui: &mut Ui<'_>, width: f32) {
+    let columns = Columns::new(width);
     ui.row().w_fill().gap(columns.gap + 2.0 * space::SMALL).pt(space::SMALL).children(|ui| {
         for i in 0..columns.count {
             ui.key(i, |ui| {

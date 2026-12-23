@@ -1,0 +1,214 @@
+//! The pages, and the playlists at hand.
+
+mod edge;
+mod nav_group;
+mod nav_item;
+mod playlist_row;
+
+use std::collections::BTreeSet;
+
+use cpui::accesskit::Role;
+use cpui::{Color, IconName, Ui};
+
+pub use self::edge::edge;
+pub use self::nav_group::NavEvent;
+use self::nav_group::nav_group;
+pub use self::nav_item::Badge;
+use self::nav_item::Line;
+use self::playlist_row::PlaylistRow;
+use crate::components::fade_edge::{Edge, fade_edge};
+use crate::components::playlist_menu::{LibraryEvent, PlaylistEvent, PlaylistMenu, library_menu};
+use crate::nav::{Command, NAV, NavGroup, Page, keymap};
+use crate::state::covers::Art;
+use crate::state::library::{Playlist, Source};
+use crate::theme::{size, space};
+
+/// How much of it there is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SidebarForm {
+    /// So wide.
+    Full(f32),
+    /// Icons and covers.
+    Rail,
+}
+
+pub struct SidebarProps<'a> {
+    pub form: SidebarForm,
+    /// What it lies on.
+    pub back: Color,
+    pub page: Page,
+    /// What [`Page::Tracks`] shows.
+    pub source: &'a Source,
+    /// Those at hand, in order, and how many there are in all.
+    pub playlists: &'a [&'a Playlist],
+    pub total: usize,
+    /// The playlist in the player, and whether it plays now.
+    pub playing: Option<(&'a str, bool)>,
+    /// Why the playlists could not be read.
+    pub error: Option<&'a str>,
+    /// Of [`Page::Activity`].
+    pub badge: Badge,
+    /// The groups that are open, by `id`.
+    pub open: &'a BTreeSet<String>,
+    /// A playlist is being changed.
+    pub locked: bool,
+}
+
+impl SidebarProps<'_> {
+    /// The entry of what the window shows; `None` for a playlist or a search.
+    fn selected(&self) -> Option<Page> {
+        self.page.entry().filter(|&page| page != Page::Tracks || *self.source == Source::Library)
+    }
+
+    fn is_open(&self, playlist: &Playlist) -> bool {
+        self.page == Page::Tracks && matches!(self.source, Source::Playlist(name) if *name == playlist.name)
+    }
+
+    fn playing_now(&self, playlist: &Playlist) -> Option<bool> {
+        self.playing.filter(|(name, _)| *name == playlist.name).map(|(_, playing)| playing)
+    }
+}
+
+pub enum SidebarEvent {
+    /// Make it a rail, or wide again.
+    Collapse,
+    Nav(NavEvent),
+    /// Show this playlist.
+    Open(String),
+    /// Something asked of one playlist.
+    Playlist(String, PlaylistEvent),
+    /// Something asked of them as a whole.
+    Playlists(LibraryEvent),
+}
+
+/// `art` tells the cover of a playlist; it is asked only for those that are drawn.
+pub fn sidebar(
+    ui: &mut Ui<'_>,
+    props: &SidebarProps<'_>,
+    mut art: impl FnMut(&Ui<'_>, &Playlist) -> Art,
+) -> Option<SidebarEvent> {
+    let mut event = None;
+    let width = match props.form {
+        SidebarForm::Full(width) => width,
+        SidebarForm::Rail => size::RAIL,
+    };
+    // The tools stay in view below the playlists, where there is room for both.
+    let roomy = ui.window_size().1 >= size::ROOMY_FROM;
+    let around = if roomy { ui.column() } else { ui.scroll() };
+    around.w(width).h_fill().p(space::SMALL).gap(space::HAIR).bg(props.back).children(|ui| {
+        let (first, others) = NAV.split_at(1);
+        event = top(ui, first, props);
+        event = heading(ui, props.form).map(SidebarEvent::Playlists).or(event.take());
+        event = playlists(ui, props, roomy, &mut art).or(event.take());
+        ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
+        event = groups(ui, others, props).or(event.take());
+    });
+    event
+}
+
+/// The first pages, and the button for the other form: in the rail above them, else beside the first.
+fn top(ui: &mut Ui<'_>, first: &'static [NavGroup], props: &SidebarProps<'_>) -> Option<SidebarEvent> {
+    let rail = props.form == SidebarForm::Rail;
+    let mut event = None;
+    ui.stack().w_fill().children(|ui| {
+        let below = if rail { size::HIT + space::HAIR } else { 0.0 };
+        ui.column().w_fill().pt(below).gap(space::HAIR).children(|ui| event = groups(ui, first, props));
+        let place = ui.row().absolute().top(0).right(0).h(if rail { size::HIT } else { size::NAV_ROW });
+        let place = if rail { place.left(0).justify_center() } else { place.pr(space::TIGHT) };
+        place.items_center().children(|ui| {
+            if collapse_button(ui, rail) {
+                event = Some(SidebarEvent::Collapse);
+            }
+        });
+    });
+    event
+}
+
+fn collapse_button(ui: &mut Ui<'_>, rail: bool) -> bool {
+    let name = if rail { "Open the sidebar" } else { "Collapse the sidebar" };
+    let shortcut = keymap().keys(Command::Sidebar).next();
+    let tip = shortcut.map_or(name.to_owned(), |shortcut| format!("{name} ({shortcut})"));
+    ui.button(name).icon(IconName::Sidebar).icon_only().ghost().small().tooltip(tip).clicked()
+}
+
+fn groups(ui: &mut Ui<'_>, groups: &'static [NavGroup], props: &SidebarProps<'_>) -> Option<SidebarEvent> {
+    let mut event = None;
+    for group in groups {
+        let open = props.open.contains(group.id);
+        let done = nav_group(ui, group, open, props.selected(), props.badge, props.form);
+        event = done.map(SidebarEvent::Nav).or(event);
+    }
+    event
+}
+
+/// Above the playlists.
+fn heading(ui: &mut Ui<'_>, form: SidebarForm) -> Option<LibraryEvent> {
+    let row = ui.row().w_fill().items_center();
+    if form == SidebarForm::Rail {
+        return row.py(space::TIGHT).justify_center().children(library_menu);
+    }
+    row.pr(space::TIGHT).justify_between().children(|ui| {
+        ui.sidebar_label("Pinned and recent");
+        library_menu(ui)
+    })
+}
+
+/// Where it is `roomy` they scroll by themselves, above the way to all of them.
+fn playlists(
+    ui: &mut Ui<'_>,
+    props: &SidebarProps<'_>,
+    roomy: bool,
+    art: &mut impl FnMut(&Ui<'_>, &Playlist) -> Art,
+) -> Option<SidebarEvent> {
+    let mut event = None;
+    if roomy {
+        ui.stack().fill().children(|ui| {
+            ui.scroll().fill().gap(space::HAIR).pb(space::LARGE).children(|ui| event = rows(ui, props, art));
+            fade_edge(ui, Edge::Bottom, props.back);
+        });
+    } else {
+        event = rows(ui, props, art);
+    }
+    if props.total > props.playlists.len() {
+        event = all_playlists(ui, props).or(event);
+    }
+    event
+}
+
+fn rows(
+    ui: &mut Ui<'_>,
+    props: &SidebarProps<'_>,
+    art: &mut impl FnMut(&Ui<'_>, &Playlist) -> Art,
+) -> Option<SidebarEvent> {
+    let mut event = None;
+    for &playlist in props.playlists {
+        let (open, playing) = (props.is_open(playlist), props.playing_now(playlist));
+        let row = PlaylistRow { playlist, art: &art(ui, playlist), open, playing };
+        let pressed = row.show(ui, props.form);
+        let menu = PlaylistMenu::of(playlist, props.locked);
+        let asked = ui.context_menu(&pressed.whole).children(|ui| menu.items(ui)).flatten();
+        if pressed.used {
+            event = Some(SidebarEvent::Open(playlist.name.clone()));
+        } else if let Some(asked) = asked {
+            event = Some(SidebarEvent::Playlist(playlist.name.clone(), asked));
+        }
+    }
+    if let Some(error) = props.error.filter(|_| props.form != SidebarForm::Rail) {
+        ui.text(error).muted().text_sm().w_fill();
+    }
+    event
+}
+
+/// The way to those that are not at hand.
+fn all_playlists(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
+    let line = Line {
+        role: Role::Link,
+        name: &format!("All playlists ({})", props.total),
+        about: "",
+        icon: IconName::More,
+        key: None,
+        chosen: false,
+        badge: Badge::default(),
+    };
+    line.show(ui, props.form).used.then_some(SidebarEvent::Nav(NavEvent::Page(Page::Playlists)))
+}

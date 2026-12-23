@@ -113,6 +113,7 @@ cliamp live (`musicctl watch`).
 musicctl doctor --fix           # find and repair broken entries, links, stale pins, open credentials
 musicctl undo                   # revert the last playlist change (again = redo)
 musicctl playlist rename A B    # also: create, delete, move and drop tracks by position
+musicctl playlist pin Gym       # keep it at the top of the window's list; unpin takes it down
 musicctl backup                 # one portable file with everything but audio and logins (restore FILE brings it back)
 musicctl play                   # pick a playlist with fzf, play it in mpv/cliamp/vlc
 musicctl play Liked --background   # play without a terminal; other players are paused

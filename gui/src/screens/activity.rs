@@ -21,17 +21,16 @@ const TICK: Duration = Duration::from_secs(10);
 #[derive(Default)]
 pub struct Activity {
     filter: Filter,
-    /// When the failures were last looked at, in seconds since 1970.
-    seen: f64,
 }
 
 impl Activity {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+    /// `seen` is when the failures were last looked at, in seconds since 1970.
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, seen: &mut f64) {
         header(ui, "Activity", "What musicctl did, from this app, the terminal and the timers.");
         if self.filter == Filter::Failed {
-            self.seen = now();
+            *seen = now();
         }
-        self.filters(ui, shared);
+        self.filters(ui, shared, *seen);
         loaded(ui, &shared.activity, |_, _| {});
         // Apart, as the runs are borrowed from the rest.
         let mut covers = std::mem::take(&mut shared.covers);
@@ -67,10 +66,10 @@ impl Activity {
         ui.request_repaint_after(if shared.running() > 0 { Duration::from_secs(1) } else { TICK });
     }
 
-    fn filters(&mut self, ui: &mut Ui<'_>, shared: &Shared) {
+    fn filters(&mut self, ui: &mut Ui<'_>, shared: &Shared, seen: f64) {
         let ended = |run: &Run<'_>| run.started() + duration(run);
         let runs = shared.runs();
-        let news = runs.iter().filter(|run| run.matches(Filter::Failed) && ended(run) > self.seen).count();
+        let news = runs.iter().filter(|run| run.matches(Filter::Failed) && ended(run) > seen).count();
         ui.segmented(&mut self.filter).small().aria_label("Show").children(|group| {
             group.item(Filter::All, "All");
             group.item(Filter::Running, "Running");

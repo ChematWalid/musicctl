@@ -46,6 +46,7 @@ impl Tracks {
         Tracks { pane, ..Tracks::default() }
     }
 
+    /// `width` is that of the page and the details.
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,
@@ -53,13 +54,15 @@ impl Tracks {
         browse: &mut Browse,
         playlists: &mut Playlists,
         player: &Player,
+        width: f32,
     ) {
         if browse.is_gone(shared) {
             browse.open(ui, shared, Source::Library);
         }
         self.search(ui, shared, browse);
-        self.header(ui, shared, browse, playlists);
-        self.table(ui, shared, browse, player);
+        let playing = player.plays(&browse.source);
+        self.header(ui, shared, browse, playlists, playing);
+        self.table(ui, shared, browse, player, width);
     }
 
     /// Opens or closes the details of the selected song. Nothing else does: the table would become
@@ -106,7 +109,14 @@ impl Tracks {
         }
     }
 
-    fn table(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, player: &Player) {
+    fn table(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        browse: &mut Browse,
+        player: &Player,
+        width: f32,
+    ) {
         if !browse.applied_filter.is_empty() && browse.tracks.value.is_some() {
             let shown = browse.shown().len();
             if let Some(FilterNotice::Clear) =
@@ -124,7 +134,7 @@ impl Tracks {
             return;
         }
         let beside = if self.pane { details_width(ui) } else { 0.0 };
-        let width = ui.window_size().0 - beside;
+        let width = size::window(width) - beside;
         if width >= size::ALBUM_FROM || browse.order().key.needs_plays() {
             browse.read_plays(ui, shared);
         }

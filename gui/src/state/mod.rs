@@ -29,6 +29,7 @@ pub mod questions;
 pub mod queue;
 pub mod server;
 pub mod shared;
+pub mod sidebar;
 pub mod sinks;
 pub mod smart;
 pub mod sorting;

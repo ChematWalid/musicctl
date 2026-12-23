@@ -264,6 +264,29 @@ def test_library_events_name_changed_playlists_once(rpc: RpcServer, sandbox: Pat
     assert client.until(lambda e: True) == [{"type": "library", "playlists": None}]
 
 
+def test_library_events_tell_of_pins_and_rules_from_a_terminal(rpc: RpcServer, sandbox: Path) -> None:
+    def run(*argv: str) -> None:
+        assert main(["-c", str(sandbox / "config.toml"), "-q", *argv]) == 0
+
+    run("playlist", "create", "Gym")
+    client = Listener(rpc)
+    for argv in (
+        ["playlist", "pin", "Gym"],
+        ["playlist", "unpin", "Gym"],
+        ["smart", "save", "Gym", "--rule", '{"where": "genre:rap"}'],
+        ["smart", "delete", "Gym"],
+    ):
+        run(*argv)
+        assert client.until(lambda e: True) == [{"type": "library", "playlists": None}], argv
+    run("playlist", "pin", "Gym")
+    client.until(lambda e: True)
+    run("playlist", "rename", "Gym", "Run")
+    client.until(lambda e: e["playlists"] is None or "Run" in e["playlists"])
+    time.sleep(0.3)
+    run("playlist", "delete", "Run")
+    client.until(lambda e: e["playlists"] is None or "Run" in e["playlists"])
+
+
 def test_player_events_carry_the_status(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(events, "follow", lambda cfg, stop: iter([Status("mpv", "playing", title="One")]))
     hub = EventHub(lambda: cfg)

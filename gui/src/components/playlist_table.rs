@@ -23,6 +23,8 @@ pub struct PlaylistTable<'a> {
     pub order: Order<PlaylistKey>,
     /// A playlist is being changed.
     pub locked: bool,
+    /// Of the page.
+    pub width: f32,
 }
 
 pub enum TableEvent {
@@ -94,7 +96,7 @@ impl PlaylistTable<'_> {
         mut art: impl FnMut(&Ui<'_>, &Playlist) -> Art,
         playing: impl Fn(&Playlist) -> Option<bool>,
     ) -> Option<TableEvent> {
-        let width = ui.window_size().0;
+        let width = size::window(self.width);
         let shown: Vec<_> = COLUMNS.iter().filter(|column| width >= column.from).collect();
         let declared: Vec<_> = shown.iter().map(|column| column.name.declare()).collect();
         // Kept by name: another order moves the row.
@@ -139,8 +141,7 @@ impl PlaylistTable<'_> {
             if !input.pressed && !input.secondary {
                 *cursor = chosen;
             }
-            let smart = cursor.is_some_and(|i| self.playlists[i].rule.is_some());
-            PlaylistMenu { locked: self.locked, sorted: false, smart }.items(ui)
+            cursor.and_then(|i| PlaylistMenu::of(self.playlists[i], self.locked).items(ui))
         })
     }
 }

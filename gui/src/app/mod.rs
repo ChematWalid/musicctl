@@ -1,6 +1,7 @@
 //! The window: its state, and what happens in each frame.
 
 mod layout;
+mod navigation;
 mod remember;
 #[cfg(test)]
 mod tests;
@@ -10,7 +11,7 @@ use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
-use cpui::{App, Bitmap, Locale, Options, Ui, Window as WindowId};
+use cpui::{App, Bitmap, Locale, Options, Theme, Ui, Window as WindowId};
 
 use crate::nav::{Command, Page, keymap};
 use crate::screens::activity::Activity;
@@ -37,15 +38,27 @@ use crate::theme::{self, Tint, size};
 pub fn options(state: &WindowState) -> Options {
     // `assets/musicctl-gui.svg` at 128 px. On Wayland the icon comes from the menu entry instead.
     let icon = Bitmap::from_png(include_bytes!("../../assets/icon.png")).expect("icon.png is a valid PNG");
+    let still = wants_no_motion();
+    let themes = [theme::light(Tint::default()), theme::dark(Tint::default())];
+    let themes = themes.map(|theme| if still { Theme { motion: 0.0, ..theme } } else { theme });
     Options::new("musicctl")
         .app_id("musicctl-gui")
         .icon(icon)
         .size(state.size.0, state.size.1)
         .maximized(state.maximised)
         .min_size(size::WINDOW_MIN.0, size::WINDOW_MIN.1)
-        .themes(theme::light(Tint::default()), theme::dark(Tint::default()))
+        .themes(themes[0], themes[1])
         .fonts(theme::fonts())
         .locale(locale())
+}
+
+/// Whether the user turned animations off, where GNOME and most programs look for that: CPUI does not ask.
+///
+/// shortcut: read at the start only, and not from KDE's own settings. Leave it to CPUI once that knows.
+fn wants_no_motion() -> bool {
+    let ask = ["get", "org.gnome.desktop.interface", "enable-animations"];
+    let said = std::process::Command::new("gsettings").args(ask).output();
+    said.is_ok_and(|said| said.stdout.trim_ascii() == b"false")
 }
 
 /// English, as the window is, with the clock of the user's system.
@@ -159,17 +172,7 @@ impl App for Gui {
         if ui.action(Command::NextPreview) {
             self.model.suggestions.preview_next(ui, &mut self.model.shared);
         }
-        if ui.action(Command::Activity) {
-            self.page = Page::Activity;
-        }
-        if ui.action(Command::Accounts) {
-            self.page = Page::Settings;
-            self.settings.show_accounts();
-        }
-        if ui.action(Command::Search) {
-            self.page = Page::Tracks;
-            self.tracks.focus_search = true;
-        }
+        self.follow_commands(ui);
         self.take_colour(ui);
         self.layout(ui);
         self.shared.load_covers(ui);

@@ -187,6 +187,11 @@ pub fn sleeve(theme: &Theme, hue: f32) -> (Color, Color) {
     (Lab::lch(paper, 0.035, hue).color(), Lab::lch(ink, 0.06, hue).color())
 }
 
+/// The light around the cover of what plays.
+pub fn glow(theme: &Theme) -> Color {
+    theme.accent.alpha(if theme.is_dark() { 0.45 } else { 0.3 })
+}
+
 /// The edge of a cover, which keeps a white one from melting into a white page.
 pub fn cover_edge(theme: &Theme) -> Color {
     if theme.is_dark() { Color::hex(0xffffff).alpha(0.1) } else { Color::hex(0).alpha(0.1) }
@@ -222,6 +227,14 @@ pub mod space {
 
 /// Times in seconds. All are skipped where the desktop asks for less motion.
 pub mod motion {
+    /// One breath of the glow around what plays: how long, how weak it gets, and how often it is drawn.
+    pub const BREATH: f32 = 2.4;
+    pub const BREATH_LOW: f32 = 0.7;
+    pub const BREATH_STEP: f32 = 1.0 / 8.0;
+    /// The sidebar becomes a rail, or the other way round.
+    pub const SIDEBAR: f32 = 0.18;
+    /// How long the pointer rests on an icon until its name is there.
+    pub const NAME: f32 = 0.3;
     /// The change to the colours of another cover.
     pub const TINT: f32 = 0.9;
 }
@@ -242,13 +255,36 @@ pub mod size {
     /// The window at first, and at its smallest.
     pub const WINDOW: (f32, f32) = (1200.0, 760.0);
     pub const WINDOW_MIN: (f32, f32) = (900.0, 480.0);
+    /// The sidebar at first, and how narrow and wide it can be made.
     pub const SIDEBAR: f32 = 232.0;
+    pub const SIDEBAR_MIN: f32 = 180.0;
+    pub const SIDEBAR_MAX: f32 = 360.0;
+    /// Made narrower than this, it becomes a rail.
+    pub const SIDEBAR_SNAP: f32 = 140.0;
+    /// The sidebar with icons only, and the narrowest window where it can be more than that.
+    pub const RAIL: f32 = 64.0;
+    pub const SIDEBAR_FROM: f32 = 1000.0;
+    /// Its edge, by which it is made wider, and how far an arrow key moves that.
+    pub const EDGE: f32 = 6.0;
+    pub const EDGE_STEP: f32 = 16.0;
+    /// The bar beside the icon of the open page in the rail.
+    pub const BAR_OPEN: f32 = 3.0;
+    /// A page in it, and its icon.
+    pub const NAV_ROW: f32 = 36.0;
+    pub const NAV_ICON: f32 = 16.0;
+    /// Says that something failed.
+    pub const DOT: f32 = 8.0;
     pub const PLAYER_BAR: f32 = 84.0;
+    /// The song in it, and a line of small text that can be pressed.
+    pub const PLAYER_TRACK: f32 = 72.0;
+    pub const LINE: f32 = 18.0;
     /// A window lower than this scrolls its whole sidebar, and has smaller headers.
     pub const ROOMY_FROM: f32 = 620.0;
 
     /// Covers, by where they are.
     pub const COVER_SMALL: f32 = 24.0;
+    /// How far the glow around what plays reaches.
+    pub const GLOW: f32 = 18.0;
     pub const COVER_SIDEBAR: f32 = 32.0;
     pub const COVER_ROW: f32 = 40.0;
     pub const COVER_PLAYER: f32 = 60.0;
@@ -273,6 +309,8 @@ pub mod size {
     pub const LYRIC_FROM: f32 = 560.0;
     /// The choice of what is beside that cover, with the gap above it.
     pub const STAGE_CHOICE: f32 = 56.0;
+    /// The line around what has the keyboard, as CPUI draws it.
+    pub const RING: f32 = 3.0;
     /// A playlist among others, with the space around it, and about the height of a line of them.
     pub const CARD: f32 = COVER_CARD + 2.0 * super::space::SMALL;
     pub const CARD_LINE: f32 = 220.0;
@@ -343,6 +381,12 @@ pub mod size {
     /// Forms: their lines would be too long to read across a wide window.
     pub const FORM: f32 = 640.0;
     pub const FORM_SHORT: f32 = 560.0;
+
+    /// How wide the window would be with the sidebar as it is at first, around a page that is `page` wide.
+    /// Which columns a list has goes by that.
+    pub fn window(page: f32) -> f32 {
+        page + SIDEBAR
+    }
 
     /// The bars of a ranking.
     pub const BAR: f32 = 4.0;

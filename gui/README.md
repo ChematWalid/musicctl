@@ -32,12 +32,21 @@ It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, s
 The covers come from your files (`musicctl cover`); a track without one gets a plain sleeve of its
 own. The window takes its accent from the cover that plays, adjusted until text is readable.
 
-- **Player bar** (always there): the cover, which opens **Now playing**, shuffle, previous, play or pause,
+- **Sidebar**: Ctrl+B or the button at its top makes it a rail of icons and covers, with the names as tooltips, and
+  wide again. Drag its right edge to make it wider or narrower (far to the left it becomes the rail; a double click
+  gives it its usual width). In a window narrower than 1000 px it is a rail, and opens over the page. It has the pages, and below them up to ten playlists: those you pinned (right-click, “Pin to the top”, or
+  `musicctl playlist pin Gym`), then those played last, then by name. “All playlists” opens the page with the
+  rest. What is not needed every day is in **Tools**, which opens and closes with a click or the arrow keys, and
+  shows the number of running jobs and a red dot when something failed since you last looked under Activity → Failed.
+- **Player bar** (always there): the song (a click opens **Now playing**) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
   next, repeat, position, **Up next**, mute and volume. A click on shuffle or repeat goes to its next mode, a
   right click shows all of them; a dot below the icon says that it is on, and a “1” that this song repeats.
   Both stay on for the next list. Smart shuffle prefers songs you have not heard lately and needs mpv.
   The mouse wheel over the volume changes it by 5. A right click on the bar has **Stop**. When nothing plays it shows the last song: Play goes on where it stopped.
   The media keys of the keyboard work too, also while the music plays on without the window ([which player gets them](../README.md#media-keys)).
+- **What plays** has a glow and moving bars on its cover in the sidebar and among the playlists, and “Pause” instead
+  of “Play” at the top of its list, also when `musicctl play` started it in a terminal. Previews and music of other
+  programs mark nothing.
 - **Library and playlists**: click selects, Ctrl+click, Shift+click and Ctrl+A select more,
   double-click, Enter, or the play button on the cover plays from there on through the list, right-click
   shows everything that can be done (“Play only this” stops after the song; “Play next” and “Add to the queue”
@@ -49,7 +58,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Playlists**: all of them on one page, as cards to recognise them by or as a table to compare them, sorted
   by name, songs, playing time, plays, last played, last changed, created or artists. Type a part of a name, or
   choose a kind: yours, filled by a rule, recommended for a day, or copied from a service. Those for each day
-  come first, today's larger; while there is none, it can be made there. Double-click or Enter opens one, Space or its play button plays it, a right
+  come first, today's larger; while there is none, it can be made there. “New smart playlist” and “Rules” lead to the
+  playlists that fill themselves. Double-click or Enter opens one, Space or its play button plays it, a right
   click or “…” has its menu, the arrows go from card to card. In a terminal:
   `musicctl list --playlists --sort last_played --kind smart`.
 - **Sorting**: click the name of a column (again: the other way round; a third time: the list's own
@@ -73,7 +83,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Query**: any `musicctl query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
   query is wrong. **Play** and **Save as playlist** take the result, or the songs selected in it; a
   query that changed something is not run again for that.
-- **Smart playlists**: make one from a ready rule or from scratch, with the songs it finds shown
+- **Smart playlists** (“Rules” on the page Playlists): make one from a ready rule or from scratch, with the songs it finds shown
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Statistics**, **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
   **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins).
@@ -85,12 +95,14 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 
 What went wrong is said on the page where it happened, until you close the message or leave the page.
 
-Keys: Ctrl+Z undoes the last change to a playlist or to what plays next, Ctrl+P plays or pauses, Ctrl+F searches, Alt+U and
+Keys: Ctrl+Z undoes the last change to a playlist or to what plays next, Ctrl+P plays or pauses, Ctrl+F searches, Ctrl+2 to
+Ctrl+5 open Library, Playlists, Discover and Now playing, Ctrl+, the settings, Ctrl+B collapses the sidebar, Alt+U and
 Alt+D move the selected tracks up and down, Ctrl+Enter runs a query. Tab and the arrows reach the rest.
 
-The window follows the light or dark setting of the desktop. Closing it ends running work. While music
+The window follows the light or dark setting of the desktop, and nothing moves in it when animations are off at its start
+(`gsettings set org.gnome.desktop.interface enable-animations false`). Closing it ends running work. While music
 plays that it started, it asks whether to stop it or keep it playing; a window opened later takes that
-music over. The next start shows the same page and list, in the same size
+music over. The next start shows the same page, list and sidebar, in the same size
 (`~/.local/state/musicctl-gui/window.json`; deleting it only resets the window). Nothing plays by itself.
 It uses the `musicctl serve` that already runs for the same config, if there is
 one, and leaves that running.
@@ -118,7 +130,7 @@ cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo
 | `src/screens/` | one module per screen: arranges components, turns what they return into actions |
 | `src/components/` | reusable pieces: get what they show as arguments, return what the user did |
 | `src/state/` | data, and everything that calls musicctl |
-| `src/nav.rs` | the pages, and the commands with their keys: names that all of the above use |
+| `src/nav.rs` | the pages and how they are grouped in the sidebar (`NAV`), and the commands with their keys: names that all of the above use |
 | `src/colour.rs` | perceptual colours: contrast, and the accent of a cover |
 | `src/theme.rs` | names for all colours, distances, widths and text sizes |
 | `src/text.rs` | times, counts and keys as people read them |
@@ -126,7 +138,7 @@ cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo
 A component never calls musicctl and does not know `Shared` or `Client`. It returns an event:
 
 ```rust
-match player_bar(ui, &self.player.now, position, &art) {
+match bar.show(ui) {
     Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),
     Some(PlayerEvent::Seek(seconds)) => self.player.seek(ui, shared, seconds),
     ..

@@ -32,6 +32,8 @@ pub struct Playlist {
     pub artists: usize,
     /// Songs whose file is gone.
     pub missing: usize,
+    /// The user pinned it to the top.
+    pub favourite: bool,
     /// Seconds since 1970.
     pub updated: f64,
     pub created: f64,

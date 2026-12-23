@@ -35,7 +35,7 @@ SHARED = Path(__file__).parent / "golden" / "playlists.json"
 
 def info(name: str, **values: Any) -> PlaylistInfo:
     known: dict[str, Any] = {
-        "tracks": 0, "pinned": 0, "duration": 0, "untimed": 0, "artists": 0, "missing": 0, "updated": 1.0,
+        "tracks": 0, "pinned": 0, "favourite": False, "duration": 0, "untimed": 0, "artists": 0, "missing": 0, "updated": 1.0,
         "created": 1.0, "kind": "own", "source": None, "rule": None, "day": None, "front": [], "plays": None, "last_played": None,
         "sort_name": name.lower(),
     }  # fmt: skip

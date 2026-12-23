@@ -6,6 +6,7 @@ use cpui::{Font, FontWeight, IconName, Key, Response, Sizing, Ui};
 use super::cover::mosaic;
 use super::cover_button::CoverButton;
 use super::cut_text::{cut_text, is_cut};
+use super::playing_glow::playing_glow;
 use super::playing_mark::playing_mark;
 use super::playlist_menu::{PlaylistEvent, PlaylistMenu};
 use crate::state::covers::Art;
@@ -47,6 +48,8 @@ impl PlaylistCard<'_> {
         let (mut event, mut on_button, mut cut) = (None, false, false);
         let t = ui.theme();
         let card = ui.stack().w(self.width).rounded(t.radius).hover(move |style| style.bg(t.muted));
+        // The arrows reach cards that are not drawn yet: CPUI then forgets that it was the keyboard.
+        let card = card.focus_within(move |style| style.focus_ring(&t, 1.0));
         let card = if active { card.bg(t.muted) } else { card };
         // The pointer uses the whole card, also where a picture is; the keyboard the area in it.
         let (area, card) = card.children_with_response(|ui| {
@@ -54,8 +57,7 @@ impl PlaylistCard<'_> {
             let content = if self.wide { ui.row().gap(space::LARGE) } else { ui.column().gap(space::SMALL) };
             content.w_fill().p(space::SMALL).children(|ui| {
                 ui.stack().size(size::COVER_CARD, size::COVER_CARD).children(|ui| {
-                    mosaic(ui, art, &self.playlist.name, size::COVER_CARD);
-                    self.mark(ui);
+                    self.covers(ui, art);
                     if active {
                         (event, on_button) = self.buttons(ui);
                     }
@@ -106,8 +108,11 @@ impl PlaylistCard<'_> {
         }
     }
 
-    /// The sign that it is what plays, in a corner of the covers.
-    fn mark(&self, ui: &mut Ui<'_>) {
+    /// Its covers; what plays has a glow around them and a sign in a corner.
+    fn covers(&self, ui: &mut Ui<'_>, art: Option<&[Art]>) {
+        playing_glow(ui, size::COVER_CARD, self.playing, |ui| {
+            mosaic(ui, art, &self.playlist.name, size::COVER_CARD);
+        });
         if let Some(playing) = self.playing {
             let corner = ui.column().absolute().top(space::SNUG).left(space::SNUG).overflow_hidden();
             corner
@@ -152,7 +157,7 @@ impl PlaylistCard<'_> {
     }
 
     fn menu(&self) -> PlaylistMenu {
-        PlaylistMenu { locked: self.locked, sorted: false, smart: self.playlist.rule.is_some() }
+        PlaylistMenu::of(self.playlist, self.locked)
     }
 
     /// Returns whether the title may be cut.

@@ -11,6 +11,8 @@ use crate::text::count_tracks;
 pub enum TrackAction {
     /// All that is shown.
     PlayAll,
+    /// Pause what plays, or go on.
+    Toggle,
     /// All that is shown, in random order.
     Shuffle,
     /// The selected songs; one alone goes on with the rest of the list.
@@ -33,10 +35,17 @@ pub enum TrackAction {
 }
 
 /// Buttons for the whole list, whatever is selected in it.
-pub fn list_buttons(ui: &mut Ui<'_>, empty: bool) -> Option<TrackAction> {
+/// `playing` tells whether it plays now or is paused; `None` if it is not in the player.
+pub fn list_buttons(ui: &mut Ui<'_>, empty: bool, playing: Option<bool>) -> Option<TrackAction> {
     let mut action = None;
-    if ui.button("Play").icon(IconName::Play).primary().disabled(empty).clicked() {
-        action = Some(TrackAction::PlayAll);
+    let (name, icon, chosen) = match playing {
+        None => ("Play", IconName::Play, TrackAction::PlayAll),
+        Some(true) => ("Pause", IconName::Pause, TrackAction::Toggle),
+        Some(false) => ("Resume", IconName::Play, TrackAction::Toggle),
+    };
+    // The same button, so that it keeps the keyboard.
+    if ui.button(name).icon(icon).primary().disabled(empty && playing.is_none()).clicked() {
+        action = Some(chosen);
     }
     if ui.button("Shuffle").icon(IconName::Shuffle).outline().disabled(empty).clicked() {
         action = Some(TrackAction::Shuffle);

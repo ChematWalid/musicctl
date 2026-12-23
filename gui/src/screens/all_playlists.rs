@@ -8,19 +8,21 @@ use crate::args;
 use crate::components::empty::empty_with;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
+use crate::components::new_smart_menu::new_smart_menu;
 use crate::components::playlist_card::CardEvent;
 use crate::components::playlist_grid::{GridEvent, PlaylistGrid, waiting_cards};
 use crate::components::playlist_menu::LibraryEvent;
 use crate::components::playlist_table::{PlaylistTable, TableEvent};
 use crate::components::problem::problem;
 use crate::components::sort_menu::{SortOption, sort_menu};
-use crate::nav::Command;
+use crate::nav::{Command, Page};
 use crate::state::daily::{Daily, Today};
 use crate::state::library::{Kind, Playlist, Source};
 use crate::state::overview::{Overview, View, daily_first};
 use crate::state::player::Player;
 use crate::state::playlist_order::PlaylistKey;
 use crate::state::shared::Shared;
+use crate::state::smart::Smart;
 use crate::state::sorting::{Key, Order};
 use crate::theme::{size, space};
 
@@ -37,24 +39,27 @@ const KINDS: [(Option<Kind>, &str, &str); 5] = [
 pub struct Around<'a> {
     pub overview: &'a mut Overview,
     pub daily: &'a mut Daily,
+    pub smart: &'a mut Smart,
     pub player: &'a Player,
     /// They do what the menus ask for.
     pub dialogs: &'a mut Playlists,
+    /// Width of the page.
+    pub width: f32,
 }
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
-    let Around { overview, daily, player, dialogs } = around;
+    let Around { overview, daily, smart, player, dialogs, width } = around;
     let known = shared.playlists.value.as_ref().map(Vec::len);
     // One button stands out: that of today's playlist, if there is one.
     let quiet = offer(overview, daily, shared).is_some_and(|today| today.is_open());
-    if let Some(event) = top(ui, known.is_some_and(|count| count > 0), quiet) {
+    if let Some(event) = top(ui, shared, smart, known.is_some_and(|count| count > 0), quiet) {
         dialogs.on_library(ui, shared, event);
     }
     match known {
         None if shared.playlists.error.is_some() => loaded(ui, &shared.playlists, |_, _| {}),
         None => {
             toolbar(ui, overview);
-            waiting_cards(ui);
+            waiting_cards(ui, width);
         }
         Some(0) => {
             if let Some(event) = begin(ui) {
@@ -63,7 +68,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
         }
         Some(_) => {
             toolbar(ui, overview);
-            match playlists(ui, shared, overview, daily, player) {
+            match playlists(ui, shared, overview, daily, player, width) {
                 Some(GridEvent::Card(name, event)) => on_card(ui, shared, dialogs, name, event),
                 Some(GridEvent::Daily(event)) => carry_out(ui, shared, daily, Some(event)),
                 None => {}
@@ -73,11 +78,36 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
 }
 
 /// The title with the buttons for new playlists, if there are some already.
-fn top(ui: &mut Ui<'_>, buttons: bool, quiet: bool) -> Option<LibraryEvent> {
+fn top(
+    ui: &mut Ui<'_>,
+    shared: &Shared,
+    smart: &mut Smart,
+    buttons: bool,
+    quiet: bool,
+) -> Option<LibraryEvent> {
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         ui.column().w_fill().children(|ui| header(ui, "Playlists", ""));
+        smart_playlists(ui, shared, smart);
         if buttons { new_and_import(ui, quiet) } else { None }
     })
+}
+
+/// The ways to the rules that fill playlists.
+fn smart_playlists(ui: &mut Ui<'_>, shared: &Shared, smart: &mut Smart) {
+    smart.read(ui, shared);
+    smart.read_starters(ui, shared);
+    let known = smart.rules.value.as_deref().unwrap_or_default();
+    let starters = smart.starters.value.as_deref().unwrap_or_default();
+    if ui.button("Rules").icon(IconName::Star).ghost().tooltip("Smart playlists and their rules").clicked() {
+        shared.later(ui, |model, _| model.page = Page::Smart);
+    }
+    let new = ui.button("New smart playlist").icon(IconName::Plus).outline().response();
+    if let Some(rule) = new_smart_menu(ui, &new, starters, known) {
+        shared.later(ui, |model, _| {
+            model.smart.write(rule, true);
+            model.page = Page::Smart;
+        });
+    }
 }
 
 /// `quiet`: another button stands out.
@@ -136,16 +166,12 @@ fn playlists(
     overview: &mut Overview,
     daily: &Daily,
     player: &Player,
+    width: f32,
 ) -> Option<GridEvent> {
-    let needs_plays = overview.look.order.key.needs_plays();
-    if needs_plays || overview.look.view == View::Table {
-        overview.read_plays(ui, shared);
-    }
     let offer = offer(overview, daily, shared);
     let Shared { playlists, covers, editing, .. } = shared;
-    let known = playlists.value.as_deref_mut().unwrap_or_default();
-    overview.note_plays(known);
-    let shown = overview.shown(known);
+    // Their plays are read for the sidebar.
+    let shown = overview.shown(playlists.value.as_deref().unwrap_or_default());
     if shown.is_empty() && offer.is_none() {
         nothing(ui, overview);
         return None;
@@ -155,19 +181,21 @@ fn playlists(
         View::Cards => {
             let (daily, others) = daily_first(shown);
             let (key, today) = (overview.look.order.key, Date::today());
-            let grid = PlaylistGrid { daily: &daily, others: &others, key, today, offer, locked: *editing };
+            let grid =
+                PlaylistGrid { daily: &daily, others: &others, key, today, offer, width, locked: *editing };
             let art = |ui: &Ui<'_>, playlist: &Playlist| {
                 covers.mosaic(ui, playlist.front.iter().map(String::as_str), size::COVER_CARD)
             };
             grid.show(ui, art, playing)
         }
         View::Table => {
-            let table = PlaylistTable { playlists: &shown, order: overview.look.order, locked: *editing };
+            let table =
+                PlaylistTable { playlists: &shown, order: overview.look.order, locked: *editing, width };
             let event = table.show(ui, |ui, it| covers.playlist(ui, &it.front, size::COVER_ROW), playing);
             on_table(overview, event)
         }
     };
-    plays_note(ui, overview, needs_plays);
+    plays_note(ui, overview, overview.look.order.key.needs_plays());
     event
 }
 
