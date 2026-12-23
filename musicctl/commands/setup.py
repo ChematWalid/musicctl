@@ -63,7 +63,8 @@ def _describe(state: dict[str, Any]) -> str:
 
 def _program(it: dict[str, Any]) -> str:
     if it["found"]:
-        return f"{it['name']}: found"
+        update = "" if it["update"] is None else f"; to update it: {it['update'] or it['page']}"
+        return f"{it['name']}: found{update}"
     return f"{it['name']}: missing, for {it['purpose']}. {', then '.join(it['steps']) or it['page']}"
 
 

@@ -20,6 +20,10 @@ INSTALLERS = {
     "pipx": "pipx install {}",
 }
 """How each package manager installs something; those of the system come first."""
+UPDATERS = {
+    "winget": ("/WinGet/", "winget upgrade --id {}"),
+}
+"""What is in the path of a program that a package manager of the system has installed, and how it updates that."""
 CLIPBOARD = (
     [
         *("powershell", "-NoProfile", "-Command"),
