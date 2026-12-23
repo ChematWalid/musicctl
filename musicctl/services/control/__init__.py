@@ -9,6 +9,7 @@ from .actions import POLL_SECONDS, REACT_SECONDS, act, act_on, pause_others, set
 from .following import follow, jumped
 from .mpv import MpvControl
 from .players import find, idle, last, status
+from .preview import preview
 from .start import LOCK_FILENAME, play, play_in_background
 from .state import ACTIONS, Control, LastTrackError, Status
 
@@ -31,6 +32,7 @@ __all__ = [
     "pause_others",
     "play",
     "play_in_background",
+    "preview",
     "settled",
     "status",
 ]

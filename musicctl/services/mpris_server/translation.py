@@ -38,6 +38,7 @@ def _metadata(now: Status, tracks_dir: Path, art: Path | None) -> dict[str, Vari
     if now.state == "stopped":
         return {"mpris:trackid": Variant("o", NO_TRACK)}
     ident = hashlib.sha256(repr(now.track).encode()).hexdigest()[:16]
+    file = (tracks_dir / now.file).absolute().as_uri() if now.file else now.url
     found = {
         "mpris:trackid": Variant("o", f"/org/musicctl/track/{ident}"),
         "mpris:length": Variant("x", round(now.duration * SECOND)) if now.duration else None,
@@ -45,6 +46,6 @@ def _metadata(now: Status, tracks_dir: Path, art: Path | None) -> dict[str, Vari
         "xesam:title": Variant("s", now.title) if now.title else None,
         "xesam:artist": Variant("as", [now.artist]) if now.artist else None,
         "xesam:album": Variant("s", now.album) if now.album else None,
-        "xesam:url": Variant("s", (tracks_dir / now.file).absolute().as_uri()) if now.file else None,
+        "xesam:url": Variant("s", file) if file else None,
     }
     return {name: value for name, value in found.items() if value is not None}

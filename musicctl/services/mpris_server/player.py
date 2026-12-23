@@ -22,6 +22,7 @@ from dbus_fast.annotations import (
 from dbus_fast.service import ServiceInterface, dbus_method, dbus_property, dbus_signal
 
 from ...core.config import MusicConfig
+from ...download.providers import VIDEO_ID
 from ...errors import MusicctlError
 from ..control import LastTrackError, MpvControl, Status, act_on, jumped
 from ..control.mpris import LOOPS
@@ -29,6 +30,7 @@ from ..covers import covers
 from ..modes import set_mode_of
 from ..mpris import INTERFACE
 from ..shuffle import plain
+from ..suggestions import picture
 from .translation import SECOND, to_mpris
 
 log = logging.getLogger("musicctl")
@@ -56,8 +58,8 @@ class Player(ServiceInterface):
             return
         if now.state == "stopped":  # between two songs
             return
-        if now.file != self._last.file:
-            self._art = await asyncio.to_thread(self._cover, now.file)
+        if (now.file, now.url) != (self._last.file, self._last.url):
+            self._art = await asyncio.to_thread(self._cover, now)
         last, passed = self._last, time.monotonic() - self._read_at
         self._last, self._read_at = now, time.monotonic()
         values = to_mpris(now, self.cfg.tracks_dir, self._art)
@@ -68,9 +70,11 @@ class Player(ServiceInterface):
         if now.track == last.track and jumped(last, now, passed):
             self.seeked(now.position or 0.0)
 
-    def _cover(self, file: str | None) -> Path | None:
+    def _cover(self, now: Status) -> Path | None:
+        if now.url:
+            return picture(self.cfg.state_dir, now.url[-VIDEO_ID:])
         try:
-            return covers(self.cfg, [file])[0] if file else None
+            return covers(self.cfg, [now.file])[0] if now.file else None
         except (MusicctlError, OSError) as exc:
             log.warning("No cover: %s", exc)
             return None

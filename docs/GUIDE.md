@@ -277,7 +277,12 @@ musicctl recommend --from-history --size 20 --save    # new playlist "Recommenda
 musicctl recommend --seed "Chase Atlantic - Swim" -p YA --at start
 musicctl recommend --genre synthwave --size 15        # also --tag "late night"
 musicctl recommend --artist "Chase Atlantic" -p Liked # the artist and similar ones
-musicctl recommend --daily                            # "<Weekday> Recommendation" (timer)
+musicctl recommend last                              # the songs found last, again
+musicctl play --url URL --background                 # listen to one before you download it
+musicctl recommend dismiss URL                       # never again (restore URL: the reverse)
+musicctl recommend --daily                           # 20 songs in "<Weekday> Recommendation"; --if-due: once a day
+musicctl recommend days                              # these playlists: from when, and based on what
+musicctl timer enable daily --at 07:30               # make it every day; also: status, disable
 ```
 
 ---

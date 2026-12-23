@@ -25,7 +25,7 @@ from typing import IO
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..errors import MusicctlError, UsageError
-from . import last_played
+from .mpv_setup import mpv_setup, preview_setup
 from .place import Place
 from .player_settings import PlayerSettings
 
@@ -77,18 +77,8 @@ def player_command(player: str, file: str, position: int = 1, background: bool =
     return cmd + ([f"--playlist-start={position - 1}"] if player == "mpv" and position > 1 else [])
 
 
-def mpv_options(settings: PlayerSettings) -> list[str]:
-    """What tells mpv the `settings` that were chosen."""
-    options = [] if settings.volume is None else [f"--volume={settings.volume}"]
-    if settings.muted is not None:
-        options.append(f"--mute={'yes' if settings.muted else 'no'}")
-    if settings.repeat is not None:
-        options.append(f"--loop-playlist={'inf' if settings.repeat == 'all' else 'no'}")
-        options.append(f"--loop-file={'inf' if settings.repeat == 'one' else 'no'}")
-    return options
-
-
-MAX_SOCKET_PATH = 107  # Linux limit
+PLAYLIST = "Selection.m3u8"
+STREAM = "ytdl://"  # before a link: mpv asks yt-dlp at once, without trying the page itself
 STOP_SECONDS = 5.0
 # Removes the player's folder however the player ends. The trap lets it outlive a signal to the group.
 SUPERVISOR = 'trap : TERM INT; "$@"; code=$?; /bin/rm -rf -- "$0"; exit $code'
@@ -101,12 +91,14 @@ class Started:
     Attributes:
         pid: The player; in the background, the leader of the session it runs in.
         folder: Its files, removed when it ends.
+        preview: It streams songs that are not in the library, beside the list that waits.
     """
 
     player: str
     pid: int
     background: bool
     folder: Path
+    preview: bool = False
 
     @property
     def socket(self) -> Path:
@@ -196,25 +188,6 @@ def remember_controlled(cfg: MusicConfig, name: str) -> None:
     atomic_write_text(_players_dir(cfg) / "last", name)
 
 
-def _mpv_setup(
-    cfg: MusicConfig, folder: Path, place: Place, settings: PlayerSettings, background: bool
-) -> tuple[list[str], dict[str, str]]:
-    """Options and environment for what only mpv can do; its script gets the place from a file in `folder`."""
-    (folder / "place.json").write_text(last_played.dumps(place), encoding="utf-8")
-    cfg.state_dir.mkdir(parents=True, exist_ok=True)
-    environment = {
-        "MUSICCTL_PLACE": str(folder / "place.json"),
-        "MUSICCTL_LAST_PLAYED": str(cfg.state_dir.absolute() / last_played.FILENAME),
-    }
-    options = [f"--script={last_played.SCRIPT}", "--shuffle=no", *mpv_options(settings)]
-    socket = folder / "mpv.sock"
-    if len(os.fsencode(socket)) <= MAX_SOCKET_PATH:
-        options.append(f"--input-ipc-server={socket}")
-    elif background:
-        raise MusicctlError(f"The path of mpv's control socket is too long ({socket}): set XDG_RUNTIME_DIR.")
-    return options, environment
-
-
 def _run(
     command: list[str], environment: dict[str, str], folder: Path, output: IO[bytes] | None
 ) -> subprocess.Popen[bytes]:
@@ -241,6 +214,7 @@ def spawn(
     place: Place,
     settings: PlayerSettings,
     output: IO[bytes] | None = None,
+    preview: bool = False,
 ) -> tuple[subprocess.Popen[bytes], Started]:
     """
     Start `player`. Its playlist is a temporary file that lives as long as the player.
@@ -249,6 +223,7 @@ def spawn(
         place: What to play. Only mpv begins at its second.
         settings: What only mpv takes when it starts.
         output: Runs it in the background, in its own session, and receives what it prints.
+        preview: The songs are links. In the background, mpv then loads the first one and waits.
 
     Raises:
         UsageError: If it is not installed.
@@ -257,20 +232,22 @@ def spawn(
     background = output is not None
     folder = Path(tempfile.mkdtemp(dir=_players_dir(cfg)))
     try:
-        file = folder / "Selection.m3u8"
+        file = folder / PLAYLIST
         file.write_text(place.text(1 if player == "mpv" else place.position), encoding="utf-8")
         command = player_command(player, str(file), place.position, background)
         environment = dict(os.environ)
-        if player == "mpv":
-            options, more = _mpv_setup(cfg, folder, place, settings, background)
+        if preview:
+            command += preview_setup(folder, settings, background)
+        elif player == "mpv":
+            options, more = mpv_setup(cfg, folder, place, settings, background)
             command += options
             environment |= more
         proc = _run(command, environment, folder, output)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
-    started = Started(player, proc.pid, background, folder)
-    record = {"player": player, "pid": proc.pid, "background": background}
+    started = Started(player, proc.pid, background, folder, preview)
+    record = {"player": player, "pid": proc.pid, "background": background, "preview": preview}
     try:
         atomic_write_text(folder / "player.json", json.dumps(record))
     except BaseException:

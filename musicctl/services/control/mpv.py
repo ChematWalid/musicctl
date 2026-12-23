@@ -9,15 +9,15 @@ import threading
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any
 
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
+from ...formats.m3u import M3U
 from ..last_played import source_of
 from ..place import SHUFFLES
-from ..player import (
-    Started,
-)
+from ..player import PLAYLIST, STREAM, Started
 from .state import Status, status_of
 
 log = logging.getLogger("musicctl")
@@ -100,17 +100,33 @@ class MpvControl:
         )
         index, tracks, loop, loop_file, mute, shuffle, source, version = place
         repeats = _loops(loop)
-        return replace(
+        now = replace(
             now,
             has_next=None if index is None or tracks is None else repeats or index + 1 < tracks,
             has_previous=None if index is None else repeats or index > 0,
             muted=bool(mute),
+        )
+        if self.started.preview:
+            return self._preview(now, path)
+        return replace(
+            now,
             shuffle=shuffle or "off",  # its script has not begun yet
             shuffle_modes=SHUFFLES,
             repeat="one" if _loops(loop_file) else "all" if repeats else "off",
             queue_version=None if version is None else int(version),
             source=source_of(source),
         )
+
+    def _preview(self, now: Status, path: str) -> Status:
+        """`now` with the names that the list gives the song: a stream has none, or those of a video."""
+        found = next((e for e in M3U.read(self.started.folder / PLAYLIST) if e.path_str == path), None)
+        unnamed = Path(path).name
+        if found and found.label != unnamed:
+            artist, separator, title = found.label.partition(" - ")
+            now = replace(now, artist=artist if separator else None, title=title or artist)
+        elif now.title == unnamed:  # not loaded yet
+            now = replace(now, title=None)
+        return replace(now, url=path.removeprefix(STREAM), preview=True)
 
     def send(self, action: str, value: float) -> None:
         """Ask for `action`."""

@@ -116,6 +116,7 @@ musicctl backup                 # one portable file with everything but audio an
 musicctl play                   # pick a playlist with fzf, play it in mpv/cliamp/vlc
 musicctl play Liked --background   # play without a terminal; other players are paused
 musicctl play --resume          # go on with the last list where it stopped
+musicctl play --url URL --background   # listen to a YouTube song without saving it; `player stop` brings the list back
 musicctl player toggle          # pause or resume; also next, previous, seek +30, volume 60, mute, stop
 musicctl player shuffle smart   # or off, on; `player repeat off|all|one`: both stay on for the next list
 musicctl play Liked --next      # play it after this song; --queue: after all that was added before
@@ -188,7 +189,12 @@ Every command that changes the library holds an exclusive lock on `<state_dir>/s
 
 ## systemd
 
-Unit files for the daily sync and the daily recommendation are in [`contrib/systemd/`](contrib/systemd/).
+`musicctl timer enable daily` makes a playlist of about 20 new songs every day, "Monday Recommendation" and so on
+(`--at 07:30` for a time of day; `timer status daily` says when it runs next and how it went; `timer disable daily`
+removes it). Units that you copied yourself keep working and are not changed. `musicctl recommend days` shows from
+which date each playlist is and what it is based on.
+
+Unit files to copy by hand, also for the daily sync, are in [`contrib/systemd/`](contrib/systemd/).
 
 ## Development
 

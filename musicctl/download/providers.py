@@ -12,6 +12,7 @@ from typing import Protocol, runtime_checkable
 
 from ..core.config import MusicConfig
 from ..core.models import TrackResult
+from ..errors import UsageError
 from ..registry import Registry
 from .progress import ProgressCallback
 from .spotdl import download_via_spotdl
@@ -67,6 +68,21 @@ class YouTubeProvider:
         return download_via_ytdlp(
             query, cfg, artist=artist, title=title, dry_run=dry_run, on_progress=on_progress
         )
+
+
+VIDEO_ID = 11  # characters, at the end of what `video_url` returns
+_VIDEO = re.compile(
+    r"https?://(?:(?:www\.|music\.|m\.)?youtube\.com/watch\?(?:[^\s#]*&)?v=|youtu\.be/)([\w-]{11})(?:[&?#]\S*)?",
+    re.IGNORECASE | re.ASCII,
+)
+
+
+def video_url(url: str) -> str:
+    """The plain address of the one video that `url` leads to. Raises `UsageError` for anything else."""
+    found = _VIDEO.fullmatch(url)
+    if found is None:
+        raise UsageError(f"Not the address of a YouTube video: {url!r}")
+    return f"https://music.youtube.com/watch?v={found[1]}"
 
 
 class SpotifyProvider:
