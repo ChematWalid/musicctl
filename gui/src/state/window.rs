@@ -216,8 +216,12 @@ mod tests {
             when_closed: Some(WhenClosed::Keep),
             left_playing: Some("mpv".into()),
         };
-        window.save();
-        assert_eq!(Window::load(Some(path.clone())).state, window.state);
+        let album = Source::Album { artist: "Juno".into(), album: "Harbour".into() };
+        for source in [window.state.source.clone(), Source::Artist("Juno".into()), album] {
+            window.state.source = source;
+            window.save();
+            assert_eq!(Window::load(Some(path.clone())).state, window.state);
+        }
         let folder = path.parent().unwrap();
         assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1, "nothing else is left there");
         std::fs::remove_dir_all(folder).unwrap();

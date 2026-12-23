@@ -141,3 +141,13 @@ fn a_preview_is_added_and_liked() {
     let called = until_called(&client, &mut harness, "").join("\n");
     assert!(called.contains("Liked") && !called.contains("like --"), "{called}");
 }
+
+#[test]
+fn a_like_from_a_terminal_shows_at_once() {
+    let (client, mut harness) = start_liked();
+    answer(&client, "liked", json!({"playlist": "Liked", "files": ["Two.mp3"]}));
+    client.say(json!({"type": "library", "playlists": ["Liked"]}));
+    wait(&mut harness, |gui| gui.shared.likes.has("Two.mp3"));
+    assert!(!harness.app.shared.likes.has("One.mp3"));
+    assert_eq!(hearts(&harness, "Like"), 0, "the one in the bar is filled");
+}

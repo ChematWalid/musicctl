@@ -250,6 +250,12 @@ mod tests {
         assert_eq!(player(now.clone()).plays(&gym), None);
         now["source"] = json!({"kind": "library", "name": ""});
         assert_eq!(player(now.clone()).plays(&Source::Library), Some(false));
+        now["source"] = json!({"kind": "album", "name": "Gym"});
+        let by = |artist: &str| Source::Album { artist: artist.into(), album: "Gym".into() };
+        assert_eq!(player(now.clone()).plays(&by("Juno")), None, "nobody knows whose it is");
+        (now["album"], now["album_artist"]) = ("Gym".into(), "Juno".into());
+        let playing = player(now.clone());
+        assert_eq!((playing.plays(&by("Juno")), playing.plays(&by("Milo"))), (Some(false), None));
         now["source"] = json!(null); // of another program
         assert_eq!(player(now).plays(&gym), None);
     }

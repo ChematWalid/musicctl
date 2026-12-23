@@ -4,6 +4,7 @@ use cpui::{Key, Shortcut};
 
 use super::features::{answer, until, until_called};
 use super::*;
+use crate::state::client::State;
 use crate::theme::{size, space};
 
 fn song(title: &str) -> Value {
@@ -327,4 +328,41 @@ fn a_row_is_one_stop_for_tab_and_its_menu_leads_to_the_pages() {
     choose(&mut harness, 1, "Go to album");
     wait(&mut harness, idle);
     assert_eq!(source(&harness), harbour());
+}
+
+#[test]
+fn an_artist_or_album_that_plays_is_paused_and_found_again() {
+    let (client, mut harness) = start_linked();
+    let mut now = json!({"type": "player", "player": "mpv", "state": "playing", "title": "First", "artist": "Juno, Milo",
+                         "artists": ["Juno", "Milo"], "album": "Harbour \"live\"", "album_artist": "Juno",
+                         "file": "First.mp3"});
+    // As somebody typed it in a terminal.
+    for (kind, name, link, page) in [
+        ("artist", "juno", "Open Juno", juno()),
+        ("album", "harbour \"live\"", "Open Harbour \"live\"", harbour()),
+    ] {
+        harness.click(Role::Link, "Statistics");
+        (now["source"], now["state"]) = (json!({"kind": kind, "name": name}), json!("playing"));
+        client.say(now.clone());
+        wait(&mut harness, |gui| gui.player.source().as_ref() == Some(&page));
+        for (width, height) in [(1200.0, 760.0), (900.0, 480.0)] {
+            harness.resize(width, height);
+            harness.settle();
+            let (from, heart) =
+                (harness.get(Role::Link, link).rect(), harness.get(Role::Button, "Like").rect());
+            assert!(from.w > 40.0 && from.right() <= heart.x, "{from:?} {heart:?}");
+            assert!(heart.right() <= harness.get(Role::Button, "Shuffle mode").rect().x, "{heart:?}");
+        }
+        harness.click(Role::Link, link);
+        wait(&mut harness, idle);
+        assert_eq!((harness.app.page, source(&harness)), (Page::Tracks, page));
+        let pauses = |harness: &Harness<Gui>, name: &str| {
+            harness.all(Role::Button).iter().filter(|it| it.name() == Some(name)).count()
+        };
+        assert_eq!(pauses(&harness, "Pause"), 2, "in the header and in the bar");
+        now["state"] = json!("paused");
+        client.say(now.clone());
+        wait(&mut harness, |gui| gui.player.now.state == State::Paused);
+        assert_eq!(pauses(&harness, "Pause"), 0);
+    }
 }

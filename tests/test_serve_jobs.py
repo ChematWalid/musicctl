@@ -264,6 +264,13 @@ def test_library_events_name_changed_playlists_once(rpc: RpcServer, sandbox: Pat
     assert client.until(lambda e: True) == [{"type": "library", "playlists": None}]
 
 
+def test_library_events_tell_of_likes_from_a_terminal(rpc: RpcServer, sandbox: Path) -> None:
+    client = Listener(rpc)
+    for command in ("like", "unlike"):
+        assert main(["-c", str(sandbox / "config.toml"), "-q", command, "Alpha - One.mp3"]) == 0
+        assert client.until(lambda e: True) == [{"type": "library", "playlists": ["Liked"]}], command
+
+
 def test_library_events_tell_of_pins_and_rules_from_a_terminal(rpc: RpcServer, sandbox: Path) -> None:
     def run(*argv: str) -> None:
         assert main(["-c", str(sandbox / "config.toml"), "-q", *argv]) == 0
