@@ -66,6 +66,11 @@ impl Gui {
         ui.key(self.page as u8, |ui| match self.page {
             Page::Tracks => {
                 self.tracks.show(ui, shared, &mut self.browse, &mut self.playlists, &self.player);
+                if std::mem::take(&mut self.tracks.drag_refused)
+                    && let Some(why) = self.browse.why_fixed()
+                {
+                    ui.toast(why).action("Own order", Command::OwnOrder).key("order");
+                }
             }
             Page::Playing => {
                 let keys = move_keys(ui);

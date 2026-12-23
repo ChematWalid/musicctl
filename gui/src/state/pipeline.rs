@@ -5,9 +5,18 @@ use super::library::{SEARCH_LIMIT, Source};
 /// Start of a pipeline: `files` (none: everything) of `source`, in its order. The user's filter never
 /// becomes part of a pipeline, where a `|` in it would start another stage.
 pub fn pick(source: &Source, files: &[String]) -> String {
+    pick_from(source, files, "list")
+}
+
+/// The same with every copy of a song that a playlist has several times.
+pub fn pick_each(source: &Source, files: &[String]) -> String {
+    pick_from(source, files, "list --repeats")
+}
+
+fn pick_from(source: &Source, files: &[String], list: &str) -> String {
     let tracks = match source {
         Source::Library => "library".to_owned(),
-        Source::Playlist(name) => format!("list -- {}", quote(name)),
+        Source::Playlist(name) => format!("{list} -- {}", quote(name)),
         Source::Search(words) => format!("search --limit {SEARCH_LIMIT} -- {}", quote(words)),
     };
     if files.is_empty() { tracks } else { format!("{tracks} | where file~{}", file_pattern(files)) }

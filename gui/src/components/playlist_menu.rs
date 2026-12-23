@@ -37,8 +37,10 @@ pub fn library_menu(ui: &mut Ui<'_>) -> Option<LibraryEvent> {
 /// What the user asked of one playlist.
 pub enum PlaylistEvent {
     Undo,
+    /// Keep the order that is shown now.
+    SaveOrder,
     Rename,
-    /// Change the order of its tracks at random.
+    /// Change the order of its songs at random.
     Shuffle,
     RemoveDuplicates,
     /// Add other playlists to it.
@@ -50,11 +52,15 @@ pub enum PlaylistEvent {
     Delete,
 }
 
-/// The "More" button of a playlist; `locked` while a playlist is being changed.
-pub fn playlist_menu(ui: &mut Ui<'_>, locked: bool) -> Option<PlaylistEvent> {
+/// The "More" button of a playlist; `locked` while a playlist is being changed, `sorted` when it is
+/// shown in another order than its own.
+pub fn playlist_menu(ui: &mut Ui<'_>, locked: bool, sorted: bool) -> Option<PlaylistEvent> {
     let more = ui.button("More").icon(IconName::More).outline().response();
     let mut event = None;
     ui.dropdown_menu(&more).children(|ui| {
+        if sorted && ui.menu_item("Save this order").icon(IconName::Check).disabled(locked).clicked() {
+            event = Some(PlaylistEvent::SaveOrder);
+        }
         for (text, icon, chosen) in [
             ("Undo last change", IconName::Undo, PlaylistEvent::Undo),
             ("Rename…", IconName::Edit, PlaylistEvent::Rename),

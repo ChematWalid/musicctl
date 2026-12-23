@@ -446,5 +446,5 @@ def test_available_through_serve(cfg: MusicConfig) -> None:
 def test_completion_offers_playlists(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["completion", "bash"]) == 0
     script = capsys.readouterr().out
-    assert "_shtab_musicctl_playlist_pos_0_choices=(create rename delete move drop)" in script
+    assert "_shtab_musicctl_playlist_pos_0_choices=(create rename delete move drop sort)" in script
     assert "_shtab_musicctl_playlist_pos_1_COMPGEN=_musicctl_playlists" in script

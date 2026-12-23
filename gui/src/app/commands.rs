@@ -10,6 +10,10 @@ cpui::actions! {
         Search = "search",
         MoveUp = "move-up",
         MoveDown = "move-down",
+        /// Opens or closes the details of the selected song.
+        Details = "details",
+        /// Shows the playlist in its own order, in which songs can be moved.
+        OwnOrder = "own-order",
         Activity = "activity",
         /// Shows the logins.
         Accounts = "accounts",
@@ -24,4 +28,5 @@ pub fn keymap() -> Keymap {
         .bind("mod-f", Command::Search)
         .bind("alt-u", Command::MoveUp)
         .bind("alt-d", Command::MoveDown)
+        .bind("i", Command::Details)
 }

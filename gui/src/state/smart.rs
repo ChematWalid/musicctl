@@ -90,12 +90,14 @@ pub struct Starter {
 }
 
 /// The orders of a rule, each as it is and reversed.
-pub const ORDERS: [(&str, &str, &str); 9] = [
+pub const ORDERS: [(&str, &str, &str); 11] = [
     ("plays", "most played first", "least played first"),
     ("last_played", "played most recently first", "played longest ago first"),
     ("added", "newest first", "oldest first"),
     ("artist", "by artist", "by artist, from Z to A"),
     ("title", "by title", "by title, from Z to A"),
+    ("album", "by album", "by album, from Z to A"),
+    ("genre", "by genre", "by genre, from Z to A"),
     ("duration", "shortest first", "longest first"),
     ("year", "earliest year first", "latest year first"),
     ("random", "in random order", "in random order"),
@@ -132,7 +134,7 @@ impl Rule {
         say(self.added_within_days > 0, format!("added in the last {}", days(self.added_within_days)));
         describe_filter(&self.filter, &mut say);
         if parts.is_empty() {
-            parts.push("every track in the library".into());
+            parts.push("every song in the library".into());
         }
         let mut text = capital(&parts.join(", "));
         let order = ORDERS.iter().find(|(key, ..)| *key == self.sort);
@@ -262,7 +264,7 @@ impl Shared {
     }
 
     pub fn rebuild_all_smart(&mut self, ui: &mut Ui<'_>) {
-        let text = "Their tracks are replaced by what the rules find now. \
+        let text = "Their songs are replaced by what the rules find now. \
                     Each playlist's “More” menu can undo it.";
         self.ask(ui, "Rebuild all smart playlists?", text, "Rebuild", |gui, ui| {
             gui.shared.run(ui, REBUILD_ALL, args!["smart", "refresh"]);
@@ -319,7 +321,7 @@ mod tests {
             words(r#"{"where": "plays>=3 last_played>=180", "sort": "plays", "limit": 50}"#),
             "Played at least 3 times, not in the last 180 days; at most 50, most played first"
         );
-        assert_eq!(words("{}"), "Every track in the library");
+        assert_eq!(words("{}"), "Every song in the library");
         assert_eq!(
             words(
                 r#"{"genre": ["Jazz", "Soul"], "artist": ["A", "B", "C"], "year_min": 1990, "year_max": 1999}"#

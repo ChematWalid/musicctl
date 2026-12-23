@@ -8,7 +8,7 @@ use crate::state::covers::Art;
 use crate::state::queue::QueueTrack;
 use crate::theme::{self, DISPLAY, size, space, text};
 
-const UNKNOWN: &str = "Unknown track";
+const UNKNOWN: &str = "Unknown song";
 
 pub struct TrackStage<'a> {
     pub now: &'a Playback,

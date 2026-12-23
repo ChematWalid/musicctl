@@ -44,7 +44,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   a bar below the list, and play alone. “Play” and “Shuffle” at the top always mean the whole list; “Shuffle” also turns the mode on. Drag a row by its
   handle to move it. “More” has undo, rename, a lasting shuffle, remove duplicates, add other playlists, a new
   playlist from a part, export and delete. “+” beside Playlists creates, imports and exports all.
-  A dot before the number marks a pinned track: you added it by hand, so a sync keeps it.
+  A pin before the number marks a song that you added by hand, so a sync keeps it.
+- **Sorting**: click the name of a column (again: the other way round; a third time: the list's own
+  order) or use “Sort”, which has all orders. It is only a view, kept for each list, and the songs play
+  in it; “Save this order” in “More” makes it that of the playlist. Songs move only in “Own order”.
+  In a terminal: `musicctl list Liked --sort artist`, `musicctl playlist sort Liked artist`.
+- **Details** (tags and lyrics) of the selected song open and close with their button or `I`.
 - **Search** finds words in tags and lyrics, in the whole library (at most 500 results). **Filter**
   narrows the list that is open: `genre:rap plays>3`. Press Enter to apply them. A line above the songs
   says how many a filter hides; “Clear” or Escape in the field ends it, and so does opening another list.
@@ -52,12 +57,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   player (mpv), also when it was started in a terminal. Double-click or Enter plays a song of it now; drag it by its
   handle, or Alt+U and Alt+D, to move it; Delete or the cross takes it out. The lyrics follow the song, word by word when their times are known.
   Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
-- **Discover**: songs you do not have, from playlists, your history, an artist, a genre or a tag; and
+- **Discover**: songs you do not have, from what you play most, playlists, an artist, a genre or a tag; and
   adding a song by name or link.
-- **Query**: any `musicctl query` program. The screen lists the steps and fields, and marks where a
-  query is wrong. **Play** and **Save as playlist** take the result, or the tracks selected in it; a
+- **Query**: any `musicctl query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
+  query is wrong. **Play** and **Save as playlist** take the result, or the songs selected in it; a
   query that changed something is not run again for that.
-- **Smart playlists**: make one from a ready rule or from scratch, with the tracks it finds shown
+- **Smart playlists**: make one from a ready rule or from scratch, with the songs it finds shown
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Statistics**, **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
   **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins).
@@ -120,7 +125,10 @@ In `src/state/`, `client.rs` is the `Client` trait, the only way to musicctl, an
 over `musicctl serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was
 read, `changes.rs` runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity.rs` the log of
 every place (by day, repeated runs as one, what can be done again), `questions.rs` the dialogs,
-`notice.rs` messages that stay. `window.rs` is what the window remembers: a new choice is one more field
+`notice.rs` messages that stay. `sorting.rs` has the table of orders and `ordering.rs` keeps one for each
+list; the test there reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
+(`UPDATE_GOLDEN=1 uv run pytest tests/test_sorting.py`). The columns of a list are a table too:
+`components/track_columns.rs`. `window.rs` is what the window remembers: a new choice is one more field
 of `WindowState`, which `app/remember.rs` fills in.
 `covers.rs` gives the cover of a track as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.

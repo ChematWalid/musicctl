@@ -164,7 +164,7 @@ fn a_filtered_list_is_played_as_it_is_shown() {
     let (client, mut harness) = start_filtered();
     choose(&mut harness, 0, "Play");
     let line = played(&client, &mut harness);
-    assert!(line.contains("where file~") && line.ends_with("| play --background --start 1"), "{line}");
+    assert!(line.contains("where file~") && line.ends_with("--start 1 --song \"Two.mp3\""), "{line}");
 }
 
 #[test]
@@ -177,7 +177,7 @@ fn several_chosen_songs_have_a_bar_and_play_alone() {
     ctrl_click(&mut harness, 1);
     assert!(shows(&harness, "2 songs selected"));
     assert_eq!(harness.all(Role::Row)[0].rect().y, rows[0].rect().y, "no row moves");
-    harness.app.tracks.pane = Some(true);
+    harness.app.tracks.pane = true;
     harness.resize(900, 480);
     harness.settle();
     let edge = 900.0 - size::DETAILS_NARROW;
@@ -329,7 +329,7 @@ fn a_window_opens_where_the_last_one_was() {
     harness.advance(Duration::from_millis(1100));
     harness.frame();
     let kept = Window::load(Some(path.clone())).state;
-    assert_eq!((kept.page, kept.size, kept.details), (Page::Stats, (1200.0, 760.0), Some(true)));
+    assert_eq!((kept.page, kept.size, kept.details), (Page::Stats, (1200.0, 760.0), true));
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }
 

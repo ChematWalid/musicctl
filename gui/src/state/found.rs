@@ -47,7 +47,7 @@ impl Shared {
                 shared.import_tracks(ui, &file, &name);
                 return;
             }
-            let text = "A playlist of this name is there already. Its tracks are replaced. \
+            let text = "A playlist of this name is there already. Its songs are replaced. \
                         Its “More” menu can undo it.";
             shared.ask(ui, format!("Replace {name}?"), text, "Replace", move |gui, ui| {
                 gui.shared.import_tracks(ui, &file, &name);
@@ -59,7 +59,7 @@ impl Shared {
         let file = match temporary_file(text, "jspf") {
             Ok(file) => file,
             Err(error) => {
-                self.error = Some(format!("Cannot pass the tracks to musicctl: {error}"));
+                self.error = Some(format!("Cannot pass the songs to musicctl: {error}"));
                 return;
             }
         };

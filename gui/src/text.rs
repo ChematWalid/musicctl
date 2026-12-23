@@ -75,6 +75,21 @@ pub fn ago(seconds: f64) -> Option<String> {
     }
 }
 
+/// The date of a time in seconds since 1970.
+/// shortcut: in UTC, so near midnight it is the day before or after; needs a time zone library.
+pub fn date(time: f64) -> String {
+    let days = (time / 86_400.0).floor() as i64 + 719_468;
+    let era = days.div_euclid(146_097);
+    let day = days.rem_euclid(146_097);
+    // Years that begin in March, so that a leap day is their last.
+    let year = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
+    let day = day - (365 * year + year / 4 - year / 100);
+    let month = (5 * day + 2) / 153;
+    let day = day - (153 * month + 2) / 5 + 1;
+    let (year, month) = if month < 10 { (year, month + 3) } else { (year + 1, month - 9) };
+    format!("{:04}-{month:02}-{day:02}", era * 400 + year)
+}
+
 /// How long something took.
 pub fn took(seconds: f64) -> String {
     let whole = seconds.round() as u64;
@@ -102,7 +117,7 @@ pub fn words(key: &str) -> String {
     match key {
         "total_mib" => return "Size in MiB".into(),
         "tracks_dir" => return "Folder".into(),
-        "unique_tracks" => return "Tracks".into(),
+        "unique_tracks" => return "Songs".into(),
         "history_source" => return "Plays recorded by".into(),
         "current" => return "Days in a row, now".into(),
         "longest" => return "Most days in a row".into(),
@@ -140,6 +155,9 @@ mod tests {
         assert_eq!(unix_time("2024-02-29T13:30:00.500+01:30"), Some(1_709_208_000.5));
         assert_eq!(unix_time("2026-12-19T19:06:56Z"), Some(1_797_707_216.0));
         assert_eq!(unix_time("yesterday"), None);
+        for day in ["1970-01-01", "2000-02-29", "2024-03-01", "2026-12-31", "2100-01-01"] {
+            assert_eq!(date(unix_time(&format!("{day}T23:59:59Z")).unwrap()), day);
+        }
         assert_eq!(ago(125.0).as_deref(), Some("2 minutes ago"));
         assert_eq!(ago(3_700.0).as_deref(), Some("1 hour ago"));
         assert_eq!(ago(700_000.0), None);

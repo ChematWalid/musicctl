@@ -1,8 +1,9 @@
 //! A playlist that fills itself.
 
-use cpui::{IconName, Ui};
+use cpui::{Font, FontWeight, IconName, Ui};
 
 use super::cover::cover;
+use super::cut_text::cut_text;
 use crate::state::covers::Art;
 use crate::state::smart::Rule;
 use crate::text::count_tracks;
@@ -24,7 +25,10 @@ pub fn smart_rule_card(ui: &mut Ui<'_>, rule: &Rule, art: &Art, busy: bool) -> O
         cover(ui, art, &rule.name, size::COVER_ROW);
         ui.column().w_fill().gap(space::HAIR).children(|ui| {
             ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-                ui.text(&rule.name).font_medium().truncate();
+                let font = Font::ui(ui.theme().font_size).weight(FontWeight::MEDIUM);
+                ui.column().items_start().children(|ui| {
+                    cut_text(ui, &rule.name, font, |text| text.font_medium());
+                });
                 ui.badge(rule.tracks.map_or("Not built yet".into(), count_tracks));
             });
             ui.text(rule.describe()).muted().text_sm().w_fill();

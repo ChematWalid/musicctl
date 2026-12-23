@@ -72,7 +72,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
 | `backup/` | Portable backup archive: `layout` (names and places), `config` (secret scrubbing, merging), `state` (checks, merging), `create`, `archive` (reading, all checks), `restore` (`core/toml.py` writes and edits TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
-| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh`, `starters` (ready-made rules), `warm` (data `serve` keeps in memory) |
+| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `sorting` (the orders of songs), `tags` (mutagen + mtime cache), `refresh`, `starters` (ready-made rules), `warm` (data `serve` keeps in memory) |
 | `core/jobs.py` | `Job`: progress and cancel for the command running in this context, its child processes (`Popen`, `run`) and threads (`JobThreads`) |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
@@ -253,12 +253,13 @@ Shuffle a playlist in-place or into a new/existing destination playlist.
 - `-o, --out, --into DEST` — Destination playlist (created if missing; default: in-place)
 - `--no-refresh`
 
-#### `musicctl playlist create|rename|delete|move|drop`
+#### `musicctl playlist create|rename|delete|move|drop|sort`
 Manage whole playlists, and edit one by position. Each command takes one snapshot per playlist, so `undo` reverts it.
 - `create NAME`: an empty playlist. `rename OLD NEW`: a new name that is taken (in any case) is refused with exit `2`, nothing is overwritten; changing only the case works. Unsafe characters become `_`; a name may have 200 bytes.
 - `delete NAME...`: nothing is deleted unless all exist. `undo NAME` restores tracks and pins.
 - `move NAME POSITION... --to POS`: the tracks keep their order and the first one ends up at `POS` (`start`, `end`, 1-based or negative, as in `add --at`). `drop NAME POSITION...` removes exactly these entries, also one of several identical ones; a file is unpinned when no entry of it remains. Positions are those of `list NAME`; a wrong one changes nothing.
-- `--json`: `{"playlist"}`, `{"playlist", "from"}`, `{"deleted": [name]}`, `{"playlist", "moved": [file]}`, `{"playlist", "removed": [file]}`.
+- `sort NAME KEY [--reverse]` puts it in an order of `list --sort` for good; entries whose file is gone go last.
+- `--json`: `{"playlist"}`, `{"playlist", "from"}`, `{"deleted": [name]}`, `{"playlist", "moved": [file]}`, `{"playlist", "removed": [file]}`, `{"playlist", "sorted": key}`.
 - **Rename** moves the index file, link folder, pins, undo history, copies in local players, and the link to the copy on a service (which keeps its title there, and is updated by later pushes and pulls).
 - **Synced playlists:** a source knows a playlist only by its name. A renamed one becomes your own: no sync changes or removes it, and the next sync creates the old name again. Rename it on the service too, and sync continues with the renamed one and its pins. A deleted one comes back at the next sync. Pins recorded for moved tracks follow them; the source's own tracks return to the source's order. Each case is warned about.
 - **Services:** nothing is deleted or renamed there. `create` does not refresh players, because a push would empty a playlist of that name on a service; players that import playlists (`cliamp`) show it after the first `add`.
@@ -306,7 +307,10 @@ Remove a track by 1-based index or substring match.
 - `... | musicctl remove -p <pl>` removes the tracks read from stdin.
 
 #### `musicctl list` (alias: `ls`)
-List all playlists (with pinned counts) or numbered tracks inside a playlist. `-w/--where FILTER` lists matching tracks of the playlist or library; so do filter fields as options (`--genre pop --plays 0`). In `--json`, `index` is the 1-based position in the playlist, also when filtered; for the library and in pipelines it only numbers the result.
+List all playlists (with pinned counts) or numbered tracks inside a playlist. `-w/--where FILTER` lists matching tracks of the playlist or library; so do filter fields as options (`--genre pop --plays 0`). In `--json`, `index` is the 1-based position in the playlist, also when filtered or sorted; for the library and in pipelines it only numbers the result.
+- `--sort KEY [--reverse]`: `added`, `album` (then disc and number), `artist` (then album and title), `duration`, `genre`, `last_played`, `plays`, `title`, `year`. `added`, `plays` and `last_played` begin with the highest. Text is compared without case, accents and a leading "The". Songs without the value come last in both directions, equal ones keep the order of the list. Without a playlist it sorts the library. The `sort` stage, smart playlists and `playlist sort` use the same orders (`smart/sorting.py`).
+- `--with plays` reads the history for `plays` and `last_played`, which are `null` otherwise.
+- With a filter, `--sort` or `--with`, and in pipelines, `--json` rows also have `artist`, `title`, `url`, `album`, `genre`, `year`, `added` and `last_played` (seconds since 1970), `plays`, and `sort`: the texts, disc and track number that are compared. What is not known is `""` or `null`. The plain list of a playlist reads no tags, and is the only one that has entries whose file is gone.
 
 #### `musicctl query "PROGRAM"` (alias: `q`; also `musicctl "PROGRAM"`)
 Runs a program in the language below. `--explain` prints the checked tree (with `--json` as data) and runs nothing; `--words` takes every argument as one word; `--no-refresh` applies to all statements. Without text: lists stages, clauses and filter fields. `query 'STAGE --help'` shows one stage.
@@ -332,6 +336,7 @@ OP        = ":" | "=" | "!=" | "~" | "<" | "<=" | ">" | ">=" ;
 - **Filter values** are text up to the next space or parenthesis, or quoted at the start. Nothing is escaped there, so a regular expression is written as it is. In parentheses, and in `--where`, `|` and `;` are ordinary characters. `AND`, `OR`, `NOT` and clause words are accepted in any case.
 - **Pipelines** pass tracks on: a `source` starts one, a `filter` or `action` needs tracks, `either` may do both. `add into Liked (recommend --genre rap)` means `recommend --genre rap | add Liked`. Actions pass their tracks on and lock the library only while writing.
 - **Clauses** are stages called without `|`, from left to right: `where FILTER`, `order by KEY [asc|desc]` or `sort by ...` (the stage `sort`), `limit N`. They may follow `from`, `library` and `history`. Those of two words also name their stage after `|`: `list | sort by title`. A quoted word is never a clause word: `from "limit" limit 5`. `list`, `search` and the other older sources take such words as names, as they always did.
+- **`list --repeats PLAYLIST...`** keeps songs that are there several times; else `list` and `from` hold each once.
 - **`from PLAYLIST...`** is `list` with clauses; `from library` is the whole library (`from "library"` is a playlist of that name).
 - **Statements:** every command is one, without its global options (`sync spotify ; from library where added<7 | add New`). A name that is both (`list`, `add`...) and stands alone is the stage if that can start a pipeline and accepts the arguments, else the command. Statements run in order and stop at the first exit code other than 0, which becomes the result. Each takes the library lock for itself. With one pipeline `--json` has its `{"tracks", "actions"}` as `data`; otherwise `data` is `{"statements": [{"statement", "exit_code", "data"}]}` with those that finished.
 - **Field options:** every filter field is an option of every source and of `musicctl list`: `list OldMix --genre pop --plays 0`. All must match, as with `field:VALUE`. They select from what the source returns (`history --limit 20 --genre pop`: from the last 20). An option that the stage has itself, also abbreviated, wins: `recommend --genre rap` asks for rap.
@@ -444,7 +449,8 @@ Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index
 
 #### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--start N] [--shuffle[=MODE]] [--next|--queue] [--background]`, `musicctl play --resume [--background]`
 Opens the playlist in a player (`[play] player`, else the first installed). Without a name in a terminal, pick it with fzf.
-- `--start N` (also of the `play` stage) begins with the N-th song, counted from 1 in the list as it is played, so a song that is there twice is no question. The songs before it stay in mpv's list and `player previous` reaches them; other players get the list from there on. No such song: exit `2`. The `list` and `from` stages hold each song once: for the N-th line of a playlist use the command.
+- `--start N` (also of the `play` stage) begins with the N-th song, counted from 1 in the list as it is played, so a song that is there twice is no question. The songs before it stay in mpv's list and `player previous` reaches them; other players get the list from there on. No such song: exit `2`. The `list` and `from` stages hold each song once: for the N-th line of a playlist use the command, or `list --repeats`.
+- `--song FILE` (also of the stage) begins with that file, or with the copy nearest to `--start`, also when the list has changed since it was shown. Not in the list: exit `2`.
 - `--shuffle[=on|smart|off]` (also of the stage) switches the shuffle mode, which stays for the next lists; without it, the present mode counts. With `--start`, that song comes first and the others follow in random order; without it, any song is the first.
 - `--next` and `--queue` (also of the stage) add the songs to what plays, without a break: behind those added with `--next`, or behind all that were added. They return `{"queued": number}` instead of `{"player"}`. When nothing plays, they just play. Only for mpv.
 - `--resume` goes on with the last list at the same song and second, with its order and its queue, without the files that are gone, and from the beginning when the list had ended. Nothing to go on with: exit `1`.

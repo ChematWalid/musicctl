@@ -1,7 +1,8 @@
 //! The tracks of the library, of a playlist or of a search, and one track's details.
 
-use cpui::{IconName, Ui};
+use cpui::{IconName, Response, Ui};
 
+use super::list_order::{order_menu, order_problem};
 use super::playlists::Playlists;
 use crate::components::collection_header::CollectionHeader;
 use crate::components::empty::empty;
@@ -13,12 +14,13 @@ use crate::components::search_bar::{SearchBar, SearchEvent, search_bar};
 use crate::components::selection_bar::selection_bar;
 use crate::components::track_actions::{TrackAction, TrackActions, list_buttons};
 use crate::components::track_details::track_details;
-use crate::components::track_table::TrackTable;
+use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::state::browse::Browse;
 use crate::state::library::{Amount, Source};
 use crate::state::player::Player;
 use crate::state::queue::Place;
 use crate::state::shared::Shared;
+use crate::state::sorting::SortKey;
 use crate::text::{count_tracks, long_time};
 use crate::theme::{self, size, space};
 
@@ -31,13 +33,15 @@ pub struct Tracks {
     marking: bool,
     /// Whether the tracks' menu was open in the last pass.
     menu: bool,
-    /// Whether the details are open, if the user chose.
-    pub pane: Option<bool>,
+    /// Whether the details are open.
+    pub pane: bool,
+    /// Somebody tried to drag a song that cannot be moved now: the window says why.
+    pub drag_refused: bool,
 }
 
 impl Tracks {
-    /// `pane` is whether the details are open, if the user chose.
-    pub fn new(pane: Option<bool>) -> Tracks {
+    /// `pane` is whether the details are open.
+    pub fn new(pane: bool) -> Tracks {
         Tracks { pane, ..Tracks::default() }
     }
 
@@ -55,6 +59,23 @@ impl Tracks {
         self.search(ui, shared, browse);
         self.header(ui, shared, browse, playlists);
         self.table(ui, shared, browse, player);
+    }
+
+    /// Opens or closes the details of the selected song. Nothing else does: the table would become
+    /// narrower under the pointer.
+    pub fn toggle_details(&mut self, ui: &Ui<'_>, shared: &Shared, browse: &mut Browse) {
+        self.pane = !self.pane;
+        self.inspect(ui, shared, browse);
+    }
+
+    /// Reads the details of the selected song, if they are open.
+    fn inspect(&self, ui: &Ui<'_>, shared: &Shared, browse: &mut Browse) {
+        if self.pane
+            && let [track] = browse.selected().as_slice()
+        {
+            let file = track.file.clone();
+            browse.inspect(ui, shared, file);
+        }
     }
 
     fn search(&mut self, ui: &mut Ui<'_>, shared: &Shared, browse: &mut Browse) {
@@ -123,10 +144,10 @@ impl Tracks {
         header.show(ui, |ui| {
             ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
                 toolbar(ui, shared, browse, playlists);
-                let open = self.has_details(ui, browse);
-                let name = if open { "Hide details" } else { "Show details" };
-                if ui.button(name).icon(IconName::Info).icon_only().ghost().tooltip(name).clicked() {
-                    self.pane = Some(!open);
+                let name = if self.pane { "Hide details" } else { "Show details" };
+                let button = ui.button(name).icon(IconName::Info).icon_only().ghost();
+                if button.tooltip(format_args!("{name} (I)")).clicked() {
+                    self.toggle_details(ui, shared, browse);
                 }
             });
         });
@@ -149,43 +170,85 @@ impl Tracks {
             nothing(ui, browse);
             return;
         }
+        let beside = if self.pane { details_width(ui) } else { 0.0 };
+        let width = ui.window_size().0 - beside;
+        if width >= size::ALBUM_FROM || browse.order().key.needs_plays() {
+            browse.read_plays(ui, shared);
+        }
+        let events = self.list(ui, shared, browse, player, width);
+        if std::mem::take(&mut self.focus_table) {
+            ui.focus(&events.response);
+        }
+        order_problem(ui, browse);
+        self.on_events(ui, shared, browse, &events);
+        if let Some(action) = self.selection_actions(ui, shared, browse, &events.response) {
+            act(ui, shared, browse, action);
+        }
+    }
+
+    /// The songs, in a window that leaves them `width`.
+    fn list(
+        &self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        browse: &mut Browse,
+        player: &Player,
+        width: f32,
+    ) -> TrackTableEvents {
         let table = TrackTable {
             tracks: browse.tracks.value.as_deref().unwrap_or_default(),
             numbered: matches!(browse.source, Source::Playlist(_)),
             lyrics: matches!(browse.source, Source::Search(_)),
             sortable: browse.sortable().is_some() && !shared.editing,
             menu_open: self.menu,
+            order: Some(browse.order()),
+            width,
         };
         // Each source has its own scroll position and focus.
         let key = format!("{:?}", browse.source);
-        let events = ui.key(key, |ui| {
+        ui.key(key, |ui| {
             let covers = &mut shared.covers;
-            table.show(ui, &mut browse.selection, player.current(), |ui, file| {
+            table.show(ui, &mut browse.selection, &mut browse.cursor, player.current(), |ui, file| {
                 covers.track(ui, file, size::COVER_ROW)
             })
-        });
+        })
+    }
+
+    fn on_events(
+        &mut self,
+        ui: &Ui<'_>,
+        shared: &mut Shared,
+        browse: &mut Browse,
+        events: &TrackTableEvents,
+    ) {
         if let Some(row) = events.activated {
             browse.play_from(ui, shared, row);
-        }
-        if std::mem::take(&mut self.focus_table) {
-            ui.focus(&events.response);
         }
         if events.selected {
             let input = ui.input();
             self.marking = input.command || input.shift;
+            self.inspect(ui, shared, browse);
         }
-        if events.selected
-            && let [track] = browse.selected().as_slice()
-        {
-            let file = track.file.clone();
-            browse.inspect(ui, shared, file);
+        if let Some((positions, gap)) = &events.moved {
+            browse.move_to_gap(ui, shared, positions, *gap);
         }
-        if let Some((positions, gap)) = events.moved {
-            browse.move_to_gap(ui, shared, &positions, gap);
+        self.drag_refused |= events.refused;
+        if let Some(key) = events.sorted {
+            browse.set_order(browse.order().clicked(key));
         }
+    }
+
+    /// The menu of the songs and the bar for a selection.
+    fn selection_actions(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &Shared,
+        browse: &Browse,
+        table: &Response,
+    ) -> Option<TrackAction> {
         let (mut action, mut open) = (None, false);
         let actions = actions(browse, shared);
-        ui.context_menu(&events.response).children(|ui| {
+        ui.context_menu(table).children(|ui| {
             open = true;
             action = actions.menu(ui);
         });
@@ -194,23 +257,15 @@ impl Tracks {
         if selected > 1 || (selected == 1 && self.marking) {
             action = selection_bar(ui, &actions).or(action);
         }
-        if let Some(action) = action {
-            act(ui, shared, browse, action);
-        }
-    }
-
-    /// Where there is room they open by themselves, once a track is selected.
-    fn has_details(&self, ui: &Ui<'_>, browse: &Browse) -> bool {
-        self.pane.unwrap_or(ui.window_size().0 >= size::DETAILS_FROM && !browse.inspected.is_empty())
+        action
     }
 
     /// The details of the track selected last, beside the page.
     pub fn details_pane(&self, ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse) {
-        if !self.has_details(ui, browse) {
+        if !self.pane {
             return;
         }
-        let narrow = ui.window_size().0 < size::DETAILS_FROM;
-        let width = if narrow { size::DETAILS_NARROW } else { size::DETAILS };
+        let width = details_width(ui);
         let shelf = theme::shelf(&ui.theme());
         ui.column().w(width).h_fill().bg(shelf).children(|ui| {
             let details = &browse.details;
@@ -237,6 +292,10 @@ impl Tracks {
     }
 }
 
+fn details_width(ui: &Ui<'_>) -> f32 {
+    if ui.window_size().0 < size::DETAILS_FROM { size::DETAILS_NARROW } else { size::DETAILS }
+}
+
 /// The number of songs and their length.
 fn how_much(amount: Amount) -> String {
     let count = count_tracks(amount.songs);
@@ -253,10 +312,11 @@ fn toolbar(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, playlists:
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         action = list_buttons(ui, browse.shown().is_empty());
         if let Source::Playlist(name) = &browse.source
-            && let Some(event) = playlist_menu(ui, shared.editing)
+            && let Some(event) = playlist_menu(ui, shared.editing, browse.order().key != SortKey::Own)
         {
             playlists.on_playlist(ui, shared, name, event);
         }
+        order_menu(ui, browse);
     });
     if let Some(action) = actions(browse, shared).keys(ui).or(action) {
         act(ui, shared, browse, action);

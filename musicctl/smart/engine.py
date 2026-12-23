@@ -10,7 +10,6 @@ from __future__ import annotations
 import copy
 import logging
 import os
-import random
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -29,6 +28,7 @@ from ..history.base import Play
 from ..history.stats import FilePlays, plays_by_file
 from ..search import SearchIndex
 from .rules import SmartRule
+from .sorting import sort_tracks
 from .tags import TagCache, Tags
 
 log = logging.getLogger("musicctl")
@@ -138,6 +138,12 @@ class EvalContext:
             self._window[key] = plays_by_file(plays, self.cfg.tracks_dir, merged_files(self.cfg))
         return self._window[key]
 
+    def fill_plays(self, tracks: list[Candidate]) -> None:
+        """Set the plays of `tracks` from the default history."""
+        for t in tracks:
+            played = self.plays_of(t)
+            t.plays, t.last_played = (played.count, played.last_played) if played else (0, None)
+
     def forget_plays(self) -> None:
         """Read the history again when it is next needed."""
         self._plays, self._window = {}, {}
@@ -232,18 +238,6 @@ def match_where(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
     return rule.filter(c, ctx)
 
 
-SORTERS: dict[str, Callable[[Candidate], object]] = {
-    "plays": lambda c: c.plays,
-    "last_played": lambda c: c.last_played or datetime.min.replace(tzinfo=UTC),
-    "added": lambda c: c.added,
-    "artist": lambda c: c.label.casefold(),
-    "title": lambda c: c.title.casefold(),
-    "duration": lambda c: c.duration,
-    "year": lambda c: c.tags.year,
-}
-DESCENDING_BY_DEFAULT = {"plays", "last_played", "added"}
-
-
 def _pool(rule: SmartRule, ctx: EvalContext, known: dict[str, Tags]) -> list[tuple[str, str, int]]:
     """`(filename, label, duration)` for the rule's source playlists, or every file in Tracks/."""
     if rule.source:
@@ -291,17 +285,6 @@ def candidates(rule: SmartRule, ctx: EvalContext, with_tags: bool = False) -> li
             )
         )
     return out
-
-
-def sort_tracks(tracks: list[Candidate], key: str, reverse: bool = False) -> None:
-    """Sort in place by a `SORTERS` key, `random`, or (no key) only reverse when asked."""
-    if key == "random":
-        random.shuffle(tracks)
-    elif key in SORTERS:
-        descending = (key in DESCENDING_BY_DEFAULT) != reverse
-        tracks.sort(key=SORTERS[key], reverse=descending)  # type: ignore[arg-type]
-    elif reverse:
-        tracks.reverse()
 
 
 def evaluate(rule: SmartRule, ctx: EvalContext) -> list[Candidate]:

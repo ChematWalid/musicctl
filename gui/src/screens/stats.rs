@@ -335,7 +335,7 @@ fn library(ui: &mut Ui<'_>, stats: &Sections) {
         parts.iter().filter_map(|part| share(part[key].as_str()?.to_owned(), part)).collect()
     };
     ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
-        ranking(ui, "Tracks that have", &complete, Some(100.0));
+        ranking(ui, "Songs that have", &complete, Some(100.0));
         ui.column().w_fill().gap(space::WIDE).children(|ui| {
             ranking(ui, "File formats", &parts("formats", "format"), Some(100.0));
             ranking(ui, "Quality", &parts("bitrates", "kbps"), Some(100.0));

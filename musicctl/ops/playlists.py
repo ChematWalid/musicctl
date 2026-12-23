@@ -1,9 +1,10 @@
-"""Whole playlists (create, rename, delete) and edits by position (move, drop)."""
+"""Whole playlists (create, rename, delete, sort) and edits by position (move, drop)."""
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Collection, Iterable, Mapping
+from dataclasses import replace
 from typing import Any
 
 from ..app import App
@@ -16,6 +17,9 @@ from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..remotes import forget_bases, linked_remotes, move_bases
 from ..services.ytmusic import PushState
+from ..smart.engine import candidates
+from ..smart.rules import SmartRule
+from ..smart.sorting import NEEDS_PLAYS, SORTERS, sort_tracks
 from ..sync.state import SyncedPlaylists
 from ..ui.plural import count
 
@@ -295,6 +299,43 @@ def move(
         moved: dict[str, tuple[int, str | int]] = {}
         for i, file in enumerate(files):
             moved.setdefault(file, (at + i, at + 1 + i if fixed and i else to))
+        _settle_pins(store, name, result, moved)
+    return files
+
+
+def sort(app: App, playlist: str, key: str, reverse: bool = False, dry_run: bool = False) -> list[str]:
+    """
+    Put the entries of `playlist` in the order of a `SORTERS` key for good; files that are gone go last.
+
+    Returns:
+        The files in their new order.
+
+    Raises:
+        UsageError: If there is no such key.
+    """
+    if key not in SORTERS:
+        raise UsageError(f"Playlists cannot be sorted by {key!r} (known: {', '.join(sorted(SORTERS))}).")
+    store, context = app.store, app.context()
+    name = store.resolve(playlist)
+    entries = store.load_required(name)
+    found = {c.filename: c for c in candidates(SmartRule("", source=(name,)), context, with_tags=True)}
+    if key in NEEDS_PLAYS:
+        context.fill_plays(list(found.values()))
+    context.save()
+    copies = [(replace(found[e.filename]), e) for e in entries if e.filename in found]
+    entry_of = {id(c): e for c, e in copies}
+    order = [c for c, _e in copies]
+    sort_tracks(order, key, reverse)
+    result = [entry_of[id(c)] for c in order] + [e for e in entries if e.filename not in found]
+    files = [e.filename for e in result]
+    _warn_unpinned(store, name, files, "puts its own tracks back in the order they have there")
+    store.save(name, result, dry_run=dry_run)
+    pinned = {p.get("file") for p in load_manifest(store.cfg.state_dir).get(name, [])}
+    if not dry_run and pinned:
+        moved: dict[str, tuple[int, str | int]] = {}
+        for i, file in enumerate(files):
+            if file in pinned:
+                moved.setdefault(file, (i, i + 1))
         _settle_pins(store, name, result, moved)
     return files
 

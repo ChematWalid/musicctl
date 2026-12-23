@@ -276,7 +276,7 @@ fn a_rule_is_previewed_while_it_is_written_then_saved_and_built() {
     harness.shortcut(cpui::Shortcut::command('a'));
     harness.type_text("mix");
     harness.settle();
-    assert!(shows(&harness, "There is a playlist of this name. The rule would replace its tracks."));
+    assert!(shows(&harness, "There is a playlist of this name. The rule would replace its songs."));
     harness.shortcut(cpui::Shortcut::command('a'));
     harness.type_text("Mine");
     harness.settle();

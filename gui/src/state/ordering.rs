@@ -1,0 +1,98 @@
+//! How the list that is shown is sorted: a view, which is kept for each list.
+
+use std::collections::HashSet;
+
+use cpui::Ui;
+
+use super::browse::Browse;
+use super::library::{self, Source};
+use super::shared::Shared;
+use super::sorting::{self, Order, SortKey};
+use crate::args;
+
+impl Browse {
+    /// How the list is sorted.
+    pub fn order(&self) -> Order {
+        self.orders.get(&list_key(&self.source)).copied().unwrap_or_else(|| Order::first(&self.source))
+    }
+
+    /// Why the songs of a sorted playlist cannot be dragged.
+    pub fn why_fixed(&self) -> Option<String> {
+        let key = self.order().key;
+        let movable = matches!(self.source, Source::Playlist(_)) && self.applied_filter.is_empty();
+        let by = key.name(&self.source).to_lowercase();
+        (movable && key != SortKey::Own)
+            .then(|| format!("Sorted by {by}. Switch to own order to move songs."))
+    }
+
+    /// Shows the list in `order`, which is kept for it. The playlist itself stays as it is.
+    pub fn set_order(&mut self, order: Order) {
+        let key = list_key(&self.source);
+        if order == Order::first(&self.source) {
+            self.orders.remove(&key);
+        } else {
+            self.orders.insert(key, order);
+        }
+        self.sort_again();
+    }
+
+    /// Sorts what is shown; the selection stays on the same songs.
+    fn sort_again(&mut self) {
+        let index = |row: &usize| self.shown().get(*row).map(|t| t.index);
+        let selected: HashSet<usize> = self.selection.iter().filter_map(index).collect();
+        let cursor = self.cursor.as_ref().and_then(index);
+        self.sort();
+        let rows = || self.shown().iter().enumerate();
+        let selection = rows().filter(|(_, t)| selected.contains(&t.index)).map(|(row, _)| row).collect();
+        let cursor = rows().find(|(_, t)| Some(t.index) == cursor).map(|(row, _)| row);
+        (self.selection, self.cursor) = (selection, cursor);
+    }
+
+    pub(super) fn sort(&mut self) {
+        let order = self.order();
+        let Some(tracks) = &mut self.tracks.value else { return };
+        if let Some(plays) = &self.plays.value {
+            for track in tracks.iter_mut() {
+                let known = plays.get(&track.file);
+                (track.plays, track.last_played) = known.map_or((None, None), |&(n, at)| (Some(n), at));
+            }
+        }
+        sorting::sort(tracks, order);
+    }
+
+    /// Reads how often songs were played, when that is not known or has changed.
+    pub fn read_plays(&mut self, ui: &Ui<'_>, shared: &Shared) {
+        if !self.plays.is_new() || self.plays.loading {
+            return;
+        }
+        let request = self.plays.begin();
+        shared.call(ui, library::plays, move |gui, _, result| {
+            gui.browse.plays.finish(request, result.into());
+            gui.browse.sort_again();
+        });
+    }
+
+    /// Makes the order that is shown that of the playlist.
+    pub fn save_order(&self, ui: &Ui<'_>, shared: &mut Shared) {
+        let (Source::Playlist(name), Order { key, reversed }) = (&self.source, self.order()) else { return };
+        let Some(id) = key.id() else { return };
+        let mut args = args!["playlist", "sort"];
+        args.extend(reversed.then(|| "--reverse".into()));
+        args.extend(args!["--", name.as_str(), id]);
+        let source = self.source.clone();
+        shared.edit_then(ui, name, args, format!("Saved this order in {name}"), move |gui, _, _| {
+            if gui.browse.source == source {
+                gui.browse.set_order(Order::default());
+            }
+        });
+    }
+}
+
+/// What the order of a list is kept under. All searches share one.
+pub fn list_key(source: &Source) -> String {
+    match source {
+        Source::Library => "library".into(),
+        Source::Playlist(name) => format!("playlist:{name}"),
+        Source::Search(_) => "search".into(),
+    }
+}

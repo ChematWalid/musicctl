@@ -2,10 +2,11 @@
 
 use std::time::Duration;
 
-use cpui::{Color, Gradient, IconName, Ui};
+use cpui::{Gradient, IconName, Ui};
 
 use crate::args;
 use crate::components::empty::empty;
+use crate::components::fade_edge::{Edge, fade_edge};
 use crate::components::loaded::loaded;
 use crate::components::lyrics::Lyrics;
 use crate::components::queue_list::{MoveKeys, QueueEvent, QueueList};
@@ -147,7 +148,9 @@ impl Playing {
                 let look = (size, colours.unsung);
                 self.lyrics.show(ui, &track.timed, position, playing, look)
             });
-            fade(ui, colours.colours);
+            let [top, bottom] = colours.colours;
+            fade_edge(ui, Edge::Top, top);
+            fade_edge(ui, Edge::Bottom, bottom);
             if self.lyrics.is_away() {
                 ui.row().absolute().bottom(space::PAGE).right(0).children(|ui| {
                     if ui.button("Follow the song").icon(IconName::Mic).primary().clicked() {
@@ -254,14 +257,6 @@ fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys }: 
         Some(QueueEvent::PlayLibrary) => shared.play_library(ui),
         None => {}
     }
-}
-
-/// Lets the lines at the top and the bottom fade into the background, which is `colours` there.
-fn fade(ui: &mut Ui<'_>, [top, bottom]: [Color; 2]) {
-    let down = Gradient::linear(180.0, top, top.alpha(0.0));
-    ui.column().absolute().top(0).left(0).right(0).h(space::WIDE).bg_gradient(down).children(|_| {});
-    let up = Gradient::linear(0.0, bottom, bottom.alpha(0.0));
-    ui.column().absolute().bottom(0).left(0).right(0).h(space::WIDE).bg_gradient(up).children(|_| {});
 }
 
 #[cfg(test)]

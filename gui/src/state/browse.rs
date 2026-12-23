@@ -1,14 +1,16 @@
 //! The tracks that are shown, those that are selected, and what is done with them.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use cpui::Ui;
 
-use super::library::{self, Amount, Details, Listing, Source, Track};
+use super::library::{self, Amount, Details, Listing, Plays, Source, Track};
 use super::loaded::Loaded;
-use super::pipeline::{move_target, pick, quote};
+use super::ordering::list_key;
+use super::pipeline::{move_target, pick, pick_each, quote};
 use super::queue::{Place, Queue};
 use super::shared::Shared;
+use super::sorting::{Order, SortKey};
 use crate::args;
 use crate::text::count_tracks;
 
@@ -25,6 +27,11 @@ pub struct Browse {
     pub tracks: Loaded<Vec<Track>>,
     /// Rows, from 0.
     pub selection: BTreeSet<usize>,
+    /// The row that the keyboard is on.
+    pub cursor: Option<usize>,
+    /// The orders that were chosen, by [`list_key`].
+    pub orders: BTreeMap<String, Order>,
+    pub plays: Loaded<Plays>,
     /// Rows to select once the tracks were read again, after a move.
     moved: Option<BTreeSet<usize>>,
     pub details: Loaded<Details>,
@@ -43,6 +50,9 @@ impl Default for Browse {
             whole: Amount::default(),
             tracks: Loaded::default(),
             selection: BTreeSet::new(),
+            cursor: None,
+            orders: BTreeMap::new(),
+            plays: Loaded::default(),
             moved: None,
             details: Loaded::default(),
             inspected: String::new(),
@@ -52,9 +62,9 @@ impl Default for Browse {
 
 impl Browse {
     /// Begins with `source`, which is read once musicctl answers.
-    pub fn new(source: Source) -> Browse {
+    pub fn new(source: Source, orders: BTreeMap<String, Order>) -> Browse {
         let search = if let Source::Search(words) = &source { words.clone() } else { String::new() };
-        Browse { source, search, ..Browse::default() }
+        Browse { source, search, orders, ..Browse::default() }
     }
 
     /// Shows all of `source`: a filter belongs to the list that it was typed for.
@@ -67,6 +77,10 @@ impl Browse {
             return;
         }
         self.source = source;
+        if matches!(self.source, Source::Search(_)) {
+            self.orders.remove(&list_key(&self.source)); // another search begins with its best match
+        }
+        self.cursor = None;
         self.filter.clear();
         self.applied_filter.clear();
         self.filter_error = None;
@@ -137,11 +151,17 @@ impl Browse {
             (Err(error), _) => Err(error),
         };
         self.tracks.finish(request, result.into());
-        let before = before.unwrap_or_default();
+        self.sort();
+        self.follow_songs(&before.unwrap_or_default());
+    }
+
+    /// Keeps the selection on the songs that it was on in `before`.
+    fn follow_songs(&mut self, before: &[Track]) {
         let tracks = self.tracks.value.as_deref().unwrap_or_default();
+        self.cursor = follow(before, tracks, &self.cursor.into_iter().collect()).first().copied();
         self.selection = match self.moved.take() {
             Some(rows) => rows.into_iter().filter(|&i| i < tracks.len()).collect(),
-            None => follow(&before, tracks, &self.selection),
+            None => follow(before, tracks, &self.selection),
         };
         if self.selection.is_empty() {
             self.details.clear();
@@ -167,7 +187,9 @@ impl Browse {
     /// The playlist whose order the table shows, and so can change.
     pub fn sortable(&self) -> Option<&str> {
         match &self.source {
-            Source::Playlist(name) if self.applied_filter.is_empty() => Some(name),
+            Source::Playlist(name) if self.applied_filter.is_empty() && self.order().key == SortKey::Own => {
+                Some(name)
+            }
             _ => None,
         }
     }
@@ -222,7 +244,7 @@ impl Browse {
             [track] => track.title.clone(),
             tracks => count_tracks(tracks.len()),
         };
-        Some((pick(&self.source, &files), what))
+        Some((pick(&self.source, &files) + &self.order().stage(), what))
     }
 
     /// Plays all that is shown, beginning at `row`.
@@ -233,14 +255,14 @@ impl Browse {
                 shared.error = Some(why);
             }
             Some(track) => {
-                // Of a whole playlist, `play` counts every line, also songs that are there twice or are
-                // gone; a pipeline has each song once and only if it is there.
-                let place = match self.sortable() {
-                    Some(_) => Some(row),
-                    None => piped(self.shown()).iter().position(|t| t.file == track.file),
-                };
-                let start = place.map_or(1, |place| place + 1);
-                self.play_list(ui, shared, &args!["--start", start.to_string()]);
+                // Of a whole playlist, `play` counts every line; a pipeline has only songs that are there.
+                if self.sortable().is_some() {
+                    return self.play_list(ui, shared, &args!["--start", (row + 1).to_string()]);
+                }
+                let start = self.shown()[..=row].iter().filter(|t| !t.missing).count();
+                // The file too: plays may have changed the order since it was read.
+                let options = args!["--start", start.to_string(), "--song", quote(&track.file)];
+                self.play_list(ui, shared, &options);
             }
             None => {}
         }
@@ -257,8 +279,8 @@ impl Browse {
             match self.sortable() {
                 Some(name) => [play, args!["--", name]].concat(),
                 None => {
-                    let songs = pick(&self.source, &self.shown_files());
-                    args!["query", "--", format!("{songs} | {}", play.join(" "))]
+                    let songs = pick_each(&self.source, &self.shown_files());
+                    args!["query", "--", format!("{songs}{} | {}", self.order().stage(), play.join(" "))]
                 }
             },
         );
@@ -334,7 +356,7 @@ impl Browse {
     /// Moves the selected entries to a position that the user types.
     pub fn move_to_typed(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
         let first = self.selection.first().map_or(String::new(), |i| (i + 1).to_string());
-        shared.prompt(ui, "Move tracks", "New position", first, "Move", |gui, ui, to| {
+        shared.prompt(ui, "Move songs", "New position", first, "Move", |gui, ui, to| {
             let (browse, shared) = (&mut gui.browse, &mut gui.shared);
             let positions = browse.positions();
             let last = browse.shown().len() + 1 - positions.len().max(1);
@@ -390,13 +412,6 @@ impl Browse {
     }
 }
 
-/// The songs of a list that a pipeline passes on: each file once and only if it is there
-/// (`candidates` in `musicctl/smart/engine.py`). `--start` counts these.
-fn piped(tracks: &[Track]) -> Vec<Track> {
-    let mut seen = HashSet::new();
-    tracks.iter().filter(|t| !t.missing && seen.insert(&t.file)).cloned().collect()
-}
-
 /// The selection in `tracks` of the entries that were selected in `before`.
 fn follow(before: &[Track], tracks: &[Track], selection: &BTreeSet<usize>) -> BTreeSet<usize> {
     // The same file may be there twice: the second one stays the second one.
@@ -422,14 +437,6 @@ mod tests {
         pub fn select<const N: usize>(&mut self, rows: [usize; N]) {
             self.selection = rows.into();
         }
-    }
-
-    #[test]
-    fn a_pipeline_has_each_file_once_and_none_that_is_gone() {
-        let track = |file: &str, missing| Track { file: file.into(), missing, ..Track::default() };
-        let list = [track("a", false), track("gone", true), track("a", false), track("b", false)];
-        let files: Vec<_> = piped(&list).into_iter().map(|t| t.file).collect();
-        assert_eq!(files, ["a", "b"]);
     }
 
     #[test]

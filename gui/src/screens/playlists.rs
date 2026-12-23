@@ -35,6 +35,9 @@ impl Playlists {
     pub fn on_playlist(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, name: &str, event: PlaylistEvent) {
         match event {
             PlaylistEvent::Undo => shared.undo_in(ui, name.to_owned(), "Redo"),
+            PlaylistEvent::SaveOrder => {
+                shared.later(ui, |gui, ui| gui.browse.save_order(ui, &mut gui.shared))
+            }
             PlaylistEvent::Rename => shared.rename_playlist(ui, name),
             PlaylistEvent::Shuffle => shared.shuffle_playlist(ui, name),
             PlaylistEvent::RemoveDuplicates => shared.remove_duplicates(ui, name),

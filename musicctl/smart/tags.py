@@ -22,6 +22,7 @@ log = logging.getLogger("musicctl")
 
 CACHE_FILENAME = "tags_cache.json"
 _YEAR = re.compile(r"(\d{4})")
+_NUMBER = re.compile(r"\d{1,9}")  # of "3/12"
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,8 @@ class Tags:
     album: str = ""
     cover: bool = False
     bitrate: int = 0  # average, kbit/s
+    disc: int = 0
+    track: int = 0  # number on the disc
     mtime: float = 0.0
 
 
@@ -55,6 +58,10 @@ def read_tags(path: Path) -> Tags:
         values = tags.get(key) or []
         return str(values[0]).strip() if values else ""
 
+    def number(key: str) -> int:
+        found = _NUMBER.match(first(key))
+        return int(found[0]) if found else 0
+
     year_match = _YEAR.search(first("date") or first("originaldate"))
     return Tags(
         artist=first("artist").replace("/", ", "),
@@ -65,6 +72,8 @@ def read_tags(path: Path) -> Tags:
         album=first("album"),
         cover=has_cover(path),
         bitrate=_bitrate(path, getattr(audio, "info", None)),
+        disc=number("discnumber"),
+        track=number("tracknumber"),
         mtime=mtime,
     )
 

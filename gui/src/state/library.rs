@@ -40,6 +40,13 @@ pub struct Track {
     pub url: String,
     /// Seconds.
     pub duration: u32,
+    pub album: String,
+    pub year: Option<u32>,
+    /// Seconds since 1970.
+    pub added: Option<f64>,
+    pub plays: Option<u32>,
+    pub last_played: Option<f64>,
+    pub sort: SortTexts,
     /// Kept in the playlist by `sync`, because it was added by hand.
     pub pinned: bool,
     /// Its file is gone, so it cannot be played.
@@ -49,6 +56,20 @@ pub struct Track {
     #[serde(skip)]
     pub line: String,
 }
+
+/// What a song is compared by: its texts without case, accents and a leading "The".
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct SortTexts {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub disc: u32,
+    pub track: u32,
+}
+
+/// How often and when songs were played last, by their files.
+pub type Plays = HashMap<String, (u32, Option<f64>)>;
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
@@ -115,6 +136,12 @@ pub fn playlists(client: &dyn Client) -> Result<Vec<Playlist>, String> {
     client.command(&args!["list"])?.data()
 }
 
+/// The plays of every song in the library. Read apart from the songs, as a long history takes a while.
+pub fn plays(client: &dyn Client) -> Result<Plays, String> {
+    let tracks: Vec<Track> = client.command(&args!["list", "--with=plays"])?.data()?;
+    Ok(tracks.into_iter().filter_map(|t| Some((t.file, (t.plays?, t.last_played)))).collect())
+}
+
 /// Tracks of `source` that pass `filter` (musicctl's filter language; may be empty).
 pub fn tracks(client: &dyn Client, source: &Source, filter: &str) -> Result<Vec<Track>, String> {
     // A blank (not empty) filter matches everything, and makes `list` without a name mean the
@@ -146,11 +173,13 @@ pub fn show(client: &dyn Client, file: &str) -> Result<Details, String> {
     client.command(&args!["show", "--", file])?.data()
 }
 
-/// The playlist's `entries` with the names in `listed`, which has the files that pass the filter.
+/// The playlist's `entries` with what is known of them in `listed`, which has the files that pass the filter.
 fn merge_entries(entries: Vec<Track>, listed: Vec<Track>, filtered: bool) -> Vec<Track> {
-    let names: HashMap<_, _> = listed.into_iter().map(|t| (t.file, (t.artist, t.title))).collect();
-    let merge = |entry: Track| match names.get(&entry.file) {
-        Some((artist, title)) => Some(Track { artist: artist.clone(), title: title.clone(), ..entry }),
+    let known: HashMap<_, _> = listed.into_iter().map(|t| (t.file.clone(), t)).collect();
+    let merge = |entry: Track| match known.get(&entry.file) {
+        Some(track) => {
+            Some(Track { index: entry.index, label: entry.label, pinned: entry.pinned, ..track.clone() })
+        }
         None if filtered => None,
         None => Some(Track { title: entry.label.clone(), missing: true, ..entry }),
     };
@@ -166,7 +195,14 @@ struct Hit {
 /// The `tracks` that were found, best match first.
 fn merge_hits(hits: Vec<Hit>, tracks: Vec<Track>) -> Vec<Track> {
     let mut by_file: HashMap<_, _> = tracks.into_iter().map(|t| (t.file.clone(), t)).collect();
-    hits.into_iter().filter_map(|hit| Some(Track { line: hit.line, ..by_file.remove(&hit.file)? })).collect()
+    let mut found: Vec<_> = hits
+        .into_iter()
+        .filter_map(|hit| Some(Track { line: hit.line, ..by_file.remove(&hit.file)? }))
+        .collect();
+    for (i, track) in found.iter_mut().enumerate() {
+        track.index = i + 1;
+    }
+    found
 }
 
 #[cfg(test)]

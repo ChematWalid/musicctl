@@ -190,7 +190,6 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         **_until("gui/src/state/", "activity.rs", "browse.rs", "covers.rs", "smart.rs"),
     },
     long_functions: {
-        **_until("musicctl/", "commands/list_cmd.py: run"),
         **_until(
             "gui/src/components/",
             *("account_card.rs: show", "activity.rs: activity_item", "facts.rs: facts", "lyrics.rs: scroll"),
@@ -198,9 +197,9 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         ),
         **_until(
             "gui/src/screens/",
-            *("activity.rs: show", "discover/recommend.rs: show", "playing.rs: words", "query.rs: show"),
+            *("activity.rs: show", "playing.rs: words"),
             *("services/exchange.rs: show", "smart/editor.rs: show", "smart/mod.rs: show"),
-            *("stats.rs: habits", "stats.rs: most_played", "tracks.rs: header", "tracks.rs: table"),
+            *("stats.rs: habits", "stats.rs: most_played", "tracks.rs: header"),
             *("upkeep/duplicates.rs: show", "upkeep/health.rs: show", "upkeep/lyrics.rs: show"),
         ),
         **_until(

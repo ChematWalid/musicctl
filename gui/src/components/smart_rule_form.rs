@@ -93,7 +93,7 @@ fn more_conditions(ui: &mut Ui<'_>, rule: &mut Rule, choices: &Choices) {
 }
 
 fn plays(ui: &mut Ui<'_>, rule: &mut Rule) {
-    ui.checkbox(&mut rule.never_played, "Only tracks that were not played");
+    ui.checkbox(&mut rule.never_played, "Only songs that were not played");
     if !rule.never_played {
         ui.row().w_fill().gap(space::MEDIUM).items_start().children(|ui| {
             number(ui, "Played at least", "times; 0: any", &mut rule.played_min, 1_000_000);
@@ -118,7 +118,7 @@ fn order(ui: &mut Ui<'_>, rule: &mut Rule) {
                 ui.checkbox(&mut rule.reverse, "Reversed");
             });
         });
-        number(ui, "At most", "tracks; 0: all", &mut rule.limit, 100_000);
+        number(ui, "At most", "songs; 0: all", &mut rule.limit, 100_000);
     });
 }
 

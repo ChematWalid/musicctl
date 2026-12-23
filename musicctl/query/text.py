@@ -14,6 +14,7 @@ from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
 from ..errors import UsageError
 from ..smart.engine import Candidate
+from ..smart.sorting import added, sort_texts
 from ..smart.tags import TagCache
 
 log = logging.getLogger("musicctl")
@@ -28,9 +29,13 @@ _JSON = re.compile(r'\s*(?:\{\s*"|\[\s*[{\]])')  # and not an artist such as [AL
 
 
 def track_table(
-    tracks: list[Candidate], positions: list[int] | None = None
+    tracks: list[Candidate], positions: list[int] | None = None, with_plays: bool = False
 ) -> tuple[list[dict[str, Any]], str]:
-    """`(JSON rows, numbered lines)` for `tracks`, numbered by `positions` (default: 1, 2, 3...)."""
+    """
+    `(JSON rows, numbered lines)` for `tracks`, numbered by `positions` (default: 1, 2, 3...).
+
+    `with_plays` tells that the plays of `tracks` were read; else they are `null`.
+    """
     rows = [
         {
             "index": i,
@@ -40,6 +45,13 @@ def track_table(
             "file": t.filename,
             "url": t.url,
             "duration": t.duration,
+            "album": t.tags.album,
+            "genre": t.tags.genre,
+            "year": t.tags.year or None,
+            "added": added(t) or None,
+            "plays": t.plays if with_plays else None,
+            "last_played": t.last_played.timestamp() if with_plays and t.last_played else None,
+            "sort": sort_texts(t),
         }
         for i, t in zip(positions or range(1, len(tracks) + 1), tracks, strict=True)
     ]

@@ -102,6 +102,7 @@ def test_unknown_keys_and_bad_sort_are_rejected() -> None:
         ({"played_min": 2}, ["Alpha - One"]),
         ({"played_min": 1, "played_within_days": 2}, ["Alpha - One"]),
         ({"never_played": True, "sort": "artist"}, ["Delta - Four", "Gamma - Three"]),
+        ({"sort": "genre", "limit": 2}, ["Beta - Two", "Alpha - One"]),
         ({"sort": "plays", "limit": 2}, ["Alpha - One", "Beta - Two"]),
         ({"source": ["Liked"], "sort": "plays", "reverse": True}, ["Beta - Two", "Alpha - One"]),
     ],

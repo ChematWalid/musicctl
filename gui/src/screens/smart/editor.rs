@@ -61,7 +61,7 @@ impl Editor {
         let taken = if rules.iter().any(|rule| same(&rule.name)) {
             "There is a smart playlist of this name."
         } else if shared.known_playlists().iter().any(|list| same(&list.name)) {
-            "There is a playlist of this name. The rule would replace its tracks."
+            "There is a playlist of this name. The rule would replace its songs."
         } else {
             ""
         };

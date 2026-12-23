@@ -18,6 +18,7 @@ impl Gui {
         }
         state.page = self.page;
         state.source.clone_from(&self.browse.source);
+        state.orders.clone_from(&self.browse.orders);
         state.details = self.tracks.pane;
         self.window.keep(ui);
     }
