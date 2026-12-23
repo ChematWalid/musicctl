@@ -1,7 +1,7 @@
 //! The track that plays, large.
 
 use cpui::accesskit::Role;
-use cpui::{FontWeight, Ui};
+use cpui::{FontWeight, Response, Ui};
 
 use super::cover::{cover, cover_with};
 use super::like_button::{LikeButton, SongEvent};
@@ -44,8 +44,8 @@ impl TrackStage<'_> {
         album.or_else(|| self.from.cloned())
     }
 
-    /// Returns the page that a click on it leads to.
-    pub fn cover(&self, ui: &mut Ui<'_>) -> Option<SongEvent> {
+    /// The cover, with the page that a click on it leads to. Returns its button, if there is such a page.
+    pub fn cover(&self, ui: &mut Ui<'_>) -> Option<(Response, Source)> {
         let (now, side) = (self.now, self.side);
         let title = now.title.as_deref().unwrap_or(UNKNOWN);
         let of = now.album.as_deref().unwrap_or(title);
@@ -59,7 +59,7 @@ impl TrackStage<'_> {
             };
             let label = format!("Open {}", list_name(&page));
             let button = cover_button(ui, (self.art, name, side), CoverUse::Open, &label, true);
-            button.clicked().then_some(SongEvent::Open(page))
+            Some((button, page))
         })
     }
 

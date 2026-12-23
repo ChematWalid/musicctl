@@ -75,17 +75,17 @@ impl Drawer<'_> {
         }
     }
 
-    /// The usual menu of `source`, on `area`. The library has none.
-    fn list_menu(&self, ui: &mut Ui<'_>, area: &Response, source: &Source) -> Option<Asked> {
+    /// The usual menu of `source`. The library has none.
+    fn list_menu(&self, ui: &mut Ui<'_>, spot: Spot<'_>, source: &Source) -> Option<Asked> {
         let playlists = self.shared.known_playlists();
         match source {
             Source::Playlist(name) => {
                 let playlist = playlists.iter().find(|playlist| playlist.name == *name)?;
-                let menu = menu_on(ui, Spot::of(area), || PlaylistMenu::of(playlist, false).menu());
+                let menu = menu_on(ui, spot, || PlaylistMenu::of(playlist, false).menu());
                 Some(Asked::Playlist(name.clone(), CardEvent::Menu(menu.event?)))
             }
             Source::Artist(_) | Source::Album { .. } => {
-                let menu = menu_on(ui, Spot::of(area), || collection_menu(source, "", playlists));
+                let menu = menu_on(ui, spot, || collection_menu(source, "", playlists));
                 Some(Asked::Album(source.clone(), menu.event?))
             }
             Source::Library | Source::Search(_) | Source::Within { .. } => None,
@@ -125,8 +125,9 @@ impl Drawer<'_> {
                 playing,
                 page: source.as_ref(),
             };
-            let (event, area) = row.show(ui);
-            let asked = source.as_ref().and_then(|source| self.list_menu(ui, &area, source));
+            let (event, spot) = row.show(ui);
+            let spot = spot.as_ref().map(|(row, button)| Spot::with_keys(row, button));
+            let asked = source.as_ref().zip(spot).and_then(|(source, spot)| self.list_menu(ui, spot, source));
             asked.or(event.map(|event| Asked::Resume(event, source, live)))
         })
     }

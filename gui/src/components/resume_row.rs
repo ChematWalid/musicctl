@@ -30,9 +30,10 @@ pub enum ResumeEvent {
 }
 
 impl ResumeRow<'_> {
-    /// Returns its area too, for a menu.
-    pub fn show(&self, ui: &mut Ui<'_>) -> (Option<ResumeEvent>, Response) {
-        ui.row().w_fill().gap(space::LARGE).items_center().children_with_response(|ui| {
+    /// Returns its area too, and the button for the page if there is one: for a menu.
+    pub fn show(&self, ui: &mut Ui<'_>) -> (Option<ResumeEvent>, Option<(Response, Response)>) {
+        let row = ui.row().w_fill().gap(space::LARGE).items_center();
+        let ((event, button), area) = row.children_with_response(|ui| {
             let mut opened = self.cover(ui);
             ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
                 let name = Words { text: self.title.to_owned(), to: self.page.cloned() };
@@ -41,13 +42,16 @@ impl ResumeRow<'_> {
                 let small = Font::ui(ui.theme().font_size);
                 cut_text(ui, self.about, small, |line| line.muted().tabular_nums(true));
             });
-            let open = self.page.is_some()
-                && ui.button("Open").large().ghost().aria_label("Open the list").clicked();
+            let button =
+                self.page.map(|_| ui.button("Open").large().ghost().aria_label("Open the list").response());
+            opened |= button.as_ref().is_some_and(Response::clicked);
             let (icon, name) =
                 if self.playing { (IconName::Pause, "Pause") } else { (IconName::Play, "Continue") };
             let go = ui.key("go", |ui| ui.button(name).icon(icon).large().primary().clicked());
-            if go { Some(ResumeEvent::Toggle) } else { (open || opened).then_some(ResumeEvent::Open) }
-        })
+            let event = if go { Some(ResumeEvent::Toggle) } else { opened.then_some(ResumeEvent::Open) };
+            (event, button)
+        });
+        (event, button.map(|button| (area, button)))
     }
 
     /// Returns whether it was clicked.

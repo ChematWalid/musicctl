@@ -7,7 +7,7 @@ use super::player::{queue, report};
 use super::*;
 
 /// Presses Tab until the keyboard is on `name`.
-fn tab_to(harness: &mut Harness<Gui>, name: &str) {
+pub fn tab_to(harness: &mut Harness<Gui>, name: &str) {
     for _ in 0..80 {
         if harness.focused().is_some_and(|it| it.name() == Some(name)) {
             return;
@@ -19,7 +19,7 @@ fn tab_to(harness: &mut Harness<Gui>, name: &str) {
 }
 
 /// Waits for a command that begins with `line`, and returns it.
-fn asked(client: &Fake, harness: &mut Harness<Gui>, line: &str) -> String {
+pub fn asked(client: &Fake, harness: &mut Harness<Gui>, line: &str) -> String {
     let mut lines = until_called(client, harness, line).into_iter().filter(|it| it.starts_with(line));
     let first = lines.next().unwrap();
     assert_eq!(lines.next(), None, "once");
@@ -27,7 +27,7 @@ fn asked(client: &Fake, harness: &mut Harness<Gui>, line: &str) -> String {
 }
 
 /// Now playing, with the songs of `list` in the player.
-fn now_playing(list: Value) -> (Arc<Fake>, Harness<Gui>) {
+pub fn now_playing(list: Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     report(&client, &mut harness, json!({}));
     answer(&client, "player queue", list);

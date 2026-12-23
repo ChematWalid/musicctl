@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 mod all_playlists;
 mod basics;
 mod clickable;
+mod clickable_pages;
 mod collections;
 mod daily;
 mod dragging;
