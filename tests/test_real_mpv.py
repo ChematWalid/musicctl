@@ -13,6 +13,7 @@ import pytest
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.models import PlaylistEntry
+from musicctl.platform.players import end
 from musicctl.server import Service
 from musicctl.services import control, last_played, player_settings, queue, watch
 from musicctl.services.control import Status, act, last, status
@@ -191,6 +192,38 @@ def test_mpv_keeps_its_place_without_musicctl(mix: Path, cfg: MusicConfig) -> No
     [started] = started_players(cfg)
     control.MpvControl(cfg, started).send("seek", SONG_SECONDS - 0.3)
     until(cfg, lambda now: now.player is None and place() == ("One", 0))  # it has played all
+
+
+SLOW_END = """
+mp.add_hook("on_after_end_file", 50, function()
+    local later = mp.get_time() + 0.4
+    while mp.get_time() < later do end
+end)
+"""
+
+
+def test_an_mpv_that_ends_slowly_keeps_the_second(mix: Path, cfg: MusicConfig) -> None:
+    """In the meantime it has no song, and so no second."""
+    (mix / "slow.lua").write_text(SLOW_END)
+    [mpv] = (mix / "bin").glob("mpv*")
+    mpv.write_text(mpv.read_text().replace("--no-config", f"--no-config --script={mix / 'slow.lua'}"))
+    assert run(mix, "-q", "play", "Mix", "--background", "--start", "2") == 0
+    act(cfg, "seek", 40)
+    act(cfg, "stop")
+    now = last(cfg)
+    assert now and now.title == "Two" and 38 < (now.position or 0) < 45
+
+
+def test_a_killed_mpv_keeps_the_place_of_the_last_seek(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background", "--start", "2") == 0
+    for second in (40, 70):  # the first may be saved because the list has just begun
+        act(cfg, "seek", second)
+        until(cfg, lambda _, at=second: at - 2 < ((last(cfg) or Status()).position or 0) < at + 5)
+    [started] = started_players(cfg)
+    end(started.folder, started.pid, background=True, force=True)
+    until(cfg, lambda now: now.player is None)
+    now = last(cfg)
+    assert now and now.title == "Two" and 68 < (now.position or 0) < 75
 
 
 def test_resume_leaves_out_files_that_are_gone(mix: Path, cfg: MusicConfig) -> None:
