@@ -74,6 +74,8 @@ class Disk:
     @staticmethod
     def _changes(event: str, args: tuple[Any, ...]) -> bool:
         if event == "open":
+            if isinstance(args[0], int):  # `os.fdopen`: that changes nothing, and nobody would close the file
+                return False
             return bool((args[2] or 0) & (os.O_WRONLY | os.O_RDWR | os.O_CREAT))
         return event in (
             "os.link",
@@ -492,7 +494,8 @@ def test_playlists_that_were_somewhere_else(tmp_path: Path, target: Path) -> Non
     assert not lists.exists()
     assert main(["-c", str(config), "undo", "Mix"]) == 0
     assert_complete(config)
-    assert str(target / "Tracks" / song) in (cfg.state_dir / "last_played.json").read_text(encoding="utf-8")
+    last = json.loads((cfg.state_dir / "last_played.json").read_text(encoding="utf-8"))
+    assert [row["path"] for row in last["songs"]] == [str(target / "Tracks" / song)]
 
 
 def test_a_copy_that_is_gone_keeps_its_original(
