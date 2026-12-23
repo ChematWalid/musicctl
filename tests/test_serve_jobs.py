@@ -210,10 +210,10 @@ def test_jobs_wait_for_each_other_but_not_for_other_programs(
     assert client.finished(second)[-1]["envelope"]["ok"]
     assert order == ["slow", "quick"] and first < second
     # A lock file opened elsewhere stands for another process.
-    import fcntl
+    from musicctl.platform.locks import take
 
     with (rpc.service.app().cfg.state_dir / "sync.lock").open("a") as other:
-        fcntl.flock(other, fcntl.LOCK_EX)
+        take(other)
         job = call(rpc, "start", args=["--lock-timeout", "0", "quick"])["job"]
         assert client.finished(job)[-1]["envelope"]["error"]["exit_code"] == 3
 

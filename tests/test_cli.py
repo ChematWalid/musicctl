@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import json
 import tomllib
 from pathlib import Path
@@ -12,6 +11,7 @@ import pytest
 from musicctl import __version__
 from musicctl.cli import main
 from musicctl.errors import EXIT_BUSY
+from musicctl.platform.locks import take
 
 
 def _run(sandbox: Path, *args: str) -> int:
@@ -50,7 +50,7 @@ def test_mutating_command_reports_busy_library(sandbox: Path) -> None:
     state = sandbox / "state"
     state.mkdir()
     with (state / "sync.lock").open("a+") as other:
-        fcntl.flock(other.fileno(), fcntl.LOCK_EX)
+        take(other)
         assert _local_add(sandbox, "Liked", "Alpha - One", "--lock-timeout", "0.2") == EXIT_BUSY
 
 

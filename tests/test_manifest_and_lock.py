@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import fcntl
 from pathlib import Path
 
 import pytest
 
 from musicctl.core.lock import LibraryBusyError, library_lock
 from musicctl.core.manifest import ManifestError, load_manifest, pin_track, unpin_track
+from musicctl.platform.locks import take
 
 
 def test_pin_unpin_roundtrip(tmp_path: Path) -> None:
@@ -27,7 +27,7 @@ def test_corrupt_manifest_raises_instead_of_being_wiped(tmp_path: Path) -> None:
 
 def test_lock_times_out_when_held_elsewhere(tmp_path: Path) -> None:
     with (tmp_path / "sync.lock").open("a+") as other:
-        fcntl.flock(other.fileno(), fcntl.LOCK_EX)
+        take(other)
         with pytest.raises(LibraryBusyError), library_lock(tmp_path, timeout=0.3, poll=0.05):
             pass
 
