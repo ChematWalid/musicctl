@@ -23,6 +23,7 @@ mod player;
 mod playing_now;
 mod reading;
 mod search;
+mod setup;
 mod sidebar;
 mod sorting;
 

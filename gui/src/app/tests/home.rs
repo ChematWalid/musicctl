@@ -303,7 +303,7 @@ fn without_music_it_says_how_to_begin() {
     let (_, mut harness) = home(&empty);
     harness.settle();
     assert!(harness.find(Role::Heading, "Add your music").is_some());
-    assert!(harness.find(Role::Button, "Choose a folder").is_some());
+    assert!(harness.find(Role::Button, "Add songs from a folder").is_some());
     harness.click(Role::Button, "Add a song by link");
     harness.settle();
     assert_eq!(harness.app.page, Page::Discover);

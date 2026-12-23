@@ -86,6 +86,17 @@ pub fn full_day(day: &str) -> String {
     .unwrap_or_else(|| day.to_owned())
 }
 
+/// The size of files, as musicctl writes it: "1.5 GB".
+pub fn bytes(size: u64) -> String {
+    let (size, mega) = (size as f64, f64::from(1 << 20));
+    let giga = mega * 1024.0;
+    if size >= giga / 10.0 {
+        format!("{:.1} GB", size / giga)
+    } else {
+        format!("{:.0} MB", (size / mega).ceil())
+    }
+}
+
 /// Minutes and seconds.
 pub fn clock(seconds: f64) -> String {
     let seconds = seconds.max(0.0) as u64;

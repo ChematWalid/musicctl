@@ -19,6 +19,7 @@ use crate::screens::home;
 use crate::screens::playing::{Beside, Music};
 use crate::screens::playlists::dialogs;
 use crate::screens::settings;
+use crate::screens::setup;
 use crate::screens::tracks::Songs;
 use crate::state::asked::SongAction;
 use crate::state::browse::Browse;
@@ -78,12 +79,16 @@ impl Gui {
 
     /// The page, `width` wide with the details beside it.
     fn content(&mut self, ui: &mut Ui<'_>, width: f32, tint: Tint) {
+        ui.key(self.model.page as u8, |ui| self.page(ui, width, tint));
+    }
+
+    fn page(&mut self, ui: &mut Ui<'_>, width: f32, tint: Tint) {
         let model = &mut self.model;
         let shared = &mut model.shared;
-        ui.key(model.page as u8, |ui| match model.page {
+        match model.page {
             Page::Home => {
-                let Model { home, suggestions, daily, player, .. } = model;
-                self.home.show(ui, shared, home::Around { home, suggestions, daily, player, width });
+                let Model { home, suggestions, daily, player, setup, .. } = model;
+                self.home.show(ui, shared, home::Around { home, suggestions, daily, player, setup, width });
             }
             Page::Tracks => {
                 let Model { browse, search, player, .. } = model;
@@ -110,12 +115,23 @@ impl Gui {
             Page::Stats => self.stats.show(ui, shared, &mut model.stats),
             Page::Year => self.year_page.show(ui, shared, &mut model.year),
             Page::Upkeep => self.upkeep.show(ui, shared, &mut model.upkeep),
+            Page::Settings | Page::Setup | Page::Activity => self.page_of_musicctl(ui),
+        }
+    }
+
+    /// The pages that are about musicctl itself.
+    fn page_of_musicctl(&mut self, ui: &mut Ui<'_>) {
+        let model = &mut self.model;
+        let shared = &mut model.shared;
+        match model.page {
             Page::Settings => {
-                let Model { window, settings, daily, counting, .. } = model;
-                self.settings.show(ui, shared, settings, settings::Around { window, daily, counting });
+                let Model { window, settings, daily, counting, setup, .. } = model;
+                self.settings.show(ui, shared, settings, settings::Around { window, daily, counting, setup });
             }
+            Page::Setup => setup::show(ui, shared, &mut model.setup, &mut model.settings.accounts),
             Page::Activity => self.activity.show(ui, shared, &mut model.window.state.failures_seen),
-        });
+            _ => {}
+        }
     }
 
     /// Says that musicctl is not there, and why the last action failed: over the page where that was and only
