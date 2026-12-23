@@ -99,6 +99,21 @@ def test_texts_lead_to_actions_and_never_to_a_terminal() -> None:
         assert set(command.split()) & set(COMMANDS.names())
 
 
+def test_texts_that_name_a_file_or_a_folder_say_so() -> None:
+    named = re.compile(r"(_dir|\.dir|_file|\.config|whisper_\w+)$")
+    assert {s.key for s in ALL if s.path} == {s.key for s in ALL if named.search(s.key)}
+    folders = {s.key for s in ALL if s.path == "folder"}
+    assert folders == {s.key for s in ALL if s.key.endswith("dir")} and "paths.tracks_dir" in folders
+
+
+def test_a_bit_rate_can_be_another_one_and_needs_a_format_that_has_one() -> None:
+    rate = now()["download.bitrate"]
+    assert [choice["value"] for choice in rate["choices"]] == ["320k", "256k", "192k", "128k"]
+    assert rate["needs"] == {"key": "download.format", "values": ("mp3", "opus", "m4a", "ogg")}
+    setting = find("download.bitrate")
+    assert setting and setting.check("auto", EMPTY) == "auto"
+
+
 def test_every_secret_that_the_code_asks_for_is_listed() -> None:
     asked = set()
     for path in (ROOT / "musicctl").rglob("*.py"):

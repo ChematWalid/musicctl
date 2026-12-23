@@ -31,6 +31,7 @@ SYNC = [
         "YouTube Music playlists to follow",
         [],
         "One link per line, or \u201clibrary\u201d for all of yours (needs a login).",
+        action="accounts",
         example="library",
     ),
     Setting(
@@ -38,7 +39,8 @@ SYNC = [
         "switch",
         "Follow my Liked Songs on Spotify too",
         False,
-        "Needs the login under \u201cAccounts\u201d.",
+        "Needs a login.",
+        action="accounts",
     ),
     Setting(
         "sync.sync_delete",
@@ -94,7 +96,13 @@ SYNC = [
         advanced=True,
     ),
     Setting(
-        "sync.mpd_playlists_dir", "text", "Folder for the playlists of MPD", "", "Empty: none.", advanced=True
+        "sync.mpd_playlists_dir",
+        "text",
+        "Folder for the playlists of MPD",
+        "",
+        "Empty: none.",
+        path="folder",
+        advanced=True,
     ),
     Setting(
         "spotify.ignore_playlists",
@@ -107,12 +115,26 @@ SYNC = [
     Setting("spotify.user_auth", "switch", "Log in to Spotify for each sync", False, advanced=True),
     Setting("spotify.client_id", "text", "Id of your own Spotify app", "", advanced=True),
     Setting(
-        "ytmusic.auth_file", "text", "File with the YouTube Music login", DEFAULT_AUTH_FILE, advanced=True
+        "ytmusic.auth_file",
+        "text",
+        "File with the YouTube Music login",
+        DEFAULT_AUTH_FILE,
+        path="file",
+        advanced=True,
     ),
 ]
 MOVE = "It only names the folder. To take along what is in it, move the library instead."
 FOLDERS = [
-    Setting("paths.tracks_dir", "text", "Songs", folders.TRACKS, MOVE, action="move_library", advanced=True),
+    Setting(
+        "paths.tracks_dir",
+        "text",
+        "Songs",
+        folders.TRACKS,
+        MOVE,
+        action="move_library",
+        path="folder",
+        advanced=True,
+    ),
     Setting(
         "paths.playlists_dir",
         "text",
@@ -120,7 +142,10 @@ FOLDERS = [
         folders.PLAYLISTS,
         MOVE,
         action="move_library",
+        path="folder",
         advanced=True,
     ),
-    Setting("paths.state_dir", "text", "What musicctl remembers", folders.STATE, advanced=True),
+    Setting(
+        "paths.state_dir", "text", "What musicctl remembers", folders.STATE, path="folder", advanced=True
+    ),
 ]

@@ -25,6 +25,7 @@ ACTIONS = {
     "undo": "musicctl undo",
     "preview_sync": "musicctl -n sync",
     "move_library": "musicctl library move FOLDER",
+    "accounts": "musicctl auth status",
 }
 """What a text of a setting may lead to, with its command. The window has a button for each."""
 
@@ -67,6 +68,7 @@ class Setting:
         danger: What to confirm before a switch is turned on.
         action: One of `ACTIONS` that `help` or `danger` speaks of.
         example: A text to show in an empty field.
+        path: What a text names on this computer: a `file`, a `folder`, or nothing.
         advanced: Rarely needed.
         choices: Finds the values it can have.
         others: Whether values that are not among the choices are taken too.
@@ -81,6 +83,7 @@ class Setting:
     danger: str = ""
     action: str = ""
     example: str = ""
+    path: Literal["", "file", "folder"] = ""
     advanced: bool = False
     min: int | None = None
     max: int | None = None
