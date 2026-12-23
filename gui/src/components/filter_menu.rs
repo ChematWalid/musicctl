@@ -2,6 +2,7 @@
 
 use cpui::{IconName, Ui};
 
+use super::own_keys::take_keys;
 use crate::state::filter::{ADDED, Choice, Facets, Filter, PLAYS, decade_name};
 use crate::theme::{size, space};
 
@@ -14,6 +15,7 @@ pub fn filter_menu(ui: &mut Ui<'_>, facets: &Facets, filter: &mut Filter) -> boo
     let button = ui.button(name).icon(IconName::Filter).outline().response();
     let menu = ui.popover(&button).w(size::FILTER_MENU);
     menu.children(|ui| {
+        take_keys();
         ui.column().w_fill().gap(space::MEDIUM).children(|ui| {
             let mut changed = facet_menus(ui, facets, filter);
             changed |= menu_of(ui, "Plays", "Any number of plays", &PLAYS, &mut filter.plays);

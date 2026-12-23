@@ -195,9 +195,11 @@ https://www.youtube.com/watch?v=...,Artist,Title,Liked;YA,start
 
 #### `musicctl import`
 Create or extend playlists from playlist files: `.m3u`/`.m3u8`, `.pls`, `.xspf`, `.jspf`, `.csv`.
+Audio files among them are copied into `Tracks/`, and added to a playlist only if `-p` names one; a file whose name another song has is refused.
 - Positional: `FILE...`; `-p/--into NAME` (default: file name), `--replace`, `--at POS`, `--no-dupes`/`--force`/`--move` (default: skip duplicates)
 - Each track is resolved in order: file already in `Tracks/` → same filename in `Tracks/` → artist+title match → local file outside the library (hardlinked/copied into `Tracks/`) → download (URL provider, or spotDL/yt-dlp search) unless `--no-download`.
 - Exit code `1` when some tracks stay unresolved (they are listed).
+- `--json`: `imports` has a row for each playlist file; `songs` (or `null`) says of the audio files `copied`, `in_library`, `unresolved` and `playlist`.
 
 #### `musicctl export`
 Write playlists for other players/apps.
@@ -560,6 +562,9 @@ Liked songs are a normal playlist: `like` adds files of `Tracks/` to its end and
 - `--json`: `{"playlist", "liked": [files], "unliked": [files]}` with what changed. `liked` returns `{"playlist", "files"}`. `liked` is also a key of songs in `list`, `query`, `show`, `artist` and `album`, of the status of the player, and the filter field `liked:yes`.
 - An unliked song that a synced service still has comes back with the next sync: a warning says so.
 - `recommend` starts from liked songs when nothing was played yet. Likes are sent nowhere, except with the playlist itself (`push`).
+
+#### `musicctl reveal FILE`
+Shows a file of `Tracks/` in the file manager: asks the desktop (`org.freedesktop.FileManager1.ShowItems` on the session bus), which selects the file, else opens the folder with `xdg-open`. Exit `1` if the file is not there or neither works. `--json`: `{"file", "folder", "selected"}`.
 
 #### `musicctl unpin`
 Remove a track from `local_additions.json` (`musicctl unpin <playlist> <filename>`).

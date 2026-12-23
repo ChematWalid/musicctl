@@ -9,6 +9,7 @@ use serde::de::DeserializeOwned;
 use super::activity::Activity;
 use super::client::Client;
 use super::covers::{Art, Covers};
+use super::dragging::Dragged;
 use super::jobs::Jobs;
 use super::library::{Playlist, Source};
 use super::likes::Likes;
@@ -57,6 +58,8 @@ pub struct Shared {
     pub preview: Preview,
     pub covers: Covers,
     pub likes: Likes,
+    /// Songs that the pointer carries.
+    pub dragged: Option<Dragged>,
     /// How far the page is scrolled.
     pub scrolled: Scrolled,
 }
@@ -80,6 +83,7 @@ impl Shared {
             preview: Preview::default(),
             covers: Covers::default(),
             likes: Likes::default(),
+            dragged: None,
             scrolled: Scrolled::default(),
         };
         (shared, inbox)

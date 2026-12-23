@@ -11,6 +11,7 @@ use crate::components::loaded::loaded;
 use crate::state::activity::{Entry, Filter, Group, Kind, Run, Subject, by_day, duration};
 use crate::state::covers::{Art, Covers};
 use crate::state::library::Playlist;
+use crate::state::picked::copy;
 use crate::state::shared::Shared;
 use crate::text::now;
 use crate::theme::{size, space};
@@ -56,11 +57,8 @@ impl Activity {
             });
         });
         shared.covers = covers;
-        match event {
-            Some((ItemEvent::Cancel, Some(number), _)) => shared.cancel(ui, number),
-            Some((ItemEvent::Again, _, Some(entry))) => again(ui, shared, &entry),
-            Some((ItemEvent::Remedy(command), ..)) => ui.trigger(command),
-            _ => {}
+        if let Some((event, job, entry)) = event {
+            on_item(ui, shared, event, (job, entry));
         }
         // A running duration counts in seconds.
         ui.request_repaint_after(if shared.running() > 0 { Duration::from_secs(1) } else { TICK });
@@ -78,6 +76,22 @@ impl Activity {
             drop(if news > 0 { failed.badge(news) } else { failed });
             group.item(Filter::Timers, "From timers");
         });
+    }
+}
+
+/// Does what was asked of a run, which is a `job` of this window, an `entry` of the log, or both.
+fn on_item(
+    ui: &mut Ui<'_>,
+    shared: &mut Shared,
+    event: ItemEvent,
+    (job, entry): (Option<u64>, Option<Entry>),
+) {
+    match (event, job, entry) {
+        (ItemEvent::Cancel, Some(number), _) => shared.cancel(ui, number),
+        (ItemEvent::Again, _, Some(entry)) => again(ui, shared, &entry),
+        (ItemEvent::Copy(text), ..) => copy(ui, &text, "Copied"),
+        (ItemEvent::Remedy(command), ..) => ui.trigger(command),
+        _ => {}
     }
 }
 

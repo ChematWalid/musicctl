@@ -48,6 +48,15 @@ pub struct Playlist {
 }
 
 impl Playlist {
+    /// Why nobody can add songs to it; `None` if somebody can.
+    pub fn refusal(&self) -> Option<&'static str> {
+        match self.kind {
+            Kind::Smart => Some("Its rule fills this playlist"),
+            Kind::Daily => Some("musicctl fills this playlist"),
+            Kind::Own | Kind::Followed => None,
+        }
+    }
+
     /// Whether it is the one for this `day`.
     pub fn is_of(&self, day: Date) -> bool {
         self.day.as_ref().is_some_and(|own| *own == day.to_string())
@@ -104,6 +113,13 @@ pub struct Track {
     pub line: String,
     /// Where the words are in it: first letter, and the one after the last.
     pub marks: Vec<(usize, usize)>,
+}
+
+impl Track {
+    /// Whether the library has its file.
+    pub fn is_there(&self) -> bool {
+        !self.missing && !self.file.is_empty()
+    }
 }
 
 /// What a song is compared by: its texts without case, accents and a leading "The".

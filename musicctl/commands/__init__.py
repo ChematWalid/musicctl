@@ -39,6 +39,7 @@ from . import recommend as recommend
 from . import refresh as refresh
 from . import remove as remove
 from . import restore as restore
+from . import reveal as reveal
 from . import scrobble as scrobble
 from . import search as search
 from . import serve as serve

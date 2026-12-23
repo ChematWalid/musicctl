@@ -5,13 +5,13 @@ use cpui::accesskit::Role;
 use cpui::{IconName, Key, Response, Sizing, Ui};
 
 use super::cover_button::CoverButton;
+use super::menus::{Menu, Spot, menu_button, menu_on};
 use super::playing_glow::playing_glow;
 use super::playing_mark::playing_mark;
 use crate::theme::{cover_radius, size, space};
 
 /// The keys that a card takes: its own, and those that move between cards.
-const KEYS: [Key; 8] =
-    [Key::Enter, Key::Space, Key::Left, Key::Right, Key::Up, Key::Down, Key::Home, Key::End];
+const KEYS: [Key; 7] = [Key::Enter, Key::Left, Key::Right, Key::Up, Key::Down, Key::Home, Key::End];
 
 pub struct Card<'a> {
     pub name: &'a str,
@@ -36,21 +36,14 @@ pub trait Face {
     /// Returns whether some may be cut, and what was chosen in them.
     fn words(&self, ui: &mut Ui<'_>) -> (bool, Option<Self::Event>);
     /// The items of its menu.
-    fn menu(&self, ui: &mut Ui<'_>) -> Option<Self::Event>;
-}
-
-/// How a card itself was used.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Press {
-    /// With Enter, a double click or a screen reader.
-    Enter,
-    Space,
+    fn menu(&self) -> Menu<Self::Event>;
 }
 
 /// What happened to a card.
 pub struct Used<E> {
     pub event: Option<E>,
-    pub press: Option<Press>,
+    /// With Enter, a double click or a screen reader.
+    pub pressed: bool,
     /// What takes the keyboard.
     pub area: Response,
 }
@@ -85,14 +78,16 @@ impl Card<'_> {
         if cut || self.tooltip {
             ui.tooltip(&card, self.name);
         }
-        let chosen = ui.context_menu(&card).children(|ui| face.menu(ui)).flatten();
+        let menu = menu_on(ui, Spot::with_keys(&card, &area), || face.menu());
         let clicked = card.clicked();
         if clicked || taken {
             ui.focus(&area);
         }
         note(ui, "taken", taken, clicked);
-        note(ui, "active", active, card.hovered() || area.focused() || on_button);
-        Used { event: chosen.or(event).or(link), press: pressed(ui, &card, &area), area }
+        note(ui, "active", active, card.hovered() || area.focused() || on_button || menu.open);
+        // Only a screen reader clicks the area.
+        let pressed = card.double_clicked() || area.clicked() || ui.key_pressed_on(&area, Key::Enter);
+        Used { event: menu.event.or(event).or(link), pressed, area }
     }
 
     /// What has the keyboard if it is `reachable`, and is what a screen reader finds.
@@ -116,15 +111,6 @@ fn note(ui: &mut Ui<'_>, name: &'static str, before: bool, now: bool) {
     }
 }
 
-fn pressed(ui: &Ui<'_>, card: &Response, area: &Response) -> Option<Press> {
-    // Only a screen reader clicks the area.
-    if card.double_clicked() || area.clicked() || ui.key_pressed_on(area, Key::Enter) {
-        Some(Press::Enter)
-    } else {
-        ui.key_pressed_on(area, Key::Space).then_some(Press::Space)
-    }
-}
-
 /// Draws `picture`; what plays has a glow around it and a sign in a corner.
 pub fn playing_picture(ui: &mut Ui<'_>, playing: Option<bool>, picture: impl FnOnce(&mut Ui<'_>)) {
     playing_glow(ui, size::COVER_CARD, playing, picture);
@@ -145,28 +131,28 @@ pub fn playing_words(playing: Option<bool>) -> &'static str {
     }
 }
 
-/// The two buttons on a picture: `more` opens `menu`, `main` is what a click does. Returns what was chosen in
-/// the menu, whether `main` was clicked, and whether the keyboard or the menu is here.
+/// The two buttons on the picture of `name`: one opens `menu`, `main` is what a click does. Tab passes over both,
+/// as the card has keys for the same. Returns what was chosen in the menu, whether `main` was clicked, and
+/// whether the keyboard or the menu is here.
 pub fn picture_buttons<E>(
     ui: &mut Ui<'_>,
-    more: &CoverButton<'_>,
+    name: &str,
     main: &CoverButton<'_>,
-    menu: impl FnOnce(&mut Ui<'_>) -> Option<E>,
+    menu: impl FnOnce() -> Menu<E>,
 ) -> (Option<E>, bool, bool) {
     let corner = ui.row().absolute().bottom(space::SNUG).right(space::SNUG).gap(space::SNUG);
     corner.children(|ui| {
-        let more = more.show(ui);
-        let mut open = false;
-        let chosen = ui.dropdown_menu(&more).children(|ui| {
-            open = true;
-            menu(ui)
-        });
+        let more = format!("More about {name}");
+        let more = CoverButton {
+            icon: IconName::More,
+            name: &more,
+            tooltip: "More",
+            disabled: false,
+            tab_stop: false,
+        }
+        .show(ui);
+        let menu = menu_button(ui, &more, menu);
         let clicked = ui.key("main", |ui| main.show(ui)).clicked();
-        (chosen.flatten(), clicked, open || more.focused())
+        (menu.event, clicked, menu.open || more.focused())
     })
-}
-
-/// The button for the menu of `name`, which is what a screen reader calls it.
-pub fn more_button(name: &str) -> CoverButton<'_> {
-    CoverButton { icon: IconName::More, name, tooltip: "More", disabled: false, tab_stop: true }
 }

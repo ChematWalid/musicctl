@@ -116,14 +116,22 @@ impl Drawer<'_> {
                 let (album, source) = (&albums[i], albums[i].source());
                 let art = self.shared.covers.track(ui, &album.file, size::COVER_CARD);
                 let (note, playing) = (count_tracks(album.tracks), self.player.plays(&source));
-                let card =
-                    AlbumCard { source: &source, note: &note, art: &art, of: &album.file, playing, tab_stop };
+                let card = AlbumCard {
+                    source: &source,
+                    note: &note,
+                    art: &art,
+                    of: &album.file,
+                    playing,
+                    tab_stop,
+                    playlists: self.shared.known_playlists(),
+                };
                 let (event, area) = ui.key((&album.name, &album.artist), |ui| card.show(ui));
                 if let Some(event) = event {
                     asked = Some(match event {
                         SongCardEvent::Play => Asked::PlayAll(source),
                         SongCardEvent::Open => Asked::Open(source),
-                        SongCardEvent::Page(page) | SongCardEvent::Menu(page) => Asked::Open(page),
+                        SongCardEvent::Page(page) => Asked::Open(page),
+                        SongCardEvent::Menu(action) => Asked::Album(source, action),
                     });
                 }
                 area

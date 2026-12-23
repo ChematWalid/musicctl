@@ -4,18 +4,15 @@
 use cpui::Ui;
 
 use super::dialogs::dialog_buttons;
-use crate::state::playlists::{Import, Merge, Slice};
+use crate::components::own_keys::take_keys;
+use crate::state::playlists::{IMPORT, Import, MERGE, Merge, SLICE, Slice};
 use crate::theme::{size, space};
-
-/// Ids of the dialogs.
-pub const MERGE: &str = "merge";
-pub const SLICE: &str = "slice";
-pub const IMPORT: &str = "import";
 
 /// Adds some of `playlists` to `target`.
 pub fn merge_form(ui: &mut Ui<'_>, target: &str, playlists: &[(String, String)], form: &mut Merge) -> bool {
     let mut confirmed = false;
     ui.dialog(MERGE).title(format_args!("Add playlists to {target}")).children(|ui| {
+        take_keys();
         let about = "Their songs go to the end. The other playlists stay as they are.";
         ui.text(about).muted().w_fill();
         ui.field("Playlists").children(|ui| {
@@ -37,6 +34,7 @@ pub fn slice_form(
 ) -> bool {
     let mut confirmed = false;
     ui.dialog(SLICE).title(format_args!("New playlist from {source}")).children(|ui| {
+        take_keys();
         ui.text("Takes the songs that match everything you fill in.").muted().w_fill();
         let mut enter = false;
         let name = ui.field("Name").required();
@@ -89,6 +87,7 @@ fn in_which_order(ui: &mut Ui<'_>, form: &mut Slice) {
 pub fn import_form(ui: &mut Ui<'_>, exists: bool, form: &mut Import) -> bool {
     let mut confirmed = false;
     ui.dialog(IMPORT).title("Import playlists").children(|ui| {
+        take_keys();
         for file in &form.files {
             ui.text(file.display()).muted().text_sm().truncate().w_fill();
         }

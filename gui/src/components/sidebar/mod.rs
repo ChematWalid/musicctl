@@ -8,7 +8,7 @@ mod playlist_row;
 use std::collections::BTreeSet;
 
 use cpui::accesskit::Role;
-use cpui::{Color, IconName, Ui};
+use cpui::{Color, IconName, Rect, Ui};
 
 pub use self::edge::edge;
 pub use self::nav_group::NavEvent;
@@ -16,11 +16,16 @@ use self::nav_group::nav_group;
 pub use self::nav_item::Badge;
 use self::nav_item::Line;
 use self::playlist_row::PlaylistRow;
+use crate::components::drop_target::{drop_target, is_over};
 use crate::components::fade_edge::{Edge, fade_edge};
-use crate::components::playlist_menu::{LibraryEvent, PlaylistEvent, PlaylistMenu, library_menu};
+use crate::components::menus::playlist::{PlaylistMenu, library_menu};
+use crate::components::menus::{Spot, menu_button, menu_on};
 use crate::nav::{Command, NAV, NavGroup, Page, keymap};
+use crate::state::asked::{LibraryAction, PlaylistAction};
 use crate::state::covers::Art;
+use crate::state::dragging::Dragged;
 use crate::state::library::{Playlist, Source};
+use crate::state::playlists::Target;
 use crate::theme::{size, space};
 
 /// How much of it there is.
@@ -52,6 +57,8 @@ pub struct SidebarProps<'a> {
     pub open: &'a BTreeSet<String>,
     /// A playlist is being changed.
     pub locked: bool,
+    /// Songs that can be dropped here.
+    pub dragged: Option<&'a Dragged>,
 }
 
 impl SidebarProps<'_> {
@@ -76,9 +83,11 @@ pub enum SidebarEvent {
     /// Show this playlist.
     Open(String),
     /// Something asked of one playlist.
-    Playlist(String, PlaylistEvent),
+    Playlist(String, PlaylistAction),
     /// Something asked of them as a whole.
-    Playlists(LibraryEvent),
+    Playlists(LibraryAction),
+    /// The dragged songs were dropped on this.
+    Drop(Target),
 }
 
 /// `art` tells the cover of a playlist; it is asked only for those that are drawn.
@@ -98,7 +107,7 @@ pub fn sidebar(
     around.w(width).h_fill().p(space::SMALL).gap(space::HAIR).bg(props.back).children(|ui| {
         let (first, others) = NAV.split_at(1);
         event = top(ui, first, props);
-        event = heading(ui, props.form).map(SidebarEvent::Playlists).or(event.take());
+        event = heading(ui, props).or(event.take());
         event = playlists(ui, props, roomy, &mut art).or(event.take());
         ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
         event = groups(ui, others, props).or(event.take());
@@ -135,22 +144,32 @@ fn groups(ui: &mut Ui<'_>, groups: &'static [NavGroup], props: &SidebarProps<'_>
     let mut event = None;
     for group in groups {
         let open = props.open.contains(group.id);
-        let done = nav_group(ui, group, open, props.selected(), props.badge, props.form);
+        let done = nav_group(ui, group, open, props);
         event = done.map(SidebarEvent::Nav).or(event);
     }
     event
 }
 
 /// Above the playlists.
-fn heading(ui: &mut Ui<'_>, form: SidebarForm) -> Option<LibraryEvent> {
+fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
+    let form = props.form;
     let row = ui.row().w_fill().items_center();
-    if form == SidebarForm::Rail {
-        return row.py(space::TIGHT).justify_center().children(library_menu);
+    let row = match form {
+        SidebarForm::Rail => row.py(space::TIGHT).justify_center(),
+        SidebarForm::Full(_) => row.pr(space::TIGHT).justify_between(),
+    };
+    let (by_button, row) = row.children_with_response(|ui| {
+        if form != SidebarForm::Rail {
+            ui.sidebar_label("Pinned and recent");
+        }
+        let add = ui.button("New or import").icon(IconName::Plus).icon_only().ghost().small();
+        let add = add.tooltip("New playlist, import, export").response();
+        menu_button(ui, &add, library_menu).event
+    });
+    if drop_target(ui, props.dragged, row.rect(), |_| Some(Ok("Add to a new playlist".to_owned()))) {
+        return Some(SidebarEvent::Drop(Target::New));
     }
-    row.pr(space::TIGHT).justify_between().children(|ui| {
-        ui.sidebar_label("Pinned and recent");
-        library_menu(ui)
-    })
+    menu_on(ui, Spot::of(&row), library_menu).event.or(by_button).map(SidebarEvent::Playlists)
 }
 
 /// Where it is `roomy` they scroll by themselves, above the way to all of them.
@@ -160,14 +179,24 @@ fn playlists(
     roomy: bool,
     art: &mut impl FnMut(&Ui<'_>, &Playlist) -> Art,
 ) -> Option<SidebarEvent> {
-    let mut event = None;
+    let (mut event, mut under) = (None, None);
     if roomy {
-        ui.stack().fill().children(|ui| {
-            ui.scroll().fill().gap(space::HAIR).pb(space::LARGE).children(|ui| event = rows(ui, props, art));
+        let ((), around) = ui.stack().fill().children_with_response(|ui| {
+            let list = ui.scroll().fill().gap(space::HAIR).pb(space::LARGE);
+            list.children(|ui| (event, under) = rows(ui, props, art));
             fade_edge(ui, Edge::Bottom, props.back);
         });
+        // Beside the playlists: a press on one of them goes to that.
+        let asked = menu_on(ui, Spot::of(&around), library_menu).event;
+        event = asked.map(SidebarEvent::Playlists).or(event.take());
+        under = under.filter(|_| is_over(ui, props.dragged, around.rect()));
     } else {
-        event = rows(ui, props, art);
+        (event, under) = rows(ui, props, art);
+    }
+    if let Some((playlist, area)) = under
+        && drop_target(ui, props.dragged, area, |dragged| dragged.to(playlist))
+    {
+        event = Some(SidebarEvent::Drop(Target::Existing(playlist.name.clone())));
     }
     if props.total > props.playlists.len() {
         event = all_playlists(ui, props).or(event);
@@ -175,18 +204,30 @@ fn playlists(
     event
 }
 
-fn rows(
+/// Also returns the one that songs are dragged over, and where it is.
+fn rows<'a>(
     ui: &mut Ui<'_>,
-    props: &SidebarProps<'_>,
+    props: &SidebarProps<'a>,
     art: &mut impl FnMut(&Ui<'_>, &Playlist) -> Art,
-) -> Option<SidebarEvent> {
-    let mut event = None;
+) -> (Option<SidebarEvent>, Option<(&'a Playlist, Rect)>) {
+    let (mut event, mut under) = (None, None);
     for &playlist in props.playlists {
         let (open, playing) = (props.is_open(playlist), props.playing_now(playlist));
-        let row = PlaylistRow { playlist, art: &art(ui, playlist), open, playing };
-        let pressed = row.show(ui, props.form);
-        let menu = PlaylistMenu::of(playlist, props.locked);
-        let asked = ui.context_menu(&pressed.whole).children(|ui| menu.items(ui)).flatten();
+        let art = &art(ui, playlist);
+        let (pressed, asked) = ui.key(&playlist.name, |ui| {
+            let lit = ui.local("menu", || false);
+            let pressed = PlaylistRow { playlist, art, open, playing, lit }.show(ui, props.form);
+            let menu = menu_on(ui, Spot::with_keys(&pressed.whole, &pressed.keys), || {
+                PlaylistMenu::of(playlist, props.locked).menu()
+            });
+            if menu.open != lit {
+                ui.local_mut("menu", || false, |kept| *kept = menu.open);
+                ui.request_repaint();
+            }
+            (pressed, menu.event)
+        });
+        let area = pressed.whole.rect();
+        under = under.or(is_over(ui, props.dragged, area).then_some((playlist, area)));
         if pressed.used {
             event = Some(SidebarEvent::Open(playlist.name.clone()));
         } else if let Some(asked) = asked {
@@ -196,7 +237,7 @@ fn rows(
     if let Some(error) = props.error.filter(|_| props.form != SidebarForm::Rail) {
         ui.text(error).muted().text_sm().w_fill();
     }
-    event
+    (event, under)
 }
 
 /// The way to those that are not at hand.

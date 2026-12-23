@@ -2,11 +2,12 @@
 
 use cpui::{Font, FontWeight, IconName, Response, Ui};
 
-use super::card::{Card, Face, Press, picture_buttons, playing_picture, playing_words};
+use super::card::{Card, Face, picture_buttons, playing_picture, playing_words};
 use super::cover::cover;
 use super::cover_button::CoverButton;
 use super::cut_text::cut_text;
 use super::link_text::{Look, Words, link_text};
+use super::menus::Menu;
 use crate::state::covers::Art;
 use crate::state::library::Source;
 use crate::theme::{size, space};
@@ -27,13 +28,10 @@ pub struct SongCard<'a, M> {
     pub playing: Option<bool>,
     /// What a click on the large button does: its picture, name and explanation.
     pub main: (IconName, &'a str, &'static str),
-    /// The same for the button that opens the menu.
-    pub more: (IconName, &'a str, &'static str),
-    /// Whether Enter opens it; else it plays it, as Space does.
+    /// Whether Enter opens it; else it does what the large button does.
     pub opens: bool,
     pub tab_stop: bool,
-    /// The items of its menu.
-    pub menu: &'a dyn Fn(&mut Ui<'_>) -> Option<M>,
+    pub menu: &'a dyn Fn() -> Menu<M>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -61,8 +59,7 @@ impl<M> SongCard<'_, M> {
         let artist: String = self.artists.iter().map(|words| words.text.as_str()).collect();
         let name = if artist.is_empty() { (*title).to_owned() } else { format!("{title}, {artist}") };
         let word = self.main.1;
-        let keys =
-            if self.opens { "Enter opens it, Space plays it.".to_owned() } else { format!("Enter: {word}.") };
+        let keys = if self.opens { "Enter opens it.".to_owned() } else { format!("Enter: {word}.") };
         let note = if note.is_empty() { String::new() } else { format!("{note}. ") };
         let card = Card {
             name: &name,
@@ -73,11 +70,8 @@ impl<M> SongCard<'_, M> {
             tab_stop: self.tab_stop,
         };
         let used = card.show(ui, self);
-        let pressed = used.press.map(|press| match press {
-            Press::Enter if self.opens => SongCardEvent::Open,
-            _ => SongCardEvent::Play,
-        });
-        (used.event.or(pressed), used.area)
+        let pressed = if self.opens { SongCardEvent::Open } else { SongCardEvent::Play };
+        (used.event.or(used.pressed.then_some(pressed)), used.area)
     }
 
     fn note(&self, ui: &mut Ui<'_>) {
@@ -104,13 +98,10 @@ impl<M> Face for SongCard<'_, M> {
     }
 
     fn buttons(&self, ui: &mut Ui<'_>) -> (Option<Self::Event>, bool) {
-        let ((icon, more, tooltip), title) = (self.more, self.title);
-        let more = format!("{more}: {title}");
-        let more = CoverButton { icon, name: &more, tooltip, disabled: false, tab_stop: true };
         let (icon, main, tooltip) = self.main;
-        let main = format!("{main}: {title}");
+        let main = format!("{main}: {}", self.title);
         let main = CoverButton { icon, name: &main, tooltip, disabled: false, tab_stop: false };
-        let (chosen, play, used) = picture_buttons(ui, &more, &main, self.menu);
+        let (chosen, play, used) = picture_buttons(ui, self.title, &main, self.menu);
         (chosen.map(SongCardEvent::Menu).or(play.then_some(SongCardEvent::Play)), used)
     }
 
@@ -131,8 +122,8 @@ impl<M> Face for SongCard<'_, M> {
         })
     }
 
-    fn menu(&self, ui: &mut Ui<'_>) -> Option<Self::Event> {
-        (self.menu)(ui).map(SongCardEvent::Menu)
+    fn menu(&self) -> Menu<Self::Event> {
+        (self.menu)().map(&SongCardEvent::Menu)
     }
 }
 

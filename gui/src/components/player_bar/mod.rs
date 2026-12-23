@@ -10,10 +10,17 @@ use std::time::Duration;
 
 use cpui::{IconName, Response, Ui};
 
+pub use self::modes::{next_repeat, next_shuffle};
+use super::drop_target::drop_target;
 use super::like_button::LikeButton;
-use super::playlist_menu::target_items;
+use super::menus::player::PlayingMenu;
+use super::menus::targets::target_menu;
+use super::menus::{Spot, menu_button, menu_on};
+use crate::nav::{Command, with_key};
+use crate::state::asked::SongAction;
 use crate::state::client::{Playback, Repeat, Shuffle, State};
 use crate::state::covers::Art;
+use crate::state::dragging::Dragged;
 use crate::state::library::{Playlist, Source};
 use crate::state::playlists::Target;
 use crate::theme::{self, size, space};
@@ -45,8 +52,12 @@ pub enum PlayerEvent {
     Like,
     /// Show the list that plays, or the page of an artist.
     Open(Source),
+    /// Something else asked of the song.
+    Song(SongAction),
     /// Download the song of this preview.
     Add(Target),
+    /// The dragged songs were dropped on what plays next.
+    Drop,
 }
 
 pub struct PlayerBar<'a> {
@@ -60,6 +71,8 @@ pub struct PlayerBar<'a> {
     /// Those that a preview can be added to.
     pub playlists: &'a [Playlist],
     pub liked: bool,
+    /// Songs that can be dropped on what plays next.
+    pub dragged: Option<&'a Dragged>,
 }
 
 impl PlayerBar<'_> {
@@ -82,26 +95,44 @@ impl PlayerBar<'_> {
                     row.gap(space::SMALL).items_center().children(|ui| {
                         event = seek::seek(ui, now, position).map(PlayerEvent::Seek).or(event.take());
                     });
-                    event = transport::transport(ui, now).or(event.take());
+                    event = transport::transport(ui, &self.menu()).or(event.take());
                 });
             });
-            ui.row().w(side).pr(space::SMALL).gap(space::TIGHT).items_center().justify_end().children(|ui| {
-                if button(ui, IconName::ListOrdered, "Up next", "Up next", now.has_song()) {
-                    event = Some(PlayerEvent::UpNext);
-                }
-                event = volume::volume(ui, now, narrow).or(event.take());
-            });
+            event = self.side(ui, side, narrow).or(event.take());
         });
-        event = stop_menu(ui, &area, now).or(event.take());
+        event = menu_on(ui, Spot::of(&area), || self.menu().menu()).event.or(event.take());
         if now.state == State::Playing {
             ui.request_repaint_after(TICK);
         }
         event
     }
 
+    /// What comes next, and the volume.
+    fn side(&self, ui: &mut Ui<'_>, width: f32, narrow: bool) -> Option<PlayerEvent> {
+        let row = ui.row().w(width).pr(space::SMALL).gap(space::TIGHT).items_center().justify_end();
+        row.children(|ui| {
+            let tip = with_key("Up next", Command::UpNext);
+            let (next, area) = ui.row().children_with_response(|ui| {
+                button(ui, IconName::ListOrdered, "Up next", &tip, self.now.has_song())
+            });
+            let says = |_: &Dragged| {
+                let runs = self.now.player.is_some();
+                Some(if runs { Ok("Add to the queue".into()) } else { Err("Nothing is playing".into()) })
+            };
+            let dropped = drop_target(ui, self.dragged, area.rect(), says);
+            let event = dropped.then_some(PlayerEvent::Drop).or(next.then_some(PlayerEvent::UpNext));
+            volume::volume(ui, self.now, narrow).or(event)
+        })
+    }
+
+    fn menu(&self) -> PlayingMenu<'_> {
+        let PlayerBar { now, liked, from, playlists, .. } = *self;
+        PlayingMenu { now, liked, from, playlists }
+    }
+
     /// What plays, its heart, and for a preview the button to keep it.
     fn song(&self, ui: &mut Ui<'_>) -> Option<PlayerEvent> {
-        let event = track::track(ui, self.now, self.art, self.from);
+        let event = track::track(ui, self.art, &self.menu());
         let like = self.now.can_be_liked() && LikeButton::playing(self.liked, self.now.preview).show(ui);
         let add = if self.now.preview { add_menu(ui, self.playlists) } else { None };
         add.map(PlayerEvent::Add).or(like.then_some(PlayerEvent::Like)).or(event)
@@ -112,20 +143,7 @@ impl PlayerBar<'_> {
 fn add_menu(ui: &mut Ui<'_>, playlists: &[Playlist]) -> Option<Target> {
     let add = ui.button("Add to library").icon(IconName::Plus).icon_only().large().ghost();
     let add = add.tooltip("Download this song and add it to…").response();
-    let mut target = None;
-    ui.dropdown_menu(&add).children(|ui| target = target_items(ui, playlists));
-    target
-}
-
-/// What is not needed every day, for a right click on `target`.
-fn stop_menu(ui: &mut Ui<'_>, target: &Response, now: &Playback) -> Option<PlayerEvent> {
-    let mut event = None;
-    ui.context_menu(target).children(|ui| {
-        if ui.menu_item("Stop").icon(IconName::Stop).disabled(now.player.is_none()).clicked() {
-            event = Some(PlayerEvent::Stop);
-        }
-    });
-    event
+    menu_button(ui, &add, || target_menu(playlists)).event
 }
 
 fn button(ui: &mut Ui<'_>, icon: IconName, name: &str, tip: &str, enabled: bool) -> bool {

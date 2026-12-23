@@ -2,12 +2,11 @@
 
 use cpui::Ui;
 
-use crate::args;
 use crate::components::daily_row::{DailyEvent, daily_row, today_card};
 use crate::components::loaded::loaded;
 use crate::state::covers::Art;
 use crate::state::daily::{Daily, Today};
-use crate::state::library::Source;
+use crate::state::library::{Playlist, Source};
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
@@ -19,9 +18,17 @@ pub fn today(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) -> bool {
         Today::Ready(day) => shared.playlist_cover(ui, &day.name, size::COVER_ROW),
         _ => Art::None,
     };
-    let event = ui.key("today", |ui| today_card(ui, &today, &art, false));
+    let playlist = match today {
+        Today::Ready(day) => playlist(shared, &day.name),
+        _ => None,
+    };
+    let event = ui.key("today", |ui| today_card(ui, &today, (&art, playlist), false));
     carry_out(ui, shared, daily, event);
     open
+}
+
+fn playlist<'a>(shared: &'a Shared, name: &str) -> Option<&'a Playlist> {
+    shared.known_playlists().iter().find(|playlist| playlist.name == name)
 }
 
 /// Today's and the older ones.
@@ -32,7 +39,8 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) {
         ui.scroll().fill().gap(space::TIGHT).children(|ui| {
             for day in known.days.iter().filter(|day| !day.today) {
                 let art = shared.playlist_cover(ui, &day.name, size::COVER_ROW);
-                event = ui.key(&day.name, |ui| daily_row(ui, day, &art)).or(event.take());
+                let about = (&art, playlist(shared, &day.name));
+                event = ui.key(&day.name, |ui| daily_row(ui, day, about)).or(event.take());
             }
         });
     });
@@ -42,9 +50,12 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) {
 /// Does what was asked of these playlists.
 pub fn carry_out(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily, event: Option<DailyEvent>) {
     match event {
-        Some(DailyEvent::Play(name)) => shared.play(ui, args!["play", "--background", "--", name]),
+        Some(DailyEvent::Play(name)) => shared.play_playlist(ui, &name, &[]),
         Some(DailyEvent::Open(name)) => shared.later(ui, |model, ui| model.open(ui, Source::Playlist(name))),
         Some(DailyEvent::Make) => daily.make_today(ui, shared),
+        Some(DailyEvent::Asked(name, action)) => {
+            shared.later(ui, move |model, ui| model.on_playlist(ui, &name, action));
+        }
         Some(DailyEvent::Enable) => daily.turn_on(ui, shared, None),
         None => {}
     }

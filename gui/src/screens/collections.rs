@@ -6,9 +6,11 @@ use crate::components::collection_table::{CollectionEvent, Entry, collection_tab
 use crate::components::empty::empty;
 use crate::components::library_tabs::library_tabs;
 use crate::components::loaded::loaded;
+use crate::components::own_keys::keep_keys;
 use crate::nav::Page;
 use crate::state::collections::{ALBUM_ORDERS, ARTIST_ORDERS, Album, Artist, Collections, List, Order};
 use crate::state::library::Source;
+use crate::state::picked::Picked;
 use crate::state::shared::Shared;
 use crate::theme::size;
 
@@ -65,7 +67,9 @@ fn top<T>(
 ) {
     let order = |ui: &mut Ui<'_>| {
         ui.text("Sort by").muted();
-        if ui.select(&mut list.order, orders).aria_label("Sort by").w(size::INPUT_KIND).changed() {
+        let sort = ui.select(&mut list.order, orders).aria_label("Sort by").w(size::INPUT_KIND).response();
+        keep_keys(&sort);
+        if sort.changed() {
             list.rows.reload();
         }
     };
@@ -87,16 +91,21 @@ fn list<T>(
             empty(ui, IconName::Music, "Nothing here yet", "The tags of your songs say who made them.");
             return;
         }
-        let covers = &mut shared.covers;
+        let Shared { covers, playlists, .. } = &mut *shared;
+        let playlists = playlists.value.as_deref().unwrap_or_default();
         let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_ROW);
         // Another order begins at its top.
-        let (asked, area) =
-            ui.key(*order, |ui| collection_table(ui, rows.len(), cursor, |i| entry(&rows[i]), art));
+        let (asked, area) = ui.key(*order, |ui| {
+            collection_table(ui, rows.len(), (cursor, playlists), |i| entry(&rows[i]), art)
+        });
         shared.scrolled.keep(ui, &area);
         event = asked;
     });
     match event {
         Some(CollectionEvent::Open(source)) => shared.later(ui, |model, ui| model.open(ui, source)),
+        Some(CollectionEvent::Songs(source, action)) => {
+            shared.later(ui, |model, ui| model.on_songs(ui, &Picked::all(source), action));
+        }
         Some(CollectionEvent::Play(source)) => shared.play_source(ui, &source),
         None => {}
     }

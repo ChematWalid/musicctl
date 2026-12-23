@@ -4,12 +4,18 @@ use std::collections::BTreeSet;
 
 use cpui::{IconName, Ui};
 
+use super::on_suggestion;
 use crate::args;
 use crate::components::bare_table::bare;
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
-use crate::components::playlist_menu::target_items;
+use crate::components::menus::menu_button;
+use crate::components::menus::rows::{hold_cursor, row_menu_on};
+use crate::components::menus::targets::target_menu;
+use crate::components::menus::thing::suggestion_menu;
+use crate::components::own_keys::keep_keys;
 use crate::components::suggestion_row::{SuggestionArt, SuggestionEvent, suggestion_columns, suggestion_row};
+use crate::state::asked::Wish;
 use crate::state::client::Playback;
 use crate::state::covers::Covers;
 use crate::state::playlists::Target;
@@ -120,6 +126,17 @@ impl Recommend {
         }
     }
 
+    /// Begins with what `wish` names, unless the last search is still running.
+    pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
+        match wish {
+            Wish::Song(song) | Wish::Like(song) => (self.by, self.text) = (Seed::Typed("seed"), song),
+            Wish::For(playlist) => (self.by, self.playlists) = (Seed::Playlist, vec![playlist]),
+        }
+        if !shared.jobs.runs(FIND) {
+            self.find(ui, shared, suggestions);
+        }
+    }
+
     /// Does what was asked of the song at `i`.
     fn carry_out(
         &mut self,
@@ -129,22 +146,11 @@ impl Recommend {
         i: usize,
         event: SuggestionEvent,
     ) {
-        let song = suggestions.songs()[i].clone();
-        match event {
-            SuggestionEvent::Preview => suggestions.preview(ui, shared, &song.url),
-            SuggestionEvent::Cancel => suggestions.cancel(ui, shared),
-            SuggestionEvent::Stop => shared.control(ui, args!["stop"]),
-            SuggestionEvent::Play => Suggestions::play(ui, shared, &song),
-            SuggestionEvent::Add(target) => suggestions.add_to(ui, shared, vec![song.url], target),
-            SuggestionEvent::Dismiss => {
-                self.selection.clear(); // the rows below it move up
-                suggestions.dismiss(ui, shared, &song);
-            }
-            SuggestionEvent::MoreLikeThis => {
-                (self.by, self.text) = (Seed::Typed("seed"), song.label());
-                self.find(ui, shared, suggestions);
-            }
+        if matches!(event, SuggestionEvent::Dismiss) {
+            self.selection.clear(); // the rows below it move up
         }
+        let song = suggestions.songs()[i].clone();
+        on_suggestion(ui, shared, suggestions, song, event);
     }
 
     /// What to look for, and "Find more".
@@ -152,12 +158,13 @@ impl Recommend {
         ui.flow().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
             ui.text("Based on");
             let seeds = SEEDS.map(|kind| (kind.seed, kind.name));
-            ui.select(&mut self.by, &seeds).aria_label("Based on").w(size::INPUT_KIND);
+            keep_keys(&ui.select(&mut self.by, &seeds).aria_label("Based on").w(size::INPUT_KIND).response());
             let kind = SEEDS.iter().find(|kind| kind.seed == self.by).expect("each is in the table");
             let mut find = self.details(ui, shared, kind.hint);
             ui.text("Songs");
-            ui.number_input(&mut self.size.0, 1..=200).aria_label("Number of songs").w(size::INPUT_COUNT);
-            ui.checkbox(&mut self.include_known, "Also songs I have");
+            let count = ui.number_input(&mut self.size.0, 1..=200).aria_label("Number of songs");
+            keep_keys(&count.w(size::INPUT_COUNT).response());
+            keep_keys(&ui.checkbox(&mut self.include_known, "Also songs I have").response());
             let ready = self.seed().is_some();
             let free = !shared.jobs.runs(FIND);
             let button = ui.button("Find more").icon(IconName::Search).disabled(!ready || !free);
@@ -175,13 +182,15 @@ impl Recommend {
         if self.by == Seed::Playlist {
             let names = shared.playlist_options();
             let choice = ui.multi_combobox(&mut self.playlists, &names).placeholder("Choose playlists");
-            choice.aria_label("Playlists").w(size::INPUT_SEED);
+            keep_keys(&choice.aria_label("Playlists").w(size::INPUT_SEED).response());
         }
         if hint.is_empty() {
             return false;
         }
         let input = ui.text_input(&mut self.text).placeholder(hint).aria_label(hint);
-        input.w(size::INPUT_SEED).submitted()
+        let input = input.w(size::INPUT_SEED).response();
+        keep_keys(&input);
+        input.submitted()
     }
 
     fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions) {
@@ -212,9 +221,7 @@ fn add_button(ui: &mut Ui<'_>, shared: &Shared, count: usize, selected: usize) -
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         let what = if selected == 0 { "Add all to…" } else { "Add selected to…" };
         let add = ui.button(what).icon(IconName::Plus).outline().disabled(count == 0).response();
-        ui.dropdown_menu(&add).children(|ui| {
-            target = target_items(ui, shared.known_playlists());
-        });
+        target = menu_button(ui, &add, || target_menu(shared.known_playlists())).event;
         let text = match selected {
             0 => count_tracks(count),
             n => format!("{n} of {count} selected"),
@@ -234,8 +241,8 @@ fn songs_table(
 ) -> Option<(usize, SuggestionEvent)> {
     let songs = suggestions.songs();
     let columns = suggestion_columns();
-    let mut asked = None;
-    bare(ui, |ui| {
+    let (mut asked, before) = (None, selection.clone());
+    let table = bare(ui, |ui| {
         let table = ui.table(&columns, songs.len()).row_height(size::TRACK_ROW);
         table.selection(selection).h_fill().show(|row, i| {
             let song = &songs[i];
@@ -245,9 +252,21 @@ fn songs_table(
             if let Some(event) = suggestion_row(row, song, &progress, art, playlists.unwrap_or_default()) {
                 asked = Some((i, event));
             }
-        });
+        })
     });
-    asked
+    let area = table.response();
+    // One at a time: what the menu says depends on the song.
+    let one = |rows: &BTreeSet<usize>| rows.first().copied().filter(|_| rows.len() == 1);
+    let mut cursor = one(selection);
+    if hold_cursor(ui, &area, songs.len(), (&mut cursor, one(&before))) {
+        *selection = before;
+    } else if cursor != one(selection) {
+        *selection = cursor.into_iter().collect();
+    }
+    let menu = |row: usize| {
+        suggestion_menu(&suggestions.progress(&songs[row], shared, now), shared.known_playlists())
+    };
+    row_menu_on(ui, &area, cursor, menu).and_then(|event| Some((cursor?, event))).or(asked)
 }
 
 fn pictures(ui: &Ui<'_>, covers: &mut Covers, song: &Suggestion) -> SuggestionArt {

@@ -1,12 +1,14 @@
 //! Playlists as cards: those for each day in a group of their own, then the others. Only the lines on
 //! screen are drawn.
 
-use cpui::{Date, Key, Response, Ui};
+use cpui::{Date, Key, Rect, Response, Ui};
 
 use super::daily_row::{DailyEvent, today_card};
+use super::drop_target::{drop_target, is_over};
 use super::playlist_card::{CardEvent, PlaylistCard};
 use crate::state::covers::Art;
 use crate::state::daily::Today;
+use crate::state::dragging::Dragged;
 use crate::state::library::Playlist;
 use crate::state::playlist_order::PlaylistKey;
 use crate::state::trail::Scrolled;
@@ -25,11 +27,15 @@ pub struct PlaylistGrid<'a> {
     pub width: f32,
     /// A playlist is being changed.
     pub locked: bool,
+    /// Songs that can be dropped on a card.
+    pub dragged: Option<&'a Dragged>,
 }
 
 pub enum GridEvent {
     /// Something was done to the playlist of this name.
     Card(String, CardEvent),
+    /// The dragged songs were dropped on the playlist of this name.
+    Drop(String),
     /// The same to what is offered for today.
     Daily(DailyEvent),
 }
@@ -98,24 +104,17 @@ impl PlaylistGrid<'_> {
         // The card that gets the keyboard once it is drawn.
         let wanted = ui.local("wanted", || None::<usize>);
         let mut done = Done::default();
-        let mut asked = None;
+        let (mut asked, mut under) = (None, None);
         let offer = |ui: &mut Ui<'_>| asked = self.offer(ui);
         let list = draw(ui, &lines, columns, offer, |ui, i, wide| {
             let playlist = self.at(i);
             let art = art(ui, playlist);
-            let card = PlaylistCard {
-                playing: playing(playlist),
-                width: if wide { columns.wide() } else { size::CARD },
-                wide,
-                fact: self.key.fact(playlist),
-                locked: self.locked,
-                art: art.as_deref(),
-                ..PlaylistCard::of(playlist, self.today)
-            };
-            let (event, area) = ui.key(&playlist.name, |ui| card.show(ui));
+            let wide = wide.then(|| columns.wide());
+            let (event, area) = self.card(ui, playlist, (art.as_deref(), playing(playlist)), wide);
             if let Some(event) = event {
                 done.event = Some(GridEvent::Card(playlist.name.clone(), event));
             }
+            under = under.or(is_over(ui, self.dragged, area.rect()).then_some((playlist, area.rect())));
             done.next = step(ui, &area, &lines, i).or(done.next);
             if wanted == Some(i) {
                 ui.focus(&area);
@@ -124,13 +123,40 @@ impl PlaylistGrid<'_> {
         });
         scrolled.keep(ui, &list);
         go_to(ui, &list, &lines, done.next, wanted.filter(|_| !done.arrived));
-        asked.map(GridEvent::Daily).or(done.event)
+        // Not on the part of a card that is scrolled away.
+        let under = under.filter(|_| is_over(ui, self.dragged, list.rect()));
+        under.and_then(|under| self.drop_on(ui, under)).or(asked.map(GridEvent::Daily)).or(done.event)
+    }
+
+    /// `wide` is its width if it has the room of two.
+    fn card(
+        &self,
+        ui: &mut Ui<'_>,
+        playlist: &Playlist,
+        (art, playing): (Option<&[Art]>, Option<bool>),
+        wide: Option<f32>,
+    ) -> (Option<CardEvent>, Response) {
+        let card = PlaylistCard {
+            playing,
+            width: wide.unwrap_or(size::CARD),
+            wide: wide.is_some(),
+            fact: self.key.fact(playlist),
+            locked: self.locked,
+            art,
+            ..PlaylistCard::of(playlist, self.today)
+        };
+        ui.key(&playlist.name, |ui| card.show(ui))
+    }
+
+    fn drop_on(&self, ui: &Ui<'_>, (playlist, area): (&Playlist, Rect)) -> Option<GridEvent> {
+        let dropped = drop_target(ui, self.dragged, area, |dragged| dragged.to(playlist));
+        dropped.then(|| GridEvent::Drop(playlist.name.clone()))
     }
 
     fn offer(&self, ui: &mut Ui<'_>) -> Option<DailyEvent> {
         let offer = self.offer.as_ref()?;
         let around = ui.column().w_fill().px(space::SMALL + size::RING).pb(space::SMALL);
-        around.children(|ui| today_card(ui, offer, &Art::None, false))
+        around.children(|ui| today_card(ui, offer, (&Art::None, None), false))
     }
 
     fn lines(&self, columns: usize) -> Vec<Line> {

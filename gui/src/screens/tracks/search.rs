@@ -10,14 +10,17 @@ use super::{Songs, Tracks};
 use crate::components::back_button::back_button;
 use crate::components::empty::empty;
 use crate::components::filter_menu::filter_menu;
+use crate::components::menus::menu_on;
 use crate::components::nothing_found::{NextStep, nothing_found};
 use crate::components::notice_line::notice_line;
 use crate::components::problem::problem;
 use crate::components::search_bar::{SearchBar, SearchEvent, search_bar};
 use crate::components::search_results::{ResultsEvent, search_results, widened};
 use crate::components::track_table::TrackTable;
+use crate::state::asked::Wish;
 use crate::state::browse::Browse;
 use crate::state::library::Source;
+use crate::state::picked::Picked;
 use crate::state::player::Player;
 use crate::state::search::{Found, Kind};
 use crate::state::shared::Shared;
@@ -59,7 +62,7 @@ impl Tracks {
     }
 
     /// From a list of results, back to where they are from.
-    fn leave_results(&mut self, ui: &Ui<'_>, shared: &Shared, browse: &mut Browse) {
+    pub(super) fn leave_results(&mut self, ui: &Ui<'_>, shared: &Shared, browse: &mut Browse) {
         if browse.source.words().is_some() {
             let from = browse.source.playlist().map(|name| Source::Playlist(name.to_owned()));
             browse.open(ui, shared, from.unwrap_or(Source::Library));
@@ -90,16 +93,17 @@ impl Tracks {
 
     fn groups(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, songs: &mut Songs<'_>, found: &mut Found) {
         summary(ui, found, &mut songs.search.typed);
-        let Songs { browse, search, player, width, .. } = songs;
+        let Songs { search, player, width, .. } = songs;
         let to_songs = std::mem::take(&mut self.focus_results);
         let (menu_open, mut opened) = (self.menu, false);
         let (results, area) = scrolling(ui, |ui| {
+            let playlists = shared.known_playlists().to_vec();
             // Both ways need `shared`, but never at once.
             let cell = std::cell::RefCell::new(&mut *shared);
             search_results(
                 ui,
                 &mut found.groups,
-                search.only,
+                (search.only, &playlists),
                 |ui, file| cell.borrow_mut().covers.track(ui, file, size::COVER_ROW),
                 |ui, hits| {
                     song_rows(ui, &mut cell.borrow_mut(), hits, (player, *width, menu_open), &mut opened)
@@ -111,15 +115,8 @@ impl Tracks {
         if to_songs && let Some(first) = &results.first {
             ui.focus(first);
         }
-        match results.event {
-            Some(ResultsEvent::All(Kind::Songs | Kind::Lyrics)) => {
-                let source = Source::search(found.searched(), search.within(&browse.source));
-                shared.later(ui, |model, ui| model.open(ui, source));
-            }
-            Some(ResultsEvent::All(kind)) => search.only = Some(kind),
-            Some(ResultsEvent::Few) => search.only = None,
-            Some(ResultsEvent::Open(source)) => shared.later(ui, |model, ui| model.open(ui, source)),
-            None => {}
+        if let Some(event) = results.event {
+            on_results(ui, shared, songs, found, event);
         }
     }
 
@@ -130,8 +127,31 @@ impl Tracks {
         match nothing_found(ui, words, search.within(&browse.source), filtered) {
             Some(NextStep::Everywhere) => search.everywhere = true,
             Some(NextStep::ClearFilter) => browse.clear_filter(ui, shared),
-            Some(NextStep::Download) => self.download = Some(words.to_owned()),
+            Some(NextStep::Download) => {
+                let wish = Wish::Song(words.to_owned());
+                shared.later(ui, |model, _| model.wish = Some(wish));
+            }
             None => {}
+        }
+    }
+}
+
+/// Does what was asked of the results.
+fn on_results(ui: &mut Ui<'_>, shared: &Shared, songs: &mut Songs<'_>, found: &Found, event: ResultsEvent) {
+    let Songs { browse, search, .. } = songs;
+    match event {
+        ResultsEvent::All(Kind::Songs | Kind::Lyrics) => {
+            let source = Source::search(found.searched(), search.within(&browse.source));
+            shared.later(ui, |model, ui| model.open(ui, source));
+        }
+        ResultsEvent::All(kind) => search.only = Some(kind),
+        ResultsEvent::Few => search.only = None,
+        ResultsEvent::Open(source) => shared.later(ui, |model, ui| model.open(ui, source)),
+        ResultsEvent::Songs(source, action) => {
+            shared.later(ui, |model, ui| model.on_songs(ui, &Picked::all(source), action));
+        }
+        ResultsEvent::Playlist(name, action) => {
+            shared.later(ui, move |model, ui| model.on_playlist(ui, &name, action));
         }
     }
 }
@@ -196,14 +216,13 @@ fn song_rows(
         })
     });
     use_songs(ui, shared, hits, &events);
-    let mut action = None;
-    let actions = actions(hits, shared);
-    ui.context_menu(&events.response).children(|ui| {
-        *opened = true;
-        action = actions.menu(ui);
-    });
-    if let Some(action) = action {
-        act(ui, shared, hits, action);
+    if !hits.selection.is_empty() {
+        let actions = actions(hits, shared);
+        let menu = menu_on(ui, events.spot(), || actions.menu());
+        *opened |= menu.open;
+        if let Some(action) = menu.event {
+            act(ui, shared, hits, action);
+        }
     }
     follow_focus(ui, hits, events.response.focused(), menu_open || *opened);
     events.response

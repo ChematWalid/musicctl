@@ -2,12 +2,14 @@
 
 use cpui::{Response, Ui};
 
+use crate::components::own_keys::take_keys;
 use crate::state::smart::{Rule, Starter};
 
 /// The menu of the button `new`: from scratch, or one of the `starters` that no rule is named after.
 pub fn new_smart_menu(ui: &mut Ui<'_>, new: &Response, starters: &[Starter], rules: &[Rule]) -> Option<Rule> {
     let mut begin = None;
     ui.dropdown_menu(new).children(|ui| {
+        take_keys();
         if ui.menu_item("From scratch").clicked() {
             begin = Some(Rule::default());
         }

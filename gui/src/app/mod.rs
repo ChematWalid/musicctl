@@ -1,5 +1,7 @@
 //! The window: its state, and what happens in each frame.
 
+mod dragging;
+mod keys;
 mod layout;
 mod navigation;
 mod remember;
@@ -13,13 +15,12 @@ use std::sync::mpsc::Receiver;
 
 use cpui::{App, Bitmap, Locale, Options, Theme, Ui, Window as WindowId};
 
-use crate::nav::{Command, Page, keymap};
+use crate::nav::{Page, keymap};
 use crate::screens::activity::Activity;
 use crate::screens::collections::Lists;
 use crate::screens::discover::Discover;
 use crate::screens::home::Home;
 use crate::screens::playing::Playing;
-use crate::screens::playlists::Playlists;
 use crate::screens::query::Query;
 use crate::screens::services::Services;
 use crate::screens::settings::Settings;
@@ -28,11 +29,9 @@ use crate::screens::stats::Stats;
 use crate::screens::tracks::Tracks;
 use crate::screens::upkeep::Upkeep;
 use crate::state::client::Client;
-use crate::state::library::Source;
 use crate::state::model::Model;
 use crate::state::notice::Notice;
 use crate::state::shared::Task;
-use crate::state::sorting::Order;
 use crate::state::window::{Window, WindowState};
 use crate::theme::{self, Tint, size};
 
@@ -89,12 +88,13 @@ pub struct Gui {
     /// Whether the window is known to fit on its screen.
     fits: bool,
     tint: tint::Fade,
+    keys: keys::Keys,
+    hold: dragging::Hold,
     /// Why the last action failed.
     error: Notice,
     // Screens.
     pub home: Home,
     pub tracks: Tracks,
-    pub playlists: Playlists,
     pub playing: Playing,
     pub lists: Lists,
     pub query: Query,
@@ -119,8 +119,9 @@ impl Gui {
             inbox,
             started: false,
             tint: tint::Fade::default(),
+            keys: keys::Keys::default(),
+            hold: dragging::Hold::default(),
             error: Notice::new("error"),
-            playlists: Playlists::default(),
             playing: Playing::default(),
             lists: Lists::default(),
             query: Query::default(),
@@ -153,35 +154,6 @@ impl DerefMut for Gui {
     }
 }
 
-impl Gui {
-    /// Does what the keys ask for, whatever page is shown.
-    fn commands(&mut self, ui: &mut Ui<'_>) {
-        // As pressed: what has the focus, such as an entry of the sidebar, may take the arrow for itself.
-        let pressed = &ui.input().shortcuts;
-        let pressed = keymap().keys(Command::Back).any(|key| pressed.contains(&key));
-        if pressed || ui.action(Command::Back) || ui.back_pressed() {
-            self.back(ui);
-        }
-        if ui.action(Command::Like) {
-            self.like_playing(ui);
-        }
-        if ui.action(Command::Undo) {
-            let Model { shared, queue, suggestions, .. } = &mut self.model;
-            shared.undo(ui, queue, suggestions);
-        }
-        if ui.action(Command::Details) && self.page == Page::Tracks {
-            self.tracks.toggle_details(ui, &self.model.shared, &mut self.model.browse);
-        }
-        if ui.action(Command::OwnOrder) && matches!(self.browse.source, Source::Playlist(_)) {
-            self.browse.set_order(Order::default());
-        }
-        if ui.action(Command::NextPreview) {
-            self.model.suggestions.preview_next(ui, &mut self.model.shared);
-        }
-        self.follow_commands(ui);
-    }
-}
-
 impl App for Gui {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         if !self.started {
@@ -196,9 +168,12 @@ impl App for Gui {
         let Model { shared, daily, home, suggestions, page, .. } = &mut self.model;
         daily.follow(ui, shared);
         home.follow(ui, shared, suggestions, *page == Page::Home);
-        self.commands(ui);
+        self.begin_dragging(ui);
+        self.keys(ui);
         self.take_colour(ui);
         self.layout(ui);
+        self.take_files(ui);
+        self.end_dragging(ui);
         self.follow_trail();
         self.shared.load_covers(ui);
         self.remember(ui);

@@ -3,8 +3,8 @@
 use cpui::accesskit::Role;
 use cpui::{Key, Response, Sizing, Ui};
 
-/// Enter and Space use it; what the others do is up to who draws it.
-const KEYS: [Key; 4] = [Key::Enter, Key::Space, Key::Left, Key::Right];
+/// Enter uses it, and Space unless it is a link; what the others do is up to who draws it.
+const KEYS: [Key; 4] = [Key::Enter, Key::Left, Key::Right, Key::Space];
 
 /// What is known of it before it is drawn.
 pub struct Pressable<'a> {
@@ -32,6 +32,7 @@ pub struct Pressed {
 impl Pressable<'_> {
     /// Draws `content` over an area that can be clicked and focused, and that lights up under the pointer.
     pub fn show(&self, ui: &mut Ui<'_>, content: impl FnOnce(&mut Ui<'_>)) -> Pressed {
+        let used_by = if self.role == Role::Link { &KEYS[..3] } else { &KEYS[..] };
         let t = ui.theme();
         let around = ui.stack().w_fill().h(self.height).rounded(t.radius);
         let around = if self.chosen {
@@ -42,7 +43,7 @@ impl Pressable<'_> {
         };
         // The pointer belongs to what is around: a press on a picture in it never reaches the area below.
         let (keys, whole) = around.children_with_response(|ui| {
-            let area = ui.canvas(Sizing::FILL, self.height).keys(&KEYS).rounded(t.radius);
+            let area = ui.canvas(Sizing::FILL, self.height).keys(used_by).rounded(t.radius);
             let area = area.aria_role(self.role).aria_label(self.name);
             let area = if self.about.is_empty() { area } else { area.aria_description(self.about) };
             let area = area.pointer_events_none().paint(|_| {});
@@ -52,7 +53,9 @@ impl Pressable<'_> {
         if whole.pressed() {
             ui.focus(&keys);
         }
-        let by_keys = [Key::Enter, Key::Space].iter().any(|&key| ui.key_pressed_on(&keys, key));
+        let by_keys = [Key::Enter, Key::Space]
+            .iter()
+            .any(|key| used_by.contains(key) && ui.key_pressed_on(&keys, *key));
         // Only a screen reader clicks the area.
         Pressed { used: whole.clicked() || keys.clicked() || by_keys, whole, keys }
     }

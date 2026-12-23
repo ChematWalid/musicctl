@@ -66,6 +66,7 @@ musicctl add "https://music.youtube.com/watch?v=..." -p YA  # YouTube / YT Music
 musicctl add "https://open.spotify.com/track/..." -p Liked  # Spotify URL
 musicctl like                                                # the song that plays; `like --toggle` for a key
 musicctl unlike "Artist - Title.mp3"                         # `liked` lists them; config: [library] liked
+musicctl reveal "Artist - Title.mp3"                         # its file in the file manager
 musicctl add ~/Downloads/song.mp3 -p Liked                  # local file
 musicctl add "Artist - Title" -p Liked YA --at start        # several playlists, at the top
 musicctl add "..." -p Liked --at 5                          # position 5 (1-based); -1 = last
@@ -317,6 +318,7 @@ musicctl export --all -f m3u8 -o /media/phone/Music --absolute
 musicctl export Liked -f csv -o -               # to stdout
 musicctl import mix.xspf -p "Party"             # m3u, m3u8, pls, xspf, jspf, csv
 musicctl import exportify.csv --no-download     # only use what you already have
+musicctl import ~/Downloads/*.mp3               # copy audio files into the library (-p NAME: and into a playlist)
 ```
 
 Enable more players in config (`[sinks.<name>] enabled = true`): `cmus`, `audacious`,

@@ -3,24 +3,24 @@
 use cpui::{Date, IconName, Ui};
 
 use super::discover::daily::carry_out;
-use super::playlists::Playlists;
-use crate::args;
 use crate::components::empty::empty_with;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::new_smart_menu::new_smart_menu;
+use crate::components::own_keys::keep_keys;
 use crate::components::playlist_card::CardEvent;
 use crate::components::playlist_grid::{GridEvent, PlaylistGrid, waiting_cards};
-use crate::components::playlist_menu::LibraryEvent;
 use crate::components::playlist_table::{PlaylistTable, TableEvent};
 use crate::components::problem::problem;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::nav::{Command, Page};
+use crate::state::asked::{LibraryAction, SongAction};
 use crate::state::daily::{Daily, Today};
 use crate::state::library::{Kind, Playlist, Source};
 use crate::state::overview::{Overview, View, daily_first};
 use crate::state::player::Player;
 use crate::state::playlist_order::PlaylistKey;
+use crate::state::playlists::Target;
 use crate::state::shared::Shared;
 use crate::state::smart::Smart;
 use crate::state::sorting::{Key, Order};
@@ -41,19 +41,17 @@ pub struct Around<'a> {
     pub daily: &'a mut Daily,
     pub smart: &'a mut Smart,
     pub player: &'a Player,
-    /// They do what the menus ask for.
-    pub dialogs: &'a mut Playlists,
     /// Width of the page.
     pub width: f32,
 }
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
-    let Around { overview, daily, smart, player, dialogs, width } = around;
+    let Around { overview, daily, smart, player, width } = around;
     let known = shared.playlists.value.as_ref().map(Vec::len);
     // One button stands out: that of today's playlist, if there is one.
     let quiet = offer(overview, daily, shared).is_some_and(|today| today.is_open());
     if let Some(event) = top(ui, shared, smart, known.is_some_and(|count| count > 0), quiet) {
-        dialogs.on_library(ui, shared, event);
+        shared.later(ui, |model, ui| model.on_library(ui, event));
     }
     match known {
         None if shared.playlists.error.is_some() => loaded(ui, &shared.playlists, |_, _| {}),
@@ -63,13 +61,16 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
         }
         Some(0) => {
             if let Some(event) = begin(ui) {
-                dialogs.on_library(ui, shared, event);
+                shared.later(ui, |model, ui| model.on_library(ui, event));
             }
         }
         Some(_) => {
             toolbar(ui, overview);
             match playlists(ui, shared, overview, daily, player, width) {
-                Some(GridEvent::Card(name, event)) => on_card(ui, shared, dialogs, name, event),
+                Some(GridEvent::Card(name, event)) => on_card(ui, shared, name, event),
+                Some(GridEvent::Drop(name)) => {
+                    shared.drop_on(ui, SongAction::Add(Target::Existing(name)));
+                }
                 Some(GridEvent::Daily(event)) => carry_out(ui, shared, daily, Some(event)),
                 None => {}
             }
@@ -84,7 +85,7 @@ fn top(
     smart: &mut Smart,
     buttons: bool,
     quiet: bool,
-) -> Option<LibraryEvent> {
+) -> Option<LibraryAction> {
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         ui.column().w_fill().children(|ui| header(ui, "Playlists", ""));
         smart_playlists(ui, shared, smart);
@@ -111,15 +112,15 @@ fn smart_playlists(ui: &mut Ui<'_>, shared: &Shared, smart: &mut Smart) {
 }
 
 /// `quiet`: another button stands out.
-fn new_and_import(ui: &mut Ui<'_>, quiet: bool) -> Option<LibraryEvent> {
+fn new_and_import(ui: &mut Ui<'_>, quiet: bool) -> Option<LibraryAction> {
     let new = ui.button("New playlist").icon(IconName::Plus);
     let new = if quiet { new.outline() } else { new.primary() }.clicked();
     let import = ui.button("Import").icon(IconName::Download).outline().clicked();
-    new.then_some(LibraryEvent::New).or(import.then_some(LibraryEvent::Import))
+    new.then_some(LibraryAction::New).or(import.then_some(LibraryAction::Import))
 }
 
 /// What to do where there is no playlist yet.
-fn begin(ui: &mut Ui<'_>) -> Option<LibraryEvent> {
+fn begin(ui: &mut Ui<'_>) -> Option<LibraryAction> {
     let about = "A playlist keeps songs together, in the order you want. Make one, import a file, or get \
                  those that you have on a service.";
     let mut event = None;
@@ -138,7 +139,9 @@ fn begin(ui: &mut Ui<'_>) -> Option<LibraryEvent> {
 fn toolbar(ui: &mut Ui<'_>, overview: &mut Overview) {
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         let filter = ui.text_input(&mut overview.filter).placeholder("Filter by name…").clearable();
-        filter.aria_label("Filter by name").icon(IconName::Search).w(size::INPUT_FILTER);
+        keep_keys(
+            &filter.aria_label("Filter by name").icon(IconName::Search).w(size::INPUT_FILTER).response(),
+        );
         let order = overview.look.order;
         let options: Vec<_> = PlaylistKey::all()
             .map(|key| SortOption { key, name: key.name(), about: None, directions: key.directions() })
@@ -169,7 +172,8 @@ fn playlists(
     width: f32,
 ) -> Option<GridEvent> {
     let offer = offer(overview, daily, shared);
-    let Shared { playlists, covers, editing, scrolled, .. } = shared;
+    let Shared { playlists, covers, editing, scrolled, dragged, .. } = shared;
+    let dragged = dragged.as_ref();
     // Their plays are read for the sidebar.
     let shown = overview.shown(playlists.value.as_deref().unwrap_or_default());
     if shown.is_empty() && offer.is_none() {
@@ -180,17 +184,17 @@ fn playlists(
     let event = match overview.look.view {
         View::Cards => {
             let (daily, others) = daily_first(shown);
-            let (key, today) = (overview.look.order.key, Date::today());
+            let (key, today, locked) = (overview.look.order.key, Date::today(), *editing);
             let grid =
-                PlaylistGrid { daily: &daily, others: &others, key, today, offer, width, locked: *editing };
+                PlaylistGrid { daily: &daily, others: &others, key, today, offer, width, locked, dragged };
             let art = |ui: &Ui<'_>, playlist: &Playlist| {
                 covers.mosaic(ui, playlist.front.iter().map(String::as_str), size::COVER_CARD)
             };
             grid.show(ui, scrolled, art, playing)
         }
         View::Table => {
-            let table =
-                PlaylistTable { playlists: &shown, order: overview.look.order, locked: *editing, width };
+            let (order, locked) = (overview.look.order, *editing);
+            let table = PlaylistTable { playlists: &shown, order, locked, width, dragged };
             let art = |ui: &Ui<'_>, it: &Playlist| covers.playlist(ui, &it.front, size::COVER_ROW);
             on_table(overview, table.show(ui, scrolled, art, playing))
         }
@@ -207,6 +211,7 @@ fn on_table(overview: &mut Overview, event: Option<TableEvent>) -> Option<GridEv
             None
         }
         TableEvent::Card(name, event) => Some(GridEvent::Card(name, event)),
+        TableEvent::Drop(name) => Some(GridEvent::Drop(name)),
     }
 }
 
@@ -247,16 +252,12 @@ fn plays_note(ui: &mut Ui<'_>, overview: &Overview, sorted: bool) {
 }
 
 /// Does what was asked of the playlist `name`.
-pub(super) fn on_card(
-    ui: &mut Ui<'_>,
-    shared: &mut Shared,
-    dialogs: &mut Playlists,
-    name: String,
-    event: CardEvent,
-) {
+pub(super) fn on_card(ui: &mut Ui<'_>, shared: &mut Shared, name: String, event: CardEvent) {
     match event {
         CardEvent::Open => shared.later(ui, |model, ui| model.open(ui, Source::Playlist(name))),
-        CardEvent::Play => shared.play(ui, args!["play", "--background", "--", name.as_str()]),
-        CardEvent::Menu(event) => dialogs.on_playlist(ui, shared, &name, event),
+        CardEvent::Play => shared.play_playlist(ui, &name, &[]),
+        CardEvent::Menu(event) => {
+            shared.later(ui, move |model, ui| model.on_playlist(ui, &name, event));
+        }
     }
 }

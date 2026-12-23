@@ -18,7 +18,7 @@ pub struct Player {
     at: Duration,
     /// Counts the updates, to notice an answer that comes too late.
     updates: u64,
-    /// The last song was asked to go on, which takes a moment.
+    /// The last song, or the library, was asked to play, which takes a moment.
     resuming: bool,
 }
 
@@ -82,13 +82,17 @@ impl Player {
         Some(position.min(self.now.duration.unwrap_or(f64::INFINITY)))
     }
 
-    /// Pauses or goes on, also with the last song after the player ended.
+    /// Pauses or goes on, also with the last song after the player ended. When nothing was played yet, plays the
+    /// library.
     pub fn toggle(&mut self, ui: &Ui<'_>, shared: &mut Shared) {
         if self.now.player.is_some() {
             shared.control(ui, args!["toggle"]);
         } else if self.now.has_song() && !self.resuming {
             self.resuming = true;
             shared.play(ui, args!["play", "--resume", "--background"]);
+        } else if self.updates > 0 && !self.resuming {
+            self.resuming = true;
+            shared.play_library(ui);
         }
     }
 

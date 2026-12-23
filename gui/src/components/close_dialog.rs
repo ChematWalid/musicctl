@@ -2,6 +2,7 @@
 
 use cpui::Ui;
 
+use crate::components::own_keys::take_keys;
 use crate::state::window::WhenClosed;
 use crate::theme::space;
 
@@ -12,6 +13,7 @@ pub const CLOSE: &str = "close";
 pub fn close_dialog(ui: &mut Ui<'_>, remember: &mut bool) -> Option<WhenClosed> {
     let mut choice = None;
     ui.dialog(CLOSE).title("Music is playing").children(|ui| {
+        take_keys();
         let about = "Should it go on after this window closes? It is here again when you open the window.";
         ui.text(about).w_fill();
         ui.checkbox(remember, "Remember");

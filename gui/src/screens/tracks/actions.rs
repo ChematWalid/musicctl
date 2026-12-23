@@ -2,33 +2,28 @@
 
 use cpui::Ui;
 
-use crate::components::track_actions::{TrackAction, TrackActions, pages_of};
+use crate::components::menus::song::{EntryAction, InPlaylist, SongMenu};
+use crate::components::track_actions::{TrackAction, TrackActions};
 use crate::components::track_table::TrackTableEvents;
+use crate::state::asked::SongAction;
 use crate::state::browse::Browse;
+use crate::state::dragging::Dragged;
 use crate::state::library::Source;
-use crate::state::playlists::Target;
-use crate::state::queue::Place;
 use crate::state::shared::Shared;
 
 pub fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
     let selected = browse.selected();
-    let one = match selected.as_slice() {
-        [track] if !track.missing => Some(*track),
-        _ => None,
-    };
-    let (artists, album) = one.map_or((Vec::new(), None), pages_of);
-    TrackActions {
-        artists,
-        album,
-        shown: browse.shown().len(),
-        selected: browse.selection.len(),
+    let liked = selected.iter().all(|t| shared.likes.has(&t.file));
+    let songs = SongMenu::of(&selected, liked, shared.known_playlists());
+    let entry = InPlaylist {
         pinned: selected.iter().any(|t| t.pinned),
-        liked: selected.iter().all(|t| shared.likes.has(&t.file)),
-        in_playlist: matches!(browse.source, Source::Playlist(_)),
         sortable: browse.sortable().is_some(),
         gaps: browse.gaps(),
-        editing: shared.editing,
-        playlists: shared.known_playlists(),
+        shown: browse.shown().len(),
+    };
+    TrackActions {
+        songs: SongMenu { locked: shared.editing, ..songs },
+        entry: matches!(browse.source, Source::Playlist(_)).then_some(entry),
     }
 }
 
@@ -36,35 +31,36 @@ pub fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: Tr
     match action {
         TrackAction::PlayAll => browse.play_all(ui, shared),
         TrackAction::Toggle => shared.later(ui, |model, ui| model.player.toggle(ui, &mut model.shared)),
-        TrackAction::Play => browse.play_selected(ui, shared),
-        TrackAction::PlayOnly => browse.play_only(ui, shared),
-        TrackAction::PlayNext => browse.enqueue(ui, shared, Place::Next),
-        TrackAction::Queue => browse.enqueue(ui, shared, Place::End),
         TrackAction::Shuffle => browse.shuffle(ui, shared),
-        TrackAction::Add(Target::Existing(name)) => browse.add(ui, shared, &name),
-        TrackAction::Add(Target::New) => browse.add_to_new(ui, shared),
-        TrackAction::Like(like) => {
-            // What is gone cannot be liked, only taken out.
-            let there = browse.selected().into_iter().filter(|track| !like || !track.missing);
-            let files: Vec<_> = there.map(|track| track.file.clone()).collect();
-            shared.like(ui, files, like);
+        TrackAction::Songs(SongAction::Play) => browse.play_selected(ui, shared),
+        TrackAction::Songs(action) => {
+            let Some(mut picked) = browse.picked() else { return };
+            if action == SongAction::Like(true) {
+                // What is gone cannot be liked, only taken out.
+                let gone: Vec<_> = browse.selected().iter().map(|track| !track.is_there()).collect();
+                let mut gone = gone.into_iter();
+                picked.songs.retain(|_| gone.next() == Some(false));
+            }
+            shared.later(ui, move |model, ui| model.on_songs(ui, &picked, action));
         }
-        TrackAction::Open(source) => shared.later(ui, |model, ui| model.open(ui, source)),
-        TrackAction::Remove => browse.remove(ui, shared),
-        TrackAction::Move(gap) => browse.move_selected(ui, shared, gap),
-        TrackAction::MoveTo => browse.move_to_typed(ui, shared),
-        TrackAction::Unpin => browse.unpin(ui, shared),
+        TrackAction::Entry(EntryAction::Remove) => browse.remove(ui, shared),
+        TrackAction::Entry(EntryAction::Move(gap)) => browse.move_selected(ui, shared, gap),
+        TrackAction::Entry(EntryAction::MoveTo) => browse.move_to_typed(ui, shared),
+        TrackAction::Entry(EntryAction::Unpin) => browse.unpin(ui, shared),
         TrackAction::Deselect => browse.selection.clear(),
     }
 }
 
-/// Plays a song of a list, opens the page of a name in it, or likes it: what its row was used for.
+/// Plays a song of a list, opens the page of a name in it, or likes or drags it: what its row was used for.
 pub fn use_songs(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse, events: &TrackTableEvents) {
     if let Some(row) = events.activated {
         browse.play_from(ui, shared, row);
     }
     if let Some(source) = events.opened.clone() {
         shared.later(ui, |model, ui| model.open(ui, source));
+    }
+    if let Some(rows) = &events.dragged {
+        shared.dragged = browse.pick(rows).map(Dragged::new);
     }
     if let Some((row, like)) = events.liked
         && let Some(track) = browse.shown().get(row)

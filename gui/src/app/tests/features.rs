@@ -291,13 +291,15 @@ fn a_rule_is_previewed_while_it_is_written_then_saved_and_built() {
 #[test]
 fn a_rule_is_deleted_alone_unless_the_playlist_is_chosen_too() {
     let (client, mut harness) = start_smart();
-    harness.click(Role::Button, "Delete Built");
+    harness.click(Role::Button, "More about Built");
+    harness.click(Role::MenuItem, "Delete…");
     harness.click(Role::Button, "Delete");
     assert!(
         until_called(&client, &mut harness, "smart delete").contains(&"smart delete -- Built".to_owned())
     );
     wait(&mut harness, idle);
-    harness.click(Role::Button, "Delete Built");
+    harness.click(Role::Button, "More about Built");
+    harness.click(Role::MenuItem, "Delete…");
     harness.click(Role::CheckBox, "Also delete the playlist");
     harness.click(Role::Button, "Delete");
     let lines = until_called(&client, &mut harness, "smart delete");

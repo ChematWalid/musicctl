@@ -2,6 +2,7 @@
 
 use cpui::{IconName, Key, Ui};
 
+use super::own_keys::keep_keys;
 use crate::text::shortened;
 use crate::theme::space;
 
@@ -37,6 +38,7 @@ pub fn search_bar(ui: &mut Ui<'_>, bar: SearchBar<'_>) -> Option<SearchEvent> {
         if bar.focus {
             ui.focus(&field);
         }
+        keep_keys(&field);
         let mut event = field.changed().then_some(SearchEvent::Typed);
         if let Some((playlist, everywhere)) = bar.place.filter(|_| !bar.typed.is_empty()) {
             let place = ui.segmented(everywhere).aria_label("Where to search");

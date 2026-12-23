@@ -10,9 +10,11 @@ mod all_playlists;
 mod basics;
 mod collections;
 mod daily;
+mod dragging;
 mod features;
 mod gaps;
 mod home;
+mod keys;
 mod likes;
 mod player;
 mod playing_now;
@@ -20,9 +22,11 @@ mod search;
 mod sidebar;
 mod sorting;
 
+mod menus;
 mod suggestions;
 
 use super::*;
+use crate::nav::Page;
 use crate::state::client::{Client, Event, JobId};
 use crate::state::envelope::Envelope;
 use crate::state::library::Source;
@@ -115,7 +119,10 @@ impl Client for Fake {
             "recommend days",
             "timer status",
         ];
-        if line.contains("| play") || !reads.iter().any(|read| line.starts_with(read)) {
+        if line.contains("| play")
+            || line.contains("| add -- ")
+            || !reads.iter().any(|read| line.starts_with(read))
+        {
             self.calls.lock().unwrap().push(line.clone());
         }
         Ok(serde_json::from_value(self.result(&line)).unwrap())
@@ -216,6 +223,12 @@ fn choose(harness: &mut Harness<Gui>, row: usize, item: &str) {
     harness.click(Role::MenuItem, item);
 }
 
+/// The same for an item that is in the menu "Move".
+fn choose_move(harness: &mut Harness<Gui>, row: usize, item: &str) {
+    choose(harness, row, "Move");
+    harness.click(Role::MenuItem, item);
+}
+
 /// Opens a page of the group "Tools".
 fn open_tool(harness: &mut Harness<Gui>, name: &str) {
     if harness.find(Role::Link, name).is_none() {
@@ -306,10 +319,10 @@ fn the_menu_of_a_playlist_changes_it() {
 #[test]
 fn moving_keeps_the_selection_on_the_moved_tracks() {
     let (client, mut harness) = start();
-    choose(&mut harness, 0, "Move down");
+    choose_move(&mut harness, 0, "Move down");
     wait(&mut harness, idle);
     assert_eq!(calls(&client), ["playlist move --to=2 -- Mix 1"]);
-    choose(&mut harness, 1, "Move down");
+    choose_move(&mut harness, 1, "Move down");
     wait(&mut harness, idle);
     assert_eq!(calls(&client), ["playlist move --to=3 -- Mix 2"]);
 }

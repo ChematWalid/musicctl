@@ -116,7 +116,7 @@ fn a_header_works_with_the_keyboard_and_says_how_it_sorts() {
     harness.settle();
     for (key, order, says) in [
         (cpui::Key::Enter, Order { key: SortKey::Title, reversed: true }, Some("Z to A")),
-        (cpui::Key::Space, Order::default(), None),
+        (cpui::Key::Enter, Order::default(), None),
         (cpui::Key::Enter, Order { key: SortKey::Title, reversed: false }, Some("A to Z")),
     ] {
         harness.key(key);
@@ -152,6 +152,8 @@ fn removing_from_a_sorted_playlist_takes_the_right_song() {
     harness.click(Role::Button, "Remove");
     until_called(&client, &mut harness, "playlist drop");
     // The third row is the second Banana, which is the third in the playlist too; the first row is not.
+    // The message about the first one is over the end of the menu.
+    harness.click(Role::Button, "Close");
     choose(&mut harness, 0, "Remove…");
     harness.click(Role::Button, "Remove");
     let calls = until_called(&client, &mut harness, "playlist drop -- Mix 2");
@@ -180,7 +182,8 @@ fn songs_move_only_in_the_own_order() {
     harness.settle();
     assert!(!shows(&harness, "Switch to own order"), "a click is no drag");
     harness.press_at((x, y));
-    harness.move_to((x, y + 30.0));
+    harness.move_to((x, y + 60.0));
+    harness.release_at((x, y + 60.0));
     harness.frame();
     assert!(shows(&harness, "Sorted by title. Switch to own order to move songs."));
     harness.release_at((x, y + 30.0));

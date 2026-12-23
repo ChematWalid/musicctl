@@ -3,6 +3,7 @@
 use cpui::{IconName, Ui};
 
 use crate::args;
+use crate::components::own_keys::take_keys;
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
@@ -14,6 +15,7 @@ pub struct Add {
 
 impl Add {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        take_keys(); // a form, on a page about music
         ui.column().w_fill().max_w(size::FORM_SHORT).gap(space::MEDIUM).children(|ui| {
             let song = "“Artist - Title”, or a YouTube or Spotify link";
             let typed = ui

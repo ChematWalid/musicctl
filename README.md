@@ -21,6 +21,7 @@ External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffprobe`, 
 ```sh
 musicctl add 'Chase Atlantic - Swim' -p Liked --at start
 musicctl like                          # the song that plays, into Liked; also: unlike, liked
+musicctl reveal "Artist - Title.mp3"    # shows the file in the file manager
 musicctl list Liked
 musicctl search ketle                     # finds "kettle"; --group: artists, albums and playlists too
 musicctl list Liked --sort artist            # playlist sort Liked artist: for good
@@ -55,7 +56,7 @@ Configure them under `[sinks.<name>]` (see [`musicctl/config.example.toml`](musi
 Server passwords/tokens go in env vars (`MUSICCTL_SUBSONIC_PASSWORD`, `MUSICCTL_JELLYFIN_TOKEN`)
 or `~/.config/musicctl/secrets.toml` (chmod 600), never in config.toml.
 
-Playlist files from other apps: `musicctl import FILE` and `musicctl export NAME -f xspf|pls|m3u8|jspf|csv`.
+Playlist files from other apps, and audio files for the library: `musicctl import FILE` (or drop them on the window) and `musicctl export NAME -f xspf|pls|m3u8|jspf|csv`.
 
 ## YouTube Music and Metrolist
 

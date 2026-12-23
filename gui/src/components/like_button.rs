@@ -2,6 +2,7 @@
 
 use cpui::{FillRule, IconName, Motion, Path, Theme, Ui};
 
+use super::own_keys::pass_press;
 use crate::state::library::Source;
 use crate::theme::{motion, size};
 
@@ -48,7 +49,9 @@ impl LikeButton {
             let mut pressed = self.liked;
             let used = ui.with_theme(over, |ui| {
                 let button = ui.toggle(&mut pressed, name).icon(IconName::Heart).icon_only().large();
-                button.tab_stop(self.tab_stop).tooltip(tip).response().changed()
+                let heart = button.tab_stop(self.tab_stop).tooltip(tip).response();
+                pass_press(ui, &heart);
+                heart.changed()
             });
             if grown > 0.0 {
                 ui.canvas(size::HIT, size::HIT).pointer_events_none().paint(|p| {

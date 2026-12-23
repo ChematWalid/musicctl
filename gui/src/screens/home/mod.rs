@@ -15,7 +15,6 @@ use crate::components::first_steps::first_steps;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::shelf::{ShelfEvent, shelves, waiting_shelf};
-use crate::screens::playlists::Playlists;
 use crate::state::daily::Daily;
 use crate::state::home::{Home as Known, Items, Page, Section};
 use crate::state::player::Player;
@@ -29,8 +28,6 @@ pub struct Around<'a> {
     pub suggestions: &'a mut Suggestions,
     pub daily: &'a mut Daily,
     pub player: &'a mut Player,
-    /// They do what the menus of playlists ask for.
-    pub dialogs: &'a mut Playlists,
     /// Width of the page.
     pub width: f32,
 }

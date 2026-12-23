@@ -5,9 +5,10 @@ use cpui::{IconName, Response, Ui};
 use super::asked::Asked;
 use super::sections::{Done, Drawer};
 use crate::components::link_text::artist_words;
+use crate::components::menus::song::SongMenu;
 use crate::components::shelf::Shelf;
 use crate::components::song_card::{Sign, SongCard, SongCardEvent};
-use crate::components::track_actions::{TrackAction, TrackActions};
+use crate::state::asked::SongAction;
 use crate::state::covers::Art;
 use crate::state::library::Track;
 use crate::state::shared::Shared;
@@ -28,12 +29,18 @@ impl Drawer<'_> {
                 let art = self.shared.covers.track(ui, &song.file, size::COVER_CARD);
                 let (event, area) =
                     ui.key(&song.file, |ui| song_card(ui, song, &art, playing, self.shared, tab_stop));
-                if let Some(action) = event {
-                    asked = Some(Asked::Song {
-                        section: id.to_owned(),
-                        place: i,
-                        song: Box::new(song.clone()),
-                        action,
+                let on_it = |action| Asked::Song {
+                    section: id.to_owned(),
+                    place: i,
+                    song: Box::new(song.clone()),
+                    action,
+                };
+                if let Some(event) = event {
+                    asked = Some(match event {
+                        SongCardEvent::Menu(action) => on_it(action),
+                        SongCardEvent::Page(page) => on_it(SongAction::Open(page)),
+                        _ if playing.is_some() => Asked::Toggle,
+                        _ => on_it(SongAction::Play),
                     });
                 }
                 area
@@ -51,9 +58,9 @@ fn song_card(
     playing: Option<bool>,
     shared: &Shared,
     tab_stop: bool,
-) -> (Option<TrackAction>, Response) {
+) -> (Option<SongCardEvent<SongAction>>, Response) {
     let liked = shared.likes.has(&song.file);
-    let actions = TrackActions::of_song(song, liked, shared.editing, shared.known_playlists());
+    let menu = SongMenu { locked: shared.editing, ..SongMenu::of(&[song], liked, shared.known_playlists()) };
     let card = SongCard {
         title: &song.title,
         page: None,
@@ -68,17 +75,9 @@ fn song_card(
             Some(true) => (IconName::Pause, "Pause", "Pause"),
             Some(false) => (IconName::Play, "Resume", "Resume"),
         },
-        more: (IconName::More, "More about", "More"),
         opens: false,
         tab_stop,
-        menu: &|ui| actions.menu(ui),
+        menu: &|| menu.menu(),
     };
-    let (event, area) = card.show(ui);
-    let action = event.map(|event| match event {
-        SongCardEvent::Menu(action) => action,
-        SongCardEvent::Page(page) => TrackAction::Open(page),
-        _ if playing.is_some() => TrackAction::Toggle,
-        _ => TrackAction::Play,
-    });
-    (action, area)
+    card.show(ui)
 }

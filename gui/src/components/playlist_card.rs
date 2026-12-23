@@ -2,11 +2,13 @@
 
 use cpui::{Date, Font, FontWeight, IconName, Response, Ui};
 
-use super::card::{Card, Face, Press, more_button, picture_buttons, playing_picture, playing_words};
+use super::card::{Card, Face, picture_buttons, playing_picture, playing_words};
 use super::cover::mosaic;
 use super::cover_button::CoverButton;
 use super::cut_text::{cut_text, is_cut};
-use super::playlist_menu::{PlaylistEvent, PlaylistMenu};
+use super::menus::Menu;
+use super::menus::playlist::PlaylistMenu;
+use crate::state::asked::PlaylistAction;
 use crate::state::covers::Art;
 use crate::state::library::Playlist;
 use crate::text::{count_tracks, long_day, short_time};
@@ -34,7 +36,7 @@ pub struct PlaylistCard<'a> {
 pub enum CardEvent {
     Open,
     Play,
-    Menu(PlaylistEvent),
+    Menu(PlaylistAction),
 }
 
 const HOUR: u64 = 3600;
@@ -64,19 +66,14 @@ impl<'a> PlaylistCard<'a> {
         let playing = playing_words(self.playing);
         let card = Card {
             name: &self.playlist.name,
-            about: format!("{playing}{}. Enter opens it, Space plays it.", amount(self.playlist)),
+            about: format!("{playing}{}. Enter opens it.", amount(self.playlist)),
             width: self.width,
             wide: self.wide,
             tooltip: self.title != self.playlist.name,
             tab_stop: self.tab_stop,
         };
         let used = card.show(ui, self);
-        let pressed = match used.press {
-            Some(Press::Enter) => Some(CardEvent::Open),
-            Some(Press::Space) if self.playlist.tracks > 0 => Some(CardEvent::Play),
-            _ => None,
-        };
-        (used.event.or(pressed), used.area)
+        (used.event.or(used.pressed.then_some(CardEvent::Open)), used.area)
     }
 }
 
@@ -89,21 +86,21 @@ impl Face for PlaylistCard<'_> {
 
     fn buttons(&self, ui: &mut Ui<'_>) -> (Option<CardEvent>, bool) {
         let name = &self.playlist.name;
-        let (more, play) = (format!("More about {name}"), format!("Play {name}"));
+        let play = format!("Play {name}");
         let empty = self.playlist.tracks == 0;
         let play = CoverButton {
             icon: IconName::Play,
             name: &play,
             tooltip: if empty { "No songs yet" } else { "Play" },
             disabled: empty,
-            tab_stop: false, // Space does the same
+            tab_stop: false, // the first item of the menu does the same
         };
-        let (chosen, play, used) = picture_buttons(ui, &more_button(&more), &play, |ui| self.menu(ui));
+        let (chosen, play, used) = picture_buttons(ui, name, &play, || self.menu());
         (chosen.or(play.then_some(CardEvent::Play)), used)
     }
 
-    fn menu(&self, ui: &mut Ui<'_>) -> Option<CardEvent> {
-        PlaylistMenu::of(self.playlist, self.locked).items(ui).map(CardEvent::Menu)
+    fn menu(&self) -> Menu<CardEvent> {
+        PlaylistMenu::of(self.playlist, self.locked).menu().map(&CardEvent::Menu)
     }
 
     fn words(&self, ui: &mut Ui<'_>) -> (bool, Option<CardEvent>) {

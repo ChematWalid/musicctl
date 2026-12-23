@@ -118,7 +118,9 @@ fn a_song_whose_file_is_gone_counts_but_does_not_play() {
     wait(&mut harness, |gui| idle(gui) && gui.browse.shown().first().is_some_and(|track| track.missing));
     choose(&mut harness, 1, "Play");
     assert_eq!(played(&client, &mut harness), FROM_TWO);
-    choose(&mut harness, 0, "Play");
+    let row = harness.all(Role::Row)[0].center();
+    harness.click_at(row);
+    harness.key(cpui::Key::Enter);
     until(&mut harness, "The file of “Gone” is gone");
     assert!(calls(&client).is_empty());
 }
@@ -367,4 +369,33 @@ fn a_lost_connection_is_said_once() {
     harness.settle();
     let alerts = harness.all(Role::Alert);
     assert_eq!(alerts.iter().filter(|it| it.name() == Some("No connection to musicctl")).count(), 1);
+}
+
+#[test]
+fn the_ring_around_the_songs_is_whole_and_only_for_the_keyboard() {
+    let (_, mut harness) = start();
+    let ring = harness.ctx.theme().accent;
+    // Pixels of its colour at the sides of the first and the last row.
+    let sides = |harness: &Harness<Gui>| {
+        let shot = harness.snapshot();
+        let scale = shot.width as f32 / 1200.0;
+        let row = harness.all(Role::Row)[1].rect();
+        let y = ((row.y + row.h / 2.0) * scale) as usize;
+        let near = |pixel: u32| {
+            let part = |shift: u32| (pixel >> shift & 255) as f32 / 255.0;
+            (part(16) - ring.r).abs() + (part(8) - ring.g).abs() + (part(0) - ring.b).abs() < 0.1
+        };
+        let line = &shot.pixels[y * shot.width as usize..][..shot.width as usize];
+        let has = |x: f32| {
+            let at = (x * scale) as usize;
+            line[at.saturating_sub(5)..at + 5].iter().any(|&pixel| near(pixel))
+        };
+        (has(row.x), has(row.x + row.w))
+    };
+    harness.click_at(harness.all(Role::Row)[1].center());
+    harness.settle();
+    assert_eq!(sides(&harness), (false, false), "the mouse needs none");
+    harness.key(cpui::Key::Down);
+    harness.settle();
+    assert_eq!(sides(&harness), (true, true));
 }

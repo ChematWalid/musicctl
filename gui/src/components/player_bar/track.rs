@@ -3,19 +3,21 @@
 use cpui::accesskit::Role;
 use cpui::{Font, IconName, Ui};
 
-use super::{PlayerEvent, stop_menu};
+use super::PlayerEvent;
 use crate::components::cover::cover;
 use crate::components::cut_text::cut_text;
 use crate::components::link_text::{Look, playing_artists};
+use crate::components::menus::player::{PlayingMenu, list_name};
+use crate::components::menus::{Spot, menu_on};
 use crate::components::pressable::Pressable;
 use crate::components::song_names::title_and_artists;
-use crate::state::client::Playback;
 use crate::state::covers::Art;
 use crate::state::library::Source;
 use crate::theme::{size, space};
 
-/// A press anywhere on it opens Now playing, and one on an artist or the name of the list `from` opens that.
-pub fn track(ui: &mut Ui<'_>, now: &Playback, art: &Art, from: Option<&Source>) -> Option<PlayerEvent> {
+/// A press anywhere on it opens Now playing, and one on an artist or the name of the list opens that.
+pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>) -> Option<PlayerEvent> {
+    let PlayingMenu { now, from, .. } = *menu;
     let title = now.title.as_deref().or(now.player.as_deref()).filter(|_| now.has_song());
     let mut event = None;
     let area = Pressable {
@@ -42,24 +44,20 @@ pub fn track(ui: &mut Ui<'_>, now: &Playback, art: &Art, from: Option<&Source>) 
                         .primary()
                         .tooltip("Not in your library. Stop goes back to your music.");
                 } else if let Some(from) = from {
-                    event = list_name(ui, from).or(event.take());
+                    event = list_link(ui, from).or(event.take());
                 }
             });
             ui.icon(IconName::ChevronUp).size(size::PIN);
         });
     });
     ui.tooltip(&pressed.whole, "Cover and lyrics");
-    let stop = stop_menu(ui, &pressed.whole, now);
-    stop.or(event).or(pressed.used.then_some(PlayerEvent::Lyrics))
+    let asked = menu_on(ui, Spot::with_keys(&pressed.whole, &pressed.keys), || menu.menu()).event;
+    asked.or(event).or(pressed.used.then_some(PlayerEvent::Lyrics))
 }
 
 /// "from Gym", which opens it.
-fn list_name(ui: &mut Ui<'_>, from: &Source) -> Option<PlayerEvent> {
-    let name = match from {
-        Source::Library => "the library".to_owned(),
-        Source::Playlist(_) | Source::Artist(_) | Source::Album { .. } => from.title(),
-        Source::Search(words) | Source::Within { words, .. } => format!("“{words}”"),
-    };
+fn list_link(ui: &mut Ui<'_>, from: &Source) -> Option<PlayerEvent> {
+    let name = list_name(from);
     let (words, label) = (format!("from {name}"), format!("Open {name}"));
     let link = Pressable { role: Role::Link, name: &label, about: "", height: size::LINE, chosen: false };
     let pressed = link.show(ui, |ui| {

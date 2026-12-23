@@ -10,14 +10,17 @@ use crate::components::player_bar::{PlayerBar, PlayerEvent};
 use crate::components::problem::offline;
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
+use crate::components::shortcut_list::shortcut_list;
 use crate::components::sidebar::SidebarForm;
-use crate::nav::{Command, Page, keymap};
+use crate::nav::{Command, Page};
 use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
 use crate::screens::home;
 use crate::screens::playing::{Beside, Music};
+use crate::screens::playlists::dialogs;
 use crate::screens::settings;
 use crate::screens::tracks::Songs;
+use crate::state::asked::SongAction;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::model::Model;
@@ -40,7 +43,7 @@ impl Gui {
                     self.content(ui, width, tint);
                     say_why_fixed(ui, &self.model.browse, &mut self.tracks.drag_refused);
                 });
-                self.follow_download();
+                self.follow_wish(ui);
                 // While somebody searches, the song that is selected in the list is not seen.
                 if self.page == Page::Tracks && !self.model.search.is_on(&self.model.browse) {
                     self.tracks.details_pane(ui, &mut self.model.shared, &self.model.browse);
@@ -51,8 +54,9 @@ impl Gui {
         });
         self.questions(ui);
         self.closing(ui);
-        let Model { shared, import, versions, .. } = &mut self.model;
-        self.playlists.dialogs(ui, shared, import, versions);
+        let Model { shared, forms, versions, .. } = &mut self.model;
+        dialogs(ui, shared, forms, versions);
+        shortcut_list(ui);
     }
 
     /// Tells the pages with links where Back leads to.
@@ -62,10 +66,11 @@ impl Gui {
         self.lists.back = back;
     }
 
-    /// Leads from a search that found nothing to where the song can be downloaded.
-    fn follow_download(&mut self) {
-        if let Some(song) = self.tracks.download.take() {
-            self.discover.look_for(song);
+    /// Leads to new music that somebody wants.
+    fn follow_wish(&mut self, ui: &Ui<'_>) {
+        if let Some(wish) = self.model.wish.take() {
+            let Model { shared, suggestions, .. } = &mut self.model;
+            self.discover.look_for(ui, shared, suggestions, wish);
             self.page = Page::Discover;
         }
     }
@@ -73,20 +78,19 @@ impl Gui {
     /// The page, `width` wide with the details beside it.
     fn content(&mut self, ui: &mut Ui<'_>, width: f32, tint: Tint) {
         let model = &mut self.model;
-        let (shared, dialogs) = (&mut model.shared, &mut self.playlists);
+        let shared = &mut model.shared;
         ui.key(model.page as u8, |ui| match model.page {
             Page::Home => {
                 let Model { home, suggestions, daily, player, .. } = model;
-                self.home.show(ui, shared, home::Around { home, suggestions, daily, player, dialogs, width });
+                self.home.show(ui, shared, home::Around { home, suggestions, daily, player, width });
             }
             Page::Tracks => {
                 let Model { browse, search, player, .. } = model;
-                let mut songs = Songs { browse, search, playlists: dialogs, player, width };
-                self.tracks.show(ui, shared, &mut songs);
+                self.tracks.show(ui, shared, &mut Songs { browse, search, player, width });
             }
             Page::Playlists => {
                 let Model { overview, daily, smart, player, .. } = model;
-                all_playlists::show(ui, shared, Around { overview, daily, smart, player, dialogs, width });
+                all_playlists::show(ui, shared, Around { overview, daily, smart, player, width });
             }
             Page::Artists => self.lists.artists(ui, shared, &mut model.collections),
             Page::Albums => self.lists.albums(ui, shared, &mut model.collections),
@@ -163,16 +167,14 @@ impl Gui {
             from: from.as_ref(),
             playlists: shared.known_playlists(),
             liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
+            dragged: shared.dragged.as_ref(),
         };
         if let Some(event) = bar.show(ui) {
             self.on_player(ui, event);
         }
-        if ui.action(Command::PlayPause) {
-            self.model.player.toggle(ui, &mut self.model.shared);
-        }
     }
 
-    fn on_player(&mut self, ui: &mut Ui<'_>, event: PlayerEvent) {
+    pub(super) fn on_player(&mut self, ui: &mut Ui<'_>, event: PlayerEvent) {
         let Model { shared, player, suggestions, .. } = &mut self.model;
         match event {
             PlayerEvent::Add(target) => {
@@ -180,7 +182,9 @@ impl Gui {
                 suggestions.add_to(ui, shared, urls, target);
             }
             PlayerEvent::Like => self.like_playing(ui),
+            PlayerEvent::Song(action) => self.on_playing(ui, action),
             PlayerEvent::Open(source) => self.open(ui, source),
+            PlayerEvent::Drop => shared.drop_on(ui, SongAction::Queue),
             PlayerEvent::Previous => shared.control(ui, args!["previous"]),
             PlayerEvent::Toggle => player.toggle(ui, shared),
             PlayerEvent::Next => shared.control(ui, args!["next"]),
@@ -234,14 +238,8 @@ pub(super) fn sidebar_form(width: f32, wish: &SidebarState) -> SidebarForm {
 
 /// The keys that move a song in a list.
 fn move_keys(ui: &Ui<'_>) -> MoveKeys {
-    let keys = keymap();
-    let shortcut = |command| keys.keys(command).next();
     let both = [(Command::MoveUp, Direction::Up), (Command::MoveDown, Direction::Down)];
-    MoveKeys {
-        up: shortcut(Command::MoveUp),
-        down: shortcut(Command::MoveDown),
-        pressed: both.into_iter().find_map(|(command, way)| ui.action(command).then_some(way)),
-    }
+    MoveKeys { pressed: both.into_iter().find_map(|(command, way)| ui.action(command).then_some(way)) }
 }
 
 /// Says it once after somebody tried to drag a song of a sorted playlist, which `refused` notes.

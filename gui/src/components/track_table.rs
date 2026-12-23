@@ -2,19 +2,22 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{Response, TableRow, Theme, Ui};
+use cpui::{Rect, Response, TableResponse, TableRow, Theme, Ui};
 
-use super::bare_table::bare;
+use super::bare_table::{bare, row_place};
 use super::column_names::column_names;
 use super::cover::cover_with;
 use super::cover_button::play_button;
-use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_drag_tried, is_dragging};
+use super::drag_rows::{Rows, drag_started, drop_cell, grip, is_dragging};
 use super::like_button::LikeButton;
 use super::link_text::{Look, Words, album_words, artist_words, link_text};
+use super::menus::Spot;
+use super::menus::rows::choose_row;
 use super::playing_mark::playing_mark;
 use super::row_hover::RowHover;
 use super::song_names::title_and_artists;
 use super::track_columns::{Cell, Column, columns};
+use crate::nav::Command;
 use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
 use crate::state::likes::Likes;
@@ -54,10 +57,19 @@ pub struct TrackTableEvents {
     pub sorted: Option<SortKey>,
     /// The entries at these positions (from 1) were dropped before this row (from 0).
     pub moved: Option<(Vec<usize>, usize)>,
-    /// Somebody tried to drag a row that cannot be moved now.
-    pub refused: bool,
-    /// For a context menu.
+    /// These rows are dragged from now on.
+    pub dragged: Option<BTreeSet<usize>>,
+    /// All of it.
     pub response: Response,
+    /// The row that a menu for the selected songs is about, where the keyboard opens it.
+    pub place: Rect,
+}
+
+impl TrackTableEvents {
+    /// Where the menu of the selected songs opens.
+    pub fn spot(&self) -> Spot<'_> {
+        Spot { target: &self.response, keys: &self.response, place: self.place }
+    }
 }
 
 /// What the cells of all rows need, and what was done in them.
@@ -99,24 +111,41 @@ impl TrackTable<'_> {
         };
         let (sorted, table) = ui.column().fill().children(|ui| (self.names(ui, &shown), bare(ui, &mut rows)));
         rowing.hover.keep(ui, &table);
-        if self.sortable {
-            drag_preview(ui);
-        }
+        let started = drag_started(ui, rowing.hover.now(&table)).filter(|_| !self.menu_open);
+        // All that are selected, or the one under the pointer.
+        let dragged = started.map(|row| if before.contains(&row) { before.clone() } else { [row].into() });
         let Rowing { dropped, played, opened, liked, .. } = rowing;
+        let moved = dropped.map(|(Rows(positions), gap)| (positions, gap));
+        let (selected, activated, place) = self.settle(ui, &table, (selection, cursor), &before);
+        let response = table.response();
+        let activated = activated.or(played);
+        TrackTableEvents { selected, sorted, activated, opened, liked, moved, dragged, place, response }
+    }
+
+    /// Selects what a menu is asked for, and leaves the selection as it was `before` while one is open. Returns
+    /// whether it changed, the row that was activated, and where a menu opens.
+    fn settle(
+        &self,
+        ui: &Ui<'_>,
+        table: &TableResponse,
+        (selection, cursor): (&mut BTreeSet<usize>, &mut Option<usize>),
+        before: &BTreeSet<usize>,
+    ) -> (bool, Option<usize>, Rect) {
+        let area = table.response();
+        choose_row(ui, &area, self.tracks.len(), (selection, cursor));
+        if area.focused()
+            && ui.action(Command::Mark)
+            && let Some(row) = *cursor
+            && !selection.remove(&row)
+        {
+            selection.insert(row);
+        }
         let menu = self.is_for_menu(ui);
         if menu {
-            *selection = before;
+            selection.clone_from(before);
         }
-        TrackTableEvents {
-            selected: table.changed() && !menu,
-            sorted,
-            activated: table.activated().filter(|_| !menu).or(played),
-            opened,
-            liked,
-            moved: dropped.map(|(Rows(positions), gap)| (positions, gap)),
-            refused: !self.sortable && is_drag_tried(ui, &table.response()),
-            response: table.response(),
-        }
+        let place = row_place(ui, &area, cursor.or(selection.first().copied()).unwrap_or_default());
+        (table.changed() && !menu, table.activated().filter(|_| !menu), place)
     }
 
     /// The names of the columns, where there is room. Returns the one that was clicked.
@@ -263,7 +292,7 @@ impl<'a> Rowing<'a> {
 
 /// Its artists, with links if the library has the song.
 fn credits(track: &Track) -> Vec<Words> {
-    if track.file.is_empty() || track.missing {
+    if !track.is_there() {
         return vec![Words::plain(&track.artist)];
     }
     artist_words(&track.artist, &track.artists)

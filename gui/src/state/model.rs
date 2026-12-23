@@ -8,6 +8,7 @@ use std::sync::mpsc::Receiver;
 use cpui::Ui;
 use serde_json::Value;
 
+use super::asked::Wish;
 use super::browse::Browse;
 use super::client::Client;
 use super::collections::Collections;
@@ -20,7 +21,7 @@ use super::library::{Details, Source};
 use super::loaded::Loaded;
 use super::overview::Overview;
 use super::player::Player;
-use super::playlists::Import;
+use super::playlist_actions::Forms;
 use super::query::Query;
 use super::queue::Queue;
 use super::search::Search;
@@ -70,8 +71,10 @@ pub struct Model {
     pub stats: Statistics,
     pub upkeep: Upkeep,
     pub settings: Settings,
-    /// The files that are being imported.
-    pub import: Import,
+    /// The dialogs about playlists.
+    pub forms: Forms,
+    /// New music to look for, until the page for it takes it.
+    pub wish: Option<Wish>,
 }
 
 impl Model {
@@ -103,7 +106,8 @@ impl Model {
             stats: Statistics::default(),
             upkeep: Upkeep::default(),
             settings: Settings::default(),
-            import: Import::default(),
+            forms: Forms::default(),
+            wish: None,
         };
         (model, inbox)
     }

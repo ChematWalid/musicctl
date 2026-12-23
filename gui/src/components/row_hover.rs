@@ -25,9 +25,14 @@ impl RowHover {
         self.on_button = button.hovered().then_some(row).or(self.on_button);
     }
 
+    /// The row under the pointer in this frame, also where its buttons are.
+    pub fn now(&self, table: &TableResponse) -> Option<usize> {
+        self.on_button.or(table.hovered())
+    }
+
     /// Notes the row under the pointer for the next frame.
     pub fn keep(&self, ui: &mut Ui<'_>, table: &TableResponse) {
-        let hovered = self.on_button.or(table.hovered());
+        let hovered = self.now(table);
         if hovered != self.row {
             ui.local_mut("hovered", || None, |kept| *kept = hovered);
             ui.request_repaint();

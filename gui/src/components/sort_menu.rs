@@ -3,6 +3,7 @@
 
 use cpui::{IconName, Ui};
 
+use crate::components::own_keys::take_keys;
 use crate::theme::size;
 
 /// One way to sort.
@@ -36,6 +37,7 @@ pub fn sort_menu<K: Copy + PartialEq>(
     let button = button.response();
     let mut choice = None;
     ui.dropdown_menu(&button).children(|ui| {
+        take_keys();
         for option in options {
             let item = ui.menu_item(option.name).checked(option.key == key);
             let item = if let Some(about) = option.about { item.description(about) } else { item };

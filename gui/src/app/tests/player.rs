@@ -68,7 +68,7 @@ fn rows(harness: &Harness<Gui>) -> usize {
 fn shuffle_and_repeat_go_to_the_next_mode_and_show_it_at_once() {
     let (client, mut harness) = start_playing(json!({}));
     let tip = harness.get(Role::Button, "Shuffle is off").node.description().map(str::to_owned);
-    assert_eq!(tip.as_deref(), Some("Shuffle is off. Click to shuffle"));
+    assert_eq!(tip.as_deref(), Some("Shuffle is off. Click to shuffle (S)"));
     answer(&client, "player", status(json!({"shuffle": "on"})));
     harness.click(Role::Button, "Shuffle is off");
     harness.frame();

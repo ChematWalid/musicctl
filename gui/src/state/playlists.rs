@@ -9,6 +9,11 @@ use super::model::Model;
 use super::shared::Shared;
 use crate::args;
 
+/// Ids of the dialogs about playlists.
+pub const MERGE: &str = "merge";
+pub const SLICE: &str = "slice";
+pub const IMPORT: &str = "import";
+
 /// Formats of `export` and `import`, with what they are for.
 pub const FORMATS: [(&str, &str); 5] = [
     ("m3u8", "M3U8 (most players)"),
@@ -17,6 +22,9 @@ pub const FORMATS: [(&str, &str); 5] = [
     ("csv", "CSV (spreadsheets)"),
     ("jspf", "JSPF"),
 ];
+
+/// The ends of the names of files that `import` reads.
+pub const PLAYLIST_FILES: [&str; 6] = ["m3u8", "xspf", "pls", "csv", "jspf", "m3u"];
 
 /// A playlist to put tracks into.
 #[derive(Clone, Debug, PartialEq)]
@@ -150,9 +158,7 @@ impl Shared {
         ui: &mut Ui<'_>,
         run: impl FnOnce(&mut Model, &mut Ui<'_>, Vec<PathBuf>) + Send + 'static,
     ) {
-        let extensions = FORMATS.map(|(format, _)| format);
-        let extensions = [extensions.as_slice(), &["m3u"]].concat();
-        let dialog = FileDialog::open_files().title("Import playlists").filter("Playlists", &extensions);
+        let dialog = FileDialog::open_files().title("Import playlists").filter("Playlists", &PLAYLIST_FILES);
         self.choose(ui, dialog, run);
     }
 

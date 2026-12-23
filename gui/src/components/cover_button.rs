@@ -2,6 +2,7 @@
 
 use cpui::{IconName, Response, Theme, Ui};
 
+use super::own_keys::pass_press;
 use crate::theme::{COVER_SCRIM, ON_SCRIM, cover_radius, size};
 
 pub struct CoverButton<'a> {
@@ -25,12 +26,15 @@ impl CoverButton<'_> {
             radius: cover_radius(side),
             ..ui.theme()
         };
-        ui.column().size(side, side).rounded(cover_radius(side)).bg(COVER_SCRIM).children(|ui| {
+        let around = ui.column().size(side, side).rounded(cover_radius(side)).bg(COVER_SCRIM);
+        let button = around.children(|ui| {
             ui.with_theme(over, |ui| {
                 let button = ui.button(self.name).icon(self.icon).icon_only().ghost();
                 button.tab_stop(self.tab_stop).disabled(self.disabled).tooltip(self.tooltip).response()
             })
-        })
+        });
+        pass_press(ui, &button);
+        button
     }
 }
 

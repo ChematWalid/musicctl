@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::rank;
 use crate::components::link_text::Words;
+use crate::components::menus::known::Known;
 use crate::components::stats::{Rank, StatsEvent, finding, ranking};
 use crate::state::pipeline::quote;
 use crate::state::statistics::{Group, Sections};
@@ -22,7 +23,7 @@ fn of_decade(decade: &str) -> Option<String> {
     Some(format!("year>={first} year<{}", first + 10))
 }
 
-pub fn library(ui: &mut Ui<'_>, stats: &Sections) -> Option<StatsEvent> {
+pub fn library(ui: &mut Ui<'_>, stats: &Sections, known: Known<'_>) -> Option<StatsEvent> {
     let mut event = None;
     let groups = |groups: &[Group], none: &str, filter: fn(&str) -> Option<String>| -> Vec<_> {
         let one = |group: &Group| {
@@ -41,15 +42,16 @@ pub fn library(ui: &mut Ui<'_>, stats: &Sections) -> Option<StatsEvent> {
     }
     ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
         let genres = groups(&stats.genres, "No genre", |genre| Some(of_genre(genre)));
-        event = ranking(ui, "Genres", &genres, None);
-        event = ranking(ui, "Decades", &groups(&stats.decades, "No year", of_decade), None).or(event.take());
+        event = ranking(ui, "Genres", &genres, None, known);
+        event = ranking(ui, "Decades", &groups(&stats.decades, "No year", of_decade), None, known)
+            .or(event.take());
     });
-    coverage(ui, stats);
+    coverage(ui, stats, known);
     event
 }
 
 /// How complete the tags are, and what files there are.
-fn coverage(ui: &mut Ui<'_>, stats: &Sections) {
+fn coverage(ui: &mut Ui<'_>, stats: &Sections, known: Known<'_>) {
     // Shares of all tracks, and lists of such shares.
     let share = |name: String, part: &Value| {
         let percent = part["percent"].as_f64()?;
@@ -62,10 +64,10 @@ fn coverage(ui: &mut Ui<'_>, stats: &Sections) {
         parts.iter().filter_map(|part| share(part[key].as_str()?.to_owned(), part)).collect()
     };
     ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
-        ranking(ui, "Songs that have", &complete, Some(100.0));
+        ranking(ui, "Songs that have", &complete, Some(100.0), known);
         ui.column().w_fill().gap(space::WIDE).children(|ui| {
-            ranking(ui, "File formats", &parts("formats", "format"), Some(100.0));
-            ranking(ui, "Quality", &parts("bitrates", "kbps"), Some(100.0));
+            ranking(ui, "File formats", &parts("formats", "format"), Some(100.0), known);
+            ranking(ui, "Quality", &parts("bitrates", "kbps"), Some(100.0), known);
         });
     });
 }
