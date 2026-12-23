@@ -101,6 +101,7 @@ class YTMusic:
         (package / "__init__.py").write_text(FAKE_YTMUSICAPI)
         (package / "exceptions.py").write_text("class YTMusicServerError(Exception): pass\n")
         monkeypatch.setenv("PYTHONPATH", str(tmp / "pylib"))
+        monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")  # tests compare all files before and after
         monkeypatch.setenv("FAKE_YTM_DB", str(self.db))
         monkeypatch.setattr(spotdl_env, "spotdl_python", lambda: sys.executable)
         monkeypatch.setattr(spotdl_env, "RETRY_DELAY_SECONDS", 0.0)
