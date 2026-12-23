@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -177,6 +179,27 @@ def test_completion_completes_live_values(sandbox: Path, capsys: pytest.CaptureF
     assert "(cliamp lastfm listenbrainz mpris)" in script  # fixed choices are kept
     assert run(sandbox, "list", "--names") == 0
     assert capsys.readouterr().out.splitlines() == ["Road Trip"]
+
+
+BASH = shutil.which("bash") or "bash"  # the tests themselves have an empty PATH
+
+
+def test_completion_completes_the_modes_of_the_player(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["completion", "bash"]) == 0
+    script = capsys.readouterr().out
+    for line, begun, wanted in [
+        ("musicctl player shuffle s", "s", "smart"),
+        ("musicctl player repeat o", "o", "off one"),
+        ("musicctl player mute t", "t", "toggle"),
+        ("musicctl player queue m", "m", "move"),
+        ("musicctl player seek 1", "1", ""),
+    ]:
+        call = f"{script}\nCOMP_WORDS=({line}); _musicctl_player_values {begun}"
+        done = subprocess.run([BASH, "-c", call], capture_output=True, text=True, check=False)
+        assert " ".join(done.stdout.split()) == wanted, done.stderr
+    assert "_musicctl_shuffles" in script.partition("_musicctl_player_values()")[2]
+    assert main(["completion", "zsh"]) == 0
+    assert ":_musicctl_player_values" in capsys.readouterr().out
 
 
 def test_completion_install_writes_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -17,12 +17,12 @@ import pytest
 
 from musicctl import events, recording
 from musicctl.cli import build_parser, main
-from musicctl.commands import COMMANDS, CommandSpec, Context, play, player
+from musicctl.commands import COMMANDS, CommandSpec, Context, player
 from musicctl.core import activity
 from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
 from musicctl.errors import MusicctlError
-from musicctl.query import stages
+from musicctl.query import playing
 from musicctl.server import RpcServer, Service
 from musicctl.services import ytmusic
 from musicctl.services.control import Status
@@ -91,8 +91,7 @@ def test_playback_is_recorded_only_when_it_fails(
 ) -> None:
     musicctl(sandbox, "add", str(sandbox / "Tracks" / "Alpha - One.mp3"), "-p", "Mix")
     before = log_of(cfg)
-    monkeypatch.setattr(play, "play_in_background", lambda *args: None)
-    monkeypatch.setattr(stages, "play_in_background", lambda *args: None)
+    monkeypatch.setattr(playing, "play_in_background", lambda *args: None)
     monkeypatch.setattr(player, "act", lambda *args: Status("mpv", "playing"))
     bindir = sandbox / "bin"
     bindir.mkdir()
@@ -107,8 +106,8 @@ def test_playback_is_recorded_only_when_it_fails(
     def fail(*args: object) -> None:
         raise MusicctlError("mpv did not start playing: Could not open audio device")
 
-    for module, name in ((play, "play_in_background"), (stages, "play_in_background"), (player, "act")):
-        monkeypatch.setattr(module, name, fail)
+    monkeypatch.setattr(playing, "play_in_background", fail)
+    monkeypatch.setattr(player, "act", fail)
     for args in runs:
         assert musicctl(sandbox, *args) == 1
     found = log_of(cfg)[: -len(before)][::-1]

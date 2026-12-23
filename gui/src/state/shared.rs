@@ -10,7 +10,7 @@ use super::activity::Activity;
 use super::client::Client;
 use super::covers::Covers;
 use super::jobs::Jobs;
-use super::library::{Playlist, Track};
+use super::library::Playlist;
 use super::loaded::{Loaded, answer};
 use super::notice::Notice;
 use super::questions::Questions;
@@ -18,6 +18,14 @@ use crate::app::Gui;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Gui, &mut Ui<'_>) + Send>;
+
+/// What was changed last.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Undo {
+    Playlist(String),
+    /// What plays next.
+    Queue,
+}
 
 pub struct Shared {
     pub(super) client: Arc<dyn Client>,
@@ -34,14 +42,12 @@ pub struct Shared {
     pub offline: Option<String>,
     /// A playlist is being changed.
     pub editing: bool,
-    /// The playlist that Undo restores.
-    pub undo: Option<String>,
+    /// What Undo restores.
+    pub undo: Option<Undo>,
     /// Playlists or tracks may have changed since they were read.
     pub stale: bool,
     pub questions: Questions,
     pub covers: Covers,
-    /// What was asked to be played, in its order; empty when that is not known.
-    pub queue: Vec<Track>,
 }
 
 impl Shared {
@@ -61,7 +67,6 @@ impl Shared {
             stale: false,
             questions: Questions::default(),
             covers: Covers::default(),
-            queue: Vec::new(),
         };
         (shared, inbox)
     }

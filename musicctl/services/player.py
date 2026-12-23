@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 import time
 from contextlib import suppress
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
@@ -26,7 +26,8 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..errors import MusicctlError, UsageError
 from . import last_played
-from .last_played import Place
+from .place import Place
+from .player_settings import PlayerSettings
 
 log = logging.getLogger("musicctl")
 
@@ -74,6 +75,17 @@ def player_command(player: str, file: str, position: int = 1, background: bool =
     # str.replace, not str.format: playlist names may contain braces
     cmd = [part.replace("{file}", file) for part in (BACKGROUND if background else PLAYERS)[player]]
     return cmd + ([f"--playlist-start={position - 1}"] if player == "mpv" and position > 1 else [])
+
+
+def mpv_options(settings: PlayerSettings) -> list[str]:
+    """What tells mpv the `settings` that were chosen."""
+    options = [] if settings.volume is None else [f"--volume={settings.volume}"]
+    if settings.muted is not None:
+        options.append(f"--mute={'yes' if settings.muted else 'no'}")
+    if settings.repeat is not None:
+        options.append(f"--loop-playlist={'inf' if settings.repeat == 'all' else 'no'}")
+        options.append(f"--loop-file={'inf' if settings.repeat == 'one' else 'no'}")
+    return options
 
 
 MAX_SOCKET_PATH = 107  # Linux limit
@@ -188,7 +200,7 @@ def spawn(
     cfg: MusicConfig,
     player: str,
     place: Place,
-    volume: int | None = None,
+    settings: PlayerSettings,
     output: IO[bytes] | None = None,
 ) -> tuple[subprocess.Popen[bytes], Started]:
     """
@@ -196,7 +208,7 @@ def spawn(
 
     Args:
         place: What to play. Only mpv begins at its second.
-        volume: 0 to 100, which only mpv takes (None: what its configuration says).
+        settings: What only mpv takes when it starts.
         output: Runs it in the background, in its own session, and receives what it prints.
 
     Raises:
@@ -207,7 +219,7 @@ def spawn(
     folder = Path(tempfile.mkdtemp(dir=_players_dir(cfg)))
     try:
         file = folder / "Selection.m3u8"
-        file.write_text(place.text if player == "mpv" else place.rest(), encoding="utf-8")
+        file.write_text(place.text(1 if player == "mpv" else place.position), encoding="utf-8")
         command = player_command(player, str(file), place.position, background)
         environment = dict(os.environ)
         if player == "mpv":
@@ -215,10 +227,9 @@ def spawn(
                 "MUSICCTL_PLACE": str(folder / "place.json"),
                 "MUSICCTL_LAST_PLAYED": str(cfg.state_dir.absolute() / last_played.FILENAME),
             }
-            (folder / "place.json").write_text(json.dumps(asdict(place)), encoding="utf-8")
+            (folder / "place.json").write_text(last_played.dumps(place), encoding="utf-8")
             cfg.state_dir.mkdir(parents=True, exist_ok=True)
-            command += [f"--script={last_played.SCRIPT}"]
-            command += [] if volume is None else [f"--volume={volume}"]
+            command += [f"--script={last_played.SCRIPT}", "--shuffle=no", *mpv_options(settings)]
         socket = folder / "mpv.sock"
         if player == "mpv" and len(os.fsencode(socket)) <= MAX_SOCKET_PATH:
             command.append(f"--input-ipc-server={socket}")

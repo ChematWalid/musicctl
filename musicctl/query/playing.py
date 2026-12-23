@@ -1,0 +1,80 @@
+"""What the command and the stage `play` have in common: their options, and what they do with songs."""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Sequence
+
+from ..app import App
+from ..core.models import PlaylistEntry
+from ..errors import UsageError
+from ..services import player_settings, queue
+from ..services.control import play, play_in_background
+from ..services.place import SHUFFLES, Draw, Place, arranged, begin
+from ..services.player import choose_player
+from ..services.shuffle import drawer
+
+
+def add_options(p: argparse.ArgumentParser) -> None:
+    """`--start`, `--shuffle`, `--next`, `--queue` and `--background`."""
+    p.add_argument("--start", type=int, metavar="N", help="Begin with the N-th song (from 1)")
+    p.add_argument(
+        "--shuffle",
+        nargs="?",
+        const="on",
+        metavar="|".join(SHUFFLES),
+        help="In random order, or a smart one that prefers what was not heard lately; stays on for the next "
+        "lists (default: as it is set, see `musicctl player shuffle`)",
+    )
+    where = p.add_mutually_exclusive_group()
+    where.add_argument("--next", action="store_true", help="Play after the present song, without a break")
+    where.add_argument(
+        "--queue", action="store_true", help="Play after the present song and all that was queued"
+    )
+    p.add_argument(
+        "--background",
+        action="store_true",
+        help="Return at once, without a window; replaces what musicctl played before and pauses other "
+        "players (see `musicctl player`)",
+    )
+
+
+def check_options(args: argparse.Namespace) -> None:
+    """Raises `UsageError` for options that do not fit together."""
+    if args.shuffle not in (None, *SHUFFLES):
+        raise UsageError(f"--shuffle is {', '.join(SHUFFLES)}, not {args.shuffle!r}.")
+    if (args.next or args.queue) and (args.shuffle or args.start is not None):
+        raise UsageError("--next and --queue add to what plays: they take no --start or --shuffle.")
+
+
+def random_order(app: App) -> Draw:
+    """Draws orders with the plays and tags of the library."""
+    return drawer(app.context)
+
+
+def queued(app: App, args: argparse.Namespace, entries: Sequence[PlaylistEntry]) -> bool:
+    """With `--next` or `--queue`, add the songs to what plays. Returns False if they are to be played instead."""
+    return (args.next or args.queue) and queue.add(app.cfg, entries, "next" if args.next else "queue")
+
+
+def place_for(
+    app: App, args: argparse.Namespace, entries: Sequence[PlaylistEntry], source: str = ""
+) -> Place:
+    """Where to begin in `entries`, in the order of the shuffle mode. Raises `UsageError` for a bad `--start`."""
+    mode = next((m for m in SHUFFLES if m == args.shuffle), player_settings.load(app.cfg.state_dir).shuffle)
+    return begin(entries, args.start, mode, random_order(app), source)
+
+
+def resumed(app: App, place: Place) -> Place:
+    """`place` in the order of the shuffle mode, which may have changed since."""
+    mode = player_settings.load(app.cfg.state_dir).shuffle
+    return place if mode == place.shuffle else arranged(place, mode, random_order(app))
+
+
+def start(app: App, args: argparse.Namespace, place: Place) -> tuple[str, int]:
+    """Play `place`. Returns the player and, unless it runs in the background, its exit code."""
+    player = choose_player(app.cfg, args.player or "")
+    if args.background:
+        play_in_background(app.cfg, player, place)
+        return player, 0
+    return player, play(app.cfg, player, place)

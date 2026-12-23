@@ -1,0 +1,280 @@
+//! What plays now and after it, to jump to, move and take out.
+
+mod actions;
+mod rows;
+
+use cpui::{Align, IconName, TableColumn, TableResponse, TableRow, Theme, Ui};
+
+pub use self::actions::{Direction, MoveKeys};
+use self::rows::{NOW_ROWS, Row, rows, song_at};
+use super::cover::cover_with;
+use super::playing_mark::playing_mark;
+use super::song_names::title_and_artist;
+use super::track_table::{Rows, bare, drop_cell, play_button};
+use crate::state::client::Repeat;
+use crate::state::covers::Art;
+use crate::state::queue::QueueTrack;
+use crate::text::clock;
+use crate::theme::{size, space};
+
+/// What the user did. Songs are told by their `id`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum QueueEvent {
+    /// Play this one now.
+    Jump(String),
+    Remove(String),
+    /// Into the gap before this place in the whole list, from 0.
+    Move(String, usize),
+    /// Take out all that comes.
+    Clear,
+    PlayLibrary,
+}
+
+pub struct QueueList<'a> {
+    /// The whole list, also what was before.
+    pub tracks: &'a [QueueTrack],
+    pub repeat: Option<Repeat>,
+    pub playing: bool,
+    pub keys: MoveKeys,
+}
+
+/// What drawing the rows needs to know, and what it finds out.
+#[derive(Default)]
+struct Pass {
+    /// Rows, of the frame before.
+    hovered: Option<usize>,
+    chosen: Option<usize>,
+    /// Songs are dragged, or were until now.
+    dragging: bool,
+    /// The row whose button is under the pointer.
+    on_button: Option<usize>,
+    /// The positions that were dragged, from 1, and the gap they were dropped into.
+    dropped: Option<(Vec<usize>, usize)>,
+    event: Option<QueueEvent>,
+}
+
+impl Pass {
+    fn is_shown(&self, at: usize) -> bool {
+        self.hovered == Some(at) || self.chosen == Some(at)
+    }
+
+    /// Draws `content`, on which songs can be dropped while some are dragged.
+    fn droppable(
+        &mut self,
+        ui: &mut Ui<'_>,
+        i: usize,
+        plays: bool,
+        content: impl FnOnce(&mut Ui<'_>, &mut Pass),
+    ) {
+        if !self.dragging {
+            content(ui, self);
+        } else if let Some((Rows(positions), gap)) = drop_cell(ui, i, |ui| content(ui, self)) {
+            // Nothing goes before the song that plays.
+            self.dropped = Some((positions, if plays { i + 1 } else { gap }));
+        }
+    }
+}
+
+impl QueueList<'_> {
+    /// `art` tells the cover of a file; it is asked only for rows on screen, or near it.
+    pub fn show(
+        &self,
+        ui: &mut Ui<'_>,
+        mut art: impl FnMut(&Ui<'_>, Option<&str>) -> Art,
+    ) -> Option<QueueEvent> {
+        let current = self.tracks.iter().position(|track| track.current)?;
+        let rows = rows(self.tracks, current, self.repeat);
+        let alone = rows.len() == NOW_ROWS;
+        let area = ui.column().w_fill();
+        // The rest of the room is for what is said below them.
+        let area = if alone { area.h(NOW_ROWS as f32 * size::TRACK_ROW) } else { area.fill() };
+        let event = area.children(|ui| self.table(ui, &rows, current, &mut art));
+        if alone { nothing_comes(ui).or(event) } else { event }
+    }
+
+    fn table(
+        &self,
+        ui: &mut Ui<'_>,
+        rows: &[Row],
+        current: usize,
+        art: &mut impl FnMut(&Ui<'_>, Option<&str>) -> Art,
+    ) -> Option<QueueEvent> {
+        // As in the table of songs: cells that take drops also take the clicks on their row, and in
+        // the frame of the drop the drag is over already.
+        let dragging = ui.is_dragging();
+        let dragged = ui.local_mut("dragging", || false, |before| std::mem::replace(before, dragging));
+        // By its id: it stays the same song when the list changes.
+        let id = ui.local("chosen", || None::<String>);
+        let is_chosen = |row: &Row| matches!(row, Row::Song(i) if Some(&self.tracks[*i].id) == id.as_ref());
+        let mut pass = Pass {
+            hovered: ui.local("hovered", || None),
+            chosen: rows.iter().position(is_chosen),
+            dragging: dragging || dragged,
+            ..Pass::default()
+        };
+        let columns = [
+            TableColumn::new("").w(size::COLUMN_GRIP),
+            TableColumn::new("Title").w_fill(),
+            TableColumn::new("Length").w(size::COLUMN_LENGTH).align(Align::End),
+            TableColumn::new("").w(size::COLUMN_ACTION),
+        ];
+        let mut selected = pass.chosen;
+        let table = bare(ui, |ui| {
+            let table = ui.table(&columns, rows.len()).row_height(size::TRACK_ROW).selected(&mut selected);
+            table.h_fill().show(|row, at| match &rows[at] {
+                Row::Heading(text) => heading(row, text, at, rows.len(), &mut pass),
+                Row::Song(i) => self.song(row, *i, at, &mut pass, art),
+            })
+        });
+        self.drag_preview(ui);
+        self.settle(ui, &table, rows, (selected, current), pass)
+    }
+
+    /// Keeps what this frame found out for the next one, and tells what the user did.
+    fn settle(
+        &self,
+        ui: &mut Ui<'_>,
+        table: &TableResponse,
+        rows: &[Row],
+        (mut selected, current): (Option<usize>, usize),
+        pass: Pass,
+    ) -> Option<QueueEvent> {
+        // A row is not hovered while its button is: the button would go away under the pointer.
+        let hovered = pass.on_button.or(table.hovered());
+        if hovered != pass.hovered {
+            ui.local_mut("hovered", || None, |kept| *kept = hovered);
+            ui.request_repaint();
+        }
+        let id = |i: usize| self.tracks[i].id.clone();
+        let mut event = pass.event;
+        if let Some((positions, gap)) = pass.dropped {
+            event = positions.first().map(|first| QueueEvent::Move(id(first - 1), gap));
+        }
+        // The table also gets the keys of a menu that is open over it.
+        let in_menu = ui.local("menu", || false) && !ui.input().pressed && !ui.input().secondary;
+        if in_menu {
+            selected = pass.chosen;
+        }
+        let song = selected.and_then(|at| song_at(rows, at, pass.chosen));
+        if selected != pass.chosen {
+            ui.local_mut("chosen", || None, |kept| *kept = song.map(id));
+            ui.request_repaint();
+        }
+        if let Some(at) = table.activated().filter(|_| !in_menu)
+            && let Row::Song(i) = rows[at]
+            && i != current
+        {
+            event = Some(QueueEvent::Jump(id(i)));
+        }
+        let Some(song) = song else { return event };
+        let (done, open) = actions::actions(ui, &table.response(), self.tracks, (song, current), &self.keys);
+        ui.local_mut("menu", || false, |kept| *kept = open);
+        done.or(event)
+    }
+
+    fn song(
+        &self,
+        row: &mut TableRow<'_, '_>,
+        i: usize,
+        at: usize,
+        pass: &mut Pass,
+        art: &mut impl FnMut(&Ui<'_>, Option<&str>) -> Art,
+    ) {
+        let track = &self.tracks[i];
+        let shown = pass.is_shown(at);
+        row.cell(|ui| {
+            if !track.current {
+                pass.droppable(ui, i, false, |ui, _| grip(ui, track, i, shown));
+            }
+        });
+        row.cell(|ui| {
+            pass.droppable(ui, i, track.current, |ui, pass| {
+                let of = track.file.as_deref();
+                let art = art(ui, of);
+                ui.row().fill().gap(space::MEDIUM).items_center().children(|ui| {
+                    cover_with(ui, &art, of.unwrap_or(&track.label), size::COVER_ROW, "", |ui| {
+                        self.on_cover(ui, track, at, pass);
+                    });
+                    title_and_artist(ui, &track.title, &track.artist, track.current);
+                });
+            });
+        });
+        let length = (track.duration > 0).then(|| clock(f64::from(track.duration)));
+        row.text(length.unwrap_or_default()).muted().tabular_nums(true);
+        row.cell(|ui| {
+            if shown && !track.current && !pass.dragging {
+                remove_button(ui, track, at, pass);
+            }
+        });
+    }
+
+    fn on_cover(&self, ui: &mut Ui<'_>, track: &QueueTrack, at: usize, pass: &mut Pass) {
+        if track.current {
+            playing_mark(ui, size::COVER_ROW, self.playing);
+        } else if pass.is_shown(at) && !pass.dragging {
+            // The same button before and after its cover is loaded.
+            let play = ui.key("play", |ui| play_button(ui, &track.title));
+            if play.clicked() {
+                pass.event = Some(QueueEvent::Jump(track.id.clone()));
+            }
+            pass.on_button = play.hovered().then_some(at).or(pass.on_button);
+        }
+    }
+
+    fn drag_preview(&self, ui: &mut Ui<'_>) {
+        ui.drag_preview(|ui| {
+            let first = ui.drag_payload::<Rows>().and_then(|Rows(positions)| positions.first().copied());
+            let title = first.map_or("", |first| self.tracks[first - 1].title.as_str());
+            ui.text(format_args!("Move “{title}”"));
+        });
+    }
+}
+
+fn heading(row: &mut TableRow<'_, '_>, text: &str, at: usize, count: usize, pass: &mut Pass) {
+    row.text("");
+    row.cell(|ui| {
+        ui.column().fill().justify_end().pb(space::SMALL).children(|ui| {
+            ui.text(text).muted().text_sm().font_semibold().truncate();
+        });
+    });
+    row.cell(|ui| {
+        // Beside the first heading of what comes.
+        if at == NOW_ROWS && count > NOW_ROWS {
+            let clear = ui.button("Clear").ghost().small().tooltip("Take out all that comes").response();
+            if clear.clicked() {
+                pass.event = Some(QueueEvent::Clear);
+            }
+            pass.on_button = clear.hovered().then_some(at).or(pass.on_button);
+        }
+    });
+    row.text("");
+}
+
+fn remove_button(ui: &mut Ui<'_>, track: &QueueTrack, at: usize, pass: &mut Pass) {
+    let remove = ui.button(format_args!("Remove {} from the queue", track.title)).icon(IconName::Close);
+    let remove =
+        remove.icon_only().large().ghost().tab_stop(false).tooltip("Remove from the queue").response();
+    if remove.clicked() {
+        pass.event = Some(QueueEvent::Remove(track.id.clone()));
+    }
+    pass.on_button = remove.hovered().then_some(at).or(pass.on_button);
+}
+
+/// The handle that drags the song at `i`.
+fn grip(ui: &mut Ui<'_>, track: &QueueTrack, i: usize, shown: bool) {
+    let t = ui.theme();
+    let quiet = Theme { foreground: t.border_strong, ..t };
+    ui.with_theme(if shown { t } else { quiet }, |ui| {
+        let grip = ui.button(format_args!("Drag {}", track.title)).icon(IconName::GripVertical);
+        let grip = grip.icon_only().ghost().small().tab_stop(false).tooltip("Drag to move").response();
+        ui.drag_source(&grip, || Rows(vec![i + 1]));
+    });
+}
+
+fn nothing_comes(ui: &mut Ui<'_>) -> Option<QueueEvent> {
+    ui.column().w_fill().gap(space::MEDIUM).items_start().children(|ui| {
+        ui.text("Nothing comes after this song.").muted();
+        let play = ui.button("Play your library").icon(IconName::Play).outline();
+        play.clicked().then_some(QueueEvent::PlayLibrary)
+    })
+}

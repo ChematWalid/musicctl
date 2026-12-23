@@ -17,6 +17,7 @@ use crate::components::track_table::TrackTable;
 use crate::state::browse::Browse;
 use crate::state::library::{Amount, Source};
 use crate::state::player::Player;
+use crate::state::queue::Place;
 use crate::state::shared::Shared;
 use crate::text::{count_tracks, long_time};
 use crate::theme::{self, size, space};
@@ -280,6 +281,8 @@ fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: TrackA
         TrackAction::PlayAll => browse.play_all(ui, shared),
         TrackAction::Play => browse.play_selected(ui, shared),
         TrackAction::PlayOnly => browse.play_only(ui, shared),
+        TrackAction::PlayNext => browse.enqueue(ui, shared, Place::Next),
+        TrackAction::Queue => browse.enqueue(ui, shared, Place::End),
         TrackAction::Shuffle => browse.shuffle(ui, shared),
         TrackAction::Add(Target::Existing(name)) => browse.add(ui, shared, &name),
         TrackAction::Add(Target::New) => browse.add_to_new(ui, shared),

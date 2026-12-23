@@ -5,7 +5,7 @@ use cpui::Ui;
 use super::cover::{cover, cover_with};
 use crate::state::client::Playback;
 use crate::state::covers::Art;
-use crate::state::library::Track;
+use crate::state::queue::QueueTrack;
 use crate::theme::{self, DISPLAY, size, space, text};
 
 const UNKNOWN: &str = "Unknown track";
@@ -18,7 +18,7 @@ pub struct TrackStage<'a> {
     /// That of the names.
     pub width: f32,
     /// What plays after it, if that is known, with its cover.
-    pub after: Option<(&'a Track, &'a Art)>,
+    pub after: Option<(&'a QueueTrack, &'a Art)>,
 }
 
 impl TrackStage<'_> {
@@ -54,10 +54,11 @@ impl TrackStage<'_> {
     pub fn next(&self, ui: &mut Ui<'_>) {
         let Some((track, art)) = self.after else { return };
         ui.row().w(self.width).gap(space::MEDIUM).items_center().children(|ui| {
-            cover(ui, art, &track.file, size::COVER_ROW);
+            cover(ui, art, track.file.as_deref().unwrap_or(&track.label), size::COVER_ROW);
             ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
                 ui.text("Next").muted().text_sm();
-                ui.text(format_args!("{}, {}", track.title, track.artist)).truncate();
+                let artist = if track.artist.is_empty() { "" } else { ", " };
+                ui.text(format_args!("{}{artist}{}", track.title, track.artist)).truncate();
             });
         });
     }

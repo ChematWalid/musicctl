@@ -56,7 +56,11 @@ class BusPlayer:
 
     def set_volume(self, volume: float) -> None:
         """Set the volume (1.0 is 100 %). Raises one of `BUS_ERRORS`."""
-        self._call("org.freedesktop.DBus.Properties", "Set", "ssv", INTERFACE, "Volume", "d", str(volume))
+        self.set_property("Volume", "d", str(volume))
+
+    def set_property(self, name: str, signature: str, value: str) -> None:
+        """Set a player property. Raises one of `BUS_ERRORS`."""
+        self._call("org.freedesktop.DBus.Properties", "Set", "ssv", INTERFACE, name, signature, value)
 
     def _call(self, interface: str, *args: str) -> Any:
         return _busctl("--auto-start=no", "call", "--", self.connection, OBJECT, interface, *args)

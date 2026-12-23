@@ -1,5 +1,10 @@
 -- Runs inside mpv: begins at the second where the list is to go on, and keeps in MUSICCTL_LAST_PLAYED
--- which song plays and how far it is. MUSICCTL_PLACE is the file with the list (see last_played.py).
+-- the playlist, which song plays and how far it is. MUSICCTL_PLACE is the list to begin with, in the
+-- same form (see last_played.py).
+--
+-- What mpv's playlist does not say is in the property user-data/musicctl, which queue.py changes: the ids
+-- in the original order, the songs that the user added, the shuffle mode and the name of the list.
+-- user-data/musicctl-version changes with every change of the playlist, of that or of its repetition.
 local mp = require "mp"
 local utils = require "mp.utils"
 
@@ -9,9 +14,28 @@ local place = source and utils.parse_json(source:read("*a"))
 if source then source:close() end
 if not (target and place) then return end
 
-local function save(position, seconds)
-    place.position, place.seconds = position, seconds
-    local text = utils.format_json(place)
+-- mpv has given the songs ids of its own.
+local ids, durations = {}, {}
+for i, song in ipairs(place.songs) do
+    ids[song.id] = mp.get_property_number("playlist/" .. (i - 1) .. "/id")
+    durations[song.path] = song.duration
+end
+local modes = { order = {}, added = {}, shuffle = place.shuffle, source = place.source }
+for _, id in ipairs(place.order) do table.insert(modes.order, ids[id]) end
+for id, where in pairs(place.added) do modes.added[tostring(ids[tonumber(id)])] = where end
+mp.set_property_native("user-data/musicctl", modes)
+
+local songs, position = 0, 0
+local function save(at, seconds)
+    local saved = mp.get_property_native("user-data/musicctl") or modes
+    saved.songs, saved.position, saved.seconds = {}, at, seconds
+    for i, entry in ipairs(mp.get_property_native("playlist") or {}) do
+        local label = entry.title or entry.filename:match("([^/]*)%.[^./]*$") or entry.filename
+        local duration = durations[entry.filename] or 0
+        saved.songs[i] = { id = entry.id, path = entry.filename, label = label, duration = duration }
+    end
+    if #saved.songs == 0 then return end
+    local text = utils.format_json(saved)
     local unfinished = target .. ".mpv.tmp"
     local file = text and io.open(unfinished, "w")
     local written = file and file:write(text)
@@ -21,13 +45,12 @@ local function save(position, seconds)
     end
 end
 
--- shortcut: the position counts in the list as it was given, right until something reorders mpv's
--- playlist while it plays. Then save the list from mpv's `playlist` property too.
-local songs = 0
 local function save_now()
-    local index = mp.get_property_number("playlist-pos", -1)
+    position = mp.get_property_number("playlist-pos", -1) + 1
     songs = mp.get_property_number("playlist-count", 0)
-    if index >= 0 then save(index + 1, mp.get_property_number("time-pos", 0)) end
+    local duration = mp.get_property_number("duration")
+    if duration then durations[mp.get_property("path", "")] = math.floor(duration + 0.5) end
+    if position > 0 then save(position, mp.get_property_number("time-pos", 0)) end
 end
 
 local start = place.seconds
@@ -43,5 +66,21 @@ end)
 mp.register_event("end-file", function(event)
     -- After the last song the list begins again; if mpv repeats it, the next file is saved anyway.
     -- The properties are those of the next moment by now.
-    if event.reason == "eof" and place.position == songs then save(1, 0) end
+    if event.reason == "eof" and position == songs then save(1, 0) end
 end)
+
+-- Different from that of the player before.
+local version = utils.getpid() * 100000
+local function changed()
+    version = version + 1
+    mp.set_property_native("user-data/musicctl-version", version)
+    save_now()
+end
+local soon = mp.add_timeout(0.1, changed)
+local function wait() -- one change of the order is many moves
+    soon:kill()
+    soon:resume()
+end
+mp.observe_property("playlist", "none", wait)
+mp.observe_property("loop-playlist", "none", wait) -- it decides what comes after the last song
+mp.observe_property("user-data/musicctl", "none", wait)

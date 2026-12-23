@@ -32,6 +32,7 @@ use crate::state::client::Client;
 use crate::state::library::Source;
 use crate::state::notice::Notice;
 use crate::state::player::Player;
+use crate::state::queue::Queue;
 use crate::state::shared::{Shared, Task};
 use crate::state::window::{Window, WindowState};
 use crate::theme::{self, Tint, size};
@@ -69,6 +70,8 @@ pub struct Gui {
     /// Why the last action failed.
     error: Notice,
     pub player: Player,
+    /// What plays next.
+    pub queue: Queue,
     pub browse: Browse,
     // Screens.
     pub tracks: Tracks,
@@ -99,6 +102,7 @@ impl Gui {
             tint: tint::Fade::default(),
             error: Notice::new("error"),
             player: Player::default(),
+            queue: Queue::default(),
             playlists: Playlists::default(),
             playing: Playing::default(),
             query: Query::default(),
@@ -134,7 +138,7 @@ impl App for Gui {
         }
         self.refresh(ui);
         if ui.action(Command::Undo) {
-            self.shared.undo(ui);
+            self.shared.undo(ui, &mut self.queue);
         }
         if ui.action(Command::Activity) {
             self.page = Page::Activity;

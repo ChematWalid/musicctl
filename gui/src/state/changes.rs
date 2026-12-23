@@ -6,7 +6,8 @@ use serde_json::Value;
 use super::envelope::Envelope;
 use super::jobs::report;
 use super::library::Source;
-use super::shared::Shared;
+use super::queue::Queue;
+use super::shared::{Shared, Undo};
 use crate::app::{Command, Gui};
 use crate::args;
 use crate::text::count_tracks;
@@ -77,12 +78,12 @@ impl Shared {
         );
     }
 
-    /// Restores the playlist changed last; a second time, the change itself.
-    pub fn undo(&mut self, ui: &mut Ui<'_>) {
-        if let Some(playlist) = self.undo.clone()
-            && !self.editing
-        {
-            self.undo_in(ui, playlist, "Redo");
+    /// Restores the playlist or queue changed last; a second time, the change itself.
+    pub fn undo(&mut self, ui: &mut Ui<'_>, queue: &mut Queue) {
+        match self.undo.clone() {
+            Some(Undo::Playlist(playlist)) if !self.editing => self.undo_in(ui, playlist, "Redo"),
+            Some(Undo::Queue) => queue.undo(ui, self),
+            _ => {}
         }
     }
 
@@ -110,7 +111,7 @@ impl Shared {
     /// Offers to undo a change that a job made to `playlist`.
     pub fn changed(&mut self, ui: &mut Ui<'_>, playlist: &str, done: &str) {
         self.stale = true;
-        self.undo = Some(playlist.to_owned());
+        self.undo = Some(Undo::Playlist(playlist.to_owned()));
         ui.toast(done).success().action("Undo", Command::Undo).key("edit");
     }
 
@@ -128,7 +129,7 @@ impl Shared {
         self.stale = true;
         match result.and_then(|e| if e.ok { Ok(e) } else { Err(e.message()) }) {
             Ok(envelope) => {
-                self.undo = Some(playlist);
+                self.undo = Some(Undo::Playlist(playlist));
                 let mut notes = envelope.meta.warnings.clone();
                 notes.extend(counts(&envelope.data));
                 let keep = !envelope.meta.warnings.is_empty();

@@ -98,6 +98,12 @@ pub struct Playback {
     pub has_next: Option<bool>,
     /// The same for Previous.
     pub has_previous: Option<bool>,
+    /// `None` if the player cannot do it, as for the two below.
+    pub muted: Option<bool>,
+    pub shuffle: Option<Shuffle>,
+    pub repeat: Option<Repeat>,
+    /// Another one after every change of the queue; `None` if the player has none.
+    pub queue_version: Option<i64>,
 }
 
 impl Playback {
@@ -116,6 +122,55 @@ pub enum State {
     Stopped,
 }
 
+/// The order of the songs.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Shuffle {
+    Off,
+    On,
+    /// Prefers what was not heard lately, and mixes the artists.
+    Smart,
+    /// Of a newer server.
+    #[serde(other)]
+    Unknown,
+}
+
+impl Shuffle {
+    /// The word for `musicctl player shuffle`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Shuffle::Off => "off",
+            Shuffle::On => "on",
+            Shuffle::Smart => "smart",
+            Shuffle::Unknown => "",
+        }
+    }
+}
+
+/// What plays after the last song, or after each.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Repeat {
+    Off,
+    All,
+    One,
+    /// Of a newer server.
+    #[serde(other)]
+    Unknown,
+}
+
+impl Repeat {
+    /// The word for `musicctl player repeat`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Repeat::Off => "off",
+            Repeat::All => "all",
+            Repeat::One => "one",
+            Repeat::Unknown => "",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,11 +180,14 @@ mod tests {
         let read = |text: &str| serde_json::from_str::<Event>(text).unwrap();
         assert!(matches!(read(r#"{"type":"library","playlists":null}"#), Event::Library));
         let player = read(
-            r#"{"type":"player","player":"mpv","state":"paused","position":1.5,"volume":null,"has_next":false}"#,
+            r#"{"type":"player","player":"mpv","state":"paused","position":1.5,"volume":null,"has_next":false,
+                "shuffle":"genius","repeat":"one","queue_version":7}"#,
         );
         let Event::Player(now) = player else { panic!("{player:?}") };
         assert_eq!((now.state, now.volume), (State::Paused, None));
         assert_eq!((now.has_next, now.has_previous), (Some(false), None));
+        assert_eq!((now.shuffle, now.repeat), (Some(Shuffle::Unknown), Some(Repeat::One)));
+        assert_eq!((now.muted, now.queue_version), (None, Some(7)));
         assert!(matches!(read(r#"{"type":"weather","sun":true}"#), Event::Unknown));
     }
 }

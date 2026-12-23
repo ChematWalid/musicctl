@@ -103,14 +103,17 @@ musicctl stats trends streaks      # plays per month, days in a row
 musicctl stats genres decades coverage   # what the library holds; `stats all` = everything
 musicctl history -l 30             # recent plays
 musicctl play                      # pick with fzf, play in mpv
-musicctl play Liked --player cliamp --shuffle
+musicctl play Liked --player cliamp --shuffle   # stays on for the next lists
 musicctl play Liked --background   # returns at once; works without a terminal; pauses other players
 musicctl play Liked --start 12     # begin with the 12th song
 musicctl play --resume             # go on where the last list stopped (musicctl player last shows it)
 musicctl player                    # what plays now (--json for scripts)
 musicctl player toggle             # also pause, resume, next, previous, stop
 musicctl player seek +30           # or 90, or -10
-musicctl player volume 60          # 0 to 100
+musicctl player volume 60          # 0 to 100; also: player mute
+musicctl player shuffle smart      # or on, off; also: player repeat all|one|off
+musicctl play Gym --next           # after this song, without a break (--queue: after all that was added)
+musicctl player queue              # what comes; also: jump 5, remove 3 4, move 7 2, clear, undo
 
 musicctl search darkness my old    # title, artist, album, genre AND lyrics ("..." = phrase)
 musicctl list --where 'genre:rap plays:0'     # filter the library (or: list Liked --where ...)

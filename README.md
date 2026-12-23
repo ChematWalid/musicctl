@@ -114,7 +114,10 @@ musicctl backup                 # one portable file with everything but audio an
 musicctl play                   # pick a playlist with fzf, play it in mpv/cliamp/vlc
 musicctl play Liked --background   # play without a terminal; other players are paused
 musicctl play --resume          # go on with the last list where it stopped
-musicctl player toggle          # pause or resume; also next, previous, seek +30, volume 60, stop
+musicctl player toggle          # pause or resume; also next, previous, seek +30, volume 60, mute, stop
+musicctl player shuffle smart   # or off, on; `player repeat off|all|one`: both stay on for the next list
+musicctl play Liked --next      # play it after this song; --queue: after all that was added before
+musicctl player queue           # what plays next; also queue jump N, remove N, move N TO, clear, undo
 musicctl completion zsh --install   # completes commands, flags and your playlist names
 ```
 

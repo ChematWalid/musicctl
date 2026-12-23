@@ -1,5 +1,6 @@
 //! The bar at the bottom: what plays, and its controls.
 
+mod modes;
 mod seek;
 mod transport;
 mod volume;
@@ -10,7 +11,7 @@ use cpui::{IconName, Response, Theme, Ui};
 
 use super::cover::cover_with;
 use super::song_names::title_and_artist;
-use crate::state::client::{Playback, State};
+use crate::state::client::{Playback, Repeat, Shuffle, State};
 use crate::state::covers::Art;
 use crate::theme::{self, COVER_SCRIM, ON_SCRIM, size, space};
 
@@ -29,8 +30,14 @@ pub enum PlayerEvent {
     Seek(f64),
     /// From 0 to 100.
     Volume(f64),
+    /// Silent or not; the volume stays.
+    Mute(bool),
+    Shuffle(Shuffle),
+    Repeat(Repeat),
     /// Open the Now playing screen.
     Lyrics,
+    /// Open what plays next.
+    UpNext,
 }
 
 /// `position` is in seconds, counted to now; `art` is the cover of the track.
@@ -40,7 +47,7 @@ pub fn player_bar(ui: &mut Ui<'_>, now: &Playback, position: Option<f64>, art: &
     let shelf = theme::shelf(&ui.theme());
     let mut event = None;
     let bar = ui.row().w_fill().h(size::PLAYER_BAR).px(space::MEDIUM).gap(space::LARGE);
-    bar.items_center().bg(shelf).children(|ui| {
+    let ((), area) = bar.items_center().bg(shelf).children_with_response(|ui| {
         ui.row().w(side).gap(space::MEDIUM).items_center().children(|ui| {
             if track(ui, now, art) {
                 event = Some(PlayerEvent::Lyrics);
@@ -58,13 +65,34 @@ pub fn player_bar(ui: &mut Ui<'_>, now: &Playback, position: Option<f64>, art: &
             });
         });
         ui.row().w(side).pr(space::SMALL).gap(space::TIGHT).items_center().justify_end().children(|ui| {
-            event = volume::volume(ui, now.volume, narrow).map(PlayerEvent::Volume).or(event);
+            if button(ui, IconName::ListOrdered, "Up next", "Up next", now.has_song()) {
+                event = Some(PlayerEvent::UpNext);
+            }
+            event = volume::volume(ui, now, narrow).or(event);
         });
     });
+    event = stop_menu(ui, &area, now).or(event);
     if now.state == State::Playing {
         ui.request_repaint_after(TICK);
     }
     event
+}
+
+/// What is not needed every day, for a right click on `target`.
+fn stop_menu(ui: &mut Ui<'_>, target: &Response, now: &Playback) -> Option<PlayerEvent> {
+    let mut event = None;
+    ui.context_menu(target).children(|ui| {
+        if ui.menu_item("Stop").icon(IconName::Stop).disabled(now.player.is_none()).clicked() {
+            event = Some(PlayerEvent::Stop);
+        }
+    });
+    event
+}
+
+fn button(ui: &mut Ui<'_>, icon: IconName, name: &str, tip: &str, enabled: bool) -> bool {
+    let button = ui.button(name).icon(icon).icon_only().large().ghost().disabled(!enabled);
+    // With the keyboard too, one can find out why it does nothing.
+    button.focusable_when_disabled(true).tooltip(tip).clicked()
 }
 
 /// The cover, title and artist. Returns whether the cover was clicked: it opens Now playing.

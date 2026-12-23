@@ -32,19 +32,25 @@ It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, s
 The covers come from your files (`musicctl cover`); a track without one gets a plain sleeve of its
 own. The window takes its accent from the cover that plays, adjusted until text is readable.
 
-- **Player bar** (always there): the cover, which opens **Now playing**, previous, play or pause, next,
-  stop, position and volume. When nothing plays it shows the last song: Play goes on where it stopped.
+- **Player bar** (always there): the cover, which opens **Now playing**, shuffle, previous, play or pause,
+  next, repeat, position, **Up next**, mute and volume. A click on shuffle or repeat goes to its next mode, a
+  right click shows all of them; a dot below the icon says that it is on, and a “1” that this song repeats.
+  Both stay on for the next list. Smart shuffle prefers songs you have not heard lately and needs mpv.
+  The mouse wheel over the volume changes it by 5. A right click on the bar has **Stop**. When nothing plays it shows the last song: Play goes on where it stopped.
 - **Library and playlists**: click selects, Ctrl+click, Shift+click and Ctrl+A select more,
   double-click, Enter, or the play button on the cover plays from there on through the list, right-click
-  shows everything that can be done (“Play only this” stops after the song). Several selected songs get
-  a bar below the list, and play alone. “Play” and “Shuffle” at the top always mean the whole list. Drag a row by its
+  shows everything that can be done (“Play only this” stops after the song; “Play next” and “Add to the queue”
+  leave the music on). Several selected songs get
+  a bar below the list, and play alone. “Play” and “Shuffle” at the top always mean the whole list; “Shuffle” also turns the mode on. Drag a row by its
   handle to move it. “More” has undo, rename, a lasting shuffle, remove duplicates, add other playlists, a new
   playlist from a part, export and delete. “+” beside Playlists creates, imports and exports all.
   A dot before the number marks a pinned track: you added it by hand, so a sync keeps it.
 - **Search** finds words in tags and lyrics, in the whole library (at most 500 results). **Filter**
   narrows the list that is open: `genre:rap plays>3`. Press Enter to apply them. A line above the songs
   says how many a filter hides; “Clear” or Escape in the field ends it, and so does opening another list.
-- **Now playing**: the cover, the next track when the window started the list, and the lyrics. They follow the song, word by word when their times are known.
+- **Now playing**: the cover, the next song, and beside them the lyrics or **Up next**: the list of the
+  player (mpv), also when it was started in a terminal. Double-click or Enter plays a song of it now; drag it by its
+  handle, or Alt+U and Alt+D, to move it; Delete or the cross takes it out. The lyrics follow the song, word by word when their times are known.
   Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
 - **Discover**: songs you do not have, from playlists, your history, an artist, a genre or a tag; and
   adding a song by name or link.
@@ -63,7 +69,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 
 What went wrong is said on the page where it happened, until you close the message or leave the page.
 
-Keys: Ctrl+Z undoes the last change to a playlist, Ctrl+P plays or pauses, Ctrl+F searches, Alt+U and
+Keys: Ctrl+Z undoes the last change to a playlist or to what plays next, Ctrl+P plays or pauses, Ctrl+F searches, Alt+U and
 Alt+D move the selected tracks up and down, Ctrl+Enter runs a query. Tab and the arrows reach the rest.
 
 The window follows the light or dark setting of the desktop. Closing it ends running work. While music
@@ -112,7 +118,7 @@ match player_bar(ui, &self.player.now, position, &art) {
 
 In `src/state/`, `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one
 over `musicctl serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was
-read, `changes.rs` runs changes with undo, `jobs.rs` long work, `activity.rs` the log of
+read, `changes.rs` runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity.rs` the log of
 every place (by day, repeated runs as one, what can be done again), `questions.rs` the dialogs,
 `notice.rs` messages that stay. `window.rs` is what the window remembers: a new choice is one more field
 of `WindowState`, which `app/remember.rs` fills in.

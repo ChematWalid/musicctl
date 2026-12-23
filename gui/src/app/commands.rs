@@ -4,7 +4,7 @@ use cpui::Keymap;
 
 cpui::actions! {
     pub enum Command {
-        /// Undoes the last change to a playlist, or the undo.
+        /// Undoes the last change to a playlist or to what plays next, or the undo.
         Undo = "undo",
         PlayPause = "play-pause",
         Search = "search",

@@ -14,6 +14,10 @@ from pathlib import Path
 
 import shtab
 
+from ..services.modes import MUTES
+from ..services.place import SHUFFLES
+from ..services.player_settings import REPEATS
+from ..services.queue import CHANGES
 from ..sinks import SINKS
 from ..sources import SOURCES
 from .base import CommandSpec, Context, register
@@ -48,6 +52,15 @@ _musicctl_smart() {
 _musicctl_sinks() { _wanted sinks expl sink compadd -- %(sinks)s }
 _musicctl_sources() { _wanted sources expl source compadd -- %(sources)s }
 _musicctl_scrobble_targets() { _wanted targets expl target compadd -- listenbrainz lastfm }
+_musicctl_shuffles() { _wanted modes expl mode compadd -- %(shuffles)s }
+_musicctl_player_values() {
+  case ${words[(r)(shuffle|repeat|mute|queue)]} in
+    shuffle) _musicctl_shuffles ;;
+    repeat) _wanted modes expl mode compadd -- %(repeats)s ;;
+    mute) _wanted modes expl mode compadd -- %(mutes)s ;;
+    queue) _wanted actions expl action compadd -- %(changes)s ;;
+  esac
+}
 """
 
 BASH_PREAMBLE = """
@@ -56,6 +69,15 @@ _musicctl_smart() { local IFS=$'\\n'; compgen -W "$(musicctl smart list 2>/dev/n
 _musicctl_sinks() { compgen -W "%(sinks)s" -- "$1"; }
 _musicctl_sources() { compgen -W "%(sources)s" -- "$1"; }
 _musicctl_scrobble_targets() { compgen -W "listenbrainz lastfm" -- "$1"; }
+_musicctl_shuffles() { compgen -W "%(shuffles)s" -- "$1"; }
+_musicctl_player_values() {
+  case " ${COMP_WORDS[*]} " in
+    *" shuffle "*) _musicctl_shuffles "$1" ;;
+    *" repeat "*) compgen -W "%(repeats)s" -- "$1" ;;
+    *" mute "*) compgen -W "%(mutes)s" -- "$1" ;;
+    *" queue "*) compgen -W "%(changes)s" -- "$1" ;;
+  esac
+}
 """
 
 
@@ -68,6 +90,8 @@ SPECIAL: dict[tuple[str, str], str] = {
     ("players", "only"): "sinks",
     ("sync", "sources"): "sources",
     ("scrobble", "targets"): "scrobble_targets",
+    ("play", "shuffle"): "shuffles",
+    ("player", "values"): "player_values",
 }
 
 
@@ -111,7 +135,15 @@ def script(shell: str) -> str:
 
     parser = build_parser()
     attach_completers(parser)
-    values = {"sinks": " ".join(SINKS.names()), "sources": " ".join(SOURCES.names())}
+    words = {
+        "sinks": SINKS.names(),
+        "sources": SOURCES.names(),
+        "shuffles": SHUFFLES,
+        "repeats": REPEATS,
+        "mutes": (*MUTES, "toggle"),
+        "changes": CHANGES,
+    }
+    values = {name: " ".join(them) for name, them in words.items()}
     preamble = {"zsh": ZSH_PREAMBLE, "bash": BASH_PREAMBLE}.get(shell, "") % values
     return shtab.complete(parser, shell=shell, preamble=preamble)
 

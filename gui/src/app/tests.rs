@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 mod basics;
 mod features;
+mod player;
 
 use super::*;
 use crate::state::client::{Client, Event, JobId};
@@ -325,7 +326,7 @@ fn what_played_last_can_only_be_resumed() {
     client.say(json!({"type": "player", "player": null, "state": "stopped"}));
     wait(&mut harness, |gui| gui.player.now.title.is_some());
     let off = |name| harness.get(Role::Button, name).node.is_disabled();
-    assert!(!off("Resume") && off("Previous") && off("Next") && off("Stop"));
+    assert!(!off("Resume") && off("Previous") && off("Next"));
 }
 
 /// Every screen can be drawn before anything was read, at the smallest size.
@@ -381,11 +382,11 @@ fn play(client: &Fake, harness: &mut Harness<Gui>, file: &str, position: f64) {
     wait(harness, now);
 }
 
-/// Asserts that the line is near the middle of the lyrics, which are as high as all above the player bar.
+/// Asserts that the line is near the middle of the lyrics, which are as high as what is between the choice above them and the player bar.
 #[track_caller]
 fn assert_in_middle(harness: &Harness<Gui>, line: u32) {
     let y = harness.get(Role::Link, &format!("Line {line}")).center().1;
-    let middle = (760.0 - size::PLAYER_BAR) / 2.0;
+    let middle = (760.0 - size::PLAYER_BAR + size::STAGE_CHOICE) / 2.0;
     assert!((y - middle).abs() < 20.0, "line {line} is at {y}");
 }
 
@@ -484,7 +485,7 @@ fn covers_are_asked_for_once_and_only_near_the_screen() {
 
 #[test]
 fn the_play_button_on_a_cover_stays_under_the_pointer() {
-    let (_client, mut harness) = start();
+    let (client, mut harness) = start();
     wait(&mut harness, |gui| idle(gui) && gui.shared.covers.known("One.mp3").is_some());
     let rows = harness.all(Role::Row);
     harness.move_to(rows.last().unwrap().center());
@@ -498,5 +499,5 @@ fn the_play_button_on_a_cover_stays_under_the_pointer() {
     }
     harness.click_at(button);
     harness.frame();
-    assert!(!harness.app.shared.queue.is_empty(), "it plays");
+    features::until_called(&client, &mut harness, "play --background --start 3 -- Mix");
 }

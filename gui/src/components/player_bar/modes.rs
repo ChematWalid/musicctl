@@ -1,0 +1,168 @@
+//! Shuffle and repeat: a click goes to the next mode, a right click shows all of them.
+
+use cpui::{IconName, Rect, Response, Theme, Ui};
+
+use super::PlayerEvent;
+use crate::state::client::{Playback, Repeat, Shuffle};
+use crate::theme::size;
+
+struct Mode<M> {
+    mode: M,
+    icon: IconName,
+    /// In the menu.
+    name: &'static str,
+    /// That it is on.
+    state: &'static str,
+    /// What a click on the button before it is for.
+    click: &'static str,
+}
+
+const SHUFFLES: [Mode<Shuffle>; 3] = [
+    Mode {
+        mode: Shuffle::Off,
+        icon: IconName::Shuffle,
+        name: "Shuffle off",
+        state: "Shuffle is off",
+        click: "to turn shuffle off",
+    },
+    Mode {
+        mode: Shuffle::On,
+        icon: IconName::Shuffle,
+        name: "Shuffle",
+        state: "Shuffle is on",
+        click: "to shuffle",
+    },
+    Mode {
+        mode: Shuffle::Smart,
+        icon: IconName::Sparkle,
+        name: "Smart shuffle",
+        state: "Smart shuffle is on",
+        click: "for smart shuffle, which prefers songs you have not heard lately",
+    },
+];
+
+const REPEATS: [Mode<Repeat>; 3] = [
+    Mode {
+        mode: Repeat::Off,
+        icon: IconName::Repeat,
+        name: "Repeat off",
+        state: "Repeat is off",
+        click: "to turn repeat off",
+    },
+    Mode {
+        mode: Repeat::All,
+        icon: IconName::Repeat,
+        name: "Repeat all songs",
+        state: "All songs repeat",
+        click: "to repeat all songs",
+    },
+    Mode {
+        mode: Repeat::One,
+        icon: IconName::Repeat,
+        name: "Repeat this song",
+        state: "This song repeats",
+        click: "to repeat this song",
+    },
+];
+
+pub fn shuffle(ui: &mut Ui<'_>, now: &Playback) -> Option<PlayerEvent> {
+    // Only the player that can be muted here knows the smart order: musicctl's own mpv.
+    let modes = if now.muted.is_some() { &SHUFFLES[..] } else { &SHUFFLES[..2] };
+    let on = !matches!(now.shuffle, None | Some(Shuffle::Off));
+    let look = Look { name: "Shuffle mode", refusal: refusal(now, "shuffle"), on, mark: "" };
+    button(ui, &look, modes, now.shuffle).map(PlayerEvent::Shuffle)
+}
+
+pub fn repeat(ui: &mut Ui<'_>, now: &Playback) -> Option<PlayerEvent> {
+    let on = !matches!(now.repeat, None | Some(Repeat::Off));
+    let mark = if now.repeat == Some(Repeat::One) { "1" } else { "" };
+    let look = Look { name: "Repeat mode", refusal: refusal(now, "repeat"), on, mark };
+    button(ui, &look, &REPEATS, now.repeat).map(PlayerEvent::Repeat)
+}
+
+/// Why there is no mode to choose.
+fn refusal(now: &Playback, what: &str) -> String {
+    match &now.player {
+        Some(player) => format!("{player} cannot {what}"),
+        None => "Nothing is playing".into(),
+    }
+}
+
+struct Look<'a> {
+    /// What it is called when the mode is not known.
+    name: &'a str,
+    refusal: String,
+    on: bool,
+    /// Written on the icon.
+    mark: &'a str,
+}
+
+fn button<M: Copy + PartialEq>(
+    ui: &mut Ui<'_>,
+    look: &Look<'_>,
+    modes: &[Mode<M>],
+    present: Option<M>,
+) -> Option<M> {
+    // A mode of a newer server is none of them: a click goes to the first.
+    let place = present.and_then(|present| modes.iter().position(|it| it.mode == present));
+    let next = &modes[place.map_or(0, |place| (place + 1) % modes.len())];
+    let state = place.map_or(look.name, |place| modes[place].state);
+    let icon = modes[place.unwrap_or_default()].icon;
+    let tip = match present {
+        Some(_) => format!("{state}. Click {}", next.click),
+        None => look.refusal.clone(),
+    };
+    let button = ui.stack().size(size::HIT, size::HIT).children(|ui| {
+        let t = ui.theme();
+        let shown = Theme { foreground: if look.on { t.accent } else { t.foreground }, ..t };
+        let button = ui.with_theme(shown, |ui| {
+            let button = ui.button(state).icon(icon).icon_only().large().ghost();
+            let button = button.disabled(present.is_none()).focusable_when_disabled(true);
+            button.tooltip(tip).response()
+        });
+        if look.on {
+            sign(ui, look.mark);
+        }
+        button
+    });
+    let mut chosen = button.clicked().then_some(next.mode);
+    if present.is_some() {
+        chosen = menu(ui, &button, modes, present).or(chosen);
+    }
+    chosen
+}
+
+fn menu<M: Copy + PartialEq>(
+    ui: &mut Ui<'_>,
+    button: &Response,
+    modes: &[Mode<M>],
+    present: Option<M>,
+) -> Option<M> {
+    let mut chosen = None;
+    ui.context_menu(button).children(|ui| {
+        for it in modes {
+            if ui.menu_item(it.name).checked(present == Some(it.mode)).clicked() {
+                chosen = Some(it.mode);
+            }
+        }
+    });
+    chosen
+}
+
+/// A dot below the icon, as colour alone does not tell everyone that it is on, and `mark` beside it.
+fn sign(ui: &mut Ui<'_>, mark: &str) {
+    let side = size::HIT;
+    ui.canvas(side, side).pointer_events_none().paint(|p| {
+        let accent = p.theme().accent;
+        let dot = size::MODE_DOT;
+        p.rounded(Rect::new((side - dot) / 2.0, side - dot - size::MODE_INSET, dot, dot), dot / 2.0, accent);
+        if !mark.is_empty() {
+            p.text(
+                cpui::Font::ui(size::MODE_MARK).bold(),
+                (side - size::MODE_MARK - size::MODE_INSET, size::MODE_INSET),
+                mark,
+                accent,
+            );
+        }
+    });
+}

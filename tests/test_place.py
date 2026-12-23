@@ -1,0 +1,149 @@
+"""Orders of songs, and what a change makes of a list: pure functions."""
+
+from __future__ import annotations
+
+import random
+from collections import Counter
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from musicctl.core.models import PlaylistEntry
+from musicctl.errors import UsageError
+from musicctl.services import place as p
+from musicctl.services.place import Place, Shuffle, Song
+from musicctl.services.shuffle import plain, smart
+from musicctl.smart.engine import Candidate
+from musicctl.smart.tags import Tags
+
+NOW = datetime(2026, 1, 2, tzinfo=UTC)
+
+
+def entries(names: str) -> list[PlaylistEntry]:
+    return [PlaylistEntry(60, name, f"/x/{name}.mp3") for name in names]
+
+
+def backwards(mode: Shuffle, songs: Sequence[Song]) -> list[int]:
+    return [*range(len(songs))][::-1]
+
+
+def names(place: Place) -> str:
+    """The labels; the current one in capitals."""
+    return "".join(s.label.upper() if s == place.current else s.label for s in place.songs)
+
+
+def begin(songs: str, start: int | None = None, mode: Shuffle = "off") -> Place:
+    return p.begin(entries(songs), start, mode, backwards)
+
+
+def test_shuffle_goes_around_the_current_song_and_back() -> None:
+    place = begin("abcde", 3)
+    mixed = p.arranged(place, "on", backwards)
+    assert names(mixed) == "Cedba"
+    assert names(p.arranged(mixed, "off", backwards)) == "abCde"
+    assert names(begin("abcde", 3, "smart")) == "Cedba" and names(begin("abc", None, "on")) == "Cba"
+    assert names(p.arranged(begin("a"), "on", backwards)) == "A"
+
+
+def test_the_same_song_twice_goes_by_its_place() -> None:
+    place = begin("aba", 3)
+    assert place.position == 3
+    back = p.arranged(p.arranged(place, "on", backwards), "off", backwards)
+    assert back.position == 3 and back.songs == place.songs
+
+
+def test_the_turn_of_a_song_depends_on_repeat() -> None:
+    place = begin("abcd", 3)
+    assert place.turns(again=False) == {3: 0, 4: 1}
+    assert place.turns(again=True) == {3: 0, 4: 1, 1: 2, 2: 3}
+
+
+def test_added_songs_come_next_in_every_mode() -> None:
+    place = p.insert(begin("abc", 2), entries("x"), "next")
+    place = p.insert(place, entries("qr"), "queue")
+    assert names(place) == "aBxqrc"
+    place = Place(
+        tuple(Song(i, s.path, s.label) for i, s in enumerate(place.songs, 10)),
+        2,
+        order=(10, 11, 15),
+        added={12: "next", 13: "queue", 14: "queue"},
+    )
+    assert names(p.insert(place, entries("yz"), "next")) == "aBxyzqrc"
+    mixed = p.arranged(place, "on", backwards)
+    assert names(mixed) == "Bxqrca" and names(p.arranged(mixed, "off", backwards)) == "aBxqrc"
+    # One of them plays: the list goes on after its last song.
+    heard = p._put(mixed, mixed.songs)
+    heard = p.replace(heard, position=3)
+    assert names(p.arranged(heard, "off", backwards)) == "abxQrc"
+
+
+def test_moving_into_and_out_of_the_queue() -> None:
+    place = Place(
+        tuple(Song(i, f"/x/{c}", c) for i, c in enumerate("abxqcd", 1)),
+        2,
+        order=(1, 2, 5, 6),
+        added={3: "next", 4: "queue"},
+    )
+    into = p.move(place, 6, 4)
+    assert (names(into), set(into.added)) == ("aBxdqc", {3, 6, 4})
+    out = p.move(place, 3, 6)
+    assert (names(out), set(out.added), out.order) == ("aBqcdx", {4}, (1, 2, 5, 6, 3))
+    behind = p.move(place, 6, 5)
+    assert (names(behind), set(behind.added), behind.order) == ("aBxqdc", {3, 4}, (1, 2, 6, 5))
+    last = p.move(place, 3, 4)
+    assert (names(last), set(last.added)) == ("aBqxcd", {3, 4})
+    assert names(p.move(place, 2, 6)) == "axqcdB"
+    for bad in (0, 7):
+        with pytest.raises(UsageError):
+            p.move(place, 1, bad)
+
+
+def test_removing_and_undo() -> None:
+    place = begin("abcd", 2)
+    gone = p.remove(place, {1, 3})
+    assert (names(gone), gone.order) == ("Bd", (2, 4))
+    with pytest.raises(UsageError):
+        p.remove(place, {2})
+    assert names(p.clear(place)) == "aB"
+    assert names(p.restored(gone, place)) == "aBcd"
+    assert names(p.restored(p.replace(gone, position=2), place)) == "abcD"  # it went on since
+
+
+def tracks(*artists: str, **fields: object) -> list[Candidate]:
+    return [Candidate(f"{i}.mp3", "", a, str(i), 0, 0, **fields) for i, a in enumerate(artists)]  # type: ignore[arg-type]
+
+
+def test_orders_have_all_songs_and_depend_on_the_seed_only() -> None:
+    songs = tracks(*"aabbccddeeffgg")
+    for draw in (lambda rng: plain(len(songs), rng), lambda rng: smart(songs, NOW, rng)):
+        assert sorted(draw(random.Random(1))) == [*range(len(songs))]
+        assert draw(random.Random(1)) == draw(random.Random(1)) != draw(random.Random(2))
+
+
+def test_an_artist_and_an_album_are_kept_apart() -> None:
+    for seed in range(50):
+        songs = tracks(*"aaaaa" + "bbbbcccdde" + "fghijk")
+        order = [songs[i].artist for i in smart(songs, NOW, random.Random(seed))]
+        assert all(len(set(order[i : i + 4])) == 4 for i in range(len(order) - 3)), order
+    assert sorted(smart(tracks(*"aaaa"), NOW, random.Random(1))) == [0, 1, 2, 3]
+    assert (
+        len(smart(tracks("", "", "", ""), NOW, random.Random(1))) == 4
+        and smart([], NOW, random.Random()) == []
+    )
+    album = [Candidate("", "", a, "", 0, 0, Tags(album="X" if a in "ab" else "")) for a in "abcd"]
+    for seed in range(20):
+        order = "".join(album[i].artist for i in smart(album, NOW, random.Random(seed)))
+        assert not {"ab", "ba"} & {order[:2], order[1:3]}  # while there are others
+
+
+def test_what_was_just_heard_comes_later_and_favourites_earlier() -> None:
+    songs = tracks(*"abcdefghij")
+    songs[0].last_played = NOW - timedelta(hours=2)
+    songs[1].plays, songs[1].last_played = 50, NOW - timedelta(days=90)
+    places: Counter[int] = Counter()
+    for seed in range(400):
+        for place, i in enumerate(smart(songs, NOW, random.Random(seed))):
+            places[i] += place
+    average = {i: total / 400 for i, total in places.items()}
+    assert average[1] < 3.5 < 6 < average[0]

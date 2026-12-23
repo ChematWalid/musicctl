@@ -20,6 +20,7 @@ pub mod pipeline;
 pub mod player;
 pub mod playlists;
 pub mod questions;
+pub mod queue;
 pub mod server;
 pub mod shared;
 pub mod smart;

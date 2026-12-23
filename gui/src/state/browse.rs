@@ -7,6 +7,7 @@ use cpui::Ui;
 use super::library::{self, Amount, Details, Listing, Source, Track};
 use super::loaded::Loaded;
 use super::pipeline::{move_target, pick, quote};
+use super::queue::{Place, Queue};
 use super::shared::Shared;
 use crate::args;
 use crate::text::count_tracks;
@@ -181,13 +182,12 @@ impl Browse {
 
     /// Plays all that is shown.
     pub fn play_all(&self, ui: &Ui<'_>, shared: &mut Shared) {
-        self.play_list(ui, shared, None);
+        self.play_list(ui, shared, &[]);
     }
 
-    /// Plays all that is shown in random order.
+    /// Plays all that is shown in random order, and turns that on for the player.
     pub fn shuffle(&self, ui: &Ui<'_>, shared: &mut Shared) {
-        let stages = format!("random {} | play --background", self.shown().len());
-        self.play(ui, shared, &self.shown_files(), &stages, Vec::new());
+        self.play_list(ui, shared, &args!["--shuffle=on"]);
     }
 
     /// Plays the selected songs: several alone, one and then the rest of the list.
@@ -201,11 +201,28 @@ impl Browse {
 
     /// Plays the selected songs and nothing after them.
     pub fn play_only(&self, ui: &Ui<'_>, shared: &mut Shared) {
-        let tracks: Vec<_> = self.selected().into_iter().cloned().collect();
-        let files: Vec<_> = tracks.iter().map(|t| t.file.clone()).collect();
-        if !files.is_empty() {
-            self.play(ui, shared, &files, "play --background", piped(&tracks));
+        if let Some((songs, _)) = self.selected_songs() {
+            shared.play(ui, args!["query", "--", format!("{songs} | play --background")]);
         }
+    }
+
+    /// Plays the selected songs after the one in the player.
+    pub fn enqueue(&self, ui: &Ui<'_>, shared: &Shared, place: Place) {
+        if let Some((songs, what)) = self.selected_songs() {
+            Queue::add(ui, shared, &songs, &what, place);
+        }
+    }
+
+    /// The pipeline that picks the selected songs, and what to call them.
+    fn selected_songs(&self) -> Option<(String, String)> {
+        let selected = self.selected();
+        let files: Vec<_> = selected.iter().map(|t| t.file.clone()).collect();
+        let what = match selected.as_slice() {
+            [] => return None, // no files would mean all tracks
+            [track] => track.title.clone(),
+            tracks => count_tracks(tracks.len()),
+        };
+        Some((pick(&self.source, &files), what))
     }
 
     /// Plays all that is shown, beginning at `row`.
@@ -215,27 +232,36 @@ impl Browse {
                 let why = format!("The file of “{}” is gone, so it cannot be played.", track.label);
                 shared.error = Some(why);
             }
-            Some(_) => self.play_list(ui, shared, Some(row)),
+            Some(track) => {
+                // Of a whole playlist, `play` counts every line, also songs that are there twice or are
+                // gone; a pipeline has each song once and only if it is there.
+                let place = match self.sortable() {
+                    Some(_) => Some(row),
+                    None => piped(self.shown()).iter().position(|t| t.file == track.file),
+                };
+                let start = place.map_or(1, |place| place + 1);
+                self.play_list(ui, shared, &args!["--start", start.to_string()]);
+            }
             None => {}
         }
     }
 
-    /// Plays all that is shown, from the start or from the row `from` on.
-    fn play_list(&self, ui: &Ui<'_>, shared: &mut Shared, from: Option<usize>) {
-        let shown = self.shown();
-        // Of a whole playlist, `play` counts every line, also songs that are there twice or are gone.
-        if let Some(name) = self.sortable().filter(|_| !shown.is_empty()) {
-            let mut args = args!["play", "--background"];
-            args.extend(from.into_iter().flat_map(|row| args!["--start", (row + 1).to_string()]));
-            args.extend(args!["--", name]);
-            shared.play(ui, args);
-            shared.queue = shown.iter().filter(|t| !t.missing).cloned().collect();
+    /// Plays all that is shown, with more `options` of `play`.
+    fn play_list(&self, ui: &Ui<'_>, shared: &mut Shared, options: &[String]) {
+        if self.shown().is_empty() {
             return;
         }
-        let queue = piped(shown);
-        let place = from.and_then(|row| queue.iter().position(|t| t.file == shown[row].file));
-        let start = place.map_or(String::new(), |place| format!(" --start {}", place + 1));
-        self.play(ui, shared, &self.shown_files(), &format!("play --background{start}"), queue);
+        let play = [args!["play", "--background"], options.to_vec()].concat();
+        shared.play(
+            ui,
+            match self.sortable() {
+                Some(name) => [play, args!["--", name]].concat(),
+                None => {
+                    let songs = pick(&self.source, &self.shown_files());
+                    args!["query", "--", format!("{songs} | {}", play.join(" "))]
+                }
+            },
+        );
     }
 
     /// The files that make the list, by name only where a filter is on: none stand for the whole
@@ -244,13 +270,6 @@ impl Browse {
         match self.applied_filter.is_empty() {
             true => Vec::new(),
             false => self.shown().iter().map(|t| t.file.clone()).collect(),
-        }
-    }
-
-    fn play(&self, ui: &Ui<'_>, shared: &mut Shared, files: &[String], stages: &str, queue: Vec<Track>) {
-        if !self.shown().is_empty() {
-            shared.play(ui, args!["query", "--", format!("{} | {stages}", pick(&self.source, files))]);
-            shared.queue = queue;
         }
     }
 

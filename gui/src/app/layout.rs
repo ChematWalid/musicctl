@@ -2,14 +2,16 @@
 
 use cpui::{Edges, Ui};
 
-use super::{Command, Gui, Page};
+use super::{Command, Gui, Page, keymap};
 use crate::args;
 use crate::components::activity::{StripEvent, activity_strip};
 use crate::components::dialogs::{confirm, prompt};
 use crate::components::player_bar::{PlayerEvent, player_bar};
 use crate::components::problem::offline;
+use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
 use crate::components::sidebar::{SidebarEvent, SidebarProps, sidebar};
+use crate::screens::playing::{Beside, Music};
 use crate::state::covers::Art;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::theme::{size, space};
@@ -65,7 +67,11 @@ impl Gui {
             Page::Tracks => {
                 self.tracks.show(ui, shared, &mut self.browse, &mut self.playlists, &self.player);
             }
-            Page::Playing => self.playing.show(ui, shared, &self.player, tint),
+            Page::Playing => {
+                let keys = move_keys(ui);
+                let music = Music { player: &self.player, queue: &mut self.queue, keys };
+                self.playing.show(ui, shared, music, tint);
+            }
             Page::Query => self.query.show(ui, shared, &self.player),
             Page::Discover => self.discover.show(ui, shared),
             Page::Services => self.services.show(ui, shared),
@@ -119,12 +125,21 @@ impl Gui {
             Some(PlayerEvent::Stop) => shared.control(ui, args!["stop"]),
             Some(PlayerEvent::Seek(seconds)) => self.player.seek(ui, shared, seconds),
             Some(PlayerEvent::Volume(volume)) => self.player.set_volume(ui, shared, volume),
-            Some(PlayerEvent::Lyrics) => self.page = Page::Playing,
+            Some(PlayerEvent::Mute(muted)) => self.player.mute(ui, shared, muted),
+            Some(PlayerEvent::Shuffle(mode)) => self.player.set_shuffle(ui, shared, mode),
+            Some(PlayerEvent::Repeat(mode)) => self.player.set_repeat(ui, shared, mode),
+            Some(PlayerEvent::Lyrics) => self.show_playing(Beside::Lyrics),
+            Some(PlayerEvent::UpNext) => self.show_playing(Beside::UpNext),
             None => {}
         }
         if ui.action(Command::PlayPause) {
             self.player.toggle(ui, &mut self.shared);
         }
+    }
+
+    fn show_playing(&mut self, beside: Beside) {
+        self.page = Page::Playing;
+        self.playing.beside = beside;
     }
 
     /// The open dialog of [`Shared::ask`](crate::state::shared::Shared::ask) or
@@ -147,5 +162,17 @@ impl Gui {
             let value = asked.value.trim().to_owned();
             shared.later(ui, move |gui, ui| (asked.run)(gui, ui, value));
         }
+    }
+}
+
+/// The keys that move a song in a list.
+fn move_keys(ui: &Ui<'_>) -> MoveKeys {
+    let keys = keymap();
+    let shortcut = |command| keys.keys(command).next();
+    let both = [(Command::MoveUp, Direction::Up), (Command::MoveDown, Direction::Down)];
+    MoveKeys {
+        up: shortcut(Command::MoveUp),
+        down: shortcut(Command::MoveDown),
+        pressed: both.into_iter().find_map(|(command, way)| ui.action(command).then_some(way)),
     }
 }
