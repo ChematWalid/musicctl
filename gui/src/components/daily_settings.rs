@@ -24,12 +24,10 @@ pub fn daily_settings(ui: &mut Ui<'_>, daily: &Daily, typed: &mut Option<Time>) 
     if switch.changed() {
         change = Some(if on { DailyChange::On(None) } else { DailyChange::Off });
     }
-    ui.text(
-        "Downloads songs that you do not have, based on what you play, also while the GUI is closed.",
-    )
-    .muted()
-    .text_sm()
-    .w_fill();
+    ui.text("Downloads songs that you do not have, based on what you play, also while the GUI is closed.")
+        .muted()
+        .text_sm()
+        .w_fill();
     let Some(timer) = daily.timer.value.as_ref().filter(|timer| timer.enabled) else { return change };
     let saved = timer.at.as_deref().and_then(time);
     let mut chosen = typed.or(saved);

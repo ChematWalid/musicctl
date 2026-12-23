@@ -65,7 +65,7 @@ pub fn today_card(
         }),
         Today::Off(songs) => offer(ui, *songs, quiet),
         Today::Saved => line(ui, None, "Today's playlist is saved", "It is among your playlists.", |_| None),
-        Today::NotToday => not_today(ui),
+        Today::NotChosen => not_today(ui),
     }
 }
 

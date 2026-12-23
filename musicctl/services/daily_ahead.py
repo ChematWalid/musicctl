@@ -24,7 +24,9 @@ def songs_go_on(names: Sequence[str], runs: Runs, chosen: DailySettings, first: 
 
 
 def _can_go(run: Made | None, chosen: DailySettings) -> bool:
-    return bool(run and run.files and not run.saved) and DELETE == run.after == chosen.daily_after
+    if run is None or run.saved or not run.files:
+        return False
+    return DELETE == run.after == chosen.daily_after
 
 
 def _playlists_go_on(names: Sequence[str], chosen: DailySettings, first: date) -> dict[str, date]:

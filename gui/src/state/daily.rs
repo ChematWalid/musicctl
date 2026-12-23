@@ -86,7 +86,7 @@ pub enum Today<'a> {
     /// It is a playlist like any other now.
     Saved,
     /// Today is none of the chosen weekdays.
-    NotToday,
+    NotChosen,
 }
 
 impl Today<'_> {
@@ -178,7 +178,7 @@ impl Daily {
         Some(match known.mode {
             Mode::Off => Today::Off(known.size),
             Mode::Ask if unused => Today::Off(known.size),
-            _ if !known.due => Today::NotToday,
+            _ if !known.due => Today::NotChosen,
             _ => Today::Missing(known.size),
         })
     }
