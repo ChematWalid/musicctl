@@ -1,6 +1,6 @@
 name: Windows
-# Only information until musicctl runs there: a step that fails shows in the log and blocks nothing.
-# #39 makes `python` strict, #41 makes `window` strict, by deleting `continue-on-error`.
+# `python` is only information until musicctl runs there: a step that fails shows in the log and blocks nothing.
+# #39 makes it strict by deleting `continue-on-error`.
 on:
   push:
     branches: [main]
@@ -24,5 +24,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
-        continue-on-error: true
+      - run: cargo build --release --locked
+      - name: The program has its icon and version, and opens no terminal
+        shell: pwsh
+        run: |
+          $program = Get-Item target/release/musicctl-gui.exe
+          if ($program.VersionInfo.ProductName -ne "musicctl") { throw "no version" }
+          Add-Type -AssemblyName System.Drawing
+          if ([Drawing.Icon]::ExtractAssociatedIcon($program).ToBitmap().GetPixel(16, 16).A -eq 0) { throw "no icon" }
+          $bytes = [IO.File]::ReadAllBytes($program)
+          $header = [BitConverter]::ToInt32($bytes, 0x3C)
+          if ([BitConverter]::ToInt16($bytes, $header + 0x5C) -ne 2) { throw "it is a program for the terminal" }
