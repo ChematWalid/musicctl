@@ -6,6 +6,7 @@ import argparse
 from collections import defaultdict
 from typing import Any
 
+from ..actions import with_command
 from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL
 from ..health import CHECKS, Finding
@@ -23,6 +24,10 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--only", nargs="+", default=[], metavar="CHECK", help="Run only these checks")
     p.add_argument("--list", action="store_true", help="List available checks")
+
+
+def _told(finding: Finding, repaired: bool) -> str:
+    return finding.message + (" (fixable)" if finding.fixable and not repaired else "")
 
 
 def _look(ctx: Context) -> list[Finding]:
@@ -68,8 +73,7 @@ def run(ctx: Context) -> int:
         ctx.out.emit_plan(payload, planned(f"fix {count(len(fixable), 'problem')}", fixable))
         return code
     lines = [
-        f"{ICONS[f.severity]} [{f.check}] {f.message}" + (" (fixable)" if f.fixable and not fixed else "")
-        for f in findings
+        f"{ICONS[f.severity]} [{f.check}] {with_command(_told(f, bool(fixed)), f.action)}" for f in findings
     ]
     lines.append(
         f"\n{count(len(findings), 'finding')}" + (f", fixed: {fixed}" if fixed else "")

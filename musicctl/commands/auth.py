@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from ..actions import login, with_command
 from ..core.service_names import NAMES
 from ..download.spotdl_env import find_spotdl
 from ..errors import UsageError
@@ -108,7 +109,7 @@ def _finish(ctx: Context) -> int:
             print("Paste the text, then press Enter and Ctrl-D.", file=sys.stderr)
         value = ctx.args.value = sys.stdin.read().strip()  # so that the activity log knows the secret
     if not value:
-        raise UsageError(f"Nothing to finish with; see `musicctl auth {service} --start`.")
+        raise UsageError("Nothing to finish with: no text was given.", action=login(service))
     if service == "spotify":
         spotify.finish_auth(ctx.cfg, value)
     else:
@@ -119,7 +120,8 @@ def _finish(ctx: Context) -> int:
 
 def _line(found: AccountStatus) -> str:
     who = f" as {found.account}" if found.account else ""
-    return f"{found.service:<8} {found.state}{who}{f' ({found.detail})' if found.detail else ''}"
+    text = f"{found.service:<8} {found.state}{who}{f' ({found.detail})' if found.detail else ''}"
+    return with_command(text, found.action)
 
 
 def _status(ctx: Context) -> int:

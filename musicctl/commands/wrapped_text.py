@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from typing import Any
 
+from ..actions import with_command
 from ..ui.plural import count, long_time
 
 SHOWN = 5
@@ -122,7 +123,7 @@ def _chapter(chapter: Data, said: str) -> str:
 def text_of(review: Data) -> str:
     """The whole review."""
     if not review["first"]:
-        return str(review["note"])
+        return with_command(review["note"], review["action"])
     until = "" if review["complete"] else f", until {_day(date.today().isoformat())}"
     title = f"Your year in music: {review['year']}{until}"
     head = "\n".join(filter(None, (title, review["note"])))

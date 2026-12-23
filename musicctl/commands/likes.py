@@ -31,7 +31,9 @@ def _current(ctx: Context) -> str:
     if now.file is None:
         what = f"'{now.artist} - {now.title}'" if now.artist else f"'{now.title}'"
         playlist = liked_name(ctx.store)
-        raise MusicctlError(f"{what} is not in your library: `musicctl add` can add it to {playlist!r}.")
+        raise MusicctlError(
+            f"{what} is not in your library. It can be added to {playlist!r}.", action="add_song"
+        )
     return now.file
 
 

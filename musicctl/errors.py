@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .actions import Action
+
 EXIT_OK = 0
 EXIT_PARTIAL = 1
 EXIT_USAGE = 2
@@ -10,9 +12,20 @@ EXIT_CANCELLED = 130
 
 
 class MusicctlError(Exception):
-    """Base class for expected, user-facing failures."""
+    """
+    Base class for expected, user-facing failures.
+
+    Args:
+        action: What helps, beside the text.
+    """
 
     exit_code: int = EXIT_PARTIAL
+    action: Action = ""
+
+    def __init__(self, *args: object, action: Action = "") -> None:
+        super().__init__(*args)
+        if action:
+            self.action = action
 
 
 class UsageError(MusicctlError):

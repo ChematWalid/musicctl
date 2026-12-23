@@ -155,7 +155,7 @@ def test_lastfm_signature_and_scrobble(
         lastfm_mod.sign({"b": "2", "a": "1", "format": "json"}, "s")
         == __import__("hashlib").md5(b"a1b2s").hexdigest()
     )
-    with pytest.raises(MusicctlError, match="not authorised"):
+    with pytest.raises(MusicctlError, match="not logged in"):
         lastfm_mod.LastFM().submit(cfg, [Play(at(10), "Alpha", "One")])
     lastfm_mod.session_path(cfg).parent.mkdir(parents=True, exist_ok=True)
     lastfm_mod.session_path(cfg).write_text(json.dumps({"key": "sk1", "name": "me"}))
