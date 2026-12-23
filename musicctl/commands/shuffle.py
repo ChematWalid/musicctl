@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 
 from ..ops.transform import shuffle
+from ..ui.plural import count
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
 
@@ -28,7 +29,7 @@ def run(ctx: Context) -> int:
     target = ctx.args.out or ctx.args.playlist
     res = shuffle(ctx.store, ctx.args.playlist, dest=ctx.args.out, dry_run=ctx.dry_run)
     ctx.refresh([target])
-    ctx.out.emit({"playlist": target, **res}, f"Shuffled '{target}' ({res['tracks']} tracks).")
+    ctx.out.emit({"playlist": target, **res}, f"Shuffled '{target}' ({count(res['tracks'], 'song')}).")
     return 0
 
 

@@ -145,9 +145,11 @@ impl Client for Fake {
         Ok(())
     }
     fn capabilities(&self) -> Result<Value, String> {
-        Ok(json!({"stages": {"library": {"kind": "source", "help": "Every track", "usage": "library"},
+        Ok(
+            json!({"stages": {"library": {"kind": "source", "help": "Every song in the library", "usage": "library"},
             "browse": {"kind": "either", "help": "Pick", "usage": "browse", "refused": true}},
-            "fields": {"genre": {"kind": "text", "help": "genre"}}}))
+            "fields": {"genre": {"kind": "text", "help": "genre"}}}),
+        )
     }
     fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String> {
         let ended = self.ended.lock().unwrap().drain(..).collect::<Vec<_>>();

@@ -36,7 +36,7 @@ def run(ctx: Context) -> int:
 
     items = load_batch_file(batch_path)
     if not items:
-        log.warning("No valid track rows found in %s.", batch_path)
+        log.warning("No valid song rows found in %s.", batch_path)
         return 0
 
     options = BatchOptions(
@@ -62,10 +62,10 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "batch",
-        "Batch download and add tracks from a .csv or .json request list",
+        "Batch download and add songs from a .csv or .json request list",
         configure,
         run,
-        title=lambda args: f"Add the tracks listed in {args.file.name}",
+        title=lambda args: f"Add the songs listed in {args.file.name}",
         kind="task",
     )
 )

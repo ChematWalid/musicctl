@@ -94,7 +94,7 @@ def describe(now: Status) -> str:
 def _song(now: Status) -> str:
     times = "/".join(_clock(t) for t in (now.position, now.duration) if t is not None)
     volume = "" if now.volume is None else f", volume {now.volume}"
-    track = " - ".join(x for x in (now.artist, now.title) if x) or "unknown track"
+    track = " - ".join(x for x in (now.artist, now.title) if x) or "unknown song"
     return f"{track} [{times}]{volume}"
 
 

@@ -62,7 +62,7 @@ def test_next_on_the_last_song_is_no_error(
     assert run(mix, "-q", "list Mix | limit 1 | play --background") == 0
     capsys.readouterr()
     assert run(mix, "player", "next") == 0
-    assert capsys.readouterr().out == "This is the last track.\n"
+    assert capsys.readouterr().out == "This is the last song.\n"
     assert status(cfg).title == "One"
 
 

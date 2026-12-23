@@ -33,7 +33,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `list`."""
     p.add_argument("playlist", nargs="?", default="", help="Optional playlist name to inspect")
     p.add_argument(
-        "-w", "--where", default="", metavar="FILTER", help="Only matching tracks, e.g. 'genre:pop plays:0'"
+        "-w", "--where", default="", metavar="FILTER", help="Only matching songs, e.g. 'genre:pop plays:0'"
     )
     p.add_argument(
         "--names", action="store_true", help="Print playlist names only, one per line (for scripts)"
@@ -124,7 +124,7 @@ def _playlists(ctx: Context) -> int:
 
 def _in_words(p: PlaylistInfo) -> str:
     """`Gym: 20 tracks, 1 h 5 min, 142 plays, last played 2026-12-20 (3 pinned)`, as far as it is known."""
-    parts = [f"{p.tracks} tracks"]
+    parts = [count(p.tracks, "song")]
     if p.duration:
         parts.append(("about " if p.untimed else "") + long_time(p.duration))
     if p.plays is not None:
@@ -170,7 +170,7 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "list",
-        "List playlists or tracks inside a playlist",
+        "List playlists or songs inside a playlist",
         configure,
         run,
         aliases=("ls",),

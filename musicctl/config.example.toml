@@ -111,7 +111,7 @@ absolute = true
 enabled = false
 dir = "~/Sync/Phone/Music"
 # transcode = "opus 128k"                # or "mp3 320k": send converted copies (needs ffmpeg)
-# playlists = ["Liked", "YA"]            # default: all
+# playlists = ["Liked", "Party"]            # default: all
 
 [sinks.subsonic]                         # Navidrome / Gonic / Airsonic
 enabled = false
@@ -127,5 +127,5 @@ user_id = "<user guid>"
 
 [sinks.ytmusic]                          # push to your YouTube Music account (Metrolist shows them)
 enabled = false
-# playlists = ["Liked", "YA"]            # default: all changed playlists
+# playlists = ["Liked", "Party"]            # default: all changed playlists
 privacy = "PRIVATE"                      # PRIVATE | UNLISTED | PUBLIC

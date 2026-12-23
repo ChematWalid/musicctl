@@ -21,7 +21,7 @@ def load_index(state_dir: Path) -> dict[str, str]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        log.warning("Could not read tracks index (%s), rebuilding: %s", path, exc)
+        log.warning("Could not read the index of the songs (%s), rebuilding: %s", path, exc)
         return {}
     return {str(k): str(v) for k, v in data.items()}
 

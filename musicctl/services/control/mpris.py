@@ -80,7 +80,7 @@ class MprisControl:
             if action == "seek":
                 track_id = read_track(props).track_id
                 if not track_id:
-                    raise MusicctlError(f"{self.name} cannot seek in this track.")
+                    raise MusicctlError(f"{self.name} cannot seek in this song.")
                 self.bus.call("SetPosition", "ox", track_id, str(int(value * 1_000_000)))
                 return
             self.bus.call({"resume": "Play", "toggle": "PlayPause"}.get(action, action.title()))

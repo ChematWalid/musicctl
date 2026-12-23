@@ -26,6 +26,6 @@ def run(ctx: Context) -> int:
 
 COMMAND = register(
     CommandSpec(
-        "cover", "Show where the cover art of tracks is, as image files", configure, run, mutates=False
+        "cover", "Show where the cover art of songs is, as image files", configure, run, mutates=False
     )
 )

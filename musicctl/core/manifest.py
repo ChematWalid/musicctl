@@ -28,7 +28,7 @@ def load_manifest(state_dir: Path) -> dict[str, list[dict[str, Any]]]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ManifestError(
-            f"Cannot read {path}: {exc}. Fix or move the file; refusing to overwrite pinned tracks."
+            f"Cannot read {path}: {exc}. Fix or move the file; refusing to overwrite pinned songs."
         ) from exc
     if not isinstance(data, dict):
         raise ManifestError(f"{path} must contain a JSON object, got {type(data).__name__}.")

@@ -12,7 +12,7 @@ class OrphansCheck(NoFix):
     """Reports (never deletes) tracks outside every playlist; `sync --prune-orphans` removes them."""
 
     name = "orphans"
-    description = "Tracks that no playlist references"
+    description = "Songs that no playlist references"
 
     def run(self, app: App) -> list[Finding]:
         """One summary finding when orphans exist."""

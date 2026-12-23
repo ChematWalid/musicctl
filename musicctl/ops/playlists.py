@@ -86,9 +86,9 @@ def _warn_config_uses(cfg: MusicConfig, name: str) -> None:
 def _warn_overwritten(cfg: MusicConfig, name: str) -> None:
     """Warn when something else writes the playlist that is about to be called `name`."""
     if name.casefold() in filled_by_rules(cfg):
-        log.warning("'%s' is a smart playlist in config.toml: its next rebuild replaces the tracks.", name)
+        log.warning("'%s' is a smart playlist in config.toml: its next rebuild replaces the songs.", name)
     if sources := SyncedPlaylists(cfg.state_dir).sources_of(name):
-        log.warning("'%s' is synced from %s: the next sync replaces the tracks.", name, ", ".join(sources))
+        log.warning("'%s' is synced from %s: the next sync replaces the songs.", name, ", ".join(sources))
 
 
 def _rename_push_state(cfg: MusicConfig, old: str, new: str) -> None:

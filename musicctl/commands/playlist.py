@@ -35,7 +35,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         "for sort, one name and a key of `list --sort`; pin keeps playlists at the top of the window's list",
     )
     p.add_argument(
-        "--to", metavar="POS", help="move: new position of the first moved track: start, end, 5, -1 (last)"
+        "--to", metavar="POS", help="move: new position of the first moved song: start, end, 5, -1 (last)"
     )
     p.add_argument("--reverse", action="store_true", help="sort: the other way round")
     add_no_refresh(p)
@@ -109,8 +109,8 @@ def title(args: argparse.Namespace) -> str:
         "create": f"Create the playlist {name}",
         "rename": f"Rename {name} to {' '.join(rest)}",
         "delete": f"Delete {', '.join(args.playlists)}",
-        "move": f"Move tracks in {name}",
-        "drop": f"Remove tracks from {name}",
+        "move": f"Move songs in {name}",
+        "drop": f"Remove songs from {name}",
         "pin": f"Pin {', '.join(args.playlists)} to the top",
         "unpin": f"Unpin {', '.join(args.playlists)}",
         "sort": f"Sort {name} by {' '.join(rest).replace('_', ' ')}",
@@ -121,7 +121,7 @@ def title(args: argparse.Namespace) -> str:
 COMMAND = register(
     CommandSpec(
         "playlist",
-        "Create, rename, delete, pin or sort playlists; move or drop tracks by position",
+        "Create, rename, delete, pin or sort playlists; move or drop songs by position",
         configure,
         run,
         check=check,

@@ -62,7 +62,7 @@ def download_tracks(
         code = _spotdl_download(spotdl_bin, cfg, urls, m3u_file)
         if code != 0 and len(urls) > 1:
             log.warning(
-                "Batch %d-%d exited with code %d; retrying tracks individually so one bad track doesn't block others...",
+                "Batch %d-%d exited with code %d; retrying songs individually so one bad song doesn't block others...",
                 start + 1,
                 end,
                 code,

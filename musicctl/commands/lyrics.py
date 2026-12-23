@@ -38,7 +38,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         "tracks",
         nargs="*",
         metavar="TRACK",
-        help="transcribe: filename in Tracks/ or part of the name (default: read tracks from stdin)",
+        help="transcribe: filename in Tracks/ or part of the name (default: read songs from stdin)",
     )
     p.add_argument(
         "--no-fetch",
@@ -73,7 +73,7 @@ def _requested_files(ctx: Context, report: TranscribeReport) -> list[Path]:
         if len(found) == 1:
             files += found
         else:
-            report.failed[name] = f"matches {len(found)} tracks" if found else "not in the library"
+            report.failed[name] = f"matches {len(found)} songs" if found else "not in the library"
     return files
 
 
@@ -183,7 +183,7 @@ def run(ctx: Context) -> int:
     """Execute `lyrics`."""
     action = ctx.args.action
     if ctx.args.tracks and action != "transcribe":
-        raise UsageError(f"`lyrics {action}` takes no track names; only `transcribe` does.")
+        raise UsageError(f"`lyrics {action}` takes no song names; only `transcribe` does.")
     return ACTIONS[action](ctx)
 
 

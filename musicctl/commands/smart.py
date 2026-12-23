@@ -123,7 +123,7 @@ def _save(ctx: Context) -> None:
     rewrite_config(ctx, edit)
     row = _row(ctx, rule)
     if added and row["built"]:
-        log.warning("The playlist '%s' exists already: the next rebuild replaces its tracks.", rule.name)
+        log.warning("The playlist '%s' exists already: the next rebuild replaces its songs.", rule.name)
     ctx.out.emit(row, f"Saved '{rule.name}'. Build it with: musicctl smart refresh")
 
 

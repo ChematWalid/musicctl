@@ -25,13 +25,13 @@ from .ui.progress import BarAwareHandler
 log = logging.getLogger("musicctl")
 
 EPILOG = """Examples:
-  musicctl add 'Chase Atlantic - Friends' -p Liked YA --at start
-  musicctl add --from-playlist Ezikiel -p Liked --at 10 --no-dupes
+  musicctl add 'Juno Reed - Harbour' -p Liked Party --at start
+  musicctl add --from-playlist Gym -p Liked --at 10 --no-dupes
   musicctl recommend --from Liked --size 15 --save
-  musicctl recommend --from-history -p YA --at end
-  musicctl merge Ezikiel YA -p Combined --at end --no-dupes
+  musicctl recommend --from-history -p Party --at end
+  musicctl merge Gym Party -p Combined --at end --no-dupes
   musicctl dedupe Liked
-  musicctl slice Liked Chill --artist 'Chase Atlantic' --random 25
+  musicctl slice Liked Chill --artist 'Juno Reed' --random 25
   musicctl stats
   musicctl "recommend --genre synthwave | add Liked"
   musicctl "sync spotify ; from library where added<7 order by plays limit 20 | add New"

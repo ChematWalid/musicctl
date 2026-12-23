@@ -10,6 +10,7 @@ from ..core.fsutil import atomic_write_text
 from ..errors import UsageError
 from ..formats import FORMATS, PlaylistFormat, format_for_path
 from ..ops.exporting import export_tracks
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 
@@ -72,7 +73,7 @@ def run(ctx: Context) -> int:
         written.append({"playlist": name, "file": str(target), "tracks": len(tracks)})
     ctx.out.emit(
         {"format": fmt.name, "exports": written},
-        "\n".join(f"{w['playlist']} -> {w['file']} ({w['tracks']} tracks)" for w in written),
+        "\n".join(f"{w['playlist']} -> {w['file']} ({count(int(w['tracks']), 'song')})" for w in written),
     )
     return 0
 

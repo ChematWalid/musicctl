@@ -356,7 +356,7 @@ fn a_query_that_changes_something_is_never_run_twice() {
 fn the_query_reference_leaves_out_what_is_refused() {
     let (_, mut harness) = start();
     open_tool(&mut harness, "Query");
-    until(&mut harness, "Every track");
+    until(&mut harness, "Every song in the library");
     assert!(!shows(&harness, "browse"));
 }
 

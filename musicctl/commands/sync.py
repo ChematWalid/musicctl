@@ -46,12 +46,12 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--bitrate", help="Override audio bitrate (e.g. 320k, auto)")
     p.add_argument("--link-mode", choices=["hardlink", "symlink", "m3u"], help="Override playlist link mode")
-    p.add_argument("--no-delete", action="store_true", help="Keep removed tracks in playlist folders")
+    p.add_argument("--no-delete", action="store_true", help="Keep removed songs in playlist folders")
     p.add_argument(
-        "--prune-orphans", action="store_true", help="Delete tracks no playlist references from Tracks/"
+        "--prune-orphans", action="store_true", help="Delete songs no playlist references from Tracks/"
     )
     p.add_argument(
-        "--playlist-numbering", action="store_true", help="Prefix playlist links with track numbers"
+        "--playlist-numbering", action="store_true", help="Prefix playlist links with the number of the song"
     )
     p.add_argument("--no-m3u", action="store_true", help=argparse.SUPPRESS)
     add_no_refresh(p)
@@ -85,7 +85,7 @@ def print_status(cfg: MusicConfig) -> None:
     folders = [p for p in cfg.playlists_dir.iterdir() if p.is_dir()] if cfg.playlists_dir.is_dir() else []
     sync = cfg.section("sync")
     print(
-        f"Tracks dir:    {cfg.tracks_dir} ({len(audio)} files, {sum(p.stat().st_size for p in audio) / 1024**2:.1f} MiB)"
+        f"Songs folder:  {cfg.tracks_dir} ({len(audio)} files, {sum(p.stat().st_size for p in audio) / 1024**2:.1f} MiB)"
     )
     print(f"Playlists dir: {cfg.playlists_dir} ({len(folders)} folders)")
     print(f"Link mode:     {cfg.link_mode}")
@@ -154,7 +154,7 @@ def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncRe
         bar.finish(f"{name}: downloads done")
         if report.fetched_nothing:
             log.warning(
-                "No tracks fetched from %s. For private/liked playlists run `musicctl sync %s --auth` first.",
+                "No songs fetched from %s. For private/liked playlists run `musicctl sync %s --auth` first.",
                 name,
                 name,
             )

@@ -186,8 +186,8 @@ def test_playlists_in_words(lib: MusicConfig, capsys: pytest.CaptureFixture[str]
     capsys.readouterr()
     assert cli(lib, "list") == 0
     text = capsys.readouterr().out
-    assert "Gym: 2 tracks, 1 h 5 min\nHalf: 2 tracks, about 1 h\n" in text
-    assert text.rstrip().endswith("Zero: 1 tracks")
+    assert "Gym: 2 songs, 1 h 5 min\nHalf: 2 songs, about 1 h\n" in text
+    assert text.rstrip().endswith("Zero: 1 song")
     assert parse_tracks(open_app(lib).store, text) == [], "playlists are not songs for `add`"
     assert cli(lib, "list", "--playlists", "--sort", "last_played") == 0
     first, *others = capsys.readouterr().out.splitlines()

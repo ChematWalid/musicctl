@@ -166,7 +166,7 @@ def draw_plain(win: curses.window, lyrics: FileLyrics, colors: dict[str, int]) -
     """Untimed or missing lyrics."""
     height, _width = win.getmaxyx()
     if lyrics.kind == "none":
-        _center(win, height // 2, "No lyrics for this track — try: musicctl lyrics fix", colors["dim"])
+        _center(win, height // 2, "No lyrics for this song — try: musicctl lyrics fix", colors["dim"])
         return
     _center(win, 4, "(lyrics not synced — musicctl lyrics fix can fetch timed ones)", colors["faint"])
     for row, text in enumerate(lyrics.plain.splitlines()[: height - 7], start=6):

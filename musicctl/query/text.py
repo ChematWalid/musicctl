@@ -127,7 +127,7 @@ def find_tracks(store: PlaylistStore, rows: list[dict[str, Any]]) -> list[Candid
         if "/" in filename or not (tracks_dir / filename).is_file():
             filename = ""
         if not filename and not (sep and artist and title):
-            log.warning("Not a track, ignored: %s", label)
+            log.warning("Not a song, ignored: %s", label)
             continue
         if not filename:
             existing = find_existing_in_tracks(tracks_dir, artist.split(",")[0].strip(), title, merged)
@@ -158,8 +158,8 @@ def read_tracks(store: PlaylistStore) -> list[Candidate]:
         UsageError: If stdin is a terminal or names no track.
     """
     if sys.stdin.isatty():
-        raise UsageError("Name a track, or pipe tracks in: musicctl list Liked | musicctl add -p Mix")
+        raise UsageError("Name a song, or pipe songs in: musicctl list Liked | musicctl add -p Mix")
     tracks = parse_tracks(store, sys.stdin.read())
     if not tracks:
-        raise UsageError("No tracks on stdin.")
+        raise UsageError("No songs on stdin.")
     return tracks

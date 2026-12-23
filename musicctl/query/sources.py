@@ -54,7 +54,7 @@ def add_seed_options(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--from-history", action="store_true", help="Seed from most-played songs in your history")
     p.add_argument(
-        "--seed", nargs="+", default=[], metavar="SONG", help="Explicit seed tracks ('Artist - Title')"
+        "--seed", nargs="+", default=[], metavar="SONG", help="Explicit seed songs ('Artist - Title')"
     )
     p.add_argument(
         "--artist", nargs="+", default=[], metavar="ARTIST", help="Songs by the artists and similar ones"
@@ -89,7 +89,7 @@ def _list_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--repeats", action="store_true", help="Keep songs that a playlist has several times")
 
 
-@stage("list", "source", "Tracks of playlists (without names: the whole library)", _list_options)
+@stage("list", "source", "Songs of playlists (without names: the whole library)", _list_options)
 def _list(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     found = library(run, *args.playlists)
     if not (args.repeats and args.playlists):
@@ -103,7 +103,7 @@ def _from_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("playlists", nargs="+", metavar="PLAYLIST|library")
 
 
-@stage("from", "source", "Tracks of playlists, or `from library`", _from_options, takes_clauses=True)
+@stage("from", "source", "Songs of playlists, or `from library`", _from_options, takes_clauses=True)
 def _from(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     if args.playlists == ["library"] and "library" not in args.quoted:
         return library(run)
@@ -114,7 +114,7 @@ def _from(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[C
     return library(run, *args.playlists)
 
 
-@stage("library", "source", "Every track in the library", takes_clauses=True)
+@stage("library", "source", "Every song in the library", takes_clauses=True)
 def _library(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return library(run)
 
@@ -153,7 +153,7 @@ def _album(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[
 
 
 def _limit_option(p: argparse.ArgumentParser) -> None:
-    p.add_argument("-l", "--limit", type=int, default=20, help="Maximum number of tracks (default: 20)")
+    p.add_argument("-l", "--limit", type=int, default=20, help="Maximum number of songs (default: 20)")
 
 
 def _search_options(p: argparse.ArgumentParser) -> None:
@@ -162,13 +162,13 @@ def _search_options(p: argparse.ArgumentParser) -> None:
     _limit_option(p)
 
 
-@stage("search", "source", "Library tracks matching words in tags or lyrics", _search_options)
+@stage("search", "source", "Library songs matching words in tags or lyrics", _search_options)
 def _search(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     keeps = in_playlist(run.ctx, args.playlist) if args.playlist else None
     return [hit.song for hit in find_songs(run.ctx, " ".join(args.words), args.limit, keeps).found.hits]
 
 
-@stage("history", "source", "Recently played tracks, newest first", _limit_option, takes_clauses=True)
+@stage("history", "source", "Recently played songs, newest first", _limit_option, takes_clauses=True)
 def _history(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     plays = HISTORY.get(default_history(run.cfg)).plays(run.cfg)[::-1]
     labels = list(dict.fromkeys(p.label for p in plays))[: args.limit]
@@ -186,11 +186,11 @@ def _remote_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("playlist")
 
 
-@stage("remote", "source", "Tracks of a playlist as it is now on a service", _remote_options)
+@stage("remote", "source", "Songs of a playlist as it is now on a service", _remote_options)
 def _remote(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return remote_tracks(run.store, args.service, args.playlist)
 
 
-@stage("browse", "either", "Pick tracks with fzf (from the input, or the whole library)", interactive=True)
+@stage("browse", "either", "Pick songs with fzf (from the input, or the whole library)", interactive=True)
 def _browse(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return pick(tracks if args.piped else library(run), run)

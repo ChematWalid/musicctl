@@ -44,7 +44,7 @@ def refresh_rules(
         MusicctlError: If Tracks/ is missing (an unmounted drive would empty every playlist).
     """
     if rules and not dry_run and not cfg.tracks_dir.is_dir():
-        raise MusicctlError(f"Tracks folder is missing: {cfg.tracks_dir}; smart playlists were not rebuilt.")
+        raise MusicctlError(f"Songs folder is missing: {cfg.tracks_dir}; smart playlists were not rebuilt.")
     ctx = EvalContext(cfg, store, progress=progress)
     results: list[RefreshResult] = []
     for rule in rules:

@@ -109,7 +109,7 @@ def fetch_with_spotdl_save(
         for song in songs:
             if not song.get("list_name"):
                 song["list_name"] = "Liked Songs"
-    log.info("Fetched %d track entries from '%s'.", len(songs), query)
+    log.info("Fetched %d song entries from '%s'.", len(songs), query)
     return songs
 
 
@@ -126,7 +126,7 @@ def fetch_all(spotdl_bin: str, cfg: MusicConfig, request: FetchRequest, workdir:
         if fetched is None:
             request.failed.extend(public)
         else:
-            log.info("Fetched %d track entries across %s.", len(fetched), count(len(public), "playlist"))
+            log.info("Fetched %d song entries across %s.", len(fetched), count(len(public), "playlist"))
             songs += fetched
     for idx, query in enumerate(others):
         saved = fetch_with_spotdl_save(spotdl_bin, cfg, query, workdir / f"query_{idx}.spotdl")

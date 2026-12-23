@@ -51,8 +51,8 @@ def _add_options(p: argparse.ArgumentParser) -> None:
         metavar="POS",
         help="'start', 'end' or a 1-based index",
     )
-    p.add_argument("--force", action="store_true", help="Add tracks that are already in the playlist")
-    p.add_argument("--no-pin", action="store_true", help="Do not protect the tracks from the next sync")
+    p.add_argument("--force", action="store_true", help="Add songs that are already in the playlist")
+    p.add_argument("--no-pin", action="store_true", help="Do not protect the songs from the next sync")
 
 
 def targets(names: list[str], *fillers: str) -> list[str]:
@@ -94,7 +94,7 @@ def _tag_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("what", choices=["genres", *TAGGERS])
 
 
-@stage("tag", "action", "Fill tags of the library tracks: genres, clean, cover or gain", _tag_options)
+@stage("tag", "action", "Fill tags of the library songs: genres, clean, cover or gain", _tag_options)
 def _tag(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     files = [run.cfg.tracks_dir / name for name in dict.fromkeys(t.filename for t in tracks) if name]
     if not files:
@@ -121,9 +121,7 @@ def _play_options(p: argparse.ArgumentParser) -> None:
     playing.add_options(p)
 
 
-@stage(
-    "play", "action", "Play the library tracks, or add them to what plays", _play_options, interactive=True
-)
+@stage("play", "action", "Play the library songs, or add them to what plays", _play_options, interactive=True)
 def _play(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     playing.check_options(args)
     entries = absolute_entries(run.store, tracks)
@@ -150,7 +148,7 @@ def _export_options(p: argparse.ArgumentParser) -> None:
     )
 
 
-@stage("export", "action", "Write the library tracks to a playlist file", _export_options)
+@stage("export", "action", "Write the library songs to a playlist file", _export_options)
 def _export(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     target = Path(args.file).expanduser().resolve()
     refs = [TrackRef.from_label(e.label, e.path_str, e.duration) for e in absolute_entries(run.store, tracks)]
@@ -164,6 +162,6 @@ def _export(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
 
 
 def _nothing(action: str, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    log.warning("No tracks to %s.", action)
+    log.warning("No songs to %s.", action)
     run.exit_code = EXIT_PARTIAL
     return tracks

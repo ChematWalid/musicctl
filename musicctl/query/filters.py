@@ -13,7 +13,7 @@ from .base import Run, stage
 @stage(
     "where",
     "filter",
-    "Tracks matching a filter: genre:rap AND (plays>3 OR added<30)",
+    "Songs matching a filter: genre:rap AND (plays>3 OR added<30)",
     None,
     takes_filter=True,
     clauses=("where",),
@@ -48,11 +48,11 @@ def _count(p: argparse.ArgumentParser) -> None:
     p.add_argument("count", type=int, metavar="N")
 
 
-@stage("limit", "filter", "The first N tracks", _count, clauses=("limit",))
+@stage("limit", "filter", "The first N songs", _count, clauses=("limit",))
 def _limit(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return tracks[: max(args.count, 0)]
 
 
-@stage("random", "filter", "N random tracks", _count)
+@stage("random", "filter", "N random songs", _count)
 def _random(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return random.sample(tracks, max(min(args.count, len(tracks)), 0))

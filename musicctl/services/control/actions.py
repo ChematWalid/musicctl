@@ -97,7 +97,7 @@ def act_on(
         if before.state == "stopped":
             raise MusicctlError(f"{control.name} plays nothing.")
         if not before.can_seek:
-            raise MusicctlError(f"{control.name} cannot seek in this track.")
+            raise MusicctlError(f"{control.name} cannot seek in this song.")
         # At the very end, players go on to the next track.
         end = max(0.0, before.duration - 1) if before.duration else float("inf")
         value = min(end, max(0.0, value + ((before.position or 0) if relative else 0)))

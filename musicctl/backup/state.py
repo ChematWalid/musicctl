@@ -45,7 +45,7 @@ def parse_state(name: str, text: str) -> dict[str, Any]:
             datetime.fromisoformat(str(stamp))
     for filename in filenames:
         if not isinstance(filename, str) or name_problem(filename):
-            raise ValueError(f"invalid track name {filename!r}")
+            raise ValueError(f"invalid song name {filename!r}")
     return data
 
 
