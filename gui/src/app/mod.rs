@@ -1,6 +1,7 @@
 //! The window: its state, and what happens in each frame.
 
 mod layout;
+mod navigation;
 mod remember;
 #[cfg(test)]
 mod tests;
@@ -159,17 +160,7 @@ impl App for Gui {
         if ui.action(Command::NextPreview) {
             self.model.suggestions.preview_next(ui, &mut self.model.shared);
         }
-        if ui.action(Command::Activity) {
-            self.page = Page::Activity;
-        }
-        if ui.action(Command::Accounts) {
-            self.page = Page::Settings;
-            self.settings.show_accounts();
-        }
-        if ui.action(Command::Search) {
-            self.page = Page::Tracks;
-            self.tracks.focus_search = true;
-        }
+        self.follow_commands(ui);
         self.take_colour(ui);
         self.layout(ui);
         self.shared.load_covers(ui);

@@ -3,6 +3,9 @@
 use cpui::accesskit::Role;
 use cpui::{Key, Response, Sizing, Ui};
 
+/// Enter and Space use it; what the others do is up to who draws it.
+const KEYS: [Key; 4] = [Key::Enter, Key::Space, Key::Left, Key::Right];
+
 /// What is known of it before it is drawn.
 pub struct Pressable<'a> {
     pub role: Role,
@@ -22,6 +25,8 @@ pub struct Pressed {
     pub used: bool,
     /// All of it, for tooltips and menus.
     pub whole: Response,
+    /// The part that takes the keyboard.
+    pub keys: Response,
 }
 
 impl Pressable<'_> {
@@ -37,7 +42,7 @@ impl Pressable<'_> {
         };
         // The pointer belongs to what is around: a press on a picture in it never reaches the area below.
         let (keys, whole) = around.children_with_response(|ui| {
-            let area = ui.canvas(Sizing::FILL, self.height).keys(&[Key::Enter, Key::Space]).rounded(t.radius);
+            let area = ui.canvas(Sizing::FILL, self.height).keys(&KEYS).rounded(t.radius);
             let area = area.aria_role(self.role).aria_label(self.name);
             let area = if self.about.is_empty() { area } else { area.aria_description(self.about) };
             let area = area.pointer_events_none().paint(|_| {});
@@ -49,6 +54,6 @@ impl Pressable<'_> {
         }
         let by_keys = [Key::Enter, Key::Space].iter().any(|&key| ui.key_pressed_on(&keys, key));
         // Only a screen reader clicks the area.
-        Pressed { used: whole.clicked() || keys.clicked() || by_keys, whole }
+        Pressed { used: whole.clicked() || keys.clicked() || by_keys, whole, keys }
     }
 }

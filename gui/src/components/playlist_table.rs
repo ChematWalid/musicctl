@@ -139,8 +139,7 @@ impl PlaylistTable<'_> {
             if !input.pressed && !input.secondary {
                 *cursor = chosen;
             }
-            let smart = cursor.is_some_and(|i| self.playlists[i].rule.is_some());
-            PlaylistMenu { locked: self.locked, sorted: false, smart }.items(ui)
+            cursor.and_then(|i| PlaylistMenu::of(self.playlists[i], self.locked).items(ui))
         })
     }
 }

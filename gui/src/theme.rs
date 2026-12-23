@@ -252,6 +252,11 @@ pub mod size {
     pub const WINDOW: (f32, f32) = (1200.0, 760.0);
     pub const WINDOW_MIN: (f32, f32) = (900.0, 480.0);
     pub const SIDEBAR: f32 = 232.0;
+    /// A page in it, and its icon.
+    pub const NAV_ROW: f32 = 36.0;
+    pub const NAV_ICON: f32 = 16.0;
+    /// Says that something failed.
+    pub const DOT: f32 = 8.0;
     pub const PLAYER_BAR: f32 = 84.0;
     /// The song in it, and a line of small text that can be pressed.
     pub const PLAYER_TRACK: f32 = 72.0;

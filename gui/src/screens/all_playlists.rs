@@ -8,19 +8,21 @@ use crate::args;
 use crate::components::empty::empty_with;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
+use crate::components::new_smart_menu::new_smart_menu;
 use crate::components::playlist_card::CardEvent;
 use crate::components::playlist_grid::{GridEvent, PlaylistGrid, waiting_cards};
 use crate::components::playlist_menu::LibraryEvent;
 use crate::components::playlist_table::{PlaylistTable, TableEvent};
 use crate::components::problem::problem;
 use crate::components::sort_menu::{SortOption, sort_menu};
-use crate::nav::Command;
+use crate::nav::{Command, Page};
 use crate::state::daily::{Daily, Today};
 use crate::state::library::{Kind, Playlist, Source};
 use crate::state::overview::{Overview, View, daily_first};
 use crate::state::player::Player;
 use crate::state::playlist_order::PlaylistKey;
 use crate::state::shared::Shared;
+use crate::state::smart::Smart;
 use crate::state::sorting::{Key, Order};
 use crate::theme::{size, space};
 
@@ -37,17 +39,18 @@ const KINDS: [(Option<Kind>, &str, &str); 5] = [
 pub struct Around<'a> {
     pub overview: &'a mut Overview,
     pub daily: &'a mut Daily,
+    pub smart: &'a mut Smart,
     pub player: &'a Player,
     /// They do what the menus ask for.
     pub dialogs: &'a mut Playlists,
 }
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
-    let Around { overview, daily, player, dialogs } = around;
+    let Around { overview, daily, smart, player, dialogs } = around;
     let known = shared.playlists.value.as_ref().map(Vec::len);
     // One button stands out: that of today's playlist, if there is one.
     let quiet = offer(overview, daily, shared).is_some_and(|today| today.is_open());
-    if let Some(event) = top(ui, known.is_some_and(|count| count > 0), quiet) {
+    if let Some(event) = top(ui, shared, smart, known.is_some_and(|count| count > 0), quiet) {
         dialogs.on_library(ui, shared, event);
     }
     match known {
@@ -73,11 +76,36 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
 }
 
 /// The title with the buttons for new playlists, if there are some already.
-fn top(ui: &mut Ui<'_>, buttons: bool, quiet: bool) -> Option<LibraryEvent> {
+fn top(
+    ui: &mut Ui<'_>,
+    shared: &Shared,
+    smart: &mut Smart,
+    buttons: bool,
+    quiet: bool,
+) -> Option<LibraryEvent> {
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         ui.column().w_fill().children(|ui| header(ui, "Playlists", ""));
+        smart_playlists(ui, shared, smart);
         if buttons { new_and_import(ui, quiet) } else { None }
     })
+}
+
+/// The ways to the rules that fill playlists.
+fn smart_playlists(ui: &mut Ui<'_>, shared: &Shared, smart: &mut Smart) {
+    smart.read(ui, shared);
+    smart.read_starters(ui, shared);
+    let known = smart.rules.value.as_deref().unwrap_or_default();
+    let starters = smart.starters.value.as_deref().unwrap_or_default();
+    if ui.button("Rules").icon(IconName::Star).ghost().tooltip("Smart playlists and their rules").clicked() {
+        shared.later(ui, |model, _| model.page = Page::Smart);
+    }
+    let new = ui.button("New smart playlist").icon(IconName::Plus).outline().response();
+    if let Some(rule) = new_smart_menu(ui, &new, starters, known) {
+        shared.later(ui, |model, _| {
+            model.smart.write(rule, true);
+            model.page = Page::Smart;
+        });
+    }
 }
 
 /// `quiet`: another button stands out.

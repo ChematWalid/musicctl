@@ -100,6 +100,13 @@ pub struct Starter {
     pub rule: Rule,
 }
 
+impl Starter {
+    /// The rule that it stands for, with its name.
+    pub fn begin(&self) -> Rule {
+        Rule { name: self.name.clone(), ..self.rule.clone() }
+    }
+}
+
 /// The orders of a rule, each as it is and reversed.
 pub const ORDERS: [(&str, &str, &str); 11] = [
     ("plays", "most played first", "least played first"),

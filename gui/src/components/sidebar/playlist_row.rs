@@ -7,7 +7,7 @@ use crate::components::cover::cover_with;
 use crate::components::cut_text::is_cut;
 use crate::components::playing_glow::playing_glow;
 use crate::components::playing_mark::playing_mark;
-use crate::components::pressable::Pressable;
+use crate::components::pressable::{Pressable, Pressed};
 use crate::state::covers::Art;
 use crate::state::library::Playlist;
 use crate::theme::{size, space};
@@ -22,8 +22,7 @@ pub struct PlaylistRow<'a> {
 }
 
 impl PlaylistRow<'_> {
-    /// Returns whether to open it.
-    pub fn show(&self, ui: &mut Ui<'_>) -> bool {
+    pub fn show(&self, ui: &mut Ui<'_>) -> Pressed {
         ui.key(&self.playlist.name, |ui| {
             let mut cut = false;
             let link = Pressable {
@@ -44,7 +43,7 @@ impl PlaylistRow<'_> {
             if cut {
                 ui.tooltip(&pressed.whole, &self.playlist.name);
             }
-            pressed.used
+            pressed
         })
     }
 

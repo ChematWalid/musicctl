@@ -13,6 +13,7 @@ use serde_json::{Map, Value};
 
 use super::library::Source;
 use super::overview::Look;
+use super::sidebar::SidebarState;
 use super::sorting::Order;
 use crate::nav::Page;
 use crate::theme::size;
@@ -35,6 +36,9 @@ pub struct WindowState {
     pub orders: BTreeMap<String, Order>,
     /// How [`Page::Playlists`] shows them.
     pub playlists: Look,
+    pub sidebar: SidebarState,
+    /// When the failures in the log were last looked at, in seconds since 1970.
+    pub failures_seen: f64,
     /// Whether the details of a song are open.
     pub details: bool,
     /// What happens to the music when the window closes; `None` asks.
@@ -61,6 +65,8 @@ impl Default for WindowState {
             source: Source::Library,
             orders: BTreeMap::new(),
             playlists: Look::default(),
+            sidebar: SidebarState::default(),
+            failures_seen: 0.0,
             details: false,
             when_closed: None,
             left_playing: None,
@@ -198,6 +204,11 @@ mod tests {
                 view: View::Table,
                 order: Order { key: PlaylistKey::LastPlayed, reversed: true },
             },
+            sidebar: SidebarState {
+                open: ["tools".to_owned()].into(),
+                recent: vec!["ليل".into(), "Mix".into()],
+            },
+            failures_seen: 5.5,
             details: true,
             when_closed: Some(WhenClosed::Keep),
             left_playing: Some("mpv".into()),

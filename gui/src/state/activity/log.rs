@@ -2,7 +2,7 @@
 
 use cpui::Ui;
 
-use super::{Entry, Run, RunState};
+use super::{Entry, Kind, Run, RunState};
 use crate::args;
 use crate::state::client::Client;
 use crate::state::jobs::{Job, Jobs};
@@ -72,6 +72,19 @@ impl Shared {
         let elsewhere = self.activity.value.iter().flatten();
         let elsewhere = elsewhere.filter(|entry| entry.state == RunState::Running && entry.origin != "gui");
         self.jobs.running() + elsewhere.count()
+    }
+
+    /// Whether something failed, here or elsewhere, that nobody has looked at `since` then.
+    pub fn failed_since(&self, seen: f64) -> bool {
+        self.activity.value.iter().flatten().any(|entry| entry.failed_since(seen))
+    }
+}
+
+impl Entry {
+    /// Whether it is long work that failed after `seen`, which is in seconds since 1970. What fails at once
+    /// is said at once, where it was asked for.
+    fn failed_since(&self, seen: f64) -> bool {
+        self.kind == Kind::Task && self.state == RunState::Failed && self.started() + self.seconds > seen
     }
 }
 

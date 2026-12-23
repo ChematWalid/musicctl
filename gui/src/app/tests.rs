@@ -12,6 +12,7 @@ mod daily;
 mod features;
 mod player;
 mod playing_now;
+mod sidebar;
 mod sorting;
 
 mod suggestions;
@@ -156,7 +157,13 @@ pub fn wait(harness: &mut Harness<Gui>, done: impl Fn(&Gui) -> bool) {
 
 fn idle(gui: &Gui) -> bool {
     let shared = &gui.shared;
-    !shared.editing && !shared.stale && !gui.browse.tracks.loading && !gui.browse.tracks.is_new()
+    let plays = &gui.overview.plays;
+    !plays.loading
+        && !plays.is_new()
+        && !shared.editing
+        && !shared.stale
+        && !gui.browse.tracks.loading
+        && !gui.browse.tracks.is_new()
 }
 
 /// A window that shows "Mix".
@@ -180,6 +187,15 @@ fn choose(harness: &mut Harness<Gui>, row: usize, item: &str) {
     let rows = harness.all(Role::Row);
     harness.secondary_click_at(rows[row].center());
     harness.click(Role::MenuItem, item);
+}
+
+/// Opens a page of the group "Tools".
+fn open_tool(harness: &mut Harness<Gui>, name: &str) {
+    if harness.find(Role::Link, name).is_none() {
+        harness.click(Role::Button, "Tools");
+        harness.settle();
+    }
+    harness.click(Role::Link, name);
 }
 
 /// Whether some widget says `text`.
@@ -269,7 +285,7 @@ fn errors_are_shown_and_playlists_read_again() {
     assert!(shows(&harness, "A sync is running"));
     assert_eq!(harness.get(Role::Button, "More").rect(), before, "it pushes nothing away");
     // It belongs to this page.
-    harness.click(Role::Link, "Query");
+    open_tool(&mut harness, "Query");
     harness.settle();
     assert!(!shows(&harness, "A sync is running"));
 }
@@ -356,22 +372,10 @@ fn what_played_last_can_only_be_resumed() {
 fn all_screens_are_drawn() {
     let (_, mut harness) = start();
     harness.resize(900, 480);
-    for name in [
-        "Now playing",
-        "Discover",
-        "Query",
-        "Smart playlists",
-        "Statistics",
-        "Sync and services",
-        "Maintenance",
-        "Settings",
-        "Activity",
-        "Library",
-    ] {
-        harness.click(Role::Link, name);
+    for page in Page::ALL {
+        harness.app.page = page;
         harness.settle();
     }
-    assert_eq!(harness.app.page, Page::Tracks);
 }
 
 /// A window that shows the lyrics of a song: a line every 2 s, 100 of them.
@@ -388,7 +392,7 @@ fn start_lyrics_with(setup: Setup, position: f64) -> (Arc<Fake>, Harness<Gui>) {
         "data": {"title": "Song", "file": "Song.mp3", "timed": lines}});
     client.answers.lock().unwrap().push(("show".into(), song));
     play(&client, &mut harness, "Song.mp3", position);
-    harness.click(Role::Link, "Now playing");
+    harness.click(Role::Button, "Now playing");
     wait(&mut harness, |gui| gui.words.value.is_some());
     (client, harness)
 }
@@ -427,7 +431,7 @@ fn lyrics_follow_the_song() {
 
     harness.click(Role::Link, "Library");
     harness.advance(Duration::from_secs(20));
-    harness.click(Role::Link, "Now playing");
+    harness.click(Role::Button, "Now playing");
     assert_in_middle(&harness, 80);
 }
 

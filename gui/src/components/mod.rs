@@ -22,6 +22,7 @@ pub mod header;
 pub mod loaded;
 pub mod lyric_line;
 pub mod lyrics;
+pub mod new_smart_menu;
 pub mod notice_line;
 pub mod option_row;
 pub mod player_bar;

@@ -125,6 +125,7 @@ fn the_menu_of_a_card_is_that_of_the_playlist() {
     smart["rule"] = "Fresh".into();
     let (client, mut harness) = open(&json!([smart, list("Gym", "own")]));
     answer(&client, "smart list", json!([{"name": "Fresh", "tracks": 20, "limit": 7}]));
+    harness.app.model.smart.reload();
     let gym = harness.get(Role::Button, "Gym").center();
     harness.secondary_click_at(gym);
     assert!(harness.find(Role::MenuItem, "Edit rule…").is_none(), "no rule fills it");
@@ -205,7 +206,7 @@ fn filters_narrow_the_page_and_can_be_cleared() {
 }
 
 #[test]
-fn plays_are_read_only_when_they_are_needed() {
+fn the_page_does_not_wait_for_the_plays() {
     let (client, mut harness) = open(&json!([list("Gym", "own"), list("Jazz", "own"), list("Old", "own")]));
     let mut lists = json!([list("Gym", "own"), list("Jazz", "own"), list("Old", "own")]);
     for (i, plays) in [3, 142, 0].into_iter().enumerate() {
@@ -215,7 +216,8 @@ fn plays_are_read_only_when_they_are_needed() {
         }
     }
     answer(&client, "list --playlists --with=plays", lists);
-    assert!(harness.app.overview.plays.is_new(), "the page came without them");
+    assert!(!shows(&harness, "142 plays"), "the page came without them");
+    harness.app.overview.plays.reload();
     harness.app.overview.look.order = Order { key: PlaylistKey::Plays, reversed: false };
     until(&mut harness, "142 plays");
     assert_eq!(cards(&harness), ["Jazz", "Gym", "Old"]);

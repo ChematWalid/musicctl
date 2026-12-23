@@ -157,7 +157,7 @@ impl PlaylistCard<'_> {
     }
 
     fn menu(&self) -> PlaylistMenu {
-        PlaylistMenu { locked: self.locked, sorted: false, smart: self.playlist.rule.is_some() }
+        PlaylistMenu::of(self.playlist, self.locked)
     }
 
     /// Returns whether the title may be cut.

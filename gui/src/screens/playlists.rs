@@ -34,6 +34,7 @@ impl Playlists {
     pub fn on_playlist(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, name: &str, event: PlaylistEvent) {
         match event {
             PlaylistEvent::EditRule => shared.edit_rule_of(ui, name),
+            PlaylistEvent::Pin(pinned) => shared.pin_playlist(ui, name, pinned),
             PlaylistEvent::Undo => shared.undo_in(ui, name.to_owned(), "Redo"),
             PlaylistEvent::SaveOrder => {
                 shared.later(ui, |model, ui| model.browse.save_order(ui, &mut model.shared))

@@ -8,6 +8,7 @@ use self::editor::{EditorEvent, editor};
 use crate::components::empty::empty_with;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
+use crate::components::new_smart_menu::new_smart_menu;
 use crate::components::option_row::option_row;
 use crate::components::smart_rule_card::{RuleEvent, smart_rule_card};
 use crate::components::smart_rule_form::{DELETE, delete_form};
@@ -90,17 +91,7 @@ fn toolbar(
     let mut begin = None;
     ui.flow().w_fill().gap(space::SMALL).children(|ui| {
         let new = ui.button("New smart playlist").icon(IconName::Plus).primary().response();
-        ui.dropdown_menu(&new).children(|ui| {
-            if ui.menu_item("From scratch").clicked() {
-                begin = Some(Rule::default());
-            }
-            ui.separator();
-            for starter in unused(starters, rules) {
-                if ui.menu_item(&starter.name).clicked() {
-                    begin = Some(from_starter(starter));
-                }
-            }
-        });
+        begin = new_smart_menu(ui, &new, starters.value.as_deref().unwrap_or_default(), rules);
         let all = ui.button("Rebuild all").icon(IconName::Refresh).outline();
         if all.disabled(shared.jobs.runs(REBUILD_ALL)).clicked() {
             shared.rebuild_all_smart(ui);
@@ -136,7 +127,7 @@ fn suggestions(ui: &mut Ui<'_>, starters: &Loaded<Vec<Starter>>) -> Option<Rule>
         loaded(ui, starters, |ui, starters| {
             for starter in starters {
                 if ui.key(&starter.name, |ui| starter_card(ui, &starter.name, &starter.about)) {
-                    begin = Some(from_starter(starter));
+                    begin = Some(starter.begin());
                 }
             }
         });
@@ -154,16 +145,6 @@ fn starter_card(ui: &mut Ui<'_>, name: &str, about: &str) -> bool {
         clicked = button.aria_label(format_args!("Use {name}")).clicked();
     });
     clicked
-}
-
-/// The starters that no rule is named after.
-fn unused<'a>(starters: &'a Loaded<Vec<Starter>>, rules: &'a [Rule]) -> impl Iterator<Item = &'a Starter> {
-    let starters = starters.value.iter().flatten();
-    starters.filter(|starter| rules.iter().all(|rule| rule.name != starter.name))
-}
-
-fn from_starter(starter: &Starter) -> Rule {
-    Rule { name: starter.name.clone(), ..starter.rule.clone() }
 }
 
 /// Saves `rule`. A new one would replace the tracks of a playlist with its name: asks first.

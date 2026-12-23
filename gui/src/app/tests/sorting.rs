@@ -340,7 +340,7 @@ fn recommendations_can_be_found_at_once() {
 #[test]
 fn an_example_runs_with_a_click_unless_it_changes_something() {
     let (client, mut harness) = start();
-    harness.click(Role::Link, "Query");
+    open_tool(&mut harness, "Query");
     harness.click(Role::Button, "Write it: Puts them into a playlist");
     harness.settle();
     assert!(calls(&client).is_empty());

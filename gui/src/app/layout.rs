@@ -10,18 +10,14 @@ use crate::components::player_bar::{PlayerBar, PlayerEvent};
 use crate::components::problem::offline;
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
-use crate::components::sidebar::{SidebarEvent, SidebarProps, sidebar};
 use crate::nav::{Command, Page, keymap};
 use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
 use crate::screens::playing::{Beside, Music};
 use crate::state::browse::Browse;
-use crate::state::client::State;
 use crate::state::covers::Art;
-use crate::state::library::{Playlist, Source};
 use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
-use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
 impl Gui {
@@ -44,35 +40,6 @@ impl Gui {
         self.playlists.dialogs(ui, &mut self.model.shared, &mut self.model.import);
     }
 
-    fn sidebar(&mut self, ui: &mut Ui<'_>) {
-        let Model { shared, browse, page, player, .. } = &mut self.model;
-        let plays = player.source();
-        let playing = match &plays {
-            Some(Source::Playlist(name)) => Some((name.as_str(), player.now.state == State::Playing)),
-            _ => None,
-        };
-        let running = shared.running();
-        let Shared { playlists, covers, .. } = shared;
-        let props = SidebarProps {
-            page: *page,
-            source: &browse.source,
-            playlists: playlists.value.as_deref().unwrap_or_default(),
-            playing,
-            error: playlists.error.as_deref(),
-            running,
-        };
-        let art =
-            |ui: &Ui<'_>, playlist: &Playlist| covers.playlist(ui, &playlist.front, size::COVER_SIDEBAR);
-        match sidebar(ui, &props, art) {
-            Some(SidebarEvent::Page(page)) => self.page = page,
-            Some(SidebarEvent::Open(source)) => self.open(ui, source),
-            Some(SidebarEvent::Playlists(event)) => {
-                self.playlists.on_library(ui, &mut self.model.shared, event)
-            }
-            None => {}
-        }
-    }
-
     fn content(&mut self, ui: &mut Ui<'_>) {
         if let Some(why) = &self.shared.offline {
             offline(ui, why);
@@ -87,8 +54,8 @@ impl Gui {
                 say_why_fixed(ui, &model.browse, &mut self.tracks.drag_refused);
             }
             Page::Playlists => {
-                let Model { overview, daily, player, .. } = model;
-                let around = Around { overview, daily, player, dialogs: &mut self.playlists };
+                let Model { overview, daily, smart, player, .. } = model;
+                let around = Around { overview, daily, smart, player, dialogs: &mut self.playlists };
                 all_playlists::show(ui, shared, around);
             }
             Page::Playing => {
@@ -109,7 +76,7 @@ impl Gui {
                 let when_closed = &mut model.window.state.when_closed;
                 self.settings.show(ui, shared, &mut model.settings, when_closed, &mut model.daily);
             }
-            Page::Activity => self.activity.show(ui, shared),
+            Page::Activity => self.activity.show(ui, shared, &mut model.window.state.failures_seen),
         });
     }
 

@@ -118,7 +118,7 @@ fn every_service_has_its_own_login() {
 #[test]
 fn activity_shows_every_place_and_each_run_once() {
     let (client, mut harness) = start();
-    harness.click(Role::Link, "Activity");
+    open_tool(&mut harness, "Activity");
     until(&mut harness, "Nothing has run yet");
     let sync =
         |state| json!({"type": "activity", "entry": entry("a", "timer", "sync", "Nightly sync", state)});
@@ -131,7 +131,7 @@ fn activity_shows_every_place_and_each_run_once() {
     assert_eq!(harness.app.shared.runs().len(), 1, "the same run");
 
     // This window's own job and its entry in the log are one run.
-    harness.click(Role::Link, "Sync and services");
+    open_tool(&mut harness, "Sync and services");
     harness.click(Role::Button, "Sync everything");
     wait(&mut harness, |gui| gui.shared.jobs.running() == 0);
     let mut own = entry("b", "gui", "sync", "Sync every source", "done");
@@ -163,7 +163,7 @@ fn failures_are_counted_grouped_and_done_again() {
     ]);
     answer(&client, "activity", runs);
     harness.app.shared.activity.reload();
-    harness.click(Role::Link, "Activity");
+    open_tool(&mut harness, "Activity");
     until(&mut harness, "Timer · 2 times, last just now");
     let badge = |harness: &Harness<Gui>| {
         harness.get(Role::RadioButton, "Failed").node.description().map(str::to_owned)
@@ -210,7 +210,7 @@ fn a_job_cannot_be_started_twice() {
     let (client, mut harness) = start();
     // It does not end by itself.
     client.ended.lock().unwrap().push((json!(1), json!({"ok": true, "meta": {"warnings": []}})));
-    harness.click(Role::Link, "Sync and services");
+    open_tool(&mut harness, "Sync and services");
     for _ in 0..3 {
         harness.click(Role::Button, "Sync everything");
         harness.frame();
@@ -235,7 +235,8 @@ fn start_smart() -> (Arc<Fake>, Harness<Gui>) {
     answer(&client, "smart preview", json!({"": ["A - One", "B - Two"]}));
     answer(&client, "smart save", json!({"name": "Mine"}));
     answer(&client, "smart refresh", json!([{"name": "New", "tracks": 2}]));
-    harness.click(Role::Link, "Smart playlists");
+    harness.click(Role::Link, "Playlists");
+    harness.click(Role::Button, "Rules");
     until(&mut harness, "Not built yet");
     harness.settle();
     calls(&client);
@@ -314,7 +315,7 @@ pub fn start_query(query: &str, stages: &[(&str, &str)]) -> (Arc<Fake>, Harness<
         stages.iter().map(|(stage, kind)| json!({"stage": stage, "kind": kind, "args": {}})).collect();
     answer(&client, "query", json!({"tracks": [row("Two"), row("One")], "actions": []}));
     answer(&client, "query --explain", json!({"statements": [{"statement": query, "stages": stages}]}));
-    harness.click(Role::Link, "Query");
+    open_tool(&mut harness, "Query");
     harness.click(Role::MultilineTextInput, "Query");
     harness.type_text(query);
     harness.click(Role::Button, "Run");
@@ -352,7 +353,7 @@ fn a_query_that_changes_something_is_never_run_twice() {
 #[test]
 fn the_query_reference_leaves_out_what_is_refused() {
     let (_, mut harness) = start();
-    harness.click(Role::Link, "Query");
+    open_tool(&mut harness, "Query");
     until(&mut harness, "Every track");
     assert!(!shows(&harness, "browse"));
 }
@@ -375,7 +376,7 @@ fn a_player_that_was_not_updated_is_named_above_older_messages() {
     let took = |client: &Fake, ok: bool| {
         answer(client, "players sync", json!({"playlists": 1, "sinks": {"folder": ok, "cliamp": true}}));
     };
-    harness.click(Role::Link, "Sync and services");
+    open_tool(&mut harness, "Sync and services");
     harness.click(Role::Tab, "Players");
     until(&mut harness, "folder");
     // The failure from before must not take in the new one: it would stay below the good news.
@@ -392,7 +393,7 @@ fn a_player_that_was_not_updated_is_named_above_older_messages() {
     let failed = bottom("Problems: Update folder");
     assert!(shows(&harness, "Not updated: folder."));
     assert!(failed > bottom("Finished: Update folder"), "the newest is nearest the edge");
-    harness.click(Role::Link, "Query");
+    open_tool(&mut harness, "Query");
     harness.settle();
     assert!(!shows(&harness, "Not updated: folder."), "it belongs to the page where it came up");
 }
@@ -403,7 +404,7 @@ fn an_import_without_some_songs_is_not_called_finished() {
     let envelope = json!({"ok": false, "data": {"missing": ["Nobody - Not There"]}, "meta": {"warnings": []},
         "error": {"type": "ExitCode", "message": "", "exit_code": 1}});
     client.answers.lock().unwrap().insert(0, ("sync".into(), envelope));
-    harness.click(Role::Link, "Sync and services");
+    open_tool(&mut harness, "Sync and services");
     harness.click(Role::Button, "Sync everything");
     until(&mut harness, "Finished with problems: ");
 }

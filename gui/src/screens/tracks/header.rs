@@ -11,7 +11,7 @@ use crate::components::track_actions::list_buttons;
 use crate::screens::playlists::Playlists;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
-use crate::state::library::{Amount, Source};
+use crate::state::library::{Amount, Playlist, Source};
 use crate::state::shared::Shared;
 use crate::state::sorting::SortKey;
 use crate::text::{count_tracks, long_time};
@@ -79,14 +79,9 @@ fn art(ui: &Ui<'_>, shared: &mut Shared, browse: &Browse) -> Option<Vec<Art>> {
 }
 
 fn menu(shared: &Shared, browse: &Browse, name: &str) -> PlaylistMenu {
-    PlaylistMenu {
-        locked: shared.editing,
-        sorted: browse.order().key != SortKey::Own,
-        smart: shared
-            .known_playlists()
-            .iter()
-            .any(|playlist| playlist.name == name && playlist.rule.is_some()),
-    }
+    let playlist = shared.known_playlists().iter().find(|playlist| playlist.name == name);
+    let menu = PlaylistMenu::of(playlist.unwrap_or(&Playlist::default()), shared.editing);
+    PlaylistMenu { sorted: browse.order().key != SortKey::Own, ..menu }
 }
 
 /// The buttons above the tracks.

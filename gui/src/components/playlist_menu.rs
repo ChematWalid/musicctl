@@ -38,6 +38,8 @@ pub fn library_menu(ui: &mut Ui<'_>) -> Option<LibraryEvent> {
 pub enum PlaylistEvent {
     /// Change the rule that fills it.
     EditRule,
+    /// Keep it at the top, or no longer.
+    Pin(bool),
     Undo,
     /// Keep the order that is shown now.
     SaveOrder,
@@ -63,9 +65,16 @@ pub struct PlaylistMenu {
     pub sorted: bool,
     /// A rule fills it.
     pub smart: bool,
+    /// It is at the top.
+    pub pinned: bool,
 }
 
 impl PlaylistMenu {
+    /// Where `playlist` is one of several.
+    pub fn of(playlist: &Playlist, locked: bool) -> PlaylistMenu {
+        PlaylistMenu { locked, sorted: false, smart: playlist.rule.is_some(), pinned: playlist.favourite }
+    }
+
     /// The "More" button.
     pub fn button(self, ui: &mut Ui<'_>) -> Option<PlaylistEvent> {
         let more = ui.button("More").icon(IconName::More).outline().response();
@@ -74,10 +83,14 @@ impl PlaylistMenu {
 
     /// What is in the menu.
     pub fn items(self, ui: &mut Ui<'_>) -> Option<PlaylistEvent> {
-        let PlaylistMenu { locked, sorted, smart } = self;
+        let PlaylistMenu { locked, sorted, smart, pinned } = self;
         let mut event = None;
         if smart && ui.menu_item("Edit rule…").icon(IconName::Star).clicked() {
             event = Some(PlaylistEvent::EditRule);
+        }
+        let pin = if pinned { "Unpin" } else { "Pin to the top" };
+        if ui.menu_item(pin).icon(IconName::Pin).disabled(locked).clicked() {
+            event = Some(PlaylistEvent::Pin(!pinned));
         }
         if sorted && ui.menu_item("Save this order").icon(IconName::Check).disabled(locked).clicked() {
             event = Some(PlaylistEvent::SaveOrder);
