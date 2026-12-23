@@ -1,15 +1,16 @@
 use std::io::{BufReader, Read, Write};
 use std::net::TcpListener;
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::*;
 use crate::args;
+use crate::platform::stand_in;
 
 /// A `musicctl` whose server is played by this test; it only says where that is, and waits.
 struct Fake {
     dir: PathBuf,
+    program: PathBuf,
     listener: Arc<TcpListener>,
 }
 
@@ -18,26 +19,21 @@ impl Fake {
         let dir = std::env::temp_dir().join(format!("musicctl-gui-test-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let path = dir.display();
-        let script = format!(
-            r#"#!/bin/sh
-case "$*" in
-*path) echo '{{"ok": true, "data": {{"path": "{path}/config.toml", "state_dir": "{path}"}}, "meta": {{}}}}' ;;
-*) echo $$ >> "{path}/pids"
-   echo "{{\"url\": \"http://{}\", \"token\": \"$$\"}}" > "{path}/serve.json"
-   cat > /dev/null; rm "{path}/serve.json" ;;
-esac
-"#,
-            listener.local_addr().unwrap()
-        );
-        let program = dir.join("musicctl");
-        std::fs::write(&program, script).unwrap();
-        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-        Fake { dir, listener: Arc::new(listener) }
+        let program = stand_in::write(&dir);
+        let fake = Fake { dir, program, listener: Arc::new(listener) };
+        let paths = json!({"path": fake.dir.join("config.toml"), "state_dir": fake.dir});
+        fake.write("paths.json", &json!({"ok": true, "data": paths, "meta": {}}).to_string());
+        let url = format!("http://{}", fake.listener.local_addr().unwrap());
+        fake.write("new.json", &json!({"url": url, "token": "new"}).to_string());
+        fake
+    }
+
+    fn write(&self, name: &str, text: &str) {
+        std::fs::write(self.dir.join(name), text).unwrap();
     }
 
     fn server(&self) -> Server {
-        Server::new(self.dir.join("musicctl").into(), None)
+        Server::new(self.program.clone().into(), None)
     }
 
     /// Answers requests with what `answer` makes of them; nothing closes the connection.
@@ -60,9 +56,13 @@ esac
         });
     }
 
-    fn pids(&self) -> Vec<String> {
-        let pids = std::fs::read_to_string(self.dir.join("pids")).unwrap_or_default();
-        pids.lines().map(str::to_owned).collect()
+    fn starts(&self) -> usize {
+        std::fs::read_to_string(self.dir.join("starts")).unwrap_or_default().lines().count()
+    }
+
+    /// Whether it is there and has not come to its end.
+    fn runs(&self) -> bool {
+        self.dir.join("serve.json").exists()
     }
 }
 
@@ -79,10 +79,6 @@ fn reply(result: &str) -> Option<String> {
 
 const CAPABLE: &str = r#"{"methods": {"start": "a command"}}"#;
 
-fn runs(pid: &str) -> bool {
-    Path::new("/proc").join(pid).exists()
-}
-
 #[test]
 fn the_server_is_started_used_and_stopped() {
     let fake = Fake::new("start");
@@ -98,10 +94,9 @@ fn the_server_is_started_used_and_stopped() {
     let envelope = server.command(&args!["list", "فيروز"]).unwrap();
     assert_eq!(envelope.meta.warnings, ["w"]);
     server.command(&args!["list", "فيروز"]).unwrap();
-    let pids = fake.pids();
-    assert!(pids.len() == 1 && runs(&pids[0]));
+    assert!(fake.starts() == 1 && fake.runs());
     server.close().unwrap();
-    assert!(!runs(&pids[0]) && !fake.dir.join("serve.json").exists());
+    assert!(!fake.runs(), "it saw its input close");
     assert!(server.command(&args!["list"]).is_err(), "nothing starts again");
 }
 
@@ -129,8 +124,7 @@ fn a_dead_server_is_replaced() {
     let fake = Fake::new("dead");
     // Left by a server that was killed: nothing listens there.
     let gone = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    let left = format!(r#"{{"url": "http://{gone}", "token": "old"}}"#);
-    std::fs::write(fake.dir.join("serve.json"), left).unwrap();
+    fake.write("serve.json", &json!({"url": format!("http://{gone}"), "token": "old"}).to_string());
     fake.answer(|request| match request {
         r if r.contains("capabilities") => reply(CAPABLE),
         r if r.contains("Bearer old") => None,
@@ -170,10 +164,7 @@ fn events_are_reported_until_the_end() {
 #[test]
 fn a_server_that_does_not_start_says_why() {
     let fake = Fake::new("broken");
-    let program = fake.dir.join("musicctl");
-    let script = std::fs::read_to_string(&program).unwrap();
-    let broken = script.replace("*) echo $$", "*) echo 'ERROR: No space left' >&2; exit 1; echo $$");
-    std::fs::write(&program, broken).unwrap();
+    fake.write("error", "Reading\nERROR: No space left\n");
     let error = fake.server().command(&args!["list"]).unwrap_err();
     assert_eq!(error, "The musicctl server does not start: No space left");
 }
@@ -181,10 +172,7 @@ fn a_server_that_does_not_start_says_why() {
 #[test]
 fn a_musicctl_that_does_not_know_the_option_is_too_old() {
     let fake = Fake::new("old");
-    let program = fake.dir.join("musicctl");
-    let script = std::fs::read_to_string(&program).unwrap();
-    let refuses = "*) echo 'musicctl: error: unrecognized arguments: --with-stdin' >&2; exit 2; echo $$";
-    std::fs::write(&program, script.replace("*) echo $$", refuses)).unwrap();
+    fake.write("error", "usage: musicctl\nmusicctl: error: unrecognized arguments: --with-stdin\n");
     let error = fake.server().command(&args!["list"]).unwrap_err();
     assert_eq!(error, "This musicctl is too old for this window: update it.");
 }

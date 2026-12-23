@@ -1,19 +1,24 @@
 //! Desktop GUI for musicctl.
 
+// No black window beside it on Windows; tests need their output.
+#![cfg_attr(not(test), windows_subsystem = "windows")]
+
 mod app;
 mod colour;
 mod components;
 mod nav;
+mod platform;
 mod screens;
 mod state;
 mod text;
 mod theme;
 
-use std::ffi::OsString;
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use platform::alert::alert;
+use platform::programs::musicctl;
 use state::window::{Window, default_path};
 
 const USAGE: &str = "Usage: musicctl-gui [-c CONFIG]
@@ -43,10 +48,10 @@ fn main() -> ExitCode {
     }
     // musicctl falls back to its default config, and so to another library, when this one is missing.
     if let Some(path) = config.as_ref().filter(|path| !Path::new(path).is_file()) {
-        eprintln!("musicctl-gui: no such config file: {}", path.to_string_lossy());
+        alert(&format!("no such config file: {}", path.to_string_lossy()));
         return ExitCode::from(2);
     }
-    let program = std::env::var_os("MUSICCTL").unwrap_or_else(|| OsString::from("musicctl"));
+    let program = std::env::var_os("MUSICCTL").unwrap_or_else(musicctl);
     let client = Arc::new(state::server::Server::new(program, config));
     let window = Window::load(default_path());
     let result = cpui::run(app::options(&window.state), app::Gui::new(client.clone(), window));
@@ -54,7 +59,7 @@ fn main() -> ExitCode {
     match result.map_err(|e| e.to_string()).and(stopped) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("musicctl-gui: {error}");
+            alert(&error);
             ExitCode::FAILURE
         }
     }

@@ -3,6 +3,7 @@
 use cpui::{Field, Ui};
 use serde_json::Value;
 
+use crate::platform::offer::is_offered;
 use crate::state::config::Drafts;
 use crate::theme::{size, space};
 
@@ -56,9 +57,10 @@ fn choice(
     choices: &[(&'static str, &'static str)],
 ) -> Option<Value> {
     labelled(ui, setting).children(|ui| {
-        let mut chosen = value.as_str().unwrap_or(choices[0].0).to_owned();
-        let mut items: Vec<_> = choices.iter().map(|(v, text)| (v.to_string(), text.to_string())).collect();
-        if !choices.iter().any(|(v, _)| *v == chosen) {
+        let offered = choices.iter().filter(|(v, _)| is_offered(v));
+        let mut items: Vec<_> = offered.map(|(v, text)| (v.to_string(), text.to_string())).collect();
+        let mut chosen = value.as_str().map_or_else(|| items[0].0.clone(), str::to_owned);
+        if !items.iter().any(|(v, _)| *v == chosen) {
             items.push((chosen.clone(), chosen.clone())); // of a plugin
         }
         ui.select(&mut chosen, &items)

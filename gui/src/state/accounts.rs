@@ -10,6 +10,7 @@ use super::loaded::{Answer, Loaded, answer};
 use super::message::message;
 use super::shared::Shared;
 use crate::args;
+use crate::platform::browser;
 
 /// The login of one service, as `musicctl auth status` tells it.
 #[derive(Clone, Debug, Deserialize)]
@@ -165,9 +166,9 @@ impl Shared {
         }
         self.call(
             ui,
-            move |_| std::process::Command::new("xdg-open").arg(url).status(),
-            |model, _, status| {
-                if !status.is_ok_and(|status| status.success()) {
+            move |_| browser::open(&url),
+            |model, _, opened| {
+                if !opened.unwrap_or(false) {
                     model.shared.error = Some("Cannot open the browser: copy the address instead.".into());
                 }
             },

@@ -5,6 +5,7 @@ use cpui::Ui;
 use super::dialogs::dialog_buttons;
 use super::loaded::loaded;
 use super::song_names::song_names;
+use crate::platform::offer::is_offered;
 use crate::state::covers::Art;
 use crate::state::loaded::Loaded;
 use crate::state::smart::{ORDERS, Preview, Rule};
@@ -79,14 +80,15 @@ fn more_conditions(ui: &mut Ui<'_>, rule: &mut Rule, choices: &Choices) {
     ui.field("Filter").description(about).children(|ui| {
         ui.text_input(&mut rule.filter).mono().aria_label("Filter").w_fill();
     });
-    let histories = [
+    let mut histories = vec![
         ("", "As in Settings"),
         ("cliamp", "cliamp"),
         ("mpris", "Counted by musicctl"),
         ("listenbrainz", "ListenBrainz"),
         ("lastfm", "Last.fm"),
-    ]
-    .map(|(value, text)| (value.to_owned(), text));
+    ];
+    histories.retain(|(value, _)| is_offered(value));
+    let histories: Vec<_> = histories.into_iter().map(|(value, text)| (value.to_owned(), text)).collect();
     ui.field("Where plays are counted").children(|ui| {
         ui.select(&mut rule.history, &histories).aria_label("Where plays are counted").w(size::INPUT_CHOICE);
     });

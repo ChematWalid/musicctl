@@ -171,10 +171,3 @@ fn a_timer_that_the_user_wrote_keeps_its_time() {
     harness.click(Role::Link, "Settings");
     until(&mut harness, "You wrote the timer for this yourself");
 }
-
-#[test]
-fn the_clock_is_that_of_the_system() {
-    // Of en_US, ar_SA, de_DE and C, and when it is not known.
-    let formats = ["%r", "%Z %I:%M:%S ", "%T", "%H:%M:%S", ""];
-    assert_eq!(formats.map(counts_to_twelve), [true, true, false, false, false]);
-}

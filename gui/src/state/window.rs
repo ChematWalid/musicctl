@@ -16,6 +16,7 @@ use super::overview::Look;
 use super::sidebar::SidebarState;
 use super::sorting::Order;
 use crate::nav::Page;
+use crate::platform::folders;
 use crate::theme::size;
 
 /// How long after a change it is saved: resizing makes many.
@@ -116,11 +117,9 @@ impl Window {
     }
 }
 
-/// `$XDG_STATE_HOME/musicctl-gui/window.json`.
+/// `musicctl-gui/window.json` where programs keep their state.
 pub fn default_path() -> Option<PathBuf> {
-    let absolute = |name| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
-    let state = absolute("XDG_STATE_HOME").or_else(|| Some(absolute("HOME")?.join(".local/state")))?;
-    Some(state.join("musicctl-gui/window.json"))
+    Some(folders::state()?.join("musicctl-gui").join("window.json"))
 }
 
 fn read(path: &Path) -> WindowState {

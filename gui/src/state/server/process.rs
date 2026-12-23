@@ -2,9 +2,8 @@
 
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader};
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -12,6 +11,7 @@ use serde::Deserialize;
 
 use super::Server;
 use super::http::{Address, has_jobs};
+use crate::platform::programs::{command, command_apart};
 use crate::state::envelope::Envelope;
 
 /// A server that loads a large library for the first time reads every file.
@@ -40,7 +40,7 @@ impl Server {
             state_dir: PathBuf,
         }
         let line = self.musicctl();
-        let output = Command::new(&line[0])
+        let output = command(&line[0])
             .args(&line[1..])
             .args(["--json", "config", "path"])
             // JSON is UTF-8 whatever the locale, also where the desktop starts programs without one.
@@ -99,12 +99,11 @@ impl Server {
 
     fn spawn(&self) -> std::io::Result<Child> {
         let line = self.musicctl();
-        Command::new(&line[0])
+        // Ctrl+C in a terminal is for the window, which then ends the server.
+        command_apart(&line[0])
             .args(&line[1..])
             .args(["serve", "--port", "0", WITH_US])
             .env("PYTHONUTF8", "1")
-            // Ctrl+C in a terminal is for the window, which then ends the server.
-            .process_group(0)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
