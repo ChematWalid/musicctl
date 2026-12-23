@@ -290,7 +290,7 @@ def systemctl(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def units() -> dict[str, str]:
     folder = Path("~/.config/systemd/user").expanduser()
-    return {path.name: path.read_text() for path in folder.glob("*")}
+    return {str(path.relative_to(folder)): path.read_text() for path in folder.rglob("*") if path.is_file()}
 
 
 def test_the_timer_is_written_turned_on_and_removed(
@@ -316,7 +316,7 @@ def test_the_timer_is_written_turned_on_and_removed(
     assert units() == {} and not (systemctl / "on").exists()
 
 
-def test_units_of_the_user_are_never_changed(
+def test_settings_win_over_units_of_the_user_which_are_never_changed(
     sandbox: Path, systemctl: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     folder = Path("~/.config/systemd/user").expanduser()
@@ -325,11 +325,33 @@ def test_units_of_the_user_are_never_changed(
     for name in ("musicctl-daily-recommend.service", "musicctl-daily-recommend.timer"):
         (folder / name).write_text((contrib / name).read_text())
     mine = units()
+    service, timer = (f"musicctl-daily-recommend.{kind}.d/musicctl.conf" for kind in ("service", "timer"))
     assert run(sandbox, "--json", "timer", "enable", "daily") == 0
     assert json.loads(capsys.readouterr().out)["data"]["own"] is True
-    assert run(sandbox, "timer", "enable", "daily", "--at", "07:30") == 2
+    added = units()
+    assert added.keys() - mine.keys() == {service}, "their schedule stays until a time is chosen"
+    # The empty line takes back their command, which may have a fixed number of songs.
+    assert "[Service]\nExecStart=\nExecStart=" in added[service] and "--daily --if-due\n" in added[service]
+    for at in ("07:30", "21:05"):
+        assert run(sandbox, "--json", "timer", "enable", "daily", "--at", at) == 0
+        assert json.loads(capsys.readouterr().out)["data"]["at"] == at
+        assert f"[Timer]\nOnCalendar=\nRandomizedDelaySec=0\nOnCalendar=*-*-* {at}:00\n" in units()[timer]
+    assert {name: text for name, text in units().items() if name in mine} == mine
     assert run(sandbox, "-q", "timer", "disable", "daily") == 0
     assert units() == mine and not (systemctl / "on").exists()
+    assert not list(folder.glob("*.d"))
+
+
+def test_other_additions_of_the_user_stay(sandbox: Path, systemctl: Path) -> None:
+    folder = Path("~/.config/systemd/user").expanduser()
+    theirs = folder / "musicctl-daily-recommend.timer.d" / "mine.conf"
+    theirs.parent.mkdir(parents=True)
+    theirs.write_text("[Timer]\nPersistent=false\n")
+    (folder / "musicctl-daily-recommend.timer").write_text("[Timer]\nOnCalendar=06:15\n")
+    mine = units()
+    assert run(sandbox, "-q", "timer", "enable", "daily", "--at", "07:30") == 0
+    assert run(sandbox, "-q", "timer", "disable", "daily") == 0
+    assert units() == mine
 
 
 @on_linux(TIMERS)
