@@ -64,7 +64,7 @@ def _describe(state: dict[str, Any]) -> str:
 def _program(it: dict[str, Any]) -> str:
     if it["found"]:
         return f"{it['name']}: found"
-    return f"{it['name']}: missing, for {it['purpose']}. {it['install'] or it['page']}"
+    return f"{it['name']}: missing, for {it['purpose']}. {', then '.join(it['steps']) or it['page']}"
 
 
 def _with(ctx: Context, cfg: MusicConfig) -> Context:

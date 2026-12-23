@@ -725,7 +725,7 @@ the whole state again:
 | `library` | `songs` and `playlists`, each with `path`, `exists`, `items`, `size`, `free` (bytes) and `problem` ("" or a sentence, such as that its disk is missing: then do not offer an empty library in its place) |
 | `suggested` | `folder` and its `free` bytes |
 | `found` | folders that may have songs already, each with `folder`, `songs`, `size` |
-| `programs` | each with `name`, `found`, `purpose` (after "for"), `install` (the command for this computer, or "") and `page` (a web page, for when there is no command). Ask again to check again |
+| `programs` | each with `name`, `found`, `purpose` (after "for"), `steps` (the commands for this computer, one after the other and each in a new terminal; often one, such as two when `uv` has to come before spotDL) and `page` (a web page, for when there is none). Ask again to check again |
 | `logins` | each with `service`, `state` (`connected`, `expired`, `disconnected`, `unconfigured`), `account`, `detail`; log in with `musicctl auth SERVICE` |
 | `choices` | each with `name`, `question`, `sends` (what is sent where), `on` (`null`: never decided) and `problem` (why it cannot be had here, or "") |
 | `looked` | `folder`, `songs`, `size`, or `null` |
