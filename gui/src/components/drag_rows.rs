@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{IconName, Ui};
+use cpui::{IconName, Response, Ui};
 
 use crate::state::library::Track;
 use crate::text::count_tracks;
@@ -16,6 +16,29 @@ pub struct Rows(pub Vec<usize>);
 pub fn is_dragging(ui: &mut Ui<'_>) -> bool {
     let dragging = ui.is_dragging();
     ui.local_mut("dragging", || false, |before| std::mem::replace(before, dragging)) || dragging
+}
+
+/// Whether the pointer was pressed on `table` and then moved as for a drag. True once for each press.
+pub fn is_drag_tried(ui: &mut Ui<'_>, table: &Response) -> bool {
+    let input = ui.input();
+    let (pressed, down, pointer) = (input.pressed, input.down && !input.touch, input.pointer);
+    let on_table = table.hovered();
+    ui.local_mut(
+        "pressed at",
+        || None::<(f32, f32)>,
+        |start| {
+            if pressed {
+                *start = pointer.filter(|_| on_table);
+            }
+            let far =
+                |(x, y): (f32, f32), (to_x, to_y): (f32, f32)| (to_x - x).hypot(to_y - y) > size::DRAG_FROM;
+            let tried = down && start.zip(pointer).is_some_and(|(from, to)| far(from, to));
+            if tried || !down {
+                *start = None;
+            }
+            tried
+        },
+    )
 }
 
 /// What is under the pointer while rows are dragged.

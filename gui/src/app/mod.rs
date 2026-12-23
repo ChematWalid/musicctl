@@ -34,6 +34,7 @@ use crate::state::notice::Notice;
 use crate::state::player::Player;
 use crate::state::queue::Queue;
 use crate::state::shared::{Shared, Task};
+use crate::state::sorting::Order;
 use crate::state::window::{Window, WindowState};
 use crate::theme::{self, Tint, size};
 
@@ -142,6 +143,9 @@ impl App for Gui {
         }
         if ui.action(Command::Details) && self.page == Page::Tracks {
             self.tracks.toggle_details(ui, &self.shared, &mut self.browse);
+        }
+        if ui.action(Command::OwnOrder) && matches!(self.browse.source, Source::Playlist(_)) {
+            self.browse.set_order(Order::default());
         }
         if ui.action(Command::Activity) {
             self.page = Page::Activity;

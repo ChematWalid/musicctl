@@ -80,6 +80,36 @@ fn a_header_is_pressed_anywhere_between_the_toolbar_and_the_first_row() {
 }
 
 #[test]
+fn three_clicks_at_one_point_turn_around_and_give_the_own_order_back() {
+    let (client, mut harness) = start_sorted();
+    // Also a failure must not push the list down.
+    let failed = json!({"ok": false, "data": null, "error": {"message": "No history", "type": "X", "exit_code": 1},
+                        "meta": {"warnings": []}});
+    client.answers.lock().unwrap().insert(0, ("list --with=plays".into(), failed));
+    harness.app.browse.plays.reload();
+    wait(&mut harness, |gui| gui.browse.plays.error.is_some());
+    for width in [1200, 900] {
+        harness.resize(width, 760);
+        harness.settle();
+        for (name, key) in [("Title", SortKey::Title), ("Plays", SortKey::Plays), ("Length", SortKey::Length)]
+        {
+            let Some(header) = harness.find(Role::ColumnHeader, name) else { continue };
+            let rect = header.rect();
+            for x in [rect.x + 1.0, rect.x + rect.w - 1.0] {
+                for order in [Order { key, reversed: false }, Order { key, reversed: true }, Order::default()]
+                {
+                    harness.click_at((x, rect.y + rect.h - 1.0));
+                    harness.settle();
+                    assert_eq!(harness.app.browse.order(), order, "{name} at {x} in {width}");
+                    let now = harness.get(Role::ColumnHeader, name).rect();
+                    assert_eq!((now.x, now.y, now.w), (rect.x, rect.y, rect.w), "it stays where it is");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn a_header_works_with_the_keyboard_and_says_how_it_sorts() {
     let (_, mut harness) = start_sorted();
     harness.click(Role::ColumnHeader, "Title");
@@ -145,8 +175,17 @@ fn songs_move_only_in_the_own_order() {
     assert!(harness.find(Role::Button, "Drag Cherry").is_some());
     header(&mut harness, "Title");
     assert!(harness.find(Role::Button, "Drag Cherry").is_none());
+    let (x, y) = harness.all(Role::Row)[1].center();
+    harness.click_at((x, y));
+    harness.settle();
+    assert!(!shows(&harness, "Switch to own order"), "a click is no drag");
+    harness.press_at((x, y));
+    harness.move_to((x, y + 30.0));
+    harness.frame();
     assert!(shows(&harness, "Sorted by title. Switch to own order to move songs."));
-    harness.click(Role::Button, "Switch to own order");
+    harness.release_at((x, y + 30.0));
+    harness.click(Role::Button, "Own order");
+    harness.settle();
     assert_eq!(order(&harness), [1, 2, 3, 4]);
     assert!(harness.find(Role::Button, "Drag Cherry").is_some());
 }

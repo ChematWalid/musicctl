@@ -2,7 +2,7 @@
 
 use cpui::Ui;
 
-use crate::components::notice_line::notice_line;
+use crate::app::Command;
 use crate::components::problem::problem;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::state::browse::Browse;
@@ -12,8 +12,13 @@ use crate::state::sorting::{Order, SortKey};
 /// The menu with all orders.
 pub fn order_menu(ui: &mut Ui<'_>, browse: &mut Browse) {
     let order = browse.order();
-    let option =
-        |key: SortKey| SortOption { key, name: key.name(&browse.source), directions: key.directions() };
+    let is_playlist = matches!(browse.source, Source::Playlist(_));
+    let option = |key: SortKey| SortOption {
+        key,
+        name: key.name(&browse.source),
+        about: (is_playlist && key == SortKey::Own).then_some("To move songs"),
+        directions: key.directions(),
+    };
     let options: Vec<_> = SortKey::all().map(option).collect();
     if let Some((key, reversed)) = sort_menu(ui, &options, (order.key, order.reversed), order.is_descending())
     {
@@ -21,18 +26,23 @@ pub fn order_menu(ui: &mut Ui<'_>, browse: &mut Browse) {
     }
 }
 
-/// Why the songs of a sorted playlist cannot be moved, and why they may not be sorted.
-pub fn order_notice(ui: &mut Ui<'_>, browse: &mut Browse) {
-    let key = browse.order().key;
-    if let Some(error) = browse.plays.error.as_ref().filter(|_| key.needs_plays()) {
+/// Why the songs may not be sorted by plays. For below the list: what is above it must not move while
+/// the names of its columns are clicked.
+pub fn order_problem(ui: &mut Ui<'_>, browse: &Browse) {
+    if let Some(error) = browse.plays.error.as_ref().filter(|_| browse.order().key.needs_plays()) {
         problem(ui, error);
     }
-    if key == SortKey::Own || !matches!(browse.source, Source::Playlist(_)) {
+}
+
+/// Says why the songs of a sorted playlist cannot be dragged.
+pub fn explain_order(ui: &mut Ui<'_>, browse: &Browse) {
+    let key = browse.order().key;
+    let movable = matches!(browse.source, Source::Playlist(_)) && browse.applied_filter.is_empty();
+    if key == SortKey::Own || !movable {
         return;
     }
     let by = key.name(&browse.source).to_lowercase();
-    let text = format!("Sorted by {by}. Switch to own order to move songs.");
-    if notice_line(ui, &text, "Own order", "Switch to own order") {
-        browse.set_order(Order::default());
-    }
+    ui.toast(format_args!("Sorted by {by}. Switch to own order to move songs."))
+        .action("Own order", Command::OwnOrder)
+        .key("order");
 }

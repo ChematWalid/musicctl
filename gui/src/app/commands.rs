@@ -12,6 +12,8 @@ cpui::actions! {
         MoveDown = "move-down",
         /// Opens or closes the details of the selected song.
         Details = "details",
+        /// Shows the playlist in its own order, in which songs can be moved.
+        OwnOrder = "own-order",
         Activity = "activity",
         /// Shows the logins.
         Accounts = "accounts",

@@ -42,7 +42,8 @@ const COLUMNS: [Column; 8] = [
         width: Some(size::COLUMN_GRIP),
         align: Align::Start,
         cell: Cell::Grip,
-        is_shown: |table| table.sortable,
+        // Also empty: the other columns stay where they are when it is sorted.
+        is_shown: |table| table.numbered,
     },
     Column {
         title: "#",

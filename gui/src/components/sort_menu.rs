@@ -3,10 +3,14 @@
 
 use cpui::{IconName, Ui};
 
+use crate::theme::size;
+
 /// One way to sort.
 pub struct SortOption<K> {
     pub key: K,
     pub name: &'static str,
+    /// What it is good for, where the name does not say it.
+    pub about: Option<&'static str>,
     /// Both directions in words, the usual one first; `None` if it has only one.
     pub directions: Option<[&'static str; 2]>,
 }
@@ -21,7 +25,7 @@ pub fn sort_menu<K: Copy + PartialEq>(
 ) -> Option<(K, bool)> {
     let (key, reversed) = chosen;
     let now = options.iter().find(|option| option.key == key)?;
-    let button = ui.button(format_args!("Sort: {}", now.name)).outline();
+    let button = ui.button(format_args!("Sort: {}", now.name)).outline().w(size::SORT_BUTTON);
     let button = match now.directions {
         Some(directions) => button
             .icon(if descending { IconName::ArrowDown } else { IconName::ArrowUp })
@@ -33,7 +37,9 @@ pub fn sort_menu<K: Copy + PartialEq>(
     let mut choice = None;
     ui.dropdown_menu(&button).children(|ui| {
         for option in options {
-            if ui.menu_item(option.name).checked(option.key == key).clicked() && option.key != key {
+            let item = ui.menu_item(option.name).checked(option.key == key);
+            let item = if let Some(about) = option.about { item.description(about) } else { item };
+            if item.clicked() && option.key != key {
                 choice = Some((option.key, false));
             }
         }

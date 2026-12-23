@@ -293,6 +293,10 @@ pub mod size {
     pub const COLUMN_ACTION: f32 = 40.0;
     pub const COLUMN_ADDED: f32 = 120.0;
     pub const COLUMN_PLAYS: f32 = 72.0;
+    /// For the longest order: nothing moves when another one is chosen.
+    pub const SORT_BUTTON: f32 = 176.0;
+    /// How far the pointer moves until a press is meant as a drag.
+    pub const DRAG_FROM: f32 = 8.0;
     pub const PIN: f32 = 14.0;
     /// Which columns a list has, by the width of the window without the details.
     pub const ADDED_FROM: f32 = 1100.0;

@@ -7,7 +7,7 @@ use cpui::{IconName, Response, TableResponse, Theme, Ui};
 use super::bare_table::bare;
 use super::column_names::column_names;
 use super::cover::cover_with;
-use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_dragging};
+use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_drag_tried, is_dragging};
 use super::playing_mark::playing_mark;
 use super::song_names::title_and_artist;
 use super::track_columns::{Cell, columns};
@@ -43,6 +43,8 @@ pub struct TrackTableEvents {
     pub sorted: Option<SortKey>,
     /// The entries at these positions (from 1) were dropped before this row (from 0).
     pub moved: Option<(Vec<usize>, usize)>,
+    /// Somebody tried to drag a row that cannot be moved now.
+    pub refused: bool,
     /// For a context menu.
     pub response: Response,
 }
@@ -86,7 +88,8 @@ impl TrackTable<'_> {
             table.selection(selection).selected(cursor).h_fill().show(|row, i| {
                 for column in &shown {
                     row.cell(|ui| match column.cell {
-                        Cell::Grip => rowing.grip(ui, i),
+                        Cell::Grip if self.sortable => rowing.grip(ui, i),
+                        Cell::Grip => {}
                         Cell::Song => rowing.song(ui, i, &mut art),
                         Cell::Plain(cell) => cell(ui, &self.tracks[i]),
                     });
@@ -112,6 +115,7 @@ impl TrackTable<'_> {
             sorted,
             activated: table.activated().filter(|_| !menu).or(played),
             moved: dropped.map(|(Rows(positions), gap)| (positions, gap)),
+            refused: !self.sortable && is_drag_tried(ui, &table.response()),
             response: table.response(),
         }
     }

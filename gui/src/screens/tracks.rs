@@ -2,7 +2,7 @@
 
 use cpui::{IconName, Response, Ui};
 
-use super::list_order::{order_menu, order_notice};
+use super::list_order::{explain_order, order_menu, order_problem};
 use super::playlists::Playlists;
 use crate::components::collection_header::CollectionHeader;
 use crate::components::empty::empty;
@@ -173,11 +173,11 @@ impl Tracks {
         if width >= size::ALBUM_FROM || browse.order().key.needs_plays() {
             browse.read_plays(ui, shared);
         }
-        order_notice(ui, browse);
         let events = self.list(ui, shared, browse, player, width);
         if std::mem::take(&mut self.focus_table) {
             ui.focus(&events.response);
         }
+        order_problem(ui, browse);
         self.on_events(ui, shared, browse, &events);
         if let Some(action) = self.selection_actions(ui, shared, browse, &events.response) {
             act(ui, shared, browse, action);
@@ -214,7 +214,7 @@ impl Tracks {
 
     fn on_events(
         &mut self,
-        ui: &Ui<'_>,
+        ui: &mut Ui<'_>,
         shared: &mut Shared,
         browse: &mut Browse,
         events: &TrackTableEvents,
@@ -229,6 +229,9 @@ impl Tracks {
         }
         if let Some((positions, gap)) = &events.moved {
             browse.move_to_gap(ui, shared, positions, *gap);
+        }
+        if events.refused {
+            explain_order(ui, browse);
         }
         if let Some(key) = events.sorted {
             browse.set_order(browse.order().clicked(key));
