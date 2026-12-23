@@ -17,6 +17,7 @@ from typing import Any
 from ..errors import MusicctlError
 from ..platform import folders
 from ..platform.files import others_can_read
+from ..platform.reading import read_if_there
 
 log = logging.getLogger("musicctl")
 
@@ -49,12 +50,11 @@ def env_name(name: str) -> str:
 
 
 def _load_file(path: Path) -> dict[str, Any]:
-    if not path.is_file():
+    if (text := read_if_there(path)) is None:
         return {}
     if others_can_read(path):
         log.warning("%s is readable by other users; run: chmod 600 %s", path, path)
-    with path.open("rb") as f:
-        return tomllib.load(f)
+    return tomllib.loads(text)
 
 
 def get_secret(name: str, path: Path | None = None) -> str | None:

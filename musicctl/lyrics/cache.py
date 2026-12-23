@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from ..core.fsutil import atomic_write_text
+from ..platform.reading import read_if_there
 
 log = logging.getLogger("musicctl")
 
@@ -21,10 +22,10 @@ class MissCache:
         self.path = state_dir / f"{name}.json"
         self.now = now or datetime.now(UTC)
         self.items: dict[str, str] = {}
-        if self.path.is_file():
+        if (text := read_if_there(self.path)) is not None:
             try:
-                self.items = json.loads(self.path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError) as exc:
+                self.items = json.loads(text)
+            except json.JSONDecodeError as exc:
                 log.warning("Resetting unreadable %s: %s", self.path, exc)
 
     def recently_missed(self, key: str) -> bool:

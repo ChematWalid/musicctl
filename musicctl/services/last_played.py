@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from ..core.fsutil import atomic_write_text
+from ..errors import UnreadableError
+from ..platform.reading import read_text
 from .place import SHUFFLES, SOURCE_KINDS, Place, Song, Source, Where
 
 log = logging.getLogger("musicctl")
@@ -76,11 +78,11 @@ def save(state_dir: Path, place: Place) -> None:
 def _load(state_dir: Path) -> Place | None:
     path = state_dir / FILENAME
     try:
-        return loads(path.read_text(encoding="utf-8"))
+        return loads(read_text(path))
     except FileNotFoundError:
         pass
-    except OSError as exc:
-        log.warning("Where the music stopped cannot be read: %s", exc)
+    except UnreadableError as exc:
+        log.warning("%s", exc)
     except (ValueError, TypeError, LookupError, OverflowError) as exc:
         # Of another version, or damaged. The next song that plays replaces it: nothing to do for the user.
         log.info("Ignoring %s: %r", path, exc)

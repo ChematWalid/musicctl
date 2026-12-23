@@ -12,6 +12,7 @@ from ..core.config import MusicConfig, config_from_dict
 from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..errors import MusicctlError
+from ..platform.files import read_bytes
 
 LOCK_SECONDS = 10.0
 
@@ -29,7 +30,11 @@ def rewrite(
     Nothing is written in a dry run, or when the result does not load. A symlink and the file's mode stay.
     """
     with library_lock(cfg.state_dir, timeout=timeout, filename="config.lock"):
-        new = change(path.read_bytes().decode() if path.is_file() else "")
+        try:
+            old = read_bytes(path).decode()  # with the ends of its lines
+        except FileNotFoundError:
+            old = ""
+        new = change(old)
         changed = config_from_dict(tomllib.loads(new))
         open_app(changed)
         if not dry_run:

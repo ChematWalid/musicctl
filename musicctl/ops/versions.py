@@ -15,6 +15,7 @@ from ..core.merged import merged_files, repoint, repoint_pins
 from ..core.models import PlaylistEntry
 from ..core.snapshots import STAMP, Snapshots
 from ..errors import UsageError
+from ..platform.reading import read_text
 from ..ui.plural import count
 
 
@@ -39,7 +40,7 @@ class Version:
 def versions(app: App, snaps: Snapshots, name: str) -> list[Version]:
     """The versions of the playlist `name` that are kept, the newest first."""
     kept = snaps.list(name)
-    texts = [path.read_text(encoding="utf-8") for path in kept]
+    texts = [read_text(path) for path in kept]
     states = [app.store.codec.loads(text) if text else None for text in texts]
     states.append(app.store.load(name) if app.store.exists(name) else None)
     found = []
@@ -82,7 +83,7 @@ def go_back(app: App, snaps: Snapshots, name: str, version: str, dry_run: bool =
         UsageError: If there is no such version.
     """
     snapshot = next((path for path in snaps.list(name) if path.stem == version), None)
-    text = snapshot.read_text(encoding="utf-8") if snapshot else ""
+    text = read_text(snapshot) if snapshot else ""
     if snapshot is None or not text:
         raise UsageError(f"'{name}' has no version {version!r}; `musicctl undo {name!r} --list` shows them.")
     merged, pins = merged_files(app.cfg), snaps.pins(snapshot)

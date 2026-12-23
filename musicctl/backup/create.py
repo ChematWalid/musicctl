@@ -15,10 +15,11 @@ from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
 from ..core.progress import StepProgress, no_progress
 from ..core.secrets import SECRETS_PATH
-from ..errors import UsageError
+from ..errors import UnreadableError, UsageError
 from ..formats.m3u import M3U
 from ..history.lastfm import session_path
 from ..platform.files import remove, replace
+from ..platform.reading import read_text
 from ..services.ytmusic import auth_file
 from ..ui.plural import count
 from .config import scrub_config
@@ -54,8 +55,8 @@ def _config(cfg: MusicConfig, report: BackupReport) -> dict[str, str]:
     if cfg.path is None or not cfg.path.is_file():
         return {}
     try:
-        text, keys = scrub_config(cfg.path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        text, keys = scrub_config(read_text(cfg.path))
+    except (OSError, UnreadableError, ValueError) as exc:
         report.problems.append(f"{cfg.path}: {exc}")
         return {}
     report.secrets_left_out += [f"{CONFIG}: {key}" for key in keys]
@@ -70,7 +71,7 @@ def _playlists(cfg: MusicConfig, report: BackupReport) -> dict[str, str]:
             entries = M3U.read(path)
             if problem := name_problem(path.name) or name_problem(path.stem):
                 raise ValueError(problem)
-        except (OSError, ValueError) as exc:
+        except (OSError, UnreadableError, ValueError) as exc:
             report.problems.append(f"{path}: {exc}")
             continue
         portable = [PlaylistEntry(e.duration, e.label, f"../tracks/{e.filename}") for e in entries]
@@ -86,9 +87,9 @@ def _state(cfg: MusicConfig, logins: list[Path], report: BackupReport) -> dict[s
         if not is_state(path.name) or path.resolve() in left_out:
             continue
         try:
-            text = path.read_text(encoding="utf-8")
+            text = read_text(path)
             parse_state(path.name, text)
-        except (OSError, ValueError) as exc:
+        except (OSError, UnreadableError, ValueError) as exc:
             report.problems.append(f"{path}: {exc}")
             continue
         texts[f"state/{path.name}"] = text

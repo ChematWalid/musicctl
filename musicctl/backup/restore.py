@@ -25,7 +25,8 @@ from ..core.toml import dump_toml
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
 from ..history.journal import FILENAMES as PLAYS
-from ..platform.files import remove, replace
+from ..platform.files import read_bytes, remove, replace
+from ..platform.reading import read_if_there
 from .archive import Contents, read_archive
 from .config import merge_config
 from .create import create_backup
@@ -145,7 +146,7 @@ def apply_restore(
     if plan.new_config is not None and cfg.path is not None:
         target = cfg.path.resolve()  # a symlinked config stays a symlink
         if target.is_file():
-            _write_private(folder / f"config-{stamp}.toml", target.read_bytes())
+            _write_private(folder / f"config-{stamp}.toml", read_bytes(target))
         _write_private(target, plan.new_config.encode())
     return plan.report
 
@@ -183,10 +184,9 @@ def _write_tracks(
 
 def _set_aside_if_unreadable(path: Path, parse: Any) -> Any:
     """Parsed contents of `path`; a damaged file is renamed to `<name>.unreadable` (None then)."""
-    if not path.is_file():
-        return None
     try:
-        return parse(path.read_text(encoding="utf-8"))
+        text = read_if_there(path)
+        return None if text is None else parse(text)
     except ValueError as exc:
         aside = path.with_name(f"{path.name}.unreadable")
         log.warning("%s was unreadable (%s); kept as %s", path, exc, aside.name)

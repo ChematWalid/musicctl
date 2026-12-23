@@ -22,6 +22,7 @@ from ..core.daily_names import NAMES, WEEKDAYS, daily_name
 from ..core.fsutil import atomic_write_text
 from ..core.store import PlaylistStore
 from ..errors import MusicctlError
+from ..platform.reading import read_text
 from .recommend import most_played, pick_seeds
 
 log = logging.getLogger("musicctl")
@@ -97,7 +98,7 @@ def _made(state_dir: Path) -> list[_Made]:
     """The runs of the last days, newest first."""
     path = state_dir / FILENAME
     try:
-        rows = json.loads(path.read_text(encoding="utf-8"))
+        rows = json.loads(read_text(path))
         found = [
             _Made(
                 str(row["name"]),
@@ -110,7 +111,7 @@ def _made(state_dir: Path) -> list[_Made]:
         ]
     except FileNotFoundError:
         return []
-    except (OSError, ValueError, TypeError, LookupError) as exc:
+    except (ValueError, TypeError, LookupError) as exc:
         log.warning("Ignoring %s: %s", path, exc)
         return []
     return sorted(found, key=lambda made: made.made_on, reverse=True)

@@ -11,6 +11,7 @@ from ..errors import PlaylistNotFoundError
 from ..formats.m3u import M3U, M3UCodec
 from ..platform.files import remove, remove_tree, replace
 from ..platform.names import same_file
+from ..platform.reading import read_if_there
 from .config import MusicConfig
 from .favourites import rename_favourite, set_favourites
 from .fsutil import LINK_MODES, atomic_write_text, ensure_link, relative_path
@@ -91,9 +92,9 @@ class PlaylistStore:
     def load_required(self, name: str, what: str = "Playlist") -> list[PlaylistEntry]:
         """Entries of a resolved playlist; raises `PlaylistNotFoundError` if missing."""
         path = self.index_path(name)
-        if not path.is_file():
+        if (text := read_if_there(path)) is None:
             raise PlaylistNotFoundError(f"{what} not found: {path}")
-        return self.codec.read(path)
+        return self.codec.loads(text)
 
     def entry_for(self, track: TrackResult) -> PlaylistEntry:
         """Playlist entry for `track`, with its path relative to the playlists root."""
@@ -108,7 +109,7 @@ class PlaylistStore:
         if not dry_run:
             path = self.index_path(name)
             new_text = self.codec.dumps(entries)
-            old_text = self._text(name) if path.is_file() else ""
+            old_text = self._text(name)
             if old_text != new_text:
                 self._snapshot(name, old_text)
             atomic_write_text(path, new_text)
@@ -120,8 +121,9 @@ class PlaylistStore:
             export(name, entries, dry_run)
 
     def _text(self, name: str) -> str:
-        """Contents of an existing index file, never "" (which in a snapshot means: did not exist)."""
-        return self.index_path(name).read_text(encoding="utf-8") or self.codec.dumps([])
+        """Contents of the index file; "" only when there is none, which it also means in a snapshot."""
+        text = read_if_there(self.index_path(name))
+        return "" if text is None else text or self.codec.dumps([])
 
     def insert_pins(self, entries: list[PlaylistEntry], pins: list[dict[str, Any]]) -> None:
         """Insert `pins` in order at their recorded positions, unless listed already or without a file."""

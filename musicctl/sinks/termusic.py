@@ -8,6 +8,8 @@ from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
+from ..errors import UnreadableError
+from ..platform.reading import read_text
 from .base import SINKS, options
 
 log = logging.getLogger("musicctl")
@@ -18,9 +20,8 @@ DEFAULT_CONFIG = "~/.config/termusic/server.toml"
 def music_dirs(config_path: Path) -> list[Path]:
     """`music_dirs` from termusic's server.toml (empty if unreadable)."""
     try:
-        with config_path.open("rb") as f:
-            data = tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+        data = tomllib.loads(read_text(config_path))
+    except (OSError, UnreadableError, tomllib.TOMLDecodeError) as exc:
         log.warning("Cannot read termusic config %s: %s", config_path, exc)
         return []
     dirs = data.get("music_dirs") or data.get("player", {}).get("music_dirs") or []

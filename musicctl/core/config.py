@@ -11,6 +11,7 @@ from typing import Any
 
 from ..errors import UsageError
 from ..platform import folders
+from ..platform.reading import read_if_there
 
 DEFAULT_CONFIG_PATH = Path(folders.CONFIG, "config.toml").expanduser()
 LEGACY_CONFIG_PATH = Path(folders.OLD_CONFIG, "config.toml").expanduser()
@@ -84,9 +85,8 @@ def load_config(config_path: Path | None = None, must_exist: bool = True) -> Mus
     """Load config.toml. Without one, defaults apply; see `existing_config_path` for `must_exist`."""
     path = existing_config_path(config_path) if must_exist else resolve_config_path(config_path)
     data: dict[str, Any] = {}
-    if path.is_file():
-        with path.open("rb") as f:
-            data = tomllib.load(f)
+    if (text := read_if_there(path)) is not None:
+        data = tomllib.loads(text)
     return replace(config_from_dict(data), path=path)
 
 

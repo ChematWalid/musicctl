@@ -21,6 +21,7 @@ from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
 from ..platform import folders
 from ..platform.files import remove
+from ..platform.reading import read_if_there
 from ..remotes import RemoteItem, RemotePlaylist, load_base, push_finished, push_started
 from ..sync.index import load_index
 
@@ -104,10 +105,10 @@ class PushState:
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "ytmusic_push.json"
         data: dict[str, dict[str, str]] = {}
-        if self.path.is_file():
+        if (text := read_if_there(self.path)) is not None:
             try:
-                data = json.loads(self.path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError) as exc:
+                data = json.loads(text)
+            except json.JSONDecodeError as exc:
                 log.warning("Rebuilding unreadable %s: %s", self.path, exc)
         self.playlists: dict[str, str] = dict(data.get("playlists", {}))
         self.videos: dict[str, str] = dict(data.get("videos", {}))

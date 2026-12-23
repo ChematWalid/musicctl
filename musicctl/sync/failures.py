@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from ..core.fsutil import atomic_write_text
+from ..platform.reading import read_if_there
 
 log = logging.getLogger("musicctl")
 
@@ -38,11 +39,11 @@ class FailureLog:
         self.path = state_dir / FILENAME
         self.now = now or datetime.now(UTC)
         self.items: dict[str, Failure] = {}
-        if self.path.is_file():
+        if (text := read_if_there(self.path)) is not None:
             try:
-                raw = json.loads(self.path.read_text(encoding="utf-8"))
+                raw = json.loads(text)
                 self.items = {k: Failure(**v) for k, v in raw.items()}
-            except (OSError, json.JSONDecodeError, TypeError) as exc:
+            except (json.JSONDecodeError, TypeError) as exc:
                 log.warning("Resetting unreadable %s: %s", self.path, exc)
 
     def should_skip(self, source_id: str) -> bool:

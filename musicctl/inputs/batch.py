@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import csv
+import io
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from ..platform.files import read_bytes
+from ..platform.reading import read_text
 
 
 @dataclass(frozen=True)
@@ -64,7 +68,7 @@ def _normalize_row_dict(row: dict[str, Any], default_playlist: str = "") -> Batc
 def parse_csv(path: Path) -> list[BatchItem]:
     """Parse a CSV file of tracks."""
     items: list[BatchItem] = []
-    with path.open("r", encoding="utf-8-sig", newline="") as f:
+    with io.StringIO(read_bytes(path).decode("utf-8-sig"), newline="") as f:
         reader = csv.DictReader(f)
         for row in reader:
             item = _normalize_row_dict(row)
@@ -75,7 +79,7 @@ def parse_csv(path: Path) -> list[BatchItem]:
 
 def parse_json(path: Path) -> list[BatchItem]:
     """Parse a JSON batch file (track list, `{tracks: [...]}`, or exported playlist JSON)."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(read_text(path))
     items: list[BatchItem] = []
 
     if isinstance(data, dict):

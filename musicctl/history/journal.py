@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.lock import brief_lock
+from ..platform.reading import read_text
 from .base import Play
 
 log = logging.getLogger("musicctl")
@@ -55,7 +56,7 @@ def _play(line: str) -> Play:
 def read(path: Path) -> list[Play]:
     """Every play in the file, in the order of recording. Unreadable lines are a warning."""
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = read_text(path, "replace")
     except FileNotFoundError:
         return []
     plays = []
@@ -105,6 +106,7 @@ def add(path: Path, plays: Sequence[Play]) -> int:
 
     Raises:
         OSError: If the file cannot be written, or stays locked.
+        UnreadableError: If it is there, but cannot be read.
     """
     with brief_lock(path.with_name(LOCK_FILENAME)):
         new = missing(read(path), plays)

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from ..platform.files import remove, replace
+from ..platform.reading import read_if_there
 
 log = logging.getLogger("musicctl")
 
@@ -72,15 +73,15 @@ class Snapshots:
     def renamed(self, snapshot: Path) -> tuple[str, list[str]] | None:
         """`(old name, timestamps to leave behind)` if `snapshot` was taken by a rename."""
         path = snapshot.with_suffix(".renamed.json")
-        if not path.is_file():
+        if (text := read_if_there(path)) is None:
             return None
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(text)
         return str(data["from"]), list(data["before"])
 
     def pins(self, snapshot: Path) -> list[dict[str, Any]] | None:
         """Pins stored with `snapshot` (None if it has none on record)."""
-        path = snapshot.with_suffix(".pins.json")
-        return list(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else None
+        text = read_if_there(snapshot.with_suffix(".pins.json"))
+        return None if text is None else list(json.loads(text))
 
     def drop(self, snapshot: Path) -> None:
         """Delete one snapshot."""

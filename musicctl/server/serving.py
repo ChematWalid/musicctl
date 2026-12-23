@@ -12,9 +12,10 @@ from pathlib import Path
 from ..core.config import MusicConfig
 from ..core.lock import LibraryBusyError, library_lock
 from ..core.signals import on_stop
-from ..errors import MusicctlError
+from ..errors import MusicctlError, UnreadableError
 from ..history.cliamp import CLIAMP
 from ..platform.files import remove, replace
+from ..platform.reading import read_text
 from .service import STOP_SECONDS, Service
 from .transport import RpcServer
 
@@ -37,9 +38,13 @@ def write_state(path: Path, server: RpcServer) -> None:
 
 
 def _keep_plays(cfg: MusicConfig, stopped: threading.Event) -> None:
-    CLIAMP.keep(cfg)
-    while not stopped.wait(KEEP_SECONDS):
-        CLIAMP.keep(cfg)
+    while True:
+        try:
+            CLIAMP.keep(cfg)
+        except UnreadableError as exc:  # the next time it may be readable
+            log.warning("%s", exc)
+        if stopped.wait(KEEP_SECONDS):
+            return
 
 
 def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_stdin: bool = False) -> None:
@@ -105,7 +110,7 @@ def _is_loopback(host: str) -> bool:
 def _forget_state(path: Path, server: RpcServer) -> None:
     """Remove the state file unless a newer server wrote it."""
     try:
-        if json.loads(path.read_text(encoding="utf-8")).get("token") == server.token:
+        if json.loads(read_text(path)).get("token") == server.token:
             remove(path)
-    except (OSError, ValueError) as exc:
+    except (OSError, UnreadableError, ValueError) as exc:
         log.warning("Could not remove %s: %s", path, exc)

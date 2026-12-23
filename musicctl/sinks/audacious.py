@@ -15,6 +15,7 @@ from ..core.fsutil import atomic_write_text
 from ..core.models import PlaylistEntry
 from ..formats.uri import to_uri
 from ..platform.files import remove
+from ..platform.reading import read_if_there
 from .base import SINKS, options
 
 log = logging.getLogger("musicctl")
@@ -62,7 +63,7 @@ class AudaciousSink:
 
     def _set_order(self, cfg: MusicConfig, pid: int, present: bool) -> None:
         order_file = self._dir(cfg) / "order"
-        ids = order_file.read_text(encoding="utf-8").split() if order_file.is_file() else []
+        ids = (read_if_there(order_file) or "").split()
         ids = [i for i in ids if i != str(pid)] + ([str(pid)] if present else [])
         atomic_write_text(order_file, " ".join(ids) + "\n")
 

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import MusicctlError
+from ..platform.reading import read_if_there
 from .config import MusicConfig
 from .fsutil import atomic_write_text
 from .models import PlaylistEntry
@@ -18,12 +19,12 @@ FILENAME = "merged_files.json"
 
 def _load(state_dir: Path) -> dict[str, str]:
     path = state_dir / FILENAME
-    if not path.is_file():
+    if (text := read_if_there(path)) is None:
         return {}
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(text)
         return {str(old): str(kept) for old, kept in data.items()}
-    except (OSError, ValueError, AttributeError) as exc:
+    except (ValueError, AttributeError) as exc:
         raise MusicctlError(
             f"Cannot read {path}: {exc}. Fix or move the file; without it, merged duplicates download again."
         ) from exc

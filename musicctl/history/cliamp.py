@@ -15,6 +15,7 @@ from dataclasses import replace
 from datetime import datetime
 
 from ..core.config import MusicConfig
+from ..errors import UnreadableError
 from . import journal
 from .base import HISTORY, Play
 
@@ -61,7 +62,7 @@ class CliampHistory:
         if new:
             try:
                 journal.add(path, listed)
-            except OSError as exc:
+            except (OSError, UnreadableError) as exc:
                 log.warning("The plays of cliamp could not be copied to %s: %s", path, exc)
         return known + new
 

@@ -27,6 +27,7 @@ from ..core.lock import library_lock
 from ..core.naming import AUDIO_EXTENSIONS
 from ..errors import UsageError
 from ..platform.files import remove
+from ..platform.reading import read_text
 
 log = logging.getLogger("musicctl")
 
@@ -97,10 +98,10 @@ def read_cover(path: Path) -> bytes | None:
 def _load_index(folder: Path) -> dict[str, Known]:
     path = folder / INDEX
     try:
-        return {name: Known(*row) for name, row in json.loads(path.read_text(encoding="utf-8")).items()}
+        return {name: Known(*row) for name, row in json.loads(read_text(path)).items()}
     except FileNotFoundError:
         return {}
-    except (OSError, ValueError, TypeError, AttributeError) as exc:
+    except (ValueError, TypeError, AttributeError) as exc:
         log.warning("Rebuilding unreadable %s: %s", path, exc)
         return {}
 
