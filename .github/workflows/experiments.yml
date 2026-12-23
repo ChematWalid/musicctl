@@ -1,0 +1,44 @@
+name: Experiments
+on:
+  pull_request:
+jobs:
+  mpv:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: choco install mpvio.install -y --no-progress || choco install mpv -y --no-progress
+        shell: bash
+      - run: uv run --no-project --with winrt-runtime --with winrt-Windows.Media.Control --with winrt-Windows.Foundation --with winrt-Windows.Foundation.Collections --with winrt-Windows.Storage.Streams --with winrt-Windows.Media python -X utf8 experiments/mpv.py
+      - if: always()
+        run: uv run --no-project python -X utf8 experiments/system.py
+  pack:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv run --with pyinstaller pyinstaller --noconfirm --onedir --name musicctl --collect-all musicctl --collect-all mutagen experiments/entry.py
+      - shell: bash
+        run: |
+          du -sh dist/musicctl; find dist/musicctl -name '*.lua' -o -name 'config.example.toml'
+          dist/musicctl/musicctl.exe --version || true
+          command -v iscc ISCC.exe || ls "/c/Program Files (x86)" | grep -i inno || echo "no Inno Setup"
+  cpui:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - shell: bash
+        run: curl -fsSL https://static.crates.io/crates/cpui/cpui-0.4.0.crate | tar xz && ls cpui-0.4.0/examples
+      - run: cargo build --release --example hello
+        working-directory: cpui-0.4.0
+      - run: uv --version; python -X utf8 experiments/window.py cpui-0.4.0/target/release/examples/hello.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window
+          path: "*.png"
