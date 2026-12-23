@@ -47,7 +47,7 @@ fn steps(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
     let mut event = None;
     for (i, step) in program.steps.iter().enumerate() {
         ui.key(i, |ui| {
-            ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
+            ui.row().w_fill().min_h(size::HIT).gap(space::MEDIUM).items_center().children(|ui| {
                 ui.text(step).mono().text_sm().w_fill().selectable();
                 let copy = ui.button("Copy the command").icon(IconName::Copy).outline();
                 if copy.aria_label(format_args!("Copy {step}")).clicked() {
