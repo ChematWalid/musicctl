@@ -80,6 +80,28 @@ def find_in_library(cfg: MusicConfig, ref: TrackRef, base_dir: Path) -> Path | N
     return None
 
 
+def _download(
+    cfg: MusicConfig, ref: TrackRef, options: ImportOptions, on_progress: ProgressCallback | None
+) -> TrackResult | None:
+    """The track from its URL, or found by artist and title (None: not wanted, not known, or it failed)."""
+    url = ref.location if "://" in ref.location and provider_for(ref.location) else ""
+    if not options.download or not (url or ref.title):
+        return None
+    try:
+        return resolve_and_download(
+            cfg,
+            query=url,
+            artist=ref.artist.split(",")[0].strip(),
+            title=ref.title,
+            force_yt=options.force_yt,
+            dry_run=options.dry_run,
+            on_progress=on_progress,
+        )
+    except Exception as exc:  # noqa: BLE001 - one failed download must not abort the import; reported
+        log.warning("Could not download '%s': %s", ref.label, exc)
+        return None
+
+
 def resolve_ref(
     cfg: MusicConfig,
     ref: TrackRef,
@@ -108,22 +130,9 @@ def resolve_ref(
         report.copied += 1
         return _result(local if options.dry_run else target, ref, reused=True)
 
-    url = ref.location if "://" in ref.location and provider_for(ref.location) else ""
-    if options.download and (url or ref.title):
-        try:
-            track = resolve_and_download(
-                cfg,
-                query=url,
-                artist=ref.artist.split(",")[0].strip(),
-                title=ref.title,
-                force_yt=options.force_yt,
-                dry_run=options.dry_run,
-                on_progress=on_progress,
-            )
-        except Exception as exc:  # noqa: BLE001 - one failed download must not abort the import; reported
-            log.warning("Could not download '%s': %s", ref.label, exc)
-        else:
-            report.downloaded += 0 if track.reused else 1
-            return track
+    track = _download(cfg, ref, options, on_progress)
+    if track is not None:
+        report.downloaded += 0 if track.reused else 1
+        return track
     report.unresolved.append(ref.label or ref.location)
     return None
