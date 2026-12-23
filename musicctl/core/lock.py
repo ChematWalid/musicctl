@@ -110,4 +110,7 @@ def brief_lock(path: Path) -> Iterator[None]:
                 if time.monotonic() > deadline:
                     raise TimeoutError(f"{handle.name} stays locked") from None
                 time.sleep(0.01)
-        yield
+        try:
+            yield
+        finally:
+            release(handle)
