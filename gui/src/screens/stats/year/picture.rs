@@ -92,7 +92,7 @@ pub fn save_picture(ui: &mut Ui<'_>, shared: &mut Shared, card: Card) {
         };
         model.shared.call(ui, write, move |model, ui, saved| match saved {
             Ok(()) => drop(message(ui, format_args!("Saved the picture to {shown}")).success()),
-            Err(why) => model.shared.error = Some(format!("The picture was not saved: {why}")),
+            Err(why) => model.shared.error = Some(format!("The picture was not saved: {why}").into()),
         });
     });
 }

@@ -141,7 +141,7 @@ impl Queue {
             match result {
                 Ok(true) => {}
                 Ok(false) => changed(model, ui, &done),
-                Err(error) => model.shared.error = Some(error),
+                Err(error) => model.shared.error = Some(error.into()),
             }
             model.shared.control(ui, args!["status"]);
         });

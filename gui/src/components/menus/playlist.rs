@@ -3,7 +3,6 @@
 use cpui::{IconName, Ui};
 
 use super::song::queue_items;
-use super::targets::format_menu;
 use super::{Menu, menu_button};
 use crate::nav::Command;
 use crate::state::asked::{LibraryAction, PlaylistAction, SongAction};
@@ -15,7 +14,7 @@ pub fn library_menu() -> Menu<LibraryAction> {
     menu.item("New playlist…", LibraryAction::New).icon(IconName::Plus);
     menu.item("New smart playlist…", LibraryAction::NewSmart).icon(IconName::Star);
     menu.item("Import files…", LibraryAction::Import).icon(IconName::Download);
-    menu.more("Export all as", format_menu().map(&LibraryAction::ExportAll)).icon(IconName::Upload);
+    menu.item("Export all…", LibraryAction::ExportAll).icon(IconName::Upload);
     menu
 }
 
@@ -68,7 +67,7 @@ impl PlaylistMenu {
         menu.line();
         menu.item("Recommendations from this", PlaylistAction::Recommend).icon(IconName::Sparkle);
         menu.item("Push to YouTube Music…", PlaylistAction::Push).icon(IconName::Upload);
-        menu.more("Export as", format_menu().map(&PlaylistAction::Export)).icon(IconName::Upload);
+        menu.item("Export…", PlaylistAction::Export).icon(IconName::Upload);
         menu.line();
         let delete = menu.item("Delete…", PlaylistAction::Delete).icon(IconName::Trash);
         delete.danger().when(!self.locked);

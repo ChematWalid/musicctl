@@ -12,7 +12,7 @@ use crate::components::filter_menu::filter_menu;
 use crate::components::menus::menu_on;
 use crate::components::nothing_found::{NextStep, nothing_found};
 use crate::components::notice_line::notice_line;
-use crate::components::problem::problem;
+use crate::components::problem::{problem, problem_with_help};
 use crate::components::reading::waiting;
 use crate::components::search_bar::{SearchBar, SearchEvent, search_bar};
 use crate::components::search_results::{ResultsEvent, search_results, widened};
@@ -75,7 +75,7 @@ impl Tracks {
         let reading = shared.reading.now(ui);
         let search = &mut *songs.search;
         if let Some(error) = &search.found.error {
-            problem(ui, error);
+            problem_with_help(ui, error);
         }
         let Some(mut found) = search.found.value.take() else {
             searching(ui, search.found.loading, reading);

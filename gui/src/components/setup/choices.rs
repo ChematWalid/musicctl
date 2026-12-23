@@ -4,17 +4,21 @@ use cpui::Ui;
 
 use crate::components::counting_settings::COUNTING;
 use crate::components::daily_settings::DAILY;
+use crate::state::options::Options;
 use crate::state::setup::Choice;
 use crate::theme::space;
 
-/// What Settings calls the choices, by their names.
-pub const RECOMMENDATIONS: &str = "Show songs that you do not have yet";
-const NAMES: [(&str, &str); 3] =
-    [("count_plays", COUNTING), ("daily", DAILY), ("recommendations", RECOMMENDATIONS)];
+/// The setting of the choice "recommendations".
+const SUGGESTIONS: &str = "recommend.suggestions";
 
-/// What is on, as a statement. One that Settings does not have is its question.
-pub fn is_on(choice: &Choice) -> String {
-    let name = NAMES.iter().find(|(name, _)| *name == choice.name).map(|(_, words)| *words);
+/// What is on, as a statement in the words of Settings. One that Settings does not have is its question.
+pub fn is_on(choice: &Choice, options: Option<&Options>) -> String {
+    let name = match choice.name.as_str() {
+        "count_plays" => Some(COUNTING),
+        "daily" => Some(DAILY),
+        "recommendations" => options.and_then(|it| it.get(SUGGESTIONS)).map(|it| it.label.as_str()),
+        _ => None,
+    };
     format!("On: {}", name.unwrap_or(&choice.question))
 }
 

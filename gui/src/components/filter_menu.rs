@@ -3,6 +3,7 @@
 use cpui::{IconName, Ui};
 
 use super::own_keys::take_keys;
+use crate::nav::Command;
 use crate::state::filter::{ADDED, Choice, Facets, Filter, PLAYS, decade_name};
 use crate::theme::{size, space};
 
@@ -62,8 +63,10 @@ fn select<V: Clone + PartialEq>(
 fn text(ui: &mut Ui<'_>, text: &mut String) -> bool {
     let about = "A word, or for example genre:rap plays>3. Press Enter to use it.";
     ui.field("Your own filter").description(about).children(|ui| {
-        let field = ui.text_input(text).aria_label("Filter").clearable().w_fill();
-        let field = field.tooltip("`musicctl query` lists all fields.").response();
+        let field = ui.text_input(text).aria_label("Filter").clearable().w_fill().response();
+        if ui.button("Show all words").ghost().small().clicked() {
+            ui.trigger(Command::QueryWords);
+        }
         field.submitted() || (field.changed() && text.is_empty())
     })
 }

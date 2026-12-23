@@ -4,11 +4,12 @@ use cpui::{IconName, Ui};
 
 use super::asked::Asked;
 use super::sections::{Done, Drawer};
-use crate::components::problem::problem;
+use crate::components::problem::problem_with_help;
 use crate::components::shelf::{Shelf, waiting_row};
 use crate::components::suggestion_card::suggestion_card;
 use crate::state::covers::{Art, Covers};
 use crate::state::home::OLD;
+use crate::state::problem::Problem;
 use crate::state::shared::Shared;
 use crate::state::suggestions::{FIND, Suggestion, Suggestions};
 use crate::text::{date, long_day, now};
@@ -32,7 +33,7 @@ impl Drawer<'_> {
         let searching = self.shared.jobs.runs(FIND) || self.suggestions.found.loading;
         let about = about(shelf.about, made);
         let shelf = Shelf { about: &about, more: Some("More"), ..*shelf };
-        let error = self.suggestions.found.error.as_deref();
+        let error = self.suggestions.found.error.as_ref();
         let (mut refresh, mut asked) = (false, None);
         let above = |ui: &mut Ui<'_>| state(ui, error, songs.is_empty(), searching || replaced);
         let now = &self.player.now;
@@ -72,9 +73,9 @@ fn refresh_button(ui: &mut Ui<'_>, searching: bool) -> bool {
 }
 
 /// What is said before the songs, or instead of them.
-fn state(ui: &mut Ui<'_>, error: Option<&str>, none: bool, searching: bool) {
+fn state(ui: &mut Ui<'_>, error: Option<&Problem>, none: bool, searching: bool) {
     if let Some(why) = error {
-        problem(ui, why);
+        problem_with_help(ui, why);
     } else if none && searching {
         waiting_row(ui, WAITING);
     } else if none {

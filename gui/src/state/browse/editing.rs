@@ -45,7 +45,7 @@ impl Browse {
                     shown.iter().any(|t| t.index == *index && t.file == *file)
                 };
                 if !asked.iter().all(there) {
-                    model.shared.error = Some(format!("{playlist} has changed. Nothing was removed."));
+                    model.shared.error = Some(format!("{playlist} has changed. Nothing was removed.").into());
                     return;
                 }
                 model.browse.selection.clear();
@@ -68,7 +68,7 @@ impl Browse {
             let last = browse.shown().len() + 1 - positions.len().max(1);
             match to.parse::<usize>() {
                 Ok(to) if (1..=last).contains(&to) => browse.move_to(ui, shared, &positions, to),
-                _ => shared.error = Some(format!("The new position is a number from 1 to {last}.")),
+                _ => shared.error = Some(format!("The new position is a number from 1 to {last}.").into()),
             }
         });
     }

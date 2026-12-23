@@ -55,7 +55,7 @@ impl Browse {
         match self.shown().get(row) {
             Some(track) if track.missing => {
                 let why = format!("The file of “{}” is gone, so it cannot be played.", track.label);
-                shared.error = Some(why);
+                shared.error = Some(why.into());
             }
             Some(track) => {
                 // Of a whole playlist, `play` counts every line; a pipeline has only songs that are there.

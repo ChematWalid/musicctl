@@ -4,13 +4,13 @@ pub mod accounts;
 pub mod library;
 mod options;
 
-use cpui::{IconName, Time, Ui};
+use cpui::{Time, Ui};
 use serde_json::Value;
 
 use self::options::window_options;
 use crate::args;
 use crate::components::header::header;
-use crate::components::loaded::loaded;
+use crate::components::section::section;
 use crate::state::config::{self, flatten};
 use crate::state::counting::Counting;
 use crate::state::daily::Daily;
@@ -33,7 +33,7 @@ enum Tab {
     Options,
     Library,
     Accounts,
-    Other,
+    More,
 }
 
 /// What the page shows besides the config file.
@@ -58,7 +58,7 @@ impl Settings {
             (Tab::Options, "Options"),
             (Tab::Library, "Library"),
             (Tab::Accounts, "Accounts"),
-            (Tab::Other, "Whole config file"),
+            (Tab::More, "More"),
         ];
         ui.tabs(&mut self.tab, &tabs).line();
         if settings.config.is_new() {
@@ -73,14 +73,30 @@ impl Settings {
             ui.scroll().fill().gap(space::LARGE).children(|ui| match self.tab {
                 Tab::Options => {
                     window_options(ui, &mut window.state.when_closed);
-                    let time = &mut self.time;
-                    options::show(ui, shared, settings, options::Around { daily, counting, time });
+                    self.described(ui, shared, settings, (daily, counting));
+                }
+                Tab::More => {
+                    self.described(ui, shared, settings, (daily, counting));
+                    others(ui, shared, &settings.config);
                 }
                 Tab::Library => library::show(ui, shared, setup),
                 Tab::Accounts => accounts::show(ui, shared, &mut settings.accounts),
-                Tab::Other => other(ui, shared, &settings.config),
             });
         });
+    }
+
+    /// What musicctl describes, for this tab.
+    fn described(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        settings: &mut config::Settings,
+        (daily, counting): (&mut Daily, &mut Counting),
+    ) {
+        let around = options::Around { daily, counting, time: &mut self.time };
+        if options::show(ui, shared, &mut settings.drafts, around, self.tab == Tab::More) {
+            self.tab = Tab::Library;
+        }
     }
 
     pub fn show_accounts(&mut self) {
@@ -88,15 +104,21 @@ impl Settings {
     }
 }
 
-/// Every key of the config file.
-fn other(ui: &mut Ui<'_>, shared: &mut Shared, config: &Loaded<Value>) {
-    ui.text("Everything that can be set, also what is rarely needed. Change it here by its name, or in the file itself.").muted().w_fill();
-    if ui.button("Set a key…").icon(IconName::Edit).outline().clicked() {
-        shared.set_typed_key(ui);
+/// Rules of smart playlists have a page of their own.
+const SMART: &str = "smart.";
+
+/// The values of the config file that musicctl does not describe, such as those of a plugin.
+fn others(ui: &mut Ui<'_>, shared: &Shared, config: &Loaded<Value>) {
+    let Some(options) = &shared.options.value else { return };
+    let values = config.value.iter().flat_map(|config| flatten("", config));
+    let is_other = |key: &str| options.get(key).is_none() && !key.starts_with(SMART);
+    let values: Vec<_> = values.filter(|(key, _)| is_other(key)).collect();
+    if values.is_empty() {
+        return;
     }
-    loaded(ui, config, |ui, config| {
+    section(ui, "Other values in the config file", "musicctl does not know what they mean.", |ui| {
         ui.description_list().children(|list| {
-            for (key, value) in flatten("", config) {
+            for (key, value) in values {
                 list.key(&key, |list| list.item(&key).text(value));
             }
         });

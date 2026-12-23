@@ -9,7 +9,8 @@ use crate::components::loaded::loaded;
 use crate::components::section::section;
 use crate::screens::previews;
 use crate::state::loaded::Loaded;
-use crate::state::push::{AFTER, PRIVACY, PUSH, push_command};
+use crate::state::options::pairs;
+use crate::state::push::{AFTER, PRIVATE, PUSH, push_command};
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
@@ -22,7 +23,8 @@ type Names = [(String, String)];
 
 pub struct Exchange {
     push: Vec<String>,
-    privacy: &'static str,
+    /// Who can see new playlists there.
+    privacy: String,
     remote: &'static str,
     pull: Vec<String>,
     remove: bool,
@@ -30,8 +32,8 @@ pub struct Exchange {
 
 impl Default for Exchange {
     fn default() -> Self {
-        let (privacy, remote) = (PRIVACY[0].0, REMOTES[0].0);
-        Exchange { push: Vec::new(), privacy, remote, pull: Vec::new(), remove: false }
+        let remote = REMOTES[0].0;
+        Exchange { push: Vec::new(), privacy: PRIVATE.to_owned(), remote, pull: Vec::new(), remove: false }
     }
 }
 
@@ -62,7 +64,7 @@ impl Exchange {
 
     /// The command for the chosen playlists, or for all of them.
     fn push_command(&self, all: bool) -> Vec<String> {
-        push_command(self.to_push(all), self.privacy)
+        push_command(self.to_push(all), &self.privacy)
     }
 
     /// Those with these names; none stands for all.
@@ -71,12 +73,13 @@ impl Exchange {
     }
 
     fn push(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, names: &Names) {
+        let privacy = shared.lists().map(|lists| pairs(&lists.push_privacy)).unwrap_or_default();
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
             ui.multi_combobox(&mut self.push, names)
                 .placeholder("Choose playlists")
                 .aria_label("Playlists to push")
                 .w(size::INPUT_NAMES);
-            ui.select(&mut self.privacy, &PRIVACY)
+            ui.select(&mut self.privacy, &privacy)
                 .aria_label("Who can see new playlists")
                 .w(size::INPUT_CHOICE);
             self.push_button(ui, shared, false);
@@ -100,7 +103,7 @@ impl Exchange {
             let button = ui.button(name);
             let button = if all { button.outline() } else { button.icon(IconName::Upload).primary() };
             if button.disabled(off).clicked() {
-                shared.ask_to_push(ui, self.to_push(all), self.privacy);
+                shared.ask_to_push(ui, self.to_push(all), &self.privacy);
             }
             previews::offer(ui, shared, name, &args, off);
         });

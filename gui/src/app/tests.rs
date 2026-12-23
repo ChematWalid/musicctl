@@ -25,6 +25,7 @@ mod push;
 mod reading;
 mod refused;
 mod search;
+mod settings;
 mod setup;
 mod sidebar;
 mod sorting;
@@ -80,6 +81,7 @@ impl Fake {
             "player last" => Value::Null,
             "home" => json!({"greeting": "Good evening", "songs": 3, "plays": 3, "sections": []}),
             "recommend last" => json!({"recommendations": []}),
+            "config options" => settings::options(&[]),
             _ if line.starts_with("query -- list") => json!({"tracks": [row(1, "One")]}),
             _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
             _ => json!({}),
@@ -105,6 +107,7 @@ impl Client for Fake {
             self.searches.lock().unwrap().push(line.clone());
         }
         let reads = [
+            "config options",
             "config show",
             "home",
             "library show",

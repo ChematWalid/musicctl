@@ -256,7 +256,7 @@ impl Suggestions {
                     model.suggestions.reload();
                     then(model, ui, url);
                 }
-                Err(error) => model.shared.error = Some(error),
+                Err(error) => model.shared.error = Some(error.into()),
             },
         );
     }

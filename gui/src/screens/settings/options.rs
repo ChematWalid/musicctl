@@ -1,177 +1,28 @@
-//! The settings that have a place in the window.
+//! The settings that `musicctl config options` describes, and those that the window keeps itself.
 
-use cpui::{Time, Ui};
-use serde_json::Value;
+use cpui::{FileDialog, Time, Ui};
 
 use crate::args;
-use crate::components::counting_settings::counting_settings;
+use crate::components::counting_settings::{ALL, counting_settings};
 use crate::components::daily_settings::{DailyChange, daily_settings};
-use crate::components::history_sources::{ALL, HISTORY_SOURCES};
 use crate::components::loaded::loaded;
-use crate::components::setting_field::{Kind, Setting, setting_field};
-use crate::components::setup::choices::RECOMMENDATIONS;
-use crate::state::config::{Settings, lookup};
+use crate::components::remedy::remedy;
+use crate::components::setting_field::{SettingEvent, setting_field};
+use crate::screens::previews;
+use crate::state::config::Drafts;
 use crate::state::counting::Counting;
 use crate::state::daily::Daily;
+use crate::state::options::{Options, PathKind, Setting};
+use crate::state::problem::Action;
 use crate::state::shared::Shared;
 use crate::state::window::WhenClosed;
 use crate::theme::{size, space};
 
-const fn setting(key: &'static str, label: &'static str, help: &'static str, kind: Kind) -> Setting {
-    Setting { key, label, help, kind, danger: "" }
-}
-
-/// Is asked about before it is switched on, with the reason `danger`.
-const fn dangerous(setting: Setting, danger: &'static str) -> Setting {
-    Setting { danger, ..setting }
-}
-
+/// The group with this one begins with what [`counting_settings`] shows.
 const HISTORY_SOURCE: &str = "history.source";
-/// The group that begins with what [`daily_settings`] shows.
-const DAILY: &str = "New recommendations each day";
-/// The group that begins with what [`counting_settings`] shows.
-const PLAYS: &str = "What you listen to";
-
-/// The settings that have a place in the window, in groups.
-const OPTIONS: &[(&str, &[Setting])] = &[
-    (
-        "Playing",
-        &[setting(
-            "play.player",
-            "Player",
-            "",
-            Kind::Choice(&[
-                ("", "First one installed"),
-                ("mpv", "mpv"),
-                ("vlc", "VLC"),
-                ("cliamp", "cliamp"),
-                ("audacious", "Audacious"),
-            ]),
-        )],
-    ),
-    (
-        PLAYS,
-        &[setting(
-            HISTORY_SOURCE,
-            "Plays that the statistics use",
-            "Recommendations are based on them too.",
-            Kind::Choice(&HISTORY_SOURCES),
-        )],
-    ),
-    (
-        "Downloads",
-        &[
-            setting(
-                "download.format",
-                "Audio format",
-                "",
-                Kind::Choice(&[
-                    ("mp3", "MP3"),
-                    ("opus", "Opus"),
-                    ("flac", "FLAC"),
-                    ("m4a", "M4A"),
-                    ("ogg", "Ogg"),
-                    ("wav", "WAV"),
-                ]),
-            ),
-            setting("download.bitrate", "Quality", "", Kind::Text("320k")),
-        ],
-    ),
-    (DAILY, &[setting("recommend.daily_size", "Songs in each", "", Kind::Number(20))]),
-    (
-        "Home",
-        &[setting(
-            "recommend.suggestions",
-            RECOMMENDATIONS,
-            "To find them, the names of songs that you play are sent to YouTube Music, about once a day.",
-            Kind::Switch(false),
-        )],
-    ),
-    (
-        "Sync",
-        &[
-            setting(
-                "spotify.queries",
-                "Spotify playlists to follow",
-                "One link per line: playlists, albums or your profile.",
-                Kind::Lines("https://open.spotify.com/…"),
-            ),
-            setting(
-                "ytmusic.playlists",
-                "YouTube Music playlists to follow",
-                "One link per line, or “library” for all of yours (needs a login).",
-                Kind::Lines("library"),
-            ),
-            setting(
-                "spotify.include_liked",
-                "Follow my Liked Songs on Spotify too",
-                "Needs the login under “Accounts”.",
-                Kind::Switch(false),
-            ),
-            setting(
-                "sync.sync_delete",
-                "Clean up the folders of playlists",
-                "Deletes files: when a song was removed there, its copy in the folder of the playlist goes too. \
-                 The song itself stays in your library, and songs you added by hand stay.",
-                Kind::Switch(true),
-            ),
-            dangerous(
-                setting(
-                    "sync.remove_deleted_playlists",
-                    "Delete playlists that were deleted there",
-                    "Deletes files: the playlist here and its folder, not the songs. “musicctl undo” brings it back.",
-                    Kind::Switch(false),
-                ),
-                "When a playlist is gone from the service, the next sync deletes it here too, with its \
-                 folder. Playlists that you made here and the songs themselves stay.",
-            ),
-            dangerous(
-                setting(
-                    "sync.prune_orphans",
-                    "Delete songs that are in no playlist",
-                    "Deletes files for good: after each sync, every song that no playlist uses.",
-                    Kind::Switch(false),
-                ),
-                "Each sync then deletes every song of your library that is in no playlist, also those you \
-                 added yourself. They cannot be brought back. “Preview” beside “Sync everything” lists them \
-                 before.",
-            ),
-            setting(
-                "sync.link_mode",
-                "Folders of playlists",
-                "Other players can read them. Folders that are there already stay when you choose none.",
-                Kind::Choice(&[
-                    ("hardlink", "Hard links, no extra space"),
-                    ("symlink", "Symbolic links"),
-                    ("m3u", "None, only playlist files"),
-                ]),
-            ),
-            setting(
-                "sync.playlist_numbering",
-                "Number the songs in these folders",
-                "“001 - Song.mp3”, for players that sort by name.",
-                Kind::Switch(false),
-            ),
-            setting("tagging.auto_genres", "Look up genres of new downloads", "", Kind::Switch(false)),
-            setting("tagging.max_genres", "Genres per song", "", Kind::Number(2)),
-            setting("lyrics.after_sync", "Look up lyrics of new downloads", "", Kind::Switch(true)),
-        ],
-    ),
-    (
-        "Other",
-        &[
-            setting("listenbrainz.user", "ListenBrainz user name", "", Kind::Text("")),
-            setting("lastfm.user", "Last.fm user name", "", Kind::Text("")),
-            setting(
-                "lyrics.whisper_model",
-                "Model for writing lyrics down",
-                "Path of a whisper.cpp model file.",
-                Kind::Text(""),
-            ),
-            setting("plugins.enabled", "Use plugins", "Takes effect at the next start.", Kind::Switch(true)),
-        ],
-    ),
-];
+/// The group with this one begins with what [`daily_settings`] shows.
+const DAILY_SIZE: &str = "recommend.daily_size";
+const COUNTED_PLAYERS: &str = "watch.players";
 
 /// What the window keeps itself.
 pub fn window_options(ui: &mut Ui<'_>, when_closed: &mut Option<WhenClosed>) {
@@ -200,74 +51,109 @@ pub struct Around<'a> {
 
 /// What the user changed.
 enum Changed {
-    Setting(&'static Setting, Value),
+    Setting(Box<Setting>, SettingEvent),
     Daily(DailyChange),
     Counting(bool),
 }
 
+/// The usual settings, or the `advanced` ones. Returns whether the user wants to move the library.
 pub fn show(
     ui: &mut Ui<'_>,
     shared: &mut Shared,
-    Settings { config, drafts, .. }: &mut Settings,
+    drafts: &mut Drafts,
     mut around: Around<'_>,
-) {
+    advanced: bool,
+) -> bool {
     around.counting.follow(ui, shared);
+    let slot = std::mem::take(&mut shared.options);
     let mut changed = None;
-    loaded(ui, config, |ui, config| {
+    loaded(ui, &slot, |ui, options| {
         ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
-            for (title, settings) in OPTIONS {
+            for (title, settings) in options.groups(advanced) {
                 ui.heading(title);
-                changed = head(ui, title, config, shared.editing, &mut around).or(changed.take());
-                for setting in *settings {
-                    ui.key(setting.key, |ui| {
-                        if let Some(value) = setting_field(ui, setting, lookup(config, setting.key), drafts) {
-                            changed = Some(Changed::Setting(setting, value));
-                        }
-                    });
+                if !advanced {
+                    changed = head(ui, options, &settings, shared.editing, &mut around).or(changed.take());
+                }
+                for setting in settings {
+                    let event = ui.key(&setting.key, |ui| field(ui, shared, setting, drafts));
+                    changed = event
+                        .map(|event| Changed::Setting(Box::new(setting.clone()), event))
+                        .or(changed.take());
                 }
             }
         });
     });
+    shared.options = slot;
     match changed {
         Some(Changed::Daily(DailyChange::On(at))) => around.daily.turn_on(ui, shared, at),
         Some(Changed::Daily(DailyChange::Off)) => around.daily.turn_off(ui, shared),
         Some(Changed::Counting(on)) => around.counting.switch(ui, shared, on),
-        Some(Changed::Setting(setting, value)) => save(ui, shared, setting, value),
+        Some(Changed::Setting(setting, event)) => return follow(ui, shared, &setting, event),
         None => {}
     }
+    false
+}
+
+fn field(ui: &mut Ui<'_>, shared: &Shared, setting: &Setting, drafts: &mut Drafts) -> Option<SettingEvent> {
+    let event = setting_field(ui, setting, drafts);
+    if let Some(sync) = sync_for(setting.action) {
+        previews::show(ui, shared, &sync);
+    }
+    event
 }
 
 /// What a group begins with that is no key of the config file.
 fn head(
     ui: &mut Ui<'_>,
-    title: &str,
-    config: &Value,
+    options: &Options,
+    settings: &[&Setting],
     busy: bool,
     Around { daily, counting, time }: &mut Around<'_>,
 ) -> Option<Changed> {
-    match title {
-        DAILY => daily_settings(ui, daily, time).map(Changed::Daily),
-        PLAYS => {
-            let source = lookup(config, HISTORY_SOURCE).as_str().unwrap_or(ALL);
-            counting_settings(ui, &counting.service, source, busy).map(Changed::Counting)
-        }
-        _ => None,
+    let has = |key: &str| settings.iter().find(|setting| setting.key == key);
+    if has(DAILY_SIZE).is_some() {
+        return daily_settings(ui, daily, time).map(Changed::Daily);
     }
+    let source = has(HISTORY_SOURCE)?.value.as_str().unwrap_or(ALL);
+    let players = options.get(COUNTED_PLAYERS).map(Setting::offered).unwrap_or_default();
+    let players: Vec<_> = players.into_iter().map(|player| player.label.as_str()).collect();
+    counting_settings(ui, &counting.service, &players, source, busy).map(Changed::Counting)
 }
 
-fn save(ui: &mut Ui<'_>, shared: &mut Shared, setting: &'static Setting, value: Value) {
-    // JSON strings, numbers, booleans and lists of strings are also TOML.
-    let args = match value.as_str() {
-        Some("") => args!["config", "unset", "--", setting.key],
-        _ => args!["config", "set", "--", setting.key, value.to_string()],
+/// Does what was asked of `setting`. Returns whether the user wants to move the library.
+fn follow(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting, event: SettingEvent) -> bool {
+    match event {
+        SettingEvent::Set(value) => shared.save_setting(ui, setting, &value),
+        SettingEvent::Choose => choose(ui, shared, setting),
+        SettingEvent::Act(Action::MoveLibrary) => return true,
+        SettingEvent::Act(Action::Undo) => shared.undo_in(ui, String::new(), "Redo"),
+        SettingEvent::Act(action) => {
+            if let Some(sync) = sync_for(action) {
+                shared.preview(ui, &setting.label, sync);
+            } else if let Some((_, command)) = remedy(action) {
+                ui.trigger(command);
+            }
+        }
+    }
+    false
+}
+
+fn choose(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting) {
+    let dialog = match setting.path {
+        PathKind::Folder => FileDialog::open_folder(),
+        _ => FileDialog::open_file(),
     };
-    let done = format!("Saved: {}", setting.label);
-    if !setting.danger.is_empty() && value == true {
-        let title = format!("{}?", setting.label);
-        shared.ask(ui, title, setting.danger, "Turn on", move |model, ui| {
-            model.shared.save_setting(ui, args, done);
-        });
-    } else {
-        shared.save_setting(ui, args, done);
+    let setting = setting.clone();
+    shared.choose(ui, dialog.title(setting.label.clone()), move |model, ui, chosen| {
+        model.shared.save_setting(ui, &setting, &chosen[0].to_string_lossy().into());
+    });
+}
+
+/// The sync that `action` looks at.
+fn sync_for(action: Action) -> Option<Vec<String>> {
+    match action {
+        Action::PreviewSync => Some(args!["sync"]),
+        Action::PruneOrphans => Some(args!["sync", "--prune-orphans"]),
+        _ => None,
     }
 }
