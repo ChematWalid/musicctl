@@ -262,7 +262,7 @@ def test_a_player_that_does_not_start_is_an_error(
     with pytest.raises(MusicctlError, match=r"^mpv did not start playing: Could not open audio device$"):
         play_in_background(cfg, "mpv", "/Broken.mp3\n")
     script(players / "mpv", "#!/bin/sh\nexec /bin/sleep 30\n")
-    monkeypatch.setattr(control, "START_SECONDS", 0.3)
+    monkeypatch.setattr(control.start, "START_SECONDS", 0.3)
     with pytest.raises(MusicctlError, match="did not start playing"):
         play_in_background(cfg, "mpv", "/a.mp3\n")
     assert started_players(cfg) == []
@@ -420,7 +420,7 @@ def test_a_player_that_ignores_a_command_is_an_error(
     players: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     bus(players, vlc="Playing")
-    monkeypatch.setattr(control, "REACT_SECONDS", 0.1)
+    monkeypatch.setattr(control.actions, "REACT_SECONDS", 0.1)
     with pytest.raises(MusicctlError, match="vlc did not react to toggle"):
         act(cfg, "toggle")  # the fake does not know PlayPause
 

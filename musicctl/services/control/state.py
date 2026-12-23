@@ -1,0 +1,137 @@
+"""What a player does, and what every kind of player can be asked."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal, Protocol
+
+from ...core.config import MusicConfig
+from ...errors import MusicctlError
+from ..mpris import names_of
+from ..place import Shuffle
+from ..player import (
+    Started,
+)
+from ..player_settings import Repeat
+
+State = Literal["playing", "paused", "stopped"]
+ACTIONS = ("pause", "resume", "toggle", "next", "previous", "seek", "volume", "stop")
+
+
+@dataclass(frozen=True)
+class Status:
+    """What a player does; unknown values are None.
+
+    Attributes:
+        player: Short name (`mpv`, `vlc`...), None when no player runs.
+        file: File name, when the track is in `Tracks/`.
+        position: Seconds into the track, like `duration`.
+        volume: 0 to 100.
+        has_next: Whether `next` leads to another song, like `has_previous`.
+        muted: None when the player cannot do it, like `shuffle` and `repeat`.
+        queue_version: Another one after every change of what `player queue` returns; None without a queue.
+    """
+
+    player: str | None = None
+    state: State = "stopped"
+    artist: str | None = None
+    title: str | None = None
+    album: str | None = None
+    file: str | None = None
+    position: float | None = None
+    duration: float | None = None
+    volume: int | None = None
+    can_seek: bool = False
+    has_next: bool | None = None
+    has_previous: bool | None = None
+    muted: bool | None = None
+    shuffle: Shuffle | None = None
+    repeat: Repeat | None = None
+    queue_version: int | None = None
+
+    @property
+    def track(self) -> tuple[str | None, ...]:
+        """Identity of the track."""
+        return (self.file, self.artist, self.title, self.album)
+
+
+class LastTrackError(MusicctlError):
+    """`next` on the last track. Nothing went wrong, and the player goes on as `status` says."""
+
+    def __init__(self, status: Status) -> None:
+        super().__init__("This is the last track.")
+        self.status = status
+
+
+class Control(Protocol):
+    """One running player."""
+
+    @property
+    def name(self) -> str:
+        """Short name."""
+        ...
+
+    @property
+    def started(self) -> Started | None:
+        """Set when musicctl started it."""
+        ...
+
+    @property
+    def pid(self) -> int:
+        """Tells it apart from the other players."""
+        ...
+
+    def status(self) -> Status:
+        """Its current state. Raises `MusicctlError` when it does not answer."""
+        ...
+
+    def send(self, action: str, value: float) -> None:
+        """
+        Ask for one of `ACTIONS`; `value` is the position in seconds or the volume (0 to 100).
+
+        Raises:
+            MusicctlError: If the player refuses or does not answer.
+        """
+        ...
+
+    def set_mode(self, mode: str, value: str) -> None:
+        """
+        Set `shuffle`, `repeat` or `muted` ("on", "off"), named and valued as in `Status`.
+
+        Raises:
+            MusicctlError: If the player cannot do it.
+        """
+        ...
+
+
+def status_of(
+    cfg: MusicConfig,
+    player: str | None,
+    state: State,
+    tags: tuple[str, str, str],
+    path: str,
+    times: tuple[float | None, float | None],
+    volume: float | None,
+    can_seek: bool,
+) -> Status:
+    """`Status` for what a player reports: `tags` are artist, title, album; `times` position, duration."""
+    position, duration = times
+    artist, title = names_of(tags[0], tags[1], path, cfg.tracks_dir)
+    name = Path(path).name
+    try:
+        file = name if name and (cfg.tracks_dir / name).samefile(path) else None
+    except OSError:
+        file = None
+    return Status(
+        player,
+        state,
+        artist or None,
+        title or name or None,
+        tags[2] or None,
+        file,
+        None if position is None else round(position, 3),
+        round(duration, 3) if duration else None,
+        None if volume is None else min(100, max(0, round(volume))),
+        can_seek,
+    )
