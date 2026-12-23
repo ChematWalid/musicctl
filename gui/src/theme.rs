@@ -409,6 +409,8 @@ pub mod size {
     /// Longest message and command result before they scroll.
     pub const PROBLEM_MAX: f32 = 160.0;
     pub const RESULT_MAX: f32 = 120.0;
+    /// The list of earlier versions.
+    pub const VERSIONS_MAX: f32 = 360.0;
     /// The line above the player bar about running work.
     pub const ACTIVITY_STRIP: f32 = 44.0;
 }

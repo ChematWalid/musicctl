@@ -82,7 +82,7 @@ fn more_conditions(ui: &mut Ui<'_>, rule: &mut Rule, choices: &Choices) {
     let histories = [
         ("", "As in Settings"),
         ("cliamp", "cliamp"),
-        ("mpris", "musicctl watch"),
+        ("mpris", "Counted by musicctl"),
         ("listenbrainz", "ListenBrainz"),
         ("lastfm", "Last.fm"),
     ]

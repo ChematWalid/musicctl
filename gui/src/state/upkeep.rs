@@ -48,6 +48,16 @@ pub struct Finding {
     pub fixable: bool,
 }
 
+/// Repairs what can be repaired.
+pub fn fix_command() -> Vec<String> {
+    args!["doctor", "--fix"]
+}
+
+/// Keeps one file of each group.
+pub fn merge_command() -> Vec<String> {
+    args!["duplicates", "--merge"]
+}
+
 impl Shared {
     pub fn find_duplicates(&mut self, ui: &Ui<'_>, slot: &mut Loaded<Duplicates>) {
         self.duplicates(ui, slot, args!["duplicates"]);
@@ -58,8 +68,7 @@ impl Shared {
         let text = "Keeps one file of each group, the one named first. The others go to a trash \
                     folder, and playlists use the file that stays.";
         self.ask(ui, "Merge duplicates?", text, "Merge", |model, ui| {
-            let args = args!["duplicates", "--merge"];
-            model.shared.duplicates(ui, &mut model.upkeep.duplicates, args);
+            model.shared.duplicates(ui, &mut model.upkeep.duplicates, merge_command());
         });
     }
 
@@ -77,7 +86,7 @@ impl Shared {
         self.ask(ui, "Fix problems?", text, "Fix", |model, ui| {
             model.upkeep.health.begin();
             // Its findings are those from before the repair: look again.
-            model.shared.start(ui, "Fix problems", args!["doctor", "--fix"], |model, ui, result| {
+            model.shared.start(ui, "Fix problems", fix_command(), |model, ui, result| {
                 report(model, ui, "Fix problems", result);
                 model.shared.check_health(ui, &mut model.upkeep.health);
             });

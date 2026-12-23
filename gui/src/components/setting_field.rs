@@ -21,6 +21,8 @@ pub struct Setting {
     pub label: &'static str,
     pub help: &'static str,
     pub kind: Kind,
+    /// What the user is told before it is switched on; empty when that destroys nothing.
+    pub danger: &'static str,
 }
 
 /// A widget for `setting`; returns the new value when it is to be saved.

@@ -14,12 +14,14 @@ from ..history import Play
 from ..history.mpris import MPRIS
 from ..history.scrobble import eligible
 from .mpris import BUS_ERRORS, bus_players, names_of, read_track
+from .player import PLAYERS
 
 log = logging.getLogger("musicctl")
 
 
 ANNOUNCE_SECONDS = 3.0  # skipping through tracks announces nothing
 MAX_NEEDED = 240.0
+SETTLE_SECONDS = 0.2  # players announce a new track in several signals
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,14 @@ class Playback:
     def track(self) -> tuple[str, ...]:
         """Identity of the track; length and cover often arrive later and do not change it."""
         return (self.track_id, self.path, self.artist, self.title)
+
+
+def watched_players(cfg: MusicConfig) -> list[str]:
+    """`[watch] players`, by default those `musicctl play` knows (not browsers: they also play videos)."""
+    names = cfg.section("watch").get("players", list(PLAYERS))
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        raise ValueError("Config key watch.players must be a list of player names")
+    return names
 
 
 def to_playback(player: str, props: dict[str, Any], tracks_dir: Path) -> Playback | None:

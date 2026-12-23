@@ -4,8 +4,11 @@ use cpui::Ui;
 
 use crate::components::playlist_forms::{IMPORT, MERGE, SLICE, import_form, merge_form, slice_form};
 use crate::components::playlist_menu::{LibraryEvent, PlaylistEvent};
+use crate::components::versions_dialog::versions_dialog;
+use crate::state::loaded::Loaded;
 use crate::state::playlists::{Import, Merge, Slice};
 use crate::state::shared::Shared;
+use crate::state::versions::Versions;
 
 #[derive(Default)]
 pub struct Playlists {
@@ -36,6 +39,11 @@ impl Playlists {
             PlaylistEvent::EditRule => shared.edit_rule_of(ui, name),
             PlaylistEvent::Pin(pinned) => shared.pin_playlist(ui, name, pinned),
             PlaylistEvent::Undo => shared.undo_in(ui, name.to_owned(), "Redo"),
+            PlaylistEvent::Versions => {
+                let name = name.to_owned();
+                self.playlist.clone_from(&name);
+                shared.later(ui, move |model, ui| model.show_versions(ui, &name));
+            }
             PlaylistEvent::SaveOrder => {
                 shared.later(ui, |model, ui| model.browse.save_order(ui, &mut model.shared))
             }
@@ -56,7 +64,16 @@ impl Playlists {
         }
     }
 
-    pub fn dialogs(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, import: &mut Import) {
+    pub fn dialogs(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        import: &mut Import,
+        versions: &Loaded<Versions>,
+    ) {
+        if let Some(version) = versions_dialog(ui, &self.playlist, versions) {
+            shared.go_back(ui, &self.playlist, &version);
+        }
         let (playlist, names) = (&self.playlist, shared.playlist_names());
         let mut others = shared.playlist_options();
         others.retain(|(name, _)| name != playlist);

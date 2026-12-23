@@ -11,10 +11,11 @@ use crate::args;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::state::config::{self, flatten};
+use crate::state::counting::Counting;
 use crate::state::daily::Daily;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
-use crate::state::window::WhenClosed;
+use crate::state::window::Window;
 use crate::theme::space;
 
 #[derive(Default)]
@@ -32,15 +33,21 @@ enum Tab {
     Other,
 }
 
+/// What the page shows besides the config file.
+pub struct Around<'a> {
+    /// It keeps some settings itself.
+    pub window: &'a mut Window,
+    pub daily: &'a mut Daily,
+    pub counting: &'a mut Counting,
+}
+
 impl Settings {
-    /// `when_closed` is kept by the window, not by musicctl.
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,
         shared: &mut Shared,
         settings: &mut config::Settings,
-        when_closed: &mut Option<WhenClosed>,
-        daily: &mut Daily,
+        Around { window, daily, counting }: Around<'_>,
     ) {
         header(ui, "Settings", "Changes are saved in musicctl's config file at once.");
         let tabs =
@@ -57,8 +64,9 @@ impl Settings {
         ui.key(self.tab as u8, |ui| {
             ui.scroll().fill().gap(space::LARGE).children(|ui| match self.tab {
                 Tab::Options => {
-                    window_options(ui, when_closed);
-                    options::show(ui, shared, settings, daily, &mut self.time);
+                    window_options(ui, &mut window.state.when_closed);
+                    let time = &mut self.time;
+                    options::show(ui, shared, settings, options::Around { daily, counting, time });
                 }
                 Tab::Accounts => accounts::show(ui, shared, &mut settings.accounts),
                 Tab::Other => other(ui, shared, &settings.config),

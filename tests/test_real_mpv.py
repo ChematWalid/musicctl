@@ -14,8 +14,9 @@ from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.models import PlaylistEntry
 from musicctl.server import Service
-from musicctl.services import control, last_played, player_settings, queue
+from musicctl.services import control, last_played, player_settings, queue, watch
 from musicctl.services.control import Status, act, last, status
+from musicctl.services.listening import Playback
 from musicctl.services.modes import set_mode
 from musicctl.services.place import Place, Source, begin
 from musicctl.services.player import started_players
@@ -346,6 +347,20 @@ def test_the_queue_is_changed_while_music_plays(
     assert status(cfg).title == "Four"
     assert run(mix, "-q", "player", "queue", "clear") == 0
     assert shown(cfg) == "One Two +One [+Four]" and status(cfg).has_next is False
+
+
+def test_music_of_musicctl_is_counted_once_with_or_without_the_plugin(
+    mix: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    on_the_bus: dict[int, Playback] = {}
+    monkeypatch.setattr(watch, "read_players", lambda *_: dict(on_the_bus))
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    [(pid, heard)] = watch._heard(cfg, ["mpv"]).items()
+    assert (heard.player, heard.artist, heard.title, heard.playing) == ("mpv", "Alpha", "One", True)
+    assert heard.duration == SONG_SECONDS and heard.path == str(cfg.tracks_dir / "Alpha - One.mp3")
+    assert watch._heard(cfg, ["vlc"]) == {}
+    on_the_bus[pid] = heard  # as the plugin mpv-mpris has it
+    assert watch._heard(cfg, ["mpv"]) == {pid: heard}
 
 
 def until_saved(cfg: MusicConfig, songs: int) -> Place:

@@ -93,8 +93,8 @@ impl Home {
                 }
             }
             if page.plays == 0 {
-                let hint = "No plays are known yet. “musicctl watch” notes what you listen to, also in other \
-                            players; what you play most then appears here.";
+                let hint = "No plays are known yet. “Count what I listen to” in Settings notes them, also in \
+                            other players; what you play most then appears here.";
                 ui.text(hint).muted().w_fill();
             }
         });

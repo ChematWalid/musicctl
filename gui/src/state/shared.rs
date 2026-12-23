@@ -15,6 +15,7 @@ use super::likes::Likes;
 use super::loaded::{Loaded, answer};
 use super::model::Model;
 use super::notice::Notice;
+use super::preview::Preview;
 use super::questions::Questions;
 use super::trail::Scrolled;
 use crate::text::shortened;
@@ -52,6 +53,8 @@ pub struct Shared {
     /// Playlists or tracks may have changed since they were read.
     pub stale: bool,
     pub questions: Questions,
+    /// What a button would do, before it is pressed.
+    pub preview: Preview,
     pub covers: Covers,
     pub likes: Likes,
     /// How far the page is scrolled.
@@ -74,6 +77,7 @@ impl Shared {
             undo: None,
             stale: false,
             questions: Questions::default(),
+            preview: Preview::default(),
             covers: Covers::default(),
             likes: Likes::default(),
             scrolled: Scrolled::default(),

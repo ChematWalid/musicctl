@@ -23,16 +23,16 @@ from ..errors import MusicctlError
 from ..history import HISTORY, Play
 from ..history.mpris import MPRIS, NAME
 from ..history.scrobble import announce, scrobble, targets
-from .listening import Playback, Tracker, read_players, recorded_before
+from .control import MpvControl
+from .listening import SETTLE_SECONDS, Playback, Tracker, read_players, recorded_before, watched_players
 from .mpris import bus_players, monitor
-from .player import PLAYERS, started_players
+from .player import Started, started_players
 
 log = logging.getLogger("musicctl")
 
 
 LOCK_FILENAME = "watch.lock"
 TAKE_OVER_SECONDS = 5.0  # how often it is looked whether another watcher has ended
-SETTLE_SECONDS = 0.2  # players announce a new track in several signals
 RESYNC_SECONDS = 30.0
 RETRY_SECONDS = 60.0
 MAX_RETRY_SECONDS = 1800.0
@@ -106,14 +106,6 @@ class Sender(threading.Thread):
         return None
 
 
-def watched_players(cfg: MusicConfig) -> list[str]:
-    """`[watch] players`, by default those `musicctl play` knows (not browsers: they also play videos)."""
-    names = cfg.section("watch").get("players", list(PLAYERS))
-    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
-        raise ValueError("Config key watch.players must be a list of player names")
-    return names
-
-
 def _has_own_history(player: str) -> bool:
     return player in HISTORY.names() and HISTORY.get(player).local
 
@@ -158,7 +150,27 @@ def _heard(cfg: MusicConfig, players: list[str]) -> dict[int, Playback]:
     """What plays, without previews: with mpv-mpris, one is on the bus like any other mpv."""
     states = read_players(players, cfg.tracks_dir)
     previews = [p for p in started_players(cfg, every_library=True) if p.preview]
-    return {pid: s for pid, s in states.items() if not any(p.owns(pid) for p in previews)}
+    heard = {pid: s for pid, s in states.items() if not any(p.owns(pid) for p in previews)}
+    for own in started_players(cfg) if "mpv" in players else []:
+        if own.player != "mpv" or own.preview or any(own.owns(pid) for pid in heard):
+            continue
+        if playback := _own_mpv(cfg, own):
+            heard[own.pid] = playback
+    return heard
+
+
+def _own_mpv(cfg: MusicConfig, started: Started) -> Playback | None:
+    """What an mpv that musicctl started plays: without mpv-mpris it is not on the bus as itself."""
+    try:
+        now = MpvControl(cfg, started).status()
+    except MusicctlError as exc:
+        log.info("%s", exc)  # it has just quit
+        return None
+    if now.state == "stopped" or not (now.artist and now.title):
+        return None
+    path = str(cfg.tracks_dir / now.file) if now.file else ""
+    playing, position = now.state == "playing", now.position or 0.0
+    return Playback("mpv", now.artist, now.title, path, "", int(now.duration or 0), playing, position)
 
 
 def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:

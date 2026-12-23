@@ -9,6 +9,7 @@ pub mod discover;
 pub mod home;
 pub mod playing;
 pub mod playlists;
+pub mod previews;
 pub mod query;
 pub mod services;
 pub mod settings;

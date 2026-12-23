@@ -11,6 +11,7 @@ mod basics;
 mod collections;
 mod daily;
 mod features;
+mod gaps;
 mod home;
 mod likes;
 mod player;

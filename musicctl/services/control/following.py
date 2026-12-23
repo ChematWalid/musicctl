@@ -14,12 +14,12 @@ from pathlib import Path
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
 from .. import player_settings
+from ..listening import SETTLE_SECONDS
 from ..mpris import bus_players, monitor
 from ..player import (
     started_players,
 )
 from ..player_settings import PlayerSettings
-from ..watch import SETTLE_SECONDS
 from .actions import note_place
 from .mpv import NEW_PLAYER_SECONDS, MpvControl
 from .players import find, idle

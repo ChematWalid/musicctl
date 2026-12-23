@@ -25,8 +25,6 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared) {
             }
         });
     });
-    let about = "This runs outside this window. Start it in a terminal, stop it with Ctrl+C:";
-    section(ui, "Send plays as you listen", about, |ui| {
-        ui.text("musicctl watch").mono().selectable();
-    });
+    let about = "Turn on “Count what I listen to” in Settings: your plays are then sent while you listen.";
+    section(ui, "Send plays as you listen", about, |_| {});
 }
