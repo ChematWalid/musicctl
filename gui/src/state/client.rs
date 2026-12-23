@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::activity::Entry;
 use super::envelope::Envelope;
+use super::source::Source;
 
 /// A command line without `musicctl`: `args!["list", "--", name]`.
 #[macro_export]
@@ -153,6 +154,21 @@ pub struct PlayingSource {
     /// Of an album, if it is known.
     #[serde(default)]
     pub artist: Option<String>,
+}
+
+impl PlayingSource {
+    /// Its page, if the window has one.
+    pub fn page(&self) -> Option<Source> {
+        let name = self.name.clone();
+        match self.kind {
+            SourceKind::Library => Some(Source::Library),
+            SourceKind::Playlist => Some(Source::Playlist(name)),
+            SourceKind::Artist => Some(Source::Artist(name)),
+            SourceKind::Album => Some(Source::Album { artist: self.artist.clone()?, album: name }),
+            SourceKind::Search => Some(Source::Search(name)),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

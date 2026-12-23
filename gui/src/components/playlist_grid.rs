@@ -10,7 +10,6 @@ use crate::state::daily::Today;
 use crate::state::library::Playlist;
 use crate::state::playlist_order::PlaylistKey;
 use crate::state::trail::Scrolled;
-use crate::text::long_day;
 use crate::theme::{cover_radius, size, space};
 
 pub struct PlaylistGrid<'a> {
@@ -104,8 +103,16 @@ impl PlaylistGrid<'_> {
         let list = draw(ui, &lines, columns, offer, |ui, i, wide| {
             let playlist = self.at(i);
             let art = art(ui, playlist);
-            let card = self.card(playlist, playing(playlist), if wide { columns.wide() } else { size::CARD });
-            let (event, area) = ui.key(&playlist.name, |ui| card.show(ui, art.as_deref()));
+            let card = PlaylistCard {
+                playing: playing(playlist),
+                width: if wide { columns.wide() } else { size::CARD },
+                wide,
+                fact: self.key.fact(playlist),
+                locked: self.locked,
+                art: art.as_deref(),
+                ..PlaylistCard::of(playlist, self.today)
+            };
+            let (event, area) = ui.key(&playlist.name, |ui| card.show(ui));
             if let Some(event) = event {
                 done.event = Some(GridEvent::Card(playlist.name.clone(), event));
             }
@@ -146,28 +153,7 @@ impl PlaylistGrid<'_> {
     }
 
     fn has_today(&self) -> bool {
-        self.daily.first().is_some_and(|playlist| self.is_today(playlist))
-    }
-
-    fn is_today(&self, playlist: &Playlist) -> bool {
-        playlist.day.as_ref().is_some_and(|day| *day == self.today.to_string())
-    }
-
-    fn card<'a>(&self, playlist: &'a Playlist, playing: Option<bool>, width: f32) -> PlaylistCard<'a> {
-        let title = match &playlist.day {
-            Some(_) if self.is_today(playlist) => "Today".to_owned(),
-            Some(day) => long_day(day),
-            None => playlist.name.clone(),
-        };
-        PlaylistCard {
-            playlist,
-            title,
-            width,
-            wide: width > size::CARD,
-            fact: self.key.fact(playlist),
-            playing,
-            locked: self.locked,
-        }
+        self.daily.first().is_some_and(|playlist| playlist.is_of(self.today))
     }
 }
 

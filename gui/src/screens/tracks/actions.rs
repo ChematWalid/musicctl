@@ -2,8 +2,7 @@
 
 use cpui::Ui;
 
-use crate::components::link_text::{Words, album_words, artist_words};
-use crate::components::track_actions::{TrackAction, TrackActions};
+use crate::components::track_actions::{TrackAction, TrackActions, pages_of};
 use crate::components::track_table::TrackTableEvents;
 use crate::state::browse::Browse;
 use crate::state::library::Source;
@@ -17,10 +16,10 @@ pub fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
         [track] if !track.missing => Some(*track),
         _ => None,
     };
-    let pages = |words: Vec<Words>| words.into_iter().filter_map(|words| words.to);
+    let (artists, album) = one.map_or((Vec::new(), None), pages_of);
     TrackActions {
-        artists: one.map_or(Vec::new(), |t| pages(artist_words(&t.artist, &t.artists)).collect()),
-        album: one.and_then(|t| pages(album_words(&t.album, &t.album_artist)).next()),
+        artists,
+        album,
         shown: browse.shown().len(),
         selected: browse.selection.len(),
         pinned: selected.iter().any(|t| t.pinned),

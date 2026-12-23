@@ -6,6 +6,7 @@ pub mod activity;
 pub mod all_playlists;
 pub mod collections;
 pub mod discover;
+pub mod home;
 pub mod playing;
 pub mod playlists;
 pub mod query;

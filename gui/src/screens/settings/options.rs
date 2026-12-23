@@ -70,6 +70,15 @@ const OPTIONS: &[(&str, &[Setting])] = &[
     ),
     (DAILY, &[setting("recommend.daily_size", "Songs in each", "", Kind::Number(20))]),
     (
+        "Home",
+        &[setting(
+            "recommend.suggestions",
+            "Show songs that you do not have yet",
+            "To find them, the names of songs that you play are sent to YouTube Music, about once a day.",
+            Kind::Switch(false),
+        )],
+    ),
+    (
         "Sync",
         &[
             setting(

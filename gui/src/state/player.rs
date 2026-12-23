@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use cpui::Ui;
 
-use super::client::{Client, Playback, Repeat, Shuffle, SourceKind, State};
+use super::client::{Client, Playback, Repeat, Shuffle, State};
 use super::library::Source;
 use super::pipeline::{pick, pick_each};
 use super::shared::Shared;
@@ -69,16 +69,7 @@ impl Player {
 
     /// The list that was chosen to play, if the window can show it.
     pub fn source(&self) -> Option<Source> {
-        let playing = self.now.source.as_ref().filter(|_| self.now.has_song())?;
-        let name = playing.name.clone();
-        match playing.kind {
-            SourceKind::Library => Some(Source::Library),
-            SourceKind::Playlist => Some(Source::Playlist(name)),
-            SourceKind::Artist => Some(Source::Artist(name)),
-            SourceKind::Album => Some(Source::Album { artist: playing.artist.clone()?, album: name }),
-            SourceKind::Search => Some(Source::Search(name)),
-            _ => None,
-        }
+        self.now.source.as_ref().filter(|_| self.now.has_song())?.page()
     }
 
     /// Seconds into the track. The player reports only jumps, so the rest is counted here.

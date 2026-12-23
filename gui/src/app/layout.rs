@@ -14,6 +14,7 @@ use crate::components::sidebar::SidebarForm;
 use crate::nav::{Command, Page, keymap};
 use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
+use crate::screens::home;
 use crate::screens::playing::{Beside, Music};
 use crate::screens::tracks::Songs;
 use crate::state::browse::Browse;
@@ -69,6 +70,12 @@ impl Gui {
         let model = &mut self.model;
         let shared = &mut model.shared;
         ui.key(model.page as u8, |ui| match model.page {
+            Page::Home => {
+                let Model { home, suggestions, daily, player, .. } = model;
+                let dialogs = &mut self.playlists;
+                let around = home::Around { home, suggestions, daily, player, dialogs, width };
+                self.home.show(ui, shared, around);
+            }
             Page::Tracks => {
                 let Model { browse, search, player, .. } = model;
                 let playlists = &mut self.playlists;
@@ -94,7 +101,7 @@ impl Gui {
             }
             Page::Services => self.services.show(ui, shared, &mut model.difference, &mut model.sinks),
             Page::Smart => self.smart.show(ui, shared, &mut model.smart),
-            Page::Stats => self.stats.show(ui, shared, &mut model.stats, width),
+            Page::Stats => self.stats.show(ui, shared, &mut model.stats),
             Page::Upkeep => self.upkeep.show(ui, shared, &mut model.upkeep),
             Page::Settings => {
                 let when_closed = &mut model.window.state.when_closed;

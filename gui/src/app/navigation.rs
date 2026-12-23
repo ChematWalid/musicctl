@@ -143,6 +143,10 @@ impl Gui {
             self.page = Page::Settings;
             self.settings.show_accounts();
         }
+        if ui.action(Command::AddSong) {
+            self.page = Page::Discover;
+            self.discover.look_for(String::new());
+        }
         if ui.action(Command::Search) {
             if self.page != Page::Tracks {
                 self.open(ui, Source::Library);

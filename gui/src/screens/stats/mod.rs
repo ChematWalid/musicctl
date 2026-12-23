@@ -8,7 +8,8 @@ use self::library::library;
 use crate::components::header::header;
 use crate::components::link_text::{Words, artist_words};
 use crate::components::loaded::loaded;
-use crate::components::stats::{Played, Rank, StatsEvent, finding, play_history, ranking, shelf};
+use crate::components::shelf::shelves;
+use crate::components::stats::{Played, Rank, StatsEvent, finding, play_history, ranking, records_shelf};
 use crate::state::covers::Covers;
 use crate::state::library::Source;
 use crate::state::listening::Record;
@@ -33,8 +34,7 @@ enum Tab {
 }
 
 impl Stats {
-    /// `width` is that of the page.
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, stats: &mut Statistics, width: f32) {
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, stats: &mut Statistics) {
         ui.row().w_fill().items_start().children(|ui| {
             ui.column().w_fill().children(|ui| header(ui, "Statistics", ""));
             if ui.button("Refresh").icon(IconName::Refresh).icon_only().ghost().tooltip("Refresh").clicked() {
@@ -53,29 +53,22 @@ impl Stats {
             Tab::Habits | Tab::Library => stats.read_sections(ui, shared),
             Tab::History => stats.read_history(ui, shared),
         }
-        if let Some(event) = self.tab(ui, shared, stats, width) {
+        if let Some(event) = self.tab(ui, shared, stats) {
             on_stats(ui, shared, event);
         }
     }
 
-    fn tab(
-        &self,
-        ui: &mut Ui<'_>,
-        shared: &mut Shared,
-        stats: &Statistics,
-        width: f32,
-    ) -> Option<StatsEvent> {
+    fn tab(&self, ui: &mut Ui<'_>, shared: &mut Shared, stats: &Statistics) -> Option<StatsEvent> {
         if self.tab == Tab::History {
             return played(ui, shared, stats);
         }
         let covers = &mut shared.covers;
         let mut event = None;
         ui.key(self.tab as u8, |ui| {
-            let page = ui.scroll().fill().gap(space::WIDE).py(space::SMALL).pr(space::LARGE);
-            let (known, area) = page.children_with_response(|ui| match self.tab {
+            let (known, area) = shelves(ui, |ui| match self.tab {
                 Tab::Overview => {
                     loaded(ui, &stats.overview, |ui, overview| {
-                        event = most_played(ui, covers, overview, &stats.records, width);
+                        event = most_played(ui, covers, overview, &stats.records);
                     });
                     stats.overview.value.is_some()
                 }
@@ -137,13 +130,11 @@ fn library_size(stats: &Overview) -> String {
     format!("Your library: {} ({size}) in {playlists}.", count_tracks(stats.unique_tracks))
 }
 
-/// `width` is that of the page.
 fn most_played(
     ui: &mut Ui<'_>,
     covers: &mut Covers,
     stats: &Overview,
     records: &Loaded<Vec<Record>>,
-    width: f32,
 ) -> Option<StatsEvent> {
     let library = library_size(stats);
     let Some(first) = stats.top_tracks.first() else {
@@ -159,8 +150,8 @@ fn most_played(
     let sentence = format!("“{title}” is what you play most");
     let mut event = finding(ui, Some((&art, &first.track)), &sentence, &more);
     if let Some(records) = records.value.as_ref().filter(|records| !records.is_empty()) {
-        let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_SHELF);
-        event = shelf(ui, "Records you keep coming back to", width, records, art).or(event);
+        let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_CARD);
+        event = records_shelf(ui, "Records you keep coming back to", records, art).or(event);
     }
     let (songs, artists) = (top_songs(ui, covers, stats), top_artists(ui, covers, stats));
     ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {

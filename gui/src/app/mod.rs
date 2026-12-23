@@ -17,6 +17,7 @@ use crate::nav::{Command, Page, keymap};
 use crate::screens::activity::Activity;
 use crate::screens::collections::Lists;
 use crate::screens::discover::Discover;
+use crate::screens::home::Home;
 use crate::screens::playing::Playing;
 use crate::screens::playlists::Playlists;
 use crate::screens::query::Query;
@@ -91,6 +92,7 @@ pub struct Gui {
     /// Why the last action failed.
     error: Notice,
     // Screens.
+    pub home: Home,
     pub tracks: Tracks,
     pub playlists: Playlists,
     pub playing: Playing,
@@ -111,6 +113,7 @@ impl Gui {
         let details = window.state.details;
         let (model, inbox) = Model::new(client, window);
         Gui {
+            home: Home::default(),
             tracks: Tracks::new(details),
             model,
             inbox,
@@ -190,7 +193,9 @@ impl App for Gui {
             task(&mut self.model, ui);
         }
         self.refresh(ui);
-        self.model.daily.follow(ui, &mut self.model.shared);
+        let Model { shared, daily, home, suggestions, page, .. } = &mut self.model;
+        daily.follow(ui, shared);
+        home.follow(ui, shared, suggestions, *page == Page::Home);
         self.commands(ui);
         self.take_colour(ui);
         self.layout(ui);
