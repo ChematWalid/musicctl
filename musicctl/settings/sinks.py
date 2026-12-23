@@ -17,16 +17,16 @@ from .base import Needs, Setting
 
 ONLY = Setting("playlists", "lines", "Only these playlists", [], "One per line. Without any: all.")
 OPTIONS = {
-    "cmus": [Setting("dir", "text", "Folder of cmus", CMUS)],
-    "audacious": [Setting("dir", "text", "Folder of Audacious", AUDACIOUS)],
-    "termusic": [Setting("config", "text", "Config file of termusic", TERMUSIC)],
+    "cmus": [Setting("dir", "text", "Folder of cmus", CMUS, path="folder")],
+    "audacious": [Setting("dir", "text", "Folder of Audacious", AUDACIOUS, path="folder")],
+    "termusic": [Setting("config", "text", "Config file of termusic", TERMUSIC, path="file")],
     "folder": [
-        Setting("dir", "text", "Folder", "", example="~/Music/Playlists-XSPF"),
+        Setting("dir", "text", "Folder", "", example="~/Music/Playlists-XSPF", path="folder"),
         Setting("format", "choice", "Format", DEFAULT_FORMAT, choices=choices.playlist_formats),
         Setting("absolute", "switch", "Name songs by their whole path", ABSOLUTE),
     ],
     "device": [
-        Setting("dir", "text", "Folder", "", example="~/Sync/Phone/Music"),
+        Setting("dir", "text", "Folder", "", example="~/Sync/Phone/Music", path="folder"),
         Setting(
             "transcode",
             "text",

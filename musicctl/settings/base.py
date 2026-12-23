@@ -62,6 +62,7 @@ class Setting:
         danger: What to confirm before a switch is turned on.
         action: One of `actions.ACTIONS` that `help` or `danger` speaks of, or a function that finds the one that helps now.
         example: A text to show in an empty field.
+        path: What a text names on this computer: a `file`, a `folder`, or nothing.
         advanced: Rarely needed.
         choices: Finds the values it can have.
         others: Whether values that are not among the choices are taken too.
@@ -76,6 +77,7 @@ class Setting:
     danger: str = ""
     action: Action | Callable[[MusicConfig], Action] = ""
     example: str = ""
+    path: Literal["", "file", "folder"] = ""
     advanced: bool = False
     min: int | None = None
     max: int | None = None

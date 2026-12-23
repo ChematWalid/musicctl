@@ -208,6 +208,7 @@ fn the_last_song_waits_in_the_player_bar() {
     // The second press comes while it starts, or pauses it.
     lines.retain(|line| line != "player pause");
     assert_eq!(lines, ["play --resume --background", "own mpv"], "once");
+    wait(&mut harness, |gui| !gui.shared.controls.is_waiting());
 
     play(&client, &mut harness, "Last.mp3", 43.0);
     harness.click(Role::Button, "Pause");
