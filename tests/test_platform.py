@@ -24,7 +24,7 @@ from musicctl.core.lock import library_lock, lock_holder
 from musicctl.errors import FileInUseError
 from musicctl.language import lexer
 from musicctl.language.syntax import Source, Word
-from musicctl.platform import files, folders, links, processes
+from musicctl.platform import files, folders, links, processes, writing
 from musicctl.platform.windows import names as windows_names
 from musicctl.platform.windows import programs as windows_programs
 from tests.conftest import wait_for
@@ -226,3 +226,16 @@ def test_the_shells_of_windows_read_what_was_meant(shell: str, tmp_path: Path) -
         command, env=env, capture_output=True, encoding="utf-8", errors="replace", check=False
     )
     assert json.loads(done.stdout) == words, done.stderr
+
+
+def test_a_write_that_fails_leaves_nothing_behind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "secrets.toml"
+    path.write_text("old")
+
+    def fail(source: object, target: object) -> None:
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(writing, "replace", fail)
+    with pytest.raises(PermissionError):
+        writing.atomic_write_text(path, "hunter2", 0o600)
+    assert [it.read_text() for it in tmp_path.iterdir()] == ["old"]

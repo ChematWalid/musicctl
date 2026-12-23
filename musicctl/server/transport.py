@@ -132,6 +132,18 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        """
+        Refuse what is no request, without the text of `message`, which repeats it.
+
+        It may be the rest of a body that was longer than its Content-Length said.
+        """
+        super().send_error(code)
+
+    def log_request(self, code: int | str = "-", size: int | str = "-") -> None:
+        """Only the status: the first line may be no request, see `send_error`."""
+        self.log_message("%s", int(code) if isinstance(code, HTTPStatus) else code)
+
     def log_message(self, format: str, *args: Any) -> None:
         """Log requests at debug level."""
         log.debug("serve: " + format, *args)
