@@ -15,7 +15,7 @@ use std::sync::mpsc::Receiver;
 
 use cpui::{App, Bitmap, Locale, Options, Theme, Ui, Window as WindowId};
 
-use crate::nav::keymap;
+use crate::nav::{Page, keymap};
 use crate::screens::activity::Activity;
 use crate::screens::collections::Lists;
 use crate::screens::discover::Discover;
@@ -165,7 +165,9 @@ impl App for Gui {
             task(&mut self.model, ui);
         }
         self.refresh(ui);
-        self.model.daily.follow(ui, &mut self.model.shared);
+        let Model { shared, daily, home, suggestions, page, .. } = &mut self.model;
+        daily.follow(ui, shared);
+        home.follow(ui, shared, suggestions, *page == Page::Home);
         self.begin_dragging(ui);
         self.keys(ui);
         self.take_colour(ui);

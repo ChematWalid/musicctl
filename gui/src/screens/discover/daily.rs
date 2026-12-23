@@ -22,7 +22,7 @@ pub fn today(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) -> bool {
         Today::Ready(day) => playlist(shared, &day.name),
         _ => None,
     };
-    let event = ui.key("today", |ui| today_card(ui, &today, (&art, playlist)));
+    let event = ui.key("today", |ui| today_card(ui, &today, (&art, playlist), false));
     carry_out(ui, shared, daily, event);
     open
 }

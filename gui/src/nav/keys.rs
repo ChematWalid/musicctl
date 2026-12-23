@@ -69,7 +69,7 @@ pub const KEYS: &[KeyLine] = &[
     key(Group::Lists, &["i"], Command::Details, "Details of the song"),
     key(Group::Lists, &["mod-z"], Command::Undo, "Undo the last change"),
     key(Group::Places, &["mod-f", "/"], Command::Search, "Search"),
-    // The first is for Home.
+    key(Group::Places, &["mod-1"], Command::Home, "Home"),
     key(Group::Places, &["mod-2"], Command::Library, "Library"),
     key(Group::Places, &["mod-3"], Command::Playlists, "Playlists"),
     key(Group::Places, &["mod-4"], Command::Discover, "Discover"),
@@ -109,8 +109,8 @@ mod tests {
     use super::*;
 
     /// What only the buttons of messages ask for.
-    const BY_BUTTON: [Command; 4] =
-        [Command::OwnOrder, Command::NextPreview, Command::Activity, Command::Accounts];
+    const BY_BUTTON: [Command; 5] =
+        [Command::OwnOrder, Command::NextPreview, Command::Activity, Command::Accounts, Command::AddSong];
 
     #[test]
     fn every_command_is_in_the_help_and_every_key_is_known() {

@@ -56,6 +56,11 @@ impl Playlist {
             Kind::Own | Kind::Followed => None,
         }
     }
+
+    /// Whether it is the one for this `day`.
+    pub fn is_of(&self, day: Date) -> bool {
+        self.day.as_ref().is_some_and(|own| *own == day.to_string())
+    }
 }
 
 /// Who fills a playlist.

@@ -1,12 +1,14 @@
 //! New music. One module per tab.
 
 mod add;
+mod asked;
 pub(super) mod daily;
 mod recommend;
 
 use cpui::Ui;
 
 use self::add::Add;
+pub use self::asked::on_suggestion;
 use self::recommend::Recommend;
 use crate::components::header::header;
 use crate::state::asked::Wish;

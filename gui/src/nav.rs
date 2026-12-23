@@ -131,7 +131,8 @@ impl Page {
     /// a page with forms it uses the box or button.
     pub fn is_about_music(self) -> bool {
         match self {
-            Page::Tracks
+            Page::Home
+            | Page::Tracks
             | Page::Playlists
             | Page::Artists
             | Page::Albums

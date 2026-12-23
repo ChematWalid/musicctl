@@ -8,7 +8,7 @@ use super::layout::sidebar_form;
 use crate::components::own_keys::take_keys;
 use crate::components::sidebar::{Badge, NavEvent, SidebarEvent, SidebarForm, SidebarProps, edge, sidebar};
 use crate::nav::{Command, NAV, Page};
-use crate::state::asked::SongAction;
+use crate::state::asked::{SongAction, Wish};
 use crate::state::client::State;
 use crate::state::library::Source;
 use crate::state::model::Model;
@@ -162,8 +162,7 @@ impl Gui {
             self.settings.show_accounts();
         }
         if ui.action(Command::AddSong) {
-            self.page = Page::Discover;
-            self.discover.look_for(String::new());
+            self.model.wish = Some(Wish::Song(String::new()));
         }
         if ui.action(Command::Search) {
             if self.page != Page::Tracks {

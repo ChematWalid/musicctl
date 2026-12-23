@@ -123,7 +123,6 @@ fn tab_stops_once_in_each_row_and_the_arrows_go_on() {
     harness.key(Key::Up);
     harness.settle();
     assert_eq!(focused(&harness), "A 11, ليل", "where it was");
-    harness.key(Key::Tab); // its menu
     harness.key(Key::Tab);
     harness.settle();
     assert_eq!(focused(&harness), "B 0, ليل", "the other cards are no stops");
@@ -143,6 +142,82 @@ fn a_click_moves_the_keyboard_to_another_card() {
     harness.key(Key::Left);
     harness.settle();
     assert_eq!(focused(&harness), "A 2, ليل");
+}
+
+/// The items of the menu that is open.
+fn items(harness: &Harness<Gui>) -> Vec<String> {
+    harness.all(Role::MenuItem).iter().filter_map(|item| item.name().map(str::to_owned)).collect()
+}
+
+fn menu_key(harness: &mut Harness<Gui>) {
+    harness.shortcut(Shortcut::parse("shift-f10").unwrap());
+    harness.settle();
+}
+
+#[test]
+fn every_card_has_the_menu_of_what_it_is() {
+    let album = json!({"name": "Red", "artist": "Ann", "file": "Red.mp3", "tracks": 3});
+    let playlist = json!({"name": "Gym", "tracks": 3});
+    for (section, card, title, wanted) in [
+        (songs("A", 2), "A 0, ليل", "A 0", "Find similar songs"),
+        (section("B", "albums", &json!([album])), "Red, Ann", "Red", "Go to artist"),
+        (section("C", "playlists", &json!([playlist])), "Gym", "Gym", "Push to YouTube Music…"),
+        (found(2, 9.0), "Found 0, New", "Found 0", "Open in YouTube Music"),
+    ] {
+        let (_, mut harness) = home(&page(&[section]));
+        harness.settle();
+        tab_to(&mut harness, card);
+        harness.settle();
+        menu_key(&mut harness);
+        let by_key = items(&harness);
+        assert!(by_key.iter().any(|item| item == wanted), "{card}: {by_key:?}");
+        harness.key(Key::Escape);
+        harness.settle();
+        assert_eq!(focused(&harness), card, "the keyboard is back");
+
+        let rect = harness.get(Role::Button, card).rect();
+        harness.secondary_click_at((rect.x + rect.w / 2.0, rect.bottom() - 6.0));
+        harness.settle();
+        assert_eq!(items(&harness), by_key, "{card}: a right click");
+        harness.key(Key::Escape);
+        harness.settle();
+
+        harness.move_to((rect.x + rect.w / 2.0, rect.y + 20.0));
+        harness.settle();
+        harness.click(Role::Button, &format!("More about {title}"));
+        harness.settle();
+        assert_eq!(items(&harness), by_key, "{card}: its button");
+    }
+}
+
+#[test]
+fn the_songs_of_a_card_play_next() {
+    let album = json!({"name": "Red", "artist": "Ann", "file": "Red.mp3", "tracks": 3});
+    let (client, mut harness) = home(&page(&[songs("A", 2), section("B", "albums", &json!([album]))]));
+    harness.settle();
+    for (card, songs) in [
+        ("A 0, ليل", r"query -- library | where file~"),
+        ("Red, Ann", r#"query -- album --artist "Ann" -- "Red""#),
+    ] {
+        tab_to(&mut harness, card);
+        menu_key(&mut harness);
+        harness.click(Role::MenuItem, "Play next");
+        let line = until_called(&client, &mut harness, "query").remove(0);
+        assert!(line.starts_with(songs) && line.ends_with("| play --background --next"), "{line}");
+    }
+}
+
+#[test]
+fn space_on_a_card_pauses_what_plays() {
+    let (client, mut harness) = home(&page(&[songs("A", 2)]));
+    report(&client, &mut harness, json!({"state": "playing", "player": "mpv", "file": "One.mp3"}));
+    harness.settle();
+    tab_to(&mut harness, "A 0, ليل");
+    calls(&client);
+    harness.key(Key::Space);
+    harness.settle();
+    assert_eq!(until_called(&client, &mut harness, "player"), ["player toggle"]);
+    assert!(calls(&client).iter().all(|line| !line.starts_with("query")), "the card is not played");
 }
 
 #[test]
@@ -192,7 +267,7 @@ fn a_recommended_song_is_heard_downloaded_or_dismissed() {
     tab_to(&mut harness, "Found 0, New");
     harness.key(Key::Right);
     harness.settle();
-    harness.key(Key::Space);
+    harness.key(Key::Enter);
     let lines = until_called(&client, &mut harness, "play");
     assert!(
         lines[0].starts_with("play --background --start=2 --url https://youtu.be/00000000000"),

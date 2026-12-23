@@ -32,12 +32,6 @@ impl Thing {
         Thing::All { source: Source::Artist(name.to_owned()), artist: String::new() }
     }
 
-    /// `artist` may be empty.
-    pub fn album(name: &str, artist: &str) -> Thing {
-        let source = Source::Album { artist: artist.to_owned(), album: name.to_owned() };
-        Thing::All { source, artist: artist.to_owned() }
-    }
-
     pub fn menu(&self, known: Known<'_>) -> Menu<SongAction> {
         match self {
             Thing::Song { song, artist } => {

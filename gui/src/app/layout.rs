@@ -36,7 +36,12 @@ impl Gui {
                 let width = ui.window_size().0 - self.sidebar(ui);
                 // Now playing has colours of its own up to its edges.
                 let padding = if self.page == Page::Playing { 0.0 } else { space::PAGE };
-                ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| self.content(ui, width));
+                ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| {
+                    self.error(ui);
+                    let tint = self.tint(ui);
+                    self.content(ui, width, tint);
+                    say_why_fixed(ui, &self.model.browse, &mut self.tracks.drag_refused);
+                });
                 self.follow_wish(ui);
                 // While somebody searches, the song that is selected in the list is not seen.
                 if self.page == Page::Tracks && !self.model.search.is_on(&self.model.browse) {
@@ -72,21 +77,19 @@ impl Gui {
     /// The page, `width` wide with the details beside it.
     fn content(&mut self, ui: &mut Ui<'_>, width: f32, tint: Tint) {
         let model = &mut self.model;
-        let (shared, dialogs) = (&mut model.shared, &mut self.playlists);
+        let shared = &mut model.shared;
         ui.key(model.page as u8, |ui| match model.page {
             Page::Home => {
                 let Model { home, suggestions, daily, player, .. } = model;
-                self.home.show(ui, shared, home::Around { home, suggestions, daily, player, dialogs, width });
+                self.home.show(ui, shared, home::Around { home, suggestions, daily, player, width });
             }
             Page::Tracks => {
                 let Model { browse, search, player, .. } = model;
                 self.tracks.show(ui, shared, &mut Songs { browse, search, player, width });
-                say_why_fixed(ui, browse, &mut self.tracks.drag_refused);
             }
             Page::Playlists => {
                 let Model { overview, daily, smart, player, .. } = model;
-                let around = Around { overview, daily, smart, player, width };
-                all_playlists::show(ui, shared, around);
+                all_playlists::show(ui, shared, Around { overview, daily, smart, player, width });
             }
             Page::Artists => self.lists.artists(ui, shared, &mut model.collections),
             Page::Albums => self.lists.albums(ui, shared, &mut model.collections),

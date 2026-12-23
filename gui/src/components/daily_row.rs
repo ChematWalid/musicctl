@@ -28,10 +28,12 @@ pub enum DailyEvent {
 }
 
 /// How it is with today's playlist, and what can be done about it. `art` is its cover, once it is there.
+/// `quiet`: another button stands out.
 pub fn today_card(
     ui: &mut Ui<'_>,
     today: &Today<'_>,
     (art, playlist): (&Art, Option<&Playlist>),
+    quiet: bool,
 ) -> Option<DailyEvent> {
     match today {
         Today::Ready(day) => {
@@ -57,20 +59,25 @@ pub fn today_card(
             let again = ui.button("Try again").large().aria_label("Try again to make today's playlist");
             used(again, quiet).then_some(DailyEvent::Make)
         }),
-        Today::Off(songs) => offer(ui, *songs),
+        Today::Off(songs) => offer(ui, *songs, quiet),
     }
 }
 
 /// Offers to make one each day, of about this many songs.
-fn offer(ui: &mut Ui<'_>, songs: usize) -> Option<DailyEvent> {
+fn offer(ui: &mut Ui<'_>, songs: usize, quiet: bool) -> Option<DailyEvent> {
     let about = format!(
         "Downloads about {} each day, also while this window is closed, based on what you play.",
         count_tracks(songs)
     );
     line(ui, None, "A new playlist each day?", &about, |ui| {
-        let on = ui.button("Turn on").large().primary().aria_label("Turn on a new playlist each day");
-        on.clicked().then_some(DailyEvent::Enable)
+        let on = ui.button("Turn on").large().aria_label("Turn on a new playlist each day");
+        used(on, quiet).then_some(DailyEvent::Enable)
     })
+}
+
+/// Whether the button of the card was used; `quiet`: it does not stand out.
+fn used(button: Element<'_, '_, Button>, quiet: bool) -> bool {
+    if quiet { button.outline() } else { button.primary() }.clicked()
 }
 
 /// The playlist of an earlier day, called by its date: next week there is another "Monday".

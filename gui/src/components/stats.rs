@@ -4,7 +4,7 @@ use cpui::{FontWeight, Rect, Response, Sizing, Theme, Ui};
 
 use super::album_card::AlbumCard;
 use super::cover::cover;
-use super::link_text::{Look, Words, album_words, artist_words, link_paragraph, link_text};
+use super::link_text::{Look, Words, artist_words, link_paragraph, link_text};
 use super::menus::known::{Known, Thing};
 use super::menus::{Spot, menu_on};
 use super::play_cover::play_cover;
@@ -177,42 +177,54 @@ fn names(ui: &mut Ui<'_>, rank: &Rank) -> Option<StatsEvent> {
 pub fn records_shelf(
     ui: &mut Ui<'_>,
     title: &str,
-    width: f32,
     (records, known): (&[Record], Known<'_>),
     mut art: impl FnMut(&Ui<'_>, &str) -> Art,
 ) -> Option<StatsEvent> {
     let mut event = None;
-    ui.column().w_fill().gap(space::SMALL).children(|ui| {
-        ui.heading(title);
-        let room = width - 2.0 * space::PAGE;
-        let count = ((room + space::LARGE) / (size::COVER_SHELF + space::LARGE)) as usize;
-        ui.row().w_fill().gap(space::LARGE).items_start().children(|ui| {
-            for record in records.iter().take(count.max(1)) {
-                ui.key(&record.file, |ui| {
-                    let art = art(ui, &record.file);
-                    event = shelved(ui, record, &art, known).or(event.take());
-                });
-            }
-        });
-    });
+    let shelf = Shelf { title, about: "", more: None, enter: false };
+    shelf.show(
+        ui,
+        records.len(),
+        |_| {},
+        |_| {},
+        |ui, i, tab_stop| {
+            let record = &records[i];
+            let art = art(ui, &record.file);
+            ui.key(&record.file, |ui| {
+                let (asked, area) = record_card(ui, (record, known), &art, tab_stop);
+                event = asked.or(event.take());
+                area
+            })
+        },
+    );
     event
 }
 
-fn shelved(ui: &mut Ui<'_>, record: &Record, art: &Art, known: Known<'_>) -> Option<StatsEvent> {
-    let card = ui.column().w(size::COVER_SHELF).gap(space::HAIR).items_start();
-    let ((event, play), card) = card.children_with_response(|ui| {
-        let play = play_cover(ui, art, &record.file, size::COVER_SHELF, &record.album, true);
-        ui.column().h(space::TIGHT).children(|_| {});
-        let name = Look { color: ui.theme().foreground, weight: FontWeight::MEDIUM, ..Look::quiet(ui) };
-        let (album, _) = link_text(ui, &album_words(&record.album, &record.artist), name);
-        let small = Look::small(ui);
-        let (artist, _) = ui.key("artist", |ui| link_text(ui, &artist_words(&record.artist, &[]), small));
-        ui.text(count_plays(record.plays)).muted().text_sm().tabular_nums(true);
-        (album.or(artist).map(StatsEvent::Open), play)
+fn record_card(
+    ui: &mut Ui<'_>,
+    (record, known): (&Record, Known<'_>),
+    art: &Art,
+    tab_stop: bool,
+) -> (Option<StatsEvent>, Response) {
+    let source = Source::Album { artist: record.artist.clone(), album: record.album.clone() };
+    let plays = count_plays(record.plays);
+    let card = AlbumCard {
+        source: &source,
+        note: &plays,
+        art,
+        of: &record.file,
+        playing: None,
+        tab_stop,
+        playlists: known.playlists,
+    };
+    let (used, area) = card.show(ui);
+    let event = used.map(|used| match used {
+        SongCardEvent::Play => StatsEvent::PlayAll(source),
+        SongCardEvent::Open => StatsEvent::Open(source),
+        SongCardEvent::Page(page) => StatsEvent::Open(page),
+        SongCardEvent::Menu(action) => StatsEvent::Songs(Picked::all(source), action),
     });
-    let thing = Thing::album(&record.album, &record.artist);
-    let played = play.clicked().then(|| StatsEvent::PlayAll(thing.picked().source));
-    thing_menu(ui, (&card, &play), &thing, known).or(played).or(event)
+    (event, area)
 }
 
 /// A play, and when it was.

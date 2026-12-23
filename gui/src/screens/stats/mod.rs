@@ -11,7 +11,8 @@ use crate::components::header::header;
 use crate::components::link_text::{Words, artist_words};
 use crate::components::loaded::loaded;
 use crate::components::menus::known::{Known, Thing};
-use crate::components::stats::{Played, Rank, StatsEvent, finding, play_history, ranking, shelf};
+use crate::components::shelf::shelves;
+use crate::components::stats::{Played, Rank, StatsEvent, finding, play_history, ranking, records_shelf};
 use crate::state::covers::Covers;
 use crate::state::library::Source;
 use crate::state::listening::Record;
@@ -69,11 +70,10 @@ impl Stats {
         let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
         let mut event = None;
         ui.key(self.tab as u8, |ui| {
-            let page = ui.scroll().fill().gap(space::WIDE).py(space::SMALL).pr(space::LARGE);
-            let (there, area) = page.children_with_response(|ui| match self.tab {
+            let (there, area) = shelves(ui, space::WIDE, |ui| match self.tab {
                 Tab::Overview => {
                     loaded(ui, &stats.overview, |ui, overview| {
-                        event = most_played(ui, (covers, known), overview, &stats.records, width);
+                        event = most_played(ui, (covers, known), overview, &stats.records);
                     });
                     stats.overview.value.is_some()
                 }
@@ -167,8 +167,8 @@ fn most_played(
     let sentence = format!("“{title}” is what you play most");
     let mut event = finding(ui, Some((&art, &first.track)), &sentence, &more);
     if let Some(records) = records.value.as_ref().filter(|records| !records.is_empty()) {
-        let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_SHELF);
-        event = shelf(ui, "Records you keep coming back to", width, (records, known), art).or(event);
+        let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_CARD);
+        event = records_shelf(ui, "Records you keep coming back to", (records, known), art).or(event);
     }
     let (songs, artists) = (top_songs(ui, covers, stats), top_artists(ui, covers, stats));
     ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {

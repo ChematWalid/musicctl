@@ -134,13 +134,10 @@ fn the_menu_of_a_card_is_that_of_the_playlist() {
     harness.click(Role::MenuItem, "Shuffle the order");
     until_called(&client, &mut harness, "shuffle -- Gym");
 
-    // With the keyboard: the card, then Tab to its button.
+    // With the keyboard, from the card.
     harness.click(Role::Button, "Fresh");
     harness.settle();
-    harness.key(Key::Tab);
-    harness.settle();
-    assert_eq!(focused(&harness).as_deref(), Some("More about Fresh"));
-    harness.key(Key::Enter);
+    harness.shortcut(cpui::Shortcut::parse("shift-f10").unwrap());
     harness.settle();
     harness.click(Role::MenuItem, "Edit rule…");
     wait(&mut harness, |gui| gui.page == Page::Smart && gui.model.smart.draft.is_some());

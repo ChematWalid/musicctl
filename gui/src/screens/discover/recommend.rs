@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use cpui::{IconName, Ui};
 
+use super::on_suggestion;
 use crate::args;
 use crate::components::bare_table::bare;
 use crate::components::empty::empty;
@@ -17,7 +18,6 @@ use crate::components::suggestion_row::{SuggestionArt, SuggestionEvent, suggesti
 use crate::state::asked::Wish;
 use crate::state::client::Playback;
 use crate::state::covers::Covers;
-use crate::state::picked::copy;
 use crate::state::playlists::Target;
 use crate::state::shared::Shared;
 use crate::state::suggestions::{FIND, Suggestion, Suggestions};
@@ -146,23 +146,11 @@ impl Recommend {
         i: usize,
         event: SuggestionEvent,
     ) {
-        let song = suggestions.songs()[i].clone();
-        match event {
-            SuggestionEvent::Preview => suggestions.preview(ui, shared, &song.url),
-            SuggestionEvent::Cancel => suggestions.cancel(ui, shared),
-            SuggestionEvent::Stop => shared.control(ui, args!["stop"]),
-            SuggestionEvent::Play => Suggestions::play(ui, shared, &song),
-            SuggestionEvent::Add(target) => suggestions.add_to(ui, shared, vec![song.url], target),
-            SuggestionEvent::Dismiss => {
-                self.selection.clear(); // the rows below it move up
-                suggestions.dismiss(ui, shared, &song);
-            }
-            SuggestionEvent::MoreLikeThis => {
-                self.look_for(ui, shared, suggestions, Wish::Like(song.label()));
-            }
-            SuggestionEvent::OpenPage => shared.open_url(ui, song.url),
-            SuggestionEvent::CopyLink => copy(ui, &song.url, "Copied the link"),
+        if matches!(event, SuggestionEvent::Dismiss) {
+            self.selection.clear(); // the rows below it move up
         }
+        let song = suggestions.songs()[i].clone();
+        on_suggestion(ui, shared, suggestions, song, event);
     }
 
     /// What to look for, and "Find more".
