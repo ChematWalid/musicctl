@@ -22,7 +22,7 @@ from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..errors import MusicctlError
 from . import mpris
-from .base import HISTORY, Play
+from .base import HISTORY, OwnScrobbles, Play
 
 log = logging.getLogger("musicctl")
 
@@ -126,6 +126,13 @@ def scrobble(
         return _scrobble(cfg, names, source, dry_run)
 
 
+def _new_plays(cfg: MusicConfig, source: str, since: datetime | None) -> list[Play]:
+    provider = HISTORY.get(source)
+    if isinstance(provider, OwnScrobbles):
+        return provider.to_scrobble(cfg, since)
+    return provider.plays(cfg, since=since)
+
+
 def _scrobble(cfg: MusicConfig, names: list[str], source: str, dry_run: bool) -> list[ScrobbleResult]:
     cursors = load_cursors(cfg)
     chosen = targets(cfg, names)
@@ -133,7 +140,7 @@ def _scrobble(cfg: MusicConfig, names: list[str], source: str, dry_run: bool) ->
         raise MusicctlError("No scrobble target configured: set [listenbrainz] user or [lastfm] user.")
     seen = [cursors.get(_cursor_key(source, t.name)) for t in chosen]
     oldest = None if None in seen else min(c for c in seen if c is not None)
-    all_plays = [p for p in HISTORY.get(source).plays(cfg, since=oldest) if eligible(p)]
+    all_plays = [p for p in _new_plays(cfg, source, oldest) if eligible(p)]
     results: list[ScrobbleResult] = []
     for target in chosen:
         key = _cursor_key(source, target.name)

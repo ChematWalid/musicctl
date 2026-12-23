@@ -15,7 +15,7 @@ from ..core.liked import liked_files
 from ..core.merged import merged_files
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
-from ..history import HISTORY
+from ..history import DEFAULT, HISTORY
 from ..history.base import Play
 from ..history.stats import FilePlays, count_plays, played_files
 from ..search import SearchIndex
@@ -26,8 +26,8 @@ if TYPE_CHECKING:
 
 
 def default_history(cfg: MusicConfig) -> str:
-    """`[history] source`, else cliamp."""
-    return str(cfg.section("history").get("source", "cliamp"))
+    """`[history] source`, else every play on this computer."""
+    return str(cfg.section("history").get("source", DEFAULT))
 
 
 @dataclass

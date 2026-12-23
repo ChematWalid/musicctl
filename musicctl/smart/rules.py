@@ -37,7 +37,7 @@ class SmartRule:
         added_within_days: Files added to Tracks/ in the last N days.
         where: Filter expression (see `musicctl.language.expr`), combined with the other filters.
         sort / reverse / limit: Ordering and size of the result.
-        history: History provider for play counts (default: `[history] source` or cliamp).
+        history: History provider for play counts (default: `[history] source`, else all).
     """
 
     name: str

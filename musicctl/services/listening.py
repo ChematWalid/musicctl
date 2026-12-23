@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -117,6 +117,11 @@ class Listen:
         started = self.started or datetime.now(UTC)
         return Play(started, s.artist, s.title, s.path, s.duration, s.player)
 
+    @property
+    def ended(self) -> Event:
+        """The end of a listen that was counted."""
+        return "end", replace(self.play, heard=round(self.heard))
+
     def next_mark(self) -> float:
         """Listening time at which something happens next (infinite: nothing will)."""
         if not self.announced:
@@ -129,20 +134,21 @@ class Listen:
         return min(duration / 2, MAX_NEEDED) if duration else MAX_NEEDED
 
 
-Event = tuple[Literal["now", "play"], Play]
+Event = tuple[Literal["now", "play", "end"], Play]
+"""`end` follows a `play` when its song is over: only then it is known how long it was `heard`."""
 
 
 @dataclass
 class Tracker:
     """
-    Turns snapshots of the players into "now playing" and "played" events.
+    Turns snapshots of the players into "now playing", "played" and "ended" events.
 
     Attributes:
-        recorded: Tells whether a listen first seen in mid-track was already counted
+        recorded: Tells when a listen first seen in mid-track began, if it was already counted
             (after a restart of the watcher, or when the player returns to the track).
     """
 
-    recorded: Callable[[Playback], bool] = lambda state: False
+    recorded: Callable[[Playback], datetime | None] = lambda state: None
     listens: dict[int, Listen] = field(default_factory=dict)
 
     def update(self, states: dict[int, Playback], now: float) -> list[Event]:
@@ -154,13 +160,14 @@ class Tracker:
                 listen.since = now
             events += self._advance(listen)
             if key not in states or states[key].track != listen.state.track:
+                events += [listen.ended] if listen.counted else []
                 del self.listens[key]
         for key, state in states.items():
             known = self.listens.get(key)
             if known is None:
                 known = self.listens[key] = Listen(state)
-                if state.position > ANNOUNCE_SECONDS and self.recorded(state):
-                    known.heard, known.counted = state.position, True
+                if state.position > ANNOUNCE_SECONDS and (began := self.recorded(state)):
+                    known.started, known.heard, known.counted = began, state.position, True
             known.state = state
             known.since = now if state.playing else None
             if state.playing and known.started is None:
@@ -177,6 +184,7 @@ class Tracker:
                 listen.counted = True
                 events.append(("play", listen.play))
             else:
+                events.append(("end", replace(listen.play, heard=round(mark))))
                 listen.heard -= mark
                 listen.started, listen.counted = datetime.now(UTC), False
         return events
@@ -187,14 +195,13 @@ class Tracker:
         return max(0.0, min(marks, default=float("inf")))
 
 
-def recorded_before(cfg: MusicConfig) -> Callable[[Playback], bool]:
-    """Whether the journal has this track, recorded since its current playback began."""
+def recorded_before(cfg: MusicConfig) -> Callable[[Playback], datetime | None]:
+    """When the play of this track began that was recorded since its current playback began."""
 
-    def check(state: Playback) -> bool:
+    def check(state: Playback) -> datetime | None:
         began = datetime.now(UTC) - timedelta(seconds=state.position)
-        return any(
-            (p.player, p.artist, p.title) == (state.player, state.artist, state.title)
-            for p in MPRIS.plays(cfg, since=began)
-        )
+        song = (state.player, state.artist, state.title)
+        plays = MPRIS.plays(cfg, since=began)
+        return next((p.played_at for p in reversed(plays) if (p.player, p.artist, p.title) == song), None)
 
     return check

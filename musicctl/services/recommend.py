@@ -19,7 +19,7 @@ from ..download.providers import NO_NETWORK, OFFLINE, VIDEO_ID, video_url
 from ..download.spotdl_env import run_json_helper
 from ..errors import MusicctlError, UsageError
 from ..helpers import HELPERS_DIR
-from ..history import HISTORY
+from ..history import DEFAULT, HISTORY
 from ..history.stats import analyze
 from .suggestions import Recommendation as Recommendation
 from .suggestions import dismissed
@@ -88,10 +88,10 @@ def pick_seeds(
     explicit_seeds: list[str],
     from_history: bool,
     max_seeds: int = 5,
-    history_source: str = "cliamp",
+    history_source: str = DEFAULT,
     avoid: Collection[str] = (),
 ) -> list[str]:
-    """Select seed track labels from explicit args, playlists, or cliamp history, rather not from `avoid`."""
+    """Select seed track labels from explicit args, playlists, or the history, rather not from `avoid`."""
     if explicit_seeds:
         return explicit_seeds[:max_seeds]
 

@@ -105,6 +105,15 @@ def source(state_dir: Path) -> Source | None:
     return place.source if place else None
 
 
+def source_of_song(state_dir: Path, file: str) -> Source | None:
+    """Where the last list came from, if the song `file` is in it and was not added by hand."""
+    place = _load(state_dir)
+    if place is None:
+        return None
+    song = next((song for song in (place.current, *place.songs) if song.file == file), None)
+    return place.source if song and song.id not in place.added else None
+
+
 def rename_source(state_dir: Path, old: Source, new: Source) -> None:
     """The last list came from `old`, which is `new` now."""
     place = _load(state_dir)

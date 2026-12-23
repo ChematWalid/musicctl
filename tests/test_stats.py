@@ -135,12 +135,11 @@ def test_days_and_months_are_local(lib: MusicConfig, sandbox: Path, local_time: 
 
 def test_broken_streak_and_no_history(lib: MusicConfig, sandbox: Path) -> None:
     days = [NOW - timedelta(days=d) for d in (2, 3, 8, 9, 10)]
+    streaks = section(lib, "streaks")
+    assert isinstance(streaks, dict) and streaks["longest"] == 0 and streaks["longest_from"] is None
     plays(sandbox, {"Alpha - One": days})
     streaks = section(lib, "streaks")
     assert isinstance(streaks, dict) and (streaks["current"], streaks["longest"]) == (0, 3)
-    plays(sandbox, {})
-    streaks = section(lib, "streaks")
-    assert isinstance(streaks, dict) and streaks["longest"] == 0 and streaks["longest_from"] is None
 
 
 def test_coverage(lib: MusicConfig) -> None:
@@ -161,7 +160,7 @@ def test_command_keeps_the_overview_and_adds_sections(
     lib: MusicConfig, sandbox: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = ["-c", str(sandbox / "config.toml")]
-    plays(sandbox, {"Alpha - One": [datetime(2020, 1, 1, tzinfo=UTC)] * 3})
+    plays(sandbox, {"Alpha - One": [datetime(2020, 1, 1, hour, tzinfo=UTC) for hour in (11, 12, 13)]})
     assert main([*config, "stats"]) == 0
     overview = capsys.readouterr().out
     assert overview.startswith("Songs folder:") and overview.endswith("Top songs:\n    3x  Alpha - One\n")
