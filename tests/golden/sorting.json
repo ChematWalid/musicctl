@@ -4,6 +4,10 @@
    "index": 1,
    "label": "The Beatles - Zebra",
    "artist": "The Beatles",
+   "artists": [
+    "The Beatles"
+   ],
+   "album_artist": "The Beatles",
    "title": "Zebra",
    "file": "1.mp3",
    "url": "",
@@ -26,6 +30,10 @@
    "index": 2,
    "label": "beatles - apple",
    "artist": "beatles",
+   "artists": [
+    "beatles"
+   ],
+   "album_artist": "beatles",
    "title": "apple",
    "file": "2.mp3",
    "url": "",
@@ -48,6 +56,10 @@
    "index": 3,
    "label": "Björk - Élan",
    "artist": "Björk",
+   "artists": [
+    "Björk"
+   ],
+   "album_artist": "Björk",
    "title": "Élan",
    "file": "3.mp3",
    "url": "",
@@ -70,6 +82,10 @@
    "index": 4,
    "label": "Bjork - Elan",
    "artist": "Bjork",
+   "artists": [
+    "Bjork"
+   ],
+   "album_artist": "Bjork",
    "title": "Elan",
    "file": "4.mp3",
    "url": "",
@@ -92,6 +108,8 @@
    "index": 5,
    "label": "elan",
    "artist": "",
+   "artists": [],
+   "album_artist": "",
    "title": "elan",
    "file": "5.mp3",
    "url": "",
@@ -114,6 +132,10 @@
    "index": 6,
    "label": "فيروز - حبيبي",
    "artist": "فيروز",
+   "artists": [
+    "فيروز"
+   ],
+   "album_artist": "فيروز",
    "title": "حبيبي",
    "file": "6.mp3",
    "url": "",
@@ -136,6 +158,10 @@
    "index": 7,
    "label": "فَيروز - أغنية",
    "artist": "فَيروز",
+   "artists": [
+    "فَيروز"
+   ],
+   "album_artist": "",
    "title": "أغنية",
    "file": "7.mp3",
    "url": "",
@@ -158,6 +184,10 @@
    "index": 8,
    "label": "The The - The",
    "artist": "The The",
+   "artists": [
+    "The The"
+   ],
+   "album_artist": "The The",
    "title": "The",
    "file": "8.mp3",
    "url": "",
@@ -180,6 +210,10 @@
    "index": 9,
    "label": "Ärzte - Straße",
    "artist": "Ärzte",
+   "artists": [
+    "Ärzte"
+   ],
+   "album_artist": "",
    "title": "Straße",
    "file": "9.mp3",
    "url": "",
@@ -202,6 +236,10 @@
    "index": 10,
    "label": "Arzte - Strasse",
    "artist": "Arzte",
+   "artists": [
+    "Arzte"
+   ],
+   "album_artist": "Arzte",
    "title": "Strasse",
    "file": "10.mp3",
    "url": "",
@@ -224,6 +262,10 @@
    "index": 11,
    "label": "Zz Top 😀 - The Zebra",
    "artist": "Zz Top 😀",
+   "artists": [
+    "Zz Top 😀"
+   ],
+   "album_artist": "Zz Top 😀",
    "title": "The Zebra",
    "file": "11.mp3",
    "url": "",
@@ -246,6 +288,10 @@
    "index": 12,
    "label": "𝔄 Ａ - ",
    "artist": "𝔄 Ａ",
+   "artists": [
+    "𝔄 Ａ"
+   ],
+   "album_artist": "",
    "title": "",
    "file": "12.mp3",
    "url": "",

@@ -13,6 +13,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
 from ..errors import UsageError
+from ..services.collections import album_artist_of, artists_of
 from ..smart.context import Candidate
 from ..smart.sorting import added, sort_texts
 from ..smart.tags import TagCache
@@ -41,6 +42,8 @@ def track_table(
             "index": i,
             "label": t.label,
             "artist": t.artist,
+            "artists": list(artists_of(t)),
+            "album_artist": album_artist_of(t) if t.tags.album else "",
             "title": t.title,
             "file": t.filename,
             "url": t.url,

@@ -53,8 +53,17 @@ SORTERS: dict[str, tuple[Callable[[Candidate], Any], Callable[[Candidate], bool]
     "duration": (lambda c: c.duration, lambda c: not c.duration),
     "year": (lambda c: c.tags.year, lambda c: not c.tags.year),
 }
-DESCENDING_BY_DEFAULT = {"plays", "last_played", "added"}
+DESCENDING_BY_DEFAULT = {"plays", "last_played", "added", "tracks"}  # `tracks`: of artists and albums
 NEEDS_PLAYS = {"plays", "last_played"}
+
+
+def sort_known[T](
+    items: list[T], value: Callable[[T], Any], is_empty: Callable[[T], bool], key: str, reverse: bool
+) -> list[T]:
+    """`items` by `value`, in the direction that is usual for `key` or the other; empty ones come last."""
+    known = [it for it in items if not is_empty(it)]
+    known.sort(key=value, reverse=(key in DESCENDING_BY_DEFAULT) != reverse)
+    return known + [it for it in items if is_empty(it)]
 
 
 def sort_tracks(tracks: list[Candidate], key: str, reverse: bool = False) -> None:
@@ -67,9 +76,6 @@ def sort_tracks(tracks: list[Candidate], key: str, reverse: bool = False) -> Non
         random.shuffle(tracks)
     elif key in SORTERS:
         value, is_empty = SORTERS[key]
-        empty = [t for t in tracks if is_empty(t)]
-        known = [t for t in tracks if not is_empty(t)]
-        known.sort(key=value, reverse=(key in DESCENDING_BY_DEFAULT) != reverse)
-        tracks[:] = known + empty
+        tracks[:] = sort_known(tracks, value, is_empty, key, reverse)
     elif reverse:
         tracks.reverse()

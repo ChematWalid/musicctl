@@ -29,6 +29,10 @@ def test_every_builtin_command_is_registered() -> None:
     expected = {
         "activity",
         "add",
+        "album",
+        "albums",
+        "artist",
+        "artists",
         "auth",
         "backup",
         "batch",
@@ -80,6 +84,10 @@ def test_lock_free_commands_are_marked() -> None:
     lock_free = {n for n, spec in COMMANDS.items() if not spec.mutates}
     assert lock_free == {
         "activity",
+        "album",
+        "albums",
+        "artist",
+        "artists",
         "auth",
         "browse",
         "completion",

@@ -21,6 +21,8 @@ from ..core.progress import StepProgress, no_progress
 log = logging.getLogger("musicctl")
 
 CACHE_FILENAME = "tags_cache.json"
+# shortcut: bands whose name has a slash, alone in the tag; a list, as nothing tells them from two artists.
+WITH_SLASH = {"ac/dc"}
 _YEAR = re.compile(r"(\d{4})")
 _NUMBER = re.compile(r"\d{1,9}")  # of "3/12"
 
@@ -29,7 +31,7 @@ _NUMBER = re.compile(r"\d{1,9}")  # of "3/12"
 class Tags:
     """Tag values used by smart rules ("" / 0 when absent)."""
 
-    artist: str = ""
+    artist: str = ""  # all of them, separated by commas
     title: str = ""
     genre: str = ""
     year: int = 0
@@ -39,6 +41,8 @@ class Tags:
     bitrate: int = 0  # average, kbit/s
     disc: int = 0
     track: int = 0  # number on the disc
+    artists: tuple[str, ...] = ()
+    album_artist: str = ""
     mtime: float = 0.0
 
 
@@ -62,9 +66,10 @@ def read_tags(path: Path) -> Tags:
         found = _NUMBER.match(first(key))
         return int(found[0]) if found else 0
 
+    artists = _artists([str(value) for value in tags.get("artist") or []])
     year_match = _YEAR.search(first("date") or first("originaldate"))
     return Tags(
-        artist=first("artist").replace("/", ", "),
+        artist=", ".join(artists),
         title=first("title"),
         genre=first("genre"),
         year=int(year_match.group(1)) if year_match else 0,
@@ -74,8 +79,20 @@ def read_tags(path: Path) -> Tags:
         bitrate=_bitrate(path, getattr(audio, "info", None)),
         disc=number("discnumber"),
         track=number("tracknumber"),
+        artists=artists,
+        album_artist=first("albumartist"),
         mtime=mtime,
     )
+
+
+def _artists(values: list[str]) -> tuple[str, ...]:
+    """The artists that a file names. ID3v2.3, which spotDL writes, has several in one text: "A/B"."""
+    names = [
+        name.strip()
+        for value in values
+        for name in ([value] if value.casefold() in WITH_SLASH else value.split("/"))
+    ]
+    return tuple(dict.fromkeys(filter(None, names)))
 
 
 def _bitrate(path: Path, info: Any) -> int:
@@ -118,8 +135,12 @@ class TagCache:
             try:
                 stored = json.loads(self.path.read_text(encoding="utf-8"))
                 # Entries written before a field existed are read again.
-                self.entries = {k: Tags(**v) for k, v in stored.items() if len(v) == len(fields(Tags))}
-            except (OSError, json.JSONDecodeError, TypeError) as exc:
+                self.entries = {
+                    k: Tags(**v | {"artists": tuple(v["artists"])})
+                    for k, v in stored.items()
+                    if len(v) == len(fields(Tags))
+                }
+            except (OSError, json.JSONDecodeError, TypeError, KeyError) as exc:
                 log.warning("Rebuilding unreadable %s: %s", self.path, exc)
 
     def get(self, path: Path) -> Tags:

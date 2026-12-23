@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Protocol
 
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
+from ...smart.tags import Tags, read_tags
 from ..mpris import names_of
 from ..place import Shuffle, Source
 from ..player import (
@@ -35,6 +37,8 @@ class Status:
         source: What was chosen to play, when musicctl started it.
         url: Where the song streams from, in a preview.
         preview: The song is not in the library: it counts as no play, and the list before it waits.
+        artists: Each artist that the file names; `artist` is all of them in one text.
+        album_artist: That of the whole album, by the tags of the file.
     """
 
     player: str | None = None
@@ -57,6 +61,8 @@ class Status:
     source: Source | None = None
     url: str | None = None
     preview: bool = False
+    artists: tuple[str, ...] = ()
+    album_artist: str | None = None
 
     @property
     def track(self) -> tuple[str | None, ...]:
@@ -113,6 +119,23 @@ class Control(Protocol):
         ...
 
 
+@lru_cache(maxsize=8)  # players are asked for their status often
+def _tags(path: Path, mtime: float) -> Tags:
+    return read_tags(path)
+
+
+def _known(cfg: MusicConfig, path: str) -> tuple[str | None, Tags]:
+    """The name and tags of a file in the library (None and nothing for any other)."""
+    name = Path(path).name
+    file = cfg.tracks_dir / name
+    try:
+        if name and file.samefile(path):
+            return name, _tags(file, file.stat().st_mtime)
+    except OSError:
+        pass  # it is a stream, or gone
+    return None, Tags()
+
+
 def status_of(
     cfg: MusicConfig,
     player: str | None,
@@ -126,20 +149,18 @@ def status_of(
     """`Status` for what a player reports: `tags` are artist, title, album; `times` position, duration."""
     position, duration = times
     artist, title = names_of(tags[0], tags[1], path, cfg.tracks_dir)
-    name = Path(path).name
-    try:
-        file = name if name and (cfg.tracks_dir / name).samefile(path) else None
-    except OSError:
-        file = None
+    file, known = _known(cfg, path)
     return Status(
         player,
         state,
         artist or None,
-        title or name or None,
-        tags[2] or None,
+        title or Path(path).name or None,
+        tags[2] or known.album or None,
         file,
         None if position is None else round(position, 3),
         round(duration, 3) if duration else None,
         None if volume is None else min(100, max(0, round(volume))),
         can_seek,
+        artists=known.artists or ((artist,) if artist else ()),
+        album_artist=known.album_artist or None,
     )

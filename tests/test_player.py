@@ -225,6 +225,8 @@ def test_background_mpv_is_controlled_through_its_socket(
         "source": None,
         "url": None,
         "preview": False,
+        "artists": ["Alpha"],
+        "album_artist": None,
     }
     assert act(cfg, "pause").state == act(cfg, "pause").state == "paused"
     assert (act(cfg, "toggle").state, act(cfg, "toggle").state) == ("playing", "paused")
@@ -292,6 +294,7 @@ def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Pat
         shuffle="off",
         shuffle_modes=("off", "on"),
         repeat="off",
+        artists=("Älpha",),
     )
     assert status(cfg, "audacious").state == "paused"
     assert status(cfg, "cliamp") == Status()

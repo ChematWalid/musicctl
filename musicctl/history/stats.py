@@ -68,6 +68,14 @@ def played_files(
     return names
 
 
+def files_of_labels(
+    labels: list[str], plays: list[Play], tracks_dir: Path, merged: Mapping[str, str] | None = None
+) -> list[str | None]:
+    """The library file of each played `Artist - Title` (None when there is none)."""
+    first = {play.label: play for play in plays}
+    return played_files([first[label] for label in labels], tracks_dir, merged)
+
+
 def plays_by_file(
     plays: list[Play], tracks_dir: Path, merged: Mapping[str, str] | None = None
 ) -> dict[str, FilePlays]:

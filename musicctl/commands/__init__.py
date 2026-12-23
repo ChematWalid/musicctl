@@ -11,6 +11,7 @@ from . import auth as auth
 from . import backup as backup
 from . import batch as batch
 from . import browse as browse
+from . import collections as collections
 from . import completion as completion
 from . import config_cmd as config_cmd
 from . import cover as cover

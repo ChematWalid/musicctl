@@ -9,7 +9,7 @@ from typing import Any
 
 from ..core.merged import merged_files
 from ..core.naming import AUDIO_EXTENSIONS
-from ..history.stats import analyze, played_files
+from ..history.stats import analyze, files_of_labels, played_files
 from ..smart.context import EvalContext
 from ..smart.tags import Tags
 
@@ -32,7 +32,10 @@ def gather_library_stats(
     total_bytes = sum(p.stat().st_size for p in track_files)
     playlists = [{"name": name, "tracks": len(store.load(name))} for name in store.names()]
 
-    hist = analyze(ctx.history(source), top_n=top_n)
+    plays = ctx.history(source)
+    hist = analyze(plays, top_n=top_n)
+    top = [label for label, _count in hist.top_tracks]
+    files = files_of_labels(top, plays, cfg.tracks_dir, merged_files(cfg))
     return {
         "tracks_dir": str(cfg.tracks_dir),
         "unique_tracks": len(track_files),
@@ -40,7 +43,10 @@ def gather_library_stats(
         "playlists": playlists,
         "history_source": source,
         "total_plays": hist.total_plays,
-        "top_tracks": [{"track": t, "plays": c} for t, c in hist.top_tracks],
+        "top_tracks": [
+            {"track": t, "plays": c, "file": file}
+            for (t, c), file in zip(hist.top_tracks, files, strict=True)
+        ],
         "top_artists": [{"artist": a, "plays": c} for a, c in hist.top_artists],
         **{name: SECTIONS[name](ctx, source, top_n) for name in sections or []},
     }

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 
+from ..core.merged import merged_files
 from ..history import HISTORY
+from ..history.stats import played_files
 from .args import history_source
 from .base import CommandSpec, Context, register
 
@@ -24,14 +26,16 @@ def run(ctx: Context) -> int:
     """Execute `history`."""
     source = history_source(ctx)
     plays = HISTORY.get(source).plays(ctx.cfg)[-ctx.args.limit :][::-1]
+    files = played_files(plays, ctx.cfg.tracks_dir, merged_files(ctx.cfg))
     rows = [
         {
             "played_at": p.played_at.astimezone().isoformat(),
             "artist": p.artist,
             "title": p.title,
             "player": p.player,
+            "file": file,
         }
-        for p in plays
+        for p, file in zip(plays, files, strict=True)
     ]
     text = (
         "\n".join(f"{p.played_at.astimezone():%Y-%m-%d %H:%M}  {p.label}" for p in plays)
