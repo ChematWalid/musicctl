@@ -1,7 +1,8 @@
 """
 Units of the user's systemd: written, turned on and off, and asked how they went.
 
-A unit that the user wrote or copied themselves is turned on and off, but never changed or deleted.
+A unit that the user wrote or copied themselves is never changed or deleted. What the settings say wins all the
+same: it stands in a file of ours beside it (`NAME.timer.d/musicctl.conf`), which systemd reads after it.
 """
 
 from __future__ import annotations
@@ -11,10 +12,11 @@ import re
 import shutil
 import subprocess
 import sys
+from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
-from ...errors import MusicctlError, UsageError
+from ...errors import MusicctlError
 from ..task import Task, TaskState
 from ..writing import atomic_write_text
 
@@ -22,6 +24,7 @@ MARK = "# Written by `musicctl timer`, which also removes it."
 SYSTEMCTL_SECONDS = 30
 OUR_PATH = "%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
 OLD_TIMER = "spotify-sync.timer"
+TIME = re.compile(r"^OnCalendar=(?:\*-\*-\* )?(\d\d:\d\d)(?::00)?$", re.MULTILINE)
 
 
 def _folder() -> Path:
@@ -36,6 +39,11 @@ def _files(task: Task) -> tuple[Path, ...]:
 
 def _is_own(task: Task) -> bool:
     return any(path.exists() and MARK not in path.read_text(encoding="utf-8") for path in _files(task))
+
+
+def _addition(path: Path) -> Path:
+    """The file of ours that adds to the unit `path` of the user."""
+    return path.with_name(f"{path.name}.d") / "musicctl.conf"
 
 
 def _systemctl(*args: str) -> str:
@@ -85,19 +93,34 @@ Nice=10
 IOSchedulingClass=best-effort
 IOSchedulingPriority=6
 """
-    when = f"OnCalendar=*-*-* {at}:00" if at else f"OnCalendar=daily\nRandomizedDelaySec={task.delay}"
     schedule = f"""{MARK}
 [Unit]
 Description={task.description} (timer)
 
 [Timer]
-{when}
+{_when(task, at)}
 Persistent=true
 
 [Install]
 WantedBy=timers.target
 """
     return service, schedule
+
+
+def _when(task: Task, at: str | None) -> str:
+    return f"OnCalendar=*-*-* {at}:00" if at else f"OnCalendar=daily\nRandomizedDelaySec={task.delay}"
+
+
+def _add_to_own(task: Task, at: str | None) -> None:
+    """Let the units of the user do what the settings say. An empty line takes back what stands in theirs."""
+    service, *timer = _files(task)
+    texts = {service: f"[Service]\nExecStart=\nExecStart={_command(task)}\n"}
+    if at is not None and timer:
+        texts[timer[0]] = f"[Timer]\nOnCalendar=\nRandomizedDelaySec=0\n{_when(task, at)}\n"
+    for path, text in texts.items():
+        if path.exists():
+            _addition(path).parent.mkdir(exist_ok=True)
+            atomic_write_text(_addition(path), f"{MARK}\n{text}")
 
 
 def _steady_service(task: Task) -> str:
@@ -124,17 +147,15 @@ def enable(task: Task, at: str | None) -> None:
         at: Time of day, `HH:MM` (default: the present one, else soon after midnight).
 
     Raises:
-        UsageError: For a time when the units are the user's own.
         MusicctlError: If systemd does not do it.
     """
     if _is_own(task):
-        if at is not None:
-            raise UsageError(f"You wrote {_files(task)[-1]} yourself: set the time there.")
+        _add_to_own(task, at)
     else:
         _folder().mkdir(parents=True, exist_ok=True)
         for path, text in zip(_files(task), _units(task, at or _time(task)), strict=True):
             atomic_write_text(path, text)
-        _systemctl("daemon-reload")
+    _systemctl("daemon-reload")
     unit = _files(task)[-1].name
     _systemctl("enable", "--now", unit)
     if at is not None:
@@ -147,18 +168,24 @@ def disable(task: Task) -> None:
     if not main.exists():
         return
     _systemctl("disable", "--now", main.name)
-    if not _is_own(task):
-        for path in _files(task):
+    own = _is_own(task)
+    for path in _files(task):
+        if not own:
             path.unlink(missing_ok=True)
-        _systemctl("daemon-reload")
+        elif (added := _addition(path)).exists():
+            added.unlink()
+            with suppress(OSError):  # the user has other files there
+                added.parent.rmdir()
+    _systemctl("daemon-reload")
 
 
 def _time(task: Task) -> str | None:
-    """The time of day in a timer unit that musicctl wrote."""
+    """The time of day that the timer has, if it is a plain one: ours counts before that of the user."""
     path = _files(task)[-1]
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    found = re.search(r"^OnCalendar=\*-\*-\* (\d\d:\d\d):00$", text, re.M)
-    return found[1] if found else None
+    for file in (_addition(path), path):
+        if file.exists() and (found := TIME.search(file.read_text(encoding="utf-8"))):
+            return found[1]
+    return None
 
 
 def state(task: Task) -> TaskState:

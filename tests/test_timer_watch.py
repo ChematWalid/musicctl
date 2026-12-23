@@ -60,7 +60,8 @@ def timer(cfg: MusicConfig, capsys: pytest.CaptureFixture[str], action: str) -> 
 
 
 def units() -> dict[str, str]:
-    return {path.name: path.read_text() for path in Path("~/.config/systemd/user").expanduser().glob("*")}
+    folder = Path("~/.config/systemd/user").expanduser()
+    return {str(path.relative_to(folder)): path.read_text() for path in folder.rglob("*") if path.is_file()}
 
 
 def test_it_is_written_only_when_asked_for(
@@ -79,7 +80,7 @@ def test_it_is_written_only_when_asked_for(
     assert main(["-c", str(cfg.path), "timer", "enable", "watch", "--at", "07:30"]) == 2
 
 
-def test_a_unit_of_the_user_is_never_changed(
+def test_a_unit_of_the_user_is_never_changed_but_runs_the_command_of_the_settings(
     cfg: MusicConfig, systemctl: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     folder = Path("~/.config/systemd/user").expanduser()
@@ -87,7 +88,9 @@ def test_a_unit_of_the_user_is_never_changed(
     contrib = Path(__file__).parent.parent / "contrib" / "systemd" / UNIT
     (folder / UNIT).write_text(contrib.read_text())
     mine = units()
-    assert timer(cfg, capsys, "enable")["own"] and units() == mine
+    assert timer(cfg, capsys, "enable")["own"]
+    added = units()
+    assert f'"-c" "{cfg.path}" watch --wait\n' in added.pop(f"{UNIT}.d/musicctl.conf") and added == mine
     assert not timer(cfg, capsys, "disable")["enabled"] and units() == mine
 
 

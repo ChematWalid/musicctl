@@ -164,10 +164,11 @@ fn it_is_turned_on_and_off_in_the_settings() {
 }
 
 #[test]
-fn a_timer_that_the_user_wrote_keeps_its_time() {
+fn the_time_can_be_chosen_whoever_made_the_timer() {
     let (client, mut harness) = start();
-    answer(&client, "timer status", json!({"name": "daily", "enabled": true, "own": true}));
+    answer(&client, "timer status", json!({"name": "daily", "enabled": true, "own": true, "at": "07:30"}));
     say(&client, &mut harness, days(old(), "ask", Value::Null));
     harness.click(Role::Link, "Settings");
-    until(&mut harness, "You wrote the timer for this yourself");
+    until(&mut harness, "Without one, soon after midnight.");
+    assert!(harness.find(Role::Switch, "Make a new playlist each day").is_some());
 }

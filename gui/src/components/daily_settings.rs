@@ -31,10 +31,6 @@ pub fn daily_settings(ui: &mut Ui<'_>, daily: &Daily, typed: &mut Option<Time>) 
     .text_sm()
     .w_fill();
     let Some(timer) = daily.timer.value.as_ref().filter(|timer| timer.enabled) else { return change };
-    if timer.own {
-        ui.text("You wrote the timer for this yourself, so its time is not changed here.").muted().w_fill();
-        return change;
-    }
     let saved = timer.at.as_deref().and_then(time);
     let mut chosen = typed.or(saved);
     let label = "Time of day";

@@ -49,8 +49,8 @@ class TimerStatus:
     """How a timer is doing; unknown values are None.
 
     Attributes:
-        own: The user wrote it: musicctl does not change it.
-        at: The time of day it is set to, when musicctl wrote it.
+        own: The user wrote it: what the settings say is added to it, its file stays.
+        at: The time of day it is set to, if it is a plain one.
         next: When it runs next, ISO 8601.
         last: When it ran last.
         ok: Whether that worked; of one that runs all the time, whether the system has it running.
@@ -86,7 +86,7 @@ def enable(cfg: MusicConfig, name: str, at: str | None = None) -> TimerStatus:
             runs all the time.
 
     Raises:
-        UsageError: For a bad time, or for one when the user wrote the timer.
+        UsageError: For a bad time.
         MusicctlError: If the system does not do it.
     """
     timer = TIMERS[name]

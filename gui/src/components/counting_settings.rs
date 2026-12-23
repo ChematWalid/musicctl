@@ -45,13 +45,6 @@ pub fn counting_settings(
 fn state(ui: &mut Ui<'_>, service: &Service) {
     let not_running = format!("On, but it does not run. {WHY_NOT_COUNTING}");
     let (icon, words) = match service {
-        Service { elsewhere: true, enabled: true, .. } => (
-            IconName::Success,
-            "Counting now, by a “musicctl watch” that you started yourself. This one waits until that ends.",
-        ),
-        Service { elsewhere: true, .. } => {
-            (IconName::Success, "Counting now, by a “musicctl watch” that you started yourself.")
-        }
         Service { running: true, .. } => (IconName::Success, "Counting now."),
         Service { enabled: false, .. } => (IconName::Info, "Not counting."),
         service if service.is_starting() => (IconName::Clock, "Starting…"),
@@ -61,8 +54,4 @@ fn state(ui: &mut Ui<'_>, service: &Service) {
         ui.icon(icon);
         ui.text(words).text_sm().w_fill();
     });
-    if service.own {
-        let words = "You wrote this service yourself: it is only turned on and off here, never changed.";
-        ui.text(words).muted().text_sm().w_fill();
-    }
 }

@@ -293,9 +293,8 @@ fn it_says_how_it_is_with_the_counting() {
     let (client, mut harness) = start();
     answer(&client, "timer status watch", service(false, true, true, Value::Null));
     settings(&client, &mut harness);
-    until(&mut harness, "that you started yourself.");
+    until(&mut harness, "Counting now.");
     for (now, words) in [
-        (service(true, true, true, true.into()), "This one waits until that ends."),
         (service(true, false, false, false.into()), "On, but it does not run."),
         (service(true, false, false, true.into()), "Starting…"),
     ] {
