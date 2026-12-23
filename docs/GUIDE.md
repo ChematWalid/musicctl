@@ -752,7 +752,8 @@ the same. In a terminal its command is on the line after the text; a program has
 - `error.action` is what the error leads to, or `""`.
 - `meta.actions` are what the `warnings` lead to, each once, in their order.
 - In `data`, `action` is beside the text that it belongs to: in each of the `findings` of `doctor` (`message`), in each
-  login of `auth status` and of `setup` (`detail`), in `wrapped` (`note`), and in the settings below (`help`, `danger`).
+  login of `auth status` and of `setup` (`detail`), in `wrapped` (`note`), in each run
+  of `activity` and of its events (`error`), and in the settings below (`help`, `danger`).
 
 | Action | What it is for |
 | --- | --- |
