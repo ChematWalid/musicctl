@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import io
 import logging
 import shutil
@@ -56,6 +57,14 @@ def wait_for[T](found: Callable[[], T], alive: Callable[[], bool] = lambda: True
 def on_linux(reason: str) -> pytest.MarkDecorator:
     """A test that is about Linux, or about what musicctl cannot do on Windows yet."""
     return pytest.mark.skipif(sys.platform == "win32", reason=reason)
+
+
+def read_time_zone() -> None:
+    """Make `TZ` count for this process, after a change of it."""
+    if sys.platform == "win32":
+        ctypes.CDLL("ucrtbase")._tzset()  # Python's own is missing there
+    else:
+        time.tzset()
 
 
 def private(path: Path) -> bool:
