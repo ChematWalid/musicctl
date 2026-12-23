@@ -43,12 +43,26 @@ pub fn actions(
     if !plays && ui.key_pressed_on(table, Key::Delete) {
         event = Some(QueueEvent::Remove(id()));
     }
-    let menu = ui.context_menu(table).children(|ui| {
+    let chosen = menu(ui, table, &id(), plays, [("Move up", keys.up, up), ("Move down", keys.down, down)]);
+    let open = chosen.is_some();
+    (chosen.flatten().or(event), open)
+}
+
+/// The menu for the song `id`: `None` while it is closed, and what was chosen in it.
+fn menu(
+    ui: &mut Ui<'_>,
+    table: &Response,
+    id: &str,
+    plays: bool,
+    moves: [(&str, Option<Shortcut>, Option<QueueEvent>); 2],
+) -> Option<Option<QueueEvent>> {
+    ui.context_menu(table).children(|ui| {
+        let mut event = None;
         if ui.menu_item("Play now").icon(IconName::Play).disabled(plays).clicked() {
-            event = Some(QueueEvent::Jump(id()));
+            event = Some(QueueEvent::Jump(id.to_owned()));
         }
         ui.menu_separator();
-        for (name, shortcut, moved) in [("Move up", keys.up, up), ("Move down", keys.down, down)] {
+        for (name, shortcut, moved) in moves {
             let mut item = ui.menu_item(name).disabled(moved.is_none());
             if let Some(shortcut) = shortcut {
                 item = item.shortcut(shortcut);
@@ -59,10 +73,10 @@ pub fn actions(
         }
         ui.menu_separator();
         if ui.menu_item("Remove from the queue").icon(IconName::Close).disabled(plays).clicked() {
-            event = Some(QueueEvent::Remove(id()));
+            event = Some(QueueEvent::Remove(id.to_owned()));
         }
-    });
-    (event, menu.is_some())
+        event
+    })
 }
 
 #[cfg(test)]
