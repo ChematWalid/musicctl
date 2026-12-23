@@ -7,7 +7,7 @@ use std::sync::Arc;
 use cpui::Ui;
 use serde::Deserialize;
 
-use super::{Answer, Key, Labels};
+use super::{Answer, Covers, Key, Labels};
 use crate::args;
 use crate::state::client::Client;
 use crate::state::picture::read_picture;
@@ -30,6 +30,30 @@ pub struct Row {
 /// Where the covers of `files` are.
 pub fn ask(client: &dyn Client, files: Vec<String>) -> Result<Vec<Row>, String> {
     client.command(&[args!["cover", "--"], files].concat())?.data()
+}
+
+impl Covers {
+    /// Reads all that the last frame missed, and waits for it: for a picture that is drawn once, off the
+    /// window's thread. Returns whether there was anything.
+    pub fn read_missing(&mut self, client: &dyn Client) -> Result<bool, String> {
+        self.frame += 1;
+        let (files, keys) =
+            (std::mem::take(&mut self.wanted_files), std::mem::take(&mut self.wanted_pictures));
+        let missed = !files.is_empty() || !keys.is_empty();
+        let found: HashMap<_, _> = if files.is_empty() {
+            HashMap::new()
+        } else {
+            ask(client, files.clone())?.into_iter().map(|row| (row.file, row.cover)).collect()
+        };
+        for file in files {
+            // Not `remove`: a frame asks for the same one several times.
+            let value = found.get(&file).cloned().flatten().map(Arc::from);
+            self.files.insert(file, Answer { value, library: self.library });
+        }
+        self.readers += 1;
+        self.receive(keys.into_iter().map(|key| (key.clone(), read_picture(&key.0, key.1))).collect());
+        Ok(missed)
+    }
 }
 
 impl Shared {
