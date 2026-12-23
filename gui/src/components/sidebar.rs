@@ -1,9 +1,11 @@
 //! The pages and the playlists.
 
 use cpui::accesskit::Role;
-use cpui::{IconName, Ui};
+use cpui::{Font, FontWeight, IconName, Ui};
 
 use super::cover::cover;
+use super::cut_text::is_cut;
+use super::fade_edge::fade_edge;
 use super::playlist_menu::{LibraryEvent, library_menu};
 use super::pressable::pressable;
 use crate::app::{MUSIC, Page, TOOLS};
@@ -51,12 +53,11 @@ pub fn sidebar(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent
             event = library_menu(ui).map(SidebarEvent::Playlists);
         });
         if roomy {
-            ui.scroll()
-                .w_fill()
-                .h_fill()
-                .pr(space::SMALL)
-                .gap(space::HAIR)
-                .children(|ui| playlists(ui, &mut selected, props));
+            ui.stack().fill().children(|ui| {
+                let list = ui.scroll().fill().pr(space::SMALL).pb(space::WIDE).gap(space::HAIR);
+                list.children(|ui| playlists(ui, &mut selected, props));
+                fade_edge(ui, shelf);
+            });
             ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
         } else {
             playlists(ui, &mut selected, props);
@@ -87,17 +88,26 @@ fn playlists(ui: &mut Ui<'_>, selected: &mut Entry, props: &SidebarProps<'_>) {
         let entry = (Page::Tracks, Some(Source::Playlist(playlist.name.clone())));
         let chosen = *selected == entry;
         let pressed = ui.key(&playlist.name, |ui| {
-            pressable(ui, (Role::Link, &playlist.name), size::SIDEBAR_ROW, chosen, |ui| {
-                let row = ui.row().w_fill().h(size::SIDEBAR_ROW).px(space::TIGHT).gap(space::SMALL);
-                row.items_center().children(|ui| {
-                    cover(ui, art, &playlist.name, size::COVER_SIDEBAR);
-                    ui.column().w_fill().items_start().children(|ui| {
-                        let name = ui.text(&playlist.name).truncate();
-                        name.when(chosen, |name| name.font_medium());
+            let mut cut = false;
+            let (pressed, area) =
+                pressable(ui, (Role::Link, &playlist.name), size::SIDEBAR_ROW, chosen, |ui| {
+                    let row = ui.row().w_fill().h(size::SIDEBAR_ROW).px(space::TIGHT).gap(space::SMALL);
+                    row.items_center().children(|ui| {
+                        cover(ui, art, &playlist.name, size::COVER_SIDEBAR);
+                        ui.column().w_fill().items_start().children(|ui| {
+                            let weight = if chosen { FontWeight::MEDIUM } else { FontWeight::NORMAL };
+                            let font = Font::ui(ui.theme().font_size).weight(weight);
+                            cut = is_cut(ui, &playlist.name, font);
+                            let name = ui.text(&playlist.name).truncate();
+                            name.when(chosen, |name| name.font_medium());
+                        });
+                        ui.text(playlist.tracks).muted().text_sm().tabular_nums(true);
                     });
-                    ui.text(playlist.tracks).muted().text_sm().tabular_nums(true);
                 });
-            })
+            if cut {
+                ui.tooltip(&area, &playlist.name);
+            }
+            pressed
         });
         if pressed {
             *selected = entry;

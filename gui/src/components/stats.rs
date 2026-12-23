@@ -1,8 +1,9 @@
 //! What the statistics say: a sentence, ranked songs, artists and groups, and the records.
 
-use cpui::{Rect, Sizing, Ui};
+use cpui::{Font, FontWeight, Rect, Sizing, Ui};
 
 use super::cover::cover;
+use super::cut_text::cut_text;
 use super::song_names::song_names;
 use crate::state::covers::Art;
 use crate::state::listening::Record;
@@ -95,8 +96,14 @@ pub fn shelf(ui: &mut Ui<'_>, title: &str, records: &[Record], mut art: impl FnM
                         let art = art(ui, &record.file);
                         cover(ui, &art, &record.file, size::COVER_SHELF);
                         ui.column().h(space::TIGHT).children(|_| {});
-                        ui.text(&record.album).font_medium().truncate();
-                        ui.text(&record.artist).muted().text_sm().truncate();
+                        let t = ui.theme();
+                        cut_text(
+                            ui,
+                            &record.album,
+                            Font::ui(t.font_size).weight(FontWeight::MEDIUM),
+                            |text| text.font_medium(),
+                        );
+                        cut_text(ui, &record.artist, Font::ui(t.font_size_sm), |text| text.muted().text_sm());
                         ui.text(crate::text::count_plays(record.plays)).muted().text_sm().tabular_nums(true);
                     });
                 });

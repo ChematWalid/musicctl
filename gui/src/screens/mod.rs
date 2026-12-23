@@ -4,6 +4,7 @@
 
 pub mod activity;
 pub mod discover;
+mod list_order;
 pub mod playing;
 pub mod playlists;
 pub mod query;

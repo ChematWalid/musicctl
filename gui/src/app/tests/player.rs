@@ -326,5 +326,5 @@ fn shuffle_above_the_list_turns_the_mode_on() {
     wait(&mut harness, |gui| idle(gui) && gui.browse.source == Source::Library);
     harness.click(Role::Button, "Shuffle");
     let lines = until_called(&client, &mut harness, "query");
-    assert_eq!(lines[0], "query -- library | play --background --shuffle=on");
+    assert_eq!(lines[0], "query -- library | sort artist | play --background --shuffle=on");
 }

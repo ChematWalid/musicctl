@@ -21,6 +21,8 @@ External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffprobe`, 
 ```sh
 musicctl add 'Chase Atlantic - Swim' -p Liked --at start
 musicctl list Liked
+musicctl list Liked --sort artist            # playlist sort Liked artist: for good
+musicctl "list Liked | sort artist | play"
 musicctl recommend --from Liked --size 15 --save
 musicctl merge Ezikiel YA -p Combined --no-dupes
 musicctl sync              # mirror configured Spotify playlists (what the daily timer runs)

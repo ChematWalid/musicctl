@@ -118,6 +118,7 @@ musicctl player queue              # what comes; also: jump 5, remove 3 4, move 
 musicctl search darkness my old    # title, artist, album, genre AND lyrics ("..." = phrase)
 musicctl list --where 'genre:rap plays:0'     # filter the library (or: list Liked --where ...)
 musicctl list Liked --sort artist             # or added, album, plays, year...; --reverse; the playlist stays as it is
+musicctl "list Liked | sort artist | play --start 5"  # play it in that order, from the 5th song
 musicctl show "swim"               # tags, plays, playlists and lyrics of one track
 musicctl browse                    # fzf with preview; Tab selects several
 ```

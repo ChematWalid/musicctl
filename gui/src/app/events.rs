@@ -57,6 +57,7 @@ impl Gui {
         let before = &self.player.now;
         if (&now.file, &now.title) != (&before.file, &before.title) {
             self.stats.reload();
+            self.browse.plays.reload();
         }
         self.queue.follow(&now);
         self.player.update(ui, &self.shared, now);
@@ -81,6 +82,7 @@ impl Gui {
             self.shared.load(ui, &mut slot, |gui| &mut gui.shared.playlists, library::playlists);
             self.shared.playlists = slot;
             self.browse.reload(ui, &self.shared);
+            self.browse.plays.reload();
         }
     }
 }

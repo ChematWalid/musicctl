@@ -10,6 +10,7 @@ use crate::args;
 use crate::components::facts::facts;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
+use crate::components::option_row::option_row;
 use crate::components::query_reference::{Language, query_reference};
 use crate::components::track_table::TrackTable;
 use crate::state::covers::Art;
@@ -21,11 +22,13 @@ use crate::state::shared::Shared;
 use crate::text::{count_tracks, scalar, words};
 use crate::theme::{size, space};
 
-const EXAMPLES: [&str; 4] = [
-    "from library where genre:rap AND plays>3 sort by plays limit 20",
-    "from library where plays:0 | add \"Never played\"",
-    "search love | play --background",
-    "playlist create Mix; from library where year>=2020 limit 20 | add Mix",
+/// Queries, what they do, and whether they only show something: those run with one click.
+const EXAMPLES: [(&str, &str, bool); 5] = [
+    ("from library sort by plays limit 20", "The 20 songs you play most", true),
+    ("from library where plays:0 sort by added", "Songs you have never played, the newest first", true),
+    ("from library where plays:0 | add \"Never played\"", "Puts them into a playlist", false),
+    ("search love | play --background", "Plays every song about love", false),
+    ("playlist create Mix; from library where year>=2020 limit 20 | add Mix", "Makes a new playlist", false),
 ];
 
 #[derive(Default)]
@@ -36,6 +39,7 @@ pub struct Query {
     asked: String,
     help: Loaded<Language>,
     selection: BTreeSet<usize>,
+    cursor: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -82,18 +86,14 @@ fn line(action: &Value) -> String {
 
 impl Query {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, player: &Player) {
-        header(
-            ui,
-            "Query",
-            "Pick tracks and do something with them: steps separated by “|”, whole queries by “;”.",
-        );
+        header(ui, "Query", "Ask your library questions and change many songs at once.");
         // Before the text box, which would take Enter for a new line.
         let mut run = ui.input().command && ui.take_key(Key::Enter);
         ui.textarea(&mut self.text)
             .multiline(3)
             .max_rows(8)
             .mono()
-            .placeholder(EXAMPLES[0])
+            .placeholder(EXAMPLES[0].0)
             .aria_label("Query")
             .w_fill();
         ui.flow().w_fill().gap(space::SMALL).children(|ui| {
@@ -108,7 +108,7 @@ impl Query {
             run &= ready;
             let examples = ui.button("Examples").outline().response();
             ui.dropdown_menu(&examples).children(|ui| {
-                for example in EXAMPLES {
+                for (example, ..) in EXAMPLES {
                     if ui.menu_item(example).clicked() {
                         self.text = example.into();
                     }
@@ -126,6 +126,12 @@ impl Query {
         let Some(Answer { tracks, actions, commands }) = &self.result.value else {
             if !self.result.loading {
                 ui.scroll().fill().gap(space::LARGE).children(|ui| {
+                    if self.examples(ui) {
+                        self.run(ui, shared);
+                    }
+                    ui.text("Write steps with “|” between them, and whole queries with “;”.")
+                        .muted()
+                        .w_fill();
                     loaded(ui, &self.help, query_reference);
                 });
             }
@@ -176,9 +182,17 @@ impl Query {
         if tracks.is_empty() {
             return;
         }
-        let table = TrackTable { tracks, numbered: false, lyrics: false, sortable: false, menu_open: false };
+        let table = TrackTable {
+            tracks,
+            numbered: false,
+            lyrics: false,
+            sortable: false,
+            menu_open: false,
+            order: None,
+            width: 0.0,
+        };
         let covers = &mut shared.covers;
-        let events = table.show(ui, &mut self.selection, player.current(), |ui, file| {
+        let events = table.show(ui, &mut self.selection, &mut self.cursor, player.current(), |ui, file| {
             // Songs found online have none here.
             if file.is_empty() { Art::None } else { covers.track(ui, file, size::COVER_ROW) }
         });
@@ -189,8 +203,30 @@ impl Query {
         }
     }
 
+    /// Returns whether one was chosen that runs at once.
+    fn examples(&mut self, ui: &mut Ui<'_>) -> bool {
+        let mut run = false;
+        ui.column().w_fill().children(|ui| {
+            for (query, about, harmless) in EXAMPLES {
+                ui.key(query, |ui| {
+                    option_row(ui, about, query, |ui| {
+                        // What changes or plays something is only written down, to be read first.
+                        let name = if harmless { "Run" } else { "Write it" };
+                        let button = ui.button(name).outline().small();
+                        if button.aria_label(format_args!("{name}: {about}")).clicked() {
+                            self.text = query.into();
+                            run = harmless;
+                        }
+                    });
+                });
+            }
+        });
+        run
+    }
+
     fn run(&mut self, ui: &Ui<'_>, shared: &mut Shared) {
         self.selection.clear();
+        self.cursor = None;
         self.result.value = None;
         let text = self.text.trim().to_owned();
         self.asked.clone_from(&text);

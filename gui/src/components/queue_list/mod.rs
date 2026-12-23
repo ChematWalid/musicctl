@@ -7,10 +7,12 @@ use cpui::{Align, IconName, TableColumn, TableResponse, TableRow, Theme, Ui};
 
 pub use self::actions::{Direction, MoveKeys};
 use self::rows::{NOW_ROWS, Row, rows, song_at};
+use super::bare_table::bare;
 use super::cover::cover_with;
+use super::drag_rows::{Rows, drop_cell};
 use super::playing_mark::playing_mark;
 use super::song_names::title_and_artist;
-use super::track_table::{Rows, bare, drop_cell, play_button};
+use super::track_table::play_button;
 use crate::state::client::Repeat;
 use crate::state::covers::Art;
 use crate::state::queue::QueueTrack;
@@ -119,7 +121,7 @@ impl QueueList<'_> {
             TableColumn::new("").w(size::COLUMN_ACTION),
         ];
         let mut selected = pass.chosen;
-        let table = bare(ui, |ui| {
+        let table = bare(ui, size::TRACK_ROW, |ui| {
             let table = ui.table(&columns, rows.len()).row_height(size::TRACK_ROW).selected(&mut selected);
             table.h_fill().show(|row, at| match &rows[at] {
                 Row::Heading(text) => heading(row, text, at, rows.len(), &mut pass),

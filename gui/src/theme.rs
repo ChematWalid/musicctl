@@ -264,7 +264,7 @@ pub mod size {
     /// Least height and width of what is clicked, around controls that look smaller.
     pub const HIT: f32 = 40.0;
 
-    /// A window narrower than this shows track details only on request.
+    /// A window narrower than this has narrow track details.
     pub const DETAILS_FROM: f32 = 1100.0;
     pub const DETAILS: f32 = 320.0;
     pub const DETAILS_NARROW: f32 = 260.0;
@@ -287,9 +287,19 @@ pub mod size {
 
     /// Columns of tables.
     pub const COLUMN_GRIP: f32 = 24.0;
-    pub const COLUMN_INDEX: f32 = 32.0;
+    /// With room for a pin before the number.
+    pub const COLUMN_INDEX: f32 = 56.0;
     pub const COLUMN_LENGTH: f32 = 80.0;
     pub const COLUMN_ACTION: f32 = 40.0;
+    pub const COLUMN_ADDED: f32 = 120.0;
+    pub const COLUMN_PLAYS: f32 = 72.0;
+    pub const PIN: f32 = 14.0;
+    /// Which columns a list has, by the width of the window without the details.
+    pub const ADDED_FROM: f32 = 1100.0;
+    pub const ALBUM_FROM: f32 = 950.0;
+    pub const COLUMNS_FROM: f32 = 800.0;
+    /// The part of the names of columns, which are as high as a row, that is cut off.
+    pub const COLUMNS_CUT: f32 = 12.0;
 
     /// Inputs, by what goes into them.
     pub const INPUT_COUNT: f32 = 110.0;

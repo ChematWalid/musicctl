@@ -171,7 +171,7 @@ def test_playing_begins_with_the_song_where_the_list_has_changed(
     shuffled = started[-1]
     assert shuffled.songs[shuffled.position - 1].file == C and len(shuffled.songs) == 4
     for wrong in ('--song "x.mp3"', f'--next --song "{A}"', f'--queue --song "{A}"'):
-        with pytest.raises(UsageError, match="does not have the song|take no --start"):
+        with pytest.raises(UsageError, match=r"does not have the song|take no --start"):
             titles(lib, f"list Mix | play --background {wrong}")
 
 

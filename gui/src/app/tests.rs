@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 mod basics;
 mod features;
 mod player;
+mod sorting;
 
 use super::*;
 use crate::state::client::{Client, Event, JobId};

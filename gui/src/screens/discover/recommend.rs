@@ -2,17 +2,18 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{IconName, TableColumn, Ui};
+use cpui::{Font, IconName, TableColumn, Ui};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::args;
+use crate::components::bare_table::bare;
 use crate::components::cover::cover;
+use crate::components::cut_text::cut_text;
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
 use crate::components::playlist_menu::{Target, target_items};
 use crate::components::song_names::song_names;
-use crate::components::track_table::bare;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
 use crate::text::count_tracks;
@@ -32,9 +33,10 @@ pub struct Recommend {
 /// What recommendations start from.
 #[derive(Clone, Copy, Default, PartialEq, Hash)]
 enum Seed {
+    /// First, as it needs nothing more.
     #[default]
-    Playlist,
     History,
+    Playlist,
     Artist,
     Genre,
     Tag,
@@ -68,8 +70,8 @@ impl Recommend {
         ui.flow().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
             ui.text("Based on");
             let seeds = [
-                (Seed::Playlist, "Playlists"),
                 (Seed::History, "What I play most"),
+                (Seed::Playlist, "Playlists"),
                 (Seed::Artist, "An artist"),
                 (Seed::Genre, "A genre"),
                 (Seed::Tag, "A mood or theme"),
@@ -104,6 +106,9 @@ impl Recommend {
             let seed = self.seed();
             let ready = seed.is_some() && !self.found.loading;
             find |= ui.button("Find").icon(IconName::Search).primary().disabled(!ready).clicked();
+            if seed.is_none() {
+                ui.text(self.missing()).muted();
+            }
             if let Some(seed) = seed
                 && find
                 && ready
@@ -145,7 +150,7 @@ impl Recommend {
         });
         let columns = [TableColumn::new("Title").w_fill(), TableColumn::new("Because of").w_fill()];
         let covers = &mut shared.covers;
-        bare(ui, |ui| {
+        bare(ui, size::TRACK_ROW, |ui| {
             let table = ui.table(&columns, songs.len()).row_height(size::TRACK_ROW);
             table.selection(&mut self.selection).h_fill().show(|row, i| {
                 let song = &songs[i];
@@ -160,7 +165,10 @@ impl Recommend {
                         let art = covers.song(ui, &song.seed, size::COVER_SMALL);
                         ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
                             cover(ui, &art, &song.seed, size::COVER_SMALL);
-                            ui.text(&song.seed).muted().truncate();
+                            let font = Font::ui(ui.theme().font_size);
+                            ui.column().w_fill().items_start().children(|ui| {
+                                cut_text(ui, &song.seed, font, |text| text.muted());
+                            });
                         });
                     }
                 });
@@ -190,6 +198,18 @@ impl Recommend {
             Seed::Song => "seed",
         };
         (!text.is_empty()).then(|| args![format!("--{option}={text}")])
+    }
+
+    /// What to do before "Find" works.
+    fn missing(&self) -> &'static str {
+        match self.by {
+            Seed::History => "",
+            Seed::Playlist => "Choose a playlist first.",
+            Seed::Artist => "Type the name of an artist first.",
+            Seed::Genre => "Type a genre first.",
+            Seed::Tag => "Type a mood or theme first.",
+            Seed::Song => "Type a song first.",
+        }
     }
 
     /// Downloads the selected songs (none: all) into `playlist`.

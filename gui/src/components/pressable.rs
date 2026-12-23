@@ -4,14 +4,15 @@ use cpui::accesskit::Role;
 use cpui::{Key, Rect, Response, Sizing, Ui};
 
 /// Draws `content`, `height` tall, over an area that can be clicked and focused, and that lights
-/// up under the pointer. `name` is what it is called; `chosen` marks the one that is open.
+/// up under the pointer. `name` is what it is called; `chosen` marks the one that is open. Returns
+/// whether it was used, and the area, e.g. for a tooltip.
 pub fn pressable(
     ui: &mut Ui<'_>,
     (role, name): (Role, &str),
     height: f32,
     chosen: bool,
     content: impl FnOnce(&mut Ui<'_>),
-) -> bool {
+) -> (bool, Response) {
     let radius = ui.theme().radius;
     let pressed = ui.stack().w_fill().h(height).children(|ui| {
         let area = ui.canvas(Sizing::FILL, height).keys(&[Key::Enter, Key::Space]).rounded(radius);
@@ -31,7 +32,7 @@ pub fn pressable(
         content(ui);
         area
     });
-    activated(ui, &pressed)
+    (activated(ui, &pressed), pressed)
 }
 
 fn activated(ui: &Ui<'_>, area: &Response) -> bool {

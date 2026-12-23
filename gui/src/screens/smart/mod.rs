@@ -6,7 +6,7 @@ use cpui::{IconName, Ui};
 
 use self::editor::{Editor, EditorEvent};
 use crate::args;
-use crate::components::empty::empty;
+use crate::components::empty::empty_with;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::option_row::option_row;
@@ -85,19 +85,20 @@ impl Smart {
                 }
                 if rules.is_empty() {
                     let about = "Begin with one of these, or from scratch. You can change everything.";
-                    empty(ui, IconName::Star, "No smart playlists yet", about);
-                    loaded(ui, &self.starters, |ui, starters| {
-                        for starter in starters {
-                            ui.key(&starter.name, |ui| {
-                                if starter_card(ui, &starter.name, &starter.about) {
-                                    begin = Some(from_starter(starter));
-                                }
-                            });
+                    empty_with(ui, IconName::Star, "No smart playlists yet", about, |ui| {
+                        loaded(ui, &self.starters, |ui, starters| {
+                            for starter in starters {
+                                ui.key(&starter.name, |ui| {
+                                    if starter_card(ui, &starter.name, &starter.about) {
+                                        begin = Some(from_starter(starter));
+                                    }
+                                });
+                            }
+                        });
+                        if starter_card(ui, "From scratch", "Choose everything yourself.") {
+                            begin = Some(Rule::default());
                         }
                     });
-                    if starter_card(ui, "From scratch", "Choose everything yourself.") {
-                        begin = Some(Rule::default());
-                    }
                 }
             });
         });
@@ -166,7 +167,7 @@ fn save(ui: &mut Ui<'_>, shared: &mut Shared, rule: &Rule, is_new: bool) {
         return;
     }
     let rule = rule.clone();
-    let text = "A playlist of this name is there already. Its tracks are replaced by what the rule finds, \
+    let text = "A playlist of this name is there already. Its songs are replaced by what the rule finds, \
                 now and each time it is rebuilt. The playlist's “More” menu can undo it.";
     shared.ask(ui, format!("Replace {name}?"), text, "Replace", move |gui, ui| {
         gui.shared.save_smart(ui, &rule);

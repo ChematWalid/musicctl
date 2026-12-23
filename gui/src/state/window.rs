@@ -3,6 +3,7 @@
 //! To remember one more thing, add a field to [`WindowState`]. A part of the window that keeps its
 //! choice itself also gets a line in `Gui::remember` and one in `Gui::new` (`src/app`).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -11,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::library::Source;
+use super::sorting::Order;
 use crate::app::Page;
 use crate::theme::size;
 
@@ -28,8 +30,10 @@ pub struct WindowState {
     pub page: Page,
     /// What [`Page::Tracks`] shows.
     pub source: Source,
-    /// Whether the details of a song are open, if the user chose.
-    pub details: Option<bool>,
+    /// The orders that the user chose, by `list_key` in `browse.rs`.
+    pub orders: BTreeMap<String, Order>,
+    /// Whether the details of a song are open.
+    pub details: bool,
     /// What happens to the music when the window closes; `None` asks.
     pub when_closed: Option<WhenClosed>,
     /// The player that the last window started and left playing: this one takes it over.
@@ -52,7 +56,8 @@ impl Default for WindowState {
             maximised: false,
             page: Page::Tracks,
             source: Source::Library,
-            details: None,
+            orders: BTreeMap::new(),
+            details: false,
             when_closed: None,
             left_playing: None,
         }
@@ -156,6 +161,7 @@ fn write(path: &Path, state: &WindowState) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::sorting::SortKey;
 
     fn file(name: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("musicctl-gui-window-{}-{name}", std::process::id()));
@@ -181,7 +187,8 @@ mod tests {
             maximised: true,
             page: Page::Stats,
             source: Source::Playlist("Mix \"é\"".into()),
-            details: Some(false),
+            orders: [("library".to_owned(), Order { key: SortKey::Plays, reversed: true })].into(),
+            details: true,
             when_closed: Some(WhenClosed::Keep),
             left_playing: Some("mpv".into()),
         };

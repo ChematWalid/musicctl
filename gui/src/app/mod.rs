@@ -49,7 +49,6 @@ pub fn options(state: &WindowState) -> Options {
         .min_size(size::WINDOW_MIN.0, size::WINDOW_MIN.1)
         .themes(theme::light(Tint::default()), theme::dark(Tint::default()))
         .fonts(theme::fonts())
-        .keymap(keymap())
 }
 
 pub struct Gui {
@@ -94,7 +93,7 @@ impl Gui {
         let state = &window.state;
         Gui {
             page: state.page,
-            browse: Browse::new(state.source.clone()),
+            browse: Browse::new(state.source.clone(), state.orders.clone()),
             tracks: Tracks::new(state.details),
             shared,
             inbox,
@@ -131,6 +130,7 @@ impl App for Gui {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         if !self.started {
             self.started = true;
+            ui.set_keymap(keymap()); // here and not in the options, so that tests have the keys too
             self.shared.listen(ui);
         }
         while let Ok(task) = self.inbox.try_recv() {
@@ -139,6 +139,9 @@ impl App for Gui {
         self.refresh(ui);
         if ui.action(Command::Undo) {
             self.shared.undo(ui, &mut self.queue);
+        }
+        if ui.action(Command::Details) && self.page == Page::Tracks {
+            self.tracks.toggle_details(ui, &self.shared, &mut self.browse);
         }
         if ui.action(Command::Activity) {
             self.page = Page::Activity;
