@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{Rect, Response, TableRow, Theme, Ui};
+use cpui::{Rect, Response, TableResponse, TableRow, Theme, Ui};
 
-use super::bare_table::{bare, pressed_row, row_place};
+use super::bare_table::{bare, row_place};
 use super::column_names::column_names;
 use super::cover::cover_with;
 use super::cover_button::play_button;
@@ -12,11 +12,11 @@ use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_drag_tried, is_dr
 use super::like_button::LikeButton;
 use super::link_text::{Look, Words, album_words, artist_words, link_text};
 use super::menus::Spot;
+use super::menus::rows::choose_row;
 use super::playing_mark::playing_mark;
 use super::row_hover::RowHover;
 use super::song_names::title_and_artists;
 use super::track_columns::{Cell, Column, columns};
-use crate::nav::Command;
 use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
 use crate::state::likes::Likes;
@@ -114,31 +114,31 @@ impl TrackTable<'_> {
             drag_preview(ui);
         }
         let Rowing { dropped, played, opened, liked, .. } = rowing;
+        let moved = dropped.map(|(Rows(positions), gap)| (positions, gap));
+        let (selected, activated, place) = self.settle(ui, &table, (selection, cursor), &before);
+        let response = table.response();
+        let refused = !self.sortable && is_drag_tried(ui, &response);
+        let activated = activated.or(played);
+        TrackTableEvents { selected, sorted, activated, opened, liked, moved, refused, place, response }
+    }
+
+    /// Selects what a menu is asked for, and leaves the selection as it was `before` while one is open. Returns
+    /// whether it changed, the row that was activated, and where a menu opens.
+    fn settle(
+        &self,
+        ui: &Ui<'_>,
+        table: &TableResponse,
+        (selection, cursor): (&mut BTreeSet<usize>, &mut Option<usize>),
+        before: &BTreeSet<usize>,
+    ) -> (bool, Option<usize>, Rect) {
         let area = table.response();
-        if let Some(row) = pressed_row(ui, &area, self.tracks.len()) {
-            *cursor = Some(row);
-            if !selection.contains(&row) {
-                *selection = [row].into();
-            }
-        }
-        if area.focused() && ui.action(Command::Menu) && selection.is_empty() && !self.tracks.is_empty() {
-            selection.insert(*cursor.get_or_insert(0));
-        }
+        choose_row(ui, &area, self.tracks.len(), (selection, cursor));
         let menu = self.is_for_menu(ui);
         if menu {
-            *selection = before;
+            selection.clone_from(before);
         }
-        TrackTableEvents {
-            selected: table.changed() && !menu,
-            sorted,
-            activated: table.activated().filter(|_| !menu).or(played),
-            opened,
-            liked,
-            moved: dropped.map(|(Rows(positions), gap)| (positions, gap)),
-            refused: !self.sortable && is_drag_tried(ui, &area),
-            place: row_place(ui, &area, cursor.or(selection.first().copied()).unwrap_or_default()),
-            response: area,
-        }
+        let place = row_place(ui, &area, cursor.or(selection.first().copied()).unwrap_or_default());
+        (table.changed() && !menu, table.activated().filter(|_| !menu), place)
     }
 
     /// The names of the columns, where there is room. Returns the one that was clicked.

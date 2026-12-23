@@ -93,7 +93,7 @@ impl Tracks {
 
     fn groups(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, songs: &mut Songs<'_>, found: &mut Found) {
         summary(ui, found, &mut songs.search.typed);
-        let Songs { browse, search, player, width, .. } = songs;
+        let Songs { search, player, width, .. } = songs;
         let to_songs = std::mem::take(&mut self.focus_results);
         let (menu_open, mut opened) = (self.menu, false);
         let (results, area) = scrolling(ui, |ui| {
@@ -115,21 +115,8 @@ impl Tracks {
         if to_songs && let Some(first) = &results.first {
             ui.focus(first);
         }
-        match results.event {
-            Some(ResultsEvent::All(Kind::Songs | Kind::Lyrics)) => {
-                let source = Source::search(found.searched(), search.within(&browse.source));
-                shared.later(ui, |model, ui| model.open(ui, source));
-            }
-            Some(ResultsEvent::All(kind)) => search.only = Some(kind),
-            Some(ResultsEvent::Few) => search.only = None,
-            Some(ResultsEvent::Open(source)) => shared.later(ui, |model, ui| model.open(ui, source)),
-            Some(ResultsEvent::Songs(source, action)) => {
-                shared.later(ui, |model, ui| model.on_songs(ui, &Picked::all(source), action));
-            }
-            Some(ResultsEvent::Playlist(name, action)) => {
-                shared.later(ui, move |model, ui| model.on_playlist(ui, &name, action));
-            }
-            None => {}
+        if let Some(event) = results.event {
+            on_results(ui, shared, songs, found, event);
         }
     }
 
@@ -145,6 +132,26 @@ impl Tracks {
                 shared.later(ui, |model, _| model.wish = Some(wish));
             }
             None => {}
+        }
+    }
+}
+
+/// Does what was asked of the results.
+fn on_results(ui: &mut Ui<'_>, shared: &Shared, songs: &mut Songs<'_>, found: &Found, event: ResultsEvent) {
+    let Songs { browse, search, .. } = songs;
+    match event {
+        ResultsEvent::All(Kind::Songs | Kind::Lyrics) => {
+            let source = Source::search(found.searched(), search.within(&browse.source));
+            shared.later(ui, |model, ui| model.open(ui, source));
+        }
+        ResultsEvent::All(kind) => search.only = Some(kind),
+        ResultsEvent::Few => search.only = None,
+        ResultsEvent::Open(source) => shared.later(ui, |model, ui| model.open(ui, source)),
+        ResultsEvent::Songs(source, action) => {
+            shared.later(ui, |model, ui| model.on_songs(ui, &Picked::all(source), action));
+        }
+        ResultsEvent::Playlist(name, action) => {
+            shared.later(ui, move |model, ui| model.on_playlist(ui, &name, action));
         }
     }
 }

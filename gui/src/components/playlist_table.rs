@@ -1,18 +1,17 @@
 //! Playlists in rows, to compare them.
 
-use cpui::{Align, IconName, Response, Ui};
+use cpui::{Align, IconName, Response, TableResponse, Ui};
 
-use super::bare_table::{bare, pressed_row, row_place};
+use super::bare_table::bare;
 use super::column_names::{ColumnName, column_names};
 use super::cover::cover_with;
 use super::cover_button::CoverButton;
 use super::menus::playlist::PlaylistMenu;
-use super::menus::{Shown, Spot, menu_on};
+use super::menus::rows::{hold_cursor, row_menu_on};
 use super::playing_mark::playing_mark;
 use super::playlist_card::{CardEvent, playing_time};
 use super::row_hover::RowHover;
 use super::song_names::title_and_artist;
-use crate::state::asked::PlaylistAction;
 use crate::state::covers::Art;
 use crate::state::library::{Kind, Playlist};
 use crate::state::playlist_order::{PlaylistKey, when};
@@ -122,36 +121,31 @@ impl PlaylistTable<'_> {
         });
         rowing.hover.keep(ui, &table);
         scrolled.keep(ui, &table.response());
-        cursor = pressed_row(ui, &table.response(), self.playlists.len()).or(cursor);
-        let menu = self.menu(ui, &table.response(), chosen, &mut cursor);
-        let now = cursor.map(|i| self.playlists[i].name.clone());
-        ui.local_mut("chosen", || None, |kept| *kept = now);
-        let of = |i: usize, event| TableEvent::Card(self.playlists[i].name.clone(), event);
-        let opened = table.activated().filter(|_| !menu.open).map(|i| of(i, CardEvent::Open));
-        let played = rowing.played.map(|i| of(i, CardEvent::Play));
-        let chosen = menu.event.and_then(|event| Some(of(cursor?, CardEvent::Menu(event))));
-        sorted.map(TableEvent::Sorted).or(chosen).or(played).or(opened)
+        let played = rowing.played.map(|i| self.of(i, CardEvent::Play));
+        let event = self.menu(ui, &table, (cursor, chosen));
+        sorted.map(TableEvent::Sorted).or(played).or(event)
     }
 
-    /// The menu of the row `chosen`, while it is open; `cursor` stays there.
+    fn of(&self, row: usize, event: CardEvent) -> TableEvent {
+        TableEvent::Card(self.playlists[row].name.clone(), event)
+    }
+
+    /// The menu of the row `cursor`, which was at `before`. Returns what was chosen, or opened.
     fn menu(
         &self,
         ui: &mut Ui<'_>,
-        table: &Response,
-        chosen: Option<usize>,
-        cursor: &mut Option<usize>,
-    ) -> Shown<PlaylistAction> {
-        let input = ui.input();
-        let (pressed, first) = (input.pressed || input.secondary, chosen.or(*cursor));
-        let row = if pressed { *cursor } else { first };
-        let Some(row) = row else { return Shown { open: false, event: None } };
-        let spot = Spot { target: table, keys: table, place: row_place(ui, table, row) };
-        let menu = menu_on(ui, spot, || PlaylistMenu::of(self.playlists[row], self.locked).menu());
-        // The table also gets the keys of a menu that is open over it.
-        if menu.open {
-            *cursor = Some(row);
-        }
-        menu
+        table: &TableResponse,
+        (mut cursor, before): (Option<usize>, Option<usize>),
+    ) -> Option<TableEvent> {
+        let area = table.response();
+        let in_menu = hold_cursor(ui, &area, self.playlists.len(), (&mut cursor, before));
+        let menu = |row: usize| PlaylistMenu::of(self.playlists[row], self.locked).menu();
+        let asked = row_menu_on(ui, &area, cursor, menu);
+        let now = cursor.map(|i| self.playlists[i].name.clone());
+        ui.local_mut("chosen", || None, |kept| *kept = now);
+        let chosen = asked.and_then(|event| Some(self.of(cursor?, CardEvent::Menu(event))));
+        let opened = table.activated().filter(|_| !in_menu);
+        chosen.or_else(|| Some(self.of(opened?, CardEvent::Open)))
     }
 }
 

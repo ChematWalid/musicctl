@@ -36,16 +36,11 @@ pub fn today_card(
     match today {
         Today::Ready(day) => {
             let title = format!("Today's playlist · {}", count_tracks(day.tracks));
-            let row = |ui: &mut Ui<'_>| {
-                line(ui, Some((art, &day.name)), &title, &day.reason, |ui| open_buttons(ui, day, &title))
-            };
-            with_menu(ui, playlist, row)
+            with_menu(ui, playlist, |ui| day_line(ui, day, art, (&title, &day.reason)))
         }
         Today::Making(progress) => {
-            let about = match progress {
-                Some((done, total)) => format!("{done} of {total}"),
-                None => "Songs are being downloaded.".to_owned(),
-            };
+            let of = |(done, total)| format!("{done} of {total}");
+            let about = progress.map_or_else(|| "Songs are being downloaded.".to_owned(), of);
             line(ui, None, "Making today's playlist", &about, |ui| {
                 ui.spinner();
                 None
@@ -62,22 +57,20 @@ pub fn today_card(
             let again = ui.button("Try again").large().aria_label("Try again to make today's playlist");
             used(again, quiet).then_some(DailyEvent::Make)
         }),
-        Today::Off(songs) => {
-            let about = format!(
-                "Downloads about {} each day, also while this window is closed, based on what you play.",
-                count_tracks(*songs)
-            );
-            line(ui, None, "A new playlist each day?", &about, |ui| {
-                let on = ui.button("Turn on").large().aria_label("Turn on a new playlist each day");
-                used(on, quiet).then_some(DailyEvent::Enable)
-            })
-        }
+        Today::Off(songs) => offer(ui, *songs),
     }
 }
 
-/// Whether the button of the card was used; `quiet`: it does not stand out.
-fn used(button: Element<'_, '_, Button>, quiet: bool) -> bool {
-    if quiet { button.outline() } else { button.primary() }.clicked()
+/// Offers to make one each day, of about this many songs.
+fn offer(ui: &mut Ui<'_>, songs: usize) -> Option<DailyEvent> {
+    let about = format!(
+        "Downloads about {} each day, also while this window is closed, based on what you play.",
+        count_tracks(songs)
+    );
+    line(ui, None, "A new playlist each day?", &about, |ui| {
+        let on = ui.button("Turn on").large().primary().aria_label("Turn on a new playlist each day");
+        on.clicked().then_some(DailyEvent::Enable)
+    })
 }
 
 /// The playlist of an earlier day, called by its date: next week there is another "Monday".
@@ -91,10 +84,7 @@ pub fn daily_row(
         "" => count_tracks(day.tracks),
         reason => format!("{} · {reason}", count_tracks(day.tracks)),
     };
-    let row = |ui: &mut Ui<'_>| {
-        line(ui, Some((art, &day.name)), &title, &about, |ui| open_buttons(ui, day, &title))
-    };
-    with_menu(ui, playlist, row)
+    with_menu(ui, playlist, |ui| day_line(ui, day, art, (&title, &about)))
 }
 
 /// Draws `row` with the menu of its `playlist`, once that is known.
@@ -110,6 +100,10 @@ fn with_menu(
     let (Some(playlist), Some(more)) = (playlist, more) else { return event };
     let asked = row_menu(ui, &area, &more, || PlaylistMenu::of(playlist, false).menu()).event;
     asked.map(|action| DailyEvent::Asked(playlist.name.clone(), action)).or(event)
+}
+
+fn day_line(ui: &mut Ui<'_>, day: &Day, art: &Art, (title, about): (&str, &str)) -> Option<DailyEvent> {
+    line(ui, Some((art, &day.name)), title, about, |ui| open_buttons(ui, day, title))
 }
 
 /// `cover` is a picture and what it is of; without one there is a sign in its place.

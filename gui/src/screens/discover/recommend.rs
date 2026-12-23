@@ -5,12 +5,13 @@ use std::collections::BTreeSet;
 use cpui::{IconName, Ui};
 
 use crate::args;
-use crate::components::bare_table::{bare, pressed_row, row_place};
+use crate::components::bare_table::bare;
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
+use crate::components::menus::menu_button;
+use crate::components::menus::rows::{hold_cursor, row_menu_on};
 use crate::components::menus::targets::target_menu;
 use crate::components::menus::thing::suggestion_menu;
-use crate::components::menus::{Spot, menu_button, menu_on};
 use crate::components::suggestion_row::{SuggestionArt, SuggestionEvent, suggestion_columns, suggestion_row};
 use crate::state::asked::Wish;
 use crate::state::client::Playback;
@@ -262,25 +263,18 @@ fn songs_table(
         })
     });
     let area = table.response();
-    if let Some(row) = pressed_row(ui, &area, songs.len()) {
-        *selection = [row].into();
-    }
-    let menu_open = ui.local("menu", || false);
-    // The table also gets the keys of a menu that is open over it.
-    if menu_open && !ui.input().pressed && !ui.input().secondary {
+    // One at a time: what the menu says depends on the song.
+    let one = |rows: &BTreeSet<usize>| rows.first().copied().filter(|_| rows.len() == 1);
+    let mut cursor = one(selection);
+    if hold_cursor(ui, &area, songs.len(), (&mut cursor, one(&before))) {
         *selection = before;
+    } else if cursor != one(selection) {
+        *selection = cursor.into_iter().collect();
     }
-    let mut open = false;
-    // One at a time: what it says depends on the song.
-    if let Some(&row) = selection.first().filter(|_| selection.len() == 1) {
-        let spot = Spot { target: &area, keys: &area, place: row_place(ui, &area, row) };
-        let progress = suggestions.progress(&songs[row], shared, now);
-        let menu = menu_on(ui, spot, || suggestion_menu(&progress, shared.known_playlists()));
-        asked = menu.event.map(|event| (row, event)).or(asked);
-        open = menu.open;
-    }
-    ui.local_mut("menu", || false, |kept| *kept = open);
-    asked
+    let menu = |row: usize| {
+        suggestion_menu(&suggestions.progress(&songs[row], shared, now), shared.known_playlists())
+    };
+    row_menu_on(ui, &area, cursor, menu).and_then(|event| Some((cursor?, event))).or(asked)
 }
 
 fn pictures(ui: &Ui<'_>, covers: &mut Covers, song: &Suggestion) -> SuggestionArt {

@@ -5,6 +5,7 @@ mod open;
 mod panel;
 pub mod player;
 pub mod playlist;
+pub mod rows;
 pub mod song;
 pub mod targets;
 pub mod thing;

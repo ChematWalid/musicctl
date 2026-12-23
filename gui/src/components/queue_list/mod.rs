@@ -7,11 +7,12 @@ use cpui::{Align, IconName, TableColumn, TableResponse, TableRow, Theme, Ui};
 
 pub use self::actions::{Direction, MoveKeys};
 use self::rows::{NOW_ROWS, Row, rows, song_at};
-use super::bare_table::{bare, pressed_row, row_place};
+use super::bare_table::{bare, row_place};
 use super::cover::cover_with;
 use super::cover_button::play_button;
 use super::drag_rows::{Rows, drop_cell};
 use super::menus::known::Known;
+use super::menus::rows::hold_cursor;
 use super::playing_mark::playing_mark;
 use super::song_names::title_and_artist;
 use crate::state::asked::SongAction;
@@ -158,13 +159,8 @@ impl QueueList<'_> {
         if let Some((positions, gap)) = pass.dropped {
             event = positions.first().map(|first| QueueEvent::Move(id(first - 1), gap));
         }
-        // The table also gets the keys of a menu that is open over it.
-        let in_menu = ui.local("menu", || false) && !ui.input().pressed && !ui.input().secondary;
-        if in_menu {
-            selected = pass.chosen;
-        }
-        let pressed = pressed_row(ui, &table.response(), rows.len());
-        selected = pressed.filter(|&at| matches!(rows[at], Row::Song(_))).or(selected);
+        let area = table.response();
+        let in_menu = hold_cursor(ui, &area, rows.len(), (&mut selected, pass.chosen));
         let song = selected.and_then(|at| song_at(rows, at, pass.chosen));
         if selected != pass.chosen {
             ui.local_mut("chosen", || None, |kept| *kept = song.map(id));
@@ -177,9 +173,9 @@ impl QueueList<'_> {
             event = Some(QueueEvent::Jump(id(i)));
         }
         let Some(song) = song else { return event };
-        let table = table.response();
-        let place = (&table, row_place(ui, &table, selected.unwrap_or_default()));
-        let (done, open) = actions::actions(ui, place, self.tracks, (song, current), &self.keys, self.known);
+        let place = row_place(ui, &area, selected.unwrap_or_default());
+        let (done, open) =
+            actions::actions(ui, (&area, place), self.tracks, (song, current), &self.keys, self.known);
         ui.local_mut("menu", || false, |kept| *kept = open);
         done.or(event)
     }

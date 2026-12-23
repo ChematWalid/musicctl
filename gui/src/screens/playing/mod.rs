@@ -1,32 +1,36 @@
 //! The track that plays: its cover, what comes next, and its lyrics in time with it.
 
+mod measures;
+mod up_next;
+
 use std::time::Duration;
 
 use cpui::{Gradient, IconName, Response, Ui};
 
+use self::measures::Measures;
+use self::up_next::up_next;
 use crate::args;
 use crate::components::empty::empty;
 use crate::components::fade_edge::{Edge, fade_edge};
 use crate::components::like_button::SongEvent;
 use crate::components::loaded::loaded;
 use crate::components::lyrics::Lyrics;
-use crate::components::menus::known::Known;
 use crate::components::menus::player::PlayingMenu;
 use crate::components::menus::thing::LineAction;
 use crate::components::menus::{Spot, menu_on};
 use crate::components::player_bar::PlayerEvent;
-use crate::components::queue_list::{MoveKeys, QueueEvent, QueueList};
+use crate::components::queue_list::MoveKeys;
 use crate::components::track_stage::TrackStage;
 use crate::state::client::{Client, Playback, State};
 use crate::state::covers::Art;
 use crate::state::library::{self, Details};
 use crate::state::loaded::Loaded;
 use crate::state::model::Model;
-use crate::state::picked::{Picked, copy};
+use crate::state::picked::copy;
 use crate::state::player::Player;
 use crate::state::queue::Queue;
 use crate::state::shared::Shared;
-use crate::theme::{self, Stage, Tint, size, space, text};
+use crate::theme::{self, Stage, Tint, size, space};
 
 /// What is beside the cover.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -216,45 +220,6 @@ fn untimed(ui: &mut Ui<'_>, track: &Details, size: f32) {
     });
 }
 
-/// How large the parts of the stage are.
-struct Measures {
-    /// The cover is beside its names, not above them.
-    beside: bool,
-    /// Of the cover.
-    side: f32,
-    /// Width of the names, and the lines of the title.
-    names: f32,
-    lines: u32,
-    /// Size of the lyrics.
-    lyric: f32,
-}
-
-impl Measures {
-    /// `width` is that of the page, and `height` that of the window.
-    fn of((width, height): (f32, f32), wordless: bool, has_next: bool) -> Measures {
-        let height = height - size::PLAYER_BAR;
-        // Below the cover: the names, and what comes next.
-        let (names, after) = (
-            if height < size::ROOMY_FROM { size::STAGE_NAMES_LOW } else { size::STAGE_NAMES },
-            size::STAGE_NEXT,
-        );
-        let room = height - 2.0 * space::WIDE - names - if has_next { after } else { 0.0 };
-        // In a low window, what would be below the cover is beside it when no lyrics are there.
-        let beside = wordless && height < size::ROOMY_FROM;
-        let room = if beside { height - 2.0 * space::WIDE } else { room };
-        let side = room.min(width * size::STAGE_SHARE).clamp(size::COVER_STAGE_MIN, size::COVER_STAGE);
-        let side = (side / size::COVER_STAGE_STEP).floor() * size::COVER_STAGE_STEP;
-        let names = if beside { width - side - 3.0 * space::WIDE } else { side };
-        Measures {
-            beside,
-            side,
-            names: names.min(size::COVER_STAGE),
-            lines: if beside || side >= size::STAGE_TWO_LINES_FROM { 2 } else { 1 },
-            lyric: if width - side < size::LYRIC_FROM { text::LYRIC_NARROW } else { text::LYRIC },
-        }
-    }
-}
-
 /// Does what was chosen in the menu of what plays.
 fn on_menu(model: &mut Model, ui: &mut Ui<'_>, event: PlayerEvent) {
     match event {
@@ -304,44 +269,4 @@ fn without_words(
 
 fn art_of(ui: &Ui<'_>, shared: &mut Shared, file: Option<&str>, side: f32) -> Art {
     file.map_or(Art::None, |file| shared.covers.track(ui, file, side))
-}
-
-/// What plays after this song.
-fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys, .. }: Music<'_>) {
-    let now = &player.now;
-    let area = ui.column().fill().py(space::MEDIUM);
-    let event = area.children(|ui| match &now.player {
-        None => {
-            ui.text("What comes after this song is shown once it plays.").muted();
-            None
-        }
-        Some(player) if !queue.is_known() => {
-            ui.text(format_args!("Only mpv has a list that can be shown here, not {player}.")).muted();
-            None
-        }
-        _ => {
-            let mut event = None;
-            loaded(ui, &queue.tracks, |ui, tracks| {
-                let playing = now.state == State::Playing;
-                let Shared { covers, playlists, likes, .. } = &mut *shared;
-                let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
-                let list = QueueList { tracks, repeat: now.repeat, playing, keys, known };
-                event = list.show(ui, |ui, file| {
-                    file.map_or(Art::None, |file| covers.track(ui, file, size::COVER_ROW))
-                });
-            });
-            event
-        }
-    });
-    match event {
-        Some(QueueEvent::Jump(id)) => queue.jump(ui, shared, &id),
-        Some(QueueEvent::Remove(id)) => queue.remove(ui, shared, &id),
-        Some(QueueEvent::Move(id, gap)) => queue.move_to(ui, shared, &id, gap),
-        Some(QueueEvent::Clear) => queue.clear(ui, shared),
-        Some(QueueEvent::Song(song, action)) => {
-            shared.later(ui, |model, ui| model.on_songs(ui, &Picked::song(song), action));
-        }
-        Some(QueueEvent::PlayLibrary) => shared.play_library(ui),
-        None => {}
-    }
 }

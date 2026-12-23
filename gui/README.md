@@ -75,6 +75,10 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   The menu of a song has “Go to artist” and “Go to album”. The play button on a cover plays it. The library
   shows its songs, artists or albums. “Back” (Alt+←, or the button of the mouse) leads to the place before, with
   its filter, selection and position. In a terminal: `musicctl artist NAME`, `album NAME`, `artists`, `albums`.
+- **Menus**: a right click on a song, playlist, artist, album, queued song, suggestion, lyric line or activity opens its
+  menu; it is the same one wherever the thing is shown. Shift+F10 opens it for the row that has the keyboard, and the
+  arrows, Enter and Escape work in it. A right click on a row that is not selected selects it. Whatever is in a menu
+  is also a button or a command. “Show in folder” is `musicctl reveal FILE`.
 - **Likes**: the heart of a song (player bar, Now playing, lists, details, menu) puts it into the playlist of liked
   songs or takes it out; `L` does that for the song that plays. On a preview it downloads the song too. In a
   terminal: `musicctl like`, `unlike`, `liked`; which playlist it is: `[library] liked`.
