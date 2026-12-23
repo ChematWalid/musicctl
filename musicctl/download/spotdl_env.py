@@ -13,7 +13,8 @@ from typing import Any
 from ..core.jobs import Popen
 from ..core.jobs import run as run_process
 from ..core.progress import StepProgress
-from ..errors import MusicctlError
+from ..errors import MusicctlError, UnreadableError
+from ..platform.reading import read_text
 from .tools import find_bin
 
 log = logging.getLogger("musicctl")
@@ -31,8 +32,8 @@ def loggable(cmd: list[str]) -> str:
 def resolve_spotdl_python(spotdl_bin: str) -> str | None:
     """Interpreter of a spotdl install, read from its shebang (None if unreadable)."""
     try:
-        first_line = Path(spotdl_bin).read_text(encoding="utf-8", errors="ignore").splitlines()[0]
-    except (OSError, IndexError) as exc:
+        first_line = read_text(Path(spotdl_bin), "ignore").splitlines()[0]
+    except (OSError, UnreadableError, IndexError) as exc:
         log.debug("Could not read spotdl shebang from %s: %s", spotdl_bin, exc)
         return None
     if first_line.startswith("#!"):
@@ -46,7 +47,7 @@ def read_m3u_paths(m3u_file: Path, folder: Path) -> list[Path]:
     """Audio paths listed in the `--m3u` output file of a spotDL that ran in `folder` (none: not written)."""
     if not m3u_file.is_file():
         return []
-    lines = (line.strip() for line in m3u_file.read_text(encoding="utf-8").splitlines())
+    lines = (line.strip() for line in read_text(m3u_file).splitlines())
     return [folder / line for line in lines if line and not line.startswith("#")]
 
 

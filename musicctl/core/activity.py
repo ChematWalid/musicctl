@@ -20,6 +20,7 @@ from typing import IO, Literal
 
 from ..platform.files import set_mode
 from ..platform.processes import identity
+from ..platform.reading import read_text
 from .fsutil import atomic_write_text
 from .lock import brief_lock
 
@@ -126,7 +127,7 @@ class ActivityLog:
         """The last line of every run with the process that wrote it, in the order the runs started."""
         rows: dict[str, tuple[Entry, str]] = {}
         try:
-            text = self.path.read_text(encoding="utf-8", errors="replace")
+            text = read_text(self.path, "replace")
         except FileNotFoundError:
             return rows
         for line in text.splitlines():

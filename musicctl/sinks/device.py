@@ -32,6 +32,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
 from ..platform.files import remove
+from ..platform.reading import read_json_if_there
 from ..transcode import TMP_PREFIX, Profile, convert, parse_profile
 from ..ui.plural import count
 from .base import SINKS, options
@@ -48,11 +49,10 @@ class ConvertedFiles:
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "device" / "converted.json"
         self.items: dict[str, list[str | int]] = {}
-        if self.path.is_file():
-            try:
-                self.items = dict(json.loads(self.path.read_text(encoding="utf-8")))
-            except (OSError, ValueError) as exc:
-                log.warning("Converting device audio again, unreadable %s: %s", self.path, exc)
+        try:
+            self.items = dict(read_json_if_there(self.path, {}))
+        except ValueError as exc:
+            log.warning("Converting device audio again, unreadable %s: %s", self.path, exc)
 
     @staticmethod
     def version(src: Path, profile: Profile) -> list[str | int]:

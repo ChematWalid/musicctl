@@ -11,6 +11,7 @@ from collections.abc import Collection
 from pathlib import Path
 
 from ..errors import MusicctlError
+from ..platform.reading import read_json_if_there
 from .fsutil import atomic_write_text
 
 
@@ -31,11 +32,9 @@ def load_favourites(state_dir: Path) -> set[str]:
         FavouritesError: If the file is damaged: it is not taken for an empty one, which would be saved.
     """
     path = favourites_path(state_dir)
-    if not path.is_file():
-        return set()
     try:
-        names = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        names = read_json_if_there(path, [])
+    except ValueError as exc:
         raise FavouritesError(f"Cannot read {path}: {exc}. Fix or delete the file.") from exc
     if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
         raise FavouritesError(f"{path} must contain a list of playlist names. Fix or delete the file.")

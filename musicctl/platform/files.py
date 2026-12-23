@@ -1,4 +1,4 @@
-"""Replacing and deleting files, and who may read them."""
+"""Reading, replacing and deleting files, and who may read them."""
 
 import sys
 
@@ -8,6 +8,7 @@ if sys.platform == "win32":
         move,
         others_can_read,
         others_have_rights,
+        read_bytes,
         remove,
         remove_tree,
         replace,
@@ -24,6 +25,7 @@ else:
         move,
         others_can_read,
         others_have_rights,
+        read_bytes,
         remove,
         remove_tree,
         replace,
@@ -40,6 +42,7 @@ __all__ = [
     "move",
     "others_can_read",
     "others_have_rights",
+    "read_bytes",
     "remove",
     "remove_tree",
     "replace",

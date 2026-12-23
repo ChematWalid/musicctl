@@ -14,6 +14,7 @@ from typing import Any
 
 from ..core.config import MusicConfig
 from ..errors import MusicctlError, UsageError
+from ..platform.files import read_bytes
 from . import journal
 from .base import HISTORY, Play
 from .cliamp import parse_time
@@ -111,7 +112,7 @@ def _texts(path: Path) -> Iterator[bytes]:
     if not zipfile.is_zipfile(path):
         if path.stat().st_size > MAX_BYTES:
             raise ValueError("it is too large")
-        yield path.read_bytes()
+        yield read_bytes(path)
         return
     with zipfile.ZipFile(path) as archive:
         for info in archive.infolist():

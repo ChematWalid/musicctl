@@ -11,10 +11,11 @@ from typing import Any, Literal
 from ..core.config import MusicConfig
 from ..core.secrets import env_name, get_secret
 from ..download.spotdl_env import spotdl_python
-from ..errors import MusicctlError
+from ..errors import MusicctlError, UnreadableError
 from ..history import lastfm
 from ..platform import folders
 from ..platform.files import remove
+from ..platform.reading import read_text
 from ..sources.spotify import auth as spotify
 from . import ytmusic
 
@@ -64,11 +65,11 @@ def account_status(cfg: MusicConfig, service: str, check: bool = False) -> Accou
     if missing := account.missing():
         return AccountStatus(service, "unconfigured", detail=missing)
     try:
-        saved = json.loads(account.file(cfg).read_text(encoding="utf-8"))
+        saved = json.loads(read_text(account.file(cfg)))
     except FileNotFoundError:
         return AccountStatus(service, "disconnected")
-    except (OSError, ValueError) as exc:
-        reason = exc.strerror if isinstance(exc, OSError) else "it is damaged"
+    except (UnreadableError, ValueError) as exc:
+        reason = exc.reason if isinstance(exc, UnreadableError) else "it is damaged"
         return AccountStatus(service, "expired", detail=f"The saved login cannot be read: {reason}.")
     if not isinstance(saved, dict) or not saved:
         return AccountStatus(service, "expired", detail="The saved login is damaged.")

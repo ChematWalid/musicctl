@@ -17,7 +17,7 @@ import pytest
 
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError
+from musicctl.errors import MusicctlError, UnreadableError
 from musicctl.history import HISTORY, Play, journal
 from musicctl.history.cliamp import CLIAMP
 from musicctl.history.everything import with_times
@@ -116,7 +116,7 @@ def test_without_a_place_for_the_copy_the_plays_are_still_shown(
     cliamp([entry(1)])
     cfg.state_dir.write_text("not a folder")
     if sys.platform != "win32":  # which says "not found" there
-        with pytest.raises(NotADirectoryError):
+        with pytest.raises(UnreadableError):
             journal.read(cfg.state_dir / journal.CLIAMP)
     cfg.state_dir.unlink()
     (cfg.state_dir / journal.LOCK_FILENAME).mkdir(parents=True)  # which cannot be opened as a file

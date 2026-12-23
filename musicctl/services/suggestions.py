@@ -24,6 +24,7 @@ from ..core.naming import normalize_key
 from ..download.local import TrackIndex
 from ..download.providers import video_url
 from ..platform.files import remove
+from ..platform.reading import read_text
 from .covers import image_suffix
 
 log = logging.getLogger("musicctl")
@@ -78,11 +79,11 @@ class Dismissed:
 
 def _read(path: Path) -> list[dict[str, Any]]:
     try:
-        rows = json.loads(path.read_text(encoding="utf-8"))
+        rows = json.loads(read_text(path))
         return [row for row in rows if isinstance(row, dict)]
     except FileNotFoundError:
         return []
-    except (OSError, ValueError, TypeError) as exc:
+    except (ValueError, TypeError) as exc:
         log.warning("Ignoring %s: %s", path, exc)
         return []
 

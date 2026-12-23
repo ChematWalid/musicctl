@@ -21,7 +21,7 @@ from functools import partial
 from ..core.config import MusicConfig
 from ..core.lock import library_lock
 from ..core.signals import on_stop
-from ..errors import MusicctlError
+from ..errors import MusicctlError, UnreadableError
 from ..history import HISTORY, Play
 from ..history.cliamp import CLIAMP
 from ..history.mpris import MPRIS, NAME
@@ -249,7 +249,7 @@ def _keep(write: Callable[[], None], play: Play) -> bool:
     """Whether `write` worked. A full disk must not stop the watcher."""
     try:
         write()
-    except OSError as exc:
+    except (OSError, UnreadableError) as exc:
         log.error("Could not record %s: %s", play.label, exc)
         return False
     return True

@@ -27,6 +27,7 @@ from ..errors import UsageError
 from ..ops.config_file import rewrite
 from ..platform import folders
 from ..platform.programs import EDITOR
+from ..platform.reading import read_text
 from ..smart.refresh import configured_rules
 from .base import CommandSpec, Context, register
 
@@ -43,7 +44,7 @@ EXAMPLE_FOLDERS = {
 
 def example_text() -> str:
     """The example config with the folders of this computer."""
-    text = EXAMPLE.read_text(encoding="utf-8")
+    text = read_text(EXAMPLE)
     for written, here in EXAMPLE_FOLDERS.items():
         text = text.replace(written, here)
     return text

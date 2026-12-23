@@ -35,6 +35,19 @@ class FileInUseError(MusicctlError, PermissionError):
     """A file cannot be replaced or deleted because another program has it open."""
 
 
+class UnreadableError(MusicctlError):
+    """
+    A file is there, but cannot be read.
+
+    It is no `OSError` on purpose: who takes a missing or damaged file for an empty one must not do so
+    with this one, and then save the empty one over it.
+    """
+
+    def __init__(self, path: object, cause: OSError) -> None:
+        self.reason = cause.strerror or str(cause)
+        super().__init__(f"{path} cannot be read: {self.reason}.")
+
+
 class CancelledError(MusicctlError):
     """The user cancelled an interactive prompt."""
 

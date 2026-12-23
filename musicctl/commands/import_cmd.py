@@ -13,6 +13,7 @@ from ..errors import EXIT_PARTIAL, UsageError
 from ..formats import FORMATS, TrackRef, format_for_path
 from ..ops.importing import ImportOptions, ImportReport, resolve_ref
 from ..ops.transform import insert_entries
+from ..platform.reading import read_text
 from ..ui.plural import count
 from ..ui.prompt import ask_duplicate_policy
 from .args import add_dup_flags, add_no_pin, add_no_refresh, add_position, dup_mode
@@ -50,7 +51,7 @@ def import_file(ctx: Context, path: Path, options: ImportOptions) -> tuple[str, 
     """Resolve every track of `path` and write them into the target playlist."""
     if not path.is_file():
         raise UsageError(f"File not found: {path}")
-    refs = format_for_path(path).parse(path.read_text(encoding="utf-8-sig"))
+    refs = format_for_path(path).parse(read_text(path).removeprefix("\ufeff"))
     return _write(ctx, ctx.args.playlist or path.stem, refs, path.parent, options)
 
 

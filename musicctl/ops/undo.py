@@ -10,6 +10,7 @@ from ..core.manifest import set_pins
 from ..core.merged import merged_files, repoint, repoint_pins
 from ..core.snapshots import Snapshots
 from ..errors import UsageError
+from ..platform.reading import read_text
 from .playlists import rename
 
 
@@ -49,7 +50,7 @@ def undo_last(app: App, snaps: Snapshots, name: str, dry_run: bool = False) -> U
 
 
 def _restore(app: App, snaps: Snapshots, name: str, snapshot: Path, dry_run: bool) -> Undone:
-    text, pins = snapshot.read_text(encoding="utf-8"), snaps.pins(snapshot)
+    text, pins = read_text(snapshot), snaps.pins(snapshot)
     merged = merged_files(app.cfg)
     entries = repoint(app.store.from_here(app.store.codec.loads(text)), merged)
     if text:
