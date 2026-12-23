@@ -37,12 +37,12 @@ struct Room {
     right: bool,
 }
 
-/// An area for shelves and other things below each other, which scrolls. Fills what is there.
-pub fn shelves<R>(ui: &mut Ui<'_>, content: impl FnOnce(&mut Ui<'_>) -> R) -> (R, Response) {
+/// An area for shelves and other things below each other with this `gap`, which scrolls. Fills what is there.
+pub fn shelves<R>(ui: &mut Ui<'_>, gap: f32, content: impl FnOnce(&mut Ui<'_>) -> R) -> (R, Response) {
     ui.stack().fill().children(|ui| {
         let around = ui.stack().absolute().top(0).bottom(0).left(-INSET).right(0);
         around.children(|ui| {
-            let page = ui.scroll().fill().gap(space::WIDE).py(space::SMALL).pl(INSET).pr(space::LARGE);
+            let page = ui.scroll().fill().gap(gap).py(space::SMALL).pl(INSET).pr(space::LARGE);
             page.children_with_response(content)
         })
     })
@@ -68,24 +68,15 @@ impl Shelf<'_> {
             }
             let current = ui.local("current", || 0).min(count - 1);
             let wanted = ui.local("wanted", || None::<usize>).or(self.enter.then_some(current));
-            let (mut now, mut next) = (current, None);
-            let row = ui.scroll().flex_row().w_fill().p(size::RING).items_start();
-            let ((), row) = row.translate(-INSET, 0).children_with_response(|ui| {
-                for i in 0..count {
-                    let area = card(ui, i, i == current);
-                    if wanted == Some(i) {
-                        ui.focus(&area);
-                    }
-                    if area.focused() {
-                        now = i;
-                    }
-                    match step(ui, &area, i, count) {
-                        Some(Step::To(place)) => next = Some(place),
-                        Some(Step::Leave(event)) => done = Some(event),
-                        None => {}
-                    }
-                }
-            });
+            // The row itself cannot be moved, only what it is in.
+            let moved = ui.column().w_fill().translate(-INSET, 0);
+            let (row, now, went) = moved.children(|ui| cards(ui, count, current, wanted, &mut card));
+            let mut next = None;
+            match went {
+                Some(Step::To(place)) => next = Some(place),
+                Some(Step::Leave(event)) => done = Some(event),
+                None => {}
+            }
             ui.local_mut("current", || 0, |kept| *kept = next.unwrap_or(now));
             ui.local_mut("wanted", || None, |kept| *kept = next);
             if next.is_some() {
@@ -128,6 +119,32 @@ impl Shelf<'_> {
             (more, turn)
         })
     }
+}
+
+/// The cards, of which Tab stops at `current` and `wanted` gets the keyboard. Returns the area that scrolls,
+/// the card that has or had the keyboard, and where an arrow went.
+fn cards(
+    ui: &mut Ui<'_>,
+    count: usize,
+    current: usize,
+    wanted: Option<usize>,
+    card: &mut dyn FnMut(&mut Ui<'_>, usize, bool) -> Response,
+) -> (Response, usize, Option<Step>) {
+    let (mut now, mut went) = (current, None);
+    let row = ui.scroll().flex_row().w_fill().p(size::RING).items_start();
+    let ((), row) = row.children_with_response(|ui| {
+        for i in 0..count {
+            let area = card(ui, i, i == current);
+            if wanted == Some(i) {
+                ui.focus(&area);
+            }
+            if area.focused() {
+                now = i;
+            }
+            went = step(ui, &area, i, count).or(went.take());
+        }
+    });
+    (row, now, went)
 }
 
 /// Scrolls `row` by the part `turn` of what is in view, and notes how far it can go.

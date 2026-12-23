@@ -90,15 +90,8 @@ impl Card<'_> {
         if clicked || taken {
             ui.focus(&area);
         }
-        if clicked != taken {
-            ui.local_mut("taken", || false, |kept| *kept = clicked);
-            ui.request_repaint();
-        }
-        let now = card.hovered() || area.focused() || on_button;
-        if now != active {
-            ui.local_mut("active", || false, |kept| *kept = now);
-            ui.request_repaint();
-        }
+        note(ui, "taken", taken, clicked);
+        note(ui, "active", active, card.hovered() || area.focused() || on_button);
         Used { event: chosen.or(event), press: pressed(ui, &card, &area), area }
     }
 
@@ -112,6 +105,14 @@ impl Card<'_> {
             let area = area.rounded(radius).pointer_events_none().aria_role(Role::Button);
             area.aria_label(self.name).aria_description(&self.about).paint(|_| {})
         })
+    }
+}
+
+/// Keeps `now` for the next frame, which comes at once if it is not as `before`.
+fn note(ui: &mut Ui<'_>, name: &'static str, before: bool, now: bool) {
+    if now != before {
+        ui.local_mut(name, || false, |kept| *kept = now);
+        ui.request_repaint();
     }
 }
 

@@ -17,6 +17,8 @@ pub struct ResumeRow<'a> {
     pub playing: bool,
     /// Whether there is a page of it.
     pub opens: bool,
+    /// Another button stands out.
+    pub quiet: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +41,10 @@ impl ResumeRow<'_> {
             let open = self.opens && ui.button("Open").large().ghost().aria_label("Open the list").clicked();
             let (icon, name) =
                 if self.playing { (IconName::Pause, "Pause") } else { (IconName::Play, "Continue") };
-            let go = ui.key("go", |ui| ui.button(name).icon(icon).large().primary().clicked());
+            let go = ui.key("go", |ui| {
+                let button = ui.button(name).icon(icon).large();
+                if self.quiet { button.outline() } else { button.primary() }.clicked()
+            });
             if go { Some(ResumeEvent::Toggle) } else { open.then_some(ResumeEvent::Open) }
         })
     }

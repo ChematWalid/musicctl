@@ -18,9 +18,7 @@ pub enum FirstStep {
 
 /// For a library without any song.
 pub fn first_steps(ui: &mut Ui<'_>) -> Option<FirstStep> {
-    let about = "Choose the folder that your songs are in, get your playlists from a service, or begin with \
-                 one song. Choosing a folder changes none of your files; folders inside it are not \
-                 searched.";
+    let about = "Choose the folder of your songs, get your playlists from a service, or begin with one song.";
     let mut chosen = None;
     empty_with(ui, IconName::Music, "Add your music", about, |ui| {
         ui.flow().w_fill().gap(space::SMALL).justify_center().children(|ui| {
@@ -34,6 +32,10 @@ pub fn first_steps(ui: &mut Ui<'_>) -> Option<FirstStep> {
                 chosen = Some(FirstStep::Link);
             }
         });
+        ui.column().w_fill().pt(space::SMALL).items_center().children(|ui| {
+            let folder = "Choosing a folder changes none of your files. Folders inside it are not searched.";
+            ui.text(folder).muted().text_sm();
+        });
     });
     chosen
 }
@@ -45,7 +47,7 @@ pub fn ask_for_suggestions(ui: &mut Ui<'_>, answering: bool) -> Option<bool> {
                      you play are sent to YouTube Music, about once a day. Nothing is downloaded until you \
                      choose it.";
         ui.column().w_fill().max_w(size::FORM).children(|ui| drop(ui.text(words).muted().w_fill()));
-        let yes = ui.button("Allow").large().primary().disabled(answering);
+        let yes = ui.button("Allow").large().outline().disabled(answering);
         let yes = yes.aria_label("Allow recommended songs").clicked();
         let no = ui.button("No, thanks").large().ghost().disabled(answering);
         let no = no.aria_label("No recommended songs").clicked();

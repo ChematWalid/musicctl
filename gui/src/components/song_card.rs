@@ -109,7 +109,7 @@ impl<M> Face for SongCard<'_, M> {
 
     fn words(&self, ui: &mut Ui<'_>) -> bool {
         let t = ui.theme();
-        let words = ui.column().w_fill().h(size::CARD_WORDS).gap(space::HAIR).items_start();
+        let words = ui.column().w_fill().gap(space::HAIR).items_start();
         words.children(|ui| {
             let font = Font::ui(t.font_size).weight(FontWeight::MEDIUM);
             let cut = is_cut(ui, self.title, font) | is_cut(ui, self.artist, Font::ui(t.font_size_sm));

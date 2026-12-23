@@ -23,7 +23,7 @@ use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::sidebar::SidebarState;
 use crate::state::trail::Place;
-use crate::theme::{size, space};
+use crate::theme::{Tint, size, space};
 
 impl Gui {
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
@@ -33,7 +33,12 @@ impl Gui {
                 let width = ui.window_size().0 - self.sidebar(ui);
                 // Now playing has colours of its own up to its edges.
                 let padding = if self.page == Page::Playing { 0.0 } else { space::PAGE };
-                ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| self.content(ui, width));
+                ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| {
+                    self.error(ui);
+                    let tint = self.tint(ui);
+                    self.content(ui, width, tint);
+                    say_why_fixed(ui, &self.model.browse, &mut self.tracks.drag_refused);
+                });
                 self.follow_download();
                 // While somebody searches, the song that is selected in the list is not seen.
                 if self.page == Page::Tracks && !self.model.search.is_on(&self.model.browse) {
@@ -64,27 +69,22 @@ impl Gui {
     }
 
     /// The page, `width` wide with the details beside it.
-    fn content(&mut self, ui: &mut Ui<'_>, width: f32) {
-        self.error(ui);
-        let tint = self.tint(ui);
+    fn content(&mut self, ui: &mut Ui<'_>, width: f32, tint: Tint) {
         let model = &mut self.model;
-        let shared = &mut model.shared;
+        let (shared, dialogs) = (&mut model.shared, &mut self.playlists);
         ui.key(model.page as u8, |ui| match model.page {
             Page::Home => {
                 let Model { home, suggestions, daily, player, .. } = model;
-                let dialogs = &mut self.playlists;
                 let around = home::Around { home, suggestions, daily, player, dialogs, width };
                 self.home.show(ui, shared, around);
             }
             Page::Tracks => {
                 let Model { browse, search, player, .. } = model;
-                let playlists = &mut self.playlists;
-                self.tracks.show(ui, shared, &mut Songs { browse, search, playlists, player, width });
-                say_why_fixed(ui, browse, &mut self.tracks.drag_refused);
+                self.tracks.show(ui, shared, &mut Songs { browse, search, playlists: dialogs, player, width });
             }
             Page::Playlists => {
                 let Model { overview, daily, smart, player, .. } = model;
-                let around = Around { overview, daily, smart, player, dialogs: &mut self.playlists, width };
+                let around = Around { overview, daily, smart, player, dialogs, width };
                 all_playlists::show(ui, shared, around);
             }
             Page::Artists => self.lists.artists(ui, shared, &mut model.collections),
@@ -104,8 +104,8 @@ impl Gui {
             Page::Stats => self.stats.show(ui, shared, &mut model.stats),
             Page::Upkeep => self.upkeep.show(ui, shared, &mut model.upkeep),
             Page::Settings => {
-                let when_closed = &mut model.window.state.when_closed;
-                self.settings.show(ui, shared, &mut model.settings, when_closed, &mut model.daily);
+                let Model { window, settings, daily, .. } = model;
+                self.settings.show(ui, shared, settings, &mut window.state.when_closed, daily);
             }
             Page::Activity => self.activity.show(ui, shared, &mut model.window.state.failures_seen),
         });

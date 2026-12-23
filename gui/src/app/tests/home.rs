@@ -233,7 +233,7 @@ fn the_last_list_goes_on_after_a_click_and_not_before() {
                       "file": "Two.mp3", "seconds": 80.0, "position": 2, "tracks": 20, "left": 12});
     let (client, mut harness) = home(&page(&[section("Continue", "continue", &json!([item]))]));
     harness.settle();
-    assert!(shows(&harness, "A - Two · 12 of 20 songs left, at 1:20"));
+    assert!(shows(&harness, "12 of 20 songs left, at 1:20 · A - Two"));
     assert!(calls(&client).is_empty(), "nothing plays by itself");
     harness.click(Role::Button, "Continue");
     assert_eq!(until_called(&client, &mut harness, "play")[0], "play --resume --background");

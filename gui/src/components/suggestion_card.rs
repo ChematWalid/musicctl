@@ -21,16 +21,6 @@ pub fn suggestion_card(
     let (sign, note) = state(progress);
     let (main, event) = listen(progress);
     let free = !matches!(progress, Progress::Downloading(_));
-    let menu = |ui: &mut Ui<'_>| {
-        let mut chosen = None;
-        ui.submenu("Download and add to").icon(IconName::Plus).disabled(!free).children(|ui| {
-            chosen = target_items(ui, playlists).map(SuggestionEvent::Add);
-        });
-        if ui.menu_item("Not interested").icon(IconName::Close).disabled(!free).clicked() {
-            chosen = Some(SuggestionEvent::Dismiss);
-        }
-        chosen
-    };
     let card = SongCard {
         title: &song.title,
         artist: &song.artist,
@@ -46,7 +36,7 @@ pub fn suggestion_card(
         more: (IconName::Plus, "Add or hide", "Download it, or not interested"),
         opens: false,
         tab_stop,
-        menu: &menu,
+        menu: &|ui| menu(ui, playlists, free),
     };
     let (used, area) = card.show(ui);
     let event = used.map(|used| match used {
@@ -54,6 +44,16 @@ pub fn suggestion_card(
         SongCardEvent::Play | SongCardEvent::Open => event,
     });
     (event, area)
+}
+
+/// `free`: it is not being downloaded.
+fn menu(ui: &mut Ui<'_>, playlists: &[Playlist], free: bool) -> Option<SuggestionEvent> {
+    let mut chosen = None;
+    ui.submenu("Download and add to").icon(IconName::Plus).disabled(!free).children(|ui| {
+        chosen = target_items(ui, playlists).map(SuggestionEvent::Add);
+    });
+    let hide = ui.menu_item("Not interested").icon(IconName::Close).disabled(!free).clicked();
+    hide.then_some(SuggestionEvent::Dismiss).or(chosen)
 }
 
 /// What can be heard now.

@@ -65,7 +65,7 @@ impl Stats {
         let covers = &mut shared.covers;
         let mut event = None;
         ui.key(self.tab as u8, |ui| {
-            let (known, area) = shelves(ui, |ui| match self.tab {
+            let (known, area) = shelves(ui, space::WIDE, |ui| match self.tab {
                 Tab::Overview => {
                     loaded(ui, &stats.overview, |ui, overview| {
                         event = most_played(ui, covers, overview, &stats.records);

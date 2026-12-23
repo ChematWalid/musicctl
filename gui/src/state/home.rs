@@ -16,7 +16,7 @@ use crate::args;
 use crate::text::now;
 
 /// Recommended songs that are older than this many seconds are replaced.
-const OLD: f64 = 86_400.0;
+pub const OLD: f64 = 86_400.0;
 
 /// The list that played last, and where it goes on.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -201,9 +201,9 @@ impl Home {
         self.played = true;
     }
 
-    /// `entry` ended: it may have changed the settings or what is recommended.
+    /// `entry` ended: it may have changed the settings.
     pub fn outdated(&mut self, entry: &Entry) {
-        if ["config", "recommend"].iter().any(|word| entry.has(word)) {
+        if entry.has("config") {
             self.reload();
         }
     }

@@ -2,22 +2,26 @@
 //! of what is in them.
 
 mod asked;
+mod found;
+mod playlists;
 mod sections;
+mod songs;
 
 use cpui::Ui;
 
 use self::asked::Asked;
 use self::sections::{Drawer, has_cards};
-use super::playlists::Playlists;
 use crate::components::first_steps::first_steps;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::shelf::{ShelfEvent, shelves, waiting_shelf};
+use crate::screens::playlists::Playlists;
 use crate::state::daily::Daily;
 use crate::state::home::{Home as Known, Page, Section};
 use crate::state::player::Player;
 use crate::state::shared::Shared;
 use crate::state::suggestions::Suggestions;
+use crate::theme::space;
 
 /// What this page shows and changes.
 pub struct Around<'a> {
@@ -49,7 +53,7 @@ impl Home {
         let asked = match &around.home.page.value {
             None if around.home.page.error.is_some() => None,
             None => {
-                shelves(ui, |ui| {
+                shelves(ui, space::PAGE, |ui| {
                     (0..WAITING).for_each(|i| ui.key(i, |ui| waiting_shelf(ui, around.width)));
                 });
                 None
@@ -74,7 +78,7 @@ impl Home {
     fn page(&mut self, ui: &mut Ui<'_>, page: &Page, drawer: &mut Drawer<'_>) -> Option<Asked> {
         let entered = self.enter.take();
         let mut asked = None;
-        let ((), area) = shelves(ui, |ui| {
+        let ((), area) = shelves(ui, space::PAGE, |ui| {
             for (i, section) in page.sections.iter().enumerate() {
                 let enter = entered == Some(i);
                 let (event, went) = ui.key(&section.id, |ui| drawer.section(ui, section, enter));
