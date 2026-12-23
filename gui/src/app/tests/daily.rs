@@ -35,15 +35,9 @@ fn discover(known: Value) -> (Arc<Fake>, Harness<Gui>) {
 fn say(client: &Fake, harness: &mut Harness<Gui>, known: Value) {
     answer(client, "recommend days", known);
     harness.app.daily.reload();
-    // Not `wait`: a spinner never settles.
-    for _ in 0..500 {
-        harness.frame();
-        if !harness.app.daily.days.loading && !harness.app.daily.days.is_new() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("never read");
+    draw_until(harness, "the days", |harness| {
+        !harness.app.daily.days.loading && !harness.app.daily.days.is_new()
+    });
 }
 
 fn old() -> Value {

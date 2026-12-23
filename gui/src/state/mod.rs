@@ -8,6 +8,7 @@ pub mod changes;
 pub mod client;
 pub mod collections;
 pub mod config;
+pub mod controls;
 pub mod counting;
 pub mod covers;
 pub mod daily;

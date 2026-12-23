@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 
 use super::activity::Activity;
 use super::client::Client;
+use super::controls::Controls;
 use super::covers::{Art, Covers};
 use super::dragging::Dragged;
 use super::jobs::Jobs;
@@ -41,7 +42,8 @@ pub enum Undo {
 
 pub struct Shared {
     pub(super) client: Arc<dyn Client>,
-    sender: Sender<Task>,
+    pub(super) sender: Sender<Task>,
+    pub controls: Controls,
     pub playlists: Loaded<Vec<Playlist>>,
     pub jobs: Jobs,
     /// The log of what ran, from every place. Newest first.
@@ -85,6 +87,7 @@ impl Shared {
         let shared = Shared {
             client,
             sender,
+            controls: Controls::default(),
             playlists: Loaded::default(),
             jobs: Jobs::default(),
             activity: Activity::default(),

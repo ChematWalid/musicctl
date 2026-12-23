@@ -19,10 +19,9 @@ use crate::state::sorting::Order;
 const SKIP: f64 = 10.0;
 const VOLUME: f64 = 5.0;
 
-/// shortcut: CPUI does not tell a key that is held from one that is pressed again, so that a second Space within
-/// this time, which is longer than any desktop waits before it repeats, counts as held. Ask for the repeat once
-/// CPUI has it.
-const HELD: Duration = Duration::from_millis(700);
+/// Presses that follow each other faster than this come from a key that is held: nobody taps so fast. CPUI does not
+/// say which it is.
+const REPEATS: Duration = Duration::from_millis(90);
 
 /// These also work while a row or a button has the keyboard, on pages about music.
 const OVER_WIDGETS: [Command; 7] = [
@@ -43,6 +42,8 @@ const PLAYER: [Command; 5] =
 pub struct Keys {
     /// When Space came last.
     space: Option<Duration>,
+    /// Whether that was too soon after the one before for a finger.
+    fast: bool,
 }
 
 impl Gui {
@@ -81,11 +82,13 @@ impl Gui {
         self.follow_commands(ui);
     }
 
-    /// Whether this is Space, still held since the last time.
+    /// Whether this is Space, still held. That is known from the second fast repeat on, and the two before it undo each
+    /// other: so a held key pauses once, and none that is pressed is ever lost.
     fn is_held(&mut self, ui: &Ui<'_>) -> bool {
         let now = ui.elapsed();
         let before = self.keys.space.replace(now);
-        before.is_some_and(|before| now.saturating_sub(before) < HELD)
+        let fast = before.is_some_and(|before| now.saturating_sub(before) < REPEATS);
+        std::mem::replace(&mut self.keys.fast, fast) && fast
     }
 
     fn on_player_key(&mut self, ui: &mut Ui<'_>, command: Command) {

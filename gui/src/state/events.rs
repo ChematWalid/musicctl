@@ -64,10 +64,14 @@ impl Model {
         self.setup.reload();
     }
 
-    /// musicctl tells by itself what plays.
+    /// musicctl tells by itself what plays. While a command is on its way, that may be how it was before.
     fn hear(&mut self, ui: &Ui<'_>, now: Playback) {
         self.shared.heard += 1;
-        self.playback(ui, now);
+        let same =
+            now.player.is_some() && now.file == self.player.now.file && now.title == self.player.now.title;
+        if !(same && self.shared.controls.is_waiting()) {
+            self.playback(ui, now);
+        }
     }
 
     /// The player says that `now` is true.

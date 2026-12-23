@@ -20,16 +20,14 @@ fn start_filtered() -> (Arc<Fake>, Harness<Gui>) {
 
 /// Waits for the line that plays something.
 fn played(client: &Fake, harness: &mut Harness<Gui>) -> String {
-    for _ in 0..500 {
-        harness.frame();
-        let plays = |line: &String| line.starts_with("play ") || line.contains("| play");
-        if let Some(line) = calls(client).into_iter().find(plays) {
-            wait(harness, |_| true);
-            return line;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("nothing was played");
+    let plays = |line: &String| line.starts_with("play ") || line.contains("| play");
+    let mut played = None;
+    draw_until(harness, "a command that plays", |_| {
+        played = calls(client).into_iter().find(plays);
+        played.is_some()
+    });
+    harness.settle();
+    played.unwrap()
 }
 
 fn ctrl_click(harness: &mut Harness<Gui>, row: usize) {
@@ -208,12 +206,12 @@ fn the_last_song_waits_in_the_player_bar() {
     harness.shortcut(cpui::Shortcut::command('p'));
     let mut lines = until_called(&client, &mut harness, "own");
     // The second press comes while it starts, or pauses it.
-    lines.retain(|line| line != "player toggle");
+    lines.retain(|line| line != "player pause");
     assert_eq!(lines, ["play --resume --background", "own mpv"], "once");
 
     play(&client, &mut harness, "Last.mp3", 43.0);
     harness.click(Role::Button, "Pause");
-    assert_eq!(until_called(&client, &mut harness, "player"), ["player toggle"]);
+    assert_eq!(until_called(&client, &mut harness, "player"), ["player pause"]);
 }
 
 /// A window that plays music of its own.
