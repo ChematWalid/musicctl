@@ -179,10 +179,10 @@ impl Search {
     }
 
     fn ask(&mut self, ui: &Ui<'_>, shared: &Shared) {
-        let Some((question, _)) = self.wanted.clone().filter(|(it, _)| Some(it) != self.asked.as_ref())
-        else {
+        let Some((question, _)) = self.wanted.clone() else { return };
+        if self.asked.as_ref() == Some(&question) && !self.found.is_new() {
             return;
-        };
+        }
         self.asked = Some(question.clone());
         let request = self.found.begin();
         shared.call(
@@ -204,7 +204,7 @@ impl Search {
 
     /// Asks the same again, after the library changed.
     pub fn reload(&mut self) {
-        self.asked = None;
+        self.found.reload();
     }
 
     /// Plays the best result, as soon as it is known.

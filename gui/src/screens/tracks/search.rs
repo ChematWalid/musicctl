@@ -85,7 +85,8 @@ impl Tracks {
     fn groups(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, songs: &mut Songs<'_>, found: &mut Found) {
         summary(ui, found, &mut songs.search.typed);
         let Songs { browse, search, player, width, .. } = songs;
-        let (menu, to_songs) = (&mut self.menu, std::mem::take(&mut self.focus_results));
+        let to_songs = std::mem::take(&mut self.focus_results);
+        let (menu_open, mut opened) = (self.menu, false);
         let results = ui.scroll().fill().gap(space::LARGE).children(|ui| {
             // Both ways need `shared`, but never at once.
             let cell = std::cell::RefCell::new(&mut *shared);
@@ -94,9 +95,12 @@ impl Tracks {
                 &mut found.groups,
                 search.only,
                 |ui, file| cell.borrow_mut().covers.track(ui, file, size::COVER_ROW),
-                |ui, hits| song_rows(ui, &mut cell.borrow_mut(), hits, (player, *width), menu),
+                |ui, hits| {
+                    song_rows(ui, &mut cell.borrow_mut(), hits, (player, *width, menu_open), &mut opened)
+                },
             )
         });
+        self.menu = opened;
         if to_songs && let Some(first) = &results.first {
             ui.focus(first);
         }
@@ -161,20 +165,20 @@ fn waiting(ui: &mut Ui<'_>, loading: bool, reading: Option<(u64, u64)>) {
     }
 }
 
-/// Songs that were found, which work like those of any list.
+/// Songs that were found, which work like those of any list. `opened` is set while their menu is open.
 fn song_rows(
     ui: &mut Ui<'_>,
     shared: &mut Shared,
     hits: &mut Browse,
-    (player, width): (&Player, f32),
-    menu: &mut bool,
+    (player, width, menu_open): (&Player, f32, bool),
+    opened: &mut bool,
 ) -> Response {
     let table = TrackTable {
         tracks: hits.tracks.value.as_deref().unwrap_or_default(),
         numbered: false,
         lyrics: hits.shown().iter().any(|track| !track.line.is_empty()),
         sortable: false,
-        menu_open: *menu,
+        menu_open,
         order: None,
         width,
     };
@@ -185,13 +189,12 @@ fn song_rows(
     if let Some(row) = events.activated {
         hits.play_from(ui, shared, row);
     }
-    let (mut action, mut open) = (None, false);
+    let mut action = None;
     let actions = actions(hits, shared);
     ui.context_menu(&events.response).children(|ui| {
-        open = true;
+        *opened = true;
         action = actions.menu(ui);
     });
-    *menu = open;
     if let Some(action) = action {
         act(ui, shared, hits, action);
     }

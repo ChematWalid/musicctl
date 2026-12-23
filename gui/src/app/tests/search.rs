@@ -267,3 +267,16 @@ fn the_window_says_how_far_the_library_is_read() {
     assert!(shows(&harness, "Reading your library…") && shows(&harness, "340 of 6000"));
     until(&mut harness, "17 results for “kettle”");
 }
+
+#[test]
+fn a_change_in_the_library_searches_again_and_keeps_what_is_open() {
+    let (client, mut harness) = start_found();
+    answer(&client, "search --limit=500 --group -- kettle", groups());
+    harness.click(Role::Button, "Show all 7: Playlists");
+    until(&mut harness, "All results");
+    let before = asked(&client).len();
+    client.say(json!({"type": "library", "playlists": null}));
+    wait(&mut harness, |gui| idle(gui) && asked(&client).len() > before && !gui.search.found.loading);
+    assert_eq!(asked(&client).last().unwrap(), "search --limit=500 --group -- kettle");
+    assert!(shows(&harness, "All results"));
+}
