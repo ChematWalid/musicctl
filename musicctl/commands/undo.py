@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import argparse
 
-from ..core.manifest import set_pins
-from ..core.merged import merged_files, repoint, repoint_pins
 from ..core.snapshots import Snapshots
 from ..errors import UsageError
-from ..ops.playlists import rename
+from ..ops.undo import undo_last
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
@@ -35,38 +33,17 @@ def run(ctx: Context) -> int:
             f"{name}: {count(len(stamps), 'snapshot')}\n" + "\n".join(f"  {s}" for s in stamps),
         )
         return 0
-    available = snaps.list(name)
-    if not available:
-        raise UsageError(f"No snapshot of '{name}' to restore.")
-    snapshot = available[-1]
-    if renamed := snaps.renamed(snapshot):
-        previous, leave = renamed
-        rename(ctx.app, name, previous, ctx.dry_run, leave)
-        if not ctx.dry_run:
-            snaps.drop(snaps.root / previous / snapshot.name)
-        ctx.refresh([previous])
-        tracks = len(ctx.store.load(name if ctx.dry_run else previous))
-        ctx.out.emit(
-            {"playlist": previous, "from": name, "tracks": tracks, "removed": False},
-            f"Renamed '{name}' back to '{previous}'. Run undo again to redo.",
-        )
-        return 0
-    text, pins = snapshot.read_text(encoding="utf-8"), snaps.pins(snapshot)
-    merged = merged_files(ctx.cfg)
-    entries = repoint(ctx.store.codec.loads(text), merged)
-    if text:
-        ctx.store.save(name, entries, dry_run=ctx.dry_run)
-        message = f"Restored '{name}' ({len(entries)} tracks). Run undo again to redo."
-    else:  # the last change created it
-        ctx.store.delete(name, dry_run=ctx.dry_run)
-        ctx.app.remove_from_players(name, ctx.dry_run)
+    done = undo_last(ctx.app, snaps, name, ctx.dry_run)
+    ctx.refresh([] if done.removed else [done.playlist])
+    payload: dict[str, object] = {"playlist": done.playlist}
+    if done.renamed_from:
+        payload["from"] = done.renamed_from
+        message = f"Renamed '{done.renamed_from}' back to '{done.playlist}'. Run undo again to redo."
+    elif done.removed:
         message = f"Removed '{name}', which the last change had created. Run undo again to redo."
-    if not ctx.dry_run:
-        if pins is not None:
-            set_pins(ctx.cfg.state_dir, name, repoint_pins(pins, merged))
-        snaps.drop(snapshot)
-    ctx.refresh([name] if text else [])
-    ctx.out.emit({"playlist": name, "tracks": len(entries), "removed": not text}, message)
+    else:
+        message = f"Restored '{name}' ({done.tracks} tracks). Run undo again to redo."
+    ctx.out.emit(payload | {"tracks": done.tracks, "removed": done.removed}, message)
     return 0
 
 

@@ -1,0 +1,64 @@
+"""Taking back the last change of a playlist."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..app import App
+from ..core.manifest import set_pins
+from ..core.merged import merged_files, repoint, repoint_pins
+from ..core.snapshots import Snapshots
+from ..errors import UsageError
+from .playlists import rename
+
+
+@dataclass(frozen=True)
+class Undone:
+    """What was restored.
+
+    Attributes:
+        renamed_from: The name it had, when the last change was a new name.
+        removed: The last change had created the playlist.
+    """
+
+    playlist: str
+    tracks: int
+    renamed_from: str = ""
+    removed: bool = False
+
+
+def undo_last(app: App, snaps: Snapshots, name: str, dry_run: bool = False) -> Undone:
+    """
+    Restore `name` to before its last change; players are left for the caller to refresh.
+
+    Raises:
+        UsageError: If there is nothing to restore.
+    """
+    available = snaps.list(name)
+    if not available:
+        raise UsageError(f"No snapshot of '{name}' to restore.")
+    snapshot = available[-1]
+    if renamed := snaps.renamed(snapshot):
+        previous, leave = renamed
+        rename(app, name, previous, dry_run, leave)
+        if not dry_run:
+            snaps.drop(snaps.root / previous / snapshot.name)
+        return Undone(previous, len(app.store.load(name if dry_run else previous)), renamed_from=name)
+    return _restore(app, snaps, name, snapshot, dry_run)
+
+
+def _restore(app: App, snaps: Snapshots, name: str, snapshot: Path, dry_run: bool) -> Undone:
+    text, pins = snapshot.read_text(encoding="utf-8"), snaps.pins(snapshot)
+    merged = merged_files(app.cfg)
+    entries = repoint(app.store.codec.loads(text), merged)
+    if text:
+        app.store.save(name, entries, dry_run=dry_run)
+    else:  # the last change created it
+        app.store.delete(name, dry_run=dry_run)
+        app.remove_from_players(name, dry_run)
+    if not dry_run:
+        if pins is not None:
+            set_pins(app.cfg.state_dir, name, repoint_pins(pins, merged))
+        snaps.drop(snapshot)
+    return Undone(name, len(entries), removed=not text)
