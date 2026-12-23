@@ -6,6 +6,16 @@ import shlex
 
 EDITOR = "nano"
 """When the user has not chosen one."""
+INSTALLERS = {
+    "pacman": "sudo pacman -S {}",
+    "apt": "sudo apt install {}",
+    "dnf": "sudo dnf install {}",
+    "zypper": "sudo zypper install {}",
+    "brew": "brew install {}",
+    "uv": "uv tool install {}",
+    "pipx": "pipx install {}",
+}
+"""How each package manager installs something; those of the system come first."""
 
 
 def command_line(words: list[str]) -> str:

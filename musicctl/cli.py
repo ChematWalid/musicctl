@@ -15,6 +15,7 @@ from .commands.base import commands_by_name, run_command
 from .core.config import load_config
 from .core.jobs import JobCancelled
 from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError
+from .language.expr import FIELDS
 from .platform import folders
 from .platform.text import use_utf8
 from .plugins import Plugins, load_user_plugins
@@ -147,6 +148,19 @@ def dispatch(
         return EXIT_CANCELLED, exc
 
 
+def _continues(words: list[str]) -> bool:
+    """Whether what follows the name of a command and stage is only right for the stage: `library where ...`."""
+    if len(words) < 2 or not STAGES.get(words[0]).takes_clauses:
+        return False
+    follows = words[1].casefold()
+    field = follows.removeprefix("--").partition("=")[0].replace("-", "_")
+    return (
+        follows == "|"
+        or follows in {phrase.split()[0] for phrase in clauses()}
+        or (follows.startswith("--") and field in FIELDS.names())
+    )
+
+
 def expand_pipeline(argv: list[str]) -> list[str]:
     """
     Let a program stand where a command is expected: `musicctl "list Liked | add Mix"`, which no
@@ -171,7 +185,7 @@ def expand_pipeline(argv: list[str]) -> list[str]:
     before, rest = argv[:start], argv[start:]
     if len(rest[0].split()) > 1:
         return [*before, "query", *rest]
-    if rest[0] in commands_by_name() or rest[0] not in STAGES.names():
+    if rest[0] not in STAGES.names() or (rest[0] in commands_by_name() and not _continues(rest)):
         return argv
     options: list[str] = []
     words: list[str] = []

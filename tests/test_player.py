@@ -482,7 +482,7 @@ def test_serve_plays_only_in_the_background(players: Path, sandbox: Path, cfg: M
 
 def test_modes_changed_while_nothing_plays_are_reported(cfg: MusicConfig) -> None:
     stopped = threading.Event()
-    states = follow(cfg, stopped)
+    states = follow(lambda: cfg, stopped)
     assert next(states).shuffle == "off"
     threading.Timer(
         0.1, set_mode, (cfg, "shuffle", "smart", drawer(lambda: pytest.fail("not asked")))
@@ -498,7 +498,7 @@ def test_follow_reports_changes_only(players: Path, cfg: MusicConfig) -> None:
     stopped = threading.Event()
 
     def collect() -> None:
-        seen.extend(follow(cfg, stopped))
+        seen.extend(follow(lambda: cfg, stopped))
 
     thread = threading.Thread(target=collect)
     thread.start()

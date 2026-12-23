@@ -22,7 +22,7 @@ def _short(folder: str) -> str:
         return path.as_posix()
 
 
-def _music() -> str:
+def music() -> Path:
     """The Music folder, which the user may have moved."""
     ident = ctypes.create_string_buffer(16)
     found = ctypes.c_wchar_p()
@@ -31,8 +31,8 @@ def _music() -> str:
     ask = ctypes.WinDLL("shell32").SHGetKnownFolderPath
     ask.argtypes = [ctypes.c_void_p, wintypes.DWORD, wintypes.HANDLE, ctypes.POINTER(ctypes.c_wchar_p)]
     if ole.CLSIDFromString(ctypes.c_wchar_p(MUSIC_ID), ident) != 0 or ask(ident, 0, None, found) != 0:
-        return str(Path.home() / "Music")
-    folder = found.value or str(Path.home() / "Music")
+        return Path.home() / "Music"
+    folder = Path(found.value) if found.value else Path.home() / "Music"
     ole.CoTaskMemFree(found)
     return folder
 
@@ -41,5 +41,5 @@ CONFIG = _short(os.environ.get("APPDATA") or str(Path.home() / "AppData/Roaming"
 OLD_CONFIG = CONFIG
 """`spotify-sync`, the script before musicctl, never ran here."""
 STATE = _short(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData/Local")) + "/musicctl"
-TRACKS = _short(_music()) + "/musicctl/Tracks"
-PLAYLISTS = _short(_music()) + "/musicctl/Playlists"
+TRACKS = _short(str(music())) + "/musicctl/Tracks"
+PLAYLISTS = _short(str(music())) + "/musicctl/Playlists"

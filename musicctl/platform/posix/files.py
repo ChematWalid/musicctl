@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import shlex
 import shutil
 import stat
+import sys
 from pathlib import Path
 
 
@@ -65,3 +67,32 @@ def untrusted(path: Path) -> str:
             if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not sticky:
                 return f"{p} is writable by other users (run: chmod go-w {shlex.quote(str(p))})"
     return ""
+
+
+def settle(descriptor: int) -> None:
+    """Write an open file to its drive, and forget it, so that reading it asks the drive."""
+    os.fsync(descriptor)
+    if sys.platform != "darwin":
+        os.posix_fadvise(descriptor, 0, 0, os.POSIX_FADV_DONTNEED)
+
+
+def settle_folder(folder: Path) -> None:
+    """Write the names in `folder` to its drive. Some file systems cannot, and need not: they have no journal."""
+    descriptor = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    except OSError as exc:
+        if exc.errno not in (errno.EINVAL, errno.ENOTSUP):
+            raise
+    finally:
+        os.close(descriptor)
+
+
+def settle_rename(source: Path, target: Path) -> None:
+    """`replace`, for a name that has to last: here `settle_folder` or `settle_all` see to that, for many at once."""
+    replace(source, target)
+
+
+def settle_all(*files: Path) -> None:
+    """Write everything to the drives, also the names of new files; on Windows only `files`."""
+    os.sync()

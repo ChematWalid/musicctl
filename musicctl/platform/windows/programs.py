@@ -6,6 +6,12 @@ import subprocess
 
 EDITOR = "notepad"
 """When the user has not chosen one."""
+INSTALLERS = {
+    "winget": "winget install --id {}",
+    "uv": "uv tool install {}",
+    "pipx": "pipx install {}",
+}
+"""How each package manager installs something; those of the system come first."""
 
 
 def command_line(words: list[str]) -> str:

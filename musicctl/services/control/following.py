@@ -6,7 +6,7 @@ import logging
 import queue
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -45,11 +45,12 @@ def jumped(last: Status, now: Status, seconds: float) -> bool:
     return abs(now.position - expected) > JUMP_SECONDS
 
 
-def follow(cfg: MusicConfig, stopped: threading.Event) -> Iterator[Status]:
+def follow(config: Callable[[], MusicConfig], stopped: threading.Event) -> Iterator[Status]:
     """
     `status`, now and after every change (track, state, seek, volume...), until `stopped` is set.
 
-    The position alone advancing is no change. Signals of the bus and of mpv wake it.
+    The position alone advancing is no change. Signals of the bus and of mpv wake it. `config` is asked each
+    time: the library may be somewhere else by then.
     """
     wakes: queue.SimpleQueue[None] = queue.SimpleQueue()
     ended = threading.Event()
@@ -69,6 +70,7 @@ def follow(cfg: MusicConfig, stopped: threading.Event) -> Iterator[Status]:
     read_at = 0.0
     try:
         while not stopped.is_set():
+            cfg = config()
             started = started_players(cfg)
             for player in started:
                 if player.player == "mpv" and player.folder not in followed and player.socket.exists():
