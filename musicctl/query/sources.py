@@ -14,6 +14,7 @@ from ..ops.pull import remote_tracks
 from ..registry import nearest
 from ..remotes import REMOTES
 from ..services.collections import album_songs, artist_songs
+from ..services.finding import find_songs, in_playlist
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
 from ..smart.context import Candidate, default_history
 from ..smart.engine import candidates
@@ -141,14 +142,14 @@ def _limit_option(p: argparse.ArgumentParser) -> None:
 
 def _search_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("words", nargs="+", help="Words from the title, artist, album, genre or lyrics")
+    p.add_argument("--in", dest="playlist", default="", metavar="PLAYLIST", help="Only songs of a playlist")
     _limit_option(p)
 
 
 @stage("search", "source", "Library tracks matching words in tags or lyrics", _search_options)
 def _search(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    by_name = {c.filename: c for c in library(run)}
-    hits = run.ctx.index.search(" ".join(args.words), args.limit)
-    return [by_name[h.filename] for h in hits if h.filename in by_name]
+    keeps = in_playlist(run.ctx, args.playlist) if args.playlist else None
+    return [hit.song for hit in find_songs(run.ctx, " ".join(args.words), args.limit, keeps).found.hits]
 
 
 @stage("history", "source", "Recently played tracks, newest first", _limit_option, takes_clauses=True)

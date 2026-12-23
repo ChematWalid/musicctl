@@ -22,6 +22,7 @@ External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffprobe`, 
 musicctl add 'Chase Atlantic - Swim' -p Liked --at start
 musicctl like                          # the song that plays, into Liked; also: unlike, liked
 musicctl list Liked
+musicctl search ketle                     # finds "kettle"; --group: artists, albums and playlists too
 musicctl list Liked --sort artist            # playlist sort Liked artist: for good
 musicctl list --playlists --sort last_played  # also name, tracks, duration, plays, updated, created, artists
 musicctl "list Liked | sort artist | play"

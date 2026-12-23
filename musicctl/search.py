@@ -23,24 +23,32 @@ log = logging.getLogger("musicctl")
 
 DB_FILENAME = "search.db"
 BATCH = 200
-_VERSION = 1  # raise it when the tables change: an index of another version is rebuilt
+_VERSION = 2  # raise it when the tables change: an index of another version is rebuilt
 _SCHEMA = f"""
 BEGIN IMMEDIATE;
 DROP TABLE IF EXISTS files;
+DROP TABLE IF EXISTS vocab;
 DROP TABLE IF EXISTS fts;
 CREATE TABLE files(id INTEGER PRIMARY KEY, name TEXT UNIQUE, stamp TEXT, lyrics TEXT, synced INTEGER);
-CREATE VIRTUAL TABLE fts USING fts5(title, artist, album, genre, lyrics);
+CREATE VIRTUAL TABLE fts USING fts5(title, artist, album, genre, lyrics, prefix='2 3');
+CREATE VIRTUAL TABLE vocab USING fts5vocab(fts, 'row');
 PRAGMA user_version = {_VERSION};
 COMMIT;
 """
 
+_RANK = "bm25(fts, 10, 8, 4, 2, 1), files.name"  # title and artist weigh more than lyrics
+
 
 @dataclass(frozen=True)
-class Hit:
-    """One search result; `line` is the best matching lyric line ("" when only tags matched)."""
+class Found:
+    """
+    What a search found: `tagged` are the songs with all the words in their tags, `sung` the others.
 
-    filename: str
-    line: str
+    Both are file names, the best first.
+    """
+
+    tagged: list[str]
+    sung: list[str]
 
 
 def _stamp(path: Path) -> str:
@@ -144,25 +152,37 @@ class SearchIndex:
         with closing(self._connect()) as db:
             return {name for (name,) in db.execute("SELECT name FROM files WHERE synced")}
 
-    def search(self, query: str, limit: int = 20) -> list[Hit]:
-        """Best matches first (title and artist matches weigh more than lyrics)."""
+    def words(self) -> dict[str, int]:
+        """Every word in tags and lyrics, with the number of songs that have it."""
+        with closing(self._connect()) as db:
+            return dict(db.execute("SELECT term, doc FROM vocab"))
+
+    def find(self, query: str) -> Found:
+        """All songs with every word of `query` in their tags or lyrics."""
         expression = match_expression(query)
         if not expression:
-            return []
+            return Found([], [])
         with closing(self._connect()) as db:
             rows = db.execute(
-                "SELECT files.name, files.lyrics FROM fts JOIN files ON files.id = fts.rowid "
-                "WHERE fts MATCH ? ORDER BY bm25(fts, 10, 8, 4, 2, 1), files.name LIMIT ?",
-                (expression, limit),
+                "SELECT files.name, fts.rowid IN (SELECT rowid FROM fts WHERE fts MATCH ?) "
+                f"FROM fts JOIN files ON files.id = fts.rowid WHERE fts MATCH ? ORDER BY {_RANK}",
+                (f"{{title artist album genre}} : ({expression})", expression),
             ).fetchall()
-        words = re.findall(r"\w+", fold(query))
-        return [Hit(name, _best_line(lyrics, words)) for name, lyrics in rows]
+        return Found([name for name, tagged in rows if tagged], [name for name, tagged in rows if not tagged])
 
 
-def _best_line(lyrics: str, words: list[str]) -> str:
+def best_line(lyrics: str, words: list[str]) -> str:
+    """The line of `lyrics` with most of the folded `words`, "" when that is not more than half of them."""
+
     def score(line: str) -> int:
         folded = fold(line)
         return sum(w in folded for w in words)
 
     best = max(lyrics.splitlines(), key=score, default="")
     return best if score(best) * 2 > len(words) else ""
+
+
+def marks(line: str, words: list[str]) -> list[tuple[int, int]]:
+    """Where the folded `words` are in `line`; the last one may be the beginning of a word."""
+    found = ((m.span(), fold(m[0])) for m in re.finditer(r"\w+", line))
+    return [span for span, word in found if word in words or (words and word.startswith(words[-1]))]

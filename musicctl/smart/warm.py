@@ -57,7 +57,8 @@ class WarmContext:
                 fresh = EvalContext(cfg, store)
                 if self._context is not None:
                     fresh.tag_cache = self._context.tag_cache
-                _ = fresh.lyrics, fresh.playlists  # these load the tags and the search index too
+                # These load the tags and the search index too. The words are for the first typing mistake.
+                _ = fresh.lyrics, fresh.playlists, fresh.words
                 fresh.save()
                 self._context, self._stamp, self._plays_read = fresh, found, time.monotonic()
             elif time.monotonic() - self._plays_read > PLAYS_SECONDS:

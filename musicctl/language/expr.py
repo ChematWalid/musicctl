@@ -2,7 +2,7 @@
 Filter fields, and the check that turns a parsed filter into a test for one track.
 
 `:` contains (equals for numbers), `=` / `!=` whole value, `~` regular expression,
-`<` `<=` `>` `>=` numbers. A bare word matches the artist, title, album or filename.
+`<` `<=` `>` `>=` numbers. A bare word matches the artist, title, album, genre or filename.
 New fields register with `FIELDS.register(...)`. The syntax is in `parser.py`.
 """
 
@@ -112,6 +112,12 @@ def _term(term: Term, source: Source) -> Predicate:
     return lambda c, ctx: compare(float(get(c, ctx)), value)
 
 
+def _plain_text(c: Candidate, ctx: EvalContext) -> str:
+    """What a word without a field is looked for in."""
+    tags = ctx.tags_of(c)
+    return f"{c.label} {c.filename} {tags.album} {tags.genre}"
+
+
 def check(node: Filter | None, source: Source) -> Predicate:
     """
     Turn a parsed filter into a test for one track (None matches everything).
@@ -125,7 +131,7 @@ def check(node: Filter | None, source: Source) -> Predicate:
         return _term(node, source)
     if isinstance(node, Text):
         want = fold(node.word.text)
-        return lambda c, ctx: want in fold(f"{c.label} {c.filename} {ctx.tags_of(c).album}")
+        return lambda c, ctx: want in fold(_plain_text(c, ctx))
     if isinstance(node, Not):
         inner = check(node.part, source)
         return lambda c, ctx: not inner(c, ctx)

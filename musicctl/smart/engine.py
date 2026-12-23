@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import timedelta
 from pathlib import Path
 
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.store import PlaylistStore
+from ..history.stats import FilePlays
 from .context import Candidate, EvalContext, default_history
 from .rules import SmartRule
 from .sorting import sort_tracks
@@ -119,8 +120,23 @@ def candidates(rule: SmartRule, ctx: EvalContext, with_tags: bool = False) -> li
     provider = rule.history or default_history(ctx.cfg)
     plays = ctx.file_plays(provider, rule.played_within_days) if rule.needs_history else {}
     known = ctx.tags if with_tags or rule.needs_tags else {}  # every file in Tracks/, with its mtime
+    return _candidates(_pool(rule, ctx, known), ctx, known, plays)
+
+
+def songs(filenames: Iterable[str], ctx: EvalContext) -> list[Candidate]:
+    """The songs with these file names, as `candidates` gives them for the library, in their order."""
+    pool = [(name, os.path.splitext(name)[0], 0) for name in filenames if name in ctx.tags]
+    return _candidates(pool, ctx, ctx.tags, {})
+
+
+def _candidates(
+    pool: list[tuple[str, str, int]],
+    ctx: EvalContext,
+    known: Mapping[str, Tags],
+    plays: Mapping[str, FilePlays],
+) -> list[Candidate]:
     out: list[Candidate] = []
-    for filename, label, duration in _pool(rule, ctx, known):
+    for filename, label, duration in pool:
         path = ctx.cfg.tracks_dir / filename
         if filename not in known and not path.is_file():
             continue

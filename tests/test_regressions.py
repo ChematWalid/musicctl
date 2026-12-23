@@ -897,7 +897,7 @@ def test_concurrent_index_updates_do_not_crash(cfg: MusicConfig) -> None:
     with ThreadPoolExecutor(3) as pool:
         for future in [pool.submit(update) for _ in range(3)]:
             future.result()
-    hits = [h.filename for h in SearchIndex(cfg.state_dir).search("t", limit=1000)]
+    hits = SearchIndex(cfg.state_dir).find("t").tagged
     assert len(hits) == len(set(hits)) and set(hits) >= {n for n in tags if n.endswith(" - T.mp3")}
 
 

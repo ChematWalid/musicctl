@@ -28,12 +28,20 @@ def normalize_key(text: str) -> str:
     return "".join(ch for ch in text.casefold() if ch.isalnum())
 
 
+# What Arabic writes in two ways: alef maksura as yeh, teh marbuta as heh; and the line that stretches a word.
+_SAME_LETTERS = str.maketrans({"\u0649": "\u064a", "\u0629": "\u0647", "\u0640": None})
+
+
 def fold(text: str) -> str:
-    """Casefolded text without accents or Arabic vowel marks, for forgiving comparisons."""
+    """
+    Casefolded text without accents or Arabic vowel marks, for forgiving comparisons.
+
+    Arabic letters that are often written as another one count as that: all forms of alef are one letter.
+    """
     if text.isascii():
         return text.lower()  # the slow part below is for whole lyrics in other scripts
     decomposed = unicodedata.normalize("NFKD", text.casefold())
-    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).translate(_SAME_LETTERS)
 
 
 def sort_text(text: str) -> str:
