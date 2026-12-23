@@ -4,6 +4,7 @@ use cpui::{IconName, Ui};
 
 use crate::args;
 use crate::components::section::section;
+use crate::screens::previews;
 use crate::state::shared::Shared;
 use crate::theme::space;
 
@@ -14,33 +15,53 @@ pub struct Download {
 
 impl Download {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        let about = "Downloads new songs of the playlists you follow, and takes over their changes. \
-                     You choose the sources in Settings.";
-        section(ui, "Update from your sources", about, |ui| {
-            ui.flow().gap(space::SMALL).children(|ui| {
-                let all = ui.button("Sync everything").icon(IconName::Sync).primary();
-                if all.disabled(shared.jobs.runs("Sync everything")).clicked() {
-                    shared.run(ui, "Sync everything", args!["sync"]);
-                }
-                for (source, name) in [("spotify", "Spotify"), ("ytmusic", "YouTube Music")] {
-                    let title = format!("Sync {name}");
-                    let only = ui.button(format_args!("Only {name}")).outline();
-                    if only.disabled(shared.jobs.runs(&title)).clicked() {
-                        shared.run(ui, title, args!["sync", "--", source]);
-                    }
-                }
-            });
-        });
+        update(ui, shared);
         section(ui, "Download playlists by link", "", |ui| {
             let links = ui.textarea(&mut self.links).multiline(2).placeholder("One Spotify link per line");
             links.aria_label("Playlist links").w_fill();
             let urls: Vec<_> = self.links.split_whitespace().map(str::to_owned).collect();
             let busy = shared.jobs.runs("Download playlists");
-            let button = ui.button("Download").icon(IconName::Download).primary();
-            if button.disabled(urls.is_empty() || busy).clicked() {
-                shared.run(ui, "Download playlists", [args!["sync", "spotify", "--playlist"], urls].concat());
-                self.links.clear();
-            }
+            let off = urls.is_empty() || busy;
+            let args = [args!["sync", "spotify", "--playlist"], urls].concat();
+            ui.row().gap(space::TIGHT).children(|ui| {
+                if ui.button("Download").icon(IconName::Download).primary().disabled(off).clicked() {
+                    shared.run(ui, "Download playlists", args.clone());
+                    self.links.clear();
+                }
+                previews::offer(ui, shared, "Download", &args, off);
+            });
+            previews::show(ui, shared, &args);
         });
     }
+}
+
+/// Syncs with all sources, or with one.
+fn update(ui: &mut Ui<'_>, shared: &mut Shared) {
+    let about = "Downloads new songs of the playlists you follow, and takes over their changes. \
+                     You choose the sources in Settings.";
+    section(ui, "Update from your sources", about, |ui| {
+        let all = "Sync everything";
+        let ways = [
+            (all, all, args!["sync"]),
+            ("Only Spotify", "Sync Spotify", args!["sync", "--", "spotify"]),
+            ("Only YouTube Music", "Sync YouTube Music", args!["sync", "--", "ytmusic"]),
+        ];
+        ui.flow().gap(space::SMALL).children(|ui| {
+            for (name, title, args) in &ways {
+                ui.row().gap(space::TIGHT).children(|ui| {
+                    let button = ui.button(name);
+                    let button =
+                        if *name == all { button.icon(IconName::Sync).primary() } else { button.outline() };
+                    let busy = shared.jobs.runs(title);
+                    if button.disabled(busy).clicked() {
+                        shared.run(ui, *title, args.clone());
+                    }
+                    previews::offer(ui, shared, name, args, busy);
+                });
+            }
+        });
+        for (_, _, args) in &ways {
+            previews::show(ui, shared, args);
+        }
+    });
 }

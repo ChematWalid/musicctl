@@ -6,8 +6,9 @@ import io
 import shutil
 import tempfile
 import threading
+import time
 import wave
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from http.server import HTTPServer
 from pathlib import Path
 
@@ -22,6 +23,24 @@ from tests.fakes import FakeServer
 REAL_MPV = shutil.which("mpv")
 NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
 SONG_SECONDS = 100
+HUNG_SECONDS = 120.0
+
+
+def wait_for[T](found: Callable[[], T], alive: Callable[[], bool] = lambda: True) -> T:
+    """
+    What `found` returns, once that is something; fails when the process that it waits for is not `alive`.
+
+    No test may expect a new process within some seconds: it reads its program from the disk first, and on
+    a busy computer that took more than 20. `HUNG_SECONDS` is only for one that lives and never answers.
+    """
+    deadline = time.monotonic() + HUNG_SECONDS
+    while True:
+        lives = alive()  # asked first: it may do its work and end in between
+        if result := found():
+            return result
+        assert lives, "it ended before"
+        assert time.monotonic() < deadline, "it hangs"
+        time.sleep(0.05)
 
 
 @pytest.fixture(autouse=True)

@@ -1,0 +1,132 @@
+"""`musicctl timer ... watch`: counting what is played all the time, by a service of systemd."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from musicctl.cli import main
+from musicctl.core.config import MusicConfig
+from musicctl.core.lock import library_lock, lock_holder
+from musicctl.services import watch as watching
+
+UNIT = "musicctl-watch.service"
+SYSTEMCTL = """#!{python}
+import pathlib, sys
+folder = pathlib.Path("{folder}")
+args = [a for a in sys.argv[1:] if a != "--user"]
+with (folder / "asked").open("a") as f:
+    f.write(" ".join(args) + "\\n")
+state = folder / "on"
+if args[0] == "enable":
+    state.touch()
+elif args[0] == "disable":
+    state.unlink(missing_ok=True)
+elif args[0] == "show":
+    pid = folder / "pid"
+    print("UnitFileState=" + ("enabled" if state.exists() else ""))
+    print("ActiveState=" + ("active" if state.exists() and not (folder / "failed").exists() else "activating"))
+    print("MainPID=" + (pid.read_text() if pid.exists() else "0"))
+    print("Result=success")
+"""
+
+
+@pytest.fixture
+def systemctl(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A folder with a fake `systemctl` in PATH: what it was `asked`, and the `pid` of the service."""
+    folder = sandbox / "bin"
+    folder.mkdir()
+    program = folder / "systemctl"
+    program.write_text(SYSTEMCTL.format(python=sys.executable, folder=folder))
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", str(folder))
+    return folder
+
+
+def timer(cfg: MusicConfig, capsys: pytest.CaptureFixture[str], action: str) -> dict[str, Any]:
+    capsys.readouterr()
+    assert main(["-c", str(cfg.path), "--json", "timer", action, "watch"]) == 0
+    found: dict[str, Any] = json.loads(capsys.readouterr().out)["data"]
+    return found
+
+
+def units() -> dict[str, str]:
+    return {path.name: path.read_text() for path in Path("~/.config/systemd/user").expanduser().glob("*")}
+
+
+def test_it_is_written_only_when_asked_for(
+    cfg: MusicConfig, systemctl: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    now = timer(cfg, capsys, "status")
+    assert (now["enabled"], now["running"]) == (False, False) and units() == {}
+    assert main(["-c", str(cfg.path), "-q", "-n", "timer", "enable", "watch"]) == 0 and units() == {}
+    assert timer(cfg, capsys, "enable")["enabled"]
+    [service] = units().values()
+    assert units().keys() == {UNIT} and f'"-c" "{cfg.path}" watch --wait\n' in service
+    assert "WantedBy=default.target" in service and "Restart=on-failure" in service
+    asked = (systemctl / "asked").read_text()
+    assert asked.index("daemon-reload") < asked.index(f"enable --now {UNIT}")
+    assert not timer(cfg, capsys, "disable")["enabled"] and units() == {}
+    assert main(["-c", str(cfg.path), "timer", "enable", "watch", "--at", "07:30"]) == 2
+
+
+def test_a_unit_of_the_user_is_never_changed(
+    cfg: MusicConfig, systemctl: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = Path("~/.config/systemd/user").expanduser()
+    folder.mkdir(parents=True)
+    contrib = Path(__file__).parent.parent / "contrib" / "systemd" / UNIT
+    (folder / UNIT).write_text(contrib.read_text())
+    mine = units()
+    assert timer(cfg, capsys, "enable")["own"] and units() == mine
+    assert not timer(cfg, capsys, "disable")["enabled"] and units() == mine
+
+
+def test_who_counts_now(cfg: MusicConfig, systemctl: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with library_lock(cfg.state_dir, filename=watching.LOCK_FILENAME):  # as a watcher in a terminal has it
+        now = timer(cfg, capsys, "enable")
+        assert (now["enabled"], now["running"], now["elsewhere"]) == (True, True, True)
+        main(["-c", str(cfg.path), "timer", "status", "watch"])
+        assert "started yourself" in capsys.readouterr().out
+        (systemctl / "pid").write_text(str(os.getpid()))
+        assert not timer(cfg, capsys, "status")["elsewhere"]
+    now = timer(cfg, capsys, "status")  # the file with the number stays, but nobody has it locked
+    assert (now["running"], now["elsewhere"], now["ok"]) == (False, False, True)  # as while it starts
+    (systemctl / "failed").touch()
+    assert timer(cfg, capsys, "status")["ok"] is False
+    main(["-c", str(cfg.path), "timer", "status", "watch"])
+    assert "journalctl" in capsys.readouterr().out
+
+
+def test_a_waiting_watcher_takes_over_and_never_counts_beside_another(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = (
+        "import sys; from pathlib import Path; from musicctl.core.lock import library_lock\n"
+        f"with library_lock(Path({str(cfg.state_dir)!r}), filename={watching.LOCK_FILENAME!r}):\n"
+        "    print('here', flush=True); sys.stdin.read()"
+    )
+    other = subprocess.Popen(
+        [sys.executable, "-c", held], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    assert other.stdin and other.stdout and other.stdout.readline() == "here\n"
+    assert lock_holder(cfg.state_dir, watching.LOCK_FILENAME) == other.pid
+    begun: list[int | None] = []
+
+    def sleep(seconds: float) -> None:  # it waits: now the other one ends
+        assert begun == [] and seconds == watching.TAKE_OVER_SECONDS
+        assert other.stdin
+        other.stdin.close()
+        other.wait()
+
+    monkeypatch.setattr("musicctl.core.lock.time.sleep", sleep)
+    monkeypatch.setattr(watching, "bus_players", lambda players: [])
+    monkeypatch.setattr(watching, "_watch", lambda *_: begun.append(other.poll()) or 0)
+    assert watching.watch(cfg, [], wait=True) == 0
+    assert begun == [0]

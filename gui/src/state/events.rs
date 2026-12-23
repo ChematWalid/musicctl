@@ -51,6 +51,7 @@ impl Model {
     fn library_changed(&mut self) {
         self.search.reload();
         self.shared.stale = true;
+        self.shared.preview.outdated();
         self.shared.covers.forget();
         self.shared.likes.reload();
         self.suggestions.reload();
@@ -86,7 +87,9 @@ impl Model {
         self.settings.reload(entry);
         self.sinks.reload(); // which players are on
         self.stats.reload();
+        self.shared.preview.outdated();
         self.daily.outdated(entry);
+        self.counting.outdated(entry);
         self.home.outdated(entry);
         self.shared.likes.reload(); // which playlist it is
     }

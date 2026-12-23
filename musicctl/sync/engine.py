@@ -9,9 +9,7 @@ source no longer has -> optionally prune unreferenced audio -> save the index.
 from __future__ import annotations
 
 import logging
-import re
 import tempfile
-from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,15 +17,18 @@ from ..core.config import MusicConfig
 from ..core.manifest import load_manifest
 from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
-from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
 from ..core.progress import StepProgress, no_progress
-from ..core.store import PLAYLIST_FALLBACK_NAME, PlaylistStore
+from ..core.store import PlaylistStore
 from ..sinks import Sink
 from ..sources.base import FetchRequest, RemoteTrack, Source
+from ..ui.planned import Planned, planned
 from ..ui.plural import count
 from .failures import FailureLog
+from .grouping import group_playlists, is_empty_remotely
 from .index import load_index, save_index
 from .matching import find_existing, matches, scan_tracks
+from .orphans import orphans, used_files
+from .plan import playlist_changes
 from .state import SyncedPlaylists
 
 log = logging.getLogger("musicctl")
@@ -80,39 +81,6 @@ class SyncReport:
     new_files: list[str] = field(default_factory=list)
 
 
-def group_playlists(tracks: list[RemoteTrack]) -> tuple[dict[str, list[RemoteTrack]], dict[str, RemoteTrack]]:
-    """
-    Group occurrences by playlist and collect unique tracks.
-
-    Playlists sharing a (file) name but not a URL become `Name`, `Name (2)`, ...
-
-    Returns:
-        `(playlist name -> occurrences, unique key -> track)`.
-    """
-    playlists: dict[str, list[RemoteTrack]] = defaultdict(list)
-    url_to_name: dict[str, str] = {}
-    name_counts: dict[str, int] = defaultdict(int)
-    unique: dict[str, RemoteTrack] = {}
-    for track in tracks:
-        raw_name = sanitize_filename(track.playlist or "Spotify Playlist", PLAYLIST_FALLBACK_NAME)
-        key = track.playlist_url or raw_name
-        if key not in url_to_name:
-            name_counts[raw_name] += 1
-            count = name_counts[raw_name]
-            url_to_name[key] = raw_name if count == 1 else f"{raw_name} ({count})"
-        playlists[url_to_name[key]].append(track)
-        uid = track.source_id or track.url
-        if uid and uid not in unique:
-            unique[uid] = track
-    return dict(playlists), unique
-
-
-def _is_empty_remotely(name: str, request: FetchRequest) -> bool:
-    """Whether local playlist `name` (maybe numbered `(2)`) is one the source reported as having no tracks."""
-    empty = {sanitize_filename(n, PLAYLIST_FALLBACK_NAME) for n in request.empty}
-    return re.sub(r" \(\d+\)$", "", name) in empty or name in empty
-
-
 class SyncEngine:
     """Runs one source's sync against a store."""
 
@@ -130,6 +98,10 @@ class SyncEngine:
         self.sinks = sinks
         self.source = source
         self.merged = merged_files(cfg)
+        self.plan: list[Planned] = []
+        """What a dry run would change."""
+        self._after: dict[str, set[str] | None] = {}  # see `used_files`
+        self._to_download: set[str] = set()
 
     def run(self, request: FetchRequest, options: SyncOptions) -> SyncReport:
         """Perform the sync and return its report."""
@@ -166,7 +138,7 @@ class SyncEngine:
             save_index(self.cfg.state_dir, index)
             synced = SyncedPlaylists(self.cfg.state_dir)
             earlier = synced.get(self.source.name) if partial else []
-            kept = [n for n in synced.get(self.source.name) if _is_empty_remotely(n, request)]
+            kept = [n for n in synced.get(self.source.name) if is_empty_remotely(n, request)]
             synced.set(self.source.name, list({*earlier, *kept, *report.playlists}))
         return report
 
@@ -192,8 +164,9 @@ class SyncEngine:
             return
         log.info("%s to download into %s.", count(len(to_fetch), "new song"), tracks_dir)
         if options.dry_run:
-            for track in to_fetch:
-                log.info("[dry-run] Would download: %s", track.expected_stem)
+            names = [track.expected_stem for track in to_fetch]
+            self._to_download = set(names)
+            self.plan += planned(f"download {count(len(names), 'song')}", names)
             return
 
         tracks_dir.mkdir(parents=True, exist_ok=True)
@@ -242,11 +215,17 @@ class SyncEngine:
     ) -> None:
         ordered = sorted(occurrences, key=lambda t: (t.position is None, t.position or 0))
         entries: list[PlaylistEntry] = []
+        waiting: list[str] = []
         for track in ordered:
             path = find_existing(track, index, self.cfg.tracks_dir, disk, self.merged)
             if path is not None:
                 entries.append(PlaylistEntry(track.duration, track.expected_stem, self._relpath(path)))
+            elif track.expected_stem in self._to_download:
+                waiting.append(track.expected_stem)
         self.store.insert_pins(entries, load_manifest(self.cfg.state_dir).get(name, []))
+        if options.dry_run:
+            self.plan += playlist_changes(self.store, name, entries, waiting)
+            self._after[name] = {e.filename for e in entries}
         stats = self.store.save(name, entries, dry_run=options.dry_run, prune=options.sync_delete)
         report.links_created += stats.created
         report.links_removed += stats.removed
@@ -262,15 +241,14 @@ class SyncEngine:
         for name in SyncedPlaylists(self.cfg.state_dir).get(self.source.name):
             if name in current or not self.store.exists(name):
                 continue
-            if _is_empty_remotely(name, request):
+            if is_empty_remotely(name, request):
                 log.warning("%s: '%s' came back empty; keeping the local copy.", self.source.name, name)
                 continue
-            log.info(
-                "%s deleted playlist no longer on %s: %s",
-                "[dry-run] Would remove" if options.dry_run else "Removing",
-                self.source.name,
-                name,
-            )
+            if options.dry_run:
+                self.plan.append(Planned(f"delete the playlist {name}, as on the service", deletes=True))
+                self._after[name] = None
+            else:
+                log.info("Removing deleted playlist no longer on %s: %s", self.source.name, name)
             self.store.delete(name, dry_run=options.dry_run)
             for sink in self.sinks:
                 sink.remove(self.cfg, name, options.dry_run)
@@ -278,22 +256,15 @@ class SyncEngine:
 
     def _prune_orphans(self, index: dict[str, str], options: SyncOptions, report: SyncReport) -> None:
         """Delete audio no playlist references (pins of deleted ones count), and drop their index entries."""
-        names = set(self.store.names())
-        referenced = {e.filename for name in names for e in self.store.load(name)}
-        for name, pins in load_manifest(self.cfg.state_dir).items():
-            if name not in names:  # an existing playlist already lists its pins
-                referenced |= {str(pin.get("file")) for pin in pins}
-        tracks_dir = self.cfg.tracks_dir
-        for path in sorted(tracks_dir.iterdir()) if tracks_dir.is_dir() else []:
-            if path.is_file() and path.suffix.lower() in AUDIO_EXTENSIONS and path.name not in referenced:
-                log.info(
-                    "%s orphan track: %s",
-                    "[dry-run] Would prune" if options.dry_run else "Pruning",
-                    path.name,
-                )
-                if not options.dry_run:
-                    path.unlink()
-                report.orphans_pruned += 1
-        if not options.dry_run:
-            for sid in [sid for sid, fname in index.items() if fname not in referenced]:
-                index.pop(sid, None)
+        used = used_files(self.store, self._after)
+        found = orphans(self.cfg.tracks_dir, used)
+        report.orphans_pruned += len(found)
+        if options.dry_run:
+            what = f"delete {count(len(found), 'song')} that no playlist uses, for good"
+            self.plan += planned(what, [path.name for path in found], deletes=True)
+            return
+        for path in found:
+            log.info("Pruning orphan track: %s", path.name)
+            path.unlink()
+        for sid in [sid for sid, fname in index.items() if fname not in used]:
+            index.pop(sid, None)

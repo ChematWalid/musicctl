@@ -64,6 +64,7 @@ class EvalContext:
         self._files: dict[str, list[str | None]] = {}
         self._membership: dict[str, set[str]] = {}
         self._window: dict[tuple[str, int], dict[str, FilePlays]] = {}
+        self._viewed: EvalContext | None = None
 
     @cached_property
     def tag_cache(self) -> TagCache:
@@ -113,14 +114,18 @@ class EvalContext:
 
     @cached_property
     def names(self) -> Names:
-        """The artists, albums and playlists."""
+        """The artists, albums and playlists (found at the first search, once for every view)."""
+        if self._viewed:
+            return self._viewed.names
         from ..services.names import names_of  # which needs the songs that are defined here
 
         return names_of(self)
 
     @cached_property
     def words(self) -> dict[str, int]:
-        """Every word that a search can find, with how often it is there."""
+        """Every word that a search can find, with how often it is there (for the first typing mistake)."""
+        if self._viewed:
+            return self._viewed.words
         words = Counter(self.index.words())
         words.update(word for playlist in self.names.playlists for word in re.findall(r"\w+", playlist.text))
         return words
@@ -178,7 +183,7 @@ class EvalContext:
     def view(self, progress: StepProgress) -> EvalContext:
         """A context for one more run at the present time, sharing everything loaded so far."""
         view = copy.copy(self)
-        view.now, view.progress = datetime.now(UTC), progress
+        view.now, view.progress, view._viewed = datetime.now(UTC), progress, self._viewed or self
         return view
 
     def save(self) -> None:

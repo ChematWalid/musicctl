@@ -16,6 +16,7 @@ use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
 use crate::screens::home;
 use crate::screens::playing::{Beside, Music};
+use crate::screens::settings;
 use crate::screens::tracks::Songs;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
@@ -50,7 +51,8 @@ impl Gui {
         });
         self.questions(ui);
         self.closing(ui);
-        self.playlists.dialogs(ui, &mut self.model.shared, &mut self.model.import);
+        let Model { shared, import, versions, .. } = &mut self.model;
+        self.playlists.dialogs(ui, shared, import, versions);
     }
 
     /// Tells the pages with links where Back leads to.
@@ -103,8 +105,8 @@ impl Gui {
             Page::Stats => self.stats.show(ui, shared, &mut model.stats),
             Page::Upkeep => self.upkeep.show(ui, shared, &mut model.upkeep),
             Page::Settings => {
-                let Model { window, settings, daily, .. } = model;
-                self.settings.show(ui, shared, settings, &mut window.state.when_closed, daily);
+                let Model { window, settings, daily, counting, .. } = model;
+                self.settings.show(ui, shared, settings, settings::Around { window, daily, counting });
             }
             Page::Activity => self.activity.show(ui, shared, &mut model.window.state.failures_seen),
         });

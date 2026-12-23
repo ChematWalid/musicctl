@@ -12,6 +12,7 @@ use super::browse::Browse;
 use super::client::Client;
 use super::collections::Collections;
 use super::config::Settings;
+use super::counting::Counting;
 use super::daily::Daily;
 use super::filter::Filter;
 use super::home::Home;
@@ -30,6 +31,7 @@ use super::statistics::Statistics;
 use super::suggestions::Suggestions;
 use super::trail::Trail;
 use super::upkeep::Upkeep;
+use super::versions::Versions;
 use super::window::Window;
 use crate::nav::Page;
 
@@ -57,6 +59,10 @@ pub struct Model {
     pub suggestions: Suggestions,
     /// The recommendation playlists of each day.
     pub daily: Daily,
+    /// The service that counts what is played.
+    pub counting: Counting,
+    /// How a playlist was before.
+    pub versions: Loaded<Versions>,
     /// Between a playlist here and on a service.
     pub difference: Loaded<Value>,
     pub sinks: Loaded<Vec<Sink>>,
@@ -89,6 +95,8 @@ impl Model {
             query: Query::default(),
             suggestions: Suggestions::default(),
             daily: Daily::default(),
+            counting: Counting::default(),
+            versions: Loaded::default(),
             difference: Loaded::default(),
             sinks: Loaded::default(),
             smart: Smart::default(),

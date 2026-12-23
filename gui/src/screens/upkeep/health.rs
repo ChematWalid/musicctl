@@ -4,9 +4,10 @@ use cpui::{IconName, Ui};
 
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
+use crate::screens::previews;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
-use crate::state::upkeep::{Finding, Health};
+use crate::state::upkeep::{Finding, Health, fix_command};
 use crate::theme::space;
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>) {
@@ -21,8 +22,10 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>) {
             if fix.disabled(slot.loading).clicked() {
                 shared.fix_health(ui);
             }
+            previews::offer(ui, shared, "Fix", &fix_command(), slot.loading);
         }
     });
+    previews::show(ui, shared, &fix_command());
     loaded(ui, slot, |ui, health| {
         if health.findings.is_empty() {
             empty(ui, IconName::Success, "No problems", "");

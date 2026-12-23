@@ -15,6 +15,8 @@ from ..core.store import PlaylistStore
 from ..download.local import find_track
 from ..remotes import REMOTES, Base, RemoteItem, RemotePlaylist, load_base, save_base
 from ..smart.context import Candidate
+from ..ui.planned import Planned, planned
+from ..ui.plural import count
 from ..ui.progress import ProgressTracker
 from .tracks import localize
 
@@ -76,6 +78,21 @@ class Comparison:
     def certain(self) -> bool:
         """Whether `removed` is proven: no entry became unreadable since, and the last push finished."""
         return self.hidden <= self.base.hidden
+
+    def dropped(self, remove: bool) -> list[str]:
+        """Local files that a pull takes out of the playlist: only if asked to, and if they are proven."""
+        return self.removed if remove and self.certain else []
+
+    def changes(self, remove: bool) -> list[Planned]:
+        """What a pull would change here."""
+        new = [t.label for _id, t in self.added]
+        missing = [t.label for _id, t in self.added if not t.filename]
+        gone = [Path(file).stem for file in self.dropped(remove)]
+        return [
+            *planned(f"download {count(len(missing), 'song')}", missing),
+            *planned(f"add {count(len(new), 'song')} to {self.playlist}", new),
+            *planned(f"remove {count(len(gone), 'song')} from {self.playlist}", gone, deletes=True),
+        ]
 
     def payload(self) -> dict[str, Any]:
         """For `--json`."""
@@ -157,7 +174,7 @@ def apply(
     state_dir, name, base = store.cfg.state_dir, changes.playlist, changes.base
     tracks = [t for _id, t in changes.added]
     entries, failed = localize(store, tracks, False, tracker, by_url=True) if tracks else ([], 0)
-    gone = set(changes.removed) if remove and changes.certain else set()
+    gone = set(changes.dropped(remove))
     old = store.load(name)
     kept = [e for e in old if e.filename not in gone]
     present = {e.filename for e in kept}

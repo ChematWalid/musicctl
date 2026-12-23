@@ -1,4 +1,4 @@
-"""`musicctl timer`: let systemd run musicctl regularly."""
+"""`musicctl timer`: let systemd run musicctl regularly, or all the time."""
 
 from __future__ import annotations
 
@@ -10,13 +10,19 @@ from ..errors import UsageError
 from ..services.timers import TIMERS, TimerStatus, disable, enable, status
 from .base import CommandSpec, Context, register
 
+STEADY = [name for name, timer in TIMERS.items() if timer.lock]
+
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `timer`."""
     p.add_argument(
         "action", choices=["enable", "disable", "status"], help="status: when it runs next, and how it went"
     )
-    p.add_argument("name", choices=tuple(TIMERS), help="daily: make the recommendation playlist of the day")
+    p.add_argument(
+        "name",
+        choices=tuple(TIMERS),
+        help="daily: make the recommendation playlist of the day; watch: count what players play, all the time",
+    )
     p.add_argument("--at", metavar="HH:MM", help="enable: time of day (default: soon after midnight)")
 
 
@@ -26,8 +32,19 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
         raise UsageError("--at goes with `timer enable`.")
 
 
+def _steady(now: TimerStatus) -> str:
+    state = f"{now.name}: {'on' if now.enabled else 'off'}"
+    if now.elsewhere:
+        return f"{state}, but one that you started yourself runs"
+    if now.enabled and not now.ok:
+        return f"{state}, but not running: `journalctl --user -u {TIMERS[now.name].unit}` says why"
+    return state
+
+
 def describe(now: TimerStatus) -> str:
     """The status for people."""
+    if now.name in STEADY:
+        return _steady(now)
     if not now.enabled:
         return f"{now.name}: off"
 
@@ -45,11 +62,11 @@ def run(ctx: Context) -> int:
     args = ctx.args
     check(args)
     if args.action == "status" or ctx.dry_run:
-        now = status(args.name)
+        now = status(ctx.cfg, args.name)
     elif args.action == "enable":
         now = enable(ctx.cfg, args.name, args.at)
     else:
-        now = disable(args.name)
+        now = disable(ctx.cfg, args.name)
     ctx.out.emit(asdict(now), describe(now))
     return 0
 
@@ -57,13 +74,14 @@ def run(ctx: Context) -> int:
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" for `status`)."""
     names = {"enable": "Turn on", "disable": "Turn off"}
-    return f"{names[args.action]} the {args.name} timer" if args.action in names else ""
+    what = "the counting of what is played" if args.name == "watch" else f"the {args.name} timer"
+    return f"{names[args.action]} {what}" if args.action in names else ""
 
 
 COMMAND = register(
     CommandSpec(
         "timer",
-        "Run musicctl regularly with systemd, e.g. for the daily recommendations",
+        "Run musicctl with systemd: daily recommendations, counting what you play",
         configure,
         run,
         mutates=False,

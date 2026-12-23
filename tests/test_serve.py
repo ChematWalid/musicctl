@@ -10,7 +10,6 @@ import stat
 import subprocess
 import sys
 import threading
-import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -22,6 +21,9 @@ from musicctl.commands import COMMANDS
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.lock import library_lock
 from musicctl.server import MAX_REQUEST_BYTES, RpcServer, Service
+from musicctl.services.names import Names, names_of
+from musicctl.smart.context import EvalContext
+from tests.conftest import wait_for
 
 JSON = {"Content-Type": "application/json"}
 
@@ -181,6 +183,24 @@ def test_unchanged_library_is_not_read_again(server: RpcServer, monkeypatch: pyt
     assert len(labels(call(server, "query", pipeline="library"))) == 4
 
 
+def test_only_a_search_reads_the_names_and_only_once(
+    server: RpcServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read: list[EvalContext] = []
+
+    def counted(ctx: EvalContext) -> Names:
+        read.append(ctx)
+        return names_of(ctx)
+
+    monkeypatch.setattr("musicctl.services.names.names_of", counted)
+    assert call(server, "command", args=["home"])["ok"]
+    call(server, "query", pipeline="library")
+    assert read == []
+    for words in ("gamma", "gmama", "gamma"):
+        assert call(server, "command", args=["search", "--group", words])["ok"]
+    assert len(read) == 1
+
+
 def test_writes_wait_for_the_library_lock(server: RpcServer, cfg: MusicConfig) -> None:
     args = ["--lock-timeout", "0", "query", "list Mix | add Copy"]
     with library_lock(cfg.state_dir):
@@ -219,9 +239,7 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
         text=True,
     )
     try:
-        deadline = time.monotonic() + 20
-        while not state.is_file() and time.monotonic() < deadline:
-            time.sleep(0.05)
+        wait_for(state.is_file, alive=lambda: proc.poll() is None)
         assert stat.S_IMODE(state.stat().st_mode) == 0o600
         info = json.loads(state.read_text())
         host, _, port = info["url"].removeprefix("http://").rstrip("/").partition(":")

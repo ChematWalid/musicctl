@@ -5,9 +5,10 @@ use cpui::{IconName, Ui};
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
 use crate::components::problem::problem;
+use crate::screens::previews;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
-use crate::state::upkeep::{Duplicates, Group};
+use crate::state::upkeep::{Duplicates, Group, merge_command};
 use crate::text::scalar;
 use crate::theme::space;
 
@@ -27,8 +28,10 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Duplicates>)
             if merge.disabled(slot.loading).clicked() {
                 shared.merge_duplicates(ui);
             }
+            previews::offer(ui, shared, "Merge all", &merge_command(), slot.loading);
         }
     });
+    previews::show(ui, shared, &merge_command());
     loaded(ui, slot, result);
 }
 

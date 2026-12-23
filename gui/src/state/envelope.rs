@@ -4,6 +4,8 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use super::preview::Change;
+
 /// What `musicctl --json` answers, see `musicctl/ui/output.py`.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Envelope {
@@ -30,6 +32,8 @@ pub struct Meta {
     pub dry_run: bool,
     /// What a search looked for instead, as nothing has the given words.
     pub corrected: Option<String>,
+    /// What a dry run would change.
+    pub would: Option<Vec<Change>>,
 }
 
 impl Envelope {

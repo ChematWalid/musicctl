@@ -59,7 +59,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   shows everything that can be done (“Play only this” stops after the song; “Play next” and “Add to the queue”
   leave the music on). Several selected songs get
   a bar below the list, and play alone. “Play” and “Shuffle” at the top always mean the whole list; “Shuffle” also turns the mode on. Drag a row by its
-  handle to move it. “More” has undo, rename, a lasting shuffle, remove duplicates, add other playlists, a new
+  handle to move it. “More” has undo, earlier versions (a list with what
+  changed, and “Go back to this”), rename, a lasting shuffle, remove duplicates, add other playlists, a new
   playlist from a part, export and delete. “+” beside Playlists creates, imports and exports all.
   A pin before the number marks a song that you added by hand, so a sync keeps it.
 - **Playlists**: all of them on one page, as cards to recognise them by or as a table to compare them, sorted
@@ -110,8 +111,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Statistics**: what you play most, and what the library is made of. Every cover plays; artists, albums, genres and
   decades open their songs.
 - **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
-  **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins).
-- **Settings**: what happens to the music when the window closes, new recommendations each day (on or off, how many songs, at what time), options, the whole config, and the accounts: whether each login still works, whose it
+  **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins). “Preview” beside a button that changes much
+  lists what it would download, add, remove or delete, and changes nothing. A playlist that is new on YouTube Music
+  is private, unless you choose otherwise. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
+- **Settings**: what happens to the music when the window closes, new recommendations each day (on or off, how many songs, at what time), “Count what I listen to”
+  (a service of systemd that notes what players play, also while the window is closed; in a terminal:
+  `musicctl timer enable watch`), options, the whole config, and the accounts: whether each login still works, whose it
   is, log in and log out.
 - **Activity**: what musicctl did and does now, from this window, terminals and timers, with the cover
   of the playlist or song it was about. Work of this

@@ -1,12 +1,15 @@
-"""`musicctl undo`: restore a playlist to its state before the last change."""
+"""`musicctl undo`: restore a playlist to its state before the last change, or an earlier one."""
 
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
+from datetime import datetime
 
 from ..core.snapshots import Snapshots
 from ..errors import UsageError
 from ..ops.undo import undo_last
+from ..ops.versions import go_back, versions
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
@@ -16,23 +19,61 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "playlist", nargs="?", default="", help="Playlist to restore (default: the most recently changed)"
     )
-    p.add_argument("--list", action="store_true", help="Show available snapshots instead of restoring")
+    p.add_argument("--list", action="store_true", help="Show the earlier versions instead of restoring")
+    p.add_argument("--to", metavar="VERSION", help="Go back to this version of PLAYLIST (see --list)")
     p.add_argument("--no-refresh", action="store_true", help="Skip refreshing players")
+
+
+def check(args: argparse.Namespace, interactive: bool = True) -> None:
+    """Raises `UsageError` for `--to` without a playlist, or with `--list`."""
+    if args.to is not None and (args.list or not args.playlist):
+        raise UsageError("--to goes with the name of a playlist, and not with --list.")
+
+
+def _list(ctx: Context, snaps: Snapshots, name: str) -> int:
+    found = versions(ctx.app, snaps, name)
+    lines = [
+        f"  {it.id}  until {datetime.fromisoformat(it.until):%a %d %b %Y %H:%M}: "
+        f"{count(it.tracks, 'song')} (then: {it.change})"
+        for it in found
+    ]
+    ctx.out.emit(
+        {
+            "playlist": name,
+            "snapshots": [p.stem for p in snaps.list(name)],
+            "versions": [asdict(it) for it in found],
+        },
+        "\n".join([f"{name}: {count(len(found), 'earlier version')}", *lines]),
+    )
+    return 0
+
+
+def _go_back(ctx: Context, snaps: Snapshots, name: str) -> int:
+    tracks = go_back(ctx.app, snaps, name, ctx.args.to, ctx.dry_run)
+    ctx.refresh([name])
+    message = f"'{name}' is what it was then ({count(tracks, 'song')}). Run undo to take that back."
+    ctx.out.emit({"playlist": name, "tracks": tracks, "removed": False}, message)
+    return 0
+
+
+def title(args: argparse.Namespace) -> str:
+    """What the activity log calls this run ("" for `--list`)."""
+    if args.to is not None:
+        return f"Restore an earlier version of {args.playlist}"
+    return "" if args.list else f"Undo the last change of {args.playlist or 'a playlist'}"
 
 
 def run(ctx: Context) -> int:
     """Execute `undo`. Undoing twice redoes (the undo itself is snapshotted)."""
+    check(ctx.args)
     snaps = Snapshots(ctx.cfg.state_dir)
     name = ctx.store.resolve(ctx.args.playlist) if ctx.args.playlist else snaps.latest_changed()
     if name is None:
         raise UsageError("Nothing to undo yet.")
     if ctx.args.list:
-        stamps = [p.stem for p in snaps.list(name)]
-        ctx.out.emit(
-            {"playlist": name, "snapshots": stamps},
-            f"{name}: {count(len(stamps), 'snapshot')}\n" + "\n".join(f"  {s}" for s in stamps),
-        )
-        return 0
+        return _list(ctx, snaps, name)
+    if ctx.args.to is not None:
+        return _go_back(ctx, snaps, name)
     done = undo_last(ctx.app, snaps, name, ctx.dry_run)
     ctx.refresh([] if done.removed else [done.playlist])
     payload: dict[str, object] = {"playlist": done.playlist}
@@ -53,6 +94,7 @@ COMMAND = register(
         "Restore a playlist to before its last change",
         configure,
         run,
-        title=lambda args: "" if args.list else f"Undo the last change of {args.playlist or 'a playlist'}",
+        title=title,
+        check=check,
     )
 )

@@ -1,0 +1,80 @@
+"""Every command has a place in the window. One that is new here must get one, or a reason why not."""
+
+from __future__ import annotations
+
+import argparse
+import re
+from pathlib import Path
+
+from musicctl.commands import COMMANDS
+
+WINDOW = Path(__file__).parent.parent / "gui" / "src"
+
+TERMINAL_ONLY = {
+    "browse": "it needs fzf, and the window has a search of its own",
+    "completion": "it is for shells",
+    "serve": "the window starts it itself",
+    "lyrics live": "it is for terminals and status bars",
+    "lyrics plugin": "it is for terminals",
+    "config init": "the first setting that the window saves makes the file",
+    "config edit": "it opens an editor in the terminal",
+    "player pause": "its button asks for `toggle`",
+    "player resume": "its button asks for `toggle`",
+    "config migrate": "it is for the files of an older program",
+}
+"""Commands, and actions of commands, that the window leaves out on purpose."""
+
+OTHERWISE = {
+    "refresh": 'args!["players", "sync"]',
+    "watch": '"watch"]',  # as a service: `timer enable watch`
+    "like": '"like"',  # one or the other, by what the heart shows
+    "unlike": '"unlike"',
+}
+"""What the window does instead of a command, or how it names it."""
+
+
+def _source() -> str:
+    """The window without comments and tests."""
+    files = [p for p in sorted(WINDOW.rglob("*.rs")) if p.name != "tests.rs" and "tests" not in p.parts]
+    texts = (re.split(r"^#\[cfg\(test\)\]\nmod tests \{", p.read_text(), flags=re.M)[0] for p in files)
+    text = re.sub(r"^\s*//.*$", "", "\n".join(texts), flags=re.M)
+    return re.sub(r'\.key\("[a-z]+"\)', "", text)  # names of toasts
+
+
+def _actions(name: str) -> list[str]:
+    """What the first argument of a command can be, if that is one of a few words."""
+    parser = argparse.ArgumentParser()
+    COMMANDS.get(name).configure(parser)
+    first = next((a for a in parser._actions if not a.option_strings), None)
+    return [str(choice) for choice in (first.choices if first and first.choices else [])]
+
+
+def _missing(source: str) -> set[str]:
+    """The commands and actions that the window never asks for."""
+    called = set(re.findall(r'args!\[\s*"([a-z]+)"', source))
+    words = set(re.findall(r'"([a-z]+)"', source))
+    missing = set()
+    for name in COMMANDS.names():
+        if name in called or (name in OTHERWISE and OTHERWISE[name] in source):
+            missing |= {f"{name} {action}" for action in _actions(name) if action not in words}
+        else:
+            missing.add(name)
+    return missing
+
+
+def test_every_command_is_in_the_window() -> None:
+    assert _missing(_source()) == set(TERMINAL_ONLY)
+
+
+def test_what_was_missing_once_stays_there() -> None:
+    """The gaps of issue #145 were options, which the comparison above does not see."""
+    source = _source()
+    wanted = ['"--list"', '"--to={}"', '"--dry-run"', '"--privacy={}"', '"sync.prune_orphans"']
+    wanted += ['"sync.link_mode"', '"sync.playlist_numbering"', '"spotify.include_liked"']
+    assert [text for text in wanted if text not in source] == []
+
+
+def test_a_new_command_is_noticed() -> None:
+    source = _source()
+    assert "backup" in _missing(source.replace('"backup"', '"other"'))
+    assert "timer enable" in _missing(source.replace('"enable"', '"other"'))

@@ -11,7 +11,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +23,7 @@ from musicctl.services import player_settings
 from musicctl.services.control import Status, act, pause_others, status
 from musicctl.services.mpris import INTERFACE, OBJECT, OWN_NAME, bus_players
 from musicctl.services.player import started_players
-from tests.conftest import NAMES, SONG_SECONDS
+from tests.conftest import NAMES, SONG_SECONDS, wait_for
 from tests.test_real_mpv import run, until
 
 if sys.platform != "linux":
@@ -123,7 +123,10 @@ def bus(mix: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     config = mix / "bus.conf"
     config.write_text(BUS_CONFIG.format(socket=socket))
     command = [str(TOOLS["dbus-daemon"]), f"--config-file={config}", "--nofork", "--print-address"]
-    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as daemon:
+    with (
+        (mix / "bus.log").open("w") as log,
+        subprocess.Popen(command, stdout=subprocess.PIPE, stderr=log, text=True) as daemon,
+    ):
         assert daemon.stdout
         address = daemon.stdout.readline().strip()
         assert address.startswith(f"unix:path={socket}"), "not the private bus"
@@ -131,14 +134,6 @@ def bus(mix: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
         assert os.environ["DBUS_SESSION_BUS_ADDRESS"] == address
         yield mix
         daemon.terminate()
-
-
-def wait_for[T](found: Callable[[], T]) -> T:
-    deadline = time.monotonic() + 10
-    while not (result := found()):
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
-    return result
 
 
 def names() -> list[str]:
@@ -160,7 +155,7 @@ def prop(name: str) -> Any:
 def play(sandbox: Path, *args: str) -> None:
     assert run(sandbox, "-q", "play", "Mix", "--background", *args) == 0
     [log] = Path(os.environ["XDG_RUNTIME_DIR"]).rglob("media-keys.log")
-    wait_for(lambda: OWN_NAME in names() or log.read_text())
+    wait_for(lambda: OWN_NAME in names(), alive=lambda: bool(bridges(log.parent)))
     assert log.read_text() == ""
 
 
@@ -173,16 +168,16 @@ def test_media_keys_control_the_music(bus: Path, cfg: MusicConfig) -> None:
     play(bus)
     assert prop("PlaybackStatus") == "Playing"
     assert call("PlayPause").returncode == 0
-    assert status(cfg).state == "paused"
+    assert status(cfg).state == "paused"  # from here the time stands still, however long a call takes
     wait_for(lambda: prop("PlaybackStatus") == "Paused")
-    assert call("Play").returncode == 0 and status(cfg).state == "playing"
     assert call("Next").returncode == 0 and status(cfg).title == "Two"
     wait_for(lambda: prop("Metadata")["xesam:title"]["data"] == "Two")
     assert call("Seek", "x", str(50 * SECOND)).returncode == 0
-    assert 48 < (status(cfg).position or 0) < 55 and 48 * SECOND < prop("Position") < 60 * SECOND
+    assert 48 < (status(cfg).position or 0) < 52 and 48 * SECOND < prop("Position") < 52 * SECOND
     assert call("Previous").returncode == 0  # to its beginning
     now = status(cfg)
     assert now.title == "Two" and (now.position or 0) < 3
+    assert call("Play").returncode == 0 and status(cfg).state == "playing"
     assert call("Stop").returncode == 0  # it answers, although it ends
     assert started_players(cfg) == []
     wait_for(lambda: OWN_NAME not in names())
@@ -212,6 +207,7 @@ def test_what_a_desktop_can_set(bus: Path, cfg: MusicConfig) -> None:
 
 def test_a_position_for_another_song_is_ignored(bus: Path, cfg: MusicConfig) -> None:
     play(bus)
+    assert call("Pause").returncode == 0
     song = prop("Metadata")["mpris:trackid"]["data"]
     for track, seconds in ((NO_TRACK, 60), (song, SONG_SECONDS + 5), (song, -1)):
         assert call("SetPosition", "ox", "--", track, str(seconds * SECOND)).returncode == 0
@@ -233,7 +229,8 @@ def test_changes_are_announced_but_not_the_time_that_passes(bus: Path, cfg: Musi
         match = f"--match=type='signal',path='{OBJECT}'"
         monitor = subprocess.Popen(["busctl", "--user", "--json=short", match, "monitor"], stdout=output)
         try:
-            time.sleep(1.5)
+            wait_for(lambda: "became a monitor" in (bus / "bus.log").read_text())
+            time.sleep(1.5)  # in which nothing may happen
             assert (bus / "signals").read_text() == ""
             act(cfg, "seek", 60)
 
@@ -286,14 +283,15 @@ def test_the_bridge_leaves_when_mpv_is_on_the_bus_itself(bus: Path, cfg: MusicCo
 
 
 def bridges(folder: Path) -> list[int]:
-    """The processes that offer the player with these files."""
+    """The processes that offer the player with these files, or those of the players in `folder`."""
     found = []
     for process in Path("/proc").glob("[0-9]*"):
         try:
             words = (process / "cmdline").read_bytes().split(b"\0")
         except OSError:
             continue
-        if b"musicctl.services.mpris_server" in words and os.fsencode(folder) in words:
+        offered = any(Path(os.fsdecode(word)).is_relative_to(folder) for word in words)
+        if b"musicctl.services.mpris_server" in words and offered:
             found.append(int(process.name))
     return found
 
@@ -319,7 +317,7 @@ def test_the_newest_player_gets_the_keys_and_then_the_one_before(bus: Path, cfg:
     wait_for(lambda: len(started_players(cfg)) == 2)
     wait_for(lambda: prop("Metadata").get("xesam:title", {}).get("data") == "Three")
     assert call("Stop").returncode == 0
-    terminal.join(timeout=10)
+    terminal.join()
     assert codes == [0]
     wait_for(lambda: prop("Metadata")["xesam:title"]["data"] == "One")
     assert prop("PlaybackStatus") == "Paused"

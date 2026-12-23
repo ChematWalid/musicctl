@@ -9,6 +9,7 @@ from typing import Any
 from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL
 from ..health import CHECKS, Finding
+from ..ui.planned import planned
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
@@ -24,6 +25,31 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument("--list", action="store_true", help="List available checks")
 
 
+def _look(ctx: Context) -> list[Finding]:
+    checks = [(n, CHECKS.get(n)) for n in ctx.args.only] or list(CHECKS.items())
+    findings: list[Finding] = []
+    bar = ctx.steps()
+    for idx, (name, check) in enumerate(checks, start=1):
+        bar(idx, len(checks), f"Checking {name}")
+        findings += check.run(ctx.app)
+    bar.finish("Checks done")
+    return findings
+
+
+def _repair(ctx: Context, findings: list[Finding]) -> dict[str, int]:
+    """Repair what can be repaired; returns how much each check did."""
+    by_check: dict[str, list[Finding]] = defaultdict(list)
+    for f in findings:
+        if f.fixable:
+            by_check[f.check].append(f)
+    if not by_check:
+        return {}
+    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
+        fixed = {name: CHECKS.get(name).fix(ctx.app, items) for name, items in by_check.items()}
+    ctx.refresh(ctx.store.names())
+    return fixed
+
+
 def run(ctx: Context) -> int:
     """Execute `doctor`. Returns 1 when errors remain."""
     if ctx.args.list:
@@ -32,23 +58,15 @@ def run(ctx: Context) -> int:
             "\n".join(f"{n:<18} {c.description}" for n, c in CHECKS.items()),
         )
         return 0
-    checks = [(n, CHECKS.get(n)) for n in ctx.args.only] or list(CHECKS.items())
-    findings: list[Finding] = []
-    bar = ctx.steps()
-    for idx, (name, check) in enumerate(checks, start=1):
-        bar(idx, len(checks), f"Checking {name}")
-        findings += check.run(ctx.app)
-    bar.finish("Checks done")
-    fixed: dict[str, int] = {}
-    if ctx.args.fix and not ctx.dry_run and any(f.fixable for f in findings):
-        by_check: dict[str, list[Finding]] = defaultdict(list)
-        for f in findings:
-            if f.fixable:
-                by_check[f.check].append(f)
-        with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
-            fixed = {name: CHECKS.get(name).fix(ctx.app, items) for name, items in by_check.items()}
-        ctx.refresh(ctx.store.names())
+    findings = _look(ctx)
+    fixed = _repair(ctx, findings) if ctx.args.fix and not ctx.dry_run else {}
+    fixable = [f.message for f in findings if f.fixable]
     payload: dict[str, Any] = {"findings": [vars(f) for f in findings], "fixed": fixed}
+    errors = [f for f in findings if f.severity == "error" and f.check not in fixed]
+    code = EXIT_PARTIAL if errors else 0
+    if ctx.args.fix and ctx.dry_run:
+        ctx.out.emit_plan(payload, planned(f"fix {count(len(fixable), 'problem')}", fixable))
+        return code
     lines = [
         f"{ICONS[f.severity]} [{f.check}] {f.message}" + (" (fixable)" if f.fixable and not fixed else "")
         for f in findings
@@ -59,8 +77,7 @@ def run(ctx: Context) -> int:
         else "All checks passed."
     )
     ctx.out.emit(payload, "\n".join(lines))
-    remaining_errors = [f for f in findings if f.severity == "error" and f.check not in fixed]
-    return EXIT_PARTIAL if remaining_errors else 0
+    return code
 
 
 COMMAND = register(

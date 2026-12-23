@@ -41,6 +41,8 @@ pub enum PlaylistEvent {
     /// Keep it at the top, or no longer.
     Pin(bool),
     Undo,
+    /// Look at how it was before, and go back.
+    Versions,
     /// Keep the order that is shown now.
     SaveOrder,
     Rename,
@@ -97,6 +99,7 @@ impl PlaylistMenu {
         }
         for (text, icon, chosen) in [
             ("Undo last change", IconName::Undo, PlaylistEvent::Undo),
+            ("Earlier versions…", IconName::History, PlaylistEvent::Versions),
             ("Rename…", IconName::Edit, PlaylistEvent::Rename),
             ("Shuffle the order", IconName::Shuffle, PlaylistEvent::Shuffle),
             ("Remove duplicates", IconName::Copy, PlaylistEvent::RemoveDuplicates),

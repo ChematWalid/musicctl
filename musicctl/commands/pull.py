@@ -74,7 +74,8 @@ def run(ctx: Context) -> int:
     unique = {ctx.store.resolve(n): n for n in names}
     comparisons = [compare(ctx.store, args.remote, n) for n in unique.values()]
     if ctx.dry_run:
-        ctx.out.emit([c.payload() for c in comparisons], "\n\n".join(describe(c) for c in comparisons))
+        plan = [change for c in comparisons for change in c.changes(args.remove)]
+        ctx.out.emit_plan([c.payload() for c in comparisons], plan)
         return 0
     results = [(c, apply(ctx.store, c, args.remove, ctx.progress(len(c.added)))) for c in comparisons]
     changed = [c.playlist for c, done in results if done["added"] or done["removed"]]

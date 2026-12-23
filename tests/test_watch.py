@@ -7,7 +7,6 @@ import os
 import signal
 import subprocess
 import sys
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -22,6 +21,7 @@ from musicctl.history.mpris import MPRIS, journal_path
 from musicctl.history.scrobble import load_cursors, scrobble
 from musicctl.services.listening import Playback, Tracker, to_playback
 from musicctl.services.watch import watched_players
+from tests.conftest import wait_for
 from tests.fakes import FakeServer
 
 SONG = Playback("mpv", "Alpha", "One", duration=200)
@@ -225,9 +225,7 @@ def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
         text=True,
     )
     try:
-        deadline = time.monotonic() + 20
-        while time.monotonic() < deadline and len(listens(server, "import")) < 2:
-            time.sleep(0.05)
+        wait_for(lambda: len(listens(server, "import")) == 2, alive=lambda: proc.poll() is None)
     finally:
         proc.send_signal(signal.SIGTERM)
     output, _ = proc.communicate(timeout=15)
