@@ -109,15 +109,24 @@ def owns(folder: Path, leader: int, background: bool, pid: int) -> bool:
 
 def end(folder: Path, leader: int, background: bool, force: bool) -> None:
     """Ask the player that was started as `leader` to end; with `force` it has no choice."""
-    if not force:
-        with suppress(OSError), closing(connect(address(folder), QUIT_SECONDS)) as mpv:
-            mpv.sendall(QUIT)
-            while mpv.recv(MAX_OUTPUT):
-                pass
-            return
+    if not force and _quit(address(folder)):
+        return
     with _job(folder, JOB_TERMINATE) as job:  # the others cannot be asked
         if job:
             kernel.TerminateJobObject(job, STOPPED)
+
+
+def _quit(mpv: Path) -> bool:
+    """Ask mpv to quit, which may still take a while: it saves its place first. False if it cannot be asked."""
+    try:
+        with closing(connect(mpv, QUIT_SECONDS)) as connection:
+            connection.sendall(QUIT)
+            with suppress(OSError):  # it must have read this before the connection ends
+                while connection.recv(MAX_OUTPUT):
+                    pass
+    except OSError:
+        return False
+    return True
 
 
 def read_output(output: IO[bytes]) -> bytes:

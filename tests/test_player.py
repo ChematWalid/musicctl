@@ -289,6 +289,25 @@ def test_temporary_playlist_lives_as_long_as_the_player(
     assert started_players(cfg) == [] and not third.folder.exists()
 
 
+def test_a_player_has_time_to_save_its_place(
+    players: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = MPV.format(python=sys.executable).replace(
+        "os._exit(", "time.sleep(2); open(os.path.join(base, '..', 'saved'), 'w').close(); os._exit("
+    )
+    text = text.replace("import json, os,", "import json, os, signal, time,").replace(
+        "at = 0\n",
+        "at = 0\ndef late(*_):\n    time.sleep(2); open(os.path.join(base, '..', 'saved'), 'w').close(); os._exit(4)\n"
+        "signal.signal(signal.SIGTERM, late)\n",
+        1,
+    )
+    script(players / "mpv", text)
+    play_in_background(cfg, "mpv", "/x/A.mp3\n")
+    [started] = started_players(cfg)
+    started.terminate()
+    assert (started.folder.parent / "saved").exists() and not started.alive
+
+
 def test_a_player_that_does_not_start_is_an_error(
     players: Path, sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
