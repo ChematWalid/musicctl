@@ -10,10 +10,12 @@ use std::time::Duration;
 
 use cpui::{IconName, Response, Ui};
 
+pub use self::modes::{next_repeat, next_shuffle};
 use super::like_button::LikeButton;
 use super::menus::player::PlayingMenu;
 use super::menus::targets::target_menu;
 use super::menus::{Spot, menu_button, menu_on};
+use crate::nav::{Command, with_key};
 use crate::state::asked::SongAction;
 use crate::state::client::{Playback, Repeat, Shuffle, State};
 use crate::state::covers::Art;
@@ -90,18 +92,23 @@ impl PlayerBar<'_> {
                     event = transport::transport(ui, &self.menu()).or(event.take());
                 });
             });
-            ui.row().w(side).pr(space::SMALL).gap(space::TIGHT).items_center().justify_end().children(|ui| {
-                if button(ui, IconName::ListOrdered, "Up next", "Up next", now.has_song()) {
-                    event = Some(PlayerEvent::UpNext);
-                }
-                event = volume::volume(ui, now, narrow).or(event.take());
-            });
+            event = self.side(ui, side, narrow).or(event.take());
         });
         event = menu_on(ui, Spot::of(&area), || self.menu().menu()).event.or(event.take());
         if now.state == State::Playing {
             ui.request_repaint_after(TICK);
         }
         event
+    }
+
+    /// What comes next, and the volume.
+    fn side(&self, ui: &mut Ui<'_>, width: f32, narrow: bool) -> Option<PlayerEvent> {
+        let row = ui.row().w(width).pr(space::SMALL).gap(space::TIGHT).items_center().justify_end();
+        row.children(|ui| {
+            let tip = with_key("Up next", Command::UpNext);
+            let next = button(ui, IconName::ListOrdered, "Up next", &tip, self.now.has_song());
+            volume::volume(ui, self.now, narrow).or(next.then_some(PlayerEvent::UpNext))
+        })
     }
 
     fn menu(&self) -> PlayingMenu<'_> {

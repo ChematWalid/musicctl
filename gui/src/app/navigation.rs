@@ -4,6 +4,7 @@ use cpui::{Color, Motion, Side, Ui};
 
 use super::Gui;
 use super::layout::sidebar_form;
+use crate::components::own_keys::take_keys;
 use crate::components::sidebar::{Badge, NavEvent, SidebarEvent, SidebarForm, SidebarProps, edge, sidebar};
 use crate::nav::{Command, NAV, Page};
 use crate::state::client::State;
@@ -39,8 +40,12 @@ impl Gui {
             ui.close_dialog(OVER);
         }
         let over = ui.sheet(OVER).title("Go to").side(Side::Left).size(wide + 2.0 * space::PAGE);
-        let chosen =
-            over.children(|ui| self.draw_sidebar(ui, SidebarForm::Full(wide), ui.theme().surface)).flatten();
+        let chosen = over
+            .children(|ui| {
+                take_keys();
+                self.draw_sidebar(ui, SidebarForm::Full(wide), ui.theme().surface)
+            })
+            .flatten();
         // What only opens a group leaves it there.
         if chosen.as_ref().is_some_and(|event| !matches!(event, SidebarEvent::Nav(NavEvent::Toggle(_)))) {
             ui.close_dialog(OVER);

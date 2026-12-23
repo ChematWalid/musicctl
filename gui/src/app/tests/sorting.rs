@@ -116,7 +116,7 @@ fn a_header_works_with_the_keyboard_and_says_how_it_sorts() {
     harness.settle();
     for (key, order, says) in [
         (cpui::Key::Enter, Order { key: SortKey::Title, reversed: true }, Some("Z to A")),
-        (cpui::Key::Space, Order::default(), None),
+        (cpui::Key::Enter, Order::default(), None),
         (cpui::Key::Enter, Order { key: SortKey::Title, reversed: false }, Some("A to Z")),
     ] {
         harness.key(key);

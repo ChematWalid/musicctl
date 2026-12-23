@@ -67,7 +67,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   by name, songs, playing time, plays, last played, last changed, created or artists. Type a part of a name, or
   choose a kind: yours, filled by a rule, recommended for a day, or copied from a service. Those for each day
   come first, today's larger; while there is none, it can be made there. “New smart playlist” and “Rules” lead to the
-  playlists that fill themselves. Double-click or Enter opens one, Space or its play button plays it, a right
+  playlists that fill themselves. Double-click or Enter opens one, its play button or its menu plays it, a right
   click or “…” has its menu, the arrows go from card to card. In a terminal:
   `musicctl list --playlists --sort last_played --kind smart`.
 - **Artists and albums**: a click on the name of an artist or album, wherever it is, opens its page: an artist
@@ -128,9 +128,29 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 
 What went wrong is said on the page where it happened, until you close the message or leave the page.
 
-Keys: Ctrl+Z undoes the last change to a playlist or to what plays next, Ctrl+P plays or pauses, Ctrl+F or `/` searches, Ctrl+1 to
-Ctrl+5 open Home, Library, Playlists, Discover and Now playing, Ctrl+, the settings, Ctrl+B collapses the sidebar, Alt+U and
-Alt+D move the selected tracks up and down, Ctrl+Enter runs a query. Tab and the arrows reach the rest.
+Keys (`?` or F1 lists them in the window; single letters do nothing while you type):
+
+| Key | What it does |
+|---|---|
+| Space, Ctrl+P | Play or pause. On the pages with forms Space is for the box or button that has the keyboard |
+| Ctrl+. | Stop |
+| Ctrl+→, Ctrl+← | Next, previous song |
+| Shift+→, Shift+← | 10 seconds forward, back |
+| Ctrl+↑, Ctrl+↓ | Louder, quieter |
+| M, S, R, L | Mute, next shuffle mode, next repeat mode, like |
+| Enter | Play or open what is selected |
+| Ctrl+Space, Ctrl+A | Select a row or not, select all songs |
+| Escape | Clear the selection, then the filter, then the search |
+| Delete, F2 | Remove from the playlist (it asks), rename the open playlist |
+| Alt+U, Alt+D | Move the selected songs up, down |
+| Shift+F10 | The menu of what has the keyboard |
+| I, Ctrl+Z | Details of the song, undo the last change |
+| Ctrl+F, `/` | Search |
+| Ctrl+2 to Ctrl+5, Q, Ctrl+, | Library, Playlists, Discover, Now playing; Up next; Settings |
+| Alt+←, Ctrl+B | Back, narrow or wide sidebar |
+| Ctrl+Enter | Run a query |
+
+Tab and the arrows reach the rest.
 
 The window follows the light or dark setting of the desktop, and nothing moves in it when animations are off at its start
 (`gsettings set org.gnome.desktop.interface enable-animations false`). Closing it ends running work. While music

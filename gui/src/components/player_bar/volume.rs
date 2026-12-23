@@ -5,6 +5,7 @@ use std::time::Duration;
 use cpui::{IconName, Ui};
 
 use super::PlayerEvent;
+use crate::nav::{Command, with_key};
 use crate::state::client::Playback;
 use crate::theme::{size, space};
 
@@ -72,7 +73,7 @@ fn mute(ui: &mut Ui<'_>, now: &Playback, volume: f64) -> bool {
     let name = if muted { "Unmute" } else { "Mute" };
     let tip = match &now.player {
         Some(player) if now.muted.is_none() => format!("{player} cannot be muted from here"),
-        Some(_) => name.to_owned(),
+        Some(_) => with_key(name, Command::Mute),
         None => "Nothing is playing".to_owned(),
     };
     let able = now.player.is_some() && now.muted.is_some();

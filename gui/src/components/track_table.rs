@@ -17,6 +17,7 @@ use super::playing_mark::playing_mark;
 use super::row_hover::RowHover;
 use super::song_names::title_and_artists;
 use super::track_columns::{Cell, Column, columns};
+use crate::nav::Command;
 use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
 use crate::state::likes::Likes;
@@ -133,6 +134,13 @@ impl TrackTable<'_> {
     ) -> (bool, Option<usize>, Rect) {
         let area = table.response();
         choose_row(ui, &area, self.tracks.len(), (selection, cursor));
+        if area.focused()
+            && ui.action(Command::Mark)
+            && let Some(row) = *cursor
+            && !selection.remove(&row)
+        {
+            selection.insert(row);
+        }
         let menu = self.is_for_menu(ui);
         if menu {
             selection.clone_from(before);

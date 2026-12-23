@@ -62,7 +62,7 @@ impl Tracks {
     }
 
     /// From a list of results, back to where they are from.
-    fn leave_results(&mut self, ui: &Ui<'_>, shared: &Shared, browse: &mut Browse) {
+    pub(super) fn leave_results(&mut self, ui: &Ui<'_>, shared: &Shared, browse: &mut Browse) {
         if browse.source.words().is_some() {
             let from = browse.source.playlist().map(|name| Source::Playlist(name.to_owned()));
             browse.open(ui, shared, from.unwrap_or(Source::Library));

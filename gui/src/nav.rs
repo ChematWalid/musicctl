@@ -1,7 +1,11 @@
 //! Where the window can go and what keys and toasts can ask for: names that every part of it knows.
 
-use cpui::{IconName, Keymap};
+mod keys;
+
+use cpui::IconName;
 use serde::{Deserialize, Serialize};
+
+pub use self::keys::{Group, KEYS, KeyLine, keymap, with_key};
 
 /// What the middle of the window shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,6 +127,23 @@ impl Page {
         }
     }
 
+    /// Whether it is there to look at and play music: there Space plays or pauses, whatever has the keyboard. On
+    /// a page with forms it uses the box or button.
+    pub fn is_about_music(self) -> bool {
+        match self {
+            Page::Tracks
+            | Page::Playlists
+            | Page::Artists
+            | Page::Albums
+            | Page::Playing
+            | Page::Discover
+            | Page::Stats => true,
+            Page::Query | Page::Services | Page::Smart | Page::Upkeep | Page::Settings | Page::Activity => {
+                false
+            }
+        }
+    }
+
     /// What it is called; [`Page::Tracks`] by what it shows.
     pub fn name(self) -> &'static str {
         match self {
@@ -143,6 +164,30 @@ cpui::actions! {
         /// Undoes the last change to a playlist or to what plays next, or the undo.
         Undo = "undo",
         PlayPause = "play-pause",
+        Stop = "stop",
+        Next = "next",
+        Previous = "previous",
+        /// Skips a few seconds of the song, or goes back.
+        Forward = "forward",
+        Rewind = "rewind",
+        Louder = "louder",
+        Quieter = "quieter",
+        Mute = "mute",
+        /// Goes to the next mode.
+        Shuffle = "shuffle",
+        Repeat = "repeat",
+        /// Shows what comes after the song that plays.
+        UpNext = "up-next",
+        /// Selects the row that has the keyboard, or no longer.
+        Mark = "mark",
+        SelectAll = "select-all",
+        /// Takes back the selection, the filter or the search: one of them at a time.
+        Clear = "clear",
+        /// Takes the selected songs out of the playlist.
+        Remove = "remove",
+        Rename = "rename",
+        /// Lists all keys.
+        Help = "help",
         Search = "search",
         /// Likes the song that plays, or no longer.
         Like = "like",
@@ -173,27 +218,4 @@ cpui::actions! {
         /// Shows where a song is added by its link.
         AddSong = "add-song",
     }
-}
-
-pub fn keymap() -> Keymap {
-    // No Space, and no Up and Down: lists and buttons take those, whatever is held with them.
-    Keymap::new()
-        .bind("mod-z", Command::Undo)
-        .bind("mod-p", Command::PlayPause)
-        .bind("mod-f", Command::Search)
-        .bind("alt-left", Command::Back)
-        .bind("/", Command::Search)
-        .bind("alt-u", Command::MoveUp)
-        .bind("alt-d", Command::MoveDown)
-        .bind("i", Command::Details)
-        .bind("mod-1", Command::Home)
-        .bind("mod-2", Command::Library)
-        .bind("mod-3", Command::Playlists)
-        .bind("mod-4", Command::Discover)
-        .bind("mod-5", Command::Playing)
-        .bind("mod-,", Command::Settings)
-        .bind("mod-b", Command::Sidebar)
-        .bind("l", Command::Like)
-        // CPUI does not pass on the key for menus itself.
-        .bind("shift-f10", Command::Menu)
 }

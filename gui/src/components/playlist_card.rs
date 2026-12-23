@@ -44,8 +44,7 @@ pub enum CardEvent {
 
 const HOUR: u64 = 3600;
 /// The keys that a card takes: its own, and those that move between cards.
-const KEYS: [Key; 8] =
-    [Key::Enter, Key::Space, Key::Left, Key::Right, Key::Up, Key::Down, Key::Home, Key::End];
+const KEYS: [Key; 7] = [Key::Enter, Key::Left, Key::Right, Key::Up, Key::Down, Key::Home, Key::End];
 
 impl PlaylistCard<'_> {
     /// Returns what the user did, and the area that takes the keyboard.
@@ -85,7 +84,7 @@ impl PlaylistCard<'_> {
             ui.local_mut("active", || false, |kept| *kept = now);
             ui.request_repaint();
         }
-        (menu.event.map(CardEvent::Menu).or(event).or_else(|| self.pressed(ui, &card, &area)), area)
+        (menu.event.map(CardEvent::Menu).or(event).or_else(|| Self::opened(ui, &card, &area)), area)
     }
 
     /// What has the keyboard, and is what a screen reader finds.
@@ -96,17 +95,18 @@ impl PlaylistCard<'_> {
             Some(false) => "Paused. ",
             None => "",
         };
-        PlaylistCard {
-            playlist,
-            title,
-            width: size::CARD,
-            wide: false,
-            fact: None,
-            playing: None,
-            locked: false,
-            art: None,
-            tab_stop: true,
-        }
+        let about = format!("{playing}{}. Enter opens it.", amount(self.playlist));
+        ui.column().absolute().top(0).bottom(0).left(0).right(0).children(|ui| {
+            let area =
+                ui.canvas(Sizing::FILL, Sizing::FILL).keys(&KEYS).rounded(radius).pointer_events_none();
+            area.aria_role(Role::Button).aria_label(&self.playlist.name).aria_description(about).paint(|_| {})
+        })
+    }
+
+    fn opened(ui: &Ui<'_>, card: &Response, area: &Response) -> Option<CardEvent> {
+        // Only a screen reader clicks the area.
+        let open = card.double_clicked() || area.clicked() || ui.key_pressed_on(area, Key::Enter);
+        open.then_some(CardEvent::Open)
     }
 
     /// Returns what the user did, and the area that takes the keyboard.
@@ -158,7 +158,7 @@ impl Face for PlaylistCard<'_> {
                 name: &play,
                 tooltip: if empty { "No songs yet" } else { "Play" },
                 disabled: empty,
-                tab_stop: false, // Space does the same
+                tab_stop: false, // the first item of its menu does the same
             };
             let play = play.show(ui);
             let event = play.clicked().then_some(CardEvent::Play);

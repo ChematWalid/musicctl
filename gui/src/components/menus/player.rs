@@ -6,6 +6,7 @@ use super::Menu;
 use super::song::SongMenu;
 use super::targets::target_menu;
 use crate::components::player_bar::PlayerEvent;
+use crate::nav::Command;
 use crate::state::client::Playback;
 use crate::state::library::{Playlist, Source};
 
@@ -39,8 +40,14 @@ impl PlayingMenu<'_> {
         if let Some(from) = self.from {
             menu.item(format!("Go to {}", list_name(from)), PlayerEvent::Open(from.clone()));
         }
-        menu.item("Up next", PlayerEvent::UpNext).icon(IconName::ListOrdered).when(now.has_song());
-        menu.item("Stop", PlayerEvent::Stop).icon(IconName::Stop).when(now.player.is_some());
+        menu.item("Up next", PlayerEvent::UpNext)
+            .icon(IconName::ListOrdered)
+            .key(Command::UpNext)
+            .when(now.has_song());
+        menu.item("Stop", PlayerEvent::Stop)
+            .icon(IconName::Stop)
+            .key(Command::Stop)
+            .when(now.player.is_some());
         menu
     }
 }

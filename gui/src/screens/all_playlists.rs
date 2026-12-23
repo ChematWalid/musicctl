@@ -7,6 +7,7 @@ use crate::components::empty::empty_with;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::new_smart_menu::new_smart_menu;
+use crate::components::own_keys::keep_keys;
 use crate::components::playlist_card::CardEvent;
 use crate::components::playlist_grid::{GridEvent, PlaylistGrid, waiting_cards};
 use crate::components::playlist_table::{PlaylistTable, TableEvent};
@@ -134,7 +135,9 @@ fn begin(ui: &mut Ui<'_>) -> Option<LibraryAction> {
 fn toolbar(ui: &mut Ui<'_>, overview: &mut Overview) {
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         let filter = ui.text_input(&mut overview.filter).placeholder("Filter by name…").clearable();
-        filter.aria_label("Filter by name").icon(IconName::Search).w(size::INPUT_FILTER);
+        keep_keys(
+            &filter.aria_label("Filter by name").icon(IconName::Search).w(size::INPUT_FILTER).response(),
+        );
         let order = overview.look.order;
         let options: Vec<_> = PlaylistKey::all()
             .map(|key| SortOption { key, name: key.name(), about: None, directions: key.directions() })

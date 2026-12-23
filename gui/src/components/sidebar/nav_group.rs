@@ -5,6 +5,7 @@ use cpui::{IconName, Key, Response, Side, Ui};
 
 use super::SidebarForm;
 use super::nav_item::{Badge, Line, open_bar};
+use crate::components::own_keys::take_keys;
 use crate::nav::{NavGroup, NavItem, Page};
 use crate::theme::{size, space};
 
@@ -80,6 +81,7 @@ fn menu(ui: &mut Ui<'_>, group: &NavGroup, title: &str, chosen: bool, badge: Bad
     keep_focus(ui, &button, true);
     let mut page = None;
     ui.dropdown_menu(&button).side(Side::Right).children(|ui| {
+        take_keys();
         for item in group.items {
             if ui.menu_item(item.name).icon(item.icon).clicked() {
                 page = Some(item.page);

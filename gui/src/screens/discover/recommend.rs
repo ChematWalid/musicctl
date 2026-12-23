@@ -12,6 +12,7 @@ use crate::components::menus::menu_button;
 use crate::components::menus::rows::{hold_cursor, row_menu_on};
 use crate::components::menus::targets::target_menu;
 use crate::components::menus::thing::suggestion_menu;
+use crate::components::own_keys::keep_keys;
 use crate::components::suggestion_row::{SuggestionArt, SuggestionEvent, suggestion_columns, suggestion_row};
 use crate::state::asked::Wish;
 use crate::state::client::Playback;
@@ -169,12 +170,13 @@ impl Recommend {
         ui.flow().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
             ui.text("Based on");
             let seeds = SEEDS.map(|kind| (kind.seed, kind.name));
-            ui.select(&mut self.by, &seeds).aria_label("Based on").w(size::INPUT_KIND);
+            keep_keys(&ui.select(&mut self.by, &seeds).aria_label("Based on").w(size::INPUT_KIND).response());
             let kind = SEEDS.iter().find(|kind| kind.seed == self.by).expect("each is in the table");
             let mut find = self.details(ui, shared, kind.hint);
             ui.text("Songs");
-            ui.number_input(&mut self.size.0, 1..=200).aria_label("Number of songs").w(size::INPUT_COUNT);
-            ui.checkbox(&mut self.include_known, "Also songs I have");
+            let count = ui.number_input(&mut self.size.0, 1..=200).aria_label("Number of songs");
+            keep_keys(&count.w(size::INPUT_COUNT).response());
+            keep_keys(&ui.checkbox(&mut self.include_known, "Also songs I have").response());
             let ready = self.seed().is_some();
             let free = !shared.jobs.runs(FIND);
             let button = ui.button("Find more").icon(IconName::Search).disabled(!ready || !free);
@@ -192,13 +194,15 @@ impl Recommend {
         if self.by == Seed::Playlist {
             let names = shared.playlist_options();
             let choice = ui.multi_combobox(&mut self.playlists, &names).placeholder("Choose playlists");
-            choice.aria_label("Playlists").w(size::INPUT_SEED);
+            keep_keys(&choice.aria_label("Playlists").w(size::INPUT_SEED).response());
         }
         if hint.is_empty() {
             return false;
         }
         let input = ui.text_input(&mut self.text).placeholder(hint).aria_label(hint);
-        input.w(size::INPUT_SEED).submitted()
+        let input = input.w(size::INPUT_SEED).response();
+        keep_keys(&input);
+        input.submitted()
     }
 
     fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions) {

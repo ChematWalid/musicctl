@@ -6,6 +6,7 @@ use super::link_text::{Look, album_words, link_text};
 use super::menus::known::{Known, Thing};
 use super::play_cover::play_cover;
 use super::stats::{StatsEvent, thing_menu};
+use crate::components::own_keys::take_keys;
 use crate::state::collections::{About, Album};
 use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
@@ -44,6 +45,7 @@ pub fn albums_menu(ui: &mut Ui<'_>, albums: &[Album]) -> Option<Source> {
     let button = ui.button("Albums").icon_end(IconName::ChevronDown).outline().response();
     let mut chosen = None;
     ui.dropdown_menu(&button).children(|ui| {
+        take_keys();
         for album in albums {
             let year = album.year.map_or(String::new(), |year| format!(" · {year}"));
             let item = ui.key((&album.name, &album.artist), |ui| {

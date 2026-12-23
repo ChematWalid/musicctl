@@ -174,7 +174,11 @@ impl InPlaylist {
         if self.pinned {
             menu.item("Unpin", to(EntryAction::Unpin)).icon(IconName::PinOff);
         }
-        menu.item("Remove…", to(EntryAction::Remove)).icon(IconName::Trash).danger().when(!locked);
+        menu.item("Remove…", to(EntryAction::Remove))
+            .icon(IconName::Trash)
+            .danger()
+            .when(!locked)
+            .key(Command::Remove);
     }
 
     fn moves(&self) -> Menu<EntryAction> {

@@ -11,8 +11,7 @@ mod basics;
 mod collections;
 mod daily;
 mod features;
-mod gaps;
-mod home;
+mod keys;
 mod likes;
 mod player;
 mod playing_now;
@@ -24,6 +23,7 @@ mod menus;
 mod suggestions;
 
 use super::*;
+use crate::nav::Page;
 use crate::state::client::{Client, Event, JobId};
 use crate::state::envelope::Envelope;
 use crate::state::library::Source;

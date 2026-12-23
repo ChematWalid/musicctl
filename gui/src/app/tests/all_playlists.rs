@@ -59,7 +59,7 @@ pub fn many(count: usize) -> Value {
 }
 
 #[test]
-fn enter_opens_space_plays_and_arrows_move() {
+fn enter_opens_the_menu_plays_and_arrows_move() {
     let (client, mut harness) = open(&many(300));
     let shown = cards(&harness);
     assert!((6..60).contains(&shown.len()), "only those near the screen: {}", shown.len());
@@ -78,7 +78,9 @@ fn enter_opens_space_plays_and_arrows_move() {
         harness.settle();
         assert_eq!(focused(&harness).as_deref(), Some(now), "{key:?}");
     }
-    harness.key(Key::Space);
+    harness.shortcut(cpui::Shortcut::parse("shift-f10").unwrap());
+    harness.settle();
+    harness.key(Key::Enter);
     let calls = until_called(&client, &mut harness, "play");
     assert!(calls.contains(&"play --background -- List 000".to_owned()), "{calls:?}");
     harness.key(Key::Enter);

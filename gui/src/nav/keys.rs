@@ -1,0 +1,129 @@
+//! Every key of the window, once: what listens to them, the tooltips, the menus and the help read this table.
+
+use cpui::{Keymap, Shortcut};
+
+use super::Command;
+
+/// Where the help lists a key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Group {
+    Playback,
+    Lists,
+    Places,
+}
+
+impl Group {
+    pub const ALL: [Group; 3] = [Group::Playback, Group::Lists, Group::Places];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Group::Playback => "Playback",
+            Group::Lists => "Lists",
+            Group::Places => "Go to",
+        }
+    }
+}
+
+/// Keys that do the same, and what that is.
+pub struct KeyLine {
+    pub group: Group,
+    /// The first is the one that menus and tooltips show.
+    keys: &'static [&'static str],
+    /// `None` for what lists do by themselves.
+    command: Option<Command>,
+    pub about: &'static str,
+}
+
+const fn key(group: Group, keys: &'static [&'static str], command: Command, about: &'static str) -> KeyLine {
+    KeyLine { group, keys, command: Some(command), about }
+}
+
+const fn list_key(keys: &'static [&'static str], about: &'static str) -> KeyLine {
+    KeyLine { group: Group::Lists, keys, command: None, about }
+}
+
+/// Single letters do nothing while somebody types.
+pub const KEYS: &[KeyLine] = &[
+    key(Group::Playback, &["space", "mod-p"], Command::PlayPause, "Play or pause"),
+    key(Group::Playback, &["mod-."], Command::Stop, "Stop"),
+    key(Group::Playback, &["mod-right"], Command::Next, "Next song"),
+    key(Group::Playback, &["mod-left"], Command::Previous, "Previous song"),
+    key(Group::Playback, &["shift-right"], Command::Forward, "10 seconds forward"),
+    key(Group::Playback, &["shift-left"], Command::Rewind, "10 seconds back"),
+    key(Group::Playback, &["mod-up"], Command::Louder, "Louder"),
+    key(Group::Playback, &["mod-down"], Command::Quieter, "Quieter"),
+    key(Group::Playback, &["m"], Command::Mute, "Mute, or not"),
+    key(Group::Playback, &["s"], Command::Shuffle, "Next shuffle mode"),
+    key(Group::Playback, &["r"], Command::Repeat, "Next repeat mode"),
+    key(Group::Playback, &["l"], Command::Like, "Like the song that plays"),
+    list_key(&["enter"], "Play or open what is selected"),
+    key(Group::Lists, &["mod-space"], Command::Mark, "Select a row, or not"),
+    key(Group::Lists, &["mod-a"], Command::SelectAll, "Select all songs"),
+    key(Group::Lists, &["escape"], Command::Clear, "Clear the selection, then the filter, then the search"),
+    key(Group::Lists, &["delete"], Command::Remove, "Remove from the playlist"),
+    key(Group::Lists, &["alt-u"], Command::MoveUp, "Move up"),
+    key(Group::Lists, &["alt-d"], Command::MoveDown, "Move down"),
+    key(Group::Lists, &["f2"], Command::Rename, "Rename the open playlist"),
+    // CPUI does not pass on the key for menus itself.
+    key(Group::Lists, &["shift-f10"], Command::Menu, "Open the menu"),
+    key(Group::Lists, &["i"], Command::Details, "Details of the song"),
+    key(Group::Lists, &["mod-z"], Command::Undo, "Undo the last change"),
+    key(Group::Places, &["mod-f", "/"], Command::Search, "Search"),
+    // The first is for Home.
+    key(Group::Places, &["mod-2"], Command::Library, "Library"),
+    key(Group::Places, &["mod-3"], Command::Playlists, "Playlists"),
+    key(Group::Places, &["mod-4"], Command::Discover, "Discover"),
+    key(Group::Places, &["mod-5"], Command::Playing, "Now playing"),
+    key(Group::Places, &["q"], Command::UpNext, "Up next"),
+    key(Group::Places, &["mod-,"], Command::Settings, "Settings"),
+    key(Group::Places, &["alt-left"], Command::Back, "Back"),
+    key(Group::Places, &["mod-b"], Command::Sidebar, "Narrow or wide sidebar"),
+    key(Group::Places, &["?", "shift-/", "f1"], Command::Help, "This list"),
+];
+
+impl KeyLine {
+    /// Its keys as the help shows them. How a layout types a key is not one more of them.
+    pub fn shown(&self) -> impl Iterator<Item = Shortcut> + '_ {
+        self.keys.iter().filter(|key| **key != "shift-/").filter_map(|key| Shortcut::parse(key))
+    }
+}
+
+pub fn keymap() -> Keymap {
+    let bound = KEYS.iter().filter_map(|line| Some((line.command?, line.keys)));
+    let each = bound.flat_map(|(command, keys)| keys.iter().map(move |key| (command, key)));
+    each.fold(Keymap::new(), |map, (command, key)| map.bind(key, command))
+}
+
+/// `text` with the key of `command`, for a tooltip.
+pub fn with_key(text: &str, command: Command) -> String {
+    match keymap().keys(command).next() {
+        Some(key) => format!("{text} ({key})"),
+        None => text.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use cpui::Action;
+
+    use super::*;
+
+    /// What only the buttons of messages ask for.
+    const BY_BUTTON: [Command; 4] =
+        [Command::OwnOrder, Command::NextPreview, Command::Activity, Command::Accounts];
+
+    #[test]
+    fn every_command_is_in_the_help_and_every_key_is_known() {
+        for command in Command::all() {
+            let lines = KEYS.iter().filter(|line| line.command == Some(*command)).count();
+            assert_eq!(lines, usize::from(!BY_BUTTON.contains(command)), "{command:?}");
+        }
+        assert!(KEYS.iter().all(|line| line.keys.iter().all(|key| Shortcut::parse(key).is_some())));
+    }
+
+    #[test]
+    fn a_tooltip_says_the_first_key() {
+        assert_eq!(with_key("Pause", Command::PlayPause), "Pause (Space)");
+        assert_eq!(with_key("Accounts", Command::Accounts), "Accounts");
+    }
+}

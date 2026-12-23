@@ -2,10 +2,14 @@
 
 use cpui::Ui;
 
+use crate::components::own_keys::take_keys;
 use crate::theme::space;
 
 /// Asks before something is destroyed or replaced; returns whether the user agreed.
 pub fn confirm(ui: &mut Ui<'_>, id: &str, title: &str, text: &str, confirm: &str) -> bool {
+    if ui.is_dialog_open(id) {
+        take_keys();
+    }
     ui.alert_dialog(id, title).description(text).confirm(confirm).danger().confirmed()
 }
 
@@ -20,6 +24,7 @@ pub fn prompt(
 ) -> bool {
     let mut answered = false;
     ui.dialog(id).title(title).children(|ui| {
+        take_keys();
         let typed = ui
             .field(label)
             .children(|ui| ui.text_input(value).aria_label(label).autofocus().w_fill().submitted());

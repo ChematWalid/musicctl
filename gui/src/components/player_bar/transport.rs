@@ -5,6 +5,7 @@ use cpui::{IconName, Theme, Ui};
 use super::{PlayerEvent, button, modes};
 use crate::components::menus::player::PlayingMenu;
 use crate::components::menus::{Spot, menu_on};
+use crate::nav::{Command, with_key};
 use crate::state::client::State;
 use crate::theme::{size, space};
 
@@ -21,7 +22,7 @@ pub fn transport(ui: &mut Ui<'_>, menu: &PlayingMenu<'_>) -> Option<PlayerEvent>
             // Without a player the bar shows what played last: that can only be played.
             let runs = now.player.is_some();
             // It can always go to the beginning of the song.
-            if button(ui, IconName::SkipBack, "Previous", "Previous", runs) {
+            if button(ui, IconName::SkipBack, "Previous", &with_key("Previous", Command::Previous), runs) {
                 event = Some(PlayerEvent::Previous);
             }
             let (icon, name) = match now.state {
@@ -29,14 +30,14 @@ pub fn transport(ui: &mut Ui<'_>, menu: &PlayingMenu<'_>) -> Option<PlayerEvent>
                 _ => (IconName::Play, "Resume"),
             };
             let toggle = ui.button(name).icon(icon).icon_only().large().primary();
-            let toggle = toggle.tooltip(format_args!("{name} (Ctrl+P)")).response();
+            let toggle = toggle.tooltip(with_key(name, Command::PlayPause)).response();
             if toggle.clicked() {
                 event = Some(PlayerEvent::Toggle);
             }
             event = menu_on(ui, Spot::of(&toggle), || menu.menu()).event.or(event.take());
             let last = now.has_next == Some(false);
-            let tip = if last { "This is the last song" } else { "Next" };
-            if button(ui, IconName::SkipForward, "Next", tip, runs && !last) {
+            let tip = if last { "This is the last song".to_owned() } else { with_key("Next", Command::Next) };
+            if button(ui, IconName::SkipForward, "Next", &tip, runs && !last) {
                 event = Some(PlayerEvent::Next);
             }
             event = modes::repeat(ui, now).or(event.take());

@@ -6,6 +6,7 @@ use crate::components::collection_table::{CollectionEvent, Entry, collection_tab
 use crate::components::empty::empty;
 use crate::components::library_tabs::library_tabs;
 use crate::components::loaded::loaded;
+use crate::components::own_keys::keep_keys;
 use crate::nav::Page;
 use crate::state::collections::{ALBUM_ORDERS, ARTIST_ORDERS, Album, Artist, Collections, List, Order};
 use crate::state::library::Source;
@@ -66,7 +67,9 @@ fn top<T>(
 ) {
     let order = |ui: &mut Ui<'_>| {
         ui.text("Sort by").muted();
-        if ui.select(&mut list.order, orders).aria_label("Sort by").w(size::INPUT_KIND).changed() {
+        let sort = ui.select(&mut list.order, orders).aria_label("Sort by").w(size::INPUT_KIND).response();
+        keep_keys(&sort);
+        if sort.changed() {
             list.rows.reload();
         }
     };

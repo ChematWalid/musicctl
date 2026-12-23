@@ -4,6 +4,7 @@ use cpui::{IconName, Rect, Response, Theme, Ui};
 
 use super::PlayerEvent;
 use crate::components::menus::{Menu, Spot, menu_on};
+use crate::nav::{Command, with_key};
 use crate::state::client::{Playback, Repeat, Shuffle};
 use crate::theme::size;
 
@@ -66,21 +67,51 @@ const REPEATS: [Mode<Repeat>; 3] = [
     },
 ];
 
-pub fn shuffle(ui: &mut Ui<'_>, now: &Playback) -> Option<PlayerEvent> {
+/// Those that the player has, and the one that is on.
+fn shuffles(now: &Playback) -> (Vec<&'static Mode<Shuffle>>, Option<Shuffle>) {
     let mut modes: Vec<_> = SHUFFLES.iter().filter(|it| now.shuffle_modes.contains(&it.mode)).collect();
     let present = now.shuffle.filter(|_| !modes.is_empty());
     if modes.is_empty() {
         modes.extend(&SHUFFLES);
     }
+    (modes, present)
+}
+
+/// The one after `present`; a mode of a newer server is none of them, and leads to the first.
+fn after<'a, M: PartialEq>(modes: &[&'a Mode<M>], present: Option<M>) -> &'a Mode<M> {
+    let place = present.and_then(|present| modes.iter().position(|it| it.mode == present));
+    modes[place.map_or(0, |place| (place + 1) % modes.len())]
+}
+
+/// What a click on the button leads to; `None` if the player has no modes.
+pub fn next_shuffle(now: &Playback) -> Option<Shuffle> {
+    let (modes, present) = shuffles(now);
+    present.map(|present| after(&modes, Some(present)).mode)
+}
+
+/// See [`next_shuffle`].
+pub fn next_repeat(now: &Playback) -> Option<Repeat> {
+    now.repeat.map(|present| after(&REPEATS.each_ref(), Some(present)).mode)
+}
+
+pub fn shuffle(ui: &mut Ui<'_>, now: &Playback) -> Option<PlayerEvent> {
+    let (modes, present) = shuffles(now);
     let on = !matches!(present, None | Some(Shuffle::Off));
-    let look = Look { name: "Shuffle mode", refusal: refusal(now, "shuffle"), on, mark: "" };
+    let look = Look {
+        name: "Shuffle mode",
+        command: Command::Shuffle,
+        refusal: refusal(now, "shuffle"),
+        on,
+        mark: "",
+    };
     button(ui, &look, &modes, present).map(PlayerEvent::Shuffle)
 }
 
 pub fn repeat(ui: &mut Ui<'_>, now: &Playback) -> Option<PlayerEvent> {
     let on = !matches!(now.repeat, None | Some(Repeat::Off));
     let mark = if now.repeat == Some(Repeat::One) { "1" } else { "" };
-    let look = Look { name: "Repeat mode", refusal: refusal(now, "repeat"), on, mark };
+    let look =
+        Look { name: "Repeat mode", command: Command::Repeat, refusal: refusal(now, "repeat"), on, mark };
     button(ui, &look, &REPEATS.each_ref(), now.repeat).map(PlayerEvent::Repeat)
 }
 
@@ -95,6 +126,8 @@ fn refusal(now: &Playback, what: &str) -> String {
 struct Look<'a> {
     /// What it is called when the mode is not known.
     name: &'a str,
+    /// What does the same as a click.
+    command: Command,
     refusal: String,
     on: bool,
     /// Written on the icon.
@@ -107,13 +140,12 @@ fn button<M: Copy + PartialEq>(
     modes: &[&Mode<M>],
     present: Option<M>,
 ) -> Option<M> {
-    // A mode of a newer server is none of them: a click goes to the first.
     let place = present.and_then(|present| modes.iter().position(|it| it.mode == present));
-    let next = modes[place.map_or(0, |place| (place + 1) % modes.len())];
+    let next = after(modes, present);
     let state = place.map_or(look.name, |place| modes[place].state);
     let icon = modes[place.unwrap_or_default()].icon;
     let tip = match present {
-        Some(_) => format!("{state}. Click {}", next.click),
+        Some(_) => with_key(&format!("{state}. Click {}", next.click), look.command),
         None => look.refusal.clone(),
     };
     let button = ui.stack().size(size::HIT, size::HIT).children(|ui| {

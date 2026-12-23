@@ -62,7 +62,7 @@ pub mod search_results;
 pub mod section;
 pub mod selection_bar;
 pub mod setting_field;
-pub mod shelf;
+pub mod shortcut_list;
 pub mod sidebar;
 pub mod smart_rule_card;
 pub mod smart_rule_form;

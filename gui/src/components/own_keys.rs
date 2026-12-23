@@ -24,6 +24,13 @@ pub fn take_keys() {
     KEYS.set(true);
 }
 
+/// The same while the keyboard is in `field`: a text, or a list of choices that Space opens.
+pub fn keep_keys(field: &Response) {
+    if field.focused() {
+        take_keys();
+    }
+}
+
 /// Notes a right click on a link or button, for the menu of the row that it is in.
 pub fn pass_press(ui: &Ui<'_>, widget: &Response) {
     // A text with links tells only that the pointer is on one of them.

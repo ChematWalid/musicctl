@@ -5,6 +5,7 @@ use cpui::{IconName, Ui};
 use super::song::queue_items;
 use super::targets::format_menu;
 use super::{Menu, menu_button};
+use crate::nav::Command;
 use crate::state::asked::{LibraryAction, PlaylistAction, SongAction};
 use crate::state::library::{Playlist, Source};
 
@@ -92,7 +93,12 @@ impl PlaylistMenu {
             ("Remove duplicates", IconName::Copy, PlaylistAction::RemoveDuplicates),
             ("Undo last change", IconName::Undo, PlaylistAction::Undo),
         ] {
-            menu.item(text, chosen).icon(icon).when(ready);
+            // The key is for the playlist that is open.
+            let key = (chosen == PlaylistAction::Rename && self.page.is_none()).then_some(Command::Rename);
+            let item = menu.item(text, chosen).icon(icon).when(ready);
+            if let Some(key) = key {
+                item.key(key);
+            }
         }
     }
 }

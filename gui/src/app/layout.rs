@@ -10,6 +10,7 @@ use crate::components::player_bar::{PlayerBar, PlayerEvent};
 use crate::components::problem::offline;
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
+use crate::components::shortcut_list::shortcut_list;
 use crate::components::sidebar::SidebarForm;
 use crate::nav::{Command, Page};
 use crate::screens::all_playlists::{self, Around};
@@ -48,6 +49,7 @@ impl Gui {
         self.closing(ui);
         let Model { shared, forms, .. } = &mut self.model;
         dialogs(ui, shared, forms);
+        shortcut_list(ui);
     }
 
     /// Tells the pages with links where Back leads to.
@@ -164,12 +166,9 @@ impl Gui {
         if let Some(event) = bar.show(ui) {
             self.on_player(ui, event);
         }
-        if ui.action(Command::PlayPause) {
-            self.model.player.toggle(ui, &mut self.model.shared);
-        }
     }
 
-    fn on_player(&mut self, ui: &mut Ui<'_>, event: PlayerEvent) {
+    pub(super) fn on_player(&mut self, ui: &mut Ui<'_>, event: PlayerEvent) {
         let Model { shared, player, suggestions, .. } = &mut self.model;
         match event {
             PlayerEvent::Add(target) => {

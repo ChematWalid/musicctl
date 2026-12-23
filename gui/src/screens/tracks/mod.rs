@@ -85,6 +85,23 @@ impl Tracks {
         self.table(ui, shared, browse, player, width);
     }
 
+    /// One step back to the whole list: the selection goes, then the filter, then the search.
+    pub fn step_back(&mut self, ui: &Ui<'_>, shared: &Shared, browse: &mut Browse, search: &mut Search) {
+        if !search.is_on(browse) && !browse.selection.is_empty() {
+            browse.selection.clear();
+        } else if !browse.applied_filter.is_empty() {
+            browse.clear_filter(ui, shared);
+        } else if !search.typed.is_empty() {
+            search.typed.clear();
+            self.leave_results(ui, shared, browse);
+        }
+    }
+
+    pub fn select_all(&mut self, browse: &mut Browse) {
+        browse.selection = (0..browse.shown().len()).collect();
+        self.marking = true;
+    }
+
     /// Opens or closes the details of the selected song. Nothing else does: the table would become
     /// narrower under the pointer.
     pub fn toggle_details(&mut self, ui: &Ui<'_>, shared: &Shared, browse: &mut Browse) {
