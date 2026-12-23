@@ -199,7 +199,9 @@ def _go(cfg: MusicConfig, plan: Plan, progress: StepProgress) -> Moved:
         _Mover(cfg, plan, Meter(files, progress, reads_back=not plan.linked)).run()
         settle_all()
         cfg = point_to(cfg, plan.tracks, plan.playlists, plan.link_mode)
-        settle_all()  # the new config has to be on its drive before anything is deleted
+        settle_all(
+            *filter(None, [cfg.path])
+        )  # the new config has to be on its drive before anything is deleted
     elif used != (plan.tracks, plan.playlists):
         raise UsageError(
             "The library was set to another folder since this move began: `musicctl library move --give-up`."

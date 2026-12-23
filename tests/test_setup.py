@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ import pytest
 from musicctl.cli import main
 from musicctl.core import config as config_module
 from musicctl.core.config import load_config
+from musicctl.core.toml import set_key
 from musicctl.platform.folders import music
 from musicctl.platform.posix.programs import INSTALLERS as POSIX
 from musicctl.platform.windows.programs import INSTALLERS as WINDOWS
@@ -71,7 +73,8 @@ def test_an_old_config_stays_where_it_is(home: Path, capsys: pytest.CaptureFixtu
     old.parent.mkdir(parents=True)
     old.write_text("# mine\n")
     ask(capsys, "--folder", str(home / "Songs"))
-    assert old.read_text().startswith("# mine\n") and str(home / "Songs") in old.read_text()
+    assert old.read_text(encoding="utf-8").startswith("# mine\n")
+    assert load_config().path == old and load_config().tracks_dir == home / "Songs" / "Tracks"
     assert not (home / ".config" / "musicctl").exists()
 
 
@@ -159,3 +162,10 @@ def test_the_terminal_does_not_begin_anew_either(home: Path, monkeypatch: pytest
 def test_input_that_ends(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert answer(monkeypatch, "") == 1
     assert load_config().tracks_dir.is_dir()
+
+
+def test_a_path_of_windows_in_the_config() -> None:
+    r"""Its backslashes come out as they went in: `\\n` and `\\U` mean something in TOML."""
+    for path in (r"C:\Users\new\Music\musicctl\Tracks", r"\\server\share\\u0041"):
+        text = set_key("# mine\n[paths]\n", ("paths", "tracks_dir"), path)
+        assert tomllib.loads(text) == {"paths": {"tracks_dir": path}}

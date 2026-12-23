@@ -16,8 +16,8 @@ from ..errors import MusicctlError, UsageError
 from ..ops.config_file import rewrite
 from ..ops.library import folders
 from ..ops.library.adding import songs_in
+from ..platform import folders as places
 from ..platform.drives import free_space
-from ..platform.folders import music as music_folder
 from ..platform.programs import INSTALLERS
 from . import daily, suggestions, timers
 from .accounts import account_status
@@ -193,7 +193,7 @@ def look_for_songs(cfg: MusicConfig, raw: str | Path) -> dict[str, Any]:
 def state(cfg: MusicConfig) -> dict[str, Any]:
     """Everything that the pages of the setup show."""
     songs, playlists = folders.look(cfg)
-    music = music_folder()
+    music = places.music()
     suggested = music / FOLDER
     return {
         "needed": not folders.is_set_up(cfg) and not songs.items,

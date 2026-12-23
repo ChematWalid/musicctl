@@ -88,6 +88,11 @@ def settle_folder(folder: Path) -> None:
         os.close(descriptor)
 
 
-def settle_all() -> None:
-    """Write everything to the drives, also the names of new files."""
+def settle_rename(source: Path, target: Path) -> None:
+    """`replace`, for a name that has to last: here `settle_folder` or `settle_all` see to that, for many at once."""
+    replace(source, target)
+
+
+def settle_all(*files: Path) -> None:
+    """Write everything to the drives, also the names of new files; on Windows only `files`."""
     os.sync()

@@ -38,7 +38,7 @@ SONGS = {
     "#Mira - Low.opus": b"low" * 100,
 }
 LISTS = {"Mix": list(SONGS)[:3], "\u6d77": list(SONGS)[2:]}
-ADDED = 1_600_000_000_123_456_789
+ADDED = 1_600_000_000_123_456_700  # NTFS keeps steps of 100 ns
 
 
 class Killed(BaseException):
@@ -117,7 +117,7 @@ def make(root: Path) -> Path:
     (old / "Tracks").mkdir(parents=True)
     for number, (name, content) in enumerate(SONGS.items()):
         (old / "Tracks" / name).write_bytes(content)
-        os.utime(old / "Tracks" / name, ns=(ADDED, ADDED + number))
+        os.utime(old / "Tracks" / name, ns=(ADDED, ADDED + number * 100))
     (old / "Tracks" / "Juno Reed - Harbour.lrc").write_text("[00:01.00]water")
     paths = {"tracks_dir": old / "Tracks", "playlists_dir": old / "Playlists", "state_dir": root / "state"}
     lines = [f"{key} = {json.dumps(str(path))}" for key, path in paths.items()]
@@ -175,7 +175,7 @@ def assert_moved(config: Path, target: Path) -> None:
     ).exists()  # alone, the other file proves nothing
     assert not list(target.rglob(".musicctl-*"))
     for number, name in enumerate(SONGS):
-        assert (target / "Tracks" / name).stat().st_mtime_ns == ADDED + number
+        assert (target / "Tracks" / name).stat().st_mtime_ns == ADDED + number * 100
         assert (target / "Tracks" / name).stat().st_nlink == 1 + sum(
             name in songs for songs in LISTS.values()
         )
@@ -249,7 +249,7 @@ def test_a_copy_that_is_different_deletes_nothing(
     assert_complete(config)
     assert not (target / "Tracks" / "Mira Vale - #1.mp3").exists()
     monkeypatch.undo()
-    monkeypatch.setattr(os, "sync", lambda: None)
+    monkeypatch.setattr(os, "sync", lambda: None, raising=False)
     assert move(config, target) == 0
     assert_moved(config, target)
 
@@ -390,7 +390,7 @@ def test_new_disk_pulled_out_before_the_old_files_go(
     assert move(config, target) == 1
     assert (tmp_path / "old" / "Tracks" / "Juno Reed - Harbour.mp3").exists()
     monkeypatch.undo()
-    monkeypatch.setattr(os, "sync", lambda: None)
+    monkeypatch.setattr(os, "sync", lambda: None, raising=False)
     away.rename(target)
     assert move(config, target) == 0
     assert_moved(config, target)
@@ -478,7 +478,9 @@ def test_playlists_that_were_somewhere_else(tmp_path: Path, target: Path) -> Non
     lists = tmp_path / "far" / "away" / "Lists"
     lists.parent.mkdir(parents=True)
     (tmp_path / "old" / "Playlists").rename(lists)
-    config.write_text(config.read_text().replace(str(tmp_path / "old" / "Playlists"), str(lists)))
+    text, before = config.read_text(encoding="utf-8"), json.dumps(str(tmp_path / "old" / "Playlists"))
+    assert before in text
+    config.write_text(text.replace(before, json.dumps(str(lists))), encoding="utf-8")
     store = PlaylistStore(load_config(config))
     for name in LISTS:
         store.save(name, store.from_here(store.load(name)))
@@ -629,3 +631,18 @@ def test_an_empty_copy_is_none(tmp_path: Path, target: Path, monkeypatch: pytest
     for name in names[:2]:
         assert (tmp_path / "old" / "Tracks" / name).read_bytes() == SONGS[name]
     assert not (tmp_path / "old" / "Tracks" / names[2]).exists()
+
+
+def test_the_config_is_on_the_drive_before_anything_is_deleted(
+    tmp_path: Path, target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config, done, clear = make(tmp_path), [], clearing.clear
+
+    def cleared(*args: Any) -> Any:
+        done.append("cleared")
+        return clear(*args)
+
+    monkeypatch.setattr(moving, "settle_all", lambda *files: done.append((in_use(config).name, *files)))
+    monkeypatch.setattr(moving, "clear", cleared)
+    assert move(config, target) == 0
+    assert done == [("old",), (target.name, config), "cleared"]

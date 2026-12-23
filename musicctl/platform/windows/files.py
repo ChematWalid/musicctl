@@ -7,12 +7,14 @@ search does that for a moment. What is in the profile of a user is private alrea
 
 from __future__ import annotations
 
+import ctypes
 import os
 import shutil
 import stat
 import sys
 import time
 from collections.abc import Callable
+from ctypes import wintypes
 from pathlib import Path
 
 from ...errors import FileInUseError
@@ -23,6 +25,11 @@ WAIT_SECONDS = 2.0
 POLL_SECONDS = 0.02
 IN_USE = (5, 32)  # access denied, sharing violation
 OTHER_DRIVE = 17
+REPLACE_EXISTING, WRITE_THROUGH = 0x1, 0x8
+
+_move_file = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
+_move_file.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD]
+_move_file.restype = wintypes.BOOL
 
 
 def _patiently(action: Callable[[], None], path: Path) -> None:
@@ -109,8 +116,25 @@ def settle(descriptor: int) -> None:
 
 
 def settle_folder(folder: Path) -> None:
-    """Nothing to do: Windows cannot sync a folder. `os.replace` and the journal of NTFS are what there is."""
+    """Nothing to do: Windows cannot sync a folder, so `settle_rename` waits for each name."""
 
 
-def settle_all() -> None:
-    """NTFS keeps a journal of names, and only an administrator may write out a whole drive."""
+def settle_rename(source: Path, target: Path) -> None:
+    """`replace`, but it returns only when the new name is on the drive. Raises `FileInUseError`."""
+
+    def rename() -> None:
+        if not _move_file(str(source), str(target), REPLACE_EXISTING | WRITE_THROUGH):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    _patiently(rename, target)
+
+
+def settle_all(*files: Path) -> None:
+    """
+    Write `files` to their drives, with their names.
+
+    Only an administrator may write out a whole drive. What `settle` and `settle_rename` were used for is there.
+    """
+    for file in files:
+        with file.open("r+b") as opened:  # FlushFileBuffers needs the right to write
+            os.fsync(opened.fileno())

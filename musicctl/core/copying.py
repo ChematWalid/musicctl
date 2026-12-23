@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..errors import MusicctlError
-from ..platform.files import remove, replace, settle
+from ..platform.files import remove, settle, settle_rename
 
 log = logging.getLogger("musicctl")
 
@@ -86,7 +86,7 @@ def place(part: Path, target: Path, again: bool = False) -> None:
     """Give the finished `part` its name. Raises `FileExistsError` for a file that is there, unless `again`."""
     if not again and os.path.lexists(target):
         raise FileExistsError(f"{target} exists already.")
-    replace(part, target)
+    settle_rename(part, target)
 
 
 def copy(source: Path, target: Path, tick: Tick = no_tick, again: bool = False) -> Stamp:
