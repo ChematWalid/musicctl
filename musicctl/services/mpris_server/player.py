@@ -46,7 +46,7 @@ class Player(ServiceInterface):
         self.cfg, self.control = cfg, control
         self.turn = asyncio.Lock()  # one command after the other
         self.values = to_mpris(Status(), cfg.tracks_dir)
-        self._last, self._read_at = Status(), 0.0
+        self._last, self._known_at = Status(), 0.0
         self._art: Path | None = None
 
     async def refresh(self) -> None:
@@ -60,14 +60,17 @@ class Player(ServiceInterface):
             return
         if (now.file, now.url) != (self._last.file, self._last.url):
             self._art = await asyncio.to_thread(self._cover, now)
-        last, passed = self._last, time.monotonic() - self._read_at
-        self._last, self._read_at = now, time.monotonic()
+        last, read_at = self._last, time.monotonic()
+        same = now.track == last.track
+        seeked = same and jumped(last, now, read_at - self._known_at)
+        if seeked or not same or now.state != last.state:
+            self._last, self._known_at = now, read_at
         values = to_mpris(now, self.cfg.tracks_dir, self._art)
         changed = {name: value for name, value in values.items() if value != self.values[name]}
         self.values = values
         if changed:
             self.emit_properties_changed(changed)
-        if now.track == last.track and jumped(last, now, passed):
+        if seeked:
             self.seeked(now.position or 0.0)
 
     def _cover(self, now: Status) -> Path | None:
