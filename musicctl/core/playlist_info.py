@@ -12,7 +12,7 @@ import os
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, Literal, NamedTuple, get_args
+from typing import Any, Literal, NamedTuple, TypedDict, get_args
 
 from .manifest import load_manifest
 from .models import PlaylistEntry
@@ -109,35 +109,51 @@ def playlist_info(
             updated = round(store.index_path(name).stat().st_mtime, 3)
         except FileNotFoundError:
             continue  # deleted meanwhile
-        entries = store.load(name)
+        kept = pins.get(name, [])
         kind = origins.kind_of(name)
-        songs = [e.filename for e in entries]
-        there = [file for file in songs if file in files]
-        plays, last_played = _plays(songs, played)
         found.append(
             PlaylistInfo(
                 name=name,
-                tracks=len(entries),
-                pinned=len(pins.get(name, [])),
-                duration=sum(e.duration for e in entries),
-                untimed=sum(not e.duration for e in entries),
-                artists=len(_artists(entries)),
-                missing=len(entries) - len(there),
+                pinned=len(kept),
                 updated=updated,
-                created=min(
-                    updated, snapshots.created(name) or updated, _first_pin(pins.get(name, [])) or updated
-                ),
+                created=min(updated, snapshots.created(name) or updated, _first_pin(kept) or updated),
                 kind=kind,
                 source=origins.followed.get(name) if kind == "followed" else None,
                 rule=origins.smart.get(name.casefold()),
                 day=origins.daily[name].isoformat() if kind == "daily" else None,
-                front=list(dict.fromkeys(there))[:FRONT],
-                plays=plays,
-                last_played=last_played,
                 sort_name=sort_text(name),
+                **_counted(store.load(name), files, played),
             )
         )
     return found
+
+
+class _Counted(TypedDict):
+    tracks: int
+    duration: int
+    untimed: int
+    artists: int
+    missing: int
+    front: list[str]
+    plays: int | None
+    last_played: float | None
+
+
+def _counted(entries: list[PlaylistEntry], files: set[str], played: Mapping[str, Played] | None) -> _Counted:
+    """What the entries tell; `files` are those that are there."""
+    songs = [e.filename for e in entries]
+    there = [file for file in songs if file in files]
+    plays, last_played = _plays(songs, played)
+    return {
+        "tracks": len(entries),
+        "duration": sum(e.duration for e in entries),
+        "untimed": sum(not e.duration for e in entries),
+        "artists": len(_artists(entries)),
+        "missing": len(entries) - len(there),
+        "front": list(dict.fromkeys(there))[:FRONT],
+        "plays": plays,
+        "last_played": last_played,
+    }
 
 
 def _first_pin(pins: list[dict[str, Any]]) -> float | None:
