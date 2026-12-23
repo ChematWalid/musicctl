@@ -542,6 +542,8 @@
           "missing": 0,
           "kind": "own",
           "source": null,
+          "rule": null,
+          "day": null,
           "front": [
             "Delta - Four.mp3"
           ],
@@ -559,6 +561,8 @@
           "missing": 0,
           "kind": "own",
           "source": null,
+          "rule": null,
+          "day": null,
           "front": [
             "Delta - Four.mp3",
             "Beta - Two.mp3",
@@ -579,6 +583,8 @@
           "missing": 0,
           "kind": "own",
           "source": null,
+          "rule": null,
+          "day": null,
           "front": [
             "Gamma - Three.mp3"
           ],
@@ -596,6 +602,8 @@
           "missing": 0,
           "kind": "own",
           "source": null,
+          "rule": null,
+          "day": null,
           "front": [
             "Beta - Two.mp3",
             "Alpha - One.mp3"
@@ -614,6 +622,8 @@
           "missing": 0,
           "kind": "own",
           "source": null,
+          "rule": null,
+          "day": null,
           "front": [
             "Delta - Four.mp3",
             "Gamma - Three.mp3",
@@ -633,6 +643,8 @@
           "missing": 0,
           "kind": "own",
           "source": null,
+          "rule": null,
+          "day": null,
           "front": [
             "Alpha - One.mp3",
             "Delta - Four.mp3"
@@ -651,6 +663,8 @@
           "missing": 0,
           "kind": "own",
           "source": null,
+          "rule": null,
+          "day": null,
           "front": [
             "Beta - Two.mp3",
             "Gamma - Three.mp3",
@@ -671,6 +685,8 @@
           "missing": 0,
           "kind": "own",
           "source": null,
+          "rule": null,
+          "day": null,
           "front": [
             "Beta - Two.mp3",
             "Gamma - Three.mp3",
@@ -690,6 +706,8 @@
           "missing": 0,
           "kind": "own",
           "source": null,
+          "rule": null,
+          "day": null,
           "front": [
             "Gamma - Three.mp3"
           ],

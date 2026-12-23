@@ -149,9 +149,9 @@ def same_name(name: str) -> str:
     return sanitize_filename(name).casefold()
 
 
-def filled_by_rules(cfg: MusicConfig) -> set[str]:
-    """The names of the playlists that rules fill, casefolded."""
-    return {same_name(rule) for rule in cfg.section("smart")}
+def filled_by_rules(cfg: MusicConfig) -> dict[str, str]:
+    """Playlists that rules fill: the casefolded name of each -> the name of its rule."""
+    return {same_name(rule): rule for rule in cfg.section("smart")}
 
 
 def stored_name(document: dict[str, Any], name: str) -> str | None:

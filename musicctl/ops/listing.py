@@ -11,7 +11,7 @@ from ..sync.state import SyncedPlaylists
 
 def playlists_with_info(app: App, with_plays: bool = False) -> list[PlaylistInfo]:
     """Every playlist, by name. Only `with_plays` reads the history, which may take a while."""
-    origins = Origins(filled_by_rules(app.cfg), SyncedPlaylists(app.cfg.state_dir).followed())
+    origins = Origins(smart=filled_by_rules(app.cfg), followed=SyncedPlaylists(app.cfg.state_dir).followed())
     return playlist_info(app.store, origins, _played(app) if with_plays else None)
 
 

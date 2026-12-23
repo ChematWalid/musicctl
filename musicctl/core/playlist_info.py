@@ -2,16 +2,16 @@
 What is known of whole playlists, and the orders they can be sorted in.
 
 It counts what it is given: who asks reads the history and knows who fills which playlist
-(`ops/listing.py`). The window sorts what it shows by itself (`gui/src/state/sorting.rs`);
+(`ops/listing.py`). The window sorts what it shows by itself (`gui/src/state/playlist_order.rs`);
 `tests/golden/playlists.json` holds both to one result.
 """
 
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Collection, Iterable, Mapping
-from dataclasses import dataclass
-from datetime import datetime
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import date, datetime
 from typing import Any, Literal, NamedTuple, get_args
 
 from .manifest import load_manifest
@@ -39,20 +39,22 @@ class Origins:
     """Who fills playlists, other than the user.
 
     Attributes:
-        smart: Names of those that a rule fills, folded.
+        daily: Name -> the day that its recommendations are for.
+        smart: Casefolded name -> the rule that fills it.
         followed: Name -> the source that a sync copies it from.
     """
 
-    smart: Collection[str] = ()
-    followed: Mapping[str, str] | None = None
+    daily: Mapping[str, date] = field(default_factory=dict)
+    smart: Mapping[str, str] = field(default_factory=dict)
+    followed: Mapping[str, str] = field(default_factory=dict)
 
-    def kind_of(self, name: str) -> tuple[Kind, str | None]:
-        """What the playlist `name` is, and the source of a followed one. Every place asks here."""
+    def kind_of(self, name: str) -> Kind:
+        """What the playlist `name` is. Every place asks here."""
+        if name in self.daily:
+            return "daily"
         if name.casefold() in self.smart:
-            return "smart", None
-        if source := (self.followed or {}).get(name):
-            return "followed", source
-        return "own", None
+            return "smart"
+        return "followed" if name in self.followed else "own"
 
 
 @dataclass(frozen=True)
@@ -67,6 +69,8 @@ class PlaylistInfo:
         missing: Entries whose file is gone.
         updated / created: Seconds since 1970.
         source: Where a followed one comes from.
+        rule: The name of the rule that fills a smart one.
+        day: The day of a daily one, `2026-12-23`.
         front: The first files that are there, whose covers stand for it.
         plays / last_played: Of all its songs; None when the history was not read, or never played.
         sort_name: The name as it is compared.
@@ -83,6 +87,8 @@ class PlaylistInfo:
     created: float
     kind: Kind
     source: str | None
+    rule: str | None
+    day: str | None
     front: list[str]
     plays: int | None
     last_played: float | None
@@ -104,7 +110,7 @@ def playlist_info(
         except FileNotFoundError:
             continue  # deleted meanwhile
         entries = store.load(name)
-        kind, source = origins.kind_of(name)
+        kind = origins.kind_of(name)
         songs = [e.filename for e in entries]
         there = [file for file in songs if file in files]
         plays, last_played = _plays(songs, played)
@@ -122,7 +128,9 @@ def playlist_info(
                     updated, snapshots.created(name) or updated, _first_pin(pins.get(name, [])) or updated
                 ),
                 kind=kind,
-                source=source,
+                source=origins.followed.get(name) if kind == "followed" else None,
+                rule=origins.smart.get(name.casefold()),
+                day=origins.daily[name].isoformat() if kind == "daily" else None,
                 front=list(dict.fromkeys(there))[:FRONT],
                 plays=plays,
                 last_played=last_played,

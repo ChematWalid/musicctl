@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +15,14 @@ from musicctl.app import open_app
 from musicctl.core.config import MusicConfig
 from musicctl.core.manifest import pin_track, save_manifest
 from musicctl.core.models import PlaylistEntry
-from musicctl.core.playlist_info import KINDS, PLAYLIST_SORTERS, Origins, PlaylistInfo, sort_playlists
+from musicctl.core.playlist_info import (
+    KINDS,
+    PLAYLIST_SORTERS,
+    Origins,
+    PlaylistInfo,
+    playlist_info,
+    sort_playlists,
+)
 from musicctl.core.snapshots import Snapshots
 from musicctl.query.text import parse_tracks
 from musicctl.sync.state import SyncedPlaylists
@@ -31,7 +38,7 @@ SHARED = Path(__file__).parent / "golden" / "playlists.json"
 def info(name: str, **values: Any) -> PlaylistInfo:
     known: dict[str, Any] = {
         "tracks": 0, "pinned": 0, "duration": 0, "untimed": 0, "artists": 0, "missing": 0, "updated": 1.0,
-        "created": 1.0, "kind": "own", "source": None, "front": [], "plays": None, "last_played": None,
+        "created": 1.0, "kind": "own", "source": None, "rule": None, "day": None, "front": [], "plays": None, "last_played": None,
         "sort_name": name.lower(),
     }  # fmt: skip
     return PlaylistInfo(name=name, **known | values)
@@ -133,7 +140,16 @@ def test_the_kind_tells_who_fills_a_playlist(sandbox: Path, capsys: pytest.Captu
     for kind, names in (("own", ["Mine"]), ("smart", ["top 50"]), ("daily", []), ("followed", ["Theirs"])):
         rows = call(cfg, capsys, "list", "--playlists", "--kind", kind)["data"]
         assert [p["name"] for p in rows] == names
-    assert {Origins().kind_of("x")[0]} <= set(KINDS)
+    assert [p["rule"] for p in call(cfg, capsys, "list")["data"]] == [None, None, "Top 50"]
+
+
+def test_a_daily_playlist_has_its_day(cfg: MusicConfig) -> None:
+    write(cfg, "Monday Recommendation", A)
+    write(cfg, "Mine", A)
+    origins = Origins(daily={"Monday Recommendation": date(2026, 12, 21)})
+    found = {p.name: (p.kind, p.day) for p in playlist_info(open_app(cfg).store, origins)}
+    assert found == {"Mine": ("own", None), "Monday Recommendation": ("daily", "2026-12-21")}
+    assert {kind for kind, _ in found.values()} <= set(KINDS)
 
 
 def test_created_is_the_first_that_is_known(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
