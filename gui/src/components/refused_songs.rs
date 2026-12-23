@@ -49,7 +49,7 @@ fn one(ui: &mut Ui<'_>, song: &Refused, forget: bool, busy: bool) -> Option<Refu
             }
         });
         let choices = song.choices();
-        if choices.is_empty() {
+        if choices.is_empty() && !song.skipped {
             ui.text("Nothing close to it was found.").muted().text_sm();
         }
         for (i, choice) in choices.iter().enumerate() {

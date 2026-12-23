@@ -28,8 +28,8 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>) {
     });
     previews::show(ui, shared, &fix_command());
     loaded(ui, slot, |ui, health| {
-        let songs = health.findings.iter().filter_map(|finding| finding.song.as_ref());
-        let songs: Vec<_> = songs.filter(|song| !shared.refusals.is_settled(song)).collect();
+        let known = health.findings.iter().filter_map(|finding| finding.song.clone());
+        let songs = shared.refusals.missing(known);
         let others: Vec<_> = health.findings.iter().filter(|finding| finding.song.is_none()).collect();
         if songs.is_empty() && others.is_empty() {
             empty(ui, IconName::Success, "No problems", "");
@@ -39,7 +39,9 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>) {
         }
         if !songs.is_empty() {
             let about = "A sync could not download them. One that you add here is known to the next sync.";
-            section(ui, "Missing songs", about, |ui| refused::show(ui, shared, &songs, false));
+            section(ui, "Missing songs", about, |ui| {
+                refused::show(ui, shared, &songs.iter().collect::<Vec<_>>(), false);
+            });
         }
     });
 }

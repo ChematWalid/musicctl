@@ -1,5 +1,7 @@
 //! Songs that were not downloaded, as no result of the search is surely the song, and what there is instead.
 
+use std::collections::BTreeMap;
+
 use cpui::Ui;
 use serde::Deserialize;
 use serde_json::Value;
@@ -39,8 +41,8 @@ pub struct Refused {
     /// What a sync needs the file to be called, to know it the next time.
     artist: String,
     title: String,
-    /// A sync did not try it this time, as it failed often.
-    skipped: bool,
+    /// A sync did not try it this time: it failed often, or the service has no link for it.
+    pub skipped: bool,
 }
 
 impl Refused {
@@ -76,11 +78,36 @@ pub struct Refusals {
     pub list: Vec<Refused>,
     /// Those for which something else was added: a sync forgets them only the next time.
     settled: Vec<Refused>,
+    /// What the last sync of each service missed. `doctor` does not know those that have no id there.
+    missed: BTreeMap<String, Vec<Refused>>,
 }
 
 impl Refusals {
     pub fn is_settled(&self, song: &Refused) -> bool {
         self.settled.iter().any(|it| it.is_same(song))
+    }
+
+    /// The `known` missing songs and those that only a sync here told of, without the settled ones.
+    pub fn missing(&self, known: impl Iterator<Item = Refused>) -> Vec<Refused> {
+        let mut songs: Vec<_> = known.collect();
+        for song in self.missed.values().flatten() {
+            if !songs.iter().any(|it| it.is_same(song)) {
+                songs.push(song.clone());
+            }
+        }
+        songs.retain(|song| !self.is_settled(song));
+        songs
+    }
+
+    /// Notes what a sync missed, by its `reports`. Returns these songs.
+    fn note_sync(&mut self, reports: &[Value]) -> Vec<Refused> {
+        for it in reports {
+            let songs = read(&it["not_downloaded"], "");
+            // They are missing again, whatever was added for them before.
+            self.settled.retain(|it| !songs.iter().any(|song| song.is_same(it)));
+            self.missed.insert(it["source"].as_str().unwrap_or_default().to_owned(), songs);
+        }
+        reports.iter().flat_map(|it| read(&it["not_downloaded"], "")).collect()
     }
 
     fn note(&mut self, song: Refused) {
@@ -106,6 +133,21 @@ fn read(rows: &Value, playlist: &str) -> Vec<Refused> {
         playlist.clone_into(&mut song.playlist);
     }
     songs
+}
+
+/// Says that a sync missed `songs`, and where they are.
+fn tell_missing(ui: &mut Ui<'_>, title: &str, songs: &[Refused]) {
+    // The others are known, or nothing can download them: no reason to stay on the screen.
+    let new = songs.iter().filter(|song| !song.skipped).count();
+    if new > 0 {
+        let text = format!("{} could not be downloaded", count_tracks(new));
+        let toast = message(ui, text).warning().description("The rest of the sync is done.");
+        toast.action("Show", Command::Problems).persistent();
+    } else if !songs.is_empty() {
+        let missing = format!("Still missing: {}", count_tracks(songs.len()));
+        let toast = message(ui, format_args!("Finished: {title}")).success().description(missing);
+        toast.action("Show", Command::Problems);
+    }
 }
 
 impl Shared {
@@ -160,19 +202,14 @@ impl Shared {
         let title = title.to_owned();
         self.start(ui, title.clone(), args, move |model, ui, result| {
             let reports = result.as_ref().ok().and_then(|it| it.data["reports"].as_array());
-            let songs = reports.into_iter().flatten().flat_map(|it| read(&it["not_downloaded"], ""));
-            let songs: Vec<_> = songs.collect();
-            // They are missing again, whatever was added for them before.
-            model.shared.refusals.settled.retain(|it| !songs.iter().any(|song| song.is_same(it)));
-            // Those that were not tried this time are known already.
-            let new = songs.iter().filter(|song| !song.skipped).count();
-            if new == 0 {
+            let reports = reports.map_or(&[][..], Vec::as_slice);
+            // The messages below do not say that a service gave nothing at all.
+            let unread = reports.iter().any(|it| it["fetched_nothing"] == true);
+            let songs = model.shared.refusals.note_sync(reports);
+            if songs.is_empty() || unread {
                 report(model, ui, &title, result);
-                return;
             }
-            let text = format!("{} could not be downloaded", count_tracks(new));
-            let toast = message(ui, text).warning().description("The rest of the sync is done.");
-            toast.action("Show", Command::Problems).persistent();
+            tell_missing(ui, &title, &songs);
         });
     }
 
