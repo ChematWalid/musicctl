@@ -380,3 +380,12 @@ fn a_playlist_in_the_sidebar_opens_by_its_cover_too() {
     harness.click_at((row.x + size::COVER_SIDEBAR / 2.0, row.y + row.h / 2.0));
     wait(&mut harness, |gui| gui.browse.source == Source::Playlist("Mix".into()));
 }
+
+#[test]
+fn a_lost_connection_is_said_once() {
+    let (_, mut harness) = start();
+    harness.app.shared.offline = Some("It does not answer".into());
+    harness.settle();
+    let alerts = harness.all(Role::Alert);
+    assert_eq!(alerts.iter().filter(|it| it.name() == Some("No connection to musicctl")).count(), 1);
+}

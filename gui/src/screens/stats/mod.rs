@@ -65,19 +65,11 @@ impl Stats {
         stats: &Statistics,
         width: f32,
     ) -> Option<StatsEvent> {
+        if self.tab == Tab::History {
+            return played(ui, shared, stats);
+        }
         let covers = &mut shared.covers;
         let mut event = None;
-        if self.tab == Tab::History {
-            // A list of its own, which builds only the rows on screen.
-            loaded(ui, &stats.history, |ui, history| {
-                let (asked, area) = recent(ui, covers, history);
-                event = asked;
-                if let Some(area) = area {
-                    shared.scrolled.keep(ui, &area);
-                }
-            });
-            return event;
-        }
         ui.key(self.tab as u8, |ui| {
             let page = ui.scroll().fill().gap(space::WIDE).py(space::SMALL).pr(space::LARGE);
             let (known, area) = page.children_with_response(|ui| match self.tab {
@@ -104,6 +96,19 @@ impl Stats {
         });
         event
     }
+}
+
+/// What was played last: a list of its own, which builds only the rows on screen.
+fn played(ui: &mut Ui<'_>, shared: &mut Shared, stats: &Statistics) -> Option<StatsEvent> {
+    let mut event = None;
+    loaded(ui, &stats.history, |ui, history| {
+        let (asked, area) = recent(ui, &mut shared.covers, history);
+        event = asked;
+        if let Some(area) = area {
+            shared.scrolled.keep(ui, &area);
+        }
+    });
+    event
 }
 
 /// Does what was asked for in the statistics or in the overview of an artist.

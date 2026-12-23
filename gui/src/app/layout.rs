@@ -53,9 +53,6 @@ impl Gui {
 
     /// The page, `width` wide with the details beside it.
     fn content(&mut self, ui: &mut Ui<'_>, width: f32) {
-        if let Some(why) = &self.shared.offline {
-            offline(ui, why);
-        }
         self.error(ui);
         let tint = self.tint(ui);
         let model = &mut self.model;
@@ -146,28 +143,34 @@ impl Gui {
             playlists: shared.known_playlists(),
             liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
         };
-        match bar.show(ui) {
-            Some(PlayerEvent::Add(target)) => {
-                let urls = now.url.iter().cloned().collect();
-                suggestions.add_to(ui, shared, urls, target);
-            }
-            Some(PlayerEvent::Like) => self.like_playing(ui),
-            Some(PlayerEvent::Open(source)) => self.open(ui, source),
-            Some(PlayerEvent::Previous) => shared.control(ui, args!["previous"]),
-            Some(PlayerEvent::Toggle) => player.toggle(ui, shared),
-            Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),
-            Some(PlayerEvent::Stop) => shared.control(ui, args!["stop"]),
-            Some(PlayerEvent::Seek(seconds)) => player.seek(ui, shared, seconds),
-            Some(PlayerEvent::Volume(volume)) => player.set_volume(ui, shared, volume),
-            Some(PlayerEvent::Mute(muted)) => player.mute(ui, shared, muted),
-            Some(PlayerEvent::Shuffle(mode)) => player.set_shuffle(ui, shared, mode),
-            Some(PlayerEvent::Repeat(mode)) => player.set_repeat(ui, shared, mode),
-            Some(PlayerEvent::Lyrics) => self.show_playing(Beside::Lyrics),
-            Some(PlayerEvent::UpNext) => self.show_playing(Beside::UpNext),
-            None => {}
+        if let Some(event) = bar.show(ui) {
+            self.on_player(ui, event);
         }
         if ui.action(Command::PlayPause) {
             self.model.player.toggle(ui, &mut self.model.shared);
+        }
+    }
+
+    fn on_player(&mut self, ui: &mut Ui<'_>, event: PlayerEvent) {
+        let Model { shared, player, suggestions, .. } = &mut self.model;
+        match event {
+            PlayerEvent::Add(target) => {
+                let urls = player.now.url.iter().cloned().collect();
+                suggestions.add_to(ui, shared, urls, target);
+            }
+            PlayerEvent::Like => self.like_playing(ui),
+            PlayerEvent::Open(source) => self.open(ui, source),
+            PlayerEvent::Previous => shared.control(ui, args!["previous"]),
+            PlayerEvent::Toggle => player.toggle(ui, shared),
+            PlayerEvent::Next => shared.control(ui, args!["next"]),
+            PlayerEvent::Stop => shared.control(ui, args!["stop"]),
+            PlayerEvent::Seek(seconds) => player.seek(ui, shared, seconds),
+            PlayerEvent::Volume(volume) => player.set_volume(ui, shared, volume),
+            PlayerEvent::Mute(muted) => player.mute(ui, shared, muted),
+            PlayerEvent::Shuffle(mode) => player.set_shuffle(ui, shared, mode),
+            PlayerEvent::Repeat(mode) => player.set_repeat(ui, shared, mode),
+            PlayerEvent::Lyrics => self.show_playing(Beside::Lyrics),
+            PlayerEvent::UpNext => self.show_playing(Beside::UpNext),
         }
     }
 
