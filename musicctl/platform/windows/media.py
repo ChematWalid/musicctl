@@ -17,6 +17,7 @@ from typing import Any
 
 from winrt.windows.media.control import GlobalSystemMediaTransportControlsSession as Session
 from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
+from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionMediaProperties as Properties
 
 from ...errors import MusicctlError
 from . import players
@@ -65,7 +66,7 @@ class BusPlayer:
     def properties(self) -> dict[str, Any]:
         """What it plays, named and valued as in MPRIS: `{"Name": {"data"}}`. Raises one of `BUS_ERRORS`."""
         session = self._session()
-        info, song = session.get_playback_info(), session.try_get_media_properties_async().get()
+        info, song = session.get_playback_info(), _song(session)
         controls, times = info.controls, session.get_timeline_properties()
         state = STATES.get(int(info.playback_status), "Stopped")
         length = times.end_time - times.start_time
@@ -121,6 +122,14 @@ class BusPlayer:
         return found[which]
 
 
+def _song(session: Session) -> Properties:
+    """What is known of its song. Raises `LookupError` when it has none."""
+    song = session.try_get_media_properties_async().get()
+    if song is None:
+        raise LookupError("it has no song")
+    return song
+
+
 def _repeat_mode(loop: str) -> Any:
     from winrt.windows.media import MediaPlaybackAutoRepeatMode
 
@@ -172,7 +181,7 @@ def _what_plays() -> list[tuple[Any, ...]]:
     """What changes when a player does something, but not while it just plays."""
     found: list[tuple[Any, ...]] = []
     for session in _sessions():
-        info, song = session.get_playback_info(), session.try_get_media_properties_async().get()
+        info, song = session.get_playback_info(), _song(session)
         state = info.playback_status, info.is_shuffle_active, info.auto_repeat_mode
         found.append((session.source_app_user_model_id, *state, song.title, song.artist))
     return found
@@ -185,7 +194,7 @@ def monitor(wake: Callable[[], object], stopped: threading.Event) -> None:
     while not stopped.wait(LOOK_SECONDS):
         try:
             now = _what_plays()
-        except OSError as exc:  # one has just ended
+        except BUS_ERRORS as exc:  # one has just ended
             log.debug("The media controls did not answer: %s", exc)
             continue
         if now != before:
