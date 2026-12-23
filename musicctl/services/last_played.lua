@@ -28,13 +28,15 @@ for _, id in ipairs(place.order) do table.insert(modes.order, ids[id]) end
 for id, where in pairs(place.added) do modes.added[tostring(ids[tonumber(id)])] = where end
 mp.set_property_native("user-data/musicctl", modes)
 
--- On Windows a file cannot be replaced, nor deleted in the moment in which musicctl reads it.
+-- On Windows a file cannot be replaced, nor deleted or renamed in the moment in which musicctl or a virus
+-- scanner reads it.
 local function replace(unfinished)
-    for _ = 1, WINDOWS and 1000 or 0 do
-        if os.rename(unfinished, target) then return true end
+    local deadline = mp.get_time() + 1
+    while not os.rename(unfinished, target) do
+        if not WINDOWS or mp.get_time() > deadline then return false end
         os.remove(target)
     end
-    return os.rename(unfinished, target)
+    return true
 end
 
 local songs, position = 0, 0

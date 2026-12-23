@@ -60,7 +60,11 @@ def test_the_music_goes_on_after_the_command_and_is_there_again_after_a_stop(hom
     assert started.owns(started.pid) and not started.owns(os.getpid())
     assert (status(home).title, status(home).file) == ("Two", "Beta - Two.mp3")
     act(home, "seek", 40)
-    act(home, "stop")
+    with (home.state_dir / "last_played.json").open("rb"):  # as a virus scanner has it for a moment
+        stopping = threading.Thread(target=act, args=(home, "stop"))
+        stopping.start()
+        time.sleep(0.5)
+    stopping.join()
     assert not started.alive and not started.folder.exists()
     waiting = last(home)
     assert waiting and waiting.title == "Two" and 38 < (waiting.position or 0) < 45
