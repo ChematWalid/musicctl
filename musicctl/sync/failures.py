@@ -101,9 +101,11 @@ class FailureLog:
         Args:
             fetched: The ids of all songs that the source named.
             missing: Those of them that are not in the library.
+
+        Entries of older versions do not name their source, so they count as of this one.
         """
         for key, failure in list(self.items.items()):
-            left = complete and failure.source == source and key not in fetched
+            left = complete and failure.source in (source, "") and key not in fetched
             if left or (key in fetched and key not in missing):
                 del self.items[key]
 

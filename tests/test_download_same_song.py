@@ -359,3 +359,11 @@ def test_failures_of_older_versions_are_read(cfg: MusicConfig) -> None:
     (cfg.state_dir / "download_failures.json").write_text(json.dumps(old), encoding="utf-8")
     [failure] = FailureLog(cfg.state_dir).items.values()
     assert failure.describe() == "Juno Reed - Tide: it could not be downloaded."
+
+    # They do not say which source asked for them: a complete fetch without the song drops them too.
+    app = open_app(cfg)
+    source = Spotify(remote("Harbour", 200))
+    (cfg.tracks_dir / "Juno Reed - Harbour.mp3").write_bytes(b"")
+    for queries, left in ((("one playlist",), 1), ((), 0)):
+        SyncEngine(cfg, app.store, app.sinks, source).run(FetchRequest(queries), SyncOptions())
+        assert len(FailureLog(cfg.state_dir).items) == left
