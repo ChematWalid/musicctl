@@ -1,0 +1,127 @@
+//! Names that lead to their page: quiet text, underlined under the pointer.
+
+use cpui::{Color, Element, Font, FontWeight, Response, RichText, Ui};
+
+use super::cut_text::is_cut;
+use crate::state::client::Playback;
+use crate::state::library::Source;
+
+/// Some words, and the page that they lead to.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Words {
+    pub text: String,
+    pub to: Option<Source>,
+}
+
+impl Words {
+    pub fn plain(text: impl Into<String>) -> Words {
+        Words { text: text.into(), to: None }
+    }
+
+    fn artist(name: &str) -> Words {
+        Words { text: name.to_owned(), to: Some(Source::Artist(name.to_owned())) }
+    }
+}
+
+/// The artists of a song: a link for each of `artists`, else one for the whole text.
+pub fn artist_words(artist: &str, artists: &[String]) -> Vec<Words> {
+    match artists {
+        [] | [_] if artist.is_empty() => Vec::new(),
+        [] | [_] => vec![Words::artist(artist)],
+        several => {
+            let mut words = Vec::new();
+            for name in several {
+                if !words.is_empty() {
+                    words.push(Words::plain(", "));
+                }
+                words.push(Words::artist(name));
+            }
+            words
+        }
+    }
+}
+
+/// Those of the song in the player: links if the library has it.
+pub fn playing_artists(now: &Playback) -> Vec<Words> {
+    let artist = now.artist.as_deref().unwrap_or_default();
+    if now.file.is_some() { artist_words(artist, &now.artists) } else { vec![Words::plain(artist)] }
+}
+
+/// The name of an album.
+pub fn album_words(album: &str, album_artist: &str) -> Vec<Words> {
+    if album.is_empty() {
+        return vec![Words::plain("Unknown album")];
+    }
+    let to = Source::Album { artist: album_artist.to_owned(), album: album.to_owned() };
+    vec![Words { text: album.to_owned(), to: Some(to) }]
+}
+
+/// How the words look.
+#[derive(Clone, Copy)]
+pub struct Look {
+    pub size: f32,
+    pub color: Color,
+    pub weight: FontWeight,
+}
+
+impl Look {
+    /// For what is less important than the text around it.
+    pub fn quiet(ui: &Ui<'_>) -> Look {
+        let t = ui.theme();
+        Look { size: t.font_size, color: t.muted_foreground, weight: FontWeight::NORMAL }
+    }
+
+    /// The same in small letters.
+    pub fn small(ui: &Ui<'_>) -> Look {
+        Look { size: ui.theme().font_size_sm, ..Look::quiet(ui) }
+    }
+}
+
+/// `words` on one line, cut where there is no room. Returns the page of the one that was clicked, and the
+/// area.
+pub fn link_text(ui: &mut Ui<'_>, words: &[Words], look: Look) -> (Option<Source>, Response) {
+    let whole: String = words.iter().map(|words| words.text.as_str()).collect();
+    let cut = is_cut(ui, &whole, Font::ui(look.size).weight(look.weight));
+    let (clicked, area) = line(ui, words, look).truncate().key_with_response();
+    if cut {
+        ui.tooltip(&area, &whole);
+    }
+    (clicked, area)
+}
+
+/// `words` on as many lines as they need, which can be selected. Returns the page of the one that was clicked.
+pub fn link_paragraph(ui: &mut Ui<'_>, words: &[Words]) -> Option<Source> {
+    let look = Look::quiet(ui);
+    line(ui, words, look).w_fill().selectable().clicked_key()
+}
+
+fn line<'u, 'a>(ui: &'u mut Ui<'a>, words: &[Words], look: Look) -> Element<'u, 'a, RichText<Source>> {
+    let line = ui.rich_text(|line| {
+        for Words { text, to } in words {
+            let run = match to {
+                Some(source) => line.link(text, source.clone()),
+                None => line.text(text),
+            };
+            run.text_color(look.color).font_weight(look.weight);
+        }
+    });
+    line.text_size(look.size)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_artist_that_the_tags_name_is_a_link() {
+        let links = |artist: &str, artists: &[&str]| -> Vec<String> {
+            let artists: Vec<_> = artists.iter().map(|name| (*name).to_owned()).collect();
+            artist_words(artist, &artists).into_iter().filter(|w| w.to.is_some()).map(|w| w.text).collect()
+        };
+        assert_eq!(links("A, B", &["A", "B"]), ["A", "B"]);
+        assert_eq!(links("A & B", &["A & B"]), ["A & B"]);
+        assert_eq!(links("A feat. B", &[]), ["A feat. B"]);
+        assert!(links("", &[]).is_empty());
+        assert_eq!(album_words("", "A"), [Words::plain("Unknown album")]);
+    }
+}

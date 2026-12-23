@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 mod all_playlists;
 mod basics;
+mod collections;
 mod daily;
 mod features;
 mod player;

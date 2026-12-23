@@ -11,19 +11,24 @@ use self::actions::{act, actions};
 use self::details::details_width;
 use self::list_order::order_problem;
 use super::playlists::Playlists;
+use crate::components::artist_overview::artist_overview;
+use crate::components::back_button::back_button;
 use crate::components::empty::empty;
 use crate::components::filter_notice::{FilterNotice, filter_notice};
+use crate::components::library_tabs::library_tabs;
 use crate::components::loaded::loaded;
 use crate::components::problem::problem;
 use crate::components::search_bar::{SearchBar, SearchEvent, search_bar};
 use crate::components::selection_bar::selection_bar;
 use crate::components::track_actions::TrackAction;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
+use crate::nav::Page;
+use crate::screens::stats::on_stats;
 use crate::state::browse::Browse;
 use crate::state::library::Source;
 use crate::state::player::Player;
 use crate::state::shared::Shared;
-use crate::theme::size;
+use crate::theme::{size, space};
 
 #[derive(Default)]
 pub struct Tracks {
@@ -36,6 +41,8 @@ pub struct Tracks {
     menu: bool,
     /// Whether the details are open.
     pub pane: bool,
+    /// The name of the place that Back leads to.
+    pub back: Option<String>,
     /// Somebody tried to drag a song that cannot be moved now: the window says why.
     pub drag_refused: bool,
 }
@@ -62,6 +69,12 @@ impl Tracks {
         self.search(ui, shared, browse);
         let playing = player.plays(&browse.source);
         self.header(ui, shared, browse, playlists, playing);
+        if browse.source == Source::Library
+            && let Some(page) = library_tabs(ui, Page::Tracks)
+        {
+            shared.later(ui, move |model, ui| model.show_library(ui, page));
+        }
+        overview(ui, shared, browse);
         self.table(ui, shared, browse, player, width);
     }
 
@@ -90,7 +103,12 @@ impl Tracks {
             filter: &mut browse.filter,
             focus: std::mem::take(&mut self.focus_search),
         };
-        match search_bar(ui, bar) {
+        let row = ui.row().w_fill().gap(space::SMALL).items_center();
+        let event = row.children(|ui| {
+            back_button(ui, self.back.as_deref());
+            search_bar(ui, bar)
+        });
+        match event {
             Some(SearchEvent::Search) => {
                 let words = browse.search.trim();
                 let source =
@@ -142,6 +160,7 @@ impl Tracks {
         if std::mem::take(&mut self.focus_table) {
             ui.focus(&events.response);
         }
+        shared.scrolled.keep(ui, &events.response);
         order_problem(ui, browse);
         self.on_events(ui, shared, browse, &events);
         if let Some(action) = self.selection_actions(ui, shared, browse, &events.response) {
@@ -179,13 +198,17 @@ impl Tracks {
 
     fn on_events(
         &mut self,
-        ui: &Ui<'_>,
+        ui: &mut Ui<'_>,
         shared: &mut Shared,
         browse: &mut Browse,
         events: &TrackTableEvents,
     ) {
         if let Some(row) = events.activated {
             browse.play_from(ui, shared, row);
+        }
+        if let Some(source) = &events.opened {
+            let source = source.clone();
+            shared.later(ui, |model, ui| model.open(ui, source));
         }
         if events.selected {
             let input = ui.input();
@@ -221,6 +244,15 @@ impl Tracks {
             action = selection_bar(ui, &actions).or(action);
         }
         action
+    }
+}
+
+/// The albums and favourites of an artist, above all songs.
+fn overview(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse) {
+    let Some(about) = browse.about.as_ref().filter(|about| about.has_overview()) else { return };
+    let covers = &mut shared.covers;
+    if let Some(event) = artist_overview(ui, about, |ui, file, side| covers.track(ui, file, side)) {
+        on_stats(ui, shared, event);
     }
 }
 

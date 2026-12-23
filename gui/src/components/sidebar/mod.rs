@@ -57,7 +57,7 @@ pub struct SidebarProps<'a> {
 impl SidebarProps<'_> {
     /// The entry of what the window shows; `None` for a playlist or a search.
     fn selected(&self) -> Option<Page> {
-        self.page.entry().filter(|&page| page != Page::Tracks || *self.source == Source::Library)
+        self.page.entry().filter(|_| self.page != Page::Tracks || *self.source == Source::Library)
     }
 
     fn is_open(&self, playlist: &Playlist) -> bool {

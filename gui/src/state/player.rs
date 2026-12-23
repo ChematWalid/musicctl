@@ -6,6 +6,7 @@ use cpui::Ui;
 
 use super::client::{Client, Playback, Repeat, Shuffle, SourceKind, State};
 use super::library::Source;
+use super::pipeline::{pick, pick_each};
 use super::shared::Shared;
 use crate::args;
 
@@ -69,9 +70,21 @@ impl Player {
     /// The list that was chosen to play, if the window can show it.
     pub fn source(&self) -> Option<Source> {
         let playing = self.now.source.as_ref().filter(|_| self.now.has_song())?;
+        // Of this song: the player tells the names as somebody typed them, and an album without its artist.
+        let spelled = |name: &str| name.to_lowercase() == playing.name.to_lowercase();
         match playing.kind {
             SourceKind::Library => Some(Source::Library),
             SourceKind::Playlist => Some(Source::Playlist(playing.name.clone())),
+            SourceKind::Artist => {
+                let name = self.now.artists.iter().find(|name| spelled(name)).unwrap_or(&playing.name);
+                Some(Source::Artist(name.clone()))
+            }
+            // shortcut: unknown while a song of another album from the queue plays, until musicctl tells the
+            // artist of the album that was chosen.
+            SourceKind::Album => {
+                let album = self.now.album.clone().filter(|name| spelled(name))?;
+                Some(Source::Album { artist: self.now.album_artist.clone().unwrap_or_default(), album })
+            }
             SourceKind::Search => Some(Source::Search(playing.name.clone())),
             _ => None,
         }
@@ -134,6 +147,18 @@ impl Shared {
 
     pub fn play_library(&mut self, ui: &Ui<'_>) {
         self.play(ui, args!["query", "--", "library | play --background"]);
+    }
+
+    /// Plays all of `source`.
+    pub fn play_source(&mut self, ui: &Ui<'_>, source: &Source) {
+        let songs = pick(source, &[]);
+        self.play(ui, args!["query", "--", format!("{songs} | play --background")]);
+    }
+
+    /// Plays one song of the library.
+    pub fn play_song(&mut self, ui: &Ui<'_>, file: &str) {
+        let song = pick_each(&Source::Library, &[file.to_owned()]);
+        self.play(ui, args!["query", "--", format!("{song} | play --background")]);
     }
 
     /// [Plays](Self::play) with the command line that `args` finds.

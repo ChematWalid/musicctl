@@ -33,7 +33,9 @@ impl Tracks {
                     Some(track) => {
                         let side = width - 2.0 * space::LARGE;
                         let art = shared.covers.track(ui, &track.file, side);
-                        track_details(ui, track, &art, side);
+                        if let Some(source) = track_details(ui, track, &art, side) {
+                            shared.later(ui, |model, ui| model.open(ui, source));
+                        }
                     }
                     None => loaded(ui, details, |_, _| {}),
                 });

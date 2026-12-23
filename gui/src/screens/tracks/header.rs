@@ -6,6 +6,7 @@ use super::Tracks;
 use super::actions::{act, actions};
 use super::list_order::order_menu;
 use crate::components::collection_header::CollectionHeader;
+use crate::components::link_text::{Words, artist_words};
 use crate::components::playlist_menu::PlaylistMenu;
 use crate::components::track_actions::list_buttons;
 use crate::screens::playlists::Playlists;
@@ -26,12 +27,15 @@ impl Tracks {
         playlists: &mut Playlists,
         playing: Option<bool>,
     ) {
-        let title = title(&browse.source);
-        let about = how_much(browse);
+        let title = match &browse.about {
+            Some(about) => about.name.clone(),
+            None => browse.source.title(),
+        };
+        let about = about(browse);
         let art = art(ui, shared, browse);
         let low = ui.window_size().1 < size::ROOMY_FROM;
         let header = CollectionHeader { title: &title, about: &about, art: art.as_deref(), playing, low };
-        header.show(ui, |ui| {
+        let opened = header.show(ui, |ui| {
             ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
                 toolbar(ui, shared, browse, playlists, playing);
                 let name = if self.pane { "Hide details" } else { "Show details" };
@@ -41,15 +45,30 @@ impl Tracks {
                 }
             });
         });
+        if let Some(source) = opened {
+            shared.later(ui, |model, ui| model.open(ui, source));
+        }
     }
 }
 
-fn title(source: &Source) -> String {
-    match source {
-        Source::Library => "Library".to_owned(),
-        Source::Playlist(name) => name.clone(),
-        Source::Search(words) => format!("Results for “{words}”"),
+/// Who made it and when, for an album, how much is in it, and the playlists that have some of it.
+fn about(browse: &Browse) -> Vec<Words> {
+    let mut words = Vec::new();
+    if let (Source::Album { .. }, Some(about)) = (&browse.source, &browse.about) {
+        if !about.artist.is_empty() {
+            words.push(Words::plain("Album by "));
+            words.extend(artist_words(&about.artist, &[]));
+            words.push(Words::plain(" · "));
+        }
+        words.extend(about.year.map(|year| Words::plain(format!("{year} · "))));
     }
+    words.push(Words::plain(how_much(browse)));
+    let playlists = browse.about.iter().flat_map(|about| &about.playlists);
+    for (i, name) in playlists.enumerate() {
+        words.push(Words::plain(if i == 0 { " · In " } else { ", " }));
+        words.push(Words { text: name.clone(), to: Some(Source::Playlist(name.clone())) });
+    }
+    words
 }
 
 /// How much is in the list, as far as that is known.

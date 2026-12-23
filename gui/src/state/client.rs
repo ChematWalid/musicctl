@@ -115,6 +115,10 @@ pub struct Playback {
     pub url: Option<String>,
     /// It is not in the library: somebody listens before downloading it. What played before waits.
     pub preview: bool,
+    /// Each artist of the song; `artist` has all in one text.
+    pub artists: Vec<String>,
+    /// That of the whole album.
+    pub album_artist: Option<String>,
 }
 
 impl Playback {

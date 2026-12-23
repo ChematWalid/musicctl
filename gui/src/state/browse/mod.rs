@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use cpui::Ui;
 
 pub use self::ordering::list_key;
+use super::collections::About;
 use super::library::{self, Amount, Details, Listing, Plays, Source, Track};
 use super::loaded::Loaded;
 use super::shared::Shared;
@@ -25,6 +26,8 @@ pub struct Browse {
     /// How much `source` has without the filter.
     pub whole: Amount,
     pub tracks: Loaded<Vec<Track>>,
+    /// More about the artist or album that is shown.
+    pub about: Option<About>,
     /// Rows, from 0.
     pub selection: BTreeSet<usize>,
     /// The row that the keyboard is on.
@@ -49,6 +52,7 @@ impl Default for Browse {
             filter_error: None,
             whole: Amount::default(),
             tracks: Loaded::default(),
+            about: None,
             selection: BTreeSet::new(),
             cursor: None,
             orders: BTreeMap::new(),
@@ -76,21 +80,35 @@ impl Browse {
             self.reload(ui, shared);
             return;
         }
+        self.open_as(ui, shared, source, String::new(), BTreeSet::new());
+    }
+
+    /// Shows what passes `filter` in `source`, with these rows selected.
+    pub fn open_as(
+        &mut self,
+        ui: &Ui<'_>,
+        shared: &Shared,
+        source: Source,
+        filter: String,
+        selection: BTreeSet<usize>,
+    ) {
         self.source = source;
-        if matches!(self.source, Source::Search(_)) {
+        if let Source::Search(words) = &self.source {
+            self.search.clone_from(words);
             self.orders.remove(&list_key(&self.source)); // another search begins with its best match
         }
         self.cursor = None;
-        self.filter.clear();
+        self.filter.clone_from(&filter);
         self.applied_filter.clear();
         self.filter_error = None;
         self.whole = Amount::default();
         self.tracks.clear();
+        self.about = None;
         self.selection.clear();
-        self.moved = None;
+        self.moved = (!selection.is_empty()).then_some(selection);
         self.details.clear();
         self.inspected.clear();
-        self.load(ui, shared, String::new());
+        self.load(ui, shared, filter);
     }
 
     /// Narrows the list to what passes the typed filter.
@@ -137,7 +155,7 @@ impl Browse {
         let before = self.tracks.value.take();
         let result = match (result, &before) {
             (Ok(listing), _) => {
-                (self.applied_filter, self.whole) = (filter, listing.whole);
+                (self.applied_filter, self.whole, self.about) = (filter, listing.whole, listing.about);
                 Ok(listing.tracks)
             }
             // A mistake in a new filter: the list stays as it is.

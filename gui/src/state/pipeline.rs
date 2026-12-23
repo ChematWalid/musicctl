@@ -17,6 +17,10 @@ fn pick_from(source: &Source, files: &[String], list: &str) -> String {
     let tracks = match source {
         Source::Library => "library".to_owned(),
         Source::Playlist(name) => format!("{list} -- {}", quote(name)),
+        Source::Artist(name) => format!("artist -- {}", quote(name)),
+        Source::Album { artist, album } => {
+            format!("album --artist {} -- {}", quote(artist), quote(album))
+        }
         Source::Search(words) => format!("search --limit {SEARCH_LIMIT} -- {}", quote(words)),
     };
     if files.is_empty() { tracks } else { format!("{tracks} | where file~{}", file_pattern(files)) }
@@ -64,6 +68,8 @@ mod tests {
         assert_eq!(pick(&Source::Library, &[]), "library");
         let name = Source::Playlist(r#"Don't | "x" \ (y)"#.into());
         assert_eq!(pick(&name, &[]), r#"list -- "Don't | \"x\" \\ (y)""#);
+        let album = Source::Album { artist: "A \"x\"".into(), album: "-B".into() };
+        assert_eq!(pick(&album, &[]), r#"album --artist "A \"x\"" -- "-B""#);
         assert_eq!(
             pick(&Source::Search("a b".into()), &["It\"s (é) $1.mp3".into(), "b".into()]),
             r#"search --limit 500 -- "a b" | where file~"^(?-i:It\x22s \x28é\x29 \x241\x2emp3|b)\Z""#

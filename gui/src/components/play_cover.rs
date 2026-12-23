@@ -1,0 +1,38 @@
+//! A cover that plays what it stands for.
+
+use cpui::{IconName, Theme, Ui};
+
+use super::cover::cover_with;
+use crate::state::covers::Art;
+use crate::theme::{COVER_SCRIM, ON_SCRIM, cover_radius};
+
+/// The cover of `name`, `side` wide, with a play button on it that shows under the pointer and with the
+/// keyboard. `of` names it for [`cover_with`]. Returns whether it was used.
+pub fn play_cover(ui: &mut Ui<'_>, art: &Art, of: &str, side: f32, name: &str) -> bool {
+    let mut clicked = false;
+    cover_with(ui, art, of, side, "", |ui| {
+        let shown = ui.local("shown", || false);
+        let (veil, ink) =
+            if shown { (COVER_SCRIM, ON_SCRIM) } else { (COVER_SCRIM.alpha(0.0), ON_SCRIM.alpha(0.0)) };
+        let over = Theme {
+            muted: COVER_SCRIM,
+            foreground: ink,
+            control_height: side,
+            radius: cover_radius(side),
+            ..ui.theme()
+        };
+        let button = ui.column().size(side, side).bg(veil).children(|ui| {
+            ui.with_theme(over, |ui| {
+                let button = ui.button(format_args!("Play {name}")).icon(IconName::Play).icon_only();
+                button.ghost().tooltip(format_args!("Play {name}")).response()
+            })
+        });
+        clicked = button.clicked();
+        let now = button.hovered() || button.focused();
+        if now != shown {
+            ui.local_mut("shown", || false, |kept| *kept = now);
+            ui.request_repaint();
+        }
+    });
+    clicked
+}

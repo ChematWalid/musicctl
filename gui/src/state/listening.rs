@@ -17,6 +17,7 @@ const RECORDS: usize = 8;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Record {
     pub album: String,
+    /// That of the whole album.
     pub artist: String,
     pub plays: usize,
     /// The song of it that was played most.
@@ -54,7 +55,7 @@ pub fn records(client: &dyn Client) -> Result<Vec<Record>, String> {
     let mut records = grouped(plays, &covers);
     for record in &mut records {
         let track = library::show(client, &record.file)?;
-        (record.album, record.artist) = (track.album, track.artist);
+        (record.album, record.artist) = (track.album, track.album_artist);
     }
     records.retain(|record| !record.album.is_empty());
     Ok(records)

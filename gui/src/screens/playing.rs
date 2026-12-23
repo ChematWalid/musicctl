@@ -13,7 +13,7 @@ use crate::components::queue_list::{MoveKeys, QueueEvent, QueueList};
 use crate::components::track_stage::TrackStage;
 use crate::state::client::{Client, Playback, State};
 use crate::state::covers::Art;
-use crate::state::library::{self, Details};
+use crate::state::library::{self, Details, Source};
 use crate::state::loaded::Loaded;
 use crate::state::player::Player;
 use crate::state::queue::Queue;
@@ -83,7 +83,8 @@ impl Playing {
         let after = next.as_ref().zip(next_art.as_ref());
         let stage = TrackStage { now, art: &art, side: measures.side, width: measures.names, after };
         if wordless {
-            without_words(ui, &stage, &measures);
+            let opened = without_words(ui, &stage, &measures);
+            open(ui, shared, opened);
             // Where it is beside the lyrics.
             let top = ui.row().absolute().top(0).right(space::WIDE);
             top.children(|ui| self.choice(ui));
@@ -92,7 +93,8 @@ impl Playing {
         ui.row().fill().px(space::WIDE).gap(space::WIDE).children(|ui| {
             ui.column().h_fill().py(space::WIDE).justify_center().gap(space::LARGE).children(|ui| {
                 stage.cover(ui);
-                stage.names(ui, measures.lines);
+                let opened = stage.names(ui, measures.lines);
+                open(ui, shared, opened);
                 stage.next(ui);
             });
             ui.column().fill().children(|ui| {
@@ -226,8 +228,15 @@ impl Measures {
     }
 }
 
-/// The song alone in the middle, and why no lyrics are there.
-fn without_words(ui: &mut Ui<'_>, stage: &TrackStage<'_>, measures: &Measures) {
+/// Goes to the page of a name that was clicked.
+fn open(ui: &mut Ui<'_>, shared: &Shared, source: Option<Source>) {
+    if let Some(source) = source {
+        shared.later(ui, |model, ui| model.open(ui, source));
+    }
+}
+
+/// The song alone in the middle, and why no lyrics are there. Returns the page that was asked for.
+fn without_words(ui: &mut Ui<'_>, stage: &TrackStage<'_>, measures: &Measures) -> Option<Source> {
     let why = match stage.now.file {
         Some(_) => "No lyrics. Maintenance → Lyrics can look for them.",
         None => "This song is not in your library, so its lyrics are not known.",
@@ -237,11 +246,12 @@ fn without_words(ui: &mut Ui<'_>, stage: &TrackStage<'_>, measures: &Measures) {
     around.fill().center().gap(gap).children(|ui| {
         stage.cover(ui);
         ui.column().gap(space::LARGE).children(|ui| {
-            stage.names(ui, measures.lines);
+            let opened = stage.names(ui, measures.lines);
             stage.next(ui);
             ui.text(why).muted().text_sm();
-        });
-    });
+            opened
+        })
+    })
 }
 
 fn art_of(ui: &Ui<'_>, shared: &mut Shared, file: Option<&str>, side: f32) -> Art {

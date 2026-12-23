@@ -35,6 +35,7 @@ impl Model {
                 self.shared.stale = true;
                 self.shared.covers.forget();
                 self.suggestions.reload();
+                self.collections.reload();
                 self.daily.days.reload();
             }
             Event::Missed => self.catch_up(ui),

@@ -9,12 +9,13 @@ use super::column_names::column_names;
 use super::cover::cover_with;
 use super::cover_button::play_button;
 use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_drag_tried, is_dragging};
+use super::link_text::{Look, Words, album_words, artist_words, link_text};
 use super::playing_mark::playing_mark;
 use super::row_hover::RowHover;
-use super::song_names::title_and_artist;
+use super::song_names::title_and_artists;
 use super::track_columns::{Cell, Column, columns};
 use crate::state::covers::Art;
-use crate::state::library::Track;
+use crate::state::library::{Source, Track};
 use crate::state::sorting::{Order, SortKey};
 use crate::theme::{size, space};
 
@@ -41,6 +42,8 @@ pub struct TrackTableEvents {
     pub selected: bool,
     /// This row was double-clicked, Enter was pressed on it, or the play button on its cover.
     pub activated: Option<usize>,
+    /// The page of this artist or album was asked for.
+    pub opened: Option<Source>,
     /// The name of the column with this was clicked.
     pub sorted: Option<SortKey>,
     /// The entries at these positions (from 1) were dropped before this row (from 0).
@@ -62,6 +65,7 @@ struct Rowing<'a> {
     droppable: bool,
     dropped: Option<(Rows, usize)>,
     played: Option<usize>,
+    opened: Option<Source>,
 }
 
 impl TrackTable<'_> {
@@ -90,7 +94,7 @@ impl TrackTable<'_> {
         if self.sortable {
             drag_preview(ui);
         }
-        let Rowing { dropped, played, .. } = rowing;
+        let Rowing { dropped, played, opened, .. } = rowing;
         let menu = self.is_for_menu(ui);
         if menu {
             *selection = before;
@@ -99,6 +103,7 @@ impl TrackTable<'_> {
             selected: table.changed() && !menu,
             sorted,
             activated: table.activated().filter(|_| !menu).or(played),
+            opened,
             moved: dropped.map(|(Rows(positions), gap)| (positions, gap)),
             refused: !self.sortable && is_drag_tried(ui, &table.response()),
             response: table.response(),
@@ -138,6 +143,7 @@ impl<'a> Rowing<'a> {
             droppable: table.sortable && is_dragging(ui),
             dropped: None,
             played: None,
+            opened: None,
         }
     }
 
@@ -154,6 +160,7 @@ impl<'a> Rowing<'a> {
                 Cell::Grip if sortable => self.grip(ui, i),
                 Cell::Grip => {}
                 Cell::Song => self.song(ui, i, art),
+                Cell::Album => self.album(ui, i),
                 Cell::Plain(cell) => cell(ui, &self.tracks[i]),
             });
         }
@@ -178,9 +185,27 @@ impl<'a> Rowing<'a> {
                 cover_with(ui, &art, &track.file, size::COVER_ROW, "", |ui| {
                     this.on_cover(ui, i, current.map(|(_, playing)| playing));
                 });
-                title_and_artist(ui, &track.title, &track.artist, current.is_some());
+                let artists = credits(track);
+                let (opened, area) = title_and_artists(ui, &track.title, &artists, current.is_some());
+                this.on_link(i, opened, area);
             });
         });
+    }
+
+    fn album(&mut self, ui: &mut Ui<'_>, i: usize) {
+        let track = &self.tracks[i];
+        let look = Look::quiet(ui);
+        ui.column().w_fill().items_start().children(|ui| {
+            let (opened, area) = link_text(ui, &album_words(&track.album, &track.album_artist), look);
+            self.on_link(i, opened, Some(area));
+        });
+    }
+
+    fn on_link(&mut self, i: usize, opened: Option<Source>, area: Option<Response>) {
+        self.opened = opened.or(self.opened.take());
+        if let Some(area) = area {
+            self.hover.note_button(i, &area);
+        }
     }
 
     /// The play button, or the mark of the song in the player, which is `playing` or paused.
@@ -205,4 +230,12 @@ impl<'a> Rowing<'a> {
             self.dropped = Some(drop);
         }
     }
+}
+
+/// Its artists, with links if the library has the song.
+fn credits(track: &Track) -> Vec<Words> {
+    if track.file.is_empty() || track.missing {
+        return vec![Words::plain(&track.artist)];
+    }
+    artist_words(&track.artist, &track.artists)
 }

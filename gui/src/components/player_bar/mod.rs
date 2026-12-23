@@ -40,7 +40,7 @@ pub enum PlayerEvent {
     Lyrics,
     /// Open what plays next.
     UpNext,
-    /// Show the list that plays.
+    /// Show the list that plays, or the page of an artist.
     Open(Source),
     /// Download the song of this preview.
     Add(Target),

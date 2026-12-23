@@ -1,10 +1,12 @@
 //! The track that plays, large.
 
-use cpui::Ui;
+use cpui::{FontWeight, Ui};
 
 use super::cover::{cover, cover_with};
+use super::link_text::{Look, Words, album_words, link_text, playing_artists};
 use crate::state::client::Playback;
 use crate::state::covers::Art;
+use crate::state::library::Source;
 use crate::state::queue::QueueTrack;
 use crate::theme::{self, DISPLAY, size, space, text};
 
@@ -34,8 +36,9 @@ impl TrackStage<'_> {
         });
     }
 
-    /// Title, artist and, where there is room, album. A title in `lines` lines at most.
-    pub fn names(&self, ui: &mut Ui<'_>, lines: u32) {
+    /// Title, artist and, where there is room, album. A title in `lines` lines at most. Returns the page
+    /// of the name that was clicked.
+    pub fn names(&self, ui: &mut Ui<'_>, lines: u32) -> Option<Source> {
         let now = self.now;
         let small = self.side < 300.0;
         ui.column().w(self.width).gap(space::HAIR).children(|ui| {
@@ -43,11 +46,20 @@ impl TrackStage<'_> {
             let name = ui.text(now.title.as_deref().unwrap_or(UNKNOWN)).font(DISPLAY).font_bold();
             let name = name.text_size(size).line_height(size * 1.1).letter_spacing(-0.3);
             name.line_clamp(lines).w_fill();
-            ui.text(now.artist.as_deref().unwrap_or_default()).font_medium().truncate().w_fill();
-            if let Some(album) = now.album.as_deref().filter(|album| !album.is_empty() && lines > 1) {
-                ui.text(album).muted().truncate().w_fill();
-            }
-        });
+            let color = ui.theme().foreground;
+            let look = Look { color, weight: FontWeight::MEDIUM, ..Look::quiet(ui) };
+            let (artist, _) = link_text(ui, &playing_artists(now), look);
+            let album = now.album.as_deref().filter(|album| !album.is_empty() && lines > 1);
+            let album = album.and_then(|album| {
+                let words = match &now.album_artist {
+                    _ if now.file.is_none() => vec![Words::plain(album)],
+                    artist => album_words(album, artist.as_deref().unwrap_or_default()),
+                };
+                let look = Look::quiet(ui);
+                ui.key("album", |ui| link_text(ui, &words, look).0)
+            });
+            artist.or(album)
+        })
     }
 
     /// What comes next, for a line below.

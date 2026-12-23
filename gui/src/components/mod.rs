@@ -3,9 +3,12 @@
 
 pub mod account_card;
 pub mod activity;
+pub mod artist_overview;
+pub mod back_button;
 pub mod bare_table;
 pub mod close_dialog;
 pub mod collection_header;
+pub mod collection_table;
 pub mod column_names;
 pub mod cover;
 pub mod cover_button;
@@ -19,12 +22,15 @@ pub mod facts;
 pub mod fade_edge;
 pub mod filter_notice;
 pub mod header;
+pub mod library_tabs;
+pub mod link_text;
 pub mod loaded;
 pub mod lyric_line;
 pub mod lyrics;
 pub mod new_smart_menu;
 pub mod notice_line;
 pub mod option_row;
+pub mod play_cover;
 pub mod player_bar;
 pub mod playing_glow;
 pub mod playing_mark;

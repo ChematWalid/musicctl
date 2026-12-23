@@ -27,6 +27,8 @@ pub enum Cell {
     Grip,
     /// Cover, title and artist.
     Song,
+    /// Leads to its page.
+    Album,
     /// Only shows something.
     Plain(fn(&mut Ui<'_>, &Track)),
 }
@@ -55,7 +57,7 @@ const COLUMNS: [Column; 8] = [
     },
     Column {
         name: ColumnName { title: "Album", sort: Some(SortKey::Album), width: None, align: Align::Start },
-        cell: Cell::Plain(|ui, track| one_line(ui, &track.album)),
+        cell: Cell::Album,
         is_shown: |table| table.has_room(size::ALBUM_FROM),
     },
     Column {

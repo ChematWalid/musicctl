@@ -15,6 +15,7 @@ use super::loaded::{Loaded, answer};
 use super::model::Model;
 use super::notice::Notice;
 use super::questions::Questions;
+use super::trail::Scrolled;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
@@ -50,6 +51,8 @@ pub struct Shared {
     pub stale: bool,
     pub questions: Questions,
     pub covers: Covers,
+    /// How far the page is scrolled.
+    pub scrolled: Scrolled,
 }
 
 impl Shared {
@@ -69,6 +72,7 @@ impl Shared {
             stale: false,
             questions: Questions::default(),
             covers: Covers::default(),
+            scrolled: Scrolled::default(),
         };
         (shared, inbox)
     }

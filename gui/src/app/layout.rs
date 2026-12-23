@@ -20,6 +20,7 @@ use crate::state::covers::Art;
 use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::sidebar::SidebarState;
+use crate::state::trail::Place;
 use crate::theme::{size, space};
 
 impl Gui {
@@ -49,10 +50,12 @@ impl Gui {
         }
         self.error(ui);
         let tint = self.tint(ui);
+        let back = self.trail.last().map(Place::name);
         let model = &mut self.model;
         let shared = &mut model.shared;
         ui.key(model.page as u8, |ui| match model.page {
             Page::Tracks => {
+                self.tracks.back = back;
                 self.tracks.show(ui, shared, &mut model.browse, &mut self.playlists, &model.player, width);
                 say_why_fixed(ui, &model.browse, &mut self.tracks.drag_refused);
             }
@@ -60,6 +63,10 @@ impl Gui {
                 let Model { overview, daily, smart, player, .. } = model;
                 let around = Around { overview, daily, smart, player, dialogs: &mut self.playlists, width };
                 all_playlists::show(ui, shared, around);
+            }
+            Page::Artists | Page::Albums => {
+                self.lists.back = back;
+                self.lists.show(ui, shared, &mut model.collections, model.page == Page::Artists);
             }
             Page::Playing => {
                 let Model { player, queue, words, .. } = model;
@@ -130,6 +137,7 @@ impl Gui {
                 let urls = now.url.iter().cloned().collect();
                 suggestions.add_to(ui, shared, urls, target);
             }
+            Some(PlayerEvent::Open(source)) => self.open(ui, source),
             Some(PlayerEvent::Previous) => shared.control(ui, args!["previous"]),
             Some(PlayerEvent::Toggle) => player.toggle(ui, shared),
             Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),
@@ -140,7 +148,6 @@ impl Gui {
             Some(PlayerEvent::Shuffle(mode)) => player.set_shuffle(ui, shared, mode),
             Some(PlayerEvent::Repeat(mode)) => player.set_repeat(ui, shared, mode),
             Some(PlayerEvent::Lyrics) => self.show_playing(Beside::Lyrics),
-            Some(PlayerEvent::Open(source)) => self.open(ui, source),
             Some(PlayerEvent::UpNext) => self.show_playing(Beside::UpNext),
             None => {}
         }
