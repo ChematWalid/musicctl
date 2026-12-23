@@ -91,7 +91,7 @@ def test_counting_plays_is_the_timer(
 
 def test_programs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     there: set[str] = {"mpv", "apt", "uv"}
-    monkeypatch.setattr("shutil.which", lambda name: f"/bin/{name}" if name in there else None)
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/bin/{name}" if name in there else None)
     monkeypatch.setattr(setup, "INSTALLERS", POSIX)
     found = {it["name"]: it for it in setup.programs()}
     assert found["mpv"]["found"] and found["mpv"]["install"] == ""
