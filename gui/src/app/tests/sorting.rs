@@ -182,7 +182,8 @@ fn songs_move_only_in_the_own_order() {
     harness.settle();
     assert!(!shows(&harness, "Switch to own order"), "a click is no drag");
     harness.press_at((x, y));
-    harness.move_to((x, y + 30.0));
+    harness.move_to((x, y + 60.0));
+    harness.release_at((x, y + 60.0));
     harness.frame();
     assert!(shows(&harness, "Sorted by title. Switch to own order to move songs."));
     harness.release_at((x, y + 30.0));

@@ -8,7 +8,7 @@ use super::bare_table::{bare, row_place};
 use super::column_names::column_names;
 use super::cover::cover_with;
 use super::cover_button::play_button;
-use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_drag_tried, is_dragging};
+use super::drag_rows::{Rows, drag_started, drop_cell, grip, is_dragging};
 use super::like_button::LikeButton;
 use super::link_text::{Look, Words, album_words, artist_words, link_text};
 use super::menus::Spot;
@@ -57,8 +57,8 @@ pub struct TrackTableEvents {
     pub sorted: Option<SortKey>,
     /// The entries at these positions (from 1) were dropped before this row (from 0).
     pub moved: Option<(Vec<usize>, usize)>,
-    /// Somebody tried to drag a row that cannot be moved now.
-    pub refused: bool,
+    /// These rows are dragged from now on.
+    pub dragged: Option<BTreeSet<usize>>,
     /// All of it.
     pub response: Response,
     /// The row that a menu for the selected songs is about, where the keyboard opens it.
@@ -111,16 +111,15 @@ impl TrackTable<'_> {
         };
         let (sorted, table) = ui.column().fill().children(|ui| (self.names(ui, &shown), bare(ui, &mut rows)));
         rowing.hover.keep(ui, &table);
-        if self.sortable {
-            drag_preview(ui);
-        }
+        let started = drag_started(ui, rowing.hover.now(&table)).filter(|_| !self.menu_open);
+        // All that are selected, or the one under the pointer.
+        let dragged = started.map(|row| if before.contains(&row) { before.clone() } else { [row].into() });
         let Rowing { dropped, played, opened, liked, .. } = rowing;
         let moved = dropped.map(|(Rows(positions), gap)| (positions, gap));
         let (selected, activated, place) = self.settle(ui, &table, (selection, cursor), &before);
         let response = table.response();
-        let refused = !self.sortable && is_drag_tried(ui, &response);
         let activated = activated.or(played);
-        TrackTableEvents { selected, sorted, activated, opened, liked, moved, refused, place, response }
+        TrackTableEvents { selected, sorted, activated, opened, liked, moved, dragged, place, response }
     }
 
     /// Selects what a menu is asked for, and leaves the selection as it was `before` while one is open. Returns

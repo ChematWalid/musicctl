@@ -241,6 +241,8 @@ pub mod motion {
     pub const LIKE: f32 = 0.15;
     /// How long the pointer rests on another item before the menu beside it goes away.
     pub const SUBMENU: f32 = 0.3;
+    /// How long songs are held over something until it opens.
+    pub const HOLD: f32 = 0.6;
 }
 
 /// Text sizes besides those of the [`Theme`].
@@ -397,6 +399,8 @@ pub mod size {
     /// A menu that the keyboard opened, and the field in one with many items.
     pub const MENU: f32 = 220.0;
     pub const MENU_SHADOW: f32 = 16.0;
+    /// What is written beside dragged songs.
+    pub const DRAG_LABEL: f32 = 260.0;
     pub const MENU_FIELD: f32 = 220.0;
     pub const INPUT_CHOICE: f32 = 260.0;
     pub const INPUT_SEED: f32 = 280.0;

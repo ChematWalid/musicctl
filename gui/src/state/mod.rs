@@ -12,6 +12,7 @@ pub mod counting;
 pub mod covers;
 pub mod daily;
 pub mod downloads;
+pub mod dragging;
 pub mod envelope;
 pub mod events;
 pub mod filter;

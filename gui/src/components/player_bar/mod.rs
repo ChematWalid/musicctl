@@ -11,6 +11,7 @@ use std::time::Duration;
 use cpui::{IconName, Response, Ui};
 
 pub use self::modes::{next_repeat, next_shuffle};
+use super::drop_target::drop_target;
 use super::like_button::LikeButton;
 use super::menus::player::PlayingMenu;
 use super::menus::targets::target_menu;
@@ -19,6 +20,7 @@ use crate::nav::{Command, with_key};
 use crate::state::asked::SongAction;
 use crate::state::client::{Playback, Repeat, Shuffle, State};
 use crate::state::covers::Art;
+use crate::state::dragging::Dragged;
 use crate::state::library::{Playlist, Source};
 use crate::state::playlists::Target;
 use crate::theme::{self, size, space};
@@ -54,6 +56,8 @@ pub enum PlayerEvent {
     Song(SongAction),
     /// Download the song of this preview.
     Add(Target),
+    /// The dragged songs were dropped on what plays next.
+    Drop,
 }
 
 pub struct PlayerBar<'a> {
@@ -67,6 +71,8 @@ pub struct PlayerBar<'a> {
     /// Those that a preview can be added to.
     pub playlists: &'a [Playlist],
     pub liked: bool,
+    /// Songs that can be dropped on what plays next.
+    pub dragged: Option<&'a Dragged>,
 }
 
 impl PlayerBar<'_> {
@@ -106,8 +112,16 @@ impl PlayerBar<'_> {
         let row = ui.row().w(width).pr(space::SMALL).gap(space::TIGHT).items_center().justify_end();
         row.children(|ui| {
             let tip = with_key("Up next", Command::UpNext);
-            let next = button(ui, IconName::ListOrdered, "Up next", &tip, self.now.has_song());
-            volume::volume(ui, self.now, narrow).or(next.then_some(PlayerEvent::UpNext))
+            let (next, area) = ui.row().children_with_response(|ui| {
+                button(ui, IconName::ListOrdered, "Up next", &tip, self.now.has_song())
+            });
+            let says = |_: &Dragged| {
+                let runs = self.now.player.is_some();
+                Some(if runs { Ok("Add to the queue".into()) } else { Err("Nothing is playing".into()) })
+            };
+            let dropped = drop_target(ui, self.dragged, area.rect(), says);
+            let event = dropped.then_some(PlayerEvent::Drop).or(next.then_some(PlayerEvent::UpNext));
+            volume::volume(ui, self.now, narrow).or(event)
         })
     }
 

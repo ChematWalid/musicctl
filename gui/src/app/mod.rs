@@ -1,5 +1,6 @@
 //! The window: its state, and what happens in each frame.
 
+mod dragging;
 mod keys;
 mod layout;
 mod navigation;
@@ -88,6 +89,7 @@ pub struct Gui {
     fits: bool,
     tint: tint::Fade,
     keys: keys::Keys,
+    hold: dragging::Hold,
     /// Why the last action failed.
     error: Notice,
     // Screens.
@@ -118,6 +120,7 @@ impl Gui {
             started: false,
             tint: tint::Fade::default(),
             keys: keys::Keys::default(),
+            hold: dragging::Hold::default(),
             error: Notice::new("error"),
             playing: Playing::default(),
             lists: Lists::default(),
@@ -163,9 +166,12 @@ impl App for Gui {
         }
         self.refresh(ui);
         self.model.daily.follow(ui, &mut self.model.shared);
+        self.begin_dragging(ui);
         self.keys(ui);
         self.take_colour(ui);
         self.layout(ui);
+        self.take_files(ui);
+        self.end_dragging(ui);
         self.follow_trail();
         self.shared.load_covers(ui);
         self.remember(ui);

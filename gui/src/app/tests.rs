@@ -10,6 +10,7 @@ mod all_playlists;
 mod basics;
 mod collections;
 mod daily;
+mod dragging;
 mod features;
 mod keys;
 mod likes;
@@ -116,7 +117,10 @@ impl Client for Fake {
             "recommend days",
             "timer status",
         ];
-        if line.contains("| play") || !reads.iter().any(|read| line.starts_with(read)) {
+        if line.contains("| play")
+            || line.contains("| add -- ")
+            || !reads.iter().any(|read| line.starts_with(read))
+        {
             self.calls.lock().unwrap().push(line.clone());
         }
         Ok(serde_json::from_value(self.result(&line)).unwrap())

@@ -121,6 +121,13 @@ impl Model {
 }
 
 impl Shared {
+    /// Does this with the songs that were dropped.
+    pub fn drop_on(&mut self, ui: &mut Ui<'_>, action: SongAction) {
+        if let Some(dragged) = self.dragged.take() {
+            self.later(ui, move |model, ui| model.on_songs(ui, &dragged.picked, action));
+        }
+    }
+
     /// Shows a file of the library in the file manager.
     fn reveal(&self, ui: &Ui<'_>, file: &str) {
         let args = args!["reveal", "--", file];

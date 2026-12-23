@@ -19,6 +19,7 @@ use crate::screens::home;
 use crate::screens::playing::{Beside, Music};
 use crate::screens::playlists::dialogs;
 use crate::screens::tracks::Songs;
+use crate::state::asked::SongAction;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::model::Model;
@@ -162,6 +163,7 @@ impl Gui {
             from: from.as_ref(),
             playlists: shared.known_playlists(),
             liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
+            dragged: shared.dragged.as_ref(),
         };
         if let Some(event) = bar.show(ui) {
             self.on_player(ui, event);
@@ -178,6 +180,7 @@ impl Gui {
             PlayerEvent::Like => self.like_playing(ui),
             PlayerEvent::Song(action) => self.on_playing(ui, action),
             PlayerEvent::Open(source) => self.open(ui, source),
+            PlayerEvent::Drop => shared.drop_on(ui, SongAction::Queue),
             PlayerEvent::Previous => shared.control(ui, args!["previous"]),
             PlayerEvent::Toggle => player.toggle(ui, shared),
             PlayerEvent::Next => shared.control(ui, args!["next"]),

@@ -8,11 +8,12 @@ use super::*;
 /// A window in which a song plays.
 fn start_playing() -> (Arc<Fake>, Harness<Gui>) {
     let (client, harness) = start();
-    let now = json!({"player": "mpv", "state": "playing", "title": "One", "artist": "A", "file": "One.mp3",
+    let mut now = json!({"player": "mpv", "state": "playing", "title": "One", "artist": "A", "file": "One.mp3",
         "position": 60.0, "duration": 200.0, "volume": 50.0, "muted": false, "can_seek": true,
         "shuffle": "off", "shuffle_modes": ["off", "on", "smart"], "repeat": "off"});
     answer(&client, "player", now.clone());
-    client.say(json!({"type": "player", "playback": now}));
+    now["type"] = "player".into();
+    client.say(now);
     (client, harness)
 }
 

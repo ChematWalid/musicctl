@@ -13,6 +13,7 @@ use crate::components::option_row::option_row;
 use crate::components::query_reference::query_reference;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::state::covers::Art;
+use crate::state::dragging::Dragged;
 use crate::state::library::{Source, Track};
 use crate::state::picked::{Named, Picked};
 use crate::state::player::Player;
@@ -86,6 +87,12 @@ fn show_actions(ui: &mut Ui<'_>, answer: &Answer) {
 /// not played.
 fn files(tracks: &[&Track]) -> Vec<String> {
     tracks.iter().map(|t| t.file.clone()).filter(|file| !file.is_empty()).collect()
+}
+
+/// Those of `tracks` that the library has; `None` if it has none of them.
+fn pick<'a>(tracks: impl Iterator<Item = &'a Track>) -> Option<Picked> {
+    let songs: Vec<_> = tracks.filter(|track| track.is_there()).map(Named::from).collect();
+    (!songs.is_empty()).then(|| Picked { songs, ..Picked::all(Source::Library) })
 }
 
 impl Query {
@@ -209,6 +216,10 @@ impl Query {
             if file.is_empty() { Art::None } else { covers.track(ui, file, size::COVER_ROW) }
         });
         self.songs_menu(ui, shared, &events, tracks);
+        if let Some(rows) = &events.dragged {
+            let songs = rows.iter().filter_map(|&row| tracks.get(row));
+            shared.dragged = pick(songs).map(Dragged::new);
+        }
         if let Some(source) = events.opened {
             shared.later(ui, |model, ui| model.open(ui, source));
         }
@@ -231,10 +242,9 @@ impl Query {
         // What follows a song here is for the button above: the list is no place that can be played by name.
         let songs = SongMenu { in_list: false, ..songs };
         let menu = menu_on(ui, events.spot(), || songs.menu());
-        if let Some(action) = menu.event {
-            let there = chosen.iter().filter(|track| track.is_there());
-            let songs = there.map(|track| Named::from(*track)).collect();
-            let picked = Picked { songs, ..Picked::all(Source::Library) };
+        if let Some(action) = menu.event
+            && let Some(picked) = pick(chosen.iter().copied())
+        {
             shared.later(ui, move |model, ui| model.on_songs(ui, &picked, action));
         }
         self.menu = menu.open;

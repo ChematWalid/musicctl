@@ -3,8 +3,9 @@
 use cpui::accesskit::Role;
 use cpui::{IconName, Key, Response, Side, Ui};
 
-use super::SidebarForm;
 use super::nav_item::{Badge, Line, open_bar};
+use super::{SidebarForm, SidebarProps};
+use crate::components::drop_target::is_over;
 use crate::components::own_keys::take_keys;
 use crate::nav::{NavGroup, NavItem, Page};
 use crate::theme::{size, space};
@@ -13,20 +14,20 @@ pub enum NavEvent {
     Page(Page),
     /// Open or close the group with this `id`.
     Toggle(&'static str),
+    /// Songs are held over the way to all playlists.
+    Linger,
 }
 
-/// `selected` is the entry of what the window shows, and `badge` is about [`Page::Activity`]: a closed group
-/// has it on its title. In the rail a group that closes is one icon with a menu.
+/// The badge is about [`Page::Activity`]: a closed group has it on its title. In the rail a group that closes is one icon with a menu.
 pub fn nav_group(
     ui: &mut Ui<'_>,
     group: &'static NavGroup,
     open: bool,
-    selected: Option<Page>,
-    badge: Badge,
-    form: SidebarForm,
+    props: &SidebarProps<'_>,
 ) -> Option<NavEvent> {
+    let (selected, badge, form) = (props.selected(), props.badge, props.form);
     let Some(title) = group.title.filter(|_| group.closable) else {
-        return items(ui, group.items, selected, badge, form).map(NavEvent::Page);
+        return items(ui, group.items, props);
     };
     let chosen = selected.is_some_and(|page| group.has(page));
     if form == SidebarForm::Rail {
@@ -36,7 +37,7 @@ pub fn nav_group(
     let mut event = toggled.then_some(NavEvent::Toggle(group.id));
     if open {
         ui.column().w_fill().pl(space::MEDIUM).gap(space::HAIR).children(|ui| {
-            event = items(ui, group.items, selected, badge, form).map(NavEvent::Page).or(event.take());
+            event = items(ui, group.items, props).or(event.take());
         });
     }
     event
@@ -101,18 +102,11 @@ fn keep_focus(ui: &mut Ui<'_>, title: &Response, rail: bool) {
     ui.local_mut("title", || now, |kept| *kept = now);
 }
 
-/// Returns the page that was chosen.
-fn items(
-    ui: &mut Ui<'_>,
-    items: &[NavItem],
-    selected: Option<Page>,
-    badge: Badge,
-    form: SidebarForm,
-) -> Option<Page> {
-    let mut chosen = None;
+fn items(ui: &mut Ui<'_>, items: &[NavItem], props: &SidebarProps<'_>) -> Option<NavEvent> {
+    let (selected, mut event) = (props.selected(), None);
     for item in items {
         let open = selected == Some(item.page);
-        let badge = if item.page == Page::Activity { badge } else { Badge::default() };
+        let badge = if item.page == Page::Activity { props.badge } else { Badge::default() };
         let line = Line {
             role: Role::Link,
             name: item.name,
@@ -122,9 +116,12 @@ fn items(
             chosen: open,
             badge,
         };
-        if line.show(ui, form).used {
-            chosen = Some(item.page);
+        let pressed = line.show(ui, props.form);
+        if pressed.used {
+            event = Some(NavEvent::Page(item.page));
+        } else if item.page == Page::Playlists && is_over(ui, props.dragged, pressed.whole.rect()) {
+            event = Some(NavEvent::Linger);
         }
     }
-    chosen
+    event
 }

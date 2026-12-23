@@ -4,9 +4,11 @@
 use cpui::{Date, Key, Response, Ui};
 
 use super::daily_row::{DailyEvent, today_card};
+use super::drop_target::{drop_target, is_over};
 use super::playlist_card::{CardEvent, PlaylistCard};
 use crate::state::covers::Art;
 use crate::state::daily::Today;
+use crate::state::dragging::Dragged;
 use crate::state::library::Playlist;
 use crate::state::playlist_order::PlaylistKey;
 use crate::state::trail::Scrolled;
@@ -25,11 +27,15 @@ pub struct PlaylistGrid<'a> {
     pub width: f32,
     /// A playlist is being changed.
     pub locked: bool,
+    /// Songs that can be dropped on a card.
+    pub dragged: Option<&'a Dragged>,
 }
 
 pub enum GridEvent {
     /// Something was done to the playlist of this name.
     Card(String, CardEvent),
+    /// The dragged songs were dropped on the playlist of this name.
+    Drop(String),
     /// The same to what is offered for today.
     Daily(DailyEvent),
 }
@@ -98,7 +104,7 @@ impl PlaylistGrid<'_> {
         // The card that gets the keyboard once it is drawn.
         let wanted = ui.local("wanted", || None::<usize>);
         let mut done = Done::default();
-        let mut asked = None;
+        let (mut asked, mut under) = (None, None);
         let offer = |ui: &mut Ui<'_>| asked = self.offer(ui);
         let list = draw(ui, &lines, columns, offer, |ui, i, wide| {
             let playlist = self.at(i);
@@ -116,6 +122,7 @@ impl PlaylistGrid<'_> {
             if let Some(event) = event {
                 done.event = Some(GridEvent::Card(playlist.name.clone(), event));
             }
+            under = under.or(is_over(ui, self.dragged, area.rect()).then_some((playlist, area.rect())));
             done.next = step(ui, &area, &lines, i).or(done.next);
             if wanted == Some(i) {
                 ui.focus(&area);
@@ -123,6 +130,11 @@ impl PlaylistGrid<'_> {
             }
         });
         scrolled.keep(ui, &list);
+        if let Some((playlist, area)) = under.filter(|_| is_over(ui, self.dragged, list.rect()))
+            && drop_target(ui, self.dragged, area, |dragged| dragged.to(playlist))
+        {
+            return Some(GridEvent::Drop(playlist.name.clone()));
+        }
         go_to(ui, &list, &lines, done.next, wanted.filter(|_| !done.arrived));
         asked.map(GridEvent::Daily).or(done.event)
     }

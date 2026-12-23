@@ -3,10 +3,12 @@
 use cpui::{Color, Motion, Side, Ui};
 
 use super::Gui;
+use super::dragging::Door;
 use super::layout::sidebar_form;
 use crate::components::own_keys::take_keys;
 use crate::components::sidebar::{Badge, NavEvent, SidebarEvent, SidebarForm, SidebarProps, edge, sidebar};
 use crate::nav::{Command, NAV, Page};
+use crate::state::asked::SongAction;
 use crate::state::client::State;
 use crate::state::library::Source;
 use crate::state::model::Model;
@@ -22,7 +24,9 @@ impl Gui {
         self.note_playlists(ui);
         let state = &self.window.state.sidebar;
         let (window, wide) = (ui.window_size().0, state.width);
-        let form = sidebar_form(window, state);
+        let peek = self.hold.peek;
+        let form = if peek { SidebarForm::Full(wide) } else { sidebar_form(window, state) };
+        self.hold_over_rail(ui, form);
         let open = if form == SidebarForm::Rail { 0.0 } else { 1.0 };
         let open = ui.animate_with("sidebar", open, Motion::new(motion::SIDEBAR).ease_out());
         let width = size::RAIL + (wide - size::RAIL) * open;
@@ -39,6 +43,15 @@ impl Gui {
         if window >= size::SIDEBAR_FROM {
             ui.close_dialog(OVER);
         }
+        let chosen = self.sidebar_over(ui, wide);
+        if let Some(event) = chosen.or(event) {
+            self.on_sidebar(ui, event);
+        }
+        width
+    }
+
+    /// The sidebar over the page, `wide` as it was. Returns what was chosen in it.
+    fn sidebar_over(&mut self, ui: &mut Ui<'_>, wide: f32) -> Option<SidebarEvent> {
         let over = ui.sheet(OVER).title("Go to").side(Side::Left).size(wide + 2.0 * space::PAGE);
         let chosen = over
             .children(|ui| {
@@ -51,11 +64,7 @@ impl Gui {
             ui.close_dialog(OVER);
         }
         // Its button there has closed it by now.
-        let chosen = chosen.filter(|event| !matches!(event, SidebarEvent::Collapse));
-        if let Some(event) = chosen.or(event) {
-            self.on_sidebar(ui, event);
-        }
-        width
+        chosen.filter(|event| !matches!(event, SidebarEvent::Collapse))
     }
 
     /// Finds out which playlists were played last.
@@ -73,7 +82,7 @@ impl Gui {
         let Model { shared, browse, page, player, window, .. } = &mut self.model;
         let state = &window.state;
         let badge = Badge { running: shared.running(), failed: shared.failed_since(state.failures_seen) };
-        let Shared { playlists, covers, editing, .. } = shared;
+        let Shared { playlists, covers, editing, dragged, .. } = shared;
         let known = playlists.value.as_deref().unwrap_or_default();
         let plays = player.source();
         let playing = match &plays {
@@ -92,6 +101,7 @@ impl Gui {
             badge,
             open: &state.sidebar.open,
             locked: *editing,
+            dragged: dragged.as_ref(),
         };
         sidebar(ui, &props, |ui, playlist| covers.playlist(ui, &playlist.front, size::COVER_SIDEBAR))
     }
@@ -112,6 +122,10 @@ impl Gui {
         match event {
             SidebarEvent::Collapse => self.collapse(ui),
             SidebarEvent::Nav(NavEvent::Page(page)) => self.go(ui, page),
+            SidebarEvent::Nav(NavEvent::Linger) => {
+                self.hold.over = self.hold.over.or(Some(Door::Playlists));
+            }
+            SidebarEvent::Drop(target) => self.shared.drop_on(ui, SongAction::Add(target)),
             SidebarEvent::Nav(NavEvent::Toggle(group)) => self.window.state.sidebar.toggle(group),
             SidebarEvent::Open(name) => self.open(ui, Source::Playlist(name)),
             SidebarEvent::Playlist(name, event) => self.on_playlist(ui, &name, event),

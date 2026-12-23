@@ -8,6 +8,7 @@ use crate::components::menus::known::Known;
 use crate::components::queue_list::{QueueEvent, QueueList};
 use crate::state::client::State;
 use crate::state::covers::Art;
+use crate::state::dragging::Dragged;
 use crate::state::picked::Picked;
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
@@ -46,6 +47,7 @@ pub fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys
         Some(QueueEvent::Song(song, action)) => {
             shared.later(ui, |model, ui| model.on_songs(ui, &Picked::song(song), action));
         }
+        Some(QueueEvent::Dragged(song)) => shared.dragged = Some(Dragged::new(Picked::song(song))),
         Some(QueueEvent::PlayLibrary) => shared.play_library(ui),
         None => {}
     }

@@ -1,12 +1,15 @@
 //! What the menus about playlists ask for.
 
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
 use cpui::Ui;
 
 use super::asked::{LibraryAction, PlaylistAction, SongAction, Wish};
 use super::library::Source;
 use super::model::Model;
 use super::picked::Picked;
-use super::playlists::{IMPORT, Import, MERGE, Merge, SLICE, Slice};
+use super::playlists::{IMPORT, Import, MERGE, Merge, PLAYLIST_FILES, SLICE, Slice};
 use super::shared::Shared;
 use super::smart::Rule;
 use crate::args;
@@ -36,14 +39,36 @@ impl Model {
                 self.smart.write(Rule::default(), true);
                 self.page = Page::Smart;
             }
-            LibraryAction::Import => shared.choose_imports(ui, |model, ui, files| {
-                let name = files[0].file_stem().map(|stem| stem.to_string_lossy().into_owned());
-                let name = name.unwrap_or_default();
-                model.forms.import = Import { files, name, ..Import::default() };
-                ui.open_dialog(IMPORT);
-            }),
+            LibraryAction::Import => shared.choose_imports(ui, Model::import),
             LibraryAction::ExportAll(format) => shared.export_all_playlists(ui, format),
         }
+    }
+
+    /// Asks how to import playlist `files`, of which there is at least one.
+    fn import(&mut self, ui: &mut Ui<'_>, files: Vec<PathBuf>) {
+        let name = files[0].file_stem().map(|stem| stem.to_string_lossy().into_owned());
+        self.forms.import = Import { files, name: name.unwrap_or_default(), ..Import::default() };
+        ui.open_dialog(IMPORT);
+    }
+
+    /// Files from the file manager: playlists are imported, others copied into the library, if musicctl knows
+    /// them. Asks before both.
+    pub fn add_files(&mut self, ui: &mut Ui<'_>, files: Vec<PathBuf>) {
+        let (playlists, songs): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_playlist(file));
+        if !playlists.is_empty() {
+            self.import(ui, playlists);
+        }
+        if songs.is_empty() {
+            return;
+        }
+        let what = if songs.len() == 1 { "1 file".to_owned() } else { format!("{} files", songs.len()) };
+        let title = format!("Copy {what} into your library?");
+        let about = "The originals stay where they are. Files that are no music are left out.";
+        self.shared.ask(ui, title, about, "Copy", move |model, ui| {
+            let files = songs.iter().map(|file| file.to_string_lossy().into_owned());
+            let args = args!["import", "--"].into_iter().chain(files).collect();
+            model.shared.run(ui, format!("Copy {what} into the library"), args);
+        });
     }
 
     /// Something asked of the playlist `name`.
@@ -80,6 +105,11 @@ impl Model {
             PlaylistAction::Delete => shared.delete_playlist(ui, name),
         }
     }
+}
+
+fn is_playlist(file: &Path) -> bool {
+    let known = |extension: &OsStr| PLAYLIST_FILES.iter().any(|it| extension.eq_ignore_ascii_case(it));
+    file.extension().is_some_and(known)
 }
 
 impl Shared {

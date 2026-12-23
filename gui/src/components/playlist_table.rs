@@ -2,10 +2,11 @@
 
 use cpui::{Align, IconName, Response, TableResponse, Ui};
 
-use super::bare_table::bare;
+use super::bare_table::{bare, row_at, row_place};
 use super::column_names::{ColumnName, column_names};
 use super::cover::cover_with;
 use super::cover_button::CoverButton;
+use super::drop_target::drop_target;
 use super::menus::playlist::PlaylistMenu;
 use super::menus::rows::{hold_cursor, row_menu_on};
 use super::playing_mark::playing_mark;
@@ -13,6 +14,7 @@ use super::playlist_card::{CardEvent, playing_time};
 use super::row_hover::RowHover;
 use super::song_names::title_and_artist;
 use crate::state::covers::Art;
+use crate::state::dragging::Dragged;
 use crate::state::library::{Kind, Playlist};
 use crate::state::playlist_order::{PlaylistKey, when};
 use crate::state::sorting::Order;
@@ -27,6 +29,8 @@ pub struct PlaylistTable<'a> {
     pub locked: bool,
     /// Of the page.
     pub width: f32,
+    /// Songs that can be dropped on a row.
+    pub dragged: Option<&'a Dragged>,
 }
 
 pub enum TableEvent {
@@ -34,6 +38,8 @@ pub enum TableEvent {
     Card(String, CardEvent),
     /// The name of the column with this was clicked.
     Sorted(PlaylistKey),
+    /// The dragged songs were dropped on the playlist of this name.
+    Drop(String),
 }
 
 struct Column {
@@ -123,7 +129,14 @@ impl PlaylistTable<'_> {
         scrolled.keep(ui, &table.response());
         let played = rowing.played.map(|i| self.of(i, CardEvent::Play));
         let event = self.menu(ui, &table, (cursor, chosen));
-        sorted.map(TableEvent::Sorted).or(played).or(event)
+        sorted.map(TableEvent::Sorted).or(played).or(event).or_else(|| self.dropped(ui, &table.response()))
+    }
+
+    fn dropped(&self, ui: &Ui<'_>, table: &Response) -> Option<TableEvent> {
+        let row = row_at(ui, table, self.playlists.len()).filter(|_| self.dragged.is_some())?;
+        let (playlist, area) = (self.playlists[row], row_place(ui, table, row));
+        let dropped = drop_target(ui, self.dragged, area, |dragged| dragged.to(playlist));
+        dropped.then(|| TableEvent::Drop(playlist.name.clone()))
     }
 
     fn of(&self, row: usize, event: CardEvent) -> TableEvent {

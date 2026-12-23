@@ -2,10 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{IconName, Response, Ui};
+use cpui::{IconName, Ui};
 
 use crate::state::library::Track;
-use crate::text::count_tracks;
 use crate::theme::size;
 
 /// Dragged rows of a playlist: their positions, from 1.
@@ -18,35 +17,27 @@ pub fn is_dragging(ui: &mut Ui<'_>) -> bool {
     ui.local_mut("dragging", || false, |before| std::mem::replace(before, dragging)) || dragging
 }
 
-/// Whether the pointer was pressed on `table` and then moved as for a drag. True once for each press.
-pub fn is_drag_tried(ui: &mut Ui<'_>, table: &Response) -> bool {
+/// The row that is dragged from now on: the pointer was pressed on it and then moved. `row` is the one under the
+/// pointer. True once for each press.
+pub fn drag_started(ui: &mut Ui<'_>, row: Option<usize>) -> Option<usize> {
     let input = ui.input();
     let (pressed, down, pointer) = (input.pressed, input.down && !input.touch, input.pointer);
-    let on_table = table.hovered();
     ui.local_mut(
         "pressed at",
-        || None::<(f32, f32)>,
+        || None::<(usize, (f32, f32))>,
         |start| {
             if pressed {
-                *start = pointer.filter(|_| on_table);
+                *start = row.zip(pointer);
             }
             let far =
                 |(x, y): (f32, f32), (to_x, to_y): (f32, f32)| (to_x - x).hypot(to_y - y) > size::DRAG_FROM;
-            let tried = down && start.zip(pointer).is_some_and(|(from, to)| far(from, to));
-            if tried || !down {
+            let dragged = start.zip(pointer).filter(|((_, from), to)| down && far(*from, *to));
+            if dragged.is_some() || !down {
                 *start = None;
             }
-            tried
+            dragged.map(|((row, _), _)| row)
         },
     )
-}
-
-/// What is under the pointer while rows are dragged.
-pub fn drag_preview(ui: &mut Ui<'_>) {
-    ui.drag_preview(|ui| {
-        let count = ui.drag_payload::<Rows>().map_or(0, |rows| rows.0.len());
-        ui.text(format_args!("Move {}", count_tracks(count)));
-    });
 }
 
 /// The handle that drags row `i`, with the others if it is one of the selected.

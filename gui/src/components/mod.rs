@@ -21,6 +21,7 @@ pub mod daily_row;
 pub mod daily_settings;
 pub mod dialogs;
 pub mod drag_rows;
+pub mod drop_target;
 pub mod empty;
 pub mod facts;
 pub mod fade_edge;

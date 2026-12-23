@@ -1,5 +1,7 @@
 //! Plays the tracks that are shown or selected.
 
+use std::collections::BTreeSet;
+
 use cpui::Ui;
 
 use super::Browse;
@@ -37,7 +39,12 @@ impl Browse {
 
     /// The selected songs, in the order that is shown; `None` if none is.
     pub fn picked(&self) -> Option<Picked> {
-        let songs: Vec<Named> = self.selected().into_iter().map(Named::from).collect();
+        self.pick(&self.selection)
+    }
+
+    /// The same for these rows.
+    pub fn pick(&self, rows: &BTreeSet<usize>) -> Option<Picked> {
+        let songs: Vec<Named> = rows.iter().filter_map(|&i| self.shown().get(i)).map(Named::from).collect();
         let order = self.order().stage();
         // No songs would mean all.
         (!songs.is_empty()).then(|| Picked { source: self.source.clone(), order, songs })

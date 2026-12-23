@@ -12,6 +12,7 @@ use self::actions::{act, actions, use_songs};
 use self::details::details_width;
 use self::list_order::order_problem;
 use crate::components::artist_overview::artist_overview;
+use crate::components::drop_target::is_over;
 use crate::components::empty::empty;
 use crate::components::filter_notice::{FilterNotice, filter_notice};
 use crate::components::library_tabs::library_tabs;
@@ -205,7 +206,10 @@ impl Tracks {
         if let Some((positions, gap)) = &events.moved {
             browse.move_to_gap(ui, shared, positions, *gap);
         }
-        self.drag_refused |= events.refused;
+        // Let go in the list itself, where they stay unless it is in its own order.
+        self.drag_refused |= ui.input().released
+            && is_over(ui, shared.dragged.as_ref(), events.response.rect())
+            && browse.sortable().is_none();
         if let Some(key) = events.sorted {
             browse.set_order(browse.order().clicked(key));
         }

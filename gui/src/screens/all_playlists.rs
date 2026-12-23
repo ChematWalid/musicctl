@@ -14,12 +14,13 @@ use crate::components::playlist_table::{PlaylistTable, TableEvent};
 use crate::components::problem::problem;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::nav::{Command, Page};
-use crate::state::asked::LibraryAction;
+use crate::state::asked::{LibraryAction, SongAction};
 use crate::state::daily::{Daily, Today};
 use crate::state::library::{Kind, Playlist, Source};
 use crate::state::overview::{Overview, View, daily_first};
 use crate::state::player::Player;
 use crate::state::playlist_order::PlaylistKey;
+use crate::state::playlists::Target;
 use crate::state::shared::Shared;
 use crate::state::smart::Smart;
 use crate::state::sorting::{Key, Order};
@@ -67,6 +68,9 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
             toolbar(ui, overview);
             match playlists(ui, shared, overview, daily, player, width) {
                 Some(GridEvent::Card(name, event)) => on_card(ui, shared, name, event),
+                Some(GridEvent::Drop(name)) => {
+                    shared.drop_on(ui, SongAction::Add(Target::Existing(name)));
+                }
                 Some(GridEvent::Daily(event)) => carry_out(ui, shared, daily, Some(event)),
                 None => {}
             }
@@ -168,7 +172,8 @@ fn playlists(
     width: f32,
 ) -> Option<GridEvent> {
     let offer = offer(overview, daily, shared);
-    let Shared { playlists, covers, editing, scrolled, .. } = shared;
+    let Shared { playlists, covers, editing, scrolled, dragged, .. } = shared;
+    let dragged = dragged.as_ref();
     // Their plays are read for the sidebar.
     let shown = overview.shown(playlists.value.as_deref().unwrap_or_default());
     if shown.is_empty() && offer.is_none() {
@@ -179,17 +184,17 @@ fn playlists(
     let event = match overview.look.view {
         View::Cards => {
             let (daily, others) = daily_first(shown);
-            let (key, today) = (overview.look.order.key, Date::today());
+            let (key, today, locked) = (overview.look.order.key, Date::today(), *editing);
             let grid =
-                PlaylistGrid { daily: &daily, others: &others, key, today, offer, width, locked: *editing };
+                PlaylistGrid { daily: &daily, others: &others, key, today, offer, width, locked, dragged };
             let art = |ui: &Ui<'_>, playlist: &Playlist| {
                 covers.mosaic(ui, playlist.front.iter().map(String::as_str), size::COVER_CARD)
             };
             grid.show(ui, scrolled, art, playing)
         }
         View::Table => {
-            let table =
-                PlaylistTable { playlists: &shown, order: overview.look.order, locked: *editing, width };
+            let (order, locked) = (overview.look.order, *editing);
+            let table = PlaylistTable { playlists: &shown, order, locked, width, dragged };
             let art = |ui: &Ui<'_>, it: &Playlist| covers.playlist(ui, &it.front, size::COVER_ROW);
             on_table(overview, table.show(ui, scrolled, art, playing))
         }
@@ -206,6 +211,7 @@ fn on_table(overview: &mut Overview, event: Option<TableEvent>) -> Option<GridEv
             None
         }
         TableEvent::Card(name, event) => Some(GridEvent::Card(name, event)),
+        TableEvent::Drop(name) => Some(GridEvent::Drop(name)),
     }
 }
 
