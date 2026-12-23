@@ -157,7 +157,11 @@ class _Checker:
         return ""
 
     def command(self, call: Call, spec: CommandSpec, text: str) -> CommandPlan:
-        """A command that may run here, checked beyond its argument parser."""
+        """
+        A command that may run here, checked beyond its argument parser.
+
+        A message of several lines points into a text of its own, such as that of `--where`.
+        """
         args = self.command_arguments(call, spec)
         if spec.is_interactive(args) and not self.interactive:
             raise self.error(call, f"'{call.name.text}' needs a terminal; it is not available here")
@@ -165,7 +169,7 @@ class _Checker:
             try:
                 spec.check(args, self.interactive)
             except UsageError as exc:
-                if "\n" in str(exc):  # points into a text of its own, such as that of `--where`
+                if "\n" in str(exc):
                     raise
                 raise self.blame(call, str(exc), type(exc)) from None
         return CommandPlan(text, spec, args)

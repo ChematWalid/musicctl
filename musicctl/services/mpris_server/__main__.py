@@ -23,7 +23,8 @@ from .root import Root
 
 log = logging.getLogger("musicctl")
 
-SETTLE_SECONDS = 0.05  # mpv announces a new song in several steps
+SETTLE_SECONDS = 0.05
+"""mpv announces a new song in several steps."""
 SOCKET_SECONDS = 10.0
 
 
@@ -44,7 +45,12 @@ async def _has_plugin(bus: MessageBus, pid: int) -> bool:
 
 
 async def serve(cfg: MusicConfig, started: Started) -> None:
-    """Offer `started` on the bus until it ends, or is there without us."""
+    """
+    Offer `started` on the bus until it ends, or is there without us.
+
+    The newest player gets the name; an older one waits, and has it again afterwards. A plugin of mpv may come
+    later than this program. `Stop` still gets its answer.
+    """
     control = MpvControl(cfg, started)
     [pid] = control.ask(("get_property", "pid"))
     bus = await MessageBus(bus_address=session_bus()).connect()
@@ -61,16 +67,15 @@ async def serve(cfg: MusicConfig, started: Started) -> None:
         bus.export(OBJECT, Root(player))
         bus.export(OBJECT, player)
         if not await _has_plugin(bus, pid):
-            # The newest player gets the name; an older one waits, and has it again afterwards.
             await bus.request_name(OWN_NAME, NameFlag.ALLOW_REPLACEMENT | NameFlag.REPLACE_EXISTING)
         while not watching.done():
             await changed.wait()
             await asyncio.sleep(SETTLE_SECONDS)
             changed.clear()
-            if await _has_plugin(bus, pid):  # it may come later than we do
+            if await _has_plugin(bus, pid):
                 break
             await player.refresh()
-        async with player.turn:  # `Stop` still gets its answer
+        async with player.turn:
             pass
         await bus.release_name(OWN_NAME)
     finally:

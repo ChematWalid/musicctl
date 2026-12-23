@@ -20,9 +20,11 @@ from .player import PLAYERS
 log = logging.getLogger("musicctl")
 
 
-ANNOUNCE_SECONDS = 3.0  # skipping through tracks announces nothing
+ANNOUNCE_SECONDS = 3.0
+"""Skipping through tracks announces nothing."""
 MAX_NEEDED = 240.0
-SETTLE_SECONDS = 0.2  # players announce a new track in several signals
+SETTLE_SECONDS = 0.2
+"""Players announce a new track in several signals."""
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,7 @@ def read_players(names: list[str], tracks_dir: Path) -> dict[int, Playback]:
         try:
             playback = to_playback(player.name, player.properties(), tracks_dir)
         except BUS_ERRORS as exc:
-            log.info("%s did not answer: %s", player.name, exc)  # usually it has just quit
+            log.info("%s did not answer: %s", player.name, exc)
             continue
         if playback is not None:
             found[player.pid] = playback
@@ -102,12 +104,17 @@ def read_players(names: list[str], tracks_dir: Path) -> dict[int, Playback]:
 
 @dataclass
 class Listen:
-    """Listening time of one track in one player."""
+    """
+    Listening time of one track in one player.
+
+    Attributes:
+        since: Monotonic time up to which `heard` is counted, while playing.
+    """
 
     state: Playback
     started: datetime | None = None
     heard: float = 0.0
-    since: float | None = None  # monotonic time up to which `heard` is counted, while playing
+    since: float | None = None
     announced: bool = False
     counted: bool = False
 
@@ -124,11 +131,15 @@ class Listen:
         return "end", replace(self.play, heard=round(self.heard))
 
     def next_mark(self) -> float:
-        """Listening time at which something happens next (infinite: nothing will)."""
+        """
+        Listening time at which something happens next (infinite: nothing will).
+
+        After more than a whole track, it is on repeat.
+        """
         if not self.announced:
             return ANNOUNCE_SECONDS
         duration = self.state.duration
-        if self.counted:  # more than a whole track: it is on repeat
+        if self.counted:
             return duration or float("inf")
         if not eligible(self.play):
             return float("inf")

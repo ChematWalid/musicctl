@@ -20,13 +20,20 @@ from .state import Control, LastTrackError, Status
 log = logging.getLogger("musicctl")
 
 
-RESTART_SECONDS = 3.0  # later in a song, `previous` goes to its beginning
+RESTART_SECONDS = 3.0
+"""Later in a song, `previous` goes to its beginning."""
 REACT_SECONDS = 2.0
 POLL_SECONDS = 0.05
 
 
 def _reacted(action: str, before: Status, now: Status, target: float) -> bool:
-    """Whether the player has carried out `action`."""
+    """
+    Whether the player has carried out `action`.
+
+    cliamp rounds the volume to its own scale. A jump has worked when it is nearer to the target than to the
+    old position, unless the two are the same place. While it is still loading it cannot seek, and may even
+    name the old track.
+    """
     match action:
         case "pause":
             return now.state != "playing"
@@ -36,18 +43,17 @@ def _reacted(action: str, before: Status, now: Status, target: float) -> bool:
             return now.state != before.state
         case "stop":
             return now.state == "stopped"
-        case "volume":  # cliamp rounds to its own scale
+        case "volume":
             return now.volume != before.volume or abs((now.volume or 0) - target) <= 1
         case "seek":
             if now.position is None or before.position is None:
                 return False
             off = abs(now.position - target)
-            # Nearer to the target than to the old position, unless the two are the same place.
             moved = off <= abs(now.position - before.position) or abs(target - before.position) < 0.5
             return off <= REACT_SECONDS + 1 and moved
         case _:
             if now.position is None and before.position is not None:
-                return False  # still loading: it could not seek, and may even name the old track
+                return False
             moved = now.track != before.track or (now.position or 0) < (before.position or 0)
             return now.state != "stopped" and moved
 
@@ -79,11 +85,15 @@ def act_on(
     value: float = 0.0,
     relative: bool = False,
 ) -> Status:
-    """`act` for the player `control`, whose status is `before`."""
+    """
+    `act` for the player `control`, whose status is `before`.
+
+    A preview leaves the list that waited for it. At the very end, players go on to the next track, so a jump
+    stops just before it. The volume of a player that the user opened is not remembered.
+    """
     if action == "stop" and control.started is not None:
         note_place(cfg, control, before)
         control.started.terminate()
-        # A preview leaves the list that waited for it.
         return status(cfg) if started_players(cfg) else idle(cfg)
     if action == "next" and before.has_next is False:
         raise LastTrackError(before)
@@ -98,13 +108,12 @@ def act_on(
             raise MusicctlError(f"{control.name} plays nothing.")
         if not before.can_seek:
             raise MusicctlError(f"{control.name} cannot seek in this song.")
-        # At the very end, players go on to the next track.
         end = max(0.0, before.duration - 1) if before.duration else float("inf")
         value = min(end, max(0.0, value + ((before.position or 0) if relative else 0)))
     now = carry_out(control, action, before, value)
     remember_controlled(cfg, control.name)
     note_place(cfg, control, now)
-    if action == "volume" and control.started is not None:  # not that of a player the user opened
+    if action == "volume" and control.started is not None:
         player_settings.update(cfg.state_dir, volume=now.volume)
     if now.state == "playing" and (action in ("resume", "next", "previous") or before.state != "playing"):
         pause_others(cfg, {control.pid})
@@ -131,7 +140,11 @@ def carry_out(control: Control, action: str, before: Status, value: float = 0.0)
 
 
 def settled(control: Control, action: str, before: Status, value: float = 0.0) -> Status:
-    """The status once the player has reacted to `action`. Raises `MusicctlError` if it does not."""
+    """
+    The status once the player has reacted to `action`. Raises `MusicctlError` if it does not.
+
+    `next`, `previous` and `jump` may lead to the same track again.
+    """
     deadline = time.monotonic() + REACT_SECONDS
     while True:
         now = control.status()
@@ -140,7 +153,7 @@ def settled(control: Control, action: str, before: Status, value: float = 0.0) -
         if time.monotonic() > deadline:
             break
         time.sleep(POLL_SECONDS)
-    if action not in ("next", "previous", "jump"):  # those may lead to the same track again
+    if action not in ("next", "previous", "jump"):
         raise MusicctlError(f"{control.name} did not react to {action}.")
     return now
 

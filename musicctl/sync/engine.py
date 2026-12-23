@@ -78,6 +78,7 @@ class SyncEngine:
         source: Source,
         progress: StepProgress = no_progress,
     ) -> None:
+        """`_after` is what `used_files` takes."""
         self.progress = progress
         self.cfg = cfg
         self.store = store
@@ -86,7 +87,7 @@ class SyncEngine:
         self.merged = merged_files(cfg)
         self.plan: list[Planned] = []
         """What a dry run would change."""
-        self._after: dict[str, set[str] | None] = {}  # see `used_files`
+        self._after: dict[str, set[str] | None] = {}
         self._to_download: set[str] = set()
 
     def run(self, request: FetchRequest, options: SyncOptions) -> SyncReport:
@@ -177,10 +178,11 @@ class SyncEngine:
         failures: FailureLog,
         report: SyncReport,
     ) -> None:
+        """The failure log and the index have no place for a song without an id."""
         found = find_existing(track, index, self.cfg.tracks_dir, disk, self.merged)
         if found is None:
             found = next((p for p in reported if p.is_file() and matches(track, p.stem)), None)
-        if not track.source_id:  # the failure log and the index have no place for it
+        if not track.source_id:
             if found is None:
                 name_unlisted(track, self.source.name, report, skipped=False)
             return

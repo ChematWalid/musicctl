@@ -189,7 +189,8 @@ def arranged(place: Place, shuffle: Shuffle, draw: Draw) -> Place:
     """
     The songs in the order of a mode. The current one stays, and added ones still come directly after it.
 
-    `off` brings the original order back, from the current song on.
+    `off` brings the original order back, from the current song on. An added song has no place of its own: it
+    goes on after the last one from the list.
     """
     now, before = place.current, place.songs[: place.position - 1]
     if shuffle == place.shuffle == "off":
@@ -199,7 +200,6 @@ def arranged(place: Place, shuffle: Shuffle, draw: Draw) -> Place:
     waiting = [s for s in place.songs[place.position :] if s.id in place.added]
     listed = [known[i] for i in place.order if i in known]
     if shuffle == "off":
-        # An added song has no place of its own: go on after the last one from the list.
         anchor = next((s for s in (now, *before[::-1]) if s.id not in place.added), None)
         split = listed.index(anchor) + 1 if anchor in listed else 0
         head, tail = [s for s in listed[:split] if s != now], listed[split:]
@@ -253,6 +253,8 @@ def move(place: Place, ident: int, position: int) -> Place:
     """
     With the song `ident` at `position`. Between added songs it counts as added too, and away from them no more.
 
+    Right after the last added song, one stays what it was.
+
     Raises:
         UsageError: If there is no such position.
     """
@@ -265,8 +267,7 @@ def move(place: Place, ident: int, position: int) -> Place:
     was, added = place.added.get(ident), {i: w for i, w in place.added.items() if i != ident}
     rest = [s for s in songs[moved.position :] if s.id != ident]
     ahead = next((i for i, s in enumerate(rest) if s.id not in added), len(rest))
-    behind = position - moved.position  # 1: directly after the current song
-    # Right after the last added song, one stays what it was.
+    behind = position - moved.position
     if 1 <= behind <= ahead or (was and behind == ahead + 1) or (was and ident == place.current.id):
         added[ident] = was or "next"
     return _reordered(replace(moved, added=added))

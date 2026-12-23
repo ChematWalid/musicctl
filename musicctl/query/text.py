@@ -22,13 +22,14 @@ from ..smart.tags import TagCache
 
 log = logging.getLogger("musicctl")
 
-# "  3. Artist - Title [pinned]", "3. Artist - Title  (https://...)", "2026-01-31 10:00  Artist - Title"
 _LINE = re.compile(
     r"^\s*(?:\d+\.\s+|\d{4}-\d\d-\d\d \d\d:\d\d\s+)?(?P<label>.*?)"
     r"(?:\s\[pinned\])?(?:\s\s\((?P<url>https?://\S+)\))?\s*$"
 )
+"""Such as "  3. Artist - Title [pinned]", "3. Artist - Title  (https://...)", "2026-01-31 10:00  Artist - Title"."""
 
-_JSON = re.compile(r'\s*(?:\{\s*"|\[\s*[{\]])')  # and not an artist such as [ALEXANDROS]
+_JSON = re.compile(r'\s*(?:\{\s*"|\[\s*[{\]])')
+"""And not an artist such as [ALEXANDROS]."""
 
 
 def track_table(
@@ -69,7 +70,11 @@ def track_table(
 
 
 def _rows(text: str) -> list[dict[str, Any]]:
-    """`label`/`file`/`url`/`duration` rows from human output, plain `Artist - Title` lines, or JSON."""
+    """
+    `label`/`file`/`url`/`duration` rows from human output, plain `Artist - Title` lines, or JSON.
+
+    `recommend`, `history` and `stats forgotten` wrap their rows.
+    """
     if not _JSON.match(text):
         matches = (_LINE.match(line) for line in text.splitlines() if line.strip())
         return [{"label": m["label"], "url": m["url"] or ""} for m in matches if m]
@@ -79,7 +84,7 @@ def _rows(text: str) -> list[dict[str, Any]]:
         raise UsageError(f"stdin is not valid JSON: {exc}") from exc
     if isinstance(data, dict):
         data = data.get("data")
-    if isinstance(data, dict):  # `recommend`, `history` and `stats forgotten` wrap their rows
+    if isinstance(data, dict):
         data = next(
             (v for k in ("recommendations", "plays", "tracks", "forgotten") if (v := data.get(k))), []
         )

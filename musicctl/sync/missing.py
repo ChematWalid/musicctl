@@ -53,14 +53,19 @@ def with_link(
     request: FetchRequest,
     report: SyncReport,
 ) -> list[RemoteTrack]:
-    """`tracks` without those that nothing can download and that are not in the library: these are named."""
+    """
+    `tracks` without those that nothing can download and that are not in the library: these are named.
+
+    A song counts once, though several playlists may have it. A playlist without songs is there all the same,
+    so its copy here stays.
+    """
     kept, lost = [], {}
     for track in tracks:
         if track.source_id or track.url or is_there(track):
             kept.append(track)
         else:
-            lost[track.expected_stem] = track  # once, though several playlists may have it
-            request.empty.append(track.playlist)  # nothing to mirror, but it exists: its copy here stays
+            lost[track.expected_stem] = track
+            request.empty.append(track.playlist)
     for track in lost.values():
         track.trouble.why = f"{NAMES.get(source, source)} has no link for it, perhaps a file of your own"
         name_unlisted(track, source, report, skipped=True)

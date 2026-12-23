@@ -44,8 +44,6 @@ from .tagging.base import GenreProvider
 
 log = logging.getLogger("musicctl")
 
-# Every extension point with the type its items must have. Importing them here also registers
-# all built-ins first, so whatever appears while a plugin runs is the plugin's.
 REGISTRIES: tuple[tuple[Registry[Any], Any], ...] = (
     (COMMANDS, CommandSpec),
     (SINKS, Sink),
@@ -62,6 +60,10 @@ REGISTRIES: tuple[tuple[Registry[Any], Any], ...] = (
     (GENRE_PROVIDERS, GenreProvider),
     (REMOTES, Remote),
 )
+"""
+Every extension point with the type its items must have. Importing them here also registers all built-ins
+first, so whatever appears while a plugin runs is the plugin's.
+"""
 
 
 @dataclass(frozen=True)
@@ -148,19 +150,23 @@ def _enabled(config_path: Path) -> bool:
 
 
 def _load_file(path: Path, check: Callable[[], object]) -> PluginFile:
-    """Run one plugin; when anything is wrong with it, undo what it registered."""
+    """
+    Run one plugin; when anything is wrong with it, undo what it registered.
+
+    The module is noted first, since dataclasses look it up. Not with importlib: it would run a cached .pyc
+    whose permissions nobody checked. A broken plugin must not break the command line: it is reported.
+    """
     before = [(registry, dict(registry.items())) for registry, _type in REGISTRIES]
     module = ModuleType(f"musicctl_user_plugin_{path.stem}")
     module.__file__ = str(path)
     try:
         if problem := untrusted(path):
             return PluginFile(path, problem)
-        sys.modules[module.__name__] = module  # dataclasses look their module up
-        # Not importlib: it would run a cached .pyc whose permissions nobody checked.
+        sys.modules[module.__name__] = module
         exec(compile(read_bytes(path), str(path), "exec"), module.__dict__)
         adds = _registered(before)
         check()
-    except (Exception, SystemExit) as exc:  # noqa: BLE001 - a broken plugin must not break the CLI; reported
+    except (Exception, SystemExit) as exc:  # noqa: BLE001
         for registry, items in before:
             registry.restore(items)
         sys.modules.pop(module.__name__, None)

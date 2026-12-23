@@ -20,8 +20,8 @@ INDEX = "tracks_index.json"
 SCROBBLES = "scrobble_state.json"
 TRACK_SUFFIXES = AUDIO_EXTENSIONS | {".lrc"}
 MAX_TEXT_BYTES = 64 * 1024**2
-# serve.json holds the access token of a running `musicctl serve`
 _SECRET_FILE = re.compile(r"session|auth|token|secret|passw|cookie|credential|^serve\.json$", re.IGNORECASE)
+"""`serve.json` holds the access token of a running `musicctl serve`."""
 
 
 def name_problem(name: str) -> str:

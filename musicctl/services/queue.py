@@ -102,8 +102,11 @@ def _apply(control: MpvControl, before: Place, after: Place) -> None:
 
 
 def _load(control: MpvControl, songs: Sequence[Song]) -> list[int]:
-    """Append songs to mpv's playlist; returns their ids."""
-    # A list, because then mpv knows the names, and any number of songs is one command.
+    """
+    Append songs to mpv's playlist; returns their ids.
+
+    A list, because then mpv knows the names, and any number of songs is one command.
+    """
     with tempfile.NamedTemporaryFile(
         "w", suffix=".m3u8", dir=control.started.folder, encoding="utf-8"
     ) as file:
@@ -114,17 +117,22 @@ def _load(control: MpvControl, songs: Sequence[Song]) -> list[int]:
 
 
 def _moves(ids: list[int], wanted: Sequence[int]) -> list[tuple[object, ...]]:
-    """The commands that bring `ids` into the `wanted` order."""
+    """
+    The commands that bring `ids` into the `wanted` order.
+
+    When only one song is in the way, that one goes down, instead of all others up. mpv moves a song to before
+    the entry that is named.
+    """
     ids = list(ids)
     commands: list[tuple[object, ...]] = []
     for i, ident in enumerate(wanted):
         while ids[i] != ident:
-            if ids[i + 1] == ident:  # this one goes down, instead of all others up
+            if ids[i + 1] == ident:
                 start, end = i, wanted.index(ids[i], i)
             else:
                 start, end = ids.index(ident, i), i
             ids.insert(end, ids.pop(start))
-            commands.append(("playlist-move", start, end + (end > start)))  # mpv: before that entry
+            commands.append(("playlist-move", start, end + (end > start)))
     return commands
 
 

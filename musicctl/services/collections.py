@@ -18,7 +18,8 @@ from ..smart.context import Candidate, EvalContext
 from ..smart.sorting import sort_known
 
 MOST_PLAYED = 5
-NO_YEAR = 9999  # sorts after all others
+NO_YEAR = 9999
+"""Sorts after all others."""
 
 
 @dataclass(frozen=True)

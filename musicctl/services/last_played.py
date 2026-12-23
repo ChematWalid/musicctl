@@ -47,8 +47,12 @@ def modes_of(data: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def source_of(data: Any) -> Source | None:
-    """A `Source` from JSON. What a newer musicctl wrote is None."""
-    if isinstance(data, str):  # from a musicctl that knew only playlists
+    """
+    A `Source` from JSON. What a newer musicctl wrote is None.
+
+    An older musicctl knew only playlists, and wrote a text.
+    """
+    if isinstance(data, str):
         return Source("playlist", data) if data else None
     if not data or data["kind"] not in SOURCE_KINDS:
         return None
@@ -87,6 +91,8 @@ def _saved(path: Path) -> Place:
 
     On Windows mpv cannot replace a file: it deletes the old one first. For a moment, or for longer if it
     is killed then, the place is only in the file that it was going to rename.
+
+    A file that is there and cannot be read is being renamed, or only half of it is there: it is read again.
     """
     unfinished = path.with_name(path.name + UNFINISHED)
     deadline = time.monotonic() + READ_SECONDS
@@ -96,14 +102,18 @@ def _saved(path: Path) -> Place:
         try:
             return loads(read_text(unfinished))
         except FileNotFoundError:
-            if not path.is_file():  # else it was renamed just now
+            if not path.is_file():
                 raise
         except (UnreadableError, ValueError, TypeError, LookupError, OverflowError):
-            time.sleep(READ_AGAIN_SECONDS)  # it is being renamed, or only half of it is there
+            time.sleep(READ_AGAIN_SECONDS)
     return loads(read_text(path))
 
 
 def _load(state_dir: Path) -> Place | None:
+    """
+    One of another version, or a damaged one, is replaced by the next song that plays: nothing to do for
+    the user.
+    """
     path = state_dir / FILENAME
     try:
         return _saved(path)
@@ -112,18 +122,20 @@ def _load(state_dir: Path) -> Place | None:
     except UnreadableError as exc:
         log.warning("%s", exc)
     except (ValueError, TypeError, LookupError, OverflowError) as exc:
-        # Of another version, or damaged. The next song that plays replaces it: nothing to do for the user.
         log.info("Ignoring %s: %r", path, exc)
     return None
 
 
 def note(state_dir: Path, file: str | None, seconds: float | None) -> None:
-    """The song `file` of the last list plays now, or has just stopped."""
+    """
+    The song `file` of the last list plays now, or has just stopped.
+
+    The same song may be there twice: it is the first one from the last known place on.
+    """
     place = _load(state_dir)
     names = [song.file for song in place.songs] if place else []
     if place is None or file not in names:
         return
-    # The same song may be there twice: take the first one from the last known place on.
     before = place.position - 1
     index = names.index(file, before) if file in names[before:] else names.index(file)
     save(state_dir, replace(place, position=index + 1, seconds=seconds or 0.0))
@@ -171,11 +183,14 @@ def _files_in(folder: str) -> set[str]:
 
 
 def resumable(state_dir: Path) -> Place | None:
-    """Where to go on, without the files that are gone (None: nowhere)."""
+    """
+    Where to go on, without the files that are gone (None: nowhere).
+
+    Each folder is read once: asking for each song takes far longer.
+    """
     place = _load(state_dir)
     if place is None:
         return None
-    # Looked at once for each folder: asking for each song takes far longer.
     folders = {os.path.dirname(song.path) for song in place.songs}
     files = set[str]().union(*map(_files_in, folders))
     there = tuple(song for song in place.songs if "://" in song.path or song.path in files)

@@ -117,7 +117,11 @@ def fetch_with_spotdl_save(
 
 
 def fetch_all(spotdl_bin: str, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:
-    """Resolve queries and return every track occurrence across the requested playlists."""
+    """
+    Resolve queries and return every track occurrence across the requested playlists.
+
+    spotDL does not tell an empty playlist from one it could not read.
+    """
     queries = drop_ignored(cfg, expand_profiles(configured_queries(cfg, request), request.failed))
     public = [q for q in queries if PLAYLIST_URL.match(q.strip())]
     others = [q for q in queries if not PLAYLIST_URL.match(q.strip())]
@@ -133,7 +137,7 @@ def fetch_all(spotdl_bin: str, cfg: MusicConfig, request: FetchRequest, workdir:
             songs += fetched
     for idx, query in enumerate(others):
         saved = fetch_with_spotdl_save(spotdl_bin, cfg, query, workdir / f"query_{idx}.spotdl")
-        if not saved:  # spotDL does not tell an empty playlist from one it could not read
+        if not saved:
             request.failed.append(query)
         else:
             songs += saved

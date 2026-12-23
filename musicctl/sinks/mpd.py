@@ -27,10 +27,13 @@ class MPDSink:
         return cfg.mpd_playlists_dir is not None
 
     def export(self, cfg: MusicConfig, playlist: str, entries: list[PlaylistEntry], dry_run: bool) -> None:
-        """Write the MPD copy of `playlist`."""
+        """
+        Write the MPD copy of `playlist`.
+
+        A leading "#" would make the line a comment; MPD also accepts absolute paths.
+        """
         if cfg.mpd_playlists_dir is None or dry_run:
             return
-        # A leading "#" would make the line a comment; MPD also accepts absolute paths.
         paths = [str(cfg.tracks_dir / f) if (f := e.filename).startswith("#") else f for e in entries]
         mpd_entries = [PlaylistEntry(e.duration, e.label, p) for e, p in zip(entries, paths, strict=True)]
         atomic_write_text(cfg.mpd_playlists_dir / f"{playlist}.m3u", M3U.dumps(mpd_entries))

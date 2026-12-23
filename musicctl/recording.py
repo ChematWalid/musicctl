@@ -50,7 +50,8 @@ DONE = {
     **{"Undo": "Undid", "Unpin": "Unpinned"},
 }
 """The first words of titles, and what they become when the run has ended well."""
-SHARED = 6  # an error message may quote only a part of a secret
+SHARED = 6
+"""An error message may quote only a part of a secret."""
 
 
 def origin() -> Origin:
@@ -88,9 +89,13 @@ def _without(text: str, hidden: list[str]) -> str:
 
 
 def _summary(message: str) -> str | None:
-    """The result in one line: what the command prints for people, without its details (indented lines)."""
+    """
+    The result in one line: what the command prints for people, without its details (indented lines).
+
+    The last line has the totals.
+    """
     lines = [line for line in message.splitlines() if line.strip() and not line[0].isspace()]
-    if len(lines) > MAX_SUMMARY_LINES:  # totals come last
+    if len(lines) > MAX_SUMMARY_LINES:
         lines = [f"{lines[-1]} (and {len(lines) - 1} more lines)"]
     return _clean("; ".join(lines)) or None
 
@@ -121,7 +126,12 @@ class Outcome:
 
 @contextmanager
 def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: Output) -> Iterator[Outcome]:
-    """Record the run inside the block. A log that cannot be written is a warning, never a failure."""
+    """
+    Record the run inside the block. A log that cannot be written is a warning, never a failure.
+
+    `KeyboardInterrupt` is also a cancelled job. The secrets are asked for again at the end: by then the
+    command may have read one from stdin.
+    """
     outcome = Outcome()
     title = "" if args.dry_run else args.spec.title_of(args)
     if not title:
@@ -146,7 +156,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         else:
             state = "cancelled" if outcome.code == EXIT_CANCELLED else "failed"
             why = _logged(out, outcome.code)
-    except KeyboardInterrupt:  # also a cancelled job
+    except KeyboardInterrupt:
         state = "cancelled"
         raise
     except BaseException as exc:
@@ -154,7 +164,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         raise
     finally:
         entry = replace(entry, removed=out.removed, action=why[1])
-        hidden = args.spec.secrets_of(args)  # by now it may have read one from stdin
+        hidden = args.spec.secrets_of(args)
         error = why[0] and _without(_clean(why[0]), hidden)
         summary = None if hidden else _summary(out.message)
         try:

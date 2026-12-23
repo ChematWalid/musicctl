@@ -59,13 +59,17 @@ class _Songs:
 
 
 def _listens(ctx: EvalContext) -> tuple[list[Listen], dict[str, str]]:
-    """Every play until now, oldest first, and the names of the artists."""
+    """
+    Every play until now, oldest first, and the names of the artists.
+
+    A play in the future was noted by a wrong clock.
+    """
     plays = [p for p in with_times(ctx.history(default_history(ctx.cfg)), ctx.now) if p.title]
     files = played_files(plays, ctx.cfg.tracks_dir, merged_files(ctx.cfg))
     songs = _Songs(ctx.tags)
     listens = []
     for play, file in zip(plays, files, strict=True):
-        if play.played_at > ctx.now:  # the clock was wrong
+        if play.played_at > ctx.now:
             continue
         at = play.played_at.astimezone()
         song = songs.of(play, file)

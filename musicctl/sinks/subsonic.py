@@ -115,12 +115,12 @@ class SubsonicClient:
         """
         Make the playlist (created when `playlist_id` is empty) contain exactly `song_ids`. Returns its id.
 
-        Ids are sent in chunks: form POST would need the optional `formPost` extension.
+        Ids are sent in chunks: form POST would need the optional `formPost` extension. Servers older than API
+        1.14 do not return the new playlist.
         """
         chunks = [list(c) for c in batched(song_ids, IDS_PER_REQUEST)] or [[]]
         target = ("playlistId", playlist_id) if playlist_id else ("name", name)
         body = self.call("createPlaylist", [target, *(("songId", s) for s in chunks[0])])
-        # Servers older than API 1.14 do not return the new playlist.
         new_id = playlist_id or body.get("playlist", {}).get("id") or self.playlist_ids().get(name, "")
         for chunk in chunks[1:]:
             self.call("updatePlaylist", [("playlistId", str(new_id)), *(("songIdToAdd", s) for s in chunk)])

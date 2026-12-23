@@ -9,11 +9,12 @@ from .base import TOP, Chapter, Listen, Review, cover_of, files_of, ranked, tall
 
 
 def _playlist(listen: Listen) -> list[str]:
+    """One that a newer musicctl wrote is not understood."""
     if not listen.source:
         return []
     try:
         source = Source.parse(listen.source)
-    except UsageError:  # written by a newer musicctl
+    except UsageError:
         return []
     return [source.name] if source.kind == "playlist" else []
 

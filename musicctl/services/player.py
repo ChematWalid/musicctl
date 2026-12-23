@@ -37,10 +37,7 @@ PLAYERS: dict[str, list[str]] = {
     "vlc": ["vlc", "{file}"],
     "audacious": ["audacious", "{file}"],
 }
-# Without a window or terminal; each one ends after the last track, except cliamp. Audacious gets an
-# instance of its own (-9): without it, the files would go to the one the user has open.
 BACKGROUND: dict[str, list[str]] = {
-    # Its terminal input stays on: only with that it ends in order when it gets a signal.
     "mpv": [
         *("mpv", "--no-video", "--force-window=no", "--msg-level=all=error"),
         *("--idle=no", "--keep-open=no", "--pause=no", "--playlist={file}"),
@@ -49,6 +46,12 @@ BACKGROUND: dict[str, list[str]] = {
     "vlc": ["vlc", "--intf", "dummy", "--extraintf", "dbus", "--play-and-exit", "{file}"],
     "audacious": ["audacious", "-9", "--headless", "--quit-after-play", "--play", "{file}"],
 }
+"""
+Without a window or terminal; each one ends after the last track, except cliamp.
+
+The terminal input of mpv stays on: only with that it ends in order when it gets a signal. Audacious gets an
+instance of its own (-9): without it, the files would go to the one the user has open.
+"""
 
 
 def require_installed(player: str) -> None:
@@ -71,14 +74,18 @@ def choose_player(cfg: MusicConfig, requested: str = "") -> str:
 
 
 def player_command(player: str, file: str, position: int = 1, background: bool = False) -> list[str]:
-    """Command line that plays the playlist `file`; of the players, only mpv can begin at `position`."""
-    # str.replace, not str.format: playlist names may contain braces
+    """
+    Command line that plays the playlist `file`; of the players, only mpv can begin at `position`.
+
+    Not with `str.format`: names of playlists may contain braces.
+    """
     cmd = [part.replace("{file}", file) for part in (BACKGROUND if background else PLAYERS)[player]]
     return cmd + ([f"--playlist-start={position - 1}"] if player == "mpv" and position > 1 else [])
 
 
 PLAYLIST = "Selection.m3u8"
-STREAM = "ytdl://"  # before a link: mpv asks yt-dlp at once, without trying the page itself
+STREAM = "ytdl://"
+"""Before a link: mpv asks yt-dlp at once, without trying the page itself."""
 STOP_SECONDS = 5.0
 
 
@@ -139,21 +146,26 @@ def _players_dir(cfg: MusicConfig) -> Path:
 
 
 def started_players(cfg: MusicConfig, every_library: bool = False) -> list[Started]:
-    """Players musicctl started for this library (or, in the same runtime folder, any) that still run, newest first."""
+    """
+    Players musicctl started for this library (or, in the same runtime folder, any) that still run, newest first.
+
+    One that ends meanwhile is left out. The folder of one that was killed, together with whatever should have
+    cleaned up, is deleted.
+    """
     own = _players_dir(cfg)
     found = []
     for file in own.parent.glob("*/*/player.json") if every_library else own.glob("*/player.json"):
         try:
             player = Started(**json.loads(read_text(file)), folder=file.parent)
             since = file.stat().st_mtime_ns
-        except FileNotFoundError:  # it has just ended
+        except FileNotFoundError:
             continue
         except (ValueError, TypeError) as exc:
             log.warning("Ignoring %s: %s", file, exc)
             continue
         if player.alive:
             found.append((since, player))
-        else:  # killed together with whatever should have cleaned up
+        else:
             remove_tree(player.folder, ignore_errors=True)
     return [player for _since, player in sorted(found, key=lambda x: x[0], reverse=True)]
 

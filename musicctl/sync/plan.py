@@ -16,6 +16,8 @@ def playlist_changes(
     """
     What becomes of the playlist `name` when it holds `entries`.
 
+    One whose file is gone is downloaded again, so it is not removed.
+
     Args:
         waiting: Labels of songs that would be downloaded for it first.
     """
@@ -24,7 +26,6 @@ def playlist_changes(
     before = store.load(name)
     had, has = [e.filename for e in before], [e.filename for e in entries]
     added = [e.label for e in entries if e.filename not in set(had)] + list(waiting)
-    # One whose file is gone is downloaded again.
     removed = [e.label for e in before if e.filename not in set(has) and e.label not in waiting]
     if not added and not removed and had != has:
         return [Planned(f"change the order of {name}")]

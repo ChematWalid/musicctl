@@ -21,7 +21,8 @@ from .base import SINKS, options
 log = logging.getLogger("musicctl")
 
 DEFAULT_DIR = "~/.config/audacious/playlists"
-ID_BASE = 5000  # musicctl-owned playlist ids start here, away from Audacious' own (1000, 1001...)
+ID_BASE = 5000
+"""The ids of musicctl start here, away from Audacious' own (1000, 1001...)."""
 ID_SPAN = 90000
 
 

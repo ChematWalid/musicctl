@@ -105,9 +105,10 @@ def _from_options(p: argparse.ArgumentParser) -> None:
 
 @stage("from", "source", "Songs of playlists, or `from library`", _from_options, takes_clauses=True)
 def _from(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    """A mistyped clause, as in `from library limt 3`, looks like a playlist."""
     if args.playlists == ["library"] and "library" not in args.quoted:
         return library(run)
-    for name in args.playlists:  # `from library limt 3`: a mistyped clause looks like a playlist
+    for name in args.playlists:
         hint = "" if run.store.exists(run.store.resolve(name)) else nearest(name, clauses())
         if hint:
             raise UsageError(f"There is no playlist {name!r}{hint}")
@@ -146,9 +147,10 @@ def _album_options(p: argparse.ArgumentParser) -> None:
 
 @stage("album", "source", "Songs of an album, in its order", _album_options)
 def _album(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    """The album is named as it is: what the user typed may name neither it nor the artist."""
     songs = album_songs(library(run), " ".join(args.name), args.artist)
     [album] = albums(songs)
-    run.source = PlayedFrom("album", album.name, album.artist)  # what the user typed may name neither
+    run.source = PlayedFrom("album", album.name, album.artist)
     return songs
 
 

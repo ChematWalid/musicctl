@@ -3,11 +3,12 @@ The built-in pipeline stages, and what a new one needs.
 
 A stage turns the tracks of the previous stage into new tracks; actions pass their input on,
 so they can be chained. `base.py` describes how to add one.
+
+Importing the modules registers their stages, which are listed in this order.
 """
 
 from __future__ import annotations
 
-# Importing them registers their stages, which are listed in this order.
 # isort: off
 from . import sources as sources
 from . import filters as filters

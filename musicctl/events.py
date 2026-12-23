@@ -22,7 +22,8 @@ log = logging.getLogger("musicctl")
 
 QUEUE_SIZE = 1000
 POLL_SECONDS = 1.0
-TRACKS_SECONDS = 5.0  # a download or tag run changes Tracks/ all the time
+TRACKS_SECONDS = 5.0
+"""A download or tag run changes `Tracks/` all the time."""
 RUNNING_SECONDS = 5.0
 CLOSE_SECONDS = 2.0
 
@@ -54,6 +55,7 @@ def library_changes(config: Callable[[], MusicConfig], stop: threading.Event) ->
     first, first_about = stamp(cfg.tracks_dir, cfg.playlists_dir), _about_playlists(cfg)
 
     def poll() -> Iterator[Event]:
+        """After a change of the config, it may name other folders."""
         before, about, tracks_changed, last = first, first_about, False, 0.0
         while not stop.wait(POLL_SECONDS):
             cfg = config()
@@ -62,9 +64,9 @@ def library_changes(config: Callable[[], MusicConfig], stop: threading.Event) ->
             for path, *_ in now ^ before:
                 folder, name = os.path.split(path)
                 if name.startswith("."):
-                    continue  # unfinished
+                    continue
                 if folder != str(cfg.playlists_dir):
-                    tracks_changed = True  # or the config names other folders now
+                    tracks_changed = True
                 elif name.endswith(".m3u8"):
                     names.add(name.removesuffix(".m3u8"))
             before, (about, told) = now, (about_now, about != about_now)
@@ -95,10 +97,13 @@ def activity_changes(config: Callable[[], MusicConfig], stop: threading.Event) -
     before = {e.id: e.state for e in entries}
 
     def poll() -> Iterator[Event]:
+        """
+        A process that was killed leaves the log as it is, so it is looked at now and then while
+        something runs.
+        """
         nonlocal seen, before
         last = time.monotonic()
         while not stop.wait(POLL_SECONDS):
-            # A process that was killed leaves the file as it is: look now and then while something runs.
             due = "running" in before.values() and time.monotonic() - last >= RUNNING_SECONDS
             if ActivityLog(config().state_dir).stamp() == seen and not due:
                 continue
@@ -119,10 +124,11 @@ class EventHub:
     """Passes events to every listening client; a slow one loses events instead of blocking others."""
 
     def __init__(self, config: Callable[[], MusicConfig]) -> None:
+        """`_stop` ends the sources."""
         self._config = config
         self._lock = threading.Lock()
         self._clients: list[Events] = []
-        self._stop = threading.Event()  # ends the sources
+        self._stop = threading.Event()
         self._closed = False
 
     def subscribe(self) -> Events:
@@ -174,10 +180,11 @@ class EventHub:
         client.put_nowait(event)
 
     def _forward(self, events: Iterator[Event], stop: threading.Event) -> None:
+        """When one source fails, the other events keep coming."""
         try:
             for event in events:
                 if stop.is_set():
                     return
                 self.publish(event)
-        except Exception:  # the other events must keep coming
+        except Exception:
             log.exception("An event source failed")

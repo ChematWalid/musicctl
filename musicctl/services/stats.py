@@ -109,7 +109,11 @@ def runs_of_days(days: Collection[date]) -> list[tuple[date, date]]:
 
 
 def streaks(ctx: EvalContext, source: str, top_n: int) -> dict[str, Any]:
-    """Runs of consecutive local days with at least one play."""
+    """
+    Runs of consecutive local days with at least one play.
+
+    A run still lives when it ended yesterday: today may still get its play.
+    """
     days = {p.played_at.astimezone().date() for p in ctx.history(source)}
     runs = runs_of_days(days)
     today = ctx.now.astimezone().date()
@@ -118,7 +122,7 @@ def streaks(ctx: EvalContext, source: str, top_n: int) -> dict[str, Any]:
         return (run[1] - run[0]).days + 1
 
     longest = max(runs, key=length, default=None)
-    alive = bool(runs) and runs[-1][1] >= today - timedelta(days=1)  # today may still get its play
+    alive = bool(runs) and runs[-1][1] >= today - timedelta(days=1)
     return {
         "active_days": len(days),
         "current": length(runs[-1]) if alive else 0,

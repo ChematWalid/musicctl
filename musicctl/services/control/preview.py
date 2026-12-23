@@ -45,6 +45,8 @@ def preview(cfg: MusicConfig, songs: Sequence[tuple[str, str]], start: int | Non
     In the background, what plays goes on until the first song is ready; then it waits, and is there again
     when the preview ends.
 
+    It may also have no audio device, for example.
+
     Args:
         songs: Link (from `download.providers.video_url`) and `Artist - Title`, "" if it is not known.
         start: The one to begin with, from 1.
@@ -80,7 +82,7 @@ def preview(cfg: MusicConfig, songs: Sequence[tuple[str, str]], start: int | Non
         except MusicctlError as exc:
             started.terminate()
             printed = read_output(output).decode(errors="replace")
-            if "ytdl_hook" not in printed:  # no audio device, for example
+            if "ytdl_hook" not in printed:
                 raise
             raise why(printed) from exc
         except BaseException:

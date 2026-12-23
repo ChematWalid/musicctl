@@ -155,12 +155,13 @@ def _title(source: Source | None) -> str:
 
 @SECTIONS.add("continue")
 def _continue(home: Home) -> Section | None:
+    """The songs of a list may still be there when its playlist is gone."""
     place = last_played.resumable(home.cfg.state_dir)
     if place is None:
         return None
     source = place.source
     if source and source.kind == "playlist" and not home.store.exists(source.name):
-        source = None  # its songs are still there
+        source = None
     song, tracks = place.current, len(place.songs)
     resume = Resume(
         _title(place.source),
@@ -188,9 +189,10 @@ def _days(home: Home) -> Section | None:
 
 @SECTIONS.add("recommended")
 def _recommended(home: Home) -> Section | None:
+    """Without songs there is nothing to start from."""
     allowed, state_dir = suggestions.allowed(home.cfg), home.cfg.state_dir
     title = "Recommended songs"
-    if allowed is False or not home.songs:  # without songs there is nothing to start from
+    if allowed is False or not home.songs:
         return None
     if allowed is None:
         return Section("recommended", title, "recommendations", [], asks=True)

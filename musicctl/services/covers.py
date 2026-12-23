@@ -37,7 +37,8 @@ LOCK_FILENAME = "covers.lock"
 MAX_IMAGE_BYTES = 20 * 1024**2
 MAX_CACHE_BYTES = 512 * 1024**2
 SUFFIXES = (".jpg", ".png", ".webp")
-FRONT = 3  # the picture type "front cover", in ID3 and FLAC
+FRONT = 3
+"""The picture type "front cover", in ID3 and FLAC."""
 
 
 @dataclass(frozen=True)
@@ -63,8 +64,12 @@ def image_suffix(data: bytes) -> str:
 
 
 def _pictures(path: Path) -> Iterator[tuple[int, bytes]]:
-    """`(type, data)` of every embedded picture."""
-    if path.suffix.lower() == ".mp3":  # works even for files that mutagen cannot identify
+    """
+    `(type, data)` of every embedded picture.
+
+    Reading an MP3 this way works even when mutagen cannot identify it.
+    """
+    if path.suffix.lower() == ".mp3":
         try:
             tags: Any = ID3(path)  # type: ignore[no-untyped-call]
         except ID3NoHeaderError:
@@ -110,6 +115,8 @@ def covers(cfg: MusicConfig, names: list[str]) -> list[Path | None]:
     """
     The picture file of each track in `names` (file names in `Tracks/`), None without one.
 
+    A picture that cannot be read is not remembered: it may work the next time.
+
     Raises:
         UsageError: If a name is a path.
     """
@@ -134,7 +141,7 @@ def covers(cfg: MusicConfig, names: list[str]) -> list[Path | None]:
         index.pop(name, None)
         try:
             data = read_cover(path)
-        except (MutagenError, OSError, ValueError) as exc:  # not remembered: it may work next time
+        except (MutagenError, OSError, ValueError) as exc:
             log.info("Cannot read the cover of %s: %s", name, exc)
             continue
         image = hashlib.sha256(data).hexdigest() + image_suffix(data) if data else ""
@@ -149,7 +156,11 @@ def covers(cfg: MusicConfig, names: list[str]) -> list[Path | None]:
 
 
 def _store(cfg: MusicConfig, found: dict[str, Known], images: dict[str, bytes]) -> None:
-    """Add to the cache, and drop pictures no track uses and the oldest ones above `MAX_CACHE_BYTES`."""
+    """
+    Add to the cache, and drop pictures no track uses and the oldest ones above `MAX_CACHE_BYTES`.
+
+    shortcut: drops the oldest, not the least used; matters once a library has 512 MiB of covers.
+    """
     folder = cfg.state_dir / FOLDER
     with library_lock(cfg.state_dir, filename=LOCK_FILENAME):
         folder.mkdir(mode=0o700, exist_ok=True)
@@ -160,7 +171,6 @@ def _store(cfg: MusicConfig, found: dict[str, Known], images: dict[str, bytes]) 
         used = {k.image for k in index.values()}
         files = [(p, p.stat()) for p in folder.iterdir() if p.suffix in SUFFIXES]
         room = MAX_CACHE_BYTES
-        # shortcut: drops the oldest, not the least used; matters once a library has 512 MiB of covers
         for path, st in sorted(files, key=lambda f: -f[1].st_mtime_ns):
             room -= st.st_size
             if path.name not in used or room < 0:

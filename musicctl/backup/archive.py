@@ -28,12 +28,17 @@ from .state import parse_state
 
 @dataclass
 class Contents:
-    """A checked archive."""
+    """
+    A checked archive.
+
+    Attributes:
+        tracks: Name of the file and its modification time.
+    """
 
     config_text: str | None = None
     playlists: dict[str, list[PlaylistEntry]] = field(default_factory=dict)
     state: dict[str, dict[str, Any]] = field(default_factory=dict)
-    tracks: dict[str, float] = field(default_factory=dict)  # filename -> modification time
+    tracks: dict[str, float] = field(default_factory=dict)
 
 
 def _check_member(info: zipfile.ZipInfo) -> None:
@@ -108,6 +113,8 @@ def read_archive(zf: zipfile.ZipFile) -> Contents:
     """
     Check every byte and name in the archive.
 
+    Encrypted entries and absurd nesting raise `RuntimeError`.
+
     Raises:
         MusicctlError: If anything is damaged, unexpected or unsafe.
     """
@@ -118,7 +125,7 @@ def read_archive(zf: zipfile.ZipFile) -> Contents:
         TypeError,
         KeyError,
         AttributeError,
-        RuntimeError,  # encrypted entries, absurd nesting
+        RuntimeError,
         EOFError,
         OSError,
         zlib.error,
