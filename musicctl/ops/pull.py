@@ -14,7 +14,7 @@ from ..core.models import PlaylistEntry
 from ..core.store import PlaylistStore
 from ..download.local import find_track
 from ..remotes import REMOTES, Base, RemoteItem, RemotePlaylist, load_base, save_base
-from ..smart.engine import Candidate
+from ..smart.context import Candidate
 from ..ui.progress import ProgressTracker
 from .tracks import localize
 

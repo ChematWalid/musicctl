@@ -6,7 +6,7 @@ use super::cover::cover;
 use super::facts::facts;
 use super::problem::problem;
 use super::remedy::remedy;
-use crate::app::Command;
+use crate::nav::Command;
 use crate::state::activity::{Filter, Group, Run, RunState, duration};
 use crate::state::covers::Art;
 use crate::state::jobs::Job;
@@ -78,14 +78,7 @@ pub fn activity_item(ui: &mut Ui<'_>, group: &Group<'_>, art: Option<&Art>, open
     let title = run.job.map(|job| &job.title).or(run.entry.map(|entry| &entry.title));
     let title = title.map_or("", String::as_str);
     ui.row().w_fill().py(space::SMALL).gap(space::MEDIUM).items_start().children(|ui| {
-        match art {
-            Some(art) => cover(ui, art, title, size::COVER_ROW),
-            None => {
-                let quiet = ui.theme().muted_foreground;
-                let place = ui.row().size(size::COVER_ROW, size::COVER_ROW).center().bg_muted().rounded_sm();
-                place.children(|ui| drop(ui.icon(IconName::Music).text_color(quiet)));
-            }
-        }
+        picture(ui, art, title);
         ui.column().w_fill().gap(space::SMALL).children(|ui| {
             ui.row().w_fill().min_h(size::COVER_ROW).gap(space::SMALL).items_center().children(|ui| {
                 ui.column().w_fill().gap(space::HAIR).children(|ui| {
@@ -115,6 +108,18 @@ pub fn activity_item(ui: &mut Ui<'_>, group: &Group<'_>, art: Option<&Art>, open
         });
     });
     event
+}
+
+/// The cover `art`, or a sign in its place.
+fn picture(ui: &mut Ui<'_>, art: Option<&Art>, title: &str) {
+    match art {
+        Some(art) => cover(ui, art, title, size::COVER_ROW),
+        None => {
+            let quiet = ui.theme().muted_foreground;
+            let place = ui.row().size(size::COVER_ROW, size::COVER_ROW).center().bg_muted().rounded_sm();
+            place.children(|ui| drop(ui.icon(IconName::Music).text_color(quiet)));
+        }
+    }
 }
 
 /// What can be done about a run that failed.

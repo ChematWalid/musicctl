@@ -29,8 +29,8 @@ from .errors import UsageError
 from .formats import FORMATS, PlaylistFormat
 from .health import CHECKS, Check
 from .history import HISTORY, HistoryProvider
+from .language.expr import FIELDS, Field
 from .lyrics.sources import LYRIC_SOURCES, LyricSource
-from .query.expr import FIELDS, Field
 from .query.stages import STAGES, Stage
 from .registry import Registry
 from .remotes import REMOTES, Remote

@@ -368,7 +368,7 @@ fn start_lyrics_with(setup: Setup, position: f64) -> (Arc<Fake>, Harness<Gui>) {
     client.answers.lock().unwrap().push(("show".into(), song));
     play(&client, &mut harness, "Song.mp3", position);
     harness.click(Role::Link, "Now playing");
-    wait(&mut harness, |gui| gui.playing.is_ready());
+    wait(&mut harness, |gui| gui.words.value.is_some());
     (client, harness)
 }
 
@@ -401,7 +401,7 @@ fn lyrics_follow_the_song() {
     play(&client, &mut harness, "Song.mp3", 41.0);
     assert_in_middle(&harness, 20);
     play(&client, &mut harness, "Other.mp3", 141.0);
-    wait(&mut harness, |gui| gui.playing.is_ready());
+    wait(&mut harness, |gui| gui.words.value.is_some());
     assert_in_middle(&harness, 70);
 
     harness.click(Role::Link, "Library");

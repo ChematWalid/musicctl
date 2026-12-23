@@ -1,13 +1,10 @@
 //! Logins to online services.
 
-use std::collections::HashMap;
-
 use cpui::Ui;
 
-use crate::components::account_card::{AccountCard, AccountEvent, Login};
+use crate::components::account_card::{AccountCard, AccountEvent};
 use crate::components::loaded::loaded;
-use crate::state::accounts::Account;
-use crate::state::loaded::Loaded;
+use crate::state::accounts::{Accounts, Login};
 use crate::state::shared::Shared;
 
 /// As musicctl calls them, with how to log in. musicctl's own instructions end with a command for
@@ -45,54 +42,33 @@ const ACCOUNTS: [(&str, AccountCard<'static>); 3] = [
     ),
 ];
 
-#[derive(Default)]
-pub struct Accounts {
-    pub status: Loaded<Vec<Account>>,
-    /// The logins that have started, by service.
-    pub logins: HashMap<&'static str, Login>,
-}
-
-impl Accounts {
-    /// Someone logged in or out. What was known about those services no longer holds, and if it is
-    /// `done`, neither does a login that was started here.
-    pub fn changed(&mut self, concerned: impl Fn(&str) -> bool, done: bool) {
-        if done {
-            self.logins.retain(|service, _| !concerned(service));
-        }
-        if let Some(known) = &mut self.status.value {
-            known.retain(|account| !concerned(&account.service));
-        }
-        self.status.reload();
+pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts) {
+    // A login may have ended since this was shown last.
+    if ui.local_mut("opened", || true, std::mem::take) {
+        accounts.status.reload();
     }
-
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        // A login may have ended since this was shown last.
-        if ui.local_mut("opened", || true, std::mem::take) {
-            self.status.reload();
-        }
-        // Also while a check is under way: that can take long and asks about the logins of before.
-        if self.status.is_new() {
-            shared.read_accounts(ui, &mut self.status, |g| &mut g.settings.accounts.status);
-        }
-        loaded(ui, &self.status, |_, _| {});
-        for (service, card) in ACCOUNTS {
-            let known = self.status.value.iter().flatten().find(|account| account.service == service);
-            let login = self.logins.get_mut(service);
-            match ui.key(service, |ui| card.show(ui, known, login, shared.editing)) {
-                Some(AccountEvent::LogIn) => {
-                    let login = self.logins.entry(service).or_default();
-                    *login = Login::default();
-                    shared.start_login(ui, service, &mut login.started);
-                }
-                Some(AccountEvent::LogOut) => shared.log_out(ui, service, card.name),
-                Some(AccountEvent::OpenPage(url)) => shared.open_url(ui, url),
-                Some(AccountEvent::Finish(code)) => shared.finish_login(ui, service, card.name, &code),
-                Some(AccountEvent::Cancel) => drop(self.logins.remove(service)),
-                None => {}
+    // Also while a check is under way: that can take long and asks about the logins of before.
+    if accounts.status.is_new() {
+        shared.read_accounts(ui, &mut accounts.status);
+    }
+    loaded(ui, &accounts.status, |_, _| {});
+    for (service, card) in ACCOUNTS {
+        let known = accounts.status.value.iter().flatten().find(|account| account.service == service);
+        let login = accounts.logins.get_mut(service);
+        match ui.key(service, |ui| card.show(ui, known, login, shared.editing)) {
+            Some(AccountEvent::LogIn) => {
+                let login = accounts.logins.entry(service).or_default();
+                *login = Login::default();
+                shared.start_login(ui, service, &mut login.started);
             }
+            Some(AccountEvent::LogOut) => shared.log_out(ui, service, card.name),
+            Some(AccountEvent::OpenPage(url)) => shared.open_url(ui, url),
+            Some(AccountEvent::Finish(code)) => shared.finish_login(ui, service, card.name, &code),
+            Some(AccountEvent::Cancel) => drop(accounts.logins.remove(service)),
+            None => {}
         }
-        let about = "ListenBrainz, Subsonic and Jellyfin use a token or password. For safety it never passes \
-                     through this window: put it in secrets.toml next to the config file.";
-        ui.text(about).muted().w_fill();
     }
+    let about = "ListenBrainz, Subsonic and Jellyfin use a token or password. For safety it never passes \
+                 through this window: put it in secrets.toml next to the config file.";
+    ui.text(about).muted().w_fill();
 }

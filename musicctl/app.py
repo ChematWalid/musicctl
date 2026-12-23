@@ -19,7 +19,7 @@ from .core.progress import StepProgress, no_progress
 from .core.store import Exporter, PlaylistStore
 from .remotes import REMOTES
 from .sinks import Sink, enabled_sinks
-from .smart.engine import EvalContext
+from .smart.context import EvalContext
 from .smart.warm import WarmContext
 
 

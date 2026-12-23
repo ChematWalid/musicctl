@@ -9,7 +9,7 @@ from typing import Any
 from ..errors import UsageError
 from ..history import HISTORY
 from ..services.stats import SECTIONS, gather_library_stats
-from ..smart.engine import EvalContext
+from ..smart.context import EvalContext
 from ..ui.plural import count
 from .args import history_source
 from .base import CommandSpec, Context, register

@@ -11,9 +11,9 @@ from ..core.manifest import pin_tracks
 from ..errors import EXIT_PARTIAL
 from ..ops.tracks import localize
 from ..ops.transform import insert_entries
-from ..query.stages import add_seed_options, recommend
+from ..query.sources import add_seed_options, recommend
 from ..services.recommend import Recommendation, daily_playlist_name, next_available_playlist_name
-from ..smart.engine import Candidate
+from ..smart.context import Candidate
 from ..ui.plural import count
 from .args import add_dup_flags, add_no_pin, add_no_refresh, dup_mode
 from .base import CommandSpec, Context, register

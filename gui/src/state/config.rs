@@ -1,15 +1,46 @@
 //! The config file: its values by dotted key, and changes to them.
 
+use std::collections::HashMap;
+
 use cpui::Ui;
 use serde_json::Value;
 
+use super::accounts::Accounts;
+use super::activity::{Entry, RunState};
+use super::loaded::Loaded;
 use super::shared::Shared;
 use crate::args;
+
+#[derive(Default)]
+pub struct Settings {
+    pub config: Loaded<Value>,
+    pub drafts: Drafts,
+    pub accounts: Accounts,
+}
+
+/// Text that is typed but not saved, by key.
+pub type Drafts = HashMap<&'static str, String>;
+
+impl Settings {
+    /// The config file was changed: shows it as it is now.
+    pub fn saved(&mut self) {
+        self.drafts.clear();
+        self.config.reload();
+    }
+
+    /// `entry` ran: it may have changed the config file, and the logins if it was about them.
+    pub fn reload(&mut self, entry: &Entry) {
+        self.config.reload();
+        if entry.has("auth") && !entry.has("status") && !entry.has("--start") {
+            self.accounts.changed(|service| entry.has(service), entry.state == RunState::Done);
+        }
+    }
+}
 
 impl Shared {
     /// Runs `args`, a change of the config file.
     pub fn save_setting(&mut self, ui: &Ui<'_>, args: Vec<String>, done: String) {
-        self.act_then(ui, args, done, |gui, _| gui.settings.saved());
+        self.act_then(ui, args, done, |model, _| model.settings.saved());
     }
 
     /// Sets a key that the user types with its value.
@@ -20,15 +51,15 @@ impl Shared {
             "Key and value, e.g. sync.link_mode = \"m3u\"",
             "",
             "Save",
-            |gui, ui, text| match text.split_once('=') {
+            |model, ui, text| match text.split_once('=') {
                 Some((key, value)) => {
                     let (key, value) = (key.trim(), value.trim());
                     let args = args!["config", "set", "--", key, value];
-                    gui.shared.save_setting(ui, args, format!("Saved: {key}"));
+                    model.shared.save_setting(ui, args, format!("Saved: {key}"));
                 }
                 None => {
                     let how = "Write it as key = value, e.g. sync.link_mode = \"m3u\".";
-                    gui.shared.error = Some(how.into());
+                    model.shared.error = Some(how.into());
                 }
             },
         );

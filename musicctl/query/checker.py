@@ -12,11 +12,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ..errors import UnknownNameError, UsageError
+from ..language import expr
+from ..language.parser import parse
+from ..language.syntax import Call, Filter, Pipeline, Source
 from ..registry import nearest
-from . import expr
 from .base import STAGES, RaisingParser, Stage
-from .parser import parse
-from .syntax import Call, Filter, Pipeline, Source
 
 if TYPE_CHECKING:
     from ..commands.base import CommandSpec

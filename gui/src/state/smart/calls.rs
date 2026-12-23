@@ -1,0 +1,134 @@
+//! What can be done to the rules and their playlists.
+
+use cpui::Ui;
+
+use super::{Draft, Rule, Smart};
+use crate::args;
+use crate::nav::Page;
+use crate::state::jobs::report;
+use crate::state::library::Source;
+use crate::state::shared::Shared;
+use crate::text::count_tracks;
+
+/// Title of the job that fills the playlist `name`.
+pub fn rebuild_title(name: &str) -> String {
+    format!("Rebuild {name}")
+}
+
+pub const REBUILD_ALL: &str = "Rebuild smart playlists";
+
+impl Smart {
+    pub fn read(&mut self, ui: &Ui<'_>, shared: &Shared) {
+        if self.rules.is_new() && !self.rules.loading {
+            shared.read(ui, &mut self.rules, |model| &mut model.smart.rules, args!["smart", "list"]);
+        }
+    }
+
+    pub fn read_starters(&mut self, ui: &Ui<'_>, shared: &Shared) {
+        if self.starters.is_new() {
+            let args = args!["smart", "starters"];
+            shared.read(ui, &mut self.starters, |model| &mut model.smart.starters, args);
+        }
+    }
+
+    /// Begins to write `rule`.
+    pub fn write(&mut self, rule: Rule, is_new: bool) {
+        self.draft = Some(Draft::new(rule, is_new));
+    }
+
+    /// The rules or their playlists may have changed.
+    pub fn reload(&mut self) {
+        self.rules.reload();
+    }
+
+    /// What was written is saved.
+    fn saved(&mut self) {
+        self.draft = None;
+        self.rules.reload();
+    }
+
+    /// What was written cannot be saved.
+    fn refused(&mut self, error: String) {
+        if let Some(draft) = &mut self.draft {
+            draft.error = Some(error);
+        }
+    }
+}
+
+impl Shared {
+    /// Shows the playlist that `rule` fills, and fills it first if that was never done.
+    pub fn open_smart(&mut self, ui: &mut Ui<'_>, rule: &Rule) {
+        let name = rule.name.clone();
+        if rule.tracks.is_some() {
+            self.later(ui, |model, ui| model.open(ui, Source::Playlist(name)));
+        } else {
+            self.build_smart(ui, name, true);
+        }
+    }
+
+    pub fn rebuild_smart(&mut self, ui: &Ui<'_>, name: String) {
+        self.build_smart(ui, name, false);
+    }
+
+    fn build_smart(&mut self, ui: &Ui<'_>, name: String, open: bool) {
+        let args = args!["smart", "refresh", "--", name.as_str()];
+        let title = rebuild_title(&name);
+        self.start(ui, title.clone(), args, move |model, ui, result| {
+            model.smart.reload();
+            let Some(envelope) = result.as_ref().ok().filter(|e| e.ok) else {
+                report(model, ui, &title, result);
+                return;
+            };
+            let found = envelope.data[0]["tracks"].as_u64().unwrap_or_default();
+            let done = format!("{name} has {} now", count_tracks(found as usize));
+            model.shared.changed(ui, &name, &done);
+            // Only if the user still waits for it here.
+            if open && model.page == Page::Smart {
+                model.open(ui, Source::Playlist(name));
+            }
+        });
+    }
+
+    pub fn rebuild_all_smart(&mut self, ui: &mut Ui<'_>) {
+        let text = "Their songs are replaced by what the rules find now. \
+                    Each playlist's “More” menu can undo it.";
+        self.ask(ui, "Rebuild all smart playlists?", text, "Rebuild", |model, ui| {
+            model.shared.run(ui, REBUILD_ALL, args!["smart", "refresh"]);
+        });
+    }
+
+    /// Saves `rule` and fills its playlist. What is wrong with it goes to the editor.
+    pub fn save_smart(&mut self, ui: &Ui<'_>, rule: &Rule) {
+        self.editing = true;
+        let args = args!["smart", "save", format!("--rule={}", rule.json()), "--", rule.name.trim()];
+        let name = rule.name.trim().to_owned();
+        self.call(
+            ui,
+            move |client| client.command(&args),
+            move |model, ui, result| {
+                model.shared.editing = false;
+                match result.and_then(|e| if e.ok { Ok(e) } else { Err(e.message()) }) {
+                    Ok(saved) => {
+                        // It may be spelled as an older one that only differs in case.
+                        let name = saved.data["name"].as_str().unwrap_or(&name).to_owned();
+                        model.smart.saved();
+                        model.shared.rebuild_smart(ui, name);
+                    }
+                    Err(error) => model.smart.refused(error),
+                }
+            },
+        );
+    }
+
+    /// Deletes the rule `name`, and what it filled if `playlist`.
+    pub fn delete_smart(&mut self, ui: &Ui<'_>, name: &str, playlist: bool) {
+        if playlist {
+            let args = args!["smart", "delete", "--playlist", "--", name];
+            let done = format!("Deleted the rule and the playlist {name}. Undo brings the playlist back.");
+            self.edit_then(ui, name, args, done, |model, _, _| model.smart.reload());
+        } else {
+            let done = format!("Deleted the rule of {name}");
+            self.act_then(ui, args!["smart", "delete", "--", name], done, |model, _| model.smart.reload());
+        }
+    }
+}

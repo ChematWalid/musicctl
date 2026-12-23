@@ -33,9 +33,9 @@ impl Player {
         shared.call(
             ui,
             |client| client.command(&args!["player", "last"])?.data::<Option<Playback>>(),
-            move |gui, ui, last| {
-                if gui.player.updates == update {
-                    gui.player.show_last(ui, last, now);
+            move |model, ui, last| {
+                if model.player.updates == update {
+                    model.player.show_last(ui, last, now);
                 }
             },
         );
@@ -143,17 +143,17 @@ impl Shared {
                 }
                 if envelope.ok { Ok(envelope.meta.warnings) } else { Err(envelope.message()) }
             },
-            |gui, ui, result| match result {
+            |model, ui, result| match result {
                 Ok(warnings) => {
                     for warning in warnings {
                         ui.toast(warning).warning();
                     }
-                    gui.shared.control(ui, args!["status"]);
+                    model.shared.control(ui, args!["status"]);
                 }
                 Err(error) => {
-                    gui.shared.error = Some(error);
+                    model.shared.error = Some(error);
                     // Whether the old music still plays is not known.
-                    gui.shared.control(ui, args!["status"]);
+                    model.shared.control(ui, args!["status"]);
                 }
             },
         );
@@ -176,13 +176,13 @@ impl Shared {
         self.call(
             ui,
             move |client| client.command(&args)?.data(),
-            move |gui, ui, result: Result<Playback, String>| match result {
-                Ok(playback) => gui.playback(ui, playback),
+            move |model, ui, result: Result<Playback, String>| match result {
+                Ok(playback) => model.playback(ui, playback),
                 Err(error) => {
                     ui.toast(error).danger().key("player");
                     // What was shown at once is not true.
                     if !asks {
-                        gui.shared.control(ui, args!["status"]);
+                        model.shared.control(ui, args!["status"]);
                     }
                 }
             },

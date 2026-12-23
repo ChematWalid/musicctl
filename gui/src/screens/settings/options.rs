@@ -1,21 +1,14 @@
 //! The settings that have a place in the window.
 
 use cpui::Ui;
-use serde_json::Value;
 
 use crate::args;
 use crate::components::loaded::loaded;
-use crate::components::setting_field::{Drafts, Kind, Setting, setting_field};
-use crate::state::config::lookup;
-use crate::state::loaded::Loaded;
+use crate::components::setting_field::{Kind, Setting, setting_field};
+use crate::state::config::{Settings, lookup};
 use crate::state::shared::Shared;
 use crate::state::window::WhenClosed;
 use crate::theme::{size, space};
-
-#[derive(Default)]
-pub struct Options {
-    pub drafts: Drafts,
-}
 
 const fn setting(key: &'static str, label: &'static str, help: &'static str, kind: Kind) -> Setting {
     Setting { key, label, help, kind }
@@ -135,33 +128,28 @@ pub fn window_options(ui: &mut Ui<'_>, when_closed: &mut Option<WhenClosed>) {
     });
 }
 
-impl Options {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, config: &Loaded<Value>) {
-        let drafts = &mut self.drafts;
-        let mut change = None;
-        loaded(ui, config, |ui, config| {
-            ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
-                for (title, settings) in OPTIONS {
-                    ui.heading(title);
-                    for setting in *settings {
-                        ui.key(setting.key, |ui| {
-                            if let Some(value) =
-                                setting_field(ui, setting, lookup(config, setting.key), drafts)
-                            {
-                                change = Some((setting.key, setting.label, value));
-                            }
-                        });
-                    }
+pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, Settings { config, drafts, .. }: &mut Settings) {
+    let mut change = None;
+    loaded(ui, config, |ui, config| {
+        ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
+            for (title, settings) in OPTIONS {
+                ui.heading(title);
+                for setting in *settings {
+                    ui.key(setting.key, |ui| {
+                        if let Some(value) = setting_field(ui, setting, lookup(config, setting.key), drafts) {
+                            change = Some((setting.key, setting.label, value));
+                        }
+                    });
                 }
-            });
+            }
         });
-        if let Some((key, label, value)) = change {
-            // JSON strings, numbers, booleans and lists of strings are also TOML.
-            let args = match value.as_str() {
-                Some("") => args!["config", "unset", "--", key],
-                _ => args!["config", "set", "--", key, value.to_string()],
-            };
-            shared.save_setting(ui, args, format!("Saved: {label}"));
-        }
+    });
+    if let Some((key, label, value)) = change {
+        // JSON strings, numbers, booleans and lists of strings are also TOML.
+        let args = match value.as_str() {
+            Some("") => args!["config", "unset", "--", key],
+            _ => args!["config", "set", "--", key, value.to_string()],
+        };
+        shared.save_setting(ui, args, format!("Saved: {label}"));
     }
 }

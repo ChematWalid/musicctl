@@ -2,7 +2,7 @@
 
 use cpui::{Edges, Ui};
 
-use super::{Command, Gui, Page, keymap};
+use super::Gui;
 use crate::args;
 use crate::components::activity::{StripEvent, activity_strip};
 use crate::components::dialogs::{confirm, prompt};
@@ -11,8 +11,10 @@ use crate::components::problem::offline;
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
 use crate::components::sidebar::{SidebarEvent, SidebarProps, sidebar};
+use crate::nav::{Command, Page, keymap};
 use crate::screens::playing::{Beside, Music};
 use crate::state::covers::Art;
+use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::theme::{size, space};
 
@@ -25,7 +27,7 @@ impl Gui {
                 let padding = if self.page == Page::Playing { 0.0 } else { space::PAGE };
                 ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| self.content(ui));
                 if self.page == Page::Tracks {
-                    self.tracks.details_pane(ui, &mut self.shared, &self.browse);
+                    self.tracks.details_pane(ui, &mut self.model.shared, &self.model.browse);
                 }
             });
             self.activity_strip(ui);
@@ -33,25 +35,28 @@ impl Gui {
         });
         self.questions(ui);
         self.closing(ui);
-        self.playlists.dialogs(ui, &mut self.shared);
+        self.playlists.dialogs(ui, &mut self.model.shared, &mut self.model.import);
     }
 
     fn sidebar(&mut self, ui: &mut Ui<'_>) {
-        let names = self.shared.playlist_names();
-        let covers = &mut self.shared.covers;
+        let Model { shared, browse, page, .. } = &mut self.model;
+        let names = shared.playlist_names();
+        let covers = &mut shared.covers;
         let art: Vec<_> = names.iter().map(|name| covers.playlist(ui, name, size::COVER_SIDEBAR)).collect();
         let props = SidebarProps {
-            page: self.page,
-            source: &self.browse.source,
-            playlists: self.shared.known_playlists(),
+            page: *page,
+            source: &browse.source,
+            playlists: shared.known_playlists(),
             art: &art,
-            error: self.shared.playlists.error.as_deref(),
-            running: self.shared.running(),
+            error: shared.playlists.error.as_deref(),
+            running: shared.running(),
         };
         match sidebar(ui, &props) {
             Some(SidebarEvent::Page(page)) => self.page = page,
             Some(SidebarEvent::Open(source)) => self.open(ui, source),
-            Some(SidebarEvent::Playlists(event)) => self.playlists.on_library(ui, &mut self.shared, event),
+            Some(SidebarEvent::Playlists(event)) => {
+                self.playlists.on_library(ui, &mut self.model.shared, event)
+            }
             None => {}
         }
     }
@@ -62,28 +67,32 @@ impl Gui {
         }
         self.error(ui);
         let tint = self.tint(ui);
-        let shared = &mut self.shared;
-        ui.key(self.page as u8, |ui| match self.page {
+        let model = &mut self.model;
+        let shared = &mut model.shared;
+        ui.key(model.page as u8, |ui| match model.page {
             Page::Tracks => {
-                self.tracks.show(ui, shared, &mut self.browse, &mut self.playlists, &self.player);
+                self.tracks.show(ui, shared, &mut model.browse, &mut self.playlists, &model.player);
                 if std::mem::take(&mut self.tracks.drag_refused)
-                    && let Some(why) = self.browse.why_fixed()
+                    && let Some(why) = model.browse.why_fixed()
                 {
                     ui.toast(why).action("Own order", Command::OwnOrder).key("order");
                 }
             }
             Page::Playing => {
-                let keys = move_keys(ui);
-                let music = Music { player: &self.player, queue: &mut self.queue, keys };
+                let Model { player, queue, words, .. } = model;
+                let music = Music { player, queue, words, keys: move_keys(ui) };
                 self.playing.show(ui, shared, music, tint);
             }
-            Page::Query => self.query.show(ui, shared, &self.player),
-            Page::Discover => self.discover.show(ui, shared),
-            Page::Services => self.services.show(ui, shared),
-            Page::Smart => self.smart.show(ui, shared),
-            Page::Stats => self.stats.show(ui, shared),
-            Page::Upkeep => self.upkeep.show(ui, shared),
-            Page::Settings => self.settings.show(ui, shared, &mut self.window.state.when_closed),
+            Page::Query => self.query.show(ui, shared, &mut model.query, &model.player),
+            Page::Discover => self.discover.show(ui, shared, &mut model.recommendations),
+            Page::Services => self.services.show(ui, shared, &mut model.difference, &mut model.sinks),
+            Page::Smart => self.smart.show(ui, shared, &mut model.smart),
+            Page::Stats => self.stats.show(ui, shared, &mut model.stats),
+            Page::Upkeep => self.upkeep.show(ui, shared, &mut model.upkeep),
+            Page::Settings => {
+                let when_closed = &mut model.window.state.when_closed;
+                self.settings.show(ui, shared, &mut model.settings, when_closed);
+            }
             Page::Activity => self.activity.show(ui, shared),
         });
     }
@@ -98,7 +107,7 @@ impl Gui {
             }
         }
         self.error.keep_to(ui, self.page);
-        self.shared.problem.keep_to(ui, self.page);
+        self.model.shared.problem.keep_to(ui, self.model.page);
     }
 
     fn activity_strip(&mut self, ui: &mut Ui<'_>) {
@@ -117,28 +126,28 @@ impl Gui {
     }
 
     fn player_bar(&mut self, ui: &mut Ui<'_>) {
-        let position = self.player.position(ui);
-        let shared = &mut self.shared;
-        let art = match &self.player.now.file {
+        let Model { shared, player, .. } = &mut self.model;
+        let position = player.position(ui);
+        let art = match &player.now.file {
             Some(file) => shared.covers.track(ui, file, size::COVER_PLAYER),
             None => Art::None,
         };
-        match player_bar(ui, &self.player.now, position, &art) {
+        match player_bar(ui, &player.now, position, &art) {
             Some(PlayerEvent::Previous) => shared.control(ui, args!["previous"]),
-            Some(PlayerEvent::Toggle) => self.player.toggle(ui, shared),
+            Some(PlayerEvent::Toggle) => player.toggle(ui, shared),
             Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),
             Some(PlayerEvent::Stop) => shared.control(ui, args!["stop"]),
-            Some(PlayerEvent::Seek(seconds)) => self.player.seek(ui, shared, seconds),
-            Some(PlayerEvent::Volume(volume)) => self.player.set_volume(ui, shared, volume),
-            Some(PlayerEvent::Mute(muted)) => self.player.mute(ui, shared, muted),
-            Some(PlayerEvent::Shuffle(mode)) => self.player.set_shuffle(ui, shared, mode),
-            Some(PlayerEvent::Repeat(mode)) => self.player.set_repeat(ui, shared, mode),
+            Some(PlayerEvent::Seek(seconds)) => player.seek(ui, shared, seconds),
+            Some(PlayerEvent::Volume(volume)) => player.set_volume(ui, shared, volume),
+            Some(PlayerEvent::Mute(muted)) => player.mute(ui, shared, muted),
+            Some(PlayerEvent::Shuffle(mode)) => player.set_shuffle(ui, shared, mode),
+            Some(PlayerEvent::Repeat(mode)) => player.set_repeat(ui, shared, mode),
             Some(PlayerEvent::Lyrics) => self.show_playing(Beside::Lyrics),
             Some(PlayerEvent::UpNext) => self.show_playing(Beside::UpNext),
             None => {}
         }
         if ui.action(Command::PlayPause) {
-            self.player.toggle(ui, &mut self.shared);
+            self.model.player.toggle(ui, &mut self.model.shared);
         }
     }
 
@@ -165,7 +174,7 @@ impl Gui {
             && let Some(asked) = questions.prompt.take()
         {
             let value = asked.value.trim().to_owned();
-            shared.later(ui, move |gui, ui| (asked.run)(gui, ui, value));
+            shared.later(ui, move |model, ui| (asked.run)(model, ui, value));
         }
     }
 }

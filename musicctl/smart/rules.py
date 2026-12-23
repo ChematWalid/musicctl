@@ -11,7 +11,7 @@ from typing import Any
 from ..core.naming import sanitize_filename
 from ..core.toml import set_key
 from ..errors import UsageError
-from ..query.expr import Predicate, parse
+from ..language.expr import Predicate, parse
 from .sorting import NEEDS_PLAYS, SORTERS
 
 MAX_DAYS = 700_000  # more would be before the year 1, which no date can hold
@@ -34,7 +34,7 @@ class SmartRule:
         played_min / played_max: Play-count bounds within `played_within_days` (all history when 0).
         never_played: Only tracks with no plays in the window.
         added_within_days: Files added to Tracks/ in the last N days.
-        where: Filter expression (see `musicctl.query.expr`), combined with the other filters.
+        where: Filter expression (see `musicctl.language.expr`), combined with the other filters.
         sort / reverse / limit: Ordering and size of the result.
         history: History provider for play counts (default: `[history] source` or cliamp).
     """

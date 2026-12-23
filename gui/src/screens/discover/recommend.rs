@@ -3,8 +3,6 @@
 use std::collections::BTreeSet;
 
 use cpui::{Font, IconName, TableColumn, Ui};
-use serde::Deserialize;
-use serde_json::{Value, json};
 
 use crate::args;
 use crate::components::bare_table::bare;
@@ -16,6 +14,7 @@ use crate::components::playlist_menu::{Target, target_items};
 use crate::components::song_names::song_names;
 use crate::state::covers::{Art, Covers};
 use crate::state::loaded::Loaded;
+use crate::state::recommendations::{Recommendations, Song};
 use crate::state::shared::Shared;
 use crate::text::count_tracks;
 use crate::theme::{size, space};
@@ -27,7 +26,6 @@ pub struct Recommend {
     text: String,
     size: Size,
     include_known: bool,
-    found: Loaded<Recommendations>,
     selection: BTreeSet<usize>,
 }
 
@@ -89,26 +87,12 @@ impl Default for Size {
     }
 }
 
-#[derive(Deserialize)]
-struct Recommendations {
-    recommendations: Vec<Song>,
-}
-
-#[derive(Deserialize)]
-struct Song {
-    artist: String,
-    title: String,
-    url: String,
-    #[serde(default)]
-    seed: String,
-}
-
 impl Recommend {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        self.question(ui, shared);
-        loaded(ui, &self.found, |_, _| {});
-        let Some(found) = &self.found.value else {
-            if !self.found.loading && self.found.error.is_none() {
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Recommendations>) {
+        self.question(ui, shared, slot);
+        loaded(ui, slot, |_, _| {});
+        let Some(found) = &slot.value else {
+            if !slot.loading && slot.error.is_none() {
                 let about = "Choose what they are based on, then “Find”. Nothing is downloaded yet.";
                 empty(ui, IconName::Sparkle, "No recommendations yet", about);
             }
@@ -118,18 +102,26 @@ impl Recommend {
         let target = add_button(ui, shared, songs.len(), self.selection.len());
         songs_table(ui, &mut shared.covers, songs, &mut self.selection);
         match target {
-            Some(Target::Existing(name)) => self.download(ui, shared, &name),
+            Some(Target::Existing(name)) => shared.download_recommended(ui, &self.chosen(songs), &name),
             Some(Target::New) => {
-                shared.prompt(ui, "New playlist", "Name", "Recommendations", "Create", |gui, ui, name| {
-                    gui.discover.recommend.download(ui, &mut gui.shared, &name);
-                });
+                let chosen = self.chosen(songs);
+                shared.prompt(
+                    ui,
+                    "New playlist",
+                    "Name",
+                    "Recommendations",
+                    "Create",
+                    move |model, ui, name| {
+                        model.shared.download_recommended(ui, &chosen, &name);
+                    },
+                );
             }
             None => {}
         }
     }
 
     /// What to look for, and "Find".
-    fn question(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+    fn question(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Recommendations>) {
         ui.flow().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
             ui.text("Based on");
             let seeds = SEEDS.map(|kind| (kind.seed, kind.name));
@@ -140,14 +132,14 @@ impl Recommend {
             ui.number_input(&mut self.size.0, 1..=200).aria_label("Number of songs").w(size::INPUT_COUNT);
             ui.checkbox(&mut self.include_known, "Also songs I have");
             let seed = self.seed();
-            let ready = seed.is_some() && !self.found.loading;
+            let ready = seed.is_some() && !slot.loading;
             find |= ui.button("Find").icon(IconName::Search).primary().disabled(!ready).clicked();
             let Some(seed) = seed else {
                 ui.text(kind.missing).muted();
                 return;
             };
             if find && ready {
-                self.find(ui, shared, seed);
+                self.find(ui, shared, slot, seed);
             }
         });
     }
@@ -166,13 +158,18 @@ impl Recommend {
         input.w(size::INPUT_SEED).submitted()
     }
 
-    fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, seed: Vec<String>) {
+    fn find(
+        &mut self,
+        ui: &Ui<'_>,
+        shared: &mut Shared,
+        slot: &mut Loaded<Recommendations>,
+        seed: Vec<String>,
+    ) {
         let mut args = args!["recommend", format!("--size={}", self.size.0)];
         args.extend(self.include_known.then(|| "--include-known".into()));
         args.extend(seed);
         self.selection.clear();
-        let slot = &mut self.found;
-        shared.read_job(ui, "Find recommendations", slot, |g| &mut g.discover.recommend.found, args);
+        shared.read_job(ui, "Find recommendations", slot, |model| &mut model.recommendations, args);
     }
 
     /// The options for what was chosen; `None` when something is missing.
@@ -187,16 +184,10 @@ impl Recommend {
         }
     }
 
-    /// Downloads the selected songs (none: all) into `playlist`.
-    fn download(&self, ui: &Ui<'_>, shared: &mut Shared, playlist: &str) {
-        let Some(found) = &self.found.value else { return };
-        let chosen = |i: &usize| self.selection.is_empty() || self.selection.contains(i);
-        let songs: Vec<Value> = (0..found.recommendations.len())
-            .filter(chosen)
-            .map(|i| &found.recommendations[i])
-            .map(|song| json!({"url": song.url, "artist": song.artist, "title": song.title}))
-            .collect();
-        shared.download_songs(ui, &Value::from(songs), playlist);
+    /// The selected ones of `songs` (none: all).
+    fn chosen(&self, songs: &[Song]) -> Vec<Song> {
+        let is_chosen = |i: &usize| self.selection.is_empty() || self.selection.contains(i);
+        (0..songs.len()).filter(is_chosen).map(|i| songs[i].clone()).collect()
     }
 }
 

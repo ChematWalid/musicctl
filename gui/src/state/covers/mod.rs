@@ -1,30 +1,22 @@
 //! The covers of what is on screen: asked for in batches, read and scaled off the window's thread,
 //! and kept while there is room.
 
+mod labels;
+mod reading;
+
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use cpui::{Bitmap, Ui};
-use serde::Deserialize;
 
-use super::client::Client;
-use super::library::{self, Source};
-use super::picture::{Picture, read_picture};
-use super::pipeline::quote;
-use super::shared::Shared;
-use crate::args;
+pub use self::labels::Labels;
+pub use self::reading::ask;
+use super::picture::Picture;
 use crate::colour::Palette;
 
-/// Most files in one `cover` command, and most playlists looked into at once.
-const BATCH: usize = 100;
-const PLAYLISTS: usize = 12;
 /// Tracks at the start of a playlist whose covers stand for it.
 const FRONT: usize = 12;
-/// Pictures read by one thread before it shows them, and threads at once: what is asked for while
-/// they are busy waits, and is forgotten if it is scrolled out of view until then.
-const READS: usize = 6;
-const READERS: usize = 2;
 /// Memory for pictures, in bytes. Those on screen are kept whatever they take.
 const ROOM: usize = 48 << 20;
 
@@ -76,33 +68,6 @@ struct Answer<T> {
     library: u64,
 }
 
-/// The files of the library by what their songs are called.
-#[derive(Default)]
-pub struct Labels {
-    by_label: HashMap<String, String>,
-    /// The first song of each artist.
-    by_artist: HashMap<String, String>,
-}
-
-impl Labels {
-    pub fn read(client: &dyn Client) -> Result<Labels, String> {
-        let mut labels = Labels::default();
-        for track in library::tracks(client, &Source::Library, "")? {
-            let names = [track.label, format!("{} - {}", track.artist, track.title)];
-            for name in names {
-                labels.by_label.entry(name.to_lowercase()).or_insert_with(|| track.file.clone());
-            }
-            labels.by_artist.entry(track.artist.to_lowercase()).or_insert(track.file);
-        }
-        Ok(labels)
-    }
-
-    /// The file of `Artist - Title`.
-    pub fn file(&self, label: &str) -> Option<&str> {
-        self.by_label.get(&label.to_lowercase()).map(String::as_str)
-    }
-}
-
 struct Kept {
     picture: Picture,
     /// The last frame that showed it.
@@ -126,7 +91,7 @@ impl Covers {
 
     /// A cover of the artist called `name`.
     pub fn artist(&mut self, ui: &Ui<'_>, name: &str, side: f32) -> Art {
-        self.named(ui, side, |labels| labels.by_artist.get(&name.to_lowercase()).map(String::as_str))
+        self.named(ui, side, |labels| labels.first_of(name))
     }
 
     fn named(&mut self, ui: &Ui<'_>, side: f32, find: impl Fn(&Labels) -> Option<&str>) -> Art {
@@ -255,130 +220,6 @@ impl Covers {
 /// Physical pixels of `side` logical ones.
 fn pixels(ui: &Ui<'_>, side: f32) -> u32 {
     (side * ui.scale_factor()).round().max(1.0) as u32
-}
-
-#[derive(Deserialize)]
-pub struct Row {
-    pub file: String,
-    #[serde(default)]
-    pub cover: Option<PathBuf>,
-}
-
-/// Where the covers of `files` are.
-pub fn ask(client: &dyn Client, files: Vec<String>) -> Result<Vec<Row>, String> {
-    client.command(&[args!["cover", "--"], files].concat())?.data()
-}
-
-/// The first files of the playlist `name`.
-fn front(client: &dyn Client, name: &str) -> Result<Vec<String>, String> {
-    #[derive(Deserialize)]
-    struct Found {
-        tracks: Vec<Row>,
-    }
-    let query = format!("list -- {} | limit {FRONT}", quote(name));
-    let envelope = client.command(&args!["query", "--", query])?;
-    if envelope.is_empty_result() {
-        return Ok(Vec::new());
-    }
-    Ok(envelope.data::<Found>()?.tracks.into_iter().map(|row| row.file).collect())
-}
-
-impl Shared {
-    /// Starts to read what the last frame missed. Call it once in each frame.
-    pub fn load_covers(&mut self, ui: &Ui<'_>) {
-        let covers = &mut self.covers;
-        covers.frame += 1;
-        let library = covers.library;
-        let mut files = std::mem::take(&mut covers.wanted_files);
-        let playlists = std::mem::take(&mut covers.wanted_playlists);
-        let mut pictures = std::mem::take(&mut covers.wanted_pictures);
-        if !covers.asking && !files.is_empty() {
-            covers.asking = true;
-            let mut seen = HashSet::new();
-            files.retain(|file| seen.insert(file.clone()));
-            files.truncate(BATCH);
-            let asked = files.clone();
-            self.call(
-                ui,
-                move |client| ask(client, files),
-                move |gui, _, answer| {
-                    let covers = &mut gui.shared.covers;
-                    covers.asking = false;
-                    let mut found: HashMap<_, _> = match answer {
-                        Ok(rows) => rows.into_iter().map(|row| (row.file, row.cover)).collect(),
-                        Err(why) => {
-                            // As if there were none, until the library changes or musicctl is back.
-                            eprintln!("musicctl-gui: no covers: {why}");
-                            HashMap::new()
-                        }
-                    };
-                    for file in asked {
-                        let value = found.remove(&file).flatten().map(Arc::from);
-                        covers.files.insert(file, Answer { value, library });
-                    }
-                },
-            );
-        }
-        let covers = &mut self.covers;
-        if !covers.looking && !playlists.is_empty() {
-            covers.looking = true;
-            let names: Vec<_> = playlists.into_iter().take(PLAYLISTS).collect();
-            self.call(
-                ui,
-                move |client| names.into_iter().map(|name| (front(client, &name), name)).collect::<Vec<_>>(),
-                move |gui, _, fronts| {
-                    let covers = &mut gui.shared.covers;
-                    covers.looking = false;
-                    for (files, name) in fronts {
-                        let value = files.unwrap_or_else(|why| {
-                            eprintln!("musicctl-gui: no covers of {name}: {why}");
-                            Vec::new()
-                        });
-                        covers.playlists.insert(name, Answer { value, library });
-                    }
-                },
-            );
-        }
-        if std::mem::take(&mut self.covers.wanted_labels) && !self.covers.naming {
-            self.covers.naming = true;
-            self.call(ui, Labels::read, move |gui, _, labels| {
-                let value = labels.unwrap_or_else(|why| {
-                    eprintln!("musicctl-gui: no covers by name: {why}");
-                    Labels::default()
-                });
-                gui.shared.covers.naming = false;
-                gui.shared.covers.labels = Some(Answer { value, library });
-            });
-        }
-        pictures.retain(|key| !self.covers.reading.contains(key));
-        pictures.reverse(); // the top rows first
-        while self.covers.readers < READERS && !pictures.is_empty() {
-            let mut batch = Vec::new();
-            while batch.len() < READS
-                && let Some(key) = pictures.pop()
-            {
-                // The same one may be on screen twice.
-                if self.covers.reading.insert(key.clone()) {
-                    batch.push(key);
-                }
-            }
-            if batch.is_empty() {
-                break;
-            }
-            self.covers.readers += 1;
-            self.call(
-                ui,
-                move |_| {
-                    let read = |key: Key| {
-                        let picture = read_picture(&key.0, key.1);
-                        (key, picture)
-                    };
-                    batch.into_iter().map(read).collect()
-                },
-                |gui, _, read| gui.shared.covers.receive(read),
-            );
-        }
-    }
 }
 
 #[cfg(test)]

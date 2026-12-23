@@ -10,7 +10,7 @@ from ..core.manifest import unpin_track
 from ..core.models import PlaylistEntry, TrackResult
 from ..core.store import PlaylistStore
 from ..download import resolve_and_download
-from ..smart.engine import Candidate
+from ..smart.context import Candidate
 from ..ui.progress import ProgressTracker
 
 log = logging.getLogger("musicctl")

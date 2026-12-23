@@ -21,7 +21,7 @@ from ..core.config import MusicConfig, load_config, resolve_config_path
 from ..core.jobs import Job
 from ..errors import EXIT_PARTIAL, MusicctlError, UsageError
 from ..events import EventHub
-from ..query.expr import FIELDS
+from ..language.expr import FIELDS
 from ..query.stages import STAGES, RaisingParser, Stage
 from ..smart.warm import WarmContext
 from ..ui.output import Output

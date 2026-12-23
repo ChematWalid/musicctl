@@ -6,10 +6,11 @@ use serde::Deserialize;
 
 use super::client::{Client, Playback, Repeat};
 use super::loaded::Loaded;
+use super::model::Model;
 use super::pipeline::move_target;
 use super::shared::{Shared, Undo};
-use crate::app::{Command, Gui};
 use crate::args;
+use crate::nav::Command;
 
 /// A song in the player's list.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -68,7 +69,7 @@ impl Queue {
     /// Reads the list if it is another one. For every frame that shows it.
     pub fn read(&mut self, ui: &Ui<'_>, shared: &Shared) {
         if self.is_known() && self.tracks.is_new() && !self.tracks.loading {
-            shared.read(ui, &mut self.tracks, |gui| &mut gui.queue.tracks, args!["player", "queue"]);
+            shared.read(ui, &mut self.tracks, |model| &mut model.queue.tracks, args!["player", "queue"]);
         }
     }
 
@@ -133,13 +134,13 @@ impl Queue {
             }
             if envelope.ok { Ok(player.is_some()) } else { Err(envelope.message()) }
         };
-        shared.call(ui, add, move |gui, ui, result| {
+        shared.call(ui, add, move |model, ui, result| {
             match result {
                 Ok(true) => {}
-                Ok(false) => changed(gui, ui, &done),
-                Err(error) => gui.shared.error = Some(error),
+                Ok(false) => changed(model, ui, &done),
+                Err(error) => model.shared.error = Some(error),
             }
-            gui.shared.control(ui, args!["status"]);
+            model.shared.control(ui, args!["status"]);
         });
     }
 
@@ -178,19 +179,19 @@ impl Queue {
         shared.call(
             ui,
             move |client| client.command(&args)?.data::<Playback>(),
-            move |gui, ui, result| {
-                gui.queue.changing = false;
+            move |model, ui, result| {
+                model.queue.changing = false;
                 match result {
                     Ok(now) => {
-                        gui.playback(ui, now);
+                        model.playback(ui, now);
                         if !jumps {
-                            gui.shared.undo = Some(Undo::Queue);
+                            model.shared.undo = Some(Undo::Queue);
                         }
                         then(ui);
                     }
                     // The song may be gone since the list was read.
                     Err(error) => {
-                        gui.queue.tracks.reload();
+                        model.queue.tracks.reload();
                         ui.toast(error).warning().key("player");
                     }
                 }
@@ -199,8 +200,8 @@ impl Queue {
     }
 }
 
-fn changed(gui: &mut Gui, ui: &mut Ui<'_>, done: &str) {
-    gui.shared.undo = Some(Undo::Queue);
+fn changed(model: &mut Model, ui: &mut Ui<'_>, done: &str) {
+    model.shared.undo = Some(Undo::Queue);
     offer_undo(ui, done);
 }
 

@@ -16,7 +16,7 @@ from musicctl.core.manifest import load_manifest, pin_track
 from musicctl.errors import UsageError
 from musicctl.query.text import track_table
 from musicctl.services.place import Place
-from musicctl.smart.engine import Candidate
+from musicctl.smart.context import Candidate
 from musicctl.smart.sorting import SORTERS, sort_text, sort_tracks
 from musicctl.smart.tags import TagCache, Tags, read_tags
 from tests.test_language import Cli
@@ -155,7 +155,7 @@ def test_playing_begins_with_the_song_where_the_list_has_changed(
         started.append(place)
         return "mpv", 0
 
-    monkeypatch.setattr("musicctl.query.stages.choose_player", lambda *_: "mpv")
+    monkeypatch.setattr("musicctl.query.actions.choose_player", lambda *_: "mpv")
     monkeypatch.setattr("musicctl.query.playing.start", start)
     write(lib, "Mix", B, A, C, A)
     for options in (

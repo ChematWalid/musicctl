@@ -1,0 +1,83 @@
+//! All that the window knows: what was read from musicctl, and what a finished call may change. The
+//! screens keep only what is typed and chosen there.
+
+use std::sync::Arc;
+use std::sync::mpsc::Receiver;
+
+use cpui::Ui;
+use serde_json::Value;
+
+use super::browse::Browse;
+use super::client::Client;
+use super::config::Settings;
+use super::library::{Details, Source};
+use super::loaded::Loaded;
+use super::player::Player;
+use super::playlists::Import;
+use super::query::Query;
+use super::queue::Queue;
+use super::recommendations::Recommendations;
+use super::shared::{Shared, Task};
+use super::sinks::Sink;
+use super::smart::Smart;
+use super::statistics::Statistics;
+use super::upkeep::Upkeep;
+use super::window::Window;
+use crate::nav::Page;
+
+pub struct Model {
+    pub shared: Shared,
+    /// What is kept until the next start.
+    pub window: Window,
+    pub page: Page,
+    pub player: Player,
+    /// What plays next.
+    pub queue: Queue,
+    pub browse: Browse,
+    /// The lyrics of the song that plays, with the rest that is known of it.
+    pub words: Loaded<Details>,
+    pub query: Query,
+    pub recommendations: Loaded<Recommendations>,
+    /// Between a playlist here and on a service.
+    pub difference: Loaded<Value>,
+    pub sinks: Loaded<Vec<Sink>>,
+    pub smart: Smart,
+    pub stats: Statistics,
+    pub upkeep: Upkeep,
+    pub settings: Settings,
+    /// The files that are being imported.
+    pub import: Import,
+}
+
+impl Model {
+    /// Shows what `window` remembers. The tasks are what finished calls do, in the window's thread.
+    pub fn new(client: Arc<dyn Client>, window: Window) -> (Model, Receiver<Task>) {
+        let (shared, inbox) = Shared::new(client);
+        let state = &window.state;
+        let model = Model {
+            page: state.page,
+            browse: Browse::new(state.source.clone(), state.orders.clone()),
+            shared,
+            window,
+            player: Player::default(),
+            queue: Queue::default(),
+            words: Loaded::default(),
+            query: Query::default(),
+            recommendations: Loaded::default(),
+            difference: Loaded::default(),
+            sinks: Loaded::default(),
+            smart: Smart::default(),
+            stats: Statistics::default(),
+            upkeep: Upkeep::default(),
+            settings: Settings::default(),
+            import: Import::default(),
+        };
+        (model, inbox)
+    }
+
+    /// Shows the songs of `source`.
+    pub fn open(&mut self, ui: &Ui<'_>, source: Source) {
+        self.page = Page::Tracks;
+        self.browse.open(ui, &self.shared, source);
+    }
+}

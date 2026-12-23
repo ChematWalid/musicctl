@@ -56,20 +56,10 @@ impl Server {
         Ok((paths.path, paths.state_dir.join("serve.json")))
     }
 
+    /// Starts a server, and waits until it says where it is.
     pub(super) fn launch(&self, state_file: &Path) -> Result<(Address, (Child, ChildStdin)), String> {
         let before = read_state(state_file);
-        let mut child = Command::new("/bin/sh")
-            .args(["-c", KEEPER, "sh"])
-            .args(self.musicctl())
-            .args(["serve", "--port", "0"])
-            .env("PYTHONUTF8", "1")
-            // Ctrl+C in a terminal is for the window, which then ends the server.
-            .process_group(0)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("Cannot start the musicctl server: {e}"))?;
+        let mut child = self.spawn().map_err(|e| format!("Cannot start the musicctl server: {e}"))?;
         let (Some(keeper), Some(stderr)) = (child.stdin.take(), child.stderr.take()) else {
             return Err("Cannot start the musicctl server: no pipes".into());
         };
@@ -102,6 +92,20 @@ impl Server {
             }
             sleep(Duration::from_millis(50));
         }
+    }
+
+    fn spawn(&self) -> std::io::Result<Child> {
+        Command::new("/bin/sh")
+            .args(["-c", KEEPER, "sh"])
+            .args(self.musicctl())
+            .args(["serve", "--port", "0"])
+            .env("PYTHONUTF8", "1")
+            // Ctrl+C in a terminal is for the window, which then ends the server.
+            .process_group(0)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
     }
 }
 

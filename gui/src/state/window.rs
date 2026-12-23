@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 
 use super::library::Source;
 use super::sorting::Order;
-use crate::app::Page;
+use crate::nav::Page;
 use crate::theme::size;
 
 /// How long after a change it is saved: resizing makes many.

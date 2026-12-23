@@ -5,6 +5,7 @@ use std::time::Duration;
 use cpui::Ui;
 
 use super::Gui;
+use crate::state::model::Model;
 use crate::theme::{self, Tint, motion};
 
 /// A change of colour over some time.
@@ -37,9 +38,10 @@ impl Fade {
 impl Gui {
     /// Moves the accent towards that of the cover that plays.
     pub(super) fn take_colour(&mut self, ui: &mut Ui<'_>) {
-        let now = &self.player.now;
+        let Model { player, shared, .. } = &mut self.model;
+        let now = &player.now;
         let palette = match now.file.as_deref().filter(|_| now.has_song()) {
-            Some(file) => self.shared.covers.palette(file),
+            Some(file) => shared.covers.palette(file),
             None => Some(None),
         };
         let time = ui.elapsed();

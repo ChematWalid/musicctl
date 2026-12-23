@@ -9,7 +9,7 @@ from collections import Counter, deque
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 
-from ..smart.engine import Candidate, EvalContext, default_history
+from ..smart.context import Candidate, EvalContext, default_history
 from .place import Draw, Shuffle, Song
 
 APART = 3  # songs between two of one artist

@@ -24,11 +24,11 @@ impl Shared {
         };
         let title = format!("Download songs into {playlist}");
         let args = args!["batch", format!("--playlist={playlist}"), "--", file.to_string_lossy()];
-        self.start(ui, title.clone(), args, move |gui, ui, result| {
+        self.start(ui, title.clone(), args, move |model, ui, result| {
             if let Err(error) = std::fs::remove_file(&file) {
                 eprintln!("musicctl-gui: {}: {error}", file.display());
             }
-            report(gui, ui, &title, result);
+            report(model, ui, &title, result);
         });
     }
 }

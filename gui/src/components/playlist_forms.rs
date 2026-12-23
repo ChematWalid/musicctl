@@ -51,27 +51,8 @@ pub fn slice_form(
         ui.field("Leave out songs that are also in").children(|ui| {
             ui.multi_combobox(&mut form.exclude, others).placeholder("No playlist").w_fill();
         });
-        ui.row().w_fill().gap(space::MEDIUM).children(|ui| {
-            for (label, value) in [
-                ("From position", &mut form.first),
-                ("To position", &mut form.last),
-                ("Random pick of", &mut form.random),
-            ] {
-                ui.field(label).description("0: all").children(|ui| {
-                    ui.number_input(value, 0..=100_000).w_fill();
-                });
-            }
-        });
-        ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
-            let orders = [
-                ("", "Same order"),
-                ("artist", "By artist"),
-                ("title", "By title"),
-                ("duration", "By length"),
-            ];
-            ui.select(&mut form.sort, &orders).aria_label("Order").w(size::INPUT_WORD);
-            ui.checkbox(&mut form.reverse, "Reversed");
-        });
+        how_many(ui, form);
+        in_which_order(ui, form);
         let ready = !form.name.trim().is_empty() && form.name.trim() != source;
         confirmed = dialog_buttons(ui, SLICE, "Create", ready) || (enter && ready);
     });
@@ -79,6 +60,29 @@ pub fn slice_form(
         ui.close_dialog(SLICE);
     }
     confirmed
+}
+
+fn how_many(ui: &mut Ui<'_>, form: &mut Slice) {
+    ui.row().w_fill().gap(space::MEDIUM).children(|ui| {
+        for (label, value) in [
+            ("From position", &mut form.first),
+            ("To position", &mut form.last),
+            ("Random pick of", &mut form.random),
+        ] {
+            ui.field(label).description("0: all").children(|ui| {
+                ui.number_input(value, 0..=100_000).w_fill();
+            });
+        }
+    });
+}
+
+fn in_which_order(ui: &mut Ui<'_>, form: &mut Slice) {
+    ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
+        let orders =
+            [("", "Same order"), ("artist", "By artist"), ("title", "By title"), ("duration", "By length")];
+        ui.select(&mut form.sort, &orders).aria_label("Order").w(size::INPUT_WORD);
+        ui.checkbox(&mut form.reverse, "Reversed");
+    });
 }
 
 /// Reads the files of `form`; `exists` tells whether the playlist it names is there.

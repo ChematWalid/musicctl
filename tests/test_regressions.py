@@ -39,19 +39,20 @@ from musicctl.history import HISTORY, Play
 from musicctl.history import lastfm as lastfm_mod
 from musicctl.history.scrobble import save_cursors, scrobble
 from musicctl.inputs.batch import load_batch_file
+from musicctl.language.parser import parse
+from musicctl.language.syntax import Source
 from musicctl.lyrics import fix as lyrics_fix
 from musicctl.lyrics.sources import LYRIC_SOURCES
 from musicctl.ops.edit import add_track
 from musicctl.ops.transform import insert_entries
-from musicctl.query.parser import parse
 from musicctl.query.stages import Run, execute
-from musicctl.query.syntax import Source
 from musicctl.query.text import parse_tracks
 from musicctl.search import SearchIndex
 from musicctl.services import ytmusic as ytm
 from musicctl.sinks import http
 from musicctl.sinks.base import SINKS
-from musicctl.smart.engine import EvalContext, evaluate
+from musicctl.smart.context import EvalContext
+from musicctl.smart.engine import evaluate
 from musicctl.smart.rules import parse_rule
 from musicctl.smart.tags import Tags
 from musicctl.sources.base import SOURCES, FetchRequest, RemoteTrack

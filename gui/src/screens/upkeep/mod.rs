@@ -10,24 +10,19 @@ mod tags;
 use cpui::Ui;
 
 use self::backup::Backup;
-use self::duplicates::Duplicates;
-use self::health::Health;
 use self::lyrics::Lyrics;
-use self::plugins::Plugins;
 use self::tags::Tags;
 use crate::components::header::header;
 use crate::state::shared::Shared;
+use crate::state::upkeep;
 use crate::theme::space;
 
 #[derive(Default)]
 pub struct Upkeep {
     tab: Tab,
     tags: Tags,
-    duplicates: Duplicates,
-    health: Health,
     lyrics: Lyrics,
     backup: Backup,
-    plugins: Plugins,
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -42,7 +37,7 @@ enum Tab {
 }
 
 impl Upkeep {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, data: &mut upkeep::Upkeep) {
         header(ui, "Maintenance", "Keep the files and playlists in good order.");
         let tabs = [
             (Tab::Tags, "Tags"),
@@ -56,11 +51,11 @@ impl Upkeep {
         ui.key(self.tab as u8, |ui| {
             ui.scroll().fill().gap(space::MEDIUM).children(|ui| match self.tab {
                 Tab::Tags => self.tags.show(ui, shared),
-                Tab::Duplicates => self.duplicates.show(ui, shared),
-                Tab::Health => self.health.show(ui, shared),
-                Tab::Lyrics => self.lyrics.show(ui, shared),
+                Tab::Duplicates => duplicates::show(ui, shared, &mut data.duplicates),
+                Tab::Health => health::show(ui, shared, &mut data.health),
+                Tab::Lyrics => self.lyrics.show(ui, shared, &mut data.lyrics),
                 Tab::Backup => self.backup.show(ui, shared),
-                Tab::Plugins => self.plugins.show(ui, shared),
+                Tab::Plugins => plugins::show(ui, shared, &mut data.plugins),
             });
         });
     }

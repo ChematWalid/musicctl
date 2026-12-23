@@ -1,12 +1,10 @@
 //! An online service: whether its login works, and the steps to log in or out.
 
 use cpui::{IconName, Ui};
-use serde_json::Value;
 
 use super::loaded::loaded;
 use super::problem::problem;
-use crate::state::accounts::{Account, Connection};
-use crate::state::loaded::Loaded;
+use crate::state::accounts::{Account, Connection, Login};
 use crate::theme::{size, space};
 
 pub struct AccountCard<'a> {
@@ -17,17 +15,6 @@ pub struct AccountCard<'a> {
     pub steps: &'a str,
     /// Whether the user must copy something to finish the login.
     pub needs_code: bool,
-}
-
-/// A login that has started.
-#[derive(Default)]
-pub struct Login {
-    /// Has the page to open as `url`.
-    pub started: Loaded<Value>,
-    /// What the user pasted. Secret.
-    pub code: String,
-    /// Why it could not be finished.
-    pub error: Option<String>,
 }
 
 pub enum AccountEvent {
@@ -63,46 +50,63 @@ impl AccountCard<'_> {
                     });
                     ui.text(self.about).muted().w_fill();
                 });
-                let Some(account) = account else { return };
-                let (text, main) = match account.state {
-                    Connection::Connected => ("Log in again", false),
-                    Connection::Unconfigured => return,
-                    Connection::Expired => ("Log in again", true),
-                    Connection::Disconnected => ("Log in", true),
-                };
-                let button = ui.button(text).icon(IconName::LogIn).disabled(busy);
-                let button = if main && login.is_none() { button.primary() } else { button.outline() };
-                if button.aria_label(format_args!("{text} to {}", self.name)).clicked() {
-                    event = Some(AccountEvent::LogIn);
-                }
-                if account.is_saved() {
-                    let button = ui.button("Log out").icon(IconName::LogOut).ghost().disabled(busy || asking);
-                    asking |= button.aria_label(format_args!("Log out of {}", self.name)).clicked();
+                if let Some(account) = account {
+                    event = self.buttons(ui, account, login.is_some(), busy, &mut asking);
                 }
             });
-            if let Some(Account { detail: Some(detail), state, .. }) = account {
-                match state {
-                    Connection::Expired => drop(ui.alert(detail).warning().title("Log in again")),
-                    Connection::Unconfigured => drop(ui.alert(detail).title("Set this up first")),
-                    _ => drop(ui.text(detail).muted().w_fill().selectable()),
-                }
+            if let Some(account) = account {
+                detail(ui, account);
             }
             if asking {
-                ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-                    ui.text(format_args!("Log out of {}? The saved login is deleted here.", self.name))
-                        .w_fill();
-                    let stay = ui.button("Stay logged in").outline().small().clicked();
-                    if ui.button("Log out now").danger().small().disabled(busy).clicked() {
-                        event = Some(AccountEvent::LogOut);
-                    }
-                    asking = !stay && event.is_none();
-                });
+                event = self.log_out(ui, busy, &mut asking).or(event.take());
             }
             if let Some(login) = login {
                 event = self.login(ui, login, busy).or(event.take());
             }
         });
         ui.local_mut("asking", || false, |kept| *kept = asking);
+        event
+    }
+
+    /// To log in and out. Sets `asking` once the user wants to log out.
+    fn buttons(
+        &self,
+        ui: &mut Ui<'_>,
+        account: &Account,
+        logging_in: bool,
+        busy: bool,
+        asking: &mut bool,
+    ) -> Option<AccountEvent> {
+        let mut event = None;
+        let (text, main) = match account.state {
+            Connection::Connected => ("Log in again", false),
+            Connection::Unconfigured => return None,
+            Connection::Expired => ("Log in again", true),
+            Connection::Disconnected => ("Log in", true),
+        };
+        let button = ui.button(text).icon(IconName::LogIn).disabled(busy);
+        let button = if main && !logging_in { button.primary() } else { button.outline() };
+        if button.aria_label(format_args!("{text} to {}", self.name)).clicked() {
+            event = Some(AccountEvent::LogIn);
+        }
+        if account.is_saved() {
+            let button = ui.button("Log out").icon(IconName::LogOut).ghost().disabled(busy || *asking);
+            *asking |= button.aria_label(format_args!("Log out of {}", self.name)).clicked();
+        }
+        event
+    }
+
+    /// Asks whether to log out; `asking` ends with an answer.
+    fn log_out(&self, ui: &mut Ui<'_>, busy: bool, asking: &mut bool) -> Option<AccountEvent> {
+        let mut event = None;
+        ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
+            ui.text(format_args!("Log out of {}? The saved login is deleted here.", self.name)).w_fill();
+            let stay = ui.button("Stay logged in").outline().small().clicked();
+            if ui.button("Log out now").danger().small().disabled(busy).clicked() {
+                event = Some(AccountEvent::LogOut);
+            }
+            *asking = !stay && event.is_none();
+        });
         event
     }
 
@@ -143,6 +147,16 @@ impl AccountCard<'_> {
             }
         });
         event
+    }
+}
+
+/// Why it does not work, or what could not be checked.
+fn detail(ui: &mut Ui<'_>, account: &Account) {
+    let Some(detail) = &account.detail else { return };
+    match account.state {
+        Connection::Expired => drop(ui.alert(detail).warning().title("Log in again")),
+        Connection::Unconfigured => drop(ui.alert(detail).title("Set this up first")),
+        _ => drop(ui.text(detail).muted().w_fill().selectable()),
     }
 }
 

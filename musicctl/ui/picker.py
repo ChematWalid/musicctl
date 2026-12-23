@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..smart.engine import Candidate
+    from ..smart.context import Candidate
 
 
 def can_pick() -> bool:

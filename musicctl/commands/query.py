@@ -8,13 +8,14 @@ from typing import Any
 
 from ..core.activity import Kind
 from ..errors import UsageError
-from ..query.base import clauses
+from ..language.expr import FIELDS
+from ..language.syntax import Source
+from ..query.actions import targets
+from ..query.base import Run, clauses
 from ..query.checker import CommandPlan, Plan, Step, check
 from ..query.evaluator import evaluate
 from ..query.explain import as_data, as_text
-from ..query.expr import FIELDS
-from ..query.stages import STAGES, Run, targets
-from ..query.syntax import Source
+from ..query.stages import STAGES
 from ..query.text import track_table
 from ..ui.plural import count
 from .args import add_no_refresh

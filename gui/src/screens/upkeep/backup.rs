@@ -21,10 +21,10 @@ impl Backup {
             if save.disabled(shared.jobs.runs("Backup")).clicked() {
                 let audio = self.audio;
                 let dialog = FileDialog::open_folder().title("Save the backup in");
-                shared.choose(ui, dialog, move |gui, ui, folder| {
+                shared.choose(ui, dialog, move |model, ui, folder| {
                     let mut args = args!["backup", format!("--output={}", folder[0].display())];
                     args.extend(audio.then(|| "--audio".into()));
-                    gui.shared.run(ui, "Backup", args);
+                    model.shared.run(ui, "Backup", args);
                 });
             }
         });
@@ -36,14 +36,14 @@ impl Backup {
             if choose.disabled(shared.jobs.runs("Restore")).clicked() {
                 let with_paths = self.with_paths;
                 let dialog = FileDialog::open_file().title("Restore a backup");
-                shared.choose(ui, dialog, move |gui, ui, files| {
+                shared.choose(ui, dialog, move |model, ui, files| {
                     let file = files[0].to_string_lossy().into_owned();
                     let mut args = args!["restore"];
                     args.extend(with_paths.then(|| "--with-paths".into()));
                     args.extend(args!["--", file.as_str()]);
                     let text = format!("Replaces your playlists and settings with those in {file}.");
-                    gui.shared.ask(ui, "Restore this backup?", text, "Restore", |gui, ui| {
-                        gui.shared.run(ui, "Restore", args);
+                    model.shared.ask(ui, "Restore this backup?", text, "Restore", |model, ui| {
+                        model.shared.run(ui, "Restore", args);
                     });
                 });
             }

@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 from ..core.naming import fold
 
 if TYPE_CHECKING:
-    from .engine import Candidate
+    from .context import Candidate
 
 
 def sort_text(text: str) -> str:

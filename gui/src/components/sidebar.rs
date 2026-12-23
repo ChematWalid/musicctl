@@ -8,7 +8,7 @@ use super::cut_text::is_cut;
 use super::fade_edge::{Edge, fade_edge};
 use super::playlist_menu::{LibraryEvent, library_menu};
 use super::pressable::pressable;
-use crate::app::{MUSIC, Page, TOOLS};
+use crate::nav::{MUSIC, Page, TOOLS};
 use crate::state::covers::Art;
 use crate::state::library::{Playlist, Source};
 use crate::theme::{self, size, space};

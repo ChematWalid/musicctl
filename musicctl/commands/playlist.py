@@ -6,7 +6,7 @@ import argparse
 import shlex
 
 from ..errors import UsageError
-from ..ops import playlists as ops
+from ..ops import entries, playlists
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
 
@@ -65,30 +65,30 @@ def run(ctx: Context) -> int:
     check(ctx.args)
     action, (name, *rest), to = ctx.args.action, ctx.args.playlists, ctx.args.to
     if action == "create":
-        name = ops.create(ctx.store, name, ctx.dry_run)
+        name = playlists.create(ctx.store, name, ctx.dry_run)
         # Not refreshed: a service would empty a playlist of that name which it already has.
         ctx.out.emit({"playlist": name}, f"Created '{name}'.")
     elif action == "rename":
-        old, new = ops.rename(ctx.app, name, rest[0], ctx.dry_run)
+        old, new = playlists.rename(ctx.app, name, rest[0], ctx.dry_run)
         if not ctx.dry_run:
             ctx.refresh([new])
         ctx.out.emit({"playlist": new, "from": old}, f"Renamed '{old}' to '{new}'.")
     elif action == "delete":
-        names = ops.delete(ctx.app, [name, *rest], ctx.dry_run)
+        names = playlists.delete(ctx.app, [name, *rest], ctx.dry_run)
         text = "\n".join(f"Deleted '{n}'. To restore it: musicctl undo {shlex.quote(n)}" for n in names)
         ctx.out.emit({"deleted": names}, text)
     elif action == "sort":
         name = ctx.store.resolve(name)
-        ops.sort(ctx.app, name, rest[0], ctx.args.reverse, ctx.dry_run)
+        entries.sort(ctx.app, name, rest[0], ctx.args.reverse, ctx.dry_run)
         ctx.refresh([name])
         ctx.out.emit({"playlist": name, "sorted": rest[0]}, f"Sorted '{name}' by {rest[0]}.")
     else:
         name, positions = ctx.store.resolve(name), _positions(rest)
         if action == "move":
-            files = ops.move(ctx.store, name, positions, to, ctx.dry_run)
+            files = entries.move(ctx.store, name, positions, to, ctx.dry_run)
             data, done = {"playlist": name, "moved": files}, "Moved in"
         else:
-            files = ops.drop(ctx.store, name, positions, ctx.dry_run)
+            files = entries.drop(ctx.store, name, positions, ctx.dry_run)
             data, done = {"playlist": name, "removed": files}, "Removed from"
         ctx.refresh([name])
         ctx.out.emit(data, f"{done} '{name}': {', '.join(files)}")

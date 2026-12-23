@@ -13,7 +13,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
 from ..errors import UsageError
-from ..smart.engine import Candidate
+from ..smart.context import Candidate
 from ..smart.sorting import added, sort_texts
 from ..smart.tags import TagCache
 

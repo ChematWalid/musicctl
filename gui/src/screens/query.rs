@@ -3,23 +3,19 @@
 use std::collections::BTreeSet;
 
 use cpui::{IconName, Key, Ui};
-use serde::Deserialize;
-use serde_json::Value;
 
-use crate::args;
 use crate::components::facts::facts;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::option_row::option_row;
-use crate::components::query_reference::{Language, query_reference};
+use crate::components::query_reference::query_reference;
 use crate::components::track_table::TrackTable;
 use crate::state::covers::Art;
-use crate::state::envelope::read;
 use crate::state::library::Track;
-use crate::state::loaded::{Loaded, answer};
 use crate::state::player::Player;
+use crate::state::query::{self, Answer};
 use crate::state::shared::Shared;
-use crate::text::{count_tracks, scalar, words};
+use crate::text::count_tracks;
 use crate::theme::{size, space};
 
 struct Example {
@@ -61,72 +57,24 @@ const EXAMPLES: [Example; 5] = [
 #[derive(Default)]
 pub struct Query {
     text: String,
-    result: Loaded<Answer>,
-    /// The query that gave the result.
-    asked: String,
-    help: Loaded<Language>,
     selection: BTreeSet<usize>,
     cursor: Option<usize>,
 }
 
-#[derive(Deserialize)]
-#[serde(try_from = "Value")]
-struct Answer {
-    /// Of the last statement that has some.
-    tracks: Option<Vec<Track>>,
-    /// What each action did, in one line.
-    actions: Vec<String>,
-    /// What statements that are plain commands returned.
-    commands: Vec<Value>,
-}
-
-impl TryFrom<Value> for Answer {
-    type Error = serde_json::Error;
-
-    /// One pipeline returns its tracks and actions, a program a list of `statements` with theirs.
-    fn try_from(data: Value) -> Result<Answer, Self::Error> {
-        let mut answer = Answer { tracks: None, actions: Vec::new(), commands: Vec::new() };
-        let parts = match data.get("statements").and_then(Value::as_array) {
-            Some(statements) => statements.iter().map(|s| s["data"].clone()).collect(),
-            None => vec![data],
-        };
-        for mut part in parts {
-            if part.get("tracks").is_some() {
-                answer.tracks = Some(serde_json::from_value(part["tracks"].take())?);
-                answer.actions.extend(part["actions"].as_array().into_iter().flatten().map(line));
-            } else if !part.is_null() {
-                answer.commands.push(part);
-            }
-        }
-        Ok(answer)
+/// What was done, and what plain commands returned.
+fn show_actions(ui: &mut Ui<'_>, answer: &Answer) {
+    for (i, action) in answer.actions.iter().enumerate() {
+        ui.key(i, |ui| drop(ui.text(action).w_fill().selectable()));
     }
-}
-
-fn line(action: &Value) -> String {
-    let facts = action.as_object().into_iter().flatten();
-    let facts = facts.filter_map(|(key, value)| match key.as_str() {
-        "action" => scalar(value).map(|name| words(&name)),
-        _ => Some(format!("{}: {}", words(key).to_lowercase(), scalar(value)?)),
+    if answer.commands.is_empty() {
+        return;
+    }
+    let height = if answer.tracks.is_some() { size::RESULT_MAX } else { f32::MAX };
+    ui.scroll().w_fill().max_h(height).children(|ui| {
+        for (i, data) in answer.commands.iter().enumerate() {
+            ui.key(i, |ui| facts(ui, data));
+        }
     });
-    facts.collect::<Vec<_>>().join(" · ")
-}
-
-impl Answer {
-    /// What was done, and what plain commands returned.
-    fn show_actions(&self, ui: &mut Ui<'_>) {
-        for (i, action) in self.actions.iter().enumerate() {
-            ui.key(i, |ui| drop(ui.text(action).w_fill().selectable()));
-        }
-        if self.commands.is_empty() {
-            return;
-        }
-        let height = if self.tracks.is_some() { size::RESULT_MAX } else { f32::MAX };
-        ui.scroll().w_fill().max_h(height).children(|ui| {
-            for (i, data) in self.commands.iter().enumerate() {
-                ui.key(i, |ui| facts(ui, data));
-            }
-        });
-    }
 }
 
 /// The files of `tracks`. Songs that are not in the library can be saved, which downloads them, but
@@ -136,36 +84,38 @@ fn files(tracks: &[&Track]) -> Vec<String> {
 }
 
 impl Query {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, player: &Player) {
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, query: &mut query::Query, player: &Player) {
         header(ui, "Query", "Ask your library questions and change many songs at once.");
-        if self.editor(ui) {
-            self.run(ui, shared);
+        if self.editor(ui, query.result.loading) {
+            self.run(ui, shared, query);
         }
-        loaded(ui, &self.result, |_, _| {});
-        if self.result.is_new() && self.help.is_new() {
-            shared.load(ui, &mut self.help, |g| &mut g.query.help, |client| read(client.capabilities()?));
-        }
-        // Taken out, as what is in it changes the rest of the screen.
-        if let Some(answer) = self.result.value.take() {
-            answer.show_actions(ui);
+        loaded(ui, &query.result, |_, _| {});
+        query.read_help(ui, shared);
+        if let Some(answer) = &query.result.value {
+            show_actions(ui, answer);
             if let Some(tracks) = &answer.tracks {
-                self.buttons(ui, shared, tracks);
-                self.table(ui, shared, player, tracks);
+                self.buttons(ui, shared, &query.asked, tracks);
+                self.table(ui, shared, player, &query.asked, tracks);
             }
-            self.result.value = Some(answer);
-        } else if !self.result.loading {
+        } else if !query.result.loading {
             ui.scroll().fill().gap(space::LARGE).children(|ui| {
                 if self.examples(ui) {
-                    self.run(ui, shared);
+                    self.run(ui, shared, query);
                 }
                 ui.text("Write steps with “|” between them, and whole queries with “;”.").muted().w_fill();
-                loaded(ui, &self.help, query_reference);
+                loaded(ui, &query.help, query_reference);
             });
         }
     }
 
+    fn run(&mut self, ui: &Ui<'_>, shared: &mut Shared, query: &mut query::Query) {
+        self.selection.clear();
+        self.cursor = None;
+        query.run(ui, shared, &self.text);
+    }
+
     /// The text box and what is below it. Returns whether to run the query.
-    fn editor(&mut self, ui: &mut Ui<'_>) -> bool {
+    fn editor(&mut self, ui: &mut Ui<'_>, busy: bool) -> bool {
         // Before the text box, which would take Enter for a new line.
         let mut run = ui.input().command && ui.take_key(Key::Enter);
         ui.textarea(&mut self.text)
@@ -176,7 +126,7 @@ impl Query {
             .aria_label("Query")
             .w_fill();
         ui.flow().w_fill().gap(space::SMALL).children(|ui| {
-            let ready = !self.text.trim().is_empty() && !self.result.loading;
+            let ready = !self.text.trim().is_empty() && !busy;
             let button = ui.button("Run").icon(IconName::Play).primary().tooltip("Ctrl+Enter");
             run |= button.disabled(!ready).clicked();
             run &= ready;
@@ -199,7 +149,7 @@ impl Query {
     }
 
     /// What can be done with the `tracks` that were found.
-    fn buttons(&self, ui: &mut Ui<'_>, shared: &mut Shared, tracks: &[Track]) {
+    fn buttons(&self, ui: &mut Ui<'_>, shared: &mut Shared, asked: &str, tracks: &[Track]) {
         let chosen = self.chosen(tracks);
         let some = !chosen.is_empty();
         let from = if let [track] = chosen[..] { Some(track.file.clone()) } else { None };
@@ -215,7 +165,7 @@ impl Query {
                 if some && from.is_none() {
                     shared.play_found(ui, None, files, None);
                 } else {
-                    self.play_all(ui, shared, tracks, from);
+                    play_all(ui, shared, asked, tracks, from);
                 }
             }
             if ui.button(save).icon(IconName::Plus).outline().disabled(all.is_empty()).clicked() {
@@ -227,7 +177,14 @@ impl Query {
         });
     }
 
-    fn table(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, player: &Player, tracks: &[Track]) {
+    fn table(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        player: &Player,
+        asked: &str,
+        tracks: &[Track],
+    ) {
         if tracks.is_empty() {
             return;
         }
@@ -248,14 +205,8 @@ impl Query {
         if let Some(track) = events.activated.and_then(|row| tracks.get(row))
             && !track.file.is_empty()
         {
-            self.play_all(ui, shared, tracks, Some(track.file.clone()));
+            play_all(ui, shared, asked, tracks, Some(track.file.clone()));
         }
-    }
-
-    /// Plays all that was found, beginning with `from`.
-    fn play_all(&self, ui: &Ui<'_>, shared: &mut Shared, tracks: &[Track], from: Option<String>) {
-        let everything = files(&tracks.iter().collect::<Vec<_>>());
-        shared.play_found(ui, Some(self.asked.clone()), everything, from);
     }
 
     /// Returns whether one was chosen that runs at once.
@@ -278,47 +229,10 @@ impl Query {
         });
         run
     }
-
-    fn run(&mut self, ui: &Ui<'_>, shared: &mut Shared) {
-        self.selection.clear();
-        self.cursor = None;
-        self.result.value = None;
-        let text = self.text.trim().to_owned();
-        self.asked.clone_from(&text);
-        let request = self.result.begin();
-        // A job: a step may download.
-        let title = format!("Query: {}", text.lines().next().unwrap_or_default());
-        shared.start(ui, title, args!["query", "--", text], move |gui, ui, result| {
-            if let Some(player) = result.as_ref().ok().and_then(|e| e.started_player()) {
-                gui.shared.own_player(Some(player));
-                gui.shared.control(ui, args!["status"]);
-            }
-            gui.query.result.finish(request, answer(result));
-        });
-    }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn programs_show_every_statement() {
-        let track = |title| {
-            json!({"index": 1, "label": title, "artist": "A", "title": title,
-                                   "file": "f.mp3", "duration": 60})
-        };
-        let data = json!({"statements": [
-            {"statement": "a", "exit_code": 0, "data": {"tracks": [track("One")], "actions": [
-                {"action": "add", "playlist": "Mix", "added": 1, "failed": []}]}},
-            {"statement": "b", "exit_code": 0, "data": {"playlist": "New"}},
-            {"statement": "c", "exit_code": 1, "data": null}]});
-        let answer: Answer = serde_json::from_value(data).unwrap();
-        assert_eq!(answer.tracks.unwrap()[0].title, "One");
-        assert_eq!(answer.actions, ["Add · playlist: Mix · added: 1"]);
-        assert_eq!(answer.commands, [json!({"playlist": "New"})]);
-        let single: Answer = serde_json::from_value(json!({"tracks": [], "actions": []})).unwrap();
-        assert!(single.tracks.unwrap().is_empty());
-    }
+/// Plays all that `asked` found, beginning with `from`.
+fn play_all(ui: &Ui<'_>, shared: &mut Shared, asked: &str, tracks: &[Track], from: Option<String>) {
+    let everything = files(&tracks.iter().collect::<Vec<_>>());
+    shared.play_found(ui, Some(asked.to_owned()), everything, from);
 }

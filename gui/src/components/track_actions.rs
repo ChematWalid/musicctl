@@ -3,7 +3,7 @@
 use cpui::{IconName, Ui};
 
 use super::playlist_menu::{Target, target_items};
-use crate::app::{Command, keymap};
+use crate::nav::{Command, keymap};
 use crate::state::library::Playlist;
 use crate::text::count_tracks;
 

@@ -59,7 +59,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `remotes.py` | `Remote` registry (services whose playlists can be read: `ytmusic`, `subsonic`, `jellyfin`) and the base state of the last push/pull (`<state_dir>/remotes/<service>/<playlist>.json`) |
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
-| `ops/` | Playlist operations on the store: `edit` (add/remove), `playlists` (create/rename/delete/move/drop), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `batch`, `undo`, `duplicates`, `audio_duplicates` (same song in several files) |
+| `ops/` | Playlist operations on the store: `edit` (add/remove), `playlists` (create/rename/delete), `entries` (move/sort/drop), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `batch`, `undo`, `duplicates`, `audio_duplicates` (same song in several files) |
 | `services/` | `recommend` (ytmusicapi), `player` (starts players), `control/` (`state`: what a player does; `mpv` and `mpris`: how to reach one; `players`: which one; `actions`; `start`; `following`), `mpris` (the players on the session bus), `mpris_server/` (puts musicctl's mpv there, for media keys), `modes` (shuffle, repeat, mute), `place` (a list and what changes make of it), `queue` (applies that to mpv), `shuffle` (random orders), `last_played`, `player_settings`, `stats`, `watch` (MPRIS listener), `listening` (what counts as a play), `ytmusic` (auth + push), `accounts` (state of the logins, logout), `covers` (embedded art and its cache) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `mpris` (plays recorded by `watch`), `listenbrainz`, `lastfm`; `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
@@ -68,11 +68,12 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes); `fill` (`TAGGERS`: clean, cover, gain), `releases` (album/year lookup), `write` (tags per format) |
 | `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer), `transcribe` (whisper.cpp fallback) |
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
-| `query/` | The language: `syntax` (tree, positions, error text), `lexer`, `parser`, `checker` (tree → plan), `evaluator`, `explain`; `base` (`Stage`, `STAGES`, `Run`), `stages` (the built-in stages), `expr` (`FIELDS` and the filter check), `text` (track lists as text, stdin) |
+| `language/` | The language of queries and filters: `syntax` (tree, positions, error text), `lexer`, `parser`, `expr` (`FIELDS` and the filter check) |
+| `query/` | Pipelines: `checker` (tree → plan), `evaluator`, `explain`; `base` (`Stage`, `STAGES`, `Run`), the built-in stages in `sources`, `filters`, `duplicates` and `actions`, registered by `stages`; `playing` (the options of `play`), `text` (track lists as text, stdin); `expr` only for plugins |
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
 | `backup/` | Portable backup archive: `layout` (names and places), `config` (secret scrubbing, merging), `state` (checks, merging), `create`, `archive` (reading, all checks), `restore` (`core/toml.py` writes and edits TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
-| `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `sorting` (the orders of songs), `tags` (mutagen + mtime cache), `refresh`, `starters` (ready-made rules), `warm` (data `serve` keeps in memory) |
+| `smart/` | `rules` (validated `SmartRule`), `context` (`Candidate`, `EvalContext` with lazy tags/plays/membership), `engine` (registered filter functions), `sorting` (the orders of songs), `tags` (mutagen + mtime cache), `refresh`, `starters` (ready-made rules), `warm` (data `serve` keeps in memory) |
 | `core/jobs.py` | `Job`: progress and cancel for the command running in this context, its child processes (`Popen`, `run`) and threads (`JobThreads`) |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
 | `sync/` | Source-agnostic sync engine, tracks index, matching, rotating `sync.log` |
@@ -316,7 +317,7 @@ List all playlists (with pinned counts) or numbered tracks inside a playlist. `-
 Runs a program in the language below. `--explain` prints the checked tree (with `--json` as data) and runs nothing; `--words` takes every argument as one word; `--no-refresh` applies to all statements. Without text: lists stages, clauses and filter fields. `query 'STAGE --help'` shows one stage.
 
 ##### The language
-`text → lexer → parser → syntax tree → checker → plan → evaluator` (`query/`). The parser names no stage, clause, field or command: what it must know about a name comes from its registry entry (`takes_filter`, `takes_clauses`, `clause`).
+`text → lexer → parser → syntax tree → checker → plan → evaluator` (`language/`, then `query/`). The parser names no stage, clause, field or command: what it must know about a name comes from its registry entry (`takes_filter`, `takes_clauses`, `clause`).
 
 ```ebnf
 program   = pipeline { ";" pipeline } [ ";" ] ;
@@ -343,7 +344,7 @@ OP        = ":" | "=" | "!=" | "~" | "<" | "<=" | ">" | ">=" ;
 - **Checked before anything runs**, in all statements: names, options, values, filters, the order of stages, and in `serve` what needs a terminal. Errors show the line with a caret and the nearest known name (exit `2`). Playlists are looked up while running, because an earlier statement may create them (in a dry run it does not), and so is what only a command itself can judge, unless it has a `check` (`CommandSpec`).
 - **Without quoting the whole text:** `musicctl from "My Mix" where genre:rap limit 5`. This applies if the first word is a stage but not a command; such lines were errors before, so no other line changed its meaning. Every argument is one word, whatever it contains; `'|'`, `';'`, `'('` and `')'` as arguments of their own separate. After `where`, arguments are filter text as after `--where`. The options of `query` and the global ones may stand anywhere before `--`. `musicctl query A B` still joins its arguments with spaces.
 
-Filters are shared by `where`, `list --where`, `browse --where` and the smart-playlist key `where`; fields come from the `FIELDS` registry (`query/expr.py`).
+Filters are shared by `where`, `list --where`, `browse --where` and the smart-playlist key `where`; fields come from the `FIELDS` registry (`language/expr.py`).
 
 Any command that prints tracks (human text or `--json`) can be piped into `musicctl add -p NAME` or `musicctl remove -p NAME`. Tracks are matched to library files by file, label, then artist and title; `add` downloads the rest.
 
@@ -584,8 +585,8 @@ once, before the parser is built, so plugins can add commands. A worked example 
 - **New remote playlist source:** add `sources/<name>/` implementing `Source` (`configured`, `fetch` → `RemoteTrack`s, `download`) and register it; `musicctl sync <name>` and the sync engine (index, pins, links, sinks) work unchanged.
 - **New download source:** add a `UrlProvider` (`matches`, `download`) to `download/providers.py`
   or a new module that registers in `URL_PROVIDERS`.
-- **New filter field:** `FIELDS.register(name, Field(kind, get, help))` in `query/expr.py` (entry points: `musicctl.filter_fields`); it works in `where`, as an option of sources, and in smart playlists.
-- **New pipeline stage:** a function decorated with `@stage(name, kind, help, configure)` in `query/stages.py` (entry points: `musicctl.stages`). `clauses=("words",)` lets it be called as a clause, `takes_clauses=True` lets clauses follow it, `takes_filter=True` gives it a parsed filter as `args.filter` (`query/base.py`).
+- **New filter field:** `FIELDS.register(name, Field(kind, get, help))` in `language/expr.py` (entry points: `musicctl.filter_fields`); it works in `where`, as an option of sources, and in smart playlists.
+- **New pipeline stage:** a function decorated with `@stage(name, kind, help, configure)` in `query/sources.py`, `filters.py` or `actions.py` (entry points: `musicctl.stages`). `clauses=("words",)` lets it be called as a clause, `takes_clauses=True` lets clauses follow it, `takes_filter=True` gives it a parsed filter as `args.filter` (`query/base.py`).
 - **New health check:** add `health/<name>.py` implementing `Check` (`run`, `fix`) and register it.
 - **New playlist operation:** add a function in `ops/` that works on `PlaylistStore`
   (`load`/`load_required`/`save`), then expose it with a command.

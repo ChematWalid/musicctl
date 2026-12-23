@@ -32,13 +32,13 @@ pub enum Beside {
 pub struct Music<'a> {
     pub player: &'a Player,
     pub queue: &'a mut Queue,
+    pub words: &'a mut Loaded<Details>,
     pub keys: MoveKeys,
 }
 
 #[derive(Default)]
 pub struct Playing {
     pub beside: Beside,
-    details: Loaded<Details>,
     /// File whose lyrics are loaded.
     file: Option<String>,
     lyrics: Lyrics,
@@ -51,10 +51,10 @@ impl Playing {
         if self.file != now.file {
             self.file.clone_from(&now.file);
             self.lyrics = Lyrics::default();
-            self.details.clear();
+            music.words.clear();
             if let Some(file) = now.file.clone() {
                 let show = move |client: &dyn Client| library::show(client, &file);
-                shared.load(ui, &mut self.details, |gui| &mut gui.playing.details, show);
+                shared.load(ui, music.words, |model| &mut model.words, show);
             }
         }
         if !now.has_song() {
@@ -74,7 +74,7 @@ impl Playing {
     fn stage(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, music: Music<'_>, colours: &Stage) {
         let now = &music.player.now;
         let next = music.queue.next(now.repeat).cloned();
-        let wordless = self.beside == Beside::Lyrics && self.is_wordless(now);
+        let wordless = self.beside == Beside::Lyrics && is_wordless(music.words, now);
         let measures = Measures::of(ui.window_size(), wordless, next.is_some());
         let art = art_of(ui, shared, now.file.as_deref(), measures.side);
         let next_art = next.as_ref().map(|next| art_of(ui, shared, next.file.as_deref(), size::COVER_ROW));
@@ -96,16 +96,11 @@ impl Playing {
             ui.column().fill().children(|ui| {
                 ui.row().w_fill().justify_end().children(|ui| self.choice(ui));
                 match self.beside {
-                    Beside::Lyrics => self.words(ui, shared, music.player, (measures.lyric, colours)),
+                    Beside::Lyrics => self.words(ui, shared, &music, (measures.lyric, colours)),
                     Beside::UpNext => up_next(ui, shared, music),
                 }
             });
         });
-    }
-
-    fn is_wordless(&self, now: &Playback) -> bool {
-        let none = |track: &Details| track.timed.is_empty() && track.lyrics.is_empty();
-        now.file.is_none() || self.details.value.as_ref().is_some_and(none)
     }
 
     fn choice(&mut self, ui: &mut Ui<'_>) {
@@ -122,28 +117,38 @@ impl Playing {
         &mut self,
         ui: &mut Ui<'_>,
         shared: &mut Shared,
-        player: &Player,
+        music: &Music<'_>,
         (size, colours): (f32, &Stage),
     ) {
-        let now = &player.now;
-        let Some(track) = &self.details.value else {
-            ui.column().fill().justify_center().children(|ui| loaded(ui, &self.details, |_, _| {}));
+        let now = &music.player.now;
+        let Some(track) = &music.words.value else {
+            ui.column().fill().justify_center().children(|ui| loaded(ui, music.words, |_, _| {}));
             return;
         };
         if track.timed.is_empty() {
-            ui.key(&track.file, |ui| {
-                ui.scroll().fill().py(space::WIDE).gap(size * 0.4).children(|ui| {
-                    ui.text("These lyrics have no times, so they do not follow the music.").muted().text_sm();
-                    for line in track.lyrics.lines() {
-                        ui.text(line).w_fill().text_size(size).line_height(size * 1.25).selectable();
-                    }
-                });
-            });
+            untimed(ui, track, size);
             return;
         }
         let playing = now.state == State::Playing;
-        let position = player.position(ui);
-        let seek = ui.stack().fill().children(|ui| {
+        let position = music.player.position(ui);
+        let seek = self.timed(ui, track, (position, playing), (size, colours));
+        if let Some(start) = seek.filter(|_| now.can_seek != Some(false)) {
+            shared.control(ui, args!["seek", format!("{start:.2}")]);
+        }
+        if playing {
+            ui.request_repaint_after(Duration::from_millis(60));
+        }
+    }
+
+    /// Lyrics that follow the music. Returns the start of the line that was clicked.
+    fn timed(
+        &mut self,
+        ui: &mut Ui<'_>,
+        track: &Details,
+        (position, playing): (Option<f64>, bool),
+        (size, colours): (f32, &Stage),
+    ) -> Option<f64> {
+        ui.stack().fill().children(|ui| {
             let seek = ui.key(&track.file, |ui| {
                 let look = (size, colours.unsung);
                 self.lyrics.show(ui, &track.timed, position, playing, look)
@@ -159,14 +164,25 @@ impl Playing {
                 });
             }
             seek
-        });
-        if let Some(start) = seek.filter(|_| now.can_seek != Some(false)) {
-            shared.control(ui, args!["seek", format!("{start:.2}")]);
-        }
-        if playing {
-            ui.request_repaint_after(Duration::from_millis(60));
-        }
+        })
     }
+}
+
+fn is_wordless(words: &Loaded<Details>, now: &Playback) -> bool {
+    let none = |track: &Details| track.timed.is_empty() && track.lyrics.is_empty();
+    now.file.is_none() || words.value.as_ref().is_some_and(none)
+}
+
+/// Lyrics without times, for the user to scroll.
+fn untimed(ui: &mut Ui<'_>, track: &Details, size: f32) {
+    ui.key(&track.file, |ui| {
+        ui.scroll().fill().py(space::WIDE).gap(size * 0.4).children(|ui| {
+            ui.text("These lyrics have no times, so they do not follow the music.").muted().text_sm();
+            for line in track.lyrics.lines() {
+                ui.text(line).w_fill().text_size(size).line_height(size * 1.25).selectable();
+            }
+        });
+    });
 }
 
 /// How large the parts of the stage are.
@@ -186,20 +202,23 @@ impl Measures {
     fn of((width, height): (f32, f32), wordless: bool, has_next: bool) -> Measures {
         let (width, height) = (width - size::SIDEBAR, height - size::PLAYER_BAR);
         // Below the cover: the names, and what comes next.
-        let (names, after) = (if height < size::ROOMY_FROM { 88.0 } else { 150.0 }, 64.0);
+        let (names, after) = (
+            if height < size::ROOMY_FROM { size::STAGE_NAMES_LOW } else { size::STAGE_NAMES },
+            size::STAGE_NEXT,
+        );
         let room = height - 2.0 * space::WIDE - names - if has_next { after } else { 0.0 };
         // In a low window, what would be below the cover is beside it when no lyrics are there.
         let beside = wordless && height < size::ROOMY_FROM;
         let room = if beside { height - 2.0 * space::WIDE } else { room };
-        // In steps: each size is read from the file again.
-        let side = (room.min(width * 0.4).min(size::COVER_STAGE) / 20.0).floor().max(6.0) * 20.0;
+        let side = room.min(width * size::STAGE_SHARE).clamp(size::COVER_STAGE_MIN, size::COVER_STAGE);
+        let side = (side / size::COVER_STAGE_STEP).floor() * size::COVER_STAGE_STEP;
         let names = if beside { width - side - 3.0 * space::WIDE } else { side };
         Measures {
             beside,
             side,
             names: names.min(size::COVER_STAGE),
-            lines: if beside || side >= 300.0 { 2 } else { 1 },
-            lyric: if width - side < 560.0 { text::LYRIC_NARROW } else { text::LYRIC },
+            lines: if beside || side >= size::STAGE_TWO_LINES_FROM { 2 } else { 1 },
+            lyric: if width - side < size::LYRIC_FROM { text::LYRIC_NARROW } else { text::LYRIC },
         }
     }
 }
@@ -227,7 +246,7 @@ fn art_of(ui: &Ui<'_>, shared: &mut Shared, file: Option<&str>, side: f32) -> Ar
 }
 
 /// What plays after this song.
-fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys }: Music<'_>) {
+fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys, .. }: Music<'_>) {
     let now = &player.now;
     let area = ui.column().fill().py(space::MEDIUM);
     let event = area.children(|ui| match &now.player {
@@ -256,13 +275,5 @@ fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys }: 
         Some(QueueEvent::Clear) => queue.clear(ui, shared),
         Some(QueueEvent::PlayLibrary) => shared.play_library(ui),
         None => {}
-    }
-}
-
-#[cfg(test)]
-impl Playing {
-    /// Whether the lyrics of the track that plays are there.
-    pub fn is_ready(&self) -> bool {
-        self.details.value.is_some()
     }
 }

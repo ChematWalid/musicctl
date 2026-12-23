@@ -8,7 +8,9 @@ use crate::components::activity::{ItemEvent, activity_item};
 use crate::components::empty::empty;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
-use crate::state::activity::{Entry, Filter, Kind, Run, Subject, by_day, duration};
+use crate::state::activity::{Entry, Filter, Group, Kind, Run, Subject, by_day, duration};
+use crate::state::covers::Covers;
+use crate::state::library::Playlist;
 use crate::state::shared::Shared;
 use crate::text::now;
 use crate::theme::{size, space};
@@ -46,18 +48,8 @@ impl Activity {
                 for (day, groups) in days {
                     ui.heading(&day);
                     for group in groups {
-                        let run = group.run;
-                        let open = run.job.is_some_and(|job| Some(job.number) == newest);
-                        // A job keeps its key when the log begins to know it.
-                        let key = (
-                            run.job.map(|job| job.number),
-                            run.entry.filter(|_| run.job.is_none()).map(|e| &e.id),
-                        );
-                        let art = run.subject(shared.known_playlists()).map(|subject| match subject {
-                            Subject::Playlist(name) => covers.playlist(ui, name, size::COVER_ROW),
-                            Subject::Song(label) => covers.song(ui, &label, size::COVER_ROW),
-                        });
-                        if let Some(it) = ui.key(key, |ui| activity_item(ui, &group, art.as_ref(), open)) {
+                        if let Some(it) = card(ui, &group, shared.known_playlists(), &mut covers, newest) {
+                            let run = group.run;
                             event = Some((it, run.job.map(|job| job.number), run.entry.cloned()));
                         }
                     }
@@ -88,6 +80,25 @@ impl Activity {
             group.item(Filter::Timers, "From timers");
         });
     }
+}
+
+/// A run with its cover; the results of the job `newest` are open.
+fn card(
+    ui: &mut Ui<'_>,
+    group: &Group<'_>,
+    playlists: &[Playlist],
+    covers: &mut Covers,
+    newest: Option<u64>,
+) -> Option<ItemEvent> {
+    let run = group.run;
+    let open = run.job.is_some_and(|job| Some(job.number) == newest);
+    // A job keeps its key when the log begins to know it.
+    let key = (run.job.map(|job| job.number), run.entry.filter(|_| run.job.is_none()).map(|e| &e.id));
+    let art = run.subject(playlists).map(|subject| match subject {
+        Subject::Playlist(name) => covers.playlist(ui, name, size::COVER_ROW),
+        Subject::Song(label) => covers.song(ui, &label, size::COVER_ROW),
+    });
+    ui.key(key, |ui| activity_item(ui, group, art.as_ref(), open))
 }
 
 fn again(ui: &Ui<'_>, shared: &mut Shared, entry: &Entry) {
