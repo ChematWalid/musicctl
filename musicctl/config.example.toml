@@ -44,6 +44,11 @@ source = "all"                           # all (on this computer) | cliamp | mpr
 daily = "ask"                            # today's recommendations are missing: the window asks | auto (makes them) | off
 daily_keep = 7                           # how many of the seven "<Weekday> Recommendation" playlists stay
 daily_size = 20                          # songs in each
+daily_days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]   # when one is made
+daily_from = ["most played"]             # what they are based on, also "playlist:NAME", "artist:NAME", "genre:NAME"
+daily_after = "keep"                     # the songs of a day when its playlist goes: keep | delete (only what it downloaded)
+daily_spare = ["liked", "played"]        # with "delete": songs that stay for good all the same
+daily_trash_days = 30                    # with "delete": how long `musicctl undo` can bring them back
 # suggestions = true                      # Home finds songs you do not have, by telling YouTube Music what you play | false (not set: it asks)
 
 [watch]

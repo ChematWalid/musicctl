@@ -15,7 +15,7 @@ from dataclasses import replace
 from datetime import datetime
 
 from ..core.config import MusicConfig
-from ..errors import UnreadableError
+from ..errors import MusicctlError, UnreadableError
 from . import journal
 from .base import HISTORY, Play
 
@@ -67,7 +67,14 @@ class CliampHistory:
         return known + new
 
     def _listed(self) -> list[Play]:
-        """What cliamp itself still has."""
+        try:
+            return self.listed()
+        except MusicctlError as exc:
+            log.warning("%s", exc)
+            return []
+
+    def listed(self) -> list[Play]:
+        """What cliamp itself still has. Raises `MusicctlError` when it does not tell."""
         cliamp_bin = shutil.which("cliamp")
         if not cliamp_bin:
             return []
@@ -80,16 +87,13 @@ class CliampHistory:
                 timeout=ANSWER_SECONDS,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            log.warning("cliamp history failed: %s", exc)
-            return []
+            raise MusicctlError(f"cliamp history failed: {exc}") from exc
         if proc.returncode != 0:
-            log.warning("cliamp history failed: %s", proc.stderr.strip())
-            return []
+            raise MusicctlError(f"cliamp history failed: {proc.stderr.strip()}")
         try:
             raw = json.loads(proc.stdout.strip() or "[]")
         except json.JSONDecodeError as exc:
-            log.warning("cliamp history returned invalid JSON: %s", exc)
-            return []
+            raise MusicctlError(f"cliamp history returned invalid JSON: {exc}") from exc
         entries = [e for e in raw or [] if isinstance(e, dict) and e.get("played_at")]
         return [play for entry in entries if (play := _to_play(entry))]
 

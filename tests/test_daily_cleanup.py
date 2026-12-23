@@ -7,7 +7,17 @@ from itertools import product
 
 import pytest
 
-from musicctl.services.daily_cleanup import AFTER, DELETE, KEEP, LIKED, PLAYED, SPARE, Song, why_it_stays
+from musicctl.services.daily_cleanup import (
+    AFTER,
+    DELETE,
+    KEEP,
+    LIKED,
+    PLAYED,
+    SPARE,
+    Song,
+    is_spared,
+    why_it_stays,
+)
 
 UNWANTED = Song("Juno Reed - Tide.mp3", True, False, False, False, False)
 NEW_BUT = [
@@ -26,8 +36,8 @@ NEW_BUT = [
     ("liked, nothing spares", {"liked": True}, False, (), ""),
     ("unreadable liked songs", {"liked": None}, False, (LIKED,), "cannot be read"),
     ("unreadable liked songs that spare nothing", {"liked": None}, False, (PLAYED,), ""),
-    ("played", {"played": True}, False, SPARE, "to the end"),
-    ("played, only that spares", {"played": True}, False, (PLAYED,), "to the end"),
+    ("played", {"played": True}, False, SPARE, "listened to it"),
+    ("played, only that spares", {"played": True}, False, (PLAYED,), "listened to it"),
     ("played, only liked spares", {"played": True}, False, (LIKED,), ""),
     ("played, nothing spares", {"played": True}, False, (), ""),
     ("no plays can be read", {"played": None}, False, (PLAYED,), "cannot be read"),
@@ -62,3 +72,24 @@ def test_a_value_that_means_nothing_deletes_nothing(after: str) -> None:
 
 def test_nothing_is_deleted_by_default() -> None:
     assert AFTER[0] == KEEP
+
+
+@pytest.mark.parametrize(
+    ("facts", "spare", "noted"),
+    [
+        ({"downloaded": False}, SPARE, False),
+        ({"elsewhere": True}, SPARE, False),
+        ({"elsewhere": None}, SPARE, True),
+        ({"in_player": True}, (), True),
+        ({"in_player": None}, (), True),
+        ({"elsewhere": True, "liked": True}, SPARE, True),
+        ({"elsewhere": True, "liked": True}, (PLAYED,), False),
+        ({"played": True}, (PLAYED,), True),
+        ({"played": None}, (PLAYED,), True),
+        ({"played": True}, (LIKED,), False),
+    ],
+)
+def test_which_songs_are_remembered(
+    facts: dict[str, bool | None], spare: tuple[str, ...], noted: bool
+) -> None:
+    assert is_spared(replace(UNWANTED, **facts), spare) is noted  # type: ignore[arg-type]

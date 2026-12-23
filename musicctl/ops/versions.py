@@ -17,6 +17,7 @@ from ..core.snapshots import STAMP, Snapshots
 from ..errors import UsageError
 from ..platform.reading import read_text
 from ..ui.plural import count
+from .days import bring_back
 
 
 @dataclass(frozen=True)
@@ -73,11 +74,16 @@ def _change(before: Sequence[PlaylistEntry], after: Sequence[PlaylistEntry] | No
     )
 
 
-def go_back(app: App, snaps: Snapshots, name: str, version: str, dry_run: bool = False) -> int:
+def go_back(
+    app: App, snaps: Snapshots, name: str, version: str, dry_run: bool = False
+) -> tuple[int, list[str]]:
     """
-    Make the playlist `name` what it was in `version`; returns how many songs it has then.
+    Make the playlist `name` what it was in `version`.
 
     Its present songs become a version themselves, so this can be undone. Players are left for the caller.
+
+    Returns:
+        `(how many songs it has then, files that came back from the trash)`.
 
     Raises:
         UsageError: If there is no such version.
@@ -88,7 +94,8 @@ def go_back(app: App, snaps: Snapshots, name: str, version: str, dry_run: bool =
         raise UsageError(f"'{name}' has no version {version!r}; `musicctl undo {name!r} --list` shows them.")
     merged, pins = merged_files(app.cfg), snaps.pins(snapshot)
     entries = repoint(app.store.from_here(app.store.codec.loads(text)), merged)
+    back = bring_back(app.cfg, name, (e.filename for e in entries), dry_run)
     app.store.save(name, entries, dry_run=dry_run)
     if pins is not None and not dry_run:
         set_pins(app.cfg.state_dir, name, repoint_pins(pins, merged))
-    return len(entries)
+    return len(entries), back

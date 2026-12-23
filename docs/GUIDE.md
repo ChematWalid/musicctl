@@ -363,8 +363,23 @@ musicctl play --url URL --background                 # listen to one before you 
 musicctl recommend dismiss URL                       # never again (restore URL: the reverse)
 musicctl recommend --daily                           # 20 songs in "<Weekday> Recommendation"; --if-due: once a day
 musicctl recommend days                              # these playlists: from when, and based on what
+musicctl recommend keep Monday --as "Calm week"      # make one an ordinary playlist: it and its songs stay
+musicctl config set recommend.daily_after delete     # songs of a day go when its playlist goes (default: keep)
+musicctl undo "Monday Recommendation"                # last week's playlist and its songs again
 musicctl timer enable daily --at 07:30               # make it every day; also: status, disable
 ```
+
+Nothing is deleted unless you choose it. With `daily_after = "delete"`, only songs that a daily playlist downloaded
+itself go, when that playlist is replaced a week later or there are more than `daily_keep`. Songs that another
+playlist has, that you like, listened to or play now stay (`daily_spare` changes the choice of the liked and the
+played ones). The others can be brought back with `undo` for `daily_trash_days`. The days that are there when you
+choose it are not touched, unless you run `musicctl recommend days --include-earlier`. `daily_days` are the weekdays
+with a playlist, and `daily_from` what they are based on: `["most played", "playlist:Rock", "artist:Juno Reed"]`.
+
+For programs: `recommend --daily --json` has `"removed": [{"playlist", "songs", "stays": {file: reason}}]` and
+`"emptied": [file]`; `recommend keep` has `{"from", "playlist", "tracks"}`; `recommend days --include-earlier` has
+`{"included", "unknown"}`; `undo` has `"songs_back": [file]`; and each row of `activity` has
+`"removed": [{"playlist", "songs"}]`, which `undo PLAYLIST` brings back.
 
 ---
 
@@ -727,19 +742,20 @@ the same as `added`.
    {"key": "download.format", "type": "choice", "group": "Downloads", "advanced": false,
     "label": "Audio format", "help": "", "danger": "", "action": "", "example": "",
     "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false, "needs": null,
-    "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": ""}]}],
+    "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": "", "danger": ""}]}],
  "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment"}],
  "lists": {
-   "push_privacy": [{"value": "PRIVATE", "label": "Private: only you", "usable": true, "here": true, "why": ""}],
+   "push_privacy": [{"value": "PRIVATE", "label": "Private: only you", "usable": true, "here": true, "why": "", "danger": ""}],
    "playlist_files": [{"value": "m3u8", "label": "M3U8 (most players)", "extensions": ["m3u8", "m3u"],
-                       "usable": true, "here": true, "why": ""}]}}
+                       "usable": true, "here": true, "why": "", "danger": ""}]}}
 ```
 
 - `settings` are in the order to show them; those of one `group` follow each other. `advanced` ones are rarely
   needed. `help` can be empty. `danger` is a text to confirm before a switch is turned on (empty: no need to ask).
 - `action` is what these texts lead to, to be offered beside them: `undo` (take back the last change of a playlist),
-  `preview_sync` (what a sync would change), `move_library` (move the folders with what is in them), or `""`. The texts
-  themselves never name a command.
+  `preview_sync` (what a sync would change), `move_library` (move the folders with what is in them), `earlier_days`
+  (`recommend days --include-earlier`), or `""`. The texts themselves never name a command.
+- A choice has a `danger` too: a text to confirm before that value is chosen (empty: no need to ask).
 - `type` is `switch` (true or false), `choice` (one `value` of `choices`), `number` (whole, from `min` to `max`;
   `null` is no limit), `text`, or `lines` (a list of texts). `lines` have `choices` too when the texts are known names.
   `others` is true when a value that is not in `choices` is accepted as well.

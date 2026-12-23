@@ -22,7 +22,7 @@ from musicctl.core.snapshots import Snapshots
 from musicctl.core.store import PlaylistStore
 from musicctl.ops import tracks
 from musicctl.platform.posix.timers import quoted
-from musicctl.services import daily, recommend
+from musicctl.services import daily, daily_runs, recommend
 from tests.conftest import TIMERS, executable, on_linux
 
 MONDAY = datetime(2026, 12, 21, 23, 59)
@@ -231,7 +231,7 @@ def test_a_dry_run_downloads_nothing(
 
     tracks.resolve_and_download = download  # type: ignore[assignment]  # undone by the fixture
     assert run(sandbox, "-q", "-n", "recommend", "--daily") == 0
-    assert daily.daily_playlists(store) == [] and not (cfg.state_dir / daily.FILENAME).exists()
+    assert daily.daily_playlists(store) == [] and not (cfg.state_dir / daily_runs.FILENAME).exists()
 
 
 @pytest.mark.parametrize("line", ['daily = "yes"', "daily_keep = 0", "daily_keep = 8", "daily_size = 0"])

@@ -6,6 +6,7 @@ import shutil
 from collections.abc import Callable, Iterable
 
 from ..core.config import MusicConfig
+from ..core.daily_names import WEEKDAYS
 from ..core.fsutil import LINK_MODES, NO_LINKS
 from ..core.service_names import NAMES
 from ..download.spotdl import AUDIO_PROVIDERS, LYRICS_PROVIDERS
@@ -17,6 +18,8 @@ from ..lyrics.sources import LYRIC_SOURCES
 from ..platform.links import no_symlinks
 from ..platform.players import NOT_HERE
 from ..services.daily import MODES
+from ..services.daily_cleanup import DELETE, KEEP, SPARE
+from ..services.daily_from import MOST_PLAYED
 from ..services.player import PLAYERS
 from ..services.ytmusic import PRIVACY_CHOICES
 from .base import Choice
@@ -33,6 +36,11 @@ LABELS = {
         "m3u": "None, only playlist files",
     },
     **{"PRIVATE": "Private: only you", "UNLISTED": "Unlisted: who has the link", "PUBLIC": "Public"},
+    **{
+        "liked": "Songs that you like",
+        "played": "Songs that you listened to",
+        MOST_PLAYED: "What you play most",
+    },
     **{"lrclib": "LRCLIB", "netease": "NetEase"},
 }
 """What values are called. One that is not here, as from a plugin, has its own name."""
@@ -92,6 +100,17 @@ def lyric_sources(words: bool) -> Callable[[MusicConfig], list[Choice]]:
     return lambda cfg: named(name for name, s in LYRIC_SOURCES.items() if s.provides_words or not words)
 
 
+def daily_after(cfg: MusicConfig) -> list[Choice]:
+    """What becomes of the songs of a day."""
+    danger = (
+        "From then on, the songs that a daily playlist downloaded go when that playlist goes. Songs that you "
+        "saved, that another playlist has or that play now always stay, and so does what you choose below. "
+        "The others can be brought back for some days; then they are deleted for good. The days that are "
+        "there already are not touched, unless you include them."
+    )
+    return [Choice(KEEP, "They stay in the library"), Choice(DELETE, "They are deleted", danger=danger)]
+
+
 def playlist_formats(cfg: MusicConfig) -> list[Choice]:
     """The formats of playlist files."""
     return [Choice(name, found.description) for name, found in FORMATS.items()]
@@ -101,4 +120,7 @@ audio_formats = always(AUDIO_FORMATS)
 audio_providers = always(AUDIO_PROVIDERS)
 lyrics_providers = always(LYRICS_PROVIDERS)
 daily_modes = always(MODES)
+weekdays = always(WEEKDAYS)
+spared = always(SPARE)
+daily_bases = always((MOST_PLAYED,))
 privacy = always(PRIVACY_CHOICES)

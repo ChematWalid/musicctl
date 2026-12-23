@@ -25,6 +25,7 @@ ACTIONS = {
     "undo": "musicctl undo",
     "preview_sync": "musicctl -n sync",
     "move_library": "musicctl library move FOLDER",
+    "earlier_days": "musicctl recommend days --include-earlier",
 }
 """What a text of a setting may lead to, with its command. The window has a button for each."""
 
@@ -38,6 +39,7 @@ class Choice:
         usable: Whether it can work on this computer now.
         here: Whether it can work on this system at all.
         why: Why it is not usable.
+        danger: What to confirm before it is chosen.
     """
 
     value: str
@@ -45,6 +47,7 @@ class Choice:
     usable: bool = True
     here: bool = True
     why: str = ""
+    danger: str = ""
 
 
 @dataclass(frozen=True)

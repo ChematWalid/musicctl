@@ -215,7 +215,8 @@ Every command that changes the library holds an exclusive lock on `<state_dir>/s
 `musicctl timer enable daily` makes a playlist of about 20 new songs every day, "Monday Recommendation" and so on
 (`--at 07:30` for a time of day; `timer status daily` says when it runs next and how it went; `timer disable daily`
 removes it). Units that you copied yourself keep working and are not changed. `musicctl recommend days` shows from
-which date each playlist is and what it is based on.
+which date each playlist is and what it is based on; `musicctl recommend keep` makes one yours. Its songs stay in
+your library unless you choose `recommend.daily_after = "delete"`, see the guide.
 
 Unit files to copy by hand, also for the daily sync, are in [`contrib/systemd/`](contrib/systemd/).
 

@@ -10,11 +10,14 @@ from ..history.listenbrainz import API as LISTENBRAINZ
 from ..lyrics.fix import DEFAULT_LINE_SOURCES, DEFAULT_WORD_SOURCES
 from ..lyrics.transcribe import WHISPER_CLI
 from ..services.daily import MAX_SIZE, DailySettings
+from ..services.daily_cleanup import DELETE
+from ..services.daily_from import FORMS
+from ..services.daily_from import parse as parse_basis
 from ..services.player import PLAYERS
 from ..tagging.fill import COVER_API
 from ..tagging.musicbrainz import API as MUSICBRAINZ
 from . import choices
-from .base import Setting
+from .base import Needs, Setting
 from .sinks import sink_settings
 from .syncing import FOLDERS, SYNC
 
@@ -90,6 +93,7 @@ DOWNLOADS = [
     ),
     Setting("download.extra_args", "lines", "More options for spotDL", [], "One per line.", advanced=True),
 ]
+GOES = Needs("recommend.daily_after", (DELETE,))
 DAILY = [
     Setting(
         "recommend.daily",
@@ -98,6 +102,24 @@ DAILY = [
         DailySettings.daily,
         "What the window does then.",
         choices=choices.daily_modes,
+    ),
+    Setting(
+        "recommend.daily_days",
+        "lines",
+        "Days with a new playlist",
+        list(DailySettings.daily_days),
+        choices=choices.weekdays,
+    ),
+    Setting(
+        "recommend.daily_from",
+        "lines",
+        "Based on",
+        list(DailySettings.daily_from),
+        f"One per line: {FORMS}.",
+        example="artist:Juno Reed",
+        choices=choices.daily_bases,
+        others=True,
+        parse=parse_basis,
     ),
     Setting("recommend.daily_size", "number", "Songs in each", DailySettings.daily_size, min=1, max=MAX_SIZE),
     Setting(
@@ -108,6 +130,34 @@ DAILY = [
         "There is one playlist for each weekday.",
         min=1,
         max=len(DAYS),
+    ),
+    Setting(
+        "recommend.daily_after",
+        "choice",
+        "Songs of a day when its playlist goes",
+        DailySettings.daily_after,
+        "A playlist goes when there are more days than may stay, and when its weekday is made again.",
+        action="earlier_days",
+        choices=choices.daily_after,
+    ),
+    Setting(
+        "recommend.daily_spare",
+        "lines",
+        "Never delete",
+        list(DailySettings.daily_spare),
+        "They stay for good, also when no playlist has them later. As long as a playlist has a song, that of your "
+        "liked songs too, it stays in any case.",
+        choices=choices.spared,
+        needs=GOES,
+    ),
+    Setting(
+        "recommend.daily_trash_days",
+        "number",
+        "Days to bring them back",
+        DailySettings.daily_trash_days,
+        "After that they are deleted for good.",
+        min=1,
+        needs=GOES,
     ),
 ]
 HOME = [

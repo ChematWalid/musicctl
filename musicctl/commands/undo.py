@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import datetime
 
@@ -48,11 +49,16 @@ def _list(ctx: Context, snaps: Snapshots, name: str) -> int:
     return 0
 
 
+def _songs_back(songs: Sequence[str]) -> str:
+    return f" From the trash: {count(len(songs), 'song')}." if songs else ""
+
+
 def _go_back(ctx: Context, snaps: Snapshots, name: str) -> int:
-    tracks = go_back(ctx.app, snaps, name, ctx.args.to, ctx.dry_run)
+    tracks, songs = go_back(ctx.app, snaps, name, ctx.args.to, ctx.dry_run)
     ctx.refresh([name])
     message = f"'{name}' is what it was then ({count(tracks, 'song')}). Run undo to take that back."
-    ctx.out.emit({"playlist": name, "tracks": tracks, "removed": False}, message)
+    payload = {"playlist": name, "tracks": tracks, "removed": False, "songs_back": songs}
+    ctx.out.emit(payload, message + _songs_back(songs))
     return 0
 
 
@@ -84,7 +90,8 @@ def run(ctx: Context) -> int:
         message = f"Removed '{name}', which the last change had created. Run undo again to redo."
     else:
         message = f"Restored '{name}' ({count(done.tracks, 'song')}). Run undo again to redo."
-    ctx.out.emit(payload | {"tracks": done.tracks, "removed": done.removed}, message)
+    payload |= {"tracks": done.tracks, "removed": done.removed, "songs_back": list(done.songs)}
+    ctx.out.emit(payload, message + _songs_back(done.songs))
     return 0
 
 
