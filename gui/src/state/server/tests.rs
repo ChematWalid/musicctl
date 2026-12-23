@@ -176,3 +176,24 @@ fn a_server_that_does_not_start_says_why() {
     let error = fake.server().command(&args!["list"]).unwrap_err();
     assert_eq!(error, "The musicctl server does not start: No space left");
 }
+
+#[test]
+fn a_preview_and_the_music_below_it_end_with_the_window() {
+    let fake = Fake::new("preview");
+    let stops = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = stops.clone();
+    fake.answer(move |request| {
+        if request.contains(r#""method":"capabilities""#) {
+            return reply(CAPABLE);
+        }
+        let stop = request.contains(r#"{"args":["player","stop","--player","mpv"]}"#);
+        counted.fetch_add(usize::from(stop), Ordering::Relaxed);
+        reply(r#"{"ok": true, "data": {}, "meta": {"warnings": []}}"#)
+    });
+    let server = fake.server();
+    server.command(&args!["list"]).unwrap();
+    server.own_player(Some("mpv"));
+    server.own_preview(Some("mpv"));
+    server.close().unwrap();
+    assert_eq!(stops.load(Ordering::Relaxed), 2);
+}

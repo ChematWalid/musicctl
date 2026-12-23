@@ -52,7 +52,7 @@ pub fn today_card(ui: &mut Ui<'_>, today: &Today<'_>, art: &Art) -> Option<Daily
         }),
         Today::Off(songs) => {
             let about = format!(
-                "Downloads about {} each day, based on what you play, also while this window is closed.",
+                "Downloads about {} each day, also while this window is closed, based on what you play.",
                 count_tracks(*songs)
             );
             line(ui, None, "A new playlist each day?", &about, |ui| {

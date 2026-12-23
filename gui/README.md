@@ -58,8 +58,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   player (mpv), also when it was started in a terminal. Double-click or Enter plays a song of it now; drag it by its
   handle, or Alt+U and Alt+D, to move it; Delete or the cross takes it out. The lyrics follow the song, word by word when their times are known.
   Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
-- **Discover**: songs you do not have, from what you play most, playlists, an artist, a genre or a tag; and
-  adding a song by name or link.
+- **Discover**: songs you do not have, from what you play most, playlists, an artist, a genre or a tag; the last
+  ones are there at once. The first button of a song streams it (**Preview**) without saving it: your music waits,
+  paused, and is in the player bar again when you stop the preview. Next and previous go through the suggestions.
+  Then add it to a playlist, which downloads it, look for more like it, or say that you are not interested (Undo
+  takes that back). **Each day** has a new playlist every day, once you turn it on: a timer downloads it, or this
+  window when it is open and the timer did not. Older ones carry their date. **Add a song** by name or link.
 - **Query**: any `musicctl query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
   query is wrong. **Play** and **Save as playlist** take the result, or the songs selected in it; a
   query that changed something is not run again for that.
@@ -67,7 +71,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Statistics**, **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
   **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins).
-- **Settings**: what happens to the music when the window closes, options, the whole config, and the accounts: whether each login still works, whose it
+- **Settings**: what happens to the music when the window closes, new recommendations each day (on or off, how many songs, at what time), options, the whole config, and the accounts: whether each login still works, whose it
   is, log in and log out.
 - **Activity**: what musicctl did and does now, from this window, terminals and timers, with the cover
   of the playlist or song it was about. Work of this
@@ -132,7 +136,8 @@ is where the events of musicctl go.
 serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read, `changes.rs`
 runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
 the log of every place (by day, repeated runs as one, what can be done again), `questions.rs` the
-dialogs, `notice.rs` messages that stay. `browse/` is the list on the screen: what is selected, playing
+dialogs, `notice.rs` messages that stay, `suggestions.rs` songs to try and what is done with each, `daily.rs`
+the playlist of each day and its timer. `browse/` is the list on the screen: what is selected, playing
 it, editing it, and the order kept for each list. `sorting.rs` has the table of orders; the test there
 reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 (`UPDATE_GOLDEN=1 uv run pytest tests/test_sorting.py`). The columns of a list are a table too:
