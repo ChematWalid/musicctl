@@ -339,5 +339,8 @@ fn letting_the_songs_of_a_day_go_asks_first() {
     picture(&harness, "daily-after");
     assert!(sets(&client).is_empty());
     harness.click(Role::Button, "Save");
-    assert_eq!(until_called(&client, &mut harness, "config")[0], "config set -- recommend.daily_after \"delete\"");
+    assert_eq!(
+        until_called(&client, &mut harness, "config")[0],
+        "config set -- recommend.daily_after \"delete\""
+    );
 }
