@@ -123,6 +123,14 @@ def rust_pixels(sources: Sources) -> set[str]:
     return {path for path, text in _rust(sources) if path != "gui/src/theme.rs" and PIXELS.search(text)}
 
 
+MESSAGES = "gui/src/state/message.rs"
+
+
+def rust_toasts(sources: Sources) -> set[str]:
+    """Only `state/message.rs` shows messages: it has the window drawn until they are in their place."""
+    return {path for path, text in _rust(sources) if path != MESSAGES and ".toast(" in text}
+
+
 def _rust(sources: Sources) -> Iterator[tuple[str, str]]:
     """The Rust files with comments emptied, and without unit tests, which are at the end."""
     for path, text in sources.items():
@@ -174,6 +182,7 @@ RULES: tuple[Rule, ...] = (
     rust_imports_upwards,
     rust_colours,
     rust_pixels,
+    rust_toasts,
 )
 
 EXCEPTIONS: dict[Rule, dict[str, str]] = {
@@ -259,6 +268,7 @@ def rust_function(lines: int) -> str:
         (rust_imports_upwards, "gui/src/state/a.rs", "// crate::app\n", "use crate::components::b;"),
         (rust_colours, "gui/src/a.rs", "t.accent.alpha(0.5)", "Color::hex(0x101010)"),
         (rust_pixels, "gui/src/a.rs", "ui.row().gap(space::WIDE / 2.0).top(0).px(0.0)", "ui.row().gap(12)"),
+        (rust_toasts, "gui/src/a.rs", "message(ui, done).success();", "ui.toast(done).success();"),
         (rust_pixels, "gui/src/a.rs", "text.line_height(size * 1.15)", "ui.column().size(size::HIT, 24.0)"),
     ],
 )

@@ -22,6 +22,7 @@ pub mod jobs;
 pub mod library;
 pub mod likes;
 pub mod loaded;
+pub mod message;
 pub mod model;
 pub mod notice;
 pub mod overview;

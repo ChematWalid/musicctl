@@ -4,6 +4,7 @@ use cpui::Ui;
 
 use super::asked::{SongAction, Wish};
 use super::library::{Source, Track};
+use super::message::message;
 use super::model::Model;
 use super::pipeline::{pick, quote};
 use super::playlists::Target;
@@ -142,5 +143,5 @@ impl Shared {
 /// Puts `text` on the clipboard, and says that it is `done`.
 pub fn copy(ui: &mut Ui<'_>, text: &str, done: &str) {
     ui.copy_text(text);
-    ui.toast(done).success().key("copy");
+    message(ui, done).success().key("copy");
 }

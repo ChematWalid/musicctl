@@ -37,8 +37,8 @@ pub struct Fake {
     pub calls: Mutex<Vec<String>>,
     /// The searches among what it is asked.
     pub searches: Mutex<Vec<String>>,
-    /// The command line that takes a while.
-    pub slow: Mutex<Option<String>>,
+    /// The command line that is answered only when this is another one.
+    pub held: Mutex<Option<String>>,
     /// The files whose covers it was asked for, by command.
     covers: Mutex<Vec<Vec<String>>>,
     /// Answers to commands that start with this text, instead of success.
@@ -96,15 +96,6 @@ impl Client for Fake {
         if args[0] == "search" {
             self.searches.lock().unwrap().push(line.clone());
         }
-        if self
-            .slow
-            .lock()
-            .unwrap()
-            .as_ref()
-            .is_some_and(|slow| line.starts_with(slow) && !line.contains("blues"))
-        {
-            std::thread::sleep(Duration::from_millis(300));
-        }
         let reads = [
             "home",
             "liked",
@@ -124,6 +115,9 @@ impl Client for Fake {
             || !reads.iter().any(|read| line.starts_with(read))
         {
             self.calls.lock().unwrap().push(line.clone());
+        }
+        while self.held.lock().unwrap().as_ref() == Some(&line) {
+            std::thread::sleep(Duration::from_millis(1));
         }
         Ok(serde_json::from_value(self.result(&line)).unwrap())
     }

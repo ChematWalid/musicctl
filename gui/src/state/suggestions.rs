@@ -11,6 +11,7 @@ use super::client::{Playback, State};
 use super::envelope::Envelope;
 use super::jobs::CANCELLED;
 use super::loaded::{Loaded, answer};
+use super::message::message;
 use super::model::Model;
 use super::playlists::Target;
 use super::shared::{Shared, Undo};
@@ -229,7 +230,7 @@ impl Suggestions {
         let label = song.label();
         self.change(ui, shared, "dismiss", song.url.clone(), move |model, ui, url| {
             model.shared.undo = Some(Undo::Dismissed(url));
-            let toast = ui.toast(format_args!("Not suggested again: {label}"));
+            let toast = message(ui, format_args!("Not suggested again: {label}"));
             toast.action("Undo", Command::Undo).key("edit");
         });
     }
@@ -280,7 +281,7 @@ impl Model {
             Err(error) => Some(error),
         };
         if let Some(why) = failed {
-            let toast = ui.toast("No preview of this song").warning().description(&why).key("preview");
+            let toast = message(ui, "No preview of this song").warning().description(&why).key("preview");
             suggestions.blocked.insert(url.to_owned(), why);
             if suggestions.after(url).is_some() {
                 toast.action("Try the next one", Command::NextPreview);

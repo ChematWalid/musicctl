@@ -6,6 +6,7 @@ use serde_json::Value;
 use super::envelope::Envelope;
 use super::jobs::report;
 use super::library::Source;
+use super::message::message;
 use super::model::Model;
 use super::queue::Queue;
 use super::shared::{Shared, Undo};
@@ -37,7 +38,7 @@ impl Shared {
                 model.shared.stale = true;
                 match result {
                     Ok(e) if e.ok => {
-                        let toast = ui.toast(done).success();
+                        let toast = message(ui, done).success();
                         drop(match e.meta.warnings.as_slice() {
                             [] => toast,
                             warnings => toast.description(warnings.join("\n")).persistent(),
@@ -95,7 +96,7 @@ impl Shared {
                     Some((0, skipped)) => {
                         shared.editing = false;
                         let there = if skipped == 1 { "It is" } else { "They are" };
-                        ui.toast(format!("{there} in {playlist} already")).key("edit");
+                        message(ui, format!("{there} in {playlist} already")).key("edit");
                     }
                     _ => {
                         let songs = added.map_or("songs".to_owned(), |(added, _)| count_tracks(added));
@@ -147,7 +148,7 @@ impl Shared {
     pub fn changed(&mut self, ui: &mut Ui<'_>, playlist: &str, done: &str) {
         self.stale = true;
         self.undo = Some(Undo::Playlist(playlist.to_owned()));
-        ui.toast(done).success().action("Undo", Command::Undo).key("edit");
+        message(ui, done).success().action("Undo", Command::Undo).key("edit");
     }
 
     /// Reports a finished change; false when it failed.
@@ -169,7 +170,7 @@ impl Shared {
                 notes.extend(counts(&envelope.data));
                 let keep = !envelope.meta.warnings.is_empty();
                 // One key: an older toast would undo the newer change.
-                let toast = ui.toast(done).success().action(next, Command::Undo).key("edit");
+                let toast = message(ui, done).success().action(next, Command::Undo).key("edit");
                 let toast = if notes.is_empty() { toast } else { toast.description(notes.join("\n")) };
                 if keep {
                     toast.persistent();

@@ -257,12 +257,13 @@ fn old_songs_are_replaced_once_a_day_and_nothing_else_is() {
     // Like musicctl, which saves the songs before the job ends.
     let fresh = section("Recommended", "recommendations", &more);
     answer(&client, "home", page(&[fresh, songs("Changed", 2)]));
-    *client.slow.lock().unwrap() = Some("home".into());
+    *client.held.lock().unwrap() = Some("home".into());
     let number = *client.started.lock().unwrap();
     let envelope = json!({"ok": true, "data": {"recommendations": more}, "error": null, "meta": {}});
     client.say(json!({"type": "finished", "job": number, "envelope": envelope}));
     wait(&mut harness, |gui| gui.suggestions.songs().len() == 3);
     assert!(!shows(&harness, "Nothing new was found"), "they are only not read yet");
+    *client.held.lock().unwrap() = None;
     until(&mut harness, "Found 5");
     assert!(harness.find(Role::Button, "New 0, ليل").is_some(), "the other rows stay");
     harness.settle();

@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::loaded::{Answer, Loaded, answer};
+use super::message::message;
 use super::shared::Shared;
 use crate::args;
 
@@ -149,7 +150,7 @@ impl Shared {
                 accounts.changed(|it| it == service, result.is_ok());
                 match result {
                     Ok(()) => {
-                        ui.toast(done).success();
+                        message(ui, done).success();
                     }
                     Err(error) => accounts.logins.entry(service).or_default().error = Some(error),
                 }

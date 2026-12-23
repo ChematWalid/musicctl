@@ -6,6 +6,7 @@ use cpui::Ui;
 
 use super::client::{Client, Playback, Repeat, Shuffle, State};
 use super::library::Source;
+use super::message::message;
 use super::pipeline::{pick, pick_each};
 use super::shared::Shared;
 use crate::args;
@@ -161,7 +162,7 @@ impl Shared {
             |model, ui, result| match result {
                 Ok(warnings) => {
                     for warning in warnings {
-                        ui.toast(warning).warning();
+                        message(ui, warning).warning();
                     }
                     model.shared.control(ui, args!["status"]);
                 }
@@ -199,7 +200,7 @@ impl Shared {
             move |model, ui, result: Result<Playback, String>| match result {
                 Ok(playback) => model.playback(ui, playback),
                 Err(error) => {
-                    ui.toast(error).danger().key("player");
+                    message(ui, error).danger().key("player");
                     // What was shown at once is not true.
                     if !asks {
                         model.shared.control(ui, args!["status"]);

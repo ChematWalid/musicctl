@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::features::{answer, until, until_called};
+use super::gaps::is_in_place;
 use super::*;
 use crate::state::sorting::{Order, SortKey};
 
@@ -186,6 +187,7 @@ fn songs_move_only_in_the_own_order() {
     harness.release_at((x, y + 60.0));
     harness.frame();
     assert!(shows(&harness, "Sorted by title. Switch to own order to move songs."));
+    is_in_place(&mut harness, "Sorted by title");
     harness.release_at((x, y + 30.0));
     harness.click(Role::Button, "Own order");
     harness.settle();
