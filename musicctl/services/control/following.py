@@ -13,14 +13,16 @@ from pathlib import Path
 
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
+from .. import player_settings
 from ..mpris import bus_players, monitor
 from ..player import (
     started_players,
 )
+from ..player_settings import PlayerSettings
 from ..watch import SETTLE_SECONDS
 from .actions import note_place
 from .mpv import NEW_PLAYER_SECONDS, MpvControl
-from .players import find
+from .players import find, idle
 from .state import Status
 
 log = logging.getLogger("musicctl")
@@ -32,8 +34,11 @@ LOOK_SECONDS = 5.0  # VLC announces no seek while it is paused
 
 def _changed(last: Status, now: Status, seconds: float) -> bool:
     """Whether more than the passing of `seconds` separates two states."""
-    if replace(last, position=None) != replace(now, position=None):
-        return True
+    return replace(last, position=None) != replace(now, position=None) or jumped(last, now, seconds)
+
+
+def jumped(last: Status, now: Status, seconds: float) -> bool:
+    """Whether the position is not where `seconds` of playing lead to."""
     if last.position is None or now.position is None:
         return last.position is not now.position
     expected = last.position + (seconds if last.state == "playing" else 0)
@@ -70,28 +75,34 @@ def follow(cfg: MusicConfig, stopped: threading.Event) -> Iterator[Status]:
                     watcher = partial(MpvControl(cfg, player).watch, wake, ended)
                     threading.Thread(target=watcher, daemon=True).start()
             followed = {p.folder for p in started if p.player != "mpv" or p.socket.exists()}
+            settings = player_settings.load(cfg.state_dir)
             found = find(cfg, bus=bus)
-            now, before, read_at = found[1] if found else Status(), read_at, time.monotonic()
+            now, before, read_at = found[1] if found else idle(cfg), read_at, time.monotonic()
             if last is None or _changed(last, now, read_at - before):
                 if found:
                     note_place(cfg, *found)
                 yield now
             last = now
-            _wait(cfg, wakes, followed, stopped)
+            _wait(cfg, wakes, followed, settings, stopped)
     finally:
         ended.set()
 
 
 def _wait(
-    cfg: MusicConfig, wakes: queue.SimpleQueue[None], followed: set[Path], stopped: threading.Event
+    cfg: MusicConfig,
+    wakes: queue.SimpleQueue[None],
+    followed: set[Path],
+    settings: PlayerSettings,
+    stopped: threading.Event,
 ) -> None:
-    """Until a signal, a player that starts or ends, or the next regular look."""
+    """Until a signal, a player that starts or ends, other saved settings, or the next regular look."""
     deadline = time.monotonic() + LOOK_SECONDS
     while not stopped.is_set() and time.monotonic() < deadline:
         try:
             wakes.get(timeout=NEW_PLAYER_SECONDS)
         except queue.Empty:
-            if {p.folder for p in started_players(cfg)} != followed:
+            others = {p.folder for p in started_players(cfg)} != followed
+            if others or player_settings.load(cfg.state_dir) != settings:
                 return
             continue
         stopped.wait(SETTLE_SECONDS)

@@ -7,6 +7,7 @@ from typing import Any
 
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
+from .. import last_played
 from ..mpris import BUS_ERRORS, BusPlayer, read_track
 from ..place import Shuffle
 from ..player import (
@@ -64,6 +65,7 @@ class MprisControl:
                 shuffle=shuffled.get(values.get("Shuffle")),
                 shuffle_modes=PLAIN_SHUFFLES if values.get("Shuffle") in shuffled else (),
                 repeat=LOOPS.get(values.get("LoopStatus", "")),
+                source=last_played.source(self.cfg.state_dir) if self.started else None,
             )
         except BUS_ERRORS as exc:
             raise MusicctlError(f"{self.name} did not answer: {exc}") from exc

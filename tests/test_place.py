@@ -11,8 +11,9 @@ import pytest
 
 from musicctl.core.models import PlaylistEntry
 from musicctl.errors import UsageError
+from musicctl.services import last_played
 from musicctl.services import place as p
-from musicctl.services.place import Place, Shuffle, Song
+from musicctl.services.place import Place, Shuffle, Song, Source
 from musicctl.services.shuffle import plain, smart
 from musicctl.smart.engine import Candidate
 from musicctl.smart.tags import Tags
@@ -147,3 +148,19 @@ def test_what_was_just_heard_comes_later_and_favourites_earlier() -> None:
             places[i] += place
     average = {i: total / 400 for i, total in places.items()}
     assert average[1] < 3.5 < 6 < average[0]
+
+
+@pytest.mark.parametrize("text", ["", "gym", "playlist", "playlist:", "library:x", ":x", "Playlist:x"])
+def test_a_source_needs_a_known_kind_and_a_name(text: str) -> None:
+    with pytest.raises(UsageError, match="A source is"):
+        Source.parse(text)
+
+
+@pytest.mark.parametrize("text", ["library", "query", "query:late", "playlist:a:b", "artist:فيروز"])
+def test_a_source_is_written_as_it_is_read(text: str) -> None:
+    assert str(Source.parse(text)) == text
+
+
+def test_a_list_that_an_older_musicctl_saved_has_its_source() -> None:
+    assert last_played.source_of("Mix") == Source("playlist", "Mix")
+    assert last_played.source_of("") is last_played.source_of({"kind": "radio", "name": "x"}) is None

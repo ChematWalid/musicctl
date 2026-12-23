@@ -118,6 +118,9 @@ signal.pause()
 """
 
 
+OFF: dict[str, Any] = {"shuffle": "off", "shuffle_modes": SHUFFLES, "repeat": "off"}
+
+
 def play_in_background(cfg: MusicConfig, player: str, text: str, start: int = 1, seconds: float = 0) -> None:
     place = begin(M3U.loads(text), start, "off", lambda mode, songs: [])
     control.play_in_background(cfg, player, replace(place, seconds=seconds))
@@ -219,6 +222,7 @@ def test_background_mpv_is_controlled_through_its_socket(
         "shuffle_modes": ["off", "on", "smart"],
         "repeat": "off",
         "queue_version": None,
+        "source": None,
     }
     assert act(cfg, "pause").state == act(cfg, "pause").state == "paused"
     assert (act(cfg, "toggle").state, act(cfg, "toggle").state) == ("playing", "paused")
@@ -234,7 +238,7 @@ def test_background_mpv_is_controlled_through_its_socket(
     assert end.value.status.title == "Two"
     assert act(cfg, "previous").title == "One"
     assert run(sandbox, "-n", "player", "stop") == 0 and started.alive
-    assert act(cfg, "stop") == Status()
+    assert act(cfg, "stop") == replace(Status(), volume=30, **OFF)
     assert not started.alive and not started.folder.exists()
 
 
@@ -465,6 +469,19 @@ def test_serve_plays_only_in_the_background(players: Path, sandbox: Path, cfg: M
     assert reply["data"]["actions"] == [{"action": "play", "player": "mpv", "tracks": 1}]
     assert service.command(["player", "seek", "-10"])["data"]["position"] == 0
     assert service.command(["player", "stop"])["data"]["state"] == "stopped"
+
+
+def test_modes_changed_while_nothing_plays_are_reported(cfg: MusicConfig) -> None:
+    stopped = threading.Event()
+    states = follow(cfg, stopped)
+    assert next(states).shuffle == "off"
+    threading.Timer(
+        0.1, set_mode, (cfg, "shuffle", "smart", drawer(lambda: pytest.fail("not asked")))
+    ).start()
+    began = time.monotonic()
+    assert next(states).shuffle == "smart"
+    assert time.monotonic() - began < 3
+    stopped.set()
 
 
 def test_follow_reports_changes_only(players: Path, cfg: MusicConfig) -> None:

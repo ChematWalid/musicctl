@@ -113,6 +113,7 @@ musicctl player seek +30           # or 90, or -10
 musicctl player volume 60          # 0 to 100; also: player mute
 musicctl player shuffle smart      # or on, off; also: player repeat all|one|off
 musicctl play Gym --next           # after this song, without a break (--queue: after all that was added)
+musicctl play Best --source artist:Adele   # shown as what plays, instead of the playlist
 musicctl player queue              # what comes; also: jump 5, remove 3 4, move 7 2, clear, undo
 
 musicctl search darkness my old    # title, artist, album, genre AND lyrics ("..." = phrase)
@@ -126,7 +127,9 @@ musicctl browse                    # fzf with preview; Tab selects several
 The first `search` reads every file once; later ones only what changed.
 
 `player` controls what musicctl started, else the player that plays (mpv, VLC, Audacious, cliamp;
-`--player NAME` for others). An mpv you opened yourself needs the mpv-mpris plugin. Media keys in i3 or Sway:
+`--player NAME` for others). An mpv you opened yourself needs the mpv-mpris plugin. The media keys of
+the desktop control musicctl's mpv without it ([README](../README.md#media-keys)). Keys that always mean
+musicctl's own choice of the player, in i3 or Sway:
 
 ```
 bindsym XF86AudioPlay exec --no-startup-id ~/.local/bin/musicctl player toggle

@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 import json
-import shutil
-import tempfile
 import threading
 import time
-import wave
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -20,39 +17,10 @@ from musicctl.server import Service
 from musicctl.services import control, last_played, player_settings, queue
 from musicctl.services.control import Status, act, last, status
 from musicctl.services.modes import set_mode
-from musicctl.services.place import Place, begin
+from musicctl.services.place import Place, Source, begin
 from musicctl.services.player import started_players
 from musicctl.services.shuffle import drawer
-
-REAL = shutil.which("mpv")
-pytestmark = pytest.mark.skipif(REAL is None, reason="needs mpv")
-NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
-SECONDS = 100
-
-
-@pytest.fixture
-def mix(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """The playlist Mix of three silent songs, and mpv without the user's settings."""
-    bindir = sandbox / "bin"
-    bindir.mkdir()
-    (bindir / "mpv").write_text(f'#!/bin/sh\nexec {REAL} --no-config --ao=null "$@"\n')
-    (bindir / "mpv").chmod(0o755)
-    runtime = tempfile.mkdtemp(prefix="mc")  # socket paths must be short
-    monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
-    monkeypatch.setenv("PATH", str(bindir))
-    for name in NAMES:
-        silent(sandbox / "Tracks" / f"{name}.mp3", SECONDS)
-        assert run(sandbox, "-q", "add", str(sandbox / "Tracks" / f"{name}.mp3"), "-p", "Mix") == 0
-    yield sandbox
-    for player in started_players(cfg):
-        player.terminate()
-    shutil.rmtree(runtime)
-
-
-def silent(path: Path, seconds: float) -> None:
-    with wave.open(str(path), "wb") as f:  # mpv looks at the content, not at the name
-        f.setparams((1, 1, 8000, 0, "NONE", ""))
-        f.writeframes(b"\x80" * int(8000 * seconds))
+from tests.conftest import SONG_SECONDS, silent
 
 
 def run(sandbox: Path, *args: str) -> int:
@@ -184,6 +152,7 @@ def test_resume_goes_on_at_the_same_song_and_second(
         "shuffle_modes": ["off", "on", "smart"],
         "repeat": "off",
         "queue_version": None,
+        "source": {"kind": "playlist", "name": "Mix"},
     }
     assert Service(mix / "config.toml").command(["play", "--resume", "--background"])["ok"]
     now = status(cfg)
@@ -214,7 +183,7 @@ def test_mpv_keeps_its_place_without_musicctl(mix: Path, cfg: MusicConfig) -> No
 
     assert run(mix, "-q", "play", "Mix", "--background", "--start", "3") == 0
     [started] = started_players(cfg)
-    control.MpvControl(cfg, started).send("seek", SECONDS - 0.3)
+    control.MpvControl(cfg, started).send("seek", SONG_SECONDS - 0.3)
     until(cfg, lambda now: now.player is None and place() == ("One", 0))  # it has played all
 
 
@@ -408,3 +377,42 @@ def test_a_long_list_is_shuffled_in_a_moment(mix: Path, cfg: MusicConfig) -> Non
     assert listing
     place = listing.place
     assert place.position == 4000 and [s.id for s in place.songs] == [*range(1, 5001)]
+
+
+@pytest.mark.parametrize(
+    ("words", "source"),
+    [
+        (["play", "Mix", "--background"], Source("playlist", "Mix")),
+        (["list mix | sort title | limit 2 | play --background"], Source("playlist", "Mix")),
+        (["from Mix | play --background"], Source("playlist", "Mix")),
+        (["library | play --background"], Source("library")),
+        (["list Mix Other | play --background"], Source("query")),
+        (['library | play --background --source "artist:Alpha Beta"'], Source("artist", "Alpha Beta")),
+        (["play", "Mix", "--background", "--source", "smart:Best: of"], Source("smart", "Best: of")),
+    ],
+)
+def test_the_status_says_what_was_played(
+    mix: Path, cfg: MusicConfig, words: list[str], source: Source
+) -> None:
+    assert run(mix, "-q", "add", str(mix / "Tracks" / "Alpha - One.mp3"), "-p", "Other") == 0
+    assert run(mix, "-q", *words) == 0
+    assert status(cfg).source == source
+    act(cfg, "stop")
+    waiting = last(cfg)
+    assert waiting and waiting.source == source
+    assert run(mix, "-q", "play", "--resume", "--background") == 0
+    assert run(mix, "-q", "player", "shuffle", "on") == 0
+    assert status(cfg).source == source
+
+
+def test_a_renamed_playlist_still_plays(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    assert run(mix, "-q", "play", "Mix", "--background", "--next") == 0
+    assert run(mix, "-q", "playlist", "rename", "Mix", "Gym") == 0
+    assert status(cfg).source == Source("playlist", "Gym")
+    assert run(mix, "-q", "player", "queue", "undo") == 0  # from before the new name
+    assert status(cfg).source == Source("playlist", "Gym")
+    act(cfg, "stop")
+    assert run(mix, "-q", "playlist", "rename", "Gym", "Run") == 0
+    waiting = last(cfg)
+    assert waiting and waiting.source == Source("playlist", "Run")

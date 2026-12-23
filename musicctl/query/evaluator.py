@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Sequence
 
 from ..errors import UsageError
 from ..smart.engine import Candidate
 from .base import Run
 from .checker import PipelinePlan, Step, check
+from .playing import source_of
 from .syntax import Source
 
 
-def evaluate(steps: Iterable[Step], run: Run) -> list[Candidate]:
+def evaluate(steps: Sequence[Step], run: Run) -> list[Candidate]:
     """Run the stages in order and return the tracks of the last one."""
     tracks: list[Candidate] = []
+    if steps:
+        run.source = source_of(steps[0].name, steps[0].args, run.store)
     for step in steps:
         tracks = step.stage.run(step.args, tracks, run)
         if keeps := step.keeps:

@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from ..core.models import PlaylistEntry
 from ..errors import UsageError
@@ -45,6 +45,38 @@ class Song:
         return os.path.basename(self.path)
 
 
+SourceKind = Literal["playlist", "library", "artist", "album", "search", "smart", "query"]
+SOURCE_KINDS: tuple[SourceKind, ...] = get_args(SourceKind)
+
+
+@dataclass(frozen=True)
+class Source:
+    """
+    What the user chose to play.
+
+    Attributes:
+        name: Of the playlist, artist..., or the words of a search; "" for the library and most queries.
+    """
+
+    kind: SourceKind
+    name: str = ""
+
+    @classmethod
+    def parse(cls, text: str) -> Source:
+        """The reverse of `str`: `playlist:Gym`, `library`. Raises `UsageError` for anything else."""
+        word, _, name = text.partition(":")
+        kind = next((k for k in SOURCE_KINDS if k == word), None)
+        wrong = bool(name) if kind == "library" else not name and kind != "query"
+        if kind is None or wrong:
+            raise UsageError(
+                f"A source is library, or KIND:NAME with {', '.join(SOURCE_KINDS)}; not {text!r}."
+            )
+        return cls(kind, name)
+
+    def __str__(self) -> str:
+        return f"{self.kind}:{self.name}" if self.name else self.kind
+
+
 type Draw = Callable[[Shuffle, Sequence[Song]], list[int]]
 """The indexes of the songs in a random order of this mode (see `shuffle.py`)."""
 
@@ -59,7 +91,7 @@ class Place:
         seconds: Into the song.
         order: Ids in the order without shuffle; not those of `added`.
         added: Ids of the songs that the user put into the queue.
-        source: Name of the playlist ("" if it was none).
+        source: Where the songs come from (None: not known).
     """
 
     songs: tuple[Song, ...]
@@ -68,7 +100,7 @@ class Place:
     order: tuple[int, ...] = ()
     added: Mapping[int, Where] = field(default_factory=dict)
     shuffle: Shuffle = "off"
-    source: str = ""
+    source: Source | None = None
 
     @property
     def current(self) -> Song:
@@ -109,7 +141,11 @@ def songs_of(entries: Sequence[PlaylistEntry], first: int = 1) -> tuple[Song, ..
 
 
 def begin(
-    entries: Sequence[PlaylistEntry], start: int | None, shuffle: Shuffle, draw: Draw, source: str = ""
+    entries: Sequence[PlaylistEntry],
+    start: int | None,
+    shuffle: Shuffle,
+    draw: Draw,
+    source: Source | None = None,
 ) -> Place:
     """
     A new list, from its `start`-th song on (default: the first one, or any one when shuffled).
@@ -228,5 +264,5 @@ def restored(place: Place, before: Place) -> Place:
     songs = list(before.songs)
     if place.current.id not in {s.id for s in songs}:
         songs.insert(before.position, place.current)
-    now = replace(before, songs=tuple(songs), seconds=place.seconds)
+    now = replace(before, songs=tuple(songs), seconds=place.seconds, source=place.source)
     return replace(now, position=now.at(place.current.id))

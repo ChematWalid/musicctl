@@ -7,10 +7,11 @@ that plays never stops.
 
 from __future__ import annotations
 
+import logging
 import re
 import tempfile
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from ..core.config import MusicConfig
@@ -20,8 +21,10 @@ from ..core.models import PlaylistEntry
 from ..errors import MusicctlError, UsageError
 from . import last_played, place
 from .control import LOCK_FILENAME, MpvControl, Status, find, pause_others, settled
-from .place import Draw, Place, Shuffle, Song, Where, arranged, m3u
+from .place import Draw, Place, Shuffle, Song, Source, Where, arranged, m3u
 from .player import started_players
+
+log = logging.getLogger("musicctl")
 
 DATA = "user-data/musicctl"
 UNDO = "undo.json"
@@ -90,7 +93,7 @@ def _apply(control: MpvControl, before: Place, after: Place) -> None:
         "order": [real.get(i, i) for i in after.order],
         "added": {str(real.get(i, i)): where for i, where in after.added.items()},
         "shuffle": after.shuffle,
-        "source": after.source,
+        "source": asdict(after.source) if after.source else None,
     }
     control.ask(*commands, ("set_property", DATA, data))
 
@@ -156,6 +159,24 @@ def add(cfg: MusicConfig, entries: Sequence[PlaylistEntry], where: Where) -> boo
         return False
     _change(control, lambda now: place.insert(now, entries, where))
     return True
+
+
+def rename_source(cfg: MusicConfig, old: Source, new: Source) -> None:
+    """
+    What plays, or played last, may come from `old`, which is `new` now.
+
+    An mpv that does not answer is a warning: whatever was renamed has its new name already.
+    """
+    last_played.rename_source(cfg.state_dir, old, new)
+    for started in started_players(cfg):
+        if started.player != "mpv":
+            continue
+        control = MpvControl(cfg, started)
+        try:
+            if control.status().source == old:
+                control.ask(("set_property", f"{DATA}/source", asdict(new)))
+        except MusicctlError as exc:
+            log.warning("What plays keeps the name “%s”: %s", old.name, exc)
 
 
 def _ident(control: MpvControl, now: Place, text: str) -> int:

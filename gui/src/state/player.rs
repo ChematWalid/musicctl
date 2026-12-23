@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use cpui::Ui;
 
-use super::client::{Client, Playback, Repeat, Shuffle, State};
+use super::client::{Client, Playback, Repeat, Shuffle, SourceKind, State};
+use super::library::Source;
 use super::shared::Shared;
 use crate::args;
 
@@ -34,18 +35,19 @@ impl Player {
             |client| client.command(&args!["player", "last"])?.data::<Option<Playback>>(),
             move |gui, ui, last| {
                 if gui.player.updates == update {
-                    gui.player.show_last(ui, last);
+                    gui.player.show_last(ui, last, now);
                 }
             },
         );
     }
 
-    fn show_last(&mut self, ui: &Ui<'_>, last: Result<Option<Playback>, String>) {
+    /// Shows the last song, or without one the modes that `now` says.
+    fn show_last(&mut self, ui: &Ui<'_>, last: Result<Option<Playback>, String>, now: Playback) {
         let last = last.unwrap_or_else(|error| {
             eprintln!("musicctl-gui: the last song is not known: {error}");
             None
         });
-        self.set(ui, last.unwrap_or_default());
+        self.set(ui, last.unwrap_or(now));
     }
 
     fn set(&mut self, ui: &Ui<'_>, now: Playback) {
@@ -56,6 +58,19 @@ impl Player {
     pub fn current(&self) -> Option<(&str, bool)> {
         let file = self.now.file.as_deref().filter(|_| self.now.has_song())?;
         Some((file, self.now.state == State::Playing))
+    }
+
+    /// Whether `source` plays now (`Some(false)`: paused, or its last song waits); `None` if it is
+    /// not what was chosen to play.
+    #[cfg_attr(not(test), expect(dead_code, reason = "for the mark of what plays, #121"))]
+    pub fn plays(&self, source: &Source) -> Option<bool> {
+        let playing = self.now.source.as_ref().filter(|_| self.now.has_song())?;
+        let same = match source {
+            Source::Library => playing.kind == SourceKind::Library,
+            Source::Playlist(name) => playing.kind == SourceKind::Playlist && playing.name == *name,
+            Source::Search(words) => playing.kind == SourceKind::Search && playing.name == *words,
+        };
+        same.then_some(self.now.state == State::Playing)
     }
 
     /// Seconds into the track. The player reports only jumps, so the rest is counted here.
@@ -172,5 +187,36 @@ impl Shared {
                 }
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn player(now: serde_json::Value) -> Player {
+        Player { now: serde_json::from_value(now).unwrap(), ..Player::default() }
+    }
+
+    #[test]
+    fn only_what_was_chosen_plays() {
+        let gym = Source::Playlist("Gym".into());
+        let mut now = json!({"player": "mpv", "state": "playing", "title": "One",
+                             "source": {"kind": "playlist", "name": "Gym"}});
+        assert_eq!(player(now.clone()).plays(&gym), Some(true));
+        assert_eq!(player(now.clone()).plays(&Source::Playlist("Same songs".into())), None);
+        assert_eq!(player(now.clone()).plays(&Source::Library), None);
+        now["state"] = "paused".into();
+        assert_eq!(player(now.clone()).plays(&gym), Some(false));
+        now["player"] = json!(null); // the last song waits
+        assert_eq!(player(now.clone()).plays(&gym), Some(false));
+        now["source"] = json!({"kind": "album", "name": "Gym"});
+        assert_eq!(player(now.clone()).plays(&gym), None);
+        now["source"] = json!({"kind": "library", "name": ""});
+        assert_eq!(player(now.clone()).plays(&Source::Library), Some(false));
+        now["source"] = json!(null); // of another program
+        assert_eq!(player(now).plays(&gym), None);
     }
 }

@@ -123,6 +123,30 @@ musicctl player queue           # what plays next; also queue jump N, remove N, 
 musicctl completion zsh --install   # completes commands, flags and your playlist names
 ```
 
+### Media keys
+
+What `musicctl play` and the window play in mpv is on the desktop's media bus (MPRIS) as `musicctl`: the
+keys on the keyboard, headsets, lock screens and media widgets control it, with title, album and cover.
+It needs Linux with a session bus, and no plugin. GNOME, KDE and others pass the keys on by themselves;
+in i3 or Sway bind them to `playerctl`:
+
+```
+bindsym XF86AudioPlay exec --no-startup-id playerctl play-pause
+bindsym XF86AudioNext exec --no-startup-id playerctl next
+bindsym XF86AudioPrev exec --no-startup-id playerctl previous
+bindsym XF86AudioStop exec --no-startup-id playerctl stop
+```
+
+When several players are open (a browser and VLC are players too), `playerctl` takes the first one it
+finds, which may be the wrong one. Two ways out:
+
+- `playerctld daemon`, started with the desktop: the keys go to the player that was used last.
+- `playerctl -p musicctl,%any play-pause`: musicctl when it plays or is paused, else any other.
+
+Stop ends the player; `musicctl play --resume` goes on. With the plugin `mpv-mpris`, mpv is there itself, as
+`mpv`, and `musicctl` leaves the bus. If the keys do nothing, the reason is in
+`$XDG_RUNTIME_DIR/musicctl/*/media-keys.log`.
+
 Long operations (downloads, tag scans, pushes, exports to devices) show a progress bar with ETA.
 
 ## Scripting

@@ -15,7 +15,7 @@ from pathlib import Path
 import shtab
 
 from ..services.modes import MUTES
-from ..services.place import SHUFFLES
+from ..services.place import SHUFFLES, SOURCE_KINDS
 from ..services.player_settings import REPEATS
 from ..services.queue import CHANGES
 from ..sinks import SINKS
@@ -53,6 +53,7 @@ _musicctl_sinks() { _wanted sinks expl sink compadd -- %(sinks)s }
 _musicctl_sources() { _wanted sources expl source compadd -- %(sources)s }
 _musicctl_scrobble_targets() { _wanted targets expl target compadd -- listenbrainz lastfm }
 _musicctl_shuffles() { _wanted modes expl mode compadd -- %(shuffles)s }
+_musicctl_origins() { _wanted origins expl source compadd -S "" -- %(origins)s }
 _musicctl_player_values() {
   case ${words[(r)(shuffle|repeat|mute|queue)]} in
     shuffle) _musicctl_shuffles ;;
@@ -70,6 +71,7 @@ _musicctl_sinks() { compgen -W "%(sinks)s" -- "$1"; }
 _musicctl_sources() { compgen -W "%(sources)s" -- "$1"; }
 _musicctl_scrobble_targets() { compgen -W "listenbrainz lastfm" -- "$1"; }
 _musicctl_shuffles() { compgen -W "%(shuffles)s" -- "$1"; }
+_musicctl_origins() { compgen -W "%(origins)s" -- "$1"; }
 _musicctl_player_values() {
   case " ${COMP_WORDS[*]} " in
     *" shuffle "*) _musicctl_shuffles "$1" ;;
@@ -91,6 +93,7 @@ SPECIAL: dict[tuple[str, str], str] = {
     ("sync", "sources"): "sources",
     ("scrobble", "targets"): "scrobble_targets",
     ("play", "shuffle"): "shuffles",
+    ("play", "source"): "origins",
     ("player", "values"): "player_values",
 }
 
@@ -139,6 +142,7 @@ def script(shell: str) -> str:
         "sinks": SINKS.names(),
         "sources": SOURCES.names(),
         "shuffles": SHUFFLES,
+        "origins": [kind if kind == "library" else f"{kind}:" for kind in SOURCE_KINDS],
         "repeats": REPEATS,
         "mutes": (*MUTES, "toggle"),
         "changes": CHANGES,

@@ -4,6 +4,7 @@ use cpui::Key;
 
 use super::features::{answer, until, until_called};
 use super::*;
+use crate::state::client::Shuffle;
 
 /// What the player says while the second of three songs plays, with `more` of it.
 fn status(more: Value) -> Value {
@@ -159,6 +160,16 @@ fn the_saved_volume_and_modes_show_while_the_last_song_waits() {
     assert_eq!(until_called(&client, &mut harness, "player shuffle"), ["player shuffle off"]);
     harness.click(Role::Button, "Up next");
     until(&mut harness, "is shown once it plays");
+}
+
+#[test]
+fn modes_changed_elsewhere_show_while_no_song_is_known() {
+    let (client, mut harness) = start();
+    answer(&client, "player last", json!(null));
+    client.say(json!({"type": "player", "player": null, "state": "stopped", "volume": 30,
+        "shuffle": "smart", "shuffle_modes": ["off", "on", "smart"], "repeat": "all"}));
+    wait(&mut harness, |gui| gui.player.now.shuffle == Some(Shuffle::Smart));
+    assert_eq!(harness.app.player.now.volume, Some(30.0));
 }
 
 #[test]

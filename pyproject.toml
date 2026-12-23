@@ -12,6 +12,7 @@ license = "MIT"
 authors = [{ name = "Walid Chemat" }]
 dependencies = [
     "arabic-reshaper>=3.0",
+    "dbus-fast>=5.2 ; sys_platform == 'linux'",
     "mutagen>=1.47",
     "shtab>=1.7",
 ]

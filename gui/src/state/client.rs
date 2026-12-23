@@ -106,6 +106,8 @@ pub struct Playback {
     pub repeat: Option<Repeat>,
     /// Another one after every change of the queue; `None` if the player has none.
     pub queue_version: Option<i64>,
+    /// What was chosen to play; `None` for a player that musicctl did not start.
+    pub source: Option<PlayingSource>,
 }
 
 impl Playback {
@@ -113,6 +115,32 @@ impl Playback {
     pub fn has_song(&self) -> bool {
         self.player.is_some() || self.title.is_some()
     }
+}
+
+/// Where the songs come from.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct PlayingSource {
+    pub kind: SourceKind,
+    /// Of the playlist, artist..., or the words of a search; empty for the library.
+    #[serde(default)]
+    pub name: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SourceKind {
+    Playlist,
+    Library,
+    Artist,
+    Album,
+    Search,
+    /// The rule of a smart playlist, tried out.
+    Smart,
+    /// Any other query.
+    Query,
+    /// Of a newer server.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -183,13 +211,14 @@ mod tests {
         assert!(matches!(read(r#"{"type":"library","playlists":null}"#), Event::Library));
         let player = read(
             r#"{"type":"player","player":"mpv","state":"paused","position":1.5,"volume":null,"has_next":false,
-                "shuffle":"genius","repeat":"one","queue_version":7}"#,
+                "shuffle":"genius","repeat":"one","queue_version":7,"source":{"kind":"radio","name":"x"}}"#,
         );
         let Event::Player(now) = player else { panic!("{player:?}") };
         assert_eq!((now.state, now.volume), (State::Paused, None));
         assert_eq!((now.has_next, now.has_previous), (Some(false), None));
         assert_eq!((now.shuffle, now.repeat), (Some(Shuffle::Unknown), Some(Repeat::One)));
         assert_eq!((now.muted, now.queue_version), (None, Some(7)));
+        assert_eq!(now.source.map(|source| source.kind), Some(SourceKind::Unknown));
         assert!(matches!(read(r#"{"type":"weather","sun":true}"#), Event::Unknown));
     }
 }

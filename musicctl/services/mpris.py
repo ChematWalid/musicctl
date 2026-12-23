@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
 import subprocess
 import threading
@@ -19,6 +20,7 @@ log = logging.getLogger("musicctl")
 
 BUS_PREFIX = "org.mpris.MediaPlayer2."
 OBJECT = "/org/mpris/MediaPlayer2"
+OWN_NAME = f"{BUS_PREFIX}musicctl"  # of mpris_server.py
 INTERFACE = "org.mpris.MediaPlayer2.Player"
 BUSCTL = ("busctl", "--user", "--json=short")
 CHANGES = (
@@ -66,6 +68,14 @@ class BusPlayer:
         return _busctl("--auto-start=no", "call", "--", self.connection, OBJECT, interface, *args)
 
 
+def session_bus() -> str:
+    """Address of the session bus ("" without one)."""
+    if address := os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return address
+    usual = Path(os.environ.get("XDG_RUNTIME_DIR", "/nonexistent"), "bus")
+    return f"unix:path={usual}" if usual.is_socket() else ""
+
+
 def _busctl(*args: str) -> Any:
     try:
         proc = subprocess.run(
@@ -82,6 +92,8 @@ def bus_players(names: list[str]) -> list[BusPlayer]:
     """
     Every bus name of the running players in `names`.
 
+    `OWN_NAME` is left out: it stands for an mpv that is reached, and listed, without the bus.
+
     Raises:
         MusicctlError: Without busctl or a session bus.
     """
@@ -92,7 +104,7 @@ def bus_players(names: list[str]) -> list[BusPlayer]:
         found = [
             BusPlayer(row["name"].removeprefix(BUS_PREFIX).split(".")[0], row["pid"], row["connection"])
             for row in rows
-            if row["name"].startswith(BUS_PREFIX)
+            if row["name"].startswith(BUS_PREFIX) and row["name"] != OWN_NAME
         ]
     except BUS_ERRORS as exc:
         raise MusicctlError(f"Cannot reach the session bus: {exc}") from exc
