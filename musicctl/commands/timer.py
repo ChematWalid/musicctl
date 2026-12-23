@@ -82,7 +82,7 @@ def title(args: argparse.Namespace) -> str:
 COMMAND = register(
     CommandSpec(
         "timer",
-        "Run musicctl with systemd: daily recommendations, counting what you play",
+        "Let the system run musicctl: daily recommendations, counting what you play",
         configure,
         run,
         mutates=False,

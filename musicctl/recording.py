@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import logging
 import re
-import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -51,7 +50,7 @@ def origin() -> Origin:
     job = current_job()
     if job is not None:
         return "gui" if job.client == "gui" else "serve"
-    return "timer" if started_by_timer() and not (sys.stdin and sys.stdin.isatty()) else "terminal"
+    return "timer" if started_by_timer() else "terminal"
 
 
 def _clean(text: str) -> str:

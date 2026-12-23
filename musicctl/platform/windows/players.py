@@ -33,6 +33,8 @@ STOPPED = 0x40010004
 QUIT_SECONDS = 1.0
 QUIT = b'{"command": ["quit", 4]}\n'  # as when it gets a signal on Linux
 MAX_OUTPUT = 1 << 20
+ONLY_MPV = True
+"""Whether no other player can be reached in the background: VLC is not in the media controls."""
 NOT_THERE = 2
 JOB_QUERY, JOB_TERMINATE = 0x4, 0x8
 QUERY_PROCESS = 0x1000
@@ -92,6 +94,11 @@ def alive(folder: Path) -> bool:
     """Whether any process of the player with this folder still runs."""
     with _job(folder, JOB_QUERY) as job:
         return job is not None
+
+
+def any_alive() -> bool:
+    """Whether a player that musicctl started runs, for any library."""
+    return any(alive(folder) for folder in (Path(STATE).expanduser() / "players").glob("*/*"))
 
 
 def owns(folder: Path, leader: int, background: bool, pid: int) -> bool:
