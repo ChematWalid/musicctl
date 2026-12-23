@@ -2,7 +2,8 @@
 The recommendation playlists for each day, "Monday Recommendation" and so on.
 
 `<state_dir>/daily.json` says when each was made, from which songs, and what was recommended. A playlist
-without an entry there comes from an older musicctl: then the date of its file counts.
+without an entry there comes from an older musicctl: then it is of the last such weekday before its file
+changed.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from typing import Any
 
 from ..core.activity import ActivityLog, Entry
 from ..core.config import MusicConfig
-from ..core.daily_names import NAMES, daily_name
+from ..core.daily_names import NAMES, WEEKDAYS, daily_name
 from ..core.fsutil import atomic_write_text
 from ..core.store import PlaylistStore
 from ..errors import MusicctlError
@@ -124,11 +125,12 @@ def daily_playlists(store: PlaylistStore) -> list[DailyPlaylist]:
             continue
         run = next((run for run in runs if run.name == name), None)
         changed = date.fromtimestamp(store.index_path(name).stat().st_mtime)
+        since = (changed.weekday() - WEEKDAYS.index(weekday)) % len(WEEKDAYS)
         found.append(
             DailyPlaylist(
                 name,
                 weekday,
-                run.made_on if run else changed,
+                run.made_on if run else changed - timedelta(days=since),
                 run.seeds if run else (),
                 run.reason if run else "",
                 len(store.load(name)),

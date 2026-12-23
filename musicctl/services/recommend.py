@@ -14,9 +14,9 @@ from ..core.merged import merged_files
 from ..core.naming import normalize_key, sanitize_filename
 from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
-from ..download.providers import VIDEO_ID, video_url
+from ..download.providers import NO_NETWORK, OFFLINE, VIDEO_ID, video_url
 from ..download.spotdl_env import run_json_helper
-from ..errors import UsageError
+from ..errors import MusicctlError, UsageError
 from ..helpers import HELPERS_DIR
 from ..history import HISTORY
 from ..history.stats import analyze
@@ -137,7 +137,7 @@ def fetch_recommendations(
             "No seed songs found. Play some tracks first or pass --from, --seed, --artist, --genre or --tag."
         )
 
-    raw_items = run_json_helper(HELPERS_DIR / "ytm_radio.py", json.dumps(seeds), what="YouTube Music radio")
+    raw_items = _ask(seeds)
     seed_keys = {normalize_key(s["text"]) for s in seeds if s["kind"] == "song"}
     seen_keys = {normalize_key(label) for label in skip}
     unwanted = dismissed(cfg.state_dir)
@@ -163,6 +163,19 @@ def fetch_recommendations(
             break
 
     return recs
+
+
+def _ask(seeds: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """The songs that YouTube Music has for `seeds`. Raises `MusicctlError` if it answers for none of them."""
+    try:
+        songs: list[dict[str, Any]] = run_json_helper(
+            HELPERS_DIR / "ytm_radio.py", json.dumps(seeds), what="YouTube Music radio"
+        )
+    except MusicctlError as exc:
+        if OFFLINE.search(str(exc)):
+            raise MusicctlError(NO_NETWORK) from exc
+        raise
+    return songs
 
 
 def _suggested(item: dict[str, Any]) -> Recommendation | None:

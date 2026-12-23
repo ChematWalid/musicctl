@@ -42,6 +42,14 @@ class UrlProvider(Protocol):
         ...
 
 
+OFFLINE = re.compile(
+    r"name ?resolution|name or service not known|failed to resolve|resolve host|unreachable|getaddrinfo"
+    r"|Connection refused|timed out",
+    re.IGNORECASE,
+)
+"""In what yt-dlp and ytmusicapi print when they cannot reach YouTube."""
+NO_NETWORK = "YouTube does not answer. Is there a network?"
+
 URL_PROVIDERS: Registry[UrlProvider] = Registry("download provider", "musicctl.providers")
 
 

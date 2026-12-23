@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 from ...core.config import MusicConfig
 from ...core.lock import library_lock
+from ...download.providers import NO_NETWORK, OFFLINE
 from ...errors import MusicctlError, UsageError
 from .. import player_settings
 from ..place import Place, Song
@@ -17,9 +18,6 @@ from .mpv import MpvControl
 from .start import LOCK_FILENAME, START_SECONDS, offer_media_keys, play, read_output, wait_until_playing
 
 LOAD_SECONDS = 25.0
-OFFLINE = re.compile(
-    r"name resolution|resolve host|unreachable|getaddrinfo|Connection refused|timed out", re.I
-)
 GONE = re.compile(
     r"video (is )?(unavailable|not available|private)|private video|been removed|blocked|confirm your age",
     re.I,
@@ -29,7 +27,7 @@ GONE = re.compile(
 def why(printed: str) -> str:
     """What to tell the user when mpv printed this and played nothing."""
     if OFFLINE.search(printed):
-        return "YouTube does not answer. Is there a network?"
+        return NO_NETWORK
     if GONE.search(printed):
         return "This song is blocked or gone on YouTube."
     said = re.findall(r"ERROR: (.+)", printed)

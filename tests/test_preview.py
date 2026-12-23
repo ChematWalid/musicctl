@@ -15,8 +15,12 @@ from typing import Any
 
 import pytest
 
+from musicctl.app import open_app
+from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.jobs import Job, JobCancelled
+from musicctl.core.models import PlaylistEntry
+from musicctl.download import spotdl_env
 from musicctl.download.providers import video_url
 from musicctl.errors import MusicctlError, UsageError
 from musicctl.services import last_played, player_settings, queue, suggestions, watch
@@ -263,3 +267,56 @@ def test_the_helper_passes_on_length_album_and_picture(tmp_path: Path) -> None:
     full, bare = json.loads(done.stdout)
     assert (full["duration"], full["album"], full["thumbnail"]) == (3723, "L", "b")
     assert (bare["duration"], bare["album"], bare["thumbnail"]) == (None, None, None)
+
+
+class NoAnswer:
+    """What ytmusicapi raises for the first `failing` searches; the others find nothing."""
+
+    def __init__(self, folder: Path, error: str, failing: int) -> None:
+        (folder / "ytmusicapi.py").write_text(
+            "count = 0\n"
+            "class YTMusic:\n"
+            "    def search(self, text, filter, limit):\n"
+            "        global count\n"
+            "        count += 1\n"
+            f"        if count <= {failing}:\n"
+            f"            raise OSError({error!r})\n"
+            "        return []\n"
+        )
+        self.folder = folder
+
+    def run(self, script: Path, *args: str, **_: object) -> subprocess.CompletedProcess[str]:
+        command = [sys.executable, str(script), *args]
+        return subprocess.run(command, capture_output=True, text=True, env={"PYTHONPATH": str(self.folder)})
+
+
+UNRESOLVED = "Failed to resolve 'music.youtube.com' ([Errno -2] Name or service not known)"
+
+
+@pytest.mark.parametrize(
+    ("error", "failing", "said"),
+    [
+        (UNRESOLVED, 9, "YouTube does not answer. Is there a network?"),
+        ("HTTP 429", 9, "YouTube Music does not answer: HTTP 429"),
+        (UNRESOLVED, 1, None),  # the second seed was answered: there are no songs
+    ],
+)
+@pytest.mark.parametrize("command", [["recommend"], ["recommend", "--daily"]])
+def test_no_answer_is_not_no_songs(
+    cfg: MusicConfig,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: list[str],
+    error: str,
+    failing: int,
+    said: str | None,
+) -> None:
+    monkeypatch.setattr(spotdl_env, "RETRY_DELAY_SECONDS", 0.0)
+    monkeypatch.setattr(spotdl_env, "run_in_spotdl_env", NoAnswer(tmp_path, error, failing).run)
+    open_app(cfg).store.save("Liked", [PlaylistEntry(60, "A - One", "../Tracks/A - One.mp3")])
+    seeds = ["--seed", "A - One", "A - Two"]
+    assert main(["-c", str(cfg.path), *command, *seeds]) == 1
+    printed = capsys.readouterr().err
+    assert ("o new " in printed) is (said is None), printed
+    assert said is None or said in printed

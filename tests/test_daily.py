@@ -116,6 +116,16 @@ def test_last_weeks_monday_is_not_todays(store: PlaylistStore) -> None:
     assert daily.is_due(store, MONDAY + timedelta(days=1))
 
 
+def test_a_playlist_that_was_changed_later_keeps_its_weekday(
+    sandbox: Path, store: PlaylistStore, radio: Radio, capsys: pytest.CaptureFixture[str]
+) -> None:
+    store.save("Monday Recommendation", store.load("Mix"))
+    changed = (MONDAY + timedelta(days=1)).timestamp()
+    os.utime(store.index_path("Monday Recommendation"), (changed, changed))
+    [day] = days(sandbox, capsys)["days"]
+    assert (day["weekday"], day["made_on"]) == ("Monday", "2026-12-21")
+
+
 def test_if_due_downloads_once(sandbox: Path, store: PlaylistStore, radio: Radio) -> None:
     assert run(sandbox, "-q", "recommend", "--daily", "--if-due") == 0
     assert run(sandbox, "-q", "recommend", "--daily", "--if-due") == 0
