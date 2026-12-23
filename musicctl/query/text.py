@@ -78,18 +78,25 @@ def parse_tracks(store: PlaylistStore, text: str) -> list[Candidate]:
     return find_tracks(store, _rows(text))
 
 
-def find_tracks(store: PlaylistStore, rows: list[dict[str, Any]]) -> list[Candidate]:
-    """Tracks for `rows` (a `label`, and maybe `file`, `url` and `duration`)."""
-    tracks_dir = store.cfg.tracks_dir
+def _known_labels(store: PlaylistStore) -> tuple[dict[str, str], dict[str, int]]:
+    """Files by label in lower case, and the lengths by file, from the playlists and the names of the files."""
     by_label: dict[str, str] = {}
     durations: dict[str, int] = {}
     for name in store.names():
         for e in store.load(name):
             by_label.setdefault(e.label.casefold(), e.filename)
             durations[e.filename] = durations.get(e.filename) or e.duration
+    tracks_dir = store.cfg.tracks_dir
     if tracks_dir.is_dir():
         audio = (p for p in tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS)
         by_label |= {p.stem.casefold(): p.name for p in audio}
+    return by_label, durations
+
+
+def find_tracks(store: PlaylistStore, rows: list[dict[str, Any]]) -> list[Candidate]:
+    """Tracks for `rows` (a `label`, and maybe `file`, `url` and `duration`)."""
+    tracks_dir = store.cfg.tracks_dir
+    by_label, durations = _known_labels(store)
     merged = merged_files(store.cfg)
     cache = TagCache(store.cfg.state_dir)
     found = []
