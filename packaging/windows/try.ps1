@@ -20,7 +20,7 @@ Assert ((Get-UserPath)[-1] -eq $app) "the command is on the PATH"
 $env:PATH = "$((Get-UserPath) -join ';');$env:PATH"
 Assert ((Get-Command musicctl).Source -eq "$app\musicctl.exe") "the command is found"
 musicctl --version
-$state = musicctl --json setup state | ConvertFrom-Json
+$state = musicctl --json setup | ConvertFrom-Json
 Assert $state.ok "the command answers"
 $window = Start-Process "$app\musicctl-gui.exe" -PassThru
 Start-Sleep 10
