@@ -1,36 +1,94 @@
-# Installs musicctl as a new user would, and tries it. For a machine that has none of it: CI.
-# Usage: try.ps1 -Setup dist/musicctl-VERSION-windows-setup.exe
-param([Parameter(Mandatory)] [string]$Setup)
+# Goes the way of a new user: installs an older version, follows the guide to a playing song, installs the new
+# version while the window is open, and uninstalls. Only for a machine that has no musicctl and no library: CI.
+# Usage: try.ps1 -Older build/older/setup.exe -Setup dist/musicctl-VERSION-windows-setup.exe
+# mpv and ffmpeg have to be on the PATH.
+param([Parameter(Mandatory)] [string]$Older, [Parameter(Mandatory)] [string]$Setup)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
+. $PSScriptRoot/window.ps1
 $app = "$env:LOCALAPPDATA\Programs\musicctl"
 $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\musicctl.lnk"
+$music = [Environment]::GetFolderPath("MyMusic")
+$library = "$music\musicctl"
 
 function Invoke-Setup([string]$Program, [string]$Log) {
-    $run = Start-Process $Program -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$Log" -PassThru -Wait
+    $run = Start-Process $Program -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$PWD\$Log`"" -PassThru -Wait
     if ($run.ExitCode) { Get-Content $Log; throw "$Program ended with $($run.ExitCode)" }
 }
 function Get-UserPath { @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ }) }
-function Assert([bool]$Holds, [string]$What) { if (-not $Holds) { throw "Not so: $What" }; "ok: $What" }
+function Get-Own { @(Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue) }
+function Assert([bool]$Holds, [string]$What) {
+    if (-not $Holds) { Save-Picture "failed"; throw "Not so: $What" }
+    "ok: $What"
+}
+function Get-Version { (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object { $_.PSObject.Properties["DisplayName"] -and $_.DisplayName -like "musicctl*" }).DisplayVersion }
 
+Assert (-not (Test-Path $library) -and -not (Test-Path "$env:APPDATA\musicctl")) "nobody has used musicctl here"
 $before = Get-UserPath
-Invoke-Setup $Setup "$PWD\install.log"
+
+# What the user has: some songs, and a player. There is no sound on this machine.
+[void](New-Item -ItemType Directory -Force "$music\Old songs", "$env:APPDATA\mpv")
+Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
+foreach ($title in "Lanterns", "Seven Windows", "Zoë") {
+    ffmpeg -v error -f lavfi -i "sine=duration=120" -metadata "title=$title" -metadata "artist=Mira Vale" "$music\Old songs\$title.mp3"
+}
+
+Invoke-Setup $Older "install-older.log"
 Assert (Test-Path $menu) "it is in the Start menu"
 Assert ((Get-UserPath)[-1] -eq $app) "the command is on the PATH"
 $env:PATH = "$((Get-UserPath) -join ';');$env:PATH"
 Assert ((Get-Command musicctl).Source -eq "$app\musicctl.exe") "the command is found"
-musicctl --version
-$state = musicctl --json setup | ConvertFrom-Json
-Assert $state.ok "the command answers"
-$window = Start-Process "$app\musicctl-gui.exe" -PassThru
-Start-Sleep 10
-Assert (-not $window.HasExited) "the window is open"
-$servers = @(Get-Process musicctl | Where-Object Path -eq "$app\musicctl.exe")
-Assert ($servers.Count -gt 0) "the window has started its server"
+Assert ((Get-Version) -eq "0.0.1") "Windows lists the older version"
 
-Invoke-Setup "$app\unins000.exe" "$PWD\uninstall.log"
-Start-Sleep 3
+Open-Window "$app\musicctl-gui.exe"
+Wait-Shown "Welcome to musicctl"
+Save-Picture "1-welcome"
+Invoke-Click "Set up"
+Invoke-Click "Use this folder"
+Wait-Shown "Your songs are in"
+Save-Picture "2-folder"
+Invoke-Click "Next"
+Invoke-Click "Take the songs in"
+Invoke-Click "Add 3 songs"
+Wait-Shown "3 songs added."
+Save-Picture "3-songs"
+Invoke-Click "Next"
+Wait-Shown "mpv: found"
+Wait-Shown "spotdl: missing"
+Save-Picture "4-programs"
+Invoke-Click "Next"
+Wait-Shown "Your playlists"
+Invoke-Click "Next"
+Invoke-Click "Count what you play, all the time?"
+Save-Picture "5-choices"
+Invoke-Click "Next"
+Wait-Shown "On: Count what you play, all the time?"
+Invoke-Click "Play something"
+Wait-Shown "Pause"
+Save-Picture "6-playing"
+$status = (musicctl --json status | ConvertFrom-Json).data
+Assert ($status.state -eq "playing" -and $status.artist -eq "Mira Vale") "a song plays"
+$config = Get-Content -Raw "$env:APPDATA\musicctl\config.toml"
+
+Invoke-Setup $Setup "install.log"
+Assert $window.HasExited "the window was closed for the new version"
+Assert ((Get-Version) -ne "0.0.1") "Windows lists the new version"
+Assert (-not (Test-Path "$app\_internal\of-the-older-version.txt")) "nothing of the older version is left"
+Assert (@(Get-UserPath | Where-Object { $_ -eq $app }).Count -eq 1) "the command is on the PATH once"
+Assert ((Get-Content -Raw "$env:APPDATA\musicctl\config.toml") -eq $config) "the settings are the same"
+Open-Window "$app\musicctl-gui.exe"
+Wait-Shown "Seven Windows"
+Save-Picture "7-new-version"
+musicctl player stop
+musicctl timer status watch
+
+Invoke-Setup "$app\unins000.exe" "uninstall.log"
+[void](Wait-For "the end of the program" { -not (Test-Path $app) })
 Assert $window.HasExited "the window was closed"
-Assert (-not (Test-Path $app)) "the program is gone"
+Assert ((Get-Own).Count -eq 0) "nothing of it runs"
+Assert (-not (Get-ScheduledTask "musicctl*" -ErrorAction SilentlyContinue)) "no task is left"
 Assert (-not (Test-Path $menu)) "the Start menu entry is gone"
 Assert (-not (Compare-Object $before (Get-UserPath))) "the PATH is as before"
+Assert (@(Get-ChildItem "$library\Tracks\*.mp3").Count -eq 3) "the music is still there"
+Assert ((Get-Content -Raw "$env:APPDATA\musicctl\config.toml") -eq $config) "the settings are still there"
+Assert (Test-Path "$env:LOCALAPPDATA\musicctl\last_played.json") "what musicctl remembers is still there"
