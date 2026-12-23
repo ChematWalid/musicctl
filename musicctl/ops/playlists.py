@@ -16,6 +16,7 @@ from ..remotes import forget_bases, linked_remotes, move_bases
 from ..services.place import Source
 from ..services.queue import rename_source
 from ..services.ytmusic import PushState
+from ..smart.rules import filled_by_rules
 from ..sync.state import SyncedPlaylists
 
 log = logging.getLogger("musicctl")
@@ -52,10 +53,6 @@ def _names(value: Any) -> list[str]:
     return [str(v).casefold() for v in (value if isinstance(value, list) else [value or ""])]
 
 
-def _is_smart(cfg: MusicConfig, name: str) -> bool:
-    return name.casefold() in (sanitize_filename(rule).casefold() for rule in cfg.section("smart"))
-
-
 def _config_uses(cfg: MusicConfig, name: str) -> list[str]:
     """Config keys that name the playlist `name`."""
     wanted = name.casefold()
@@ -85,7 +82,7 @@ def _warn_config_uses(cfg: MusicConfig, name: str) -> None:
 
 def _warn_overwritten(cfg: MusicConfig, name: str) -> None:
     """Warn when something else writes the playlist that is about to be called `name`."""
-    if _is_smart(cfg, name):
+    if name.casefold() in filled_by_rules(cfg):
         log.warning("'%s' is a smart playlist in config.toml: its next rebuild replaces the tracks.", name)
     if sources := SyncedPlaylists(cfg.state_dir).sources_of(name):
         log.warning("'%s' is synced from %s: the next sync replaces the tracks.", name, ", ".join(sources))
@@ -159,7 +156,7 @@ def rename(
             ", ".join(sources),
             new,
         )
-    if _is_smart(cfg, old):
+    if old.casefold() in filled_by_rules(cfg):
         log.warning(
             "'%s' is a smart playlist: it comes back at the next rebuild; rename it in config.toml.", old
         )
@@ -200,7 +197,7 @@ def delete(app: App, raw_names: Iterable[str], dry_run: bool = False) -> list[st
                 name,
                 ", ".join(sources),
             )
-        if _is_smart(cfg, name):
+        if name.casefold() in filled_by_rules(cfg):
             log.warning(
                 "'%s' is a smart playlist: it comes back at the next rebuild; remove it from config.toml.",
                 name,

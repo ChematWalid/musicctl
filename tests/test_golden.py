@@ -87,9 +87,11 @@ def test_full_session_matches_golden(
         )
         out = capsys.readouterr().out.replace(str(sandbox), "<SANDBOX>")
         shown_argv = [a.replace(str(sandbox), "<SANDBOX>") for a in argv]
-        outputs.append(
-            {"argv": shown_argv, "code": code, "stdout": json.loads(out)["data"] if out.strip() else None}
-        )
+        data = json.loads(out)["data"] if out.strip() else None
+        if argv == ["list", "--json"]:
+            for playlist in data:
+                assert playlist.pop("created") <= playlist.pop("updated")  # now
+        outputs.append({"argv": shown_argv, "code": code, "stdout": data})
 
     snapshot = _snapshot(sandbox, outputs)
     if os.environ.get("UPDATE_GOLDEN"):

@@ -36,6 +36,12 @@ def fold(text: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
+def sort_text(text: str) -> str:
+    """`text` as it is compared: without case, accents and a leading "The"."""
+    folded = " ".join(fold(text).split())
+    return folded.removeprefix("the ") or folded
+
+
 def sanitize_filename(name: str, fallback: str = "Unknown") -> str:
     """Replace filesystem-unsafe characters with `_` and trim dots/spaces."""
     cleaned = _UNSAFE_CHARS.sub("_", name).strip(" .")

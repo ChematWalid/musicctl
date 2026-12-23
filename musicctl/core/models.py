@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,7 +24,7 @@ class PlaylistEntry:
     @property
     def filename(self) -> str:
         """Basename of the referenced audio file (the track's identity in `Tracks/`)."""
-        return Path(self.path_str).name
+        return os.path.basename(self.path_str)  # many times faster than `Path`, for every entry there is
 
 
 @dataclass(frozen=True)

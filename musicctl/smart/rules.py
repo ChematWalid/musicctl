@@ -8,6 +8,7 @@ from dataclasses import dataclass, fields
 from functools import cached_property
 from typing import Any
 
+from ..core.config import MusicConfig
 from ..core.naming import sanitize_filename
 from ..core.toml import set_key
 from ..errors import UsageError
@@ -146,6 +147,11 @@ def rule_table(rule: SmartRule) -> dict[str, Any]:
 def same_name(name: str) -> str:
     """Comparable form of a rule name: two that are written to the same playlist are the same rule."""
     return sanitize_filename(name).casefold()
+
+
+def filled_by_rules(cfg: MusicConfig) -> set[str]:
+    """The names of the playlists that rules fill, casefolded."""
+    return {same_name(rule) for rule in cfg.section("smart")}
 
 
 def stored_name(document: dict[str, Any], name: str) -> str | None:

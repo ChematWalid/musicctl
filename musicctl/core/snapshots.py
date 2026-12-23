@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from collections.abc import Collection
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +14,7 @@ log = logging.getLogger("musicctl")
 
 SNAPSHOT_DIRNAME = "snapshots"
 KEEP_PER_PLAYLIST = 20
+STAMP = "%Y%m%dT%H%M%S%fZ"
 
 
 class Snapshots:
@@ -34,7 +36,7 @@ class Snapshots:
         """Store `previous` (the text about to be replaced) with its `pins`, and trim old snapshots."""
         folder = self._dir(playlist)
         folder.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        stamp = datetime.now(UTC).strftime(STAMP)
         (folder / f"{stamp}.pins.json").write_text(json.dumps(pins, ensure_ascii=False), encoding="utf-8")
         snapshot = folder / f"{stamp}.m3u8"
         snapshot.write_text(previous, encoding="utf-8")
@@ -86,6 +88,24 @@ class Snapshots:
         """Snapshots of `playlist`, oldest first."""
         folder = self._dir(playlist)
         return sorted(folder.glob("*.m3u8")) if folder.is_dir() else []
+
+    def created(self, playlist: str) -> float | None:
+        """
+        When `playlist` came to be, in seconds since 1970, as far as its snapshots tell.
+
+        shortcut: only 20 are kept, so one that changed more often looks younger. To know better,
+        write the time down when a playlist is created.
+        """
+        try:
+            with os.scandir(self._dir(playlist)) as entries:
+                sizes = {e.name: e.stat().st_size for e in entries if e.name.endswith(".m3u8")}
+        except FileNotFoundError:
+            return None
+        # An empty one says that it did not exist then: what is older was another playlist of the name.
+        born = max((name for name, size in sizes.items() if not size), default="") or min(sizes, default="")
+        if not born:
+            return None
+        return datetime.strptime(born.removesuffix(".m3u8"), STAMP).replace(tzinfo=UTC).timestamp()
 
     def latest_changed(self) -> str | None:
         """Playlist whose most recent snapshot is the newest overall."""

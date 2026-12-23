@@ -39,6 +39,10 @@ class SyncedPlaylists:
         data[source] = sorted(names)
         atomic_write_text(self.path, json.dumps(data, indent=2, ensure_ascii=False))
 
+    def followed(self) -> dict[str, str]:
+        """Playlist -> the source that wrote it in its last sync (the first of several)."""
+        return {name: source for source, names in reversed(self._read().items()) for name in names}
+
     def sources_of(self, playlist: str) -> list[str]:
         """Sources that wrote `playlist` in their last sync."""
         return [source for source, names in self._read().items() if playlist in names]

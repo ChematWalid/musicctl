@@ -13,11 +13,12 @@ from mutagen.easyid3 import EasyID3
 
 from musicctl.core.config import MusicConfig
 from musicctl.core.manifest import load_manifest, pin_track
+from musicctl.core.naming import sort_text
 from musicctl.errors import UsageError
 from musicctl.query.text import track_table
 from musicctl.services.place import Place
 from musicctl.smart.context import Candidate
-from musicctl.smart.sorting import SORTERS, sort_text, sort_tracks
+from musicctl.smart.sorting import SORTERS, sort_tracks
 from musicctl.smart.tags import TagCache, Tags, read_tags
 from tests.test_language import Cli
 from tests.test_language import cli as cli  # fixture
