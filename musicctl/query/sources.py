@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from ..core.config import MusicConfig
 from ..core.store import PlaylistStore
@@ -15,6 +15,7 @@ from ..registry import nearest
 from ..remotes import REMOTES
 from ..services.collections import album_songs, albums, artist_songs
 from ..services.finding import find_songs, in_playlist
+from ..services.home import Home, songs_of
 from ..services.place import Source as PlayedFrom
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
 from ..smart.context import Candidate, default_history
@@ -66,12 +67,12 @@ def add_seed_options(p: argparse.ArgumentParser) -> None:
 
 
 def recommend(
-    cfg: MusicConfig, store: PlaylistStore, args: argparse.Namespace
+    cfg: MusicConfig, store: PlaylistStore, args: argparse.Namespace, skip: Sequence[str] = ()
 ) -> tuple[list[dict[str, str]], list[Recommendation]]:
-    """`(seeds, recommendations)` for parsed `add_seed_options`."""
+    """`(seeds, recommendations)` for parsed `add_seed_options`, without the songs in `skip`."""
     spec = SeedSpec(args.from_playlists, args.seed, args.from_history, args.artist, args.genre, args.tag)
     seeds = resolve_seeds(store, spec, default_history(cfg))
-    return seeds, fetch_recommendations(cfg, seeds, size=args.size, include_known=args.include_known)
+    return seeds, fetch_recommendations(cfg, seeds, args.size, args.include_known, skip)
 
 
 def playlist_names(nargs: str) -> Callable[[argparse.ArgumentParser], None]:
@@ -116,6 +117,17 @@ def _from(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[C
 @stage("library", "source", "Every track in the library", takes_clauses=True)
 def _library(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return library(run)
+
+
+def _section_name(p: argparse.ArgumentParser) -> None:
+    p.add_argument("section", metavar="SECTION", help="Its id in `musicctl home --json`, such as on_repeat")
+
+
+@stage("home", "source", "Songs of a section of `musicctl home`", _section_name)
+def _home(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    title, songs = songs_of(Home(run.app), args.section)
+    run.source = PlayedFrom("query", title)
+    return songs
 
 
 def _name_words(p: argparse.ArgumentParser) -> None:

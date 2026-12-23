@@ -5,12 +5,11 @@ from __future__ import annotations
 import argparse
 import logging
 from contextlib import nullcontext
-from dataclasses import asdict
 from typing import Any
 
 from ..core.lock import library_lock
 from ..core.merged import merged_files
-from ..download.local import find_existing_in_tracks
+from ..download.local import TrackIndex
 from ..errors import EXIT_PARTIAL, UsageError
 from ..query.sources import add_seed_options, recommend
 from ..services import suggestions
@@ -70,6 +69,11 @@ def _add_targets(p: argparse.ArgumentParser) -> None:
         help="Download songs into '<Weekday> Recommendation', in place of last week's "
         "(size: [recommend] daily_size)",
     )
+    p.add_argument(
+        "--refresh-cache",
+        action="store_true",
+        help="Find others than the last ones, from what you play; for `musicctl home`",
+    )
     p.add_argument("--if-due", action="store_true", help="With --daily: only if today's is not there yet")
     p.add_argument(
         "-p",
@@ -91,6 +95,8 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
         raise UsageError(f"Use `recommend {'|'.join(TAKE_URLS)} URL...`; the others take no address.")
     if args.if_due and not args.daily:
         raise UsageError("--if-due goes with --daily.")
+    if args.refresh_cache and (args.daily or args.save or args.playlist or args.action):
+        raise UsageError("--refresh-cache only finds songs: it goes with none of the other actions.")
 
 
 def run(ctx: Context) -> int:
@@ -102,7 +108,8 @@ def run(ctx: Context) -> int:
     if args.daily:
         return make_daily(ctx)
     args.size = DEFAULT_SIZE if args.size is None else args.size
-    seeds, recs = recommend(ctx.cfg, ctx.store, args)
+    before = suggestions.last(ctx.cfg.state_dir) if args.refresh_cache else []
+    seeds, recs = recommend(ctx.cfg, ctx.store, args, skip=[song.label for song in before])
     if not recs:
         log.warning("No new recommendations found.")
         return EXIT_PARTIAL
@@ -132,23 +139,12 @@ def run(ctx: Context) -> int:
 
 def _show(ctx: Context, songs: list[Recommendation], more: dict[str, Any]) -> int:
     lines = [f"{i:2d}. {song.label}  ({song.url})" for i, song in enumerate(songs, start=1)]
-    ctx.out.emit(more | {"recommendations": _rows(ctx, songs)}, "\n".join(lines))
+    tracks = ctx.cfg.tracks_dir
+    names = [path.name for path in tracks.iterdir()] if songs and tracks.is_dir() else []
+    library = TrackIndex(names, merged_files(ctx.cfg))
+    rows = [suggestions.row(ctx.cfg, song, library) for song in songs]
+    ctx.out.emit(more | {"recommendations": rows}, "\n".join(lines))
     return 0
-
-
-def _rows(ctx: Context, songs: list[Recommendation]) -> list[dict[str, Any]]:
-    """`songs` with their picture, and their file if the library has them by now."""
-    merged = merged_files(ctx.cfg)
-    rows = []
-    for song in songs:
-        file = find_existing_in_tracks(
-            ctx.cfg.tracks_dir, song.artist.split(",")[0].strip(), song.title, merged
-        )
-        cover = suggestions.picture(ctx.cfg.state_dir, song.video_id)
-        rows.append(
-            asdict(song) | {"file": file.name if file else None, "cover": str(cover) if cover else None}
-        )
-    return rows
 
 
 def _act(ctx: Context) -> int:
