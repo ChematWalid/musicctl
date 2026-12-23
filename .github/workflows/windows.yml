@@ -1,0 +1,28 @@
+name: Windows
+# Only information until musicctl runs there: a step that fails shows in the log and blocks nothing.
+# #39 makes `python` strict, #41 makes `window` strict, by deleting `continue-on-error`.
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  python:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --group dev
+      - run: uv run pytest -q
+        continue-on-error: true
+  window:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: cargo test --locked
+        continue-on-error: true
