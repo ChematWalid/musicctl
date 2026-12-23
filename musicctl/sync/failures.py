@@ -36,6 +36,7 @@ class Failure:
         url: The closest that was found instead ("": nothing).
         command: What adds another video as this song.
         source: Which source asked for it.
+        artist / title: What the file has to be called, so that the next sync knows it.
     """
 
     label: str
@@ -46,6 +47,13 @@ class Failure:
     playlist: str = ""
     command: str = ""
     source: str = ""
+    artist: str = ""
+    title: str = ""
+
+    def told(self) -> dict[str, str]:
+        """For `--json`: what a program needs to say so, and to add another video as this song."""
+        names = ("why", "url", "playlist", "command", "artist", "title")
+        return {"song": self.label} | {name: getattr(self, name) for name in names}
 
     def describe(self) -> str:
         """The song, why it is not there, and what to do."""
@@ -91,6 +99,8 @@ class FailureLog:
             playlist=track.playlist,
             command=add_command(track.trouble.url, names, track.playlist),
             source=source,
+            artist=names[0],
+            title=names[1],
         )
         return failure
 

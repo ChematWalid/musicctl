@@ -41,6 +41,7 @@ pub mod query;
 pub mod questions;
 pub mod queue;
 pub mod reading;
+pub mod refused;
 pub mod search;
 pub mod server;
 pub mod setup;

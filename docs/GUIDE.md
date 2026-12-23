@@ -107,7 +107,8 @@ For programs, `--json` has these results too, with exit code 1:
 ```
 
 `choices` has at most five, the closest first, and none when the search found nothing. `seconds` is 0
-and `url` is empty when they are not known. `batch` has the same list for each row in `data.failed`.
+and `url` is empty when they are not known. `batch` has the same list for each row in `data.failed`,
+and `import` for each song in `data.imports[].failed` (`song`, `why`, `choices`).
 
 Batch from a CSV/JSON request list (`url,artist,title,playlist,position`):
 
@@ -299,11 +300,13 @@ songs in `data.reports[].not_downloaded`:
 ```json
 {"song": "Juno Reed - Harbour", "why": "spotDL found another one, which was not kept: 45 seconds longer",
  "url": "https://www.youtube.com/watch?v=...", "playlist": "Mix", "skipped": false,
- "command": "musicctl add 'https://www.youtube.com/watch?v=...' '--artist=Juno Reed' --title=Harbour -p Mix"}
+ "command": "musicctl add 'https://www.youtube.com/watch?v=...' '--artist=Juno Reed' --title=Harbour -p Mix",
+ "artist": "Juno Reed", "title": "Harbour"}
 ```
 
 `url` is the closest result, empty when there is none (`command` then has `LINK` in its place). `skipped`
-is true when it failed three times before and was not tried now; that happens once a week.
+is true when it failed three times before and was not tried now; that happens once a week. `doctor --json`
+has the same, without `skipped`, as `song` in each finding of `missing-songs`.
 
 **Pulling.** `pull` adds the songs that are new on the service: missing ones are downloaded, and all
 are pinned so the next Spotify sync keeps them. Songs you removed there are only listed; `--remove`

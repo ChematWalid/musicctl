@@ -37,6 +37,10 @@ enum Tab {
 }
 
 impl Upkeep {
+    pub fn show_problems(&mut self) {
+        self.tab = Tab::Health;
+    }
+
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, data: &mut upkeep::Upkeep) {
         header(ui, "Maintenance", "Keep the files and playlists in good order.");
         let tabs = [

@@ -6,11 +6,12 @@ import filecmp
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
+from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.merged import merged_files
 from ..core.models import TrackResult
-from ..download import SPOTDL, YOUTUBE, ProgressCallback, resolve_and_download, way_out
+from ..download import SPOTDL, YOUTUBE, ProgressCallback, refusal, resolve_and_download, way_out
 from ..download.local import find_existing_in_tracks
 from ..download.probe import probe_audio
 from ..download.providers import provider_for
@@ -41,12 +42,13 @@ class ImportOptions:
 
 @dataclass
 class ImportReport:
-    """Per-file outcome counts."""
+    """Per-file outcome counts. `failed` has why a download did not work, as in `batch`."""
 
     in_library: int = 0
     copied: int = 0
     downloaded: int = 0
     unresolved: list[str] = field(default_factory=list)
+    failed: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _local_file(ref: TrackRef, base_dir: Path) -> Path | None:
@@ -83,7 +85,11 @@ def find_in_library(cfg: MusicConfig, ref: TrackRef, base_dir: Path) -> Path | N
 
 
 def _download(
-    cfg: MusicConfig, ref: TrackRef, options: ImportOptions, on_progress: ProgressCallback | None
+    cfg: MusicConfig,
+    ref: TrackRef,
+    options: ImportOptions,
+    report: ImportReport,
+    on_progress: ProgressCallback | None,
 ) -> TrackResult | None:
     """The track from its URL, or found by artist and title (None: not wanted, not known, or it failed)."""
     url = ref.location if "://" in ref.location and provider_for(ref.location) else ""
@@ -102,6 +108,7 @@ def _download(
         )
     except Exception as exc:  # noqa: BLE001 - one failed download must not abort the import; reported
         log.warning("Could not download '%s': %s%s", ref.label, exc, way_out(exc, options.playlist))
+        report.failed.append(refusal(ref.label, exc))
         return None
 
 
@@ -133,7 +140,7 @@ def resolve_ref(
         report.copied += 1
         return _result(local if options.dry_run else target, ref, reused=True)
 
-    track = _download(cfg, ref, options, on_progress)
+    track = _download(cfg, ref, options, report, on_progress)
     if track is not None:
         report.downloaded += 0 if track.reused else 1
         return track

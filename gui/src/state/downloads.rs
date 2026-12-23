@@ -32,12 +32,15 @@ impl Shared {
             }
         };
         let args = args!["batch", format!("--playlist={playlist}"), "--", file.to_string_lossy()];
+        let playlist = playlist.to_owned();
         Some(self.start(ui, title.clone(), args, move |model, ui, result| {
             if let Err(error) = std::fs::remove_file(&file) {
                 eprintln!("musicctl-gui: {}: {error}", file.display());
             }
             then(model);
-            report(model, ui, &title, result);
+            if !result.as_ref().is_ok_and(|it| model.shared.tell_failed_rows(ui, it, &playlist)) {
+                report(model, ui, &title, result);
+            }
         }))
     }
 }

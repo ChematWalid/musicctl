@@ -168,6 +168,12 @@ impl Gui {
         if ui.action(Command::Pushed) {
             ui.open_dialog(AFTER);
         }
+        if ui.action(Command::Problems) {
+            self.page = Page::Upkeep;
+            self.upkeep.show_problems();
+            let Model { shared, upkeep, .. } = &mut self.model;
+            shared.check_health(ui, &mut upkeep.health);
+        }
         if ui.action(Command::WriteLyrics) {
             self.model.write_offered_lyrics(ui);
         }

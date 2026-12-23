@@ -265,7 +265,10 @@ def test_import_names_the_way_out(
     playlist.write_text("#EXTM3U\n#EXTINF:-1,Juno Reed - Tide\nJuno Reed - Tide.mp3\n", encoding="utf-8")
     found.set(youtube=[LIVE])
     assert cli(cfg, "--json", "import", str(playlist), "--yt") == 1
-    [warning] = json.loads(capsys.readouterr().out)["meta"]["warnings"]
+    envelope = json.loads(capsys.readouterr().out)
+    [failed] = envelope["data"]["imports"][0]["failed"]
+    assert failed["song"] == "Juno Reed - Tide" and failed["choices"][0]["url"] == URL + LIVE["id"]
+    [warning] = envelope["meta"]["warnings"]
     command = warning.partition("To add it: ")[2]
     assert command == command_line(
         ["musicctl", "add", URL + LIVE["id"], "--artist=Juno Reed", "--title=Tide", "-p", "Party"]
@@ -310,10 +313,11 @@ def test_sync_loses_no_song_silently(
         envelope = json.loads(capsys.readouterr().out)
         return code, envelope["data"]["reports"][0], envelope["meta"]["warnings"]
 
-    def doctor() -> list[str]:
+    def doctor() -> list[dict[str, Any]]:
         capsys.readouterr()
         cli(cfg, "--json", "doctor", "--only", "missing-songs")
-        return [f["message"] for f in json.loads(capsys.readouterr().out)["data"]["findings"]]
+        findings: list[dict[str, Any]] = json.loads(capsys.readouterr().out)["data"]["findings"]
+        return findings
 
     names = ["--artist=Juno Reed, Mira Vale", "--title=Tide", "-p", "Mix"]
     command = command_line(["musicctl", "add", URL + "spotdlvideo", *names])
@@ -322,13 +326,15 @@ def test_sync_loses_no_song_silently(
     assert code == 1 and "seconds longer" in missing["why"] and missing["command"] == command
     assert (missing["song"], missing["url"]) == ("Juno Reed, Mira Vale - Tide", URL + "spotdlvideo")
     assert (missing["playlist"], missing["skipped"]) == ("Mix", False)
+    assert (missing["artist"], missing["title"]) == ("Juno Reed, Mira Vale", "Tide")
     assert any(command in warning for warning in warnings)
     assert sync()[1]["not_downloaded"] == sync()[1]["not_downloaded"] == [missing]
     calls = len(found.calls())
     for options in ((), ("--dry-run",)):  # it failed three times: not tried, but named
         assert sync(*options)[1]["not_downloaded"] == [missing | {"skipped": True}]
     assert len(found.calls()) == calls
-    assert len(doctor()) == 1 and command in doctor()[0]
+    [finding] = doctor()
+    assert command in finding["message"] and finding["song"] | {"skipped": False} == missing
 
     # What the command says, with another video: the sync knows the file, and nothing is missing any more.
     found.set(youtube=[RIGHT])

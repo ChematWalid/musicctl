@@ -115,6 +115,7 @@ fn a_new_user_is_led_to_a_library() {
     next(&mut harness, 1);
     until(&mut harness, "117 songs in /music/new/Tracks");
     picture(&harness, "setup-6");
+    assert!(shows(&harness, "On: Make a new playlist each day"), "as Settings calls it");
     calls(&client);
     harness.click(Role::Button, "Play something");
     assert_eq!(until_called(&client, &mut harness, "query"), ["query -- library | play --background"]);

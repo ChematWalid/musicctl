@@ -4,7 +4,8 @@ use cpui::{IconName, Ui};
 
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
-use crate::screens::previews;
+use crate::components::section::section;
+use crate::screens::{previews, refused};
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
 use crate::state::upkeep::{Finding, Health, fix_command};
@@ -27,11 +28,18 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>) {
     });
     previews::show(ui, shared, &fix_command());
     loaded(ui, slot, |ui, health| {
-        if health.findings.is_empty() {
+        let songs = health.findings.iter().filter_map(|finding| finding.song.as_ref());
+        let songs: Vec<_> = songs.filter(|song| !shared.refusals.is_settled(song)).collect();
+        let others: Vec<_> = health.findings.iter().filter(|finding| finding.song.is_none()).collect();
+        if songs.is_empty() && others.is_empty() {
             empty(ui, IconName::Success, "No problems", "");
         }
-        for (i, finding) in health.findings.iter().enumerate() {
+        for (i, finding) in others.into_iter().enumerate() {
             ui.key(i, |ui| alert(ui, finding));
+        }
+        if !songs.is_empty() {
+            let about = "A sync could not download them. One that you add here is known to the next sync.";
+            section(ui, "Missing songs", about, |ui| refused::show(ui, shared, &songs, false));
         }
     });
 }

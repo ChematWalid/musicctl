@@ -21,6 +21,7 @@ class Finding:
         message: Human-readable description.
         subject: What it is about (playlist, file...), used by `fix`.
         fixable: Whether `doctor --fix` can repair it.
+        song: For a song that is missing, what `sync --json` says of it in `not_downloaded`.
     """
 
     check: str
@@ -28,6 +29,7 @@ class Finding:
     message: str
     subject: str = ""
     fixable: bool = False
+    song: dict[str, str] | None = None
 
 
 @runtime_checkable

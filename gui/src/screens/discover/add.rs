@@ -2,8 +2,9 @@
 
 use cpui::{IconName, Ui};
 
-use crate::args;
 use crate::components::own_keys::take_keys;
+use crate::components::section::section;
+use crate::screens::refused;
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
@@ -41,10 +42,22 @@ impl Add {
             let add = ui.button("Add").icon(IconName::Download).primary().disabled(!ready).clicked();
             if ready && (add || typed) {
                 let song = std::mem::take(&mut self.song);
-                let args = args!["add", format!("--playlist={}", self.target.trim()), "--", song.trim()];
-                shared.run(ui, format!("Add {}", song.trim()), args);
+                shared.add_song(ui, song.trim(), self.target.trim());
             }
             ui.text("It is downloaded if it is not in your library yet.").muted().text_sm();
         });
+        not_downloaded(ui, shared);
     }
+}
+
+/// The songs that were asked for and are not surely found, if there are any.
+fn not_downloaded(ui: &mut Ui<'_>, shared: &mut Shared) {
+    let songs = shared.refusals.list.clone();
+    if songs.is_empty() {
+        return;
+    }
+    let about = "Why, and the closest results of the search. Nothing is downloaded until you choose it.";
+    section(ui, "Not downloaded", about, |ui| {
+        refused::show(ui, shared, &songs.iter().collect::<Vec<_>>(), true);
+    });
 }

@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 
 use super::jobs::report;
 use super::loaded::Loaded;
+use super::refused::Refused;
 use super::shared::Shared;
 use crate::args;
 
@@ -46,6 +47,9 @@ pub struct Finding {
     pub message: String,
     #[serde(default)]
     pub fixable: bool,
+    /// A song that a sync could not download.
+    #[serde(default)]
+    pub song: Option<Refused>,
 }
 
 /// Repairs what can be repaired.

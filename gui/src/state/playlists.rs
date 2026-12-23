@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use cpui::{FileDialog, Ui};
 
+use super::jobs::report;
 use super::library::Source;
 use super::model::Model;
 use super::shared::Shared;
@@ -13,6 +14,8 @@ use crate::args;
 pub const MERGE: &str = "merge";
 pub const SLICE: &str = "slice";
 pub const IMPORT: &str = "import";
+/// The name of the job that imports.
+const IMPORTING: &str = "Import playlists";
 
 /// Formats of `export` and `import`, with what they are for.
 pub const FORMATS: [(&str, &str); 5] = [
@@ -149,7 +152,11 @@ impl Shared {
         args.extend(import.local_only.then(|| "--no-download".into()));
         args.push("--".into());
         args.extend(import.files.iter().map(|file| file.to_string_lossy().into_owned()));
-        self.run(ui, "Import playlists", args);
+        self.start(ui, IMPORTING, args, |model, ui, result| {
+            if !result.as_ref().is_ok_and(|it| model.shared.tell_failed_imports(ui, it)) {
+                report(model, ui, IMPORTING, result);
+            }
+        });
     }
 
     /// Lets the user choose playlist files, and gives them to `run`.

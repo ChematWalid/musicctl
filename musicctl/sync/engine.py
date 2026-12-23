@@ -82,12 +82,11 @@ class SyncReport:
     fetched_nothing: bool = False
     new_files: list[str] = field(default_factory=list)
     not_downloaded: list[dict[str, Any]] = field(default_factory=list)
-    """The missing songs: `song`, `why`, `url` of the closest result, `playlist`, `command`, and `skipped` (not tried)."""
+    """The missing songs: `Failure.told()`, and `skipped` (not tried)."""
 
     def add_missing(self, failure: Failure, skipped: bool) -> None:
         """List a song that could not be downloaded, now or before."""
-        told = {name: getattr(failure, name) for name in ("why", "url", "playlist", "command")}
-        self.not_downloaded.append({"song": failure.label, **told, "skipped": skipped})
+        self.not_downloaded.append({**failure.told(), "skipped": skipped})
 
 
 class SyncEngine:

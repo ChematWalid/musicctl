@@ -16,6 +16,7 @@ use crate::state::client::Playback;
 use crate::state::daily::Daily;
 use crate::state::shared::Shared;
 use crate::state::suggestions::Suggestions;
+use crate::theme::space;
 
 #[derive(Default)]
 pub struct Discover {
@@ -62,7 +63,9 @@ impl Discover {
                 self.recommend.show(ui, shared, found.suggestions, found.now);
             }
             Tab::Daily => daily::show(ui, shared, found.daily),
-            Tab::Add => self.add.show(ui, shared),
+            Tab::Add => {
+                ui.scroll().fill().gap(space::PAGE).children(|ui| self.add.show(ui, shared));
+            }
         }
     }
 }

@@ -5,6 +5,9 @@ use cpui::{Time, Ui};
 use crate::state::daily::Daily;
 use crate::theme::{size, space};
 
+/// What the switch is called.
+pub const DAILY: &str = "Make a new playlist each day";
+
 /// What the user chose.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DailyChange {
@@ -17,7 +20,7 @@ pub enum DailyChange {
 pub fn daily_settings(ui: &mut Ui<'_>, daily: &Daily, typed: &mut Option<Time>) -> Option<DailyChange> {
     let mut on = daily.is_on();
     let mut change = None;
-    let switch = ui.switch(&mut on, "Make a new playlist each day").disabled(daily.switching);
+    let switch = ui.switch(&mut on, DAILY).disabled(daily.switching);
     if switch.changed() {
         change = Some(if on { DailyChange::On(None) } else { DailyChange::Off });
     }
