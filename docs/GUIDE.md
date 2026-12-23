@@ -221,6 +221,7 @@ musicctl playlist create "Road Trip"                  # an empty one
 musicctl playlist rename "Road Trip" Driving          # links, pins, undo history and players follow
 musicctl playlist delete Driving                      # `musicctl undo Driving` brings it back
 musicctl playlist move Liked 12 13 --to 1             # positions as `musicctl list Liked` shows them
+musicctl playlist pin Driving Liked                   # at the top of the window's sidebar; `unpin` takes them down
 musicctl playlist sort Liked title                    # for good; `musicctl undo Liked` brings the old order back
 musicctl playlist drop Liked 7                        # exactly this entry, even if the song is there twice
 ```

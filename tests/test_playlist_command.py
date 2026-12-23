@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import pytest
 from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
+from musicctl.core.favourites import load_favourites
 from musicctl.core.manifest import load_manifest, pin_track
 from musicctl.core.models import PlaylistEntry
 from musicctl.core.snapshots import Snapshots
@@ -447,5 +449,57 @@ def test_available_through_serve(cfg: MusicConfig) -> None:
 def test_completion_offers_playlists(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["completion", "bash"]) == 0
     script = capsys.readouterr().out
-    assert "_shtab_musicctl_playlist_pos_0_choices=(create rename delete move drop sort)" in script
+    assert "_shtab_musicctl_playlist_pos_0_choices=(create rename delete move drop sort pin unpin)" in script
     assert "_shtab_musicctl_playlist_pos_1_COMPGEN=_musicctl_playlists" in script
+
+
+# --- pin ----------------------------------------------------------------------------------
+
+
+def favourites(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> list[str]:
+    return [p["name"] for p in call(cfg, capsys, "list")["data"] if p["favourite"]]
+
+
+def test_pinned_playlists_are_told_and_nothing_else_changes(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in ("Focus", "Gym", "Mix"):
+        write(cfg, name, A)
+    before = tree(cfg.playlists_dir)
+    assert favourites(cfg, capsys) == []
+    assert call(cfg, capsys, "playlist", "pin", "mix", "Gym", "Mix")["data"] == {"playlists": ["Mix", "Gym"]}
+    assert favourites(cfg, capsys) == ["Gym", "Mix"]
+    assert cli(cfg, "list") == 0
+    assert "Gym: 1 tracks, 1 s, at the top" in capsys.readouterr().out
+    assert call(cfg, capsys, "playlist", "unpin", "Gym")["data"] == {"playlists": ["Gym"]}
+    assert favourites(cfg, capsys) == ["Mix"] and tree(cfg.playlists_dir) == before
+    assert cli(cfg, "playlist", "pin", "Focus", "Nope") != 0
+    assert cli(cfg, "playlist", "pin", "Focus", "--dry-run") == 0
+    assert favourites(cfg, capsys) == ["Mix"]
+
+
+def test_a_pin_follows_a_rename_and_goes_with_its_playlist(cfg: MusicConfig) -> None:
+    write(cfg, "Mix", A)
+    assert cli(cfg, "playlist", "pin", "Mix") == 0
+    assert cli(cfg, "playlist", "rename", "Mix", "Gym") == 0
+    assert load_favourites(cfg.state_dir) == {"Gym"}
+    assert cli(cfg, "undo") == 0
+    assert load_favourites(cfg.state_dir) == {"Mix"}
+    assert cli(cfg, "playlist", "delete", "Mix") == 0
+    assert load_favourites(cfg.state_dir) == set()
+    write(cfg, "Mix", A)
+    assert cli(cfg, "playlist", "pin", "Mix") == 0
+    (cfg.playlists_dir / "Mix.m3u8").unlink()  # behind the back of musicctl
+    shutil.rmtree(cfg.playlists_dir / "Mix")
+    assert cli(cfg, "playlist", "create", "Mix") == 0
+    assert load_favourites(cfg.state_dir) == set()
+
+
+@pytest.mark.parametrize("text", ["{", "{}", "[1]"])
+def test_a_damaged_list_of_pins_is_not_overwritten(cfg: MusicConfig, text: str) -> None:
+    write(cfg, "Mix", A)
+    path = cfg.state_dir / "favourites.json"
+    path.write_text(text)
+    for args in (("pin", "Mix"), ("rename", "Mix", "Gym"), ("delete", "Mix")):
+        assert cli(cfg, "playlist", *args) != 0
+    assert path.read_text() == text and names(cfg) == ["Mix"]

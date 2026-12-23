@@ -12,6 +12,7 @@ from typing import Any
 from ..errors import PlaylistNotFoundError
 from ..formats.m3u import M3U, M3UCodec
 from .config import MusicConfig
+from .favourites import rename_favourite, set_favourites
 from .fsutil import LINK_MODES, atomic_write_text, ensure_link
 from .manifest import load_manifest
 from .models import PlaylistEntry, TrackResult
@@ -198,6 +199,7 @@ class PlaylistStore:
         """Delete a playlist's index file and link folder (snapshotted, so `undo` restores it)."""
         if dry_run:
             return
+        set_favourites(self.cfg.state_dir, [name], False)  # first: a damaged file stops it here
         if self.exists(name):
             self._snapshot(name, self._text(name))
         folder = self.folder(name)
@@ -212,6 +214,7 @@ class PlaylistStore:
         The caller makes sure that `new` is free, and moves what else is stored under the name.
         """
         state_dir = self.cfg.state_dir
+        rename_favourite(state_dir, old, new)  # first: a damaged file stops it here
         pins = load_manifest(state_dir).get(old, [])
         Snapshots(state_dir).rename(old, new, self._text(old), pins, leave)
         if self.folder(old).is_dir():

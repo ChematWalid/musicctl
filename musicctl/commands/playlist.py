@@ -1,4 +1,4 @@
-"""`musicctl playlist`: create, rename or delete playlists, and sort them, and move or drop tracks by position."""
+"""`musicctl playlist`: create, rename, delete, pin or sort playlists, and move or drop tracks by position."""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ USAGE = {
     "move": "move NAME POSITION... --to POS",
     "drop": "drop NAME POSITION...",
     "sort": "sort NAME KEY [--reverse]",
+    "pin": "pin NAME...",
+    "unpin": "unpin NAME...",
 }
 
 
@@ -30,7 +32,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         nargs="+",
         metavar="NAME",
         help="Playlist names; for move and drop, one name and the positions that `list NAME` shows; "
-        "for sort, one name and a key of `list --sort`",
+        "for sort, one name and a key of `list --sort`; pin keeps playlists at the top of the window's list",
     )
     p.add_argument(
         "--to", metavar="POS", help="move: new position of the first moved track: start, end, 5, -1 (last)"
@@ -49,7 +51,8 @@ def _positions(raw: list[str]) -> list[int]:
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
     """Raises `UsageError` when the action cannot have these arguments."""
     action, (_name, *rest), to = args.action, args.playlists, args.to
-    counts = {"create": not rest, "rename": len(rest) == 1, "delete": True, "sort": len(rest) == 1}
+    counts = {"create": not rest, "rename": len(rest) == 1, "sort": len(rest) == 1}
+    counts |= dict.fromkeys(("delete", "pin", "unpin"), True)
     if (
         not counts.get(action, bool(rest))
         or (to is not None) != (action == "move")
@@ -77,6 +80,10 @@ def run(ctx: Context) -> int:
         names = playlists.delete(ctx.app, [name, *rest], ctx.dry_run)
         text = "\n".join(f"Deleted '{n}'. To restore it: musicctl undo {shlex.quote(n)}" for n in names)
         ctx.out.emit({"deleted": names}, text)
+    elif action in ("pin", "unpin"):
+        names = playlists.keep_at_top(ctx.store, [name, *rest], action == "pin", ctx.dry_run)
+        where = "at the top" if action == "pin" else "no longer at the top"
+        ctx.out.emit({"playlists": names}, "\n".join(f"'{n}' is {where}." for n in names))
     elif action == "sort":
         name = ctx.store.resolve(name)
         entries.sort(ctx.app, name, rest[0], ctx.args.reverse, ctx.dry_run)
@@ -104,6 +111,8 @@ def title(args: argparse.Namespace) -> str:
         "delete": f"Delete {', '.join(args.playlists)}",
         "move": f"Move tracks in {name}",
         "drop": f"Remove tracks from {name}",
+        "pin": f"Pin {', '.join(args.playlists)} to the top",
+        "unpin": f"Unpin {', '.join(args.playlists)}",
         "sort": f"Sort {name} by {' '.join(rest).replace('_', ' ')}",
     }
     return texts[args.action]
@@ -112,7 +121,7 @@ def title(args: argparse.Namespace) -> str:
 COMMAND = register(
     CommandSpec(
         "playlist",
-        "Create, rename, delete or sort playlists; move or drop tracks by position",
+        "Create, rename, delete, pin or sort playlists; move or drop tracks by position",
         configure,
         run,
         check=check,

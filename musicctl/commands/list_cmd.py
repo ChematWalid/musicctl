@@ -127,6 +127,8 @@ def _in_words(p: PlaylistInfo) -> str:
         parts.append(count(p.plays, "play") if p.last_played else "never played")
     if p.last_played:
         parts.append(f"last played {datetime.fromtimestamp(p.last_played):%Y-%m-%d}")
+    if p.favourite:
+        parts.append("at the top")
     return f"{p.name}: {', '.join(parts)}" + (f" ({p.pinned} pinned)" if p.pinned else "")
 
 

@@ -15,6 +15,7 @@ from datetime import date, datetime
 from typing import Any, Literal, NamedTuple, TypedDict, get_args
 
 from .daily_names import is_daily
+from .favourites import load_favourites
 from .manifest import load_manifest
 from .models import PlaylistEntry
 from .naming import fold, sort_text
@@ -65,6 +66,7 @@ class PlaylistInfo:
     Attributes:
         tracks: Number of entries.
         pinned: Entries that a sync keeps.
+        favourite: The user keeps it at the top.
         duration: Seconds of the entries whose length is known; `untimed` is the number of the others.
         artists: Number of different artists.
         missing: Entries whose file is gone.
@@ -80,6 +82,7 @@ class PlaylistInfo:
     name: str
     tracks: int
     pinned: int
+    favourite: bool
     duration: int
     untimed: int
     artists: int
@@ -102,6 +105,7 @@ def playlist_info(
     """Every playlist, by name. `played` has the plays by file; without it they are not known."""
     state_dir = store.cfg.state_dir
     pins, snapshots = load_manifest(state_dir), Snapshots(state_dir)
+    favourites = load_favourites(state_dir)
     # Looked at once: asking for each entry takes far longer.
     files = set(os.listdir(store.cfg.tracks_dir)) if store.cfg.tracks_dir.is_dir() else set()
     found = []
@@ -116,6 +120,7 @@ def playlist_info(
             PlaylistInfo(
                 name=name,
                 pinned=len(kept),
+                favourite=name in favourites,
                 updated=updated,
                 created=min(updated, snapshots.created(name) or updated, _first_pin(kept) or updated),
                 kind=kind,
