@@ -20,7 +20,9 @@ from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
+from ..errors import MusicctlError
 from ..platform.files import remove
+from ..services.daily_runs import never_pruned
 from ..sinks import Sink
 from ..sources.base import FetchRequest, RemoteTrack, Source
 from ..ui.planned import Planned, planned
@@ -247,7 +249,12 @@ class SyncEngine:
 
     def _prune_orphans(self, index: dict[str, str], options: SyncOptions, report: SyncReport) -> None:
         """Delete audio no playlist references (pins of deleted ones count), and drop their index entries."""
-        used = used_files(self.store, self._after)
+        try:
+            spared = never_pruned(self.cfg.state_dir, self.store.exists)
+        except MusicctlError as exc:
+            log.warning("No song is deleted, since any may be of a daily playlist. %s", exc)
+            return
+        used = used_files(self.store, self._after) | spared
         found = orphans(self.cfg.tracks_dir, used)
         report.orphans_pruned += len(found)
         if options.dry_run:

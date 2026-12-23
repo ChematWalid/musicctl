@@ -94,7 +94,7 @@ def test_texts_lead_to_actions_and_never_to_a_terminal() -> None:
     for setting in ALL:
         texts = " ".join((setting.label, setting.help, setting.danger))
         assert not commands.search(texts), setting.key
-        used.add(setting.action)
+        used.add("count_plays" if callable(setting.action) else setting.action)
     assert "undo" in used and used <= {"", *ACTIONS}
 
 

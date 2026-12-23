@@ -27,9 +27,10 @@ from ..ops.config_file import rewrite
 from ..platform import folders
 from ..platform.programs import EDITOR
 from ..platform.reading import read_text
-from ..settings.change import parse_value
+from ..settings.change import danger_of, parse_value
 from ..settings.describe import as_text, options
 from ..smart.refresh import configured_rules
+from ..ui.prompt import confirm
 from .base import CommandSpec, Context, register
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "config.example.toml"
@@ -109,6 +110,9 @@ def _change(ctx: Context, path: Path) -> int:
             f"{name} is a secret and does not belong in config.toml: "
             f"put it in {SECRETS_PATH} as {secret}, or in {env_name(secret)}."
         )
+    danger = danger_of(key, args.value, ctx.cfg) if args.action == "set" else ""
+    if not (ctx.out.json_mode or ctx.dry_run):
+        confirm(danger)
     value = None
 
     def edit(text: str) -> str:

@@ -31,6 +31,7 @@ class Choice:
         usable: Whether it can work on this computer now.
         here: Whether it can work on this system at all.
         why: Why it is not usable.
+        danger: What to confirm before it is chosen.
     """
 
     value: str
@@ -38,6 +39,7 @@ class Choice:
     usable: bool = True
     here: bool = True
     why: str = ""
+    danger: str = ""
 
 
 @dataclass(frozen=True)
@@ -58,7 +60,7 @@ class Setting:
             that finds it when it depends on the rest of the config.
         help: More about it.
         danger: What to confirm before a switch is turned on.
-        action: One of `actions.ACTIONS` that `help` or `danger` speaks of.
+        action: One of `actions.ACTIONS` that `help` or `danger` speaks of, or a function that finds the one that helps now.
         example: A text to show in an empty field.
         advanced: Rarely needed.
         choices: Finds the values it can have.
@@ -72,7 +74,7 @@ class Setting:
     default: Any = None
     help: str = ""
     danger: str = ""
-    action: Action = ""
+    action: Action | Callable[[MusicConfig], Action] = ""
     example: str = ""
     advanced: bool = False
     min: int | None = None

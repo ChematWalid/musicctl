@@ -16,6 +16,7 @@ TERMINAL_ONLY = {
     "serve": "the window starts it itself",
     "lyrics live": "it is for terminals and status bars",
     "lyrics plugin": "it is for terminals",
+    "recommend keep": "the window gets it next, with what becomes of the songs of a day",
     "config options": "the settings of the window are built from it next",
     "config init": "the first setting that the window saves makes the file",
     "config edit": "it opens an editor in the terminal",
