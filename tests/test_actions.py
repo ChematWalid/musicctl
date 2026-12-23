@@ -8,6 +8,7 @@ import logging
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,7 +20,12 @@ from musicctl.errors import MusicctlError
 
 PACKAGE = Path(__file__).parent.parent / "musicctl"
 COMMAND = re.compile(rf"(?<!a )musicctl (-|({'|'.join(COMMANDS.names())})\b)")
+OF_OTHERS = re.compile(
+    r"\b(uv|pipx?|winget|apt|dnf|zypper|brew|pacman|sudo|yt-dlp|spotdl) (tool|install|upgrade|update|-[A-Za-z])"
+)
+WHERE_THEY_BELONG = ("platform/posix/programs.py", "platform/windows/programs.py", "services/updating.py")
 LOGS = ("debug", "info", "warning", "error", "exception")
+DOCUMENTED = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 VALUES = {"PLAYLIST": "Mix", "FOLDER": "/music", "FILE": "a.zip", "URL": "https://youtu.be/x"}
 
 
@@ -47,6 +53,33 @@ def test_no_error_sends_people_to_a_terminal() -> None:
         for text in named_commands(path.read_text(encoding="utf-8"))
     }
     assert found == set(), "Give the error an `action` (musicctl/actions.py) instead."
+
+
+def commands_of_others(source: str) -> Iterator[str]:
+    """Texts with a command that installs or updates a program: that depends on the computer."""
+    tree = ast.parse(source)
+    docs = {ast.get_docstring(it, clean=False) for it in ast.walk(tree) if isinstance(it, DOCUMENTED)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value not in docs:
+            if OF_OTHERS.search(node.value):
+                yield node.value
+
+
+def test_how_to_install_is_only_said_where_it_is_found_out() -> None:
+    found = {
+        f"{name}: {text}"
+        for path in PACKAGE.rglob("*.py")
+        if (name := path.relative_to(PACKAGE).as_posix()) not in WHERE_THEY_BELONG
+        for text in commands_of_others(path.read_text(encoding="utf-8"))
+    }
+    assert found == set(), "Use the action `install_programs` or `update_programs` instead."
+    assert list(commands_of_others("text = f'{x}: update it with `uv tool upgrade yt-dlp`'"))
+    assert not list(commands_of_others("def f():\n    'Like `pipx install x`.'"))
+
+
+def test_an_action_of_a_newer_musicctl_is_no_error() -> None:
+    newer: Any = "fly_to_the_moon"
+    assert with_command("It failed.", newer) == "It failed."
 
 
 def test_a_command_in_a_text_is_noticed() -> None:

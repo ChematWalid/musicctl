@@ -21,6 +21,7 @@ from ..platform.drives import free_space
 from ..platform.programs import INSTALLERS
 from . import daily, suggestions, timers
 from .accounts import account_status
+from .updating import update_command
 
 FOLDER = "musicctl"
 """The suggested library, in the music folder of the user."""
@@ -36,12 +37,14 @@ class Program:
         page: Where it tells how to install it, for a computer without any of the package managers.
         packages: Its name for each of `platform.programs.INSTALLERS` that has it.
         find: Its path; raises `MusicctlError` without it.
+        ages: An old one stops working, as the services change.
     """
 
     purpose: str
     page: str
     packages: dict[str, str]
     find: Callable[[], str]
+    ages: bool = False
 
 
 def _on_path(name: str) -> Callable[[], str]:
@@ -72,12 +75,14 @@ PROGRAMS = {
         "https://github.com/yt-dlp/yt-dlp/wiki/Installation",
         {"winget": "yt-dlp.yt-dlp"} | dict.fromkeys(("pacman", "dnf", "brew", "uv", "pipx"), "yt-dlp"),
         find_ytdlp,  # that of apt is often too old for YouTube
+        ages=True,
     ),
     "spotdl": Program(
         "new songs and playlists from Spotify, and YouTube Music",
         "https://spotdl.readthedocs.io/en/latest/installation.html",
         {"uv": "spotdl", "pipx": "spotdl"},
         find_spotdl,
+        ages=True,
     ),
     "ffmpeg": Program(
         "converting new songs, and reading their length",
@@ -170,6 +175,7 @@ def programs() -> list[dict[str, Any]]:
                 "found": bool(path),
                 "purpose": program.purpose,
                 "steps": [] if path else install_steps(program.packages),
+                "update": update_command(path, program.packages) if path and program.ages else None,
                 "page": program.page,
             }
         )

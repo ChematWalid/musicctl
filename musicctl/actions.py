@@ -19,6 +19,7 @@ type Action = Literal[
     "login_lastfm",
     "accounts",
     "install_programs",
+    "update_programs",
     "edit_settings",
     "create_config",
     "smart_starters",
@@ -44,6 +45,7 @@ ACTIONS: dict[Action, str] = {
     "login_lastfm": "musicctl auth lastfm",
     "accounts": "musicctl auth status",
     "install_programs": "musicctl setup",
+    "update_programs": "musicctl setup",
     "edit_settings": "musicctl config edit",
     "create_config": "musicctl config init",
     "smart_starters": "musicctl smart starters",
@@ -57,8 +59,9 @@ ACTIONS: dict[Action, str] = {
 
 
 def with_command(text: str, action: Action) -> str:
-    """`text` for a terminal: the command is on a line of its own."""
-    return f"{text}\n  {ACTIONS[action]}" if action else text
+    """`text` for a terminal: the command is on a line of its own. One that only a newer musicctl knows has none."""
+    command = ACTIONS.get(action)
+    return f"{text}\n  {command}" if command else text
 
 
 def login(service: str) -> Action:

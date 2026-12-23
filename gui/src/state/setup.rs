@@ -74,6 +74,8 @@ pub struct Program {
     pub purpose: String,
     /// The commands for this computer, one after the other.
     pub steps: Vec<String>,
+    /// The command that updates it: empty when that is not known, `None` when it need not be offered.
+    pub update: Option<String>,
     pub page: String,
 }
 

@@ -187,11 +187,18 @@ def test_without_ytdlp_it_says_how_to_get_it(mix: Path, capsys: pytest.CaptureFi
         ("ERROR: [youtube] x: Unable to download API page: Failed to resolve host name", "network"),
         ("<urlopen error [Errno -3] Temporary failure in name resolution>", "network"),
         ("ERROR: [youtube] x: Private video. Sign in", "blocked or gone"),
-        ("ERROR: [youtube] x: Requested format is not available.", "uv tool upgrade yt-dlp"),
+        ("ERROR: [youtube] x: Requested format is not available.", "too old for YouTube"),
     ],
 )
 def test_a_failed_preview_says_what_can_be_done(printed: str, said: str) -> None:
-    assert said in why(printed)
+    assert said in str(why(printed))
+
+
+def test_an_old_ytdlp_leads_to_the_way_to_update_it() -> None:
+    advice = "Requested format is not available; please report this issue on GitHub. Update with yt-dlp -U"
+    error = why(f"ERROR: [youtube] x: {advice}\n[ytdl_hook] failed")
+    assert error.action == "update_programs" and "-U" not in str(error)
+    assert "([youtube] x: Requested format is not available)" in str(error)
 
 
 # ---- The last suggestions -------------------------------------------------------------
