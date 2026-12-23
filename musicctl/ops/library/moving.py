@@ -17,12 +17,13 @@ from pathlib import Path
 
 from ...app import open_app
 from ...core.config import MusicConfig, expand_path
-from ...core.copying import PART, Stamp, copy, link, place, same_content, stamp
+from ...core.copying import PART, Stamp, copy, link, place, same_content, stamp, stands_for
 from ...core.progress import StepProgress, no_progress
 from ...core.store import PlaylistStore
 from ...errors import MusicctlError, UsageError
 from ...platform.drives import remove_probes, takes_hard_link
 from ...platform.files import remove, settle, settle_all
+from ...ui.plural import count
 from .afterwards import tell_players
 from .checking import check, prepare, size_of
 from .clearing import clear, left_in
@@ -88,7 +89,7 @@ class _Mover:
         new = (self.plan.playlists if is_list else self.plan.tracks) / old.name
         proof = self.journal.get(old)
         self.meter.begin(old)
-        if proof and proof.new == new and proof.stamp == stamp(old) and os.path.lexists(new):
+        if proof and proof.new == new and proof.stamp == stamp(old) and stands_for(new, proof.stamp[0]):
             self.meter.end(old)
             return False
         make = self._list if is_list else self._song
@@ -205,9 +206,14 @@ def _go(cfg: MusicConfig, plan: Plan, progress: StepProgress) -> Moved:
         )
     journal = Journal(cfg.state_dir)
     notes = tell_players(open_app(cfg), plan)
-    left = clear(plan, journal)
-    forget(cfg.state_dir)
-    return _summary(cfg, plan, left, notes)
+    if busy := clear(plan, journal):
+        notes.append(
+            f"The library has moved, but {count(len(busy), 'old file')} cannot be deleted yet, such as {busy[0]}: "
+            f"another program has it open. Close that, and the same command deletes the rest."
+        )
+    else:
+        forget(cfg.state_dir)
+    return _summary(cfg, plan, left_in(plan), notes)
 
 
 def _summary(cfg: MusicConfig, plan: Plan, left: list[str], notes: list[str]) -> Moved:

@@ -547,13 +547,16 @@ stays, and is named. "Date added" and the links between playlists and songs stay
 
 - Ctrl+C, no space, a disk pulled out: the library in use is still complete, and the same command goes on where it
   stopped. `musicctl library move --give-up` forgets the move instead and deletes nothing.
+- An old file that another program has open (Windows does not delete it then) stays for the moment, and is named:
+  the library has moved all the same, and the same command deletes the file later.
 - FAT and exFAT have no links: there the playlists work, but their folders are empty (`sync.link_mode` becomes
   `m3u`). A drive that does not take some of the names is refused before anything is copied.
 - Music that musicctl plays is stopped; `musicctl play --resume` goes on. Players that you started yourself, and
   the `music_directory` of MPD, you have to tell yourself.
 
 **Adding** names songs after their tags, leaves out those that the library has already, and takes lyrics files
-(`.lrc`) along. With `--move`, a file that was left out stays where it is, unless it is the very same file.
+(`.lrc`) along. With `--move` the files in the old folder are deleted
+at the end, together. A file that was left out stays where it is, unless it is the very same file.
 If you delete or move files that you added with `--link` from another drive, they are missing in the library.
 
 ### Backup, restore, moving to another computer

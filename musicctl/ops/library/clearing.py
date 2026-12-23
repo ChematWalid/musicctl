@@ -11,11 +11,10 @@ import logging
 import os
 from pathlib import Path
 
-from ...core.copying import Stamp, stamp
+from ...core.copying import Stamp, stamp, stands_for
 from ...core.fsutil import remove_empty
-from ...errors import FileInUseError, MusicctlError
+from ...errors import MusicctlError
 from ...platform.files import remove
-from ...ui.plural import count
 from .folders import INDEX
 from .plan import Journal, Plan, Proof
 
@@ -28,7 +27,7 @@ def _is_one_file(old: Path, new: Path) -> bool:
 
 
 def _is_proven(old: Path, proof: Proof) -> bool:
-    if not (os.path.lexists(old) and os.path.lexists(proof.new)):
+    if not (os.path.lexists(old) and stands_for(proof.new, proof.stamp[0])):
         return False
     return stamp(old) == proof.stamp or _is_one_file(old, proof.new)
 
@@ -36,14 +35,14 @@ def _is_proven(old: Path, proof: Proof) -> bool:
 def _links(folder: Path, plan: Plan, journal: Journal) -> list[Path]:
     """What in the folder of a playlist only leads to songs that were moved."""
     songs = {old: proof for old, proof in journal.items() if old.parent == plan.old_tracks}
-    there = [proof for proof in songs.values() if os.path.lexists(proof.new)]
+    there = [proof for proof in songs.values() if stands_for(proof.new, proof.stamp[0])]
     stamps: set[Stamp] = {proof.stamp for proof in there}
     files = {stamp(proof.new)[2:] for proof in there}
     found = []
     for file in folder.iterdir():
         if file.is_symlink():
             proof = songs.get(Path(os.path.normpath(folder / os.readlink(file))))
-            leads_to_moved = proof is not None and os.path.lexists(proof.new)
+            leads_to_moved = proof is not None and stands_for(proof.new, proof.stamp[0])
         else:
             mark = stamp(file)
             leads_to_moved = file.is_file() and (mark in stamps or mark[2:] in files)
@@ -52,11 +51,14 @@ def _links(folder: Path, plan: Plan, journal: Journal) -> list[Path]:
     return found
 
 
-def clear(plan: Plan, journal: Journal) -> list[str]:
-    """Delete the old files that are proven, and the folders that are empty then; returns what is left.
+def clear(plan: Plan, journal: Journal) -> list[Path]:
+    """
+    Delete the old files that are proven, and the folders that are empty then.
+
+    Returns:
+        Those that cannot be deleted now, as another program has them open: they need their proofs later.
 
     Raises:
-        FileInUseError: If some cannot be deleted now. All others are gone then.
         MusicctlError: If the new place is not there.
     """
     for old, new in ((plan.old_tracks, plan.tracks), (plan.old_playlists, plan.playlists)):
@@ -71,12 +73,7 @@ def clear(plan: Plan, journal: Journal) -> list[str]:
     busy += [old for old, proof in proofs if _is_proven(old, proof) and not _delete(old)]
     for folder in (*folders, plan.old_tracks, plan.old_playlists):
         remove_empty(folder)
-    if busy:  # the proofs are still needed for them
-        raise FileInUseError(
-            f"{count(len(busy), 'old file')} cannot be deleted, such as {busy[0]}: another program has it open, "
-            f"or you have no right to"
-        )
-    return left_in(plan)
+    return busy
 
 
 def _delete(file: Path) -> bool:

@@ -14,6 +14,7 @@ if sys.platform == "win32":
         set_mode,
         settle,
         settle_all,
+        settle_folder,
         untrusted,
     )
 else:
@@ -28,6 +29,7 @@ else:
         set_mode,
         settle,
         settle_all,
+        settle_folder,
         untrusted,
     )
 
@@ -42,5 +44,6 @@ __all__ = [
     "set_mode",
     "settle",
     "settle_all",
+    "settle_folder",
     "untrusted",
 ]

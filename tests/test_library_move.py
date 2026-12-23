@@ -576,7 +576,7 @@ def test_progress_and_cancelling(tmp_path: Path, target: Path, monkeypatch: pyte
 
 
 def test_an_old_file_that_is_open_elsewhere(
-    tmp_path: Path, target: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, target: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Windows does not delete it then: the others go, and the same command deletes it later."""
     config, name, real = make(tmp_path), "Juno Reed - Harbour.mp3", clearing.remove
@@ -588,10 +588,44 @@ def test_an_old_file_that_is_open_elsewhere(
         real(path)
 
     monkeypatch.setattr(clearing, "remove", refuse)
-    assert move(config, target) == 1
+    assert (
+        main(["-c", str(config), "library", "move", str(target)]) == 0
+    )  # it has moved, and says what is left
+    assert "same command" in capsys.readouterr().out
     assert in_use(config) == target
     assert [path.name for path in song.parent.iterdir()] == [name]
     assert_complete(config)
     monkeypatch.setattr(clearing, "remove", real)
     assert move(config, target) == 0
     assert_moved(config, target)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="elsewhere an open file can be deleted")
+def test_an_old_file_that_is_really_open(tmp_path: Path) -> None:
+    config, target = make(tmp_path), tmp_path / "new"
+    song = tmp_path / "old" / "Tracks" / "Juno Reed - Harbour.mp3"
+    with song.open("rb"):
+        assert move(config, target) == 0
+        assert in_use(config) == target
+        assert_complete(config)
+        assert [path.name for path in song.parent.iterdir()] == [song.name]
+    assert move(config, target) == 0
+    assert_moved(config, target)
+
+
+def test_an_empty_copy_is_none(tmp_path: Path, target: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The last look before a deletion: whatever has become of the copy since it was compared."""
+    config, names = make(tmp_path), list(SONGS)
+
+    def spoil(app: Any, plan: Any) -> list[str]:
+        for name in names[:2]:
+            (target / "Tracks" / name).unlink()
+        (target / "Tracks" / names[0]).touch()
+        (target / "Tracks" / names[1]).mkdir()
+        return []
+
+    monkeypatch.setattr(moving, "tell_players", spoil)
+    assert move(config, target) == 0
+    for name in names[:2]:
+        assert (tmp_path / "old" / "Tracks" / name).read_bytes() == SONGS[name]
+    assert not (tmp_path / "old" / "Tracks" / names[2]).exists()

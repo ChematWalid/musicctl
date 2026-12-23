@@ -2,7 +2,8 @@
 Adding songs from any folder, with those inside it.
 
 They are named after their tags. What the library has already stays out, and lyrics files come along. When songs
-are moved, an old file is only deleted after its copy was compared: broken off, the same command goes on.
+are moved, the old files are deleted at the end, only those whose copy was compared: broken off, the same command
+goes on.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import Literal
 
 from ...core.config import MusicConfig, expand_path
-from ...core.copying import copy, link, same_content, stamp
+from ...core.copying import Stamp, copy, link, same_content, stamp, stands_for
 from ...core.fsutil import ensure_link
 from ...core.merged import merged_files
 from ...core.naming import AUDIO_EXTENSIONS, normalize_key, sanitize_filename
@@ -23,7 +24,7 @@ from ...core.progress import StepProgress, no_progress
 from ...download.local import TrackIndex
 from ...errors import MusicctlError, UsageError
 from ...platform.drives import same_drive
-from ...platform.files import remove
+from ...platform.files import remove, settle_folder
 from ...smart.tags import read_tags
 from .checking import enough_space, size_of
 from .folders import is_set_up
@@ -65,11 +66,35 @@ def songs_in(folder: Path, without: Collection[Path] = ()) -> Iterator[Path]:
         yield from (path for name in songs if (path := here / name).is_file())
 
 
+class _Sources:
+    """The files that were moved. They go together, once the names of their copies are on the drive."""
+
+    def __init__(self, folder: Path) -> None:
+        self._folder = folder
+        self._proofs: list[tuple[Path, Path, Stamp]] = []
+
+    def add(self, source: Path, target: Path, proof: Stamp) -> None:
+        """`source`, as `proof` identifies it, was compared with `target`."""
+        self._proofs.append((source, target, proof))
+
+    def delete(self) -> Iterator[str]:
+        """Delete those that did not change since; yields why one could not be."""
+        if self._proofs:
+            settle_folder(self._folder)  # else a power cut could leave the song without a name at both places
+        for source, target, proof in self._proofs:
+            try:
+                if stamp(source) == proof and stands_for(target, proof[0]):
+                    remove(source)
+            except OSError as exc:
+                yield f"{source}: it was added, but cannot be deleted there: {exc}"
+
+
 class _Library:
     """The names in `Tracks/`, with those that were just added."""
 
     def __init__(self, cfg: MusicConfig) -> None:
         self.folder = cfg.tracks_dir
+        self.sources = _Sources(cfg.tracks_dir)
         names = os.listdir(self.folder) if self.folder.is_dir() else []
         self._index = TrackIndex(names, merged_files(cfg))
         self._taken = {name.casefold(): self.folder / name for name in names}
@@ -98,8 +123,8 @@ class _Library:
         self._new[normalize_key(target.stem)] = target
 
 
-def _bring(source: Path, target: Path, how: How, meter: Meter) -> None:
-    """Put one file into the library. Raises `OSError` or `MusicctlError`; the source is complete then."""
+def _bring(source: Path, target: Path, how: How, meter: Meter, sources: _Sources) -> None:
+    """Put one file into the library; the source stays. Raises `OSError` or `MusicctlError`."""
     if how == "link":
         ensure_link(source, target, "hardlink")
         return
@@ -112,26 +137,26 @@ def _bring(source: Path, target: Path, how: How, meter: Meter) -> None:
             raise
         except OSError:  # on another drive, or one without links
             proof = copy(source, target, meter.tick)
-    if how == "move" and stamp(source) == proof:
-        remove(source)
+    if how == "move":
+        sources.add(source, target, proof)
 
 
-def _bring_lyrics(song: Path, target: Path, how: How, meter: Meter) -> int:
+def _bring_lyrics(song: Path, target: Path, how: How, meter: Meter, sources: _Sources) -> int:
     lyrics, place = song.with_suffix(LYRICS), target.with_suffix(LYRICS)
     if not lyrics.is_file() or place.exists():
         return 0
-    _bring(lyrics, place, how, meter)
+    _bring(lyrics, place, how, meter, sources)
     return 1
 
 
-def _drop_double(song: Path, twin: Path) -> None:
+def _drop_double(song: Path, twin: Path, sources: _Sources) -> None:
     """A song that was to be moved is there already, perhaps from a run that broke off."""
     mark = stamp(song)
     if song.is_symlink() or not same_content(song, twin) or stamp(song) != mark:
         return
     if song.samefile(twin) and (twin.is_symlink() or song.parent.samefile(twin.parent)):
         return  # the library uses this very file
-    remove(song)
+    sources.add(song, twin, mark)
 
 
 def _ready(cfg: MusicConfig, raw: str | Path) -> Path:
@@ -179,6 +204,9 @@ def add(
             log.warning("%s was not added: %s", song, exc)
             report.failed.append(f"{song}: {exc}")
         meter.end(song)
+    for problem in library.sources.delete():
+        log.warning("%s", problem)
+        report.failed.append(problem)
     return report
 
 
@@ -187,11 +215,11 @@ def _add_one(song: Path, library: _Library, how: How, dry_run: bool, report: Add
     if twin is not None:
         report.doubles.append(str(song))
         if how == "move" and not dry_run:
-            report.lyrics += _bring_lyrics(song, twin, how, meter)
-            _drop_double(song, twin)
+            report.lyrics += _bring_lyrics(song, twin, how, meter, library.sources)
+            _drop_double(song, twin, library.sources)
         return
     if not dry_run:
-        _bring(song, target, how, meter)
-        report.lyrics += _bring_lyrics(song, target, how, meter)
+        _bring(song, target, how, meter, library.sources)
+        report.lyrics += _bring_lyrics(song, target, how, meter, library.sources)
     library.note(song, target)
     report.added += 1

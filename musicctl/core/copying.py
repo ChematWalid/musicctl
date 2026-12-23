@@ -43,6 +43,11 @@ def stamp(path: Path) -> Stamp:
     return st.st_size, st.st_mtime_ns, st.st_ino, st.st_dev
 
 
+def stands_for(copy: Path, size: int) -> bool:
+    """The last look before an original of `size` bytes goes: `copy`, or what it links to, is there and not empty."""
+    return copy.is_file() and (copy.stat().st_size > 0 or size == 0)
+
+
 def digest(path: Path, tick: Tick = no_tick) -> bytes:
     """What stands for the content of a file."""
     found = hashlib.blake2b()

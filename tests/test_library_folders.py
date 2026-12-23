@@ -16,6 +16,8 @@ from mutagen.id3 import ID3, TIT2, TPE1
 from musicctl.cli import main
 from musicctl.core import copying
 from musicctl.core.config import MusicConfig, load_config
+from musicctl.errors import FileInUseError
+from musicctl.ops.library import adding
 
 type Run = Callable[..., tuple[int, dict[str, Any]]]
 
@@ -197,3 +199,50 @@ def test_arguments_that_do_not_fit(run: Run) -> None:
 
 def test_the_word_still_begins_a_query(run: Run) -> None:
     assert run("library", "where", "artist:alpha")[1] == run("query", "library | where artist:alpha")[1]
+
+
+def test_names_are_on_the_drive_before_a_source_goes(
+    run: Run, cfg: MusicConfig, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Else a power cut could keep the deletion and lose the new name. The lyrics too."""
+    done: list[str] = []
+    place, remove = copying.place, adding.remove
+
+    def named(part: Path, target: Path, again: bool = False) -> None:
+        place(part, target, again)
+        done.append("named")
+
+    def removed(path: Path) -> None:
+        remove(path)
+        done.append(f"removed {path.suffix}")
+
+    monkeypatch.setattr(copying, "place", named)
+    monkeypatch.setattr(adding, "remove", removed)
+    monkeypatch.setattr(adding, "settle_folder", lambda path: done.append(f"settled {path}"))
+    assert run("library", "add", str(folder), "--move")[0] == 0
+    settled = done.index(f"settled {cfg.tracks_dir}")
+    assert done[:settled] == ["named"] * 5
+    assert sorted(done[settled + 1 :]) == ["removed .flac"] * 2 + ["removed .lrc"] + ["removed .mp3"] * 2
+
+
+def test_a_source_that_is_open_elsewhere(
+    run: Run, cfg: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = (
+        song(tmp_path / "mine" / "A.mp3", sound=b"a"),
+        song(tmp_path / "mine" / "B.mp3", sound=b"b"),
+    )
+    real = adding.remove
+
+    def refuse(path: Path) -> None:
+        if path == first:
+            raise FileInUseError(f"{path} is open")
+        real(path)
+
+    monkeypatch.setattr(adding, "remove", refuse)
+    code, data = run("library", "add", str(first.parent), "--move")
+    assert (code, data["added"], len(data["failed"])) == (1, 2, 1)
+    assert first.exists() and not second.exists()
+    monkeypatch.setattr(adding, "remove", real)
+    assert run("library", "add", str(first.parent), "--move")[0] == 0
+    assert not first.exists() and (cfg.tracks_dir / "A.mp3").read_bytes() == b"a"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import shlex
 import shutil
@@ -73,6 +74,18 @@ def settle(descriptor: int) -> None:
     os.fsync(descriptor)
     if sys.platform != "darwin":
         os.posix_fadvise(descriptor, 0, 0, os.POSIX_FADV_DONTNEED)
+
+
+def settle_folder(folder: Path) -> None:
+    """Write the names in `folder` to its drive. Some file systems cannot, and need not: they have no journal."""
+    descriptor = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    except OSError as exc:
+        if exc.errno not in (errno.EINVAL, errno.ENOTSUP):
+            raise
+    finally:
+        os.close(descriptor)
 
 
 def settle_all() -> None:

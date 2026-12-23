@@ -108,5 +108,9 @@ def settle(descriptor: int) -> None:
     os.fsync(descriptor)
 
 
+def settle_folder(folder: Path) -> None:
+    """Nothing to do: Windows cannot sync a folder. `os.replace` and the journal of NTFS are what there is."""
+
+
 def settle_all() -> None:
     """NTFS keeps a journal of names, and only an administrator may write out a whole drive."""
