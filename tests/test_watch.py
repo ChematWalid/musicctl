@@ -20,7 +20,8 @@ from musicctl.errors import MusicctlError
 from musicctl.history import HISTORY, Play
 from musicctl.history.mpris import MPRIS, journal_path
 from musicctl.history.scrobble import load_cursors, scrobble
-from musicctl.services.watch import Playback, Tracker, to_playback, watched_players
+from musicctl.services.listening import Playback, Tracker, to_playback
+from musicctl.services.watch import watched_players
 from tests.fakes import FakeServer
 
 SONG = Playback("mpv", "Alpha", "One", duration=200)
@@ -213,8 +214,8 @@ def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
     config.write_text(config.read_text() + f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n')
     # Scale the rule down so the test does not listen for 15 seconds.
     code = (
-        "import sys; from musicctl.services import watch; from musicctl.cli import main; "
-        "watch.MAX_NEEDED = 1.0; watch.ANNOUNCE_SECONDS = 0.2; sys.exit(main(sys.argv[1:]))"
+        "import sys; from musicctl.services import listening; from musicctl.cli import main; "
+        "listening.MAX_NEEDED = 1.0; listening.ANNOUNCE_SECONDS = 0.2; sys.exit(main(sys.argv[1:]))"
     )
     env = {**os.environ, "PATH": f"{bindir}:/usr/bin:/bin", "MUSICCTL_LISTENBRAINZ_TOKEN": "t"}
     proc = subprocess.Popen(
