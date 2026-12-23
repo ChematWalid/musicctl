@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from musicctl.formats.xspf import XSPFFormat
 from musicctl.platform.own_tasks import before, changed
 
 THEIRS = """<?xml version="1.0" encoding="UTF-16"?>
@@ -25,6 +26,11 @@ def test_it_gets_the_time_and_the_command_and_keeps_the_rest() -> None:
     assert "<Command>conhost.exe</Command>" in new and "a &amp; b" in new and "mine.cmd" not in new
     assert "<WakeToRun>true</WakeToRun>" in new and "<Enabled>true</Enabled>" in new
     assert new.isascii() and "Zo&#235;" in new and new.startswith("<Task ")
+
+
+def test_a_playlist_written_before_does_not_change_how_a_task_is_written() -> None:
+    XSPFFormat().render("Mix", [])
+    assert changed(THEIRS.format(trigger=DAILY), "07:30", "a", "b").startswith("<Task ")
 
 
 def test_without_a_time_its_own_stays_and_without_a_daily_trigger_it_gets_one() -> None:

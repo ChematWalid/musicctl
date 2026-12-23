@@ -9,8 +9,6 @@ SPACE = "http://schemas.microsoft.com/windows/2004/02/mit/task"
 KEPT = "musicctl keeps the task as it was: "
 """In the data of a task, where Windows does not look; its XML in base64 follows."""
 
-ElementTree.register_namespace("", SPACE)
-
 
 def _tag(name: str) -> str:
     return f"{{{SPACE}}}{name}"
@@ -40,6 +38,7 @@ def changed(xml: str, at: str | None, program: str, arguments: str) -> str:
     ElementTree.SubElement(command, _tag("Arguments")).text = arguments
     if at is not None:
         _set_time(_child(task, "Triggers"), at)
+    ElementTree.register_namespace("", SPACE)
     text: bytes = ElementTree.tostring(task, encoding="us-ascii")
     return text.decode()
 
