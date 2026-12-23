@@ -4,16 +4,16 @@ use std::path::PathBuf;
 
 use cpui::{FileDialog, FileDialogOutcome, Ui};
 
+use super::model::Model;
 use super::shared::{Shared, Task};
-use crate::app::Gui;
 
 /// Ids of the dialogs.
 pub const QUESTION: &str = "question";
 pub const PROMPT: &str = "prompt";
 const FILES: &str = "files";
 
-type UseFiles = Box<dyn FnOnce(&mut Gui, &mut Ui<'_>, Vec<PathBuf>) + Send>;
-type UseText = Box<dyn FnOnce(&mut Gui, &mut Ui<'_>, String) + Send>;
+type UseFiles = Box<dyn FnOnce(&mut Model, &mut Ui<'_>, Vec<PathBuf>) + Send>;
+type UseText = Box<dyn FnOnce(&mut Model, &mut Ui<'_>, String) + Send>;
 
 /// Asks before something is destroyed or replaced.
 pub struct Question {
@@ -48,7 +48,7 @@ impl Shared {
         title: impl Into<String>,
         text: impl Into<String>,
         confirm: &str,
-        run: impl FnOnce(&mut Gui, &mut Ui<'_>) + Send + 'static,
+        run: impl FnOnce(&mut Model, &mut Ui<'_>) + Send + 'static,
     ) {
         let (title, text) = (title.into(), text.into());
         self.questions.question = Some(Question { title, text, confirm: confirm.into(), run: Box::new(run) });
@@ -63,7 +63,7 @@ impl Shared {
         label: &str,
         value: impl Into<String>,
         confirm: &str,
-        run: impl FnOnce(&mut Gui, &mut Ui<'_>, String) + Send + 'static,
+        run: impl FnOnce(&mut Model, &mut Ui<'_>, String) + Send + 'static,
     ) {
         self.questions.prompt = Some(Prompt {
             title: title.into(),
@@ -80,7 +80,7 @@ impl Shared {
         &mut self,
         ui: &mut Ui<'_>,
         dialog: FileDialog,
-        run: impl FnOnce(&mut Gui, &mut Ui<'_>, Vec<PathBuf>) + Send + 'static,
+        run: impl FnOnce(&mut Model, &mut Ui<'_>, Vec<PathBuf>) + Send + 'static,
     ) {
         self.questions.files = Some(Box::new(run));
         ui.show_file_dialog(FILES, dialog);
@@ -96,17 +96,17 @@ impl Shared {
         };
         match (self.questions.files.take(), files) {
             (Some(run), Some(files)) if !files.is_empty() => {
-                self.later(ui, move |gui, ui| run(gui, ui, files));
+                self.later(ui, move |model, ui| run(model, ui, files));
             }
             // This desktop has no file dialog.
             (Some(run), None) => {
-                self.prompt(ui, "Choose a file or folder", "Full path", "", "OK", move |gui, ui, path| {
+                self.prompt(ui, "Choose a file or folder", "Full path", "", "OK", move |model, ui, path| {
                     let path = PathBuf::from(path);
                     if path.is_absolute() {
-                        run(gui, ui, vec![path]);
+                        run(model, ui, vec![path]);
                     } else {
                         // The server would look for it in the folder where it was started.
-                        gui.shared.error = Some(format!("Not a full path: {}", path.display()));
+                        model.shared.error = Some(format!("Not a full path: {}", path.display()));
                     }
                 });
             }

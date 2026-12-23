@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use cpui::{FileDialog, Ui};
 
 use super::library::Source;
+use super::model::Model;
 use super::shared::Shared;
-use crate::app::Gui;
 use crate::args;
 
 /// Formats of `export` and `import`, with what they are for.
@@ -53,25 +53,31 @@ pub struct Merge {
 
 impl Shared {
     pub fn create_playlist(&mut self, ui: &mut Ui<'_>) {
-        self.prompt(ui, "New playlist", "Name", "", "Create", |gui, ui, name| {
+        self.prompt(ui, "New playlist", "Name", "", "Create", |model, ui, name| {
             let args = args!["playlist", "create", "--", name.as_str()];
-            gui.shared.edit_then(ui, &name, args, format!("Created {name}"), |gui, ui, name| {
-                gui.open(ui, Source::Playlist(name));
+            model.shared.edit_then(ui, &name, args, format!("Created {name}"), |model, ui, name| {
+                model.open(ui, Source::Playlist(name));
             });
         });
     }
 
     pub fn rename_playlist(&mut self, ui: &mut Ui<'_>, name: &str) {
         let old = name.to_owned();
-        self.prompt(ui, format!("Rename {name}"), "New name", name, "Rename", move |gui, ui, new| {
+        self.prompt(ui, format!("Rename {name}"), "New name", name, "Rename", move |model, ui, new| {
             let args = args!["playlist", "rename", "--", old.as_str(), new.as_str()];
-            gui.shared.edit_then(ui, &new, args, format!("Renamed {old} to {new}"), move |gui, ui, new| {
-                if gui.browse.source == Source::Playlist(old) {
-                    gui.open(ui, Source::Playlist(new));
-                }
-                // It may be what the last song came from, which nobody reports without a player.
-                gui.shared.control(ui, args!["status"]);
-            });
+            model.shared.edit_then(
+                ui,
+                &new,
+                args,
+                format!("Renamed {old} to {new}"),
+                move |model, ui, new| {
+                    if model.browse.source == Source::Playlist(old) {
+                        model.open(ui, Source::Playlist(new));
+                    }
+                    // It may be what the last song came from, which nobody reports without a player.
+                    model.shared.control(ui, args!["status"]);
+                },
+            );
         });
     }
 
@@ -82,9 +88,9 @@ impl Shared {
             format!("Delete {name}?"),
             "Only the playlist goes, not its audio files. You can undo this.",
             "Delete",
-            move |gui, ui| {
+            move |model, ui| {
                 let args = args!["playlist", "delete", "--", playlist.as_str()];
-                gui.shared.edit(ui, &playlist, args, format!("Deleted {playlist}"));
+                model.shared.edit(ui, &playlist, args, format!("Deleted {playlist}"));
             },
         );
     }
@@ -107,8 +113,8 @@ impl Shared {
     pub fn slice_playlist(&mut self, ui: &Ui<'_>, source: &str, slice: &Slice) {
         let name = slice.name.trim();
         let args = slice.args(name, source);
-        self.edit_then(ui, name, args, format!("Created {name}"), |gui, ui, name| {
-            gui.open(ui, Source::Playlist(name));
+        self.edit_then(ui, name, args, format!("Created {name}"), |model, ui, name| {
+            model.open(ui, Source::Playlist(name));
         });
     }
 
@@ -128,7 +134,7 @@ impl Shared {
     pub fn choose_imports(
         &mut self,
         ui: &mut Ui<'_>,
-        run: impl FnOnce(&mut Gui, &mut Ui<'_>, Vec<PathBuf>) + Send + 'static,
+        run: impl FnOnce(&mut Model, &mut Ui<'_>, Vec<PathBuf>) + Send + 'static,
     ) {
         let extensions = FORMATS.map(|(format, _)| format);
         let extensions = [extensions.as_slice(), &["m3u"]].concat();
@@ -140,7 +146,7 @@ impl Shared {
         let file = format!("{}.{format}", name.replace('/', "-"));
         let dialog = FileDialog::save_file().title(format!("Export {name}")).file_name(file);
         let name = name.to_owned();
-        self.choose(ui, dialog, move |gui, ui, files| {
+        self.choose(ui, dialog, move |model, ui, files| {
             let file = files[0].to_string_lossy();
             let args = args![
                 "export",
@@ -149,13 +155,13 @@ impl Shared {
                 "--",
                 name.as_str()
             ];
-            gui.shared.act(ui, args, format!("Exported {name} to {file}"));
+            model.shared.act(ui, args, format!("Exported {name} to {file}"));
         });
     }
 
     pub fn export_all_playlists(&mut self, ui: &mut Ui<'_>, format: &'static str) {
         let dialog = FileDialog::open_folder().title("Export all playlists to");
-        self.choose(ui, dialog, move |gui, ui, folder| {
+        self.choose(ui, dialog, move |model, ui, folder| {
             let folder = folder[0].to_string_lossy();
             let args = args![
                 "export",
@@ -163,7 +169,7 @@ impl Shared {
                 format!("--format={format}"),
                 format!("--output={}/", folder.trim_end_matches('/'))
             ];
-            gui.shared.act(ui, args, format!("Exported all playlists to {folder}"));
+            model.shared.act(ui, args, format!("Exported all playlists to {folder}"));
         });
     }
 }

@@ -13,7 +13,6 @@ pub struct Playlists {
     playlist: String,
     merge: Merge,
     slice: Slice,
-    import: Import,
 }
 
 impl Playlists {
@@ -21,10 +20,10 @@ impl Playlists {
     pub fn on_library(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, event: LibraryEvent) {
         match event {
             LibraryEvent::New => shared.create_playlist(ui),
-            LibraryEvent::Import => shared.choose_imports(ui, |gui, ui, files| {
+            LibraryEvent::Import => shared.choose_imports(ui, |model, ui, files| {
                 let name = files[0].file_stem().map(|stem| stem.to_string_lossy().into_owned());
                 let name = name.unwrap_or_default();
-                gui.playlists.import = Import { files, name, ..Import::default() };
+                model.import = Import { files, name, ..Import::default() };
                 ui.open_dialog(IMPORT);
             }),
             LibraryEvent::ExportAll(format) => shared.export_all_playlists(ui, format),
@@ -36,7 +35,7 @@ impl Playlists {
         match event {
             PlaylistEvent::Undo => shared.undo_in(ui, name.to_owned(), "Redo"),
             PlaylistEvent::SaveOrder => {
-                shared.later(ui, |gui, ui| gui.browse.save_order(ui, &mut gui.shared))
+                shared.later(ui, |model, ui| model.browse.save_order(ui, &mut model.shared))
             }
             PlaylistEvent::Rename => shared.rename_playlist(ui, name),
             PlaylistEvent::Shuffle => shared.shuffle_playlist(ui, name),
@@ -55,7 +54,7 @@ impl Playlists {
         }
     }
 
-    pub fn dialogs(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+    pub fn dialogs(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, import: &mut Import) {
         let (playlist, names) = (&self.playlist, shared.playlist_names());
         let mut others = shared.playlist_options();
         others.retain(|(name, _)| name != playlist);
@@ -65,9 +64,9 @@ impl Playlists {
         if slice_form(ui, playlist, &others, names.contains(&self.slice.name), &mut self.slice) {
             shared.slice_playlist(ui, playlist, &self.slice);
         }
-        let exists = names.iter().any(|name| name == self.import.name.trim());
-        if import_form(ui, exists, &mut self.import) {
-            shared.import_playlists(ui, &self.import);
+        let exists = names.iter().any(|name| name == import.name.trim());
+        if import_form(ui, exists, import) {
+            shared.import_playlists(ui, import);
         }
     }
 }

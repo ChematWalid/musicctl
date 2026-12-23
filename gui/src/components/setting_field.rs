@@ -1,10 +1,9 @@
 //! A key of the config file with a label and a fitting widget.
 
-use std::collections::HashMap;
-
 use cpui::{Field, Ui};
 use serde_json::Value;
 
+use crate::state::config::Drafts;
 use crate::theme::{size, space};
 
 pub enum Kind {
@@ -23,9 +22,6 @@ pub struct Setting {
     pub help: &'static str,
     pub kind: Kind,
 }
-
-/// Text that is typed but not saved, by key.
-pub type Drafts = HashMap<&'static str, String>;
 
 /// A widget for `setting`; returns the new value when it is to be saved.
 pub fn setting_field(

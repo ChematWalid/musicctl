@@ -7,8 +7,8 @@ use super::activity::{RunState, command_line};
 use super::client::JobId;
 use super::envelope::Envelope;
 use super::loaded::{Answer, answer};
+use super::model::Model;
 use super::shared::Shared;
-use crate::app::Gui;
 use crate::nav::{Command, Page};
 use crate::text::now;
 
@@ -16,7 +16,7 @@ use crate::text::now;
 const KEEP: usize = 30;
 const CANCELLED: &str = "Cancelled.";
 
-type Done = Box<dyn FnOnce(&mut Gui, &mut Ui<'_>, Result<Envelope, String>) + Send>;
+type Done = Box<dyn FnOnce(&mut Model, &mut Ui<'_>, Result<Envelope, String>) + Send>;
 
 #[derive(Default)]
 pub struct Jobs {
@@ -109,7 +109,7 @@ impl Shared {
         ui: &Ui<'_>,
         title: impl Into<String>,
         args: Vec<String>,
-        then: impl FnOnce(&mut Gui, &mut Ui<'_>, Result<Envelope, String>) + Send + 'static,
+        then: impl FnOnce(&mut Model, &mut Ui<'_>, Result<Envelope, String>) + Send + 'static,
     ) {
         self.jobs.started += 1;
         let number = self.jobs.started;
@@ -141,21 +141,21 @@ impl Shared {
         self.call(
             ui,
             move |client| client.start(&args),
-            move |gui, ui, started| {
-                let jobs = &mut gui.shared.jobs;
+            move |model, ui, started| {
+                let jobs = &mut model.shared.jobs;
                 let Some(job) = jobs.list.iter_mut().find(|job| job.number == number) else { return };
                 match started {
                     Ok(id) => {
                         job.id = Some(id.clone());
                         if let Some(i) = jobs.early.iter().position(|(early, _)| *early == id) {
                             let (_, envelope) = jobs.early.swap_remove(i);
-                            gui.finish(ui, &id, Ok(envelope));
+                            model.finish(ui, &id, Ok(envelope));
                         }
                     }
-                    Err(error) => gui.end(ui, number, Err(error)),
+                    Err(error) => model.end(ui, number, Err(error)),
                 }
-                if gui.shared.jobs.list.iter().all(|job| job.id.is_some() || job.result.is_some()) {
-                    gui.shared.jobs.early.clear();
+                if model.shared.jobs.list.iter().all(|job| job.id.is_some() || job.result.is_some()) {
+                    model.shared.jobs.early.clear();
                 }
             },
         );
@@ -164,7 +164,7 @@ impl Shared {
     /// Starts a job whose result is only reported, not shown on a screen.
     pub fn run(&mut self, ui: &Ui<'_>, title: impl Into<String>, args: Vec<String>) {
         let title = title.into();
-        self.start(ui, title.clone(), args, move |gui, ui, result| report(gui, ui, &title, result));
+        self.start(ui, title.clone(), args, move |model, ui, result| report(model, ui, &title, result));
     }
 
     pub fn cancel(&mut self, ui: &Ui<'_>, number: u64) {
@@ -174,9 +174,9 @@ impl Shared {
         self.call(
             ui,
             move |client| client.cancel(&id),
-            |gui, _, result| {
+            |model, _, result| {
                 if let Err(error) = result {
-                    gui.shared.error = Some(error);
+                    model.shared.error = Some(error);
                 }
             },
         );
@@ -184,8 +184,8 @@ impl Shared {
 }
 
 /// Says how a job ended.
-pub fn report(gui: &mut Gui, ui: &mut Ui<'_>, title: &str, result: Result<Envelope, String>) {
-    if gui.page == Page::Activity || result.as_ref().is_err_and(|e| e == CANCELLED) {
+pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<Envelope, String>) {
+    if model.page == Page::Activity || result.as_ref().is_err_and(|e| e == CANCELLED) {
         return;
     }
     let partly = result.as_ref().is_ok_and(|envelope| !envelope.ok);
@@ -205,7 +205,7 @@ pub fn report(gui: &mut Gui, ui: &mut Ui<'_>, title: &str, result: Result<Envelo
         ui.toast(format_args!("Finished: {title}")).success();
         return;
     }
-    let key = gui.shared.problem.next(ui, gui.page);
+    let key = model.shared.problem.next(ui, model.page);
     ui.toast(format_args!("Problems: {title}"))
         .warning()
         .description(gist(&why))
@@ -220,7 +220,7 @@ fn gist(why: &str) -> String {
     why.lines().take(count).collect::<Vec<_>>().join("\n")
 }
 
-impl Gui {
+impl Model {
     pub fn finish(&mut self, ui: &mut Ui<'_>, id: &JobId, result: Result<Envelope, String>) {
         match self.shared.jobs.find(id).map(|job| job.number) {
             Some(number) => self.end(ui, number, result),
@@ -262,13 +262,13 @@ impl Gui {
             self.shared.call(
                 ui,
                 |client| client.ended(),
-                |gui, ui, ended| match ended {
+                |model, ui, ended| match ended {
                     Ok(ended) => {
                         for (id, envelope) in ended {
-                            gui.finish(ui, &id, Ok(envelope));
+                            model.finish(ui, &id, Ok(envelope));
                         }
                     }
-                    Err(error) => gui.shared.error = Some(error),
+                    Err(error) => model.shared.error = Some(error),
                 },
             );
         }

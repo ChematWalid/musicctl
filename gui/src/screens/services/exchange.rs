@@ -24,7 +24,6 @@ pub struct Exchange {
     remote: Remote,
     pull: Vec<String>,
     remove: bool,
-    difference: Loaded<Value>,
 }
 
 struct Remote(&'static str);
@@ -36,7 +35,7 @@ impl Default for Remote {
 }
 
 impl Exchange {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, difference: &mut Loaded<Value>) {
         let names = shared.playlist_options();
         let about = "“Push” sends your playlists to a service. “Pull” brings back what you changed there.";
         ui.text(about).muted().w_fill();
@@ -63,8 +62,8 @@ impl Exchange {
                         "Songs that you added only on YouTube Music are lost there, unless you pull first. \
                          This pushes {what}."
                     );
-                    shared.ask(ui, "Push to YouTube Music?", text, "Push", move |gui, ui| {
-                        gui.shared.run(ui, PUSH, args);
+                    shared.ask(ui, "Push to YouTube Music?", text, "Push", move |model, ui| {
+                        model.shared.run(ui, PUSH, args);
                     });
                 }
             });
@@ -80,17 +79,11 @@ impl Exchange {
                     .w(size::INPUT_NAMES);
                 let one = self.pull.len() == 1;
                 let compare = ui.button("Compare").icon(IconName::Eye).outline();
-                let compare = compare.disabled(!one || self.difference.loading);
+                let compare = compare.disabled(!one || difference.loading);
                 if compare.tooltip("Choose one playlist to compare").clicked() {
                     let args = args!["diff", format!("--remote={service}"), "--", self.pull[0].as_str()];
                     let title = format!("Compare {} with {service}", self.pull[0]);
-                    shared.read_job(
-                        ui,
-                        title,
-                        &mut self.difference,
-                        |g| &mut g.services.exchange.difference,
-                        args,
-                    );
+                    shared.read_job(ui, title, difference, |model| &mut model.difference, args);
                 }
                 let title = format!("Pull from {service}");
                 let pull = ui.button("Pull").icon(IconName::Download).primary();
@@ -102,8 +95,8 @@ impl Exchange {
                     if self.remove {
                         let text = "Songs that are gone there are also removed from your playlists here. \
                                     Each playlist's “More” menu can undo it.";
-                        shared.ask(ui, "Pull and remove?", text, "Pull", move |gui, ui| {
-                            gui.shared.run(ui, title, args);
+                        shared.ask(ui, "Pull and remove?", text, "Pull", move |model, ui| {
+                            model.shared.run(ui, title, args);
                         });
                     } else {
                         shared.run(ui, title, args);
@@ -111,7 +104,7 @@ impl Exchange {
                 }
             });
             ui.checkbox(&mut self.remove, "Also remove songs that were removed there");
-            loaded(ui, &self.difference, facts);
+            loaded(ui, difference, facts);
         });
     }
 }

@@ -1,15 +1,9 @@
 //! The query language: what can be typed, with what it does.
 
 use cpui::Ui;
-use serde::Deserialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-/// The steps and fields of `capabilities`.
-#[derive(Deserialize)]
-pub struct Language {
-    stages: Map<String, Value>,
-    fields: Map<String, Value>,
-}
+use crate::state::query::Language;
 
 /// The steps that work in this window, by what they are for, and the fields of filters.
 pub fn query_reference(ui: &mut Ui<'_>, language: &Language) {

@@ -301,8 +301,8 @@ impl Shared {
             self.call(
                 ui,
                 move |client| ask(client, files),
-                move |gui, _, answer| {
-                    let covers = &mut gui.shared.covers;
+                move |model, _, answer| {
+                    let covers = &mut model.shared.covers;
                     covers.asking = false;
                     let mut found: HashMap<_, _> = match answer {
                         Ok(rows) => rows.into_iter().map(|row| (row.file, row.cover)).collect(),
@@ -326,8 +326,8 @@ impl Shared {
             self.call(
                 ui,
                 move |client| names.into_iter().map(|name| (front(client, &name), name)).collect::<Vec<_>>(),
-                move |gui, _, fronts| {
-                    let covers = &mut gui.shared.covers;
+                move |model, _, fronts| {
+                    let covers = &mut model.shared.covers;
                     covers.looking = false;
                     for (files, name) in fronts {
                         let value = files.unwrap_or_else(|why| {
@@ -341,13 +341,13 @@ impl Shared {
         }
         if std::mem::take(&mut self.covers.wanted_labels) && !self.covers.naming {
             self.covers.naming = true;
-            self.call(ui, Labels::read, move |gui, _, labels| {
+            self.call(ui, Labels::read, move |model, _, labels| {
                 let value = labels.unwrap_or_else(|why| {
                     eprintln!("musicctl-gui: no covers by name: {why}");
                     Labels::default()
                 });
-                gui.shared.covers.naming = false;
-                gui.shared.covers.labels = Some(Answer { value, library });
+                model.shared.covers.naming = false;
+                model.shared.covers.labels = Some(Answer { value, library });
             });
         }
         pictures.retain(|key| !self.covers.reading.contains(key));
@@ -375,7 +375,7 @@ impl Shared {
                     };
                     batch.into_iter().map(read).collect()
                 },
-                |gui, _, read| gui.shared.covers.receive(read),
+                |model, _, read| model.shared.covers.receive(read),
             );
         }
     }

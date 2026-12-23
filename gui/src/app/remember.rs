@@ -5,22 +5,24 @@ use cpui::Ui;
 use super::Gui;
 use crate::components::close_dialog::{CLOSE, close_dialog};
 use crate::state::client::State;
+use crate::state::model::Model;
 use crate::state::window::WhenClosed;
 
 impl Gui {
     /// Notes how the window is now. For every frame.
     pub(super) fn remember(&mut self, ui: &mut Ui<'_>) {
         self.fit(ui);
-        let state = &mut self.window.state;
+        let Model { window, browse, page, .. } = &mut self.model;
+        let state = &mut window.state;
         state.maximised = ui.window_maximized();
         if !state.maximised {
             state.size = ui.window_size();
         }
-        state.page = self.page;
-        state.source.clone_from(&self.browse.source);
-        state.orders.clone_from(&self.browse.orders);
+        state.page = *page;
+        state.source.clone_from(&browse.source);
+        state.orders.clone_from(&browse.orders);
         state.details = self.tracks.pane;
-        self.window.keep(ui);
+        window.keep(ui);
     }
 
     /// Makes a window that was larger than this screen fit on it.

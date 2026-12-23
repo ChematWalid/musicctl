@@ -1,12 +1,13 @@
 //! Logins: whether they work, their start, the page to allow access on, and their end.
 
+use std::collections::HashMap;
+
 use cpui::Ui;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::loaded::{Answer, Loaded, answer};
 use super::shared::Shared;
-use crate::app::Gui;
 use crate::args;
 
 /// The login of one service, as `musicctl auth status` tells it.
@@ -40,19 +41,49 @@ impl Account {
     }
 }
 
-type Accounts = Loaded<Vec<Account>>;
+/// A login that has started.
+#[derive(Default)]
+pub struct Login {
+    /// Has the page to open as `url`.
+    pub started: Loaded<Value>,
+    /// What the user pasted. Secret.
+    pub code: String,
+    /// Why it could not be finished.
+    pub error: Option<String>,
+}
+
+#[derive(Default)]
+pub struct Accounts {
+    pub status: Loaded<Vec<Account>>,
+    /// The logins that have started, by service.
+    pub logins: HashMap<&'static str, Login>,
+}
+
+impl Accounts {
+    /// Someone logged in or out. What was known about those services no longer holds, and if it is
+    /// `done`, neither does a login that was started here.
+    pub fn changed(&mut self, concerned: impl Fn(&str) -> bool, done: bool) {
+        if done {
+            self.logins.retain(|service, _| !concerned(service));
+        }
+        if let Some(known) = &mut self.status.value {
+            known.retain(|account| !concerned(&account.service));
+        }
+        self.status.reload();
+    }
+}
 
 impl Shared {
     /// Reads the saved logins, then asks the services whether they still accept them.
-    pub fn read_accounts(&self, ui: &Ui<'_>, slot: &mut Accounts, find: fn(&mut Gui) -> &mut Accounts) {
+    pub fn read_accounts(&self, ui: &Ui<'_>, slot: &mut Loaded<Vec<Account>>) {
         let request = slot.begin();
         let ask = |check: bool| {
             let mut args = args!["auth", "status"];
             args.extend(check.then(|| "--check".into()));
             move |client: &dyn super::client::Client| answer::<Vec<Account>>(client.command(&args))
         };
-        self.call(ui, ask(false), move |gui, ui, mut saved| {
-            let slot = find(gui);
+        self.call(ui, ask(false), move |model, ui, mut saved| {
+            let slot = &mut model.settings.accounts.status;
             let Some(accounts) = &mut saved.value else {
                 slot.finish(request, saved);
                 return;
@@ -71,8 +102,8 @@ impl Shared {
             }
             slot.finish(request, saved);
             let request = slot.begin();
-            gui.shared.call(ui, ask(true), move |gui, _, checked| {
-                let slot = find(gui);
+            model.shared.call(ui, ask(true), move |model, _, checked| {
+                let slot = &mut model.settings.accounts.status;
                 // Without an answer, what is saved stays shown.
                 let value = checked.value.or_else(|| slot.value.clone());
                 slot.finish(request, Answer { value, ..checked });
@@ -87,8 +118,8 @@ impl Shared {
         self.call(
             ui,
             move |client| answer(client.command(&args)),
-            move |gui, _, started| {
-                if let Some(login) = gui.settings.accounts.logins.get_mut(service) {
+            move |model, _, started| {
+                if let Some(login) = model.settings.accounts.logins.get_mut(service) {
                     login.started.finish(request, started);
                 }
             },
@@ -112,9 +143,9 @@ impl Shared {
         self.call(
             ui,
             move |client| client.command(&args).and_then(|e| if e.ok { Ok(()) } else { Err(e.message()) }),
-            move |gui, ui, result| {
-                gui.shared.editing = false;
-                let accounts = &mut gui.settings.accounts;
+            move |model, ui, result| {
+                model.shared.editing = false;
+                let accounts = &mut model.settings.accounts;
                 accounts.changed(|it| it == service, result.is_ok());
                 match result {
                     Ok(()) => {
@@ -134,9 +165,9 @@ impl Shared {
         self.call(
             ui,
             move |_| std::process::Command::new("xdg-open").arg(url).status(),
-            |gui, _, status| {
+            |model, _, status| {
                 if !status.is_ok_and(|status| status.success()) {
-                    gui.shared.error = Some("Cannot open the browser: copy the address instead.".into());
+                    model.shared.error = Some("Cannot open the browser: copy the address instead.".into());
                 }
             },
         );

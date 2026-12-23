@@ -186,8 +186,8 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
     long_files: {
         "gui/src/theme.rs": "one long table of names",
         **_until("musicctl/", "ops/playlists.py", "query/stages.py", "smart/engine.py"),
-        **_until("gui/src/screens/", "stats.rs", "tracks.rs"),
-        **_until("gui/src/state/", "activity.rs", "browse.rs", "covers.rs", "smart.rs"),
+        **_until("gui/src/screens/", "tracks.rs"),
+        **_until("gui/src/state/", "activity.rs", "browse.rs", "covers.rs"),
     },
     long_functions: {
         **_until(
@@ -198,9 +198,7 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         **_until(
             "gui/src/screens/",
             *("activity.rs: show", "playing.rs: words"),
-            *("services/exchange.rs: show", "smart/editor.rs: show", "smart/mod.rs: show"),
-            *("stats.rs: habits", "stats.rs: most_played", "tracks.rs: header"),
-            *("upkeep/duplicates.rs: show", "upkeep/health.rs: show", "upkeep/lyrics.rs: show"),
+            *("services/exchange.rs: show", "stats.rs: habits", "stats.rs: most_played", "tracks.rs: header"),
         ),
         **_until(
             "gui/src/state/",
@@ -214,19 +212,6 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         "musicctl/core/store.py -> formats": "playlists are kept as M3U",
         "musicctl/query/checker.py -> commands": "only a type, not imported when it runs",
         **_until("musicctl/", "smart/rules.py -> query"),
-    },
-    rust_imports_upwards: {
-        **{
-            f"gui/src/components/{name}.rs -> crate::app": UNTIL
-            for name in ("activity", "remedy", "sidebar", "track_actions")
-        },
-        **{
-            f"gui/src/state/{name}.rs -> crate::app": UNTIL
-            for name in (
-                *("accounts", "changes", "jobs", "notice", "playlists"),
-                *("questions", "queue", "shared", "smart", "window"),
-            )
-        },
     },
 }
 """What may break a rule, and why."""

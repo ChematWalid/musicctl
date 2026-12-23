@@ -6,12 +6,14 @@ mod players;
 mod scrobble;
 
 use cpui::Ui;
+use serde_json::Value;
 
 use self::download::Download;
 use self::exchange::Exchange;
-use self::players::Players;
 use crate::components::header::header;
+use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
+use crate::state::sinks::Sink;
 use crate::theme::space;
 
 #[derive(Default)]
@@ -19,7 +21,6 @@ pub struct Services {
     tab: Tab,
     download: Download,
     exchange: Exchange,
-    players: Players,
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -32,12 +33,13 @@ enum Tab {
 }
 
 impl Services {
-    /// Something ran that may have changed which players are on.
-    pub fn reload(&mut self) {
-        self.players.sinks.reload();
-    }
-
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+    pub fn show(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        difference: &mut Loaded<Value>,
+        sinks: &mut Loaded<Vec<Sink>>,
+    ) {
         header(ui, "Sync and services", "Keep your library, streaming services and players the same.");
         let tabs = [
             (Tab::Download, "Download"),
@@ -49,8 +51,8 @@ impl Services {
         ui.key(self.tab as u8, |ui| {
             ui.scroll().fill().gap(space::MEDIUM).children(|ui| match self.tab {
                 Tab::Download => self.download.show(ui, shared),
-                Tab::Exchange => self.exchange.show(ui, shared),
-                Tab::Players => self.players.show(ui, shared),
+                Tab::Exchange => self.exchange.show(ui, shared, difference),
+                Tab::Players => players::show(ui, shared, sinks),
                 Tab::Scrobble => scrobble::show(ui, shared),
             });
         });

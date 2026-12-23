@@ -214,9 +214,9 @@ impl Shared {
         let request = self.activity.begin();
         let args = args!["activity", format!("--limit={KEEP}")];
         let work = move |client: &dyn super::client::Client| super::loaded::answer(client.command(&args));
-        self.call(ui, work, move |gui, _, answer: Answer<Vec<Entry>>| {
-            gui.shared.activity.finish(request, answer);
-            gui.shared.link_jobs();
+        self.call(ui, work, move |model, _, answer: Answer<Vec<Entry>>| {
+            model.shared.activity.finish(request, answer);
+            model.shared.link_jobs();
         });
     }
 

@@ -1,12 +1,10 @@
 //! An online service: whether its login works, and the steps to log in or out.
 
 use cpui::{IconName, Ui};
-use serde_json::Value;
 
 use super::loaded::loaded;
 use super::problem::problem;
-use crate::state::accounts::{Account, Connection};
-use crate::state::loaded::Loaded;
+use crate::state::accounts::{Account, Connection, Login};
 use crate::theme::{size, space};
 
 pub struct AccountCard<'a> {
@@ -17,17 +15,6 @@ pub struct AccountCard<'a> {
     pub steps: &'a str,
     /// Whether the user must copy something to finish the login.
     pub needs_code: bool,
-}
-
-/// A login that has started.
-#[derive(Default)]
-pub struct Login {
-    /// Has the page to open as `url`.
-    pub started: Loaded<Value>,
-    /// What the user pasted. Secret.
-    pub code: String,
-    /// Why it could not be finished.
-    pub error: Option<String>,
 }
 
 pub enum AccountEvent {

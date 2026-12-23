@@ -32,13 +32,13 @@ pub enum Beside {
 pub struct Music<'a> {
     pub player: &'a Player,
     pub queue: &'a mut Queue,
+    pub words: &'a mut Loaded<Details>,
     pub keys: MoveKeys,
 }
 
 #[derive(Default)]
 pub struct Playing {
     pub beside: Beside,
-    details: Loaded<Details>,
     /// File whose lyrics are loaded.
     file: Option<String>,
     lyrics: Lyrics,
@@ -51,10 +51,10 @@ impl Playing {
         if self.file != now.file {
             self.file.clone_from(&now.file);
             self.lyrics = Lyrics::default();
-            self.details.clear();
+            music.words.clear();
             if let Some(file) = now.file.clone() {
                 let show = move |client: &dyn Client| library::show(client, &file);
-                shared.load(ui, &mut self.details, |gui| &mut gui.playing.details, show);
+                shared.load(ui, music.words, |model| &mut model.words, show);
             }
         }
         if !now.has_song() {
@@ -74,7 +74,7 @@ impl Playing {
     fn stage(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, music: Music<'_>, colours: &Stage) {
         let now = &music.player.now;
         let next = music.queue.next(now.repeat).cloned();
-        let wordless = self.beside == Beside::Lyrics && self.is_wordless(now);
+        let wordless = self.beside == Beside::Lyrics && is_wordless(music.words, now);
         let measures = Measures::of(ui.window_size(), wordless, next.is_some());
         let art = art_of(ui, shared, now.file.as_deref(), measures.side);
         let next_art = next.as_ref().map(|next| art_of(ui, shared, next.file.as_deref(), size::COVER_ROW));
@@ -96,16 +96,11 @@ impl Playing {
             ui.column().fill().children(|ui| {
                 ui.row().w_fill().justify_end().children(|ui| self.choice(ui));
                 match self.beside {
-                    Beside::Lyrics => self.words(ui, shared, music.player, (measures.lyric, colours)),
+                    Beside::Lyrics => self.words(ui, shared, &music, (measures.lyric, colours)),
                     Beside::UpNext => up_next(ui, shared, music),
                 }
             });
         });
-    }
-
-    fn is_wordless(&self, now: &Playback) -> bool {
-        let none = |track: &Details| track.timed.is_empty() && track.lyrics.is_empty();
-        now.file.is_none() || self.details.value.as_ref().is_some_and(none)
     }
 
     fn choice(&mut self, ui: &mut Ui<'_>) {
@@ -122,12 +117,12 @@ impl Playing {
         &mut self,
         ui: &mut Ui<'_>,
         shared: &mut Shared,
-        player: &Player,
+        music: &Music<'_>,
         (size, colours): (f32, &Stage),
     ) {
-        let now = &player.now;
-        let Some(track) = &self.details.value else {
-            ui.column().fill().justify_center().children(|ui| loaded(ui, &self.details, |_, _| {}));
+        let now = &music.player.now;
+        let Some(track) = &music.words.value else {
+            ui.column().fill().justify_center().children(|ui| loaded(ui, music.words, |_, _| {}));
             return;
         };
         if track.timed.is_empty() {
@@ -142,7 +137,7 @@ impl Playing {
             return;
         }
         let playing = now.state == State::Playing;
-        let position = player.position(ui);
+        let position = music.player.position(ui);
         let seek = ui.stack().fill().children(|ui| {
             let seek = ui.key(&track.file, |ui| {
                 let look = (size, colours.unsung);
@@ -167,6 +162,11 @@ impl Playing {
             ui.request_repaint_after(Duration::from_millis(60));
         }
     }
+}
+
+fn is_wordless(words: &Loaded<Details>, now: &Playback) -> bool {
+    let none = |track: &Details| track.timed.is_empty() && track.lyrics.is_empty();
+    now.file.is_none() || words.value.as_ref().is_some_and(none)
 }
 
 /// How large the parts of the stage are.
@@ -227,7 +227,7 @@ fn art_of(ui: &Ui<'_>, shared: &mut Shared, file: Option<&str>, side: f32) -> Ar
 }
 
 /// What plays after this song.
-fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys }: Music<'_>) {
+fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys, .. }: Music<'_>) {
     let now = &player.now;
     let area = ui.column().fill().py(space::MEDIUM);
     let event = area.children(|ui| match &now.player {
@@ -256,13 +256,5 @@ fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys }: 
         Some(QueueEvent::Clear) => queue.clear(ui, shared),
         Some(QueueEvent::PlayLibrary) => shared.play_library(ui),
         None => {}
-    }
-}
-
-#[cfg(test)]
-impl Playing {
-    /// Whether the lyrics of the track that plays are there.
-    pub fn is_ready(&self) -> bool {
-        self.details.value.is_some()
     }
 }

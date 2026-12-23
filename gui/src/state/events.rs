@@ -2,13 +2,13 @@
 
 use cpui::Ui;
 
-use super::Gui;
+use super::activity::{Entry, RunState};
+use super::client::{Event, Playback};
+use super::library;
+use super::model::Model;
 use crate::args;
-use crate::state::activity::{Entry, RunState};
-use crate::state::client::{Event, Playback};
-use crate::state::library;
 
-impl Gui {
+impl Model {
     /// Something that musicctl reported.
     pub fn event(&mut self, ui: &mut Ui<'_>, event: Event) {
         match event {
@@ -67,19 +67,19 @@ impl Gui {
     fn outdated(&mut self, entry: &Entry) {
         self.smart.reload();
         self.settings.reload(entry);
-        self.services.reload();
+        self.sinks.reload(); // which players are on
         self.stats.reload();
     }
 
     /// Reads playlists and tracks again after a change, one read at a time however many changes come.
-    pub(super) fn refresh(&mut self, ui: &Ui<'_>) {
+    pub fn refresh(&mut self, ui: &Ui<'_>) {
         if self.shared.activity.is_new() && !self.shared.activity.loading {
             self.shared.read_activity(ui);
         }
         if self.shared.stale && !self.shared.playlists.loading && !self.browse.tracks.loading {
             self.shared.stale = false;
             let mut slot = std::mem::take(&mut self.shared.playlists);
-            self.shared.load(ui, &mut slot, |gui| &mut gui.shared.playlists, library::playlists);
+            self.shared.load(ui, &mut slot, |model| &mut model.shared.playlists, library::playlists);
             self.shared.playlists = slot;
             self.browse.reload(ui, &self.shared);
             self.browse.plays.reload();

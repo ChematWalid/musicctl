@@ -66,9 +66,9 @@ impl Browse {
             return;
         }
         let request = self.plays.begin();
-        shared.call(ui, library::plays, move |gui, _, result| {
-            gui.browse.plays.finish(request, result.into());
-            gui.browse.sort_again();
+        shared.call(ui, library::plays, move |model, _, result| {
+            model.browse.plays.finish(request, result.into());
+            model.browse.sort_again();
         });
     }
 
@@ -80,9 +80,9 @@ impl Browse {
         args.extend(reversed.then(|| "--reverse".into()));
         args.extend(args!["--", name.as_str(), id]);
         let source = self.source.clone();
-        shared.edit_then(ui, name, args, format!("Saved this order in {name}"), move |gui, _, _| {
-            if gui.browse.source == source {
-                gui.browse.set_order(Order::default());
+        shared.edit_then(ui, name, args, format!("Saved this order in {name}"), move |model, _, _| {
+            if model.browse.source == source {
+                model.browse.set_order(Order::default());
             }
         });
     }

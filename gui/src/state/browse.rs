@@ -111,7 +111,7 @@ impl Browse {
         shared.call(
             ui,
             move |client| library::listing(client, &source, &wanted),
-            move |gui, ui, result| gui.browse.receive(ui, &gui.shared, request, filter, result),
+            move |model, ui, result| model.browse.receive(ui, &model.shared, request, filter, result),
         );
     }
 
@@ -172,7 +172,12 @@ impl Browse {
     /// Reads the tags and lyrics of `file`.
     pub fn inspect(&mut self, ui: &Ui<'_>, shared: &Shared, file: String) {
         self.inspected.clone_from(&file);
-        shared.load(ui, &mut self.details, |gui| &mut gui.browse.details, move |c| library::show(c, &file));
+        shared.load(
+            ui,
+            &mut self.details,
+            |model| &mut model.browse.details,
+            move |c| library::show(c, &file),
+        );
     }
 
     /// The tracks that are shown, as far as they were read.
@@ -307,8 +312,8 @@ impl Browse {
 
     /// Adds the selected tracks to a playlist that the user names.
     pub fn add_to_new(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        shared.prompt(ui, "New playlist", "Name", "", "Create", |gui, ui, name| {
-            gui.browse.add(ui, &mut gui.shared, &name);
+        shared.prompt(ui, "New playlist", "Name", "", "Create", |model, ui, name| {
+            model.browse.add(ui, &mut model.shared, &name);
         });
     }
 
@@ -332,18 +337,18 @@ impl Browse {
             // Starts with an English word, so that an Arabic title does not turn it right to left.
             format!("Takes {what} out of this playlist. The audio files stay in the library."),
             "Remove",
-            move |gui, ui| {
+            move |model, ui| {
                 // A sync may have moved other tracks to these positions while the question was open.
-                let shown = gui.browse.shown();
+                let shown = model.browse.shown();
                 let there = |(index, file): &(usize, String)| {
                     shown.iter().any(|t| t.index == *index && t.file == *file)
                 };
                 if !asked.iter().all(there) {
-                    gui.shared.error = Some(format!("{playlist} has changed. Nothing was removed."));
+                    model.shared.error = Some(format!("{playlist} has changed. Nothing was removed."));
                     return;
                 }
-                gui.browse.selection.clear();
-                gui.shared.edit(ui, &playlist, args, done);
+                model.browse.selection.clear();
+                model.shared.edit(ui, &playlist, args, done);
             },
         );
     }
@@ -356,8 +361,8 @@ impl Browse {
     /// Moves the selected entries to a position that the user types.
     pub fn move_to_typed(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
         let first = self.selection.first().map_or(String::new(), |i| (i + 1).to_string());
-        shared.prompt(ui, "Move songs", "New position", first, "Move", |gui, ui, to| {
-            let (browse, shared) = (&mut gui.browse, &mut gui.shared);
+        shared.prompt(ui, "Move songs", "New position", first, "Move", |model, ui, to| {
+            let (browse, shared) = (&mut model.browse, &mut model.shared);
             let positions = browse.positions();
             let last = browse.shown().len() + 1 - positions.len().max(1);
             match to.parse::<usize>() {
@@ -388,7 +393,7 @@ impl Browse {
         args.extend(positions.iter().map(ToString::to_string));
         let rows = (to - 1..to - 1 + positions.len()).collect();
         let done = format!("Moved {} in {name}", count_tracks(positions.len()));
-        shared.edit_then(ui, &name, args, done, |gui, _, _| gui.browse.moved = Some(rows));
+        shared.edit_then(ui, &name, args, done, |model, _, _| model.browse.moved = Some(rows));
     }
 
     /// Lets a sync remove the selected tracks again.

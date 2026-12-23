@@ -40,17 +40,17 @@ impl Shared {
     /// Asks for a name and makes a playlist of exactly `tracks`.
     pub fn save_found(&mut self, ui: &mut Ui<'_>, tracks: &[Track]) {
         let file = playlist_file(tracks);
-        self.prompt(ui, "Save as playlist", "Name", "", "Save", move |gui, ui, name| {
+        self.prompt(ui, "Save as playlist", "Name", "", "Save", move |model, ui, name| {
             let same = |playlist: &str| playlist.to_lowercase() == name.to_lowercase();
-            let shared = &mut gui.shared;
+            let shared = &mut model.shared;
             if !shared.known_playlists().iter().any(|playlist| same(&playlist.name)) {
                 shared.import_tracks(ui, &file, &name);
                 return;
             }
             let text = "A playlist of this name is there already. Its songs are replaced. \
                         Its “More” menu can undo it.";
-            shared.ask(ui, format!("Replace {name}?"), text, "Replace", move |gui, ui| {
-                gui.shared.import_tracks(ui, &file, &name);
+            shared.ask(ui, format!("Replace {name}?"), text, "Replace", move |model, ui| {
+                model.shared.import_tracks(ui, &file, &name);
             });
         });
     }
@@ -65,11 +65,11 @@ impl Shared {
         };
         let args = args!["import", "--replace", format!("--playlist={name}"), "--", file.to_string_lossy()];
         let name = name.to_owned();
-        self.start(ui, format!("Save {name}"), args, move |gui, ui, result| {
+        self.start(ui, format!("Save {name}"), args, move |model, ui, result| {
             if let Err(error) = std::fs::remove_file(&file) {
                 eprintln!("musicctl-gui: {}: {error}", file.display());
             }
-            report_saved(gui, ui, &name, result);
+            report_saved(model, ui, &name, result);
         });
     }
 }

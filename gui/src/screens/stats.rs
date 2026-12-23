@@ -1,28 +1,22 @@
 //! What was played, and what is in the library.
 
 use cpui::{IconName, Ui};
-use serde::Deserialize;
 use serde_json::Value;
 
-use crate::args;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::stats::{Played, Rank, finding, play_history, ranking, shelf};
-use crate::state::client::Client;
 use crate::state::covers::Covers;
-use crate::state::listening::{self, Record};
+use crate::state::listening::Record;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
+use crate::state::statistics::{Group, History, Overview, Play, Sections, Statistics};
 use crate::text::{count_plays, count_tracks, words};
 use crate::theme::{size, space};
 
 #[derive(Default)]
 pub struct Stats {
     tab: Tab,
-    overview: Loaded<Overview>,
-    records: Loaded<Vec<Record>>,
-    sections: Loaded<Sections>,
-    history: Loaded<History>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -34,92 +28,12 @@ enum Tab {
     History,
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Overview {
-    unique_tracks: usize,
-    total_mib: f64,
-    total_plays: usize,
-    playlists: Vec<Value>,
-    top_tracks: Vec<TopTrack>,
-    top_artists: Vec<TopArtist>,
-}
-
-#[derive(Deserialize)]
-struct TopTrack {
-    track: String,
-    plays: usize,
-}
-
-#[derive(Deserialize)]
-struct TopArtist {
-    artist: String,
-    plays: usize,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Sections {
-    streaks: Streaks,
-    trends: Vec<Month>,
-    forgotten: Vec<Forgotten>,
-    genres: Vec<Group>,
-    decades: Vec<Group>,
-    coverage: serde_json::Map<String, Value>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Streaks {
-    active_days: usize,
-    current: usize,
-    longest: usize,
-    longest_from: Option<String>,
-    longest_to: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct Month {
-    /// `2026-01`
-    month: String,
-    plays: usize,
-    top_artist: String,
-}
-
-#[derive(Deserialize)]
-struct Forgotten {
-    label: String,
-    file: String,
-    plays: usize,
-    last_played: String,
-}
-
-#[derive(Deserialize)]
-struct Group {
-    #[serde(alias = "genre", alias = "decade")]
-    name: String,
-    tracks: usize,
-    plays: usize,
-}
-
-#[derive(Default, Deserialize)]
-struct History {
-    plays: Vec<Play>,
-}
-
-#[derive(Deserialize)]
-struct Play {
-    played_at: String,
-    artist: String,
-    title: String,
-}
-
 impl Stats {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, stats: &mut Statistics) {
         ui.row().w_fill().items_start().children(|ui| {
             ui.column().w_fill().children(|ui| header(ui, "Statistics", ""));
             if ui.button("Refresh").icon(IconName::Refresh).icon_only().ghost().tooltip("Refresh").clicked() {
-                self.reload();
+                stats.reload();
             }
         });
         let tabs = [
@@ -129,53 +43,27 @@ impl Stats {
             (Tab::History, "Recently played"),
         ];
         ui.tabs(&mut self.tab, &tabs).line();
-        self.read(ui, shared);
+        match self.tab {
+            Tab::Overview => stats.read_overview(ui, shared),
+            Tab::Habits | Tab::Library => stats.read_sections(ui, shared),
+            Tab::History => stats.read_history(ui, shared),
+        }
         let covers = &mut shared.covers;
         if self.tab == Tab::History {
             // A list of its own, which builds only the rows on screen.
-            loaded(ui, &self.history, |ui, history| recent(ui, covers, history));
+            loaded(ui, &stats.history, |ui, history| recent(ui, covers, history));
             return;
         }
         ui.key(self.tab as u8, |ui| {
             let page = ui.scroll().fill().gap(space::WIDE).py(space::SMALL).pr(space::LARGE);
             page.children(|ui| match self.tab {
-                Tab::Overview => loaded(ui, &self.overview, |ui, overview| {
-                    most_played(ui, covers, overview, &self.records);
+                Tab::Overview => loaded(ui, &stats.overview, |ui, overview| {
+                    most_played(ui, covers, overview, &stats.records);
                 }),
-                Tab::Habits => loaded(ui, &self.sections, |ui, sections| habits(ui, covers, sections)),
-                _ => loaded(ui, &self.sections, library),
+                Tab::Habits => loaded(ui, &stats.sections, |ui, sections| habits(ui, covers, sections)),
+                _ => loaded(ui, &stats.sections, library),
             });
         });
-    }
-
-    /// Has everything read again, and shows the old until then.
-    pub fn reload(&mut self) {
-        self.overview.reload();
-        self.records.reload();
-        self.sections.reload();
-        self.history.reload();
-    }
-
-    fn read(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        match self.tab {
-            Tab::Overview => {
-                if self.overview.is_new() && !self.overview.loading {
-                    shared.read(ui, &mut self.overview, |g| &mut g.stats.overview, args!["stats"]);
-                }
-                if self.records.is_new() && !self.records.loading {
-                    let records = |client: &dyn Client| listening::records(client);
-                    shared.load(ui, &mut self.records, |g| &mut g.stats.records, records);
-                }
-            }
-            Tab::Habits | Tab::Library if self.sections.is_new() && !self.sections.loading => {
-                shared.read(ui, &mut self.sections, |g| &mut g.stats.sections, args!["stats", "all"]);
-            }
-            Tab::History if self.history.is_new() && !self.history.loading => {
-                let args = args!["history", "--limit=200"];
-                shared.read(ui, &mut self.history, |g| &mut g.stats.history, args);
-            }
-            _ => {}
-        }
     }
 }
 

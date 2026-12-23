@@ -35,8 +35,8 @@ impl Tags {
                             format!("{title}: change the files?"),
                             text,
                             "Start",
-                            move |gui, ui| {
-                                gui.shared.run(ui, job, args);
+                            move |model, ui| {
+                                model.shared.run(ui, job, args);
                             },
                         );
                     }

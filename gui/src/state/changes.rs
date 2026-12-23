@@ -6,9 +6,9 @@ use serde_json::Value;
 use super::envelope::Envelope;
 use super::jobs::report;
 use super::library::Source;
+use super::model::Model;
 use super::queue::Queue;
 use super::shared::{Shared, Undo};
-use crate::app::Gui;
 use crate::args;
 use crate::nav::Command;
 use crate::text::count_tracks;
@@ -24,16 +24,16 @@ impl Shared {
         ui: &Ui<'_>,
         args: Vec<String>,
         done: impl Into<String>,
-        then: impl FnOnce(&mut Gui, &mut Ui<'_>) + Send + 'static,
+        then: impl FnOnce(&mut Model, &mut Ui<'_>) + Send + 'static,
     ) {
         self.editing = true;
         let done = done.into();
         self.call(
             ui,
             move |client| client.command(&args),
-            move |gui, ui, result| {
-                gui.shared.editing = false;
-                gui.shared.stale = true;
+            move |model, ui, result| {
+                model.shared.editing = false;
+                model.shared.stale = true;
                 match result {
                     Ok(e) if e.ok => {
                         let toast = ui.toast(done).success();
@@ -41,10 +41,10 @@ impl Shared {
                             [] => toast,
                             warnings => toast.description(warnings.join("\n")).persistent(),
                         });
-                        then(gui, ui);
+                        then(model, ui);
                     }
-                    Ok(e) => gui.shared.error = Some(e.message()),
-                    Err(error) => gui.shared.error = Some(error),
+                    Ok(e) => model.shared.error = Some(e.message()),
+                    Err(error) => model.shared.error = Some(error),
                 }
             },
         );
@@ -62,18 +62,18 @@ impl Shared {
         playlist: &str,
         args: Vec<String>,
         done: impl Into<String>,
-        then: impl FnOnce(&mut Gui, &mut Ui<'_>, String) + Send + 'static,
+        then: impl FnOnce(&mut Model, &mut Ui<'_>, String) + Send + 'static,
     ) {
         self.editing = true;
         let (playlist, done) = (playlist.to_owned(), done.into());
         self.call(
             ui,
             move |client| client.command(&args),
-            move |gui, ui, result| {
+            move |model, ui, result| {
                 let saved = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
                 let saved = saved.unwrap_or(&playlist).to_owned();
-                if gui.shared.edited(ui, saved.clone(), &done, "Undo", result) {
-                    then(gui, ui, saved);
+                if model.shared.edited(ui, saved.clone(), &done, "Undo", result) {
+                    then(model, ui, saved);
                 }
             },
         );
@@ -95,15 +95,15 @@ impl Shared {
         self.call(
             ui,
             move |client| client.command(&args),
-            move |gui, ui, result| {
+            move |model, ui, result| {
                 let restored = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
                 let restored = restored.unwrap_or(&playlist).to_owned();
                 let done = format!("Undid the last change of {restored}");
-                if gui.shared.edited(ui, restored.clone(), &done, next, result)
+                if model.shared.edited(ui, restored.clone(), &done, next, result)
                     && restored != playlist
-                    && gui.browse.source == Source::Playlist(playlist)
+                    && model.browse.source == Source::Playlist(playlist)
                 {
-                    gui.open(ui, Source::Playlist(restored));
+                    model.open(ui, Source::Playlist(restored));
                 }
             },
         );
@@ -151,15 +151,15 @@ impl Shared {
 }
 
 /// Says how saving the playlist `name` went; a part of it may be missing.
-pub(super) fn report_saved(gui: &mut Gui, ui: &mut Ui<'_>, name: &str, result: Result<Envelope, String>) {
+pub(super) fn report_saved(model: &mut Model, ui: &mut Ui<'_>, name: &str, result: Result<Envelope, String>) {
     let import = result.as_ref().ok().and_then(|e| e.data["imports"].get(0));
     let saved = import.and_then(|it| it["playlist"].as_str()).unwrap_or(name).to_owned();
     let count = import.and_then(|it| it["added"].as_u64()).unwrap_or_default();
     if result.as_ref().is_ok_and(|e| e.ok) {
-        gui.shared.changed(ui, &saved, &format!("{saved} has {} now", count_tracks(count as usize)));
+        model.shared.changed(ui, &saved, &format!("{saved} has {} now", count_tracks(count as usize)));
     } else {
-        gui.shared.stale = true;
-        report(gui, ui, &format!("Save {name}"), result);
+        model.shared.stale = true;
+        report(model, ui, &format!("Save {name}"), result);
     }
 }
 

@@ -1,12 +1,12 @@
 //! The window: its state, and what happens in each frame.
 
-mod events;
 mod layout;
 mod remember;
 #[cfg(test)]
 mod tests;
 mod tint;
 
+use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
@@ -24,13 +24,11 @@ use crate::screens::smart::Smart;
 use crate::screens::stats::Stats;
 use crate::screens::tracks::Tracks;
 use crate::screens::upkeep::Upkeep;
-use crate::state::browse::Browse;
 use crate::state::client::Client;
 use crate::state::library::Source;
+use crate::state::model::Model;
 use crate::state::notice::Notice;
-use crate::state::player::Player;
-use crate::state::queue::Queue;
-use crate::state::shared::{Shared, Task};
+use crate::state::shared::Task;
 use crate::state::sorting::Order;
 use crate::state::window::{Window, WindowState};
 use crate::theme::{self, Tint, size};
@@ -50,12 +48,9 @@ pub fn options(state: &WindowState) -> Options {
 }
 
 pub struct Gui {
-    // What all screens use.
-    pub shared: Shared,
+    pub model: Model,
     inbox: Receiver<Task>,
     started: bool,
-    /// What is kept until the next start.
-    pub window: Window,
     /// The window was asked to close, and the user is to be asked about the music.
     closing: bool,
     /// Whether the answer to that is for every time.
@@ -63,13 +58,8 @@ pub struct Gui {
     /// Whether the window is known to fit on its screen.
     fits: bool,
     tint: tint::Fade,
-    pub page: Page,
     /// Why the last action failed.
     error: Notice,
-    pub player: Player,
-    /// What plays next.
-    pub queue: Queue,
-    pub browse: Browse,
     // Screens.
     pub tracks: Tracks,
     pub playlists: Playlists,
@@ -87,19 +77,15 @@ pub struct Gui {
 impl Gui {
     /// Shows what `window` remembers.
     pub fn new(client: Arc<dyn Client>, window: Window) -> Gui {
-        let (shared, inbox) = Shared::new(client);
-        let state = &window.state;
+        let details = window.state.details;
+        let (model, inbox) = Model::new(client, window);
         Gui {
-            page: state.page,
-            browse: Browse::new(state.source.clone(), state.orders.clone()),
-            tracks: Tracks::new(state.details),
-            shared,
+            tracks: Tracks::new(details),
+            model,
             inbox,
             started: false,
             tint: tint::Fade::default(),
             error: Notice::new("error"),
-            player: Player::default(),
-            queue: Queue::default(),
             playlists: Playlists::default(),
             playing: Playing::default(),
             query: Query::default(),
@@ -110,17 +96,25 @@ impl Gui {
             upkeep: Upkeep::default(),
             settings: Settings::default(),
             activity: Activity::default(),
-            window,
             closing: false,
             always: false,
             fits: false,
         }
     }
+}
 
-    /// Shows the songs of `source`.
-    pub fn open(&mut self, ui: &Ui<'_>, source: Source) {
-        self.page = Page::Tracks;
-        self.browse.open(ui, &self.shared, source);
+/// The window is what it knows and what is typed in it: both are asked for in the same way.
+impl Deref for Gui {
+    type Target = Model;
+
+    fn deref(&self) -> &Model {
+        &self.model
+    }
+}
+
+impl DerefMut for Gui {
+    fn deref_mut(&mut self) -> &mut Model {
+        &mut self.model
     }
 }
 
@@ -132,14 +126,14 @@ impl App for Gui {
             self.shared.listen(ui);
         }
         while let Ok(task) = self.inbox.try_recv() {
-            task(self, ui);
+            task(&mut self.model, ui);
         }
         self.refresh(ui);
         if ui.action(Command::Undo) {
-            self.shared.undo(ui, &mut self.queue);
+            self.model.shared.undo(ui, &mut self.model.queue);
         }
         if ui.action(Command::Details) && self.page == Page::Tracks {
-            self.tracks.toggle_details(ui, &self.shared, &mut self.browse);
+            self.tracks.toggle_details(ui, &self.model.shared, &mut self.model.browse);
         }
         if ui.action(Command::OwnOrder) && matches!(self.browse.source, Source::Playlist(_)) {
             self.browse.set_order(Order::default());

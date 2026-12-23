@@ -12,12 +12,12 @@ use super::covers::Covers;
 use super::jobs::Jobs;
 use super::library::Playlist;
 use super::loaded::{Loaded, answer};
+use super::model::Model;
 use super::notice::Notice;
 use super::questions::Questions;
-use crate::app::Gui;
 
 /// Runs on the UI thread in a later frame.
-pub type Task = Box<dyn FnOnce(&mut Gui, &mut Ui<'_>) + Send>;
+pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
 
 /// What was changed last.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,13 +71,13 @@ impl Shared {
         (shared, inbox)
     }
 
-    /// Forwards what musicctl reports to [`Gui::event`].
+    /// Forwards what musicctl reports to [`Model::event`].
     pub fn listen(&self, ui: &Ui<'_>) {
         let (client, sender, waker) = (self.client.clone(), self.sender.clone(), ui.waker());
         std::thread::spawn(move || {
             client.listen(&|event| {
                 // Sending fails only when the window is gone.
-                let _ = sender.send(Box::new(|gui, ui| gui.event(ui, event)));
+                let _ = sender.send(Box::new(|model, ui| model.event(ui, event)));
                 waker.wake();
             });
         });
@@ -88,18 +88,18 @@ impl Shared {
         &self,
         ui: &Ui<'_>,
         work: impl FnOnce(&dyn Client) -> T + Send + 'static,
-        then: impl FnOnce(&mut Gui, &mut Ui<'_>, T) + Send + 'static,
+        then: impl FnOnce(&mut Model, &mut Ui<'_>, T) + Send + 'static,
     ) {
         let (client, sender, waker) = (self.client.clone(), self.sender.clone(), ui.waker());
         std::thread::spawn(move || {
             let result = work(&*client);
-            let _ = sender.send(Box::new(|gui, ui| then(gui, ui, result)));
+            let _ = sender.send(Box::new(|model, ui| then(model, ui, result)));
             waker.wake();
         });
     }
 
     /// Runs `task` when the screen that asks for it is drawn, with access to all others.
-    pub fn later(&self, ui: &mut Ui<'_>, task: impl FnOnce(&mut Gui, &mut Ui<'_>) + Send + 'static) {
+    pub fn later(&self, ui: &mut Ui<'_>, task: impl FnOnce(&mut Model, &mut Ui<'_>) + Send + 'static) {
         let _ = self.sender.send(Box::new(task));
         ui.request_repaint();
     }
@@ -109,11 +109,11 @@ impl Shared {
         &self,
         ui: &Ui<'_>,
         slot: &mut Loaded<T>,
-        find: fn(&mut Gui) -> &mut Loaded<T>,
+        find: fn(&mut Model) -> &mut Loaded<T>,
         work: impl FnOnce(&dyn Client) -> Result<T, String> + Send + 'static,
     ) {
         let request = slot.begin();
-        self.call(ui, work, move |gui, _, result| find(gui).finish(request, result.into()));
+        self.call(ui, work, move |model, _, result| find(model).finish(request, result.into()));
     }
 
     /// Fills `slot` with the data of a command line.
@@ -121,12 +121,12 @@ impl Shared {
         &self,
         ui: &Ui<'_>,
         slot: &mut Loaded<T>,
-        find: fn(&mut Gui) -> &mut Loaded<T>,
+        find: fn(&mut Model) -> &mut Loaded<T>,
         args: Vec<String>,
     ) {
         let request = slot.begin();
         let work = move |client: &dyn Client| answer(client.command(&args));
-        self.call(ui, work, move |gui, _, answer| find(gui).finish(request, answer));
+        self.call(ui, work, move |model, _, answer| find(model).finish(request, answer));
     }
 
     /// Like [`read`](Self::read), for a command that takes long.
@@ -135,11 +135,11 @@ impl Shared {
         ui: &Ui<'_>,
         title: impl Into<String>,
         slot: &mut Loaded<T>,
-        find: fn(&mut Gui) -> &mut Loaded<T>,
+        find: fn(&mut Model) -> &mut Loaded<T>,
         args: Vec<String>,
     ) {
         let request = slot.begin();
-        self.start(ui, title, args, move |gui, _, result| find(gui).finish(request, answer(result)));
+        self.start(ui, title, args, move |model, _, result| find(model).finish(request, answer(result)));
     }
 
     /// The playlists, as far as they were read.
