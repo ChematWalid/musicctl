@@ -10,7 +10,7 @@ use super::activity::Activity;
 use super::client::Client;
 use super::covers::{Art, Covers};
 use super::jobs::Jobs;
-use super::library::Playlist;
+use super::library::{Playlist, Source};
 use super::loaded::{Loaded, answer};
 use super::model::Model;
 use super::notice::Notice;
@@ -147,6 +147,11 @@ impl Shared {
     /// The playlists, as far as they were read.
     pub fn known_playlists(&self) -> &[Playlist] {
         self.playlists.value.as_deref().unwrap_or_default()
+    }
+
+    /// Whether `source` can be shown: only a playlist may be gone.
+    pub fn has(&self, source: &Source) -> bool {
+        !matches!(source, Source::Playlist(name) if !self.known_playlists().iter().any(|p| p.name == *name))
     }
 
     /// The cover of the playlist `name`, `side` wide.

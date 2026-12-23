@@ -58,7 +58,8 @@ impl Tracks {
             browse.open(ui, shared, Source::Library);
         }
         self.search(ui, shared, browse);
-        self.header(ui, shared, browse, playlists);
+        let playing = player.plays(&browse.source);
+        self.header(ui, shared, browse, playlists, playing);
         self.table(ui, shared, browse, player);
     }
 

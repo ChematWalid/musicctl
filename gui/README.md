@@ -32,12 +32,15 @@ It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, s
 The covers come from your files (`musicctl cover`); a track without one gets a plain sleeve of its
 own. The window takes its accent from the cover that plays, adjusted until text is readable.
 
-- **Player bar** (always there): the cover, which opens **Now playing**, shuffle, previous, play or pause,
+- **Player bar** (always there): the song (a click opens **Now playing**) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
   next, repeat, position, **Up next**, mute and volume. A click on shuffle or repeat goes to its next mode, a
   right click shows all of them; a dot below the icon says that it is on, and a “1” that this song repeats.
   Both stay on for the next list. Smart shuffle prefers songs you have not heard lately and needs mpv.
   The mouse wheel over the volume changes it by 5. A right click on the bar has **Stop**. When nothing plays it shows the last song: Play goes on where it stopped.
   The media keys of the keyboard work too, also while the music plays on without the window ([which player gets them](../README.md#media-keys)).
+- **What plays** has a glow and moving bars on its cover in the sidebar and among the playlists, and “Pause” instead
+  of “Play” at the top of its list, also when `musicctl play` started it in a terminal. Previews and music of other
+  programs mark nothing.
 - **Library and playlists**: click selects, Ctrl+click, Shift+click and Ctrl+A select more,
   double-click, Enter, or the play button on the cover plays from there on through the list, right-click
   shows everything that can be done (“Play only this” stops after the song; “Play next” and “Add to the queue”
@@ -126,7 +129,7 @@ cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo
 A component never calls musicctl and does not know `Shared` or `Client`. It returns an event:
 
 ```rust
-match player_bar(ui, &self.player.now, position, &art) {
+match bar.show(ui) {
     Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),
     Some(PlayerEvent::Seek(seconds)) => self.player.seek(ui, shared, seconds),
     ..

@@ -22,7 +22,7 @@ fn daily(name: &str, day: Date) -> Value {
 }
 
 /// The page with `lists`.
-fn open(lists: &Value) -> (Arc<Fake>, Harness<Gui>) {
+pub fn open(lists: &Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     // The later ones are looked at first.
     answer(&client, "list", lists.clone());
@@ -54,7 +54,7 @@ fn focused(harness: &Harness<Gui>) -> Option<String> {
     harness.focused().and_then(|it| it.name().map(str::to_owned))
 }
 
-fn many(count: usize) -> Value {
+pub fn many(count: usize) -> Value {
     (0..count).map(|i| list(&format!("List {i:03}"), "own")).collect()
 }
 

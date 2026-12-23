@@ -25,6 +25,7 @@ pub mod lyrics;
 pub mod notice_line;
 pub mod option_row;
 pub mod player_bar;
+pub mod playing_glow;
 pub mod playing_mark;
 pub mod playlist_card;
 pub mod playlist_forms;

@@ -3,6 +3,7 @@
 use cpui::Ui;
 
 use super::cover::mosaic;
+use super::playing_glow::playing_glow;
 use crate::state::covers::Art;
 use crate::theme::{DISPLAY, size, space, text};
 
@@ -12,6 +13,8 @@ pub struct CollectionHeader<'a> {
     pub about: &'a str,
     /// Covers of what is in it; `None` while they are not known.
     pub art: Option<&'a [Art]>,
+    /// Whether it plays or is paused; `None` if it is not in the player.
+    pub playing: Option<bool>,
     /// For a low window.
     pub low: bool,
 }
@@ -24,7 +27,7 @@ impl CollectionHeader<'_> {
             false => (size::COVER_HEADER, text::DISPLAY),
         };
         ui.row().w_fill().gap(space::WIDE / 2.0).items_center().children(|ui| {
-            mosaic(ui, self.art, self.title, side);
+            playing_glow(ui, side, self.playing, |ui| mosaic(ui, self.art, self.title, side));
             ui.column().w_fill().gap(space::TIGHT).children(|ui| {
                 if self.low {
                     ui.row().w_fill().gap(space::MEDIUM).items_baseline().children(|ui| {

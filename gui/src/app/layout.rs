@@ -6,7 +6,7 @@ use super::Gui;
 use crate::args;
 use crate::components::activity::{StripEvent, activity_strip};
 use crate::components::dialogs::{confirm, prompt};
-use crate::components::player_bar::{PlayerEvent, player_bar};
+use crate::components::player_bar::{PlayerBar, PlayerEvent};
 use crate::components::problem::offline;
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
@@ -16,8 +16,9 @@ use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
 use crate::screens::playing::{Beside, Music};
 use crate::state::browse::Browse;
+use crate::state::client::State;
 use crate::state::covers::Art;
-use crate::state::library::Playlist;
+use crate::state::library::{Playlist, Source};
 use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::shared::Shared;
@@ -44,13 +45,19 @@ impl Gui {
     }
 
     fn sidebar(&mut self, ui: &mut Ui<'_>) {
-        let Model { shared, browse, page, .. } = &mut self.model;
+        let Model { shared, browse, page, player, .. } = &mut self.model;
+        let plays = player.source();
+        let playing = match &plays {
+            Some(Source::Playlist(name)) => Some((name.as_str(), player.now.state == State::Playing)),
+            _ => None,
+        };
         let running = shared.running();
         let Shared { playlists, covers, .. } = shared;
         let props = SidebarProps {
             page: *page,
             source: &browse.source,
             playlists: playlists.value.as_deref().unwrap_or_default(),
+            playing,
             error: playlists.error.as_deref(),
             running,
         };
@@ -144,7 +151,11 @@ impl Gui {
             (None, Some(path)) => shared.covers.at(ui, path, size::COVER_PLAYER),
             (None, None) => Art::None,
         };
-        match player_bar(ui, now, position, &art, shared.known_playlists()) {
+        // A deleted playlist goes on playing, but there is nothing to open.
+        let from = player.source().filter(|source| shared.has(source));
+        let bar =
+            PlayerBar { now, position, art: &art, from: from.as_ref(), playlists: shared.known_playlists() };
+        match bar.show(ui) {
             Some(PlayerEvent::Add(target)) => {
                 let urls = now.url.iter().cloned().collect();
                 suggestions.add_to(ui, shared, urls, target);
@@ -159,6 +170,7 @@ impl Gui {
             Some(PlayerEvent::Shuffle(mode)) => player.set_shuffle(ui, shared, mode),
             Some(PlayerEvent::Repeat(mode)) => player.set_repeat(ui, shared, mode),
             Some(PlayerEvent::Lyrics) => self.show_playing(Beside::Lyrics),
+            Some(PlayerEvent::Open(source)) => self.open(ui, source),
             Some(PlayerEvent::UpNext) => self.show_playing(Beside::UpNext),
             None => {}
         }

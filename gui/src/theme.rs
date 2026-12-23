@@ -187,6 +187,11 @@ pub fn sleeve(theme: &Theme, hue: f32) -> (Color, Color) {
     (Lab::lch(paper, 0.035, hue).color(), Lab::lch(ink, 0.06, hue).color())
 }
 
+/// The light around the cover of what plays.
+pub fn glow(theme: &Theme) -> Color {
+    theme.accent.alpha(if theme.is_dark() { 0.45 } else { 0.3 })
+}
+
 /// The edge of a cover, which keeps a white one from melting into a white page.
 pub fn cover_edge(theme: &Theme) -> Color {
     if theme.is_dark() { Color::hex(0xffffff).alpha(0.1) } else { Color::hex(0).alpha(0.1) }
@@ -222,6 +227,10 @@ pub mod space {
 
 /// Times in seconds. All are skipped where the desktop asks for less motion.
 pub mod motion {
+    /// One breath of the glow around what plays: how long, how weak it gets, and how often it is drawn.
+    pub const BREATH: f32 = 2.4;
+    pub const BREATH_LOW: f32 = 0.7;
+    pub const BREATH_STEP: f32 = 1.0 / 15.0;
     /// The change to the colours of another cover.
     pub const TINT: f32 = 0.9;
 }
@@ -244,11 +253,16 @@ pub mod size {
     pub const WINDOW_MIN: (f32, f32) = (900.0, 480.0);
     pub const SIDEBAR: f32 = 232.0;
     pub const PLAYER_BAR: f32 = 84.0;
+    /// The song in it, and a line of small text that can be pressed.
+    pub const PLAYER_TRACK: f32 = 72.0;
+    pub const LINE: f32 = 18.0;
     /// A window lower than this scrolls its whole sidebar, and has smaller headers.
     pub const ROOMY_FROM: f32 = 620.0;
 
     /// Covers, by where they are.
     pub const COVER_SMALL: f32 = 24.0;
+    /// How far the glow around what plays reaches.
+    pub const GLOW: f32 = 18.0;
     pub const COVER_SIDEBAR: f32 = 32.0;
     pub const COVER_ROW: f32 = 40.0;
     pub const COVER_PLAYER: f32 = 60.0;

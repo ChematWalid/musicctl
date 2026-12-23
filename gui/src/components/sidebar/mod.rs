@@ -1,13 +1,13 @@
 //! The pages and the playlists.
 
-use cpui::accesskit::Role;
-use cpui::{Font, FontWeight, IconName, Ui};
+mod playlist_row;
 
-use super::cover::cover;
-use super::cut_text::is_cut;
-use super::fade_edge::{Edge, fade_edge};
-use super::playlist_menu::{LibraryEvent, library_menu};
-use super::pressable::pressable;
+use cpui::{IconName, Ui};
+
+use crate::components::fade_edge::{Edge, fade_edge};
+use crate::components::playlist_menu::{LibraryEvent, library_menu};
+use playlist_row::PlaylistRow;
+
 use crate::nav::{MUSIC, Page, TOOLS};
 use crate::state::covers::Art;
 use crate::state::library::{Playlist, Source};
@@ -18,10 +18,18 @@ pub struct SidebarProps<'a> {
     /// What [`Page::Tracks`] shows.
     pub source: &'a Source,
     pub playlists: &'a [Playlist],
+    /// The playlist in the player, and whether it plays now.
+    pub playing: Option<(&'a str, bool)>,
     /// Why the playlists could not be read.
     pub error: Option<&'a str>,
     /// Number of jobs that run now.
     pub running: usize,
+}
+
+impl SidebarProps<'_> {
+    fn playing_now(&self, playlist: &Playlist) -> Option<bool> {
+        self.playing.filter(|(name, _)| *name == playlist.name).map(|(_, playing)| playing)
+    }
 }
 
 pub enum SidebarEvent {
@@ -57,7 +65,7 @@ pub fn sidebar(
             ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
         } else {
             for playlist in props.playlists {
-                row(ui, &mut selected, playlist, &art(ui, playlist));
+                row(ui, &mut selected, props, playlist, &art(ui, playlist));
             }
             failure(ui, props);
             ui.sidebar_label("Tools");
@@ -103,7 +111,7 @@ fn playlists(
         list.show(|ui, i| match props.playlists.get(i) {
             Some(playlist) => {
                 ui.column().w_fill().pr(space::SMALL).children(|ui| {
-                    row(ui, selected, playlist, &art(ui, playlist));
+                    row(ui, selected, props, playlist, &art(ui, playlist));
                 });
             }
             None => failure(ui, props),
@@ -112,32 +120,10 @@ fn playlists(
     });
 }
 
-fn row(ui: &mut Ui<'_>, selected: &mut Entry, playlist: &Playlist, art: &Art) {
+fn row(ui: &mut Ui<'_>, selected: &mut Entry, props: &SidebarProps<'_>, playlist: &Playlist, art: &Art) {
     let entry = (Page::Tracks, Some(Source::Playlist(playlist.name.clone())));
-    let chosen = *selected == entry;
-    let pressed = ui.key(&playlist.name, |ui| {
-        let mut cut = false;
-        let what = (Role::Link, playlist.name.as_str());
-        let (pressed, area) = pressable(ui, what, size::SIDEBAR_ROW, chosen.then_some("Open now"), |ui| {
-            let row = ui.row().w_fill().h(size::SIDEBAR_ROW).px(space::TIGHT).gap(space::SMALL);
-            row.items_center().children(|ui| {
-                cover(ui, art, &playlist.name, size::COVER_SIDEBAR);
-                ui.column().w_fill().items_start().children(|ui| {
-                    let weight = if chosen { FontWeight::MEDIUM } else { FontWeight::NORMAL };
-                    let font = Font::ui(ui.theme().font_size).weight(weight);
-                    cut = is_cut(ui, &playlist.name, font);
-                    let name = ui.text(&playlist.name).truncate();
-                    name.when(chosen, |name| name.font_medium());
-                });
-                ui.text(playlist.tracks).muted().text_sm().tabular_nums(true);
-            });
-        });
-        if cut {
-            ui.tooltip(&area, &playlist.name);
-        }
-        pressed
-    });
-    if pressed {
+    let row = PlaylistRow { playlist, art, open: *selected == entry, playing: props.playing_now(playlist) };
+    if row.show(ui) {
         *selected = entry;
     }
 }

@@ -11,7 +11,9 @@ mod basics;
 mod daily;
 mod features;
 mod player;
+mod playing_now;
 mod sorting;
+
 mod suggestions;
 
 use super::*;

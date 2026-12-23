@@ -24,15 +24,16 @@ impl Tracks {
         shared: &mut Shared,
         browse: &mut Browse,
         playlists: &mut Playlists,
+        playing: Option<bool>,
     ) {
         let title = title(&browse.source);
         let about = how_much(browse);
         let art = art(ui, shared, browse);
         let low = ui.window_size().1 < size::ROOMY_FROM;
-        let header = CollectionHeader { title: &title, about: &about, art: art.as_deref(), low };
+        let header = CollectionHeader { title: &title, about: &about, art: art.as_deref(), playing, low };
         header.show(ui, |ui| {
             ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-                toolbar(ui, shared, browse, playlists);
+                toolbar(ui, shared, browse, playlists, playing);
                 let name = if self.pane { "Hide details" } else { "Show details" };
                 let button = ui.button(name).icon(IconName::Info).icon_only().ghost();
                 if button.tooltip(format_args!("{name} (I)")).clicked() {
@@ -89,11 +90,17 @@ fn menu(shared: &Shared, browse: &Browse, name: &str) -> PlaylistMenu {
 }
 
 /// The buttons above the tracks.
-fn toolbar(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, playlists: &mut Playlists) {
+fn toolbar(
+    ui: &mut Ui<'_>,
+    shared: &mut Shared,
+    browse: &mut Browse,
+    playlists: &mut Playlists,
+    playing: Option<bool>,
+) {
     let mut action = None;
     // Wraps where the window is narrow.
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        action = list_buttons(ui, browse.shown().is_empty());
+        action = list_buttons(ui, browse.shown().is_empty(), playing);
         if let Source::Playlist(name) = &browse.source
             && let Some(event) = menu(shared, browse, name).button(ui)
         {

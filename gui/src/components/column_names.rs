@@ -4,7 +4,7 @@
 use cpui::accesskit::Role;
 use cpui::{Align, IconName, TableColumn, Ui};
 
-use super::pressable::pressable;
+use super::pressable::Pressable;
 use crate::state::sorting::{Key, Order};
 use crate::theme::{size, space};
 
@@ -86,7 +86,14 @@ fn name<K: Key>(ui: &mut Ui<'_>, column: &ColumnName<K>, key: K, order: Order<K>
     // Wider than the column, so that the light under the pointer does not touch the text.
     let area = ui.stack().absolute().top(0).left(-space::TIGHT).right(-space::TIGHT).h(size::HIT);
     area.children(|ui| {
-        let (pressed, _) = pressable(ui, (Role::ColumnHeader, column.title), size::HIT, direction, |ui| {
+        let area = Pressable {
+            role: Role::ColumnHeader,
+            name: column.title,
+            about: direction.unwrap_or_default(),
+            height: size::HIT,
+            chosen: sorted.is_some(),
+        };
+        let pressed = area.show(ui, |ui| {
             let row = ui.row().fill().px(space::TIGHT).gap(space::TIGHT).items_center();
             row.when(end, |row| row.justify_end()).children(|ui| {
                 // The arrow first, so that the name stays in line with its numbers.
@@ -100,7 +107,7 @@ fn name<K: Key>(ui: &mut Ui<'_>, column: &ColumnName<K>, key: K, order: Order<K>
                 }
             });
         });
-        pressed
+        pressed.used
     })
 }
 

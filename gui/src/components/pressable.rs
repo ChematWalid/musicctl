@@ -3,36 +3,52 @@
 use cpui::accesskit::Role;
 use cpui::{Key, Response, Sizing, Ui};
 
-/// Draws `content`, `height` tall, over an area that can be clicked and focused, and that lights
-/// up under the pointer. `name` is what it is called; `chosen` marks one of several and says why. Returns
-/// whether it was used, and the area, e.g. for a tooltip.
-pub fn pressable(
-    ui: &mut Ui<'_>,
-    (role, name): (Role, &str),
-    height: f32,
-    chosen: Option<&str>,
-    content: impl FnOnce(&mut Ui<'_>),
-) -> (bool, Response) {
-    let t = ui.theme();
-    let around = ui.stack().w_fill().h(height).rounded(t.radius);
-    let around = if chosen.is_some() {
-        around.bg(t.muted)
-    } else {
-        let light = t.muted.alpha(t.muted.a * 0.6);
-        around.hover(move |style| style.bg(light)).active(move |style| style.bg(t.muted))
-    };
-    // A press on a picture in it goes to what is around the picture, not to the area below.
-    let (area, around) = around.children_with_response(|ui| {
-        let area = ui.canvas(Sizing::FILL, height).keys(&[Key::Enter, Key::Space]).rounded(t.radius);
-        let area = area.aria_role(role).aria_label(name);
-        let area = if let Some(why) = chosen { area.aria_description(why) } else { area };
-        let area = area.paint(|_| {});
-        content(ui);
-        area
-    });
-    (around.clicked() || activated(ui, &area), around)
+/// What is known of it before it is drawn.
+pub struct Pressable<'a> {
+    pub role: Role,
+    /// What it is called.
+    pub name: &'a str,
+    /// What else a screen reader says; may be empty.
+    pub about: &'a str,
+    pub height: f32,
+    /// It is the one of several that is open or in use.
+    pub chosen: bool,
 }
 
-fn activated(ui: &Ui<'_>, area: &Response) -> bool {
-    area.clicked() || [Key::Enter, Key::Space].iter().any(|&key| ui.key_pressed_on(area, key))
+/// What happened to it.
+#[derive(Clone, Copy)]
+pub struct Pressed {
+    /// It was clicked, or used with the keyboard.
+    pub used: bool,
+    /// All of it, for tooltips and menus.
+    pub whole: Response,
+}
+
+impl Pressable<'_> {
+    /// Draws `content` over an area that can be clicked and focused, and that lights up under the pointer.
+    pub fn show(&self, ui: &mut Ui<'_>, content: impl FnOnce(&mut Ui<'_>)) -> Pressed {
+        let t = ui.theme();
+        let around = ui.stack().w_fill().h(self.height).rounded(t.radius);
+        let around = if self.chosen {
+            around.bg(t.muted)
+        } else {
+            let light = t.muted.alpha(t.muted.a * 0.6);
+            around.hover(move |style| style.bg(light)).active(move |style| style.bg(t.muted))
+        };
+        // The pointer belongs to what is around: a press on a picture in it never reaches the area below.
+        let (keys, whole) = around.children_with_response(|ui| {
+            let area = ui.canvas(Sizing::FILL, self.height).keys(&[Key::Enter, Key::Space]).rounded(t.radius);
+            let area = area.aria_role(self.role).aria_label(self.name);
+            let area = if self.about.is_empty() { area } else { area.aria_description(self.about) };
+            let area = area.pointer_events_none().paint(|_| {});
+            content(ui);
+            area
+        });
+        if whole.pressed() {
+            ui.focus(&keys);
+        }
+        let by_keys = [Key::Enter, Key::Space].iter().any(|&key| ui.key_pressed_on(&keys, key));
+        // Only a screen reader clicks the area.
+        Pressed { used: whole.clicked() || keys.clicked() || by_keys, whole }
+    }
 }
