@@ -22,6 +22,8 @@ SUPERVISOR = 'trap : TERM INT; "$@"; code=$?; /bin/rm -rf -- "$0"; exit $code'
 MAX_OUTPUT = 1 << 20
 STOPPED = -signal.SIGTERM
 """What `Popen` says of a player that `end` asked to end."""
+ONLY_MPV = False
+"""Whether no other player can be reached in the background."""
 
 
 def folders(state_dir: Path) -> list[Path]:

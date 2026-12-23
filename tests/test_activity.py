@@ -207,7 +207,7 @@ def test_origin_is_who_asked(
     start = body | {"method": "start", "params": {"args": ["playlist", "create", "C"]}}
     post(rpc, start, {"X-Musicctl-Client": "gui"})
     listener.until(lambda e: e["type"] == "finished")
-    if sys.platform != "win32":  # there it is a part of #40
+    if sys.platform != "win32":  # test_windows_timers.py has it
         monkeypatch.setenv("SYSTEMD_EXEC_PID", str(os.getpid()))
         musicctl(sandbox, "playlist", "create", "D")
         assert log_of(cfg)[0]["origin"] == "timer"

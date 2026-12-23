@@ -32,8 +32,8 @@ if sys.platform == "win32" and not sys.flags.utf8_mode:
 GIT_BASH = Path(shutil.which("git") or "git").parents[1] / "bin/bash.exe" if sys.platform == "win32" else None
 REAL_MPV = shutil.which("mpv")
 REAL_PATH = os.environ.get("PATH", "")
-OTHER_PLAYERS = "#40: other players on Windows"
-TIMERS = "#40: timers on Windows"
+OTHER_PLAYERS = "the media controls of Windows have tests of their own"
+TIMERS = "the Task Scheduler has tests of its own"
 MODES = "Windows has no such permissions"
 NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
 SONG_SECONDS = 100
