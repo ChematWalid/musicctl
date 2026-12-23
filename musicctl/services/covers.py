@@ -26,6 +26,7 @@ from ..core.fsutil import atomic_write_bytes, atomic_write_text
 from ..core.lock import library_lock
 from ..core.naming import AUDIO_EXTENSIONS
 from ..errors import UsageError
+from ..platform.files import remove
 
 log = logging.getLogger("musicctl")
 
@@ -162,6 +163,6 @@ def _store(cfg: MusicConfig, found: dict[str, Known], images: dict[str, bytes]) 
         for path, st in sorted(files, key=lambda f: -f[1].st_mtime_ns):
             room -= st.st_size
             if path.name not in used or room < 0:
-                path.unlink()
+                remove(path)
         rows = {n: [k.mtime, k.size, k.image] for n, k in index.items()}
         atomic_write_text(folder / INDEX, json.dumps(rows), 0o600)

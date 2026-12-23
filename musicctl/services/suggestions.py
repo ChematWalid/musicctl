@@ -23,6 +23,7 @@ from ..core.lock import library_lock
 from ..core.naming import normalize_key
 from ..download.local import TrackIndex
 from ..download.providers import video_url
+from ..platform.files import remove
 from .covers import image_suffix
 
 log = logging.getLogger("musicctl")
@@ -110,7 +111,7 @@ def keep(state_dir: Path, songs: Collection[Recommendation]) -> None:
         wanted = {song.video_id for song in songs}
         for path in folder.iterdir():
             if path.stem not in wanted:
-                path.unlink()
+                remove(path)
         missing = [s for s in songs if s.thumbnail and picture(state_dir, s.video_id) is None]
         with ThreadPoolExecutor(PICTURE_THREADS) as pool:
             for song, data in zip(missing, pool.map(_download, missing), strict=True):

@@ -19,6 +19,7 @@ from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..core.models import PlaylistEntry
 from ..errors import MusicctlError, UsageError
+from ..platform import files
 from . import last_played, place
 from .control import LOCK_FILENAME, MpvControl, Status, find, pause_others, settled
 from .place import Draw, Place, Shuffle, Song, Source, Where, arranged, m3u
@@ -135,7 +136,7 @@ def _change(control: MpvControl, work: Callable[[Place], Place], undo: bool = Tr
         if undo:
             atomic_write_text(file, last_played.dumps(before))
         else:
-            file.unlink(missing_ok=True)
+            files.remove(file, missing_ok=True)
 
 
 def read(cfg: MusicConfig) -> Listing | None:

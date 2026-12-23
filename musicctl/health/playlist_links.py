@@ -2,11 +2,24 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from ..app import App
 from ..core.fsutil import LINK_MODES
+from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
+from ..platform.links import can_link
+from ..platform.names import same_file
 from ..ui.plural import count
 from .base import CHECKS, Finding
+
+
+def _expected(app: App, entries: list[PlaylistEntry], folder: Path) -> set[str]:
+    """The names of the links that `folder` should have; none when it cannot have any."""
+    files = [(i, e.filename) for i, e in enumerate(entries, 1) if (app.cfg.tracks_dir / e.filename).is_file()]
+    if files and folder.is_dir() and not can_link(app.cfg.tracks_dir / files[0][1], folder):
+        return set()
+    return {app.store.link_name(file, i, len(entries)) for i, file in files}
 
 
 class PlaylistLinksCheck:
@@ -22,12 +35,8 @@ class PlaylistLinksCheck:
         findings = []
         for name in app.store.names():
             entries = app.store.load(name)
-            expected = {
-                app.store.link_name(e.filename, i, len(entries))
-                for i, e in enumerate(entries, start=1)
-                if (app.cfg.tracks_dir / e.filename).is_file()
-            }
             folder = app.store.folder(name)
+            expected = _expected(app, entries, folder)
             present = (
                 {p.name for p in folder.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS}
                 if folder.is_dir()
@@ -38,7 +47,9 @@ class PlaylistLinksCheck:
                 if folder.is_dir()
                 else set()
             )
-            missing, stray = expected - present, present - expected
+            wanted = {same_file(link) for link in expected}
+            missing = wanted - {same_file(link) for link in present}
+            stray = {link for link in present if same_file(link) not in wanted}
             if missing or stray or broken:
                 findings.append(
                     Finding(

@@ -109,16 +109,17 @@ class Popen(subprocess.Popen[str]):
     """
 
     def __init__(self, cmd: list[str], writes_to: Path | None = None, **options: Any) -> None:
+        options.setdefault("encoding", "utf-8")
         self._folder = writes_to
         self._family = Family()
         self._job = job = current_job()
         if job is None:
-            super().__init__(cmd, text=True, **options)
+            super().__init__(cmd, **options)
             return
         with job._lock:  # so that `cancel` either prevents the start or sees the process
             job.check()
             self._before = set(os.listdir(writes_to)) if writes_to and writes_to.is_dir() else set()
-            super().__init__(cmd, text=True, **self._family.options, **options)
+            super().__init__(cmd, **self._family.options(options))
             self._family.adopt(self)
             job._children.add(self)
 

@@ -1,0 +1,145 @@
+"""What depends on the operating system."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from musicctl.core import fsutil
+from musicctl.core.jobs import Job, JobCancelled, Popen
+from musicctl.core.lock import library_lock, lock_holder
+from musicctl.errors import FileInUseError
+from musicctl.platform import files, links, processes
+from musicctl.platform.windows import names as windows_names
+from tests.conftest import wait_for
+
+on_windows = pytest.mark.skipif(sys.platform != "win32", reason="what only Windows does")
+
+
+@pytest.mark.parametrize(
+    ("name", "usable"),
+    [
+        ("CON", "CON_"),
+        ("con.mp3", "con_.mp3"),
+        ("Nul .tar.gz", "Nul_.tar.gz"),
+        ("COM1.m3u8", "COM1_.m3u8"),
+        ("LPT\u00b9", "LPT\u00b9_"),
+        ("Console.mp3", "Console.mp3"),
+        ("COM10", "COM10"),
+        ("Aux Champs - Joe.mp3", "Aux Champs - Joe.mp3"),
+    ],
+)
+def test_names_of_devices_are_changed_on_windows(name: str, usable: str) -> None:
+    assert windows_names.usable(name) == usable
+    assert windows_names.allowed(name) == (name == usable) and windows_names.allowed(usable)
+
+
+@pytest.mark.parametrize("name", ["Mr.", "a ", "a:b", "what?", 'a"b', "a|b"])
+def test_what_windows_changes_or_refuses_is_not_allowed(name: str) -> None:
+    assert not windows_names.allowed(name)
+
+
+def test_case_makes_no_other_file_on_windows() -> None:
+    assert windows_names.same_file("Été - A.mp3") == windows_names.same_file("éTÉ - a.MP3")
+
+
+def test_a_process_is_the_same_until_it_ends() -> None:
+    with subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE) as child:
+        known = processes.identity(child.pid)
+        assert known and known == processes.identity(child.pid) != processes.identity(os.getpid())
+        assert int(known.split()[1]) == child.pid
+    assert processes.identity(child.pid) == ""
+
+
+def test_the_holder_of_a_lock_is_known(tmp_path: Path) -> None:
+    assert lock_holder(tmp_path, "a.lock") is None
+    with library_lock(tmp_path, filename="a.lock"):
+        assert lock_holder(tmp_path, "a.lock") == os.getpid()
+        assert (tmp_path / "a.lock").read_text(encoding="utf-8") == str(os.getpid())
+    assert lock_holder(tmp_path, "a.lock") is None
+
+
+STARTS_ANOTHER = """
+import pathlib, subprocess, sys, time
+folder = pathlib.Path(sys.argv[1])
+(folder / "done.mp3").write_text("x")
+writing = "import sys, time; f = open(sys.argv[1], 'w'); print('open', flush=True); time.sleep(600)"
+subprocess.Popen([sys.executable, "-c", writing, str(folder / "half.mp3")])
+time.sleep(600)
+"""
+
+
+def test_a_cancelled_program_ends_with_what_it_started_and_leaves_no_half_file(tmp_path: Path) -> None:
+    (tmp_path / "old.mp3").write_text("x", encoding="utf-8")
+    job = Job()
+    output: list[str] = []
+    with job.active():
+        child = Popen([sys.executable, "-c", STARTS_ANOTHER, str(tmp_path)], tmp_path, stdout=subprocess.PIPE)
+
+    def read() -> None:
+        assert child.stdout
+        output.extend(child.stdout)  # ends when nobody can write any more
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    wait_for((tmp_path / "half.mp3").exists, lambda: child.poll() is None)
+    wait_for((tmp_path / "done.mp3").exists)
+    time.sleep(0.2)
+    job.cancel()
+    reader.join(timeout=30)
+    assert not reader.is_alive(), "the second program goes on"
+    with pytest.raises(JobCancelled):
+        child.wait()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["done.mp3", "old.mp3"]
+
+
+@on_windows
+def test_a_file_that_is_open_for_a_moment_is_replaced_and_deleted(tmp_path: Path) -> None:
+    path = tmp_path / "a.txt"
+    changes: list[Callable[[], None]] = [
+        lambda: fsutil.atomic_write_text(path, "new"),
+        lambda: files.remove(path),
+    ]
+    for change in changes:
+        path.write_text("old", encoding="utf-8")
+        reader = path.open(encoding="utf-8")
+        threading.Timer(0.3, reader.close).start()
+        change()
+    assert not path.exists()
+
+
+@on_windows
+def test_a_file_that_stays_open_is_a_clear_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from musicctl.platform.windows import files as windows_files
+
+    monkeypatch.setattr(windows_files, "WAIT_SECONDS", 0.1)
+    path = tmp_path / "a.txt"
+    path.write_text("old", encoding="utf-8")
+    with path.open(encoding="utf-8"), pytest.raises(FileInUseError, match="another program has it open"):
+        fsutil.atomic_write_text(path, "new")
+    assert path.read_text(encoding="utf-8") == "old"
+
+
+@on_windows
+def test_without_any_links_only_the_folder_stays_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def refuse(*_: Any, **__: Any) -> None:
+        raise OSError(22, "not allowed", None, 1314)
+
+    song = tmp_path / "a.mp3"
+    song.write_bytes(b"x")
+    monkeypatch.setattr(os, "link", refuse)
+    monkeypatch.setattr(os, "symlink", refuse)
+    assert not fsutil.ensure_link(song, tmp_path / "Mix" / "a.mp3", "hardlink")
+    assert not fsutil.ensure_link(song, tmp_path / "Mix" / "b.mp3", "hardlink")
+    assert not links.can_link(song, tmp_path / "Mix")
+    assert caplog.text.count("folders of playlists stay empty") == 1

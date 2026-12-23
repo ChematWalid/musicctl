@@ -19,6 +19,7 @@ from .core.config import MusicConfig
 from .core.fsutil import atomic_write_text
 from .core.naming import sanitize_filename
 from .errors import MusicctlError
+from .platform.files import remove
 from .registry import Registry
 
 log = logging.getLogger("musicctl")
@@ -142,7 +143,7 @@ def move_bases(state_dir: Path, old: str, new: str) -> None:
 def forget_bases(state_dir: Path, playlist: str) -> None:
     """Drop the base states of `playlist`."""
     for remote in linked_remotes(state_dir, playlist):
-        _base_path(state_dir, remote, playlist).unlink()
+        remove(_base_path(state_dir, remote, playlist))
 
 
 def push_started(state_dir: Path, remote: str, playlist: str) -> None:

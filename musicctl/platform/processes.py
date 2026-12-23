@@ -1,5 +1,10 @@
 """Other programs: which one it is, and ending one with all that it started."""
 
-from .posix.processes import Family, identity, low_priority
+import sys
 
-__all__ = ["Family", "identity", "low_priority"]
+if sys.platform == "win32":
+    from .windows.processes import STOP_SIGNALS, Family, identity, low_priority
+else:
+    from .posix.processes import STOP_SIGNALS, Family, identity, low_priority
+
+__all__ = ["STOP_SIGNALS", "Family", "identity", "low_priority"]

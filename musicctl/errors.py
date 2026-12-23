@@ -31,6 +31,10 @@ class PlaylistNotFoundError(MusicctlError, FileNotFoundError):
     exit_code = EXIT_USAGE
 
 
+class FileInUseError(MusicctlError, PermissionError):
+    """A file cannot be replaced or deleted because another program has it open."""
+
+
 class CancelledError(MusicctlError):
     """The user cancelled an interactive prompt."""
 

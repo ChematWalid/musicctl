@@ -20,6 +20,7 @@ from ..download.spotdl_env import run_json_helper, spotdl_python
 from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
 from ..platform import folders
+from ..platform.files import remove
 from ..remotes import RemoteItem, RemotePlaylist, load_base, push_finished, push_started
 from ..sync.index import load_index
 
@@ -49,7 +50,7 @@ def clipboard_text() -> str:
     """Current clipboard contents (Wayland `wl-paste`, else X11 `xclip`)."""
     for cmd in (["wl-paste", "--no-newline"], ["xclip", "-selection", "clipboard", "-o"]):
         if shutil.which(cmd[0]):
-            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
             if proc.returncode == 0 and proc.stdout.strip():
                 return proc.stdout
     raise MusicctlError("Clipboard is empty or no clipboard tool (wl-paste/xclip) is installed.")
@@ -70,7 +71,7 @@ def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard:
         try:
             return subprocess.run([*cmd, tmp.name], check=False).returncode
         finally:
-            Path(tmp.name).unlink(missing_ok=True)
+            remove(Path(tmp.name), missing_ok=True)
     if headers_file is not None:
         return subprocess.run([*cmd, str(headers_file.expanduser())], check=False).returncode
     return subprocess.run(cmd, check=False).returncode

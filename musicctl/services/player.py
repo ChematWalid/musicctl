@@ -21,7 +21,7 @@ from typing import IO
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..errors import MusicctlError, UsageError
-from ..platform.files import make_private_folder
+from ..platform.files import make_private_folder, remove_tree
 from ..platform.players import alive, end, folders, owns, start
 from .mpv_setup import mpv_setup, preview_setup
 from .place import Place
@@ -120,7 +120,7 @@ class Started:
                 time.sleep(0.02)
         if self.alive:
             raise MusicctlError(f"{self.player} (process {self.pid}) does not end.")
-        shutil.rmtree(self.folder, ignore_errors=True)
+        remove_tree(self.folder, ignore_errors=True)
 
 
 def _players_dir(cfg: MusicConfig) -> Path:
@@ -148,7 +148,7 @@ def started_players(cfg: MusicConfig, every_library: bool = False) -> list[Start
         if player.alive:
             found.append((since, player))
         else:  # killed together with whatever should have cleaned up
-            shutil.rmtree(player.folder, ignore_errors=True)
+            remove_tree(player.folder, ignore_errors=True)
     return [player for _since, player in sorted(found, key=lambda x: x[0], reverse=True)]
 
 
@@ -201,7 +201,7 @@ def spawn(
             environment |= more
         proc = start(command, environment, folder, output)
     except BaseException:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_tree(folder, ignore_errors=True)
         raise
     started = Started(player, proc.pid, background, folder, preview)
     record = {"player": player, "pid": proc.pid, "background": background, "preview": preview}

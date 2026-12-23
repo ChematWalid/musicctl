@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 
-from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
+from ..core.naming import AUDIO_EXTENSIONS
 from ..history.journal import FILENAMES as PLAYS
 from ..platform.names import allowed
 from ..services.last_played import FILENAME as LAST_PLAYED

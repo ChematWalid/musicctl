@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -19,6 +18,7 @@ from ...core.config import MusicConfig
 from ...core.jobs import check_cancelled
 from ...core.lock import library_lock
 from ...errors import MusicctlError
+from ...platform.files import remove_tree
 from ...platform.media import bus_players, session_bus
 from ...platform.players import read_output
 from .. import last_played, player_settings
@@ -72,7 +72,7 @@ def play(cfg: MusicConfig, player: str, place: Place, preview: bool = False) -> 
         proc.wait()
         raise
     finally:
-        shutil.rmtree(started.folder, ignore_errors=True)
+        remove_tree(started.folder, ignore_errors=True)
 
 
 def offer_media_keys(cfg: MusicConfig, started: Started) -> None:
@@ -84,7 +84,7 @@ def offer_media_keys(cfg: MusicConfig, started: Started) -> None:
         return
     command = [sys.executable, "-m", BRIDGE, str(cfg.path or ""), str(started.folder)]
     try:
-        with (started.folder.parent / BRIDGE_LOG).open("w") as output:
+        with (started.folder.parent / BRIDGE_LOG).open("w", encoding="utf-8") as output:
             subprocess.Popen(
                 command,
                 stdin=subprocess.DEVNULL,

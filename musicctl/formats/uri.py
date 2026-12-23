@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
+import os
+from pathlib import PurePath
 from urllib.parse import quote, unquote, urlparse
 
 
@@ -10,15 +11,18 @@ def to_uri(location: str) -> str:
     """`file://` URI for an absolute path; relative paths are percent-encoded; URLs pass through."""
     if "://" in location:
         return location
-    encoded = quote(location, safe="/")
-    return f"file://{encoded}" if PurePosixPath(location).is_absolute() else encoded
+    path = PurePath(location)
+    drive, rest = path.drive, location[len(path.drive) :].replace(os.sep, "/")
+    encoded = quote(rest, safe="/")
+    return f"file://{drive and f'/{drive}'}{encoded}" if rest.startswith("/") else encoded
 
 
 def from_uri(location: str) -> str:
     """Filesystem path for a `file://` URI or percent-encoded relative path; other URLs pass through."""
     parsed = urlparse(location)
     if parsed.scheme == "file":
-        return unquote(parsed.path)
+        path = unquote(parsed.path)
+        return path[1:] if PurePath(path[1:]).drive else path  # /C:/Music
     if parsed.scheme:
         return location
     return unquote(location)

@@ -102,6 +102,59 @@ def _system_parts(tree: ast.AST) -> Iterator[str]:
             yield from SYSTEM_WORDS.findall(node.value)
 
 
+TEXT_METHODS = {"read_text": 0, "write_text": 1}
+STARTS = {"run", "Popen", "check_output"}
+
+
+def python_text_without_encoding(sources: Sources) -> set[str]:
+    """Every file and program is read and written in UTF-8, which is not what Windows does by itself."""
+    return {
+        f"{path}:{node.lineno}"
+        for path, text in _python(sources)
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.Call) and _guesses_the_encoding(node)
+    }
+
+
+def _guesses_the_encoding(call: ast.Call) -> bool:
+    options = {k.arg: ast.unparse(k.value) for k in call.keywords}
+    name = call.func.attr if isinstance(call.func, ast.Attribute) else ast.unparse(call.func)
+    if "encoding" in options:
+        return False
+    if name in TEXT_METHODS:
+        return len(call.args) <= TEXT_METHODS[name]
+    if name in STARTS:
+        return "text" in options
+    modes = [a.value for a in call.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+    of_path = isinstance(call.func, ast.Attribute) and (not call.args or modes[:1] != [])
+    is_file = name == "open" and (isinstance(call.func, ast.Name) or of_path)
+    return is_file and not any("b" in m for m in [options.get("mode", ""), *modes[-1:]])
+
+
+def the_systems_differ(sources: Sources) -> set[str]:
+    """What `platform/JOB.py` offers has the same arguments in `posix/JOB.py` and `windows/JOB.py`."""
+    sides: dict[str, dict[str, set[str]]] = {"posix": {}, "windows": {}}
+    for path, text in _python(sources):
+        parts = path.split("/")
+        if len(parts) == 4 and parts[1] == "platform" and parts[3] != "__init__.py":
+            sides[parts[2]][parts[3]] = set(_offered(ast.parse(text)))
+    posix, windows = sides["posix"], sides["windows"]
+    return {
+        f"{job}: {name}"
+        for job in posix.keys() | windows.keys()
+        for name in posix.get(job, set()) ^ windows.get(job, set())
+        if re.split(r"\W", name)[0] in sources.get(f"musicctl/platform/{job}", name)
+    }
+
+
+def _offered(tree: ast.AST, owner: str = "") -> Iterator[str]:
+    for node in ast.iter_child_nodes(tree):
+        if isinstance(node, ast.FunctionDef) and not node.name.startswith("_"):
+            yield f"{owner}{node.name}({ast.unparse(node.args)}) -> {node.returns and ast.unparse(node.returns)}"
+        elif isinstance(node, ast.ClassDef) and not node.name.startswith("_"):
+            yield from _offered(node, f"{node.name}.")
+
+
 def _python(sources: Sources) -> Iterator[tuple[str, str]]:
     return ((path, text) for path, text in sources.items() if path.endswith(".py"))
 
@@ -228,6 +281,8 @@ RULES: tuple[Rule, ...] = (
     python_imports_upwards,
     python_imports_private,
     python_asks_the_system,
+    python_text_without_encoding,
+    the_systems_differ,
     rust_imports_upwards,
     rust_colours,
     rust_pixels,
@@ -316,6 +371,15 @@ def rust_function(lines: int) -> str:
         (python_asks_the_system, "musicctl/core/a.py", "import socket", "import fcntl"),
         (python_asks_the_system, "musicctl/core/a.py", '"""Asks busctl."""', 'x = ["busctl", "list"]'),
         (python_asks_the_system, "musicctl/core/a.py", "x = os.environ", "x = sys.platform == 'linux'"),
+        (python_text_without_encoding, "musicctl/a.py", 'a.open("rb")', 'a.open("w")'),
+        (
+            python_text_without_encoding,
+            "musicctl/a.py",
+            'a.write_text(b, encoding="utf-8")',
+            "a.write_text(b)",
+        ),
+        (python_text_without_encoding, "musicctl/a.py", "run(a, capture_output=True)", "run(a, text=True)"),
+        (the_systems_differ, "musicctl/platform/posix/a.py", "def _f(): ...", "def f(): ..."),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::theme::size;", "use crate::app::Page;"),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::state::client::State;", RUST_CLIENT),
         (rust_imports_upwards, "gui/src/screens/a.rs", "use crate::components::b;", "use crate::app::Page;"),

@@ -49,7 +49,9 @@ class Offsets:
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "lyrics_offsets.json"
         try:
-            self.values: dict[str, float] = json.loads(self.path.read_text()) if self.path.is_file() else {}
+            self.values: dict[str, float] = (
+                json.loads(self.path.read_text(encoding="utf-8")) if self.path.is_file() else {}
+            )
         except (OSError, json.JSONDecodeError) as exc:
             log.warning("Ignoring unreadable %s: %s", self.path, exc)
             self.values = {}

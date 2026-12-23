@@ -1,11 +1,32 @@
-"""Who may read and change a file."""
+"""Replacing and deleting files, and who may read them."""
 
 from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import stat
 from pathlib import Path
+
+
+def replace(source: Path, target: Path) -> None:
+    """Rename `source` to `target`, which it replaces."""
+    source.replace(target)
+
+
+def remove(path: Path, missing_ok: bool = False) -> None:
+    """Delete a file."""
+    path.unlink(missing_ok=missing_ok)
+
+
+def remove_tree(folder: Path, ignore_errors: bool = False) -> None:
+    """Delete a folder with all that is in it."""
+    shutil.rmtree(folder, ignore_errors=ignore_errors)
+
+
+def move(source: Path, target: Path) -> None:
+    """Move a file, also to another file system."""
+    shutil.move(source, target)
 
 
 def set_mode(descriptor: int, mode: int) -> None:

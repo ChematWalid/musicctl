@@ -16,7 +16,7 @@ import uuid
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import IO, Literal
 
 from ..platform.files import set_mode
 from ..platform.processes import identity
@@ -66,6 +66,11 @@ class Entry:
     error: str | None = None
     summary: str | None = None
     kind: Kind = "change"
+
+
+def _last_byte(file: IO[bytes], size: int) -> bytes:
+    file.seek(size - 1)
+    return file.read(1)
 
 
 def _short(text: str) -> str:
@@ -144,7 +149,7 @@ class ActivityLog:
             with os.fdopen(os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600), "r+b") as f:
                 set_mode(f.fileno(), 0o600)
                 size = f.seek(0, os.SEEK_END)
-                if size and os.pread(f.fileno(), 1, size - 1) != b"\n":  # a write was cut short
+                if size and _last_byte(f, size) != b"\n":  # a write was cut short
                     line = "\n" + line
                 f.write(line.encode())
             if size > MAX_BYTES:

@@ -6,7 +6,7 @@ import os
 import threading
 from pathlib import Path
 
-from .files import set_mode
+from .files import remove, replace, set_mode
 
 
 def atomic_write_text(path: Path, content: str, mode: int | None = None) -> None:
@@ -23,11 +23,11 @@ def atomic_write_bytes(path: Path, data: bytes, mode: int | None = None) -> None
     path.parent.mkdir(parents=True, exist_ok=True)
     # One name per writer: `musicctl serve` may write the same cache from two threads.
     tmp = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
-    tmp.unlink(missing_ok=True)
+    remove(tmp, missing_ok=True)
     with os.fdopen(
         os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666 if mode is None else 0o600), "wb"
     ) as f:
         if mode is not None:
             set_mode(f.fileno(), mode)
         f.write(data)
-    tmp.replace(path)
+    replace(tmp, path)

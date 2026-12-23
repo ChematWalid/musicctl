@@ -29,6 +29,7 @@ from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..lyrics.files import sidecar, words_path
 from ..lyrics.live import Offsets
+from ..platform.files import move
 from ..services.ytmusic import PushState
 from ..smart.tags import Tags
 from ..sync.index import load_index, save_index
@@ -235,10 +236,10 @@ def _discard(path: Path, trash: Path) -> None:
         p.stem == path.stem and p != path and p.suffix.lower() in AUDIO_EXTENSIONS
         for p in path.parent.iterdir()
     )
-    shutil.move(path, trash / path.name)
+    move(path, trash / path.name)
     for extra in (sidecar(path), words_path(path)):
         if extra.is_file() and not shared:
-            shutil.move(extra, trash / extra.name)
+            move(extra, trash / extra.name)
 
 
 def _copy_lyrics(cfg: MusicConfig, merged: Mapping[str, str]) -> None:

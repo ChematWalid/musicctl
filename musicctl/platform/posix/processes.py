@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import os
 import signal
+import subprocess
 from contextlib import suppress
 from pathlib import Path
-from subprocess import Popen
 from typing import Any
+
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
+"""What ends a command in order."""
 
 
 def identity(pid: int) -> str:
@@ -30,13 +33,11 @@ def low_priority() -> dict[str, Any]:
 class Family:
     """A program with all that it starts."""
 
-    options: dict[str, Any]
-    """For the `Popen` that starts it."""
+    def options(self, wanted: dict[str, Any]) -> dict[str, Any]:
+        """`wanted` and what else the `Popen` needs that starts it."""
+        return wanted | {"start_new_session": True}
 
-    def __init__(self) -> None:
-        self.options = {"start_new_session": True}
-
-    def adopt(self, program: Popen[str]) -> None:
+    def adopt(self, program: subprocess.Popen[str]) -> None:
         """Take over `program`, which was started with `options`."""
         self._leader = program.pid
 

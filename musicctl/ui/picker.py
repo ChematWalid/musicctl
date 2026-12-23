@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import shlex
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from ..platform.programs import command_line
 
 if TYPE_CHECKING:
     from ..smart.context import Candidate
@@ -23,7 +24,7 @@ def pick(options: list[str], prompt: str, multi: bool = False) -> list[str]:
     if not options or not can_pick():
         return []
     cmd = ["fzf", f"--prompt={prompt}> ", "--height=40%", "--reverse"] + (["--multi"] if multi else [])
-    proc = subprocess.run(cmd, input="\n".join(options), capture_output=True, text=True, check=False)
+    proc = subprocess.run(cmd, input="\n".join(options), capture_output=True, encoding="utf-8", check=False)
     return [line for line in proc.stdout.splitlines() if line] if proc.returncode == 0 else []
 
 
@@ -38,7 +39,7 @@ def pick_tracks(tracks: list[Candidate], config: Path | None) -> list[Candidate]
         return []
     lines = [f"{i}\t{t.filename}\t{' '.join(t.label.split())}" for i, t in enumerate(tracks)]
     musicctl = [sys.executable, "-m", "musicctl", *(["-c", str(config)] if config else [])]
-    preview = f"{shlex.join(musicctl)} show -- {{2}}"
+    preview = f"{command_line(musicctl)} show -- {{2}}"
     cmd = ["fzf", "--multi", "--reverse", "--delimiter=\t", "--with-nth=3..", f"--preview={preview}"]
-    proc = subprocess.run(cmd, input="\n".join(lines), stdout=subprocess.PIPE, text=True, check=False)
+    proc = subprocess.run(cmd, input="\n".join(lines), stdout=subprocess.PIPE, encoding="utf-8", check=False)
     return [tracks[int(line.split("\t", 1)[0])] for line in proc.stdout.splitlines() if line]

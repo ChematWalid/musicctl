@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-import shutil
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,9 +9,11 @@ from typing import Any
 
 from ..errors import PlaylistNotFoundError
 from ..formats.m3u import M3U, M3UCodec
+from ..platform.files import remove, remove_tree, replace
+from ..platform.names import same_file
 from .config import MusicConfig
 from .favourites import rename_favourite, set_favourites
-from .fsutil import LINK_MODES, atomic_write_text, ensure_link
+from .fsutil import LINK_MODES, atomic_write_text, ensure_link, relative_path
 from .manifest import load_manifest
 from .models import PlaylistEntry, TrackResult
 from .naming import AUDIO_EXTENSIONS, sanitize_filename
@@ -105,7 +105,7 @@ class PlaylistStore:
 
     def entry_for_path(self, path: Path) -> str:
         """`path` as written in a playlist file (relative to the playlists root)."""
-        return os.path.relpath(path, self.root)
+        return relative_path(path, self.root)
 
     def write(self, name: str, entries: list[PlaylistEntry], dry_run: bool = False) -> None:
         """Write the index file (snapshotting the old contents for undo) and notify exporters."""
@@ -178,19 +178,19 @@ class PlaylistStore:
                 if not src.is_file():
                     continue
                 link = folder / self.link_name(entry.filename, pos, len(entries))
-                desired.add(link.name)
+                desired.add(same_file(link.name))
                 existed = link.exists() or link.is_symlink()
-                ensure_link(src, link, self.cfg.link_mode)
-                stats.created += 0 if existed else 1
+                made = ensure_link(src, link, self.cfg.link_mode)
+                stats.created += made and not existed
             if prune:
                 for existing in folder.iterdir():
                     is_audio = existing.suffix.lower() in AUDIO_EXTENSIONS
                     if (
                         is_audio
                         and (existing.is_file() or existing.is_symlink())
-                        and existing.name not in desired
+                        and same_file(existing.name) not in desired
                     ):
-                        existing.unlink()
+                        remove(existing)
                         stats.removed += 1
         self.write(name, entries, dry_run=dry_run)
         return stats
@@ -204,8 +204,8 @@ class PlaylistStore:
             self._snapshot(name, self._text(name))
         folder = self.folder(name)
         if folder.is_dir():
-            shutil.rmtree(folder)
-        self.index_path(name).unlink(missing_ok=True)
+            remove_tree(folder)
+        remove(self.index_path(name), missing_ok=True)
 
     def rename(self, old: str, new: str, leave: Collection[str] = ()) -> None:
         """
@@ -218,5 +218,5 @@ class PlaylistStore:
         pins = load_manifest(state_dir).get(old, [])
         Snapshots(state_dir).rename(old, new, self._text(old), pins, leave)
         if self.folder(old).is_dir():
-            self.folder(old).rename(self.folder(new))
-        self.index_path(old).rename(self.index_path(new))
+            replace(self.folder(old), self.folder(new))
+        replace(self.index_path(old), self.index_path(new))

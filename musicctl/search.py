@@ -19,6 +19,7 @@ from pathlib import Path
 from .core.naming import fold
 from .core.progress import StepProgress, no_progress
 from .lyrics.files import FileLyrics, read, sidecar
+from .platform.files import remove
 from .smart.tags import Tags
 
 log = logging.getLogger("musicctl")
@@ -91,7 +92,7 @@ class SearchIndex:
         except sqlite3.DatabaseError as exc:
             log.warning("Rebuilding damaged %s: %s", self.path, exc)
             for path in (self.path, self.path.with_name(f"{DB_FILENAME}-journal")):
-                path.unlink(missing_ok=True)
+                remove(path, missing_ok=True)
             self._prepare()
 
     def _prepare(self) -> None:
