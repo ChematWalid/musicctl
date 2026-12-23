@@ -1,0 +1,73 @@
+# musicctl on Windows
+
+For Windows 10 (1809 and later) and 11, 64 bit.
+
+## Install
+
+Download `musicctl-*-windows-setup.exe` from the [releases](https://github.com/ChematWalid/musicctl/releases) and
+start it. It installs for you alone and needs no administrator. You get musicctl in the Start menu, and the command
+`musicctl` in every terminal that you open afterwards.
+
+**Windows warns about an unknown publisher.** The file is not signed: a certificate costs money every year. Click
+“More info”, then “Run anyway”. To make sure that you have the right file, compare what this prints with the line
+in `SHA256SUMS` of the same release:
+
+```powershell
+Get-FileHash musicctl-*-windows-setup.exe
+```
+
+## The programs that musicctl uses
+
+They are not in the installer. The window tells which are missing and copies the command for each; in a terminal:
+
+```powershell
+winget install --id shinchiro.mpv     # plays
+winget install --id yt-dlp.yt-dlp     # new songs from YouTube
+winget install --id Gyan.FFmpeg       # converts new songs, and reads their length
+```
+
+spotDL, for new songs and playlists from Spotify, comes with [uv](https://docs.astral.sh/uv/):
+
+```powershell
+winget install --id astral-sh.uv
+uv tool install spotdl
+```
+
+## A new version
+
+Start the new installer; the old version need not be removed. It closes the window. Music that plays goes on, and
+songs, playlists and settings stay as they are.
+
+## Remove it
+
+Settings of Windows → Apps → Installed apps → musicctl → Uninstall. This also turns off counting and the daily
+recommendations. It does not touch your music, and leaves these two folders, which you can delete yourself:
+
+| Folder | What is in it |
+| --- | --- |
+| `%APPDATA%\musicctl` | your settings and logins |
+| `%LOCALAPPDATA%\musicctl` | what musicctl remembers: plays, the last song, undo |
+
+## What is different from Linux
+
+- mpv plays in the background. VLC can play from a terminal, in the foreground.
+- While mpv plays for musicctl, another mpv that you started yourself is not seen.
+- cliamp, MPD, cmus and termusic are used only if they run there.
+
+## Ten minutes on a real computer
+
+The tests of every change install musicctl on a Windows machine and click through it, but that machine has no
+sound, no keyboard and no accounts. Before a release, somebody with a Windows computer should try this:
+
+1. Install it. Does the warning look as described above? Does a virus scanner say anything?
+2. Open musicctl in the Start menu and follow the guide with a folder of a few songs. Is the text sharp?
+3. Install mpv with the copied command, click “Check again”, and play a song. Is there sound?
+4. Press Play/Pause and Next on the keyboard, with another window in front. Do they work? Does Windows show the
+   song and its cover next to the volume?
+5. Close the window. Does the music go on? Open it again: does it show the song that plays?
+6. Turn on “Count what you play” in the settings, log out of Windows and in again, and play a song to its end. Is it in
+   Statistics? Did a black window flash up at any time?
+7. Add a song by its name, with yt-dlp and ffmpeg installed.
+8. Log in to Spotify or YouTube Music in the settings, and sync one playlist.
+9. Right-click a song → Show in folder.
+10. Uninstall it. Are the songs still there?

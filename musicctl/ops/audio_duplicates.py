@@ -13,7 +13,6 @@ import logging
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 
 import mutagen
@@ -24,21 +23,22 @@ from ..core.cleaning import clean_artist, version_words
 from ..core.config import MusicConfig
 from ..core.manifest import load_manifest, save_manifest
 from ..core.merged import record_merged, repoint, repoint_pins
-from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise
+from ..core.naming import normalize_key, strip_noise
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..lyrics.files import sidecar, words_path
 from ..lyrics.offsets import Offsets
-from ..platform.files import move
 from ..services.ytmusic import PushState
 from ..smart.tags import Tags
 from ..sync.index import load_index, save_index
 from ..ui.planned import Planned, planned
 from ..ui.plural import count
+from .trash import discard
 
 log = logging.getLogger("musicctl")
 
-TRASH_DIRNAME = "trash"
+REASON = "duplicates"
+"""Why the trash has these files."""
 MAX_SECONDS_APART = 3
 # Fingerprints hold 32 bits per ~0.124 s. Unrelated audio differs in about half of them.
 MAX_BIT_ERRORS = 0.2
@@ -216,30 +216,10 @@ def merge_duplicates(store: PlaylistStore, groups: list[DuplicateGroup]) -> Merg
         if any(e.filename in merged for e in entries):
             store.save(playlist, repoint(entries, merged))
             result.playlists.append(playlist)
-    trash = cfg.state_dir / TRASH_DIRNAME / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-    trash.mkdir(parents=True)
-    result.trash = str(trash)
-    for name, kept in merged.items():
-        try:
-            _discard(cfg.tracks_dir / name, trash)
-        except OSError as exc:
-            log.warning("Could not move %s to the trash: %s", name, exc)
-            result.failed.append(name)
-        else:
-            result.merged[name] = kept
+    batch, result.failed = discard(cfg.state_dir, cfg.tracks_dir, list(merged), REASON)
+    result.trash = str(batch.folder)
+    result.merged = {name: kept for name, kept in merged.items() if name not in result.failed}
     return result
-
-
-def _discard(path: Path, trash: Path) -> None:
-    """Move `path` and its lyrics to `trash`; lyrics another audio file shares stay."""
-    shared = any(
-        p.stem == path.stem and p != path and p.suffix.lower() in AUDIO_EXTENSIONS
-        for p in path.parent.iterdir()
-    )
-    move(path, trash / path.name)
-    for extra in (sidecar(path), words_path(path)):
-        if extra.is_file() and not shared:
-            move(extra, trash / extra.name)
 
 
 def _copy_lyrics(cfg: MusicConfig, merged: Mapping[str, str]) -> None:

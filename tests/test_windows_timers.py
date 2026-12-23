@@ -93,16 +93,26 @@ def test_counting_runs_until_it_is_turned_off(cfg: MusicConfig, capsys: pytest.C
     wait_for(lambda: lock_holder(cfg.state_dir, LOCK_FILENAME) is None)
 
 
-def test_a_task_of_the_user_is_never_changed(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_settings_win_over_a_task_of_the_user_until_they_are_off(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
     name = timers.TIMERS["daily"].unit
     make = ["schtasks", "/Create", "/TN", name, "/TR", "cmd /c exit", "/SC", "DAILY", "/ST", "05:00"]
     subprocess.run(make, check=True, capture_output=True)
     try:
         now = timer(cfg, capsys, "status", "daily")
-        assert (now["enabled"], now["own"], now["at"]) == (True, True, None)
-        assert main(["-c", str(cfg.path), "timer", "enable", "daily", "--at", "07:30"]) == 2
-        assert not timer(cfg, capsys, "disable", "daily")["enabled"]
-        assert timer(cfg, capsys, "enable", "daily")["own"]
+        assert (now["enabled"], now["own"], now["at"]) == (True, True, "05:00")
+        for at in ("07:30", "08:15"):
+            now = timer(cfg, capsys, "enable", "daily", "--at", at)
+            assert (now["enabled"], now["own"], now["at"]) == (True, True, at)
+        assert timer(cfg, capsys, "enable", "daily")["at"] == "08:15"
+        xml = system._known(timers._task(cfg, timers.TIMERS["daily"])).xml
+        assert "--headless" in xml and "recommend --daily" in xml and "cmd" not in xml
+        now = timer(cfg, capsys, "disable", "daily")
+        assert (now["enabled"], now["own"], now["at"]) == (False, True, "05:00")
+        xml = system._known(timers._task(cfg, timers.TIMERS["daily"])).xml
+        assert "<Command>cmd</Command>" in xml and "<Data>" not in xml
+        assert timer(cfg, capsys, "enable", "daily")["at"] == "05:00"
     finally:
         _ask(timers._task(cfg, timers.TIMERS["daily"]), DELETE)
 

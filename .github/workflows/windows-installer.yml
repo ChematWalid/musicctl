@@ -1,0 +1,39 @@
+name: Windows installer
+on:
+  workflow_call:
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: packaging/windows/build.ps1 -Older
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/*-windows-setup.exe
+          if-no-files-found: error
+      - run: |
+          C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-ffmpeg
+          "C:\msys64\ucrt64\bin" >> $env:GITHUB_PATH
+      - run: |
+          gh release download v0.42.0 -R mpv-player/mpv -p mpv-v0.42.0-x86_64-pc-windows-msvc.zip -O mpv.zip
+          if ((Get-FileHash mpv.zip).Hash -ne "8dd69cbab079086765fa5d873c09513b2834b85d146c1301718a757e8c0595ef") { throw "another file" }
+          Expand-Archive mpv.zip $env:RUNNER_TEMP\mpv
+          Get-ChildItem $env:RUNNER_TEMP\mpv -Recurse -Include *.exe,*.com
+          (Get-ChildItem $env:RUNNER_TEMP\mpv -Recurse -Filter mpv.exe).DirectoryName >> $env:GITHUB_PATH
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: packaging/windows/try.ps1 -Older build/older/setup.exe -Setup (Get-Item dist/*-windows-setup.exe).FullName
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-installer-pictures
+          path: |
+            pictures
+            *.log
