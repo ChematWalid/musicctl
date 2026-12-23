@@ -94,7 +94,7 @@ pub struct Rank {
     pub shown: String,
 }
 
-/// `ranks` below `title`, each with a bar as long as its part of `whole`, or else of the largest.
+/// `ranks` below `title`, which may be empty, each with a bar as long as its part of `whole`, or else of the largest.
 pub fn ranking(
     ui: &mut Ui<'_>,
     title: &str,
@@ -104,7 +104,9 @@ pub fn ranking(
 ) -> Option<StatsEvent> {
     let mut event = None;
     ui.column().w_fill().gap(space::SMALL).children(|ui| {
-        ui.heading(title);
+        if !title.is_empty() {
+            ui.heading(title);
+        }
         if ranks.is_empty() {
             ui.text("Nothing here yet.").muted();
             return;

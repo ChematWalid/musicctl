@@ -22,6 +22,14 @@ jobs:
           (Get-ChildItem $env:RUNNER_TEMP\fpcalc -Recurse -Filter fpcalc.exe).DirectoryName >> $env:GITHUB_PATH
         env:
           GH_TOKEN: ${{ github.token }}
+      - run: |
+          gh release download v0.42.0 -R mpv-player/mpv -p mpv-v0.42.0-x86_64-pc-windows-msvc.zip -O mpv.zip
+          if ((Get-FileHash mpv.zip).Hash -ne "8dd69cbab079086765fa5d873c09513b2834b85d146c1301718a757e8c0595ef") { throw "another file" }
+          Expand-Archive mpv.zip $env:RUNNER_TEMP\mpv
+          Get-ChildItem $env:RUNNER_TEMP\mpv -Recurse -Include *.exe,*.com
+          (Get-ChildItem $env:RUNNER_TEMP\mpv -Recurse -Filter mpv.exe).DirectoryName >> $env:GITHUB_PATH
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: uv run mypy musicctl --exclude 'platform/posix|mpris_server'
       - run: uv run pytest -q
         env:

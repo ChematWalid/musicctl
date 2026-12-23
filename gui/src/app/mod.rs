@@ -27,6 +27,7 @@ use crate::screens::services::Services;
 use crate::screens::settings::Settings;
 use crate::screens::smart::Smart;
 use crate::screens::stats::Stats;
+use crate::screens::stats::year::YearPage;
 use crate::screens::tracks::Tracks;
 use crate::screens::upkeep::Upkeep;
 use crate::state::client::Client;
@@ -87,6 +88,7 @@ pub struct Gui {
     pub services: Services,
     pub smart: Smart,
     pub stats: Stats,
+    pub year_page: YearPage,
     pub upkeep: Upkeep,
     pub settings: Settings,
     pub activity: Activity,
@@ -114,6 +116,7 @@ impl Gui {
             services: Services::default(),
             smart: Smart::default(),
             stats: Stats::default(),
+            year_page: YearPage::default(),
             upkeep: Upkeep::default(),
             settings: Settings::default(),
             activity: Activity::default(),

@@ -126,6 +126,11 @@ impl Shared {
         });
     }
 
+    #[cfg(test)]
+    pub fn send(&self, task: Task) {
+        self.sender.send(task).unwrap();
+    }
+
     /// Runs `task` when the screen that asks for it is drawn, with access to all others.
     pub fn later(&self, ui: &mut Ui<'_>, task: impl FnOnce(&mut Model, &mut Ui<'_>) + Send + 'static) {
         let _ = self.sender.send(Box::new(task));

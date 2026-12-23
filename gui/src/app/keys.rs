@@ -55,7 +55,13 @@ impl Gui {
             let pressed = (first && take(ui, command)) || ui.action(command);
             // Space, which is also in a menu that the mouse opened, where nothing has the keyboard yet.
             let space = pressed && command == Command::PlayPause && ui.input().text.contains(' ');
-            if pressed && !(space && (kept || self.is_held(ui))) {
+            if !pressed || (space && (kept || self.is_held(ui))) {
+                continue;
+            }
+            if space && self.page == Page::Year && !self.player.now.has_song() {
+                // There is nothing to play or pause: the next chapter.
+                self.model.year.step(false);
+            } else {
                 self.on_player_key(ui, command);
             }
         }

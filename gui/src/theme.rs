@@ -33,6 +33,15 @@ pub fn fonts() -> FontSet {
     fonts
 }
 
+/// A chapter of the year as a picture file.
+pub mod picture {
+    pub const SIZE: (f32, f32) = (1200.0, 750.0);
+    /// The height for the chapter, without the line below it.
+    pub const ROOM: f32 = 640.0;
+    /// Its pixels for each of those.
+    pub const SCALE: f32 = 1.5;
+}
+
 /// The colours that the window takes from a cover.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tint {
@@ -237,6 +246,8 @@ pub mod motion {
     pub const NAME: f32 = 0.3;
     /// The change to the colours of another cover.
     pub const TINT: f32 = 0.9;
+    /// A chapter of the year that comes.
+    pub const CHAPTER: f32 = 0.35;
     /// A heart that fills.
     pub const LIKE: f32 = 0.15;
     /// How long the pointer rests on another item before the menu beside it goes away.
@@ -250,6 +261,9 @@ pub mod text {
     /// The name of a playlist, and of the track on the Now playing screen.
     pub const DISPLAY: f32 = 40.0;
     pub const DISPLAY_SMALL: f32 = 28.0;
+    /// The one number of a chapter of the year, also in a low window.
+    pub const NUMBER: f32 = 96.0;
+    pub const NUMBER_LOW: f32 = 56.0;
     /// A sentence of the statistics.
     pub const FINDING: f32 = 34.0;
     /// The name of the list to go on with.
@@ -416,6 +430,20 @@ pub mod size {
         page + SIDEBAR
     }
 
+    /// The cover of a chapter of the year, its text, and the room for what is above and below.
+    pub const COVER_YEAR: f32 = 340.0;
+    pub const YEAR_COVER_PART: f32 = 0.28;
+    pub const YEAR_WORDS: f32 = 620.0;
+    pub const YEAR_AROUND: f32 = 190.0;
+    /// A window narrower than this has the year in fewer columns.
+    pub const YEAR_WIDE_FROM: f32 = 1100.0;
+    /// A chapter in the line below, and how far a new one moves into its place.
+    pub const CHAPTER_DOT: f32 = 8.0;
+    pub const CHAPTER_HIT: f32 = 32.0;
+    pub const CHAPTER_WAY: f32 = 48.0;
+    /// The bars of a chart, and the widest of them.
+    pub const CHART: f32 = 120.0;
+    pub const CHART_LOW: f32 = 64.0;
     /// The bars of a ranking.
     pub const BAR: f32 = 4.0;
     /// The line between rows where dragged ones would go.

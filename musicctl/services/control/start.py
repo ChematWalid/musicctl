@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import re
-import signal
 import subprocess
 import sys
 import tempfile
@@ -20,7 +19,7 @@ from ...core.lock import library_lock
 from ...errors import MusicctlError
 from ...platform.files import remove_tree
 from ...platform.media import bus_players, session_bus
-from ...platform.players import read_output
+from ...platform.players import STOPPED, read_output
 from .. import last_played, player_settings
 from ..place import Place
 from ..player import (
@@ -66,9 +65,9 @@ def play(cfg: MusicConfig, player: str, place: Place, preview: bool = False) -> 
             threading.Thread(target=_tune_in, args=(cfg, started, place, settings), daemon=True).start()
         code = proc.wait()
         # `player stop` or another list ended it: no failure (4 is what mpv says then).
-        return 0 if code == -signal.SIGTERM or (player == "mpv" and code == 4) else code
+        return 0 if code == STOPPED or (player == "mpv" and code == 4) else code
     except BaseException:
-        proc.kill()
+        started.kill()
         proc.wait()
         raise
     finally:
