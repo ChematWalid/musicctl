@@ -134,9 +134,17 @@ fn the_glow_breathes_only_while_music_plays_and_motion_is_wanted() {
         more["state"] = state.into();
         more["file"] = "One.mp3".into(); // the colour of its cover changes the themes
         report(&client, &mut harness, more);
+        // Not `wait`: what breathes never settles.
+        for _ in 0..500 {
+            harness.frame();
+            if !harness.app.shared.covers.is_loading() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!harness.app.shared.covers.is_loading());
         for _ in 0..50 {
-            harness.advance(Duration::from_millis(50));
-            std::thread::sleep(Duration::from_millis(5));
+            harness.advance(Duration::from_millis(50)); // the colours change over some time
         }
         let mut seen = std::collections::BTreeSet::new();
         for _ in 0..12 {
