@@ -6,6 +6,12 @@ Manage a local music library (one deduplicated `Tracks/` pool and many playlists
 
 ## Install
 
+**Windows 10 and 11:** download `musicctl-*-windows-setup.exe` from the [releases](https://github.com/ChematWalid/musicctl/releases)
+and start it. It has the window, the command and all they need, except the programs that play and download:
+[docs/WINDOWS.md](docs/WINDOWS.md). Windows warns about an unknown publisher, because the file is not signed.
+
+**Linux:**
+
 ```sh
 uv tool install -e . --force
 ```

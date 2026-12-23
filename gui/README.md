@@ -1,11 +1,13 @@
 # musicctl-gui
 
-A native desktop window for musicctl, for Linux. `musicctl` does all the work: the GUI asks its
+A native desktop window for musicctl, for Linux and Windows. `musicctl` does all the work: the GUI asks its
 server (`musicctl serve`) and shows the answers.
 
 ## Install a release
 
-Download `musicctl-gui-*-linux.tar.gz` from the [releases](https://github.com/ChematWalid/musicctl/releases)
+On Windows the installer has the window and `musicctl`: [docs/WINDOWS.md](../docs/WINDOWS.md).
+
+On Linux, download `musicctl-gui-*-linux.tar.gz` from the [releases](https://github.com/ChematWalid/musicctl/releases)
 (x86-64, glibc 2.28 or later), unpack it and run `./install.sh` inside. It needs no Rust. Install
 `musicctl` itself too (see the main README).
 
