@@ -230,7 +230,7 @@ pub mod motion {
     /// One breath of the glow around what plays: how long, how weak it gets, and how often it is drawn.
     pub const BREATH: f32 = 2.4;
     pub const BREATH_LOW: f32 = 0.7;
-    pub const BREATH_STEP: f32 = 1.0 / 15.0;
+    pub const BREATH_STEP: f32 = 1.0 / 8.0;
     /// The sidebar becomes a rail, or the other way round.
     pub const SIDEBAR: f32 = 0.18;
     /// How long the pointer rests on an icon until its name is there.
