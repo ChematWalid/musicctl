@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import logging
 import shutil
 import tempfile
 import threading
@@ -61,6 +62,14 @@ def isolate_from_real_library(
     monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)  # running players, the session bus
     monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
+
+
+@pytest.fixture(autouse=True)
+def log_level() -> Iterator[None]:
+    """A command that a test runs with `-q` must not hide the warnings from the tests after it."""
+    before = logging.getLogger().level
+    yield
+    logging.getLogger().setLevel(before)
 
 
 @pytest.fixture
