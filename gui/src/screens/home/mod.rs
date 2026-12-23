@@ -17,7 +17,7 @@ use crate::components::loaded::loaded;
 use crate::components::shelf::{ShelfEvent, shelves, waiting_shelf};
 use crate::screens::playlists::Playlists;
 use crate::state::daily::Daily;
-use crate::state::home::{Home as Known, Page, Section};
+use crate::state::home::{Home as Known, Items, Page, Section};
 use crate::state::player::Player;
 use crate::state::shared::Shared;
 use crate::state::suggestions::Suggestions;
@@ -66,6 +66,7 @@ impl Home {
                     daily: around.daily,
                     player: around.player,
                     answering: around.home.answering,
+                    continues: page.sections.iter().any(|it| matches!(it.items, Items::Resume(_))),
                     behind: around.home.is_behind(),
                 };
                 self.page(ui, page, &mut drawer)

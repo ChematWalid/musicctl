@@ -106,7 +106,7 @@ impl Face for PlaylistCard<'_> {
         PlaylistMenu::of(self.playlist, self.locked).items(ui).map(CardEvent::Menu)
     }
 
-    fn words(&self, ui: &mut Ui<'_>) -> bool {
+    fn words(&self, ui: &mut Ui<'_>) -> (bool, Option<CardEvent>) {
         let t = ui.theme();
         ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
             let cut = is_cut(ui, &self.title, Font::ui(t.font_size).weight(FontWeight::MEDIUM));
@@ -122,7 +122,7 @@ impl Face for PlaylistCard<'_> {
             if let Some(fact) = &self.fact {
                 quiet(ui, fact);
             }
-            cut
+            (cut, None)
         })
     }
 }

@@ -4,6 +4,7 @@ use cpui::{IconName, Response, Ui};
 
 use super::asked::Asked;
 use super::sections::{Done, Drawer};
+use crate::components::link_text::artist_words;
 use crate::components::shelf::Shelf;
 use crate::components::song_card::{Sign, SongCard, SongCardEvent};
 use crate::components::track_actions::{TrackAction, TrackActions};
@@ -55,7 +56,8 @@ fn song_card(
     let actions = TrackActions::of_song(song, liked, shared.editing, shared.known_playlists());
     let card = SongCard {
         title: &song.title,
-        artist: &song.artist,
+        page: None,
+        artists: &artist_words(&song.artist, &song.artists),
         note: "",
         sign: Sign::None,
         art,
@@ -74,6 +76,7 @@ fn song_card(
     let (event, area) = card.show(ui);
     let action = event.map(|event| match event {
         SongCardEvent::Menu(action) => action,
+        SongCardEvent::Page(page) => TrackAction::Open(page),
         _ if playing.is_some() => TrackAction::Toggle,
         _ => TrackAction::Play,
     });

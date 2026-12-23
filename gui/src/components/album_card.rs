@@ -2,6 +2,7 @@
 
 use cpui::{IconName, Response, Ui};
 
+use super::link_text::artist_words;
 use super::song_card::{Sign, SongCard, SongCardEvent};
 use crate::state::covers::Art;
 use crate::state::library::Source;
@@ -33,7 +34,8 @@ impl AlbumCard<'_> {
         };
         let card = SongCard {
             title: &title,
-            artist,
+            page: Some(self.source.clone()),
+            artists: &artist_words(artist, &[]),
             note: self.note,
             sign: Sign::None,
             art: self.art,

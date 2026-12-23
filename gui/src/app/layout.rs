@@ -75,21 +75,16 @@ impl Gui {
         ui.key(model.page as u8, |ui| match model.page {
             Page::Home => {
                 let Model { home, suggestions, daily, player, .. } = model;
-                let around = home::Around { home, suggestions, daily, player, dialogs, width };
-                self.home.show(ui, shared, around);
+                self.home.show(ui, shared, home::Around { home, suggestions, daily, player, dialogs, width });
             }
             Page::Tracks => {
                 let Model { browse, search, player, .. } = model;
-                self.tracks.show(
-                    ui,
-                    shared,
-                    &mut Songs { browse, search, playlists: dialogs, player, width },
-                );
+                let mut songs = Songs { browse, search, playlists: dialogs, player, width };
+                self.tracks.show(ui, shared, &mut songs);
             }
             Page::Playlists => {
                 let Model { overview, daily, smart, player, .. } = model;
-                let around = Around { overview, daily, smart, player, dialogs, width };
-                all_playlists::show(ui, shared, around);
+                all_playlists::show(ui, shared, Around { overview, daily, smart, player, dialogs, width });
             }
             Page::Artists => self.lists.artists(ui, shared, &mut model.collections),
             Page::Albums => self.lists.albums(ui, shared, &mut model.collections),

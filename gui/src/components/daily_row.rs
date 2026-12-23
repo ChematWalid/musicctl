@@ -1,6 +1,6 @@
 //! The recommendation playlists of each day: a line about today's, and a row for each older one.
 
-use cpui::{Font, FontWeight, IconName, Ui};
+use cpui::{Button, Element, Font, FontWeight, IconName, Ui};
 
 use super::cover::cover;
 use super::cut_text::cut_text;
@@ -22,7 +22,8 @@ pub enum DailyEvent {
 }
 
 /// How it is with today's playlist, and what can be done about it. `art` is its cover, once it is there.
-pub fn today_card(ui: &mut Ui<'_>, today: &Today<'_>, art: &Art) -> Option<DailyEvent> {
+/// `quiet`: another button stands out.
+pub fn today_card(ui: &mut Ui<'_>, today: &Today<'_>, art: &Art, quiet: bool) -> Option<DailyEvent> {
     match today {
         Today::Ready(day) => {
             let title = format!("Today's playlist · {}", count_tracks(day.tracks));
@@ -41,14 +42,13 @@ pub fn today_card(ui: &mut Ui<'_>, today: &Today<'_>, art: &Art) -> Option<Daily
         Today::Missing(songs) => {
             let about = format!("It downloads about {} that you do not have.", count_tracks(*songs));
             line(ui, None, "Today's playlist is not made yet", &about, |ui| {
-                let make = ui.button("Make today's playlist").icon(IconName::Download).large().primary();
-                make.clicked().then_some(DailyEvent::Make)
+                let make = ui.button("Make today's playlist").icon(IconName::Download).large();
+                used(make, quiet).then_some(DailyEvent::Make)
             })
         }
         Today::Failed(why) => line(ui, None, "Today's playlist could not be made", why, |ui| {
-            let again =
-                ui.button("Try again").large().primary().aria_label("Try again to make today's playlist");
-            again.clicked().then_some(DailyEvent::Make)
+            let again = ui.button("Try again").large().aria_label("Try again to make today's playlist");
+            used(again, quiet).then_some(DailyEvent::Make)
         }),
         Today::Off(songs) => {
             let about = format!(
@@ -56,11 +56,16 @@ pub fn today_card(ui: &mut Ui<'_>, today: &Today<'_>, art: &Art) -> Option<Daily
                 count_tracks(*songs)
             );
             line(ui, None, "A new playlist each day?", &about, |ui| {
-                let on = ui.button("Turn on").large().primary().aria_label("Turn on a new playlist each day");
-                on.clicked().then_some(DailyEvent::Enable)
+                let on = ui.button("Turn on").large().aria_label("Turn on a new playlist each day");
+                used(on, quiet).then_some(DailyEvent::Enable)
             })
         }
     }
+}
+
+/// Whether the button of the card was used; `quiet`: it does not stand out.
+fn used(button: Element<'_, '_, Button>, quiet: bool) -> bool {
+    if quiet { button.outline() } else { button.primary() }.clicked()
 }
 
 /// The playlist of an earlier day, called by its date: next week there is another "Monday".

@@ -19,7 +19,7 @@ pub fn today(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) -> bool {
         Today::Ready(day) => shared.playlist_cover(ui, &day.name, size::COVER_ROW),
         _ => Art::None,
     };
-    let event = ui.key("today", |ui| today_card(ui, &today, &art));
+    let event = ui.key("today", |ui| today_card(ui, &today, &art, false));
     carry_out(ui, shared, daily, event);
     open
 }

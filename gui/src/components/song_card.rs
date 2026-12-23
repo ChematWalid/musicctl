@@ -5,13 +5,17 @@ use cpui::{Font, FontWeight, IconName, Response, Ui};
 use super::card::{Card, Face, Press, picture_buttons, playing_picture, playing_words};
 use super::cover::cover;
 use super::cover_button::CoverButton;
-use super::cut_text::{cut_text, is_cut};
+use super::cut_text::cut_text;
+use super::link_text::{Look, Words, link_text};
 use crate::state::covers::Art;
+use crate::state::library::Source;
 use crate::theme::{size, space};
 
 pub struct SongCard<'a, M> {
     pub title: &'a str,
-    pub artist: &'a str,
+    /// The page that the title leads to.
+    pub page: Option<Source>,
+    pub artists: &'a [Words],
     /// Below them; may be empty.
     pub note: &'a str,
     /// Before the note.
@@ -45,13 +49,16 @@ pub enum SongCardEvent<M> {
     /// What the large button does.
     Play,
     Open,
+    /// The page of an artist or album, by its name on the card.
+    Page(Source),
     Menu(M),
 }
 
 impl<M> SongCard<'_, M> {
     /// Returns what the user did, and the area that takes the keyboard.
     pub fn show(&self, ui: &mut Ui<'_>) -> (Option<SongCardEvent<M>>, Response) {
-        let SongCard { title, artist, note, .. } = self;
+        let SongCard { title, note, .. } = self;
+        let artist: String = self.artists.iter().map(|words| words.text.as_str()).collect();
         let name = if artist.is_empty() { (*title).to_owned() } else { format!("{title}, {artist}") };
         let word = self.main.1;
         let keys =
@@ -107,18 +114,20 @@ impl<M> Face for SongCard<'_, M> {
         (chosen.map(SongCardEvent::Menu).or(play.then_some(SongCardEvent::Play)), used)
     }
 
-    fn words(&self, ui: &mut Ui<'_>) -> bool {
+    fn words(&self, ui: &mut Ui<'_>) -> (bool, Option<Self::Event>) {
         let t = ui.theme();
         let words = ui.column().w_fill().gap(space::HAIR).items_start();
         words.children(|ui| {
-            let font = Font::ui(t.font_size).weight(FontWeight::MEDIUM);
-            let cut = is_cut(ui, self.title, font) | is_cut(ui, self.artist, Font::ui(t.font_size_sm));
-            cut_text(ui, self.title, font, |text| text.font_medium());
-            quiet(ui, self.artist);
+            let look = Look { color: t.foreground, weight: FontWeight::MEDIUM, ..Look::quiet(ui) }.in_row();
+            let title = [Words { text: self.title.to_owned(), to: self.page.clone() }];
+            let (page, _) = link_text(ui, &title, look);
+            let small = Look::small(ui).in_row();
+            let (artist, _) = ui.key("artist", |ui| link_text(ui, self.artists, small));
             if !self.note.is_empty() {
                 self.note(ui);
             }
-            cut
+            // The names tell themselves when they are cut.
+            (false, page.or(artist).map(SongCardEvent::Page))
         })
     }
 

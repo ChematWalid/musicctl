@@ -185,7 +185,7 @@ fn record_card(
     let event = used.map(|used| match used {
         SongCardEvent::Play => StatsEvent::PlayAll(source.clone()),
         SongCardEvent::Open => StatsEvent::Open(source.clone()),
-        SongCardEvent::Menu(page) => StatsEvent::Open(page),
+        SongCardEvent::Page(page) | SongCardEvent::Menu(page) => StatsEvent::Open(page),
     });
     (event, area)
 }

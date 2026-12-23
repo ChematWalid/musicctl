@@ -18,7 +18,7 @@ impl Drawer<'_> {
     pub fn days(&mut self, ui: &mut Ui<'_>, shelf: &Shelf<'_>, playlists: &[Playlist]) -> Done {
         let there = playlists.first().is_some_and(|playlist| playlist.is_of(Date::today()));
         let shelf = Shelf { more: shelf.more.filter(|_| !playlists.is_empty()), ..*shelf };
-        let daily = self.daily;
+        let (daily, quiet) = (self.daily, self.continues);
         let offer = daily.today(self.shared).filter(|today| !there && !matches!(today, Today::Ready(_)));
         self.playlists(ui, &shelf, playlists, |ui| {
             if there {
@@ -28,7 +28,7 @@ impl Drawer<'_> {
             ui.column()
                 .w_fill()
                 .min_h(size::TRACK_ROW)
-                .children(|ui| today_card(ui, &offer?, &Art::None).map(Asked::Daily))
+                .children(|ui| today_card(ui, &offer?, &Art::None, quiet).map(Asked::Daily))
         })
     }
 

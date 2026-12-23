@@ -33,8 +33,8 @@ pub trait Face {
     /// On the picture, under the pointer and with the keyboard. Returns what was chosen, and whether the
     /// keyboard or a menu is on one.
     fn buttons(&self, ui: &mut Ui<'_>) -> (Option<Self::Event>, bool);
-    /// Returns whether some may be cut.
-    fn words(&self, ui: &mut Ui<'_>) -> bool;
+    /// Returns whether some may be cut, and what was chosen in them.
+    fn words(&self, ui: &mut Ui<'_>) -> (bool, Option<Self::Event>);
     /// The items of its menu.
     fn menu(&self, ui: &mut Ui<'_>) -> Option<Self::Event>;
 }
@@ -61,7 +61,7 @@ impl Card<'_> {
         let active = ui.local("active", || false);
         // One that Tab passes over takes the keyboard in the frame after the click.
         let taken = ui.local("taken", || false);
-        let (mut event, mut on_button, mut cut) = (None, false, false);
+        let (mut event, mut on_button, mut cut, mut link) = (None, false, false, None);
         let t = ui.theme();
         let card = ui.stack().w(self.width).rounded(t.radius).hover(move |style| style.bg(t.muted));
         // The arrows reach cards that are not drawn yet: CPUI then forgets that it was the keyboard.
@@ -78,7 +78,7 @@ impl Card<'_> {
                         (event, on_button) = face.buttons(ui);
                     }
                 });
-                cut = face.words(ui);
+                (cut, link) = face.words(ui);
             });
             area
         });
@@ -92,7 +92,7 @@ impl Card<'_> {
         }
         note(ui, "taken", taken, clicked);
         note(ui, "active", active, card.hovered() || area.focused() || on_button);
-        Used { event: chosen.or(event), press: pressed(ui, &card, &area), area }
+        Used { event: chosen.or(event).or(link), press: pressed(ui, &card, &area), area }
     }
 
     /// What has the keyboard if it is `reachable`, and is what a screen reader finds.

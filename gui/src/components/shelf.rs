@@ -1,7 +1,7 @@
 //! Cards beside each other below a title, in a row that scrolls sideways. Tab stops once at each row; the
 //! arrows go from card to card.
 
-use cpui::{Font, IconName, Key, Response, Ui};
+use cpui::{Font, IconName, Key, Response, Scrollbar, Ui};
 
 use super::cut_text::cut_text;
 use crate::theme::{size, space};
@@ -131,7 +131,8 @@ fn cards(
     card: &mut dyn FnMut(&mut Ui<'_>, usize, bool) -> Response,
 ) -> (Response, usize, Option<Step>) {
     let (mut now, mut went) = (current, None);
-    let row = ui.scroll().flex_row().w_fill().p(size::RING).items_start();
+    // Its bar would lie over the words of the cards.
+    let row = ui.scroll().flex_row().w_fill().p(size::RING).items_start().scrollbar(Scrollbar::Never);
     let ((), row) = row.children_with_response(|ui| {
         for i in 0..count {
             let area = card(ui, i, i == current);

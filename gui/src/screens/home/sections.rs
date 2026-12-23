@@ -26,6 +26,8 @@ pub struct Drawer<'a> {
     pub player: &'a Player,
     /// The answer about recommended songs is being saved.
     pub answering: bool,
+    /// There is a list to go on with: its button is the one that stands out.
+    pub continues: bool,
     /// Music played since the sections were read.
     pub behind: bool,
 }
@@ -98,7 +100,6 @@ impl Drawer<'_> {
                 about: &about,
                 playing,
                 opens: source.is_some(),
-                quiet: self.daily.today(self.shared).is_some_and(|today| today.is_open()),
             };
             row.show(ui).map(|event| Asked::Resume(event, source, live))
         })
@@ -122,7 +123,7 @@ impl Drawer<'_> {
                     asked = Some(match event {
                         SongCardEvent::Play => Asked::PlayAll(source),
                         SongCardEvent::Open => Asked::Open(source),
-                        SongCardEvent::Menu(page) => Asked::Open(page),
+                        SongCardEvent::Page(page) | SongCardEvent::Menu(page) => Asked::Open(page),
                     });
                 }
                 area

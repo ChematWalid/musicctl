@@ -2,6 +2,7 @@
 
 use cpui::{IconName, Response, Ui};
 
+use super::link_text::Words;
 use super::playlist_menu::target_items;
 use super::song_card::{Sign, SongCard, SongCardEvent};
 use super::suggestion_row::SuggestionEvent;
@@ -23,7 +24,8 @@ pub fn suggestion_card(
     let free = !matches!(progress, Progress::Downloading(_));
     let card = SongCard {
         title: &song.title,
-        artist: &song.artist,
+        page: None,
+        artists: &[Words::plain(&song.artist)], // the library may not have them
         note: &note,
         sign,
         art,
@@ -41,7 +43,7 @@ pub fn suggestion_card(
     let (used, area) = card.show(ui);
     let event = used.map(|used| match used {
         SongCardEvent::Menu(chosen) => chosen,
-        SongCardEvent::Play | SongCardEvent::Open => event,
+        SongCardEvent::Play | SongCardEvent::Open | SongCardEvent::Page(_) => event,
     });
     (event, area)
 }

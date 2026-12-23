@@ -2,6 +2,7 @@
 
 use cpui::{Key, Shortcut};
 
+use super::daily::filled;
 use super::features::{answer, until, until_called};
 use super::player::report;
 use super::*;
@@ -288,4 +289,40 @@ fn it_is_read_again_when_it_is_opened_after_music_and_not_before() {
     harness.settle();
     harness.app.page = Page::Home;
     until(&mut harness, "Fresh 0");
+}
+
+#[test]
+fn an_artist_on_a_card_leads_to_their_page() {
+    let (_, mut harness) = home(&page(&[songs("A", 2)]));
+    harness.settle();
+    let link = harness.all(Role::Link).into_iter().find(|it| it.name() == Some("ليل")).unwrap().center();
+    harness.click_at(link);
+    harness.settle();
+    assert_eq!((harness.app.page, &harness.app.browse.source), (Page::Tracks, &Source::Artist("ليل".into())));
+}
+
+#[test]
+fn continue_is_the_only_button_that_stands_out() {
+    let item = json!({"title": "Mix", "label": "A - Two", "file": "Two.mp3", "tracks": 20, "left": 12});
+    let resume = section("Continue", "continue", &json!([item]));
+    let days = section("days", "days", &json!([]));
+    for (sections, stands_out) in [(vec![resume, days.clone()], false), (vec![days], true)] {
+        let (client, mut harness) = home(&page(&sections));
+        let old = json!([{"name": "Monday Recommendation", "made_on": "2026-12-07", "today": false}]);
+        answer(&client, "recommend days", json!({"due": true, "mode": "ask", "size": 20, "days": old}));
+        harness.app.daily.reload();
+        until(&mut harness, "Make today's playlist");
+        harness.settle();
+        assert_eq!(filled(&harness, "Make today's playlist"), stands_out);
+        assert!(stands_out || filled(&harness, "Continue"));
+    }
+}
+
+#[test]
+fn the_search_opens_from_home() {
+    let (_, mut harness) = home(&page(&[songs("A", 2)]));
+    harness.shortcut(Shortcut::parse("mod-f").unwrap());
+    harness.settle();
+    assert_eq!((harness.app.page, &harness.app.browse.source), (Page::Tracks, &Source::Library));
+    assert_eq!(harness.focused().map(|it| it.node.role()), Some(Role::TextInput));
 }
