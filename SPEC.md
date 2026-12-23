@@ -561,6 +561,9 @@ Liked songs are a normal playlist: `like` adds files of `Tracks/` to its end and
 - An unliked song that a synced service still has comes back with the next sync: a warning says so.
 - `recommend` starts from liked songs when nothing was played yet. Likes are sent nowhere, except with the playlist itself (`push`).
 
+#### `musicctl reveal FILE`
+Shows a file of `Tracks/` in the file manager: asks the desktop (`org.freedesktop.FileManager1.ShowItems` on the session bus), which selects the file, else opens the folder with `xdg-open`. Exit `1` if the file is not there or neither works. `--json`: `{"file", "folder", "selected"}`.
+
 #### `musicctl unpin`
 Remove a track from `local_additions.json` (`musicctl unpin <playlist> <filename>`).
 

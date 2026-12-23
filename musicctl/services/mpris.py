@@ -65,7 +65,7 @@ class BusPlayer:
         self._call("org.freedesktop.DBus.Properties", "Set", "ssv", INTERFACE, name, signature, value)
 
     def _call(self, interface: str, *args: str) -> Any:
-        return _busctl("--auto-start=no", "call", "--", self.connection, OBJECT, interface, *args)
+        return busctl("--auto-start=no", "call", "--", self.connection, OBJECT, interface, *args)
 
 
 def session_bus() -> str:
@@ -76,7 +76,8 @@ def session_bus() -> str:
     return f"unix:path={usual}" if usual.is_socket() else ""
 
 
-def _busctl(*args: str) -> Any:
+def busctl(*args: str) -> Any:
+    """What `busctl` answers to these arguments. Raises one of `BUS_ERRORS`."""
     try:
         proc = subprocess.run(
             [*BUSCTL, *args], capture_output=True, text=True, check=False, timeout=CALL_TIMEOUT
@@ -100,7 +101,7 @@ def bus_players(names: list[str]) -> list[BusPlayer]:
     if shutil.which(BUSCTL[0]) is None:
         raise MusicctlError("Following and controlling players needs busctl (part of systemd).")
     try:
-        rows = _busctl("--acquired", "list")
+        rows = busctl("--acquired", "list")
         found = [
             BusPlayer(row["name"].removeprefix(BUS_PREFIX).split(".")[0], row["pid"], row["connection"])
             for row in rows
