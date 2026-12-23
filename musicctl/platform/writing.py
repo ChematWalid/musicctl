@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import threading
+from contextlib import suppress
 from pathlib import Path
 
 from .files import remove, replace, set_mode
@@ -34,5 +35,6 @@ def atomic_write_bytes(path: Path, data: bytes, mode: int | None = None) -> None
             f.write(data)
         replace(tmp, path)
     except BaseException:
-        remove(tmp, missing_ok=True)
+        with suppress(OSError):
+            remove(tmp, missing_ok=True)
         raise
