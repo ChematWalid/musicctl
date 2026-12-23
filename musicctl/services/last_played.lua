@@ -8,6 +8,9 @@
 local mp = require "mp"
 local utils = require "mp.utils"
 
+local WINDOWS = package.config:sub(1, 1) == "\\"
+local NAME = WINDOWS and "([^/\\]*)%.[^./\\]*$" or "([^/]*)%.[^./]*$"
+
 local target = os.getenv("MUSICCTL_LAST_PLAYED")
 local source = io.open(os.getenv("MUSICCTL_PLACE") or "", "r")
 local place = source and utils.parse_json(source:read("*a"))
@@ -25,12 +28,23 @@ for _, id in ipairs(place.order) do table.insert(modes.order, ids[id]) end
 for id, where in pairs(place.added) do modes.added[tostring(ids[tonumber(id)])] = where end
 mp.set_property_native("user-data/musicctl", modes)
 
+-- On Windows a file cannot be replaced, nor deleted or renamed in the moment in which musicctl or a virus
+-- scanner reads it.
+local function replace(unfinished)
+    local deadline = mp.get_time() + 1
+    while not os.rename(unfinished, target) do
+        if not WINDOWS or mp.get_time() > deadline then return false end
+        os.remove(target)
+    end
+    return true
+end
+
 local songs, position = 0, 0
 local function save(at, seconds)
     local saved = mp.get_property_native("user-data/musicctl") or modes
     saved.songs, saved.position, saved.seconds = {}, at, seconds
     for i, entry in ipairs(mp.get_property_native("playlist") or {}) do
-        local label = entry.title or entry.filename:match("([^/]*)%.[^./]*$") or entry.filename
+        local label = entry.title or entry.filename:match(NAME) or entry.filename
         local duration = durations[entry.filename] or 0
         saved.songs[i] = { id = entry.id, path = entry.filename, label = label, duration = duration }
     end
@@ -40,7 +54,7 @@ local function save(at, seconds)
     local file = text and io.open(unfinished, "w")
     local written = file and file:write(text)
     if file then written = file:close() and written end
-    if not (written and os.rename(unfinished, target)) then
+    if not (written and replace(unfinished)) then
         mp.msg.warn("Where the music stopped is not saved: cannot write " .. target)
     end
 end

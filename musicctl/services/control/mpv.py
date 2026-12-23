@@ -66,12 +66,13 @@ class MpvControl:
         try:
             with closing(connect(self.started.socket, IPC_TIMEOUT)) as connection:
                 connection.sendall(("\n".join(lines) + "\n").encode())
-                with connection.makefile("rb") as received:
-                    while len(replies) < len(commands):
-                        line = received.readline()
-                        if not line:
-                            raise ConnectionError("it has quit")
-                        message = json.loads(line)
+                rest = b""
+                while len(replies) < len(commands):
+                    received = connection.recv(65536)
+                    if not received:
+                        raise ConnectionError("it has quit")
+                    *whole, rest = (rest + received).split(b"\n")
+                    for message in map(json.loads, whole):
                         if "event" not in message:
                             replies[message["request_id"]] = message
         except (OSError, ValueError) as exc:
