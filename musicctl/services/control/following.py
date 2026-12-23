@@ -29,12 +29,13 @@ from .state import Status
 log = logging.getLogger("musicctl")
 
 
-JUMP_SECONDS = 1.5
+JUMP_SECONDS = 1.0
+"""Players that count whole seconds are off by less."""
 LOOK_SECONDS = 5.0  # VLC announces no seek while it is paused
 
 
 def _changed(last: Status, now: Status, seconds: float) -> bool:
-    """Whether more than the passing of `seconds` separates two states."""
+    """Whether more than the passing of `seconds` separates `now` from `last`, the state that was told."""
     return replace(last, position=None) != replace(now, position=None) or jumped(last, now, seconds)
 
 
@@ -67,8 +68,8 @@ def follow(config: Callable[[], MusicConfig], stopped: threading.Event) -> Itera
         log.warning("Only mpv started by musicctl is followed. %s", exc)
         bus = False
     followed: set[Path] = set()
-    last: Status | None = None
-    read_at = 0.0
+    told: Status | None = None
+    told_at = 0.0
     try:
         while not stopped.is_set():
             cfg = config()
@@ -80,12 +81,12 @@ def follow(config: Callable[[], MusicConfig], stopped: threading.Event) -> Itera
             followed = {p.folder for p in started if p.player != "mpv" or waits(p.socket)}
             settings = player_settings.load(cfg.state_dir)
             found = find(cfg, bus=bus)
-            now, before, read_at = found[1] if found else idle(cfg), read_at, time.monotonic()
-            if last is None or _changed(last, now, read_at - before):
+            now, read_at = found[1] if found else idle(cfg), time.monotonic()
+            if told is None or _changed(told, now, read_at - told_at):
                 if found:
                     note_place(cfg, *found)
+                told, told_at = now, read_at
                 yield now
-            last = now
             _wait(cfg, wakes, followed, settings, stopped)
     finally:
         ended.set()
