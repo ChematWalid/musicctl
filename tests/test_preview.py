@@ -23,6 +23,7 @@ from musicctl.core.models import PlaylistEntry
 from musicctl.download import spotdl_env
 from musicctl.download.providers import video_url
 from musicctl.errors import MusicctlError, UsageError
+from musicctl.platform.reading import read_text
 from musicctl.services import last_played, player_settings, queue, suggestions, watch
 from musicctl.services.control import act, preview, status
 from musicctl.services.control.preview import why
@@ -89,7 +90,7 @@ def test_a_preview_plays_beside_the_list_which_waits(stream: Path, cfg: MusicCon
     before = files(stream)
 
     assert run(stream, "-q", "play", "--background", "--url", ONE, TWO) == 0
-    saved = (cfg.state_dir / last_played.FILENAME).read_text()
+    saved = read_text(cfg.state_dir / last_played.FILENAME)
     now = status(cfg)
     assert (now.preview, now.url, now.file, now.source) == (True, ONE, None, None)
     assert (now.state, now.artist, now.title) == ("playing", "Alif, Ba", "Song - Live")
@@ -100,7 +101,7 @@ def test_a_preview_plays_beside_the_list_which_waits(stream: Path, cfg: MusicCon
 
     assert act(cfg, "next").url == TWO
     until(cfg, lambda now: now.title == "Some video")  # nobody has recommended it
-    assert (cfg.state_dir / last_played.FILENAME).read_text() == saved
+    assert read_text(cfg.state_dir / last_played.FILENAME) == saved
     now = act(cfg, "stop")
     assert (now.preview, now.title, now.state) == (False, "Two", "paused")
     assert 45 < (now.position or 0) < 60
