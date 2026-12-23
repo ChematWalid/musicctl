@@ -8,26 +8,20 @@ again. `services/daily_cleanup.py` decides for each song. Whatever cannot be kno
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from ..app import App
 from ..core.config import MusicConfig
-from ..core.liked import liked_files
-from ..core.merged import merged_files
 from ..core.store import PlaylistStore
 from ..errors import MusicctlError
-from ..history.base import DEFAULT
-from ..history.cliamp import CLIAMP
 from ..services import daily, daily_runs
 from ..services.daily import DailySettings
-from ..services.daily_cleanup import DELETE, KEEP, Song, is_spared, why_it_stays
-from ..services.daily_runs import Made, Runs
-from ..services.queue import files_in_players
-from ..smart.context import EvalContext
-from ..sync.orphans import used_files
+from ..services.daily_cleanup import DELETE, is_spared, is_undecided, why_it_stays
+from ..services.daily_runs import Leaving, Made, Runs
+from .day_facts import Facts
 from .playlists import delete
 from .trash import Batch, batches, discard, empty, put_back
 
@@ -55,7 +49,8 @@ class Gone:
 @dataclass(frozen=True)
 class _Decided:
     gone: Gone
-    spared: frozenset[str] = frozenset()
+    undecided: Leaving
+    spared: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -95,64 +90,50 @@ def close(
     last = runs.newest(made.name) if before.listed else None
     replaced = [last] if last and last.made_on < made.made_on else []
     leaving = [*replaced, *(run for name in surplus if (run := runs.newest(name)))]
-    lists: dict[str, set[str] | None] = {made.name: set(files), **{name: set() for name in surplus}}
-    decided = [_decide(store, run, lists, chosen) for run in leaving]
+    facts = Facts(store, {made.name: set(files), **{name: set() for name in surplus}})
+    decided = _decide_all(facts, leaving, runs.undecided, made.made_on, chosen)
     if dry_run:
         return [it.gone for it in decided]
-    spared = frozenset[str]().union(*(it.spared for it in decided))
-    noted = daily_runs.change(state_dir, lambda now: daily.with_run(now, made).with_spared(spared))
+    noted = daily_runs.change(state_dir, lambda now: _noted(daily.with_run(now, made), decided))
     delete(app, surplus)
     return [_remove(app.cfg, it.gone) for it in decided] if noted else []
 
 
-def _decide(
-    store: PlaylistStore, run: Made, lists: Mapping[str, set[str] | None], chosen: DailySettings
-) -> _Decided:
-    """What to do with each song that the day `run` downloaded."""
-    present = [file for file in run.files or () if (store.cfg.tracks_dir / file).is_file()]
-    after = chosen.daily_after if run.after == DELETE else KEEP
-    if after != DELETE or not present:
-        return _Decided(Gone(run.name))
-    songs = _facts(store, present, lists)
-    reasons = {song.file: why_it_stays(song, after, run.saved, chosen.daily_spare) for song in songs}
-    stays = {file: why for file, why in reasons.items() if why}
-    spared = {s.file for s in songs if s.file in stays and (run.saved or is_spared(s, chosen.daily_spare))}
-    return _Decided(Gone(run.name, [file for file in present if file not in stays], stays), frozenset(spared))
+def _noted(runs: Runs, decided: Sequence[_Decided]) -> Runs:
+    """`runs` with what was `decided`; with nothing decided, the undecided ones wait on."""
+    spared = frozenset[str]().union(*(it.spared for it in decided))
+    undecided = tuple(it.undecided for it in decided if it.undecided.files)
+    return replace(runs.with_spared(spared), undecided=undecided if decided else runs.undecided)
 
 
-def _facts(store: PlaylistStore, files: Sequence[str], lists: Mapping[str, set[str] | None]) -> list[Song]:
-    """What is known about each of `files`; `lists` are the playlists as they will be."""
-    cfg = store.cfg
-    merged = _known("which songs were merged", lambda: merged_files(cfg).values())
-    used = _known("what the playlists have", lambda: used_files(store, lists))
-    liked = _known("the liked songs", lambda: liked_files(store))
-    played = _known("the plays", lambda: _played(store))
-    waiting = _known("what is in the player", lambda: files_in_players(cfg))
-    return [
-        Song(
-            file,
-            downloaded=None if merged is None else file.casefold() not in merged,
-            elsewhere=None if used is None else file.casefold() in used,
-            liked=None if liked is None else file.casefold() in liked,
-            played=None if played is None else file.casefold() in played,
-            in_player=None if waiting is None else file.casefold() in waiting,
-        )
-        for file in files
+def _decide_all(
+    facts: Facts, leaving: Sequence[Made], waiting: Sequence[Leaving], today: date, chosen: DailySettings
+) -> list[_Decided]:
+    """The days that go now, and again those of which something was not known when they went."""
+    if chosen.daily_after != DELETE:
+        return []
+    spare = chosen.daily_spare
+    days = [
+        _decide(facts, Leaving(run.name, run.made_on, today, run.files or ()), run.saved, spare)
+        for run in leaving
+        if run.after == DELETE
     ]
+    again = [_decide(facts, day, False, spare) for day in waiting]
+    return days + [replace(it, gone=replace(it.gone, stays={})) for it in again]
 
 
-def _known(what: str, find: Callable[[], Iterable[str]]) -> set[str] | None:
-    """The names that `find` gives, in small letters (None: it cannot tell)."""
-    try:
-        return {name.casefold() for name in find()}
-    except (MusicctlError, OSError, ValueError) as exc:
-        log.warning("The songs of the day stay, since it is not known %s: %s", what, exc)
-        return None
-
-
-def _played(store: PlaylistStore) -> Collection[str]:
-    CLIAMP.listed()
-    return EvalContext(store.cfg, store).file_plays(DEFAULT, 0)
+def _decide(facts: Facts, day: Leaving, saved: bool, spare: Collection[str]) -> _Decided:
+    """What to do with each song that `day` downloaded."""
+    songs = facts.of(day) if day.files else []
+    reasons = {song.file: why_it_stays(song, DELETE, saved, spare) for song in songs}
+    undecided = tuple(song.file for song in songs if is_undecided(song, saved, spare))
+    noted = {song.file for song in songs if reasons[song.file] and (saved or is_spared(song, spare))}
+    gone = Gone(
+        day.name,
+        [file for file, why in reasons.items() if not why],
+        {file: why for file, why in reasons.items() if why},
+    )
+    return _Decided(gone, replace(day, files=undecided), frozenset(noted.difference(undecided)))
 
 
 def _remove(cfg: MusicConfig, gone: Gone) -> Gone:
@@ -206,6 +187,9 @@ def bring_back(cfg: MusicConfig, playlist: str, files: Iterable[str], dry_run: b
         OSError: If one cannot be moved; the same call then does the rest.
     """
     wanted, back = set(files), []
+    waiting = {file for day in daily_runs.load(cfg.state_dir).undecided for file in day.files}
+    if not dry_run and wanted & waiting:
+        daily_runs.give_to_library(cfg.state_dir, wanted & waiting)
     for batch in _of_days(cfg):
         if batch.playlist != playlist or wanted.isdisjoint(batch.songs):
             continue

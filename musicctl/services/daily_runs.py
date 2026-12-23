@@ -48,6 +48,21 @@ class Made:
 
 
 @dataclass(frozen=True)
+class Leaving:
+    """
+    A day whose playlist goes, or went, with songs to decide about.
+
+    Attributes:
+        until: The day on which the playlist went.
+    """
+
+    name: str
+    made_on: date
+    until: date
+    files: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Runs:
     """
     What the file has.
@@ -55,10 +70,12 @@ class Runs:
     Attributes:
         made: The runs, newest first.
         spared: Files that stayed when their day went.
+        undecided: Days that went with songs of which something could not be known: they are looked at again.
     """
 
     made: tuple[Made, ...] = ()
     spared: frozenset[str] = frozenset()
+    undecided: tuple[Leaving, ...] = ()
 
     def newest(self, name: str) -> Made | None:
         """The last run that made the playlist `name`."""
@@ -83,14 +100,21 @@ def _to_made(row: dict[str, Any]) -> Made:
     )
 
 
+def _to_leaving(row: dict[str, Any]) -> Leaving:
+    made_on, until = date.fromisoformat(row["made_on"]), date.fromisoformat(row["until"])
+    return Leaving(str(row["name"]), made_on, until, tuple(map(str, row["files"])))
+
+
 def read(state_dir: Path) -> Runs:
     """What is noted (nothing without the file). Raises `MusicctlError` when it cannot be read."""
     path = state_dir / FILENAME
     try:
         found = read_json_if_there(path, [])
-        rows, spared = (found, []) if isinstance(found, list) else (found["runs"], found["spared"])
+        if isinstance(found, list):
+            found = {"runs": found, "spared": []}
+        rows, spared, undecided = found["runs"], found["spared"], found.get("undecided", [])
         made = sorted(map(_to_made, rows), key=lambda run: run.made_on, reverse=True)
-        return Runs(tuple(made), frozenset(map(str, spared)))
+        return Runs(tuple(made), frozenset(map(str, spared)), tuple(map(_to_leaving, undecided)))
     except (ValueError, TypeError, LookupError, AttributeError) as exc:
         raise MusicctlError(f"Cannot read {path}: {exc}. Fix it, or move it away.") from exc
 
@@ -108,8 +132,12 @@ def change(state_dir: Path, work: Callable[[Runs], Runs]) -> bool:
     """Replace what is noted by what `work` makes of it. Returns False, with a warning, when that fails."""
     try:
         runs = work(read(state_dir))
-        rows = [asdict(run) | {"made_on": run.made_on.isoformat()} for run in runs.made]
-        text = json.dumps({"runs": rows, "spared": sorted(runs.spared)}, ensure_ascii=False)
+        found = {
+            "runs": list(map(asdict, runs.made)),
+            "spared": sorted(runs.spared),
+            "undecided": list(map(asdict, runs.undecided)),
+        }
+        text = json.dumps(found, ensure_ascii=False, default=date.isoformat)
         atomic_write_text(state_dir / FILENAME, text)
     except (MusicctlError, OSError) as exc:
         log.warning("What is known about the daily playlists stays as it was: %s", exc)
@@ -119,7 +147,7 @@ def change(state_dir: Path, work: Callable[[Runs], Runs]) -> bool:
 
 def never_pruned(state_dir: Path, exists: Callable[[str], bool]) -> frozenset[str]:
     """
-    Files that stay although no playlist has them: spared ones, and those of a day that is still there.
+    Files that stay although no playlist has them: spared and undecided ones, and those of a day that is there.
 
     Raises:
         MusicctlError: If it cannot be known.
@@ -127,14 +155,18 @@ def never_pruned(state_dir: Path, exists: Callable[[str], bool]) -> frozenset[st
     runs = read(state_dir)
     names = {run.name for run in runs.made if exists(run.name)}
     there = [run for name in names if (run := runs.newest(name))]
-    return runs.spared.union(*(run.files or () for run in there))
+    return runs.spared.union(*(run.files or () for run in there), *(day.files for day in runs.undecided))
 
 
 def give_to_library(state_dir: Path, files: Collection[str]) -> None:
     """`files` were brought back by the user: from now on they are of no day, and stay."""
 
-    def without(run: Made) -> Made:
-        kept = None if run.files is None else tuple(file for file in run.files if file not in files)
-        return replace(run, files=kept)
+    def without(names: Iterable[str]) -> tuple[str, ...]:
+        return tuple(name for name in names if name not in files)
 
-    change(state_dir, lambda runs: Runs(tuple(map(without, runs.made)), runs.spared.union(files)))
+    def given(runs: Runs) -> Runs:
+        made = (run if run.files is None else replace(run, files=without(run.files)) for run in runs.made)
+        days = (replace(day, files=without(day.files)) for day in runs.undecided)
+        return Runs(tuple(made), runs.spared.union(files), tuple(day for day in days if day.files))
+
+    change(state_dir, given)

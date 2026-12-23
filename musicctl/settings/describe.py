@@ -63,13 +63,14 @@ def describe(setting: Setting, group: str, cfg: MusicConfig) -> dict[str, Any]:
     if setting.kind == "choice" and isinstance(value, str):  # a known name may be written in capitals
         spelled = {c.value.casefold(): c.value for c in setting.choices(cfg)} if setting.choices else {}
         value = spelled.get(value.casefold(), value)
-    texts = {name: getattr(setting, name) for name in ("label", "help", "danger", "action", "example")}
+    texts = {name: getattr(setting, name) for name in ("label", "help", "danger", "example")}
     return {
         "key": setting.key,
         "type": setting.kind,
         "group": group,
         "advanced": setting.advanced,
         **texts,
+        "action": setting.action(cfg) if callable(setting.action) else setting.action,
         "default": default,
         "value": value,
         "origin": "default" if stored is None else "config",

@@ -376,7 +376,8 @@ musicctl timer enable daily --at 07:30               # make it every day; also: 
 Nothing is deleted unless you choose it. With `daily_after = "delete"`, only songs that a daily playlist downloaded
 itself go, when that playlist is replaced a week later or there are more than `daily_keep`. Songs that another
 playlist has, that you like, listened to or play now stay (`daily_spare` changes the choice of the liked and the
-played ones). The others can be brought back with `undo` for `daily_trash_days`. The days that are there when you
+played ones). What you listened to is known only while plays are counted (`musicctl timer enable watch`): when nobody
+counted, the songs of that day stay. The others can be brought back with `undo` for `daily_trash_days`. The days that are there when you
 choose it are not touched, unless you run `musicctl recommend days --include-earlier`. `daily_days` are the weekdays
 with a playlist, and `daily_from` what they are based on: `["most played", "playlist:Rock", "artist:Juno Reed"]`.
 
@@ -758,7 +759,7 @@ the same as `added`.
   needed. `help` can be empty. `danger` is a text to confirm before a switch is turned on (empty: no need to ask).
 - `action` is what these texts lead to, to be offered beside them: `undo` (take back the last change of a playlist),
   `preview_sync` (what a sync would change), `move_library` (move the folders with what is in them), `earlier_days`
-  (`recommend days --include-earlier`), or `""`. The texts themselves never name a command.
+  (`recommend days --include-earlier`), `count_plays` (`timer enable watch`; only given while it is off), or `""`. The texts themselves never name a command.
 - A choice has a `danger` too: a text to confirm before that value is chosen (empty: no need to ask).
 - `type` is `switch` (true or false), `choice` (one `value` of `choices`), `number` (whole, from `min` to `max`;
   `null` is no limit), `text`, or `lines` (a list of texts). `lines` have `choices` too when the texts are known names.

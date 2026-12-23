@@ -11,12 +11,14 @@ from ..core.fsutil import LINK_MODES, NO_LINKS
 from ..core.service_names import NAMES
 from ..download.spotdl import AUDIO_PROVIDERS, LYRICS_PROVIDERS
 from ..download.ytdlp import AUDIO_FORMATS
+from ..errors import MusicctlError
 from ..formats import FORMATS
 from ..history import HISTORY
 from ..history.base import DEFAULT
 from ..lyrics.sources import LYRIC_SOURCES
 from ..platform.links import no_symlinks
 from ..platform.players import NOT_HERE
+from ..services import timers
 from ..services.daily import MODES
 from ..services.daily_cleanup import DELETE, KEEP, SPARE
 from ..services.daily_from import MOST_PLAYED
@@ -98,6 +100,15 @@ def link_modes(cfg: MusicConfig) -> list[Choice]:
 def lyric_sources(words: bool) -> Callable[[MusicConfig], list[Choice]]:
     """The services with lyrics, for `words` only those that time each word."""
     return lambda cfg: named(name for name, s in LYRIC_SOURCES.items() if s.provides_words or not words)
+
+
+def turn_counting_on(cfg: MusicConfig) -> str:
+    """The action that counts plays all the time ("": it is on, or this system cannot do it)."""
+    try:
+        now = timers.status(cfg, "watch")
+    except MusicctlError:
+        return ""
+    return "" if now.enabled or now.running else "count_plays"
 
 
 def daily_after(cfg: MusicConfig) -> list[Choice]:

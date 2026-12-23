@@ -16,6 +16,7 @@ from musicctl.services.daily_cleanup import (
     SPARE,
     Song,
     is_spared,
+    is_undecided,
     why_it_stays,
 )
 
@@ -41,6 +42,8 @@ NEW_BUT = [
     ("played, only liked spares", {"played": True}, False, (LIKED,), ""),
     ("played, nothing spares", {"played": True}, False, (), ""),
     ("no plays can be read", {"played": None}, False, (PLAYED,), "cannot be read"),
+    ("nobody counted", {"played": None, "counted": False}, False, SPARE, "nobody counted"),
+    ("nobody counted, and plays spare nothing", {"played": None, "counted": False}, False, (LIKED,), ""),
     ("no plays can be read, and they spare nothing", {"played": None}, False, (LIKED,), ""),
 ]
 
@@ -93,3 +96,19 @@ def test_which_songs_are_remembered(
     facts: dict[str, bool | None], spare: tuple[str, ...], noted: bool
 ) -> None:
     assert is_spared(replace(UNWANTED, **facts), spare) is noted  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("facts", "saved", "again"),
+    [
+        ({}, False, False),
+        ({"played": None}, False, True),
+        ({"in_player": None}, False, True),
+        ({"in_player": None, "played": True}, False, False),
+        ({"in_player": None}, True, False),
+        ({"downloaded": False, "in_player": None}, False, False),
+        ({"elsewhere": True, "played": None}, False, False),
+    ],
+)
+def test_which_songs_are_asked_about_again(facts: dict[str, bool | None], saved: bool, again: bool) -> None:
+    assert is_undecided(replace(UNWANTED, **facts), saved, SPARE) is again  # type: ignore[arg-type]

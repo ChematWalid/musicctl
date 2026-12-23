@@ -19,10 +19,14 @@ from musicctl.errors import MusicctlError
 from musicctl.history import Play
 from musicctl.history.cliamp import CLIAMP
 from musicctl.history.mpris import MPRIS
-from musicctl.ops import days, tracks, trash
+from musicctl.ops import day_facts, days, tracks, trash
 from musicctl.ops.trash import STAMP, batches
 from musicctl.services import daily_runs, queue
 from musicctl.services.control import Status
+from musicctl.services.timers import TimerStatus
+from musicctl.settings import choices
+from musicctl.settings.describe import describe
+from musicctl.settings.table import find
 from musicctl.ui import prompt
 from tests.test_daily import Radio, radio, run, store  # noqa: F401
 from tests.test_sync_engine import FakeSource, remote
@@ -53,10 +57,16 @@ class Week:
     def make(self, *general: str, more: Sequence[str] = ()) -> int:
         return run(self.sandbox, *general, "recommend", "--daily", *more)
 
-    def first(self, *lines: str) -> None:
+    def first(self, *lines: str, counted: bool = True) -> None:
         self.set(*(lines or ('daily_after = "delete"',)))
         assert self.make("-q", more=("--include-known",)) == 0
         (self.cfg.tracks_dir / LYRICS).write_text("[00:01.00]la", encoding="utf-8")
+        if counted:
+            self.play("Alpha", "One")
+
+    def play(self, artist: str, title: str) -> None:
+        path = str(self.cfg.tracks_dir / f"{artist} - {title}.mp3")
+        MPRIS.record(self.cfg, Play(self.radio.now.astimezone(), artist, title, path, 200, "mpv"))
 
     def next(self, *more: str) -> int:
         self.radio.now += timedelta(days=7)
@@ -65,6 +75,15 @@ class Week:
 
     def undo(self) -> int:
         return run(self.sandbox, "-q", "undo", MONDAY)
+
+    def tomorrow(self) -> None:
+        self.radio.now += timedelta(days=1)
+        self.radio.songs = [f"Moss {self.radio.now:%d}"]
+        assert self.make("-q") == 0
+
+    @property
+    def pending(self) -> set[str]:
+        return {file for day in daily_runs.read(self.cfg.state_dir).undecided for file in day.files}
 
     @property
     def files(self) -> set[str]:
@@ -127,6 +146,7 @@ def test_the_songs_go_with_their_day_and_undo_brings_all_back(
 def test_what_undo_brought_back_never_goes_again(week: Week) -> None:
     week.first()
     assert week.next("-q") == 0 and week.undo() == 0
+    week.play("Alpha", "One")
     week.radio.songs = ["Moss"]
     week.radio.now += timedelta(days=7)
     assert week.make("-q") == 0
@@ -218,8 +238,7 @@ def _liked(week: Week) -> None:
 
 
 def _played(week: Week) -> None:
-    path = str(week.cfg.tracks_dir / TIDE)
-    MPRIS.record(week.cfg, Play(datetime.now(UTC), "New", "Tide", path, 200, "mpv"))
+    week.play("New", "Tide")
 
 
 def _better_copy_of_a_double(week: Week) -> None:
@@ -264,22 +283,92 @@ def _raises(*args: object) -> Any:
     raise MusicctlError("it does not answer")
 
 
-@pytest.mark.parametrize("what", ["files_in_players", "used_files", "liked_files", "merged_files", "_played"])
-def test_what_cannot_be_known_keeps_every_song(
+@pytest.mark.parametrize(
+    "what", ["files_in_players", "used_files", "liked_files", "merged_files", "plays_of"]
+)
+def test_what_cannot_be_known_keeps_every_song_until_it_is_known(
     week: Week, what: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     week.first()
-    monkeypatch.setattr(days, what, _raises)
-    assert week.next() == 0
-    assert week.files >= OLD and "it does not answer" in capsys.readouterr().err
-    assert daily_runs.read(week.cfg.state_dir).spared >= (OLD if what != "merged_files" else set())
+    with monkeypatch.context() as patched:
+        patched.setattr(day_facts, what, _raises)
+        assert week.next() == 0
+        assert week.files >= OLD and "it does not answer" in capsys.readouterr().err
+        assert week.pending == OLD and _pruned(week) == set()
+    week.tomorrow()
+    assert week.files.isdisjoint(OLD) and not week.pending
+    assert week.undo() == 0
+    assert set(week.listed) == OLD and week.files >= OLD
 
 
 def test_a_song_in_the_player_stays(week: Week, monkeypatch: pytest.MonkeyPatch) -> None:
     week.first()
-    monkeypatch.setattr(days, "files_in_players", lambda cfg: {TIDE})
+    monkeypatch.setattr(day_facts, "files_in_players", lambda cfg: {TIDE})
     assert week.next("-q") == 0
     assert week.files == NEW | {TIDE, LYRICS}
+
+
+def test_when_nobody_counted_no_song_goes(week: Week, capsys: pytest.CaptureFixture[str]) -> None:
+    week.first(counted=False)
+    capsys.readouterr()
+    assert week.next("--json") == 0
+    [gone] = json.loads(capsys.readouterr().out)["data"]["removed"]
+    assert gone["songs"] == [] and gone["stays"] == dict.fromkeys(
+        [TIDE, HARBOUR, EMBER], "nobody counted what you listen to"
+    )
+    assert week.files >= OLD and week.pending == OLD
+    assert not daily_runs.read(week.cfg.state_dir).spared and _pruned(week) == set()
+
+
+def test_counting_that_begins_later_tells_nothing_about_the_time_before(week: Week) -> None:
+    week.first(counted=False)
+    assert week.next("-q") == 0
+    week.radio.now += timedelta(days=1)
+    week.play("Alpha", "One")
+    week.tomorrow()
+    week.tomorrow()
+    assert week.files >= OLD and week.pending == OLD
+
+
+def test_plays_from_before_the_day_do_not_count_as_counting(week: Week) -> None:
+    week.radio.now -= timedelta(days=1)
+    week.play("Alpha", "One")
+    week.radio.now += timedelta(days=1)
+    week.first(counted=False)
+    assert week.next("-q") == 0
+    assert week.files >= OLD
+
+
+def test_uncounted_songs_go_when_plays_spare_nothing(week: Week) -> None:
+    week.first('daily_after = "delete"', 'daily_spare = ["liked"]', counted=False)
+    assert week.next("-q") == 0
+    assert week.files == NEW
+
+
+def test_undecided_songs_that_undo_lists_again_are_the_users(week: Week) -> None:
+    week.first(counted=False)
+    assert week.next("-q") == 0 and week.undo() == 0
+    assert not week.pending and daily_runs.read(week.cfg.state_dir).spared >= OLD
+
+
+def test_an_undecided_song_that_got_a_playlist_is_not_asked_about_again(
+    week: Week, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    week.first()
+    with monkeypatch.context() as patched:
+        patched.setattr(day_facts, "files_in_players", _raises)
+        assert week.next("-q") == 0
+    _in_another(week)
+    week.tomorrow()
+    assert TIDE in week.files and HARBOUR not in week.files and not week.pending
+
+
+def test_undecided_songs_wait_while_nothing_is_to_be_deleted(week: Week) -> None:
+    week.first(counted=False)
+    assert week.next("-q") == 0
+    week.set('daily_after = "keep"')
+    week.tomorrow()
+    assert week.pending == OLD
 
 
 def test_listened_songs_go_when_that_does_not_spare(week: Week) -> None:
@@ -657,3 +746,15 @@ def test_a_player_that_does_not_tell_its_list(
     week.first()
     assert week.next("-q") == 0
     assert (week.files >= OLD) is (state != "stopped")
+
+
+@pytest.mark.parametrize(("on", "action"), [(True, ""), (False, "count_plays"), (None, "")])
+def test_the_setting_leads_to_the_counting_while_it_is_off(
+    cfg: MusicConfig, on: bool | None, action: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def status(cfg: MusicConfig, name: str) -> TimerStatus:
+        return _raises() if on is None else TimerStatus(name, on)
+
+    monkeypatch.setattr(choices.timers, "status", status)
+    setting = find("recommend.daily_spare")
+    assert setting and describe(setting, "", cfg)["action"] == action

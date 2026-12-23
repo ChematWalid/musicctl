@@ -146,7 +146,9 @@ DAILY = [
         "Never delete",
         list(DailySettings.daily_spare),
         "They stay for good, also when no playlist has them later. As long as a playlist has a song, that of your "
-        "liked songs too, it stays in any case.",
+        "liked songs too, it stays in any case. Which songs you listened to is known only while plays are "
+        "counted; when nobody counted, the songs of that day stay.",
+        action=choices.turn_counting_on,
         choices=choices.spared,
         needs=GOES,
     ),
