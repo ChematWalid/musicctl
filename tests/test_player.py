@@ -25,7 +25,7 @@ from musicctl.server import Service
 from musicctl.services import control, player_settings, queue
 from musicctl.services.control import LastTrackError, Status, act, follow, last, status
 from musicctl.services.modes import set_mode
-from musicctl.services.place import begin
+from musicctl.services.place import SHUFFLES, begin
 from musicctl.services.player import started_players
 from musicctl.services.shuffle import drawer
 
@@ -216,6 +216,7 @@ def test_background_mpv_is_controlled_through_its_socket(
         "has_previous": False,
         "muted": False,
         "shuffle": "off",
+        "shuffle_modes": ["off", "on", "smart"],
         "repeat": "off",
         "queue_version": None,
     }
@@ -262,7 +263,7 @@ def test_a_player_that_does_not_start_is_an_error(
     with pytest.raises(MusicctlError, match=r"^mpv did not start playing: Could not open audio device$"):
         play_in_background(cfg, "mpv", "/Broken.mp3\n")
     script(players / "mpv", "#!/bin/sh\nexec /bin/sleep 30\n")
-    monkeypatch.setattr(control, "START_SECONDS", 0.3)
+    monkeypatch.setattr(control.start, "START_SECONDS", 0.3)
     with pytest.raises(MusicctlError, match="did not start playing"):
         play_in_background(cfg, "mpv", "/a.mp3\n")
     assert started_players(cfg) == []
@@ -283,6 +284,7 @@ def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Pat
         can_seek=True,
         has_next=False,
         shuffle="off",
+        shuffle_modes=("off", "on"),
         repeat="off",
     )
     assert status(cfg, "audacious").state == "paused"
@@ -343,8 +345,8 @@ def test_modes_of_foreign_players(players: Path, cfg: MusicConfig) -> None:
 
 def test_modes_are_kept_for_later_when_nothing_plays(cfg: MusicConfig) -> None:
     draw = drawer(lambda: pytest.fail("not asked"))
-    assert set_mode(cfg, "shuffle", "", draw) == Status(shuffle="on", repeat="off")
-    assert set_mode(cfg, "repeat", "one", draw) == Status(shuffle="on", repeat="one")
+    assert set_mode(cfg, "shuffle", "", draw) == Status(shuffle="on", shuffle_modes=SHUFFLES, repeat="off")
+    assert set_mode(cfg, "repeat", "one", draw) == Status(shuffle="on", shuffle_modes=SHUFFLES, repeat="one")
     with pytest.raises(MusicctlError, match="No player"):
         set_mode(cfg, "mute", "on", draw)
 
@@ -420,7 +422,7 @@ def test_a_player_that_ignores_a_command_is_an_error(
     players: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     bus(players, vlc="Playing")
-    monkeypatch.setattr(control, "REACT_SECONDS", 0.1)
+    monkeypatch.setattr(control.actions, "REACT_SECONDS", 0.1)
     with pytest.raises(MusicctlError, match="vlc did not react to toggle"):
         act(cfg, "toggle")  # the fake does not know PlayPause
 

@@ -1,0 +1,127 @@
+"""Reading a backup, with every byte and name checked before anything is changed."""
+
+from __future__ import annotations
+
+import json
+import stat
+import tomllib
+import zipfile
+import zlib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from ..core.models import PlaylistEntry
+from ..errors import MusicctlError
+from ..formats.m3u import M3U
+from .layout import (
+    CONFIG,
+    FORMAT,
+    MANIFEST,
+    MAX_TEXT_BYTES,
+    TRACK_SUFFIXES,
+    is_state,
+    name_problem,
+)
+from .state import parse_state
+
+
+@dataclass
+class Contents:
+    """A checked archive."""
+
+    config_text: str | None = None
+    playlists: dict[str, list[PlaylistEntry]] = field(default_factory=dict)
+    state: dict[str, dict[str, Any]] = field(default_factory=dict)
+    tracks: dict[str, float] = field(default_factory=dict)  # filename -> modification time
+
+
+def _check_member(info: zipfile.ZipInfo) -> None:
+    """Raises ValueError unless `info` is a regular file at one of the expected places."""
+    folder, _, name = info.filename.rpartition("/")
+    kind = stat.S_IFMT(info.external_attr >> 16)
+    allowed = {
+        "": name in (MANIFEST, CONFIG),
+        "playlists": name.endswith(".m3u8") and not name_problem(name[: -len(".m3u8")]),
+        "state": is_state(name),
+        "tracks": Path(name).suffix.lower() in TRACK_SUFFIXES,
+    }
+    if (
+        info.orig_filename != info.filename
+        or kind not in (0, stat.S_IFREG)
+        or name_problem(name)
+        or not allowed.get(folder, False)
+    ):
+        raise ValueError(f"unexpected entry {info.orig_filename!r}")
+    if folder != "tracks" and info.file_size > MAX_TEXT_BYTES:
+        raise ValueError(f"{info.filename} is too large")
+
+
+def _check_listing(zf: zipfile.ZipFile) -> dict[str, dict[str, float]]:
+    """Files named in `backup.json`, once they are known to match the archive exactly and be undamaged."""
+    members = zf.infolist()
+    for info in members:
+        _check_member(info)
+    names = [m.filename for m in members]
+    if len(set(names)) != len(names):
+        raise ValueError("the same file occurs twice")
+    if MANIFEST not in names:
+        raise ValueError("not a musicctl backup")
+    about = json.loads(zf.read(MANIFEST))
+    if about["format"] != FORMAT:
+        raise ValueError(f"format {about['format']!r} needs another version of musicctl")
+    listing: dict[str, dict[str, float]] = about["files"]
+    found = {m.filename: m.file_size for m in members if m.filename != MANIFEST}
+    if {name: item["size"] for name, item in listing.items()} != found:
+        raise ValueError("files are missing or were changed")
+    if damaged := zf.testzip():
+        raise ValueError(f"{damaged} is damaged")
+    return listing
+
+
+def _read(zf: zipfile.ZipFile) -> Contents:
+    listing = _check_listing(zf)
+    contents = Contents()
+    for name in listing:
+        folder, _, base = name.rpartition("/")
+        if folder == "tracks":
+            mtime = float(listing[name]["mtime"])
+            if not 0 <= mtime < 2**40:
+                raise ValueError(f"{name} has an impossible date")
+            contents.tracks[base] = mtime
+            continue
+        text = zf.read(name).decode("utf-8")
+        if folder == "state":
+            contents.state[base] = parse_state(base, text)
+        elif folder == "playlists":
+            entries = M3U.loads(text)
+            if bad := next((e.path_str for e in entries if name_problem(e.filename)), None):
+                raise ValueError(f"{name} contains the path {bad!r}")
+            contents.playlists[base[: -len(".m3u8")]] = entries
+        else:
+            tomllib.loads(text)
+            contents.config_text = text
+    return contents
+
+
+def read_archive(zf: zipfile.ZipFile) -> Contents:
+    """
+    Check every byte and name in the archive.
+
+    Raises:
+        MusicctlError: If anything is damaged, unexpected or unsafe.
+    """
+    try:
+        return _read(zf)
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        RuntimeError,  # encrypted entries, absurd nesting
+        EOFError,
+        OSError,
+        zlib.error,
+        zipfile.BadZipFile,
+    ) as exc:
+        raise MusicctlError(f"Cannot restore {zf.filename}: {exc}. Nothing was changed.") from exc

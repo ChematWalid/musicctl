@@ -80,6 +80,16 @@ def daily_playlist_name() -> str:
     return f"{datetime.now().strftime('%A')} Recommendation"
 
 
+def _most_played(store: PlaylistStore, count: int, history_source: str) -> list[str]:
+    hist = analyze(HISTORY.get(history_source).plays(store.cfg), top_n=count * 3)
+    top = [t for t, _ in hist.top_tracks]
+    # Mix top played + slight randomness for daily variety
+    head = top[: max(2, count // 2)]
+    rest = top[len(head) :]
+    random.shuffle(rest)
+    return (head + rest)[:count]
+
+
 def pick_seeds(
     store: PlaylistStore,
     from_playlists: list[str],
@@ -101,15 +111,8 @@ def pick_seeds(
             random.shuffle(candidates)
             return list(dict.fromkeys(candidates))[:max_seeds]
 
-    if from_history or not from_playlists:
-        hist = analyze(HISTORY.get(history_source).plays(store.cfg), top_n=max_seeds * 3)
-        if hist.top_tracks:
-            top = [t for t, _ in hist.top_tracks]
-            # Mix top played + slight randomness for daily variety
-            head = top[: max(2, max_seeds // 2)]
-            rest = top[len(head) :]
-            random.shuffle(rest)
-            return (head + rest)[:max_seeds]
+    if (from_history or not from_playlists) and (played := _most_played(store, max_seeds, history_source)):
+        return played
 
     # Fallback: sample from any local .m3u8 playlist
     for name in store.names():
@@ -153,15 +156,7 @@ def fetch_recommendations(
             if find_existing_in_tracks(cfg.tracks_dir, primary_artist, title, merged) is not None:
                 continue
         seen_keys.add(key)
-        recs.append(
-            Recommendation(
-                artist=artist,
-                title=title,
-                video_id=item["video_id"],
-                url=item["url"],
-                seed=item["seed"],
-            )
-        )
+        recs.append(Recommendation(artist, title, item["video_id"], item["url"], item["seed"]))
         if len(recs) >= size:
             break
 

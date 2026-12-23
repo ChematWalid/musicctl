@@ -51,7 +51,7 @@ def set_mode(cfg: MusicConfig, mode: str, value: str, draw: Draw, name: str = ""
     elif mode == "repeat":
         value = value or _following(REPEATS, present)
     else:
-        value = value or _following(SHUFFLES if isinstance(control, MpvControl) else MUTES, present)
+        value = value or _following(before.shuffle_modes, present)
     if mode == "shuffle" and isinstance(control, MpvControl):
         shuffle_queue(control, next(m for m in SHUFFLES if m == value), draw)
     else:
@@ -67,7 +67,7 @@ def _set_for_later(cfg: MusicConfig, mode: str, value: str) -> Status:
     present, modes = (saved.shuffle, SHUFFLES) if mode == "shuffle" else (saved.repeat or "off", REPEATS)
     player_settings.update(cfg.state_dir, **{mode: value or _following(modes, present)})
     saved = player_settings.load(cfg.state_dir)
-    return Status(shuffle=saved.shuffle, repeat=saved.repeat or "off")
+    return Status(shuffle=saved.shuffle, shuffle_modes=SHUFFLES, repeat=saved.repeat or "off")
 
 
 def _await(control: Control, field: str, value: object) -> Status:

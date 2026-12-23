@@ -1,0 +1,205 @@
+"""Restoring a backup: worked out first, then written."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import shutil
+import tomllib
+import zipfile
+from contextlib import nullcontext
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from ..core.config import MusicConfig, config_from_dict
+from ..core.fsutil import atomic_write_text
+from ..core.lock import library_lock
+from ..core.models import PlaylistEntry
+from ..core.naming import AUDIO_EXTENSIONS
+from ..core.progress import StepProgress, no_progress
+from ..core.store import PlaylistStore
+from ..core.toml import dump_toml
+from ..errors import MusicctlError
+from ..formats.m3u import M3U
+from ..history.mpris import FILENAME as PLAYS
+from .archive import Contents, read_archive
+from .config import merge_config
+from .create import create_backup
+from .layout import (
+    PINS,
+    private,
+)
+from .state import merge_state, parse_plays
+
+log = logging.getLogger("musicctl")
+
+
+@dataclass
+class RestoreReport:
+    """What a restore changed."""
+
+    playlists: list[str]
+    state: list[str]
+    lyrics: int
+    audio_added: int
+    audio_kept: int
+    missing_audio: int
+    config: str  # "restored", "unchanged" or "none"
+    paths_not_used: list[str]
+    playlists_dir: str
+    safety_backup: str = ""
+
+
+@dataclass
+class Plan:
+    """A checked restore: `cfg` is the configuration that applies afterwards."""
+
+    contents: Contents
+    cfg: MusicConfig
+    new_config: str | None
+    report: RestoreReport
+
+
+def _config_after(
+    cfg: MusicConfig, contents: Contents, with_paths: bool
+) -> tuple[MusicConfig, str | None, list[str]]:
+    """The config after the restore, its text if that changes, and the archived paths that are not used."""
+    if contents.config_text is None:
+        return cfg, None, []
+    archived = tomllib.loads(contents.config_text)
+    text: str | None = None
+    try:
+        merged, unused = merge_config(archived, cfg.raw, with_paths)
+        if merged != cfg.raw:
+            text = contents.config_text if merged == archived else dump_toml(merged)
+        new_cfg = config_from_dict(merged)
+        if text is not None and tomllib.loads(text) != merged:
+            raise ValueError("its values cannot be written back")
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise MusicctlError(f"The config in the backup is not valid: {exc}. Nothing was changed.") from exc
+    return new_cfg, text, unused
+
+
+def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False) -> Plan:
+    """
+    Check the archive and work out what a restore would do, changing nothing.
+
+    Raises:
+        MusicctlError: If the archive or the resulting config is not usable, or the disk is too small.
+    """
+    contents = read_archive(zf)
+    new_cfg, new_config, unused = _config_after(cfg, contents, with_paths)
+    tracks = new_cfg.tracks_dir
+    audio = {n for n in contents.tracks if Path(n).suffix.lower() in AUDIO_EXTENSIONS}
+    kept = {n for n in audio if os.path.lexists(tracks / n)}
+    needed = sum(zf.getinfo(f"tracks/{n}").file_size for n in contents.tracks if n not in kept)
+    existing_parent = next(p for p in (tracks, *tracks.parents) if p.is_dir())
+    if needed > shutil.disk_usage(existing_parent).free:
+        raise MusicctlError(
+            f"Not enough free space in {existing_parent} ({needed / 1024**2:.0f} MiB needed)."
+        )
+    wanted = {e.filename for entries in contents.playlists.values() for e in entries}
+    report = RestoreReport(
+        playlists=list(contents.playlists),
+        state=list(contents.state),
+        lyrics=len(contents.tracks) - len(audio),
+        audio_added=len(audio - kept),
+        audio_kept=len(kept),
+        missing_audio=sum(n not in audio and not (tracks / n).is_file() for n in wanted),
+        config="none" if contents.config_text is None else "restored" if new_config else "unchanged",
+        paths_not_used=unused,
+        playlists_dir=str(new_cfg.playlists_dir),
+    )
+    return Plan(contents, new_cfg, new_config, report)
+
+
+def apply_restore(
+    cfg: MusicConfig, zf: zipfile.ZipFile, plan: Plan, progress: StepProgress = no_progress
+) -> RestoreReport:
+    """Save the current state as a backup, then write the planned files (the caller holds the lock)."""
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    folder = cfg.state_dir / "backups"
+    safety = create_backup(cfg, folder / f"before-restore-{stamp}.zip")
+    for problem in safety.problems:
+        log.warning("Not in the safety backup: %s", problem)
+    plan.report.safety_backup = safety.file
+    log.info("Current state saved to %s", safety.file)
+
+    new = plan.cfg
+    other = new.state_dir != cfg.state_dir
+    with library_lock(new.state_dir) if other else nullcontext():
+        _write_tracks(new.tracks_dir, zf, plan.contents.tracks, progress)
+        write_state(new.state_dir, plan.contents)
+        store = PlaylistStore(new)
+        for name, entries in plan.contents.playlists.items():
+            _set_aside_if_unreadable(store.index_path(name), M3U.loads)
+            local = [
+                PlaylistEntry(e.duration, e.label, store.entry_for_path(new.tracks_dir / e.filename))
+                for e in entries
+            ]
+            store.save(name, local)
+    if plan.new_config is not None and cfg.path is not None:
+        target = cfg.path.resolve()  # a symlinked config stays a symlink
+        if target.is_file():
+            _write_private(folder / f"config-{stamp}.toml", target.read_bytes())
+        _write_private(target, plan.new_config.encode())
+    return plan.report
+
+
+def _write_private(path: Path, data: bytes) -> None:
+    """Atomic write, readable only by the user (the config may hold a client secret)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp")
+    tmp.unlink(missing_ok=True)
+    with open(tmp, "xb", opener=private) as f:
+        f.write(data)
+    tmp.replace(path)
+
+
+def _write_tracks(
+    tracks_dir: Path, zf: zipfile.ZipFile, tracks: dict[str, float], progress: StepProgress
+) -> None:
+    """Add lyrics files and audio; audio that is already there stays as it is."""
+    tracks_dir.mkdir(parents=True, exist_ok=True)
+    tmp = tracks_dir / ".musicctl-restore.tmp"
+    for done, (name, mtime) in enumerate(tracks.items(), start=1):
+        target = tracks_dir / name
+        if target.suffix.lower() in AUDIO_EXTENSIONS and os.path.lexists(target):
+            continue
+        tmp.unlink(missing_ok=True)
+        try:
+            with zf.open(f"tracks/{name}") as src, tmp.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+            os.utime(tmp, (mtime, mtime))  # "date added" comes from the file time
+            tmp.replace(target)
+        finally:
+            tmp.unlink(missing_ok=True)
+        progress(done, len(tracks), name)
+
+
+def _set_aside_if_unreadable(path: Path, parse: Any) -> Any:
+    """Parsed contents of `path`; a damaged file is renamed to `<name>.unreadable` (None then)."""
+    if not path.is_file():
+        return None
+    try:
+        return parse(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        aside = path.with_name(f"{path.name}.unreadable")
+        log.warning("%s was unreadable (%s); kept as %s", path, exc, aside.name)
+        path.replace(aside)
+        return None
+
+
+def write_state(state_dir: Path, contents: Contents) -> None:
+    no_pins: dict[str, dict[str, Any]] = {PINS: {}}
+    for name, archived in (no_pins | contents.state).items():
+        path = state_dir / name
+        if not archived and not path.is_file():
+            continue
+        local = _set_aside_if_unreadable(path, parse_plays if name == PLAYS else json.loads)
+        merged = merge_state(name, local if isinstance(local, dict) else {}, archived, contents.playlists)
+        text = "\n".join(merged) if name == PLAYS else json.dumps(merged, indent=2, ensure_ascii=False)
+        atomic_write_text(path, text)

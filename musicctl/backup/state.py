@@ -1,0 +1,85 @@
+"""The state files in a backup: checked, and merged with those of this machine."""
+
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime
+from typing import Any, cast
+
+from ..core.merged import FILENAME as MERGED
+from ..history.mpris import FILENAME as PLAYS
+from .layout import (
+    INDEX,
+    PINS,
+    SCROBBLES,
+    name_problem,
+)
+
+log = logging.getLogger("musicctl")
+
+
+def parse_state(name: str, text: str) -> dict[str, Any]:
+    """
+    Parsed state file.
+
+    Raises:
+        ValueError: If it is not a JSON object, or names a file outside Tracks/.
+    """
+    if name == PLAYS:
+        return parse_plays(text)
+    data = json.loads(text)
+    if not isinstance(data, dict):
+        raise ValueError("not a JSON object")
+    filenames: list[Any] = []
+    if name == INDEX:
+        filenames = list(data.values())
+    elif name == MERGED:
+        filenames = [*data, *data.values()]
+    elif name == PINS:
+        if not all(isinstance(p, dict) for pins in data.values() for p in pins):
+            raise ValueError("unexpected contents")
+        filenames = [p.get("file") for pins in data.values() for p in pins]
+    elif name == SCROBBLES:
+        for stamp in data.values():
+            datetime.fromisoformat(str(stamp))
+    for filename in filenames:
+        if not isinstance(filename, str) or name_problem(filename):
+            raise ValueError(f"invalid track name {filename!r}")
+    return data
+
+
+def parse_plays(text: str) -> dict[str, Any]:
+    """The readable lines of the `watch` journal, as keys, so that merging two journals drops repeats."""
+    plays = {}
+    for line in filter(None, text.splitlines()):
+        try:
+            datetime.fromisoformat(json.loads(line)["played_at"])
+        except (ValueError, TypeError, KeyError):
+            log.warning("Skipping an unreadable play in %s", PLAYS)
+            continue
+        plays[line] = True
+    return plays
+
+
+def merge_state(
+    name: str, local: dict[str, Any], archived: dict[str, Any], playlists: dict[str, Any]
+) -> dict[str, Any]:
+    """Archived values win; entries only this machine has are kept."""
+    if name == SCROBBLES:  # an older position would send the same plays twice
+        newest = {
+            k: max(local[k], archived[k], key=lambda s: datetime.fromisoformat(str(s)))
+            for k in local.keys() & archived.keys()
+        }
+        return {**local, **archived, **newest}
+    if name == PINS:  # pins of a restored playlist belong to it, also when it had none
+        return {**{k: v for k, v in local.items() if k not in playlists}, **archived}
+    return _deep_merge(local, archived)
+
+
+def _deep_merge(local: dict[str, Any], archived: dict[str, Any]) -> dict[str, Any]:
+    merged = {**local, **archived}
+    for key in local.keys() & archived.keys():
+        if isinstance(local[key], dict) and isinstance(archived[key], dict):
+            merged[key] = _deep_merge(local[key], cast("dict[str, Any]", archived[key]))
+    return merged

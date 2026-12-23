@@ -122,6 +122,52 @@ def lookup(
     return []
 
 
+@dataclass
+class _Lookups:
+    """Genres of artists, from the cache or from the providers."""
+
+    cfg: MusicConfig
+    providers: list[GenreProvider]
+    cache: GenreCache
+    now: datetime = field(default_factory=lambda: datetime.now(UTC))
+    count: int = 0
+    last_call: dict[str, float] = field(default_factory=dict)
+    unavailable: set[str] = field(default_factory=set)
+
+    def genres(self, artist: str) -> list[str] | None:
+        """What is known about `artist` (None: a provider could not be reached)."""
+        if artist in self.unavailable:
+            return None
+        cached = self.cache.get(artist, self.now, [p.name for p in self.providers])
+        if cached is not None:
+            return cached
+        fresh = self.cache.get(artist, self.now, []) is not None
+        tried = set(self.cache.tried(artist)) if fresh else set()
+        pending = [p for p in self.providers if p.name not in tried] or self.providers
+        self.count += 1
+        try:
+            genres = lookup(self.cfg, pending, artist, self.last_call)
+        except MusicctlError as exc:
+            log.warning("%s", exc)
+            self.unavailable.add(artist)
+            return None
+        self.cache.put(artist, genres, self.now, sorted(tried | {p.name for p in pending}))
+        return genres
+
+
+def _tag(path: Path, genres: list[str], report: GenreReport, dry_run: bool) -> None:
+    if len(report.examples) < 10:
+        report.examples.append(f"{path.stem}: {', '.join(genres)}")
+    if not dry_run:
+        try:
+            write_fields(path, {"genre": genres})
+        except MusicctlError as exc:
+            log.warning("%s", exc)
+            report.failed += 1
+            return
+    report.tagged += 1
+
+
 def tag_genres(
     cfg: MusicConfig,
     sources: list[str] | None = None,
@@ -132,17 +178,13 @@ def tag_genres(
     progress: StepProgress = no_progress,
 ) -> GenreReport:
     """Fill missing (or all, with `overwrite`) genre tags; returns counts and a few examples."""
-    providers = _providers(cfg, sources or [])
-    cache = GenreCache(cfg.state_dir)
-    now = datetime.now(UTC)
+    lookups = _Lookups(cfg, _providers(cfg, sources or []), GenreCache(cfg.state_dir))
     report = GenreReport()
     targets = (
         files
         if files is not None
         else sorted(p for p in cfg.tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS)
     )
-    last_call: dict[str, float] = {}
-    unavailable: set[str] = set()
     try:
         for idx, path in enumerate(targets, start=1):
             progress(idx, len(targets), path.name)
@@ -150,38 +192,14 @@ def tag_genres(
             if read_tags(path).genre and not overwrite:
                 report.already_tagged += 1
                 continue
-            artist = primary_artist(path)
-            if artist in unavailable:
-                report.failed += 1
-                continue
-            provider_names = [p.name for p in providers]
-            genres = cache.get(artist, now, provider_names)
+            genres = lookups.genres(primary_artist(path))
             if genres is None:
-                tried = set(cache.tried(artist)) if cache.get(artist, now, []) is not None else set()
-                pending = [p for p in providers if p.name not in tried] or providers
-                report.lookups += 1
-                try:
-                    genres = lookup(cfg, pending, artist, last_call)
-                except MusicctlError as exc:
-                    log.warning("%s", exc)
-                    unavailable.add(artist)
-                    report.failed += 1
-                    continue
-                cache.put(artist, genres, now, sorted(tried | {p.name for p in pending}))
-            if not genres:
+                report.failed += 1
+            elif not genres:
                 report.no_genre_found += 1
-                continue
-            chosen = [g.title() for g in genres[:max_genres]]
-            if len(report.examples) < 10:
-                report.examples.append(f"{path.stem}: {', '.join(chosen)}")
-            if not dry_run:
-                try:
-                    write_fields(path, {"genre": chosen})
-                except MusicctlError as exc:
-                    log.warning("%s", exc)
-                    report.failed += 1
-                    continue
-            report.tagged += 1
+            else:
+                _tag(path, [g.title() for g in genres[:max_genres]], report, dry_run)
     finally:
-        cache.save()
+        report.lookups = lookups.count
+        lookups.cache.save()
     return report

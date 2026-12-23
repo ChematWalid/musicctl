@@ -181,6 +181,7 @@ def test_resume_goes_on_at_the_same_song_and_second(
         "has_previous": True,
         "muted": None,
         "shuffle": "off",
+        "shuffle_modes": ["off", "on", "smart"],
         "repeat": "off",
         "queue_version": None,
     }

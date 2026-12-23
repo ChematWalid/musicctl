@@ -41,7 +41,7 @@ def rpc(
 ) -> Iterator[RpcServer]:
     """A running server that logs from INFO up and looks for changes every 50 ms."""
     caplog.set_level(logging.INFO, "musicctl")
-    monkeypatch.setattr(server, "HEARTBEAT_SECONDS", 1)
+    monkeypatch.setattr(server.transport, "HEARTBEAT_SECONDS", 1)
     monkeypatch.setattr(events, "POLL_SECONDS", 0.05)
     monkeypatch.setattr(events, "EVENT_SOURCES", [events.library_changes])
     found = RpcServer(Service(sandbox / "config.toml"))
@@ -218,7 +218,7 @@ def test_jobs_wait_for_each_other_but_not_for_other_programs(
 
 
 def test_only_the_last_finished_jobs_are_kept(rpc: RpcServer, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(server, "JOBS_KEPT", 2)
+    monkeypatch.setattr(server.service, "JOBS_KEPT", 2)
     for _ in range(5):
         job = call(rpc, "start", args=["list"])["job"]
         wait_for(lambda: call(rpc, "jobs")[-1]["envelope"])
@@ -307,7 +307,7 @@ def test_slow_client_is_told_and_does_not_block_others(
 
 
 def test_dead_client_is_noticed(rpc: RpcServer, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(server, "HEARTBEAT_SECONDS", 0.02)
+    monkeypatch.setattr(server.transport, "HEARTBEAT_SECONDS", 0.02)
     with socket.create_connection(("127.0.0.1", rpc.server_port)) as raw:
         raw.sendall(
             f"GET /events HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {rpc.token}\r\n\r\n".encode()

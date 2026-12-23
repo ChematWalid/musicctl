@@ -245,8 +245,8 @@ def test_fingerprints_decide_when_available(lib: MusicConfig, monkeypatch: pytes
 
 
 def test_backup_rejects_unsafe_merged_names() -> None:
-    from musicctl.backup import _parse_state
+    from musicctl.backup.state import parse_state
 
-    assert _parse_state("merged_files.json", '{"A - B.mp3": "A - B.opus"}')
+    assert parse_state("merged_files.json", '{"A - B.mp3": "A - B.opus"}')
     with pytest.raises(ValueError, match="invalid track name"):
-        _parse_state("merged_files.json", '{"A - B.mp3": "../../etc/passwd"}')
+        parse_state("merged_files.json", '{"A - B.mp3": "../../etc/passwd"}')

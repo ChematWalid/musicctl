@@ -166,6 +166,8 @@ Unit files for the daily sync and the daily recommendation are in [`contrib/syst
 
 ## Development
 
+The rules of the code are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ```sh
 uv sync --group dev
 uv run pytest && uv run ruff check . && uv run mypy musicctl

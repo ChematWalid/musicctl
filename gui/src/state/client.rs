@@ -101,6 +101,8 @@ pub struct Playback {
     /// `None` if the player cannot do it, as for the two below.
     pub muted: Option<bool>,
     pub shuffle: Option<Shuffle>,
+    /// What `shuffle` can be set to.
+    pub shuffle_modes: Vec<Shuffle>,
     pub repeat: Option<Repeat>,
     /// Another one after every change of the queue; `None` if the player has none.
     pub queue_version: Option<i64>,
