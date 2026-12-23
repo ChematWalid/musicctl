@@ -14,13 +14,14 @@ import pytest
 from musicctl.core.config import MusicConfig
 from musicctl.core.merged import record_merged
 from musicctl.core.models import TrackResult
+from musicctl.core.stamps import FORMAT
 from musicctl.core.store import PlaylistStore
 from musicctl.errors import MusicctlError
 from musicctl.history import Play
 from musicctl.history.cliamp import CLIAMP
 from musicctl.history.mpris import MPRIS
 from musicctl.ops import day_facts, days, tracks, trash
-from musicctl.ops.trash import STAMP, batches
+from musicctl.ops.trash import batches
 from musicctl.services import daily_runs, queue
 from musicctl.services.control import Status
 from musicctl.services.timers import TimerStatus
@@ -597,7 +598,7 @@ def test_pruning_deletes_nothing_when_the_days_cannot_be_read(
 
 def _aged(week: Week, age: int) -> None:
     [folder] = (week.cfg.state_dir / "trash").iterdir()
-    folder.rename(folder.with_name((datetime.now(UTC) - timedelta(days=age)).strftime(STAMP)))
+    folder.rename(folder.with_name((datetime.now(UTC) - timedelta(days=age)).strftime(FORMAT)))
 
 
 @pytest.mark.parametrize(
