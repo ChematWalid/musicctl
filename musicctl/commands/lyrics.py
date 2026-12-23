@@ -138,18 +138,18 @@ def _live(ctx: Context) -> int:
 
 
 def _plugin(ctx: Context) -> int:
-    """Execute `lyrics plugin`."""
+    """Execute `lyrics plugin`. cliamp 3 does not tell plugins which terminal it runs in."""
     target = install_plugin()
     text = f"Installed and trusted {target}. Restart cliamp, then press v until 'Lyrics' appears (V = fullscreen)."
     rtl = {"kitty": '"kitty"', "off": "false"}.get(terminal_mode())
-    if rtl and target.suffix == ".wasm":  # cliamp 3 does not tell plugins which terminal it runs in
+    if rtl and target.suffix == ".wasm":
         text += f"\nFor Arabic in this terminal, set rtl = {rtl} under [plugins.lyrics] in cliamp's config."
     ctx.out.emit({"installed": str(target)}, text)
     return 0
 
 
 def _check_or_fix(ctx: Context) -> int:
-    """Execute `lyrics check` and `lyrics fix`."""
+    """Execute `lyrics check` and `lyrics fix`. Who names a song wants it to be looked for now."""
     named = bool(ctx.args.tracks)
     files, unclear = _named_files(ctx) if named else (audio_files(ctx.cfg.tracks_dir), {})
     if unclear:
@@ -162,7 +162,7 @@ def _check_or_fix(ctx: Context) -> int:
         fetch_lines=fetch,
         fetch_words=fetch and not ctx.args.no_words,
         dry_run=check_only or ctx.dry_run,
-        again=named,  # who names a song wants it to be looked for now
+        again=named,
     )
     if options.dry_run:
         report = fix(ctx.cfg, files, options, progress=bar)

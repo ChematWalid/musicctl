@@ -68,8 +68,9 @@ def is_set_up(cfg: MusicConfig) -> bool:
 
 
 def _problem(cfg: MusicConfig, path: Path, what: str) -> str:
+    """Why a folder cannot be used; one that is not there yet is made with the first song."""
     if not path.is_dir() and not is_set_up(cfg):
-        return ""  # it is made with the first song
+        return ""
     if not path.is_dir():
         return f"The folder of the {what} is not there: {path}. Is its disk connected?"
     if not os.access(path, os.W_OK | os.X_OK):

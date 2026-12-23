@@ -60,7 +60,11 @@ def import_file(ctx: Context, path: Path, options: ImportOptions) -> tuple[str, 
 def _write(
     ctx: Context, playlist: str, refs: list[TrackRef], base_dir: Path, options: ImportOptions
 ) -> tuple[str, dict[str, Any], ImportReport]:
-    """Resolve `refs` and write them into `playlist`; into none, only the library, when it is empty."""
+    """
+    Resolve `refs` and write them into `playlist`; into none, only the library, when it is empty.
+
+    When nothing was found, what is there stays, also with `--replace`.
+    """
     report = ImportReport()
     options = replace(options, playlist=playlist)
     tracker = ctx.progress(len(refs))
@@ -77,7 +81,7 @@ def _write(
             daily_runs.chosen_by_user(ctx.cfg.state_dir, (entry.filename for entry in entries))
         return "", {}, report
     name = ctx.store.resolve(playlist)
-    if refs and not entries:  # nothing resolved: keep what is there, also with --replace
+    if refs and not entries:
         counts = {"added": 0, "skipped": 0, "total": len(ctx.store.load(name))}
     elif ctx.args.replace:
         ctx.store.save(name, entries, dry_run=ctx.dry_run)
@@ -99,11 +103,14 @@ def _write(
 def _import_songs(
     ctx: Context, files: list[Path], options: ImportOptions
 ) -> tuple[dict[str, Any], list[str]]:
-    """Copy audio files into the library, and into the target playlist if one is named."""
+    """
+    Copy audio files into the library, and into the target playlist if one is named.
+
+    The names are quoted, as locations in playlist files are.
+    """
     for path in files:
         if not path.is_file():
             raise UsageError(f"File not found: {path}")
-    # Quoted, as locations in playlist files are.
     refs = [TrackRef(location=quote(str(path.absolute()))) for path in files]
     name, counts, report = _write(ctx, ctx.args.playlist, refs, Path(), options)
     report.unresolved = [unquote(label) for label in report.unresolved]
@@ -117,14 +124,18 @@ def _import_songs(
 
 
 def run(ctx: Context) -> int:
-    """Execute `import`. Returns 1 when some tracks could not be resolved."""
+    """
+    Execute `import`. Returns 1 when some tracks could not be resolved.
+
+    Audio files come first: a playlist among the files may name them.
+    """
     options = ImportOptions(download=not ctx.args.no_download, force_yt=ctx.args.yt, dry_run=ctx.dry_run)
     results: list[dict[str, Any]] = []
     lines: list[str] = []
     files = [path.expanduser() for path in ctx.args.files]
     audio = [path for path in files if path.suffix.lower() in AUDIO_EXTENSIONS]
     songs: dict[str, Any] | None = None
-    if audio:  # first: a playlist among the files may name them
+    if audio:
         songs, lines = _import_songs(ctx, audio, options)
     for path in [path for path in files if path not in audio]:
         name, counts, report = import_file(ctx, path, options)

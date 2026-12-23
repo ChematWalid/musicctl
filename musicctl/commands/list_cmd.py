@@ -81,7 +81,12 @@ def selection(args: argparse.Namespace) -> expr.Predicate | None:
 
 
 def _select(ctx: Context, keeps: expr.Predicate) -> int:
-    """List the tracks that pass `keeps`, sorted if that is asked for."""
+    """
+    List the tracks that pass `keeps`, sorted if that is asked for.
+
+    The numbers are those in the whole playlist, for `remove` and `playlist move/drop`; a song may be there
+    twice.
+    """
     args, store = ctx.args, ctx.store
     state = Run(ctx.app, progress=ctx.steps())
     pool = library(state, *([args.playlist] if args.playlist else []))
@@ -94,7 +99,6 @@ def _select(ctx: Context, keeps: expr.Predicate) -> int:
         sort_tracks(tracks, args.sort or "", args.reverse)
         ctx.out.emit(*track_table(tracks, state.ctx.liked, with_plays=with_plays))
         return 0
-    # Numbered as in the whole playlist, for `remove` and `playlist move/drop`; a song may be there twice.
     found = {t.filename: t for t in tracks}
     entries = enumerate(store.load(store.resolve(args.playlist)), start=1)
     hits = [(i, replace(found[e.filename])) for i, e in entries if e.filename in found]

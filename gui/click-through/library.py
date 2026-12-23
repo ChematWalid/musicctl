@@ -14,10 +14,12 @@ from pathlib import Path
 
 from mutagen.id3 import APIC, ID3, TALB, TCON, TDRC, TIT2, TPE1, TRCK
 
-FRAME = b"\xff\xfb\x90\xc4" + bytes(413)  # MPEG 1 layer 3, 128 kbit/s, 44.1 kHz: silence for 26 ms
+FRAME = b"\xff\xfb\x90\xc4" + bytes(413)
+"""MPEG 1 layer 3, 128 kbit/s, 44.1 kHz: silence for 26 ms."""
 FRAMES_PER_SECOND = 44100 / 1152
 SECONDS = 180
-SIDE = 200  # pixels of a cover
+SIDE = 200
+"""Pixels of a cover."""
 
 ALBUMS = [
     ("Amber Field", "Slow Rivers", 2019, "Folk", (196, 120, 60)),
@@ -65,7 +67,7 @@ def make_songs(folder: Path) -> list[Path]:
 
 
 def main(root: Path) -> None:
-    """Songs, playlists and a config that keeps everything in `root`."""
+    """Songs, playlists and a config that keeps everything in `root`. JSON strings are also TOML."""
     folders = {
         f"{name}_dir": root / place
         for name, place in (("tracks", "Tracks"), ("playlists", "Playlists"), ("state", "state"))
@@ -73,7 +75,6 @@ def main(root: Path) -> None:
     for folder in folders.values():
         folder.mkdir(parents=True)
     config = root / "config.toml"
-    # JSON strings are also TOML.
     paths = "".join(f"{key} = {json.dumps(str(folder))}\n" for key, folder in folders.items())
     config.write_text(f'[paths]\n{paths}[sync]\nlink_mode = "m3u"\n', encoding="utf-8")
     songs = make_songs(folders["tracks_dir"])

@@ -68,6 +68,8 @@ def change(app: App, files: Sequence[str], wish: Wish, dry_run: bool = False) ->
     """
     Like or unlike `files` of the library.
 
+    The playlist is remembered, so that a new one called "Liked" does not take its place.
+
     Raises:
         UsageError: If one is not in the library. Then nothing is changed.
     """
@@ -86,5 +88,5 @@ def change(app: App, files: Sequence[str], wish: Wish, dry_run: bool = False) ->
         if liked:
             _like(store, name, liked)
         if liked and name != KNOWN[0] and not chosen_name(store):
-            remember(app.cfg, name)  # a new playlist called "Liked" does not take its place
+            remember(app.cfg, name)
     return Changed(name, liked, unliked)
