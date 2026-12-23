@@ -10,7 +10,7 @@ from pathlib import Path, PurePath
 from ..core.config import MusicConfig
 from ..core.merged import merged_files
 from ..core.models import TrackResult
-from ..download import SPOTDL, YOUTUBE, ProgressCallback, resolve_and_download
+from ..download import SPOTDL, YOUTUBE, ProgressCallback, resolve_and_download, way_out
 from ..download.local import find_existing_in_tracks
 from ..download.probe import probe_audio
 from ..download.providers import provider_for
@@ -30,11 +30,13 @@ class ImportOptions:
         download: Download tracks that are not in the library.
         force_yt: Use yt-dlp search instead of spotDL for text searches.
         dry_run: Never copy or download.
+        playlist: Where the songs go, for the message about one that is not found.
     """
 
     download: bool = True
     force_yt: bool = False
     dry_run: bool = False
+    playlist: str = ""
 
 
 @dataclass
@@ -99,7 +101,7 @@ def _download(
             seconds=ref.duration,
         )
     except Exception as exc:  # noqa: BLE001 - one failed download must not abort the import; reported
-        log.warning("Could not download '%s': %s", ref.label, exc)
+        log.warning("Could not download '%s': %s%s", ref.label, exc, way_out(exc, options.playlist))
         return None
 
 

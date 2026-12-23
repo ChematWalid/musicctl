@@ -23,7 +23,13 @@ def save(
     """
     args = ctx.args
     tracks = [Candidate("", r.label, r.artist, r.title, 0, 0, url=r.url) for r in recs]
-    entries, failed = localize(ctx.store, tracks, ctx.dry_run, ctx.progress(len(recs)))
+    entries, failed = localize(
+        ctx.store,
+        tracks,
+        ctx.dry_run,
+        ctx.progress(len(recs)),
+        playlist=name or next(iter(args.playlist), ""),
+    )
     if not entries:
         return entries, failed
     if name and replace:  # in one save, so that `undo` finds the old tracks

@@ -9,7 +9,7 @@ from pathlib import Path
 from ..core.manifest import unpin_track
 from ..core.models import PlaylistEntry, TrackResult
 from ..core.store import PlaylistStore
-from ..download import resolve_and_download
+from ..download import resolve_and_download, way_out
 from ..smart.context import Candidate
 from ..ui.progress import ProgressTracker
 
@@ -22,12 +22,13 @@ def localize(
     dry_run: bool,
     tracker: ProgressTracker,
     by_url: bool = False,
+    playlist: str = "",
 ) -> tuple[list[PlaylistEntry], int]:
     """
     Playlist entries for `tracks`, downloading those that are not in the library yet.
 
     `by_url` downloads exactly the track's `url` where it has one, instead of searching for its
-    label. Downloaded tracks get their `filename` filled in (not in dry runs).
+    label. `playlist` is where they go, for the message about one that is not found. Downloaded tracks get their `filename` filled in (not in dry runs).
 
     Returns:
         `(entries in order, number of failed downloads)`.
@@ -54,7 +55,7 @@ def localize(
                 seconds=track.duration,
             )
         except Exception as exc:  # noqa: BLE001 - one failed download must not abort the rest; logged + counted
-            log.warning("Failed to download '%s': %s", track.label, exc)
+            log.warning("Failed to download '%s': %s%s", track.label, exc, way_out(exc, playlist))
             failed += 1
             continue
         if not dry_run:

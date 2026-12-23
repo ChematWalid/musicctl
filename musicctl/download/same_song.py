@@ -13,16 +13,19 @@ from ..core.models import TrackResult
 from ..core.same_song import Recording
 from ..errors import MusicctlError
 from ..platform.files import remove
+from ..platform.programs import command_line
 from ..services.song_address import read_video_id
 from ..smart.tags import read_tags
 from .progress import ProgressCallback
-from .video_titles import Video, difference_of, pick
+from .video_titles import OTHER_LETTERS, Video, difference_of, is_sure, pick
 from .ytdlp import download_via_ytdlp, search_videos
 
 log = logging.getLogger("musicctl")
 
 SHOWN = 5
 """How many results there are to choose from."""
+TRIES = 3
+"""How many results that are the song are tried, when one is gone or blocked."""
 OTHER_ALBUM = re.compile(
     r"\blive (?:at|in|from|on)\b|[(\[]live\b|\b(?:unplugged|karaoke|tribute)\b", re.IGNORECASE
 )
@@ -46,17 +49,42 @@ class Choice:
 
 
 class NoSameSongError(MusicctlError):
-    """A search found nothing that is the song; `choices` are the closest results."""
+    """
+    A search found nothing that is the song.
 
-    def __init__(self, song: str, choices: Iterable[Choice]) -> None:
-        self.choices = sorted(choices, key=lambda choice: "title" in choice.why)[:SHOWN]
+    Attributes:
+        names: Artist and title of the song (empty when they are not known).
+        choices: The closest results: first those whose title cannot be compared, last other titles.
+    """
+
+    def __init__(self, song: str, names: tuple[str, str], choices: Iterable[Choice]) -> None:
+        self.names = names
+        self.choices = sorted(
+            choices, key=lambda c: (c.why != OTHER_LETTERS, c.why.startswith("another title"))
+        )[:SHOWN]
         text = f"No search result is “{song}”."
         if self.choices:
             best = self.choices[0]
-            text += (
-                f" The closest: “{best.title}” by {best.channel or 'nobody named'} ({best.why}), {best.url}"
-            )
+            text += f" The closest: “{best.title}” by {best.channel or 'nobody named'} ({best.why})."
         super().__init__(text)
+
+
+def add_command(url: str, names: tuple[str, str], playlist: str) -> str:
+    """
+    The command that adds the video `url` ("": one that the user has to find) as the song `names`.
+
+    With these names, the file is found again by what asked for the song, such as the next sync.
+    """
+    named = [f"--{option}={name}" for option, name in zip(("artist", "title"), names, strict=True) if name]
+    return command_line(["musicctl", "add", url or "LINK", *named, "-p", playlist or "PLAYLIST"])
+
+
+def way_out(error: Exception, playlist: str) -> str:
+    """What to do about a song that was not downloaded, to be put behind its `error` ("": nothing special)."""
+    if not isinstance(error, NoSameSongError):
+        return ""
+    url = error.choices[0].url if error.choices else ""
+    return f" To add {'it' if url else 'one by its link'}: {add_command(url, error.names, playlist)}"
 
 
 def _choice(video: Video, why: str) -> Choice:
@@ -76,6 +104,8 @@ def check_file(path: Path, wanted: Recording) -> Choice | None:
         and not OTHER_ALBUM.search(f"{wanted.title} {wanted.album}")
     ):
         why = f"it is from the album “{tags.album}”"
+    if why == OTHER_LETTERS and is_sure(wanted, found):
+        return None
     return _choice(found, why) if why else None
 
 
@@ -97,19 +127,34 @@ def download_same_song(
     """
     Search YouTube for `song` and download the surest result that is the recording `wanted`.
 
+    When that one cannot be downloaded, the next ones that fit are tried.
+
     Args:
         names: Artist and title for the name of the file (empty: those of the video).
         refused: What was found elsewhere, to choose from if there is nothing here.
 
     Raises:
         NoSameSongError: If no result is that song. Nothing is downloaded then.
+        RuntimeError: If none that is could be downloaded.
     """
     if on_progress:
         on_progress(2.0, "Searching YouTube")
     videos = search_videos(song)
-    video, reasons = pick(wanted, videos)
-    if video is None:
+    fitting, reasons = pick(wanted, videos)
+    if not fitting:
         found = [_choice(video, why) for video, why in zip(videos, reasons, strict=True)]
-        raise NoSameSongError(song, [*refused, *found])
-    log.debug("Taking %s (%s) for %s", video.url, video.title, song)
-    return download_via_ytdlp(video.url, cfg, *names, on_progress=on_progress)
+        raise NoSameSongError(song, names, [*refused, *found])
+    problems = []
+    for video in fitting[:TRIES]:
+        log.debug("Taking %s (%s) for %s", video.url, video.title, song)
+        try:
+            return download_via_ytdlp(video.url, cfg, *names, on_progress=on_progress)
+        except RuntimeError as exc:
+            log.info("%s cannot be downloaded: %s", video.url, last_line(exc))
+            problems.append(f"{video.url}: {last_line(exc)}")
+    raise RuntimeError("No video of the song could be downloaded. " + "; ".join(problems))
+
+
+def last_line(error: Exception) -> str:
+    """The end of what a program said when it failed, which is where the reason stands."""
+    return str(error).strip().rpartition("\n")[2]

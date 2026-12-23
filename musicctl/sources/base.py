@@ -11,6 +11,14 @@ from ..core.progress import StepProgress, no_progress
 from ..registry import Registry
 
 
+@dataclass
+class Trouble:
+    """Why a song was not downloaded, and the address of the closest that was found ("": not known)."""
+
+    why: str = ""
+    url: str = ""
+
+
 @dataclass(frozen=True)
 class RemoteTrack:
     """One track occurrence in a remote playlist.
@@ -24,6 +32,7 @@ class RemoteTrack:
         playlist: Remote playlist name.
         playlist_url: Remote playlist URL (disambiguates playlists with equal names).
         position: 1-based position in the remote playlist, if known.
+        trouble: Filled in by the source when it cannot download the song.
     """
 
     source_id: str
@@ -34,6 +43,7 @@ class RemoteTrack:
     playlist: str
     playlist_url: str
     position: int | None
+    trouble: Trouble = field(default_factory=Trouble, compare=False)
 
     @property
     def expected_stem(self) -> str:
