@@ -179,7 +179,7 @@ impl Rowing {
             title_and_artists(
                 ui,
                 &playlist.name,
-                &[Words::plain(&about(playlist))],
+                &[Words::plain(about(playlist))],
                 Look::small(ui),
                 playing.is_some(),
             );
