@@ -213,7 +213,7 @@ def test_ten_thousand_songs_are_searched_while_typing(
         for i in range(10_000)
     }
     monkeypatch.setattr(TagCache, "scan", lambda self, tracks_dir, progress: many)
-    monkeypatch.setattr("musicctl.search._stamp", lambda path: "1")
+    monkeypatch.setattr("musicctl.search._stamps", lambda folder, names: dict.fromkeys(names, "1"))
     warm = replace(app(cfg), warm=WarmContext())
     ctx = warm.context()
     for query in ("son", "badn", "song777"):
