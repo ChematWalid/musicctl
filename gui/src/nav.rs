@@ -237,6 +237,8 @@ cpui::actions! {
         Pushed = "pushed",
         /// Looks for what is wrong with the library, and shows it.
         Problems = "problems",
+        /// Shows the words that filters and queries are made of.
+        QueryWords = "query-words",
         /// Writes down the lyrics of a song for which none were found, by listening to it.
         WriteLyrics = "write-lyrics",
     }

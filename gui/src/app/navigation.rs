@@ -185,6 +185,9 @@ impl Gui {
             let Model { shared, upkeep, .. } = &mut self.model;
             shared.check_health(ui, &mut upkeep.health);
         }
+        if ui.action(Command::QueryWords) {
+            self.page = Page::Query;
+        }
         if ui.action(Command::WriteLyrics) {
             self.model.write_offered_lyrics(ui);
         }

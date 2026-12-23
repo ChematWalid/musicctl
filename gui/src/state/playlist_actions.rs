@@ -1,6 +1,5 @@
 //! What the menus about playlists ask for.
 
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use cpui::Ui;
@@ -9,8 +8,8 @@ use super::asked::{LibraryAction, PlaylistAction, SongAction, Wish};
 use super::library::Source;
 use super::model::Model;
 use super::picked::Picked;
-use super::playlists::{IMPORT, Import, MERGE, Merge, PLAYLIST_FILES, SLICE, Slice};
-use super::push::PRIVACY;
+use super::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slice};
+use super::push::PRIVATE;
 use super::shared::Shared;
 use super::smart::Rule;
 use crate::args;
@@ -23,8 +22,18 @@ pub struct Forms {
     pub playlist: String,
     pub merge: Merge,
     pub slice: Slice,
+    pub export: Export,
     /// The files that are being imported.
     pub import: Import,
+}
+
+impl Forms {
+    /// Asks how to save `playlist`, or all of them.
+    fn ask_to_export(&mut self, ui: &mut Ui<'_>, playlist: Option<&str>) {
+        playlist.unwrap_or_default().clone_into(&mut self.playlist);
+        self.export.all = playlist.is_none();
+        ui.open_dialog(EXPORT);
+    }
 }
 
 impl Model {
@@ -38,7 +47,7 @@ impl Model {
                 self.page = Page::Smart;
             }
             LibraryAction::Import => shared.choose_imports(ui, Model::import),
-            LibraryAction::ExportAll(format) => shared.export_all_playlists(ui, format),
+            LibraryAction::ExportAll => self.forms.ask_to_export(ui, None),
         }
     }
 
@@ -52,7 +61,8 @@ impl Model {
     /// Files from the file manager: playlists are imported, others copied into the library, if musicctl knows
     /// them. Asks before both.
     pub fn add_files(&mut self, ui: &mut Ui<'_>, files: Vec<PathBuf>) {
-        let (playlists, songs): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_playlist(file));
+        let (playlists, songs): (Vec<_>, Vec<_>) =
+            files.into_iter().partition(|file| self.shared.is_playlist(file));
         if !playlists.is_empty() {
             self.import(ui, playlists);
         }
@@ -102,19 +112,21 @@ impl Model {
                 ui.open_dialog(SLICE);
             }
             PlaylistAction::Recommend => self.wish = Some(Wish::For(name.to_owned())),
-            PlaylistAction::Push => shared.ask_to_push(ui, &[name.to_owned()], PRIVACY[0].0),
-            PlaylistAction::Export(format) => shared.export_playlist(ui, name, format),
+            PlaylistAction::Push => shared.ask_to_push(ui, &[name.to_owned()], PRIVATE),
+            PlaylistAction::Export => forms.ask_to_export(ui, Some(name)),
             PlaylistAction::Delete => shared.delete_playlist(ui, name),
         }
     }
 }
 
-fn is_playlist(file: &Path) -> bool {
-    let known = |extension: &OsStr| PLAYLIST_FILES.iter().any(|it| extension.eq_ignore_ascii_case(it));
-    file.extension().is_some_and(known)
-}
-
 impl Shared {
+    /// Whether `file` is one that `import` reads as a playlist.
+    fn is_playlist(&self, file: &Path) -> bool {
+        let mut known = self.lists().into_iter().flat_map(|lists| &lists.playlist_files);
+        let end = file.extension().unwrap_or_default();
+        known.any(|format| format.extensions.iter().any(|it| end.eq_ignore_ascii_case(it)))
+    }
+
     /// Plays the playlist `name` with more `options` of `play`.
     pub fn play_playlist(&mut self, ui: &Ui<'_>, name: &str, options: &[String]) {
         self.play(ui, [&args!["play", "--background"], options, &args!["--", name]].concat());

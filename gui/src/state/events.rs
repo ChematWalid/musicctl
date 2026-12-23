@@ -99,6 +99,7 @@ impl Model {
     fn outdated(&mut self, entry: &Entry) {
         self.smart.reload();
         self.settings.reload(entry);
+        self.shared.options.reload();
         self.sinks.reload(); // which players are on
         self.stats.reload();
         self.shared.preview.outdated();
@@ -114,6 +115,7 @@ impl Model {
             self.shared.read_activity(ui);
         }
         self.shared.read_likes(ui);
+        self.shared.read_options(ui);
         if self.shared.stale && !self.shared.playlists.loading && !self.browse.tracks.loading {
             self.shared.stale = false;
             let mut slot = std::mem::take(&mut self.shared.playlists);

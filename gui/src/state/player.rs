@@ -170,7 +170,7 @@ impl Shared {
                     model.shared.control(ui, args!["status"]);
                 }
                 Err(error) => {
-                    model.shared.error = Some(error);
+                    model.shared.error = Some(error.into());
                     // Whether the old music still plays is not known.
                     model.shared.control(ui, args!["status"]);
                 }
