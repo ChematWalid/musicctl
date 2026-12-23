@@ -196,6 +196,45 @@ def remember_controlled(cfg: MusicConfig, name: str) -> None:
     atomic_write_text(_players_dir(cfg) / "last", name)
 
 
+def _mpv_setup(
+    cfg: MusicConfig, folder: Path, place: Place, settings: PlayerSettings, background: bool
+) -> tuple[list[str], dict[str, str]]:
+    """Options and environment for what only mpv can do; its script gets the place from a file in `folder`."""
+    (folder / "place.json").write_text(last_played.dumps(place), encoding="utf-8")
+    cfg.state_dir.mkdir(parents=True, exist_ok=True)
+    environment = {
+        "MUSICCTL_PLACE": str(folder / "place.json"),
+        "MUSICCTL_LAST_PLAYED": str(cfg.state_dir.absolute() / last_played.FILENAME),
+    }
+    options = [f"--script={last_played.SCRIPT}", "--shuffle=no", *mpv_options(settings)]
+    socket = folder / "mpv.sock"
+    if len(os.fsencode(socket)) <= MAX_SOCKET_PATH:
+        options.append(f"--input-ipc-server={socket}")
+    elif background:
+        raise MusicctlError(f"The path of mpv's control socket is too long ({socket}): set XDG_RUNTIME_DIR.")
+    return options, environment
+
+
+def _run(
+    command: list[str], environment: dict[str, str], folder: Path, output: IO[bytes] | None
+) -> subprocess.Popen[bytes]:
+    """Start `command` with the lock of `folder`; with `output` in the background."""
+    with (folder / "lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if output is None:
+            return subprocess.Popen(command, pass_fds=[lock.fileno()], env=environment)
+        return subprocess.Popen(
+            ["/bin/sh", "-c", SUPERVISOR, str(folder), *command],
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=output,
+            pass_fds=[lock.fileno()],
+            start_new_session=True,
+            cwd="/",
+            env=environment,
+        )
+
+
 def spawn(
     cfg: MusicConfig,
     player: str,
@@ -223,35 +262,10 @@ def spawn(
         command = player_command(player, str(file), place.position, background)
         environment = dict(os.environ)
         if player == "mpv":
-            environment |= {
-                "MUSICCTL_PLACE": str(folder / "place.json"),
-                "MUSICCTL_LAST_PLAYED": str(cfg.state_dir.absolute() / last_played.FILENAME),
-            }
-            (folder / "place.json").write_text(last_played.dumps(place), encoding="utf-8")
-            cfg.state_dir.mkdir(parents=True, exist_ok=True)
-            command += [f"--script={last_played.SCRIPT}", "--shuffle=no", *mpv_options(settings)]
-        socket = folder / "mpv.sock"
-        if player == "mpv" and len(os.fsencode(socket)) <= MAX_SOCKET_PATH:
-            command.append(f"--input-ipc-server={socket}")
-        elif player == "mpv" and background:
-            raise MusicctlError(
-                f"The path of mpv's control socket is too long ({socket}): set XDG_RUNTIME_DIR."
-            )
-        with (folder / "lock").open("w") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            if background:
-                proc = subprocess.Popen(
-                    ["/bin/sh", "-c", SUPERVISOR, str(folder), *command],
-                    stdin=subprocess.DEVNULL,
-                    stdout=output,
-                    stderr=output,
-                    pass_fds=[lock.fileno()],
-                    start_new_session=True,
-                    cwd="/",
-                    env=environment,
-                )
-            else:
-                proc = subprocess.Popen(command, pass_fds=[lock.fileno()], env=environment)
+            options, more = _mpv_setup(cfg, folder, place, settings, background)
+            command += options
+            environment |= more
+        proc = _run(command, environment, folder, output)
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
