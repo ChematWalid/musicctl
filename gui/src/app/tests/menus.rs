@@ -151,6 +151,33 @@ fn a_playlist_of_the_sidebar_plays_later_and_has_a_menu_for_the_keyboard() {
 }
 
 #[test]
+fn earlier_versions_and_a_private_push_are_in_each_menu_of_a_playlist() {
+    let (client, mut harness) = start();
+    let old = json!({"id": "7", "until": "2026-12-01T14:03:05+01:00", "tracks": 7, "change": ""});
+    answer(&client, "undo --list -- Other", json!({"playlist": "Other", "versions": [old]}));
+    // Not the one that is open.
+    harness.secondary_click(Role::Link, "Other");
+    harness.click(Role::MenuItem, "Earlier versions…");
+    until(&mut harness, "Earlier versions of Other");
+    until(&mut harness, "Until Tuesday 1 December, 14:03");
+    calls(&client);
+    harness.click(Role::Button, "Go back to the version until Tuesday 1 December, 14:03");
+    assert_eq!(until_called(&client, &mut harness, "undo"), ["undo --to=7 -- Other"]);
+
+    harness.app.page = Page::Playlists;
+    harness.settle();
+    harness.click(Role::Button, "Other");
+    harness.settle();
+    menu_key(&mut harness);
+    assert!(items(&harness).contains(&"Earlier versions…".to_owned()), "a card");
+    harness.click(Role::MenuItem, "Push to YouTube Music…");
+    harness.settle();
+    harness.click(Role::Button, "Push");
+    let lines = until_called(&client, &mut harness, "push");
+    assert!(lines.contains(&"push ytmusic --privacy=PRIVATE -- Other".to_owned()), "{lines:?}");
+}
+
+#[test]
 fn beside_the_playlists_there_is_the_menu_for_new_ones() {
     let (_, mut harness) = start();
     let last = harness.get(Role::Link, "Other").rect();

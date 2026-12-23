@@ -92,6 +92,7 @@ impl PlaylistMenu {
             ("New playlist from this…", IconName::Scissors, PlaylistAction::Slice),
             ("Remove duplicates", IconName::Copy, PlaylistAction::RemoveDuplicates),
             ("Undo last change", IconName::Undo, PlaylistAction::Undo),
+            ("Earlier versions…", IconName::History, PlaylistAction::Versions),
         ] {
             // The key is for the playlist that is open.
             let key = (chosen == PlaylistAction::Rename && self.page.is_none()).then_some(Command::Rename);
@@ -113,6 +114,7 @@ mod tests {
         let outline = PlaylistMenu::of(&list, false).menu().outline();
         let begin = "Play, Shuffle, Play next, Add to the queue, -, Open, Pin to the top, Rename…";
         assert!(outline.starts_with(begin), "{outline}");
+        assert!(outline.contains("Earlier versions…"), "{outline}");
         assert!(outline.ends_with("-, Delete…"), "{outline}");
         assert_eq!(outline.matches(", -,").count(), 3, "four groups");
     }

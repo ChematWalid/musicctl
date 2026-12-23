@@ -18,6 +18,10 @@ use crate::nav::Page;
 /// Title of the job that pushes.
 pub const PUSH: &str = "Push to YouTube Music";
 
+/// Who can see a playlist that is new on YouTube Music, as value and text. The first unless somebody chooses.
+pub const PRIVACY: [(&str, &str); 3] =
+    [("PRIVATE", "Private: only you"), ("UNLISTED", "Unlisted: who has the link"), ("PUBLIC", "Public")];
+
 /// What is filled in in the dialogs about playlists.
 #[derive(Default)]
 pub struct Forms {
@@ -86,6 +90,10 @@ impl Model {
             PlaylistAction::EditRule => shared.edit_rule_of(ui, name),
             PlaylistAction::Pin(pinned) => shared.pin_playlist(ui, name, pinned),
             PlaylistAction::Undo => shared.undo_in(ui, name.to_owned(), "Redo"),
+            PlaylistAction::Versions => {
+                forms.playlist = name.to_owned();
+                self.show_versions(ui, name);
+            }
             PlaylistAction::SaveOrder => self.browse.save_order(ui, shared),
             PlaylistAction::Rename => shared.rename_playlist(ui, name),
             PlaylistAction::ShuffleOrder => shared.shuffle_playlist(ui, name),
@@ -100,7 +108,7 @@ impl Model {
                 ui.open_dialog(SLICE);
             }
             PlaylistAction::Recommend => self.wish = Some(Wish::For(name.to_owned())),
-            PlaylistAction::Push => shared.push_playlists(ui, vec![name.to_owned()]),
+            PlaylistAction::Push => shared.ask_to_push(ui, &[name.to_owned()], PRIVACY[0].0),
             PlaylistAction::Export(format) => shared.export_playlist(ui, name, format),
             PlaylistAction::Delete => shared.delete_playlist(ui, name),
         }
@@ -119,18 +127,28 @@ impl Shared {
     }
 
     /// Asks, then replaces these playlists on YouTube Music, all of them if none is named.
-    pub fn push_playlists(&mut self, ui: &mut Ui<'_>, names: Vec<String>) {
+    pub fn ask_to_push(&mut self, ui: &mut Ui<'_>, names: &[String], privacy: &str) {
         let what = if names.is_empty() { "all playlists".to_owned() } else { names.join(", ") };
-        let args = match names.as_slice() {
-            [] => args!["push", "ytmusic", "--all"],
-            names => [&args!["push", "ytmusic", "--"], names].concat(),
+        let seen = match privacy {
+            "PUBLIC" => "Everybody can find those that are new there.",
+            "UNLISTED" => "Who has the link can see those that are new there.",
+            _ => "Only you can see those that are new there.",
         };
         let text = format!(
             "Songs that you added only on YouTube Music are lost there, unless you pull first. \
-             This pushes {what}."
+             This pushes {what}. {seen}"
         );
+        let args = push_command(names, privacy);
         self.ask(ui, "Push to YouTube Music?", text, "Push", move |model, ui| {
             model.shared.run(ui, PUSH, args);
         });
     }
+}
+
+/// Pushes the playlists `names`, or all of them if there is none.
+pub fn push_command(names: &[String], privacy: &str) -> Vec<String> {
+    let mut args = args!["push", "ytmusic", format!("--privacy={privacy}")];
+    args.push(if names.is_empty() { "--all" } else { "--" }.into());
+    args.extend_from_slice(names);
+    args
 }

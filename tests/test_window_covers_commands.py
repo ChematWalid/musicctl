@@ -69,7 +69,7 @@ def test_every_command_is_in_the_window() -> None:
 def test_what_was_missing_once_stays_there() -> None:
     """The gaps of issue #145 were options, which the comparison above does not see."""
     source = _source()
-    wanted = ['"--list"', '"--to={}"', '"--dry-run"', '"--privacy={}"', '"sync.prune_orphans"']
+    wanted = ['"--list"', '"--to={}"', '"--dry-run"', '"--privacy={privacy}"', '"sync.prune_orphans"']
     wanted += ['"sync.link_mode"', '"sync.playlist_numbering"', '"spotify.include_liked"']
     assert [text for text in wanted if text not in source] == []
 

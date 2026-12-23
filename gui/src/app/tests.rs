@@ -12,6 +12,7 @@ mod collections;
 mod daily;
 mod dragging;
 mod features;
+mod gaps;
 mod home;
 mod keys;
 mod likes;

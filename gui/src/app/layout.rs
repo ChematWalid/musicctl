@@ -18,6 +18,7 @@ use crate::screens::discover::Found;
 use crate::screens::home;
 use crate::screens::playing::{Beside, Music};
 use crate::screens::playlists::dialogs;
+use crate::screens::settings;
 use crate::screens::tracks::Songs;
 use crate::state::asked::SongAction;
 use crate::state::browse::Browse;
@@ -53,8 +54,8 @@ impl Gui {
         });
         self.questions(ui);
         self.closing(ui);
-        let Model { shared, forms, .. } = &mut self.model;
-        dialogs(ui, shared, forms);
+        let Model { shared, forms, versions, .. } = &mut self.model;
+        dialogs(ui, shared, forms, versions);
         shortcut_list(ui);
     }
 

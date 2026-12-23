@@ -39,6 +39,8 @@ pub enum PlaylistAction {
     /// Keep it at the top, or no longer.
     Pin(bool),
     Undo,
+    /// Look at how it was before, and go back.
+    Versions,
     /// Keep the order that is shown now.
     SaveOrder,
     Rename,

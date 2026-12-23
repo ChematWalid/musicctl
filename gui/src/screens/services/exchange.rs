@@ -9,7 +9,7 @@ use crate::components::loaded::loaded;
 use crate::components::section::section;
 use crate::screens::previews;
 use crate::state::loaded::Loaded;
-use crate::state::playlist_actions::PUSH;
+use crate::state::playlist_actions::{PRIVACY, PUSH, push_command};
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
@@ -20,7 +20,6 @@ const REMOTES: [(&str, &str); 3] =
 /// Playlists to choose from, as value and text.
 type Names = [(String, String)];
 
-#[derive(Default)]
 pub struct Exchange {
     push: Vec<String>,
     privacy: &'static str,
@@ -61,20 +60,14 @@ impl Exchange {
         });
     }
 
-    fn push(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, names: &Names) {
-        ui.multi_combobox(&mut self.push, names)
-            .placeholder("Choose playlists")
-            .aria_label("Playlists to push")
-            .w(size::INPUT_NAMES);
-        let busy = shared.jobs.runs(PUSH);
-        let chosen = ui.button("Push").icon(IconName::Upload).primary();
-        let chosen = chosen.disabled(self.push.is_empty() || busy);
-        let chosen = chosen.clicked().then(|| self.push.clone());
-        let all = ui.button("Push all").outline().disabled(busy).clicked().then(Vec::new);
-        if let Some(names) = chosen.or(all) {
-            shared.push_playlists(ui, names);
-        }
-        args
+    /// The command for the chosen playlists, or for all of them.
+    fn push_command(&self, all: bool) -> Vec<String> {
+        push_command(self.to_push(all), self.privacy)
+    }
+
+    /// Those with these names; none stands for all.
+    fn to_push(&self, all: bool) -> &[String] {
+        if all { &[] } else { &self.push }
     }
 
     fn push(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, names: &Names) {
@@ -91,9 +84,10 @@ impl Exchange {
         });
         let about = "Who can see it is set for playlists that are new there. The others stay as they are.";
         ui.text(about).muted().text_sm().w_fill();
-        for all in [false, true] {
-            previews::show(ui, shared, &self.push_command(all));
+        if !self.push.is_empty() {
+            previews::show(ui, shared, &self.push_command(false));
         }
+        previews::show(ui, shared, &self.push_command(true));
     }
 
     fn push_button(&self, ui: &mut Ui<'_>, shared: &mut Shared, all: bool) {
@@ -103,25 +97,9 @@ impl Exchange {
             let button = ui.button(name);
             let button = if all { button.outline() } else { button.icon(IconName::Upload).primary() };
             if button.disabled(off).clicked() {
-                self.ask_to_push(ui, shared, all, args.clone());
+                shared.ask_to_push(ui, self.to_push(all), self.privacy);
             }
             previews::offer(ui, shared, name, &args, off);
-        });
-    }
-
-    fn ask_to_push(&self, ui: &mut Ui<'_>, shared: &mut Shared, all: bool, args: Vec<String>) {
-        let what = if all { "all playlists".into() } else { self.push.join(", ") };
-        let seen = match self.privacy {
-            "PUBLIC" => "Everybody can find those that are new there.",
-            "UNLISTED" => "Who has the link can see those that are new there.",
-            _ => "Only you can see those that are new there.",
-        };
-        let text = format!(
-            "Songs that you added only on YouTube Music are lost there, unless you pull first. \
-             This pushes {what}. {seen}"
-        );
-        shared.ask(ui, "Push to YouTube Music?", text, "Push", move |model, ui| {
-            model.shared.run(ui, PUSH, args);
         });
     }
 
