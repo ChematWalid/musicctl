@@ -156,7 +156,7 @@ def test_merge_repoints_everything_and_trashes_the_copy(lib: MusicConfig) -> Non
     assert (lib.tracks_dir / KEPT).with_suffix(".lrc").read_text() == "[00:01.00]la"
     assert not (lib.tracks_dir / OLD).exists() and not (lib.tracks_dir / "Alpha - Song.lrc").exists()
     (trash,) = (lib.state_dir / "trash").iterdir()
-    assert sorted(os.listdir(trash)) == ["Alpha - Song.lrc", OLD]
+    assert sorted(os.listdir(trash)) == ["Alpha - Song.lrc", OLD, "contents.json"]
     assert (trash / OLD).read_bytes() == content
     assert groups(lib) == []
 
@@ -218,7 +218,7 @@ def test_failed_move_keeps_the_file(lib: MusicConfig, monkeypatch: pytest.Monkey
     def full(*_: object) -> None:
         raise OSError("No space left on device")
 
-    monkeypatch.setattr("musicctl.ops.audio_duplicates.move", full)
+    monkeypatch.setattr("musicctl.ops.trash.replace", full)
     save(lib, "Mix", OLD)
     assert cli(lib, "duplicates", "--merge", "--no-refresh") == 1
     assert (lib.tracks_dir / OLD).is_file() and entries_of(lib, "Mix") == [KEPT]
