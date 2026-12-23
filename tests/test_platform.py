@@ -216,7 +216,7 @@ def test_the_shells_of_windows_read_what_was_meant(shell: str, tmp_path: Path) -
         command: Any = f'cmd /d /s /c "{line}"'
     else:
         command = [
-            shell,
+            str(Path(os.environ["SYSTEMROOT"], "System32", "WindowsPowerShell", "v1.0", "powershell.exe")),
             "-NoProfile",
             "-EncodedCommand",
             base64.b64encode(line.encode("utf-16-le")).decode(),
