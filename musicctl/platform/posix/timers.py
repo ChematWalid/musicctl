@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
@@ -231,7 +232,8 @@ def _moment(text: str) -> str | None:
 def started_by_timer() -> bool:
     """Whether systemd started this command."""
     # It names the process it has started itself; everything started from that inherits the variable.
-    return os.environ.get("SYSTEMD_EXEC_PID") in (str(os.getpid()), str(os.getppid()))
+    started = os.environ.get("SYSTEMD_EXEC_PID") in (str(os.getpid()), str(os.getppid()))
+    return started and not (sys.stdin and sys.stdin.isatty())
 
 
 def where_to_look(task: Task) -> str:

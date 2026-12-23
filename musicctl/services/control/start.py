@@ -16,10 +16,10 @@ from typing import IO
 from ...core.config import MusicConfig
 from ...core.jobs import check_cancelled
 from ...core.lock import library_lock
-from ...errors import MusicctlError
+from ...errors import MusicctlError, UsageError
 from ...platform.files import remove_tree
 from ...platform.media import bus_players, session_bus
-from ...platform.players import STOPPED, read_output
+from ...platform.players import ONLY_MPV, STOPPED, read_output
 from .. import last_played, player_settings
 from ..place import Place
 from ..player import (
@@ -101,10 +101,13 @@ def play_in_background(cfg: MusicConfig, player: str, place: Place) -> None:
     Play like `play`, but without waiting for the end, instead of what musicctl played before.
 
     Raises:
-        MusicctlError: If the player is not installed or plays nothing within `START_SECONDS`.
+        UsageError: If the player is not installed, or cannot be reached in the background.
+        MusicctlError: If it plays nothing within `START_SECONDS`.
     """
     require_installed(player)
     if player != "mpv":
+        if ONLY_MPV:
+            raise UsageError(f"{player} cannot play in the background here: use mpv, or play without that.")
         bus_players([])  # without the bus nobody could control it
     with (
         library_lock(cfg.state_dir, timeout=3 * START_SECONDS, filename=LOCK_FILENAME),

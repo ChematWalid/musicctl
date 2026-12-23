@@ -12,6 +12,7 @@ from ..core.lock import lock_holder
 from ..errors import UsageError
 from ..platform import timers as system
 from ..platform.task import Task
+from . import daily
 from .watch import LOCK_FILENAME as WATCH_LOCK
 
 
@@ -108,6 +109,8 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
     timer = TIMERS[name]
     now = system.state(_task(cfg, timer))
     holder = lock_holder(cfg.state_dir, timer.lock) if timer.lock else None
+    run = None if timer.lock else daily.last_run(cfg.state_dir)
+    failed = run is not None and run.origin == "timer" and run.state == "failed"
     return TimerStatus(
         name,
         now.enabled,
@@ -115,7 +118,7 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
         now.at,
         now.next,
         now.last,
-        now.ok,
+        now.ok and not failed,  # Windows only knows that it ended
         running=holder is not None,
         elsewhere=holder is not None and holder != now.pid,
     )

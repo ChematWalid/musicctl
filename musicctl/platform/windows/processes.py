@@ -27,6 +27,7 @@ MAX_PROCESSES = 1024
 GENERIC_READ = 0x80000000
 OPEN_EXISTING = 3
 SHARING_VIOLATION = 32
+ALL_PROCESSES = 0x2
 NO_FILE = ctypes.c_void_p(-1).value
 
 kernel = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -46,7 +47,25 @@ kernel.CreateFileW.argtypes = [
     *(wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p),
     *(wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE),
 ]
+kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+kernel.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+kernel.Process32FirstW.argtypes = kernel.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
 _nt.NtSuspendProcess.argtypes = _nt.NtResumeProcess.argtypes = [wintypes.HANDLE]
+
+
+class _Entry(ctypes.Structure):
+    _fields_ = (
+        ("size", wintypes.DWORD),
+        ("usage", wintypes.DWORD),
+        ("pid", wintypes.DWORD),
+        ("heap", ctypes.c_size_t),
+        ("module", wintypes.DWORD),
+        ("threads", wintypes.DWORD),
+        ("parent", wintypes.DWORD),
+        ("priority", wintypes.LONG),
+        ("flags", wintypes.DWORD),
+        ("program", wintypes.WCHAR * 260),
+    )
 
 
 class _ProcessList(ctypes.Structure):
@@ -55,6 +74,22 @@ class _ProcessList(ctypes.Structure):
         ("listed", wintypes.DWORD),
         ("numbers", ctypes.c_size_t * MAX_PROCESSES),
     )
+
+
+def parents() -> dict[int, tuple[int, str]]:
+    """Every process: the one that started it, and the name of its program."""
+    listing = kernel.CreateToolhelp32Snapshot(ALL_PROCESSES, 0)
+    if listing == NO_FILE:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        entry, found = _Entry(size=ctypes.sizeof(_Entry)), {}
+        more = kernel.Process32FirstW(listing, ctypes.byref(entry))
+        while more:
+            found[entry.pid] = entry.parent, entry.program.lower()
+            more = kernel.Process32NextW(listing, ctypes.byref(entry))
+        return found
+    finally:
+        kernel.CloseHandle(listing)
 
 
 def identity(pid: int) -> str:
