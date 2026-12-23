@@ -16,6 +16,7 @@ use std::sync::mpsc::Receiver;
 use cpui::{App, Bitmap, Locale, Options, Theme, Ui, Window as WindowId};
 
 use crate::nav::{Page, keymap};
+use crate::platform::settings::{counts_to_twelve, wants_no_motion};
 use crate::screens::activity::Activity;
 use crate::screens::collections::Lists;
 use crate::screens::discover::Discover;
@@ -54,28 +55,11 @@ pub fn options(state: &WindowState) -> Options {
         .locale(locale())
 }
 
-/// Whether the user turned animations off, where GNOME and most programs look for that: CPUI does not ask.
-///
-/// shortcut: read at the start only, and not from KDE's own settings. Leave it to CPUI once that knows.
-fn wants_no_motion() -> bool {
-    let ask = ["get", "org.gnome.desktop.interface", "enable-animations"];
-    let said = std::process::Command::new("gsettings").args(ask).output();
-    said.is_ok_and(|said| said.stdout.trim_ascii() == b"false")
-}
-
 /// English, as the window is, with the clock of the user's system.
 fn locale() -> Locale {
     let mut locale = Locale::en();
-    // Without glibc's `locale` nobody knows: then it counts to 24, as most of the world does.
-    let format = std::process::Command::new("locale").arg("t_fmt").output();
-    let format = format.map(|said| String::from_utf8_lossy(&said.stdout).into_owned()).unwrap_or_default();
-    locale.twelve_hour_clock = counts_to_twelve(&format);
+    locale.twelve_hour_clock = counts_to_twelve();
     locale
-}
-
-/// Whether a time in this format of `strftime` has a morning and an afternoon.
-fn counts_to_twelve(format: &str) -> bool {
-    ["%r", "%I", "%l", "%p", "%P"].iter().any(|part| format.contains(part))
 }
 
 pub struct Gui {

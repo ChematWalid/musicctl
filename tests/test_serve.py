@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -286,3 +287,46 @@ def test_a_client_can_find_the_server_of_a_config(sandbox: Path) -> None:
     answer = Service(sandbox / "config.toml").command(["config", "path"])["data"]
     assert answer["path"] == str(sandbox / "config.toml")
     assert answer["state_dir"] == str(load_config(sandbox / "config.toml").state_dir)
+
+
+@contextmanager
+def started(sandbox: Path) -> Iterator[subprocess.Popen[bytes]]:
+    """`musicctl serve --with-stdin` once it can be reached; its input is a pipe from here."""
+    line = [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"]
+    with subprocess.Popen([*line, "--with-stdin"], stdin=subprocess.PIPE) as proc:
+        try:
+            wait_for((sandbox / "state" / "serve.json").is_file, alive=lambda: proc.poll() is None)
+            yield proc
+        finally:
+            proc.kill()
+
+
+def test_the_server_ends_with_the_program_that_started_it(sandbox: Path) -> None:
+    with started(sandbox) as proc:
+        assert proc.stdin and proc.poll() is None
+        proc.stdin.close()
+        assert proc.wait(timeout=20) == 0
+    assert not (sandbox / "state" / "serve.json").exists()
+
+
+def test_the_server_ends_when_its_starter_is_killed(sandbox: Path) -> None:
+    """Nobody closes the pipe then but the system."""
+    state = sandbox / "state" / "serve.json"
+    line = [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"]
+    script = "import subprocess, sys; subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE).wait()"
+    starter = subprocess.Popen([sys.executable, "-c", script, *line, "--with-stdin"])
+    wait_for(state.is_file, alive=lambda: starter.poll() is None)
+    starter.kill()
+    starter.wait()
+    wait_for(lambda: not state.exists())
+
+
+def test_a_change_that_runs_is_finished_before_the_server_ends(sandbox: Path) -> None:
+    with started(sandbox) as proc, library_lock(sandbox / "state"):  # which a change holds
+        assert proc.stdin
+        proc.stdin.close()
+        with pytest.raises(subprocess.TimeoutExpired):
+            proc.wait(timeout=1.5)
+        assert not (sandbox / "state" / "serve.json").exists(), "nobody may begin another one"
+    with started(sandbox) as proc:
+        assert proc.poll() is None

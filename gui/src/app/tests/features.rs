@@ -77,8 +77,8 @@ fn logging_out_asks_and_a_login_elsewhere_is_noticed() {
     let connected = json!([account("spotify", "connected", "me".into(), Value::Null)]);
     let gone = json!([account("spotify", "disconnected", Value::Null, Value::Null)]);
     open_accounts(&client, &mut harness, &connected, &connected);
+    until_called(&client, &mut harness, "auth status --check");
     until(&mut harness, "Connected as me");
-    calls(&client);
     harness.click(Role::Button, "Log out of Spotify");
     harness.click(Role::Button, "Stay logged in");
     harness.settle();

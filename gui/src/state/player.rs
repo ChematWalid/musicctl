@@ -194,10 +194,13 @@ impl Shared {
     pub fn control(&mut self, ui: &Ui<'_>, action: Vec<String>) {
         let asks = action == ["status"];
         let args = [args!["player"], action].concat();
+        let heard = self.heard;
         self.call(
             ui,
             move |client| client.command(&args)?.data(),
             move |model, ui, result: Result<Playback, String>| match result {
+                // An event came in between: nobody knows which of the two is older.
+                Ok(_) if model.shared.heard != heard => model.shared.control(ui, args!["status"]),
                 Ok(playback) => model.playback(ui, playback),
                 Err(error) => {
                     message(ui, error).danger().key("player");

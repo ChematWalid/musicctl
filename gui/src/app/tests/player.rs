@@ -339,3 +339,20 @@ fn shuffle_above_the_list_turns_the_mode_on() {
     let lines = until_called(&client, &mut harness, "query");
     assert_eq!(lines[0], "query -- library | sort artist | play --background --shuffle=on");
 }
+
+#[test]
+fn an_answer_that_an_event_overtook_does_not_bring_the_song_before_back() {
+    let (client, mut harness) = start();
+    play(&client, &mut harness, "Song.mp3", 1.0);
+    let paused =
+        |file: &str, at: f64| json!({"player": "mpv", "state": "paused", "file": file, "position": at});
+    answer(&client, "player toggle", paused("Song.mp3", 1.0));
+    answer(&client, "player status", paused("Next.mp3", 7.0));
+    *client.held.lock().unwrap() = Some("player toggle".into());
+    harness.click(Role::Button, "Pause");
+    play(&client, &mut harness, "Next.mp3", 3.0);
+    *client.held.lock().unwrap() = None;
+    wait(&mut harness, |gui| gui.player.now.position != Some(3.0));
+    let now = &harness.app.player.now;
+    assert_eq!((now.file.as_deref(), now.position), (Some("Next.mp3"), Some(7.0)));
+}

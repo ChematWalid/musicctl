@@ -1,0 +1,44 @@
+//! Starting other programs.
+
+use std::ffi::{OsStr, OsString};
+use std::process::Command;
+
+/// A program that opens no window of its own: Windows shows a black one for those made for the terminal.
+pub fn command(program: impl AsRef<OsStr>) -> Command {
+    #[cfg_attr(unix, expect(unused_mut, reason = "only Windows needs an option"))]
+    let mut command = Command::new(program);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, CREATE_NO_WINDOW);
+    command
+}
+
+/// The same, but Ctrl+C in the terminal of this program is not for that one.
+pub fn command_apart(program: impl AsRef<OsStr>) -> Command {
+    let mut command = command(program);
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(
+        &mut command,
+        CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP,
+    );
+    command
+}
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+#[cfg(windows)]
+const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+
+/// musicctl, which the system finds in PATH.
+#[cfg(unix)]
+pub fn musicctl() -> OsString {
+    "musicctl".into()
+}
+
+/// musicctl: the one that the installer put beside this program, else that in PATH.
+#[cfg(windows)]
+pub fn musicctl() -> OsString {
+    let beside = std::env::current_exe().map(|own| own.with_file_name("musicctl.exe"));
+    beside.ok().filter(|path| path.is_file()).map_or_else(|| "musicctl".into(), OsString::from)
+}

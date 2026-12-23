@@ -41,9 +41,9 @@ def _keep_plays(cfg: MusicConfig, stopped: threading.Event) -> None:
         CLIAMP.keep(cfg)
 
 
-def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False) -> None:
+def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_stdin: bool = False) -> None:
     """
-    Answer requests until SIGTERM or Ctrl+C.
+    Answer requests until SIGTERM or Ctrl+C, or `with_stdin` until the input closes.
 
     Raises:
         MusicctlError: If the address cannot be used.
@@ -55,11 +55,14 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False) -> None
         raise MusicctlError(f"Cannot listen on {host}:{port}: {exc}") from exc
     if not _is_loopback(host):
         log.warning("Listening on %s: requests and the token cross the network unencrypted.", host)
+    starter = os.dup(0) if with_stdin else None
     devnull = os.open(os.devnull, os.O_RDONLY)
     os.dup2(devnull, 0)  # no request may wait for the terminal the server was started from
     path = cfg.state_dir / STATE_FILENAME
     stopped = threading.Event()
     with server, on_stop(lambda: threading.Thread(target=server.shutdown).start()):
+        if starter is not None:
+            threading.Thread(target=_stop_with, args=(starter, server), daemon=True).start()
         service.app()  # a wrong config ends it here
         write_state(path, server)
         service.load()
@@ -72,11 +75,23 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False) -> None
             stopped.set()
             _forget_state(path, server)
             service.close()
-            try:
-                with library_lock(cfg.state_dir, timeout=STOP_SECONDS):
-                    pass  # let a request that is changing the library finish
-            except LibraryBusyError as exc:
-                log.warning("%s", exc)
+            _wait_for_changes(cfg)
+
+
+def _wait_for_changes(cfg: MusicConfig) -> None:
+    """Let a request that is changing the library finish."""
+    try:
+        with library_lock(cfg.state_dir, timeout=STOP_SECONDS):
+            pass
+    except LibraryBusyError as exc:
+        log.warning("%s", exc)
+
+
+def _stop_with(starter: int, server: RpcServer) -> None:
+    """Stop `server` when the other end of the pipe `starter` closes, as it does when its program is killed."""
+    while os.read(starter, 1024):
+        pass
+    server.shutdown()
 
 
 def _is_loopback(host: str) -> bool:

@@ -46,7 +46,7 @@ impl Address {
         let body = body.unwrap_or_default();
         let message = format!(
             "{request} HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {}\r\n\
-             X-Musicctl-Client: model\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+             X-Musicctl-Client: gui\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             self.token,
             body.len()
         );

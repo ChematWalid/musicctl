@@ -39,7 +39,7 @@ impl Model {
                 self.shared.reading.hear(ui.elapsed(), Progress { done, total });
             }
             Event::Missed => self.catch_up(ui),
-            Event::Player(now) => self.playback(ui, now),
+            Event::Player(now) => self.hear(ui, now),
             Event::Activity { entry } => {
                 if entry.state != RunState::Running {
                     self.outdated(&entry);
@@ -61,6 +61,12 @@ impl Model {
         self.collections.reload();
         self.daily.days.reload();
         self.home.reload();
+    }
+
+    /// musicctl tells by itself what plays.
+    fn hear(&mut self, ui: &Ui<'_>, now: Playback) {
+        self.shared.heard += 1;
+        self.playback(ui, now);
     }
 
     /// The player says that `now` is true.

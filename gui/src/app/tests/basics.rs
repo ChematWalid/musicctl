@@ -200,7 +200,10 @@ fn the_last_song_waits_in_the_player_bar() {
     assert!(shows(&harness, "0:42"), "it does not play");
     assert!(calls(&client).is_empty(), "nothing plays by itself");
 
-    answer(&client, "player status", json!({"player": "mpv", "state": "playing", "title": "Last"}));
+    // What the event below says too: the order of the two does not matter.
+    let now =
+        json!({"player": "mpv", "state": "playing", "title": "Last", "file": "Last.mp3", "position": 43.0});
+    answer(&client, "player status", now);
     harness.click(Role::Button, "Resume");
     harness.shortcut(cpui::Shortcut::command('p'));
     let mut lines = until_called(&client, &mut harness, "own");

@@ -200,8 +200,7 @@ fn dismissing_can_be_undone() {
     answer(&client, "recommend last", json!({"recommendations": [song("Second", None)]}));
     harness.click(Role::Button, "Not interested: New - First");
     until(&mut harness, "Not suggested again: New - First");
-    harness.settle();
-    harness.frame();
+    wait(&mut harness, |gui| !gui.suggestions.found.loading && !gui.suggestions.found.is_new());
     assert_eq!(calls(&client), [format!("recommend dismiss {URL}First")]);
     assert!(harness.find(Role::Button, "Preview: New - First").is_none());
     harness.click(Role::Button, "Undo");

@@ -59,6 +59,8 @@ pub struct Shared {
     pub preview: Preview,
     pub covers: Covers,
     pub likes: Likes,
+    /// How often musicctl told by itself what plays.
+    pub(super) heard: u64,
     /// How far musicctl is with the files of the library.
     pub reading: Reading,
     /// Songs that the pointer carries.
@@ -86,6 +88,7 @@ impl Shared {
             preview: Preview::default(),
             covers: Covers::default(),
             likes: Likes::default(),
+            heard: 0,
             reading: Reading::default(),
             dragged: None,
             scrolled: Scrolled::default(),

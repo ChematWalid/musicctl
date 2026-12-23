@@ -131,6 +131,21 @@ def rust_toasts(sources: Sources) -> set[str]:
     return {path for path, text in _rust(sources) if path != MESSAGES and ".toast(" in text}
 
 
+PLATFORM = "gui/src/platform/"
+SYSTEM = re.compile(
+    r"\bcfg(?:_attr)?!?\([^\]\n]*(?<!\")\b(?:windows|unix|target_os|target_family)\b|\bstd::os::|\bCommand::new\("
+)
+
+
+def rust_system(sources: Sources) -> set[str]:
+    """Only `platform/` knows the operating system and starts programs, also in tests."""
+    return {
+        path
+        for path, text in sources.items()
+        if path.endswith(".rs") and not path.startswith(PLATFORM) and SYSTEM.search(_uncommented(text))
+    }
+
+
 def _rust(sources: Sources) -> Iterator[tuple[str, str]]:
     """The Rust files with comments emptied, and without unit tests, which are at the end."""
     for path, text in sources.items():
@@ -183,6 +198,7 @@ RULES: tuple[Rule, ...] = (
     rust_colours,
     rust_pixels,
     rust_toasts,
+    rust_system,
 )
 
 EXCEPTIONS: dict[Rule, dict[str, str]] = {
@@ -269,6 +285,8 @@ def rust_function(lines: int) -> str:
         (rust_colours, "gui/src/a.rs", "t.accent.alpha(0.5)", "Color::hex(0x101010)"),
         (rust_pixels, "gui/src/a.rs", "ui.row().gap(space::WIDE / 2.0).top(0).px(0.0)", "ui.row().gap(12)"),
         (rust_toasts, "gui/src/a.rs", "message(ui, done).success();", "ui.toast(done).success();"),
+        (rust_system, "gui/src/a.rs", "#[cfg(test)]", "#[cfg(all(test, windows))]"),
+        (rust_system, "gui/src/tests/a.rs", "command(program)", "std::process::Command::new(program)"),
         (rust_pixels, "gui/src/a.rs", "text.line_height(size * 1.15)", "ui.column().size(size::HIT, 24.0)"),
     ],
 )
