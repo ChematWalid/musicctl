@@ -217,7 +217,8 @@ fn follow_focus(ui: &mut Ui<'_>, hits: &mut Browse, focused: bool, menu: bool) {
             hits.selection.insert(row);
         }
         let (t, out) = (ui.theme(), -space::MEDIUM);
-        let ring = ui.stack().absolute().top(size::TRACK_ROW * row as f32).left(out).right(out);
+        let ring =
+            ui.stack().absolute().top(size::TRACK_ROW * row as f32 + size::TABLE_FRAME).left(out).right(out);
         let ring = ring.h(size::TRACK_ROW).rounded(t.radius).border(space::HAIR, t.ring);
         ring.children(|_| {});
     } else if !menu {

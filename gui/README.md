@@ -77,7 +77,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Details** (tags and lyrics) of the selected song open and close with their button or `I`.
 - **Search** (Ctrl+F or `/`) finds songs, artists, albums and playlists by name, and lyrics, while you type: a few of
   each, the best first, and “Show all”. Typing mistakes are forgiven (`ketle` finds *kettle*), as are accents and
-  the ways to write Arabic letters. Enter plays the best result, Down goes into the list, Escape clears the words and
+  the ways to write Arabic letters. Names lead to their pages, and Back to the results.
+  Enter plays the best result, Down goes into the list, Escape clears the words and
   then leaves. From an open playlist it looks there first; “Everywhere” is beside the field. When nothing is found,
   the page has what to do next, such as looking for the song on YouTube Music. In a terminal:
   `musicctl search --group ketle`, `musicctl search --in Gym ketle`.
