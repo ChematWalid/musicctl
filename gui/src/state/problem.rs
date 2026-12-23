@@ -15,6 +15,7 @@ pub enum Action {
     LoginSpotify,
     LoginYtmusic,
     LoginLastfm,
+    Accounts,
     /// None, or one that this window does not know.
     #[default]
     #[serde(other)]

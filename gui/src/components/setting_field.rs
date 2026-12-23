@@ -30,7 +30,9 @@ pub fn setting_field(ui: &mut Ui<'_>, setting: &Setting, drafts: &mut Drafts) ->
         Action::Undo => "Undo the last change of a playlist",
         Action::PreviewSync | Action::PruneOrphans => "Show what a sync would change",
         Action::MoveLibrary => "Move the library…",
-        Action::LoginSpotify | Action::LoginYtmusic | Action::LoginLastfm => "Open Accounts",
+        Action::LoginSpotify | Action::LoginYtmusic | Action::LoginLastfm | Action::Accounts => {
+            "Open Accounts"
+        }
         Action::Nothing => return event,
     };
     let named = format!("{button}: {}", setting.label);

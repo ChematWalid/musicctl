@@ -176,9 +176,7 @@ fn a_number_that_is_not_set_can_be_chosen_and_given_back() {
 #[test]
 fn a_place_is_chosen_in_a_dialog() {
     let (client, mut harness) = start();
-    let mut all = options(&[]);
-    setting(&mut all, "lyrics.whisper_model")["path"] = "file".into();
-    show(&client, &mut harness, all);
+    settings(&client, &mut harness);
     harness.click(Role::Button, "Choose Model for writing lyrics down");
     harness.settle();
     harness.app.shared.choose_there(vec!["/models/small.bin".into()]);
@@ -343,4 +341,31 @@ fn letting_the_songs_of_a_day_go_asks_first() {
         until_called(&client, &mut harness, "config")[0],
         "config set -- recommend.daily_after \"delete\""
     );
+}
+
+#[test]
+fn a_setting_of_a_service_leads_to_the_logins() {
+    for label in ["YouTube Music playlists to follow", "Follow my Liked Songs on Spotify too"] {
+        let (client, mut harness) = start();
+        answer(&client, "auth status", json!([]));
+        settings(&client, &mut harness);
+        harness.click(Role::Button, &format!("Open Accounts: {label}"));
+        draw_until(&mut harness, "the accounts", |harness| {
+            harness.get(Role::Tab, "Accounts").node.is_selected() == Some(true)
+        });
+    }
+}
+
+#[test]
+fn a_bit_rate_is_chosen_where_the_format_has_one() {
+    let (client, mut harness) = start();
+    settings(&client, &mut harness);
+    harness.click(Role::ComboBox, "Quality");
+    harness.settle();
+    harness.click(Role::ListBoxOption, "192k");
+    assert_eq!(until_called(&client, &mut harness, "config")[0], "config set -- download.bitrate \"192k\"");
+    answer(&client, "config options", options(&[("download.format", json!("flac"))]));
+    harness.app.shared.options.reload();
+    wait(&mut harness, |gui| !gui.shared.options.loading && !gui.shared.options.is_new());
+    assert!(harness.find(Role::ComboBox, "Quality").is_none());
 }
