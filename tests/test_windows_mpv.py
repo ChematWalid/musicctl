@@ -56,7 +56,7 @@ def opened(path: Path) -> BinaryIO | None:
     """None in the moment in which mpv replaces it."""
     try:
         return path.open("rb")
-    except PermissionError:
+    except (PermissionError, FileNotFoundError):
         return None
 
 
@@ -92,7 +92,8 @@ def test_in_the_terminal_a_stop_from_elsewhere_is_no_failure(home: MusicConfig) 
     assert Path(str(shutil.which("mpv"))).suffix.lower() == ".com"
     started.kill()  # the program for the terminal, and the mpv that it started
     thread.join(timeout=20)
-    assert codes == [0] and not started.alive and started_players(home) == []
+    wait_for(lambda: not started.alive)  # Windows ends the two one after the other
+    assert codes == [0] and started_players(home) == []
 
 
 def test_what_mpv_says_is_told(home: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:

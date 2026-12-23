@@ -29,41 +29,43 @@ class Recording:
     album: str = ""
 
 
-def _key(text: str) -> str:
+def key(text: str) -> str:
+    """What two spellings of a name have in common."""
     return normalize_key(fold(text)) or text.strip().casefold()  # a title may have no letter at all
 
 
-def _versions(text: str) -> set[str]:
+def versions(text: str) -> set[str]:
+    """The words in `text` that name another version."""
     return {re.sub(r"[\s-]", "", word.casefold()) for word in VERSIONS.findall(text)}
 
 
-def _names(artists: Iterable[str]) -> list[str]:
+def names(artists: Iterable[str]) -> list[str]:
     """Each artist, the first one first, and all of them as one: "A & B" may be a band or two artists."""
     listed = list(artists)
     parts = [part for name in listed for part in (name, *_SEPARATOR.split(name)) if part.strip()]
-    return list(dict.fromkeys(map(_key, [*parts, " ".join(listed)])))
+    return list(dict.fromkeys(map(key, [*parts, " ".join(listed)])))
 
 
 def _same_artist(one: Recording, other: Recording) -> bool:
     """Whether the main artist of one is among those of the other."""
-    ours, theirs = _names(one.artists), _names(other.artists)
-    leads = {_key(_SEPARATOR.split(song.artists[0])[0]) for song in (one, other)}
+    ours, theirs = names(one.artists), names(other.artists)
+    leads = {key(_SEPARATOR.split(song.artists[0])[0]) for song in (one, other)}
     return not leads.isdisjoint(set(ours) & set(theirs)) or ours[0] == theirs[-1] or theirs[0] == ours[-1]
 
 
-def difference(wanted: Recording, found: Recording) -> str:
-    """Why `found` is not the recording `wanted`, for people ("" when it is)."""
-    odd = _versions(wanted.title) ^ _versions(found.title)
+def difference(wanted: Recording, found: Recording, leeway: float = SECONDS) -> str:
+    """Why `found` is not the recording `wanted`, for people ("" when it is); lengths may differ by `leeway`."""
+    odd = versions(wanted.title) ^ versions(found.title)
     # An album that is live has titles that do not say so.
-    odd |= _versions(found.album) - _versions(f"{wanted.title} {wanted.album}") - _versions(found.title)
-    if _key(strip_noise(wanted.title)) != _key(strip_noise(found.title)):
+    odd |= versions(found.album) - versions(f"{wanted.title} {wanted.album}") - versions(found.title)
+    if key(strip_noise(wanted.title)) != key(strip_noise(found.title)):
         return "another title"
     if wanted.artists and found.artists and not _same_artist(wanted, found):
         return "another artist"
     if odd:
         return f"only one of the two is “{min(odd)}”"
     apart = found.seconds - wanted.seconds
-    if wanted.seconds and found.seconds and abs(apart) > SECONDS:
+    if wanted.seconds and found.seconds and abs(apart) > leeway:
         return f"{abs(apart):.0f} seconds {'longer' if apart > 0 else 'shorter'}"
     return ""
 

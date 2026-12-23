@@ -1,7 +1,8 @@
-"""Downloads through yt-dlp (YouTube URLs and `ytsearch1:` queries)."""
+"""Searches and downloads on YouTube through yt-dlp."""
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import tempfile
@@ -9,16 +10,44 @@ from pathlib import Path
 from subprocess import PIPE, STDOUT
 
 from ..core.config import MusicConfig
-from ..core.jobs import Popen
+from ..core.jobs import Popen, run
 from ..core.models import TrackResult
 from ..core.naming import sanitize_filename
 from .probe import probe_audio
 from .progress import ProgressCallback
 from .tools import find_ytdlp
+from .video_titles import Video
 
 log = logging.getLogger("musicctl")
 
+RESULTS = 10
+"""How many results of a search are looked at."""
 _PERCENT = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%")
+
+
+def search_videos(text: str) -> list[Video]:
+    """
+    What YouTube finds for `text`, best first. Only the page of results is read, no video.
+
+    Raises:
+        RuntimeError: If yt-dlp fails.
+    """
+    # shortcut: 10 results; ask for more if the right song is often further down
+    cmd = [find_ytdlp(), "--flat-playlist", "--dump-json", "--no-warnings", f"ytsearch{RESULTS}:{text}"]
+    done = run(cmd, capture_output=True)
+    if done.returncode != 0:
+        raise RuntimeError("yt-dlp cannot search:\n" + "\n".join(done.stderr.strip().splitlines()[-10:]))
+    found = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
+    return [
+        Video(
+            str(entry["id"]),
+            str(entry.get("title") or ""),
+            str(entry.get("channel") or entry.get("uploader") or ""),
+            float(entry.get("duration") or 0),
+        )
+        for entry in found
+        if entry.get("id")
+    ]
 
 
 def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
@@ -69,7 +98,7 @@ def download_via_ytdlp(
     dry_run: bool = False,
     on_progress: ProgressCallback | None = None,
 ) -> TrackResult:
-    """Download a YouTube URL or `ytsearch1:` query using yt-dlp."""
+    """Download a YouTube URL using yt-dlp."""
     if artist and title:
         out_tpl = f"{sanitize_filename(artist)} - {sanitize_filename(title)}.%(ext)s"
     else:

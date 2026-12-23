@@ -10,7 +10,7 @@ from pathlib import Path, PurePath
 from ..core.config import MusicConfig
 from ..core.merged import merged_files
 from ..core.models import TrackResult
-from ..download import ProgressCallback, resolve_and_download
+from ..download import SPOTDL, YOUTUBE, ProgressCallback, resolve_and_download
 from ..download.local import find_existing_in_tracks
 from ..download.probe import probe_audio
 from ..download.providers import provider_for
@@ -93,9 +93,10 @@ def _download(
             query=url,
             artist=ref.artist.split(",")[0].strip(),
             title=ref.title,
-            force_yt=options.force_yt,
+            searches=(YOUTUBE,) if options.force_yt else (SPOTDL, YOUTUBE),
             dry_run=options.dry_run,
             on_progress=on_progress,
+            seconds=ref.duration,
         )
     except Exception as exc:  # noqa: BLE001 - one failed download must not abort the import; reported
         log.warning("Could not download '%s': %s", ref.label, exc)
