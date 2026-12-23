@@ -28,6 +28,7 @@ mod sorting;
 
 mod menus;
 mod suggestions;
+mod year;
 
 use super::*;
 use crate::nav::Page;
@@ -208,7 +209,9 @@ fn start_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
     let client = Arc::new(Fake::default());
     let mut window = Window::default();
     window.state.page = Page::Tracks;
-    let mut harness = Harness::with(setup, Gui::new(client.clone(), window));
+    let mut gui = Gui::new(client.clone(), window);
+    gui.home.today = || cpui::Date::new(2026, 7, 1).unwrap(); // Home is another one around the end of a year
+    let mut harness = Harness::with(setup, gui);
     harness.resize(1200, 760);
     wait(&mut harness, idle);
     harness.app.browse.source = Source::Playlist("Mix".into());

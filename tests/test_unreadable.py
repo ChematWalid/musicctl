@@ -77,6 +77,17 @@ STORES: dict[str, Callable[[MusicConfig], object]] = {
     "Playlists/Mix.m3u8": lambda cfg: open_app(cfg).store.write("Mix", []),
 }
 
+REFUSED = {
+    "state/local_additions.json",
+    "state/favourites.json",
+    "state/merged_files.json",
+    "state/scrobble_state.json",
+    f"state/{plan.PLAN}",
+    "config.toml",
+    "Playlists/Mix.m3u8",
+}
+"""These are not replaced when they are damaged: the user has to look at them."""
+
 
 @pytest.fixture
 def locked(monkeypatch: pytest.MonkeyPatch) -> Callable[[Path], None]:
@@ -116,6 +127,24 @@ def test_an_unreadable_file_is_not_overwritten(
     warns = (player_settings.FILENAME, last_played.FILENAME)  # the music goes on
     assert path.name in warns or isinstance(told, UnreadableError)
     assert told is None or f"{path} cannot be read: Permission denied." in str(told)
+
+
+@pytest.mark.parametrize("damage", [b'{"a": "\xff\xfe\x80"}', b'{"a": '], ids=["no UTF-8", "no JSON"])
+@pytest.mark.parametrize("name", STORES)
+def test_a_damaged_file_starts_anew_or_is_refused(
+    sandbox: Path, cfg: MusicConfig, caplog: pytest.LogCaptureFixture, name: str, damage: bytes
+) -> None:
+    path = sandbox / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(damage)
+    if name in REFUSED and not (name.endswith(".m3u8") and damage.isascii()):  # there, any text is a song
+        with pytest.raises((MusicctlError, ValueError)):
+            STORES[name](cfg)
+        assert path.read_bytes() == damage
+        return
+    with caplog.at_level("INFO", "musicctl"):
+        STORES[name](cfg)
+    assert str(path) in caplog.text or name.endswith(".m3u8")
 
 
 def test_the_activity_log_is_not_emptied(

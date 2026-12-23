@@ -9,7 +9,7 @@ from typing import Any
 
 from ..errors import MusicctlError
 from ..platform.files import replace
-from ..platform.reading import read_if_there
+from ..platform.reading import read_json_if_there
 from .models import PlaylistEntry
 
 
@@ -24,11 +24,9 @@ def manifest_path(state_dir: Path) -> Path:
 def load_manifest(state_dir: Path) -> dict[str, list[dict[str, Any]]]:
     """Load `{playlist_name: [entry, ...]}` from `local_additions.json`."""
     path = manifest_path(state_dir)
-    if (text := read_if_there(path)) is None:
-        return {}
     try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
+        data = read_json_if_there(path, {})
+    except ValueError as exc:
         raise ManifestError(
             f"Cannot read {path}: {exc}. Fix or move the file; refusing to overwrite pinned songs."
         ) from exc

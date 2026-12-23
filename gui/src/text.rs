@@ -71,6 +71,21 @@ pub fn long_day(day: &str) -> String {
     )
 }
 
+/// The name of a month, counted from 1.
+pub fn month_name(month: usize) -> Option<&'static str> {
+    Locale::en().months.get(month.checked_sub(1)?).copied()
+}
+
+/// `2026-12-14` as "14 December 2026"; anything else as it is.
+pub fn full_day(day: &str) -> String {
+    let parts: Vec<_> = day.split('-').filter_map(|part| part.parse::<usize>().ok()).collect();
+    match parts[..] {
+        [year, month, date] => month_name(month).map(|month| format!("{date} {month} {year}")),
+        _ => None,
+    }
+    .unwrap_or_else(|| day.to_owned())
+}
+
 /// Minutes and seconds.
 pub fn clock(seconds: f64) -> String {
     let seconds = seconds.max(0.0) as u64;

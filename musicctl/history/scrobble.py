@@ -21,7 +21,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..errors import MusicctlError
-from ..platform.reading import read_if_there
+from ..platform.reading import read_json_if_there
 from . import mpris
 from .base import HISTORY, OwnScrobbles, Play
 
@@ -69,10 +69,8 @@ def _state_path(cfg: MusicConfig) -> Path:
 def load_cursors(cfg: MusicConfig) -> dict[str, datetime]:
     """Target name -> time of the last accepted play."""
     path = _state_path(cfg)
-    if (text := read_if_there(path)) is None:
-        return {}
     try:
-        return {k: datetime.fromisoformat(v) for k, v in json.loads(text).items()}
+        return {k: datetime.fromisoformat(v) for k, v in read_json_if_there(path, {}).items()}
     except ValueError as exc:
         raise MusicctlError(
             f"Unreadable {path} ({exc}); fix or delete it (deleting re-sends all history)."

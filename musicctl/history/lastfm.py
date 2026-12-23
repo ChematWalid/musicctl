@@ -20,7 +20,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.secrets import require_secret
 from ..errors import MusicctlError
-from ..platform.reading import read_if_there
+from ..platform.reading import read_json_if_there
 from ..sinks.http import build_url, request_json
 from .base import HISTORY, Play
 
@@ -57,10 +57,8 @@ def session_path(cfg: MusicConfig) -> Path:
 def _stored(cfg: MusicConfig) -> dict[str, str]:
     """Session key and pending token from `session_path` (empty when missing or damaged)."""
     path = session_path(cfg)
-    if (text := read_if_there(path)) is None:
-        return {}
     try:
-        return dict(json.loads(text))
+        return dict(read_json_if_there(path, {}))
     except (ValueError, TypeError) as exc:
         log.warning("Ignoring unreadable %s: %s", path, exc)
         return {}

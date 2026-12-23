@@ -13,7 +13,7 @@ use crate::text::{count_plays, count_tracks, words};
 use crate::theme::space;
 
 /// The filter for the songs of a genre.
-fn of_genre(genre: &str) -> String {
+pub fn of_genre(genre: &str) -> String {
     format!("genre={}", quote(genre))
 }
 

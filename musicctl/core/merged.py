@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import MusicctlError
-from ..platform.reading import read_if_there
+from ..platform.reading import read_json_if_there
 from .config import MusicConfig
 from .fsutil import atomic_write_text
 from .models import PlaylistEntry
@@ -19,10 +19,8 @@ FILENAME = "merged_files.json"
 
 def _load(state_dir: Path) -> dict[str, str]:
     path = state_dir / FILENAME
-    if (text := read_if_there(path)) is None:
-        return {}
     try:
-        data = json.loads(text)
+        data = read_json_if_there(path, {})
         return {str(old): str(kept) for old, kept in data.items()}
     except (ValueError, AttributeError) as exc:
         raise MusicctlError(

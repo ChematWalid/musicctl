@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 
 from ..core.fsutil import atomic_write_text
-from ..platform.reading import read_if_there
+from ..platform.reading import read_json_if_there
 
 log = logging.getLogger("musicctl")
 
@@ -18,8 +18,8 @@ class Offsets:
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "lyrics_offsets.json"
         try:
-            self.values: dict[str, float] = json.loads(read_if_there(self.path) or "{}")
-        except json.JSONDecodeError as exc:
+            self.values: dict[str, float] = read_json_if_there(self.path, {})
+        except ValueError as exc:
             log.warning("Ignoring unreadable %s: %s", self.path, exc)
             self.values = {}
 

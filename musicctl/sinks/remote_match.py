@@ -11,7 +11,7 @@ from pathlib import Path, PurePath
 from ..core.fsutil import atomic_write_text
 from ..core.models import PlaylistEntry
 from ..core.same_song import Recording, difference, of_label
-from ..platform.reading import read_if_there
+from ..platform.reading import read_json_if_there
 
 log = logging.getLogger("musicctl")
 
@@ -52,11 +52,10 @@ class IdCache:
     def __init__(self, state_dir: Path, service: str) -> None:
         self.path = state_dir / f"{service}_ids.json"
         self.ids: dict[str, str] = {}
-        if (text := read_if_there(self.path)) is not None:
-            try:
-                self.ids = {str(k): str(v) for k, v in json.loads(text).items()}
-            except json.JSONDecodeError as exc:
-                log.warning("Rebuilding unreadable %s: %s", self.path, exc)
+        try:
+            self.ids = {str(k): str(v) for k, v in read_json_if_there(self.path, {}).items()}
+        except ValueError as exc:
+            log.warning("Rebuilding unreadable %s: %s", self.path, exc)
 
     def match(
         self,

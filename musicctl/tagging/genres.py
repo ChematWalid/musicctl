@@ -14,7 +14,7 @@ from ..core.fsutil import atomic_write_text
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..errors import MusicctlError
-from ..platform.reading import read_if_there
+from ..platform.reading import read_json_if_there
 from ..smart.tags import read_tags
 from .base import GENRE_PROVIDERS, GenreProvider
 from .write import write_fields
@@ -44,11 +44,10 @@ class GenreCache:
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / CACHE_FILENAME
         self.items: dict[str, dict[str, object]] = {}
-        if (text := read_if_there(self.path)) is not None:
-            try:
-                self.items = json.loads(text)
-            except json.JSONDecodeError as exc:
-                log.warning("Rebuilding unreadable %s: %s", self.path, exc)
+        try:
+            self.items = read_json_if_there(self.path, {})
+        except ValueError as exc:
+            log.warning("Rebuilding unreadable %s: %s", self.path, exc)
 
     def tried(self, artist: str) -> list[str]:
         """Providers already asked about `artist` (none when unknown)."""

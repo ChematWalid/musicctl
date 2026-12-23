@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 
 from ..core.fsutil import atomic_write_text
-from ..platform.reading import read_if_there
+from ..platform.reading import read_json_if_there
 
 log = logging.getLogger("musicctl")
 
@@ -21,11 +21,9 @@ class SyncedPlaylists:
         self.path = state_dir / FILENAME
 
     def _read(self) -> dict[str, list[str]]:
-        if (text := read_if_there(self.path)) is None:
-            return {}
         try:
-            data = json.loads(text)
-        except json.JSONDecodeError as exc:
+            data = read_json_if_there(self.path, {})
+        except ValueError as exc:
             log.warning("Ignoring unreadable %s: %s", self.path, exc)
             return {}
         return {str(k): [str(n) for n in v] for k, v in data.items() if isinstance(v, list)}
