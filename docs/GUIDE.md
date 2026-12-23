@@ -108,7 +108,9 @@ For programs, `--json` has these results too, with exit code 1:
 
 `choices` has at most five, the closest first, and none when the search found nothing. `seconds` is 0
 and `url` is empty when they are not known. `batch` has the same list for each row in `data.failed`,
-and `import` for each song in `data.imports[].failed` (`song`, `why`, `choices`).
+and `import` for each song in `data.imports[].failed`. Both have `song`, `why`, `artist`, `title` and
+`choices`: with `--artist` and `--title`, another video gets the name by which the same file finds it the
+next time. The two are empty when only a search text was given, or when the song failed for another reason.
 
 Batch from a CSV/JSON request list (`url,artist,title,playlist,position`):
 

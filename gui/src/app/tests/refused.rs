@@ -71,8 +71,10 @@ fn a_choice_that_fails_stays_on_the_list_until_it_is_taken_off() {
 #[test]
 fn the_songs_that_an_import_did_not_find_are_there_too() {
     let (client, mut harness) = start();
-    let row =
-        |song: &str, choices: Value| json!({"song": song, "why": "No result is it.", "choices": choices});
+    let row = |song: &str, choices: Value| {
+        let (artist, title) = song.split_once(" - ").unwrap();
+        json!({"song": song, "why": "No result is it.", "artist": artist, "title": title, "choices": choices})
+    };
     partly(
         &client,
         "import",
@@ -89,7 +91,7 @@ fn the_songs_that_an_import_did_not_find_are_there_too() {
     calls(&client);
     harness.click(Role::Button, "Add ميرا - بحر Mira");
     let asked = until_called(&client, &mut harness, "add");
-    assert_eq!(asked, [format!("add --playlist=Party -- {LIVE}")]);
+    assert_eq!(asked, [format!("add --playlist=Party --artist=Mira --title=Bahr -- {LIVE}")]);
 }
 
 #[test]
