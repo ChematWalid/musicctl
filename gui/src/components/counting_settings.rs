@@ -2,13 +2,11 @@
 
 use cpui::{IconName, Ui};
 
+use super::history_sources::{ALL, COUNTED_HERE};
 use super::problem::problem;
 use crate::state::counting::Service;
 use crate::state::loaded::Loaded;
 use crate::theme::space;
-
-/// The plays that musicctl counts itself, as `history.source` has it.
-pub const COUNTED_HERE: &str = "mpris";
 
 /// `source` is where the statistics take their plays from. Returns whether it is to be on.
 pub fn counting_settings(
@@ -29,9 +27,9 @@ pub fn counting_settings(
     }
     if let Some(service) = known {
         state(ui, service);
-        if (service.enabled || service.running) && source != COUNTED_HERE {
-            let hint = "The statistics use other plays now. To see these there, choose “Counted by \
-                        musicctl” below.";
+        if (service.enabled || service.running) && ![ALL, COUNTED_HERE].contains(&source) {
+            let hint = "The statistics use other plays now. To see these there, choose “All on this \
+                        computer” below.";
             ui.text(hint).muted().text_sm().w_fill();
         }
     }
