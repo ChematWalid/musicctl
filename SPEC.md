@@ -46,7 +46,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | :--- | :--- |
 | `cli.py` | Global options, parser assembled from the command registry, dispatch, error → exit code, library lock |
 | `app.py` | Composition root: builds `App` (config + `PlaylistStore` + enabled sinks) |
-| `server.py` | JSON-RPC daemon of `musicctl serve`, with jobs and the event stream |
+| `server/` | JSON-RPC daemon of `musicctl serve`: `service` (the methods), `jobs`, `rpc` (errors, parameters), `transport` (HTTP and the event stream), `serving` (start, stop, state file) |
 | `events.py` | `EventHub` (a bounded queue per client) and `EVENT_SOURCES`, which watch for changes while a client listens |
 | `recording.py` | Records each run in the activity log (`core/activity.py`), without its secrets |
 | `registry.py` | Generic `Registry[T]` used by every extension point, with entry-point plugin loading |
@@ -59,8 +59,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `remotes.py` | `Remote` registry (services whose playlists can be read: `ytmusic`, `subsonic`, `jellyfin`) and the base state of the last push/pull (`<state_dir>/remotes/<service>/<playlist>.json`) |
 | `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
-| `ops/` | Playlist operations on the store: `edit` (add/remove), `playlists` (create/rename/delete/move/drop), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `duplicates`, `audio_duplicates` (same song in several files) |
-| `services/` | `recommend` (ytmusicapi), `player` (starts players), `control` (status and commands, over MPRIS or mpv's socket), `mpris` (session bus), `modes` (shuffle, repeat, mute), `place` (a list and what changes make of it), `queue` (applies that to mpv), `shuffle` (random orders), `last_played`, `player_settings`, `stats`, `watch` (MPRIS listener), `ytmusic` (auth + push), `accounts` (state of the logins, logout), `covers` (embedded art and its cache) |
+| `ops/` | Playlist operations on the store: `edit` (add/remove), `playlists` (create/rename/delete/move/drop), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `batch`, `undo`, `duplicates`, `audio_duplicates` (same song in several files) |
+| `services/` | `recommend` (ytmusicapi), `player` (starts players), `control/` (`state`: what a player does; `mpv` and `mpris`: how to reach one; `players`: which one; `actions`; `start`; `following`), `mpris` (session bus), `modes` (shuffle, repeat, mute), `place` (a list and what changes make of it), `queue` (applies that to mpv), `shuffle` (random orders), `last_played`, `player_settings`, `stats`, `watch` (MPRIS listener), `listening` (what counts as a play), `ytmusic` (auth + push), `accounts` (state of the logins, logout), `covers` (embedded art and its cache) |
 | `history/` | `HistoryProvider` registry: `cliamp`, `mpris` (plays recorded by `watch`), `listenbrainz`, `lastfm`; `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
@@ -70,7 +70,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
 | `query/` | The language: `syntax` (tree, positions, error text), `lexer`, `parser`, `checker` (tree → plan), `evaluator`, `explain`; `base` (`Stage`, `STAGES`, `Run`), `stages` (the built-in stages), `expr` (`FIELDS` and the filter check), `text` (track lists as text, stdin) |
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
-| `backup.py` | Portable backup archive: secret scrubbing, archive checks, merging restore (`core/toml.py` writes and edits TOML) |
+| `backup/` | Portable backup archive: `layout` (names and places), `config` (secret scrubbing, merging), `state` (checks, merging), `create`, `archive` (reading, all checks), `restore` (`core/toml.py` writes and edits TOML) |
 | `search.py` | SQLite FTS5 index over tags and lyrics |
 | `smart/` | `rules` (validated `SmartRule`), `engine` (registered filter functions, sorters, `EvalContext` with lazy tags/plays/membership), `tags` (mutagen + mtime cache), `refresh`, `starters` (ready-made rules), `warm` (data `serve` keeps in memory) |
 | `core/jobs.py` | `Job`: progress and cancel for the command running in this context, its child processes (`Popen`, `run`) and threads (`JobThreads`) |

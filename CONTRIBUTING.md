@@ -1,0 +1,39 @@
+# Contributing
+
+The [README](README.md) says how to install musicctl, [SPEC.md](SPEC.md) what it does exactly, and
+[gui/README.md](gui/README.md) how the window is built.
+
+## Rules
+
+1. **One job per unit.** A function has at most 40 lines (without its docstring), a file at most 300 (without
+   unit tests). Split by job, not into wrappers with one caller. No `utils` or `helpers` for everything.
+2. **One direction of dependencies.** `commands` → `query` → `services`, `ops` and the others → `core`. In the
+   window `app` → `screens` → `components`; `state` knows none of them. Components get data and return events.
+3. **The window holds no rules about music or the player.** They live in musicctl, for every client. What
+   works in the window works as a command too, and the other way round.
+4. **No magic values.** Constants have names; colours and sizes are in `gui/src/theme.rs`. What can change
+   from outside (addresses, limits, formats) is data or a setting.
+5. **Strong, named types**, and no way around them.
+6. **New kinds are entries** in a registry or table: a player, sink, source, stage or command is never another
+   branch somewhere else.
+7. **No silent errors.** Handle, log or raise.
+8. **Names over comments.** Comments say why. Public functions have a docstring.
+9. **Tests come first where there is logic**, are named after what they show, and need no window, bus or
+   network. A bug gets a test that fails without the fix.
+10. **Reuse before you write, and delete before you add.** No options or layers for later. A known limit is
+    marked `shortcut: <limit>, <when to upgrade>`.
+
+`tests/test_architecture.py` checks lengths, imports, colours and sizes. Its exceptions each have a reason;
+one that is not needed any more has to go.
+
+## Before a pull request
+
+```sh
+uv sync --group dev
+uv run ruff format . && uv run ruff check . && uv run mypy musicctl && uv run pytest
+cd gui && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
+```
+
+Tests that need `mpv`, `ffmpeg` or `luajit` are skipped where those are missing. Commits have
+[conventional](https://www.conventionalcommits.org) titles, such as `fix(player): keep the volume`. The
+snapshots in `tests/golden/` change only on purpose.

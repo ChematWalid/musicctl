@@ -1,0 +1,314 @@
+"""
+The rules of CONTRIBUTING.md that a machine can check, for `musicctl/` and `gui/src/`.
+
+A rule is a plain function from the sources (path -> text) to the places that break it. `EXCEPTIONS` is
+the only way around one, and must lose an entry as soon as it is not needed any more.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+
+type Sources = dict[str, str]
+type Rule = Callable[[Sources], set[str]]
+
+ROOT = Path(__file__).parent.parent
+MAX_FILE = 300
+MAX_FUNCTION = 40
+
+
+# ---- Python ---------------------------------------------------------------------------
+
+ENTRY_POINTS = ("__main__", "cli", "entrypoints", "plugins", "server")
+LEVELS = {"core": 0, "errors": 0, "registry": 0, "query": 2, "commands": 3, **dict.fromkeys(ENTRY_POINTS, 4)}
+"""Modules import from their own level and those below; what is not named is at 1, like `services` and `ops`."""
+
+
+def _level(module: str) -> int:
+    return LEVELS.get(module, 1)
+
+
+def _imports(path: str, text: str) -> Iterator[tuple[str, str]]:
+    """`(module, name)` for all that a file imports from musicctl; the module without `musicctl.`."""
+    package = path.split("/")[:-1]
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.Import):
+            yield from ((a.name.removeprefix("musicctl."), "") for a in node.names if "musicctl." in a.name)
+        elif isinstance(node, ast.ImportFrom):
+            base = package[: len(package) - node.level + 1] if node.level else []
+            module = [*base, *(node.module or "").split(".")]
+            if module[0] == "musicctl":
+                inside = ".".join(filter(None, module[1:]))
+                yield from ((inside or alias.name, alias.name) for alias in node.names)
+
+
+def python_imports_upwards(sources: Sources) -> set[str]:
+    """`commands` -> `query` -> `services`, `ops` and the others -> `core`, never the other way."""
+    found = set()
+    for path, text in _python(sources):
+        own = path.removeprefix("musicctl/").removesuffix(".py").split("/")[0]
+        for module, _name in _imports(path, text):
+            target = module.split(".")[0]
+            if _level(target) > _level(own):
+                found.add(f"{path} -> {target}")
+    return found
+
+
+def python_imports_private(sources: Sources) -> set[str]:
+    """What begins with `_` belongs to its module, also among plugins and commands."""
+    return {
+        f"{path} -> {module}.{name}"
+        for path, text in _python(sources)
+        for module, name in _imports(path, text)
+        if name.startswith("_") and not name.startswith("__") and module != name
+    }
+
+
+def _python(sources: Sources) -> Iterator[tuple[str, str]]:
+    return ((path, text) for path, text in sources.items() if path.endswith(".py"))
+
+
+def _python_functions(text: str) -> Iterator[tuple[str, int]]:
+    """Names and lengths, without the docstrings."""
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            assert node.end_lineno is not None
+            first = node.body[0]
+            doc = 0
+            if ast.get_docstring(node, clean=False) is not None and first.end_lineno is not None:
+                doc = first.end_lineno - first.lineno + 1
+            yield node.name, node.end_lineno - node.lineno + 1 - doc
+
+
+# ---- Rust -----------------------------------------------------------------------------
+
+FORBIDDEN = {
+    "components": r"crate::(?:app|screens)\b|state::shared\b|state::client::(?:Client\b|\{[^}]*\bClient\b)",
+    "screens": r"crate::app\b",
+    "state": r"crate::(?:app|screens|components)\b",
+}
+"""What the files of a folder do not name: `app` -> `screens` -> `components`; `state` knows none of them."""
+
+SIZED = (
+    r"w|h|size|min_w|min_h|max_w|max_h|p|px|py|pt|pb|pl|pr|gap|text_size|line_height|top|left|right|bottom"
+    r"|rounded|row_height"
+)
+PIXELS = re.compile(rf"\.(?:{SIZED})\((?:[^()]*,)?\s*-?(?!0(?:\.0)?\s*[,)])\d+(?:\.\d+)?\s*[,)]")
+COLOUR = re.compile(r"\bColor::(?:hex|rgba?|hsla?|new)\(|\b0x[0-9a-fA-F]{6}\b")
+FUNCTION = re.compile(r"^(\s*)(?:pub(?:\([^)]*\))? )?(?:const )?fn (\w+)")
+
+
+def rust_imports_upwards(sources: Sources) -> set[str]:
+    """See `FORBIDDEN`."""
+    found = set()
+    for path, text in _rust(sources):
+        folder = path.removeprefix("gui/src/").split("/")[0]
+        if folder in FORBIDDEN:
+            found |= {f"{path} -> {match}" for match in re.findall(FORBIDDEN[folder], text)}
+    return found
+
+
+def rust_colours(sources: Sources) -> set[str]:
+    """Colours have names, in `theme.rs`."""
+    return {path for path, text in _rust(sources) if path != "gui/src/theme.rs" and COLOUR.search(text)}
+
+
+def rust_pixels(sources: Sources) -> set[str]:
+    """Sizes and distances have names, in `theme.rs`; 0 and parts of another size need none."""
+    return {path for path, text in _rust(sources) if path != "gui/src/theme.rs" and PIXELS.search(text)}
+
+
+def _rust(sources: Sources) -> Iterator[tuple[str, str]]:
+    """The Rust files with comments emptied, and without unit tests, which are at the end."""
+    for path, text in sources.items():
+        if path.endswith(".rs") and not re.search(r"/tests(?:/|\.rs$)", path):
+            yield path, _uncommented(re.split(r"^#\[cfg\(test\)\]\nmod tests \{", text, flags=re.M)[0])
+
+
+def _uncommented(text: str) -> str:
+    return re.sub(r"^[ \t]*//.*$", "", text, flags=re.M)
+
+
+def _rust_functions(text: str) -> Iterator[tuple[str, int]]:
+    """Names and lengths. As rustfmt leaves it, a function ends at the first `}` below its `fn`."""
+    lines = text.split("\n")
+    for start, line in enumerate(lines):
+        if not (match := FUNCTION.match(line)):
+            continue
+        for end in range(start, len(lines)):
+            if lines[end] == f"{match[1]}}}":
+                yield match[2], end - start + 1
+                break
+            if lines[end].endswith((";", "}")) and lines[end].startswith((f"{match[1]}fn", f"{match[1]})")):
+                break  # only declared, or on one line
+
+
+# ---- Both -----------------------------------------------------------------------------
+
+
+def long_files(sources: Sources) -> set[str]:
+    """At most `MAX_FILE` lines, without the unit tests."""
+    files = [*_python(sources), *_rust(sources)]
+    return {path for path, text in files if len(text.splitlines()) > MAX_FILE}
+
+
+def long_functions(sources: Sources) -> set[str]:
+    """At most `MAX_FUNCTION` lines, without the docstring."""
+    found = [(path, _python_functions(text)) for path, text in _python(sources)]
+    found += [(path, _rust_functions(text)) for path, text in _rust(sources)]
+    return {
+        f"{path}: {name}" for path, functions in found for name, lines in functions if lines > MAX_FUNCTION
+    }
+
+
+RULES: tuple[Rule, ...] = (
+    long_files,
+    long_functions,
+    python_imports_upwards,
+    python_imports_private,
+    rust_imports_upwards,
+    rust_colours,
+    rust_pixels,
+)
+UNTIL = "until #146 is done"
+
+
+def _until(folder: str, *places: str) -> dict[str, str]:
+    return {f"{folder}{place}": UNTIL for place in places}
+
+
+EXCEPTIONS: dict[Rule, dict[str, str]] = {
+    long_files: {
+        "gui/src/theme.rs": "one long table of names",
+        **_until("musicctl/", "ops/playlists.py", "query/stages.py", "smart/engine.py"),
+        **_until("gui/src/screens/", "stats.rs", "tracks.rs"),
+        **_until("gui/src/state/", "activity.rs", "browse.rs", "covers.rs", "smart.rs"),
+    },
+    long_functions: {
+        **_until("musicctl/", "commands/list_cmd.py: run"),
+        **_until(
+            "gui/src/components/",
+            *("account_card.rs: show", "activity.rs: activity_item", "facts.rs: facts", "lyrics.rs: scroll"),
+            *("playlist_forms.rs: slice_form", "setting_field.rs: setting_field", "track_table.rs: show"),
+        ),
+        **_until(
+            "gui/src/screens/",
+            *("activity.rs: show", "discover/recommend.rs: show", "playing.rs: words", "query.rs: show"),
+            *("services/exchange.rs: show", "smart/editor.rs: show", "smart/mod.rs: show"),
+            *("stats.rs: habits", "stats.rs: most_played", "tracks.rs: header", "tracks.rs: table"),
+            *("upkeep/duplicates.rs: show", "upkeep/health.rs: show", "upkeep/lyrics.rs: show"),
+        ),
+        **_until(
+            "gui/src/state/",
+            *("covers.rs: load_covers", "jobs.rs: start", "picture.rs: header", "server/process.rs: launch"),
+        ),
+    },
+    python_imports_upwards: {
+        "musicctl/commands/completion.py -> cli": "it completes the whole parser; imported when it runs",
+        "musicctl/commands/plugins.py -> plugins": "it lists what was loaded",
+        "musicctl/commands/serve.py -> server": "it starts the server; imported when it runs",
+        "musicctl/core/store.py -> formats": "playlists are kept as M3U",
+        "musicctl/query/checker.py -> commands": "only a type, not imported when it runs",
+        **_until("musicctl/", "smart/rules.py -> query"),
+    },
+    rust_imports_upwards: {
+        **{
+            f"gui/src/components/{name}.rs -> crate::app": UNTIL
+            for name in ("activity", "remedy", "sidebar", "track_actions")
+        },
+        **{
+            f"gui/src/state/{name}.rs -> crate::app": UNTIL
+            for name in (
+                *("accounts", "changes", "jobs", "notice", "playlists"),
+                *("questions", "queue", "shared", "smart", "window"),
+            )
+        },
+    },
+}
+"""What may break a rule, and why."""
+
+
+def the_sources() -> Sources:
+    files = [*ROOT.glob("musicctl/**/*.py"), *ROOT.glob("gui/src/**/*.rs")]
+    return {file.relative_to(ROOT).as_posix(): file.read_text(encoding="utf-8") for file in files}
+
+
+@pytest.mark.parametrize("rule", RULES, ids=lambda rule: rule.__name__)
+def test_the_code_follows(rule: Rule) -> None:
+    """In here an exception that nobody needs any more is as wrong as a missing one."""
+    broken, excepted = rule(the_sources()), EXCEPTIONS.get(rule, {}).keys()
+    assert not broken - excepted, rule.__doc__
+    assert not excepted - broken, "These exceptions are not needed any more: remove them"
+
+
+def test_an_exception_that_is_not_needed_is_noticed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(EXCEPTIONS, rust_colours, {"gui/src/gone.rs": "it was needed once"})
+    with pytest.raises(AssertionError, match="remove them"):
+        test_the_code_follows(rust_colours)
+
+
+RUST_CLIENT = "use crate::state::client::{Client, State};"
+
+
+def python_function(lines: int, doc: str = "") -> str:
+    return f"def f():\n{doc}" + "    x = 1\n" * (lines - 1)
+
+
+def rust_function(lines: int) -> str:
+    return (
+        "impl A {\n    pub fn f(\n        a: u8,\n    ) -> u8 {\n"
+        + "        a;\n" * (lines - 4)
+        + "    }\n}\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("rule", "path", "good", "bad"),
+    [
+        (long_files, "musicctl/a.py", "x = 1\n" * 300, "x = 1\n" * 301),
+        (long_files, "gui/src/a.rs", "//\n" * 300 + "#[cfg(test)]\nmod tests {\n}\n", "//\n" * 301),
+        (
+            long_functions,
+            "musicctl/a.py",
+            python_function(40, '    """A.\n\n    B."""\n'),
+            python_function(41),
+        ),
+        (long_functions, "gui/src/a.rs", rust_function(40), rust_function(41)),
+        (
+            python_imports_upwards,
+            "musicctl/query/a.py",
+            "from ..services.b import c",
+            "from ..commands import c",
+        ),
+        (python_imports_upwards, "musicctl/core/a.py", "from .b import c", "from ..services.b import c"),
+        (
+            python_imports_upwards,
+            "musicctl/services/b/a.py",
+            "from ...core import c",
+            "from ...query import c",
+        ),
+        (python_imports_upwards, "musicctl/ops/a.py", "import json", "import musicctl.cli"),
+        (python_imports_upwards, "musicctl/ops/a.py", "from .. import services", "from .. import commands"),
+        (python_imports_private, "musicctl/sinks/a.py", "from . import b as _b", "from .b import _c"),
+        (rust_imports_upwards, "gui/src/components/a.rs", "use crate::theme::size;", "use crate::app::Page;"),
+        (rust_imports_upwards, "gui/src/components/a.rs", "use crate::state::client::State;", RUST_CLIENT),
+        (rust_imports_upwards, "gui/src/screens/a.rs", "use crate::components::b;", "use crate::app::Page;"),
+        (rust_imports_upwards, "gui/src/state/a.rs", "// crate::app\n", "use crate::components::b;"),
+        (rust_colours, "gui/src/a.rs", "t.accent.alpha(0.5)", "Color::hex(0x101010)"),
+        (rust_pixels, "gui/src/a.rs", "ui.row().gap(space::WIDE / 2.0).top(0).px(0.0)", "ui.row().gap(12)"),
+        (rust_pixels, "gui/src/a.rs", "text.line_height(size * 1.15)", "ui.column().size(size::HIT, 24.0)"),
+    ],
+)
+def test_a_rule_notices_what_breaks_it(rule: Rule, path: str, good: str, bad: str) -> None:
+    assert rule({path: good}) == set()
+    assert len(rule({path: bad})) == 1
+
+
+def test_names_and_sizes_of_the_theme_are_at_home_there() -> None:
+    source = "pub const INK: Color = Color::hex(0x101010);\nui.row().gap(12);"
+    assert rust_colours({"gui/src/theme.rs": source}) == rust_pixels({"gui/src/theme.rs": source}) == set()
