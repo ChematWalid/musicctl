@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import asdict
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,9 +18,7 @@ from musicctl.core.models import PlaylistEntry
 from musicctl.core.playlist_info import (
     KINDS,
     PLAYLIST_SORTERS,
-    Origins,
     PlaylistInfo,
-    playlist_info,
     sort_playlists,
 )
 from musicctl.core.snapshots import Snapshots
@@ -143,11 +141,14 @@ def test_the_kind_tells_who_fills_a_playlist(sandbox: Path, capsys: pytest.Captu
     assert [p["rule"] for p in call(cfg, capsys, "list")["data"]] == [None, None, "Top 50"]
 
 
-def test_a_daily_playlist_has_its_day(cfg: MusicConfig) -> None:
-    write(cfg, "Monday Recommendation", A)
-    write(cfg, "Mine", A)
-    origins = Origins(daily={"Monday Recommendation": date(2026, 12, 21)})
-    found = {p.name: (p.kind, p.day) for p in playlist_info(open_app(cfg).store, origins)}
+def test_a_daily_playlist_has_its_day(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in ("Monday Recommendation", "Mine"):
+        write(cfg, name, A)
+    monday = datetime(2026, 12, 21, 12)
+    path = open_app(cfg).store.index_path("Monday Recommendation")
+    os.utime(path, (monday.timestamp(), monday.timestamp()))
+    rows = call(cfg, capsys, "list")["data"]
+    found = {p["name"]: (p["kind"], p["day"]) for p in rows}
     assert found == {"Mine": ("own", None), "Monday Recommendation": ("daily", "2026-12-21")}
     assert {kind for kind, _ in found.values()} <= set(KINDS)
 

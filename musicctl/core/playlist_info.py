@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Literal, NamedTuple, TypedDict, get_args
 
+from .daily_names import is_daily
 from .manifest import load_manifest
 from .models import PlaylistEntry
 from .naming import fold, sort_text
@@ -39,7 +40,7 @@ class Origins:
     """Who fills playlists, other than the user.
 
     Attributes:
-        daily: Name -> the day that its recommendations are for.
+        daily: Name -> the day that its recommendations are for, as far as it is known.
         smart: Casefolded name -> the rule that fills it.
         followed: Name -> the source that a sync copies it from.
     """
@@ -50,7 +51,7 @@ class Origins:
 
     def kind_of(self, name: str) -> Kind:
         """What the playlist `name` is. Every place asks here."""
-        if name in self.daily:
+        if is_daily(name):
             return "daily"
         if name.casefold() in self.smart:
             return "smart"
@@ -120,7 +121,7 @@ def playlist_info(
                 kind=kind,
                 source=origins.followed.get(name) if kind == "followed" else None,
                 rule=origins.smart.get(name.casefold()),
-                day=origins.daily[name].isoformat() if kind == "daily" else None,
+                day=day.isoformat() if (day := origins.daily.get(name)) else None,
                 sort_name=sort_text(name),
                 **_counted(store.load(name), files, played),
             )

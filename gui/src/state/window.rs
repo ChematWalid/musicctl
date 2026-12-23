@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::library::Source;
+use super::overview::Look;
 use super::sorting::Order;
 use crate::nav::Page;
 use crate::theme::size;
@@ -32,6 +33,8 @@ pub struct WindowState {
     pub source: Source,
     /// The orders that the user chose, by `list_key` in `browse.rs`.
     pub orders: BTreeMap<String, Order>,
+    /// How [`Page::Playlists`] shows them.
+    pub playlists: Look,
     /// Whether the details of a song are open.
     pub details: bool,
     /// What happens to the music when the window closes; `None` asks.
@@ -57,6 +60,7 @@ impl Default for WindowState {
             page: Page::Tracks,
             source: Source::Library,
             orders: BTreeMap::new(),
+            playlists: Look::default(),
             details: false,
             when_closed: None,
             left_playing: None,
@@ -161,6 +165,8 @@ fn write(path: &Path, state: &WindowState) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::overview::View;
+    use crate::state::playlist_order::PlaylistKey;
     use crate::state::sorting::SortKey;
 
     fn file(name: &str) -> PathBuf {
@@ -188,6 +194,10 @@ mod tests {
             page: Page::Stats,
             source: Source::Playlist("Mix \"é\"".into()),
             orders: [("library".to_owned(), Order { key: SortKey::Plays, reversed: true })].into(),
+            playlists: Look {
+                view: View::Table,
+                order: Order { key: PlaylistKey::LastPlayed, reversed: true },
+            },
             details: true,
             when_closed: Some(WhenClosed::Keep),
             left_playing: Some("mpv".into()),

@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 
 use super::activity::Activity;
 use super::client::Client;
-use super::covers::Covers;
+use super::covers::{Art, Covers};
 use super::jobs::Jobs;
 use super::library::Playlist;
 use super::loaded::{Loaded, answer};
@@ -147,6 +147,12 @@ impl Shared {
     /// The playlists, as far as they were read.
     pub fn known_playlists(&self) -> &[Playlist] {
         self.playlists.value.as_deref().unwrap_or_default()
+    }
+
+    /// The cover of the playlist `name`, `side` wide.
+    pub fn playlist_cover(&mut self, ui: &Ui<'_>, name: &str, side: f32) -> Art {
+        let known = self.playlists.value.iter().flatten().find(|playlist| playlist.name == name);
+        known.map_or(Art::None, |playlist| self.covers.playlist(ui, &playlist.front, side))
     }
 
     pub fn playlist_names(&self) -> Vec<String> {

@@ -1,7 +1,8 @@
 //! The columns of a list of songs. A new one is an entry in [`COLUMNS`].
 
-use cpui::{Align, Font, IconName, TableColumn, Ui};
+use cpui::{Align, Font, IconName, Ui};
 
+use super::column_names::ColumnName;
 use super::cut_text::cut_text;
 use super::track_table::TrackTable;
 use crate::state::library::Track;
@@ -13,12 +14,7 @@ use crate::theme::{size, space};
 pub const PINNED: &str = "Pinned: a sync does not remove it";
 
 pub struct Column {
-    pub title: &'static str,
-    /// What a click on its name sorts by.
-    pub sort: Option<SortKey>,
-    /// `None` shares the room that the others leave.
-    pub width: Option<f32>,
-    pub align: Align,
+    pub name: ColumnName<SortKey>,
     pub cell: Cell,
     /// Whether a table has it.
     is_shown: fn(&TrackTable<'_>) -> bool,
@@ -37,67 +33,58 @@ pub enum Cell {
 
 const COLUMNS: [Column; 8] = [
     Column {
-        title: "",
-        sort: None,
-        width: Some(size::COLUMN_GRIP),
-        align: Align::Start,
+        name: ColumnName { title: "", sort: None, width: Some(size::COLUMN_GRIP), align: Align::Start },
         cell: Cell::Grip,
         // Also empty: the other columns stay where they are when it is sorted.
         is_shown: |table| table.numbered,
     },
     Column {
-        title: "#",
-        sort: None,
-        width: Some(size::COLUMN_INDEX),
-        align: Align::End,
+        name: ColumnName { title: "#", sort: None, width: Some(size::COLUMN_INDEX), align: Align::End },
         cell: Cell::Plain(position),
         is_shown: |table| table.numbered,
     },
     Column {
-        title: "Title",
-        sort: Some(SortKey::Title),
-        width: None,
-        align: Align::Start,
+        name: ColumnName { title: "Title", sort: Some(SortKey::Title), width: None, align: Align::Start },
         cell: Cell::Song,
         is_shown: |_| true,
     },
     Column {
-        title: "Lyrics",
-        sort: None,
-        width: None,
-        align: Align::Start,
+        name: ColumnName { title: "Lyrics", sort: None, width: None, align: Align::Start },
         cell: Cell::Plain(|ui, track| one_line(ui, &track.line)),
         is_shown: |table| table.lyrics,
     },
     Column {
-        title: "Album",
-        sort: Some(SortKey::Album),
-        width: None,
-        align: Align::Start,
+        name: ColumnName { title: "Album", sort: Some(SortKey::Album), width: None, align: Align::Start },
         cell: Cell::Plain(|ui, track| one_line(ui, &track.album)),
         is_shown: |table| table.has_room(size::ALBUM_FROM),
     },
     Column {
-        title: "Added",
-        sort: Some(SortKey::Added),
-        width: Some(size::COLUMN_ADDED),
-        align: Align::End,
+        name: ColumnName {
+            title: "Added",
+            sort: Some(SortKey::Added),
+            width: Some(size::COLUMN_ADDED),
+            align: Align::End,
+        },
         cell: Cell::Plain(added),
         is_shown: |table| table.has_room(size::ADDED_FROM),
     },
     Column {
-        title: "Plays",
-        sort: Some(SortKey::Plays),
-        width: Some(size::COLUMN_PLAYS),
-        align: Align::End,
+        name: ColumnName {
+            title: "Plays",
+            sort: Some(SortKey::Plays),
+            width: Some(size::COLUMN_PLAYS),
+            align: Align::End,
+        },
         cell: Cell::Plain(|ui, track| number(ui, track.plays.map(|plays| plays.to_string()))),
         is_shown: |table| table.has_room(size::ALBUM_FROM),
     },
     Column {
-        title: "Length",
-        sort: Some(SortKey::Length),
-        width: Some(size::COLUMN_LENGTH),
-        align: Align::End,
+        name: ColumnName {
+            title: "Length",
+            sort: Some(SortKey::Length),
+            width: Some(size::COLUMN_LENGTH),
+            align: Align::End,
+        },
         // A playlist that a rule filled does not know the lengths.
         cell: Cell::Plain(|ui, track| {
             number(ui, (track.duration > 0).then(|| clock(f64::from(track.duration))));
@@ -109,17 +96,6 @@ const COLUMNS: [Column; 8] = [
 /// The columns of `table`.
 pub fn columns(table: &TrackTable<'_>) -> Vec<&'static Column> {
     COLUMNS.iter().filter(|column| (column.is_shown)(table)).collect()
-}
-
-impl Column {
-    /// As CPUI takes it.
-    pub fn declare(&self) -> TableColumn<'static> {
-        let column = TableColumn::new(self.title).align(self.align);
-        match self.width {
-            Some(width) => column.w(width),
-            None => column.w_fill(),
-        }
-    }
 }
 
 fn position(ui: &mut Ui<'_>, track: &Track) {

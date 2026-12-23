@@ -2,7 +2,10 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use cpui::{Date, Locale};
 use serde_json::Value;
+
+const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 pub fn count_tracks(count: usize) -> String {
     format!("{count} song{}", if count == 1 { "" } else { "s" })
@@ -22,6 +25,29 @@ pub fn long_time(seconds: u64) -> String {
         (hours, minutes) if hours >= 24 || minutes == 0 => format!("{hours} hours"),
         (hours, minutes) => format!("{hours} hours {minutes} min"),
     }
+}
+
+/// The same where there is little room: "1 h 5 min".
+pub fn short_time(seconds: u64) -> String {
+    match (seconds / 3600, seconds / 60 % 60) {
+        (0, 0) => format!("{seconds} s"),
+        (0, minutes) => format!("{minutes} min"),
+        (hours, 0) => format!("{hours} h"),
+        (hours, minutes) => format!("{hours} h {minutes} min"),
+    }
+}
+
+/// `2026-12-14` as "Monday 14 December"; anything else as it is.
+pub fn long_day(day: &str) -> String {
+    let mut parts = day.split('-').map(str::parse::<u16>);
+    let mut next = || parts.next().and_then(Result::ok);
+    let date = next().zip(next()).zip(next()).and_then(|((year, month), day)| {
+        Date::new(year.into(), month.try_into().ok()?, day.try_into().ok()?)
+    });
+    date.map_or_else(
+        || day.to_owned(),
+        |date| day_title(WEEKDAYS[usize::from(date.weekday())], day, &Locale::en().months),
+    )
 }
 
 /// Minutes and seconds.
@@ -179,6 +205,13 @@ mod tests {
         let months = &cpui::Locale::en().months;
         assert_eq!(day_title("Monday", "2026-12-07", months), "Monday 7 December");
         assert_eq!(day_title("Monday", "2026-00-07", months), "Monday 2026-00-07");
+    }
+
+    #[test]
+    fn days_have_names() {
+        assert_eq!(long_day("2026-12-14"), "Monday 14 December");
+        assert_eq!([long_day("2026-13-14"), long_day("soon")], ["2026-13-14", "soon"]);
+        assert_eq!([40, 65, 3_600, 3_900].map(short_time), ["40 s", "1 min", "1 h", "1 h 5 min"]);
     }
 
     #[test]

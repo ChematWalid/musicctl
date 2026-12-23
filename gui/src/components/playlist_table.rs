@@ -1,0 +1,220 @@
+//! Playlists in rows, to compare them.
+
+use cpui::{Align, IconName, Response, Ui};
+
+use super::bare_table::bare;
+use super::column_names::{ColumnName, column_names};
+use super::cover::cover_with;
+use super::cover_button::CoverButton;
+use super::playing_mark::playing_mark;
+use super::playlist_card::{CardEvent, playing_time};
+use super::playlist_menu::{PlaylistEvent, PlaylistMenu};
+use super::row_hover::RowHover;
+use super::song_names::title_and_artist;
+use crate::state::covers::Art;
+use crate::state::library::{Kind, Playlist};
+use crate::state::playlist_order::{PlaylistKey, when};
+use crate::state::sorting::Order;
+use crate::text::{count_tracks, long_day};
+use crate::theme::{size, space};
+
+pub struct PlaylistTable<'a> {
+    pub playlists: &'a [&'a Playlist],
+    pub order: Order<PlaylistKey>,
+    /// A playlist is being changed.
+    pub locked: bool,
+}
+
+pub enum TableEvent {
+    /// Something was done to the playlist of this name.
+    Card(String, CardEvent),
+    /// The name of the column with this was clicked.
+    Sorted(PlaylistKey),
+}
+
+struct Column {
+    name: ColumnName<PlaylistKey>,
+    /// What is in it; `None` for the names with their covers.
+    text: Option<fn(&Playlist) -> String>,
+    /// The width of the window from which there is room for it.
+    from: f32,
+}
+
+/// A new column is an entry here.
+const COLUMNS: [Column; 8] = [
+    // The first is the one with the covers.
+    Column {
+        name: ColumnName { title: "Name", sort: Some(PlaylistKey::Name), width: None, align: Align::Start },
+        text: None,
+        from: 0.0,
+    },
+    number("Songs", PlaylistKey::Tracks, size::COLUMN_SONGS, 0.0, |p| p.tracks.to_string()),
+    number("Playing time", PlaylistKey::Duration, size::COLUMN_TIME, 0.0, |p| {
+        playing_time(p).unwrap_or_default()
+    }),
+    number("Artists", PlaylistKey::Artists, size::COLUMN_SONGS, size::CREATED_FROM, |p| {
+        p.artists.to_string()
+    }),
+    number("Plays", PlaylistKey::Plays, size::COLUMN_PLAYS, 0.0, |p| {
+        p.plays.map(|plays| plays.to_string()).unwrap_or_default()
+    }),
+    number("Last played", PlaylistKey::LastPlayed, size::COLUMN_ADDED, 0.0, |p| match p.last_played {
+        Some(at) => when(at),
+        None => p.plays.map(|_| "Never".to_owned()).unwrap_or_default(),
+    }),
+    number("Last changed", PlaylistKey::Updated, size::COLUMN_ADDED, size::ADDED_FROM, |p| when(p.updated)),
+    number("Created", PlaylistKey::Created, size::COLUMN_ADDED, size::CREATED_FROM, |p| when(p.created)),
+];
+
+const fn number(
+    title: &'static str,
+    key: PlaylistKey,
+    width: f32,
+    from: f32,
+    text: fn(&Playlist) -> String,
+) -> Column {
+    let name = ColumnName { title, sort: Some(key), width: Some(width), align: Align::End };
+    Column { name, text: Some(text), from }
+}
+
+/// What is needed and noted while the rows are drawn.
+struct Rowing {
+    hover: RowHover,
+    /// The row that the keyboard is on.
+    chosen: Option<usize>,
+    played: Option<usize>,
+}
+
+impl PlaylistTable<'_> {
+    /// `art` tells the cover of a playlist and `playing` whether it plays; both are asked only for those on
+    /// screen, or near it.
+    pub fn show(
+        &self,
+        ui: &mut Ui<'_>,
+        mut art: impl FnMut(&Ui<'_>, &Playlist) -> Art,
+        playing: impl Fn(&Playlist) -> Option<bool>,
+    ) -> Option<TableEvent> {
+        let width = ui.window_size().0;
+        let shown: Vec<_> = COLUMNS.iter().filter(|column| width >= column.from).collect();
+        let declared: Vec<_> = shown.iter().map(|column| column.name.declare()).collect();
+        // Kept by name: another order moves the row.
+        let name: Option<String> = ui.local("chosen", || None);
+        let chosen = self.playlists.iter().position(|playlist| Some(&playlist.name) == name.as_ref());
+        let (mut cursor, mut rowing) = (chosen, Rowing { hover: RowHover::new(ui), chosen, played: None });
+        let mut rows = |ui: &mut Ui<'_>| {
+            let table = ui.table(&declared, self.playlists.len()).row_height(size::TRACK_ROW).h_fill();
+            table.selected(&mut cursor).show(|row, i| {
+                let playlist = self.playlists[i];
+                row.cell(|ui| rowing.name(ui, i, playlist, &art(ui, playlist), playing(playlist)));
+                for text in shown.iter().filter_map(|column| column.text) {
+                    row.text(text(playlist)).muted().tabular_nums(true);
+                }
+            })
+        };
+        let (sorted, table) = ui.column().fill().children(|ui| {
+            (column_names(ui, shown.iter().map(|column| column.name), self.order), bare(ui, &mut rows))
+        });
+        rowing.hover.keep(ui, &table);
+        let menu = self.menu(ui, &table.response(), chosen, &mut cursor);
+        let now = cursor.map(|i| self.playlists[i].name.clone());
+        ui.local_mut("chosen", || None, |kept| *kept = now);
+        let of = |i: usize, event| TableEvent::Card(self.playlists[i].name.clone(), event);
+        let opened = table.activated().filter(|_| menu.is_none()).map(|i| of(i, CardEvent::Open));
+        let played = rowing.played.map(|i| of(i, CardEvent::Play));
+        let chosen = menu.flatten().and_then(|event| Some(of(chosen?, CardEvent::Menu(event))));
+        sorted.map(TableEvent::Sorted).or(chosen).or(played).or(opened)
+    }
+
+    /// The menu of the row `chosen`, while it is open; `cursor` stays there.
+    fn menu(
+        &self,
+        ui: &mut Ui<'_>,
+        table: &Response,
+        chosen: Option<usize>,
+        cursor: &mut Option<usize>,
+    ) -> Option<Option<PlaylistEvent>> {
+        ui.context_menu(table).children(|ui| {
+            // The table also gets the keys of the menu that is open over it.
+            let input = ui.input();
+            if !input.pressed && !input.secondary {
+                *cursor = chosen;
+            }
+            let smart = cursor.is_some_and(|i| self.playlists[i].rule.is_some());
+            PlaylistMenu { locked: self.locked, sorted: false, smart }.items(ui)
+        })
+    }
+}
+
+impl Rowing {
+    /// Cover and name of `playlist` in row `i`, and what else there is to know.
+    fn name(&mut self, ui: &mut Ui<'_>, i: usize, playlist: &Playlist, art: &Art, playing: Option<bool>) {
+        ui.row().fill().gap(space::MEDIUM).items_center().children(|ui| {
+            cover_with(ui, art, &playlist.name, size::COVER_ROW, "", |ui| {
+                if self.hover.is_on(i) || self.chosen == Some(i) {
+                    let play = ui.key("play", |ui| play_button(ui, playlist));
+                    self.played = play.clicked().then_some(i).or(self.played);
+                    self.hover.note_button(i, &play);
+                } else if let Some(playing) = playing {
+                    playing_mark(ui, size::COVER_ROW, playing);
+                }
+            });
+            title_and_artist(ui, &playlist.name, &about(playlist), playing.is_some());
+        });
+    }
+}
+
+fn play_button(ui: &mut Ui<'_>, playlist: &Playlist) -> Response {
+    let (name, empty) = (format!("Play {}", playlist.name), playlist.tracks == 0);
+    let button = CoverButton {
+        icon: IconName::Play,
+        name: &name,
+        tooltip: if empty { "No songs yet" } else { "Play" },
+        disabled: empty,
+        tab_stop: true, // Enter opens the playlist
+    };
+    button.show(ui)
+}
+
+/// Who fills it, and what is wrong with it.
+fn about(playlist: &Playlist) -> String {
+    let kind = match (playlist.kind, playlist.source.as_deref()) {
+        (Kind::Own, _) => String::new(),
+        (Kind::Smart, _) => "Smart".to_owned(),
+        (Kind::Daily, _) => playlist.day.as_deref().map_or("Daily".to_owned(), long_day),
+        (Kind::Followed, source) => format!("From {}", source.map_or("a service", service_name)),
+    };
+    let gone = match playlist.missing {
+        0 => String::new(),
+        count => format!("{} without a file", count_tracks(count)),
+    };
+    [kind, gone].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ")
+}
+
+/// What people call `source`, a name as `musicctl` has it.
+fn service_name(source: &str) -> &str {
+    match source {
+        "spotify" => "Spotify",
+        "ytmusic" => "YouTube Music",
+        other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_row_says_who_fills_the_playlist_and_what_is_gone() {
+        let list = |kind, source: Option<&str>, missing| Playlist {
+            kind,
+            source: source.map(str::to_owned),
+            missing,
+            ..Playlist::default()
+        };
+        assert_eq!(about(&list(Kind::Own, None, 0)), "");
+        assert_eq!(about(&list(Kind::Own, None, 1)), "1 song without a file");
+        assert_eq!(about(&list(Kind::Smart, None, 2)), "Smart · 2 songs without a file");
+        assert_eq!(about(&list(Kind::Followed, Some("ytmusic"), 0)), "From YouTube Music");
+        assert_eq!(about(&list(Kind::Followed, Some("deezer"), 0)), "From deezer");
+    }
+}

@@ -16,7 +16,7 @@ pub fn today(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) -> bool {
     let Some(today) = daily.today(shared) else { return false };
     let open = today.is_open();
     let art = match today {
-        Today::Ready(day) => shared.covers.playlist(ui, &day.name, size::COVER_ROW),
+        Today::Ready(day) => shared.playlist_cover(ui, &day.name, size::COVER_ROW),
         _ => Art::None,
     };
     let event = ui.key("today", |ui| today_card(ui, &today, &art));
@@ -31,7 +31,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) {
     loaded(ui, &daily.days, |ui, known| {
         ui.scroll().fill().gap(space::TIGHT).children(|ui| {
             for day in known.days.iter().filter(|day| !day.today) {
-                let art = shared.covers.playlist(ui, &day.name, size::COVER_ROW);
+                let art = shared.playlist_cover(ui, &day.name, size::COVER_ROW);
                 event = ui.key(&day.name, |ui| daily_row(ui, day, &art)).or(event.take());
             }
         });
@@ -39,7 +39,8 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) {
     carry_out(ui, shared, daily, event);
 }
 
-fn carry_out(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily, event: Option<DailyEvent>) {
+/// Does what was asked of these playlists.
+pub fn carry_out(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily, event: Option<DailyEvent>) {
     match event {
         Some(DailyEvent::Play(name)) => shared.play(ui, args!["play", "--background", "--", name]),
         Some(DailyEvent::Open(name)) => shared.later(ui, |model, ui| model.open(ui, Source::Playlist(name))),

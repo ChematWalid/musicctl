@@ -2,19 +2,21 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{IconName, Response, TableResponse, TableRow, Theme, Ui};
+use cpui::{Response, TableRow, Theme, Ui};
 
 use super::bare_table::bare;
 use super::column_names::column_names;
 use super::cover::cover_with;
+use super::cover_button::play_button;
 use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_drag_tried, is_dragging};
 use super::playing_mark::playing_mark;
+use super::row_hover::RowHover;
 use super::song_names::title_and_artist;
 use super::track_columns::{Cell, Column, columns};
 use crate::state::covers::Art;
 use crate::state::library::Track;
 use crate::state::sorting::{Order, SortKey};
-use crate::theme::{COVER_SCRIM, ON_SCRIM, size, space};
+use crate::theme::{size, space};
 
 pub struct TrackTable<'a> {
     pub tracks: &'a [Track],
@@ -55,13 +57,11 @@ struct Rowing<'a> {
     /// The selection before this pass.
     selection: &'a BTreeSet<usize>,
     current: Option<(&'a str, bool)>,
-    /// The row under the pointer. It is known only after the table: this is the last frame's.
-    hovered: Option<usize>,
+    hover: RowHover,
     /// Cells take drops only then: such a cell also takes clicks, which would not select its row.
     droppable: bool,
     dropped: Option<(Rows, usize)>,
     played: Option<usize>,
-    on_button: Option<usize>,
 }
 
 impl TrackTable<'_> {
@@ -77,7 +77,7 @@ impl TrackTable<'_> {
     ) -> TrackTableEvents {
         let before = selection.clone();
         let shown = columns(self);
-        let declared: Vec<_> = shown.iter().map(|column| column.declare()).collect();
+        let declared: Vec<_> = shown.iter().map(|column| column.name.declare()).collect();
         let mut rowing = Rowing::new(ui, self, &before, current);
         let mut rows = |ui: &mut Ui<'_>| {
             let table = ui.table(&declared, self.tracks.len()).row_height(size::TRACK_ROW);
@@ -86,7 +86,7 @@ impl TrackTable<'_> {
             })
         };
         let (sorted, table) = ui.column().fill().children(|ui| (self.names(ui, &shown), bare(ui, &mut rows)));
-        rowing.keep_hovered(ui, &table);
+        rowing.hover.keep(ui, &table);
         if self.sortable {
             drag_preview(ui);
         }
@@ -108,7 +108,7 @@ impl TrackTable<'_> {
     /// The names of the columns, where there is room. Returns the one that was clicked.
     fn names(&self, ui: &mut Ui<'_>, shown: &[&Column]) -> Option<SortKey> {
         let order = self.order.filter(|_| self.has_room(size::COLUMNS_FROM))?;
-        column_names(ui, shown, order)
+        column_names(ui, shown.iter().map(|column| column.name), order)
     }
 
     /// Whether what the table takes for a selection was meant for the menu over it.
@@ -134,11 +134,10 @@ impl<'a> Rowing<'a> {
             tracks: table.tracks,
             selection,
             current,
-            hovered: ui.local("hovered", || None),
+            hover: RowHover::new(ui),
             droppable: table.sortable && is_dragging(ui),
             dropped: None,
             played: None,
-            on_button: None,
         }
     }
 
@@ -164,7 +163,7 @@ impl<'a> Rowing<'a> {
     fn grip(&mut self, ui: &mut Ui<'_>, i: usize) {
         let t = ui.theme();
         let quiet = Theme { foreground: t.border_strong, ..t };
-        let shown = if self.hovered == Some(i) { t } else { quiet };
+        let shown = if self.hover.is_on(i) { t } else { quiet };
         let (tracks, selection) = (self.tracks, self.selection);
         ui.with_theme(shown, |ui| self.droppable(ui, i, |_, ui| grip(ui, tracks, selection, i)));
     }
@@ -188,11 +187,11 @@ impl<'a> Rowing<'a> {
     fn on_cover(&mut self, ui: &mut Ui<'_>, i: usize, playing: Option<bool>) {
         // For the keyboard, where the arrows select one row.
         let only = playing.is_none() && self.selection.iter().eq([&i]);
-        if (self.hovered == Some(i) || only) && !self.droppable {
+        if (self.hover.is_on(i) || only) && !self.droppable {
             // The same button before and after its cover is loaded.
             let play = ui.key("play", |ui| play_button(ui, &self.tracks[i].title));
             self.played = play.clicked().then_some(i).or(self.played);
-            self.on_button = play.hovered().then_some(i).or(self.on_button);
+            self.hover.note_button(i, &play);
         } else if let Some(playing) = playing {
             playing_mark(ui, size::COVER_ROW, playing);
         }
@@ -206,32 +205,4 @@ impl<'a> Rowing<'a> {
             self.dropped = Some(drop);
         }
     }
-
-    /// Notes the row under the pointer for the next frame.
-    fn keep_hovered(&self, ui: &mut Ui<'_>, table: &TableResponse) {
-        // A row is not hovered while its button is: the button would go away under the pointer.
-        let hovered = self.on_button.or(table.hovered());
-        if hovered != self.hovered {
-            ui.local_mut("hovered", || None, |kept| *kept = hovered);
-            ui.request_repaint();
-        }
-    }
-}
-
-/// Covers the cover.
-pub(super) fn play_button(ui: &mut Ui<'_>, title: &str) -> Response {
-    let t = ui.theme();
-    let over = Theme {
-        muted: COVER_SCRIM,
-        foreground: ON_SCRIM,
-        control_height: size::COVER_ROW,
-        radius: crate::theme::cover_radius(size::COVER_ROW),
-        ..t
-    };
-    ui.column().size(size::COVER_ROW, size::COVER_ROW).bg(COVER_SCRIM).children(|ui| {
-        ui.with_theme(over, |ui| {
-            let play = ui.button(format_args!("Play {title}")).icon(IconName::Play);
-            play.icon_only().ghost().tab_stop(false).tooltip("Play from here").response()
-        })
-    })
 }

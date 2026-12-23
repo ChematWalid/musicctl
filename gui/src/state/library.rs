@@ -20,10 +20,50 @@ pub enum Source {
     Search(String),
 }
 
-#[derive(Clone, Debug, Deserialize)]
+/// A playlist, with the numbers that musicctl counted.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
 pub struct Playlist {
     pub name: String,
     pub tracks: usize,
+    /// Seconds of the songs whose length is known; `untimed` is the number of the others.
+    pub duration: u64,
+    pub untimed: usize,
+    pub artists: usize,
+    /// Songs whose file is gone.
+    pub missing: usize,
+    /// Seconds since 1970.
+    pub updated: f64,
+    pub created: f64,
+    pub kind: Kind,
+    /// The service that a followed one is copied from.
+    pub source: Option<String>,
+    /// The name of the rule that fills a smart one.
+    pub rule: Option<String>,
+    /// The day that a daily one is for, `2026-12-23`.
+    pub day: Option<String>,
+    /// The first files, whose covers stand for it.
+    pub front: Vec<String>,
+    /// Of all its songs; `None` until the history was read.
+    pub plays: Option<u32>,
+    pub last_played: Option<f64>,
+    /// The name as it is compared: without case, accents and a leading "The".
+    pub sort_name: String,
+}
+
+/// Who fills a playlist.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// The user.
+    #[default]
+    Own,
+    /// A rule.
+    Smart,
+    /// musicctl, with recommendations for one day.
+    Daily,
+    /// A sync, from a service.
+    Followed,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -68,7 +108,7 @@ pub struct SortTexts {
     pub track: u32,
 }
 
-/// How often and when songs were played last, by their files.
+/// How often and when something was played last: songs by their files, playlists by their names.
 pub type Plays = HashMap<String, (u32, Option<f64>)>;
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -134,6 +174,12 @@ pub fn listing(client: &dyn Client, source: &Source, filter: &str) -> Result<Lis
 
 pub fn playlists(client: &dyn Client) -> Result<Vec<Playlist>, String> {
     client.command(&args!["list"])?.data()
+}
+
+/// The plays of every playlist.
+pub fn playlist_plays(client: &dyn Client) -> Result<Plays, String> {
+    let playlists: Vec<Playlist> = client.command(&args!["list", "--playlists", "--with=plays"])?.data()?;
+    Ok(playlists.into_iter().filter_map(|p| Some((p.name, (p.plays?, p.last_played)))).collect())
 }
 
 /// The plays of every song in the library. Read apart from the songs, as a long history takes a while.

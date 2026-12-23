@@ -6,7 +6,7 @@ use super::Tracks;
 use super::actions::{act, actions};
 use super::list_order::order_menu;
 use crate::components::collection_header::CollectionHeader;
-use crate::components::playlist_menu::playlist_menu;
+use crate::components::playlist_menu::PlaylistMenu;
 use crate::components::track_actions::list_buttons;
 use crate::screens::playlists::Playlists;
 use crate::state::browse::Browse;
@@ -72,11 +72,20 @@ fn amount(amount: Amount) -> String {
 /// Covers of the list; `None` while they are not known.
 fn art(ui: &Ui<'_>, shared: &mut Shared, browse: &Browse) -> Option<Vec<Art>> {
     browse.tracks.value.as_ref()?;
-    let files = || browse.shown().iter().map(|track| track.file.as_str());
-    // The same for every window, as the covers are kept by size.
-    let art = shared.covers.several(ui, files(), 4, size::COVER_HEADER / 2.0)?;
-    // One cover alone fills the whole square.
-    if art.len() < 4 { shared.covers.several(ui, files(), 1, size::COVER_HEADER) } else { Some(art) }
+    let files = browse.shown().iter().map(|track| track.file.as_str());
+    // The same size for every window, as the covers are kept by size.
+    shared.covers.mosaic(ui, files, size::COVER_HEADER)
+}
+
+fn menu(shared: &Shared, browse: &Browse, name: &str) -> PlaylistMenu {
+    PlaylistMenu {
+        locked: shared.editing,
+        sorted: browse.order().key != SortKey::Own,
+        smart: shared
+            .known_playlists()
+            .iter()
+            .any(|playlist| playlist.name == name && playlist.rule.is_some()),
+    }
 }
 
 /// The buttons above the tracks.
@@ -86,7 +95,7 @@ fn toolbar(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, playlists:
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         action = list_buttons(ui, browse.shown().is_empty());
         if let Source::Playlist(name) = &browse.source
-            && let Some(event) = playlist_menu(ui, shared.editing, browse.order().key != SortKey::Own)
+            && let Some(event) = menu(shared, browse, name).button(ui)
         {
             playlists.on_playlist(ui, shared, name, event);
         }

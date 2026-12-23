@@ -62,7 +62,6 @@ impl Player {
 
     /// Whether `source` plays now (`Some(false)`: paused, or its last song waits); `None` if it is
     /// not what was chosen to play.
-    #[cfg_attr(not(test), expect(dead_code, reason = "for the mark of what plays, #121"))]
     pub fn plays(&self, source: &Source) -> Option<bool> {
         let playing = self.now.source.as_ref().filter(|_| self.now.has_song())?;
         let same = match source {
