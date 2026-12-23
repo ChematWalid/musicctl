@@ -1,16 +1,19 @@
-"""`musicctl import`: create or extend playlists from M3U/PLS/XSPF/JSPF/CSV files."""
+"""`musicctl import`: create or extend playlists from their files, and copy audio files into the library."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote, unquote
 
 from ..core.models import PlaylistEntry
+from ..core.naming import AUDIO_EXTENSIONS
 from ..errors import EXIT_PARTIAL, UsageError
-from ..formats import FORMATS, format_for_path
+from ..formats import FORMATS, TrackRef, format_for_path
 from ..ops.importing import ImportOptions, ImportReport, resolve_ref
 from ..ops.transform import insert_entries
+from ..ui.plural import count
 from ..ui.prompt import ask_duplicate_policy
 from .args import add_dup_flags, add_no_pin, add_no_refresh, add_position, dup_mode
 from .base import CommandSpec, Context, register
@@ -19,9 +22,16 @@ from .base import CommandSpec, Context, register
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `import`."""
     exts = ", ".join(ext for _n, f in FORMATS.items() for ext in f.extensions)
-    p.add_argument("files", nargs="+", type=Path, metavar="FILE", help=f"Playlist files: {exts}")
     p.add_argument(
-        "-p", "--playlist", "--into", default="", metavar="NAME", help="Target playlist (default: file name)"
+        "files", nargs="+", type=Path, metavar="FILE", help=f"Playlist files: {exts}; or audio files"
+    )
+    p.add_argument(
+        "-p",
+        "--playlist",
+        "--into",
+        default="",
+        metavar="NAME",
+        help="Target playlist (default: file name; none for audio files)",
     )
     p.add_argument(
         "--replace", action="store_true", help="Replace the playlist's contents instead of adding to it"
@@ -41,17 +51,26 @@ def import_file(ctx: Context, path: Path, options: ImportOptions) -> tuple[str, 
     if not path.is_file():
         raise UsageError(f"File not found: {path}")
     refs = format_for_path(path).parse(path.read_text(encoding="utf-8-sig"))
+    return _write(ctx, ctx.args.playlist or path.stem, refs, path.parent, options)
+
+
+def _write(
+    ctx: Context, playlist: str, refs: list[TrackRef], base_dir: Path, options: ImportOptions
+) -> tuple[str, dict[str, Any], ImportReport]:
+    """Resolve `refs` and write them into `playlist`; into none, only the library, when it is empty."""
     report = ImportReport()
     tracker = ctx.progress(len(refs))
     entries: list[PlaylistEntry] = []
     for idx, ref in enumerate(refs, start=1):
         tracker.update(idx / max(1, len(refs)) * 100.0, detail=ref.label, completed=idx)
-        track = resolve_ref(ctx.cfg, ref, path.parent, options, report)
+        track = resolve_ref(ctx.cfg, ref, base_dir, options, report)
         if track is not None:
             entries.append(ctx.store.entry_for(track))
     tracker.finish(detail=f"{len(entries)}/{len(refs)} resolved")
 
-    name = ctx.store.resolve(ctx.args.playlist or path.stem)
+    if not playlist:
+        return "", {}, report
+    name = ctx.store.resolve(playlist)
     if refs and not entries:  # nothing resolved: keep what is there, also with --replace
         counts = {"added": 0, "skipped": 0, "total": len(ctx.store.load(name))}
     elif ctx.args.replace:
@@ -71,13 +90,38 @@ def import_file(ctx: Context, path: Path, options: ImportOptions) -> tuple[str, 
     return name, counts, report
 
 
+def _import_songs(
+    ctx: Context, files: list[Path], options: ImportOptions
+) -> tuple[dict[str, Any], list[str]]:
+    """Copy audio files into the library, and into the target playlist if one is named."""
+    for path in files:
+        if not path.is_file():
+            raise UsageError(f"File not found: {path}")
+    # Quoted, as locations in playlist files are.
+    refs = [TrackRef(location=quote(str(path.absolute()))) for path in files]
+    name, counts, report = _write(ctx, ctx.args.playlist, refs, Path(), options)
+    report.unresolved = [unquote(label) for label in report.unresolved]
+    lines = [
+        f"{count(len(files), 'audio file')}: copied {report.copied}, "
+        f"in library {report.in_library}, not copied {len(report.unresolved)}"
+        + (f" -> {name}: added {counts['added']}, skipped {counts['skipped']}" if name else "")
+    ]
+    lines += [f"  ? {label}" for label in report.unresolved]
+    return {"playlist": name or None, **counts, **vars(report)}, lines
+
+
 def run(ctx: Context) -> int:
     """Execute `import`. Returns 1 when some tracks could not be resolved."""
     options = ImportOptions(download=not ctx.args.no_download, force_yt=ctx.args.yt, dry_run=ctx.dry_run)
     results: list[dict[str, Any]] = []
     lines: list[str] = []
-    for path in ctx.args.files:
-        name, counts, report = import_file(ctx, path.expanduser(), options)
+    files = [path.expanduser() for path in ctx.args.files]
+    audio = [path for path in files if path.suffix.lower() in AUDIO_EXTENSIONS]
+    songs: dict[str, Any] | None = None
+    if audio:  # first: a playlist among the files may name them
+        songs, lines = _import_songs(ctx, audio, options)
+    for path in [path for path in files if path not in audio]:
+        name, counts, report = import_file(ctx, path, options)
         results.append({"file": str(path), "playlist": name, **counts, **vars(report)})
         lines.append(
             f"{path.name} -> {name}: added {counts['added']}, skipped {counts['skipped']} "
@@ -85,15 +129,16 @@ def run(ctx: Context) -> int:
             f"unresolved {len(report.unresolved)})"
         )
         lines += [f"  ? {label}" for label in report.unresolved]
-    ctx.refresh([r["playlist"] for r in results])
-    ctx.out.emit({"imports": results}, "\n".join(lines))
-    return EXIT_PARTIAL if any(r["unresolved"] for r in results) else 0
+    done = [*results, songs] if songs else results
+    ctx.refresh([r["playlist"] for r in done if r["playlist"]])
+    ctx.out.emit({"imports": results, "songs": songs}, "\n".join(lines))
+    return EXIT_PARTIAL if any(r["unresolved"] for r in done) else 0
 
 
 COMMAND = register(
     CommandSpec(
         "import",
-        "Import playlist files (M3U, PLS, XSPF, JSPF, CSV)",
+        "Import playlist files (M3U, PLS, XSPF, JSPF, CSV), or copy audio files into the library",
         configure,
         run,
         title=lambda args: f"Import {', '.join(f.name for f in args.files)}",

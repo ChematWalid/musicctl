@@ -318,6 +318,7 @@ musicctl export --all -f m3u8 -o /media/phone/Music --absolute
 musicctl export Liked -f csv -o -               # to stdout
 musicctl import mix.xspf -p "Party"             # m3u, m3u8, pls, xspf, jspf, csv
 musicctl import exportify.csv --no-download     # only use what you already have
+musicctl import ~/Downloads/*.mp3               # copy audio files into the library (-p NAME: and into a playlist)
 ```
 
 Enable more players in config (`[sinks.<name>] enabled = true`): `cmus`, `audacious`,

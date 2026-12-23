@@ -86,3 +86,27 @@ def test_export_all_to_directory_and_stdout(
     assert sorted(Path(e["file"]).name for e in report["exports"]) == ["A.xspf", "B.xspf"]
     assert run(sandbox, "export", "A", "-f", "jspf", "-o", "-") == 0
     assert json.loads(capsys.readouterr().out)["playlist"]["title"] == "A"
+
+
+def test_audio_files_are_copied_into_the_library_and_into_a_playlist_if_one_is_named(
+    sandbox: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    new = tmp_path / "New 100% # Song.mp3"
+    new.write_bytes(b"new")
+    clash = tmp_path / "Alpha - One.mp3"
+    clash.write_bytes(b"another song of that name")
+    before = (sandbox / "Tracks" / clash.name).read_bytes()
+    capsys.readouterr()
+    assert run(sandbox, "import", str(new), "--dry-run", "--no-refresh") == 0
+    assert not (sandbox / "Tracks" / new.name).exists()
+    capsys.readouterr()
+    assert run(sandbox, "import", str(new), str(clash), "--no-refresh", "--json") == 1
+    songs = json.loads(capsys.readouterr().out)["data"]["songs"]
+    assert (songs["copied"], songs["playlist"], len(songs["unresolved"])) == (1, None, 1)
+    assert (sandbox / "Tracks" / new.name).read_bytes() == b"new"
+    assert (sandbox / "Tracks" / clash.name).read_bytes() == before
+    assert not (sandbox / "Playlists" / f"{new.stem}.m3u8").exists()
+
+    assert run(sandbox, "import", str(new), "-p", "Party", "--no-refresh") == 0
+    assert stored(sandbox, "Party") == [new.name]
+    assert run(sandbox, "import", str(tmp_path / "gone.mp3"), "--no-refresh") != 0

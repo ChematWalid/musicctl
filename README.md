@@ -56,7 +56,7 @@ Configure them under `[sinks.<name>]` (see [`musicctl/config.example.toml`](musi
 Server passwords/tokens go in env vars (`MUSICCTL_SUBSONIC_PASSWORD`, `MUSICCTL_JELLYFIN_TOKEN`)
 or `~/.config/musicctl/secrets.toml` (chmod 600), never in config.toml.
 
-Playlist files from other apps: `musicctl import FILE` and `musicctl export NAME -f xspf|pls|m3u8|jspf|csv`.
+Playlist files from other apps, and audio files for the library: `musicctl import FILE` (or drop them on the window) and `musicctl export NAME -f xspf|pls|m3u8|jspf|csv`.
 
 ## YouTube Music and Metrolist
 

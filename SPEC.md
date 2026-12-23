@@ -195,9 +195,11 @@ https://www.youtube.com/watch?v=...,Artist,Title,Liked;YA,start
 
 #### `musicctl import`
 Create or extend playlists from playlist files: `.m3u`/`.m3u8`, `.pls`, `.xspf`, `.jspf`, `.csv`.
+Audio files among them are copied into `Tracks/`, and added to a playlist only if `-p` names one; a file whose name another song has is refused.
 - Positional: `FILE...`; `-p/--into NAME` (default: file name), `--replace`, `--at POS`, `--no-dupes`/`--force`/`--move` (default: skip duplicates)
 - Each track is resolved in order: file already in `Tracks/` → same filename in `Tracks/` → artist+title match → local file outside the library (hardlinked/copied into `Tracks/`) → download (URL provider, or spotDL/yt-dlp search) unless `--no-download`.
 - Exit code `1` when some tracks stay unresolved (they are listed).
+- `--json`: `imports` has a row for each playlist file; `songs` (or `null`) says of the audio files `copied`, `in_library`, `unresolved` and `playlist`.
 
 #### `musicctl export`
 Write playlists for other players/apps.
