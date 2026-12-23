@@ -54,7 +54,8 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_st
     Raises:
         MusicctlError: If the address cannot be used.
     """
-    service = Service(cfg.path, dry_run)
+    given = cfg.path if cfg.path and cfg.path.is_file() else None  # a new user has none: the guide makes it
+    service = Service(given, dry_run)
     try:
         server = RpcServer(service, host, port)
     except (OSError, OverflowError) as exc:
