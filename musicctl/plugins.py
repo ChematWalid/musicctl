@@ -21,6 +21,7 @@ from typing import Any, Literal
 
 from .commands.base import COMMANDS, CommandSpec
 from .core import config
+from .core.config import plugins_enabled
 from .download.providers import URL_PROVIDERS, UrlProvider
 from .errors import UnreadableError, UsageError
 from .formats import FORMATS, PlaylistFormat
@@ -140,11 +141,10 @@ def _enabled(config_path: Path) -> bool:
     """`[plugins] enabled` (default on). Raises `ValueError` when it cannot tell."""
     if (text := read_if_there(config_path)) is None:
         return True
-    section = tomllib.loads(text).get("plugins", {})
-    enabled = section.get("enabled", True) if isinstance(section, dict) else None
-    if not isinstance(enabled, bool):
-        raise ValueError(f"[plugins] enabled in {config_path} must be true or false")
-    return enabled
+    try:
+        return plugins_enabled(tomllib.loads(text))
+    except ValueError as exc:
+        raise ValueError(f"{config_path}: {exc}") from exc
 
 
 def _load_file(path: Path, check: Callable[[], object]) -> PluginFile:

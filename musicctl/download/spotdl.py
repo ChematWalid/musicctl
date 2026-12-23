@@ -18,6 +18,9 @@ from .spotdl_env import OUTPUT_TEMPLATE, find_spotdl, loggable, read_m3u_paths, 
 log = logging.getLogger("musicctl")
 
 PROGRESS_PREFIX = "__PCT__:"
+AUDIO_PROVIDERS = ("youtube-music", "youtube", "soundcloud", "bandcamp", "piped")
+LYRICS_PROVIDERS = ("synced", "musixmatch", "genius", "azlyrics")
+"""What spotDL knows. It may learn more, so other names are passed on too."""
 
 
 def spotdl_download_args(query: str, cfg: MusicConfig, m3u_path: Path) -> list[str]:

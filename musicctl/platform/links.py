@@ -3,8 +3,8 @@
 import sys
 
 if sys.platform == "win32":
-    from .windows.links import can_link, symlink
+    from .windows.links import can_link, no_symlinks, symlink
 else:
-    from .posix.links import can_link, symlink
+    from .posix.links import can_link, no_symlinks, symlink
 
-__all__ = ["can_link", "symlink"]
+__all__ = ["can_link", "no_symlinks", "symlink"]

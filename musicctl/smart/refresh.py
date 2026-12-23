@@ -25,6 +25,11 @@ class RefreshResult:
     tracks: int
 
 
+def refreshes_after_sync(cfg: MusicConfig) -> bool:
+    """`[sync] refresh_smart`: whether a sync fills the smart playlists again (default on)."""
+    return bool(cfg.section("sync").get("refresh_smart", True))
+
+
 def configured_rules(cfg: MusicConfig) -> list[SmartRule]:
     """Rules from `[smart."<name>"]` tables."""
     return rules_from_config(cfg.section("smart"))
