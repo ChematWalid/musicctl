@@ -2,7 +2,7 @@
 What a pipeline stage is, the registry of stages, and the state of one run.
 
 To add a stage, write a function and decorate it with `@stage(...)` (plugins: entry-point group
-`musicctl.stages`). The built-in ones are in `stages.py`.
+`musicctl.stages`). The built-in ones are listed in `stages.py`.
 """
 
 from __future__ import annotations

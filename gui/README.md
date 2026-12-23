@@ -104,10 +104,11 @@ cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo
 
 | Where | Holds |
 |-------|-------|
-| `src/app/` | the window: its pages, keys and layout, and where the events of musicctl go |
+| `src/app/` | the window: its layout, dialogs and colour, and what its commands do |
 | `src/screens/` | one module per screen: arranges components, turns what they return into actions |
 | `src/components/` | reusable pieces: get what they show as arguments, return what the user did |
 | `src/state/` | data, and everything that calls musicctl |
+| `src/nav.rs` | the pages, and the commands with their keys: names that all of the above use |
 | `src/colour.rs` | perceptual colours: contrast, and the accent of a cover |
 | `src/theme.rs` | names for all colours, distances, widths and text sizes |
 | `src/text.rs` | times, counts and keys as people read them |
@@ -122,17 +123,25 @@ match player_bar(ui, &self.player.now, position, &art) {
 }
 ```
 
-In `src/state/`, `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one
-over `musicctl serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was
-read, `changes.rs` runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity.rs` the log of
-every place (by day, repeated runs as one, what can be done again), `questions.rs` the dialogs,
-`notice.rs` messages that stay. `sorting.rs` has the table of orders and `ordering.rs` keeps one for each
-list; the test there reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
+In `src/state/`, `model.rs` is all that the window knows: what was read from musicctl, and what a
+finished call may change. A call gets the `Model` back, never a screen, so a screen keeps only what is
+typed and chosen in it (its tab, a form) and is given the parts of the model that it shows. `events.rs`
+is where the events of musicctl go.
+
+`client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one over `musicctl
+serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read, `changes.rs`
+runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
+the log of every place (by day, repeated runs as one, what can be done again), `questions.rs` the
+dialogs, `notice.rs` messages that stay. `browse/` is the list on the screen: what is selected, playing
+it, editing it, and the order kept for each list. `sorting.rs` has the table of orders; the test there
+reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 (`UPDATE_GOLDEN=1 uv run pytest tests/test_sorting.py`). The columns of a list are a table too:
 `components/track_columns.rs`. `window.rs` is what the window remembers: a new choice is one more field
 of `WindowState`, which `app/remember.rs` fills in.
-`covers.rs` gives the cover of a track as an `Art`: it asks for those on screen in batches, reads and
+`covers/` gives the cover of a track as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
+
+A new page is an entry in `Page` and in one of the tables of `nav.rs`, and its place in `app/layout.rs`.
 
 Library logic belongs in musicctl, not here. Tests use a fake `Client` and CPUI's test harness.
 
