@@ -25,7 +25,7 @@ from ..language.expr import FIELDS
 from ..query.stages import STAGES, RaisingParser, Stage
 from ..smart.warm import WarmContext
 from ..ui.output import Output
-from .jobs import JobLog, ServerJob, client_name
+from .jobs import JobLog, Request, ServerJob, client_name
 from .rpc import INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR, bad_params, failure
 
 log = logging.getLogger("musicctl")
@@ -113,7 +113,7 @@ class Service:
 
     def command(self, args: list[str]) -> dict[str, Any]:
         """Run a musicctl command line such as `["list", "Liked"]`; returns the `--json` envelope."""
-        return self._run(args, Job(client=client_name.get()))
+        return self._run(args, Request(self.hub.publish))
 
     def start(self, args: list[str]) -> dict[str, Any]:
         """Run a musicctl command line in the background; progress and result come as events."""

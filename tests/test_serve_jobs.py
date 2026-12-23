@@ -461,3 +461,12 @@ def test_store_writes_survive_a_cancelled_job(cfg: MusicConfig) -> None:
     with job.active():
         store.save("Mix", [])
     assert store.exists("Mix")
+
+
+def test_clients_hear_how_far_the_first_reading_of_the_library_is(cfg: MusicConfig, rpc: RpcServer) -> None:
+    for i in range(40):
+        (cfg.tracks_dir / f"Many {i} - Song.mp3").write_bytes(b"x")
+    listener = Listener(rpc)
+    assert call(rpc, "command", args=["search", "alpha"])["ok"]
+    heard = listener.until(lambda event: event["type"] == "reading" and event["done"] == 40)
+    assert {"type": "reading", "done": 20, "total": 44} in heard

@@ -54,7 +54,7 @@ class WarmContext:
             # Taken before reading, so a change made during the rebuild causes another one.
             found = stamp(cfg.tracks_dir, cfg.playlists_dir)
             if self._context is None or found != self._stamp:
-                fresh = EvalContext(cfg, store)
+                fresh = EvalContext(cfg, store, progress=progress)
                 if self._context is not None:
                     fresh.tag_cache = self._context.tag_cache
                 # These load the tags and the search index too. The words are for the first typing mistake.

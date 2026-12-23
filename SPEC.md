@@ -401,6 +401,7 @@ JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
   - `{"type": "progress", "job", "done", "total", "message"}`: whole numbers. `total` counts steps, or is 100 for downloads (then `done` is a percentage). One job may go through several rounds (downloads, then genres...).
   - `{"type": "log", "job", "level": "info"|"warning"|"error", "message"}`
   - `{"type": "finished", "job", "envelope"}`: the last event of a job.
+  - `{"type": "reading", "done", "total"}`: a request has to read many files of the library first, as after the first start: how many it has read. It ends with the answer to the request.
   - `{"type": "library", "playlists": [names] | null}`: these playlists were written or deleted, by any program; `null`: tracks (at most every 5 s), pins of playlists, the config file with its smart playlists, or anything else changed. Files are compared once a second, only while somebody listens.
   - `{"type": "player", ...}`: the fields of `player status`, once at the start and after every change of track, state, volume or a seek; not while the position just advances.
   - `{"type": "activity", "entry"}`: a run of any process started or ended; `entry` is a row of `activity`. A run that takes less than a second may only be reported once, when it has ended.
