@@ -3,17 +3,17 @@
 use std::collections::BTreeSet;
 
 use cpui::accesskit::Role;
-use cpui::{IconName, Response, Theme, Ui};
+use cpui::{Response, Theme, Ui};
 
 use super::actions::{act, actions, use_songs};
 use super::{Songs, Tracks};
 use crate::components::back_button::back_button;
-use crate::components::empty::empty;
 use crate::components::filter_menu::filter_menu;
 use crate::components::menus::menu_on;
 use crate::components::nothing_found::{NextStep, nothing_found};
 use crate::components::notice_line::notice_line;
 use crate::components::problem::problem;
+use crate::components::reading::waiting;
 use crate::components::search_bar::{SearchBar, SearchEvent, search_bar};
 use crate::components::search_results::{ResultsEvent, search_results, widened};
 use crate::components::track_table::TrackTable;
@@ -22,6 +22,7 @@ use crate::state::browse::Browse;
 use crate::state::library::Source;
 use crate::state::picked::Picked;
 use crate::state::player::Player;
+use crate::state::reading::Progress;
 use crate::state::search::{Found, Kind};
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
@@ -71,19 +72,20 @@ impl Tracks {
 
     /// What was found for the words that are typed; what is there stays until something new is known.
     pub(super) fn results(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, songs: &mut Songs<'_>) {
+        let reading = shared.reading.now(ui);
         let search = &mut *songs.search;
         if let Some(error) = &search.found.error {
             problem(ui, error);
         }
         let Some(mut found) = search.found.value.take() else {
-            waiting(ui, search.found.loading, search.reading);
+            searching(ui, search.found.loading, reading);
             return;
         };
         if found.groups.is_empty() {
             if search.is_settled() {
                 self.nothing_found(ui, shared, songs, &found.words);
             } else {
-                waiting(ui, true, search.reading);
+                searching(ui, true, reading);
             }
         } else {
             self.groups(ui, shared, songs, &mut found);
@@ -173,12 +175,9 @@ fn summary(ui: &mut Ui<'_>, found: &Found, typed: &mut String) {
 }
 
 /// While nothing is known yet; `reading` is how far musicctl is with the files of the library.
-fn waiting(ui: &mut Ui<'_>, loading: bool, reading: Option<(u64, u64)>) {
+fn searching(ui: &mut Ui<'_>, loading: bool, reading: Option<Progress>) {
     match reading {
-        Some((done, total)) if loading => {
-            let about = format!("{done} of {total}");
-            empty(ui, IconName::Music, "Reading your library…", &about);
-        }
+        Some(_) if loading => waiting(ui, reading),
         _ if loading => {
             ui.empty("Searching…").children(|ui| {
                 ui.spinner();

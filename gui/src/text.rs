@@ -15,6 +15,19 @@ pub fn shortened(name: &str, most: usize) -> String {
     }
 }
 
+/// `2,168`
+pub fn grouped(count: u64) -> String {
+    let digits = count.to_string();
+    let mut text = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
+}
+
 pub fn count_tracks(count: usize) -> String {
     format!("{count} song{}", if count == 1 { "" } else { "s" })
 }
@@ -184,6 +197,12 @@ pub fn capital(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thousands_are_grouped() {
+        let texts = [0, 999, 2_168, 1_000_000].map(grouped);
+        assert_eq!(texts, ["0", "999", "2,168", "1,000,000"]);
+    }
 
     #[test]
     fn clocks() {

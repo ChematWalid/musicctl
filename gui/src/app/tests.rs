@@ -18,6 +18,7 @@ mod keys;
 mod likes;
 mod player;
 mod playing_now;
+mod reading;
 mod search;
 mod sidebar;
 mod sorting;

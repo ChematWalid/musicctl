@@ -28,8 +28,6 @@ pub struct Search {
     /// The kind of which all results are shown, and nothing else.
     pub only: Option<Kind>,
     pub found: Loaded<Found>,
-    /// Files that musicctl has read, of all, while it has to do that before it can answer.
-    pub reading: Option<(u64, u64)>,
     /// What `found` answers, or will.
     asked: Option<Question>,
     /// What is wanted now, and since when.
@@ -56,7 +54,7 @@ impl Search {
     pub fn follow(&mut self, source: &Source) {
         let mut found = std::mem::take(&mut self.found);
         found.clear(); // and does not take an answer that is still to come
-        *self = Search { found, reading: self.reading, ..Search::new(source) };
+        *self = Search { found, ..Search::new(source) };
     }
 
     /// What brings its results back; empty while there are none.
@@ -142,7 +140,7 @@ impl Search {
                     return;
                 }
                 search.found.finish(request, result.into());
-                search.reading = None;
+                model.shared.reading.over();
                 if std::mem::take(&mut search.play) {
                     search.play_best(ui, &mut model.shared);
                 }

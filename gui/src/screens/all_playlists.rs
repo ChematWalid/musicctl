@@ -12,6 +12,7 @@ use crate::components::playlist_card::CardEvent;
 use crate::components::playlist_grid::{GridEvent, PlaylistGrid, waiting_cards};
 use crate::components::playlist_table::{PlaylistTable, TableEvent};
 use crate::components::problem::problem;
+use crate::components::reading::waiting;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::nav::{Command, Page};
 use crate::state::asked::{LibraryAction, SongAction};
@@ -57,6 +58,9 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
         None if shared.playlists.error.is_some() => loaded(ui, &shared.playlists, |_, _| {}),
         None => {
             toolbar(ui, overview);
+            if let Some(progress) = shared.reading.now(ui) {
+                waiting(ui, Some(progress));
+            }
             waiting_cards(ui, width);
         }
         Some(0) => {

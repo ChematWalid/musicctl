@@ -209,8 +209,8 @@ typed and chosen in it (its tab, a form) and is given the parts of the model tha
 is where the events of musicctl go.
 
 `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one over `musicctl
-serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read, `changes.rs`
-runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
+serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read,
+`reading.rs` how far musicctl is with the files of the library, `changes.rs` runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
 the log of every place (by day, repeated runs as one, what can be done again), `questions.rs` the
 dialogs, `notice.rs` messages that stay, `suggestions.rs` songs to try and what is done with each, `daily.rs`
 the playlist of each day and its timer, `home.rs` the rows of Home: how one looks depends on its `kind`, not on its

@@ -5,7 +5,7 @@ use cpui::{IconName, Ui};
 use crate::components::collection_table::{CollectionEvent, Entry, collection_table};
 use crate::components::empty::empty;
 use crate::components::library_tabs::library_tabs;
-use crate::components::loaded::loaded;
+use crate::components::loaded::loaded_from_library;
 use crate::components::own_keys::keep_keys;
 use crate::nav::Page;
 use crate::state::collections::{ALBUM_ORDERS, ARTIST_ORDERS, Album, Artist, Collections, List, Order};
@@ -86,7 +86,8 @@ fn list<T>(
     entry: impl Fn(&T) -> Entry,
 ) {
     let mut event = None;
-    loaded(ui, rows, |ui, rows| {
+    let reading = shared.reading.now(ui);
+    loaded_from_library(ui, rows, reading, |ui, rows| {
         if rows.is_empty() {
             empty(ui, IconName::Music, "Nothing here yet", "The tags of your songs say who made them.");
             return;
