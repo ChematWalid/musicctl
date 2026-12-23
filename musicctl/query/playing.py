@@ -64,6 +64,8 @@ def check_options(args: argparse.Namespace) -> None:
 
 def source_of(stage: str, args: argparse.Namespace, store: PlaylistStore) -> Source:
     """What a pipeline that begins with `stage` plays: sorted or filtered, the songs still come from there."""
+    if stage == "search" and args.playlist:
+        return Source("playlist", store.resolve(args.playlist))
     if stage == "search":
         return Source("search", " ".join(args.words))
     if stage in ("artist", "album"):

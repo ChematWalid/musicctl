@@ -144,7 +144,9 @@ impl Gui {
             self.settings.show_accounts();
         }
         if ui.action(Command::Search) {
-            self.page = Page::Tracks;
+            if self.page != Page::Tracks {
+                self.open(ui, Source::Library);
+            }
             self.tracks.focus_search = true;
         }
     }

@@ -38,6 +38,12 @@ pub struct Found<'a> {
 }
 
 impl Discover {
+    /// Shows where a song can be downloaded, with `words` for it filled in.
+    pub fn look_for(&mut self, words: String) {
+        self.tab = Tab::Add;
+        self.add.song = words;
+    }
+
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, found: Found<'_>) {
         header(ui, "Discover", "Find music you do not have yet, and download it into a playlist.");
         let tabs = [(Tab::Recommend, "Recommendations"), (Tab::Daily, "Each day"), (Tab::Add, "Add a song")];

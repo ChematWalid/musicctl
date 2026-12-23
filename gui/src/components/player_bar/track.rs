@@ -58,7 +58,7 @@ fn list_name(ui: &mut Ui<'_>, from: &Source) -> Option<PlayerEvent> {
     let name = match from {
         Source::Library => "the library".to_owned(),
         Source::Playlist(_) | Source::Artist(_) | Source::Album { .. } => from.title(),
-        Source::Search(words) => format!("“{words}”"),
+        Source::Search(words) | Source::Within { words, .. } => format!("“{words}”"),
     };
     let (words, label) = (format!("from {name}"), format!("Open {name}"));
     let link = Pressable { role: Role::Link, name: &label, about: "", height: size::LINE, chosen: false };

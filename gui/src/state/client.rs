@@ -69,6 +69,11 @@ pub enum Event {
         job: JobId,
         envelope: Envelope,
     },
+    /// A request has to read many files first, and has read `done`.
+    Reading {
+        done: u64,
+        total: u64,
+    },
     /// Playlists or tracks changed, by anyone.
     Library,
     Player(Playback),

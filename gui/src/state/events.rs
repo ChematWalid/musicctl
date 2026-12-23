@@ -33,6 +33,7 @@ impl Model {
             }
             Event::Finished { job, envelope } => self.finish(ui, &job, Ok(envelope)),
             Event::Library => self.library_changed(),
+            Event::Reading { done, total } => self.search.reading = Some((done, total)),
             Event::Missed => self.catch_up(ui),
             Event::Player(now) => self.playback(ui, now),
             Event::Activity { entry } => {
@@ -47,6 +48,7 @@ impl Model {
 
     /// Songs, tags or playlists are others: what shows them is read again.
     fn library_changed(&mut self) {
+        self.search.reload();
         self.shared.stale = true;
         self.shared.covers.forget();
         self.shared.likes.reload();

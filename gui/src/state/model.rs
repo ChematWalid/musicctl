@@ -13,6 +13,7 @@ use super::client::Client;
 use super::collections::Collections;
 use super::config::Settings;
 use super::daily::Daily;
+use super::filter::Filter;
 use super::library::{Details, Source};
 use super::loaded::Loaded;
 use super::overview::Overview;
@@ -20,6 +21,7 @@ use super::player::Player;
 use super::playlists::Import;
 use super::query::Query;
 use super::queue::Queue;
+use super::search::Search;
 use super::shared::{Shared, Task};
 use super::sinks::Sink;
 use super::smart::Smart;
@@ -39,6 +41,7 @@ pub struct Model {
     /// What plays next.
     pub queue: Queue,
     pub browse: Browse,
+    pub search: Search,
     /// The page of all playlists.
     pub overview: Overview,
     /// All artists and albums.
@@ -69,6 +72,7 @@ impl Model {
         let state = &window.state;
         let model = Model {
             page: state.page,
+            search: Search::new(&state.source),
             browse: Browse::new(state.source.clone(), state.orders.clone()),
             overview: Overview { look: state.playlists, ..Overview::default() },
             shared,
@@ -95,6 +99,7 @@ impl Model {
     /// Shows the songs of `source`.
     pub fn open(&mut self, ui: &Ui<'_>, source: Source) {
         self.page = Page::Tracks;
+        self.search.follow(&source);
         self.browse.open(ui, &self.shared, source);
     }
 
@@ -109,6 +114,8 @@ impl Model {
     /// Shows the songs of the library that pass `filter`.
     pub fn open_filtered(&mut self, ui: &Ui<'_>, filter: String) {
         self.page = Page::Tracks;
+        self.search.follow(&Source::Library);
+        let filter = Filter::written(filter);
         self.browse.open_as(ui, &self.shared, Source::Library, filter, BTreeSet::new());
     }
 }

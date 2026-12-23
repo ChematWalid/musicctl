@@ -1,57 +1,65 @@
-//! The fields for words to search and for a filter.
+//! The field for words to search, and where to look for them.
 
 use cpui::{IconName, Key, Ui};
 
+use crate::text::shortened;
 use crate::theme::space;
 
 pub struct SearchBar<'a> {
-    pub search: &'a mut String,
-    pub filter: &'a mut String,
-    /// Puts the cursor into the search field.
+    pub typed: &'a mut String,
+    /// The playlist that is open, and whether to look everywhere instead.
+    pub place: Option<(&'a str, &'a mut bool)>,
+    /// Puts the cursor into the field.
     pub focus: bool,
-    /// Whether what is shown was searched, and filtered: emptying the field then ends that.
-    pub searched: bool,
-    pub filtered: bool,
 }
 
 pub enum SearchEvent {
-    Search,
-    Filter,
-    /// Escape in the filter field: no filter, and back to the songs.
-    LeaveFilter,
+    /// Other words, or another place.
+    Typed,
+    /// Enter: play the best result.
+    Play,
+    /// Down: into the results.
+    Enter,
+    /// Escape in an empty field: back to the songs.
+    Leave,
 }
 
 pub fn search_bar(ui: &mut Ui<'_>, bar: SearchBar<'_>) -> Option<SearchEvent> {
-    ui.row().w_fill().gap(space::SMALL).children(|ui| {
-        let search = ui
-            .text_input(bar.search)
-            .placeholder("Search tags and lyrics")
+    ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
+        let field = ui
+            .text_input(bar.typed)
+            .placeholder("Search songs, artists, albums, playlists and lyrics")
             .aria_label("Search")
             .icon(IconName::Search)
             .clearable()
             .w_fill()
             .response();
         if bar.focus {
-            ui.focus(&search);
+            ui.focus(&field);
         }
-        let filter = ui
-            .text_input(bar.filter)
-            .placeholder("Filter, e.g. genre:rap plays>3")
-            .aria_label("Filter")
-            .clearable()
-            .w_fill()
-            .tooltip("Press Enter to apply. `musicctl query` lists all fields.")
-            .response();
+        let mut event = field.changed().then_some(SearchEvent::Typed);
+        if let Some((playlist, everywhere)) = bar.place.filter(|_| !bar.typed.is_empty()) {
+            let place = ui.segmented(everywhere).aria_label("Where to search");
+            let moved = place.children(|places| {
+                places.item(false, format_args!("In {}", shortened(playlist, 20)));
+                places.item(true, "Everywhere");
+            });
+            event = moved.then_some(SearchEvent::Typed).or(event);
+        }
         // The field gives up the keyboard on Escape before it can be asked.
-        let had_keyboard = ui.local_mut("filter", || false, |had| std::mem::replace(had, filter.focused()));
+        let had_keyboard = ui.local_mut("focused", || false, |had| std::mem::replace(had, field.focused()));
         if had_keyboard && ui.key_pressed(Key::Escape) {
-            Some(SearchEvent::LeaveFilter)
-        } else if search.submitted() || (search.changed() && bar.search.is_empty() && bar.searched) {
-            Some(SearchEvent::Search)
-        } else if filter.submitted() || (filter.changed() && bar.filter.is_empty() && bar.filtered) {
-            Some(SearchEvent::Filter)
-        } else {
-            None
+            if bar.typed.is_empty() {
+                return Some(SearchEvent::Leave);
+            }
+            bar.typed.clear();
+            ui.focus(&field);
+            return Some(SearchEvent::Typed);
         }
+        if field.submitted() {
+            return Some(SearchEvent::Play);
+        }
+        let down = ui.key_pressed_on(&field, Key::Down); // which only moves the cursor in longer texts
+        down.then_some(SearchEvent::Enter).or(event)
     })
 }

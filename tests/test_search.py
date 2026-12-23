@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import time
 from dataclasses import replace
@@ -16,10 +17,12 @@ from musicctl.core.models import TrackResult
 from musicctl.core.naming import fold
 from musicctl.core.spelling import corrections
 from musicctl.ops.edit import add_track
-from musicctl.query.base import Run
+from musicctl.query.base import STAGES, Run
 from musicctl.query.evaluator import execute
+from musicctl.query.playing import source_of
 from musicctl.search import marks
 from musicctl.services.finding import find_all, find_songs
+from musicctl.services.place import Source
 from musicctl.smart.tags import TagCache, Tags
 from musicctl.smart.warm import WarmContext
 
@@ -174,6 +177,18 @@ def test_options_that_make_no_sense_are_refused(
     lib: MusicConfig, capsys: pytest.CaptureFixture[str], args: list[str]
 ) -> None:
     assert search(lib, capsys, *args, "kettle")["error"]["exit_code"] == 2
+
+
+def test_what_plays_from_a_search_in_a_playlist_is_the_playlist(lib: MusicConfig) -> None:
+    run = Run(app(lib))
+    parser = STAGES.get("search").configure
+    options = argparse.ArgumentParser()
+    assert parser is not None
+    parser(options)
+    assert source_of("search", options.parse_args(["--in", "gym", "x"]), run.store) == Source(
+        "playlist", "Gym"
+    )
+    assert source_of("search", options.parse_args(["x", "y"]), run.store) == Source("search", "x y")
 
 
 def test_the_result_tells_what_was_searched_instead(

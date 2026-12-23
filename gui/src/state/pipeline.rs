@@ -22,6 +22,9 @@ fn pick_from(source: &Source, files: &[String], list: &str) -> String {
             format!("album --artist {} -- {}", quote(artist), quote(album))
         }
         Source::Search(words) => format!("search --limit {SEARCH_LIMIT} -- {}", quote(words)),
+        Source::Within { playlist, words } => {
+            format!("search --limit {SEARCH_LIMIT} --in {} -- {}", quote(playlist), quote(words))
+        }
     };
     if files.is_empty() { tracks } else { format!("{tracks} | where file~{}", file_pattern(files)) }
 }

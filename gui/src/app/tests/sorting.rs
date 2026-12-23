@@ -288,7 +288,7 @@ fn the_details_open_only_when_asked() {
     assert!(harness.app.tracks.pane);
     assert_eq!(harness.app.browse.inspected, "Äpfel.mp3");
     assert!(harness.find(Role::Button, "Hide details").is_some());
-    harness.click(Role::TextInput, "Filter");
+    harness.click(Role::TextInput, "Search");
     harness.type_text("i");
     harness.shortcut(cpui::Shortcut::new('i'));
     harness.settle();

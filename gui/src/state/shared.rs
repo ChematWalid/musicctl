@@ -17,6 +17,7 @@ use super::model::Model;
 use super::notice::Notice;
 use super::questions::Questions;
 use super::trail::Scrolled;
+use crate::text::shortened;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
@@ -158,7 +159,7 @@ impl Shared {
 
     /// Whether `source` can be shown: only a playlist may be gone.
     pub fn has(&self, source: &Source) -> bool {
-        !matches!(source, Source::Playlist(name) if !self.known_playlists().iter().any(|p| p.name == *name))
+        source.playlist().is_none_or(|name| self.known_playlists().iter().any(|p| p.name == *name))
     }
 
     /// The cover of the playlist `name`, `side` wide.
@@ -173,10 +174,6 @@ impl Shared {
 
     /// Choices for a combobox. Its fields do not shorten what they show.
     pub fn playlist_options(&self) -> Vec<(String, String)> {
-        let short = |name: &str| match name.char_indices().nth(30) {
-            Some((end, _)) => format!("{}…", &name[..end]),
-            None => name.to_owned(),
-        };
-        self.playlist_names().into_iter().map(|name| (name.clone(), short(&name))).collect()
+        self.playlist_names().into_iter().map(|name| (name.clone(), shortened(&name, 30))).collect()
     }
 }

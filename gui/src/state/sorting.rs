@@ -199,7 +199,7 @@ fn own_order(source: &Source) -> &'static str {
         Source::Playlist(_) => "Own order",
         Source::Artist(_) => "By album",
         Source::Album { .. } => "Album order",
-        Source::Search(_) => "Best match",
+        Source::Search(_) | Source::Within { .. } => "Best match",
     }
 }
 
