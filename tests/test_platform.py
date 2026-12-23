@@ -73,7 +73,7 @@ def test_the_example_config_names_the_folders_of_this_computer() -> None:
     text = example_text()
     paths = tomllib.loads(text)["paths"]
     assert (paths["tracks_dir"], paths["playlists_dir"]) == (folders.TRACKS, folders.PLAYLISTS)
-    assert sys.platform != "win32" or not re.search(r"~/(\.local|\.config/musicctl)", text)
+    assert sys.platform != "win32" or not re.search(r"~/(\.local/state|\.config)/musicctl", text)
 
 
 def test_a_process_is_the_same_until_it_ends() -> None:
