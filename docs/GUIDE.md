@@ -8,6 +8,8 @@ Everything you can do day to day, grouped by task. For exact flags of any comman
 
 ## 0. Setup (one time)
 
+On Windows, begin with [WINDOWS.md](WINDOWS.md): the installer, and the programs that musicctl uses.
+
 `musicctl setup` asks everything that is needed, one question after another, and tells which programs are missing
 and how to install them here. Everything can be answered again later.
 
@@ -659,7 +661,7 @@ Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, opt
 
 ---
 
-## 10b. Desktop window (Linux)
+## 10b. Desktop window
 
 `gui/` holds a native window for everything in this guide: playlists, playing with synced lyrics,
 recommendations, queries, sync, maintenance and settings.

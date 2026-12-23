@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import re
 import shutil
-import sys
 from dataclasses import dataclass
 
 from ..core.config import DEFAULT_CONFIG_PATH, MusicConfig
 from ..core.lock import lock_holder
+from ..core.own import own_command
 from ..errors import UsageError
 from ..platform import timers as system
 from ..platform.task import Task
@@ -71,7 +71,7 @@ class TimerStatus:
 
 def _task(cfg: MusicConfig, timer: Timer) -> Task:
     program = shutil.which("musicctl")
-    words = [program] if program else [sys.executable, "-m", "musicctl"]
+    words = [program] if program else own_command()
     if cfg.path is not None and cfg.path != DEFAULT_CONFIG_PATH:
         words += ["-c", str(cfg.path)]
     return Task(timer.unit, timer.description, tuple(words), timer.command, timer.delay, bool(timer.lock))
