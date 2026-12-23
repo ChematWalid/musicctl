@@ -250,8 +250,9 @@ def test_music_in_the_terminal_is_kept_too(mix: Path, cfg: MusicConfig) -> None:
 
 def shown(cfg: MusicConfig) -> str:
     """The titles in the queue; the current one in brackets, `+` before what was added."""
-    place, _ = queue.read(cfg)
-    assert place is not None
+    listing = queue.read(cfg)
+    assert listing is not None
+    place = listing.place
     titles = [("+" if s.id in place.added else "") + s.label.partition(" - ")[2] for s in place.songs]
     titles[place.position - 1] = f"[{titles[place.position - 1]}]"
     return " ".join(titles)
@@ -402,5 +403,7 @@ def test_a_long_list_is_shuffled_in_a_moment(mix: Path, cfg: MusicConfig) -> Non
     assert set_mode(cfg, "shuffle", "on", draw).has_previous is False
     assert set_mode(cfg, "shuffle", "off", draw).has_previous is True
     assert time.monotonic() - began < 8
-    place, _ = queue.read(cfg)
-    assert place and place.position == 4000 and [s.id for s in place.songs] == [*range(1, 5001)]
+    listing = queue.read(cfg)
+    assert listing
+    place = listing.place
+    assert place.position == 4000 and [s.id for s in place.songs] == [*range(1, 5001)]
