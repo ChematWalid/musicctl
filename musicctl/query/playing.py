@@ -66,6 +66,8 @@ def source_of(stage: str, args: argparse.Namespace, store: PlaylistStore) -> Sou
     """What a pipeline that begins with `stage` plays: sorted or filtered, the songs still come from there."""
     if stage == "search":
         return Source("search", " ".join(args.words))
+    if stage in ("artist", "album"):
+        return Source("artist" if stage == "artist" else "album", " ".join(args.name))
     names = args.playlists if stage in ("list", "from") else []
     if stage == "library" or (stage == "list" and not names):
         return Source("library")

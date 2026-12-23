@@ -11,6 +11,9 @@ pub enum Page {
     Tracks,
     /// All playlists.
     Playlists,
+    /// All of them, as part of the library.
+    Artists,
+    Albums,
     Playing,
     Query,
     Discover,
@@ -90,9 +93,11 @@ impl NavGroup {
 
 impl Page {
     #[cfg(test)]
-    pub const ALL: [Page; 11] = [
+    pub const ALL: [Page; 13] = [
         Page::Tracks,
         Page::Playlists,
+        Page::Artists,
+        Page::Albums,
         Page::Playing,
         Page::Query,
         Page::Discover,
@@ -109,7 +114,22 @@ impl Page {
         match self {
             Page::Playing => None,
             Page::Smart => Some(Page::Playlists),
+            Page::Artists | Page::Albums => Some(Page::Tracks),
             page => Some(page),
+        }
+    }
+
+    /// What it is called; [`Page::Tracks`] by what it shows.
+    pub fn name(self) -> &'static str {
+        match self {
+            Page::Playing => "Now playing",
+            Page::Smart => "Smart playlists",
+            Page::Artists => "Artists",
+            Page::Albums => "Albums",
+            page => {
+                let mut items = NAV.iter().flat_map(|group| group.items);
+                items.find(|item| item.page == page).map_or("Library", |item| item.name)
+            }
         }
     }
 }
@@ -120,6 +140,10 @@ cpui::actions! {
         Undo = "undo",
         PlayPause = "play-pause",
         Search = "search",
+        /// Likes the song that plays, or no longer.
+        Like = "like",
+        /// Goes to the place before this one.
+        Back = "back",
         MoveUp = "move-up",
         MoveDown = "move-down",
         /// Opens or closes the details of the selected song.
@@ -143,11 +167,12 @@ cpui::actions! {
 }
 
 pub fn keymap() -> Keymap {
-    // No arrow keys or Space: lists and buttons take those, whatever is held with them.
+    // No Space, and no Up and Down: lists and buttons take those, whatever is held with them.
     Keymap::new()
         .bind("mod-z", Command::Undo)
         .bind("mod-p", Command::PlayPause)
         .bind("mod-f", Command::Search)
+        .bind("alt-left", Command::Back)
         .bind("alt-u", Command::MoveUp)
         .bind("alt-d", Command::MoveDown)
         .bind("i", Command::Details)
@@ -158,4 +183,5 @@ pub fn keymap() -> Keymap {
         .bind("mod-5", Command::Playing)
         .bind("mod-,", Command::Settings)
         .bind("mod-b", Command::Sidebar)
+        .bind("l", Command::Like)
 }

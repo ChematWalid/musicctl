@@ -2,9 +2,10 @@
 
 use cpui::{IconName, Ui};
 
+use super::like_button::like_name;
 use super::playlist_menu::target_items;
 use crate::nav::{Command, keymap};
-use crate::state::library::Playlist;
+use crate::state::library::{Playlist, Source};
 use crate::state::playlists::Target;
 use crate::text::count_tracks;
 
@@ -24,6 +25,10 @@ pub enum TrackAction {
     /// The selected songs, after all that was added before.
     Queue,
     Add(Target),
+    /// The selected songs, or no longer.
+    Like(bool),
+    /// The page of an artist or album.
+    Open(Source),
     Remove,
     /// Before this row, counted from 0.
     Move(usize),
@@ -60,6 +65,11 @@ pub struct TrackActions<'a> {
     pub selected: usize,
     /// Whether one of the selected is pinned.
     pub pinned: bool,
+    /// Whether all of them are liked.
+    pub liked: bool,
+    /// The pages of the artists and the album, if one song is selected.
+    pub artists: Vec<Source>,
+    pub album: Option<Source>,
     /// Whether they are entries of a playlist, and whether its order can change now.
     pub in_playlist: bool,
     pub sortable: bool,
@@ -90,10 +100,8 @@ impl TrackActions<'_> {
         action
     }
 
-    /// Items for the menu of the tracks.
-    pub fn menu(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {
+    fn play_items(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {
         let mut action = None;
-        let locked = self.locked();
         let play =
             if self.selected > 1 { format!("Play {}", count_tracks(self.selected)) } else { "Play".into() };
         if ui.menu_item(play).icon(IconName::Play).disabled(self.selected == 0).clicked() {
@@ -108,11 +116,22 @@ impl TrackActions<'_> {
         if ui.menu_item("Add to the queue").disabled(self.selected == 0).clicked() {
             action = Some(TrackAction::Queue);
         }
+        action
+    }
+
+    /// Items for the menu of the tracks.
+    pub fn menu(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {
+        let mut action = self.play_items(ui);
+        let locked = self.locked();
+        if ui.menu_item(like_name(self.liked)).icon(IconName::Heart).disabled(self.selected == 0).clicked() {
+            action = Some(TrackAction::Like(!self.liked));
+        }
         ui.submenu("Add to").icon(IconName::Plus).disabled(locked).children(|ui| {
             if let Some(target) = target_items(ui, self.playlists) {
                 action = Some(TrackAction::Add(target));
             }
         });
+        action = self.go_items(ui).or(action);
         if !self.in_playlist {
             return action;
         }
@@ -128,6 +147,25 @@ impl TrackActions<'_> {
             action = Some(TrackAction::Remove);
         }
         action
+    }
+
+    fn go_items(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {
+        let mut to = None;
+        match self.artists.as_slice() {
+            [] => {}
+            [artist] => to = ui.menu_item("Go to artist").clicked().then_some(artist),
+            several => {
+                ui.submenu("Go to artist").children(|ui| {
+                    for artist in several {
+                        to = ui.menu_item(artist.title()).clicked().then_some(artist).or(to);
+                    }
+                });
+            }
+        }
+        if let Some(album) = &self.album {
+            to = ui.menu_item("Go to album").clicked().then_some(album).or(to);
+        }
+        to.cloned().map(TrackAction::Open)
     }
 
     fn move_items(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {

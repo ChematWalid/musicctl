@@ -9,6 +9,7 @@ use crate::state::covers::Art;
 use crate::state::daily::Today;
 use crate::state::library::Playlist;
 use crate::state::playlist_order::PlaylistKey;
+use crate::state::trail::Scrolled;
 use crate::text::long_day;
 use crate::theme::{cover_radius, size, space};
 
@@ -85,10 +86,11 @@ struct Done {
 
 impl PlaylistGrid<'_> {
     /// `art` tells the covers of a playlist and `playing` whether it plays; both are asked only for those
-    /// on screen, or near it. Returns what was done to which one.
+    /// on screen, or near it. `scrolled` keeps their place. Returns what was done to which one.
     pub fn show(
         &self,
         ui: &mut Ui<'_>,
+        scrolled: &mut Scrolled,
         mut art: impl FnMut(&Ui<'_>, &Playlist) -> Option<Vec<Art>>,
         playing: impl Fn(&Playlist) -> Option<bool>,
     ) -> Option<GridEvent> {
@@ -113,6 +115,7 @@ impl PlaylistGrid<'_> {
                 done.arrived = area.focused();
             }
         });
+        scrolled.keep(ui, &list);
         go_to(ui, &list, &lines, done.next, wanted.filter(|_| !done.arrived));
         asked.map(GridEvent::Daily).or(done.event)
     }

@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from functools import cached_property
 
 from ..core.config import MusicConfig
+from ..core.liked import liked_files
 from ..core.merged import merged_files
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
@@ -97,6 +98,11 @@ class EvalContext:
     def lyrics(self) -> dict[str, str]:
         """Lyrics text per library file."""
         return self.index.lyrics()
+
+    @cached_property
+    def liked(self) -> frozenset[str]:
+        """Filenames of the liked songs."""
+        return liked_files(self.store)
 
     @cached_property
     def playlists(self) -> dict[str, list[str]]:

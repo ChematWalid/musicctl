@@ -1,17 +1,21 @@
 //! What was played, and what is in the library.
 
-use cpui::{IconName, Ui};
-use serde_json::Value;
+mod library;
 
+use cpui::{IconName, Response, Ui};
+
+use self::library::library;
 use crate::components::header::header;
+use crate::components::link_text::{Words, artist_words};
 use crate::components::loaded::loaded;
-use crate::components::stats::{Played, Rank, finding, play_history, ranking, shelf};
+use crate::components::stats::{Played, Rank, StatsEvent, finding, play_history, ranking, shelf};
 use crate::state::covers::Covers;
+use crate::state::library::Source;
 use crate::state::listening::Record;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
-use crate::state::statistics::{Group, History, Overview, Play, Sections, Statistics, Streaks};
-use crate::text::{count_plays, count_tracks, words};
+use crate::state::statistics::{History, Overview, Play, Sections, Statistics, Streaks};
+use crate::text::{count_plays, count_tracks};
 use crate::theme::{size, space};
 
 #[derive(Default)]
@@ -49,22 +53,71 @@ impl Stats {
             Tab::Habits | Tab::Library => stats.read_sections(ui, shared),
             Tab::History => stats.read_history(ui, shared),
         }
-        let covers = &mut shared.covers;
-        if self.tab == Tab::History {
-            // A list of its own, which builds only the rows on screen.
-            loaded(ui, &stats.history, |ui, history| recent(ui, covers, history));
-            return;
+        if let Some(event) = self.tab(ui, shared, stats, width) {
+            on_stats(ui, shared, event);
         }
+    }
+
+    fn tab(
+        &self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        stats: &Statistics,
+        width: f32,
+    ) -> Option<StatsEvent> {
+        if self.tab == Tab::History {
+            return played(ui, shared, stats);
+        }
+        let covers = &mut shared.covers;
+        let mut event = None;
         ui.key(self.tab as u8, |ui| {
             let page = ui.scroll().fill().gap(space::WIDE).py(space::SMALL).pr(space::LARGE);
-            page.children(|ui| match self.tab {
-                Tab::Overview => loaded(ui, &stats.overview, |ui, overview| {
-                    most_played(ui, covers, overview, &stats.records, width);
-                }),
-                Tab::Habits => loaded(ui, &stats.sections, |ui, sections| habits(ui, covers, sections)),
-                _ => loaded(ui, &stats.sections, library),
+            let (known, area) = page.children_with_response(|ui| match self.tab {
+                Tab::Overview => {
+                    loaded(ui, &stats.overview, |ui, overview| {
+                        event = most_played(ui, covers, overview, &stats.records, width);
+                    });
+                    stats.overview.value.is_some()
+                }
+                tab => {
+                    loaded(ui, &stats.sections, |ui, sections| {
+                        event = if tab == Tab::Habits {
+                            habits(ui, covers, sections)
+                        } else {
+                            library(ui, sections)
+                        };
+                    });
+                    stats.sections.value.is_some()
+                }
             });
+            if known {
+                shared.scrolled.keep(ui, &area);
+            }
         });
+        event
+    }
+}
+
+/// What was played last: a list of its own, which builds only the rows on screen.
+fn played(ui: &mut Ui<'_>, shared: &mut Shared, stats: &Statistics) -> Option<StatsEvent> {
+    let mut event = None;
+    loaded(ui, &stats.history, |ui, history| {
+        let (asked, area) = recent(ui, &mut shared.covers, history);
+        event = asked;
+        if let Some(area) = area {
+            shared.scrolled.keep(ui, &area);
+        }
+    });
+    event
+}
+
+/// Does what was asked for in the statistics or in the overview of an artist.
+pub fn on_stats(ui: &mut Ui<'_>, shared: &mut Shared, event: StatsEvent) {
+    match event {
+        StatsEvent::Open(source) => shared.later(ui, |model, ui| model.open(ui, source)),
+        StatsEvent::Filter(filter) => shared.later(ui, |model, ui| model.open_filtered(ui, filter)),
+        StatsEvent::Play(file) => shared.play_song(ui, &file),
+        StatsEvent::PlayAll(source) => shared.play_source(ui, &source),
     }
 }
 
@@ -91,58 +144,62 @@ fn most_played(
     stats: &Overview,
     records: &Loaded<Vec<Record>>,
     width: f32,
-) {
+) -> Option<StatsEvent> {
     let library = library_size(stats);
     let Some(first) = stats.top_tracks.first() else {
         let hint = format!("Play something, and what you play most appears here. {library}");
-        finding(ui, None, "No plays are recorded yet", &hint);
-        return;
+        return finding(ui, None, "No plays are recorded yet", &[Words::plain(hint)]);
     };
     let (title, artist) = split(&first.track);
     let art = covers.song(ui, &first.track, size::COVER_SHELF);
     let plays = count_plays(stats.total_plays);
-    let more = format!("By {artist}, {} of {plays} in all. {library}", first.plays);
-    finding(ui, Some((&art, &first.track)), &format!("“{title}” is what you play most"), &more);
+    let mut more = vec![Words::plain("By ")];
+    more.extend(artist_words(artist, &[]));
+    more.push(Words::plain(format!(", {} of {plays} in all. {library}", first.plays)));
+    let sentence = format!("“{title}” is what you play most");
+    let mut event = finding(ui, Some((&art, &first.track)), &sentence, &more);
     if let Some(records) = records.value.as_ref().filter(|records| !records.is_empty()) {
         let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_SHELF);
-        shelf(ui, "Records you keep coming back to", width, records, art);
+        event = shelf(ui, "Records you keep coming back to", width, records, art).or(event);
     }
-    rankings(ui, covers, stats);
+    let (songs, artists) = (top_songs(ui, covers, stats), top_artists(ui, covers, stats));
+    ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
+        event = ranking(ui, "Songs", &songs, None).or(event.take());
+        event = ranking(ui, "Artists", &artists, None).or(event.take());
+    });
+    event
 }
 
-/// The songs and the artists that were played most.
-fn rankings(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Overview) {
-    let songs: Vec<_> = stats
+fn top_songs(ui: &Ui<'_>, covers: &mut Covers, stats: &Overview) -> Vec<Rank> {
+    stats
         .top_tracks
         .iter()
         .map(|top| {
             let (title, artist) = split(&top.track);
             let art = Some(covers.song(ui, &top.track, size::COVER_ROW));
-            rank(art, title, artist, top.plays, top.plays.to_string())
+            let play = top.file.clone().map(StatsEvent::Play);
+            let about = artist_words(artist, &[]);
+            Rank { art, play, about, ..rank(title, top.plays, top.plays.to_string()) }
         })
-        .collect();
-    let artists: Vec<_> = stats
+        .collect()
+}
+
+fn top_artists(ui: &Ui<'_>, covers: &mut Covers, stats: &Overview) -> Vec<Rank> {
+    stats
         .top_artists
         .iter()
         .map(|top| {
             let art = Some(covers.artist(ui, &top.artist, size::COVER_ROW));
-            rank(art, &top.artist, "", top.plays, top.plays.to_string())
+            let source = Source::Artist(top.artist.clone());
+            let (open, play) = (StatsEvent::Open(source.clone()), StatsEvent::PlayAll(source));
+            let rank = rank(&top.artist, top.plays, top.plays.to_string());
+            Rank { art, open: Some(open), play: Some(play), ..rank }
         })
-        .collect();
-    ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
-        ranking(ui, "Songs", &songs, None);
-        ranking(ui, "Artists", &artists, None);
-    });
+        .collect()
 }
 
-fn rank(
-    art: Option<crate::state::covers::Art>,
-    name: &str,
-    about: &str,
-    amount: usize,
-    shown: String,
-) -> Rank {
-    Rank { art, name: name.to_owned(), about: about.to_owned(), amount: amount as f64, shown }
+fn rank(name: &str, amount: usize, shown: String) -> Rank {
+    Rank { name: name.to_owned(), amount: amount as f64, shown, ..Rank::default() }
 }
 
 /// On how many days in a row music was played: the sentence, and more about it.
@@ -163,22 +220,22 @@ fn runs_of_days(streaks: &Streaks) -> (String, String) {
     (sentence, more)
 }
 
-fn habits(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Sections) {
+fn habits(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Sections) -> Option<StatsEvent> {
     let (sentence, more) = runs_of_days(&stats.streaks);
-    finding(ui, None, &sentence, &more);
+    finding(ui, None, &sentence, &[Words::plain(more)]);
     let months: Vec<_> = stats
         .trends
         .iter()
         .rev()
         .map(|month| {
-            let mostly = match month.top_artist.as_str() {
-                "" => String::new(),
-                artist => format!("mostly {artist}"),
-            };
-            rank(None, &month_name(&month.month), &mostly, month.plays, count_plays(month.plays))
+            let mut about = artist_words(&month.top_artist, &[]);
+            if !about.is_empty() {
+                about.insert(0, Words::plain("mostly "));
+            }
+            Rank { about, ..rank(&month_name(&month.month), month.plays, count_plays(month.plays)) }
         })
         .collect();
-    ranking(ui, "Month by month", &months, None);
+    let mut event = ranking(ui, "Month by month", &months, None);
     let forgotten: Vec<_> = stats
         .forgotten
         .iter()
@@ -186,12 +243,15 @@ fn habits(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Sections) {
             let (title, artist) = split(&song.label);
             let art = Some(covers.track(ui, &song.file, size::COVER_ROW));
             let last = song.last_played.get(..10).unwrap_or(&song.last_played);
-            rank(art, title, artist, song.plays, format!("{}, last on {last}", count_plays(song.plays)))
+            let shown = format!("{}, last on {last}", count_plays(song.plays));
+            let play = Some(StatsEvent::Play(song.file.clone()));
+            Rank { art, play, about: artist_words(artist, &[]), ..rank(title, song.plays, shown) }
         })
         .collect();
     if !forgotten.is_empty() {
-        ranking(ui, "Played a lot once, not for half a year", &forgotten, None);
+        event = ranking(ui, "Played a lot once, not for half a year", &forgotten, None).or(event);
     }
+    event
 }
 
 /// `2026-01` as "January 2026".
@@ -217,55 +277,20 @@ fn month_name(month: &str) -> String {
     }
 }
 
-fn library(ui: &mut Ui<'_>, stats: &Sections) {
-    let named = |group: &Group, none: &str| {
-        if group.name.is_empty() { none.to_owned() } else { group.name.clone() }
-    };
-    let groups = |groups: &[Group], none: &str| -> Vec<_> {
-        let rank = |g| rank(None, &named(g, none), &count_plays(g.plays), g.tracks, count_tracks(g.tracks));
-        groups.iter().map(rank).collect()
-    };
-    if let Some(first) = stats.genres.iter().find(|group| !group.name.is_empty()) {
-        let sentence = format!("{} is your biggest genre", first.name);
-        let more = format!("{}, played {} times.", count_tracks(first.tracks), first.plays);
-        finding(ui, None, &sentence, &more);
-    }
-    ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
-        ranking(ui, "Genres", &groups(&stats.genres, "No genre"), None);
-        ranking(ui, "Decades", &groups(&stats.decades, "No year"), None);
-    });
-    // Shares of all tracks, and lists of such shares.
-    let share = |name: String, part: &Value| {
-        let percent = part["percent"].as_f64()?;
-        let tracks = count_tracks(part["tracks"].as_u64()? as usize);
-        Some(Rank { art: None, name, about: tracks, amount: percent, shown: format!("{percent:.0}%") })
-    };
-    let complete: Vec<_> = stats.coverage.iter().filter_map(|(key, part)| share(words(key), part)).collect();
-    let parts = |list: &str, key: &str| -> Vec<_> {
-        let parts = stats.coverage.get(list).and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
-        parts.iter().filter_map(|part| share(part[key].as_str()?.to_owned(), part)).collect()
-    };
-    ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
-        ranking(ui, "Songs that have", &complete, Some(100.0));
-        ui.column().w_fill().gap(space::WIDE).children(|ui| {
-            ranking(ui, "File formats", &parts("formats", "format"), Some(100.0));
-            ranking(ui, "Quality", &parts("bitrates", "kbps"), Some(100.0));
-        });
-    });
-}
-
-fn recent(ui: &mut Ui<'_>, covers: &mut Covers, history: &History) {
+/// The newest plays, and their area.
+fn recent(ui: &mut Ui<'_>, covers: &mut Covers, history: &History) -> (Option<StatsEvent>, Option<Response>) {
     if history.plays.is_empty() {
-        finding(ui, None, "No plays are recorded yet", "Play something, and it appears here.");
-        return;
+        let hint = Words::plain("Play something, and it appears here.");
+        return (finding(ui, None, "No plays are recorded yet", &[hint]), None);
     }
-    play_history(ui, history.plays.len(), |ui, i| {
-        let Play { played_at, artist, title } = &history.plays[i];
+    let (event, area) = play_history(ui, history.plays.len(), |ui, i| {
+        let Play { played_at, artist, title, file } = &history.plays[i];
         // To the minute.
         let when = played_at.get(..16).unwrap_or(played_at).replace('T', " ");
         let art = covers.song(ui, &format!("{artist} - {title}"), size::COVER_ROW);
-        Played { art, title: title.clone(), artist: artist.clone(), when }
+        Played { art, title: title.clone(), artist: artist.clone(), file: file.clone(), when }
     });
+    (event, Some(area))
 }
 
 #[cfg(test)]

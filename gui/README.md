@@ -62,6 +62,14 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   playlists that fill themselves. Double-click or Enter opens one, Space or its play button plays it, a right
   click or “…” has its menu, the arrows go from card to card. In a terminal:
   `musicctl list --playlists --sort last_played --kind smart`.
+- **Artists and albums**: a click on the name of an artist or album, wherever it is, opens its page: an artist
+  has the albums and the most played songs above all songs (a low window has the albums in a menu).
+  The menu of a song has “Go to artist” and “Go to album”. The play button on a cover plays it. The library
+  shows its songs, artists or albums. “Back” (Alt+←, or the button of the mouse) leads to the place before, with
+  its filter, selection and position. In a terminal: `musicctl artist NAME`, `album NAME`, `artists`, `albums`.
+- **Likes**: the heart of a song (player bar, Now playing, lists, details, menu) puts it into the playlist of liked
+  songs or takes it out; `L` does that for the song that plays. On a preview it downloads the song too. In a
+  terminal: `musicctl like`, `unlike`, `liked`; which playlist it is: `[library] liked`.
 - **Sorting**: click the name of a column (again: the other way round; a third time: the list's own
   order) or use “Sort”, which has all orders. It is only a view, kept for each list, and the songs play
   in it; “Save this order” in “More” makes it that of the playlist. Songs move only in “Own order”.
@@ -85,7 +93,9 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   query that changed something is not run again for that.
 - **Smart playlists** (“Rules” on the page Playlists): make one from a ready rule or from scratch, with the songs it finds shown
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
-- **Statistics**, **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
+- **Statistics**: what you play most, and what the library is made of. Every cover plays; artists, albums, genres and
+  decades open their songs.
+- **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
   **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins).
 - **Settings**: what happens to the music when the window closes, new recommendations each day (on or off, how many songs, at what time), options, the whole config, and the accounts: whether each login still works, whose it
   is, log in and log out.

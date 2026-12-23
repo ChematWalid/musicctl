@@ -237,6 +237,8 @@ pub mod motion {
     pub const NAME: f32 = 0.3;
     /// The change to the colours of another cover.
     pub const TINT: f32 = 0.9;
+    /// A heart that fills.
+    pub const LIKE: f32 = 0.15;
 }
 
 /// Text sizes besides those of the [`Theme`].
@@ -292,6 +294,9 @@ pub mod size {
     pub const COVER_CARD: f32 = 136.0;
     pub const COVER_HEADER: f32 = 132.0;
     pub const COVER_HEADER_LOW: f32 = 72.0;
+    /// Above the albums and favourite songs of an artist, and one of the albums.
+    pub const HEADING: f32 = 28.0;
+    pub const ALBUM_CARD: f32 = 208.0;
     /// The largest on the Now playing screen.
     pub const COVER_STAGE: f32 = 460.0;
     pub const COVER_STAGE_MIN: f32 = 120.0;
@@ -344,6 +349,8 @@ pub mod size {
     pub const JOB_PROGRESS: f32 = 120.0;
 
     /// Columns of tables.
+    /// The heart of a liked song.
+    pub const HEART: f32 = 18.0;
     pub const COLUMN_GRIP: f32 = 24.0;
     /// With room for a pin before the number.
     pub const COLUMN_INDEX: f32 = 56.0;

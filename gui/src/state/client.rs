@@ -115,9 +115,18 @@ pub struct Playback {
     pub url: Option<String>,
     /// It is not in the library: somebody listens before downloading it. What played before waits.
     pub preview: bool,
+    /// Each artist of the song; `artist` has all in one text.
+    pub artists: Vec<String>,
+    /// That of the whole album.
+    pub album_artist: Option<String>,
 }
 
 impl Playback {
+    /// Whether it is in the library, or can get there.
+    pub fn can_be_liked(&self) -> bool {
+        self.file.is_some() || (self.preview && self.url.is_some())
+    }
+
     /// What names the cover of the song, for the sleeve of one without. A suggestion has the same.
     pub fn cover_name(&self) -> Option<&str> {
         self.file.as_deref().or(self.url.as_deref()).or(self.title.as_deref())

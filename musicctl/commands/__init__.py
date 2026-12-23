@@ -11,6 +11,7 @@ from . import auth as auth
 from . import backup as backup
 from . import batch as batch
 from . import browse as browse
+from . import collections as collections
 from . import completion as completion
 from . import config_cmd as config_cmd
 from . import cover as cover
@@ -21,6 +22,7 @@ from . import duplicates as duplicates
 from . import export as export
 from . import history as history
 from . import import_cmd as import_cmd
+from . import likes as likes
 from . import list_cmd as list_cmd
 from . import lyrics as lyrics
 from . import merge as merge

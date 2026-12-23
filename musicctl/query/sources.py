@@ -13,6 +13,7 @@ from ..language import expr
 from ..ops.pull import remote_tracks
 from ..registry import nearest
 from ..remotes import REMOTES
+from ..services.collections import album_songs, artist_songs
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
 from ..smart.context import Candidate, default_history
 from ..smart.engine import candidates
@@ -113,6 +114,25 @@ def _from(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[C
 @stage("library", "source", "Every track in the library", takes_clauses=True)
 def _library(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     return library(run)
+
+
+def _name_words(p: argparse.ArgumentParser) -> None:
+    p.add_argument("name", nargs="+", metavar="NAME")
+
+
+@stage("artist", "source", "Songs of an artist, album by album", _name_words)
+def _artist(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    return artist_songs(library(run), " ".join(args.name))
+
+
+def _album_options(p: argparse.ArgumentParser) -> None:
+    _name_words(p)
+    p.add_argument("--artist", default="", help="The artist of the album, where several have its name")
+
+
+@stage("album", "source", "Songs of an album, in its order", _album_options)
+def _album(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    return album_songs(library(run), " ".join(args.name), args.artist)
 
 
 def _limit_option(p: argparse.ArgumentParser) -> None:

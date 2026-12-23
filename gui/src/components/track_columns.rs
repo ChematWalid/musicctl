@@ -27,11 +27,15 @@ pub enum Cell {
     Grip,
     /// Cover, title and artist.
     Song,
+    /// The heart.
+    Like,
+    /// Leads to its page.
+    Album,
     /// Only shows something.
     Plain(fn(&mut Ui<'_>, &Track)),
 }
 
-const COLUMNS: [Column; 8] = [
+const COLUMNS: [Column; 9] = [
     Column {
         name: ColumnName { title: "", sort: None, width: Some(size::COLUMN_GRIP), align: Align::Start },
         cell: Cell::Grip,
@@ -55,8 +59,13 @@ const COLUMNS: [Column; 8] = [
     },
     Column {
         name: ColumnName { title: "Album", sort: Some(SortKey::Album), width: None, align: Align::Start },
-        cell: Cell::Plain(|ui, track| one_line(ui, &track.album)),
+        cell: Cell::Album,
         is_shown: |table| table.has_room(size::ALBUM_FROM),
+    },
+    Column {
+        name: ColumnName { title: "", sort: None, width: Some(size::HIT), align: Align::Center },
+        cell: Cell::Like,
+        is_shown: |table| table.likes.is_some(),
     },
     Column {
         name: ColumnName {

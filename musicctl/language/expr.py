@@ -223,6 +223,7 @@ for _name, _field in {
     "plays": Field("number", lambda c, ctx: p.count if (p := ctx.plays_of(c)) else 0, "play count"),
     "last_played": Field("number", _last_played, "days since the last play"),
     "added": Field("number", lambda c, ctx: _days_since(c.added, ctx), "days since it was added"),
+    "liked": Field("flag", lambda c, ctx: c.filename in ctx.liked, "yes/no: in the playlist of liked songs"),
     "has_lyrics": Field("flag", lambda c, ctx: bool(ctx.lyrics.get(c.filename)), "yes/no"),
     "synced": Field("flag", lambda c, ctx: c.filename in ctx.synced, "yes/no: lyrics with line timing"),
     "has_cover": Field("flag", lambda c, ctx: ctx.tags_of(c).cover, "yes/no: embedded cover art"),

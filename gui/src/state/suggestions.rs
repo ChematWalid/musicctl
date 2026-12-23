@@ -10,10 +10,8 @@ use serde_json::{Value, json};
 use super::client::{Playback, State};
 use super::envelope::Envelope;
 use super::jobs::CANCELLED;
-use super::library::Source;
 use super::loaded::{Loaded, answer};
 use super::model::Model;
-use super::pipeline::pick_each;
 use super::playlists::Target;
 use super::shared::{Shared, Undo};
 use crate::args;
@@ -189,8 +187,7 @@ impl Suggestions {
     /// Plays a song that is in the library by now.
     pub fn play(ui: &Ui<'_>, shared: &mut Shared, song: &Suggestion) {
         let Some(file) = &song.file else { return };
-        let song = pick_each(&Source::Library, std::slice::from_ref(file));
-        shared.play(ui, args!["query", "--", format!("{song} | play --background")]);
+        shared.play_song(ui, file);
     }
 
     /// Downloads the songs with these addresses into `target`, and asks for the name of a new playlist.

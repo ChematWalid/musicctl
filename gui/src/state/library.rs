@@ -1,10 +1,11 @@
 //! Tracks and playlists as musicctl lists them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
 use super::client::Client;
+use super::collections::{self, About};
 use crate::args;
 
 /// Most results a search returns.
@@ -16,8 +17,26 @@ pub const SEARCH_LIMIT: usize = 500;
 pub enum Source {
     Library,
     Playlist(String),
+    Artist(String),
+    /// `artist` is that of the whole album; empty when nobody is named.
+    Album {
+        artist: String,
+        album: String,
+    },
     /// Words found in tags or lyrics, anywhere in the library.
     Search(String),
+}
+
+impl Source {
+    /// What its page is called.
+    pub fn title(&self) -> String {
+        match self {
+            Source::Library => "Library".to_owned(),
+            Source::Playlist(name) | Source::Artist(name) => name.clone(),
+            Source::Album { album, .. } => album.clone(),
+            Source::Search(words) => format!("Results for “{words}”"),
+        }
+    }
 }
 
 /// A playlist, with the numbers that musicctl counted.
@@ -75,6 +94,8 @@ pub struct Track {
     pub index: usize,
     pub label: String,
     pub artist: String,
+    /// Each of them; `artist` has all in one text.
+    pub artists: Vec<String>,
     pub title: String,
     /// Filename in the library; identifies the track.
     pub file: String,
@@ -83,6 +104,8 @@ pub struct Track {
     /// Seconds.
     pub duration: u32,
     pub album: String,
+    /// That of the whole album.
+    pub album_artist: String,
     pub year: Option<u32>,
     /// Seconds since 1970.
     pub added: Option<f64>,
@@ -117,8 +140,10 @@ pub type Plays = HashMap<String, (u32, Option<f64>)>;
 #[serde(default)]
 pub struct Details {
     pub artist: String,
+    pub artists: Vec<String>,
     pub title: String,
     pub album: String,
+    pub album_artist: String,
     pub genre: String,
     pub year: u32,
     pub length: String,
@@ -150,6 +175,8 @@ pub struct Word {
 pub struct Listing {
     pub tracks: Vec<Track>,
     pub whole: Amount,
+    /// Of an artist or album.
+    pub about: Option<About>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -166,12 +193,24 @@ impl Amount {
 
 /// The songs of `source` that pass `filter`, which may be empty.
 pub fn listing(client: &dyn Client, source: &Source, filter: &str) -> Result<Listing, String> {
+    if let Some((about, songs)) = collections::page(client, source)? {
+        let whole = Amount::of(&songs);
+        let tracks = if filter.is_empty() { songs } else { passing(client, songs, filter)? };
+        return Ok(Listing { tracks, whole, about: Some(about) });
+    }
     let tracks = tracks(client, source, filter)?;
     let whole = match filter.is_empty() {
         true => Amount::of(&tracks),
         false => Amount::of(&self::tracks(client, source, "")?),
     };
-    Ok(Listing { tracks, whole })
+    Ok(Listing { tracks, whole, about: None })
+}
+
+/// Those of `songs` that pass `filter`.
+fn passing(client: &dyn Client, songs: Vec<Track>, filter: &str) -> Result<Vec<Track>, String> {
+    let passed: HashSet<_> =
+        tracks(client, &Source::Library, filter)?.into_iter().map(|track| track.file).collect();
+    Ok(songs.into_iter().filter(|song| passed.contains(&song.file)).collect())
 }
 
 pub fn playlists(client: &dyn Client) -> Result<Vec<Playlist>, String> {
@@ -200,7 +239,8 @@ pub fn tracks(client: &dyn Client, source: &Source, filter: &str) -> Result<Vec<
     }
     let listed: Vec<Track> = client.command(&args)?.data()?;
     match source {
-        Source::Library => Ok(listed),
+        // The pages of artists and albums are read by `collections::page`.
+        Source::Library | Source::Artist(_) | Source::Album { .. } => Ok(listed),
         Source::Playlist(name) => {
             // Only the plain list has the pins, and the entries whose file is gone.
             let entries = client.command(&args!["list", "--", name.as_str()])?.data()?;

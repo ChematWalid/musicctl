@@ -20,10 +20,12 @@ use crate::state::covers::Art;
 use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::sidebar::SidebarState;
+use crate::state::trail::Place;
 use crate::theme::{size, space};
 
 impl Gui {
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
+        self.name_back();
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
                 let width = ui.window_size().0 - self.sidebar(ui);
@@ -42,11 +44,15 @@ impl Gui {
         self.playlists.dialogs(ui, &mut self.model.shared, &mut self.model.import);
     }
 
+    /// Tells the pages with links where Back leads to.
+    fn name_back(&mut self) {
+        let back = self.trail.last().map(Place::name);
+        self.tracks.back.clone_from(&back);
+        self.lists.back = back;
+    }
+
     /// The page, `width` wide with the details beside it.
     fn content(&mut self, ui: &mut Ui<'_>, width: f32) {
-        if let Some(why) = &self.shared.offline {
-            offline(ui, why);
-        }
         self.error(ui);
         let tint = self.tint(ui);
         let model = &mut self.model;
@@ -61,6 +67,8 @@ impl Gui {
                 let around = Around { overview, daily, smart, player, dialogs: &mut self.playlists, width };
                 all_playlists::show(ui, shared, around);
             }
+            Page::Artists => self.lists.artists(ui, shared, &mut model.collections),
+            Page::Albums => self.lists.albums(ui, shared, &mut model.collections),
             Page::Playing => {
                 let Model { player, queue, words, .. } = model;
                 let music = Music { player, queue, words, keys: move_keys(ui), width };
@@ -83,8 +91,12 @@ impl Gui {
         });
     }
 
-    /// Says why the last action failed, over the page where that was and only there.
+    /// Says that musicctl is not there, and why the last action failed: over the page where that was and only
+    /// there.
     fn error(&mut self, ui: &mut Ui<'_>) {
+        if let Some(why) = &self.shared.offline {
+            offline(ui, why);
+        }
         if let Some(error) = self.shared.error.take() {
             let key = self.error.next(ui, self.page);
             let toast = ui.toast("That did not work").danger().description(&error).key(key).persistent();
@@ -123,29 +135,42 @@ impl Gui {
         };
         // A deleted playlist goes on playing, but there is nothing to open.
         let from = player.source().filter(|source| shared.has(source));
-        let bar =
-            PlayerBar { now, position, art: &art, from: from.as_ref(), playlists: shared.known_playlists() };
-        match bar.show(ui) {
-            Some(PlayerEvent::Add(target)) => {
-                let urls = now.url.iter().cloned().collect();
-                suggestions.add_to(ui, shared, urls, target);
-            }
-            Some(PlayerEvent::Previous) => shared.control(ui, args!["previous"]),
-            Some(PlayerEvent::Toggle) => player.toggle(ui, shared),
-            Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),
-            Some(PlayerEvent::Stop) => shared.control(ui, args!["stop"]),
-            Some(PlayerEvent::Seek(seconds)) => player.seek(ui, shared, seconds),
-            Some(PlayerEvent::Volume(volume)) => player.set_volume(ui, shared, volume),
-            Some(PlayerEvent::Mute(muted)) => player.mute(ui, shared, muted),
-            Some(PlayerEvent::Shuffle(mode)) => player.set_shuffle(ui, shared, mode),
-            Some(PlayerEvent::Repeat(mode)) => player.set_repeat(ui, shared, mode),
-            Some(PlayerEvent::Lyrics) => self.show_playing(Beside::Lyrics),
-            Some(PlayerEvent::Open(source)) => self.open(ui, source),
-            Some(PlayerEvent::UpNext) => self.show_playing(Beside::UpNext),
-            None => {}
+        let bar = PlayerBar {
+            now,
+            position,
+            art: &art,
+            from: from.as_ref(),
+            playlists: shared.known_playlists(),
+            liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
+        };
+        if let Some(event) = bar.show(ui) {
+            self.on_player(ui, event);
         }
         if ui.action(Command::PlayPause) {
             self.model.player.toggle(ui, &mut self.model.shared);
+        }
+    }
+
+    fn on_player(&mut self, ui: &mut Ui<'_>, event: PlayerEvent) {
+        let Model { shared, player, suggestions, .. } = &mut self.model;
+        match event {
+            PlayerEvent::Add(target) => {
+                let urls = player.now.url.iter().cloned().collect();
+                suggestions.add_to(ui, shared, urls, target);
+            }
+            PlayerEvent::Like => self.like_playing(ui),
+            PlayerEvent::Open(source) => self.open(ui, source),
+            PlayerEvent::Previous => shared.control(ui, args!["previous"]),
+            PlayerEvent::Toggle => player.toggle(ui, shared),
+            PlayerEvent::Next => shared.control(ui, args!["next"]),
+            PlayerEvent::Stop => shared.control(ui, args!["stop"]),
+            PlayerEvent::Seek(seconds) => player.seek(ui, shared, seconds),
+            PlayerEvent::Volume(volume) => player.set_volume(ui, shared, volume),
+            PlayerEvent::Mute(muted) => player.mute(ui, shared, muted),
+            PlayerEvent::Shuffle(mode) => player.set_shuffle(ui, shared, mode),
+            PlayerEvent::Repeat(mode) => player.set_repeat(ui, shared, mode),
+            PlayerEvent::Lyrics => self.show_playing(Beside::Lyrics),
+            PlayerEvent::UpNext => self.show_playing(Beside::UpNext),
         }
     }
 

@@ -7,6 +7,7 @@ use cpui::{Gradient, IconName, Ui};
 use crate::args;
 use crate::components::empty::empty;
 use crate::components::fade_edge::{Edge, fade_edge};
+use crate::components::like_button::SongEvent;
 use crate::components::loaded::loaded;
 use crate::components::lyrics::Lyrics;
 use crate::components::queue_list::{MoveKeys, QueueEvent, QueueList};
@@ -81,9 +82,11 @@ impl Playing {
         let art = art_of(ui, shared, now.file.as_deref(), measures.side);
         let next_art = next.as_ref().map(|next| art_of(ui, shared, next.file.as_deref(), size::COVER_ROW));
         let after = next.as_ref().zip(next_art.as_ref());
-        let stage = TrackStage { now, art: &art, side: measures.side, width: measures.names, after };
+        let liked = now.file.as_deref().is_some_and(|file| shared.likes.has(file));
+        let stage = TrackStage { now, art: &art, side: measures.side, width: measures.names, liked, after };
         if wordless {
-            without_words(ui, &stage, &measures);
+            let opened = without_words(ui, &stage, &measures);
+            on_song(ui, shared, opened);
             // Where it is beside the lyrics.
             let top = ui.row().absolute().top(0).right(space::WIDE);
             top.children(|ui| self.choice(ui));
@@ -92,7 +95,8 @@ impl Playing {
         ui.row().fill().px(space::WIDE).gap(space::WIDE).children(|ui| {
             ui.column().h_fill().py(space::WIDE).justify_center().gap(space::LARGE).children(|ui| {
                 stage.cover(ui);
-                stage.names(ui, measures.lines);
+                let opened = stage.names(ui, measures.lines);
+                on_song(ui, shared, opened);
                 stage.next(ui);
             });
             ui.column().fill().children(|ui| {
@@ -226,8 +230,17 @@ impl Measures {
     }
 }
 
-/// The song alone in the middle, and why no lyrics are there.
-fn without_words(ui: &mut Ui<'_>, stage: &TrackStage<'_>, measures: &Measures) {
+/// Does what was asked of the song.
+fn on_song(ui: &mut Ui<'_>, shared: &Shared, event: Option<SongEvent>) {
+    match event {
+        Some(SongEvent::Open(source)) => shared.later(ui, |model, ui| model.open(ui, source)),
+        Some(SongEvent::Like(_)) => shared.later(ui, |model, ui| model.like_playing(ui)),
+        None => {}
+    }
+}
+
+/// The song alone in the middle, and why no lyrics are there. Returns what was clicked.
+fn without_words(ui: &mut Ui<'_>, stage: &TrackStage<'_>, measures: &Measures) -> Option<SongEvent> {
     let why = match stage.now.file {
         Some(_) => "No lyrics. Maintenance → Lyrics can look for them.",
         None => "This song is not in your library, so its lyrics are not known.",
@@ -237,11 +250,12 @@ fn without_words(ui: &mut Ui<'_>, stage: &TrackStage<'_>, measures: &Measures) {
     around.fill().center().gap(gap).children(|ui| {
         stage.cover(ui);
         ui.column().gap(space::LARGE).children(|ui| {
-            stage.names(ui, measures.lines);
+            let opened = stage.names(ui, measures.lines);
             stage.next(ui);
             ui.text(why).muted().text_sm();
-        });
-    });
+            opened
+        })
+    })
 }
 
 fn art_of(ui: &Ui<'_>, shared: &mut Shared, file: Option<&str>, side: f32) -> Art {

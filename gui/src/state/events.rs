@@ -15,6 +15,7 @@ impl Model {
             Event::Connected => {
                 self.shared.offline = None;
                 self.shared.covers.forget();
+                self.shared.likes.reload();
                 self.catch_up(ui);
                 self.daily.reload();
                 self.shared.control(ui, args!["status"]);
@@ -31,12 +32,7 @@ impl Model {
                 self.shared.jobs.log(&job, text);
             }
             Event::Finished { job, envelope } => self.finish(ui, &job, Ok(envelope)),
-            Event::Library => {
-                self.shared.stale = true;
-                self.shared.covers.forget();
-                self.suggestions.reload();
-                self.daily.days.reload();
-            }
+            Event::Library => self.library_changed(),
             Event::Missed => self.catch_up(ui),
             Event::Player(now) => self.playback(ui, now),
             Event::Activity { entry } => {
@@ -47,6 +43,16 @@ impl Model {
             }
             Event::Unknown => {}
         }
+    }
+
+    /// Songs, tags or playlists are others: what shows them is read again.
+    fn library_changed(&mut self) {
+        self.shared.stale = true;
+        self.shared.covers.forget();
+        self.shared.likes.reload();
+        self.suggestions.reload();
+        self.collections.reload();
+        self.daily.days.reload();
     }
 
     /// The player says that `now` is true.
@@ -74,6 +80,7 @@ impl Model {
         self.sinks.reload(); // which players are on
         self.stats.reload();
         self.daily.outdated(entry);
+        self.shared.likes.reload(); // which playlist it is
     }
 
     /// Reads playlists and tracks again after a change, one read at a time however many changes come.
@@ -81,6 +88,7 @@ impl Model {
         if self.shared.activity.is_new() && !self.shared.activity.loading {
             self.shared.read_activity(ui);
         }
+        self.shared.read_likes(ui);
         if self.shared.stale && !self.shared.playlists.loading && !self.browse.tracks.loading {
             self.shared.stale = false;
             let mut slot = std::mem::take(&mut self.shared.playlists);

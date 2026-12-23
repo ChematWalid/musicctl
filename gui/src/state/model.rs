@@ -1,6 +1,7 @@
 //! All that the window knows: what was read from musicctl, and what a finished call may change. The
 //! screens keep only what is typed and chosen there.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
@@ -9,6 +10,7 @@ use serde_json::Value;
 
 use super::browse::Browse;
 use super::client::Client;
+use super::collections::Collections;
 use super::config::Settings;
 use super::daily::Daily;
 use super::library::{Details, Source};
@@ -23,6 +25,7 @@ use super::sinks::Sink;
 use super::smart::Smart;
 use super::statistics::Statistics;
 use super::suggestions::Suggestions;
+use super::trail::Trail;
 use super::upkeep::Upkeep;
 use super::window::Window;
 use crate::nav::Page;
@@ -38,6 +41,10 @@ pub struct Model {
     pub browse: Browse,
     /// The page of all playlists.
     pub overview: Overview,
+    /// All artists and albums.
+    pub collections: Collections,
+    /// Where the user was.
+    pub trail: Trail,
     /// The lyrics of the song that plays, with the rest that is known of it.
     pub words: Loaded<Details>,
     pub query: Query,
@@ -68,6 +75,8 @@ impl Model {
             window,
             player: Player::default(),
             queue: Queue::default(),
+            collections: Collections::default(),
+            trail: Trail::default(),
             words: Loaded::default(),
             query: Query::default(),
             suggestions: Suggestions::default(),
@@ -87,5 +96,19 @@ impl Model {
     pub fn open(&mut self, ui: &Ui<'_>, source: Source) {
         self.page = Page::Tracks;
         self.browse.open(ui, &self.shared, source);
+    }
+
+    /// Shows the songs, the artists or the albums of the library.
+    pub fn show_library(&mut self, ui: &Ui<'_>, page: Page) {
+        if page == Page::Tracks {
+            self.open(ui, Source::Library);
+        }
+        self.page = page;
+    }
+
+    /// Shows the songs of the library that pass `filter`.
+    pub fn open_filtered(&mut self, ui: &Ui<'_>, filter: String) {
+        self.page = Page::Tracks;
+        self.browse.open_as(ui, &self.shared, Source::Library, filter, BTreeSet::new());
     }
 }

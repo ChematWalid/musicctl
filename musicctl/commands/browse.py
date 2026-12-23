@@ -32,7 +32,7 @@ def run(ctx: Context) -> int:
     picked = pick(tracks, state)
     if not picked:
         return 130
-    ctx.out.emit(*track_table(picked))
+    ctx.out.emit(*track_table(picked, state.ctx.liked))
     return 0
 
 

@@ -192,6 +192,7 @@ impl Query {
             tracks,
             numbered: false,
             lyrics: false,
+            likes: None,
             sortable: false,
             menu_open: false,
             order: None,
@@ -202,6 +203,9 @@ impl Query {
             // Songs found online have none here.
             if file.is_empty() { Art::None } else { covers.track(ui, file, size::COVER_ROW) }
         });
+        if let Some(source) = events.opened {
+            shared.later(ui, |model, ui| model.open(ui, source));
+        }
         if let Some(track) = events.activated.and_then(|row| tracks.get(row))
             && !track.file.is_empty()
         {

@@ -356,3 +356,21 @@ fn a_missing_playlist_for_today_can_be_made_there() {
     harness.click(Role::Button, "Make today's playlist");
     until_called(&client, &mut harness, "recommend --daily --if-due");
 }
+
+#[test]
+fn back_leads_to_the_same_place_among_the_cards_and_in_the_table() {
+    let (_, mut harness) = open(&many(300));
+    for view in ["Cards", "Table"] {
+        harness.click(Role::RadioButton, view);
+        harness.settle();
+        harness.scroll_at((700.0, 500.0), 0.0, 1500.0);
+        harness.settle();
+        let place = harness.app.shared.scrolled;
+        assert_ne!(place, crate::state::trail::Scrolled::default());
+        harness.click(Role::Link, "Settings");
+        harness.settle();
+        harness.shortcut(cpui::Shortcut::parse("alt-left").unwrap());
+        harness.settle();
+        assert_eq!((harness.app.page, harness.app.shared.scrolled), (Page::Playlists, place), "{view}");
+    }
+}

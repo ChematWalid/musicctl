@@ -2,6 +2,7 @@
 
 use cpui::Ui;
 
+use crate::components::link_text::{Words, album_words, artist_words};
 use crate::components::track_actions::{TrackAction, TrackActions};
 use crate::state::browse::Browse;
 use crate::state::library::Source;
@@ -10,10 +11,19 @@ use crate::state::queue::Place;
 use crate::state::shared::Shared;
 
 pub fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
+    let selected = browse.selected();
+    let one = match selected.as_slice() {
+        [track] if !track.missing => Some(*track),
+        _ => None,
+    };
+    let pages = |words: Vec<Words>| words.into_iter().filter_map(|words| words.to);
     TrackActions {
+        artists: one.map_or(Vec::new(), |t| pages(artist_words(&t.artist, &t.artists)).collect()),
+        album: one.and_then(|t| pages(album_words(&t.album, &t.album_artist)).next()),
         shown: browse.shown().len(),
         selected: browse.selection.len(),
-        pinned: browse.selected().iter().any(|t| t.pinned),
+        pinned: selected.iter().any(|t| t.pinned),
+        liked: selected.iter().all(|t| shared.likes.has(&t.file)),
         in_playlist: matches!(browse.source, Source::Playlist(_)),
         sortable: browse.sortable().is_some(),
         gaps: browse.gaps(),
@@ -33,6 +43,13 @@ pub fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: Tr
         TrackAction::Shuffle => browse.shuffle(ui, shared),
         TrackAction::Add(Target::Existing(name)) => browse.add(ui, shared, &name),
         TrackAction::Add(Target::New) => browse.add_to_new(ui, shared),
+        TrackAction::Like(like) => {
+            // What is gone cannot be liked, only taken out.
+            let there = browse.selected().into_iter().filter(|track| !like || !track.missing);
+            let files: Vec<_> = there.map(|track| track.file.clone()).collect();
+            shared.like(ui, files, like);
+        }
+        TrackAction::Open(source) => shared.later(ui, |model, ui| model.open(ui, source)),
         TrackAction::Remove => browse.remove(ui, shared),
         TrackAction::Move(gap) => browse.move_selected(ui, shared, gap),
         TrackAction::MoveTo => browse.move_to_typed(ui, shared),

@@ -169,7 +169,7 @@ fn playlists(
     width: f32,
 ) -> Option<GridEvent> {
     let offer = offer(overview, daily, shared);
-    let Shared { playlists, covers, editing, .. } = shared;
+    let Shared { playlists, covers, editing, scrolled, .. } = shared;
     // Their plays are read for the sidebar.
     let shown = overview.shown(playlists.value.as_deref().unwrap_or_default());
     if shown.is_empty() && offer.is_none() {
@@ -186,13 +186,13 @@ fn playlists(
             let art = |ui: &Ui<'_>, playlist: &Playlist| {
                 covers.mosaic(ui, playlist.front.iter().map(String::as_str), size::COVER_CARD)
             };
-            grid.show(ui, art, playing)
+            grid.show(ui, scrolled, art, playing)
         }
         View::Table => {
             let table =
                 PlaylistTable { playlists: &shown, order: overview.look.order, locked: *editing, width };
-            let event = table.show(ui, |ui, it| covers.playlist(ui, &it.front, size::COVER_ROW), playing);
-            on_table(overview, event)
+            let art = |ui: &Ui<'_>, it: &Playlist| covers.playlist(ui, &it.front, size::COVER_ROW);
+            on_table(overview, table.show(ui, scrolled, art, playing))
         }
     };
     plays_note(ui, overview, overview.look.order.key.needs_plays());

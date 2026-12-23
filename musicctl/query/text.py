@@ -6,6 +6,7 @@ import json
 import logging
 import re
 import sys
+from collections.abc import Collection
 from typing import Any
 
 from ..core.merged import merged_files
@@ -13,6 +14,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
 from ..errors import UsageError
+from ..services.collections import album_artist_of, artists_of
 from ..smart.context import Candidate
 from ..smart.sorting import added, sort_texts
 from ..smart.tags import TagCache
@@ -29,18 +31,23 @@ _JSON = re.compile(r'\s*(?:\{\s*"|\[\s*[{\]])')  # and not an artist such as [AL
 
 
 def track_table(
-    tracks: list[Candidate], positions: list[int] | None = None, with_plays: bool = False
+    tracks: list[Candidate],
+    liked: Collection[str],
+    positions: list[int] | None = None,
+    with_plays: bool = False,
 ) -> tuple[list[dict[str, Any]], str]:
     """
     `(JSON rows, numbered lines)` for `tracks`, numbered by `positions` (default: 1, 2, 3...).
 
-    `with_plays` tells that the plays of `tracks` were read; else they are `null`.
+    `liked` has the files that are liked. `with_plays` tells that the plays of `tracks` were read; else they are `null`.
     """
     rows = [
         {
             "index": i,
             "label": t.label,
             "artist": t.artist,
+            "artists": list(artists_of(t)),
+            "album_artist": album_artist_of(t) if t.tags.album else "",
             "title": t.title,
             "file": t.filename,
             "url": t.url,
@@ -48,6 +55,7 @@ def track_table(
             "album": t.tags.album,
             "genre": t.tags.genre,
             "year": t.tags.year or None,
+            "liked": t.filename in liked,
             "added": added(t) or None,
             "plays": t.plays if with_plays else None,
             "last_played": t.last_played.timestamp() if with_plays and t.last_played else None,

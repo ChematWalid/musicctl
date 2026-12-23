@@ -33,7 +33,8 @@ pub fn cover_with(
             }
         }
         edge(ui, side);
-        over(ui);
+        // By name: what is before it is another when the picture arrives, and a button must stay the same.
+        ui.key("over", over);
     });
 }
 

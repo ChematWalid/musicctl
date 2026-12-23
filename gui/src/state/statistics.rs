@@ -32,6 +32,9 @@ pub struct Overview {
 pub struct TopTrack {
     pub track: String,
     pub plays: usize,
+    /// `None` for a song that is not in the library.
+    #[serde(default)]
+    pub file: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -95,6 +98,9 @@ pub struct Play {
     pub played_at: String,
     pub artist: String,
     pub title: String,
+    /// `None` for a song that is not in the library.
+    #[serde(default)]
+    pub file: Option<String>,
 }
 
 impl Statistics {

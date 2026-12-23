@@ -60,6 +60,11 @@ fn every_page_is_reached_in_two_clicks() {
                 harness.settle();
                 harness.click(Role::Button, "Rules");
             }
+            (Page::Artists | Page::Albums, None) => {
+                harness.click(Role::Link, "Library");
+                harness.settle();
+                harness.click(Role::RadioButton, page.name());
+            }
             (_, Some(item)) => {
                 if let Some(title) = title {
                     assert!(

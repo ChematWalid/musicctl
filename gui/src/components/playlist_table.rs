@@ -15,6 +15,7 @@ use crate::state::covers::Art;
 use crate::state::library::{Kind, Playlist};
 use crate::state::playlist_order::{PlaylistKey, when};
 use crate::state::sorting::Order;
+use crate::state::trail::Scrolled;
 use crate::text::{count_tracks, long_day};
 use crate::theme::{size, space};
 
@@ -89,10 +90,11 @@ struct Rowing {
 
 impl PlaylistTable<'_> {
     /// `art` tells the cover of a playlist and `playing` whether it plays; both are asked only for those on
-    /// screen, or near it.
+    /// screen, or near it. `scrolled` keeps their place.
     pub fn show(
         &self,
         ui: &mut Ui<'_>,
+        scrolled: &mut Scrolled,
         mut art: impl FnMut(&Ui<'_>, &Playlist) -> Art,
         playing: impl Fn(&Playlist) -> Option<bool>,
     ) -> Option<TableEvent> {
@@ -117,6 +119,7 @@ impl PlaylistTable<'_> {
             (column_names(ui, shown.iter().map(|column| column.name), self.order), bare(ui, &mut rows))
         });
         rowing.hover.keep(ui, &table);
+        scrolled.keep(ui, &table.response());
         let menu = self.menu(ui, &table.response(), chosen, &mut cursor);
         let now = cursor.map(|i| self.playlists[i].name.clone());
         ui.local_mut("chosen", || None, |kept| *kept = now);

@@ -3,6 +3,7 @@
 use cpui::Ui;
 
 use super::Tracks;
+use crate::components::like_button::SongEvent;
 use crate::components::loaded::loaded;
 use crate::components::track_details::track_details;
 use crate::state::browse::Browse;
@@ -33,7 +34,14 @@ impl Tracks {
                     Some(track) => {
                         let side = width - 2.0 * space::LARGE;
                         let art = shared.covers.track(ui, &track.file, side);
-                        track_details(ui, track, &art, side);
+                        let liked = shared.likes.has(&track.file);
+                        match track_details(ui, track, liked, &art, side) {
+                            Some(SongEvent::Open(source)) => {
+                                shared.later(ui, |model, ui| model.open(ui, source));
+                            }
+                            Some(SongEvent::Like(like)) => shared.like(ui, vec![track.file.clone()], like),
+                            None => {}
+                        }
                     }
                     None => loaded(ui, details, |_, _| {}),
                 });

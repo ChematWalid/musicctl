@@ -15,6 +15,7 @@ use cpui::{App, Bitmap, Locale, Options, Theme, Ui, Window as WindowId};
 
 use crate::nav::{Command, Page, keymap};
 use crate::screens::activity::Activity;
+use crate::screens::collections::Lists;
 use crate::screens::discover::Discover;
 use crate::screens::playing::Playing;
 use crate::screens::playlists::Playlists;
@@ -93,6 +94,7 @@ pub struct Gui {
     pub tracks: Tracks,
     pub playlists: Playlists,
     pub playing: Playing,
+    pub lists: Lists,
     pub query: Query,
     pub discover: Discover,
     pub services: Services,
@@ -117,6 +119,7 @@ impl Gui {
             error: Notice::new("error"),
             playlists: Playlists::default(),
             playing: Playing::default(),
+            lists: Lists::default(),
             query: Query::default(),
             discover: Discover::default(),
             services: Services::default(),
@@ -147,18 +150,18 @@ impl DerefMut for Gui {
     }
 }
 
-impl App for Gui {
-    fn ui(&mut self, ui: &mut Ui<'_>) {
-        if !self.started {
-            self.started = true;
-            ui.set_keymap(keymap()); // here and not in the options, so that tests have the keys too
-            self.shared.listen(ui);
+impl Gui {
+    /// Does what the keys ask for, whatever page is shown.
+    fn commands(&mut self, ui: &mut Ui<'_>) {
+        // As pressed: what has the focus, such as an entry of the sidebar, may take the arrow for itself.
+        let pressed = &ui.input().shortcuts;
+        let pressed = keymap().keys(Command::Back).any(|key| pressed.contains(&key));
+        if pressed || ui.action(Command::Back) || ui.back_pressed() {
+            self.back(ui);
         }
-        while let Ok(task) = self.inbox.try_recv() {
-            task(&mut self.model, ui);
+        if ui.action(Command::Like) {
+            self.like_playing(ui);
         }
-        self.refresh(ui);
-        self.model.daily.follow(ui, &mut self.model.shared);
         if ui.action(Command::Undo) {
             let Model { shared, queue, suggestions, .. } = &mut self.model;
             shared.undo(ui, queue, suggestions);
@@ -173,8 +176,25 @@ impl App for Gui {
             self.model.suggestions.preview_next(ui, &mut self.model.shared);
         }
         self.follow_commands(ui);
+    }
+}
+
+impl App for Gui {
+    fn ui(&mut self, ui: &mut Ui<'_>) {
+        if !self.started {
+            self.started = true;
+            ui.set_keymap(keymap()); // here and not in the options, so that tests have the keys too
+            self.shared.listen(ui);
+        }
+        while let Ok(task) = self.inbox.try_recv() {
+            task(&mut self.model, ui);
+        }
+        self.refresh(ui);
+        self.model.daily.follow(ui, &mut self.model.shared);
+        self.commands(ui);
         self.take_colour(ui);
         self.layout(ui);
+        self.follow_trail();
         self.shared.load_covers(ui);
         self.remember(ui);
     }
