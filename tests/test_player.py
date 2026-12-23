@@ -25,7 +25,7 @@ from musicctl.server import Service
 from musicctl.services import control, player_settings, queue
 from musicctl.services.control import LastTrackError, Status, act, follow, last, status
 from musicctl.services.modes import set_mode
-from musicctl.services.place import begin
+from musicctl.services.place import SHUFFLES, begin
 from musicctl.services.player import started_players
 from musicctl.services.shuffle import drawer
 
@@ -216,6 +216,7 @@ def test_background_mpv_is_controlled_through_its_socket(
         "has_previous": False,
         "muted": False,
         "shuffle": "off",
+        "shuffle_modes": ["off", "on", "smart"],
         "repeat": "off",
         "queue_version": None,
     }
@@ -283,6 +284,7 @@ def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Pat
         can_seek=True,
         has_next=False,
         shuffle="off",
+        shuffle_modes=("off", "on"),
         repeat="off",
     )
     assert status(cfg, "audacious").state == "paused"
@@ -343,8 +345,8 @@ def test_modes_of_foreign_players(players: Path, cfg: MusicConfig) -> None:
 
 def test_modes_are_kept_for_later_when_nothing_plays(cfg: MusicConfig) -> None:
     draw = drawer(lambda: pytest.fail("not asked"))
-    assert set_mode(cfg, "shuffle", "", draw) == Status(shuffle="on", repeat="off")
-    assert set_mode(cfg, "repeat", "one", draw) == Status(shuffle="on", repeat="one")
+    assert set_mode(cfg, "shuffle", "", draw) == Status(shuffle="on", shuffle_modes=SHUFFLES, repeat="off")
+    assert set_mode(cfg, "repeat", "one", draw) == Status(shuffle="on", shuffle_modes=SHUFFLES, repeat="one")
     with pytest.raises(MusicctlError, match="No player"):
         set_mode(cfg, "mute", "on", draw)
 

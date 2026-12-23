@@ -66,18 +66,21 @@ const REPEATS: [Mode<Repeat>; 3] = [
 ];
 
 pub fn shuffle(ui: &mut Ui<'_>, now: &Playback) -> Option<PlayerEvent> {
-    // Only the player that can be muted here knows the smart order: musicctl's own mpv.
-    let modes = if now.muted.is_some() { &SHUFFLES[..] } else { &SHUFFLES[..2] };
-    let on = !matches!(now.shuffle, None | Some(Shuffle::Off));
+    let mut modes: Vec<_> = SHUFFLES.iter().filter(|it| now.shuffle_modes.contains(&it.mode)).collect();
+    let present = now.shuffle.filter(|_| !modes.is_empty());
+    if modes.is_empty() {
+        modes.extend(&SHUFFLES);
+    }
+    let on = !matches!(present, None | Some(Shuffle::Off));
     let look = Look { name: "Shuffle mode", refusal: refusal(now, "shuffle"), on, mark: "" };
-    button(ui, &look, modes, now.shuffle).map(PlayerEvent::Shuffle)
+    button(ui, &look, &modes, present).map(PlayerEvent::Shuffle)
 }
 
 pub fn repeat(ui: &mut Ui<'_>, now: &Playback) -> Option<PlayerEvent> {
     let on = !matches!(now.repeat, None | Some(Repeat::Off));
     let mark = if now.repeat == Some(Repeat::One) { "1" } else { "" };
     let look = Look { name: "Repeat mode", refusal: refusal(now, "repeat"), on, mark };
-    button(ui, &look, &REPEATS, now.repeat).map(PlayerEvent::Repeat)
+    button(ui, &look, &REPEATS.each_ref(), now.repeat).map(PlayerEvent::Repeat)
 }
 
 /// Why there is no mode to choose.
@@ -100,12 +103,12 @@ struct Look<'a> {
 fn button<M: Copy + PartialEq>(
     ui: &mut Ui<'_>,
     look: &Look<'_>,
-    modes: &[Mode<M>],
+    modes: &[&Mode<M>],
     present: Option<M>,
 ) -> Option<M> {
     // A mode of a newer server is none of them: a click goes to the first.
     let place = present.and_then(|present| modes.iter().position(|it| it.mode == present));
-    let next = &modes[place.map_or(0, |place| (place + 1) % modes.len())];
+    let next = modes[place.map_or(0, |place| (place + 1) % modes.len())];
     let state = place.map_or(look.name, |place| modes[place].state);
     let icon = modes[place.unwrap_or_default()].icon;
     let tip = match present {
@@ -135,7 +138,7 @@ fn button<M: Copy + PartialEq>(
 fn menu<M: Copy + PartialEq>(
     ui: &mut Ui<'_>,
     button: &Response,
-    modes: &[Mode<M>],
+    modes: &[&Mode<M>],
     present: Option<M>,
 ) -> Option<M> {
     let mut chosen = None;

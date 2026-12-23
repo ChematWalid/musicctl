@@ -9,7 +9,8 @@ use super::*;
 fn status(more: Value) -> Value {
     let mut now = json!({"player": "mpv", "state": "playing", "title": "Two", "file": "Two.mp3",
         "position": 1.0, "duration": 200.0, "volume": 40, "can_seek": true, "has_next": true,
-        "muted": false, "shuffle": "off", "repeat": "off", "queue_version": 1});
+        "muted": false, "shuffle": "off", "shuffle_modes": ["off", "on", "smart", "later"],
+        "repeat": "off", "queue_version": 1});
     now.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     now
 }
@@ -100,15 +101,20 @@ fn a_mode_that_the_player_refused_is_not_shown() {
 
 #[test]
 fn modes_that_a_player_does_not_have_do_not_break_the_bar() {
-    let (client, mut harness) =
-        start_playing(json!({"player": "vlc", "muted": null, "shuffle": "on", "repeat": "backwards"}));
+    let (client, mut harness) = start_playing(
+        json!({"player": "vlc", "muted": null, "shuffle": "on", "shuffle_modes": ["off", "on"], "repeat": "backwards"}),
+    );
     // Only mpv has a smart order.
     harness.click(Role::Button, "Shuffle is on");
     assert_eq!(until_called(&client, &mut harness, "player shuffle"), ["player shuffle off"]);
     harness.click(Role::Button, "Repeat mode");
     assert_eq!(until_called(&client, &mut harness, "player repeat"), ["player repeat off"]);
     assert!(is_off(&harness, "Mute"));
-    report(&client, &mut harness, json!({"player": "cliamp", "shuffle": null, "repeat": null}));
+    report(
+        &client,
+        &mut harness,
+        json!({"player": "cliamp", "shuffle": null, "shuffle_modes": [], "repeat": null}),
+    );
     assert!(is_off(&harness, "Shuffle mode") && is_off(&harness, "Repeat mode"));
 }
 

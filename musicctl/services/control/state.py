@@ -30,6 +30,7 @@ class Status:
         volume: 0 to 100.
         has_next: Whether `next` leads to another song, like `has_previous`.
         muted: None when the player cannot do it, like `shuffle` and `repeat`.
+        shuffle_modes: What `shuffle` can be set to now; empty when the player cannot do it.
         queue_version: Another one after every change of what `player queue` returns; None without a queue.
     """
 
@@ -47,6 +48,7 @@ class Status:
     has_previous: bool | None = None
     muted: bool | None = None
     shuffle: Shuffle | None = None
+    shuffle_modes: tuple[Shuffle, ...] = ()
     repeat: Repeat | None = None
     queue_version: int | None = None
 

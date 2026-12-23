@@ -15,6 +15,7 @@ from ..player import (
 from ..player_settings import Repeat
 from .state import State, Status, status_of
 
+PLAIN_SHUFFLES: tuple[Shuffle, ...] = ("off", "on")  # the smart order is musicctl's own
 LOOPS: dict[str, Repeat] = {"None": "off", "Playlist": "all", "Track": "one"}
 """MPRIS's names."""
 
@@ -61,6 +62,7 @@ class MprisControl:
                 has_next=values.get("CanGoNext"),
                 has_previous=values.get("CanGoPrevious"),
                 shuffle=shuffled.get(values.get("Shuffle")),
+                shuffle_modes=PLAIN_SHUFFLES if values.get("Shuffle") in shuffled else (),
                 repeat=LOOPS.get(values.get("LoopStatus", "")),
             )
         except BUS_ERRORS as exc:

@@ -13,6 +13,7 @@ from typing import Any
 
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
+from ..place import SHUFFLES
 from ..player import (
     Started,
 )
@@ -104,6 +105,7 @@ class MpvControl:
             has_previous=None if index is None else repeats or index > 0,
             muted=bool(mute),
             shuffle=shuffle or "off",  # its script has not begun yet
+            shuffle_modes=SHUFFLES,
             repeat="one" if _loops(loop_file) else "all" if repeats else "off",
             queue_version=None if version is None else int(version),
         )

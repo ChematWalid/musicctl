@@ -10,6 +10,7 @@ from ...core.config import MusicConfig
 from ...errors import MusicctlError
 from .. import last_played, player_settings
 from ..mpris import bus_players
+from ..place import SHUFFLES
 from ..player import (
     PLAYERS,
     Started,
@@ -102,5 +103,6 @@ def last(cfg: MusicConfig) -> Status | None:
         has_previous=repeats or place.position > 1,
         muted=settings.muted,
         shuffle=settings.shuffle,
+        shuffle_modes=SHUFFLES,
         repeat=settings.repeat or "off",
     )
