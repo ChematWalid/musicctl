@@ -1,0 +1,243 @@
+//! The settings, which the window draws as `musicctl config options` describes them.
+
+use super::features::{answer, until, until_called};
+use super::*;
+use crate::state::asked::LibraryAction;
+
+/// What `musicctl config options` says on Linux without a config file, after these `changes` of values.
+pub fn options(changes: &[(&str, Value)]) -> Value {
+    let mut all: Value = serde_json::from_str(include_str!("options.json")).unwrap();
+    for (key, value) in changes {
+        setting(&mut all, key)["value"] = value.clone();
+    }
+    all
+}
+
+fn setting<'a>(all: &'a mut Value, key: &str) -> &'a mut Value {
+    let settings = all["settings"].as_array_mut().unwrap();
+    settings.iter_mut().find(|setting| setting["key"] == key).unwrap()
+}
+
+fn settings(client: &Fake, harness: &mut Harness<Gui>) {
+    settings_with(client, harness, &[]);
+}
+
+/// The settings page with these values, high enough for all of them.
+fn settings_with(client: &Fake, harness: &mut Harness<Gui>, changes: &[(&str, Value)]) {
+    show(client, harness, options(changes));
+}
+
+fn show(client: &Fake, harness: &mut Harness<Gui>, all: Value) {
+    answer(client, "config options", all);
+    harness.app.shared.options.reload();
+    harness.resize(1200, 4000);
+    harness.click(Role::Link, "Settings");
+    until(harness, "for players that sort by name");
+    harness.settle();
+    calls(client);
+}
+
+/// The settings that are rarely needed.
+fn show_more(harness: &mut Harness<Gui>) {
+    harness.resize(1200, 9000);
+    harness.click(Role::Tab, "More");
+    until(harness, "Playlists for other players and services");
+    harness.settle();
+}
+
+#[test]
+fn each_switch_of_the_sync_writes_its_key_and_what_deletes_asks() {
+    let (client, mut harness) = start();
+    settings(&client, &mut harness);
+    for (label, key) in [
+        ("Follow my Liked Songs on Spotify too", "spotify.include_liked"),
+        ("Number the songs in these folders", "sync.playlist_numbering"),
+    ] {
+        harness.click(Role::Switch, label);
+        let lines = until_called(&client, &mut harness, "config set");
+        assert!(lines.contains(&format!("config set -- {key} true")), "{lines:?}");
+    }
+    for (label, key) in [
+        ("Delete songs that are in no playlist", "sync.prune_orphans"),
+        ("Delete playlists that were deleted there", "sync.remove_deleted_playlists"),
+    ] {
+        harness.click(Role::Switch, label);
+        harness.settle();
+        assert!(calls(&client).iter().all(|line| !line.starts_with("config set")), "{label} asks first");
+        harness.click(Role::Button, "Cancel");
+        harness.settle();
+        harness.click(Role::Switch, label);
+        harness.settle();
+        harness.click(Role::Button, "Turn on");
+        let lines = until_called(&client, &mut harness, "config set");
+        assert_eq!(lines[0], format!("config set -- {key} true"));
+    }
+    harness.click(Role::ComboBox, "Folders of playlists");
+    harness.settle();
+    harness.click(Role::ListBoxOption, "None, only playlist files");
+    let lines = until_called(&client, &mut harness, "config set");
+    assert_eq!(lines[0], "config set -- sync.link_mode \"m3u\"");
+}
+
+fn service(enabled: bool, running: bool, elsewhere: bool, ok: Value) -> Value {
+    json!({"name": "watch", "enabled": enabled, "own": false, "running": running, "elsewhere": elsewhere,
+           "ok": ok})
+}
+
+#[test]
+fn counting_begins_only_with_a_click() {
+    let (client, mut harness) = start();
+    answer(&client, "timer status watch", service(false, false, false, Value::Null));
+    settings(&client, &mut harness);
+    until(&mut harness, "Not counting.");
+    assert!(calls(&client).iter().all(|line| !line.starts_with("timer")));
+    answer(&client, "timer status watch", service(true, true, false, true.into()));
+    harness.click(Role::Switch, "Count what I listen to");
+    let lines = until_called(&client, &mut harness, "timer enable");
+    assert_eq!(lines[0], "timer enable watch");
+    until(&mut harness, "Counting now.");
+    assert!(!shows(&harness, "The statistics use other plays now."), "all plays are used");
+    answer(&client, "timer status watch", service(false, false, false, Value::Null));
+    harness.click(Role::Switch, "Count what I listen to");
+    assert_eq!(until_called(&client, &mut harness, "timer disable")[0], "timer disable watch");
+}
+
+#[test]
+fn it_says_when_the_statistics_leave_out_what_is_counted() {
+    let (client, mut harness) = start();
+    answer(&client, "timer status watch", service(true, true, false, true.into()));
+    settings_with(&client, &mut harness, &[("history.source", json!("cliamp"))]);
+    until(&mut harness, "The statistics use other plays now.");
+}
+
+#[test]
+fn it_says_how_it_is_with_the_counting() {
+    let (client, mut harness) = start();
+    answer(&client, "timer status watch", service(false, true, true, Value::Null));
+    settings(&client, &mut harness);
+    until(&mut harness, "Counting now.");
+    for (now, words) in [
+        (service(true, false, false, false.into()), "On, but it does not run."),
+        (service(true, false, false, true.into()), "Starting…"),
+    ] {
+        answer(&client, "timer status watch", now);
+        harness.app.counting.service.reload();
+        until(&mut harness, words);
+    }
+    // It looks again by itself.
+    answer(&client, "timer status watch", service(true, true, false, true.into()));
+    until(&mut harness, "Counting now.");
+}
+
+#[test]
+fn a_setting_appears_when_the_one_it_needs_is_on() {
+    let (client, mut harness) = start();
+    settings(&client, &mut harness);
+    show_more(&mut harness);
+    picture(&harness, "settings-more");
+    assert!(!shows(&harness, "Folder of cmus"));
+    answer(&client, "config options", options(&[("sinks.cmus.enabled", json!(true))]));
+    harness.app.shared.options.reload();
+    until(&mut harness, "Folder of cmus");
+}
+
+#[test]
+fn a_choice_that_cannot_be_used_says_why_and_is_not_taken() {
+    let (client, mut harness) = start();
+    let mut all = options(&[]);
+    let choices = setting(&mut all, "play.player")["choices"].as_array_mut().unwrap();
+    let vlc = choices.iter_mut().find(|choice| choice["value"] == "vlc").unwrap();
+    (vlc["usable"], vlc["why"]) = (false.into(), "VLC is not installed".into());
+    show(&client, &mut harness, all);
+    picture(&harness, "settings");
+    harness.click(Role::ComboBox, "Player");
+    harness.settle();
+    harness.click(Role::ListBoxOption, "VLC (VLC is not installed)");
+    harness.settle();
+    assert!(calls(&client).iter().all(|line| !line.starts_with("config")));
+}
+
+#[test]
+fn a_number_that_is_not_set_can_be_chosen_and_given_back() {
+    let (client, mut harness) = start();
+    settings(&client, &mut harness);
+    show_more(&mut harness);
+    harness.click(Role::CheckBox, "Choose it yourself");
+    assert_eq!(until_called(&client, &mut harness, "config")[0], "config set -- download.threads 1");
+    answer(&client, "config options", options(&[("download.threads", json!(4))]));
+    harness.app.shared.options.reload();
+    wait(&mut harness, |gui| !gui.shared.options.loading && !gui.shared.options.is_new());
+    calls(&client);
+    harness.click(Role::CheckBox, "Choose it yourself");
+    assert_eq!(until_called(&client, &mut harness, "config")[0], "config unset -- download.threads");
+}
+
+#[test]
+fn a_place_is_chosen_in_a_dialog() {
+    let (client, mut harness) = start();
+    let mut all = options(&[]);
+    setting(&mut all, "lyrics.whisper_model")["path"] = "file".into();
+    show(&client, &mut harness, all);
+    harness.click(Role::Button, "Choose Model for writing lyrics down");
+    harness.settle();
+    harness.app.shared.choose_there(vec!["/models/small.bin".into()]);
+    let asked = until_called(&client, &mut harness, "config");
+    assert_eq!(asked[0], "config set -- lyrics.whisper_model \"/models/small.bin\"");
+}
+
+#[test]
+fn what_a_text_speaks_of_is_a_button_beside_it() {
+    let (client, mut harness) = start();
+    settings(&client, &mut harness);
+    harness.click(Role::Button, "Show what a sync would change: Delete songs that are in no playlist");
+    let asked = until_called(&client, &mut harness, "--dry-run");
+    assert_eq!(asked[0], "--dry-run sync --prune-orphans");
+    answer(&client, "undo", json!({"playlist": "Gone", "tracks": 3}));
+    harness
+        .click(Role::Button, "Undo the last change of a playlist: Delete playlists that were deleted there");
+    until(&mut harness, "Undid the last change of Gone");
+    show_more(&mut harness);
+    harness.click(Role::Button, "Move the library…: Songs");
+    until(&mut harness, "Add songs from a folder");
+}
+
+#[test]
+fn a_value_that_musicctl_does_not_describe_is_shown() {
+    let (client, mut harness) = start();
+    let config =
+        json!({"mine": {"colour": "blue"}, "smart": {"Rap": {"limit": 9}}, "play": {"player": "mpv"}});
+    answer(&client, "config show", config);
+    settings(&client, &mut harness);
+    show_more(&mut harness);
+    until(&mut harness, "mine.colour");
+    assert!(shows(&harness, "blue") && !shows(&harness, "limit") && !shows(&harness, "play.player"));
+}
+
+#[test]
+fn a_playlist_is_exported_in_a_format_of_musicctl() {
+    let (client, mut harness) = start();
+    harness.app.shared.send(Box::new(|model, ui| model.on_library(ui, LibraryAction::ExportAll)));
+    until(&mut harness, "Export all playlists");
+    harness.settle();
+    picture(&harness, "export");
+    harness.click(Role::ComboBox, "Format");
+    harness.settle();
+    harness.click(Role::ListBoxOption, "JSPF (ListenBrainz)");
+    harness.settle();
+    harness.click(Role::Button, "Choose where…");
+    harness.settle();
+    harness.app.shared.choose_there(vec!["/tmp/lists".into()]);
+    let asked = until_called(&client, &mut harness, "export");
+    assert_eq!(asked[0], "export --all --format=jspf --output=/tmp/lists/");
+}
+
+#[test]
+fn counting_that_does_not_run_is_started_again_here() {
+    let (client, mut harness) = start();
+    answer(&client, "timer status watch", service(true, false, false, false.into()));
+    settings(&client, &mut harness);
+    until(&mut harness, "On, but it does not run.");
+    harness.settle();
+    harness.click(Role::Button, "Start it again");
+    assert_eq!(until_called(&client, &mut harness, "timer")[0], "timer enable watch");
+}

@@ -16,10 +16,6 @@ pub const PUSH: &str = "Push to YouTube Music";
 pub const BEFORE: &str = "push";
 pub const AFTER: &str = "pushed";
 
-/// Who can see a playlist that is new on YouTube Music, as value and text. The first unless somebody chooses.
-pub const PRIVACY: [(&str, &str); 3] =
-    [("PRIVATE", "Private: only you"), ("UNLISTED", "Unlisted: who has the link"), ("PUBLIC", "Public")];
-
 /// What came of the push of one playlist.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
@@ -128,9 +124,10 @@ fn say(ui: &mut Ui<'_>, results: &[Pushed]) {
     };
 }
 
-/// Pushes the playlists `names`, or all of them if there is none.
+/// Pushes the playlists `names`, or all of them if there is none. Without `privacy` it is what is usual.
 pub fn push_command(names: &[String], privacy: &str) -> Vec<String> {
-    let mut args = args!["push", "ytmusic", format!("--privacy={privacy}")];
+    let mut args = args!["push", "ytmusic"];
+    args.extend((!privacy.is_empty()).then(|| format!("--privacy={privacy}")));
     args.push(if names.is_empty() { "--all" } else { "--" }.into());
     args.extend_from_slice(names);
     args

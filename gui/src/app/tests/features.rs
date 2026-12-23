@@ -364,11 +364,15 @@ fn the_query_reference_leaves_out_what_is_refused() {
 #[test]
 fn settings_follow_changes_from_elsewhere() {
     let (client, mut harness) = start();
-    let says = |player: &str| answer(&client, "config show", json!({"play": {"player": player}}));
+    let says = |player: &str| {
+        answer(&client, "config options", settings::options(&[("play.player", player.into())]));
+    };
     let has = |gui: &Gui, player| {
-        gui.model.settings.config.value.as_ref().is_some_and(|it| it["play"]["player"] == player)
+        let options = gui.shared.options.value.as_ref();
+        options.and_then(|it| it.get("play.player")).is_some_and(|it| it.value == player)
     };
     says("mpv");
+    harness.app.shared.options.reload();
     harness.click(Role::Link, "Settings");
     wait(&mut harness, |gui| has(gui, "mpv"));
     says("vlc");

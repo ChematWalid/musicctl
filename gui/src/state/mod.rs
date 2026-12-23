@@ -27,6 +27,7 @@ pub mod lyrics;
 pub mod message;
 pub mod model;
 pub mod notice;
+pub mod options;
 pub mod overview;
 pub mod picked;
 pub mod picture;

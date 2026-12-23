@@ -7,6 +7,7 @@ use crate::components::problem::problem;
 use crate::components::smart_rule_form::{Choices, rule_preview, smart_rule_form};
 use crate::screens::stats::on_stats;
 use crate::state::loaded::Loaded;
+use crate::state::options::pairs;
 use crate::state::shared::Shared;
 use crate::state::smart::{Draft, Rule};
 use crate::theme::{DISPLAY, size, space};
@@ -34,10 +35,12 @@ pub fn editor(
     let options = |names: &Loaded<Vec<String>>| {
         names.value.iter().flatten().map(|name| (name.clone(), name.clone())).collect()
     };
+    let histories = shared.options.value.as_ref().and_then(|it| it.get("history.source"));
     let choices = Choices {
         playlists: shared.playlist_options(),
         genres: options(&draft.genres),
         artists: options(&draft.artists),
+        histories: histories.map(|it| pairs(it.offered())).unwrap_or_default(),
     };
     ui.row().fill().gap(space::LARGE).children(|ui| {
         ui.scroll().fill().pr(space::LARGE).gap(space::MEDIUM).children(|ui| {

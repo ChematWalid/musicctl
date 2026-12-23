@@ -17,6 +17,7 @@ use super::loaded::{Loaded, answer};
 use super::lyrics::SongLyrics;
 use super::model::Model;
 use super::notice::Notice;
+use super::options::Options;
 use super::preview::Preview;
 use super::push::Push;
 use super::questions::Questions;
@@ -61,6 +62,8 @@ pub struct Shared {
     /// What a button would do, before it is pressed.
     pub preview: Preview,
     pub push: Push,
+    /// The settings, and choices that musicctl knows.
+    pub options: Loaded<Options>,
     /// Songs that were not downloaded.
     pub refusals: Refusals,
     pub covers: Covers,
@@ -94,6 +97,7 @@ impl Shared {
             questions: Questions::default(),
             preview: Preview::default(),
             push: Push::default(),
+            options: Loaded::default(),
             refusals: Refusals::default(),
             covers: Covers::default(),
             likes: Likes::default(),

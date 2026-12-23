@@ -159,7 +159,7 @@ impl Setup {
 impl Model {
     /// The library is another one, or has other songs.
     pub fn library_is_another(&mut self) {
-        self.settings.saved();
+        self.config_changed();
         self.library_changed();
     }
 

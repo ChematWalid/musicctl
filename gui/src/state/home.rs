@@ -240,7 +240,7 @@ impl Home {
             |model, _, result| {
                 model.home.answering = false;
                 model.home.reload();
-                model.settings.saved();
+                model.config_changed();
                 if let Err(error) = result {
                     model.shared.error = Some(error);
                 }

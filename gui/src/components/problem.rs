@@ -2,14 +2,17 @@
 
 use cpui::{IconName, Ui};
 
+use super::remedy::remedy;
 use crate::theme::{size, space};
 
 /// An error or warning of musicctl. One with several lines may point at a column with a caret.
 pub fn problem(ui: &mut Ui<'_>, text: &str) {
     if !text.contains('\n') {
-        let alert = ui.alert(text).danger();
-        if text.contains("`musicctl auth ") {
-            alert.title("Log in under Settings, Accounts");
+        ui.alert(text).danger();
+        if let Some((name, command)) = remedy(text)
+            && ui.button(name).outline().small().clicked()
+        {
+            ui.trigger(command);
         }
         return;
     }
