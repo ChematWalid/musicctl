@@ -29,16 +29,17 @@ out = []
 for pid in dict.fromkeys(playlist_ids()):
     playlist = ytm.get_playlist(pid, limit=None)
     name = playlist.get("title") or pid
-    before = len(out)
+    linked = 0
     for pos, track in enumerate(playlist.get("tracks") or [], start=1):
         vid = track.get("videoId")
         artists = [a["name"] for a in track.get("artists") or [] if a.get("name")]
-        if not vid or not track.get("title"):
+        if not track.get("title"):
             continue
+        linked += bool(vid)
         out.append(
             {
-                "song_id": f"ytm:{vid}",
-                "url": f"https://music.youtube.com/watch?v={vid}",
+                "song_id": f"ytm:{vid}" if vid else "",  # without: gone, or a file of the user
+                "url": f"https://music.youtube.com/watch?v={vid}" if vid else "",
                 "name": track["title"],
                 "artists": artists or ["Unknown"],
                 "duration": int(track.get("duration_seconds") or 0),
@@ -47,6 +48,6 @@ for pid in dict.fromkeys(playlist_ids()):
                 "list_position": pos,
             }
         )
-    if len(out) == before:
-        out.append({"list_name": name})  # marks an empty playlist
+    if not linked:
+        out.append({"list_name": name})  # marks a playlist without songs to mirror
 print(json.dumps(out, ensure_ascii=False))
