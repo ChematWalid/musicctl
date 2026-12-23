@@ -65,8 +65,10 @@ def test_a_change_is_recorded_with_its_result(
 
 
 def test_what_helps_is_recorded_with_the_error(
-    sandbox: Path, cfg: MusicConfig, command: Callable[..., None]
+    sandbox: Path, cfg: MusicConfig, request: pytest.FixtureRequest
 ) -> None:
+    add: Callable[..., None] = request.getfixturevalue("command")
+
     def raises(ctx: Context) -> int:
         raise MusicctlError("No login.", action="login_lastfm")
 
@@ -75,7 +77,7 @@ def test_what_helps_is_recorded_with_the_error(
         return 1
 
     for name, run in (("raises", raises), ("warns", warns)):
-        command(name, run, mutates=True)
+        add(name, run, mutates=True)
         assert musicctl(sandbox, name) == 1
     assert [(it["error"], it["action"]) for it in log_of(cfg)] == [
         ("Nothing came.", "login_spotify"),

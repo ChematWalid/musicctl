@@ -137,8 +137,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         yield outcome
         return
     state: State = "failed"
-    error: str | None = None
-    action: Action = ""
+    why: tuple[str | None, Action] = None, ""
     try:
         yield outcome
         if outcome.code == 0:
@@ -146,17 +145,17 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
             entry = replace(entry, title=done(entry.title, out.result))
         else:
             state = "cancelled" if outcome.code == EXIT_CANCELLED else "failed"
-            error, action = _logged(out, outcome.code)
+            why = _logged(out, outcome.code)
     except KeyboardInterrupt:  # also a cancelled job
         state = "cancelled"
         raise
     except BaseException as exc:
-        error, action = _raised(exc)
+        why = _raised(exc)
         raise
     finally:
-        entry = replace(entry, removed=out.removed, action=action)
+        entry = replace(entry, removed=out.removed, action=why[1])
         hidden = args.spec.secrets_of(args)  # by now it may have read one from stdin
-        error = error and _without(_clean(error), hidden)
+        error = why[0] and _without(_clean(why[0]), hidden)
         summary = None if hidden else _summary(out.message)
         try:
             journal.finish(entry, state, time.monotonic() - began, error, summary)
