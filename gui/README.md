@@ -134,7 +134,9 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
   **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins). “Preview” beside a button that changes much
   lists what it would download, add, remove or delete, and changes nothing. A playlist that is new on YouTube Music
-  is private, unless you choose otherwise. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
+  is private, unless you choose otherwise. “Preview” in the question before a push also lists which videos are
+  corrected. “Details” after it, or **Show the last push** here, has for each playlist how many songs were pushed and
+  corrected, which were left out and why, and whether YouTube shows them yet. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
 - **Settings**: what happens to the music when the window closes, new recommendations each day (on or off, how many songs, at what time), “Count what I listen to”
   (a service of systemd that notes what players play, also while the window is closed; in a terminal:
   `musicctl timer enable watch`), options, the whole config, and the accounts: whether each login still works, whose it

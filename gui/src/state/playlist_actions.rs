@@ -10,17 +10,11 @@ use super::library::Source;
 use super::model::Model;
 use super::picked::Picked;
 use super::playlists::{IMPORT, Import, MERGE, Merge, PLAYLIST_FILES, SLICE, Slice};
+use super::push::PRIVACY;
 use super::shared::Shared;
 use super::smart::Rule;
 use crate::args;
 use crate::nav::Page;
-
-/// Title of the job that pushes.
-pub const PUSH: &str = "Push to YouTube Music";
-
-/// Who can see a playlist that is new on YouTube Music, as value and text. The first unless somebody chooses.
-pub const PRIVACY: [(&str, &str); 3] =
-    [("PRIVATE", "Private: only you"), ("UNLISTED", "Unlisted: who has the link"), ("PUBLIC", "Public")];
 
 /// What is filled in in the dialogs about playlists.
 #[derive(Default)]
@@ -125,30 +119,4 @@ impl Shared {
     pub fn play_playlist(&mut self, ui: &Ui<'_>, name: &str, options: &[String]) {
         self.play(ui, [&args!["play", "--background"], options, &args!["--", name]].concat());
     }
-
-    /// Asks, then replaces these playlists on YouTube Music, all of them if none is named.
-    pub fn ask_to_push(&mut self, ui: &mut Ui<'_>, names: &[String], privacy: &str) {
-        let what = if names.is_empty() { "all playlists".to_owned() } else { names.join(", ") };
-        let seen = match privacy {
-            "PUBLIC" => "Everybody can find those that are new there.",
-            "UNLISTED" => "Who has the link can see those that are new there.",
-            _ => "Only you can see those that are new there.",
-        };
-        let text = format!(
-            "Songs that you added only on YouTube Music are lost there, unless you pull first. \
-             This pushes {what}. {seen}"
-        );
-        let args = push_command(names, privacy);
-        self.ask(ui, "Push to YouTube Music?", text, "Push", move |model, ui| {
-            model.shared.run(ui, PUSH, args);
-        });
-    }
-}
-
-/// Pushes the playlists `names`, or all of them if there is none.
-pub fn push_command(names: &[String], privacy: &str) -> Vec<String> {
-    let mut args = args!["push", "ytmusic", format!("--privacy={privacy}")];
-    args.push(if names.is_empty() { "--all" } else { "--" }.into());
-    args.extend_from_slice(names);
-    args
 }

@@ -12,6 +12,7 @@ use crate::state::asked::{SongAction, Wish};
 use crate::state::client::State;
 use crate::state::library::Source;
 use crate::state::model::Model;
+use crate::state::push::AFTER;
 use crate::state::shared::Shared;
 use crate::theme::{self, motion, size, space};
 
@@ -163,6 +164,9 @@ impl Gui {
         }
         if ui.action(Command::AddSong) {
             self.model.wish = Some(Wish::Song(String::new()));
+        }
+        if ui.action(Command::Pushed) {
+            ui.open_dialog(AFTER);
         }
         if ui.action(Command::WriteLyrics) {
             self.model.write_offered_lyrics(ui);
