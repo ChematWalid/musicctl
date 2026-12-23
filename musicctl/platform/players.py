@@ -3,8 +3,8 @@
 import sys
 
 if sys.platform == "win32":
-    from .windows.players import alive, end, folders, owns, read_output, start
+    from .windows.players import STOPPED, alive, end, folders, owns, read_output, start
 else:
-    from .posix.players import alive, end, folders, owns, read_output, start
+    from .posix.players import STOPPED, alive, end, folders, owns, read_output, start
 
-__all__ = ["alive", "end", "folders", "owns", "read_output", "start"]
+__all__ = ["STOPPED", "alive", "end", "folders", "owns", "read_output", "start"]

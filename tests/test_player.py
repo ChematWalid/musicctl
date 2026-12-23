@@ -28,7 +28,7 @@ from musicctl.services.modes import set_mode
 from musicctl.services.place import SHUFFLES, begin
 from musicctl.services.player import started_players
 from musicctl.services.shuffle import drawer
-from tests.conftest import PLAYING, executable
+from tests.conftest import OTHER_PLAYERS, executable, private
 
 MPV = """#!{python}
 import json, os, socket, sys, threading
@@ -40,9 +40,21 @@ if "Broken" in tracks[0] or not os.path.isabs(options["playlist"]):
 base = os.path.dirname(options["playlist"])
 state = {{"pause": False, "time-pos": 1.0, "duration": 200.0, "volume": 100.0, "seekable": True}}
 at = 0
-server = socket.socket(socket.AF_UNIX)
-server.bind(options["input-ipc-server"])
-server.listen()
+if sys.platform == "win32":
+    from multiprocessing.connection import Listener
+    listener = Listener(options["input-ipc-server"], "AF_PIPE")
+    accept = listener.accept
+    def requests(client):
+        while True:
+            yield from client.recv_bytes().decode().splitlines()
+    send = lambda client, data: client.send_bytes(data)
+else:
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(options["input-ipc-server"])
+    server.listen()
+    accept = lambda: server.accept()[0]
+    requests = lambda client: client.makefile()
+    send = lambda client, data: client.sendall(data)
 def answer(name, *args):
     global at
     if name == "get_property":
@@ -63,16 +75,18 @@ def answer(name, *args):
             raise ValueError
         at, state["time-pos"] = new, 1.0
 def serve(client):
-    for line in client.makefile():
+    for line in requests(client):
         request = json.loads(line)
-        client.sendall(b'{{"event": "property-change"}}\\n')
+        if request["command"][0] == "quit":
+            os._exit(request["command"][1])
+        send(client, b'{{"event": "property-change"}}\\n')
         try:
             reply = {{"error": "success", "data": answer(*request["command"])}}
         except ValueError:
             reply = {{"error": "error running command"}}
-        client.sendall(json.dumps(reply | {{"request_id": request.get("request_id")}}).encode() + b"\\n")
+        send(client, json.dumps(reply | {{"request_id": request.get("request_id")}}).encode() + b"\\n")
 while True:
-    threading.Thread(target=serve, args=server.accept()[:1], daemon=True).start()
+    threading.Thread(target=serve, args=[accept()], daemon=True).start()
 """
 
 BUSCTL = """#!{python}
@@ -135,8 +149,6 @@ def script(path: Path, text: str) -> None:
 @pytest.fixture
 def players(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """Directory with a fake `mpv` in PATH; playlist Mix holds Alpha and Beta."""
-    if sys.platform == "win32":
-        pytest.skip(PLAYING)
     bindir = sandbox / "bin"
     bindir.mkdir()
     script(bindir / "mpv", MPV.format(python=sys.executable))
@@ -157,6 +169,8 @@ def run(sandbox: Path, *args: str) -> int:
 
 def bus(bindir: Path, **states: str) -> Any:
     """Put a fake busctl in PATH; returns a function that reads the calls the players got."""
+    if sys.platform == "win32":
+        pytest.skip(OTHER_PLAYERS)
     players = []
     for i, (name, state) in enumerate(states.items(), 1):
         meta = {
@@ -204,8 +218,9 @@ def test_background_mpv_is_controlled_through_its_socket(
     assert run(sandbox, "--json", "play", "Mix", "--background") == 0
     assert json.loads(capsys.readouterr().out)["data"] == {"player": "mpv"}
     [started] = started_players(cfg)
-    assert os.getsid(started.pid) == started.pid != os.getsid(0)  # survives its parent
-    assert started.folder.stat().st_mode & 0o77 == 0
+    if sys.platform != "win32":
+        assert os.getsid(started.pid) == started.pid != os.getsid(0)  # survives its parent
+    assert started.owns(started.pid) and not started.owns(os.getpid()) and private(started.folder)
     assert run(sandbox, "--json", "player") == 0
     assert json.loads(capsys.readouterr().out)["data"] == {
         "player": "mpv",
@@ -259,6 +274,11 @@ def test_temporary_playlist_lives_as_long_as_the_player(
     assert run(sandbox, "-q", "list Mix | limit 1 | play --background") == 0
     [second] = started_players(cfg)
     assert second != first and not first.folder.exists()  # replaced
+    if sys.platform == "win32":
+        second.kill()
+        wait_for(lambda: started_players(cfg) == [])  # nobody waits there for its end: who looks cleans up
+        assert not second.folder.exists()
+        return
     mpv = int(Path(f"/proc/{second.pid}/task/{second.pid}/children").read_text())
     os.kill(mpv, signal.SIGKILL)
     wait_for(lambda: not second.folder.exists())
@@ -269,20 +289,43 @@ def test_temporary_playlist_lives_as_long_as_the_player(
     assert started_players(cfg) == [] and not third.folder.exists()
 
 
+def test_a_player_has_time_to_save_its_place(
+    players: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = MPV.format(python=sys.executable).replace(
+        "os._exit(", "time.sleep(2); open(os.path.join(base, '..', 'saved'), 'w').close(); os._exit("
+    )
+    text = text.replace("import json, os,", "import json, os, signal, time,").replace(
+        "at = 0\n",
+        "at = 0\ndef late(*_):\n    time.sleep(2); open(os.path.join(base, '..', 'saved'), 'w').close(); os._exit(4)\n"
+        "signal.signal(signal.SIGTERM, late)\n",
+        1,
+    )
+    script(players / "mpv", text)
+    play_in_background(cfg, "mpv", "/x/A.mp3\n")
+    [started] = started_players(cfg)
+    started.terminate()
+    assert (started.folder.parent / "saved").exists() and not started.alive
+
+
 def test_a_player_that_does_not_start_is_an_error(
     players: Path, sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with pytest.raises(MusicctlError, match=r"^mpv did not start playing: Could not open audio device$"):
         play_in_background(cfg, "mpv", "/Broken.mp3\n")
-    script(players / "mpv", "#!/bin/sh\nexec /bin/sleep 30\n")
+    script(
+        players / "mpv",
+        "#!/bin/sh\nexec sleep 30\n" if sys.platform == "win32" else "#!/bin/sh\nexec /bin/sleep 30\n",
+    )
     monkeypatch.setattr(control.start, "START_SECONDS", 0.3)
     with pytest.raises(MusicctlError, match="did not start playing"):
         play_in_background(cfg, "mpv", "/a.mp3\n")
     assert started_players(cfg) == []
-    (players / "mpv").unlink()
+    for file in players.glob("mpv*"):
+        file.unlink()
     assert run(sandbox, "play", "Mix", "--background", "--player", "mpv") == 2
     script(players / "vlc", "#!/bin/sh\nexit 0\n")
-    with pytest.raises(MusicctlError, match="busctl"):  # nobody could control it
+    with pytest.raises(MusicctlError, match=r"busctl|other players"):  # nobody could control it
         play_in_background(cfg, "vlc", "/a.mp3\n")
 
 

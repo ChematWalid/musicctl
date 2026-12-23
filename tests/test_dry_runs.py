@@ -17,7 +17,7 @@ from tests.test_audio_duplicates import KEPT, OLD, lib, save  # noqa: F401  # a 
 from tests.test_remote_pull import NAMES, YTMusic, ids, mix, push
 from tests.test_sync_engine import FakeSource, remote
 
-CACHES = ("tags_cache.", "search.db")  # with the lock of the first
+CACHES = ("tags_cache.", "search.db", "video_addresses", "ytm_searches")  # with the lock of the first
 """What musicctl reads faster next time. All else in the folders of the user must stay as it is."""
 
 

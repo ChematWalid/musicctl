@@ -30,6 +30,7 @@ from musicctl.platform.reading import read_if_there, read_text
 from musicctl.remotes import push_started
 from musicctl.services import covers, daily, last_played, player_settings, suggestions
 from musicctl.services.place import Source
+from musicctl.services.song_address import VideoAddresses
 from musicctl.services.ytmusic import PushState
 from musicctl.sinks.device import ConvertedFiles
 from musicctl.sinks.remote_match import IdCache
@@ -46,6 +47,7 @@ NOW = datetime(2026, 1, 1, tzinfo=UTC)
 STORES: dict[str, Callable[[MusicConfig], object]] = {
     "state/synced_playlists.json": lambda cfg: SyncedPlaylists(cfg.state_dir).set("spotify", ["Mix"]),
     "state/ytmusic_push.json": lambda cfg: PushState(cfg.state_dir).save(),
+    "state/video_addresses.json": lambda cfg: VideoAddresses(cfg.state_dir).save(),
     "state/lyrics_offsets.json": lambda cfg: Offsets(cfg.state_dir).set("a", 1.0),
     "state/dismissed.json": lambda cfg: suggestions.dismiss(
         cfg.state_dir, ["https://www.youtube.com/watch?v=abcdefghijk"]

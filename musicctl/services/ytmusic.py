@@ -1,4 +1,4 @@
-"""YouTube Music account access: login, pushing local playlists (seen by Metrolist etc.), reading them back."""
+"""YouTube Music account access: login, reading playlists, and what is known of them. `ytm_push` changes them."""
 
 from __future__ import annotations
 
@@ -14,15 +14,14 @@ from typing import Any
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.jobs import run as run_process
-from ..core.models import PlaylistEntry
-from ..core.progress import StepProgress
 from ..download.spotdl_env import run_json_helper, spotdl_python
 from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
+from ..lyrics.cache import MissCache
 from ..platform import folders
 from ..platform.files import remove
 from ..platform.reading import read_if_there
-from ..remotes import RemoteItem, RemotePlaylist, load_base, push_finished, push_started
+from ..remotes import RemoteItem, RemotePlaylist
 from ..sync.index import load_index
 
 log = logging.getLogger("musicctl")
@@ -100,11 +99,21 @@ def check_auth(cfg: MusicConfig) -> dict[str, Any]:
 
 
 class PushState:
-    """`ytmusic_push.json`: playlist name -> YT playlist id, local filename -> video id."""
+    """
+    `ytmusic_push.json`: what is known of playlists and songs on YouTube Music.
+
+    Attributes:
+        playlists: Playlist name -> its id there.
+        videos: Local file -> the video that it is there.
+        origins: Local file -> `[video id, "sync" or "search"]`, for videos that a pull brought or a search
+            whose results were checked. One without this is from an older version, which took any result.
+        gone: Ids of videos that YouTube did not take. They count for a while only: its answer does not tell a
+            video that was deleted from a fault that passes.
+    """
 
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "ytmusic_push.json"
-        data: dict[str, dict[str, str]] = {}
+        data: dict[str, dict[str, Any]] = {}
         if (text := read_if_there(self.path)) is not None:
             try:
                 data = json.loads(text)
@@ -112,26 +121,46 @@ class PushState:
                 log.warning("Rebuilding unreadable %s: %s", self.path, exc)
         self.playlists: dict[str, str] = dict(data.get("playlists", {}))
         self.videos: dict[str, str] = dict(data.get("videos", {}))
+        self.origins: dict[str, list[str]] = dict(data.get("origins", {}))
+        self.gone = MissCache(state_dir, "ytmusic_gone")
+
+    def known(self, file: str, origin: str) -> str:
+        """The video of `file` if it is known from `origin`, else ""."""
+        video_id = self.videos.get(file, "")
+        return video_id if self.origins.get(file) == [video_id, origin] else ""
+
+    def note(self, file: str, video_id: str | None, origin: str) -> None:
+        """Remember the video of `file` (None: what was known is wrong)."""
+        self.origins.pop(file, None)
+        if video_id is None:
+            self.videos.pop(file, None)
+            return
+        self.videos[file] = video_id
+        if origin in ("sync", "search"):
+            self.origins[file] = [video_id, origin]
 
     def save(self) -> None:
         """Persist the state."""
-        atomic_write_text(
-            self.path,
-            json.dumps({"playlists": self.playlists, "videos": self.videos}, indent=2, ensure_ascii=False),
-        )
+        names = ("playlists", "videos", "origins")
+        data = {name: getattr(self, name) for name in names}
+        atomic_write_text(self.path, json.dumps(data, indent=2, ensure_ascii=False))
 
 
-def known_video_ids(cfg: MusicConfig, state: PushState) -> dict[str, str]:
-    """Filename -> video id from earlier pushes and from tracks synced from YouTube Music."""
-    from_sync = {
+def synced_video_ids(cfg: MusicConfig) -> dict[str, str]:
+    """Filename -> video id of the tracks synced from YouTube Music."""
+    return {
         fname: key[len(SOURCE_PREFIX) :]
         for key, fname in load_index(cfg.state_dir).items()
         if key.startswith(SOURCE_PREFIX)
     }
-    return {**from_sync, **state.videos}
 
 
-def _remote_playlist(data: dict[str, Any]) -> RemotePlaylist:
+def known_video_ids(cfg: MusicConfig, state: PushState) -> dict[str, str]:
+    """Filename -> video id from earlier pushes and from tracks synced from YouTube Music."""
+    return {**synced_video_ids(cfg), **state.videos}
+
+
+def remote_playlist(data: dict[str, Any]) -> RemotePlaylist:
     """Convert the output of `ytm_read.read_playlist`."""
     items = [
         RemoteItem(
@@ -161,49 +190,4 @@ def read_playlist(cfg: MusicConfig, name: str, playlist_id: str = "") -> RemoteP
         name,
         what=f"Reading '{name}' from YouTube Music",
     )
-    return _remote_playlist(data)
-
-
-def push_playlist(
-    cfg: MusicConfig,
-    name: str,
-    entries: list[PlaylistEntry],
-    privacy: str = "PRIVATE",
-    progress: StepProgress | None = None,
-) -> tuple[int, int]:
-    """
-    Create or replace the YouTube Music playlist `name` with `entries`' tracks.
-
-    Tracks without a known video id are searched by label. Returns `(pushed, not_found)`.
-    """
-    auth = require_auth(cfg)
-    state = PushState(cfg.state_dir)
-    known = known_video_ids(cfg, state)
-    payload = {
-        "name": name,
-        # A playlist that was only pulled so far is updated too, not duplicated.
-        "playlist_id": state.playlists.get(name) or load_base(cfg.state_dir, "ytmusic", name).id or None,
-        "privacy": privacy,
-        "tracks": [{"label": e.label, "video_id": known.get(e.filename)} for e in entries],
-    }
-    push_started(cfg.state_dir, "ytmusic", name)
-    with tempfile.TemporaryDirectory(prefix="musicctl-push-") as tmp:
-        payload_file = Path(tmp) / "payload.json"  # a command-line argument is limited to 128 KB
-        payload_file.write_text(json.dumps(payload), encoding="utf-8")
-        result = run_json_helper(
-            HELPERS_DIR / "ytm_push.py",
-            str(auth),
-            str(payload_file),
-            what=f"Pushing '{name}' to YouTube Music",
-            progress=progress,
-        )
-    state.playlists[name] = str(result["playlist_id"])
-    for entry, vid in zip(entries, result["video_ids"], strict=True):
-        if vid:
-            state.videos[entry.filename] = str(vid)
-    state.save()
-    if remote := result.get("remote"):  # absent when it could not be read back
-        ids = {e.filename: str(vid) for e, vid in zip(entries, result["video_ids"], strict=True) if vid}
-        push_finished(cfg.state_dir, "ytmusic", name, ids, lambda: _remote_playlist(remote))
-    not_found = sum(1 for vid in result["video_ids"] if not vid)
-    return len(entries) - not_found, not_found
+    return remote_playlist(data)

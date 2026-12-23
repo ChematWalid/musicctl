@@ -22,6 +22,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..errors import MusicctlError, UsageError
 from ..platform.files import make_private_folder, remove_tree
+from ..platform.ipc import address
 from ..platform.players import alive, end, folders, owns, start
 from ..platform.reading import read_text
 from .mpv_setup import mpv_setup, preview_setup
@@ -99,8 +100,8 @@ class Started:
 
     @property
     def socket(self) -> Path:
-        """mpv's JSON IPC socket."""
-        return self.folder / "mpv.sock"
+        """Where mpv's JSON IPC waits."""
+        return address(self.folder)
 
     @property
     def alive(self) -> bool:
@@ -109,14 +110,18 @@ class Started:
 
     def owns(self, pid: int) -> bool:
         """Whether process `pid` belongs to it."""
-        return owns(self.pid, self.background, pid)
+        return owns(self.folder, self.pid, self.background, pid)
+
+    def kill(self) -> None:
+        """End it at once."""
+        end(self.folder, self.pid, self.background, force=True)
 
     def terminate(self) -> None:
         """End it, by force after a while. Raises `MusicctlError` when it survives."""
         for force in (False, True):
             deadline = time.monotonic() + STOP_SECONDS
             if self.alive:
-                end(self.pid, self.background, force)
+                end(self.folder, self.pid, self.background, force)
             while self.alive and time.monotonic() < deadline:
                 time.sleep(0.02)
         if self.alive:

@@ -17,14 +17,12 @@ from musicctl.core.merged import record_merged
 from musicctl.core.models import TrackResult
 from musicctl.download import spotdl_env
 from musicctl.ops.edit import add_track
-from musicctl.platform import folders
 from musicctl.remotes import load_base
 from musicctl.sinks import http, jellyfin, remote_match
 from musicctl.sinks.base import SINKS
 from tests.conftest import executable
+from tests.fake_ytmusic import NAMES, YTMusic
 from tests.fakes import FakeServer
-
-NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three", "Delta - Four")
 
 
 class Service:
@@ -143,38 +141,6 @@ class Jellyfin(Service):
         self.lost = 3  # says there are more, but never sends them
 
 
-FAKE_YTMUSICAPI = """
-import json, os
-DB = os.environ["FAKE_YTM_DB"]
-def load(): return json.load(open(DB, encoding="utf-8"))
-def store(db): json.dump(db, open(DB, "w", encoding="utf-8"))
-class YTMusic:
-    def __init__(self, auth=None): self.auth = auth
-    def search(self, label, filter, limit):
-        return [{"videoId": i} for i, name in load()["songs"].items() if name == label]
-    def get_library_playlists(self, limit):
-        db = load()
-        return [{"playlistId": "PL1", "title": "Mix", "owned": True}] if db["exists"] else []
-    def create_playlist(self, name, description, privacy, video_ids):
-        db = load(); db.update(exists=True, tracks=video_ids); store(db); return "PL1"
-    def remove_playlist_items(self, playlist_id, items):
-        db = load(); db["tracks"] = []; store(db)
-    def add_playlist_items(self, playlist_id, video_ids, duplicates):
-        db = load(); db["tracks"] += video_ids; store(db)
-    def get_playlist(self, playlist_id, limit):
-        db = load()
-        if not db["exists"]: raise KeyError("Unable to find 'contents'")
-        tracks = []
-        for i in db["tracks"]:
-            artist, title = db["songs"][i].split(" - ")
-            tracks.append({"videoId": None if i in db["dead"] else i, "setVideoId": "s", "title": title,
-                           "artists": [{"name": artist}], "duration_seconds": 5})
-        count = len(tracks) + db["hidden"]
-        if db["lose_page"]:  # ytmusicapi returns what it has when a page is lost
-            db["lose_page"] -= 1; store(db); tracks = tracks[:db["lose_page"]]
-        return {"trackCount": count, "tracks": tracks}
-"""
-
 FAKE_YTDLP = """#!{python}
 import os, sys
 template = sys.argv[sys.argv.index("-o") + 1]
@@ -184,41 +150,6 @@ path = folder + "/" + template.replace("%(ext)s", "mp3")
 open(path, "w").write(sys.argv[-1])
 print(path)
 """
-
-
-class YTMusic(Service):
-    name = "ytmusic"
-
-    def __init__(self, tmp: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        self.db = tmp / "ytm.json"
-        songs = {f"v{i}": label for i, label in enumerate(NAMES, 1)}
-        self.db.write_text(
-            json.dumps(
-                {"songs": songs, "tracks": [], "exists": False, "dead": [], "hidden": 0, "lose_page": 0}
-            )
-        )
-        (tmp / "pylib").mkdir()
-        (tmp / "pylib" / "ytmusicapi.py").write_text(FAKE_YTMUSICAPI)
-        monkeypatch.setenv("PYTHONPATH", str(tmp / "pylib"))
-        monkeypatch.setenv("FAKE_YTM_DB", str(self.db))
-        monkeypatch.setattr(spotdl_env, "spotdl_python", lambda: sys.executable)
-        monkeypatch.setattr(spotdl_env, "RETRY_DELAY_SECONDS", 0.0)
-        auth = Path(folders.CONFIG).expanduser() / "ytmusic_auth.json"
-        auth.parent.mkdir(parents=True)
-        auth.write_text("{}")
-
-    def get(self, key: str) -> Any:
-        return json.loads(self.db.read_text())[key]
-
-    def set(self, **values: Any) -> None:
-        self.db.write_text(json.dumps({**json.loads(self.db.read_text()), **values}))
-
-    tracks = property(lambda self: self.get("tracks"), lambda self, v: self.set(tracks=v))  # type: ignore[assignment]
-    songs = property(lambda self: self.get("songs"), lambda self, v: self.set(songs=v))  # type: ignore[assignment]
-    exists = property(lambda self: self.get("exists"), lambda self, v: self.set(exists=v))  # type: ignore[assignment]
-
-    def break_reads(self) -> None:
-        self.set(lose_page=4)  # every read returns a different, incomplete list
 
 
 @pytest.fixture
@@ -487,7 +418,8 @@ def test_push_after_pull_updates_the_same_ytmusic_playlist(
     real = spotdl_env.run_in_spotdl_env
 
     def spy(script: Path, *args: str, **kwargs: Any) -> Any:
-        payloads.append(json.loads(Path(args[1]).read_text()))
+        if script.name == "ytm_push.py":
+            payloads.append(json.loads(Path(args[1]).read_text()))
         return real(script, *args, **kwargs)
 
     monkeypatch.setattr(spotdl_env, "run_in_spotdl_env", spy)

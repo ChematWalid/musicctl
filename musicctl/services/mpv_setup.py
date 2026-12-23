@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import os
 from dataclasses import replace
 from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..download.tools import find_ytdlp
 from ..errors import MusicctlError
-from ..platform.ipc import MAX_ADDRESS
+from ..platform.ipc import address, problem
 from . import last_played
 from .place import Place
 from .player_settings import PlayerSettings
@@ -41,12 +40,12 @@ def mpv_setup(
 
 
 def _socket_option(folder: Path, background: bool) -> list[str]:
-    socket = folder / "mpv.sock"
-    if len(os.fsencode(socket)) <= MAX_ADDRESS:
-        return [f"--input-ipc-server={socket}"]
-    if background:
-        raise MusicctlError(f"The path of mpv's control socket is too long ({socket}): set XDG_RUNTIME_DIR.")
-    return []
+    socket = address(folder)
+    if why := problem(socket):
+        if background:
+            raise MusicctlError(why)
+        return []
+    return [f"--input-ipc-server={socket}"]
 
 
 def preview_setup(folder: Path, settings: PlayerSettings, background: bool) -> list[str]:

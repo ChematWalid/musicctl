@@ -21,7 +21,7 @@ from musicctl.history.mpris import MPRIS, journal_path
 from musicctl.history.scrobble import load_cursors, scrobble
 from musicctl.services.listening import Playback, Tracker, to_playback
 from musicctl.services.watch import watched_players
-from tests.conftest import executable, on_linux, wait_for
+from tests.conftest import OTHER_PLAYERS, executable, on_linux, wait_for
 from tests.fakes import FakeServer
 
 SONG = Playback("mpv", "Alpha", "One", duration=200)
@@ -188,7 +188,7 @@ esac
 """
 
 
-@on_linux("#40: other players on Windows")
+@on_linux(OTHER_PLAYERS)
 def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
     sandbox: Path, fake: tuple[FakeServer, str]
 ) -> None:

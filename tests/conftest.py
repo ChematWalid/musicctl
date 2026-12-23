@@ -30,7 +30,7 @@ if sys.platform == "win32" and not sys.flags.utf8_mode:
 
 GIT_BASH = Path(shutil.which("git") or "git").parents[1] / "bin/bash.exe" if sys.platform == "win32" else None
 REAL_MPV = shutil.which("mpv")
-PLAYING = "#40: playing on Windows"
+OTHER_PLAYERS = "#40: other players on Windows"
 TIMERS = "#40: timers on Windows"
 MODES = "Windows has no such permissions"
 NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
@@ -99,6 +99,8 @@ def isolate_from_real_library(
     fake_home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(fake_home))
     monkeypatch.setenv("USERPROFILE", str(fake_home))  # the home on Windows
+    monkeypatch.setenv("APPDATA", str(fake_home / "AppData/Roaming"))
+    monkeypatch.setenv("LOCALAPPDATA", str(fake_home / "AppData/Local"))
     monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
     monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)  # it says where the real music is
@@ -165,14 +167,15 @@ def fake() -> Iterator[tuple[FakeServer, str]]:
 @pytest.fixture
 def mix(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """The playlist Mix of three silent songs, and mpv without the user's settings."""
-    if sys.platform == "win32":
-        pytest.skip(PLAYING)
     if REAL_MPV is None:
         pytest.skip("needs mpv")
     bindir = sandbox / "bin"
     bindir.mkdir()
-    (bindir / "mpv").write_text(f'#!/bin/sh\nexec {REAL_MPV} --no-config --ao=null "$@"\n')
-    executable(bindir / "mpv")
+    if sys.platform == "win32":
+        (bindir / "mpv.cmd").write_text(f'@"{REAL_MPV}" --no-config --ao=null %*\n', encoding="utf-8")
+    else:
+        (bindir / "mpv").write_text(f'#!/bin/sh\nexec {REAL_MPV} --no-config --ao=null "$@"\n')
+        executable(bindir / "mpv")
     runtime = tempfile.mkdtemp(prefix="mc")  # socket paths must be short
     monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
     monkeypatch.setenv("PATH", str(bindir))

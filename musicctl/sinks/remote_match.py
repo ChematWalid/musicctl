@@ -10,7 +10,7 @@ from pathlib import Path, PurePath
 
 from ..core.fsutil import atomic_write_text
 from ..core.models import PlaylistEntry
-from ..core.naming import normalize_key
+from ..core.same_song import Recording, difference, of_label
 from ..platform.reading import read_if_there
 
 log = logging.getLogger("musicctl")
@@ -29,14 +29,13 @@ class Candidate:
 
 
 def pick_match(entry: PlaylistEntry, candidates: list[Candidate]) -> str | None:
-    """Same filename first; otherwise title and primary artist both contained in the local label."""
+    """Same filename first; otherwise the same title and artist."""
     for c in candidates:
         if c.path and PurePath(c.path).name == entry.filename:
             return c.item_id
-    label = normalize_key(entry.label)
+    wanted = of_label(entry.label)
     for c in candidates:
-        title, artist = normalize_key(c.title), normalize_key(c.artist.split(",")[0])
-        if title and title in label and (not artist or artist in label):
+        if c.title and not difference(wanted, Recording(c.title, (c.artist,) if c.artist else ())):
             return c.item_id
     return None
 

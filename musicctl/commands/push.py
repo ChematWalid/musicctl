@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import argparse
-from typing import Any
 
 from ..errors import EXIT_PARTIAL, UsageError
-from ..ops.push import push_changes
-from ..services.ytmusic import PRIVACY_CHOICES, push_playlist
+from ..ops.push import describe_videos, push_changes
+from ..services.song_videos import find_videos
+from ..services.ytm_push import Pushed, push_playlist
+from ..services.ytmusic import PRIVACY_CHOICES, PushState
 from .base import CommandSpec, Context, register
 
 
@@ -22,41 +23,50 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def _preview(ctx: Context, names: list[str]) -> int:
-    results = [
-        {"playlist": name, "tracks": len(ctx.store.load_required(name)), "pushed": 0, "not_found": 0}
-        for name in names
-    ]
-    plan, bar = [], ctx.steps()
-    for i, name in enumerate(names, start=1):
-        bar(i, len(names), f"Comparing {name}")
-        plan += push_changes(ctx.store, name, ctx.args.privacy)
-    bar.finish("Comparison done")
-    ctx.out.emit_plan({"service": ctx.args.service, "results": results}, plan)
+    """The video of each song and what would change there. Searches, but changes nothing."""
+    results, plan, lists = [], [], []
+    for name in names:
+        bar = ctx.steps()
+        videos = find_videos(ctx.cfg, ctx.store.load_required(name), PushState(ctx.cfg.state_dir), bar)
+        plan += push_changes(ctx.store, name, ctx.args.privacy, videos)
+        bar.finish(f"{name} compared")
+        lists.append(describe_videos(name, videos))
+        results.append({"playlist": name, **Pushed(videos).payload(), "pushed": 0})
+    ctx.out.emit_plan({"service": ctx.args.service, "results": results}, plan, "\n".join(lists))
     return 0
 
 
+def _describe(name: str, done: Pushed) -> str:
+    lines = [f"{name}: pushed {len(done.songs) - len(done.missing)}/{len(done.songs)}"]
+    if done.corrected:
+        lines[0] += f", {len(done.corrected)} corrected"
+    if done.missing:
+        lines.append("Left out:")
+        lines += [f"  {song.label}: {song.problem}" for song in done.missing]
+    return "\n".join(lines)
+
+
 def run(ctx: Context) -> int:
-    """Execute `push`. Returns 1 when some tracks were not found on the service."""
+    """Execute `push`. Returns 1 when some songs were left out."""
     names = ctx.store.names() if ctx.args.all else [ctx.store.resolve(n) for n in ctx.args.playlists]
     if not names:
         raise UsageError("Name the playlists to push, or pass --all.")
     if ctx.dry_run:
         return _preview(ctx, names)
-    results: list[dict[str, Any]] = []
+    pushed: dict[str, Pushed] = {}
     for name in names:
-        entries = ctx.store.load_required(name)
         bar = ctx.steps()
-        pushed, missing = push_playlist(ctx.cfg, name, entries, ctx.args.privacy, progress=bar)
+        entries = ctx.store.load_required(name)
+        pushed[name] = push_playlist(ctx.cfg, name, entries, ctx.args.privacy, progress=bar)
         bar.finish(f"{name} pushed")
-        results.append({"playlist": name, "tracks": len(entries), "pushed": pushed, "not_found": missing})
     ctx.out.emit(
-        {"service": ctx.args.service, "results": results},
-        "\n".join(
-            f"{r['playlist']}: pushed {r['pushed']}/{r['tracks']} ({r['not_found']} not found)"
-            for r in results
-        ),
+        {
+            "service": ctx.args.service,
+            "results": [{"playlist": name, **done.payload()} for name, done in pushed.items()],
+        },
+        "\n".join(_describe(name, done) for name, done in pushed.items()),
     )
-    return EXIT_PARTIAL if any(r["not_found"] for r in results) else 0
+    return EXIT_PARTIAL if any(done.missing for done in pushed.values()) else 0
 
 
 COMMAND = register(
