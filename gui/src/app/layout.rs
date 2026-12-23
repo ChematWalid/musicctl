@@ -2,7 +2,7 @@
 
 use cpui::{Edges, Ui};
 
-use super::{Command, Gui, Page, keymap};
+use super::Gui;
 use crate::args;
 use crate::components::activity::{StripEvent, activity_strip};
 use crate::components::dialogs::{confirm, prompt};
@@ -11,6 +11,7 @@ use crate::components::problem::offline;
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
 use crate::components::sidebar::{SidebarEvent, SidebarProps, sidebar};
+use crate::nav::{Command, Page, keymap};
 use crate::screens::playing::{Beside, Music};
 use crate::state::covers::Art;
 use crate::state::questions::{PROMPT, QUESTION};

@@ -8,8 +8,9 @@ use super::client::{Client, Playback, Repeat};
 use super::loaded::Loaded;
 use super::pipeline::move_target;
 use super::shared::{Shared, Undo};
-use crate::app::{Command, Gui};
+use crate::app::Gui;
 use crate::args;
+use crate::nav::Command;
 
 /// A song in the player's list.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]

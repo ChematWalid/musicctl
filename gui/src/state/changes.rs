@@ -8,8 +8,9 @@ use super::jobs::report;
 use super::library::Source;
 use super::queue::Queue;
 use super::shared::{Shared, Undo};
-use crate::app::{Command, Gui};
+use crate::app::Gui;
 use crate::args;
+use crate::nav::Command;
 use crate::text::count_tracks;
 
 impl Shared {

@@ -2,7 +2,7 @@
 
 use cpui::Ui;
 
-use crate::app::Page;
+use crate::nav::Page;
 
 /// The key of a toast, of which one shows at a time. The toolkit changes a toast with a known key
 /// where it is, which may be below newer ones: a new message gets a new toast instead.

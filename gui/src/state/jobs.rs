@@ -8,7 +8,8 @@ use super::client::JobId;
 use super::envelope::Envelope;
 use super::loaded::{Answer, answer};
 use super::shared::Shared;
-use crate::app::{Command, Gui, Page};
+use crate::app::Gui;
+use crate::nav::{Command, Page};
 use crate::text::now;
 
 /// Jobs kept in the list after they ended.

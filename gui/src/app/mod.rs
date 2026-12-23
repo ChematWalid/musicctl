@@ -1,9 +1,7 @@
 //! The window: its state, and what happens in each frame.
 
-mod commands;
 mod events;
 mod layout;
-mod page;
 mod remember;
 #[cfg(test)]
 mod tests;
@@ -14,8 +12,7 @@ use std::sync::mpsc::Receiver;
 
 use cpui::{App, Bitmap, Options, Ui, Window as WindowId};
 
-pub use self::commands::{Command, keymap};
-pub use self::page::{MUSIC, Page, TOOLS};
+use crate::nav::{Command, Page, keymap};
 use crate::screens::activity::Activity;
 use crate::screens::discover::Discover;
 use crate::screens::playing::Playing;

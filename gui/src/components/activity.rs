@@ -6,7 +6,7 @@ use super::cover::cover;
 use super::facts::facts;
 use super::problem::problem;
 use super::remedy::remedy;
-use crate::app::Command;
+use crate::nav::Command;
 use crate::state::activity::{Filter, Group, Run, RunState, duration};
 use crate::state::covers::Art;
 use crate::state::jobs::Job;

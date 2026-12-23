@@ -3,6 +3,7 @@
 mod app;
 mod colour;
 mod components;
+mod nav;
 mod screens;
 mod state;
 mod text;

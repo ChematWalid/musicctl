@@ -1,6 +1,6 @@
 //! What the user can do about an error.
 
-use crate::app::Command;
+use crate::nav::Command;
 
 /// The name of a button that helps against `error` of musicctl, and what it asks for.
 pub fn remedy(error: &str) -> Option<(&'static str, Command)> {

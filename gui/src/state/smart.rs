@@ -257,7 +257,7 @@ impl Shared {
             let done = format!("{name} has {} now", count_tracks(found as usize));
             gui.shared.changed(ui, &name, &done);
             // Only if the user still waits for it here.
-            if open && gui.page == crate::app::Page::Smart {
+            if open && gui.page == crate::nav::Page::Smart {
                 gui.open(ui, Source::Playlist(name));
             }
         });
