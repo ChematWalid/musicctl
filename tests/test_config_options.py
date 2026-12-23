@@ -1,0 +1,235 @@
+"""The one table of settings: complete, the same as the code and the example, and what `config set` goes by."""
+
+from __future__ import annotations
+
+import json
+import re
+import tomllib
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from musicctl.cli import main
+from musicctl.commands.config_cmd import example_text
+from musicctl.core.config import config_from_dict
+from musicctl.formats import FORMATS
+from musicctl.formats.m3u import M3U
+from musicctl.services.player import PLAYERS
+from musicctl.settings import choices
+from musicctl.settings.base import KINDS, Setting
+from musicctl.settings.describe import SECRETS, describe, options
+from musicctl.settings.table import find, groups
+
+ROOT = Path(__file__).parent.parent
+ALL = [setting for group in groups().values() for setting in group]
+EMPTY = config_from_dict({})
+
+
+def now(cfg_text: str = "") -> dict[str, dict[str, Any]]:
+    return {it["key"]: it for it in options(config_from_dict(tomllib.loads(cfg_text)))["settings"]}
+
+
+# ---- The example config --------------------------------------------------------------------
+
+
+def example_keys(text: str) -> Iterator[tuple[str, Any, str]]:
+    """`(key, value, comment)` of each line that sets something."""
+    table = ""
+    for line in text.splitlines():
+        if found := re.match(r"\[([^\]]+)\]", line):
+            table = found[1]
+        elif re.match(r"\w+ = ", line):
+            [(name, value)] = tomllib.loads(line).items()
+            yield f"{table}.{name}", value, line.partition(" # ")[2]
+
+
+def test_every_key_of_the_example_is_in_the_table() -> None:
+    with_optional = re.sub(r"^# (?=\w+ = )", "", example_text(), flags=re.MULTILINE)
+    keys = {key for key, _value, _comment in example_keys(with_optional) if not key.startswith("smart.")}
+    assert len(keys) > 40 and keys <= {setting.key for setting in ALL}
+
+
+def test_the_example_tells_the_true_defaults() -> None:
+    settings, wrong = now(), []
+    for key, value, comment in example_keys(example_text()):
+        if key.startswith("smart."):
+            continue
+        default = settings[key]["default"]
+        said = re.search(r"default: ([\w-]+)", comment)
+        meant = (
+            "none"
+            if default in ("", [], None)
+            else ", ".join(default)
+            if isinstance(default, list)
+            else default
+        )
+        if value != default and (said is None or said[1] != meant):
+            wrong.append((key, value, default))
+    assert not wrong
+
+
+# ---- The table -----------------------------------------------------------------------------
+
+
+def test_each_setting_makes_sense() -> None:
+    assert len({setting.key for setting in ALL}) == len(ALL)
+    for setting in ALL:
+        it = describe(setting, "", EMPTY)
+        assert setting.label and it["origin"] == "default" and it["value"] == it["default"], setting.key
+        assert it["default"] is None or type(it["default"]) is KINDS[setting.kind][0], setting.key
+        assert (setting.kind == "choice") <= bool(it["choices"]), setting.key
+        assert not setting.danger or setting.kind == "switch", setting.key
+        assert setting.needs is None or find(setting.needs.key), setting.key
+        if it["default"] not in (None, "", []):
+            assert setting.check(it["default"], EMPTY) == it["default"], setting.key
+
+
+def test_every_secret_that_the_code_asks_for_is_listed() -> None:
+    asked = set()
+    for path in (ROOT / "musicctl").rglob("*.py"):
+        asked |= set(re.findall(r"(?:get|require)_secret\([\"\']([\w.]+)", path.read_text(encoding="utf-8")))
+    assert asked and asked <= set(SECRETS)
+
+
+def test_values_and_where_they_come_from() -> None:
+    settings = now(
+        '[download]\nformat = "OPUS"\n[tagging]\nauto_lyrics = false\n[sync]\nmpd_playlists_dir = "~/x"\n'
+    )
+    assert (
+        settings["download.format"]["value"] == "opus" and settings["download.format"]["origin"] == "config"
+    )
+    # What holds without the setting may depend on others.
+    assert settings["lyrics.after_sync"]["default"] is False and now()["lyrics.after_sync"]["default"] is True
+    assert settings["sinks.mpd.enabled"]["value"] is True and now()["sinks.mpd.enabled"]["value"] is False
+    assert now()["recommend.suggestions"]["default"] is None
+    assert now()["sinks.folder.format"]["needs"] == {"key": "sinks.folder.enabled", "values": (True,)}
+
+
+def test_choices_say_what_can_work(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(choices.shutil, "which", lambda name: "/bin/mpv" if name == "mpv" else None)
+    monkeypatch.setattr(choices, "NOT_HERE", ("cliamp",))
+    monkeypatch.setattr(choices, "no_symlinks", lambda: "not allowed")
+    settings = now('[play]\nplayer = "winamp"\n[lastfm]\nuser = "me"\n')
+    players = {c["value"]: c for c in settings["play.player"]["choices"]}
+    assert players[""]["usable"] and players["mpv"]["usable"]
+    assert (players["vlc"]["usable"], players["vlc"]["here"], players["vlc"]["why"]) == (
+        False,
+        True,
+        "vlc is not installed",
+    )
+    assert not players["cliamp"]["here"] and "this system" in players["cliamp"]["why"]
+    assert not players["winamp"]["usable"]  # it is set, so it is in the list
+    sources = {c["value"]: c for c in settings["history.source"]["choices"]}
+    assert (
+        next(iter(sources)) == "all" and sources["lastfm"]["usable"] and not sources["listenbrainz"]["usable"]
+    )
+    assert not sources["cliamp"]["here"]
+    modes = {c["value"]: c["why"] for c in settings["sync.link_mode"]["choices"]}
+    assert modes == {"hardlink": "", "symlink": "not allowed", "m3u": ""}
+
+
+def test_what_plugins_add_is_there(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(PLAYERS, "tapedeck", ["tapedeck", "{file}"])
+    monkeypatch.setitem(FORMATS._items, "tape", M3U)
+    settings = now()
+    assert "tapedeck" in [c["value"] for c in settings["play.player"]["choices"]]
+    assert "tapedeck" in settings["watch.players"]["value"]
+    assert "tape" in [c["value"] for c in settings["sinks.folder.format"]["choices"]]
+    lists = options(EMPTY)["lists"]
+    assert "tape" in [c["value"] for c in lists["playlist_files"]]
+    assert [c["value"] for c in lists["push_privacy"]] == ["PRIVATE", "UNLISTED", "PUBLIC"]
+
+
+def test_no_secret_is_told(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = sandbox / "config.toml"
+    text = config.read_text(encoding="utf-8")
+    config.write_text(
+        text + '\n[spotify]\nclient_secret = "hunter2"\n[sinks.subsonic]\nurl = "http://me:hunter2@host/"\n'
+        '[listenbrainz]\napi_url = "https://me:hunter2@host/"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", "hunter2")
+    for flags in (["--json"], []):
+        assert main(["-c", str(config), *flags, "config", "options"]) == 0
+    printed = capsys.readouterr().out
+    assert "hunter2" not in printed
+    data = json.loads(printed[: printed.index("\n}\n") + 2])["data"]
+    secrets = {it["key"]: (it["set"], it["origin"]) for it in data["secrets"]}
+    assert secrets["lastfm.api_key"] == (True, "environment") and secrets["spotify.client_secret"] == (
+        True,
+        "config",
+    )
+    assert secrets["jellyfin.token"] == (False, "")
+
+
+# ---- config set ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "stored"),
+    [
+        ("download.format", "opus", "opus"),
+        ("download.format", "OPUS", "opus"),
+        ("sync.link_mode", "Symlink", "symlink"),
+        ("play.player", "vlc", "vlc"),  # not installed, perhaps later
+        ("play.player", "", ""),
+        ("history.source", "lastfm", "lastfm"),
+        ("recommend.daily_size", "200", 200),
+        ("watch.players", '["spotify"]', ["spotify"]),  # any name on MPRIS
+        ("download.audio_providers", '["newtube"]', ["newtube"]),
+        ("lyrics.line_sources", '["NetEase"]', ["netease"]),
+        ("sinks.device.transcode", "opus 96k", "opus 96k"),
+        ("sinks.device.transcode", "", ""),
+        ("sinks.tapedeck.enabled", "true", True),  # of a plugin
+        ("tagging.auto_lyrics", "false", False),
+    ],
+)
+def test_set_takes(sandbox: Path, key: str, value: str, stored: Any) -> None:
+    config = sandbox / "config.toml"
+    assert main(["-c", str(config), "config", "set", key, value]) == 0
+    node = tomllib.loads(config.read_text(encoding="utf-8"))
+    for part in key.split("."):
+        node = node[part]
+    assert node == stored
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "says"),
+    [
+        ("download.format", "tape", "mp3, opus, flac, m4a, ogg, wav"),
+        ("play.player", "winamp", "mpv, cliamp, vlc, audacious"),
+        ("history.source", "radio", "listenbrainz"),
+        ("recommend.daily", "always", "ask, auto, off"),
+        ("recommend.daily_size", "201", "from 1 to 200"),
+        ("recommend.daily_keep", "0", "from 1 to 7"),
+        ("tagging.max_genres", "0", "1 or more"),
+        ("recommend.daily_size", "many", "a whole number"),
+        ("lyrics.word_sources", '["lrclib"]', "netease"),
+        ("sinks.device.transcode", "tape 5k", "opus 128k"),
+        ("sinks.ytmusic.privacy", "secret", "PRIVATE, UNLISTED, PUBLIC"),
+        ("sinks", "x", "key by key"),
+    ],
+)
+def test_set_says_what_is_allowed(
+    sandbox: Path, capsys: pytest.CaptureFixture[str], key: str, value: str, says: str
+) -> None:
+    config = sandbox / "config.toml"
+    before = config.read_bytes()
+    assert main(["-c", str(config), "config", "set", key, value]) == 2
+    assert says in capsys.readouterr().err and config.read_bytes() == before
+
+
+def test_a_number_without_an_upper_limit() -> None:
+    setting = find("tagging.max_genres")
+    assert isinstance(setting, Setting) and setting.check(10**6, EMPTY) == 10**6
+
+
+def test_ogg_has_another_name_in_ytdlp() -> None:
+    from musicctl.core.naming import AUDIO_EXTENSIONS
+    from musicctl.download.ytdlp import AUDIO_FORMATS
+
+    assert AUDIO_FORMATS["ogg"] == "vorbis" and {f".{name}" for name in AUDIO_FORMATS} == AUDIO_EXTENSIONS

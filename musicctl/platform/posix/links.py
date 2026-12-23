@@ -15,3 +15,8 @@ def symlink(source: Path, link: Path) -> bool:
 def can_link(source: Path, folder: Path) -> bool:
     """Whether `folder` can have links to `source`."""
     return True
+
+
+def no_symlinks() -> str:
+    """Why this user cannot make symbolic links ("": it is possible)."""
+    return ""

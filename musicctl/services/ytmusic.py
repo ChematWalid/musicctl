@@ -30,6 +30,7 @@ log = logging.getLogger("musicctl")
 DEFAULT_AUTH_FILE = f"{folders.CONFIG}/ytmusic_auth.json"
 SOURCE_PREFIX = "ytm:"
 PRIVACY_CHOICES = ("PRIVATE", "UNLISTED", "PUBLIC")
+"""Who can see a playlist that is new there; the first one when nothing is set."""
 
 
 def auth_file(cfg: MusicConfig) -> Path:

@@ -21,6 +21,9 @@ from .write import write_fields
 
 log = logging.getLogger("musicctl")
 
+MAX_GENRES = 2
+"""Genres of a song when nothing else is set."""
+
 CACHE_FILENAME = "genre_cache.json"
 RETRY_UNKNOWN_AFTER = timedelta(days=30)
 
@@ -168,11 +171,16 @@ def _tag(path: Path, genres: list[str], report: GenreReport, dry_run: bool) -> N
     report.tagged += 1
 
 
+def genres_per_song(cfg: MusicConfig) -> int:
+    """`[tagging] max_genres`."""
+    return int(cfg.section("tagging").get("max_genres", MAX_GENRES))
+
+
 def tag_genres(
     cfg: MusicConfig,
     sources: list[str] | None = None,
     overwrite: bool = False,
-    max_genres: int = 2,
+    max_genres: int = MAX_GENRES,
     dry_run: bool = False,
     files: list[Path] | None = None,
     progress: StepProgress = no_progress,

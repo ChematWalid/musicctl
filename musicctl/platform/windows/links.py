@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 assert sys.platform == "win32"
@@ -51,3 +52,13 @@ def can_link(source: Path, folder: Path) -> bool:
         probe.unlink()
         return True
     return False
+
+
+def no_symlinks() -> str:
+    """Why this user cannot make symbolic links ("": it is possible)."""
+    with tempfile.TemporaryDirectory(prefix="musicctl-") as folder:
+        try:
+            os.symlink("song", Path(folder, "link"))
+        except OSError:
+            return "Windows lets only administrators make them, unless its developer mode is on"
+    return ""

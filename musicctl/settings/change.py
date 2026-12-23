@@ -1,0 +1,61 @@
+"""Reading what `musicctl config set` was given."""
+
+from __future__ import annotations
+
+import tomllib
+from typing import Any
+
+from ..core.config import MusicConfig
+from ..core.secrets import redact
+from ..core.toml import dotted
+from ..errors import UsageError
+from .base import KINDS
+from .table import find, groups
+
+WORDS = ("true", "false", "yes", "no", "on", "off")
+
+
+def _is_table(name: str) -> bool:
+    return any(s.key.startswith(f"{name}.") for settings in groups().values() for s in settings)
+
+
+def _from_text(text: str) -> Any:
+    try:
+        document = tomllib.loads(f"value = {text}")
+    except tomllib.TOMLDecodeError:
+        return text
+    return document["value"] if len(document) == 1 else text
+
+
+def parse_value(key: tuple[str, ...], text: str, old: Any, cfg: MusicConfig) -> Any:
+    """
+    `text` as TOML, else as plain text, for the setting `key`.
+
+    One that the table of settings does not have, as of a plugin, must have the type of its present value `old`.
+    Rules of smart playlists are checked completely afterwards.
+
+    Raises:
+        UsageError: If it cannot be a value of this setting; the message says what can.
+    """
+    name, setting = dotted(key), find(".".join(key))
+    if setting is None and _is_table(name):
+        raise UsageError(f"{name} must be set key by key: it is a table")
+    wanted = (
+        KINDS[setting.kind][0] if setting else type(old) if old is not None and key[0] != "smart" else None
+    )
+    value = _from_text(text)
+    if redact(value) != value:
+        raise UsageError(f"{name}: the value contains a secret, which does not belong in config.toml.")
+    if isinstance(value, str) and wanted is not str and text.lower() in WORDS:  # any text is true
+        raise UsageError(f"{name}: write true or false, or '\"{value}\"' for the text")
+    if wanted is str and not isinstance(value, str | bool):
+        value = text  # bitrate = 320
+    items = value if isinstance(value, list) else [value]
+    if not all(isinstance(item, str | bool | int | float) for item in items):
+        raise UsageError(f"{name}: only text, numbers, true/false and lists of them can be set")
+    if setting:
+        return setting.check(value, cfg)
+    if wanted is not None and type(value) is not wanted:
+        kinds = dict(KINDS.values())
+        raise UsageError(f"{name} must be {kinds.get(wanted, 'set key by key: it is a table')}")
+    return value
