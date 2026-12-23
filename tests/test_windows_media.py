@@ -65,7 +65,7 @@ def test_the_short_name_of_a_program(program: str, name: str) -> None:
 
 
 def test_it_is_shown_and_controlled(cfg: MusicConfig, theirs: subprocess.Popen[bytes]) -> None:
-    now = wait_for(lambda: s if (s := status(cfg)).state == "playing" and s.duration else None)
+    now = wait_for(lambda: s if (s := status(cfg)).state == "playing" and s.title and s.duration else None)
     assert (now.player, now.title, now.volume) == ("mpv", "Öne", None)
     assert now.duration == pytest.approx(SONG_SECONDS, abs=1) and now.can_seek
     assert act(cfg, "pause").state == "paused"
