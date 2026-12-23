@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import logging
+from dataclasses import asdict
 from typing import Any
 
 from ..core.models import TrackResult
-from ..download import resolve_and_download
+from ..download import SPOTDL, YOUTUBE, NoSameSongError, resolve_and_download
 from ..errors import EXIT_PARTIAL
 from ..ops.duplicates import DuplicatePolicy
 from ..ops.edit import add_track
@@ -17,6 +19,8 @@ from ..ui.prompt import ask_duplicate_policy
 from .args import add_dup_flags, add_no_pin, add_no_refresh, add_position, add_target_playlists, dup_mode
 from .base import CommandSpec, Context, register
 from .merge import run_merge
+
+log = logging.getLogger("musicctl")
 
 
 def configure(p: argparse.ArgumentParser) -> None:
@@ -39,8 +43,8 @@ def configure(p: argparse.ArgumentParser) -> None:
     add_target_playlists(p, required=True, help_text="Target playlists")
     add_position(p, "Position: 'start', 'end' (default), or 1-based index")
     add_dup_flags(p)
-    p.add_argument("--yt", action="store_true", help="Force yt-dlp search instead of spotDL")
-    p.add_argument("--no-fallback-yt", action="store_true", help="Do not fall back to yt-dlp if spotDL fails")
+    p.add_argument("--yt", action="store_true", help="Search on YouTube only, not with spotDL")
+    p.add_argument("--no-fallback-yt", action="store_true", help="Search with spotDL only")
     add_no_pin(p)
     add_no_refresh(p)
 
@@ -95,6 +99,19 @@ def _add_to_targets(
     return results, changed
 
 
+def _show_choices(ctx: Context, error: NoSameSongError) -> int:
+    """Nothing is the song: the closest results, each with the link that adds it all the same."""
+    log.error("%s", error)
+    lines = [f"  {c.title} - {c.channel} ({c.why})\n    {c.url}" for c in error.choices]
+    ctx.out.emit(
+        {"track": None, "choices": [asdict(choice) for choice in error.choices]},
+        "\n".join(["Nothing was downloaded. To take one of these, add it by its link:", *lines])
+        if lines
+        else "Nothing was downloaded.",
+    )
+    return EXIT_PARTIAL
+
+
 def run(ctx: Context) -> int:
     """Execute `add`."""
     args = ctx.args
@@ -105,16 +122,19 @@ def run(ctx: Context) -> int:
         return run_merge(ctx, args.from_playlist, args.playlist, policy)
 
     tracker = ctx.progress()
-    track = resolve_and_download(
-        ctx.cfg,
-        query=args.query,
-        artist=args.artist,
-        title=args.title,
-        force_yt=args.yt,
-        fallback_yt=not args.no_fallback_yt,
-        dry_run=ctx.dry_run,
-        on_progress=tracker.update,
-    )
+    spotdl_only = args.no_fallback_yt and not args.yt
+    try:
+        track = resolve_and_download(
+            ctx.cfg,
+            query=args.query,
+            artist=args.artist,
+            title=args.title,
+            searches=(YOUTUBE,) if args.yt else (SPOTDL,) if spotdl_only else (SPOTDL, YOUTUBE),
+            dry_run=ctx.dry_run,
+            on_progress=tracker.update,
+        )
+    except NoSameSongError as exc:
+        return _show_choices(ctx, exc)
     tracker.finish(detail=track.path.name)
 
     results, changed = _add_to_targets(ctx, track, policy)

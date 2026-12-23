@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -23,6 +25,10 @@ from .place import SHUFFLES, SOURCE_KINDS, Place, Song, Source, Where
 log = logging.getLogger("musicctl")
 
 FILENAME = "last_played.json"
+UNFINISHED = ".mpv.tmp"
+"""What `last_played.lua` adds to the name of the file that it writes first."""
+READ_SECONDS = 0.2
+READ_AGAIN_SECONDS = 0.02
 SCRIPT = Path(__file__).with_suffix(".lua")
 
 
@@ -75,10 +81,32 @@ def save(state_dir: Path, place: Place) -> None:
         log.warning("Where the music stopped is not saved: %s", exc)
 
 
+def _saved(path: Path) -> Place:
+    """
+    The place in `path`. Raises like `loads`, and `FileNotFoundError` when nothing has played yet.
+
+    On Windows mpv cannot replace a file: it deletes the old one first. For a moment, or for longer if it
+    is killed then, the place is only in the file that it was going to rename.
+    """
+    unfinished = path.with_name(path.name + UNFINISHED)
+    deadline = time.monotonic() + READ_SECONDS
+    while time.monotonic() < deadline:
+        with suppress(FileNotFoundError):
+            return loads(read_text(path))
+        try:
+            return loads(read_text(unfinished))
+        except FileNotFoundError:
+            if not path.is_file():  # else it was renamed just now
+                raise
+        except (UnreadableError, ValueError, TypeError, LookupError, OverflowError):
+            time.sleep(READ_AGAIN_SECONDS)  # it is being renamed, or only half of it is there
+    return loads(read_text(path))
+
+
 def _load(state_dir: Path) -> Place | None:
     path = state_dir / FILENAME
     try:
-        return loads(read_text(path))
+        return _saved(path)
     except FileNotFoundError:
         pass
     except UnreadableError as exc:

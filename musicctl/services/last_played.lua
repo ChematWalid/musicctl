@@ -11,6 +11,8 @@ local utils = require "mp.utils"
 local WINDOWS = package.config:sub(1, 1) == "\\"
 local NAME = WINDOWS and "([^/\\]*)%.[^./\\]*$" or "([^/]*)%.[^./]*$"
 
+local SAVE_SECONDS = 30
+
 local target = os.getenv("MUSICCTL_LAST_PLAYED")
 local source = io.open(os.getenv("MUSICCTL_PLACE") or "", "r")
 local place = source and utils.parse_json(source:read("*a"))
@@ -39,10 +41,11 @@ local function replace(unfinished)
     return true
 end
 
-local songs, position = 0, 0
-local function save(at, seconds)
+-- Of the song that plays, or that played last: between two songs and at its end, mpv does not know them.
+local loaded, songs, position, seconds = false, 0, 0, 0
+local function save()
     local saved = mp.get_property_native("user-data/musicctl") or modes
-    saved.songs, saved.position, saved.seconds = {}, at, seconds
+    saved.songs, saved.position, saved.seconds = {}, position, seconds
     for i, entry in ipairs(mp.get_property_native("playlist") or {}) do
         local label = entry.title or entry.filename:match(NAME) or entry.filename
         local duration = durations[entry.filename] or 0
@@ -60,27 +63,44 @@ local function save(at, seconds)
 end
 
 local function save_now()
-    position = mp.get_property_number("playlist-pos", -1) + 1
+    if loaded then
+        position = mp.get_property_number("playlist-pos", -1) + 1
+        seconds = mp.get_property_number("time-pos", seconds)
+    end
     songs = mp.get_property_number("playlist-count", 0)
     local duration = mp.get_property_number("duration")
     if duration then durations[mp.get_property("path", "")] = math.floor(duration + 0.5) end
-    if position > 0 then save(position, mp.get_property_number("time-pos", 0)) end
+    if position > 0 then save() end
 end
 
 local start = place.seconds
 mp.add_hook("on_load", 50, function()
     if start > 0 then mp.set_property("file-local-options/start", tostring(start)) end
-    start = 0
+    position, seconds, start = mp.get_property_number("playlist-pos", -1) + 1, start, 0
 end)
-mp.register_event("file-loaded", save_now)
-mp.add_hook("on_unload", 50, save_now)
+mp.register_event("file-loaded", function()
+    loaded = true
+    save_now()
+end)
+mp.add_hook("on_unload", 50, function()
+    save_now()
+    loaded = false
+end)
+-- So that a player that is killed loses only seconds: after each seek, and now and then.
+mp.register_event("playback-restart", save_now)
+mp.add_periodic_timer(SAVE_SECONDS, function()
+    if loaded and not mp.get_property_bool("pause") then save_now() end
+end)
 mp.observe_property("pause", "bool", function(_, paused)
     if paused then save_now() end
 end)
 mp.register_event("end-file", function(event)
     -- After the last song the list begins again; if mpv repeats it, the next file is saved anyway.
     -- The properties are those of the next moment by now.
-    if event.reason == "eof" and position == songs then save(1, 0) end
+    if event.reason == "eof" and position == songs then
+        position, seconds = 1, 0
+        save()
+    end
 end)
 
 -- Different from that of the player before.

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from functools import partial
 from typing import Any
 
 from ..core.models import TrackResult
 from ..core.store import PlaylistStore
-from ..download import resolve_and_download
+from ..download import SPOTDL, YOUTUBE, NoSameSongError, resolve_and_download
 from ..inputs.batch import BatchItem
 from .duplicates import DuplicatePolicy
 from .edit import add_track
@@ -40,10 +40,15 @@ class BatchOptions:
 
 @dataclass
 class BatchReport:
-    """Outcome by row; `changed` names the playlists that got a track."""
+    """
+    Outcome by row; `changed` names the playlists that got a track.
+
+    `failed` has the rows that were not downloaded: why, and other results to choose from.
+    """
 
     items: list[dict[str, Any]] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
+    failed: list[dict[str, Any]] = field(default_factory=list)
     errors: int = 0
 
 
@@ -65,12 +70,14 @@ def add_batch(
                 query=item.query,
                 artist=item.artist,
                 title=item.title,
-                force_yt=options.force_yt,
+                searches=(YOUTUBE,) if options.force_yt else (SPOTDL, YOUTUBE),
                 dry_run=options.dry_run,
                 on_progress=partial(_row_progress, progress, idx, len(items), hint),
             )
         except Exception as exc:  # noqa: BLE001 - one failed row must not abort the batch; logged + counted
             log.error("Row %d failed (%s): %s", idx, hint, exc)
+            choices = [asdict(choice) for choice in exc.choices] if isinstance(exc, NoSameSongError) else []
+            report.failed.append({"row": idx, "song": hint, "why": str(exc), "choices": choices})
             report.errors += 1
             continue
         results = _add_to(store, targets, track, item.position or options.position, options, report.changed)

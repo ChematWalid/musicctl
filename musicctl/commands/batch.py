@@ -53,7 +53,13 @@ def run(ctx: Context) -> int:
     tracker.finish(detail=f"{done} succeeded, {errors} failed")
     refreshed = ctx.refresh(report.changed)
     ctx.out.emit(
-        {"processed": done, "errors": errors, "items": report.items, "refreshed": refreshed},
+        {
+            "processed": done,
+            "errors": errors,
+            "items": report.items,
+            "failed": report.failed,
+            "refreshed": refreshed,
+        },
         f"Batch complete: {done} succeeded, {errors} failed.",
     )
     return EXIT_PARTIAL if errors else 0
