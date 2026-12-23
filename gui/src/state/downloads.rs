@@ -27,7 +27,7 @@ impl Shared {
         let file = match temporary_file(&songs.to_string(), "json") {
             Ok(file) => file,
             Err(error) => {
-                self.error = Some(format!("Cannot pass the songs to musicctl: {error}"));
+                self.error = Some(format!("Cannot pass the songs to musicctl: {error}").into());
                 return None;
             }
         };

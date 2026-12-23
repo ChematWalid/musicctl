@@ -4,7 +4,8 @@ use cpui::{Field, IconName, Ui};
 use serde_json::Value;
 
 use crate::state::config::Drafts;
-use crate::state::options::{Action, Kind, PathKind, Setting, pairs};
+use crate::state::options::{Kind, PathKind, Setting, pairs};
+use crate::state::problem::Action;
 use crate::theme::{size, space};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -27,9 +28,9 @@ pub fn setting_field(ui: &mut Ui<'_>, setting: &Setting, drafts: &mut Drafts) ->
     };
     let button = match setting.action {
         Action::Undo => "Undo the last change of a playlist",
-        Action::PreviewSync => "Show what a sync would change",
+        Action::PreviewSync | Action::PruneOrphans => "Show what a sync would change",
         Action::MoveLibrary => "Move the library…",
-        Action::Accounts => "Open Accounts",
+        Action::LoginSpotify | Action::LoginYtmusic | Action::LoginLastfm => "Open Accounts",
         Action::Nothing => return event,
     };
     let named = format!("{button}: {}", setting.label);

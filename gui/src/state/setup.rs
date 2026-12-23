@@ -231,7 +231,7 @@ impl Shared {
             move |_| browser::open(&folder),
             move |model, _, opened| {
                 if !opened.unwrap_or(false) {
-                    model.shared.error = Some(format!("The folder could not be opened: {shown}"));
+                    model.shared.error = Some(format!("The folder could not be opened: {shown}").into());
                 }
             },
         );

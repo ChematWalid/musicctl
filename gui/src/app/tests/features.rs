@@ -143,13 +143,13 @@ pub fn recent(id: &str, minutes: f64, command: &str, title: &str, error: Value) 
 #[test]
 fn failures_are_counted_grouped_and_done_again() {
     let (client, mut harness) = start();
-    let login = "Last.fm is not authorised: run `musicctl auth lastfm`.";
-    let runs = json!([
+    let mut runs = json!([
         recent("1", 0.1, "backup", "Made a backup", Value::Null),
         recent("2", 0.2, "sync spotify", "Sync Spotify", "No network".into()),
         recent("3", 0.3, "sync spotify", "Sync Spotify", "No network".into()),
-        recent("4", 0.4, "scrobble", "Submit new plays", login.into()),
+        recent("4", 0.4, "scrobble", "Submit new plays", "Last.fm is not authorised.".into()),
     ]);
+    runs[3]["action"] = "login_lastfm".into();
     answer(&client, "activity", runs);
     harness.app.shared.activity.reload();
     open_tool(&mut harness, "Activity");
@@ -414,7 +414,10 @@ fn an_import_without_some_songs_is_not_called_finished() {
 fn an_error_about_a_login_leads_to_the_accounts() {
     let (client, mut harness) = start();
     answer(&client, "auth status", json!([account("ytmusic", "disconnected", Value::Null, Value::Null)]));
-    harness.app.shared.error = Some("Not logged in: run `musicctl auth ytmusic`".into());
+    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []}, "error": {"type": "MusicctlError",
+        "message": "You are not logged in.", "exit_code": 1, "action": "login_ytmusic"}});
+    client.answers.lock().unwrap().insert(0, ("rename".into(), refused));
+    harness.app.shared.send(Box::new(|model, ui| model.shared.act(ui, vec!["rename".into()], "Renamed")));
     until(&mut harness, "That did not work");
     harness.settle();
     // A message gets its place in the frame after the one where it was measured.

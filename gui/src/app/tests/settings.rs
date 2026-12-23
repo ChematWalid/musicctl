@@ -189,7 +189,9 @@ fn a_place_is_chosen_in_a_dialog() {
 #[test]
 fn what_a_text_speaks_of_is_a_button_beside_it() {
     let (client, mut harness) = start();
-    settings(&client, &mut harness);
+    let mut all = options(&[]);
+    setting(&mut all, "sync.prune_orphans")["action"] = "prune_orphans".into();
+    show(&client, &mut harness, all);
     harness.click(Role::Button, "Show what a sync would change: Delete songs that are in no playlist");
     let asked = until_called(&client, &mut harness, "--dry-run");
     assert_eq!(asked[0], "--dry-run sync --prune-orphans");

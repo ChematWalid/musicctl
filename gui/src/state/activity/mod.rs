@@ -13,6 +13,7 @@ use self::subject::subject;
 use super::jobs::Job;
 use super::library::Playlist;
 use super::loaded::Loaded;
+use super::problem::Action;
 use crate::text::{now, unix_time};
 
 pub type Activity = Loaded<Vec<Entry>>;
@@ -34,6 +35,9 @@ pub struct Entry {
     pub state: RunState,
     #[serde(default)]
     pub error: Option<String>,
+    /// What the error leads to.
+    #[serde(default)]
+    action: Action,
     #[serde(default)]
     pub summary: Option<String>,
     #[serde(default)]
@@ -152,6 +156,13 @@ impl Run<'_> {
     pub fn error(&self) -> Option<&str> {
         let own = self.job.and_then(|job| job.result.as_ref()).and_then(|result| result.error.as_deref());
         own.or(self.entry.and_then(|entry| entry.error.as_deref()))
+    }
+
+    /// What the failure leads to.
+    pub fn action(&self) -> Action {
+        let result = self.job.and_then(|job| job.result.as_ref());
+        let own = result.and_then(|result| result.error.as_ref()).map(|error| error.action);
+        own.or(self.entry.map(|entry| entry.action)).unwrap_or_default()
     }
 
     /// Whether `other` is the same task that went the same way.

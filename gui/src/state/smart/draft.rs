@@ -10,6 +10,7 @@ use crate::args;
 use crate::state::client::Client;
 use crate::state::library::{Source, tracks};
 use crate::state::loaded::{Answer, Loaded, answer};
+use crate::state::problem::Problem;
 use crate::state::shared::Shared;
 
 /// How long nothing must change before the tracks are looked up.
@@ -69,9 +70,9 @@ impl Draft {
             move |client| answer(client.command(&args)),
             move |model, _, mut found: Answer<Preview>| {
                 // The rest points at a column, for which there is no room.
-                let first = |error: String| error.lines().next().map(str::to_owned);
+                let first = |error: Problem| error.lines().next().map(str::to_owned);
                 let error = found.error.take().and_then(first);
-                found.error = error.map(|e| e.trim_start_matches("Smart playlist '': ").to_owned());
+                found.error = error.map(|e| e.trim_start_matches("Smart playlist '': ").into());
                 if let Some(draft) = &mut model.smart.draft {
                     draft.preview.finish(request, found);
                 }

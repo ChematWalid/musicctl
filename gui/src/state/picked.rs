@@ -8,6 +8,7 @@ use super::message::message;
 use super::model::Model;
 use super::pipeline::{pick, quote};
 use super::playlists::Target;
+use super::problem::Problem;
 use super::queue::{Place, Queue};
 use super::shared::Shared;
 use crate::args;
@@ -142,7 +143,10 @@ impl Shared {
         let args = args!["reveal", "--", file];
         self.call(
             ui,
-            move |client| client.command(&args).and_then(|e| if e.ok { Ok(()) } else { Err(e.message()) }),
+            move |client| {
+                let done = client.command(&args).map_err(Problem::from)?;
+                if done.ok { Ok(()) } else { Err(done.problem()) }
+            },
             |model, _, result| model.shared.error = result.err().or(model.shared.error.take()),
         );
     }

@@ -3,11 +3,12 @@
 use serde::de::DeserializeOwned;
 
 use super::envelope::{Envelope, read};
+use super::problem::Problem;
 
 /// Something read from musicctl.
 pub struct Loaded<T> {
     pub value: Option<T>,
-    pub error: Option<String>,
+    pub error: Option<Problem>,
     pub warnings: Vec<String>,
     pub loading: bool,
     /// Number of the latest request; answers to earlier ones are dropped.
@@ -60,7 +61,7 @@ impl<T> Loaded<T> {
 /// What a command returned: after a partial failure, data and an error.
 pub struct Answer<T> {
     pub value: Option<T>,
-    pub error: Option<String>,
+    pub error: Option<Problem>,
     pub warnings: Vec<String>,
 }
 
@@ -68,7 +69,7 @@ impl<T> From<Result<T, String>> for Answer<T> {
     fn from(result: Result<T, String>) -> Self {
         let (value, error) = match result {
             Ok(value) => (Some(value), None),
-            Err(error) => (None, Some(error)),
+            Err(error) => (None, Some(error.into())),
         };
         Answer { value, error, warnings: Vec::new() }
     }
@@ -82,14 +83,14 @@ pub fn answer<T: DeserializeOwned>(result: Result<Envelope, String>) -> Answer<T
     let nothing = envelope.data.is_null();
     // With data, a bare exit code says only that some of it is bad news.
     let error = match &envelope.error {
-        Some(e) if nothing || !e.is_bare() => Some(envelope.message()),
+        Some(e) if nothing || !e.is_bare() => Some(envelope.problem()),
         _ => None,
     };
     let warnings = if nothing && error.is_some() { Vec::new() } else { envelope.meta.warnings };
     match read(envelope.data) {
         _ if nothing && error.is_some() => Answer { value: None, error, warnings },
         Ok(value) => Answer { value: Some(value), error, warnings },
-        Err(unreadable) => Answer { value: None, error: error.or(Some(unreadable)), warnings },
+        Err(unreadable) => Answer { value: None, error: error.or(Some(unreadable.into())), warnings },
     }
 }
 

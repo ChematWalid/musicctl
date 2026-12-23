@@ -5,6 +5,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::model::Model;
+use super::problem::Action;
 use super::shared::Shared;
 use crate::args;
 
@@ -37,6 +38,7 @@ pub struct Setting {
     pub help: String,
     /// What is asked before it is set, or switched on; empty when that destroys nothing.
     danger: String,
+    /// What `help` or `danger` leads to.
     pub action: Action,
     example: String,
     default: Value,
@@ -62,19 +64,6 @@ pub enum Kind {
     #[default]
     #[serde(other)]
     Unknown,
-}
-
-/// What a text about a setting leads to.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Action {
-    Undo,
-    PreviewSync,
-    MoveLibrary,
-    Accounts,
-    #[default]
-    #[serde(other)]
-    Nothing,
 }
 
 /// What a text names, if that is a place on this computer.

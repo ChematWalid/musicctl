@@ -142,8 +142,9 @@ impl Gui {
         }
         if let Some(error) = self.shared.error.take() {
             let key = self.error.next(ui, self.page);
-            let toast = message(ui, "That did not work").danger().description(&error).key(key).persistent();
-            if let Some((name, command)) = remedy(&error) {
+            let toast =
+                message(ui, "That did not work").danger().description(&error.text).key(key).persistent();
+            if let Some((name, command)) = remedy(error.action) {
                 toast.action(name, command);
             }
         }

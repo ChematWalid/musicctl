@@ -129,7 +129,7 @@ impl Model {
                     message(ui, "It may come back").warning().description(warnings.join("\n")).persistent();
                 }
             }
-            Err(error) => shared.error = Some(error),
+            Err(error) => shared.error = Some(error.into()),
         }
         shared.send_likes(ui);
     }

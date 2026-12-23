@@ -6,13 +6,14 @@ use crate::args;
 use crate::components::counting_settings::{ALL, counting_settings};
 use crate::components::daily_settings::{DailyChange, daily_settings};
 use crate::components::loaded::loaded;
+use crate::components::remedy::remedy;
 use crate::components::setting_field::{SettingEvent, setting_field};
-use crate::nav::Command;
 use crate::screens::previews;
 use crate::state::config::Drafts;
 use crate::state::counting::Counting;
 use crate::state::daily::Daily;
-use crate::state::options::{Action, Options, PathKind, Setting};
+use crate::state::options::{Options, PathKind, Setting};
+use crate::state::problem::Action;
 use crate::state::shared::Shared;
 use crate::state::window::WhenClosed;
 use crate::theme::{size, space};
@@ -22,8 +23,6 @@ const HISTORY_SOURCE: &str = "history.source";
 /// The group with this one begins with what [`daily_settings`] shows.
 const DAILY_SIZE: &str = "recommend.daily_size";
 const COUNTED_PLAYERS: &str = "watch.players";
-/// What a sync has to be told to do as if a setting were on, by its key.
-const AS_IF_ON: [(&str, &str); 1] = [("sync.prune_orphans", "--prune-orphans")];
 
 /// What the window keeps itself.
 pub fn window_options(ui: &mut Ui<'_>, when_closed: &mut Option<WhenClosed>) {
@@ -97,8 +96,8 @@ pub fn show(
 
 fn field(ui: &mut Ui<'_>, shared: &Shared, setting: &Setting, drafts: &mut Drafts) -> Option<SettingEvent> {
     let event = setting_field(ui, setting, drafts);
-    if setting.action == Action::PreviewSync {
-        previews::show(ui, shared, &sync_with(setting));
+    if let Some(sync) = sync_for(setting.action) {
+        previews::show(ui, shared, &sync);
     }
     event
 }
@@ -128,9 +127,13 @@ fn follow(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting, event: Settin
         SettingEvent::Choose => choose(ui, shared, setting),
         SettingEvent::Act(Action::MoveLibrary) => return true,
         SettingEvent::Act(Action::Undo) => shared.undo_in(ui, String::new(), "Redo"),
-        SettingEvent::Act(Action::PreviewSync) => shared.preview(ui, &setting.label, sync_with(setting)),
-        SettingEvent::Act(Action::Accounts) => ui.trigger(Command::Accounts),
-        SettingEvent::Act(Action::Nothing) => {}
+        SettingEvent::Act(action) => {
+            if let Some(sync) = sync_for(action) {
+                shared.preview(ui, &setting.label, sync);
+            } else if let Some((_, command)) = remedy(action) {
+                ui.trigger(command);
+            }
+        }
     }
     false
 }
@@ -146,8 +149,11 @@ fn choose(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting) {
     });
 }
 
-/// The command for a sync as it would be with `setting` on.
-fn sync_with(setting: &Setting) -> Vec<String> {
-    let option = AS_IF_ON.iter().find(|(key, _)| *key == setting.key).map(|(_, option)| (*option).to_owned());
-    args!["sync"].into_iter().chain(option).collect()
+/// The sync that `action` looks at.
+fn sync_for(action: Action) -> Option<Vec<String>> {
+    match action {
+        Action::PreviewSync => Some(args!["sync"]),
+        Action::PruneOrphans => Some(args!["sync", "--prune-orphans"]),
+        _ => None,
+    }
 }

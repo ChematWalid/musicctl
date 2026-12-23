@@ -2,7 +2,7 @@
 
 use cpui::{IconName, Ui};
 
-use super::problem::problem;
+use super::problem::problem_with_help;
 use crate::state::counting::Service;
 use crate::state::loaded::Loaded;
 use crate::theme::space;
@@ -33,7 +33,7 @@ pub fn counting_settings(
     );
     ui.text(&about).muted().text_sm().w_fill();
     if let Some(error) = &service.error {
-        problem(ui, error);
+        problem_with_help(ui, error);
     }
     if let Some(service) = known {
         if state(ui, service, disabled) {

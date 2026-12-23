@@ -8,6 +8,7 @@ use super::jobs::report;
 use super::library::Source;
 use super::message::message;
 use super::model::Model;
+use super::problem::Problem;
 use super::queue::Queue;
 use super::shared::{Shared, Undo};
 use super::suggestions::Suggestions;
@@ -45,8 +46,8 @@ impl Shared {
                         });
                         then(model, ui);
                     }
-                    Ok(e) => model.shared.error = Some(e.message()),
-                    Err(error) => model.shared.error = Some(error),
+                    Ok(e) => model.shared.error = Some(e.problem()),
+                    Err(error) => model.shared.error = Some(error.into()),
                 }
             },
         );
@@ -163,7 +164,7 @@ impl Shared {
         self.editing = false;
         // Also after an error: part of the change may have been made.
         self.stale = true;
-        match result.and_then(|e| if e.ok { Ok(e) } else { Err(e.message()) }) {
+        match result.map_err(Problem::from).and_then(|e| if e.ok { Ok(e) } else { Err(e.problem()) }) {
             Ok(envelope) => {
                 self.undo = Some(Undo::Playlist(playlist));
                 let mut notes = envelope.meta.warnings.clone();

@@ -152,7 +152,7 @@ fn picture(ui: &mut Ui<'_>, picture: Option<&RunCover>, title: &str) -> Option<I
 /// What can be done about a run that failed.
 fn ways_out(ui: &mut Ui<'_>, run: &Run<'_>, title: &str) -> Option<ItemEvent> {
     let failed = run.matches(Filter::Failed);
-    let remedy = run.error().filter(|_| failed).and_then(remedy);
+    let remedy = remedy(run.action()).filter(|_| failed);
     let again = run.state() == RunState::Failed && run.entry.is_some_and(|entry| entry.again().is_some());
     if remedy.is_none() && !again {
         return None;
@@ -205,7 +205,8 @@ fn own(ui: &mut Ui<'_>, job: &Job, open: bool) {
         }
         Some(Answer { value, error, warnings }) => {
             // Of a cancelled job the error says only that.
-            for text in error.iter().filter(|_| !job.cancelled).chain(warnings) {
+            let error = error.as_deref().filter(|_| !job.cancelled);
+            for text in error.into_iter().chain(warnings.iter().map(String::as_str)) {
                 problem(ui, text);
             }
             if let Some(value) = value.as_ref().filter(|value| !value.is_null()) {

@@ -188,7 +188,7 @@ impl Shared {
             move |client| client.cancel(&id),
             |model, _, result| {
                 if let Err(error) = result {
-                    model.shared.error = Some(error);
+                    model.shared.error = Some(error.into());
                 }
             },
         );
@@ -212,7 +212,7 @@ pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<En
         };
         return;
     }
-    let why = error.unwrap_or_else(|| warnings.join("\n"));
+    let why = error.unwrap_or_else(|| warnings.join("\n").into());
     if why.is_empty() {
         message(ui, format_args!("Finished: {title}")).success();
         return;
@@ -280,7 +280,7 @@ impl Model {
                             model.finish(ui, &id, Ok(envelope));
                         }
                     }
-                    Err(error) => model.shared.error = Some(error),
+                    Err(error) => model.shared.error = Some(error.into()),
                 },
             );
         }

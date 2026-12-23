@@ -11,7 +11,7 @@ use crate::components::own_keys::keep_keys;
 use crate::components::playlist_card::CardEvent;
 use crate::components::playlist_grid::{GridEvent, PlaylistGrid, waiting_cards};
 use crate::components::playlist_table::{PlaylistTable, TableEvent};
-use crate::components::problem::problem;
+use crate::components::problem::problem_with_help;
 use crate::components::reading::waiting;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::nav::{Command, Page};
@@ -249,7 +249,7 @@ fn nothing(ui: &mut Ui<'_>, overview: &mut Overview) {
 /// How it is with the plays, below the playlists: nothing above them moves.
 fn plays_note(ui: &mut Ui<'_>, overview: &Overview, sorted: bool) {
     if let Some(error) = &overview.plays.error {
-        problem(ui, error);
+        problem_with_help(ui, error);
     } else if sorted && overview.plays.value.is_none() {
         ui.text("Reading what you played…").muted().text_sm();
     }

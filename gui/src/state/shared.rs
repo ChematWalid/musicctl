@@ -20,6 +20,7 @@ use super::model::Model;
 use super::notice::Notice;
 use super::options::Options;
 use super::preview::Preview;
+use super::problem::Problem;
 use super::push::Push;
 use super::questions::Questions;
 use super::reading::Reading;
@@ -49,7 +50,7 @@ pub struct Shared {
     /// The log of what ran, from every place. Newest first.
     pub activity: Activity,
     /// Why the last action failed.
-    pub error: Option<String>,
+    pub error: Option<Problem>,
     /// Why the last job failed.
     pub problem: Notice,
     /// Why musicctl does not answer now.

@@ -242,7 +242,7 @@ impl Home {
                 model.home.reload();
                 model.config_changed();
                 if let Err(error) = result {
-                    model.shared.error = Some(error);
+                    model.shared.error = Some(error.into());
                 }
             },
         );

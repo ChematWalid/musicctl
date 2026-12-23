@@ -1,20 +1,16 @@
-//! What the user can do about an error.
+//! What the user can do about a problem.
 
 use crate::nav::Command;
+use crate::state::problem::Action;
 
-/// The name of a button that helps against `error` of musicctl, and what it asks for.
-pub fn remedy(error: &str) -> Option<(&'static str, Command)> {
-    error.contains("`musicctl auth ").then_some(("Open Accounts", Command::Accounts))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_missing_login_has_a_remedy() {
-        let error = "Last.fm is not authorised: run `musicctl auth lastfm`, approve, then `--finish`.";
-        assert!(matches!(remedy(error), Some(("Open Accounts", Command::Accounts))));
-        assert!(remedy("No network").is_none());
+/// The name of a button for `action`, and what it asks for.
+pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
+    match action {
+        Action::LoginSpotify | Action::LoginYtmusic | Action::LoginLastfm => {
+            Some(("Open Accounts", Command::Accounts))
+        }
+        Action::Undo | Action::PreviewSync | Action::PruneOrphans | Action::MoveLibrary | Action::Nothing => {
+            None
+        }
     }
 }
