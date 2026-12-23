@@ -6,6 +6,7 @@ import json
 import logging
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 
 from ..core.config import MusicConfig
@@ -15,11 +16,20 @@ log = logging.getLogger("musicctl")
 
 NAME = "mpris"
 FILENAME = "plays.jsonl"
+KEPT_PLAYS = 1 << 15
+"""Lines that `musicctl serve` need not parse again: the journal only grows at its end."""
 
 
 def journal_path(cfg: MusicConfig) -> Path:
     """Where the plays are stored."""
     return cfg.state_dir / FILENAME
+
+
+@lru_cache(maxsize=KEPT_PLAYS)
+def _play(line: str) -> Play:
+    row = json.loads(line)
+    row |= {k: datetime.fromisoformat(row[k]) for k in ("played_at", "logged_at")}
+    return Play(**row)
 
 
 class MprisHistory:
@@ -42,9 +52,7 @@ class MprisHistory:
             if not line:
                 continue
             try:
-                row = json.loads(line)
-                row |= {k: datetime.fromisoformat(row[k]) for k in ("played_at", "logged_at")}
-                play = Play(**row)
+                play = _play(line)
             except (ValueError, TypeError, KeyError, AttributeError) as exc:
                 log.warning("Skipping an unreadable line in %s: %s", path, exc)
                 continue

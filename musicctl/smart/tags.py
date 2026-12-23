@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
@@ -143,10 +144,10 @@ class TagCache:
             except (OSError, json.JSONDecodeError, TypeError, KeyError) as exc:
                 log.warning("Rebuilding unreadable %s: %s", self.path, exc)
 
-    def get(self, path: Path) -> Tags:
-        """Cached tags for `path`, refreshed when the file changed."""
+    def get(self, path: Path, mtime: float | None = None) -> Tags:
+        """Cached tags for `path`, refreshed when the file changed. `mtime` saves looking at the file."""
         cached = self.entries.get(path.name)
-        if cached is not None and cached.mtime == path.stat().st_mtime:
+        if cached is not None and cached.mtime == (path.stat().st_mtime if mtime is None else mtime):
             return cached
         tags = read_tags(path)
         self.entries[path.name] = tags
@@ -155,17 +156,17 @@ class TagCache:
 
     def scan(self, tracks_dir: Path, progress: StepProgress = no_progress) -> dict[str, Tags]:
         """Tags for every audio file in `tracks_dir` (drops entries for deleted files)."""
-        files = (
-            [p for p in tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS]
-            if tracks_dir.is_dir()
-            else []
-        )
+        files: list[tuple[str, float]] = []
+        if tracks_dir.is_dir():
+            with os.scandir(tracks_dir) as entries:
+                audio = (e for e in entries if os.path.splitext(e.name)[1].lower() in AUDIO_EXTENSIONS)
+                files = [(entry.name, entry.stat().st_mtime) for entry in audio]
         result: dict[str, Tags] = {}
-        for idx, path in enumerate(files, start=1):
-            known = self.entries.get(path.name)
-            result[path.name] = tags = self.get(path)
+        for idx, (name, mtime) in enumerate(files, start=1):
+            known = self.entries.get(name)
+            result[name] = tags = self.get(tracks_dir / name, mtime)
             if tags is not known:  # silent when everything is cached
-                progress(idx, len(files), f"Reading tags: {path.name}")
+                progress(idx, len(files), f"Reading tags: {name}")
         if set(self.entries) - set(result):
             self.entries = {k: v for k, v in self.entries.items() if k in result}
             self.dirty = True

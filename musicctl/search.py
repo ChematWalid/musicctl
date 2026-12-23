@@ -8,8 +8,10 @@ deleting the database merely makes the next search rebuild it.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import sqlite3
+from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,9 +53,14 @@ class Found:
     sung: list[str]
 
 
-def _stamp(path: Path) -> str:
-    lrc = sidecar(path)
-    return f"{path.stat().st_mtime_ns}:{lrc.stat().st_mtime_ns if lrc.is_file() else 0}"
+def _stamps(folder: Path, names: Iterable[str]) -> dict[str, str]:
+    """When each file and the lyrics beside it were changed. Looks at the folder once: asking for each is slow."""
+    changed: dict[str, int] = {}
+    if folder.is_dir():
+        with os.scandir(folder) as entries:
+            changed = {entry.name: entry.stat().st_mtime_ns for entry in entries if entry.is_file()}
+    lrc = {name: sidecar(Path(name)).name for name in names}
+    return {name: f"{changed.get(name, 0)}:{changed.get(lrc[name], 0)}" for name in lrc}
 
 
 def _lyrics_text(lyrics: FileLyrics) -> str:
@@ -103,7 +110,7 @@ class SearchIndex:
         with closing(self._connect()) as db:
             # Rows an older musicctl added to this index have no `synced`: read those files again.
             known = dict(db.execute("SELECT name, iif(synced IS NULL, '', stamp) FROM files"))
-            stamps = {name: _stamp(tracks_dir / name) for name in tags}
+            stamps = _stamps(tracks_dir, tags)
             stale = [n for n in known if n not in stamps]
             changed = [n for n, stamp in stamps.items() if known.get(n) != stamp]
             with db:

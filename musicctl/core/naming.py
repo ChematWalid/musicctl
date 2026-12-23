@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 
 AUDIO_EXTENSIONS = frozenset({".mp3", ".opus", ".flac", ".m4a", ".ogg", ".wav"})
+KEPT_KEYS = 1 << 15
+"""How many texts the comparisons remember: `musicctl serve` compares the same library again and again."""
 _UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _NOISE = re.compile(
     r"\s*[\(\[](official|audio|lyrics?|video|hq|hd|(\d{4}\s+)?remaster(ed)?|feat\.?|ft\.?|featuring|\d+(?=[\)\]]))\b[^\)\]]*[\)\]]"
@@ -13,6 +16,9 @@ _NOISE = re.compile(
     r"|\s+-\s+(\d{4}\s+)?remaster(ed)?\b.*$",
     re.IGNORECASE,
 )
+
+
+_NOT_ALPHANUMERIC = re.compile(r"[\W_]+")
 
 
 def strip_noise(text: str) -> str:
@@ -23,9 +29,10 @@ def strip_noise(text: str) -> str:
     return _NOISE.sub("", text).strip() or text
 
 
+@lru_cache(maxsize=KEPT_KEYS)
 def normalize_key(text: str) -> str:
     """Casefolded alphanumerics only; keeps non-Latin letters (Arabic, Japanese, Cyrillic...)."""
-    return "".join(ch for ch in text.casefold() if ch.isalnum())
+    return _NOT_ALPHANUMERIC.sub("", text.casefold())
 
 
 # What Arabic writes in two ways: alef maksura as yeh, teh marbuta as heh; and the line that stretches a word.

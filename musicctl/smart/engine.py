@@ -137,8 +137,7 @@ def _candidates(
 ) -> list[Candidate]:
     out: list[Candidate] = []
     for filename, label, duration in pool:
-        path = ctx.cfg.tracks_dir / filename
-        if filename not in known and not path.is_file():
+        if filename not in known and not (ctx.cfg.tracks_dir / filename).is_file():
             continue
         tags = known.get(filename, Tags())
         artist, _sep, title = label.partition(" - ")
@@ -150,7 +149,7 @@ def _candidates(
                 artist=tags.artist or (artist if _sep else ""),
                 title=tags.title or (title if _sep else label),
                 duration=duration or tags.duration,
-                added=tags.mtime or path.stat().st_mtime,
+                added=tags.mtime or (ctx.cfg.tracks_dir / filename).stat().st_mtime,
                 tags=tags,
                 plays=fp.count if fp else 0,
                 last_played=fp.last_played if fp else None,
