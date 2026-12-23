@@ -96,6 +96,7 @@ limit = 50
 ## Listening history and scrobbling
 
 ```sh
+musicctl artist "Juno Reed"            # albums and songs of an artist; also: artists, album, albums
 musicctl history                       # recent plays (cliamp by default)
 musicctl stats --source listenbrainz   # top tracks/artists from any provider
 musicctl stats forgotten trends        # also: genres, decades, streaks, coverage, all

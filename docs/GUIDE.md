@@ -104,6 +104,10 @@ musicctl stats forgotten           # favourites you have not played for 6 months
 musicctl stats trends streaks      # plays per month, days in a row
 musicctl stats genres decades coverage   # what the library holds; `stats all` = everything
 musicctl history -l 30             # recent plays
+musicctl artists --sort plays      # every artist; `albums` lists the albums
+musicctl artist "Juno Reed"        # albums, songs and playlists of one
+musicctl album "Hits" --artist "Various Artists"   # --artist only where several have the name
+musicctl query 'album "Harbour" | play'
 musicctl play                      # pick with fzf, play in mpv
 musicctl play Liked --player cliamp --shuffle   # stays on for the next lists
 musicctl play Liked --background   # returns at once; works without a terminal; pauses other players

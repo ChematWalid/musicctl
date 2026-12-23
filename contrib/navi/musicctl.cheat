@@ -141,6 +141,12 @@ musicctl tag <tag_what>
 # Recent plays
 musicctl history --limit <n>
 
+# Albums and songs of an artist
+musicctl artist "<artist>"
+
+# Every album, the most played first
+musicctl albums --sort plays
+
 # Library and listening stats
 musicctl stats --top <n>
 
