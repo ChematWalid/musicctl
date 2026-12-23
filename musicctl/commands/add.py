@@ -53,7 +53,7 @@ def add_piped(ctx: Context) -> int:
     """`PRODUCER | musicctl add -p NAME`: add every track read from stdin, in order."""
     args = ctx.args
     tracks = read_tracks(ctx.store)
-    entries, failed = localize(
+    entries, refused = localize(
         ctx.store, tracks, ctx.dry_run, ctx.progress(len(tracks)), playlist=args.playlist[0]
     )
     results = {
@@ -70,10 +70,15 @@ def add_piped(ctx: Context) -> int:
     }
     refreshed = ctx.refresh(args.playlist)
     ctx.out.emit(
-        {"results": results, "failed": failed, "refreshed": refreshed},
+        {
+            "results": results,
+            "failed": len(refused),
+            "not_downloaded": refused,
+            "refreshed": refreshed,
+        },
         "\n".join(f"{n}: added {r['added']}, skipped {r['skipped']}" for n, r in results.items()),
     )
-    return EXIT_PARTIAL if failed else 0
+    return EXIT_PARTIAL if refused else 0
 
 
 def _add_to_targets(
@@ -103,7 +108,7 @@ def _add_to_targets(
 
 def _show_choices(ctx: Context, error: NoSameSongError) -> int:
     """Nothing is the song: the closest results, each with the link that adds it all the same."""
-    log.error("%s%s", error, way_out(error, ctx.args.playlist[0]))
+    log.error("%s", error, extra=way_out(error, ctx.args.playlist[0]))
     lines = [f"  {c.title} - {c.channel} ({c.why})\n    {c.url}" for c in error.choices]
     ctx.out.emit(
         {"track": None, "choices": [asdict(choice) for choice in error.choices]},

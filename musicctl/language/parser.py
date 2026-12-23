@@ -15,7 +15,8 @@ from ..errors import UsageError
 from .lexer import Lexer, Token
 from .syntax import And, Call, Filter, Not, Or, Pipeline, Source, Term, Text, Word
 
-MAX_DEPTH = 100  # parentheses and NOTs inside each other
+MAX_DEPTH = 100
+"""Parentheses and NOTs inside each other."""
 
 
 class StageSyntax(Protocol):
@@ -39,7 +40,13 @@ class StageSyntax(Protocol):
 
 
 class Parser:
-    """Reads one text; `stages` gives the grammar of each stage."""
+    """
+    Reads one text; `stages` gives the grammar of each stage.
+
+    Attributes:
+        groups: Parentheses of a filter around the cursor.
+        in_clauses: Whether a clause keyword ends arguments and filters here.
+    """
 
     def __init__(self, source: Source, stages: Mapping[str, StageSyntax], pipeline: bool = True) -> None:
         self.source = source
@@ -47,8 +54,8 @@ class Parser:
         self.lexer = Lexer(source, pipeline)
         self.pos = 0
         self.depth = 0
-        self.groups = 0  # parentheses of a filter around the cursor
-        self.in_clauses = False  # here a clause keyword ends arguments and filters
+        self.groups = 0
+        self.in_clauses = False
         phrases = {" ".join(c.lower().split()): name for name, s in stages.items() for c in s.clauses}
         self.phrases = phrases
         longest_first = sorted(phrases, key=len, reverse=True)
@@ -74,8 +81,6 @@ class Parser:
         if not match or (self.source.words and match.end() not in self.source.words.values()):
             return None
         return Word(self.phrases[" ".join(match[1].lower().split())], *match.span(1))
-
-    # Statements
 
     def program(self) -> tuple[Pipeline, ...]:
         """pipeline (";" pipeline)* [";"]"""
@@ -165,8 +170,6 @@ class Parser:
             raise self._expected("')'", token)
         self.pos = token.end
         self.depth -= 1
-
-    # Filters
 
     def filter(self) -> Filter | None:
         """A filter that is the whole text (None: empty)."""

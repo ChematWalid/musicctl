@@ -41,7 +41,7 @@ playlists = []
 source = "all"                           # all (on this computer) | cliamp | mpris (counted by `watch`) | imported | listenbrainz | lastfm
 
 [recommend]
-daily = "ask"                            # today's recommendations are missing: the window asks | auto (makes them) | off
+daily = "ask"                            # today's recommendations are missing: the GUI asks | auto (makes them) | off
 daily_keep = 7                           # how many of the seven "<Weekday> Recommendation" playlists stay
 daily_size = 20                          # songs in each
 daily_days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]   # when one is made

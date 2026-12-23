@@ -3,6 +3,8 @@ Ask YouTube Music whose login AUTH_FILE is.
 
 Usage: ytm_account.py AUTH_FILE
 Prints {"account": name}, or {"refused": reason} when YouTube no longer accepts the login.
+
+Without a login, YouTube gives an answer in which `LookupError` is raised.
 """
 
 import json
@@ -13,7 +15,7 @@ from ytmusicapi.exceptions import YTMusicServerError, YTMusicUserError
 
 try:
     answer = {"account": YTMusic(sys.argv[1]).get_account_info()["accountName"]}
-except LookupError:  # YouTube answered as it does to somebody who is not logged in
+except LookupError:
     answer = {"refused": "YouTube Music no longer accepts this login."}
 except YTMusicUserError as exc:
     answer = {"refused": f"The saved login is damaged: {exc}"}

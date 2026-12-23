@@ -18,11 +18,15 @@ def to_uri(location: str) -> str:
 
 
 def from_uri(location: str) -> str:
-    """Filesystem path for a `file://` URI or percent-encoded relative path; other URLs pass through."""
+    """
+    Filesystem path for a `file://` URI or percent-encoded relative path; other URLs pass through.
+
+    `/C:/Music` is a path of Windows.
+    """
     parsed = urlparse(location)
     if parsed.scheme == "file":
         path = unquote(parsed.path)
-        return str(PurePath(path[1:])) if PurePath(path[1:]).drive else path  # /C:/Music
+        return str(PurePath(path[1:])) if PurePath(path[1:]).drive else path
     if parsed.scheme:
         return location
     return unquote(location)

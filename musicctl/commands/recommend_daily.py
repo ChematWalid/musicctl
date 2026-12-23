@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from ..core.daily_names import WEEKDAYS, daily_name
@@ -16,9 +16,10 @@ from ..ops.days import Gone
 from ..ops.keep_day import find_day, keep_day
 from ..services import daily
 from ..services.daily import DailyPlaylist
+from ..services.daily_ahead import songs_go_on
 from ..services.daily_cleanup import DELETE
 from ..services.daily_from import Basis, choose
-from ..services.daily_runs import Made
+from ..services.daily_runs import Made, load
 from ..services.recommend import SeedSpec, fetch_recommendations, resolve_seeds
 from ..services.suggestions import Recommendation
 from ..smart.context import default_history
@@ -41,7 +42,7 @@ def make_daily(ctx: Context) -> int:
         if args.if_due and not daily.is_due(store, now):
             return _is_there(ctx, now)
         before = days.look(store, name)
-        entries, failed = save(ctx, recs, name, replace=True)
+        entries, refused = save(ctx, recs, name, replace=True)
         if not entries:
             raise MusicctlError(f"None of the {count(len(recs), 'song')} could be downloaded.")
         made = Made(name, now.date(), basis.songs, basis.reason, tuple(rec.label for rec in recs))
@@ -51,13 +52,14 @@ def make_daily(ctx: Context) -> int:
     payload = {
         "playlists": [name, *args.playlist],
         "downloaded": len(entries),
-        "failed": failed,
+        "failed": len(refused),
+        "not_downloaded": refused,
         "refreshed": ctx.refresh([name, *args.playlist]),
         "daily": _row(_today(ctx, now), now),
         "removed": [asdict(it) for it in gone if it.songs or it.stays],
         "emptied": emptied,
     }
-    message = f"{name}: {count(len(entries), 'song')}, {failed} failed. {basis.reason}."
+    message = f"{name}: {count(len(entries), 'song')}{_missed(len(refused))}. {basis.reason}."
     _tell(ctx, payload, message, gone, emptied)
     return 0
 
@@ -96,6 +98,10 @@ def _tell(ctx: Context, payload: dict[str, Any], message: str, gone: list[Gone],
     ctx.out.emit(payload, "\n".join([message, *lines]))
 
 
+def _missed(songs: int) -> str:
+    return f", {songs} could not be downloaded" if songs else ""
+
+
 def _to_trash(gone: Gone) -> str:
     return f"move {count(len(gone.songs), 'song')} of {gone.playlist} to the trash"
 
@@ -112,6 +118,7 @@ def _is_there(ctx: Context, now: datetime) -> int:
             "playlists": [],
             "downloaded": 0,
             "failed": 0,
+            "not_downloaded": [],
             "refreshed": {},
             "daily": _row(today, now),
             "removed": [],
@@ -159,14 +166,19 @@ def keep(ctx: Context) -> int:
     return 0
 
 
+def _line(day: DailyPlaylist, goes_on: date | None) -> str:
+    goes = f"  (its songs go on {goes_on:%a %d %b})" if goes_on else ""
+    return f"{day.made_on:%a %d %b}  {day.name} ({count(day.tracks, 'song')})  {day.reason}".rstrip() + goes
+
+
 def show_days(ctx: Context) -> int:
-    """Print the daily playlists, whether today's is due, and how the last run went."""
-    now, settings = datetime.now(), daily.settings(ctx.cfg)
+    """Print the daily playlists and when their songs go, whether today's is due, and how the last run went."""
+    now, settings, state_dir = datetime.now(), daily.settings(ctx.cfg), ctx.cfg.state_dir
     found, due = daily.daily_playlists(ctx.store), daily.is_due(ctx.store, now)
-    run = daily.last_run(ctx.cfg.state_dir)
-    lines = [
-        f"{d.made_on:%a %d %b}  {d.name} ({count(d.tracks, 'song')})  {d.reason}".rstrip() for d in found
-    ]
+    run = daily.last_run(state_dir)
+    first = now.date() if due else now.date() + timedelta(days=1)
+    going = songs_go_on([d.name for d in found], load(state_dir), settings, first)
+    lines = [_line(d, going.get(d.name)) for d in found]
     if due:
         lines.insert(0, "Today's is not made yet: `musicctl recommend --daily` downloads it.")
     ctx.out.emit(
@@ -175,6 +187,8 @@ def show_days(ctx: Context) -> int:
             "mode": settings.daily,
             "size": settings.daily_size,
             "days": [_row(d, now) for d in found],
+            "goes_on": {name: day.isoformat() for name, day in going.items()},
+            "saved": daily.is_saved(state_dir, now.date()),
             "last_run": asdict(run) if run else None,
         },
         "\n".join(lines),

@@ -27,6 +27,7 @@ use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::nav::Page;
 use crate::screens::stats::on_stats;
 use crate::state::browse::Browse;
+use crate::state::daily::Daily;
 use crate::state::library::Source;
 use crate::state::player::Player;
 use crate::state::reading::Reading;
@@ -58,6 +59,7 @@ pub struct Songs<'a> {
     pub browse: &'a mut Browse,
     pub search: &'a mut Search,
     pub player: &'a Player,
+    pub daily: &'a Daily,
     /// Of the page and the details.
     pub width: f32,
 }
@@ -80,10 +82,10 @@ impl Tracks {
         if self.search(ui, shared, songs) {
             return self.results(ui, shared, songs);
         }
-        let Songs { browse, player, width, .. } = songs;
+        let Songs { browse, player, daily, width, .. } = songs;
         let width = *width;
         let playing = player.plays(&browse.source);
-        self.header(ui, shared, browse, playing);
+        self.header(ui, shared, browse, daily, playing);
         let beside = if self.pane { details_width(ui) } else { 0.0 };
         overview(ui, shared, browse, width - beside - 2.0 * space::PAGE);
         self.table(ui, shared, browse, player, width);

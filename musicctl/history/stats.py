@@ -52,11 +52,11 @@ def played_files(
     The filename in `tracks_dir` of each play: by path when the player recorded one,
     otherwise by normalised `Artist - Title` against file stems (None when not in the library).
     Plays of a duplicate in `merged` count for the file that replaced it.
+
+    The folder is read once: asking for each file takes far longer.
     """
     merged = merged or {}
-    there = (
-        set(os.listdir(tracks_dir)) if tracks_dir.is_dir() else set()
-    )  # asking for each file takes far longer
+    there = set(os.listdir(tracks_dir)) if tracks_dir.is_dir() else set()
     by_key = {normalize_key(Path(old).stem): kept for old, kept in merged.items()}
     for file in there:
         stem, suffix = os.path.splitext(file)

@@ -42,6 +42,15 @@ pub struct Entry {
     pub summary: Option<String>,
     #[serde(default)]
     pub kind: Kind,
+    /// Songs that went, by the playlist that they went with.
+    #[serde(default)]
+    pub removed: Vec<Removed>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Removed {
+    pub playlist: String,
+    pub songs: Vec<String>,
 }
 
 /// What sort of run it is, see `Entry` in `musicctl/core/activity.py`.

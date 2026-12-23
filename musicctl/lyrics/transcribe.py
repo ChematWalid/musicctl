@@ -37,17 +37,19 @@ WHISPER_CLI = "whisper-cli"
 """The program when nothing else is set."""
 
 MAX_THREADS = 4
-LOOP_REPEATS = 5  # a line repeated this often in a row is a decoder loop, not a chorus
+LOOP_REPEATS = 5
+"""A line repeated this often in a row is a decoder loop, not a chorus."""
 
-# "[Music]" anywhere, or a whole segment like "(upbeat music)" or "*applause*"
 _NON_SPEECH = re.compile(r"\[[^\]]*\]|^\W*(?:\([^)]*\)|\*[^*]*\*)\W*$")
+"""Anywhere "[Music]", or a whole segment like "(upbeat music)" or "*applause*" is no speech."""
 _CREDITS = re.compile(
     r"amara\.org|\bsubtitles? by\b|\bsubtitled by\b|\bcaptions? by\b|\btranscri(?:bed|ption) by\b"
     r"|sous-titr(?:es|age)|untertitel|ترجمة نانسي|اشتركوا في القناة"
     r"|^(?:thanks|thank you)(?: so much| very much)? for watching\W*$",
     re.IGNORECASE,
 )
-_SILENCE_FILLERS = {"you", "thank you", "thanks", "bye", "so", "شكرا"}  # what Whisper says over silence
+_SILENCE_FILLERS = {"you", "thank you", "thanks", "bye", "so", "شكرا"}
+"""What Whisper says over silence."""
 
 
 @dataclass(frozen=True)
@@ -86,7 +88,13 @@ class Whisper:
         return cls(cli, model, find_bin("ffmpeg"), language)
 
     def transcribe(self, path: Path) -> list[LyricLine]:
-        """Timed lines heard in `path`, without known hallucinations (empty when nothing real remains)."""
+        """
+        Timed lines heard in `path`, without known hallucinations (empty when nothing real remains).
+
+        `-mc 0`: without the previous text as context, a wrong line is far less often repeated forever. There
+        is no `--suppress-nst`, which turns "(buzzing)" over noise into invented words. whisper.cpp may cut a
+        multi-byte character in two.
+        """
         with TemporaryDirectory(prefix="musicctl-") as tmp:
             wav, out = Path(tmp, "audio.wav"), Path(tmp, "out")
             to_wav = ["-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le"]
@@ -94,13 +102,10 @@ class Whisper:
             threads = max(1, min(MAX_THREADS, (os.cpu_count() or 2) // 2))
             files = ["-m", str(self.model), "-f", str(wav), "-of", str(out)]
             result = out.with_suffix(".json")
-            # -mc 0: without the previous text as context, a wrong line is far less often repeated forever.
-            # No --suppress-nst: it turns "(buzzing)" over noise into invented words.
             options = ["-l", self.language, "-t", str(threads), "-mc", "0", "-np", "-oj"]
             errors = _run_quietly([self.cli, *files, *options])
             if not result.is_file():
                 raise MusicctlError(f"whisper-cli wrote no result: {errors}")
-            # whisper.cpp may cut a multi-byte character in two
             data = json.loads(read_bytes(result).decode("utf-8", errors="replace"), strict=False)
         if not data["model"]["multilingual"] and self.language not in ("en", "english"):
             raise MusicctlError(f"{self.model.name} only knows English; use another model or --language en")
@@ -108,11 +113,14 @@ class Whisper:
 
 
 def _run_quietly(cmd: list[str]) -> str:
-    """Run `cmd` at the lowest priority and return its stderr; raise with its last line if it fails."""
+    """
+    Run `cmd` at the lowest priority and return its stderr; raise with its last line if it fails.
+
+    whisper-cli prints its whole help after "error: ...".
+    """
     proc = jobs.run(cmd, capture_output=True, errors="replace", **low_priority())
     errors = proc.stderr.strip()
     if proc.returncode != 0:
-        # whisper-cli prints its whole help after "error: ..."
         lines = [line for line in errors.splitlines() if "error" in line.lower()] or errors.splitlines()[-1:]
         raise MusicctlError(f"{Path(cmd[0]).name} failed ({proc.returncode}): {' '.join(lines[:1])}")
     return errors
@@ -140,12 +148,16 @@ def _key(text: str) -> str:
 
 
 def skip_reason(path: Path, force: bool) -> str:
-    """Why `path` must not be transcribed ("" when it may be); `force` only redoes machine-made lyrics."""
+    """
+    Why `path` must not be transcribed ("" when it may be); `force` only redoes machine-made lyrics.
+
+    Lyrics without times count too, which `state_of` does not see.
+    """
     state = state_of(path)
     if state == "machine":
         return "" if force else "already transcribed (--force redoes it)"
     lrc = sidecar(path)
-    untimed = (read_if_there(lrc, "replace") or "").strip()  # `state_of` only sees timed sidecars
+    untimed = (read_if_there(lrc, "replace") or "").strip()
     return "has lyrics" if state != "missing" or untimed or words_path(path).is_file() else ""
 
 
@@ -168,7 +180,11 @@ def transcribe_all(
     lock_timeout: float = 10.0,
     progress: StepProgress = no_progress,
 ) -> None:
-    """Transcribe `files` one by one into `report`; the library is locked only while a result is written."""
+    """
+    Transcribe `files` one by one into `report`; the library is locked only while a result is written.
+
+    Each file is looked at again then, since a sync may have found real lyrics meanwhile.
+    """
     for done, path in enumerate(files):
         progress(done, len(files), f"Transcribing: {path.name}")
         try:
@@ -177,7 +193,6 @@ def transcribe_all(
                 report.no_speech.append(path.name)
                 continue
             with library_lock(cfg.state_dir, timeout=lock_timeout):
-                # a sync may have found real lyrics in the meantime
                 if reason := skip_reason(path, force):
                     report.skipped[path.name] = reason
                     continue

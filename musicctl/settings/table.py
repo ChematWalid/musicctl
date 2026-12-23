@@ -110,7 +110,7 @@ DAILY = [
         "choice",
         "When the playlist of today is missing",
         DailySettings.daily,
-        "What the window does then.",
+        "What the GUI does then.",
         choices=choices.daily_modes,
     ),
     Setting(
@@ -179,7 +179,7 @@ HOME = [
         "Show songs that you do not have yet",
         None,
         "To find them, the names of songs that you play are sent to YouTube Music, about once a day. "
-        "Not set: the window asks.",
+        "Not set: the GUI asks.",
     ),
 ]
 OTHER = [

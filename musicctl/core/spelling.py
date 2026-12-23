@@ -9,11 +9,16 @@ from itertools import islice, product
 
 from .naming import fold
 
-CUTOFF = 0.75  # how alike two words must be: 1 is the same
-LENGTHS = 2  # how many letters may be missing or too many
-NEAREST = 3  # tried for each word
-TRIES = 9  # of all words together
-SHORTEST = 3  # letters: a shorter word is like too many others
+CUTOFF = 0.75
+"""How alike two words must be: 1 is the same."""
+LENGTHS = 2
+"""How many letters may be missing or too many."""
+NEAREST = 3
+"""Tried for each word."""
+TRIES = 9
+"""Of all words together."""
+SHORTEST = 3
+"""Letters: a shorter word is like too many others."""
 _WORD = re.compile(r"\w+")
 
 
@@ -23,8 +28,10 @@ def nearest(word: str, known: Mapping[str, int]) -> list[str]:
 
     `known` has how often each one is there: of two that are equally like it, the common one wins. The first
     two letters are rarely both wrong, and looking at fewer words is what makes this fast.
+
+    Nor for a number: 1998 is no mistyped 1999.
     """
-    if len(word) < SHORTEST or any(ch.isdigit() for ch in word):  # 1998 is no mistyped 1999
+    if len(word) < SHORTEST or any(ch.isdigit() for ch in word):
         return []
     first, second = word[:1], word[1:2]
     alike = [

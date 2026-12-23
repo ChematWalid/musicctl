@@ -67,15 +67,15 @@ def _add(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
     with run.writing():
         tracker = ProgressTracker(total=len(tracks), enabled=run.show_progress and not run.dry_run)
         names = targets(args.playlists, "into", "to")
-        entries, failed = localize(run.store, tracks, run.dry_run, tracker, playlist=names[0])
+        entries, refused = localize(run.store, tracks, run.dry_run, tracker, playlist=names[0])
         for name in names:
             policy: Literal["allow", "skip"] = "allow" if args.force else "skip"
             result = insert_entries(
                 run.store, name, entries, args.at, policy, pin=not args.no_pin, dry_run=run.dry_run
             )
             message = f"{name}: added {result['added']}, skipped {result['skipped']}"
-            run.report("add", message, playlist=name, failed=failed, **result)
-    if failed:
+            run.report("add", message, playlist=name, failed=len(refused), **result)
+    if refused:
         run.exit_code = EXIT_PARTIAL
     return tracks if run.dry_run else [t for t in tracks if t.filename]
 

@@ -149,9 +149,14 @@ def is_due(store: PlaylistStore, now: datetime) -> bool:
     name, today = daily_name(now.date()), now.date()
     if WEEKDAYS[today.weekday()] not in settings(store.cfg).daily_days:
         return False
-    if any(run.saved and run.made_on == today for run in load(store.cfg.state_dir).made):
+    if is_saved(store.cfg.state_dir, today):
         return False
     return not any(d.name == name and d.made_on == today for d in daily_playlists(store))
+
+
+def is_saved(state_dir: Path, day: date) -> bool:
+    """Whether the user made the playlist of `day` an ordinary one."""
+    return any(run.saved and run.made_on == day for run in load(state_dir).made)
 
 
 def recent_songs(state_dir: Path, now: datetime) -> list[str]:

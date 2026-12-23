@@ -5,7 +5,7 @@ use cpui::Date;
 use super::features::{answer, until, until_called};
 use super::*;
 
-fn day(name: &str, made_on: &str, today: bool) -> Value {
+pub fn day(name: &str, made_on: &str, today: bool) -> Value {
     json!({"name": format!("{name} Recommendation"), "weekday": name, "made_on": made_on, "seeds": ["A - One"],
            "reason": "Based on One, which you play most", "tracks": 20, "today": today})
 }
@@ -17,14 +17,14 @@ fn run(state: &str) -> Value {
            "state": state, "error": "YouTube does not answer."})
 }
 
-fn days(days: Value, mode: &str, last_run: Value) -> Value {
+pub fn days(days: Value, mode: &str, last_run: Value) -> Value {
     let list = days.as_array().unwrap();
     let due = !list.iter().any(|day| day["today"] == true);
     json!({"due": due, "mode": mode, "size": 20, "days": days, "last_run": last_run})
 }
 
 /// The Discover page when `recommend days` says `known`.
-fn discover(known: Value) -> (Arc<Fake>, Harness<Gui>) {
+pub fn discover(known: Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     say(&client, &mut harness, known);
     harness.click(Role::Link, "Discover");
@@ -32,7 +32,7 @@ fn discover(known: Value) -> (Arc<Fake>, Harness<Gui>) {
     (client, harness)
 }
 
-fn say(client: &Fake, harness: &mut Harness<Gui>, known: Value) {
+pub fn say(client: &Fake, harness: &mut Harness<Gui>, known: Value) {
     answer(client, "recommend days", known);
     harness.app.daily.reload();
     draw_until(harness, "the days", |harness| {

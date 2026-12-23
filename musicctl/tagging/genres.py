@@ -92,7 +92,8 @@ def primary_artist(path: Path) -> str:
 
 
 def _providers(cfg: MusicConfig, names: list[str]) -> list[GenreProvider]:
-    known = dict.fromkeys(("musicbrainz", "lastfm", *GENRE_PROVIDERS.names()))  # plugins come last
+    """Plugins come last."""
+    known = dict.fromkeys(("musicbrainz", "lastfm", *GENRE_PROVIDERS.names()))
     chosen = names or [n for n in known if GENRE_PROVIDERS.get(n).configured(cfg)]
     return [GENRE_PROVIDERS.get(n) for n in chosen]
 

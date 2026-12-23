@@ -188,9 +188,9 @@ fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>, signs: bool) -> Option<Sid
     let (by_button, row) = row.children_with_response(|ui| {
         if form != SidebarForm::Rail {
             ui.sidebar_label("Pinned and recent");
-            ui.spacer();
         }
         if signs {
+            ui.spacer();
             sign = props.now.signs(ui).map(SidebarEvent::Now);
         }
         let add = ui.button("New or import").icon(IconName::Plus).icon_only().ghost().small();

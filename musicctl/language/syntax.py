@@ -12,7 +12,8 @@ from dataclasses import dataclass, field
 from ..errors import UsageError
 from ..ui.progress import display_width
 
-SHOWN = 60  # characters shown on each side of a mistake in a long line
+SHOWN = 60
+"""Characters shown on each side of a mistake in a long line."""
 
 
 def _printable(text: str) -> str:
@@ -45,8 +46,12 @@ class Source:
     def error(
         self, message: str, start: int, end: int | None = None, kind: type[UsageError] = UsageError
     ) -> UsageError:
-        """An error that shows the line with a caret under `start:end` (nothing to show: only the message)."""
-        message = _printable(message)  # it may quote the text
+        """
+        An error that shows the line with a caret under `start:end` (nothing to show: only the message).
+
+        The message may quote the text, so what cannot be printed is replaced in both.
+        """
+        message = _printable(message)
         if not self.text.strip():
             return kind(message)
         line_start = self.text.rfind("\n", 0, start) + 1

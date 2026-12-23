@@ -73,10 +73,12 @@ def import_files(cfg: MusicConfig, paths: Sequence[Path], dry_run: bool = False)
     """
     Add the plays in `paths` (ZIP or JSON) to the history. Those that are there already are left out.
 
+    The files overlap, so each play is taken once.
+
     Raises:
         MusicctlError: If a file cannot be read or is something else. Nothing is imported then.
     """
-    found = {(p.played_at, p.label): p for path in paths for p in _plays_in(path)}  # their files overlap
+    found = {(p.played_at, p.label): p for path in paths for p in _plays_in(path)}
     plays = sorted(found.values(), key=lambda p: p.played_at)
     target = cfg.state_dir / journal.IMPORTED
     try:
@@ -89,13 +91,14 @@ def import_files(cfg: MusicConfig, paths: Sequence[Path], dry_run: bool = False)
 
 
 def _plays_in(path: Path) -> list[Play]:
+    """A file with a password raises `RuntimeError`."""
     try:
         rows = [row for text in _texts(path) for row in _entries(text)]
     except (
         OSError,
         ValueError,
         RecursionError,
-        RuntimeError,  # it has a password
+        RuntimeError,
         zlib.error,
         zipfile.BadZipFile,
     ) as exc:

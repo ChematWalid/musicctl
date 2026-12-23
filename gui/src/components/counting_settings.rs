@@ -27,7 +27,7 @@ pub fn counting_settings(
     let switch = ui.switch(&mut on, COUNTING).disabled(disabled || known.is_none());
     let changed = switch.changed();
     let about = format!(
-        "Notes what {} play, also while this window is closed. If you logged in to ListenBrainz or Last.fm, \
+        "Notes what {} play, also while the GUI is closed. If you logged in to ListenBrainz or Last.fm, \
          your plays are sent there too.",
         players.join(", ")
     );

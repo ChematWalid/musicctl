@@ -30,8 +30,8 @@ class Recording:
 
 
 def key(text: str) -> str:
-    """What two spellings of a name have in common."""
-    return normalize_key(fold(text)) or text.strip().casefold()  # a title may have no letter at all
+    """What two spellings of a name have in common. A title may have no letter at all."""
+    return normalize_key(fold(text)) or text.strip().casefold()
 
 
 def versions(text: str) -> set[str]:
@@ -54,9 +54,12 @@ def _same_artist(one: Recording, other: Recording) -> bool:
 
 
 def difference(wanted: Recording, found: Recording, leeway: float = SECONDS) -> str:
-    """Why `found` is not the recording `wanted`, for people ("" when it is); lengths may differ by `leeway`."""
+    """
+    Why `found` is not the recording `wanted`, for people ("" when it is); lengths may differ by `leeway`.
+
+    An album that is live has titles that do not say so.
+    """
     odd = versions(wanted.title) ^ versions(found.title)
-    # An album that is live has titles that do not say so.
     odd |= versions(found.album) - versions(f"{wanted.title} {wanted.album}") - versions(found.title)
     if key(strip_noise(wanted.title)) != key(strip_noise(found.title)):
         return "another title"

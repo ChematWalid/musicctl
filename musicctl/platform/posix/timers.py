@@ -163,7 +163,11 @@ def enable(task: Task, at: str | None) -> None:
 
 
 def disable(task: Task) -> None:
-    """Turn a task off, and remove its units if musicctl wrote them. Raises `MusicctlError` if systemd refuses."""
+    """
+    Turn a task off, and remove its units if musicctl wrote them. Raises `MusicctlError` if systemd refuses.
+
+    The folder stays when the user has other files there.
+    """
     main = _files(task)[-1]
     if not main.exists():
         return
@@ -174,7 +178,7 @@ def disable(task: Task) -> None:
             path.unlink(missing_ok=True)
         elif (added := _addition(path)).exists():
             added.unlink()
-            with suppress(OSError):  # the user has other files there
+            with suppress(OSError):
                 added.parent.rmdir()
     _systemctl("daemon-reload")
 
@@ -230,8 +234,11 @@ def _moment(text: str) -> str | None:
 
 
 def started_by_timer() -> bool:
-    """Whether systemd started this command."""
-    # It names the process it has started itself; everything started from that inherits the variable.
+    """
+    Whether systemd started this command.
+
+    systemd names the process it has started itself; everything started from that inherits the variable.
+    """
     started = os.environ.get("SYSTEMD_EXEC_PID") in (str(os.getpid()), str(os.getppid()))
     return started and not (sys.stdin and sys.stdin.isatty())
 

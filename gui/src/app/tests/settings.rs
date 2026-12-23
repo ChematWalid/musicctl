@@ -369,3 +369,45 @@ fn a_bit_rate_is_chosen_where_the_format_has_one() {
     wait(&mut harness, |gui| !gui.shared.options.loading && !gui.shared.options.is_new());
     assert!(harness.find(Role::ComboBox, "Quality").is_none());
 }
+
+#[test]
+fn letting_songs_go_offers_to_include_the_days_that_are_there() {
+    let (client, mut harness) = start();
+    let day = json!({"name": "Monday Recommendation", "weekday": "Monday", "made_on": "2026-12-07"});
+    answer(&client, "recommend days", json!({"mode": "auto", "days": [day]}));
+    let done = json!({"included": [], "unknown": ["Monday Recommendation"]});
+    answer(&client, "recommend days --include-earlier", done);
+    harness.app.daily.reload();
+    settings(&client, &mut harness);
+    draw_until(&mut harness, "the days", |harness| harness.app.daily.day("Monday Recommendation").is_some());
+    let set = setting(&mut options(&[]), "recommend.daily_after").clone();
+    let set: crate::state::options::Setting = serde_json::from_value(set).unwrap();
+    harness.app.shared.send(Box::new(move |model, ui| model.shared.save_setting(ui, &set, &"delete".into())));
+    let title =
+        |harness: &Harness<Gui>| harness.app.shared.questions.question.as_ref().map(|it| it.title.clone());
+    draw_until(&mut harness, "the question", |harness| title(harness).is_some());
+    harness.click(Role::Button, "Save");
+    draw_until(&mut harness, "the offer", |harness| {
+        title(harness).is_some_and(|title| title == "Include the days that are there?")
+    });
+    harness.settle();
+    harness.click(Role::Button, "Include");
+    until(&mut harness, "No day was included");
+    assert_eq!(sets(&client), ["config set -- recommend.daily_after \"delete\""]);
+    assert!(shows(&harness, "their songs stay: Monday Recommendation"));
+}
+
+#[test]
+fn counting_is_turned_on_beside_the_setting_that_needs_it() {
+    let (client, mut harness) = start();
+    let mut all = options(&[("recommend.daily_after", json!("delete"))]);
+    setting(&mut all, "recommend.daily_spare")["action"] = "count_plays".into();
+    show(&client, &mut harness, all);
+    assert!(
+        harness
+            .find(Role::Button, "Include the days that are there: Songs of a day when its playlist goes")
+            .is_some()
+    );
+    harness.click(Role::Button, "Count what I play: Never delete");
+    assert_eq!(until_called(&client, &mut harness, "timer enable")[0], "timer enable watch");
+}

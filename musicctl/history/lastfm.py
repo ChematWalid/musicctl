@@ -32,7 +32,8 @@ PAGE = 200
 SCROBBLE_BATCH = 50
 
 
-REFUSED = (4, 9, 14, 15)  # API errors that a new login solves
+REFUSED = (4, 9, 14, 15)
+"""API errors that a new login solves."""
 
 
 class LastFMError(MusicctlError):
@@ -65,7 +66,11 @@ def _stored(cfg: MusicConfig) -> dict[str, str]:
 
 
 def call(params: dict[str, str], method: str = "GET", signed: bool = False) -> dict[str, Any]:
-    """Call the API with `format=json`; raises on Last.fm error responses."""
+    """
+    Call the API with `format=json`; raises on Last.fm error responses.
+
+    An HTTP error comes with the reason in its answer.
+    """
     params = {**params, "api_key": require_secret("lastfm.api_key")}
     if signed:
         params["api_sig"] = sign(params, require_secret("lastfm.api_secret"))
@@ -76,7 +81,7 @@ def call(params: dict[str, str], method: str = "GET", signed: bool = False) -> d
         else:
             data = request_json("GET", build_url(API, "", list(params.items())))
     except MusicctlError as exc:
-        data = _answer(exc)  # an HTTP error comes with the reason
+        data = _answer(exc)
         if "error" not in data:
             raise
     if isinstance(data, dict) and "error" in data:

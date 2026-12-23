@@ -8,6 +8,8 @@ Prints: {"playlist_id", "refused": [ids that YouTube does not take],
          "remote": the playlist as read back (see ytm_read.py), or null while YouTube shows the old songs},
         or {"too_many": how many songs are there}, when old and new ones have no room together
 The old songs go only after the new ones are there: broken off, the playlist has too many, never none.
+
+`KeyError` is an empty answer, for a playlist that was deleted.
 """
 
 import json
@@ -20,10 +22,12 @@ from ytmusicapi import YTMusic
 from ytmusicapi.exceptions import YTMusicServerError
 
 AT_ONCE = 100
-MOST = 5000  # songs in one playlist
+MOST = 5000
+"""Songs in one playlist."""
 NOT_THERE = re.compile(r"HTTP (400|404)\b")
 READS = 3
-READ_SECONDS = 2  # until YouTube shows what was added
+READ_SECONDS = 2
+"""Until YouTube shows what was added."""
 
 ytm = YTMusic(sys.argv[1])
 with open(sys.argv[2], encoding="utf-8") as f:
@@ -47,11 +51,15 @@ def accepted(playlist_id, ids):
 
 
 def add(playlist_id):
-    """Add all that YouTube takes; returns the others."""
+    """
+    Add all that YouTube takes; returns the others.
+
+    One song that is gone spoils them all, so they are then tried one by one.
+    """
     refused = []
     for start in range(0, len(wanted), AT_ONCE):
         ids = wanted[start : start + AT_ONCE]
-        if not accepted(playlist_id, ids):  # one that is gone spoils them all
+        if not accepted(playlist_id, ids):
             refused += [v for v in ids if not accepted(playlist_id, [v])]
         report(start + len(ids), "Songs added")
     if wanted and len(refused) == len(wanted):
@@ -60,13 +68,14 @@ def add(playlist_id):
 
 
 def create():
+    """A new playlist that stays empty is deleted, else every new try leaves one more."""
     created = ytm.create_playlist(payload["name"], "Synced by musicctl", payload["privacy"])
     if not isinstance(created, str):
         sys.exit(f"create_playlist failed: {created}")
     try:
         return created, add(created)
     except BaseException:
-        ytm.delete_playlist(created)  # else every new try leaves one more
+        ytm.delete_playlist(created)
         raise
 
 
@@ -80,19 +89,24 @@ def replace(playlist_id, old):
 
 
 def read_back(playlist_id, songs, old):
-    """The playlist, with as many songs as it shows after some time; None while it still has the old ones."""
+    """
+    The playlist, with as many songs as it shows after some time; None while it still has the old ones.
+
+    It may not be there yet, or change while it is read. YouTube may only count some at first: they may still
+    come.
+    """
     entries, shown = {t["setVideoId"] for t in old}, None
     for attempt in range(READS):
         if attempt:
             time.sleep(READ_SECONDS)
         try:
             remote = read_playlist(ytm, playlist_id)
-        except (KeyError, RuntimeError) as exc:  # not there yet, or changing while it is read
+        except (KeyError, RuntimeError) as exc:
             print(f"reading it back: {type(exc).__name__}: {exc}", file=sys.stderr)
             continue
         tracks = remote["tracks"]
         shown = None if any(t["entry"] in entries for t in tracks) else remote
-        if shown and len(tracks) == songs:  # else some are only counted: they may still come
+        if shown and len(tracks) == songs:
             break
     return shown
 
@@ -103,7 +117,7 @@ if playlist_id:
     try:
         playlist = ytm.get_playlist(playlist_id, limit=None)
         current, counted = playlist.get("tracks") or [], playlist.get("trackCount") or 0
-    except (KeyError, YTMusicServerError) as exc:  # KeyError: an empty answer, for one that was deleted
+    except (KeyError, YTMusicServerError) as exc:
         if isinstance(exc, YTMusicServerError) and not NOT_THERE.search(str(exc)):
             raise
         print(f"playlist {playlist_id} unavailable ({exc}); creating a new one", file=sys.stderr)
@@ -120,7 +134,7 @@ else:
 report(len(wanted) + 1, "Playlist updated")
 try:
     remote = read_back(playlist_id, len(wanted) - len(refused), old)
-except Exception as exc:  # noqa: BLE001 - the push itself succeeded; reported on stderr
+except Exception as exc:  # noqa: BLE001
     print(
         f"could not read the playlist back ({type(exc).__name__}); pull cannot see removals", file=sys.stderr
     )

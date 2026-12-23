@@ -26,27 +26,37 @@ log = logging.getLogger("musicctl")
 
 CACHE_FILENAME = "tags_cache.json"
 LOCK_FILENAME = "tags_cache.lock"
-SAVE_SECONDS = 3.0  # of reading that are lost at most when the program is killed
-# shortcut: bands whose name has a slash, alone in the tag; a list, as nothing tells them from two artists.
+SAVE_SECONDS = 3.0
 WITH_SLASH = {"ac/dc"}
+"""
+shortcut: bands whose name has a slash, alone in the tag; a list, as nothing tells them from two artists.
+"""
 _YEAR = re.compile(r"(\d{4})")
-_NUMBER = re.compile(r"\d{1,9}")  # of "3/12"
+_NUMBER = re.compile(r"\d{1,9}")
+"""The number in "3/12"."""
 
 
 @dataclass(frozen=True)
 class Tags:
-    """Tag values used by smart rules ("" / 0 when absent)."""
+    """
+    Tag values used by smart rules ("" / 0 when absent).
 
-    artist: str = ""  # all of them, separated by commas
+    Attributes:
+        artist: All of them, separated by commas.
+        bitrate: Average, kbit/s.
+        track: Number on the disc.
+    """
+
+    artist: str = ""
     title: str = ""
     genre: str = ""
     year: int = 0
     duration: int = 0
     album: str = ""
     cover: bool = False
-    bitrate: int = 0  # average, kbit/s
+    bitrate: int = 0
     disc: int = 0
-    track: int = 0  # number on the disc
+    track: int = 0
     artists: tuple[str, ...] = ()
     album_artist: str = ""
     mtime: float = 0.0
@@ -125,7 +135,7 @@ def _id3_only(path: Path) -> Any:
     if path.suffix.lower() != ".mp3":
         return {}
     try:
-        return EasyID3(path)  # type: ignore[no-untyped-call]  # mutagen ships no annotations here
+        return EasyID3(path)  # type: ignore[no-untyped-call]
     except (MutagenError, OSError):
         return {}
 
@@ -134,14 +144,15 @@ class TagCache:
     """
     `<state_dir>/tags_cache.json`; entries are re-read when a file's mtime changes.
 
-    Several programs may read the library at once: `save` adds to the file what this one found out.
+    Several programs may read the library at once: `save` adds to the file what this one found out, which is what
+    it has read and which files are gone since the last time.
     """
 
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / CACHE_FILENAME
         self.entries = self._stored()
-        self._read: dict[str, Tags] = {}  # since the last `save`
-        self._gone: set[str] = set()  # deleted files, since then
+        self._read: dict[str, Tags] = {}
+        self._gone: set[str] = set()
 
     def _stored(self) -> dict[str, Tags]:
         """The entries of the file. Those written before a field existed are left out, and so read again."""
@@ -169,7 +180,8 @@ class TagCache:
         """
         Tags for every audio file in `tracks_dir` (drops entries for deleted files).
 
-        They are saved on the way and when it is interrupted, so that the next scan reads only the rest.
+        They are saved on the way and when it is interrupted, so that the next scan reads only the rest. When
+        the folder is empty, nothing is forgotten: it may be a disk that is not mounted.
         """
         files: list[tuple[str, float]] = []
         if tracks_dir.is_dir():
@@ -182,13 +194,13 @@ class TagCache:
             for idx, (name, mtime) in enumerate(files, start=1):
                 known = self.entries.get(name)
                 result[name] = tags = self.get(tracks_dir / name, mtime)
-                if tags is known:  # silent when everything is cached
+                if tags is known:
                     continue
                 progress(idx, len(files), f"Reading tags: {name}")
                 if monotonic() - saved >= SAVE_SECONDS:
                     self.save()
                     saved = monotonic()
-            if files:  # an empty folder may be a disk that is not mounted
+            if files:
                 self._gone |= set(self.entries) - set(result)
         finally:
             self.save()

@@ -99,6 +99,7 @@ impl Model {
                 self.show_versions(ui, name);
             }
             PlaylistAction::SaveOrder => self.browse.save_order(ui, shared),
+            PlaylistAction::Keep => self.daily.ask_to_save(ui, shared, name),
             PlaylistAction::Rename => shared.rename_playlist(ui, name),
             PlaylistAction::ShuffleOrder => shared.shuffle_playlist(ui, name),
             PlaylistAction::RemoveDuplicates => shared.remove_duplicates(ui, name),

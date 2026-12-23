@@ -275,7 +275,7 @@ fn the_choice_for_closing_is_a_setting() {
     let (_, mut harness) = start();
     harness.click(Role::Link, "Settings");
     harness.settle();
-    harness.click(Role::ComboBox, "When the window closes");
+    harness.click(Role::ComboBox, "When the GUI closes");
     harness.click(Role::ListBoxOption, "Keep playing");
     harness.settle();
     assert_eq!(harness.app.window.state.when_closed, Some(WhenClosed::Keep));

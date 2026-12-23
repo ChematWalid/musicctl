@@ -12,6 +12,7 @@ mod clickable;
 mod clickable_pages;
 mod collections;
 mod daily;
+mod days_that_go;
 mod dragging;
 mod features;
 mod fetch_lyrics;

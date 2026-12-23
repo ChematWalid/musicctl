@@ -34,10 +34,14 @@ class M3UCodec:
         return self.loads(read_if_there(path) or "")
 
     def loads(self, text: str) -> list[PlaylistEntry]:
-        """Parse extended M3U text into store entries, tolerating plain M3U lines."""
+        """
+        Parse extended M3U text into store entries, tolerating plain M3U lines.
+
+        Not with `splitlines`, which also splits at U+2028 inside of names.
+        """
         entries: list[PlaylistEntry] = []
         duration, label = 0, ""
-        for line in text.split("\n"):  # splitlines() would also split on U+2028 etc. inside names
+        for line in text.split("\n"):
             s = line.strip()
             if not s or s.startswith(HEADER):
                 continue
@@ -51,10 +55,14 @@ class M3UCodec:
         return entries
 
     def dumps(self, entries: list[PlaylistEntry]) -> str:
-        """Serialise store entries with a trailing newline."""
+        """
+        Serialise store entries with a trailing newline.
+
+        A path that begins with "#" would be read as a comment.
+        """
         lines = [HEADER]
         for e in entries:
-            path = f"./{e.path_str}" if e.path_str.startswith("#") else e.path_str  # else read as a comment
+            path = f"./{e.path_str}" if e.path_str.startswith("#") else e.path_str
             lines += [f"{EXTINF}{e.duration},{' '.join(e.label.split())}", path]
         return "\n".join(lines) + "\n"
 

@@ -21,14 +21,14 @@ def holder(path: Path) -> int | None:
     """
     The process that has `path` locked and wrote its number into it; None when nobody does.
 
-    It only looks: to try the lock would take it for a moment from one that is just starting.
+    It only looks: to try the lock would take it for a moment from one that is just starting. A line is
+    `1: FLOCK  ADVISORY  WRITE 1234 08:02:5678 0 EOF`.
     """
     try:
         written, inode = path.read_text(encoding="utf-8").strip(), str(path.stat().st_ino)
         locks = Path("/proc/locks").read_text(encoding="utf-8")
     except OSError:
         return None
-    # 1: FLOCK  ADVISORY  WRITE 1234 08:02:5678 0 EOF
     held = {
         (line[4], line[5].rpartition(":")[2])
         for line in map(str.split, locks.splitlines())

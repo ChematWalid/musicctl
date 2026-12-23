@@ -66,8 +66,8 @@ def spotdl_python() -> str:
     return py_bin
 
 
-# Relative, for a spotDL that runs in Tracks/: it removes dots around folder names ("~/.music").
 OUTPUT_TEMPLATE = "{artists} - {title}.{output-ext}"
+"""Relative, for a spotDL that runs in Tracks/: it removes dots around folder names ("~/.music")."""
 PROGRESS_PREFIX = "__PROGRESS__ "
 
 

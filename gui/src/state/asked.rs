@@ -46,6 +46,8 @@ pub enum PlaylistAction {
     /// Keep the order that is shown now.
     SaveOrder,
     Rename,
+    /// Make the playlist of a day one like any other.
+    Keep,
     /// Change the order of its songs at random.
     ShuffleOrder,
     RemoveDuplicates,

@@ -4,6 +4,8 @@ Read one YouTube Music playlist completely.
 Usage: ytm_read.py AUTH_FILE_OR_EMPTY PLAYLIST_ID_OR_EMPTY NAME
 Without an id, NAME is looked up among your own playlists (needs AUTH_FILE).
 Prints: {"id", "counted" (else `hidden` is a guess), "hidden", "tracks": [{"id" (may be ""), "title", "artists", "duration", "available", "entry"}]}
+
+ytmusicapi raises `KeyError` for an empty answer.
 """
 
 import json
@@ -13,7 +15,11 @@ from ytmusicapi import YTMusic
 
 
 def read_playlist(ytm, playlist_id):
-    """The playlist as printed; `hidden` tracks are counted by YouTube but not listed (deleted, private)."""
+    """
+    The playlist as printed; `hidden` tracks are counted by YouTube but not listed (deleted, private).
+
+    ytmusicapi stops silently when a page is lost; hidden tracks give the same answer twice.
+    """
 
     def read():
         playlist = ytm.get_playlist(playlist_id, limit=None)
@@ -32,7 +38,6 @@ def read_playlist(ytm, playlist_id):
 
     count, tracks = read()
     if count is None or len(tracks) < count:
-        # ytmusicapi stops silently when a page is lost; hidden tracks give the same answer twice.
         if read() != (count, tracks):
             raise RuntimeError(f"YouTube sent only part of the playlist ({len(tracks)} of {count} songs)")
     hidden = 1 if count is None else max(0, count - len(tracks))
@@ -57,6 +62,6 @@ if __name__ == "__main__":
     wanted_id = wanted_id or own_playlist(client, wanted_name)
     try:
         result = read_playlist(client, wanted_id)
-    except KeyError:  # what ytmusicapi raises for an empty answer
+    except KeyError:
         sys.exit(f"playlist {wanted_id} does not exist or is not visible to this account")
     print(json.dumps(result, ensure_ascii=False))

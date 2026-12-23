@@ -177,7 +177,11 @@ def enable(task: Task, at: str | None) -> None:
 
 
 def disable(task: Task) -> None:
-    """Turn a task off, and remove it if musicctl made it, else put it back as it was. Raises `MusicctlError` if Windows refuses."""
+    """
+    Turn a task off, and remove it if musicctl made it, else put it back as it was. Raises `MusicctlError` if Windows refuses.
+
+    Only the console ends with the task, so the programs are ended here.
+    """
     now = _known(task)
     if not now.xml:
         return
@@ -187,7 +191,7 @@ def disable(task: Task) -> None:
         _ask(task, STOP + (CREATE if before else "") + TURN_OFF, before)
     else:
         _ask(task, DELETE)
-    for pid in programs:  # only the console has ended with the task
+    for pid in programs:
         with suppress(OSError):
             os.kill(pid, signal.SIGTERM)
 
