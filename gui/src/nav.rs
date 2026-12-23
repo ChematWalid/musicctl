@@ -26,6 +26,8 @@ pub enum Page {
     Services,
     Smart,
     Stats,
+    /// The review of a year.
+    Year,
     Upkeep,
     Settings,
     Activity,
@@ -100,7 +102,7 @@ impl NavGroup {
 
 impl Page {
     #[cfg(test)]
-    pub const ALL: [Page; 14] = [
+    pub const ALL: [Page; 15] = [
         Page::Home,
         Page::Tracks,
         Page::Playlists,
@@ -112,6 +114,7 @@ impl Page {
         Page::Services,
         Page::Smart,
         Page::Stats,
+        Page::Year,
         Page::Upkeep,
         Page::Settings,
         Page::Activity,
@@ -122,6 +125,7 @@ impl Page {
         match self {
             Page::Playing => None,
             Page::Smart => Some(Page::Playlists),
+            Page::Year => Some(Page::Stats),
             Page::Artists | Page::Albums => Some(Page::Tracks),
             page => Some(page),
         }
@@ -138,7 +142,8 @@ impl Page {
             | Page::Albums
             | Page::Playing
             | Page::Discover
-            | Page::Stats => true,
+            | Page::Stats
+            | Page::Year => true,
             Page::Query | Page::Services | Page::Smart | Page::Upkeep | Page::Settings | Page::Activity => {
                 false
             }
@@ -150,6 +155,7 @@ impl Page {
         match self {
             Page::Playing => "Now playing",
             Page::Smart => "Smart playlists",
+            Page::Year => "Your year",
             Page::Artists => "Artists",
             Page::Albums => "Albums",
             page => {

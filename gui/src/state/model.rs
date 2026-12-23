@@ -34,6 +34,7 @@ use super::trail::Trail;
 use super::upkeep::Upkeep;
 use super::versions::Versions;
 use super::window::Window;
+use super::year::Year;
 use crate::nav::Page;
 
 pub struct Model {
@@ -69,6 +70,7 @@ pub struct Model {
     pub sinks: Loaded<Vec<Sink>>,
     pub smart: Smart,
     pub stats: Statistics,
+    pub year: Year,
     pub upkeep: Upkeep,
     pub settings: Settings,
     /// The dialogs about playlists.
@@ -104,6 +106,7 @@ impl Model {
             sinks: Loaded::default(),
             smart: Smart::default(),
             stats: Statistics::default(),
+            year: Year::default(),
             upkeep: Upkeep::default(),
             settings: Settings::default(),
             forms: Forms::default(),

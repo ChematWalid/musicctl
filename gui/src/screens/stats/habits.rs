@@ -8,7 +8,7 @@ use crate::components::menus::known::Known;
 use crate::components::stats::{Rank, StatsEvent, finding, ranking};
 use crate::state::covers::Covers;
 use crate::state::statistics::{Sections, Streaks};
-use crate::text::count_plays;
+use crate::text::{self, count_plays};
 use crate::theme::size;
 
 /// On how many days in a row music was played: the sentence, and more about it.
@@ -70,22 +70,8 @@ pub fn habits(
 
 /// `2026-01` as "January 2026".
 fn month_name(month: &str) -> String {
-    const NAMES: [&str; 12] = [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ];
     let parts = month.split_once('-').and_then(|(year, n)| Some((year, n.parse::<usize>().ok()?)));
-    match parts.and_then(|(year, n)| Some((year, NAMES.get(n.checked_sub(1)?)?))) {
+    match parts.and_then(|(year, n)| Some((year, text::month_name(n)?))) {
         Some((year, name)) => format!("{name} {year}"),
         None => month.to_owned(),
     }

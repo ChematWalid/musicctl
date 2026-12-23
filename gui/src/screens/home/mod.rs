@@ -7,7 +7,7 @@ mod playlists;
 mod sections;
 mod songs;
 
-use cpui::Ui;
+use cpui::{Date, Ui};
 
 use self::asked::Asked;
 use self::sections::{Drawer, has_cards};
@@ -15,11 +15,13 @@ use crate::components::first_steps::first_steps;
 use crate::components::header::header;
 use crate::components::loaded::loaded_from_library;
 use crate::components::shelf::{ShelfEvent, shelves, waiting_shelf};
+use crate::components::year_card::year_card;
 use crate::state::daily::Daily;
 use crate::state::home::{Home as Known, Items, Page, Section};
 use crate::state::player::Player;
 use crate::state::shared::Shared;
 use crate::state::suggestions::Suggestions;
+use crate::state::year::season;
 use crate::theme::space;
 
 /// What this page shows and changes.
@@ -35,10 +37,17 @@ pub struct Around<'a> {
 /// Rows of grey cards while the first answer is on its way.
 const WAITING: usize = 3;
 
-#[derive(Default)]
 pub struct Home {
+    /// Gives this day.
+    pub today: fn() -> Date,
     /// The section that the arrows went to.
     enter: Option<usize>,
+}
+
+impl Default for Home {
+    fn default() -> Home {
+        Home { today: Date::today, enter: None }
+    }
 }
 
 impl Home {
@@ -79,7 +88,11 @@ impl Home {
     fn page(&mut self, ui: &mut Ui<'_>, page: &Page, drawer: &mut Drawer<'_>) -> Option<Asked> {
         let entered = self.enter.take();
         let mut asked = None;
+        let year = season((self.today)()).filter(|_| page.plays > 0);
         let ((), area) = shelves(ui, space::PAGE, |ui| {
+            if year.is_some_and(|year| year_card(ui, year)) {
+                asked = year.map(Asked::Year);
+            }
             for (i, section) in page.sections.iter().enumerate() {
                 let enter = entered == Some(i);
                 let (event, went) = ui.key(&section.id, |ui| drawer.section(ui, section, enter));

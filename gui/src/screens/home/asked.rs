@@ -48,6 +48,8 @@ pub enum Asked {
     /// All that is like these.
     More(Items),
     First(FirstStep),
+    /// The review of a year.
+    Year(i32),
 }
 
 impl Asked {
@@ -73,6 +75,7 @@ impl Asked {
             Asked::PlayAll(source) => shared.play_source(ui, &source),
             Asked::More(items) => more(ui, shared, &items),
             Asked::First(step) => first(ui, shared, step),
+            Asked::Year(year) => shared.later(ui, move |model, _| model.open_year(Some(year))),
         }
     }
 }

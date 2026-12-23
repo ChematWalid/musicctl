@@ -114,3 +114,12 @@ impl Shared {
         }
     }
 }
+
+#[cfg(test)]
+impl Shared {
+    /// Chooses `files` in the dialog that is open: a test has no real one.
+    pub fn choose_there(&mut self, files: Vec<PathBuf>) {
+        let run = self.questions.files.take().expect("a file dialog is open");
+        self.send(Box::new(move |model, ui| run(model, ui, files)));
+    }
+}

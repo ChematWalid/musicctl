@@ -126,6 +126,11 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Statistics**: what you play most, and what the library is made of. Every cover plays; artists, albums, genres and
   decades open their songs.
+- **Your year** (a button in Statistics, and a card on Home in December and January): the year in chapters, as
+  `musicctl wrapped` tells it. One fills the page, in the colours of its cover. ← and →, the dots and the buttons go
+  through them, and so does Space while nothing is in the player; no chapter moves on by itself. Another year can be
+  chosen. The top songs can be played (the most played of all time first) or saved as the playlist “Top Songs 2026”,
+  and a chapter as a PNG picture. The last page adds plays of earlier years from the file that Spotify sends.
 - **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
   **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins). “Preview” beside a button that changes much
   lists what it would download, add, remove or delete, and changes nothing. A playlist that is new on YouTube Music
@@ -231,6 +236,10 @@ reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 of `WindowState`, which `app/remember.rs` fills in.
 `covers/` gives the cover of a song as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
+
+`state/year/parts.rs` says which kinds of content (a number, a ranking, a chart…) each chapter of the year has, by its
+id: for a new chapter, add a line. One that is not there shows its headline. `screens/stats/year/parts.rs` draws the
+kinds, and `picture.rs` beside it draws a chapter without a window, for the PNG file.
 
 `components/play_cover.rs` draws every cover that plays or opens something (`cover_button`). A bare `cover` does
 nothing: `tests/test_architecture.py` lists the places that may have one, each with its reason.

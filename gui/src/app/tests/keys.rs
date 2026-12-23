@@ -21,7 +21,7 @@ fn ready(harness: &mut Harness<Gui>) {
     wait(harness, |gui| gui.player.now.player.is_some());
 }
 
-fn press(harness: &mut Harness<Gui>, key: &str) {
+pub fn press(harness: &mut Harness<Gui>, key: &str) {
     harness.shortcut(Shortcut::parse(key).unwrap());
     harness.settle();
 }
