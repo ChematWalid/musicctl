@@ -28,11 +28,11 @@ SONG = Playback("mpv", "Alpha", "One", duration=200)
 
 
 def feed(tracker: Tracker, *steps: tuple[float, Playback | None]) -> list[tuple[str, str]]:
-    """Events of `(seconds, state)` snapshots of one player."""
+    """Events of `(seconds, state)` snapshots of one player, without the ends of songs."""
     events = []
     for now, state in steps:
         events += tracker.update({1: state} if state else {}, now)
-    return [(kind, play.title) for kind, play in events]
+    return [(kind, play.title) for kind, play in events if kind != "end"]
 
 
 def changed(state: Playback, **changes: Any) -> Playback:
@@ -76,7 +76,7 @@ def test_a_skipped_track_is_not_announced_and_late_metadata_keeps_the_time() -> 
 
 def test_restarted_watcher_does_not_count_the_same_listen_twice() -> None:
     song = changed(SONG, duration=600, position=250.0)
-    tracker = Tracker(recorded=lambda state: True)
+    tracker = Tracker(recorded=lambda state: datetime.now(UTC))
     assert feed(tracker, (0, song), (340, song)) == [("now", "One")]
     assert feed(tracker, (590, song)) == [("play", "One")]  # on repeat
 
@@ -233,7 +233,8 @@ def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
     assert sorted(listens(server, "import")) == ["cliamp", "mpv"]
     assert listens(server, "playing_now")  # only the latest of tracks that start together
     cfg = load_config(config)
-    assert [p.player for p in MPRIS.plays(cfg)] == ["mpv"]
+    [recorded] = MPRIS.plays(cfg)
+    assert recorded.player == "mpv" and (recorded.heard or 0) >= 1  # noted when the watcher was stopped
     assert load_cursors(cfg)["listenbrainz"] == datetime(2026, 11, 28, 10, tzinfo=UTC)
 
 

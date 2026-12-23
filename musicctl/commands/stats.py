@@ -7,11 +7,10 @@ from collections.abc import Callable
 from typing import Any
 
 from ..errors import UsageError
-from ..history import HISTORY
 from ..services.stats import SECTIONS, gather_library_stats
 from ..smart.context import EvalContext
 from ..ui.plural import count
-from .args import history_source
+from .args import add_history_source, history_source
 from .base import CommandSpec, Context, register
 
 
@@ -24,12 +23,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         help=f"Show these instead of the overview: {', '.join(SECTIONS)}, or all",
     )
     p.add_argument("--top", type=int, default=10, help="Length of top lists (default: 10)")
-    p.add_argument(
-        "--source",
-        choices=HISTORY.names(),
-        default=None,
-        help="History provider (default: [history] source or cliamp)",
-    )
+    add_history_source(p)
 
 
 def _overview(st: dict[str, Any]) -> list[str]:

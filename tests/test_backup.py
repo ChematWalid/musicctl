@@ -16,6 +16,7 @@ from musicctl.backup import scrub_config
 from musicctl.cli import main
 from musicctl.core.lock import library_lock
 from musicctl.core.toml import dump_toml
+from musicctl.history import journal
 
 SECRET_CONFIG = """
 [spotify]  # my account
@@ -285,6 +286,7 @@ def test_dump_toml_round_trips() -> None:
 def test_watch_journal_is_merged_and_server_token_left_out(tmp_path: Path) -> None:
     from musicctl import backup
 
+    assert all(map(backup.layout.is_state, journal.FILENAMES))
     assert backup.layout.is_state("plays.jsonl") and not backup.layout.is_state("serve.json")
     assert backup.layout.is_state("dismissed.json") and backup.layout.is_state("daily.json")
     assert not backup.layout.is_state("suggestions.json")  # of the last search, with pictures beside it

@@ -35,7 +35,7 @@ playlists = []
 # auth_file = "~/.config/musicctl/ytmusic_auth.json"
 
 [history]
-source = "cliamp"                        # cliamp | mpris | listenbrainz | lastfm (used by stats, recommend --from-history)
+source = "all"                           # all (on this computer) | cliamp | mpris (counted by `watch`) | imported | listenbrainz | lastfm
 
 [recommend]
 daily = "ask"                            # today's recommendations are missing: the window asks | auto (makes them) | off

@@ -9,6 +9,7 @@ from typing import Any
 
 from ..core.merged import merged_files
 from ..core.naming import AUDIO_EXTENSIONS
+from ..history import DEFAULT
 from ..history.stats import analyze, files_of_labels, played_files
 from ..smart.context import EvalContext
 from ..smart.tags import Tags
@@ -20,7 +21,7 @@ BITRATE_STEPS = (320, 256, 192, 128)
 
 
 def gather_library_stats(
-    ctx: EvalContext, top_n: int = 10, source: str = "cliamp", sections: list[str] | None = None
+    ctx: EvalContext, top_n: int = 10, source: str = DEFAULT, sections: list[str] | None = None
 ) -> dict[str, Any]:
     """Track count, disk usage, playlist counts and listening stats, plus one key per section."""
     cfg, store = ctx.cfg, ctx.store

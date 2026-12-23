@@ -21,7 +21,7 @@ from ..core.playlist_info import PlaylistInfo
 from ..core.progress import StepProgress, no_progress
 from ..download.local import TrackIndex
 from ..errors import MusicctlError
-from ..history import HISTORY
+from ..history import DEFAULT, HISTORY
 from ..ops.listing import playlists_with_info
 from ..registry import Registry
 from ..smart.context import Candidate, default_history
@@ -37,7 +37,6 @@ MOST_SECTIONS = 7
 MOST_ITEMS = 12
 RECENT_DAYS = 30
 ON_REPEAT_PLAYS = 2
-OWN_HISTORY = "mpris"
 
 Kind = Literal["continue", "days", "recommendations", "songs", "albums", "playlists"]
 
@@ -100,7 +99,7 @@ class Home:
     def history(self) -> str:
         """The play history to use: one that has to be downloaded would hold everything up."""
         name = default_history(self.cfg)
-        return name if HISTORY.get(name).local else OWN_HISTORY
+        return name if HISTORY.get(name).local else DEFAULT
 
     @cached_property
     def songs(self) -> list[Candidate]:

@@ -175,13 +175,13 @@ def test_history_and_stats_commands(
     fake_cliamp: Path, sandbox: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     cfg = ["-c", str(sandbox / "config.toml")]
-    assert main([*cfg, "history", "--json", "-l", "2"]) == 0
+    assert main([*cfg, "history", "--source", "cliamp", "--json", "-l", "2"]) == 0
     out = json.loads(capsys.readouterr().out)["data"]
     assert [p["title"] for p in out["plays"]] == ["Ad", "One"]  # newest first
     assert [p["file"] for p in out["plays"]] == [None, "Alpha - One.mp3"]
     played_at = datetime.fromisoformat(out["plays"][0]["played_at"])
     assert played_at.utcoffset() == played_at.replace(tzinfo=None).astimezone().utcoffset()  # local time
-    assert main([*cfg, "stats", "--json"]) == 0
+    assert main([*cfg, "stats", "--source", "cliamp", "--json"]) == 0
     stats = json.loads(capsys.readouterr().out)["data"]
     assert stats["total_plays"] == 4 and stats["top_tracks"][0] == {
         "track": "Alpha - One",

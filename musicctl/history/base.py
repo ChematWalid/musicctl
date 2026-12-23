@@ -22,6 +22,10 @@ class Play:
         duration: Track length in seconds (0 if unknown).
         player: Name of the player that recorded it.
         logged_at: When it was recorded, if the provider tells (later than `played_at`).
+        heard: Seconds of listening (None: unknown).
+        estimated: `heard` was not measured, but follows from the length and the next play.
+        source: What it was started from, as `str(Source)` writes it, such as `playlist:Gym` ("" if unknown).
+        album: Its album when the provider tells.
     """
 
     played_at: datetime
@@ -31,6 +35,10 @@ class Play:
     duration: int = 0
     player: str = ""
     logged_at: datetime | None = None
+    heard: int | None = None
+    estimated: bool = False
+    source: str = ""
+    album: str = ""
 
     @property
     def cursor(self) -> datetime:
@@ -73,5 +81,17 @@ class HistoryProvider(Protocol):
         """Plays after `since` (all available when None), oldest first."""
         ...
 
+
+@runtime_checkable
+class OwnScrobbles(Protocol):
+    """A provider of which not every play may be sent to a service."""
+
+    def to_scrobble(self, cfg: MusicConfig, since: datetime | None = None) -> list[Play]:
+        """The plays after `since` that may be sent. Raises `UsageError` if none ever may."""
+        ...
+
+
+DEFAULT = "all"
+"""The provider that is used when `[history] source` is not set."""
 
 HISTORY: Registry[HistoryProvider] = Registry("history provider", "musicctl.history")
