@@ -1,6 +1,4 @@
 name: Windows
-# `python` is only information until musicctl runs there: a step that fails shows in the log and blocks nothing.
-# #39 makes it strict by deleting `continue-on-error`.
 on:
   push:
     branches: [main]
@@ -15,13 +13,19 @@ jobs:
           python-version: "3.12"
       - run: uv sync --group dev
       - run: |
-          C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-ffmpeg mingw-w64-ucrt-x86_64-chromaprint mingw-w64-ucrt-x86_64-luajit
+          C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-ffmpeg mingw-w64-ucrt-x86_64-luajit
           "C:\msys64\ucrt64\bin" >> $env:GITHUB_PATH
+      - run: |
+          gh release download v1.6.2 -R acoustid/chromaprint -p chromaprint-fpcalc-1.6.2-windows-x86_64.zip -O fpcalc.zip
+          if ((Get-FileHash fpcalc.zip).Hash -ne "b74369726676670af3ab0eadff45f960cf969fdf4a87a971ba37eaf8d530e874") { throw "another file" }
+          Expand-Archive fpcalc.zip $env:RUNNER_TEMP\fpcalc
+          (Get-ChildItem $env:RUNNER_TEMP\fpcalc -Recurse -Filter fpcalc.exe).DirectoryName >> $env:GITHUB_PATH
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: uv run mypy musicctl --exclude 'platform/posix|mpris_server'
       - run: uv run pytest -q
         env:
           PYTHONUTF8: "1" # for the files that the tests write; musicctl itself names its encoding
-        continue-on-error: true
   window:
     runs-on: windows-latest
     defaults:

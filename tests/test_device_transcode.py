@@ -207,7 +207,7 @@ def test_the_library_itself_is_never_converted_or_pruned(sandbox: Path, ffmpeg_l
     src = tone(sandbox / "Tracks" / "A - B.mp3")
     setup(sandbox, "opus 96k", src.name)
     path = sandbox / "config.toml"
-    path.write_text(path.read_text().replace(str(sandbox / "phone"), str(sandbox)))
+    path.write_text(path.read_text().replace((sandbox / "phone").as_posix(), sandbox.as_posix()))
     before = sorted(os.listdir(sandbox / "Tracks"))
     assert not push(load_config(path))
     assert sorted(os.listdir(sandbox / "Tracks")) == before and runs(ffmpeg_log) == 0

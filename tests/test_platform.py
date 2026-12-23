@@ -3,23 +3,26 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import threading
 import time
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from musicctl.commands.config_cmd import example_text
 from musicctl.core import fsutil
 from musicctl.core.jobs import Job, JobCancelled, Popen
 from musicctl.core.lock import library_lock, lock_holder
 from musicctl.errors import FileInUseError
 from musicctl.language import lexer
 from musicctl.language.syntax import Source, Word
-from musicctl.platform import files, links, processes
+from musicctl.platform import files, folders, links, processes
 from musicctl.platform.windows import names as windows_names
 from musicctl.platform.windows import programs as windows_programs
 from tests.conftest import wait_for
@@ -64,6 +67,13 @@ def test_paths_of_windows_need_no_quotes_in_a_pipeline(monkeypatch: pytest.Monke
         found.append(token.value.text)
         pos = token.end
     assert found == [r"C:\Music\new.csv", r"D:\My Mix\a.csv", "C:\\Music\\", "|", "x"]
+
+
+def test_the_example_config_names_the_folders_of_this_computer() -> None:
+    text = example_text()
+    paths = tomllib.loads(text)["paths"]
+    assert (paths["tracks_dir"], paths["playlists_dir"]) == (folders.TRACKS, folders.PLAYLISTS)
+    assert sys.platform != "win32" or not re.search(r"~/(\.local|\.config/musicctl)", text)
 
 
 def test_a_process_is_the_same_until_it_ends() -> None:

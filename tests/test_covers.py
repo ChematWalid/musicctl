@@ -39,7 +39,7 @@ def test_the_picture_of_every_format_comes_out_as_it_is(cfg: MusicConfig, ext: s
     for image, suffix in ((JPEG, ".jpg"), (PNG, ".png")):
         path.unlink()
         write_cover(tone(path, seconds=1), image)
-        os.utime(path, ns=(0, len(image)))  # FLAC has padding: its size stays the same
+        os.utime(path, ns=(0, len(image) * 1000))  # FLAC has padding: its size stays the same
         [found] = covers(cfg, [path.name])
         assert found is not None and found.is_absolute()
         assert found.read_bytes() == image and found.suffix == suffix
