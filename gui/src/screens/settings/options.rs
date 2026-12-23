@@ -126,6 +126,12 @@ fn follow(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting, event: Settin
         SettingEvent::Set(value) => shared.save_setting(ui, setting, &value),
         SettingEvent::Choose => choose(ui, shared, setting),
         SettingEvent::Act(Action::MoveLibrary) => return true,
+        SettingEvent::Act(Action::CountPlays) => {
+            shared.later(ui, |model, ui| model.counting.switch(ui, &mut model.shared, true));
+        }
+        SettingEvent::Act(Action::EarlierDays) => {
+            shared.later(ui, |model, ui| model.daily.offer_earlier(ui, &mut model.shared));
+        }
         SettingEvent::Act(Action::Undo) => shared.undo_in(ui, String::new(), "Redo"),
         SettingEvent::Act(action) => {
             if let Some(sync) = sync_for(action) {

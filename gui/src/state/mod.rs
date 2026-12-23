@@ -20,6 +20,7 @@ pub mod filter;
 pub mod found;
 pub mod home;
 pub mod jobs;
+pub mod leaving_days;
 pub mod library;
 pub mod library_move;
 pub mod likes;

@@ -7,6 +7,7 @@ use super::link_text::{Look, Words, link_text};
 use super::menus::playlist::PlaylistMenu;
 use super::more_button::{more_button, row_menu};
 use super::play_cover::{CoverUse, cover_button};
+use crate::nav::Command;
 use crate::state::asked::PlaylistAction;
 use crate::state::covers::Art;
 use crate::state::daily::{Day, Today};
@@ -33,13 +34,15 @@ pub enum DailyEvent {
 pub fn today_card(
     ui: &mut Ui<'_>,
     today: &Today<'_>,
+    goes: Option<&str>,
     (art, playlist): (&Art, Option<&Playlist>),
     quiet: bool,
 ) -> Option<DailyEvent> {
     match today {
         Today::Ready(day) => {
             let title = format!("Today's playlist · {}", count_tracks(day.tracks));
-            with_menu(ui, playlist, |ui| day_line(ui, day, art, (&title, &day.reason)))
+            let about = joined([&day.reason, goes.unwrap_or_default()]);
+            with_menu(ui, playlist, |ui| day_line(ui, day, art, (&title, &about)))
         }
         Today::Making(progress) => {
             let of = |(done, total)| format!("{done} of {total}");
@@ -61,6 +64,16 @@ pub fn today_card(
             used(again, quiet).then_some(DailyEvent::Make)
         }),
         Today::Off(songs) => offer(ui, *songs, quiet),
+        Today::Saved => line(ui, None, "Today's playlist is saved", "It is among your playlists.", |_| None),
+        Today::NotToday => {
+            line(ui, None, "No playlist today", "The days are chosen in the settings.", |ui| {
+                let settings = ui.button("Settings").large().ghost().aria_label("Choose the days");
+                if settings.clicked() {
+                    ui.trigger(Command::Settings);
+                }
+                None
+            })
+        }
     }
 }
 
@@ -85,14 +98,18 @@ fn used(button: Element<'_, '_, Button>, quiet: bool) -> bool {
 pub fn daily_row(
     ui: &mut Ui<'_>,
     day: &Day,
+    goes: Option<&str>,
     (art, playlist): (&Art, Option<&Playlist>),
 ) -> Option<DailyEvent> {
     let title = day_title(&day.weekday, &day.made_on, &ui.locale().months);
-    let about = match day.reason.as_str() {
-        "" => count_tracks(day.tracks),
-        reason => format!("{} · {reason}", count_tracks(day.tracks)),
-    };
+    let about = joined([&count_tracks(day.tracks), &day.reason, goes.unwrap_or_default()]);
     with_menu(ui, playlist, |ui| day_line(ui, day, art, (&title, &about)))
+}
+
+/// Those of `parts` that say something, in one line.
+fn joined<const N: usize>(parts: [&str; N]) -> String {
+    let said: Vec<_> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+    said.join(" · ")
 }
 
 /// Draws `row` with the menu of its `playlist`, once that is known.
@@ -161,7 +178,9 @@ fn open_buttons(ui: &mut Ui<'_>, day: &Day, title: &str) -> Option<DailyEvent> {
     let open = ui.button("Open").large().ghost().aria_label(format_args!("Open {title}")).clicked();
     let play = ui.button("Play").icon(IconName::Play).large().outline();
     let play = play.aria_label(format_args!("Play {title}")).disabled(day.tracks == 0).clicked();
+    let save = ui.button("Save").large().ghost().aria_label(format_args!("Save {title}")).clicked();
     match (play, open) {
+        _ if save => Some(DailyEvent::Asked(day.name.clone(), PlaylistAction::Keep)),
         (true, _) => Some(DailyEvent::Play(day.name.clone())),
         (_, true) => Some(DailyEvent::Open(day.name.clone())),
         _ => None,

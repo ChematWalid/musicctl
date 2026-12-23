@@ -225,7 +225,7 @@ fn offer<'a>(overview: &Overview, daily: &'a Daily, shared: &Shared) -> Option<T
     let fits = overview.look.view == View::Cards && overview.filter.trim().is_empty();
     let today = daily.today(shared).filter(|_| fits)?;
     match (overview.kind, &today) {
-        (_, Today::Ready(_)) | (None, Today::Off(_)) => None,
+        (_, Today::Ready(_)) | (None, Today::Off(_) | Today::Saved | Today::NotToday) => None,
         (None | Some(Kind::Daily), _) => Some(today),
         _ => None,
     }

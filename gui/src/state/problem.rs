@@ -16,6 +16,8 @@ pub enum Action {
     LoginYtmusic,
     LoginLastfm,
     Accounts,
+    CountPlays,
+    EarlierDays,
     /// None, or one that this window does not know.
     #[default]
     #[serde(other)]

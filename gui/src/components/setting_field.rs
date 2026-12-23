@@ -33,7 +33,9 @@ pub fn setting_field(ui: &mut Ui<'_>, setting: &Setting, drafts: &mut Drafts) ->
         Action::LoginSpotify | Action::LoginYtmusic | Action::LoginLastfm | Action::Accounts => {
             "Open Accounts"
         }
-        Action::Nothing => return event,
+        Action::CountPlays => "Count what I play",
+        Action::EarlierDays if setting.value == "delete" => "Include the days that are there",
+        Action::EarlierDays | Action::Nothing => return event,
     };
     let named = format!("{button}: {}", setting.label);
     let clicked = ui.button(button).outline().small().aria_label(named).clicked();

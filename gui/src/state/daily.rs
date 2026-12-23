@@ -1,5 +1,6 @@
 //! The recommendation playlist of each day, and the timer that makes it.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use cpui::{Date, Ui};
@@ -49,6 +50,10 @@ pub enum Mode {
 pub struct Days {
     /// Today's is missing.
     due: bool,
+    /// Today's was made a playlist like any other.
+    saved: bool,
+    /// The date on which the songs of a playlist go, for those whose songs can go.
+    pub goes_on: HashMap<String, String>,
     mode: Mode,
     /// Songs in a new one.
     pub size: usize,
@@ -78,6 +83,10 @@ pub enum Today<'a> {
     Failed(&'a str),
     /// Nobody asked for such playlists yet. They would have this many songs.
     Off(usize),
+    /// It is a playlist like any other now.
+    Saved,
+    /// Today is none of the chosen weekdays.
+    NotToday,
 }
 
 impl Today<'_> {
@@ -161,6 +170,9 @@ impl Daily {
         let today = Date::today().to_string();
         if let Some(run) = run.filter(|run| run.state == RunState::Failed && run.at.starts_with(&today)) {
             return Some(Today::Failed(run.error.as_deref().unwrap_or("It could not be made.")));
+        }
+        if !known.due && known.mode != Mode::Off {
+            return Some(if known.saved { Today::Saved } else { Today::NotToday });
         }
         let unused = known.days.is_empty() && run.is_none() && !self.is_on();
         Some(match known.mode {

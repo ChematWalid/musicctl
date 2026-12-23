@@ -210,6 +210,7 @@ impl Shared {
             _ => args!["config", "set", "--", setting.key.as_str(), value.to_string()],
         };
         let (key, done) = (setting.key.clone(), format!("Saved: {}", setting.label));
+        let earlier = setting.action == Action::EarlierDays;
         let Some((title, danger)) = setting.question(value) else {
             self.write_setting(ui, args, key, done);
             return;
@@ -217,6 +218,9 @@ impl Shared {
         let confirm = if setting.kind == Kind::Switch { "Turn on" } else { "Save" };
         self.ask(ui, title, danger, confirm, move |model, ui| {
             model.shared.write_setting(ui, args, key, done);
+            if earlier {
+                model.daily.offer_earlier(ui, &mut model.shared);
+            }
         });
     }
 

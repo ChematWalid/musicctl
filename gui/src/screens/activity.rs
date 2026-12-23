@@ -118,6 +118,7 @@ fn on_item(
         (ItemEvent::Cancel, Some(number), _) => shared.cancel(ui, number),
         (ItemEvent::Again, _, Some(entry)) => again(ui, shared, &entry),
         (ItemEvent::Copy(text), ..) => copy(ui, &text, "Copied"),
+        (ItemEvent::BringBack(playlist), ..) => shared.undo_in(ui, playlist, "Redo"),
         (ItemEvent::Remedy(command), ..) => ui.trigger(command),
         _ => {}
     }
