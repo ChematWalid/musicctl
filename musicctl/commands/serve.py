@@ -13,13 +13,19 @@ def configure(p: argparse.ArgumentParser) -> None:
         "--host", default="127.0.0.1", help="Address to listen on (default: 127.0.0.1, this computer only)"
     )
     p.add_argument("--port", type=int, default=8765, help="Port (default: 8765; 0 picks a free one)")
+    p.add_argument(
+        "--with-stdin",
+        action="store_true",
+        help="Stop as soon as the input closes: with the program that started it, however that ends",
+    )
 
 
 def run(ctx: Context) -> int:
-    """Execute `serve` (until SIGTERM or Ctrl+C)."""
+    """Execute `serve` (until SIGTERM, Ctrl+C or the end of the input)."""
     from ..server import serve  # it needs the CLI parser, which needs this module
 
-    serve(ctx.cfg, ctx.args.host, ctx.args.port, dry_run=ctx.dry_run)
+    args = ctx.args
+    serve(ctx.cfg, args.host, args.port, dry_run=ctx.dry_run, with_stdin=args.with_stdin)
     return 0
 
 
