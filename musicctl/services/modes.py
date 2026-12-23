@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from ..core.config import MusicConfig
 from ..errors import MusicctlError
 from . import player_settings
-from .control import POLL_SECONDS, REACT_SECONDS, Control, MpvControl, Status, find
+from .control import POLL_SECONDS, REACT_SECONDS, Control, MpvControl, Status, find, idle
 from .place import SHUFFLES, Draw
 from .player_settings import REPEATS
 from .queue import shuffle_queue
@@ -66,8 +66,7 @@ def _set_for_later(cfg: MusicConfig, mode: str, value: str) -> Status:
     saved = player_settings.load(cfg.state_dir)
     present, modes = (saved.shuffle, SHUFFLES) if mode == "shuffle" else (saved.repeat or "off", REPEATS)
     player_settings.update(cfg.state_dir, **{mode: value or _following(modes, present)})
-    saved = player_settings.load(cfg.state_dir)
-    return Status(shuffle=saved.shuffle, shuffle_modes=SHUFFLES, repeat=saved.repeat or "off")
+    return idle(cfg)
 
 
 def _await(control: Control, field: str, value: object) -> Status:

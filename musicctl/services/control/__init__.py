@@ -8,7 +8,7 @@ a `Control`; everything else is shared.
 from .actions import POLL_SECONDS, REACT_SECONDS, act, pause_others, settled
 from .following import follow
 from .mpv import MpvControl
-from .players import find, last, status
+from .players import find, idle, last, status
 from .start import LOCK_FILENAME, play, play_in_background
 from .state import ACTIONS, Control, LastTrackError, Status
 
@@ -24,6 +24,7 @@ __all__ = [
     "act",
     "find",
     "follow",
+    "idle",
     "last",
     "pause_others",
     "play",

@@ -76,7 +76,21 @@ def find(cfg: MusicConfig, name: str = "", bus: bool = True) -> tuple[Control, S
 def status(cfg: MusicConfig, name: str = "") -> Status:
     """What player `name` does (default: the one musicctl started, else the one that plays)."""
     found = find(cfg, name)
-    return found[1] if found else Status()
+    if found:
+        return found[1]
+    return Status() if name else idle(cfg)
+
+
+def idle(cfg: MusicConfig) -> Status:
+    """No player runs: what the next one takes over."""
+    saved = player_settings.load(cfg.state_dir)
+    return Status(
+        volume=saved.volume,
+        muted=saved.muted,
+        shuffle=saved.shuffle,
+        shuffle_modes=SHUFFLES,
+        repeat=saved.repeat or "off",
+    )
 
 
 def last(cfg: MusicConfig) -> Status | None:
@@ -84,7 +98,7 @@ def last(cfg: MusicConfig) -> Status | None:
     place = last_played.resumable(cfg.state_dir)
     if place is None:
         return None
-    song, settings = place.current, player_settings.load(cfg.state_dir)
+    song, modes = place.current, idle(cfg)
     artist, separator, title = song.label.partition(" - ")
     now = status_of(
         cfg,
@@ -93,16 +107,16 @@ def last(cfg: MusicConfig) -> Status | None:
         (artist, title, "") if separator else ("", song.label, ""),
         song.path,
         (place.seconds, song.duration if song.duration > 0 else None),
-        settings.volume,
+        modes.volume,
         False,
     )
-    repeats = settings.repeat == "all"
+    repeats = modes.repeat == "all"
     return replace(
         now,
         has_next=repeats or place.position < len(place.songs),
         has_previous=repeats or place.position > 1,
-        muted=settings.muted,
-        shuffle=settings.shuffle,
-        shuffle_modes=SHUFFLES,
-        repeat=settings.repeat or "off",
+        muted=modes.muted,
+        shuffle=modes.shuffle,
+        shuffle_modes=modes.shuffle_modes,
+        repeat=modes.repeat,
     )

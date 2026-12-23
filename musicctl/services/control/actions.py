@@ -14,7 +14,7 @@ from ..player import (
     started_players,
 )
 from .mpv import MpvControl
-from .players import find, on_bus
+from .players import find, idle, on_bus
 from .state import Control, LastTrackError, Status
 
 log = logging.getLogger("musicctl")
@@ -72,7 +72,7 @@ def act(cfg: MusicConfig, action: str, value: float = 0.0, relative: bool = Fals
     if action == "stop" and control.started is not None:
         note_place(cfg, control, before)
         control.started.terminate()
-        return Status()
+        return idle(cfg)
     if action == "next" and before.has_next is False:
         raise LastTrackError(before)
     if action == "previous" and _restarts(before):
