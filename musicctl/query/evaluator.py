@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from ..errors import UsageError
-from ..smart.engine import Candidate
+from ..language.syntax import Source
+from ..smart.context import Candidate
 from .base import Run
 from .checker import PipelinePlan, Step, check
 from .playing import source_of
-from .syntax import Source
 
 
 def evaluate(steps: Sequence[Step], run: Run) -> list[Candidate]:

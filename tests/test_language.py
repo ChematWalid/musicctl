@@ -19,14 +19,14 @@ from musicctl.commands.base import commands_by_name
 from musicctl.core.config import MusicConfig
 from musicctl.core.lock import library_lock
 from musicctl.errors import UnknownNameError, UsageError
-from musicctl.query import expr
+from musicctl.language import expr
+from musicctl.language.parser import parse, parse_filter
+from musicctl.language.syntax import And, Filter, Not, Or, Source, Term, Text, Word
 from musicctl.query.base import clauses
 from musicctl.query.checker import CommandPlan, PipelinePlan, check
-from musicctl.query.parser import parse, parse_filter
 from musicctl.query.stages import STAGES, Run, execute, stage
-from musicctl.query.syntax import And, Filter, Not, Or, Source, Term, Text, Word
 from musicctl.server import Service
-from musicctl.smart.engine import Candidate
+from musicctl.smart.context import Candidate
 from tests.test_query import files, titles
 from tests.test_query import lib as lib  # lib is a fixture
 from tests.test_smart import library as library  # fixture

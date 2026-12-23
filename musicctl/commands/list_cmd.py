@@ -8,9 +8,10 @@ from dataclasses import replace
 
 from ..core.manifest import load_manifest
 from ..errors import EXIT_USAGE
-from ..query import expr
-from ..query.stages import Run, library
-from ..query.syntax import Source
+from ..language import expr
+from ..language.syntax import Source
+from ..query.base import Run
+from ..query.sources import library
 from ..query.text import track_table
 from ..smart.sorting import NEEDS_PLAYS, SORTERS, sort_tracks
 from .base import CommandSpec, Context, register

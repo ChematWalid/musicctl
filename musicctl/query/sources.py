@@ -1,0 +1,159 @@
+"""Stages that begin a pipeline: tracks of the library, of playlists, of the history or of a service."""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Callable
+
+from ..core.config import MusicConfig
+from ..core.store import PlaylistStore
+from ..errors import UsageError
+from ..history import HISTORY
+from ..language import expr
+from ..ops.pull import remote_tracks
+from ..registry import nearest
+from ..remotes import REMOTES
+from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
+from ..smart.context import Candidate, default_history
+from ..smart.engine import candidates
+from ..smart.rules import SmartRule
+from ..ui.picker import pick_tracks
+from .base import Run, clauses, stage
+from .text import find_tracks
+
+
+def library(run: Run, *playlists: str) -> list[Candidate]:
+    """Tracks of `playlists` (each once), or the whole library."""
+    for name in playlists:
+        run.store.load_required(run.store.resolve(name))
+    return candidates(SmartRule("", source=playlists), run.ctx, with_tags=True)
+
+
+def pick(tracks: list[Candidate], run: Run) -> list[Candidate]:
+    """Let the user choose tracks in fzf, with the caches its preview reads filled first."""
+    _ = run.ctx.lyrics
+    run.ctx.save()
+    return pick_tracks(tracks, run.cfg.path)
+
+
+def matching(tracks: list[Candidate], where: str, run: Run) -> list[Candidate]:
+    """The `tracks` that pass the filter expression `where`."""
+    matches = expr.parse(where)
+    return [t for t in tracks if matches(t, run.ctx)]
+
+
+def add_seed_options(p: argparse.ArgumentParser) -> None:
+    """What to base recommendations on (shared with `musicctl recommend`)."""
+    p.add_argument("-s", "--size", type=int, default=15, help="Number of recommendations (default: 15)")
+    p.add_argument(
+        "--from", dest="from_playlists", nargs="+", default=[], metavar="PL", help="Seed from playlists"
+    )
+    p.add_argument("--from-history", action="store_true", help="Seed from most-played songs in your history")
+    p.add_argument(
+        "--seed", nargs="+", default=[], metavar="SONG", help="Explicit seed tracks ('Artist - Title')"
+    )
+    p.add_argument(
+        "--artist", nargs="+", default=[], metavar="ARTIST", help="Songs by the artists and similar ones"
+    )
+    p.add_argument("--genre", nargs="+", default=[], metavar="GENRE", help="Songs of the genres")
+    p.add_argument(
+        "--tag", nargs="+", default=[], metavar="TAG", help="Songs for a mood or theme, e.g. 'late night'"
+    )
+    p.add_argument("--include-known", action="store_true", help="Include songs already in Tracks/")
+
+
+def recommend(
+    cfg: MusicConfig, store: PlaylistStore, args: argparse.Namespace
+) -> tuple[list[dict[str, str]], list[Recommendation]]:
+    """`(seeds, recommendations)` for parsed `add_seed_options`."""
+    spec = SeedSpec(args.from_playlists, args.seed, args.from_history, args.artist, args.genre, args.tag)
+    seeds = resolve_seeds(store, spec, default_history(cfg))
+    return seeds, fetch_recommendations(cfg, seeds, size=args.size, include_known=args.include_known)
+
+
+def playlist_names(nargs: str) -> Callable[[argparse.ArgumentParser], None]:
+    """Declares `nargs` playlist names as arguments."""
+
+    def configure(p: argparse.ArgumentParser) -> None:
+        p.add_argument("playlists", nargs=nargs, metavar="PLAYLIST")
+
+    return configure
+
+
+def _list_options(p: argparse.ArgumentParser) -> None:
+    playlist_names("*")(p)
+    p.add_argument("--repeats", action="store_true", help="Keep songs that a playlist has several times")
+
+
+@stage("list", "source", "Tracks of playlists (without names: the whole library)", _list_options)
+def _list(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    found = library(run, *args.playlists)
+    if not (args.repeats and args.playlists):
+        return found
+    by_name = {t.filename: t for t in found}
+    entries = [e for name in args.playlists for e in run.store.load(run.store.resolve(name))]
+    return [by_name[e.filename] for e in entries if e.filename in by_name]
+
+
+def _from_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("playlists", nargs="+", metavar="PLAYLIST|library")
+
+
+@stage("from", "source", "Tracks of playlists, or `from library`", _from_options, takes_clauses=True)
+def _from(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    if args.playlists == ["library"] and "library" not in args.quoted:
+        return library(run)
+    for name in args.playlists:  # `from library limt 3`: a mistyped clause looks like a playlist
+        hint = "" if run.store.exists(run.store.resolve(name)) else nearest(name, clauses())
+        if hint:
+            raise UsageError(f"There is no playlist {name!r}{hint}")
+    return library(run, *args.playlists)
+
+
+@stage("library", "source", "Every track in the library", takes_clauses=True)
+def _library(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    return library(run)
+
+
+def _limit_option(p: argparse.ArgumentParser) -> None:
+    p.add_argument("-l", "--limit", type=int, default=20, help="Maximum number of tracks (default: 20)")
+
+
+def _search_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("words", nargs="+", help="Words from the title, artist, album, genre or lyrics")
+    _limit_option(p)
+
+
+@stage("search", "source", "Library tracks matching words in tags or lyrics", _search_options)
+def _search(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    by_name = {c.filename: c for c in library(run)}
+    hits = run.ctx.index.search(" ".join(args.words), args.limit)
+    return [by_name[h.filename] for h in hits if h.filename in by_name]
+
+
+@stage("history", "source", "Recently played tracks, newest first", _limit_option, takes_clauses=True)
+def _history(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    plays = HISTORY.get(default_history(run.cfg)).plays(run.cfg)[::-1]
+    labels = list(dict.fromkeys(p.label for p in plays))[: args.limit]
+    return find_tracks(run.store, [{"label": label} for label in labels])
+
+
+@stage("recommend", "source", "Songs you do not have yet, from YouTube Music", add_seed_options)
+def _recommend(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    _seeds, recs = recommend(run.cfg, run.store, args)
+    return [Candidate("", r.label, r.artist, r.title, 0, 0, url=r.url) for r in recs]
+
+
+def _remote_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("service", choices=REMOTES.names(), metavar="SERVICE", help=", ".join(REMOTES.names()))
+    p.add_argument("playlist")
+
+
+@stage("remote", "source", "Tracks of a playlist as it is now on a service", _remote_options)
+def _remote(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    return remote_tracks(run.store, args.service, args.playlist)
+
+
+@stage("browse", "either", "Pick tracks with fzf (from the input, or the whole library)", interactive=True)
+def _browse(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    return pick(tracks if args.piped else library(run), run)

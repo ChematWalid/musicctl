@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 
 from ..errors import UsageError
-from ..query import expr
-from ..query.stages import Run, library, matching, pick
+from ..language import expr
+from ..query.base import Run
+from ..query.sources import library, matching, pick
 from ..query.text import track_table
 from ..ui.picker import can_pick_tracks
 from .base import CommandSpec, Context, register

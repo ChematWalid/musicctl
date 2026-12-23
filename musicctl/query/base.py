@@ -21,7 +21,7 @@ from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..registry import Registry
 from ..services.place import Source
-from ..smart.engine import Candidate
+from ..smart.context import Candidate
 
 
 @dataclass

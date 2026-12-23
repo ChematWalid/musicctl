@@ -10,7 +10,8 @@ from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..errors import MusicctlError
 from ..ui.plural import count
-from .engine import EvalContext, evaluate, to_entries
+from .context import EvalContext
+from .engine import evaluate, to_entries
 from .rules import SmartRule, rules_from_config
 
 log = logging.getLogger("musicctl")

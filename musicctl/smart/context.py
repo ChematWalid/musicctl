@@ -1,0 +1,149 @@
+"""The tracks that rules and queries are about, and what is known of them: tags, plays, playlists, lyrics."""
+
+from __future__ import annotations
+
+import copy
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from functools import cached_property
+
+from ..core.config import MusicConfig
+from ..core.merged import merged_files
+from ..core.progress import StepProgress, no_progress
+from ..core.store import PlaylistStore
+from ..history import HISTORY
+from ..history.base import Play
+from ..history.stats import FilePlays, plays_by_file
+from ..search import SearchIndex
+from .tags import TagCache, Tags
+
+
+def default_history(cfg: MusicConfig) -> str:
+    """`[history] source`, else cliamp."""
+    return str(cfg.section("history").get("source", "cliamp"))
+
+
+@dataclass
+class Candidate:
+    """A library file being considered for a smart playlist."""
+
+    filename: str
+    label: str
+    artist: str
+    title: str
+    duration: int
+    added: float
+    tags: Tags = field(default_factory=Tags)
+    plays: int = 0
+    last_played: datetime | None = None
+    url: str = ""
+
+
+class EvalContext:
+    """Shared, lazily computed data for evaluating several rules in one run."""
+
+    def __init__(
+        self,
+        cfg: MusicConfig,
+        store: PlaylistStore,
+        now: datetime | None = None,
+        progress: StepProgress = no_progress,
+    ) -> None:
+        self.cfg = cfg
+        self.progress = progress
+        self.store = store
+        self.now = now or datetime.now(UTC)
+        self._plays: dict[str, list[Play]] = {}
+        self._membership: dict[str, set[str]] = {}
+        self._window: dict[tuple[str, int], dict[str, FilePlays]] = {}
+
+    @cached_property
+    def tag_cache(self) -> TagCache:
+        """Tag cache, created on first use."""
+        return TagCache(self.cfg.state_dir)
+
+    @cached_property
+    def tags(self) -> dict[str, Tags]:
+        """Tags of every library file."""
+        return self.tag_cache.scan(self.cfg.tracks_dir, self.progress)
+
+    def tags_of(self, c: Candidate) -> Tags:
+        """Tags of one track (empty when it is not in the library)."""
+        return self.tags.get(c.filename, c.tags) if c.filename else c.tags
+
+    def plays_of(self, c: Candidate) -> FilePlays | None:
+        """All recorded plays of one track in the default history (None when never played)."""
+        return self.file_plays(default_history(self.cfg), 0).get(c.filename)
+
+    @cached_property
+    def index(self) -> SearchIndex:
+        """The search index, brought up to date on first use."""
+        index = SearchIndex(self.cfg.state_dir)
+        index.update(self.cfg.tracks_dir, self.tags, self.progress)
+        return index
+
+    @cached_property
+    def synced(self) -> set[str]:
+        """Library files with line-timed lyrics (updates the search index)."""
+        return self.index.synced()
+
+    def history(self, provider: str) -> list[Play]:
+        """Every play recorded by `provider`, oldest first (read once)."""
+        if provider not in self._plays:
+            self._plays[provider] = HISTORY.get(provider).plays(self.cfg)
+        return self._plays[provider]
+
+    @cached_property
+    def lyrics(self) -> dict[str, str]:
+        """Lyrics text per library file."""
+        return self.index.lyrics()
+
+    @cached_property
+    def playlists(self) -> dict[str, list[str]]:
+        """Filename -> names of the playlists containing it."""
+        found: dict[str, list[str]] = {}
+        for name in self.store.names():
+            for filename in self.members(name):
+                found.setdefault(filename, []).append(name)
+        return found
+
+    def playlists_of(self, c: Candidate) -> str:
+        """Names of the playlists containing the track, one per line."""
+        return "\n".join(self.playlists.get(c.filename, []))
+
+    def members(self, playlist: str) -> set[str]:
+        """Filenames in a playlist (resolved case-insensitively)."""
+        name = self.store.resolve(playlist)
+        if name not in self._membership:
+            self._membership[name] = {e.filename for e in self.store.load(name)}
+        return self._membership[name]
+
+    def file_plays(self, provider: str, within_days: int) -> dict[str, FilePlays]:
+        """Plays per library file from `provider`, limited to the last `within_days` (0 = all)."""
+        key = (provider, within_days)
+        if key not in self._window:
+            since = self.now - timedelta(days=within_days) if within_days else None
+            plays = [p for p in self.history(provider) if since is None or p.played_at >= since]
+            self._window[key] = plays_by_file(plays, self.cfg.tracks_dir, merged_files(self.cfg))
+        return self._window[key]
+
+    def fill_plays(self, tracks: list[Candidate]) -> None:
+        """Set the plays of `tracks` from the default history."""
+        for t in tracks:
+            played = self.plays_of(t)
+            t.plays, t.last_played = (played.count, played.last_played) if played else (0, None)
+
+    def forget_plays(self) -> None:
+        """Read the history again when it is next needed."""
+        self._plays, self._window = {}, {}
+
+    def view(self, progress: StepProgress) -> EvalContext:
+        """A context for one more run at the present time, sharing everything loaded so far."""
+        view = copy.copy(self)
+        view.now, view.progress = datetime.now(UTC), progress
+        return view
+
+    def save(self) -> None:
+        """Persist caches that changed."""
+        if "tag_cache" in self.__dict__:
+            self.tag_cache.save()

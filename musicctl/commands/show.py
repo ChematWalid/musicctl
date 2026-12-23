@@ -8,7 +8,8 @@ from typing import Any
 
 from ..errors import UsageError
 from ..lyrics.files import read, read_words
-from ..query.stages import Run, library
+from ..query.base import Run
+from ..query.sources import library
 from .base import CommandSpec, Context, register
 
 

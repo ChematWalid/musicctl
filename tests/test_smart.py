@@ -18,7 +18,8 @@ from musicctl.core.models import TrackResult
 from musicctl.errors import UsageError
 from musicctl.history import HISTORY, Play
 from musicctl.ops.edit import add_track
-from musicctl.smart.engine import EvalContext, evaluate
+from musicctl.smart.context import EvalContext
+from musicctl.smart.engine import evaluate
 from musicctl.smart.rules import parse_rule
 
 NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)

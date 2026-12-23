@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import argparse
 
-from ..query.stages import Run, duplicates, duplicates_options
+from ..query.base import Run
+from ..query.duplicates import duplicates, duplicates_options
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
 

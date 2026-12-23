@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -15,14 +17,15 @@ from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.lock import library_lock
 from musicctl.core.models import PlaylistEntry
 from musicctl.errors import MusicctlError, UsageError
-from musicctl.query import expr
-from musicctl.query.parser import parse
+from musicctl.language import expr
+from musicctl.language.parser import parse
+from musicctl.language.syntax import Call, Or, Pipeline, Source, Term, Word
 from musicctl.query.stages import STAGES, Run, execute, stage
-from musicctl.query.syntax import Call, Or, Pipeline, Source, Term, Word
 from musicctl.query.text import parse_tracks
 from musicctl.search import SearchIndex, match_expression
 from musicctl.services import recommend as rec_service
-from musicctl.smart.engine import Candidate, EvalContext, evaluate
+from musicctl.smart.context import Candidate, EvalContext
+from musicctl.smart.engine import evaluate
 from musicctl.smart.rules import parse_rule
 from tests.test_smart import NOW
 from tests.test_smart import library as library  # fixture
@@ -339,3 +342,10 @@ def test_label_lookup_uses_playlist_labels(cfg: MusicConfig) -> None:
 def test_sidecar_files_are_never_taken_for_the_track(cfg: MusicConfig) -> None:
     (cfg.tracks_dir / "Only Lyrics - Here.lrc").write_text("[00:01.00]la\n")
     assert [t.filename for t in parse_tracks(open_app(cfg).store, "Only Lyrics - Here\n")] == [""]
+
+
+def test_the_stages_have_one_order_whatever_is_imported_first() -> None:
+    code = "import musicctl.query.actions; from musicctl.query.stages import STAGES; print(*STAGES.names())"
+    names = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+    assert names.split()[:1] + names.split()[-1:] == ["list", "export"]
+    assert names.index("where") < names.index("duplicates") < names.index("add")

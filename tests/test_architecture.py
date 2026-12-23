@@ -175,30 +175,10 @@ RULES: tuple[Rule, ...] = (
     rust_colours,
     rust_pixels,
 )
-UNTIL = "until #146 is done"
-
-
-def _until(folder: str, *places: str) -> dict[str, str]:
-    return {f"{folder}{place}": UNTIL for place in places}
-
 
 EXCEPTIONS: dict[Rule, dict[str, str]] = {
     long_files: {
         "gui/src/theme.rs": "one long table of names",
-        **_until("musicctl/", "ops/playlists.py", "query/stages.py", "smart/engine.py"),
-        **_until("gui/src/screens/", "tracks.rs"),
-    },
-    long_functions: {
-        **_until(
-            "gui/src/components/",
-            *("account_card.rs: show", "activity.rs: activity_item", "facts.rs: facts", "lyrics.rs: scroll"),
-            *("playlist_forms.rs: slice_form", "setting_field.rs: setting_field", "track_table.rs: show"),
-        ),
-        **_until(
-            "gui/src/screens/",
-            *("activity.rs: show", "playing.rs: words"),
-            *("services/exchange.rs: show", "stats.rs: habits", "stats.rs: most_played", "tracks.rs: header"),
-        ),
     },
     python_imports_upwards: {
         "musicctl/commands/completion.py -> cli": "it completes the whole parser; imported when it runs",
@@ -206,7 +186,6 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         "musicctl/commands/serve.py -> server": "it starts the server; imported when it runs",
         "musicctl/core/store.py -> formats": "playlists are kept as M3U",
         "musicctl/query/checker.py -> commands": "only a type, not imported when it runs",
-        **_until("musicctl/", "smart/rules.py -> query"),
     },
 }
 """What may break a rule, and why."""

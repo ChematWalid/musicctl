@@ -15,7 +15,7 @@ from musicctl.services import last_played
 from musicctl.services import place as p
 from musicctl.services.place import Place, Shuffle, Song, Source
 from musicctl.services.shuffle import plain, smart
-from musicctl.smart.engine import Candidate
+from musicctl.smart.context import Candidate
 from musicctl.smart.tags import Tags
 
 NOW = datetime(2026, 1, 2, tzinfo=UTC)

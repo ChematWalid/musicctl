@@ -5,9 +5,9 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
+from ..language.expr import field_name
+from ..language.syntax import And, Filter, Not, Term, Text
 from .checker import CommandPlan, Plan, Step
-from .expr import field_name
-from .syntax import And, Filter, Not, Term, Text
 
 INTERNAL = ("piped", "quoted", "text", "filter")
 

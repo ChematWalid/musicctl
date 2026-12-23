@@ -10,7 +10,7 @@ from pathlib import Path
 from ..core.config import MusicConfig
 from ..core.progress import StepProgress
 from ..core.store import PlaylistStore
-from .engine import EvalContext
+from .context import EvalContext
 
 PLAYS_SECONDS = 60.0
 

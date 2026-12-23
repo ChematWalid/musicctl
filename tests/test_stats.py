@@ -18,7 +18,7 @@ from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.services.stats import gather_library_stats
-from musicctl.smart.engine import EvalContext
+from musicctl.smart.context import EvalContext
 
 NOW = datetime(2026, 12, 15, 12, tzinfo=UTC)
 BASE_KEYS = {

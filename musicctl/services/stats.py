@@ -10,7 +10,7 @@ from typing import Any
 from ..core.merged import merged_files
 from ..core.naming import AUDIO_EXTENSIONS
 from ..history.stats import analyze, played_files
-from ..smart.engine import EvalContext
+from ..smart.context import EvalContext
 from ..smart.tags import Tags
 
 FORGOTTEN_MIN_PLAYS = 3
