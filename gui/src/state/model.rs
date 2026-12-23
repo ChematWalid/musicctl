@@ -14,6 +14,7 @@ use super::collections::Collections;
 use super::config::Settings;
 use super::daily::Daily;
 use super::filter::Filter;
+use super::home::Home;
 use super::library::{Details, Source};
 use super::loaded::Loaded;
 use super::overview::Overview;
@@ -37,6 +38,8 @@ pub struct Model {
     /// What is kept until the next start.
     pub window: Window,
     pub page: Page,
+    /// What to put on now.
+    pub home: Home,
     pub player: Player,
     /// What plays next.
     pub queue: Queue,
@@ -77,6 +80,7 @@ impl Model {
             overview: Overview { look: state.playlists, ..Overview::default() },
             shared,
             window,
+            home: Home::default(),
             player: Player::default(),
             queue: Queue::default(),
             collections: Collections::default(),

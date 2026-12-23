@@ -41,6 +41,7 @@ source = "cliamp"                        # cliamp | mpris | listenbrainz | lastf
 daily = "ask"                            # today's recommendations are missing: the window asks | auto (makes them) | off
 daily_keep = 7                           # how many of the seven "<Weekday> Recommendation" playlists stay
 daily_size = 20                          # songs in each
+# suggestions = true                      # Home finds songs you do not have, by telling YouTube Music what you play | false (not set: it asks)
 
 [watch]
 # Players followed by `musicctl watch` (live scrobbling), by MPRIS name.

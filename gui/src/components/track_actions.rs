@@ -3,9 +3,10 @@
 use cpui::{IconName, Ui};
 
 use super::like_button::like_name;
+use super::link_text::{Words, album_words, artist_words};
 use super::playlist_menu::target_items;
 use crate::nav::{Command, keymap};
-use crate::state::library::{Playlist, Source};
+use crate::state::library::{Playlist, Source, Track};
 use crate::state::playlists::Target;
 use crate::text::count_tracks;
 
@@ -81,7 +82,32 @@ pub struct TrackActions<'a> {
     pub playlists: &'a [Playlist],
 }
 
-impl TrackActions<'_> {
+/// The pages of the artists and of the album of `track`.
+pub fn pages_of(track: &Track) -> (Vec<Source>, Option<Source>) {
+    let pages = |words: Vec<Words>| words.into_iter().filter_map(|words| words.to);
+    let artists = pages(artist_words(&track.artist, &track.artists)).collect();
+    (artists, pages(album_words(&track.album, &track.album_artist)).next())
+}
+
+impl<'a> TrackActions<'a> {
+    /// For one song, wherever it is shown.
+    pub fn of_song(track: &Track, liked: bool, editing: bool, playlists: &'a [Playlist]) -> TrackActions<'a> {
+        let (artists, album) = pages_of(track);
+        TrackActions {
+            shown: 1,
+            selected: 1,
+            pinned: false,
+            liked,
+            artists,
+            album,
+            in_playlist: false,
+            sortable: false,
+            gaps: (None, None),
+            editing,
+            playlists,
+        }
+    }
+
     fn locked(&self) -> bool {
         self.selected == 0 || self.editing
     }

@@ -51,7 +51,7 @@ fn old() -> Value {
 }
 
 /// Whether the button is filled: its inside has another colour than what is beside it.
-fn filled(harness: &Harness<Gui>, name: &str) -> bool {
+pub fn filled(harness: &Harness<Gui>, name: &str) -> bool {
     let (area, picture) = (harness.get(Role::Button, name).rect(), harness.snapshot());
     let row = (area.y + area.h / 2.0) as usize * picture.width as usize;
     picture.pixels[row + area.x as usize + 5] != picture.pixels[row + area.x as usize - 4]

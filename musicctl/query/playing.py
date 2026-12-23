@@ -11,7 +11,7 @@ from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..services import player_settings, queue
 from ..services.control import play, play_in_background
-from ..services.place import SHUFFLES, SOURCE_KINDS, Draw, Place, Source, arranged, begin
+from ..services.place import ALBUM_ARTIST, SHUFFLES, SOURCE_KINDS, Draw, Place, Source, arranged, begin
 from ..services.player import choose_player
 from ..services.shuffle import drawer
 
@@ -42,7 +42,8 @@ def add_options(p: argparse.ArgumentParser) -> None:
         "--source",
         metavar="KIND:NAME",
         help="What to show as the source of the songs, if it is not what they are picked from: library, "
-        + ", ".join(f"{kind}:NAME" for kind in SOURCE_KINDS if kind != "library"),
+        + ", ".join(f"{kind}:NAME" for kind in SOURCE_KINDS if kind != "library")
+        + f"; album:NAME{ALBUM_ARTIST}ARTIST tells albums with one name apart",
     )
     p.add_argument(
         "--background",

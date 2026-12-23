@@ -17,7 +17,7 @@ from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..history import HISTORY
 from ..history.base import Play
-from ..history.stats import FilePlays, plays_by_file
+from ..history.stats import FilePlays, count_plays, played_files
 from ..search import SearchIndex
 from .tags import TagCache, Tags
 
@@ -61,6 +61,7 @@ class EvalContext:
         self.store = store
         self.now = now or datetime.now(UTC)
         self._plays: dict[str, list[Play]] = {}
+        self._files: dict[str, list[str | None]] = {}
         self._membership: dict[str, set[str]] = {}
         self._window: dict[tuple[str, int], dict[str, FilePlays]] = {}
 
@@ -149,9 +150,20 @@ class EvalContext:
         key = (provider, within_days)
         if key not in self._window:
             since = self.now - timedelta(days=within_days) if within_days else None
-            plays = [p for p in self.history(provider) if since is None or p.played_at >= since]
-            self._window[key] = plays_by_file(plays, self.cfg.tracks_dir, merged_files(self.cfg))
+            files = self._files_of(provider)
+            recent = [
+                i for i, p in enumerate(self.history(provider)) if since is None or p.played_at >= since
+            ]
+            plays = self.history(provider)
+            self._window[key] = count_plays((plays[i] for i in recent), (files[i] for i in recent))
         return self._window[key]
+
+    def _files_of(self, provider: str) -> list[str | None]:
+        """The library file of each play (found once)."""
+        if provider not in self._files:
+            plays = self.history(provider)
+            self._files[provider] = played_files(plays, self.cfg.tracks_dir, merged_files(self.cfg))
+        return self._files[provider]
 
     def fill_plays(self, tracks: list[Candidate]) -> None:
         """Set the plays of `tracks` from the default history."""
@@ -161,7 +173,7 @@ class EvalContext:
 
     def forget_plays(self) -> None:
         """Read the history again when it is next needed."""
-        self._plays, self._window = {}, {}
+        self._plays, self._files, self._window = {}, {}, {}
 
     def view(self, progress: StepProgress) -> EvalContext:
         """A context for one more run at the present time, sharing everything loaded so far."""

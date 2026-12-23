@@ -120,6 +120,7 @@ impl Suggestions {
                 answer.value = found.value.take(); // better the old ones than none
             }
             found.finish(request, answer);
+            model.home.found();
         });
     }
 

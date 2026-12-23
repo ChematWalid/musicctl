@@ -248,6 +248,8 @@ pub mod text {
     pub const DISPLAY_SMALL: f32 = 28.0;
     /// A sentence of the statistics.
     pub const FINDING: f32 = 34.0;
+    /// The name of the list to go on with.
+    pub const SUBTITLE: f32 = 18.0;
     pub const LYRIC: f32 = 28.0;
     pub const LYRIC_NARROW: f32 = 24.0;
 }
@@ -319,6 +321,8 @@ pub mod size {
     /// A playlist among others, with the space around it, and about the height of a line of them.
     pub const CARD: f32 = COVER_CARD + 2.0 * super::space::SMALL;
     pub const CARD_LINE: f32 = 220.0;
+    /// The title, artist and note of a song below its cover: the same height with fewer words.
+    pub const CARD_WORDS: f32 = 62.0;
     pub const SIDEBAR_ROW: f32 = 40.0;
     pub const TRACK_ROW: f32 = 56.0;
     /// What a table of CPUI needs besides its rows. With less it scrolls by itself, and takes the wheel.

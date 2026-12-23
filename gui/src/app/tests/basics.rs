@@ -313,7 +313,8 @@ fn a_window_opens_where_the_last_one_was() {
 
 #[test]
 fn a_playlist_that_is_gone_opens_the_library() {
-    let (path, _, mut harness) = restart("gone", &json!({"source": {"playlist": "Deleted"}}));
+    let (path, _, mut harness) =
+        restart("gone", &json!({"page": "tracks", "source": {"playlist": "Deleted"}}));
     wait(&mut harness, |gui| idle(gui) && gui.browse.source == Source::Library);
     std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
 }

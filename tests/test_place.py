@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -156,9 +157,28 @@ def test_a_source_needs_a_known_kind_and_a_name(text: str) -> None:
         Source.parse(text)
 
 
-@pytest.mark.parametrize("text", ["library", "query", "query:late", "playlist:a:b", "artist:فيروز"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "library",
+        "query",
+        "query:late",
+        "playlist:a:b",
+        "artist:فيروز",
+        "album:X",
+        "album:a?b?artist=C:D",
+        "album:X?artist=",
+    ],
+)
 def test_a_source_is_written_as_it_is_read(text: str) -> None:
     assert str(Source.parse(text)) == text
+
+
+def test_the_artist_of_an_album_stays_with_the_list() -> None:
+    source = Source.parse("album:Harbour?artist=Juno")
+    assert source == Source("album", "Harbour", "Juno")
+    assert last_played.source_of(asdict(source)) == source
+    assert last_played.source_of({"kind": "album", "name": "Harbour"}) == Source("album", "Harbour")
 
 
 def test_a_list_that_an_older_musicctl_saved_has_its_source() -> None:

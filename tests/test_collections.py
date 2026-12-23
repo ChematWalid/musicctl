@@ -102,7 +102,8 @@ def test_any_name_leads_to_its_page(songs: MusicConfig, call: Call, name: str) -
     for stage in (f"artist {quoted}", f"album --artist {quoted} -- {quoted}"):
         run = Run(open_app(songs), refresh=False)
         assert [t.filename for t in execute(stage, run)] == [file]
-        assert run.source == Source(stage.partition(" ")[0], name)  # type: ignore[arg-type]
+        assert (run.source.kind, run.source.name) == (stage.partition(" ")[0], name)
+        assert run.source.artist == (name if stage.startswith("album") else None)
 
 
 def test_several_artists_are_one_link_each_and_a_band_is_whole(cfg: MusicConfig) -> None:
@@ -147,3 +148,11 @@ def test_people_get_lines(songs: MusicConfig, sandbox: Path, capsys: pytest.Capt
         "Juno Reed: 5 songs, 0 min, 0 plays\nAlbums:\n  Juno Reed - Harbour (1995): 2 songs"
     )
     assert "   1. " in out
+
+
+def test_an_album_that_plays_is_known_by_its_artist(songs: MusicConfig) -> None:
+    add_song(songs, "First", "Juno", album="The LP")  # no album artist in the tags
+    for stage in ('album "the lp"', 'album --artist JUNO "The LP" | limit 1'):
+        run = Run(open_app(songs), refresh=False)
+        execute(stage, run)
+        assert run.source == Source("album", "The LP", "Juno"), "as its page is called"

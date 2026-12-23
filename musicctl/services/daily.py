@@ -161,16 +161,16 @@ def choose_seeds(store: PlaylistStore, history_source: str) -> tuple[list[str], 
     before = next(iter(_made(store.cfg.state_dir)), None)
     avoid = before.seeds if before else ()
     if seeds := most_played(store, SEEDS, history_source, avoid):
-        return seeds, f"Because you play {_artists(seeds)} a lot"
+        return seeds, f"Because you play {names_of_artists(seeds)} a lot"
     if seeds := pick_seeds(store, [], [], False, SEEDS, history_source, avoid):
-        return seeds, f"Based on {_artists(seeds)} in your playlists"
+        return seeds, f"Based on {names_of_artists(seeds)} in your playlists"
     raise MusicctlError("There is nothing to start from yet: play some music first.")
 
 
-def _artists(seeds: Sequence[str]) -> str:
-    """At most three artists, as in a sentence."""
+def names_of_artists(seeds: Sequence[str]) -> str:
+    """At most three artists of `Artist - Title` texts, as in a sentence ("" without any)."""
     names = list(dict.fromkeys(seed.partition(" - ")[0].split(",")[0].strip() for seed in seeds))[:3]
-    return " and ".join(filter(None, (", ".join(names[:-1]), names[-1])))
+    return " and ".join(filter(None, (", ".join(names[:-1]), *names[-1:])))
 
 
 def remember(

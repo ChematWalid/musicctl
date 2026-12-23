@@ -18,6 +18,7 @@ impl Model {
                 self.shared.likes.reload();
                 self.catch_up(ui);
                 self.daily.reload();
+                self.home.reload();
                 self.shared.control(ui, args!["status"]);
             }
             Event::Lost(why) => {
@@ -55,6 +56,7 @@ impl Model {
         self.suggestions.reload();
         self.collections.reload();
         self.daily.days.reload();
+        self.home.reload();
     }
 
     /// The player says that `now` is true.
@@ -71,6 +73,9 @@ impl Model {
             self.browse.plays.reload();
             self.overview.plays.reload();
         }
+        if now.player.is_some() && !now.preview {
+            self.home.played();
+        }
         self.queue.follow(&now);
         self.player.update(ui, &self.shared, now);
     }
@@ -82,6 +87,7 @@ impl Model {
         self.sinks.reload(); // which players are on
         self.stats.reload();
         self.daily.outdated(entry);
+        self.home.outdated(entry);
         self.shared.likes.reload(); // which playlist it is
     }
 

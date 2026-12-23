@@ -61,7 +61,7 @@ impl Default for WindowState {
         WindowState {
             size: size::WINDOW,
             maximised: false,
-            page: Page::Tracks,
+            page: Page::Home,
             source: Source::Library,
             orders: BTreeMap::new(),
             playlists: Look::default(),

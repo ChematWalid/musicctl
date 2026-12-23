@@ -152,7 +152,7 @@ def test_resume_goes_on_at_the_same_song_and_second(
         "shuffle_modes": ["off", "on", "smart"],
         "repeat": "off",
         "queue_version": None,
-        "source": {"kind": "playlist", "name": "Mix"},
+        "source": {"kind": "playlist", "name": "Mix", "artist": None},
         "url": None,
         "preview": False,
         "artists": ["Beta"],
@@ -421,3 +421,14 @@ def test_a_renamed_playlist_still_plays(mix: Path, cfg: MusicConfig) -> None:
     assert run(mix, "-q", "playlist", "rename", "Gym", "Run") == 0
     waiting = last(cfg)
     assert waiting and waiting.source == Source("playlist", "Run")
+
+
+def test_the_artist_of_an_album_is_there_again_after_a_stop(mix: Path, cfg: MusicConfig) -> None:
+    source = Source("album", "The LP", "Juno")
+    assert run(mix, "-q", "play", "Mix", "--background", "--source", str(source)) == 0
+    assert status(cfg).source == source
+    act(cfg, "next")
+    act(cfg, "stop")
+    assert last(cfg).source == source  # type: ignore[union-attr]
+    assert run(mix, "-q", "play", "--resume", "--background") == 0
+    assert status(cfg).source == source

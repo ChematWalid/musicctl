@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from collections.abc import Mapping
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -41,9 +42,10 @@ def source_of(data: Any) -> Source | None:
     """A `Source` from JSON. What a newer musicctl wrote is None."""
     if isinstance(data, str):  # from a musicctl that knew only playlists
         return Source("playlist", data) if data else None
-    return (
-        Source(data["kind"], str(data.get("name") or "")) if data and data["kind"] in SOURCE_KINDS else None
-    )
+    if not data or data["kind"] not in SOURCE_KINDS:
+        return None
+    artist = data.get("artist")
+    return Source(data["kind"], str(data.get("name") or ""), None if artist is None else str(artist))
 
 
 def dumps(place: Place) -> str:
@@ -107,12 +109,23 @@ def rename_source(state_dir: Path, old: Source, new: Source) -> None:
         save(state_dir, replace(place, source=new))
 
 
+def _files_in(folder: str) -> set[str]:
+    try:
+        with os.scandir(folder) as entries:
+            return {entry.path for entry in entries if entry.is_file()}
+    except OSError:
+        return set()
+
+
 def resumable(state_dir: Path) -> Place | None:
     """Where to go on, without the files that are gone (None: nowhere)."""
     place = _load(state_dir)
     if place is None:
         return None
-    there = tuple(s for s in place.songs if "://" in s.path or Path(s.path).is_file())
+    # Looked at once for each folder: asking for each song takes far longer.
+    folders = {os.path.dirname(song.path) for song in place.songs}
+    files = set[str]().union(*map(_files_in, folders))
+    there = tuple(song for song in place.songs if "://" in song.path or song.path in files)
     if not there:
         return None
     ids = {song.id for song in there}

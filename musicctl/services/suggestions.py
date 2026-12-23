@@ -17,9 +17,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_bytes, atomic_write_text
 from ..core.lock import library_lock
 from ..core.naming import normalize_key
+from ..download.local import TrackIndex
 from ..download.providers import video_url
 from .covers import image_suffix
 
@@ -114,6 +116,36 @@ def keep(state_dir: Path, songs: Collection[Recommendation]) -> None:
             for song, data in zip(missing, pool.map(_download, missing), strict=True):
                 if data:
                     atomic_write_bytes(folder / f"{song.video_id}{image_suffix(data)}", data, 0o600)
+
+
+def allowed(cfg: MusicConfig) -> bool | None:
+    """
+    Whether Home may ask YouTube Music for songs by itself, which tells it what is played (None: not asked yet).
+
+    Raises:
+        ValueError: If `[recommend] suggestions` means nothing.
+    """
+    value = cfg.section("recommend").get("suggestions")
+    if value is not None and not isinstance(value, bool):
+        raise ValueError(f"Config key recommend.suggestions must be true or false, not {value!r}")
+    return value
+
+
+def made(state_dir: Path) -> float | None:
+    """When the last ones were found, in seconds since 1970."""
+    try:
+        return (state_dir / LAST).stat().st_mtime
+    except FileNotFoundError:
+        return None
+
+
+def row(cfg: MusicConfig, song: Recommendation, library: TrackIndex) -> dict[str, Any]:
+    """`song` with its picture, and its file if the library has it by now."""
+    cover = picture(cfg.state_dir, song.video_id)
+    return asdict(song) | {
+        "file": library.find(song.artist, song.title),
+        "cover": str(cover) if cover else None,
+    }
 
 
 def picture(state_dir: Path, video_id: str) -> Path | None:

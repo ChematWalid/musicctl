@@ -11,6 +11,7 @@ mod basics;
 mod collections;
 mod daily;
 mod features;
+mod home;
 mod likes;
 mod player;
 mod playing_now;
@@ -64,6 +65,7 @@ impl Fake {
             "activity --limit=200" => json!([]),
             "player status" => json!({"player": null, "state": "stopped"}),
             "player last" => Value::Null,
+            "home" => json!({"greeting": "Good evening", "songs": 3, "plays": 3, "sections": []}),
             "recommend last" => json!({"recommendations": []}),
             _ if line.starts_with("query -- list") => json!({"tracks": [row(1, "One")]}),
             _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
@@ -99,6 +101,7 @@ impl Client for Fake {
             std::thread::sleep(Duration::from_millis(300));
         }
         let reads = [
+            "home",
             "liked",
             "list",
             "search",
@@ -194,7 +197,9 @@ pub fn start() -> (Arc<Fake>, Harness<Gui>) {
 
 fn start_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
     let client = Arc::new(Fake::default());
-    let mut harness = Harness::with(setup, Gui::new(client.clone(), Window::default()));
+    let mut window = Window::default();
+    window.state.page = Page::Tracks;
+    let mut harness = Harness::with(setup, Gui::new(client.clone(), window));
     harness.resize(1200, 760);
     wait(&mut harness, idle);
     harness.app.browse.source = Source::Playlist("Mix".into());

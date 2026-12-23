@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import os
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -52,19 +53,19 @@ def played_files(
     Plays of a duplicate in `merged` count for the file that replaced it.
     """
     merged = merged or {}
-    by_key = {normalize_key(Path(old).stem): kept for old, kept in merged.items()} | {
-        normalize_key(p.stem): p.name
-        for p in (tracks_dir.iterdir() if tracks_dir.is_dir() else [])
-        if p.suffix.lower() in AUDIO_EXTENSIONS
-    }
+    there = (
+        set(os.listdir(tracks_dir)) if tracks_dir.is_dir() else set()
+    )  # asking for each file takes far longer
+    by_key = {normalize_key(Path(old).stem): kept for old, kept in merged.items()}
+    for file in there:
+        stem, suffix = os.path.splitext(file)
+        if suffix.lower() in AUDIO_EXTENSIONS:
+            by_key[normalize_key(stem)] = file
     names: list[str | None] = []
     for play in plays:
-        played = Path(play.path).name
+        played = os.path.basename(play.path)
         played = merged.get(played, played)
-        found = (
-            played if played and (tracks_dir / played).is_file() else by_key.get(normalize_key(play.label))
-        )
-        names.append(found)
+        names.append(played if played in there else by_key.get(normalize_key(play.label)))
     return names
 
 
@@ -80,9 +81,14 @@ def plays_by_file(
     plays: list[Play], tracks_dir: Path, merged: Mapping[str, str] | None = None
 ) -> dict[str, FilePlays]:
     """Play count and last play of every library file that was played."""
+    return count_plays(plays, played_files(plays, tracks_dir, merged))
+
+
+def count_plays(plays: Iterable[Play], files: Iterable[str | None]) -> dict[str, FilePlays]:
+    """The same for plays whose files are known."""
     counts: Counter[str] = Counter()
     last: dict[str, datetime] = {}
-    for play, name in zip(plays, played_files(plays, tracks_dir, merged), strict=True):
+    for play, name in zip(plays, files, strict=True):
         if name is None:
             continue
         counts[name] += 1

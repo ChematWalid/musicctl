@@ -47,6 +47,10 @@
 
 `musicctl timer enable daily`
 
+- Show what to put on now (the last list, what you play often, what is new):
+
+`musicctl home`
+
 - Save 20 recommendations based on your most played songs:
 
 `musicctl recommend --from-history --size {{20}} --save`

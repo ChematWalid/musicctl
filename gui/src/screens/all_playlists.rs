@@ -246,7 +246,14 @@ fn plays_note(ui: &mut Ui<'_>, overview: &Overview, sorted: bool) {
     }
 }
 
-fn on_card(ui: &mut Ui<'_>, shared: &mut Shared, dialogs: &mut Playlists, name: String, event: CardEvent) {
+/// Does what was asked of the playlist `name`.
+pub(super) fn on_card(
+    ui: &mut Ui<'_>,
+    shared: &mut Shared,
+    dialogs: &mut Playlists,
+    name: String,
+    event: CardEvent,
+) {
     match event {
         CardEvent::Open => shared.later(ui, |model, ui| model.open(ui, Source::Playlist(name))),
         CardEvent::Play => shared.play(ui, args!["play", "--background", "--", name.as_str()]),

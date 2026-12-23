@@ -41,7 +41,7 @@ class Status:
         preview: The song is not in the library: it counts as no play, and the list before it waits.
         artists: Each artist that the file names; `artist` is all of them in one text.
         liked: The song is in the playlist of liked songs.
-        album_artist: That of the whole album, by the tags of the file.
+        album_artist: That of the whole album by the tags of the file, else its first artist.
     """
 
     player: str | None = None
@@ -166,6 +166,6 @@ def status_of(
         None if volume is None else min(100, max(0, round(volume))),
         can_seek,
         artists=known.artists or ((artist,) if artist else ()),
-        album_artist=known.album_artist or None,
+        album_artist=known.album_artist or next(iter(known.artists), None),
         liked=file is not None and file in liked_files(PlaylistStore(cfg)),
     )

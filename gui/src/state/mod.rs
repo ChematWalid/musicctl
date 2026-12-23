@@ -14,6 +14,7 @@ pub mod envelope;
 pub mod events;
 pub mod filter;
 pub mod found;
+pub mod home;
 pub mod jobs;
 pub mod library;
 pub mod likes;

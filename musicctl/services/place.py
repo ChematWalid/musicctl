@@ -47,6 +47,8 @@ class Song:
 
 SourceKind = Literal["playlist", "library", "artist", "album", "search", "smart", "query"]
 SOURCE_KINDS: tuple[SourceKind, ...] = get_args(SourceKind)
+ALBUM_ARTIST = "?artist="
+"""Between an album and its artist in the text of a `Source`: two albums may have one title."""
 
 
 @dataclass(frozen=True)
@@ -56,25 +58,36 @@ class Source:
 
     Attributes:
         name: Of the playlist, artist..., or the words of a search; "" for the library and most queries.
+        artist: Of an album: "" when nobody is named, None when it is not known. None for all others.
     """
 
     kind: SourceKind
     name: str = ""
+    artist: str | None = None
 
     @classmethod
     def parse(cls, text: str) -> Source:
-        """The reverse of `str`: `playlist:Gym`, `library`. Raises `UsageError` for anything else."""
+        """
+        The reverse of `str`: `playlist:Gym`, `library`, `album:Harbour?artist=Juno`.
+
+        Raises:
+            UsageError: For anything else.
+        """
         word, _, name = text.partition(":")
+        artist: str | None = None
+        if word == "album" and ALBUM_ARTIST in name:
+            name, _, artist = name.rpartition(ALBUM_ARTIST)
         kind = next((k for k in SOURCE_KINDS if k == word), None)
         wrong = bool(name) if kind == "library" else not name and kind != "query"
         if kind is None or wrong:
             raise UsageError(
                 f"A source is library, or KIND:NAME with {', '.join(SOURCE_KINDS)}; not {text!r}."
             )
-        return cls(kind, name)
+        return cls(kind, name, artist)
 
     def __str__(self) -> str:
-        return f"{self.kind}:{self.name}" if self.name else self.kind
+        by = "" if self.artist is None else f"{ALBUM_ARTIST}{self.artist}"
+        return f"{self.kind}:{self.name}{by}" if self.name else self.kind
 
 
 type Draw = Callable[[Shuffle, Sequence[Song]], list[int]]

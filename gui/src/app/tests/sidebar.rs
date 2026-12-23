@@ -80,7 +80,8 @@ fn every_page_is_reached_in_two_clicks() {
             (page, None) => panic!("nothing leads to {page:?}"),
         }
         wait(&mut harness, |gui| gui.page == page);
-        let title = item(page).map(|item| item.name).filter(|_| page != Page::Tracks);
+        // Home greets instead.
+        let title = item(page).map(|item| item.name).filter(|_| ![Page::Tracks, Page::Home].contains(&page));
         if let Some(name) = title {
             assert!(harness.find(Role::Heading, name).is_some(), "the page is called {name} too");
         }
@@ -92,7 +93,7 @@ fn a_group_opens_for_its_page_and_with_the_keyboard() {
     let (_, mut harness) = open(&lists(3, ""));
     assert_eq!(about(&harness, Role::Button, "Tools"), "Closed");
     let links = harness.all(Role::Link).len();
-    assert_eq!(links, 5 + 3, "five pages and the playlists");
+    assert_eq!(links, 6 + 3, "six pages and the playlists");
     harness.app.page = Page::Upkeep; // as a message does
     harness.settle();
     assert_eq!(about(&harness, Role::Button, "Tools"), "Open");
@@ -148,7 +149,7 @@ fn ten_playlists_are_all_there_and_of_eleven_the_page_has_the_rest() {
         .all(Role::Link)
         .into_iter()
         .filter(|row| row.name().is_some_and(|name| name.starts_with("List")) && row.rect().bottom() <= all);
-    assert!(fit.count() >= 8, "in the window as it is at first");
+    assert!(fit.count() >= 7, "in the window as it is at first");
     harness.click(Role::Link, "All playlists (11)");
     wait(&mut harness, |gui| gui.page == Page::Playlists);
 }

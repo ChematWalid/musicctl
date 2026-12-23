@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use cpui::Date;
 use serde::Deserialize;
 
 use super::client::Client;
@@ -44,6 +45,13 @@ pub struct Playlist {
     pub last_played: Option<f64>,
     /// The name as it is compared: without case, accents and a leading "The".
     pub sort_name: String,
+}
+
+impl Playlist {
+    /// Whether it is the one for this `day`.
+    pub fn is_of(&self, day: Date) -> bool {
+        self.day.as_ref().is_some_and(|own| *own == day.to_string())
+    }
 }
 
 /// Who fills a playlist.

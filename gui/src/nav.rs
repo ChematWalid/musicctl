@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Page {
+    /// What to put on now.
+    Home,
     /// The tracks of `Browse::source`.
     Tracks,
     /// All playlists.
@@ -57,6 +59,7 @@ pub const NAV: &[NavGroup] = &[
         title: None,
         icon: IconName::Music,
         items: &[
+            item(Page::Home, "Home", IconName::Home, Some(Command::Home)),
             item(Page::Tracks, "Library", IconName::Music, Some(Command::Library)),
             item(Page::Playlists, "Playlists", IconName::Layers, Some(Command::Playlists)),
             item(Page::Discover, "Discover", IconName::Sparkle, Some(Command::Discover)),
@@ -93,7 +96,8 @@ impl NavGroup {
 
 impl Page {
     #[cfg(test)]
-    pub const ALL: [Page; 13] = [
+    pub const ALL: [Page; 14] = [
+        Page::Home,
         Page::Tracks,
         Page::Playlists,
         Page::Artists,
@@ -152,6 +156,7 @@ cpui::actions! {
         OwnOrder = "own-order",
         /// Previews the song after the one that could not be played.
         NextPreview = "next-preview",
+        Home = "home",
         Library = "library",
         Playlists = "playlists",
         Discover = "discover",
@@ -163,6 +168,8 @@ cpui::actions! {
         Sidebar = "sidebar",
         /// Shows the logins.
         Accounts = "accounts",
+        /// Shows where a song is added by its link.
+        AddSong = "add-song",
     }
 }
 
@@ -177,7 +184,7 @@ pub fn keymap() -> Keymap {
         .bind("alt-u", Command::MoveUp)
         .bind("alt-d", Command::MoveDown)
         .bind("i", Command::Details)
-        // The first is for Home.
+        .bind("mod-1", Command::Home)
         .bind("mod-2", Command::Library)
         .bind("mod-3", Command::Playlists)
         .bind("mod-4", Command::Discover)

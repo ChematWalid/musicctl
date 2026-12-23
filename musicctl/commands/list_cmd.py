@@ -18,7 +18,7 @@ from ..core.playlist_info import (
 from ..errors import EXIT_USAGE, UsageError
 from ..language import expr
 from ..language.syntax import Source
-from ..ops.listing import playlists_with_info
+from ..ops.listing import all_plays, playlists_with_info
 from ..query.base import Run
 from ..query.sources import library
 from ..query.text import track_table
@@ -109,7 +109,11 @@ def _playlists(ctx: Context) -> int:
     """List the playlists."""
     args = ctx.args
     with_plays = args.extra == "plays" or args.sort in KNOWN_FROM_HISTORY
-    found = [p for p in playlists_with_info(ctx.app, with_plays) if args.kind in (None, p.kind)]
+    found = [
+        p
+        for p in playlists_with_info(ctx.app, all_plays(ctx.app) if with_plays else None)
+        if args.kind in (None, p.kind)
+    ]
     if args.sort:
         sort_playlists(found, args.sort, args.reverse)
     elif args.reverse:

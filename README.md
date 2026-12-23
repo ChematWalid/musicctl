@@ -98,6 +98,7 @@ limit = 50
 ## Listening history and scrobbling
 
 ```sh
+musicctl home                          # what to put on now: go on, on repeat, long not heard, new
 musicctl artist "Juno Reed"            # albums and songs of an artist; also: artists, album, albums
 musicctl history                       # recent plays (cliamp by default)
 musicctl stats --source listenbrainz   # top tracks/artists from any provider
