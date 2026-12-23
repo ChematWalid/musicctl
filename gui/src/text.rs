@@ -156,12 +156,12 @@ pub fn scalar(value: &Value) -> Option<String> {
     }
 }
 
-/// `failed_downloads` as "Failed downloads". Names of playlists and files stay as they are.
+/// `failed_downloads` as "Failed downloads", and tracks as songs. Names of playlists and files stay as they are.
 pub fn words(key: &str) -> String {
     match key {
         "total_mib" => return "Size in MiB".into(),
         "tracks_dir" => return "Folder".into(),
-        "unique_tracks" => return "Songs".into(),
+        "unique_tracks" => return "Songs".into(), // each file once
         "history_source" => return "Plays recorded by".into(),
         "current" => return "Days in a row, now".into(),
         "longest" => return "Most days in a row".into(),
@@ -172,7 +172,7 @@ pub fn words(key: &str) -> String {
     if !key.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
         return key.to_owned();
     }
-    capital(&key.replace('_', " "))
+    capital(&key.replace("track", "song").replace('_', " "))
 }
 
 /// `text` with a capital first letter.

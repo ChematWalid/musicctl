@@ -22,7 +22,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         help="Playlists to pull (default: all pushed or pulled before)",
     )
     p.add_argument(
-        "--remove", action="store_true", help="Also remove the tracks that were removed on the service"
+        "--remove", action="store_true", help="Also remove the songs that were removed on the service"
     )
     add_no_refresh(p)
 

@@ -24,16 +24,14 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--range", dest="range_spec", default="", metavar="A:B", help="1-based slice range (e.g. 1:50)"
     )
-    p.add_argument("--random", dest="random_n", type=int, default=0, metavar="N", help="Pick N random tracks")
+    p.add_argument("--random", dest="random_n", type=int, default=0, metavar="N", help="Pick N random songs")
     p.add_argument("--artist", default="", help="Filter by artist substring")
     p.add_argument("--match", default="", help="Filter by title/filename substring")
     p.add_argument(
-        "--exclude", nargs="+", default=[], metavar="PL", help="Exclude tracks present in these playlists"
+        "--exclude", nargs="+", default=[], metavar="PL", help="Exclude songs present in these playlists"
     )
-    p.add_argument(
-        "--sort", choices=["artist", "title", "duration"], default="", help="Sort resulting tracks"
-    )
-    p.add_argument("--reverse", action="store_true", help="Reverse track order")
+    p.add_argument("--sort", choices=["artist", "title", "duration"], default="", help="Sort resulting songs")
+    p.add_argument("--reverse", action="store_true", help="Reverse song order")
     add_no_pin(p)
     add_no_refresh(p)
 

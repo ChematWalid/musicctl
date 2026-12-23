@@ -13,9 +13,9 @@ use crate::components::loaded::loaded;
 use crate::components::menus::known::{Known, Thing};
 use crate::components::shelf::shelves;
 use crate::components::stats::{Played, Rank, StatsEvent, finding, play_history, ranking, records_shelf};
+use crate::state::collections::Album;
 use crate::state::covers::Covers;
 use crate::state::library::Source;
-use crate::state::listening::Record;
 use crate::state::loaded::Loaded;
 use crate::state::picked::Named;
 use crate::state::shared::Shared;
@@ -73,7 +73,7 @@ impl Stats {
             let (there, area) = shelves(ui, space::WIDE, |ui| match self.tab {
                 Tab::Overview => {
                     loaded(ui, &stats.overview, |ui, overview| {
-                        event = most_played(ui, (covers, known), overview, &stats.records);
+                        event = most_played(ui, (covers, known), overview, &stats.albums);
                     });
                     stats.overview.value.is_some()
                 }
@@ -147,11 +147,14 @@ fn library_size(stats: &Overview) -> String {
     format!("Your library: {} ({size}) in {playlists}.", count_tracks(stats.unique_tracks))
 }
 
+/// Albums in the row of those that were played most.
+const RECORDS: usize = 8;
+
 fn most_played(
     ui: &mut Ui<'_>,
     (covers, known): (&mut Covers, Known<'_>),
     stats: &Overview,
-    records: &Loaded<Vec<Record>>,
+    albums: &Loaded<Vec<Album>>,
 ) -> Option<StatsEvent> {
     let library = library_size(stats);
     let Some(first) = stats.top_tracks.first() else {
@@ -166,9 +169,11 @@ fn most_played(
     more.push(Words::plain(format!(", {} of {plays} in all. {library}", first.plays)));
     let sentence = format!("“{title}” is what you play most");
     let mut event = finding(ui, Some((&art, &first.track)), &sentence, &more);
-    if let Some(records) = records.value.as_ref().filter(|records| !records.is_empty()) {
+    let played = albums.value.iter().flatten().filter(|album| album.plays > 0);
+    let records: Vec<_> = played.take(RECORDS).collect();
+    if !records.is_empty() {
         let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_CARD);
-        event = records_shelf(ui, "Records you keep coming back to", (records, known), art).or(event);
+        event = records_shelf(ui, "Records you keep coming back to", (&records, known), art).or(event);
     }
     let (songs, artists) = (top_songs(ui, covers, stats), top_artists(ui, covers, stats));
     ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {

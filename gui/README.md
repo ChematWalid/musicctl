@@ -29,7 +29,7 @@ It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, s
 
 ## Use
 
-The covers come from your files (`musicctl cover`); a track without one gets a plain sleeve of its
+The covers come from your files (`musicctl cover`); a song without one gets a plain sleeve of its
 own. The window takes its accent from the cover that plays, adjusted until text is readable.
 
 - **Sidebar**: Ctrl+B or the button at its top makes it a rail of icons and covers, with the names as tooltips, and
@@ -168,10 +168,10 @@ one, and leaves that running.
 ## Missing
 
 - Players that need a terminal: use mpv, VLC or Audacious, not cliamp.
-- `musicctl browse` (fzf), shell completion, and starting `watch` or `serve`: use a terminal.
+- `musicctl browse` (fzf), shell completion, and the lyrics view of the terminal: use a terminal.
 - Cancelling work that another place started: cancel it there.
 - Tokens and passwords of ListenBrainz, Subsonic and Jellyfin: write them in `secrets.toml`.
-- Playing a selection of thousands of tracks: the command line gets too long and an error says so.
+- Playing a selection of thousands of songs: the command line gets too long and an error says so.
   Playing a whole playlist or the unfiltered library has no limit.
 - A mirrored layout for right-to-left languages. The text itself is shaped and ordered correctly.
 - Release binaries for anything but x86-64 Linux.
@@ -222,8 +222,13 @@ reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 `tests/golden/playlists.json` holds them to those of musicctl. Every number on it is counted by musicctl
 (`musicctl/core/playlist_info.py`). `window.rs` is what the window remembers: a new choice is one more field
 of `WindowState`, which `app/remember.rs` fills in.
-`covers/` gives the cover of a track as an `Art`: it asks for those on screen in batches, reads and
+`covers/` gives the cover of a song as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
+
+`components/menus/` has one menu for each kind of thing, as data: the right click, the keyboard and the “…” all draw it
+(`panel.rs`, as CPUI opens such menus only with the mouse). `state/asked.rs` names what they ask for, and
+`picked.rs` and `playlist_actions.rs` do it. Every key is a line of the table in `nav/keys.rs`, which the keymap, the
+tooltips and the help read. `dragging.rs` holds the songs on the pointer, and `components/drop_target.rs` lets go of them.
 
 `components/card.rs` is what all cards share (keys, buttons on the cover, menu), and `shelf.rs` a row of them that
 scrolls sideways.

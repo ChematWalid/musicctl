@@ -21,10 +21,10 @@ def configure(p: argparse.ArgumentParser) -> None:
         "first",
         nargs="?",
         default="",
-        help="Track index/substring (with -p), or playlist name (positional); omit with -p to read tracks from stdin",
+        help="Song index/substring (with -p), or playlist name (positional); omit with -p to read songs from stdin",
     )
     p.add_argument(
-        "second", nargs="?", default="", help="Track index/substring when playlist is passed positionally"
+        "second", nargs="?", default="", help="Song index/substring when playlist is passed positionally"
     )
     p.add_argument("-p", "--playlist", nargs="+", default=[], metavar="NAME", help="Target playlists")
     add_no_refresh(p)
@@ -51,7 +51,7 @@ def run(ctx: Context) -> int:
         if removed:
             removed_by_playlist[pl] = removed
         else:
-            log.warning("No matching tracks found for '%s' in '%s'.", target or "stdin", pl)
+            log.warning("No matching songs found for '%s' in '%s'.", target or "stdin", pl)
 
     if not removed_by_playlist:
         return EXIT_PARTIAL
@@ -64,14 +64,14 @@ def run(ctx: Context) -> int:
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run."""
     if args.playlist:
-        return f"Remove {args.first or 'tracks'} from {', '.join(args.playlist)}"
-    return f"Remove {args.second or 'tracks'} from {args.first or 'a playlist'}"
+        return f"Remove {args.first or 'songs'} from {', '.join(args.playlist)}"
+    return f"Remove {args.second or 'songs'} from {args.first or 'a playlist'}"
 
 
 COMMAND = register(
     CommandSpec(
         "remove",
-        "Remove a track from one or more playlists",
+        "Remove a song from one or more playlists",
         configure,
         run,
         aliases=("rm",),

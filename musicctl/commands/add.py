@@ -25,7 +25,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         "query",
         nargs="?",
         default="",
-        help="YouTube URL, Spotify URL, local file, or 'Artist - Title' (omit to read tracks from stdin)",
+        help="YouTube URL, Spotify URL, local file, or 'Artist - Title' (omit to read songs from stdin)",
     )
     p.add_argument("-a", "--artist", default="", help="Artist name")
     p.add_argument("-t", "--title", default="", help="Song title")
@@ -34,7 +34,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         nargs="+",
         default=[],
         metavar="SRC",
-        help="Add all tracks from existing playlists",
+        help="Add all songs from existing playlists",
     )
     add_target_playlists(p, required=True, help_text="Target playlists")
     add_position(p, "Position: 'start', 'end' (default), or 1-based index")
@@ -119,7 +119,7 @@ def run(ctx: Context) -> int:
 
     results, changed = _add_to_targets(ctx, track, policy)
     refreshed = ctx.refresh(changed)
-    lines = [f"Track: {track.path.name} ({'reused' if track.reused else 'downloaded'})"]
+    lines = [f"Song: {track.path.name} ({'reused' if track.reused else 'downloaded'})"]
     lines += [f"  - {r['playlist']}: {r['status']} at #{r['position']}" for r in results]
     if changed and not args.no_refresh and not ctx.dry_run:
         lines.append(
@@ -135,11 +135,11 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "add",
-        "Download/reuse a track (or --from-playlist) and add it to playlists",
+        "Download/reuse a song (or --from-playlist) and add it to playlists",
         configure,
         run,
         title=lambda args: (
-            f"Add {args.query or ' - '.join(filter(None, (args.artist, args.title))) or ', '.join(args.from_playlist) or 'tracks'} to {', '.join(args.playlist)}"
+            f"Add {args.query or ' - '.join(filter(None, (args.artist, args.title))) or ', '.join(args.from_playlist) or 'songs'} to {', '.join(args.playlist)}"
         ),
         kind="task",
     )

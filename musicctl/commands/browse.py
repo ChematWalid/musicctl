@@ -17,7 +17,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `browse`."""
     p.add_argument("playlist", nargs="*", help="Playlists to browse (default: the whole library)")
     p.add_argument(
-        "-w", "--where", default="", metavar="FILTER", help="Only matching tracks, e.g. 'genre:rap'"
+        "-w", "--where", default="", metavar="FILTER", help="Only matching songs, e.g. 'genre:rap'"
     )
 
 
@@ -39,7 +39,7 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "browse",
-        "Pick tracks interactively (fzf) with a tag and lyrics preview",
+        "Pick songs interactively (fzf) with a tag and lyrics preview",
         configure,
         run,
         mutates=False,

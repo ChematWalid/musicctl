@@ -52,7 +52,7 @@ def duplicates(tracks: list[Candidate] | None, run: Run, merge: bool = False) ->
     return found
 
 
-@stage("duplicates", "either", "Tracks stored in several files, the best one first", duplicates_options)
+@stage("duplicates", "either", "Songs stored in several files, the best one first", duplicates_options)
 def _duplicates(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     pool = tracks if args.piped else library(run)
     found = duplicates(pool, run, args.merge)

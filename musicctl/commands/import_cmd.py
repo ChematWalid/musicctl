@@ -38,9 +38,9 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
     add_position(p, "Insert position when adding to an existing playlist")
     add_dup_flags(p)
-    p.add_argument("--no-download", action="store_true", help="Only use tracks already available locally")
+    p.add_argument("--no-download", action="store_true", help="Only use songs already available locally")
     p.add_argument(
-        "--yt", action="store_true", help="Force yt-dlp search instead of spotDL for missing tracks"
+        "--yt", action="store_true", help="Force yt-dlp search instead of spotDL for missing songs"
     )
     add_no_pin(p)
     add_no_refresh(p)

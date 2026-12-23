@@ -78,7 +78,7 @@ class LastTrackError(MusicctlError):
     """`next` on the last track. Nothing went wrong, and the player goes on as `status` says."""
 
     def __init__(self, status: Status) -> None:
-        super().__init__("This is the last track.")
+        super().__init__("This is the last song.")
         self.status = status
 
 

@@ -34,16 +34,16 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 def _overview(st: dict[str, Any]) -> list[str]:
     lines = [
-        f"Tracks dir:    {st['tracks_dir']} ({st['unique_tracks']} files, {st['total_mib']} MiB)",
+        f"Songs folder:  {st['tracks_dir']} ({st['unique_tracks']} files, {st['total_mib']} MiB)",
         f"Playlists:     {len(st['playlists'])}",
-        *(f"  - {p['name']}: {p['tracks']} tracks" for p in st["playlists"]),
+        *(f"  - {p['name']}: {count(p['tracks'], 'song')}" for p in st["playlists"]),
         f"Plays ({st['history_source']}): {st['total_plays']} recorded",
     ]
     if st["top_artists"]:
         lines.append("Top artists:")
         lines += [f"  {a['plays']:3d}x  {a['artist']}" for a in st["top_artists"]]
     if st["top_tracks"]:
-        lines.append("Top tracks:")
+        lines.append("Top songs:")
         lines += [f"  {t['plays']:3d}x  {t['track']}" for t in st["top_tracks"]]
     return lines
 
@@ -54,7 +54,7 @@ def _forgotten(rows: list[dict[str, Any]]) -> list[str]:
 
 
 def _groups(title: str, key: str, rows: list[dict[str, Any]]) -> list[str]:
-    return [title, *(f"  {r['tracks']:5d} tracks  {r['plays']:5d}x  {r[key] or '(unknown)'}" for r in rows)]
+    return [title, *(f"  {r['tracks']:5d} songs  {r['plays']:5d}x  {r[key] or '(unknown)'}" for r in rows)]
 
 
 def _trends(rows: list[dict[str, Any]]) -> list[str]:
@@ -84,7 +84,7 @@ def _coverage(c: dict[str, Any]) -> list[str]:
     rows += [(f"{f['format']} (average {f['average_kbps']}k)", f) for f in c["formats"]]
     rows += [(b["kbps"], b) for b in c["bitrates"]]
     return [
-        f"Coverage of {c['tracks']} tracks:",
+        f"Coverage of {count(c['tracks'], 'song')}:",
         *(f"  {label:<22} {v['percent']:5.1f}%  ({v['tracks']})" for label, v in rows),
     ]
 

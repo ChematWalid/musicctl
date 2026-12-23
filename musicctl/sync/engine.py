@@ -160,7 +160,7 @@ class SyncEngine:
                 count(report.skipped_known_failures, "song"),
             )
         if not to_fetch:
-            log.info("All %d unique tracks are already present in %s.", report.unique_tracks, tracks_dir)
+            log.info("All %d unique songs are already present in %s.", report.unique_tracks, tracks_dir)
             return
         log.info("%s to download into %s.", count(len(to_fetch), "new song"), tracks_dir)
         if options.dry_run:
@@ -196,7 +196,7 @@ class SyncEngine:
             report.failed_downloads += 1
             report.new_failures += 0 if failures.is_known(track.source_id) else 1
             failures.record_failure(track.source_id, track.expected_stem)
-            log.warning("Track not found after download: %s", track.expected_stem)
+            log.warning("Song not found after download: %s", track.expected_stem)
             return
         failures.record_success(track.source_id)
         index[track.source_id] = found.name
@@ -230,7 +230,7 @@ class SyncEngine:
         report.links_created += stats.created
         report.links_removed += stats.removed
         report.playlists.append(name)
-        log.info("Synced playlist '%s' (%d tracks).", name, len(entries))
+        log.info("Synced playlist '%s' (%s).", name, count(len(entries), "song"))
 
     def _relpath(self, path: Path) -> str:
         return self.store.entry_for_path(path)
@@ -264,7 +264,7 @@ class SyncEngine:
             self.plan += planned(what, [path.name for path in found], deletes=True)
             return
         for path in found:
-            log.info("Pruning orphan track: %s", path.name)
+            log.info("Pruning orphan song: %s", path.name)
             path.unlink()
         for sid in [sid for sid, fname in index.items() if fname not in used]:
             index.pop(sid, None)

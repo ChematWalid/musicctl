@@ -113,7 +113,7 @@ class _Checker:
             if not steps and stage.kind in ("filter", "action"):
                 raise self.error(call, self.needs_tracks(call))
             if steps and stage.kind == "source":
-                raise self.error(call, f"'{call.name.text}' produces tracks: it can only start a pipeline")
+                raise self.error(call, f"'{call.name.text}' produces songs: it can only start a pipeline")
             waits = stage.interactive and not getattr(step.args, "background", False)
             if waits and not self.interactive:
                 raise self.error(call, f"'{call.name.text}' needs a terminal; it is not available here")
@@ -214,7 +214,7 @@ class _Checker:
 
     def needs_tracks(self, call: Call) -> str:
         """Why a filter or action cannot come first."""
-        return f"'{call.name.text}' needs tracks: start with a source such as 'list Liked'"
+        return f"'{call.name.text}' needs songs: start with a source such as 'list Liked'"
 
     def error(self, call: Call, message: str) -> UsageError:
         """A mistake about the stage or command itself."""

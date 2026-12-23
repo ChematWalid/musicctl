@@ -164,7 +164,7 @@ def test_command_keeps_the_overview_and_adds_sections(
     plays(sandbox, {"Alpha - One": [datetime(2020, 1, 1, tzinfo=UTC)] * 3})
     assert main([*config, "stats"]) == 0
     overview = capsys.readouterr().out
-    assert overview.startswith("Tracks dir:") and overview.endswith("Top tracks:\n    3x  Alpha - One\n")
+    assert overview.startswith("Songs folder:") and overview.endswith("Top songs:\n    3x  Alpha - One\n")
     assert main([*config, "stats", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["data"].keys() == BASE_KEYS
     assert main([*config, "stats", "all"]) == 0

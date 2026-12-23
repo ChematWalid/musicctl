@@ -221,7 +221,7 @@ def test_a_call_alone_is_the_command_where_the_stage_makes_no_sense() -> None:
     assert kind("list --names") == kind("ls Liked") == "list"
     assert kind("add 'A - B' -p Liked") == "add"
     assert kind("recommend --daily") == "recommend"
-    with pytest.raises(UsageError, match=r"'add' needs tracks.*As a command.*--playlist"):
+    with pytest.raises(UsageError, match=r"'add' needs songs.*As a command.*--playlist"):
         check(Source("add Liked"), commands_by_name())
 
 

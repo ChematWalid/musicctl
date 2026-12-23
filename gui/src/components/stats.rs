@@ -12,9 +12,9 @@ use super::shelf::Shelf;
 use super::song_card::SongCardEvent;
 use super::song_names::title_and_artists;
 use crate::state::asked::SongAction;
+use crate::state::collections::Album;
 use crate::state::covers::Art;
 use crate::state::library::Source;
-use crate::state::listening::Record;
 use crate::state::picked::{Named, Picked};
 use crate::text::count_plays;
 use crate::theme::{DISPLAY, size, space, text};
@@ -177,7 +177,7 @@ fn names(ui: &mut Ui<'_>, rank: &Rank) -> Option<StatsEvent> {
 pub fn records_shelf(
     ui: &mut Ui<'_>,
     title: &str,
-    (records, known): (&[Record], Known<'_>),
+    (records, known): (&[&Album], Known<'_>),
     mut art: impl FnMut(&Ui<'_>, &str) -> Art,
 ) -> Option<StatsEvent> {
     let mut event = None;
@@ -188,9 +188,9 @@ pub fn records_shelf(
         |_| {},
         |_| {},
         |ui, i, tab_stop| {
-            let record = &records[i];
+            let record = records[i];
             let art = art(ui, &record.file);
-            ui.key(&record.file, |ui| {
+            ui.key((&record.name, &record.artist), |ui| {
                 let (asked, area) = record_card(ui, (record, known), &art, tab_stop);
                 event = asked.or(event.take());
                 area
@@ -202,11 +202,11 @@ pub fn records_shelf(
 
 fn record_card(
     ui: &mut Ui<'_>,
-    (record, known): (&Record, Known<'_>),
+    (record, known): (&Album, Known<'_>),
     art: &Art,
     tab_stop: bool,
 ) -> (Option<StatsEvent>, Response) {
-    let source = Source::Album { artist: record.artist.clone(), album: record.album.clone() };
+    let source = record.source();
     let plays = count_plays(record.plays);
     let card = AlbumCard {
         source: &source,

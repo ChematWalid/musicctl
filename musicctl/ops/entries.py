@@ -94,7 +94,7 @@ def move(
     fixed = resolve_insert_index(to, len(rest) + 1) == at  # else counted from the end
     files = [e.filename for e in block]
     result = [*rest[:at], *block, *rest[at:]]
-    _warn_unpinned(store, name, files, "puts its own tracks back in the order they have there")
+    _warn_unpinned(store, name, files, "puts its own songs back in the order they have there")
     store.save(name, result, dry_run=dry_run)
     pinned = {p.get("file") for p in load_manifest(store.cfg.state_dir).get(name, [])}
     if not dry_run and pinned.intersection(files):
@@ -130,7 +130,7 @@ def sort(app: App, playlist: str, key: str, reverse: bool = False, dry_run: bool
     sort_tracks(order, key, reverse)
     result = [entry_of[id(c)] for c in order] + [e for e in entries if e.filename not in found]
     files = [e.filename for e in result]
-    _warn_unpinned(store, name, files, "puts its own tracks back in the order they have there")
+    _warn_unpinned(store, name, files, "puts its own songs back in the order they have there")
     store.save(name, result, dry_run=dry_run)
     pinned = {p.get("file") for p in load_manifest(store.cfg.state_dir).get(name, [])}
     if not dry_run and pinned:
@@ -157,7 +157,7 @@ def drop(store: PlaylistStore, playlist: str, positions: Iterable[int], dry_run:
     chosen = _indexes(name, entries, positions)
     files = [entries[i].filename for i in chosen]
     result = [e for i, e in enumerate(entries) if i not in set(chosen)]
-    _warn_unpinned(store, name, files, "brings back tracks that are still in the playlist there")
+    _warn_unpinned(store, name, files, "brings back songs that are still in the playlist there")
     store.save(name, result, dry_run=dry_run)  # before unpinning: its snapshot keeps the pins for `undo`
     if not dry_run:
         gone = set(files) - {e.filename for e in result}

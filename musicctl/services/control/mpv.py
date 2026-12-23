@@ -137,7 +137,7 @@ class MpvControl:
         error = self._ask(command)[0].get("error")
         if error != "success":
             if action in ("next", "previous"):
-                raise MusicctlError(f"mpv has no {action} track.")
+                raise MusicctlError(f"mpv has no {action} song.")
             raise MusicctlError(f"mpv did not accept {action}: {error}")
 
     def ask(self, *commands: tuple[Any, ...]) -> list[Any]:

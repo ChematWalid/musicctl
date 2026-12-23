@@ -33,7 +33,7 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "unpin",
-        "Unpin a locally-added track from local_additions.json",
+        "Unpin a locally-added song from local_additions.json",
         configure,
         run,
         title=lambda args: f"Unpin {args.filename} from {args.playlist}",

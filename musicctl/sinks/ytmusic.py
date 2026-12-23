@@ -51,7 +51,7 @@ class YouTubeMusicSink:
             if missing:
                 log.warning("YouTube Music: %s of '%s' not found", count(missing, "song"), name)
             complete = complete and missing == 0
-            log.info("YouTube Music: pushed '%s' (%d tracks)", name, pushed)
+            log.info("YouTube Music: pushed '%s' (%s)", name, count(pushed, "song"))
         return complete
 
     def fetch(self, cfg: MusicConfig, name: str, remote_id: str = "") -> RemotePlaylist:

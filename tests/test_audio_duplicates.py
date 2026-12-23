@@ -248,5 +248,5 @@ def test_backup_rejects_unsafe_merged_names() -> None:
     from musicctl.backup.state import parse_state
 
     assert parse_state("merged_files.json", '{"A - B.mp3": "A - B.opus"}')
-    with pytest.raises(ValueError, match="invalid track name"):
+    with pytest.raises(ValueError, match="invalid song name"):
         parse_state("merged_files.json", '{"A - B.mp3": "../../etc/passwd"}')

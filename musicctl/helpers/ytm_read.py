@@ -32,7 +32,7 @@ def read_playlist(ytm, playlist_id):
     if count is None or len(tracks) < count:
         # ytmusicapi stops silently when a page is lost; hidden tracks give the same answer twice.
         if read() != (count, tracks):
-            raise RuntimeError(f"YouTube sent only part of the playlist ({len(tracks)} of {count} tracks)")
+            raise RuntimeError(f"YouTube sent only part of the playlist ({len(tracks)} of {count} songs)")
     hidden = 1 if count is None else max(0, count - len(tracks))
     return {"id": playlist_id, "hidden": hidden, "tracks": tracks}
 

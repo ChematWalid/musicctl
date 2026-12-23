@@ -40,6 +40,8 @@ OLD_PLAYBACK = re.compile(
     r"Play .*|Pause|Pause or resume|Resume playback|Next track|Previous track|Stop playback"
 )
 """Titles of playback in logs from before entries had a kind."""
+AT_THE_END = tuple(f" has no {way} {noun}." for way in ("next", "previous") for noun in ("song", "track"))
+"""How the errors at the end of a list end; older versions said "track"."""
 
 
 @dataclass(frozen=True)
@@ -189,7 +191,7 @@ class ActivityLog:
 
 def _counts(entry: Entry) -> bool:
     """Whether it belongs in the log. Older versions also wrote playback that worked, or met the end of a list."""
-    at_the_end = (entry.error or "").endswith((" has no next track.", " has no previous track."))
+    at_the_end = (entry.error or "").endswith(AT_THE_END)
     return entry.kind != "playback" or (entry.state == "failed" and not at_the_end)
 
 

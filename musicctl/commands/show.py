@@ -43,7 +43,7 @@ def run(ctx: Context) -> int:
         t for t in tracks if wanted in t.label.casefold()
     ]
     if not found:
-        raise UsageError(f"No track matches '{ctx.args.track}'.")
+        raise UsageError(f"No song matches '{ctx.args.track}'.")
     track, tags = found[0], state.ctx.tags_of(found[0])
     plays = state.ctx.plays_of(track)
     lyrics = state.ctx.lyrics.get(track.filename, "")
@@ -76,5 +76,5 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("show", "Show tags, plays, playlists and lyrics of a track", configure, run, mutates=False)
+    CommandSpec("show", "Show tags, plays, playlists and lyrics of a song", configure, run, mutates=False)
 )

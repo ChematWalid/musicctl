@@ -11,7 +11,7 @@ use std::sync::Arc;
 use cpui::{Bitmap, Ui};
 
 pub use self::labels::Labels;
-pub use self::reading::ask;
+
 use super::picture::Picture;
 use crate::colour::Palette;
 

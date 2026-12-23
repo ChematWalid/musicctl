@@ -470,7 +470,7 @@ def test_pinned_playlists_are_told_and_nothing_else_changes(
     assert call(cfg, capsys, "playlist", "pin", "mix", "Gym", "Mix")["data"] == {"playlists": ["Mix", "Gym"]}
     assert favourites(cfg, capsys) == ["Gym", "Mix"]
     assert cli(cfg, "list") == 0
-    assert "Gym: 1 tracks, 1 s, at the top" in capsys.readouterr().out
+    assert "Gym: 1 song, 1 s, at the top" in capsys.readouterr().out
     assert call(cfg, capsys, "playlist", "unpin", "Gym")["data"] == {"playlists": ["Gym"]}
     assert favourites(cfg, capsys) == ["Mix"] and tree(cfg.playlists_dir) == before
     assert cli(cfg, "playlist", "pin", "Focus", "Nope") != 0

@@ -10,7 +10,7 @@ from ..ops.duplicates import DuplicatePolicy
 def add_dup_flags(parser: argparse.ArgumentParser) -> None:
     """`--no-dupes` / `--force` / `--move` (mutually exclusive)."""
     dup = parser.add_mutually_exclusive_group()
-    dup.add_argument("--no-dupes", action="store_true", help="Skip tracks already in target playlist")
+    dup.add_argument("--no-dupes", action="store_true", help="Skip songs already in target playlist")
     dup.add_argument("--force", action="store_true", help="Add without checking for duplicates")
     dup.add_argument("--move", action="store_true", help="Move existing entry to --at position")
 

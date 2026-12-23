@@ -135,7 +135,7 @@ def fetch_recommendations(
     """
     if not seeds:
         raise ValueError(
-            "No seed songs found. Play some tracks first or pass --from, --seed, --artist, --genre or --tag."
+            "No seed songs found. Play some songs first or pass --from, --seed, --artist, --genre or --tag."
         )
 
     raw_items = _ask(seeds)

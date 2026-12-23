@@ -83,7 +83,7 @@ def run(ctx: Context) -> int:
     elif done.removed:
         message = f"Removed '{name}', which the last change had created. Run undo again to redo."
     else:
-        message = f"Restored '{name}' ({done.tracks} tracks). Run undo again to redo."
+        message = f"Restored '{name}' ({count(done.tracks, 'song')}). Run undo again to redo."
     ctx.out.emit(payload | {"tracks": done.tracks, "removed": done.removed}, message)
     return 0
 
