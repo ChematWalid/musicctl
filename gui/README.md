@@ -119,6 +119,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   Then add it to a playlist, which downloads it, look for more like it, or say that you are not interested (Undo
   takes that back). **Each day** has a new playlist every day, once you turn it on: a timer downloads it, or this
   window when it is open and the timer did not. Older ones carry their date. **Add a song** by name or link.
+  When no result of the search is surely the song, nothing is downloaded: the closest ones are listed there, each with
+  what is different, to add or to open in the browser. So are the songs that an import did not find.
 - **Query**: any `musicctl query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
   query is wrong. **Play** and **Save as playlist** take the result, or the songs selected in it; a
   query that changed something is not run again for that.
@@ -139,7 +141,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   chosen. The top songs can be played (the most played of all time first) or saved as the playlist “Top Songs 2026”,
   and a chapter as a PNG picture. The last page adds plays of earlier years from the file that Spotify sends.
 - **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
-  **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins). “Preview” beside a button that changes much
+  **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins). Songs that a sync could not download are under
+  Problems until they are there, with the closest result to add. “Preview” beside a button that changes much
   lists what it would download, add, remove or delete, and changes nothing. A playlist that is new on YouTube Music
   is private, unless you choose otherwise. “Preview” in the question before a push also lists which videos are
   corrected. “Details” after it, or **Show the last push** here, has for each playlist how many songs were pushed and

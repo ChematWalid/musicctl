@@ -62,6 +62,7 @@ pub mod push_dialogs;
 pub mod query_reference;
 pub mod queue_list;
 pub mod reading;
+pub mod refused_songs;
 pub mod remedy;
 pub mod resume_row;
 pub mod row_hover;

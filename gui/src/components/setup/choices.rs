@@ -2,8 +2,21 @@
 
 use cpui::Ui;
 
+use crate::components::counting_settings::COUNTING;
+use crate::components::daily_settings::DAILY;
 use crate::state::setup::Choice;
 use crate::theme::space;
+
+/// What Settings calls the choices, by their names.
+pub const RECOMMENDATIONS: &str = "Show songs that you do not have yet";
+const NAMES: [(&str, &str); 3] =
+    [("count_plays", COUNTING), ("daily", DAILY), ("recommendations", RECOMMENDATIONS)];
+
+/// What is on, as a statement. One that Settings does not have is its question.
+pub fn is_on(choice: &Choice) -> String {
+    let name = NAMES.iter().find(|(name, _)| *name == choice.name).map(|(_, words)| *words);
+    format!("On: {}", name.unwrap_or(&choice.question))
+}
 
 /// Returns the name of a choice, and whether it is wanted now.
 pub fn choices(ui: &mut Ui<'_>, choices: &[Choice], busy: bool) -> Option<(String, bool)> {

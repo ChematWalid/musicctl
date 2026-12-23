@@ -5,8 +5,9 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.models import TrackResult
@@ -84,6 +85,12 @@ def add_command(url: str, names: tuple[str, str], playlist: str) -> str:
     """
     named = [f"--{option}={name}" for option, name in zip(("artist", "title"), names, strict=True) if name]
     return command_line(["musicctl", "add", url or "LINK", *named, "-p", playlist or "PLAYLIST"])
+
+
+def refusal(song: str, error: Exception) -> dict[str, Any]:
+    """For `--json`: a `song` that was not downloaded, why, and other results to choose from."""
+    choices = [asdict(choice) for choice in error.choices] if isinstance(error, NoSameSongError) else []
+    return {"song": song, "why": str(error), "choices": choices}
 
 
 def way_out(error: Exception, playlist: str) -> str:

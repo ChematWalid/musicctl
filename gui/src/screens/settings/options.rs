@@ -9,6 +9,7 @@ use crate::components::daily_settings::{DailyChange, daily_settings};
 use crate::components::history_sources::{ALL, HISTORY_SOURCES};
 use crate::components::loaded::loaded;
 use crate::components::setting_field::{Kind, Setting, setting_field};
+use crate::components::setup::choices::RECOMMENDATIONS;
 use crate::state::config::{Settings, lookup};
 use crate::state::counting::Counting;
 use crate::state::daily::Daily;
@@ -81,7 +82,7 @@ const OPTIONS: &[(&str, &[Setting])] = &[
         "Home",
         &[setting(
             "recommend.suggestions",
-            "Show songs that you do not have yet",
+            RECOMMENDATIONS,
             "To find them, the names of songs that you play are sent to YouTube Music, about once a day.",
             Kind::Switch(false),
         )],

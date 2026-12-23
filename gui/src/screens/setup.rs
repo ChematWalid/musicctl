@@ -6,7 +6,7 @@ use cpui::{FileDialog, IconName, Ui};
 use crate::args;
 use crate::components::loaded::loaded;
 use crate::components::setup::add_songs::{AddSongs, add_songs};
-use crate::components::setup::choices::choices;
+use crate::components::setup::choices::{choices, is_on};
 use crate::components::setup::programs::{ProgramEvent, programs};
 use crate::nav::{Command, Page};
 use crate::screens::settings::accounts;
@@ -182,7 +182,7 @@ fn done(ui: &mut Ui<'_>, shared: &mut Shared, _: &mut Around<'_>, found: &Found)
     ui.text(format_args!("{} in {}", count_tracks(songs.items), songs.path)).w_fill().selectable();
     let on = found.choices.iter().filter(|choice| choice.on == Some(true));
     for choice in on {
-        ui.key(&choice.name, |ui| drop(ui.text(format_args!("On: {}", choice.question)).muted().w_fill()));
+        ui.key(&choice.name, |ui| drop(ui.text(is_on(choice)).muted().w_fill()));
     }
     ui.flow().w_fill().gap(space::SMALL).children(|ui| {
         if songs.items > 0 && ui.button("Play something").icon(IconName::Play).primary().large().clicked() {

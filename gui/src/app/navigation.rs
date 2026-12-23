@@ -142,7 +142,7 @@ impl Gui {
         }
     }
 
-    /// Goes where keys and the buttons of messages lead.
+    /// Goes where keys and the buttons in the window lead.
     pub(super) fn follow_commands(&mut self, ui: &mut Ui<'_>) {
         if ui.action(Command::Sidebar) {
             self.collapse(ui);
@@ -158,6 +158,17 @@ impl Gui {
         if ui.action(Command::Activity) {
             self.page = Page::Activity;
         }
+        if ui.action(Command::Search) {
+            if self.page != Page::Tracks {
+                self.open(ui, Source::Library);
+            }
+            self.tracks.focus_search = true;
+        }
+        self.follow_messages(ui);
+    }
+
+    /// Goes where the buttons of messages lead.
+    fn follow_messages(&mut self, ui: &mut Ui<'_>) {
         if ui.action(Command::Accounts) {
             self.page = Page::Settings;
             self.settings.show_accounts();
@@ -168,14 +179,14 @@ impl Gui {
         if ui.action(Command::Pushed) {
             ui.open_dialog(AFTER);
         }
+        if ui.action(Command::Problems) {
+            self.page = Page::Upkeep;
+            self.upkeep.show_problems();
+            let Model { shared, upkeep, .. } = &mut self.model;
+            shared.check_health(ui, &mut upkeep.health);
+        }
         if ui.action(Command::WriteLyrics) {
             self.model.write_offered_lyrics(ui);
-        }
-        if ui.action(Command::Search) {
-            if self.page != Page::Tracks {
-                self.open(ui, Source::Library);
-            }
-            self.tracks.focus_search = true;
         }
     }
 }
