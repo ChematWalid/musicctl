@@ -24,13 +24,15 @@ from ..player_settings import PlayerSettings
 from .actions import note_place
 from .mpv import NEW_PLAYER_SECONDS, MpvControl
 from .players import find, idle
-from .state import Status
+from .state import Control, Status
 
 log = logging.getLogger("musicctl")
 
 
 JUMP_SECONDS = 1.0
 """Players that count whole seconds are off by less."""
+MPV_SETTLE_SECONDS = 0.05
+"""mpv tells of a new song in several steps, one right after the other."""
 LOOK_SECONDS = 5.0  # VLC announces no seek while it is paused
 
 
@@ -47,6 +49,11 @@ def jumped(last: Status, now: Status, seconds: float) -> bool:
     return abs(now.position - expected) > JUMP_SECONDS
 
 
+def _between_songs(found: tuple[Control, Status] | None) -> bool:
+    """Whether an mpv of ours has left one song and not begun the next: it says so itself in a moment."""
+    return found is not None and isinstance(found[0], MpvControl) and found[1].state == "stopped"
+
+
 def follow(config: Callable[[], MusicConfig], stopped: threading.Event) -> Iterator[Status]:
     """
     `status`, now and after every change (track, state, seek, volume...), until `stopped` is set.
@@ -54,15 +61,15 @@ def follow(config: Callable[[], MusicConfig], stopped: threading.Event) -> Itera
     The position alone advancing is no change. Signals of the bus and of mpv wake it. `config` is asked each
     time: the library may be somewhere else by then.
     """
-    wakes: queue.SimpleQueue[None] = queue.SimpleQueue()
+    wakes: queue.SimpleQueue[float] = queue.SimpleQueue()
     ended = threading.Event()
 
-    def wake() -> None:
-        wakes.put(None)
+    def wake(settle: float) -> None:
+        wakes.put(settle)
 
     try:
         bus_players([])
-        threading.Thread(target=monitor, args=(wake, ended), daemon=True).start()
+        threading.Thread(target=monitor, args=(partial(wake, SETTLE_SECONDS), ended), daemon=True).start()
         bus = True
     except MusicctlError as exc:
         log.warning("Only mpv started by musicctl is followed. %s", exc)
@@ -76,13 +83,13 @@ def follow(config: Callable[[], MusicConfig], stopped: threading.Event) -> Itera
             started = started_players(cfg)
             for player in started:
                 if player.player == "mpv" and player.folder not in followed and waits(player.socket):
-                    watcher = partial(MpvControl(cfg, player).watch, wake, ended)
+                    watcher = partial(MpvControl(cfg, player).watch, partial(wake, MPV_SETTLE_SECONDS), ended)
                     threading.Thread(target=watcher, daemon=True).start()
             followed = {p.folder for p in started if p.player != "mpv" or waits(p.socket)}
             settings = player_settings.load(cfg.state_dir)
             found = find(cfg, bus=bus)
             now, read_at = found[1] if found else idle(cfg), time.monotonic()
-            if told is None or _changed(told, now, read_at - told_at):
+            if not _between_songs(found) and (told is None or _changed(told, now, read_at - told_at)):
                 if found:
                     note_place(cfg, *found)
                 told, told_at = now, read_at
@@ -94,7 +101,7 @@ def follow(config: Callable[[], MusicConfig], stopped: threading.Event) -> Itera
 
 def _wait(
     cfg: MusicConfig,
-    wakes: queue.SimpleQueue[None],
+    wakes: queue.SimpleQueue[float],
     followed: set[Path],
     settings: PlayerSettings,
     stopped: threading.Event,
@@ -103,13 +110,13 @@ def _wait(
     deadline = time.monotonic() + LOOK_SECONDS
     while not stopped.is_set() and time.monotonic() < deadline:
         try:
-            wakes.get(timeout=NEW_PLAYER_SECONDS)
+            settle = wakes.get(timeout=NEW_PLAYER_SECONDS)
         except queue.Empty:
             others = {p.folder for p in started_players(cfg)} != followed
             if others or player_settings.load(cfg.state_dir) != settings:
                 return
             continue
-        stopped.wait(SETTLE_SECONDS)
+        stopped.wait(settle)
         while not wakes.empty():
             wakes.get_nowait()
         return
