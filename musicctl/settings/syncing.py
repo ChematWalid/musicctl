@@ -66,7 +66,7 @@ SYNC = [
         "Deletes files for good: after each sync, every song that no playlist uses.",
         "Each sync then deletes every song of your library that is in no playlist, also those you added "
         "yourself. They cannot be brought back, so look at the preview first.",
-        action="preview_sync",
+        action="prune_orphans",
     ),
     Setting(
         "sync.link_mode",

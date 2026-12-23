@@ -189,9 +189,7 @@ fn a_place_is_chosen_in_a_dialog() {
 #[test]
 fn what_a_text_speaks_of_is_a_button_beside_it() {
     let (client, mut harness) = start();
-    let mut all = options(&[]);
-    setting(&mut all, "sync.prune_orphans")["action"] = "prune_orphans".into();
-    show(&client, &mut harness, all);
+    settings(&client, &mut harness);
     harness.click(Role::Button, "Show what a sync would change: Delete songs that are in no playlist");
     let asked = until_called(&client, &mut harness, "--dry-run");
     assert_eq!(asked[0], "--dry-run sync --prune-orphans");
@@ -325,4 +323,21 @@ fn what_a_newer_musicctl_adds_is_shown_as_far_as_it_is_known() {
         until_called(&client, &mut harness, "config")[0],
         "config set -- sync.playlist_numbering true"
     );
+}
+
+#[test]
+fn letting_the_songs_of_a_day_go_asks_first() {
+    let (client, mut harness) = start();
+    settings(&client, &mut harness);
+    let after = "Songs of a day when its playlist goes";
+    assert!(harness.find(Role::ComboBox, "Never delete").is_none(), "it is about deleting");
+    harness.click(Role::ComboBox, after);
+    harness.settle();
+    let delete = harness.all(Role::ListBoxOption).last().unwrap().name().unwrap().to_owned();
+    harness.click(Role::ListBoxOption, &delete);
+    harness.settle();
+    picture(&harness, "daily-after");
+    assert!(sets(&client).is_empty());
+    harness.click(Role::Button, "Save");
+    assert_eq!(until_called(&client, &mut harness, "config")[0], "config set -- recommend.daily_after \"delete\"");
 }
