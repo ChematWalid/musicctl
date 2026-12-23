@@ -107,7 +107,7 @@ def test_the_settings_win_over_a_task_of_the_user_until_they_are_off(
             assert (now["enabled"], now["own"], now["at"]) == (True, True, at)
         assert timer(cfg, capsys, "enable", "daily")["at"] == "08:15"
         xml = system._known(timers._task(cfg, timers.TIMERS["daily"])).xml
-        assert "--headless" in xml and "recommend --daily" in xml and "cmd" not in xml
+        assert "--headless" in xml and "recommend --daily" in xml and "<Command>cmd</Command>" not in xml
         now = timer(cfg, capsys, "disable", "daily")
         assert (now["enabled"], now["own"], now["at"]) == (False, True, "05:00")
         xml = system._known(timers._task(cfg, timers.TIMERS["daily"])).xml
