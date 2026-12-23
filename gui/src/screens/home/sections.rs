@@ -5,6 +5,10 @@ use cpui::{Response, Ui};
 use super::asked::Asked;
 use crate::components::album_card::AlbumCard;
 use crate::components::first_steps::ask_for_suggestions;
+use crate::components::menus::playlist::PlaylistMenu;
+use crate::components::menus::song::collection_menu;
+use crate::components::menus::{Spot, menu_on};
+use crate::components::playlist_card::CardEvent;
 use crate::components::resume_row::ResumeRow;
 use crate::components::shelf::{Shelf, ShelfEvent};
 use crate::components::song_card::SongCardEvent;
@@ -12,6 +16,7 @@ use crate::state::client::State;
 use crate::state::collections::Album;
 use crate::state::daily::Daily;
 use crate::state::home::{Items, Resume, Section};
+use crate::state::library::Source;
 use crate::state::player::Player;
 use crate::state::shared::Shared;
 use crate::state::suggestions::Suggestions;
@@ -70,6 +75,23 @@ impl Drawer<'_> {
         }
     }
 
+    /// The usual menu of `source`. The library has none.
+    fn list_menu(&self, ui: &mut Ui<'_>, spot: Spot<'_>, source: &Source) -> Option<Asked> {
+        let playlists = self.shared.known_playlists();
+        match source {
+            Source::Playlist(name) => {
+                let playlist = playlists.iter().find(|playlist| playlist.name == *name)?;
+                let menu = menu_on(ui, spot, || PlaylistMenu::of(playlist, false).menu());
+                Some(Asked::Playlist(name.clone(), CardEvent::Menu(menu.event?)))
+            }
+            Source::Artist(_) | Source::Album { .. } => {
+                let menu = menu_on(ui, spot, || collection_menu(source, "", playlists));
+                Some(Asked::Album(source.clone(), menu.event?))
+            }
+            Source::Library | Source::Search(_) | Source::Within { .. } => None,
+        }
+    }
+
     /// The list to go on with; from when music plays, that.
     fn resume(&mut self, ui: &mut Ui<'_>, title: &str, resume: &Resume) -> Option<Asked> {
         let now = &self.player.now;
@@ -101,9 +123,12 @@ impl Drawer<'_> {
                 title: &name,
                 about: &about,
                 playing,
-                opens: source.is_some(),
+                page: source.as_ref(),
             };
-            row.show(ui).map(|event| Asked::Resume(event, source, live))
+            let (event, spot) = row.show(ui);
+            let spot = spot.as_ref().map(|(row, button)| Spot::with_keys(row, button));
+            let asked = source.as_ref().zip(spot).and_then(|(source, spot)| self.list_menu(ui, spot, source));
+            asked.or(event.map(|event| Asked::Resume(event, source, live)))
         })
     }
 

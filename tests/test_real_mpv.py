@@ -311,6 +311,7 @@ def test_the_queue_is_changed_while_music_plays(
         "file": "Delta - Five.mp3",
         "label": "Delta - Five",
         "artist": "Delta",
+        "artists": rows[2]["artists"],
         "title": "Five",
         "duration": rows[2]["duration"],
         "current": False,

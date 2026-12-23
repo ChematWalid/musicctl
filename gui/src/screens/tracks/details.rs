@@ -1,12 +1,16 @@
 //! The song that was selected last, beside the page.
 
-use cpui::Ui;
+use cpui::{Response, Ui};
 
 use super::Tracks;
 use crate::components::like_button::SongEvent;
 use crate::components::loaded::loaded;
+use crate::components::menus::song::SongMenu;
+use crate::components::menus::{Spot, menu_on};
 use crate::components::track_details::track_details;
 use crate::state::browse::Browse;
+use crate::state::library::Details;
+use crate::state::picked::{Named, Picked};
 use crate::state::shared::Shared;
 use crate::theme::{self, size, space};
 
@@ -35,7 +39,9 @@ impl Tracks {
                         let side = width - 2.0 * space::LARGE;
                         let art = shared.covers.track(ui, &track.file, side);
                         let liked = shared.likes.has(&track.file);
-                        match track_details(ui, track, liked, &art, side) {
+                        let (event, cover) = track_details(ui, track, liked, &art, side);
+                        on_cover(ui, shared, track, &cover);
+                        match event {
                             Some(SongEvent::Open(source)) => {
                                 shared.later(ui, |model, ui| model.open(ui, source));
                             }
@@ -47,6 +53,24 @@ impl Tracks {
                 });
             });
         });
+    }
+}
+
+/// The cover plays the song, and has its menu.
+fn on_cover(ui: &mut Ui<'_>, shared: &mut Shared, track: &Details, cover: &Response) {
+    if cover.clicked() {
+        shared.play_song(ui, &track.file);
+        return;
+    }
+    let liked = shared.likes.has(&track.file);
+    let menu = menu_on(ui, Spot::of(cover), || {
+        let menu = SongMenu::one(&track.artist, &track.artists, liked, shared.known_playlists());
+        menu.with_album(&track.album, &track.album_artist).menu()
+    });
+    if let Some(action) = menu.event {
+        let label = format!("{} - {}", track.artist, track.title);
+        let song = Named { file: track.file.clone(), label, title: track.title.clone() };
+        shared.later(ui, |model, ui| model.on_songs(ui, &Picked::song(song), action));
     }
 }
 

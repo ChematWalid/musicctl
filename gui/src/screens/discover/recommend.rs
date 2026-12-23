@@ -9,6 +9,7 @@ use crate::args;
 use crate::components::bare_table::bare;
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
+use crate::components::menus::known::Known;
 use crate::components::menus::menu_button;
 use crate::components::menus::rows::{hold_cursor, row_menu_on};
 use crate::components::menus::targets::target_menu;
@@ -247,9 +248,10 @@ fn songs_table(
         table.selection(selection).h_fill().show(|row, i| {
             let song = &songs[i];
             let progress = suggestions.progress(song, shared, now);
-            let (covers, playlists) = (&mut shared.covers, shared.playlists.value.as_deref());
+            let Shared { covers, playlists, likes, .. } = &mut *shared;
+            let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
             let art = |ui: &Ui<'_>| pictures(ui, covers, song);
-            if let Some(event) = suggestion_row(row, song, &progress, art, playlists.unwrap_or_default()) {
+            if let Some(event) = suggestion_row(row, song, &progress, art, known) {
                 asked = Some((i, event));
             }
         })
@@ -276,5 +278,7 @@ fn pictures(ui: &Ui<'_>, covers: &mut Covers, song: &Suggestion) -> SuggestionAr
             None => covers.song(ui, &song.label(), size::COVER_ROW),
         },
         seed: covers.song(ui, &song.seed, size::COVER_SMALL),
+        seed_file: covers.file_of(&song.seed),
+        known_artist: covers.has_artist(&song.artist),
     }
 }

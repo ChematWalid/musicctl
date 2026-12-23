@@ -28,7 +28,7 @@ pub fn report(client: &Fake, harness: &mut Harness<Gui>, more: Value) {
 }
 
 /// The list "Mix" with these songs, of which the one at `current` plays and the next was added.
-fn queue(titles: &[&str], current: usize) -> Value {
+pub fn queue(titles: &[&str], current: usize) -> Value {
     let row = |(i, title): (usize, &&str)| {
         json!({"position": i + 1, "id": format!("7-{}", i + 1), "file": format!("{title}.mp3"),
                "label": format!("A - {title}"), "artist": "A", "title": title, "duration": 60,

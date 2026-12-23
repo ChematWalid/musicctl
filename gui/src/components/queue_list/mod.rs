@@ -6,17 +6,18 @@ mod rows;
 
 use cpui::{Align, IconName, TableColumn, TableResponse, TableRow, Ui};
 
-pub use self::actions::{Direction, MoveKeys};
+pub use self::actions::{Direction, MoveKeys, queue_menu};
 use self::handles::{grip, remove_button};
 use self::rows::{NOW_ROWS, Row, rows, song_at};
 use super::bare_table::{bare, row_place};
 use super::cover::cover_with;
 use super::cover_button::play_button;
 use super::drag_rows::{Rows, drag_started, drop_cell};
+use super::link_text::{Look, queue_artists};
 use super::menus::known::Known;
 use super::menus::rows::hold_cursor;
 use super::playing_mark::playing_mark;
-use super::song_names::title_and_artist;
+use super::song_names::title_and_artists;
 use crate::state::asked::SongAction;
 use crate::state::client::Repeat;
 use crate::state::covers::Art;
@@ -208,7 +209,7 @@ impl QueueList<'_> {
                     cover_with(ui, &art, of.unwrap_or(&track.label), size::COVER_ROW, "", |ui| {
                         self.on_cover(ui, track, at, pass);
                     });
-                    title_and_artist(ui, &track.title, &track.artist, track.current);
+                    names(ui, track, at, pass);
                 });
             });
         });
@@ -237,8 +238,7 @@ impl QueueList<'_> {
     /// The song of a row, if the library has it.
     fn named(&self, row: &Row) -> Option<Named> {
         let Row::Song(i) = row else { return None };
-        let QueueTrack { file, label, title, .. } = &self.tracks[*i];
-        Some(Named { file: file.clone()?, label: label.clone(), title: title.clone() })
+        named(&self.tracks[*i])
     }
 
     /// The window shows songs of the library that are dragged; this is for the others.
@@ -252,6 +252,22 @@ impl QueueList<'_> {
             ui.text(format_args!("Move “{title}”"));
         });
     }
+}
+
+/// The title and the artists of `track`, in row `at`.
+fn names(ui: &mut Ui<'_>, track: &QueueTrack, at: usize, pass: &mut Pass) {
+    let look = Look::small(ui).in_row();
+    let (opened, area) = title_and_artists(ui, &track.title, &queue_artists(track), look, track.current);
+    if let Some((source, song)) = opened.zip(named(track)) {
+        pass.event = Some(QueueEvent::Song(song, SongAction::Open(source)));
+    }
+    pass.on_button = area.filter(|area| area.hovered()).map(|_| at).or(pass.on_button);
+}
+
+/// It as a song of the library, if it is one.
+fn named(track: &QueueTrack) -> Option<Named> {
+    let QueueTrack { file, label, title, .. } = track;
+    Some(Named { file: file.clone()?, label: label.clone(), title: title.clone() })
 }
 
 fn heading(row: &mut TableRow<'_, '_>, text: &str, at: usize, count: usize, pass: &mut Pass) {

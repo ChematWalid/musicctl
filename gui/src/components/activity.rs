@@ -6,6 +6,7 @@ use super::cover::cover;
 use super::facts::facts;
 use super::menus::thing::run_menu;
 use super::more_button::{more_button, row_menu};
+use super::play_cover::{CoverUse, cover_button};
 use super::problem::problem;
 use super::remedy::remedy;
 use crate::nav::Command;
@@ -72,18 +73,31 @@ pub enum ItemEvent {
     Copy(String),
     /// Do what helps against its error.
     Remedy(Command),
+    /// Its cover was clicked.
+    Cover,
 }
 
-/// How a run goes or went. `art` is the cover of what it was about, if that is known. `open` shows
-/// its results.
-pub fn activity_item(ui: &mut Ui<'_>, group: &Group<'_>, art: Option<&Art>, open: bool) -> Option<ItemEvent> {
+/// The cover of what a run was about.
+pub struct RunCover {
+    pub art: Art,
+    /// What a click on it does, and how that is called; `None` when the thing is gone.
+    pub does: Option<(CoverUse, String)>,
+}
+
+/// How a run goes or went, with the `cover` of what it was about, if that is known. `open` shows its results.
+pub fn activity_item(
+    ui: &mut Ui<'_>,
+    group: &Group<'_>,
+    cover: Option<&RunCover>,
+    open: bool,
+) -> Option<ItemEvent> {
     let run = &group.run;
     let mut event = None;
     let title = run.job.map(|job| &job.title).or(run.entry.map(|entry| &entry.title));
     let title = title.map_or("", String::as_str);
     let row = ui.row().w_fill().py(space::SMALL).gap(space::MEDIUM).items_start();
     let (more, row) = row.children_with_response(|ui| {
-        picture(ui, art, title);
+        let used = picture(ui, cover, title);
         ui.column().w_fill().gap(space::SMALL).children(|ui| {
             ui.row().w_fill().min_h(size::COVER_ROW).gap(space::SMALL).items_center().children(|ui| {
                 ui.column().w_fill().gap(space::HAIR).children(|ui| {
@@ -95,37 +109,44 @@ pub fn activity_item(ui: &mut Ui<'_>, group: &Group<'_>, art: Option<&Art>, open
                     event = cancel_button(ui, job).then_some(ItemEvent::Cancel);
                 }
             });
-            match run.job {
-                Some(job) => own(ui, job, open),
-                None => {
-                    let Some(entry) = run.entry else { return };
-                    if let Some(error) = &entry.error {
-                        // Not a box like for what this window just did: this is history.
-                        let red = ui.theme().danger;
-                        ui.text(error).text_color(red).w_fill().selectable();
-                    }
-                }
-            }
-            if let Some(summary) = run.entry.and_then(|entry| entry.summary.as_ref()) {
-                ui.text(summary).muted().w_fill().selectable();
-            }
+            told(ui, run, open);
             event = ways_out(ui, run, title).or(event.take());
         });
+        event = used.or(event.take());
         more_button(ui, title)
     });
     row_menu(ui, &row, &more, || run_menu(group)).event.or(event)
 }
 
-/// The cover `art`, or a sign in its place.
-fn picture(ui: &mut Ui<'_>, art: Option<&Art>, title: &str) {
-    match art {
-        Some(art) => cover(ui, art, title, size::COVER_ROW),
+/// What the run says of itself: its progress or results, why it failed, and what it did.
+fn told(ui: &mut Ui<'_>, run: &Run<'_>, open: bool) {
+    if let Some(job) = run.job {
+        own(ui, job, open);
+    } else if let Some(error) = run.entry.and_then(|entry| entry.error.as_ref()) {
+        // Not a box like for what this window just did: this is history.
+        let red = ui.theme().danger;
+        ui.text(error).text_color(red).w_fill().selectable();
+    }
+    if let Some(summary) = run.entry.and_then(|entry| entry.summary.as_ref()) {
+        ui.text(summary).muted().w_fill().selectable();
+    }
+}
+
+/// The cover, or a sign in its place.
+fn picture(ui: &mut Ui<'_>, picture: Option<&RunCover>, title: &str) -> Option<ItemEvent> {
+    match picture {
+        Some(RunCover { art, does: Some((does, label)) }) => {
+            let button = cover_button(ui, (art, title, size::COVER_ROW), *does, label, true);
+            return button.clicked().then_some(ItemEvent::Cover);
+        }
+        Some(RunCover { art, does: None }) => cover(ui, art, title, size::COVER_ROW),
         None => {
             let quiet = ui.theme().muted_foreground;
             let place = ui.row().size(size::COVER_ROW, size::COVER_ROW).center().bg_muted().rounded_sm();
             place.children(|ui| drop(ui.icon(IconName::Music).text_color(quiet)));
         }
     }
+    None
 }
 
 /// What can be done about a run that failed.

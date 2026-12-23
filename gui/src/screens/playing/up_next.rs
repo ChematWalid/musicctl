@@ -5,11 +5,14 @@ use cpui::Ui;
 use super::Music;
 use crate::components::loaded::loaded;
 use crate::components::menus::known::Known;
-use crate::components::queue_list::{QueueEvent, QueueList};
+use crate::components::menus::{Spot, menu_on};
+use crate::components::queue_list::{QueueEvent, QueueList, queue_menu};
+use crate::components::track_stage::NextLine;
 use crate::state::client::State;
 use crate::state::covers::Art;
 use crate::state::dragging::Dragged;
 use crate::state::picked::Picked;
+use crate::state::queue::{Queue, QueueTrack};
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
@@ -39,16 +42,43 @@ pub fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys
             event
         }
     });
+    if let Some(event) = event {
+        on_queue(ui, shared, queue, event);
+    }
+}
+
+/// The line below the cover about the song that comes `next`: a press plays it now, and its menu is that of
+/// the queue.
+pub fn on_next(
+    ui: &mut Ui<'_>,
+    shared: &mut Shared,
+    queue: &mut Queue,
+    next: &QueueTrack,
+    (line, opened): NextLine,
+) {
+    let tracks = queue.tracks.value.as_deref().unwrap_or_default();
+    let place = |found: &dyn Fn(&QueueTrack) -> bool| tracks.iter().position(found);
+    let (Some(i), Some(current)) = (place(&|it| it.id == next.id), place(&|it| it.current)) else { return };
+    let known = Known { playlists: shared.known_playlists(), likes: &shared.likes };
+    let menu =
+        menu_on(ui, Spot::with_keys(&line.whole, &line.keys), || queue_menu(tracks, (i, current), known));
+    if let Some(source) = opened {
+        shared.later(ui, |model, ui| model.open(ui, source));
+    } else if let Some(event) = menu.event.or(line.used.then(|| QueueEvent::Jump(next.id.clone()))) {
+        on_queue(ui, shared, queue, event);
+    }
+}
+
+fn on_queue(ui: &mut Ui<'_>, shared: &mut Shared, queue: &mut Queue, event: QueueEvent) {
     match event {
-        Some(QueueEvent::Jump(id)) => queue.jump(ui, shared, &id),
-        Some(QueueEvent::Remove(id)) => queue.remove(ui, shared, &id),
-        Some(QueueEvent::Move(id, gap)) => queue.move_to(ui, shared, &id, gap),
-        Some(QueueEvent::Clear) => queue.clear(ui, shared),
-        Some(QueueEvent::Song(song, action)) => {
+        QueueEvent::Jump(id) => queue.jump(ui, shared, &id),
+        QueueEvent::Remove(id) => queue.remove(ui, shared, &id),
+        QueueEvent::Move(id, gap) => queue.move_to(ui, shared, &id, gap),
+        QueueEvent::Clear => queue.clear(ui, shared),
+        QueueEvent::Song(song, action) => {
             shared.later(ui, |model, ui| model.on_songs(ui, &Picked::song(song), action));
         }
-        Some(QueueEvent::Dragged(song)) => shared.dragged = Some(Dragged::new(Picked::song(song))),
-        Some(QueueEvent::PlayLibrary) => shared.play_library(ui),
-        None => {}
+        QueueEvent::Dragged(song) => shared.dragged = Some(Dragged::new(Picked::song(song))),
+        QueueEvent::PlayLibrary => shared.play_library(ui),
     }
 }

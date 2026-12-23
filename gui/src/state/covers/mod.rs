@@ -95,10 +95,25 @@ impl Covers {
         self.named(ui, side, |labels| labels.first_of(name))
     }
 
-    fn named(&mut self, ui: &Ui<'_>, side: f32, find: impl Fn(&Labels) -> Option<&str>) -> Art {
+    /// The file of the song called `label` (`Artist - Title`), if the library has it.
+    pub fn file_of(&mut self, label: &str) -> Option<String> {
+        self.labels()?.file(label).map(str::to_owned)
+    }
+
+    /// Whether the library has a song of the artist called `name`.
+    pub fn has_artist(&mut self, name: &str) -> bool {
+        self.labels().is_some_and(|labels| labels.first_of(name).is_some())
+    }
+
+    /// The names of all songs, once they are read.
+    fn labels(&mut self) -> Option<&Labels> {
         self.wanted_labels |= self.labels.as_ref().is_none_or(|known| known.library != self.library);
-        let Some(labels) = &self.labels else { return Art::Waiting };
-        match find(&labels.value).map(str::to_owned) {
+        self.labels.as_ref().map(|known| &known.value)
+    }
+
+    fn named(&mut self, ui: &Ui<'_>, side: f32, find: impl Fn(&Labels) -> Option<&str>) -> Art {
+        let Some(labels) = self.labels() else { return Art::Waiting };
+        match find(labels).map(str::to_owned) {
             Some(file) => self.track(ui, &file, side),
             None => Art::None,
         }

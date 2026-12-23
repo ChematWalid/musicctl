@@ -144,7 +144,7 @@ fn activity_shows_every_place_and_each_run_once() {
 }
 
 /// An entry of `minutes` ago, of kind `task`.
-fn recent(id: &str, minutes: f64, command: &str, title: &str, error: Value) -> Value {
+pub fn recent(id: &str, minutes: f64, command: &str, title: &str, error: Value) -> Value {
     let mut entry = entry(id, "timer", command, title, if error.is_null() { "done" } else { "failed" });
     entry["at"] = json!(iso(crate::text::now() - minutes * 60.0));
     entry["error"] = error;
@@ -220,7 +220,7 @@ fn a_job_cannot_be_started_twice() {
 }
 
 /// A window with the rules "Built" and "New", of which only the first was built.
-fn start_smart() -> (Arc<Fake>, Harness<Gui>) {
+pub fn start_smart() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     answer(
         &client,

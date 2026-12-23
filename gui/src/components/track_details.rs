@@ -1,25 +1,25 @@
 //! Tags and lyrics of one track.
 
-use cpui::Ui;
+use cpui::{Response, Ui};
 
-use super::cover::cover_with;
 use super::like_button::{LikeButton, SongEvent};
 use super::link_text::{album_words, artist_words, link_paragraph};
+use super::play_cover::{CoverUse, cover_button};
 use crate::state::covers::Art;
 use crate::state::library::{Details, Source};
 use crate::theme::{DISPLAY, space};
 
-/// `art` is its cover, `side` wide. Returns what was clicked.
+/// `art` is its cover, `side` wide. Returns what was clicked, and the cover, which is to play it.
 pub fn track_details(
     ui: &mut Ui<'_>,
     track: &Details,
     liked: bool,
     art: &Art,
     side: f32,
-) -> Option<SongEvent> {
+) -> (Option<SongEvent>, Response) {
     let (mut opened, mut used) = (None, false);
-    let of = if track.album.is_empty() { &track.title } else { &track.album };
-    cover_with(ui, art, &track.file, side, &format!("Cover of {of}"), |_| {});
+    let label = format!("Play {}", track.title);
+    let cover = cover_button(ui, (art, &track.file, side), CoverUse::Play, &label, true);
     ui.column().w_fill().gap(space::HAIR).children(|ui| {
         ui.row().w_fill().gap(space::SMALL).items_start().children(|ui| {
             ui.title(&track.title).font(DISPLAY).w_fill().selectable();
@@ -38,7 +38,7 @@ pub fn track_details(
             ui.text(line).w_fill().selectable();
         }
     });
-    used.then_some(SongEvent::Like(!liked)).or(opened.map(SongEvent::Open))
+    (used.then_some(SongEvent::Like(!liked)).or(opened.map(SongEvent::Open)), cover)
 }
 
 /// What the tags say, and where the song is. Returns the album if it was clicked.

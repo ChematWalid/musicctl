@@ -6,6 +6,7 @@ use super::cut_text::is_cut;
 use super::own_keys::pass_press;
 use crate::state::client::Playback;
 use crate::state::library::Source;
+use crate::state::queue::QueueTrack;
 
 /// Some words, and the page that they lead to.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,6 +49,15 @@ pub fn playing_artists(now: &Playback) -> Vec<Words> {
     if now.file.is_some() { artist_words(artist, &now.artists) } else { vec![Words::plain(artist)] }
 }
 
+/// Those of a song in what plays next.
+pub fn queue_artists(track: &QueueTrack) -> Vec<Words> {
+    match &track.file {
+        _ if track.artist.is_empty() => Vec::new(),
+        Some(_) => artist_words(&track.artist, &track.artists),
+        None => vec![Words::plain(&track.artist)],
+    }
+}
+
 /// The name of an album.
 pub fn album_words(album: &str, album_artist: &str) -> Vec<Words> {
     if album.is_empty() {
@@ -72,6 +82,12 @@ impl Look {
     pub fn quiet(ui: &Ui<'_>) -> Look {
         let t = ui.theme();
         Look { size: t.font_size, color: t.muted_foreground, weight: FontWeight::NORMAL, tab_stop: true }
+    }
+
+    /// For the name of a thing in a row that has a button for its page too, where Tab stops.
+    pub fn name(ui: &Ui<'_>) -> Look {
+        let color = ui.theme().foreground;
+        Look { color, weight: FontWeight::MEDIUM, tab_stop: false, ..Look::quiet(ui) }
     }
 
     /// The same in small letters.

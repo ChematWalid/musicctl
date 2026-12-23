@@ -1,15 +1,16 @@
 //! The recommendation playlists of each day: a line about today's, and a row for each older one.
 
-use cpui::{Button, Element, Font, FontWeight, IconName, Ui};
+use cpui::{Button, Element, Font, IconName, Ui};
 
-use super::cover::cover;
 use super::cut_text::cut_text;
+use super::link_text::{Look, Words, link_text};
 use super::menus::playlist::PlaylistMenu;
 use super::more_button::{more_button, row_menu};
+use super::play_cover::{CoverUse, cover_button};
 use crate::state::asked::PlaylistAction;
 use crate::state::covers::Art;
 use crate::state::daily::{Day, Today};
-use crate::state::library::Playlist;
+use crate::state::library::{Playlist, Source};
 use crate::text::{count_tracks, day_title};
 use crate::theme::{size, space};
 
@@ -110,20 +111,30 @@ fn with_menu(
 }
 
 fn day_line(ui: &mut Ui<'_>, day: &Day, art: &Art, (title, about): (&str, &str)) -> Option<DailyEvent> {
-    line(ui, Some((art, &day.name)), title, about, |ui| open_buttons(ui, day, title))
+    let mut opened = false;
+    let event =
+        line(ui, Some((art, &day.name, &mut opened)), title, about, |ui| open_buttons(ui, day, title));
+    event.or(opened.then(|| DailyEvent::Open(day.name.clone())))
 }
 
-/// `cover` is a picture and what it is of; without one there is a sign in its place.
+/// `picture` is a cover, the playlist that it is of, and whether that is to be opened; without one there is a
+/// sign in its place.
 fn line(
     ui: &mut Ui<'_>,
-    picture: Option<(&Art, &str)>,
+    picture: Option<(&Art, &str, &mut bool)>,
     title: &str,
     about: &str,
     buttons: impl FnOnce(&mut Ui<'_>) -> Option<DailyEvent>,
 ) -> Option<DailyEvent> {
     ui.row().w_fill().min_h(size::TRACK_ROW).gap(space::MEDIUM).items_center().children(|ui| {
+        let mut page = None;
         match picture {
-            Some((art, of)) => cover(ui, art, of, size::COVER_ROW),
+            Some((art, of, opened)) => {
+                let label = format!("Show {title}");
+                let picture = (art, of, size::COVER_ROW);
+                *opened = cover_button(ui, picture, CoverUse::Open, &label, false).clicked();
+                page = Some((Source::Playlist(of.to_owned()), opened));
+            }
             None => {
                 let place = ui.row().size(size::COVER_ROW, size::COVER_ROW).center().bg_muted().rounded_sm();
                 place.children(|ui| drop(ui.icon(IconName::Sparkle)));
@@ -131,7 +142,12 @@ fn line(
         }
         let t = ui.theme();
         ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
-            cut_text(ui, title, Font::ui(t.font_size).weight(FontWeight::MEDIUM), |text| text.font_medium());
+            let (to, opened) = page.unzip();
+            let look = Look::name(ui);
+            let used = link_text(ui, &[Words { text: title.to_owned(), to }], look).0.is_some();
+            if let Some(opened) = opened {
+                *opened |= used;
+            }
             if !about.is_empty() {
                 cut_text(ui, about, Font::ui(t.font_size_sm), |text| text.muted().text_sm());
             }

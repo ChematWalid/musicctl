@@ -2,8 +2,10 @@
 
 use cpui::{IconName, Ui};
 
+use crate::components::menus::known::Known;
 use crate::components::problem::problem;
 use crate::components::smart_rule_form::{Choices, rule_preview, smart_rule_form};
+use crate::screens::stats::on_stats;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
 use crate::state::smart::{Draft, Rule};
@@ -45,10 +47,22 @@ pub fn editor(
         let narrow = ui.window_size().0 < size::DETAILS_FROM;
         let width = if narrow { size::DETAILS_NARROW } else { size::DETAILS };
         ui.column().w(width).h_fill().gap(space::SMALL).children(|ui| {
-            rule_preview(ui, &draft.preview, |ui, label| shared.covers.song(ui, label, size::COVER_ROW));
+            preview(ui, shared, draft);
         });
     });
     event
+}
+
+/// What the rule finds now.
+fn preview(ui: &mut Ui<'_>, shared: &mut Shared, draft: &Draft) {
+    let Shared { covers, playlists, likes, .. } = &mut *shared;
+    let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
+    let asked = rule_preview(ui, &draft.preview, known, |ui, label| {
+        (covers.song(ui, label, size::COVER_ROW), covers.file_of(label))
+    });
+    if let Some(event) = asked {
+        on_stats(ui, shared, event);
+    }
 }
 
 /// Why a new rule cannot have its name; empty if it can.

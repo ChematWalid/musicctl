@@ -232,6 +232,25 @@ def rust_system(sources: Sources) -> set[str]:
     }
 
 
+COVER = re.compile(r"(?<![\w.])(?:cover|cover_with|mosaic)\((?!s\b)")
+COVERS = ("gui/src/components/cover.rs", "gui/src/components/play_cover.rs")
+
+
+def rust_covers(sources: Sources) -> set[str]:
+    """A cover plays or opens what it is of: `cover_button` draws it."""
+    found = set()
+    for path, text in _rust(sources):
+        if path in COVERS:
+            continue
+        name = ""
+        for line in text.split("\n"):
+            if match := FUNCTION.match(line):
+                name = match[2]
+            elif COVER.search(line):
+                found.add(f"{path}: {name}")
+    return found
+
+
 def _rust(sources: Sources) -> Iterator[tuple[str, str]]:
     """The Rust files with comments emptied, and without unit tests, which are at the end."""
     for path, text in sources.items():
@@ -288,6 +307,7 @@ RULES: tuple[Rule, ...] = (
     rust_pixels,
     rust_toasts,
     rust_system,
+    rust_covers,
 )
 
 EXCEPTIONS: dict[Rule, dict[str, str]] = {
@@ -300,6 +320,28 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         "musicctl/commands/serve.py -> server": "it starts the server; imported when it runs",
         "musicctl/core/store.py -> formats": "playlists are kept as M3U",
         "musicctl/query/checker.py -> commands": "only a type, not imported when it runs",
+    },
+    rust_covers: {
+        "gui/src/app/dragging.rs: label": "it moves with the pointer",
+        "gui/src/components/activity.rs: picture": "the playlist or song is gone",
+        "gui/src/components/collection_header.rs: show": "its page is this one; its buttons are beside it",
+        "gui/src/components/player_bar/track.rs: track": "all of it is a button",
+        "gui/src/components/playlist_card.rs: picture": "all of the card is a button",
+        "gui/src/components/playlist_table.rs: name": "it draws its play button itself, for the row under the pointer",
+        "gui/src/components/queue_list/mod.rs: song": "it draws its play button itself, for the row under the pointer",
+        "gui/src/components/resume_row.rs: cover": "the list has no page",
+        "gui/src/components/search_results.rs: row": "all of the row is a link",
+        "gui/src/components/sidebar/playlist_row.rs: cover": "all of the row is a link",
+        "gui/src/components/smart_rule_card.rs: picture": "the playlist is not built yet",
+        "gui/src/components/song_card.rs: picture": "all of the card is a button",
+        "gui/src/components/song_line.rs: show": "the song is not in the library",
+        "gui/src/components/stats.rs: first_cover": "the song is not in the library",
+        "gui/src/components/stats.rs: row": "nothing can be played",
+        "gui/src/components/suggestion_row.rs: because_of": "the song is not in the library",
+        "gui/src/components/suggestion_row.rs: names": "it plays or loads already",
+        "gui/src/components/track_stage.rs: cover": "neither the album nor the list has a page",
+        "gui/src/components/track_stage.rs: next": "all of the line is a button",
+        "gui/src/components/track_table.rs: song": "it draws its play button itself, for the row under the pointer",
     },
 }
 """What may break a rule, and why."""
@@ -389,6 +431,7 @@ def rust_function(lines: int) -> str:
         (rust_toasts, "gui/src/a.rs", "message(ui, done).success();", "ui.toast(done).success();"),
         (rust_system, "gui/src/a.rs", "#[cfg(test)]", "#[cfg(all(test, windows))]"),
         (rust_system, "gui/src/tests/a.rs", "command(program)", "std::process::Command::new(program)"),
+        (rust_covers, "gui/src/a.rs", "cover_button(ui, of);", "cover(ui, art, of, side);"),
         (rust_pixels, "gui/src/a.rs", "text.line_height(size * 1.15)", "ui.column().size(size::HIT, 24.0)"),
     ],
 )
