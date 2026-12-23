@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,8 @@ import pytest
 from musicctl.cli import main
 from musicctl.commands import COMMANDS
 from musicctl.core.config import MusicConfig
+from musicctl.platform.players import NOT_HERE
+from musicctl.settings import sinks
 
 WINDOW = Path(__file__).parent.parent / "gui" / "src"
 
@@ -78,19 +81,38 @@ def test_what_was_missing_once_stays_there() -> None:
     assert [text for text in wanted if text not in source] == []
 
 
+type Form = dict[str, tuple[str, frozenset[str]]]
+"""The settings by key, each with its type and the names of its fields."""
+
+
+def _form(options: dict[str, Any]) -> Form:
+    return {it["key"]: (it["type"], frozenset(it)) for it in options["settings"]}
+
+
+def _of_players(form: Form, players: Collection[str]) -> set[str]:
+    return {key for key in form if key.startswith(tuple(f"sinks.{player}." for player in players))}
+
+
+@pytest.mark.parametrize("not_here", [NOT_HERE, ("cliamp",)], ids=["this system", "as on Windows"])
 def test_the_window_is_tested_with_the_settings_that_there_are(
-    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+    cfg: MusicConfig,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    not_here: tuple[str, ...],
 ) -> None:
-    """After a change of the settings: `musicctl --json config options`, its `data` in an empty home."""
+    """
+    After a change of the settings: `musicctl --json config options`, its `data` in an empty home on Linux.
+
+    Only settings of players that this system does not have may be missing here.
+    """
+    monkeypatch.setattr(sinks, "NOT_HERE", not_here)
     assert main(["-c", str(cfg.path), "--json", "config", "options"]) == 0
     now = json.loads(capsys.readouterr().out)["data"]
-    tested = json.loads((WINDOW / "app" / "tests" / "options.json").read_text(encoding="utf-8"))
-
-    def form(options: dict[str, Any]) -> dict[str, tuple[str, frozenset[str]]]:
-        return {it["key"]: (it["type"], frozenset(it)) for it in options["settings"]}
-
-    assert form(tested) == form(now)
-    assert tested["lists"].keys() == now["lists"].keys()
+    data = json.loads((WINDOW / "app" / "tests" / "options.json").read_text(encoding="utf-8"))
+    tested = _form(data)
+    elsewhere = _of_players(tested, not_here)
+    assert {key: form for key, form in tested.items() if key not in elsewhere} == _form(now)
+    assert data["lists"].keys() == now["lists"].keys()
 
 
 def test_a_new_command_is_noticed() -> None:

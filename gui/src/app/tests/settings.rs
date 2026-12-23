@@ -279,7 +279,7 @@ fn a_choice_that_destroys_something_asks_first() {
     harness.click(Role::Button, "Cancel");
     harness.settle();
     assert!(sets(&client).is_empty());
-    assert_eq!(harness.get(Role::ComboBox, "Old songs").node.value(), Some("KEEP".into()), "as it was");
+    assert_eq!(harness.get(Role::ComboBox, "Old songs").node.value(), Some("KEEP"), "as it was");
     choose(&mut harness);
     harness.click(Role::Button, "Save");
     assert_eq!(until_called(&client, &mut harness, "config")[0], "config set -- made.up \"delete\"");
