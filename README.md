@@ -105,6 +105,7 @@ musicctl history                       # recent plays, of every player
 musicctl history import my_spotify_data.zip   # the years before, from Spotify's “Extended streaming history”
 musicctl stats --source listenbrainz   # top songs/artists from any provider
 musicctl stats forgotten trends        # also: genres, decades, streaks, coverage, all
+musicctl wrapped                       # your year in music; --save makes the playlist “Top Songs 2026”
 musicctl scrobble                      # send new cliamp plays to ListenBrainz / Last.fm
 ```
 

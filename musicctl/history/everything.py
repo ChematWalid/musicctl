@@ -63,7 +63,11 @@ def without_doubles(providers: Iterable[Sequence[Play]]) -> list[Play]:
             title = normalize_key(play.title) or play.title
             slot = int(play.played_at.timestamp()) // SAME_SECONDS
             near = (i for s in (slot - 1, slot, slot + 1) for i in places.get((title, s), ()))
-            double = next((i for i in near if i not in taken and _is_same(found[i], play)), None)
+            double = (
+                next((i for i in near if i not in taken and _is_same(found[i], play)), None)
+                if places
+                else None
+            )
             if double is None:
                 new.append(((title, slot), play))
             else:

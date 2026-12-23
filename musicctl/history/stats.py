@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..core.naming import AUDIO_EXTENSIONS, normalize_key
+from ..download.local import TrackIndex
 from .base import Play
 
 
@@ -62,11 +63,32 @@ def played_files(
         if suffix.lower() in AUDIO_EXTENSIONS:
             by_key[normalize_key(stem)] = file
     names: list[str | None] = []
+    credited = _Credited(there, merged)
     for play in plays:
         played = os.path.basename(play.path)
         played = merged.get(played, played)
-        names.append(played if played in there else by_key.get(normalize_key(play.label)))
+        names.append(
+            played if played in there else by_key.get(normalize_key(play.label)) or credited.find(play)
+        )
     return names
+
+
+class _Credited:
+    """Finds the file of a song of several artists for a play that names one of them, as Spotify does."""
+
+    def __init__(self, files: Iterable[str], merged: Mapping[str, str]) -> None:
+        self.files, self.merged = files, merged
+        self._index: TrackIndex | None = None
+        self._found: dict[str, str | None] = {}
+
+    def find(self, play: Play) -> str | None:
+        """None also for several artists: that is another version."""
+        if not play.artist or "," in play.artist:
+            return None
+        if play.label not in self._found:
+            self._index = self._index or TrackIndex(self.files, self.merged)
+            self._found[play.label] = self._index.find(play.artist, play.title)
+        return self._found[play.label]
 
 
 def files_of_labels(
