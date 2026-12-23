@@ -12,11 +12,12 @@ from ...errors import MusicctlError
 assert sys.platform == "win32"
 
 _shell = ctypes.OleDLL("shell32")  # an answer that says "failed" is an OSError
+_items = ctypes.WinDLL("shell32")
 _ole = ctypes.OleDLL("ole32")
-_shell.ILCreateFromPathW.restype = ctypes.c_void_p
-_shell.ILCreateFromPathW.argtypes = [wintypes.LPCWSTR]
-_shell.ILFree.restype = None
-_shell.ILFree.argtypes = [ctypes.c_void_p]
+_items.ILCreateFromPathW.restype = ctypes.c_void_p
+_items.ILCreateFromPathW.argtypes = [wintypes.LPCWSTR]
+_items.ILFree.restype = None
+_items.ILFree.argtypes = [ctypes.c_void_p]
 _shell.SHOpenFolderAndSelectItems.argtypes = [
     *(ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p, wintypes.DWORD),
 ]
@@ -36,12 +37,12 @@ def reveal(file: Path) -> bool:
     try:
         _ole.CoInitialize(None)
         try:
-            item = _shell.ILCreateFromPathW(str(file))
+            item = _items.ILCreateFromPathW(str(file))
             if not item:
                 raise FileNotFoundError("the Explorer does not know it")
             _shell.SHOpenFolderAndSelectItems(item, 0, None, 0)
         finally:
-            _shell.ILFree(item)
+            _items.ILFree(item)
             _ole.CoUninitialize()
     except OSError as exc:
         raise MusicctlError(f"Cannot open the folder {file.parent}: {exc}") from exc

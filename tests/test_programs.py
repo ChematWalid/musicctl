@@ -55,7 +55,8 @@ def test_the_python_of_a_spotdl_that_uv_installed(wheel: Path) -> None:
     subprocess.run(
         [UV or "", "tool", "install", "--offline", "--python", sys.executable, str(wheel)],
         check=True,
-        env=os.environ | {"PATH": REAL_PATH, "UV_CACHE_DIR": str(wheel.parent / "cache")},
+        env={name: value for name, value in os.environ.items() if not name.startswith("UV_")}
+        | {"PATH": REAL_PATH, "UV_CACHE_DIR": str(wheel.parent / "cache")},
     )
     assert Path(find_spotdl()).stem == "spotdl"
     assert is_python_of(spotdl_python(), "spotdl")
