@@ -32,7 +32,9 @@ It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, s
 The covers come from your files (`musicctl cover`); a track without one gets a plain sleeve of its
 own. The window takes its accent from the cover that plays, adjusted until text is readable.
 
-- **Sidebar**: the pages, and below them up to ten playlists: those you pinned (right-click, “Pin to the top”, or
+- **Sidebar**: Ctrl+B or the button at its top makes it a rail of icons and covers, with the names as tooltips, and
+  wide again. Drag its right edge to make it wider or narrower (far to the left it becomes the rail; a double click
+  gives it its usual width). In a window narrower than 1000 px it is a rail, and opens over the page. It has the pages, and below them up to ten playlists: those you pinned (right-click, “Pin to the top”, or
   `musicctl playlist pin Gym`), then those played last, then by name. “All playlists” opens the page with the
   rest. What is not needed every day is in **Tools**, which opens and closes with a click or the arrow keys, and
   shows the number of running jobs and a red dot when something failed since you last looked under Activity → Failed.
@@ -94,12 +96,13 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 What went wrong is said on the page where it happened, until you close the message or leave the page.
 
 Keys: Ctrl+Z undoes the last change to a playlist or to what plays next, Ctrl+P plays or pauses, Ctrl+F searches, Ctrl+2 to
-Ctrl+5 open Library, Playlists, Discover and Now playing, Ctrl+, the settings, Alt+U and
+Ctrl+5 open Library, Playlists, Discover and Now playing, Ctrl+, the settings, Ctrl+B collapses the sidebar, Alt+U and
 Alt+D move the selected tracks up and down, Ctrl+Enter runs a query. Tab and the arrows reach the rest.
 
-The window follows the light or dark setting of the desktop. Closing it ends running work. While music
+The window follows the light or dark setting of the desktop, and nothing moves in it when animations are off at its start
+(`gsettings set org.gnome.desktop.interface enable-animations false`). Closing it ends running work. While music
 plays that it started, it asks whether to stop it or keep it playing; a window opened later takes that
-music over. The next start shows the same page and list, in the same size
+music over. The next start shows the same page, list and sidebar, in the same size
 (`~/.local/state/musicctl-gui/window.json`; deleting it only resets the window). Nothing plays by itself.
 It uses the `musicctl serve` that already runs for the same config, if there is
 one, and leaves that running.

@@ -168,15 +168,10 @@ fn playlists(
     player: &Player,
     width: f32,
 ) -> Option<GridEvent> {
-    let needs_plays = overview.look.order.key.needs_plays();
-    if needs_plays || overview.look.view == View::Table {
-        overview.read_plays(ui, shared);
-    }
     let offer = offer(overview, daily, shared);
     let Shared { playlists, covers, editing, .. } = shared;
-    let known = playlists.value.as_deref_mut().unwrap_or_default();
-    overview.note_plays(known);
-    let shown = overview.shown(known);
+    // Their plays are read for the sidebar.
+    let shown = overview.shown(playlists.value.as_deref().unwrap_or_default());
     if shown.is_empty() && offer.is_none() {
         nothing(ui, overview);
         return None;
@@ -200,7 +195,7 @@ fn playlists(
             on_table(overview, event)
         }
     };
-    plays_note(ui, overview, needs_plays);
+    plays_note(ui, overview, overview.look.order.key.needs_plays());
     event
 }
 

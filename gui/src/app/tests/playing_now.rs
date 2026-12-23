@@ -123,3 +123,28 @@ fn a_card_with_the_keyboard_has_a_ring_and_one_under_the_pointer_has_none() {
     harness.settle();
     assert_ne!(edge(&harness, "List 001"), plain);
 }
+
+#[test]
+fn the_glow_breathes_only_while_music_plays_and_motion_is_wanted() {
+    for (motion, state, breathes) in
+        [(true, "playing", true), (false, "playing", false), (true, "paused", false)]
+    {
+        let (client, mut harness) = start_with(Setup::new().motion(motion));
+        let mut more = from("playlist", "Mix");
+        more["state"] = state.into();
+        more["file"] = "One.mp3".into(); // the colour of its cover changes the themes
+        report(&client, &mut harness, more);
+        for _ in 0..50 {
+            harness.advance(Duration::from_millis(50));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..12 {
+            harness.advance(Duration::from_millis(200));
+            let (shot, row) = (harness.snapshot(), harness.get(Role::Link, "Mix").rect());
+            let (x, y) = (row.x + space::TIGHT + size::COVER_SIDEBAR + 3.0, row.y + row.h / 2.0);
+            seen.insert(shot.pixels[y as usize * shot.width as usize + x as usize]);
+        }
+        assert_eq!(seen.len() > 2, breathes, "motion {motion}, {state}: {seen:?}");
+    }
+}

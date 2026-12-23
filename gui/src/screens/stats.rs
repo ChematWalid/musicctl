@@ -107,6 +107,11 @@ fn most_played(
         let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_SHELF);
         shelf(ui, "Records you keep coming back to", width, records, art);
     }
+    rankings(ui, covers, stats);
+}
+
+/// The songs and the artists that were played most.
+fn rankings(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Overview) {
     let songs: Vec<_> = stats
         .top_tracks
         .iter()
