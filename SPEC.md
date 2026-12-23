@@ -404,8 +404,9 @@ What musicctl did, from every place, newest first (default: 50): `[{"id", "at" (
 - **Secrets:** the value of `auth --finish` (given or from stdin), passwords in URLs and options, and URL parameters such as `code`, `token` and `key` are replaced by `***`. Words of an error message that contain a part of such a value are, too.
 - **File:** `<state_dir>/activity.jsonl`, mode 600, a line at the start and at the end of each run, written under `activity.lock`. Above 1 MiB it is cut to the last 500 runs, at most 512 KiB. Texts are cut at 500 characters. It is not in backups. If it cannot be written, the command runs anyway and warns.
 
-#### `musicctl serve [--host 127.0.0.1] [--port 8765]`
+#### `musicctl serve [--host 127.0.0.1] [--port 8765] [--with-stdin]`
 JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
+- **`--with-stdin`** is for a program that starts its own server and keeps a pipe to its input: the server also stops when that closes, which the system does however the program ends. A change that runs is finished as with SIGTERM.
 - **Connect:** read `<state_dir>/serve.json` (mode 600, removed on exit): `{"url", "token"}`. The token is new at every start. Send `POST /` with `Authorization: Bearer TOKEN` and `Content-Type: application/json`. Connections may be kept open. The header `X-Musicctl-Client: gui` marks requests of the desktop app in `activity`.
 - **Methods** (named parameters only; batches and notifications work):
   - `capabilities {}`: version, methods, commands, pipeline stages with usage, filter fields. `refused` lists what is not available here: `*` or `true` for everything, otherwise values of the `action` argument.
@@ -606,7 +607,7 @@ Both timers use `OnCalendar=daily` and `Persistent=true`.
 A separate Rust crate (Linux, CPUI), not part of the Python wheel and with its own CI workflow. It holds no
 library logic: its `Client` trait (`gui/src/state/client.rs`) runs commands through `musicctl serve`, with
 `start`, `cancel`, `jobs` and `GET /events` for long work and live changes. It uses the server named in
-`<state_dir>/serve.json` if that serves the same config, else starts its own and stops it on exit. Keep the
+`<state_dir>/serve.json` if that serves the same config, else starts its own with `serve --with-stdin`, which ends with it. Keep the
 fields it reads in the answers. Build and use: `gui/README.md`.
 
 ## 7. Extending `musicctl`

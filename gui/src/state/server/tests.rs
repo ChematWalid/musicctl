@@ -25,7 +25,7 @@ case "$*" in
 *path) echo '{{"ok": true, "data": {{"path": "{path}/config.toml", "state_dir": "{path}"}}, "meta": {{}}}}' ;;
 *) echo $$ >> "{path}/pids"
    echo "{{\"url\": \"http://{}\", \"token\": \"$$\"}}" > "{path}/serve.json"
-   trap 'rm "{path}/serve.json"; exit' TERM; while :; do sleep 0.05; done ;;
+   cat > /dev/null; rm "{path}/serve.json" ;;
 esac
 "#,
             listener.local_addr().unwrap()
@@ -90,6 +90,7 @@ fn the_server_is_started_used_and_stopped() {
         r if r.contains(r#""method":"capabilities""#) => reply(CAPABLE),
         r => {
             assert!(r.contains("Authorization: Bearer ") && r.contains(r#"{"args":["list","فيروز"]}"#));
+            assert!(r.contains("X-Musicctl-Client: gui\r\n"), "`activity` knows the window by it");
             reply(r#"{"ok": true, "data": [], "meta": {"warnings": ["w"]}}"#)
         }
     });
@@ -175,6 +176,17 @@ fn a_server_that_does_not_start_says_why() {
     std::fs::write(&program, broken).unwrap();
     let error = fake.server().command(&args!["list"]).unwrap_err();
     assert_eq!(error, "The musicctl server does not start: No space left");
+}
+
+#[test]
+fn a_musicctl_that_does_not_know_the_option_is_too_old() {
+    let fake = Fake::new("old");
+    let program = fake.dir.join("musicctl");
+    let script = std::fs::read_to_string(&program).unwrap();
+    let refuses = "*) echo 'musicctl: error: unrecognized arguments: --with-stdin' >&2; exit 2; echo $$";
+    std::fs::write(&program, script.replace("*) echo $$", refuses)).unwrap();
+    let error = fake.server().command(&args!["list"]).unwrap_err();
+    assert_eq!(error, "This musicctl is too old for this window: update it.");
 }
 
 #[test]

@@ -19,9 +19,9 @@ const START_LIMIT: Duration = Duration::from_secs(300);
 /// On exit, `serve` lets a running change finish for up to 30 s.
 const STOP_LIMIT: Duration = Duration::from_secs(40);
 
-/// Ends the server when this program is gone, however it ended: `cat` sees its stdin close. The
-/// server replaces the shell, so it is our direct child.
-const KEEPER: &str = r#"exec 3<&0; { cat <&3; kill $$; } >/dev/null 2>&1 & exec "$@" 3<&- </dev/null"#;
+/// The option that ends the server when this program is gone, however it ended: its stdin closes then.
+const WITH_US: &str = "--with-stdin";
+const TOO_OLD: &str = "This musicctl is too old for this window: update it.";
 
 impl Server {
     fn musicctl(&self) -> Vec<OsString> {
@@ -79,11 +79,14 @@ impl Server {
                     return Ok((address, own));
                 }
                 stop(own);
-                return Err("This musicctl is too old for this window: update it.".into());
+                return Err(TOO_OLD.into());
             }
             if child.try_wait().is_ok_and(|status| status.is_some()) {
                 drop(keeper);
                 let why = log.join().ok().flatten().unwrap_or_default();
+                if why.ends_with(&format!("unrecognized arguments: {WITH_US}")) {
+                    return Err(TOO_OLD.into());
+                }
                 return Err(format!("The musicctl server does not start: {why}"));
             }
             if self.is_closing() || started.elapsed() > START_LIMIT {
@@ -95,10 +98,10 @@ impl Server {
     }
 
     fn spawn(&self) -> std::io::Result<Child> {
-        Command::new("/bin/sh")
-            .args(["-c", KEEPER, "sh"])
-            .args(self.musicctl())
-            .args(["serve", "--port", "0"])
+        let line = self.musicctl();
+        Command::new(&line[0])
+            .args(&line[1..])
+            .args(["serve", "--port", "0", WITH_US])
             .env("PYTHONUTF8", "1")
             // Ctrl+C in a terminal is for the window, which then ends the server.
             .process_group(0)
