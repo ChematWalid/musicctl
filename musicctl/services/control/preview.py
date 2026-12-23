@@ -10,12 +10,13 @@ from ...core.config import MusicConfig
 from ...core.lock import library_lock
 from ...download.providers import NO_NETWORK, OFFLINE
 from ...errors import MusicctlError, UsageError
+from ...platform.players import read_output
 from .. import player_settings
 from ..place import Place, Song
 from ..player import STREAM, require_installed, spawn, started_players
 from .actions import pause_others
 from .mpv import MpvControl
-from .start import LOCK_FILENAME, START_SECONDS, offer_media_keys, play, read_output, wait_until_playing
+from .start import LOCK_FILENAME, START_SECONDS, offer_media_keys, play, wait_until_playing
 
 LOAD_SECONDS = 25.0
 GONE = re.compile(

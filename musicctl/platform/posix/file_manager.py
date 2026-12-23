@@ -6,8 +6,8 @@ import logging
 import subprocess
 from pathlib import Path
 
-from ..errors import MusicctlError
-from .mpris import BUS_ERRORS, busctl
+from ...errors import MusicctlError
+from .media import BUS_ERRORS, busctl
 
 log = logging.getLogger("musicctl")
 

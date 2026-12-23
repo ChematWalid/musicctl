@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-import os
 import re
 import shlex
 import sys
@@ -18,6 +17,7 @@ from .core.config import MusicConfig
 from .core.jobs import current_job
 from .core.secrets import HIDDEN, redact
 from .errors import EXIT_CANCELLED
+from .platform.timers import started_by_timer
 from .ui.output import Output
 
 log = logging.getLogger("musicctl")
@@ -51,9 +51,7 @@ def origin() -> Origin:
     job = current_job()
     if job is not None:
         return "gui" if job.client == "gui" else "serve"
-    # systemd names the process it has started itself; everything started from that inherits the variable
-    by_systemd = os.environ.get("SYSTEMD_EXEC_PID") in (str(os.getpid()), str(os.getppid()))
-    return "timer" if by_systemd and not (sys.stdin and sys.stdin.isatty()) else "terminal"
+    return "timer" if started_by_timer() and not (sys.stdin and sys.stdin.isatty()) else "terminal"
 
 
 def _clean(text: str) -> str:

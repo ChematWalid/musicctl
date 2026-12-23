@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import re
 import shutil
 import signal
@@ -20,8 +19,9 @@ from ...core.config import MusicConfig
 from ...core.jobs import check_cancelled
 from ...core.lock import library_lock
 from ...errors import MusicctlError
+from ...platform.media import bus_players, session_bus
+from ...platform.players import read_output
 from .. import last_played, player_settings
-from ..mpris import bus_players, session_bus
 from ..place import Place
 from ..player import (
     Started,
@@ -77,7 +77,7 @@ def play(cfg: MusicConfig, player: str, place: Place, preview: bool = False) -> 
 
 def offer_media_keys(cfg: MusicConfig, started: Started) -> None:
     """Put an mpv on the session bus, where the keys of the desktop go. The music never depends on it."""
-    if started.player != "mpv" or sys.platform != "linux":
+    if started.player != "mpv":
         return
     if not session_bus():
         log.debug("No session bus: media keys do not reach the player.")
@@ -204,12 +204,6 @@ def wait_until_playing(
     text = re.sub(r"(?m)^\[ipc_.*$|^\[[0-9a-f]+\] ", "", read_output(output).decode(errors="replace"))
     reason = " / ".join(list(dict.fromkeys(x.strip() for x in text.splitlines() if x.strip()))[-2:])
     raise MusicctlError(f"{started.player} did not start playing{f': {reason}' if reason else '.'}")
-
-
-def read_output(output: IO[bytes]) -> bytes:
-    """What a background player has printed so far."""
-    # The player writes at the same file offset: never move it.
-    return os.pread(output.fileno(), 1 << 20, 0)
 
 
 def _now(cfg: MusicConfig, started: Started) -> Status:

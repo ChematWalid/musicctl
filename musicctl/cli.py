@@ -15,6 +15,7 @@ from .commands.base import commands_by_name, run_command
 from .core.config import load_config
 from .core.jobs import JobCancelled
 from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError
+from .platform import folders
 from .plugins import Plugins, load_user_plugins
 from .query.base import clauses
 from .query.stages import STAGES
@@ -64,7 +65,7 @@ def add_global_options(parser: argparse.ArgumentParser, suppress_defaults: bool)
         "--config",
         type=Path,
         default=default(None),
-        help="Config file (default: ~/.config/musicctl/config.toml, else ~/.config/spotify-sync/config.toml)",
+        help=f"Config file (default: {folders.CONFIG}/config.toml, else {folders.OLD_CONFIG}/config.toml)",
     )
     parser.add_argument(
         "-n",

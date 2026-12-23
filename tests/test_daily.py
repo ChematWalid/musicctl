@@ -21,7 +21,8 @@ from musicctl.core.models import TrackResult
 from musicctl.core.snapshots import Snapshots
 from musicctl.core.store import PlaylistStore
 from musicctl.ops import tracks
-from musicctl.services import daily, recommend, timers
+from musicctl.platform.posix.timers import quoted
+from musicctl.services import daily, recommend
 
 MONDAY = datetime(2026, 12, 21, 23, 59)
 URL = "https://music.youtube.com/watch?v="
@@ -343,4 +344,4 @@ def test_what_goes_wrong_with_systemd_is_said(
 
 
 def test_paths_are_one_word_for_systemd() -> None:
-    assert timers._word('/a b/50% "x"$') == '"/a b/50%% \\"x\\"$$"'
+    assert quoted('/a b/50% "x"$') == '"/a b/50%% \\"x\\"$$"'

@@ -24,6 +24,7 @@ from ..core.naming import fold
 from ..core.progress import StepProgress, no_progress
 from ..download.tools import find_bin
 from ..errors import MusicctlError, UsageError
+from ..platform.processes import low_priority
 from .files import MACHINE_TAG, sidecar, words_path
 from .fix import state_of
 from .lrc import LyricLine, render
@@ -103,8 +104,7 @@ class Whisper:
 
 def _run_quietly(cmd: list[str]) -> str:
     """Run `cmd` at the lowest priority and return its stderr; raise with its last line if it fails."""
-    lower_priority = (lambda: os.nice(19)) if hasattr(os, "nice") else None
-    proc = jobs.run(cmd, capture_output=True, errors="replace", preexec_fn=lower_priority)
+    proc = jobs.run(cmd, capture_output=True, errors="replace", **low_priority())
     errors = proc.stderr.strip()
     if proc.returncode != 0:
         # whisper-cli prints its whole help after "error: ..."

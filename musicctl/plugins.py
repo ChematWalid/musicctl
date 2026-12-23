@@ -10,9 +10,6 @@ their code. `[plugins] enabled = false` switches loading off.
 from __future__ import annotations
 
 import logging
-import os
-import shlex
-import stat
 import sys
 import tomllib
 import traceback
@@ -31,6 +28,7 @@ from .health import CHECKS, Check
 from .history import HISTORY, HistoryProvider
 from .language.expr import FIELDS, Field
 from .lyrics.sources import LYRIC_SOURCES, LyricSource
+from .platform.files import untrusted
 from .query.stages import STAGES, Stage
 from .registry import Registry
 from .remotes import REMOTES, Remote
@@ -146,20 +144,6 @@ def _enabled(config_path: Path) -> bool:
     if not isinstance(enabled, bool):
         raise ValueError(f"[plugins] enabled in {config_path} must be true or false")
     return enabled
-
-
-def untrusted(path: Path) -> str:
-    """Why another user could change or replace `path` ("" when none can). Root is trusted."""
-    for start in dict.fromkeys((path, path.resolve())):
-        for p in (start, *start.parents):
-            info = p.stat()
-            if info.st_uid not in (0, os.geteuid()):
-                return f"{p} belongs to another user"
-            # In a sticky directory such as /tmp, others cannot replace what is ours.
-            sticky = info.st_mode & stat.S_ISVTX and p not in (start, start.parent)
-            if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not sticky:
-                return f"{p} is writable by other users (run: chmod go-w {shlex.quote(str(p))})"
-    return ""
 
 
 def _load_file(path: Path, check: Callable[[], object]) -> PluginFile:

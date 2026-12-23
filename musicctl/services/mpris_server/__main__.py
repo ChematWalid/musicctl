@@ -15,8 +15,8 @@ from dbus_fast.aio import MessageBus
 
 from ...core.config import MusicConfig, load_config
 from ...errors import MusicctlError
+from ...platform.media import BUS_PREFIX, OBJECT, OWN_NAME, session_bus
 from ..control import MpvControl
-from ..mpris import BUS_PREFIX, OBJECT, OWN_NAME, session_bus
 from ..player import Started, started_players
 from .player import Player
 from .root import Root

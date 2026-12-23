@@ -25,7 +25,10 @@ MAX_FUNCTION = 40
 # ---- Python ---------------------------------------------------------------------------
 
 ENTRY_POINTS = ("__main__", "cli", "entrypoints", "plugins", "server")
-LEVELS = {"core": 0, "errors": 0, "registry": 0, "query": 2, "commands": 3, **dict.fromkeys(ENTRY_POINTS, 4)}
+LEVELS = {
+    **{"platform": -1, "errors": -1, "core": 0, "registry": 0},
+    **{"query": 2, "commands": 3, **dict.fromkeys(ENTRY_POINTS, 4)},
+}
 """Modules import from their own level and those below; what is not named is at 1, like `services` and `ops`."""
 
 
@@ -67,6 +70,36 @@ def python_imports_private(sources: Sources) -> set[str]:
         for module, name in _imports(path, text)
         if name.startswith("_") and not name.startswith("__") and module != name
     }
+
+
+SYSTEM_MODULES = {"fcntl", "msvcrt", "ctypes", "_winapi", "winreg", "winrt"}
+SYSTEM_NAMES = {"sys.platform", "os.name"}
+SYSTEM_WORDS = re.compile(r"/proc\b|/bin/sh|\b(?:systemctl|busctl|xdg-open|schtasks)\b")
+
+
+def python_asks_the_system(sources: Sources) -> set[str]:
+    """Only `musicctl/platform/` knows the operating system; callers never ask which one it is."""
+    return {
+        f"{path} -> {found}"
+        for path, text in _python(sources)
+        if not path.startswith("musicctl/platform/")
+        for found in _system_parts(ast.parse(text))
+    }
+
+
+def _system_parts(tree: ast.AST) -> Iterator[str]:
+    """What belongs to one system: modules, questions which one it is, and texts that are no docstring."""
+    texts = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            yield from (a.name for a in node.names if a.name.split(".")[0] in SYSTEM_MODULES)
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            if (node.module or "").split(".")[0] in SYSTEM_MODULES:
+                yield node.module or ""
+        elif isinstance(node, ast.Attribute) and ast.unparse(node) in SYSTEM_NAMES:
+            yield ast.unparse(node)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in texts:
+            yield from SYSTEM_WORDS.findall(node.value)
 
 
 def _python(sources: Sources) -> Iterator[tuple[str, str]]:
@@ -194,6 +227,7 @@ RULES: tuple[Rule, ...] = (
     long_functions,
     python_imports_upwards,
     python_imports_private,
+    python_asks_the_system,
     rust_imports_upwards,
     rust_colours,
     rust_pixels,
@@ -278,6 +312,10 @@ def rust_function(lines: int) -> str:
         (python_imports_upwards, "musicctl/ops/a.py", "import json", "import musicctl.cli"),
         (python_imports_upwards, "musicctl/ops/a.py", "from .. import services", "from .. import commands"),
         (python_imports_private, "musicctl/sinks/a.py", "from . import b as _b", "from .b import _c"),
+        (python_imports_upwards, "musicctl/platform/a.py", "from ..errors import c", "from ..core import c"),
+        (python_asks_the_system, "musicctl/core/a.py", "import socket", "import fcntl"),
+        (python_asks_the_system, "musicctl/core/a.py", '"""Asks busctl."""', 'x = ["busctl", "list"]'),
+        (python_asks_the_system, "musicctl/core/a.py", "x = os.environ", "x = sys.platform == 'linux'"),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::theme::size;", "use crate::app::Page;"),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::state::client::State;", RUST_CLIENT),
         (rust_imports_upwards, "gui/src/screens/a.rs", "use crate::components::b;", "use crate::app::Page;"),

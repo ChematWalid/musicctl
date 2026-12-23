@@ -18,6 +18,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
+from ..platform.files import set_mode
+from ..platform.processes import identity
 from .fsutil import atomic_write_text
 from .lock import brief_lock
 
@@ -64,17 +66,6 @@ class Entry:
     error: str | None = None
     summary: str | None = None
     kind: Kind = "change"
-
-
-def _process(pid: int) -> str:
-    """Identity of a process, also after a reboot or when its number is used again ("" when it has ended)."""
-    try:
-        boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
-        # "pid (name) state ppid ... starttime", where the name may contain anything
-        fields = Path(f"/proc/{pid}/stat").read_text(errors="replace").rpartition(")")[2].split()
-    except OSError:
-        return ""
-    return f"{boot} {pid} {fields[19]}"
 
 
 def _short(text: str) -> str:
@@ -147,11 +138,11 @@ class ActivityLog:
         return {ident: row for ident, row in rows.items() if _counts(row[0])}
 
     def _append(self, entry: Entry) -> None:
-        line = _line(entry, _process(os.getpid()))
+        line = _line(entry, identity(os.getpid()))
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with brief_lock(self.path.with_name(LOCK_FILENAME)):
             with os.fdopen(os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600), "r+b") as f:
-                os.fchmod(f.fileno(), 0o600)
+                set_mode(f.fileno(), 0o600)
                 size = f.seek(0, os.SEEK_END)
                 if size and os.pread(f.fileno(), 1, size - 1) != b"\n":  # a write was cut short
                     line = "\n" + line
@@ -185,8 +176,8 @@ def _current(entry: Entry, process: str) -> Entry:
     """`entry` as it is now: its process may have ended without a word."""
     if entry.state != "running":
         return entry
-    words = process.split()  # empty without /proc
-    if len(words) > 1 and process != _process(int(words[1])):
+    words = process.split()  # empty where a process has no identity
+    if len(words) > 1 and process != identity(int(words[1])):
         return replace(entry, state="failed", error="It was ended before it could finish.")
     running = time.time() - datetime.fromisoformat(entry.at).timestamp()
     return replace(entry, seconds=round(max(0.0, running), 3))

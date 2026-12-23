@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 
 from ..errors import MusicctlError
-from ..services.file_manager import reveal
+from ..platform.file_manager import reveal
 from .base import CommandSpec, Context, register
 
 

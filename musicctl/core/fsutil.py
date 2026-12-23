@@ -5,38 +5,24 @@ from __future__ import annotations
 import logging
 import os
 import shutil
-import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from ..platform.writing import atomic_write_bytes, atomic_write_text
+
+__all__ = [
+    "LINK_MODES",
+    "atomic_write_bytes",
+    "atomic_write_text",
+    "ensure_link",
+    "keep_added_time",
+    "link_or_copy",
+]
+
 log = logging.getLogger("musicctl")
 
 LINK_MODES = frozenset({"hardlink", "symlink"})
-
-
-def atomic_write_text(path: Path, content: str, mode: int | None = None) -> None:
-    """`atomic_write_bytes` for text (UTF-8)."""
-    atomic_write_bytes(path, content.encode(), mode)
-
-
-def atomic_write_bytes(path: Path, data: bytes, mode: int | None = None) -> None:
-    """
-    Write `data` to `path` via a temp file + rename so readers never see a partial file.
-
-    `mode` sets the permissions; nobody else can read the file before they are set.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # One name per writer: `musicctl serve` may write the same cache from two threads.
-    tmp = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
-    tmp.unlink(missing_ok=True)
-    with os.fdopen(
-        os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666 if mode is None else 0o600), "wb"
-    ) as f:
-        if mode is not None:
-            os.fchmod(f.fileno(), mode)
-        f.write(data)
-    tmp.replace(path)
 
 
 def ensure_link(src: Path, dst: Path, link_mode: str, dry_run: bool = False) -> None:

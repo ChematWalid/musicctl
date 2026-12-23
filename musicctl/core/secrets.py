@@ -10,16 +10,17 @@ from __future__ import annotations
 import logging
 import os
 import re
-import stat
 import tomllib
 from pathlib import Path
 from typing import Any
 
 from ..errors import MusicctlError
+from ..platform import folders
+from ..platform.files import others_can_read
 
 log = logging.getLogger("musicctl")
 
-SECRETS_PATH = Path("~/.config/musicctl/secrets.toml")
+SECRETS_PATH = Path(folders.CONFIG, "secrets.toml")
 SECRET_KEY = re.compile(r"secret|passw|token|api[_-]?key", re.IGNORECASE)
 URL_LOGIN = re.compile(r"""(?<=://)[^/\s"'@]*:[^/\s"'@]*@""")
 HIDDEN = "***"
@@ -50,8 +51,7 @@ def env_name(name: str) -> str:
 def _load_file(path: Path) -> dict[str, Any]:
     if not path.is_file():
         return {}
-    mode = path.stat().st_mode
-    if mode & (stat.S_IRGRP | stat.S_IROTH):
+    if others_can_read(path):
         log.warning("%s is readable by other users; run: chmod 600 %s", path, path)
     with path.open("rb") as f:
         return tomllib.load(f)

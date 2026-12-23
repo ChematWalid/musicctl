@@ -7,6 +7,7 @@ import re
 
 from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
 from ..history.journal import FILENAMES as PLAYS
+from ..platform.names import allowed
 from ..services.last_played import FILENAME as LAST_PLAYED
 from ..services.suggestions import LAST as LAST_SUGGESTIONS
 from ..smart.tags import CACHE_FILENAME as TAGS_CACHE
@@ -27,8 +28,8 @@ def name_problem(name: str) -> str:
     """Why `name` cannot be a file name in a backup ("" when it can): it must be one safe path part."""
     if name in ("", ".", "..") or re.search(r"[/\\\x00-\x1f]", name):
         return "not a plain file name"
-    if os.name == "nt" and sanitize_filename(name) != name:
-        return "not a valid Windows file name"
+    if not allowed(name):
+        return "not a valid file name on this computer"
     try:
         name.encode()
     except UnicodeEncodeError:

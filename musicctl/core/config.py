@@ -10,9 +10,10 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import UsageError
+from ..platform import folders
 
-DEFAULT_CONFIG_PATH = Path("~/.config/musicctl/config.toml").expanduser()
-LEGACY_CONFIG_PATH = Path("~/.config/spotify-sync/config.toml").expanduser()
+DEFAULT_CONFIG_PATH = Path(folders.CONFIG, "config.toml").expanduser()
+LEGACY_CONFIG_PATH = Path(folders.OLD_CONFIG, "config.toml").expanduser()
 
 
 def expand_path(raw: str | Path) -> Path:
@@ -102,9 +103,9 @@ def config_from_dict(data: dict[str, Any]) -> MusicConfig:
 
     mpd_raw = sync.get("mpd_playlists_dir")
     return MusicConfig(
-        tracks_dir=expand_path(paths.get("tracks_dir") or "~/Music/musicctl/Tracks"),
-        playlists_dir=expand_path(paths.get("playlists_dir") or "~/Music/musicctl/Playlists"),
-        state_dir=expand_path(paths.get("state_dir") or "~/.local/state/musicctl"),
+        tracks_dir=expand_path(paths.get("tracks_dir") or folders.TRACKS),
+        playlists_dir=expand_path(paths.get("playlists_dir") or folders.PLAYLISTS),
+        state_dir=expand_path(paths.get("state_dir") or folders.STATE),
         mpd_playlists_dir=expand_path(mpd_raw) if mpd_raw else None,
         audio_format=str(dl.get("format", "mp3")),
         bitrate=str(dl.get("bitrate", "320k")),

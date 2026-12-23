@@ -19,9 +19,9 @@ import pytest
 from mutagen.id3 import APIC, ID3, TALB, TIT2, TPE1
 
 from musicctl.core.config import MusicConfig
+from musicctl.platform.media import INTERFACE, OBJECT, OWN_NAME, bus_players
 from musicctl.services import player_settings
 from musicctl.services.control import Status, act, pause_others, status
-from musicctl.services.mpris import INTERFACE, OBJECT, OWN_NAME, bus_players
 from musicctl.services.player import started_players
 from tests.conftest import NAMES, SONG_SECONDS, wait_for
 from tests.test_real_mpv import run, until

@@ -19,12 +19,13 @@ from ..core.progress import StepProgress
 from ..download.spotdl_env import run_json_helper, spotdl_python
 from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
+from ..platform import folders
 from ..remotes import RemoteItem, RemotePlaylist, load_base, push_finished, push_started
 from ..sync.index import load_index
 
 log = logging.getLogger("musicctl")
 
-DEFAULT_AUTH_FILE = "~/.config/musicctl/ytmusic_auth.json"
+DEFAULT_AUTH_FILE = f"{folders.CONFIG}/ytmusic_auth.json"
 SOURCE_PREFIX = "ytm:"
 PRIVACY_CHOICES = ("PRIVATE", "UNLISTED", "PUBLIC")
 

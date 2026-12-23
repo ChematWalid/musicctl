@@ -1,0 +1,46 @@
+"""Who may read and change a file."""
+
+from __future__ import annotations
+
+import os
+import shlex
+import stat
+from pathlib import Path
+
+
+def set_mode(descriptor: int, mode: int) -> None:
+    """Give an open file these permissions."""
+    os.fchmod(descriptor, mode)
+
+
+def others_can_read(path: Path) -> bool:
+    """Whether other users can read `path`."""
+    return bool(path.stat().st_mode & (stat.S_IRGRP | stat.S_IROTH))
+
+
+def others_have_rights(path: Path) -> bool:
+    """Whether other users can do anything with `path`."""
+    return bool(path.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO))
+
+
+def make_private_folder(folder: Path) -> bool:
+    """Create `folder` so that only this user can enter it. False when it belongs to somebody else."""
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if folder.is_symlink() or folder.stat().st_uid != os.geteuid():
+        return False
+    folder.chmod(0o700)
+    return True
+
+
+def untrusted(path: Path) -> str:
+    """Why another user could change or replace `path` ("" when none can). Root is trusted."""
+    for start in dict.fromkeys((path, path.resolve())):
+        for p in (start, *start.parents):
+            info = p.stat()
+            if info.st_uid not in (0, os.geteuid()):
+                return f"{p} belongs to another user"
+            # In a sticky directory such as /tmp, others cannot replace what is ours.
+            sticky = info.st_mode & stat.S_ISVTX and p not in (start, start.parent)
+            if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not sticky:
+                return f"{p} is writable by other users (run: chmod go-w {shlex.quote(str(p))})"
+    return ""

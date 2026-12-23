@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import logging
 import os
 import time
@@ -11,6 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ..errors import EXIT_BUSY, MusicctlError
+from ..platform.locks import holder, release, take
 from .jobs import check_cancelled, current_job
 
 log = logging.getLogger("musicctl")
@@ -28,24 +28,8 @@ class LibraryBusyError(MusicctlError):
 
 
 def lock_holder(state_dir: Path, filename: str) -> int | None:
-    """
-    The process that holds a lock of `library_lock` on Linux; None when nobody does.
-
-    It only looks: to try the lock would take it for a moment from one that is just starting.
-    """
-    path = state_dir / filename
-    try:
-        written, inode = path.read_text(encoding="utf-8").strip(), str(path.stat().st_ino)
-        locks = Path("/proc/locks").read_text(encoding="utf-8")
-    except OSError:
-        return None
-    # 1: FLOCK  ADVISORY  WRITE 1234 08:02:5678 0 EOF
-    held = {
-        (line[4], line[5].rpartition(":")[2])
-        for line in map(str.split, locks.splitlines())
-        if "FLOCK" in line
-    }
-    return int(written) if (written, inode) in held else None
+    """The process that holds a lock of `library_lock`; None when nobody does."""
+    return holder(state_dir / filename)
 
 
 @contextmanager
@@ -53,7 +37,7 @@ def library_lock(
     state_dir: Path, timeout: float = 10.0, poll: float = 0.25, filename: str = LOCK_FILENAME
 ) -> Iterator[Path]:
     """
-    Hold an exclusive `flock` on `<state_dir>/sync.lock` for the duration of the block.
+    Hold an exclusive lock on `<state_dir>/sync.lock` for the duration of the block.
 
     Waits up to `timeout` seconds for a running sync to finish, then raises
     `LibraryBusyError`. Uses the same lock file as `spotify-sync`, so playlist edits
@@ -73,11 +57,11 @@ def library_lock(
     lock_path = state_dir / filename
     deadline = time.monotonic() + timeout
     announced = False
-    with lock_path.open("a+") as handle:
+    with lock_path.open("a+", encoding="utf-8") as handle:
         while True:
             check_cancelled()
             try:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                take(handle)
                 break
             except BlockingIOError as exc:
                 job = current_job()
@@ -105,7 +89,7 @@ def library_lock(
             yield lock_path
         finally:
             _held.discard(lock_path)
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            release(handle)
 
 
 @contextmanager
@@ -116,11 +100,11 @@ def brief_lock(path: Path) -> Iterator[None]:
     Unlike `library_lock` it also works for a job that was cancelled.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as handle:
+    with path.open("a", encoding="utf-8") as handle:
         deadline = time.monotonic() + BRIEF_SECONDS
         while True:
             try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                take(handle)
                 break
             except BlockingIOError:
                 if time.monotonic() > deadline:

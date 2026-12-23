@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-import subprocess
 from contextlib import nullcontext
 from dataclasses import asdict
 from typing import Any
@@ -16,6 +15,7 @@ from ..download.spotdl_env import find_spotdl
 from ..errors import EXIT_PARTIAL, UsageError
 from ..lyrics.fix import FixOptions, lyrics_after_sync
 from ..lyrics.fix import fix as lyrics_fix
+from ..platform.timers import print_old_timer
 from ..smart.refresh import configured_rules, refresh_rules
 from ..sources import SOURCES
 from ..sources.base import FetchRequest
@@ -76,7 +76,7 @@ def overrides_from_args(args: argparse.Namespace) -> dict[str, dict[str, Any]]:
 
 
 def print_status(cfg: MusicConfig) -> None:
-    """Library summary plus the systemd timer state."""
+    """Library summary plus the state of the timer of the former `spotify-sync`."""
     audio = (
         [p for p in cfg.tracks_dir.iterdir() if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS]
         if cfg.tracks_dir.is_dir()
@@ -91,8 +91,7 @@ def print_status(cfg: MusicConfig) -> None:
     print(f"Link mode:     {cfg.link_mode}")
     print(f"Sync delete:   {sync.get('sync_delete', True)}")
     print(f"Prune orphans: {sync.get('prune_orphans', False)}")
-    print("\nSystemd timer status:")
-    subprocess.run(["systemctl", "--user", "status", "spotify-sync.timer", "--no-pager"], check=False)
+    print_old_timer()
 
 
 def selected_sources(ctx: Context, cfg: MusicConfig) -> list[str]:

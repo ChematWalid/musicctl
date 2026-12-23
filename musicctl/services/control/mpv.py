@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import socket
 import threading
 from collections.abc import Callable
 from contextlib import closing
@@ -15,6 +14,7 @@ from typing import Any
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
 from ...formats.m3u import M3U
+from ...platform.ipc import connect
 from ..last_played import source_of
 from ..place import SHUFFLES
 from ..player import PLAYLIST, STREAM, Started
@@ -64,9 +64,7 @@ class MpvControl:
         ]
         replies: dict[int, dict[str, Any]] = {}
         try:
-            with closing(socket.socket(socket.AF_UNIX)) as connection:
-                connection.settimeout(IPC_TIMEOUT)
-                connection.connect(str(self.started.socket))
+            with closing(connect(self.started.socket, IPC_TIMEOUT)) as connection:
                 connection.sendall(("\n".join(lines) + "\n").encode())
                 with connection.makefile("rb") as received:
                     while len(replies) < len(commands):
@@ -166,8 +164,7 @@ class MpvControl:
         names = ("path", "pause", "metadata", "duration", "volume", *PLACE)
         requests = [json.dumps({"command": ("observe_property", i, n)}) for i, n in enumerate(names, 1)]
         try:
-            with closing(socket.socket(socket.AF_UNIX)) as connection:
-                connection.connect(str(self.started.socket))
+            with closing(connect(self.started.socket)) as connection:
                 connection.settimeout(NEW_PLAYER_SECONDS)
                 connection.sendall(("\n".join(requests) + "\n").encode())
                 while not stopped.is_set():

@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from musicctl.core.config import MusicConfig
-from musicctl.services import file_manager
+from musicctl.platform.posix import file_manager
 from tests.test_playlist_command import A, call
 
 
