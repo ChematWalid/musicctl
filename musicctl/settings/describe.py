@@ -11,7 +11,7 @@ from ..core.config import MusicConfig, config_from_dict
 from ..core.secrets import env_name, get_secret, redact
 from ..formats import FORMATS
 from . import choices
-from .base import Choice, Setting
+from .base import ACTIONS, Choice, Setting
 from .table import groups
 
 SECRETS = {
@@ -63,7 +63,7 @@ def describe(setting: Setting, group: str, cfg: MusicConfig) -> dict[str, Any]:
     if setting.kind == "choice" and isinstance(value, str):  # a known name may be written in capitals
         spelled = {c.value.casefold(): c.value for c in setting.choices(cfg)} if setting.choices else {}
         value = spelled.get(value.casefold(), value)
-    texts = {name: getattr(setting, name) for name in ("label", "help", "danger", "example")}
+    texts = {name: getattr(setting, name) for name in ("label", "help", "danger", "action", "example")}
     return {
         "key": setting.key,
         "type": setting.kind,
@@ -118,6 +118,8 @@ def as_text(found: dict[str, Any]) -> str:
         value = "not set" if it["value"] in (None, "", []) else _shown(it["value"])
         lines.append(f"  {it['key']} = {value}{'' if it['origin'] == 'config' else ' (default)'}")
         lines.append(f"      {it['label']}. {it['help']}".rstrip())
+        if it["action"]:
+            lines.append(f"      {ACTIONS[it['action']]}")
         names = [c["value"] + (f" ({c['why']})" if c["why"] else "") for c in it["choices"] if c["value"]]
         if names:
             lines.append(f"      Can be: {', '.join(names)}{', or another name' if it['others'] else ''}")
