@@ -20,6 +20,7 @@ TERMINAL_ONLY = {
     "config edit": "it opens an editor in the terminal",
     "player pause": "its button asks for `toggle`",
     "player resume": "its button asks for `toggle`",
+    "wrapped": "its page comes with the window's part of issue #165",
     "config migrate": "it is for the files of an older program",
 }
 """Commands, and actions of commands, that the window leaves out on purpose."""

@@ -108,6 +108,7 @@ musicctl query 'home on_repeat | play'   # also: forgotten, new
 musicctl stats --top 10            # disk usage, playlists, top artists/songs
 musicctl stats forgotten           # favourites you have not played for 6 months
 musicctl stats trends streaks      # plays per month, days in a row
+musicctl wrapped                   # your year in music
 musicctl stats genres decades coverage   # what the library holds; `stats all` = everything
 musicctl history -l 30             # recent plays
 musicctl artists --sort plays      # every artist; `albums` lists the albums
@@ -428,6 +429,56 @@ whenever it reads it. Songs that you play again and again are only all counted w
 
 Songs heard for at least 30 seconds are taken, and a second import adds nothing. The files also have your
 address, country and devices: musicctl does not keep them. Imported plays are never sent to other services.
+
+### Your year in music
+
+```sh
+musicctl wrapped                       # this year, as far as it has come
+musicctl wrapped 2025 --only artists,clock
+musicctl wrapped --save                # the playlist "Top Songs 2026"; again: brings it up to date
+musicctl wrapped --json
+```
+
+It is made on this computer, from the plays described above. What was not recorded is not guessed: it says since
+when there are plays and how much of the time is estimated. A chapter with too little to tell is left out.
+
+For programs, `data` of `--json` is:
+
+| Key | |
+| --- | --- |
+| `year`, `years` | the year, and all years that have plays |
+| `complete` | false while the year goes on |
+| `first`, `last` | time of the first and the last play of the year, local with offset; `null` without plays |
+| `estimated` | the part of the time heard that is estimated, 0 to 1 |
+| `note` | since when plays are known, or why there is nothing ("" otherwise) |
+| `chapters` | a list, in the order to show them |
+| `saved` | with `--save`: `playlist`, `songs`, `missing` (not in the library), `refreshed`; else `null` |
+
+A chapter has `id`, `title`, `headline` (one sentence for a large card), `data`, `files` (songs in `Tracks/` whose
+covers fit, the best first; may be empty) and `note` (what is estimated or not known, or ""). Skip an `id` that you
+do not know. Rows in `data` have `plays`, `seconds` and `file`, a song in `Tracks/` or `null`:
+
+- **song**: also `artist`, `title`. Without a `file` it is not in the library.
+- **artist**: also `name`, **album**: also `name` and `artist`. With a `file`, `musicctl artist NAME` and
+  `musicctl album NAME --artist ARTIST` find them; without one the library has nothing of them.
+
+| `id` | `data` |
+| --- | --- |
+| `time` | `plays`, `seconds`, `days` (with music); `before`: the same and `year` for the same part of the year before, or `null` |
+| `first` | `artist`, `title`, `file`, `played_at` |
+| `songs` | `different` (how many), `top`: up to 100 songs; a card shows the first 5 |
+| `artists` | `different`, `top`: 5 artists, also with `first_played` (ever) and `month` (their best one, 1 to 12) |
+| `albums` | `different`, `top`: 5 albums |
+| `genres` | `different`, `top`: 5 rows with `name` |
+| `playlists` | `different`, `top`: 5 rows with `name` and `exists` (false: it was deleted) |
+| `discoveries` | `new_songs`, `new_artists` (how many), `share_of_songs`, `share_of_artists` (0 to 1), `songs`, `artists`: 5 each |
+| `loyal` | `years` (compared), `always`: 5 artists played in each of them, `comebacks`: 5 artists with `silent_days` and `back_on` |
+| `day` | `day` (date), `plays`, `seconds`, `top`: 5 songs of that day |
+| `repeat` | a song with `plays` and `day`; `at_least`: there may have been more |
+| `clock` | `hours`: plays of each hour, `weekdays`: from Monday; `hour` and `weekday` with the most, `habit` (text) |
+| `streak` | `days`, `from`, `to` |
+| `months` | `months`: for each with plays `month`, `plays`, `seconds`, `artist` (or `null`), `song` |
+| `decades` | `decades`: rows with `decade` (1990), oldest first; `age` (for fun), from the music of the years `from` to `to` |
 
 ---
 

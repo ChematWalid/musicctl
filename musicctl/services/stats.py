@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import date, timedelta
 from typing import Any
 
@@ -97,18 +97,24 @@ def decades(ctx: EvalContext, source: str, top_n: int) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda row: (row["decade"] == "", row["decade"]))
 
 
+def runs_of_days(days: Collection[date]) -> list[tuple[date, date]]:
+    """The first and last of each run of consecutive `days`, oldest first."""
+    runs: list[tuple[date, date]] = []
+    for day in sorted(days):
+        if runs and day - runs[-1][1] == timedelta(days=1):
+            runs[-1] = (runs[-1][0], day)
+        else:
+            runs.append((day, day))
+    return runs
+
+
 def streaks(ctx: EvalContext, source: str, top_n: int) -> dict[str, Any]:
     """Runs of consecutive local days with at least one play."""
-    days = sorted({p.played_at.astimezone().date() for p in ctx.history(source)})
-    runs: list[list[date]] = []
-    for day in days:
-        if runs and day - runs[-1][1] == timedelta(days=1):
-            runs[-1][1] = day
-        else:
-            runs.append([day, day])
+    days = {p.played_at.astimezone().date() for p in ctx.history(source)}
+    runs = runs_of_days(days)
     today = ctx.now.astimezone().date()
 
-    def length(run: list[date]) -> int:
+    def length(run: tuple[date, date]) -> int:
         return (run[1] - run[0]).days + 1
 
     longest = max(runs, key=length, default=None)

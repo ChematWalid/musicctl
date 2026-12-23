@@ -34,11 +34,16 @@ KEPT_PLAYS = 1 << 17
 
 _FIELDS = frozenset(f.name for f in fields(Play))
 _TIMES = ("played_at", "logged_at")
+_decode = (
+    json.JSONDecoder().raw_decode
+)  # with less around it than `json.loads`, for tens of thousands of lines
 
 
 @lru_cache(maxsize=KEPT_PLAYS)
 def _play(line: str) -> Play:
-    row = json.loads(line)
+    row, end = _decode(line)
+    if end != len(line):
+        raise ValueError("something follows the play")
     if not row.keys() <= _FIELDS:  # from a newer musicctl
         row = {key: value for key, value in row.items() if key in _FIELDS}
     for key in _TIMES:

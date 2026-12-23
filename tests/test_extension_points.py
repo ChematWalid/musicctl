@@ -81,6 +81,7 @@ def test_every_builtin_command_is_registered() -> None:
         "timer",
         "unpin",
         "watch",
+        "wrapped",
     }
     assert set(COMMANDS.names()) == expected
 
@@ -123,6 +124,7 @@ def test_lock_free_commands_are_marked() -> None:
         "stats",
         "timer",
         "watch",
+        "wrapped",
     }
 
 
