@@ -13,8 +13,10 @@ import base64
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -174,8 +176,13 @@ def enable(task: Task, at: str | None) -> None:
 def disable(task: Task) -> None:
     """Turn a task off, and remove it if musicctl made it. Raises `MusicctlError` if Windows refuses."""
     now = _known(task)
-    if now.xml:
-        _ask(task, TURN_OFF if now.own else DELETE)
+    if not now.xml:
+        return
+    programs = [pid for console in now.pids for pid in _inside(console)]
+    _ask(task, TURN_OFF if now.own else DELETE)
+    for pid in programs:  # only the console has ended with the task
+        with suppress(OSError):
+            os.kill(pid, signal.SIGTERM)
 
 
 def state(task: Task) -> TaskState:
@@ -183,7 +190,8 @@ def state(task: Task) -> TaskState:
     now = _known(task)
     if task.steady:
         ok = now.state == RUNS if now.enabled else None
-        return TaskState(now.enabled, now.own, ok=ok, pid=_innermost(now.pids[0]) if now.pids else None)
+        inside = _inside(now.pids[0]) if now.pids else []
+        return TaskState(now.enabled, now.own, ok=ok, pid=inside[-1] if inside else None)
     last = _moment(now.last)
     ok = now.result == 0 if last and now.state != RUNS else None
     return TaskState(now.enabled, now.own, now.at, _moment(now.next), last, ok)
@@ -196,12 +204,13 @@ def _moment(text: str) -> str | None:
     return datetime.fromisoformat(text).astimezone().isoformat()
 
 
-def _innermost(pid: int) -> int:
-    """The musicctl in the console that a task runs: its `.exe` starts a Python, which may start another."""
+def _inside(console: int) -> list[int]:
+    """What runs in the console of a task: the `.exe` of musicctl, the Python that it starts, and so on."""
     children = {parent: child for child, (parent, _name) in processes.parents().items()}
-    while pid in children:
-        pid = children[pid]
-    return pid
+    found = []
+    while (console := children.pop(console, 0)) != 0:
+        found.append(console)
+    return found
 
 
 def started_by_timer() -> bool:

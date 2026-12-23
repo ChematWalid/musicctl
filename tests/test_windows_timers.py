@@ -69,8 +69,8 @@ def test_a_daily_task_is_made_keeps_its_time_and_is_removed(
 
 
 def test_a_run_that_failed_is_told(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The library is not there: the command fails, and its console does not pass that on."""
-    broken = replace(timers.TIMERS["daily"], command=("recommend", "--daily", "--theme", "x", "--seeds", "0"))
+    """Nothing was played yet, so there is nothing to recommend from. The console does not pass that on."""
+    broken = replace(timers.TIMERS["daily"], command=("recommend", "--daily"))
     monkeypatch.setitem(timers.TIMERS, "daily", broken)
     timers.enable(cfg, "daily", "07:30")
     _ask(timers._task(cfg, broken), "[void]$task.Run($null)")
