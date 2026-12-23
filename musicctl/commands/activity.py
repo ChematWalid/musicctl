@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict
 
+from ..actions import with_command
 from ..core.activity import ActivityLog, Entry
 from ..errors import UsageError
 from ..platform.programs import command_line
@@ -21,7 +22,7 @@ def describe(entry: Entry) -> str:
     more = entry.error or entry.summary
     when = entry.at[:16].replace("T", " ")
     line = f"{when}  {entry.state:<9} {entry.origin:<8} {entry.title} ({entry.seconds:.0f} s)"
-    lines = [f"{line}: {more}" if more else line]
+    lines = [with_command(f"{line}: {more}" if more else line, entry.action)]
     for gone in entry.removed:
         lines.append(f"    Went with {gone['playlist']}: {', '.join(gone['songs'])}")
         lines.append(f"    To bring them back: {command_line(['musicctl', 'undo', gone['playlist']])}")

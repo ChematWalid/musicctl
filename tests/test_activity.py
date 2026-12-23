@@ -5,10 +5,12 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import logging
 import os
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -60,6 +62,25 @@ def test_a_change_is_recorded_with_its_result(
     assert musicctl(sandbox, "activity", "--limit", "1", "--json") == 0
     assert json.loads(capsys.readouterr().out)["data"] == [failed]
     assert musicctl(sandbox, "activity", "--limit", "0") == 2
+
+
+def test_what_helps_is_recorded_with_the_error(
+    sandbox: Path, cfg: MusicConfig, command: Callable[..., None]
+) -> None:
+    def raises(ctx: Context) -> int:
+        raise MusicctlError("No login.", action="login_lastfm")
+
+    def warns(ctx: Context) -> int:
+        logging.getLogger("musicctl").warning("Nothing came.", extra={"action": "login_spotify"})
+        return 1
+
+    for name, run in (("raises", raises), ("warns", warns)):
+        command(name, run, mutates=True)
+        assert musicctl(sandbox, name) == 1
+    assert [(it["error"], it["action"]) for it in log_of(cfg)] == [
+        ("Nothing came.", "login_spotify"),
+        ("No login.", "login_lastfm"),
+    ]
 
 
 READS = [

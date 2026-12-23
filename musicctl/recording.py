@@ -102,6 +102,17 @@ def done(title: str, result: str) -> str:
     return f"{text}: {result}" if result and len(parts) == 1 else text
 
 
+def _logged(out: Output, code: int) -> tuple[str, Action]:
+    """Why a command failed that raised nothing, and what helps."""
+    text, action = out.problem()
+    return text or f"It ended with exit code {code}.", action
+
+
+def _raised(exc: BaseException) -> tuple[str, Action]:
+    """The same for an error."""
+    return str(exc) or type(exc).__name__, exc.action if isinstance(exc, MusicctlError) else ""
+
+
 class Outcome:
     """Receives the exit code of a recorded run."""
 
@@ -135,14 +146,12 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
             entry = replace(entry, title=done(entry.title, out.result))
         else:
             state = "cancelled" if outcome.code == EXIT_CANCELLED else "failed"
-            error, action = out.problem()
-            error = error or f"It ended with exit code {outcome.code}."
+            error, action = _logged(out, outcome.code)
     except KeyboardInterrupt:  # also a cancelled job
         state = "cancelled"
         raise
     except BaseException as exc:
-        error = str(exc) or type(exc).__name__
-        action = exc.action if isinstance(exc, MusicctlError) else ""
+        error, action = _raised(exc)
         raise
     finally:
         entry = replace(entry, removed=out.removed, action=action)
