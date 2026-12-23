@@ -8,7 +8,7 @@ import subprocess
 from dataclasses import asdict
 from typing import Any
 
-from ..app import open_app
+from ..app import App, open_app
 from ..core.config import MusicConfig, with_overrides
 from ..core.naming import AUDIO_EXTENSIONS
 from ..download.spotdl_env import find_spotdl
@@ -137,10 +137,9 @@ def run(ctx: Context) -> int:
         return _sync(ctx, cfg)
 
 
-def _sync(ctx: Context, cfg: MusicConfig) -> int:
-    args = ctx.args
-    app = open_app(cfg)
-    request = FetchRequest(queries=tuple(args.playlist), include_liked=args.include_liked)
+def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncReport], int]:
+    """Sync each selected source; also returns the exit code."""
+    request = FetchRequest(queries=tuple(ctx.args.playlist), include_liked=ctx.args.include_liked)
     options = SyncOptions.from_config(cfg, dry_run=ctx.dry_run)
     reports: list[SyncReport] = []
     code = 0
@@ -159,7 +158,11 @@ def _sync(ctx: Context, cfg: MusicConfig) -> int:
             code = EXIT_PARTIAL
         log_report(report)
         reports.append(report)
+    return reports, code
 
+
+def _fill_in(ctx: Context, cfg: MusicConfig, reports: list[SyncReport]) -> None:
+    """Give the new songs genres and lyrics, as far as the config wants it."""
     if cfg.section("tagging").get("auto_genres") and not ctx.dry_run and any(r.downloaded for r in reports):
         bar = ctx.steps()
         tag_genres(cfg, max_genres=int(cfg.section("tagging").get("max_genres", 2)), progress=bar)
@@ -169,6 +172,12 @@ def _sync(ctx: Context, cfg: MusicConfig) -> int:
         bar = ctx.steps()
         lyrics_fix(cfg, new_files, FixOptions.from_config(cfg), progress=bar)
         bar.finish("Lyrics done")
+
+
+def _sync(ctx: Context, cfg: MusicConfig) -> int:
+    app = open_app(cfg)
+    reports, code = _sync_sources(ctx, cfg, app)
+    _fill_in(ctx, cfg, reports)
     synced = [p for r in reports for p in r.playlists]
     rules = configured_rules(cfg)
     if rules and cfg.section("sync").get("refresh_smart", True):
