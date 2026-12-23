@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import os
 import re
 import subprocess
@@ -168,3 +170,59 @@ def test_without_any_links_only_the_folder_stays_empty(
     assert not fsutil.ensure_link(song, tmp_path / "Mix" / "b.mp3", "hardlink")
     assert not links.can_link(song, tmp_path / "Mix")
     assert caplog.text.count("folders of playlists stay empty") == 1
+
+
+BOTH = [
+    ("Mix", "Mix"),
+    ("-p", "-p"),
+    (r"C:\Music\a.mp3", r"C:\Music\a.mp3"),
+    ("https://www.youtube.com/watch?v=abc", '"https://www.youtube.com/watch?v=abc"'),
+    ("--artist=Juno Reed", '"--artist=Juno Reed"'),
+    ("--title=A.B", '"--title=A.B"'),
+    ("A&B", '"A&B"'),
+    ("A, B", '"A, B"'),
+    ("a|b<c>d^e", '"a|b<c>d^e"'),
+    ("Don't (Go);", '"Don\'t (Go);"'),
+    ("Rock \u2019n\u2019 Roll", '"Rock \u2019n\u2019 Roll"'),
+    ("100% of it 5%", '"100% of it 5%"'),
+    ("@home", '"@home"'),
+    ("#1 {x}", '"#1 {x}"'),
+    ("My Mix\\", '"My Mix\\\\"'),
+    ("--title=\u0628\u062d\u0631", "--title=\u0628\u062d\u0631"),
+]
+POWERSHELL = [
+    ("Ke$ha", "'Ke$ha'"),
+    ("a `b", "'a `b'"),
+    ('The "Tide" Song', "'The \\\"Tide\\\" Song'"),
+    ("The \u201cTide\u201d Song", "'The \u201cTide\u201d Song'"),
+    ("Don't $top", "'Don''t $top'"),
+    ("\u201cDon\u2019t\u201d", "'\u201cDon\u2019\u2019t\u201d'"),
+]
+
+
+@pytest.mark.parametrize(("word", "written"), BOTH + POWERSHELL)
+def test_a_command_to_copy_on_windows(word: str, written: str) -> None:
+    assert windows_programs.command_line(["musicctl", word]) == f"musicctl {written}"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs cmd and PowerShell")
+@pytest.mark.parametrize("shell", ["cmd", "powershell"])
+def test_the_shells_of_windows_read_what_was_meant(shell: str, tmp_path: Path) -> None:
+    words = [word for word, _written in (BOTH if shell == "cmd" else BOTH + POWERSHELL)]
+    script = tmp_path / "say.py"
+    script.write_text("import json, sys; print(json.dumps(sys.argv[1:]))", encoding="utf-8")
+    line = windows_programs.command_line(["python", str(script), *words])
+    if shell == "cmd":
+        command: Any = f'cmd /d /s /c "{line}"'
+    else:
+        command = [
+            str(Path(os.environ["SYSTEMROOT"], "System32", "WindowsPowerShell", "v1.0", "powershell.exe")),
+            "-NoProfile",
+            "-EncodedCommand",
+            base64.b64encode(line.encode("utf-16-le")).decode(),
+        ]
+    env = os.environ | {"PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}
+    done = subprocess.run(
+        command, env=env, capture_output=True, encoding="utf-8", errors="replace", check=False
+    )
+    assert json.loads(done.stdout) == words, done.stderr

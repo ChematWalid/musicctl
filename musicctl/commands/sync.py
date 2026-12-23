@@ -11,6 +11,7 @@ from typing import Any
 from ..app import App, open_app
 from ..core.config import MusicConfig, with_overrides
 from ..core.naming import AUDIO_EXTENSIONS
+from ..core.service_names import NAMES
 from ..download.spotdl_env import find_spotdl
 from ..errors import EXIT_PARTIAL, UsageError
 from ..lyrics.fix import FixOptions, lyrics_after_sync
@@ -20,13 +21,13 @@ from ..smart.refresh import configured_rules, refresh_rules
 from ..sources import SOURCES
 from ..sources.base import FetchRequest
 from ..sources.spotify.auth import run_auth
-from ..sync.engine import SyncEngine, SyncOptions, SyncReport
+from ..sync.engine import SyncEngine, SyncOptions
 from ..sync.logfile import sync_log
+from ..sync.missing import SyncReport
 from ..tagging.genres import tag_genres
 from ..ui.planned import Planned, planned
 from ..ui.plural import count
 from .args import add_no_refresh
-from .auth import NAMES
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")

@@ -3,6 +3,7 @@
 import json
 import re
 import sys
+from urllib.parse import unquote_plus
 
 from spotapi import PublicPlaylist
 
@@ -15,28 +16,33 @@ for url in json.loads(sys.argv[1]):
     playlist = PublicPlaylist(pid)
     info = playlist.get_playlist_info()
     name = info.get("data", {}).get("playlistV2", {}).get("name") or info.get("name") or pid
-    pos = 0
+    pos = linked = 0
     for page in playlist.paginate_playlist():
         for item in page.get("items", []):
             data = (item.get("itemV2") or {}).get("data") or {}
-            if data.get("__typename") != "Track":
-                continue
             uri = data.get("uri") or ""
-            if not uri.startswith("spotify:track:"):
+            # A file of the user: spotify:local:ARTIST:ALBUM:TITLE:SECONDS. It is passed on without a link.
+            own = (
+                [unquote_plus(part) for part in uri.split(":")[2:]]
+                if uri.startswith("spotify:local:")
+                else []
+            )
+            if not own and (data.get("__typename") != "Track" or not uri.startswith("spotify:track:")):
                 continue
             pos += 1
-            sid = uri.split(":")[-1]
+            linked += not own
+            sid = "" if own else uri.split(":")[-1]
             artists = [
                 a.get("profile", {}).get("name")
                 for a in (data.get("artists") or {}).get("items", [])
                 if a.get("profile", {}).get("name")
-            ] or ["Unknown"]
+            ] or [(own and own[0]) or "Unknown"]
             dur_ms = (data.get("trackDuration") or {}).get("totalMilliseconds") or 0
             out.append(
                 {
                     "song_id": sid,
-                    "url": f"https://open.spotify.com/track/{sid}",
-                    "name": data.get("name") or "Unknown",
+                    "url": f"https://open.spotify.com/track/{sid}" if sid else "",
+                    "name": data.get("name") or (own[2] if len(own) > 2 else "") or "Unknown",
                     "artists": artists,
                     "artist": artists[0],
                     "duration": int(dur_ms // 1000),
@@ -45,6 +51,6 @@ for url in json.loads(sys.argv[1]):
                     "list_position": pos,
                 }
             )
-    if pos == 0:
-        out.append({"list_name": name})  # marks an empty playlist
+    if not linked:
+        out.append({"list_name": name})  # marks a playlist without songs to mirror
 print(json.dumps(out, ensure_ascii=False))

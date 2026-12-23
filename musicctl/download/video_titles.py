@@ -22,6 +22,8 @@ LONG_SECONDS = 15 * 60
 """Above it, a video whose song has no known length may be a mix, or the song again and again."""
 OTHER_LETTERS = "its title is in other letters"
 """Why a video cannot be compared whose artist and length are right: Arabic letters for a Latin title, or so."""
+NAMES_IN_OTHER_LETTERS = "its names are in other letters"
+"""The same when the artist cannot be compared either: then nothing but the length may speak for a video."""
 NOISE = frozenset(
     [
         "official",
@@ -184,7 +186,10 @@ def _by_words(asked: str, song: Recording) -> str:
     """`difference` for a search that does not say which of its words are the artist."""
     words, title = set(_words(asked)), set(_words(strip_noise(song.title)))
     known = title | {word for name in song.artists for word in _words(name)}
-    return "" if title <= words and words - NOISE <= known else "another title or artist"
+    if title <= words and words - NOISE <= known:
+        return ""
+    other = _other_letters(asked, " ".join((song.title, *song.artists)))
+    return NAMES_IN_OTHER_LETTERS if other else "another title or artist"
 
 
 def difference_of(wanted: Recording, video: Video, leeway: float = LEEWAY) -> str:
@@ -200,25 +205,37 @@ def difference_of(wanted: Recording, video: Video, leeway: float = LEEWAY) -> st
     reasons = []
     for song in _readings(wanted, video):
         if wanted.artists:
-            why = difference(_without_the(wanted), _without_the(song), leeway)
-            if why == "another title" and _in_other_letters(wanted, song):
-                rest = difference(
-                    _without_the(wanted), _without_the(replace(song, title=wanted.title)), leeway
-                )
-                why = OTHER_LETTERS if not rest else why if rest == "another artist" else rest
+            why = _compare(_without_the(wanted), _without_the(song), leeway)
         else:
             why = _by_words(wanted.title, song) or difference(replace(wanted, title=song.title), song, leeway)
         if not why:
             return ""
         reasons.append(why)
     # The reading that fits best says most: only the length is wrong, or only the artist.
-    return min(reasons, key=lambda why: (why == "another title", why == "another artist"))
+    return min(
+        reasons,
+        key=lambda why: (why == "another title", why == "another artist", why == NAMES_IN_OTHER_LETTERS),
+    )
 
 
-def _in_other_letters(wanted: Recording, song: Recording) -> bool:
-    """Whether the titles are in different scripts. `fold`, because Latin letters may have any accents."""
-    ours, theirs = (_is_latin(fold(strip_noise(title))) for title in (wanted.title, song.title))
+def _other_letters(one: str, other: str) -> bool:
+    """Whether two texts are in different scripts. `fold`, because Latin letters may have any accents."""
+    ours, theirs = (_is_latin(fold(strip_noise(text))) for text in (one, other))
     return ours is not None and theirs is not None and ours is not theirs
+
+
+def _compare(wanted: Recording, song: Recording, leeway: float) -> str:
+    """`difference`, which also says when names are in other letters and so cannot be compared."""
+    why = difference(wanted, song, leeway)
+    if why != "another title" or not _other_letters(wanted.title, song.title):
+        return why
+    song = replace(song, title=wanted.title)
+    rest = difference(wanted, song, leeway)
+    if rest != "another artist":
+        return rest or OTHER_LETTERS
+    if not _other_letters(" ".join(wanted.artists), " ".join(song.artists)):
+        return why
+    return difference(wanted, replace(song, artists=wanted.artists), leeway) or NAMES_IN_OTHER_LETTERS
 
 
 def _doubt(wanted: Recording, video: Video) -> tuple[bool, int]:

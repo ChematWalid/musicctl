@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from ..core.service_names import NAMES
 from ..download.spotdl_env import find_spotdl
 from ..errors import UsageError
 from ..history import lastfm
@@ -16,7 +17,6 @@ from ..services.accounts import ACCOUNTS, AccountStatus, account_status, log_out
 from ..sources.spotify import auth as spotify
 from .base import CommandSpec, Context, register
 
-NAMES = {"spotify": "Spotify", "ytmusic": "YouTube Music", "lastfm": "Last.fm"}
 YTMUSIC_STEPS = (
     "Open https://music.youtube.com in a browser where you are logged in. In the developer tools (F12), "
     "tab Network, click a POST request named 'browse' and copy its request headers. "

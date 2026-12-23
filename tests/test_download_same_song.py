@@ -367,3 +367,37 @@ def test_failures_of_older_versions_are_read(cfg: MusicConfig) -> None:
     for queries, left in ((("one playlist",), 1), ((), 0)):
         SyncEngine(cfg, app.store, app.sinks, source).run(FetchRequest(queries), SyncOptions())
         assert len(FailureLog(cfg.state_dir).items) == left
+
+
+def test_songs_without_a_link_are_named(cfg: MusicConfig, found: Downloaders) -> None:
+    app = open_app(cfg)
+    own = replace(remote("Demo Tape", 200), source_id="", url="")
+
+    def sync(*songs: RemoteTrack) -> list[dict[str, Any]]:
+        engine = SyncEngine(cfg, app.store, app.sinks, Spotify(*songs))
+        return engine.run(FetchRequest(), SyncOptions()).not_downloaded
+
+    found.set(spotdl=[spotify("Harbour")])
+    [missing] = sync(remote("Harbour", 200), own, replace(own, playlist="Other"))
+    assert missing["song"] == "Juno Reed - Demo Tape" and missing["skipped"]
+    assert missing["why"] == "Spotify has no link for it, perhaps a file of your own"
+    assert "LINK" in missing["command"] and not FailureLog(cfg.state_dir).items
+    # A playlist with nothing else keeps its copy here.
+    before = app.store.load("Mix")
+    assert len(sync(own)) == 1 and app.store.load("Mix") == before
+    sync(remote("Harbour", 200))
+    engine = SyncEngine(
+        cfg, app.store, app.sinks, Spotify(own, replace(remote("Harbour", 200), playlist="Other"))
+    )
+    engine.run(FetchRequest(), SyncOptions(remove_deleted_playlists=True))
+    assert app.store.load("Mix") == before  # it is still there on Spotify
+    (cfg.tracks_dir / "Juno Reed - Demo Tape.mp3").write_bytes(b"")
+    assert sync(remote("Harbour", 200), own) == []
+    assert "Juno Reed - Demo Tape.mp3" in [entry.filename for entry in app.store.load("Mix")]
+
+
+def test_a_song_with_a_link_but_no_id_is_named_too(cfg: MusicConfig, found: Downloaders) -> None:
+    app = open_app(cfg)
+    engine = SyncEngine(cfg, app.store, app.sinks, Spotify(replace(remote("Tide", 200), source_id="")))
+    [missing] = engine.run(FetchRequest(), SyncOptions()).not_downloaded
+    assert missing["song"] == "Juno Reed - Tide" and not missing["skipped"]
