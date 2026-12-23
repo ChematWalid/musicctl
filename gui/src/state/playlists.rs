@@ -69,6 +69,8 @@ impl Shared {
                 if gui.browse.source == Source::Playlist(old) {
                     gui.open(ui, Source::Playlist(new));
                 }
+                // It may be what the last song came from, which nobody reports without a player.
+                gui.shared.control(ui, args!["status"]);
             });
         });
     }
