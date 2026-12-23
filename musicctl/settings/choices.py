@@ -129,6 +129,7 @@ def playlist_formats(cfg: MusicConfig) -> list[Choice]:
 
 
 audio_formats = always(AUDIO_FORMATS)
+bitrates = always(("320k", "256k", "192k", "128k"))
 audio_providers = always(AUDIO_PROVIDERS)
 lyrics_providers = always(LYRICS_PROVIDERS)
 daily_modes = always(MODES)
