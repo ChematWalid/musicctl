@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import filecmp
 import logging
+from functools import partial
 from pathlib import Path
 
 from ..core.config import MusicConfig
@@ -38,6 +39,14 @@ def into_library(cfg: MusicConfig, src: Path, dry_run: bool = False) -> Path:
     return target
 
 
+def _reused(found: Path, path: Path, why: str, on_progress: ProgressCallback | None) -> TrackResult:
+    """The file `found`, which is `path` in the library."""
+    label, duration = probe_audio(found)
+    if on_progress:
+        on_progress(100.0, why)
+    return TrackResult(path=path, label=label, duration=duration, reused=True)
+
+
 def resolve_and_download(
     cfg: MusicConfig,
     query: str = "",
@@ -60,11 +69,7 @@ def resolve_and_download(
     """
     if query and Path(query).expanduser().is_file():
         src = Path(query).expanduser().resolve()
-        label, dur = probe_audio(src)
-        path = into_library(cfg, src, dry_run)
-        if on_progress:
-            on_progress(100.0, "Reusing local file")
-        return TrackResult(path=path, label=label, duration=dur, reused=True)
+        return _reused(src, into_library(cfg, src, dry_run), "Reusing local file", on_progress)
 
     provider = provider_for(query) if query else None
     if provider is None and query and not artist and not title and " - " in query:
@@ -72,10 +77,7 @@ def resolve_and_download(
 
     existing = find_existing_in_tracks(cfg.tracks_dir, artist, title, merged_files(cfg))
     if existing is not None:
-        if on_progress:
-            on_progress(100.0, "Already in Tracks/")
-        label, dur = probe_audio(existing)
-        return TrackResult(path=existing, label=label, duration=dur, reused=True)
+        return _reused(existing, existing, "Already in Tracks/", on_progress)
 
     if provider is not None:
         return provider.download(query, cfg, artist, title, dry_run, on_progress)
@@ -84,16 +86,8 @@ def resolve_and_download(
     if not search_text:
         raise UsageError("Provide a URL, 'Artist - Title', or --artist/--title.")
 
-    def ytdlp_search() -> TrackResult:
-        return download_via_ytdlp(
-            f"ytsearch1:{search_text}",
-            cfg,
-            artist=artist,
-            title=title,
-            dry_run=dry_run,
-            on_progress=on_progress,
-        )
-
+    search = f"ytsearch1:{search_text}"
+    ytdlp_search = partial(download_via_ytdlp, search, cfg, artist, title, dry_run, on_progress)
     if force_yt:
         return ytdlp_search()
     try:
