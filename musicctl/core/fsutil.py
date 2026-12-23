@@ -79,6 +79,18 @@ def link_or_copy(src: Path, dst: Path) -> None:
         tmp.replace(dst)
 
 
+def remove_empty(folder: Path) -> bool:
+    """Delete `folder` if nothing is in it; returns whether it is gone."""
+    try:
+        folder.rmdir()
+    except FileNotFoundError:
+        return True
+    except OSError as exc:
+        log.debug("%s stays: %s", folder, exc)
+        return False
+    return True
+
+
 @contextmanager
 def keep_added_time(path: Path) -> Iterator[None]:
     """

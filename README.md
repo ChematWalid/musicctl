@@ -33,6 +33,17 @@ musicctl sync              # mirror configured Spotify playlists (what the daily
 musicctl "sync spotify ; from library where added<7 order by plays limit 20 | add New"   # a small language (docs/GUIDE.md)
 ```
 
+## First steps, and another place for the music
+
+```sh
+musicctl setup                          # asks where the music goes, for songs you have, and what else you want
+musicctl library                        # both folders, their size, the free space, and what is wrong with them
+musicctl library add ~/Downloads/Albums # songs from any folder; the files there stay as they are
+musicctl library move /mnt/big/Music    # everything to another place or disk; -n only says what would happen
+```
+
+A move compares every copy with its original before the old file is deleted. Broken off, the same command goes on.
+
 Configuration: `~/.config/musicctl/config.toml` (falls back to `~/.config/spotify-sync/config.toml`; `musicctl config migrate` copies it over, `musicctl config init` writes the example). See SPEC.md §2.
 
 ## Players and apps

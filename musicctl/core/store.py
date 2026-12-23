@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Callable, Collection, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Iterable, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -156,6 +156,15 @@ class PlaylistStore:
         pad = max(3, len(str(total)))
         return f"{position:0{pad}d} - {filename}"
 
+    def from_here(self, entries: Iterable[PlaylistEntry]) -> list[PlaylistEntry]:
+        """`entries` with the paths that lead to `Tracks/` now, for those written when it was elsewhere."""
+        return [
+            e
+            if "://" in e.path_str
+            else replace(e, path_str=self.entry_for_path(self.cfg.tracks_dir / e.filename))
+            for e in entries
+        ]
+
     def save(
         self, name: str, entries: list[PlaylistEntry], dry_run: bool = False, prune: bool = True
     ) -> LinkStats:
@@ -168,8 +177,14 @@ class PlaylistStore:
         Returns:
             How many links were created and removed.
         """
+        stats = LinkStats() if dry_run else self.link(name, entries, prune)
+        self.write(name, entries, dry_run=dry_run)
+        return stats
+
+    def link(self, name: str, entries: list[PlaylistEntry], prune: bool = True) -> LinkStats:
+        """Make the playlist folder link every entry, see `save`."""
         stats = LinkStats()
-        if not dry_run and self.cfg.link_mode in LINK_MODES:
+        if self.cfg.link_mode in LINK_MODES:
             folder = self.folder(name)
             folder.mkdir(parents=True, exist_ok=True)
             desired: set[str] = set()
@@ -192,7 +207,6 @@ class PlaylistStore:
                     ):
                         existing.unlink()
                         stats.removed += 1
-        self.write(name, entries, dry_run=dry_run)
         return stats
 
     def delete(self, name: str, dry_run: bool = False) -> None:

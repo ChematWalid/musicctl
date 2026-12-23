@@ -114,6 +114,17 @@ def source_of_song(state_dir: Path, file: str) -> Source | None:
     return place.source if song and song.id not in place.added else None
 
 
+def move_songs(state_dir: Path, old: Path, new: Path) -> None:
+    """The songs of the last list that were in the folder `old` are in `new` now."""
+    place = _load(state_dir)
+    if place and any(Path(song.path).parent == old for song in place.songs):
+        songs = (
+            replace(song, path=str(new / song.file)) if Path(song.path).parent == old else song
+            for song in place.songs
+        )
+        save(state_dir, replace(place, songs=tuple(songs)))
+
+
 def rename_source(state_dir: Path, old: Source, new: Source) -> None:
     """The last list came from `old`, which is `new` now."""
     place = _load(state_dir)

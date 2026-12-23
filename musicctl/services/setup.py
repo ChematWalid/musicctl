@@ -1,0 +1,196 @@
+"""What the first start asks: folders, programs, logins and choices, each on its own and at any time again."""
+
+from __future__ import annotations
+
+import shutil
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from ..core.computer import free_space, install_command, music_folder
+from ..core.config import MusicConfig, expand_path, resolve_config_path
+from ..core.toml import set_key
+from ..download.spotdl_env import find_spotdl
+from ..download.tools import find_ytdlp
+from ..errors import MusicctlError, UsageError
+from ..ops.config_file import rewrite
+from ..ops.library import folders
+from ..ops.library.adding import songs_in
+from . import daily, suggestions, timers
+from .accounts import account_status
+
+FOLDER = "musicctl"
+"""The suggested library, in the music folder of the user."""
+SERVICES = ("spotify", "ytmusic")
+
+
+@dataclass(frozen=True)
+class Program:
+    """Another program that musicctl uses.
+
+    Attributes:
+        purpose: What for, after "for".
+        page: Where it tells how to install it, for a computer without any of the package managers.
+        packages: Its name for each of `core.computer.INSTALLERS` that has it.
+        find: Its path; raises `MusicctlError` without it.
+    """
+
+    purpose: str
+    page: str
+    packages: dict[str, str]
+    find: Callable[[], str]
+
+
+def _on_path(name: str) -> Callable[[], str]:
+    def find() -> str:
+        if path := shutil.which(name):
+            return path
+        raise MusicctlError(f"{name} is not installed.")
+
+    return find
+
+
+_SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
+
+PROGRAMS = {
+    "mpv": Program(
+        "playing",
+        "https://mpv.io/installation/",
+        {"winget": "shinchiro.mpv"} | dict.fromkeys(_SYSTEMS, "mpv"),
+        _on_path("mpv"),
+    ),
+    "yt-dlp": Program(
+        "new songs from YouTube",
+        "https://github.com/yt-dlp/yt-dlp/wiki/Installation",
+        {"winget": "yt-dlp.yt-dlp"} | dict.fromkeys(("pacman", "dnf", "brew", "uv", "pipx"), "yt-dlp"),
+        find_ytdlp,  # that of apt is often too old for YouTube
+    ),
+    "spotdl": Program(
+        "new songs and playlists from Spotify, and YouTube Music",
+        "https://spotdl.readthedocs.io/en/latest/installation.html",
+        {"uv": "spotdl", "pipx": "spotdl"},
+        find_spotdl,
+    ),
+    "ffmpeg": Program(
+        "converting new songs, and reading their length",
+        "https://ffmpeg.org/download.html",
+        {"winget": "Gyan.FFmpeg", "dnf": "ffmpeg-free"}
+        | dict.fromkeys(("pacman", "apt", "zypper", "brew"), "ffmpeg"),
+        _on_path("ffmpeg"),
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Choice:
+    """Something that is off until the user wants it.
+
+    Attributes:
+        sends: What goes where, in one sentence.
+        read: Whether it is on (None: never decided). Raises `MusicctlError` where it cannot be had.
+        write: Turns it on or off.
+    """
+
+    question: str
+    sends: str
+    read: Callable[[MusicConfig], bool | None]
+    write: Callable[[MusicConfig, bool], object]
+
+
+def _setting(key: tuple[str, ...], on: Any, off: Any) -> Callable[[MusicConfig, bool], object]:
+    def write(cfg: MusicConfig, wanted: bool) -> object:
+        path = cfg.path or resolve_config_path()
+        return rewrite(cfg, path, lambda text: set_key(text, key, on if wanted else off))
+
+    return write
+
+
+CHOICES = {
+    "count_plays": Choice(
+        "Count what you play, all the time?",
+        "It stays on this computer, unless you set up ListenBrainz or Last.fm.",
+        lambda cfg: timers.status(cfg, "watch").enabled,
+        lambda cfg, on: timers.enable(cfg, "watch") if on else timers.disable(cfg, "watch"),
+    ),
+    "daily": Choice(
+        "Make a playlist with recommendations for each day?",
+        "YouTube Music is told the names of a few songs that you play.",
+        lambda cfg: {"auto": True, "off": False}.get(daily.settings(cfg).daily),
+        _setting(("recommend", "daily"), "auto", "off"),
+    ),
+    "recommendations": Choice(
+        "Show songs on Home that you do not have yet?",
+        "YouTube Music is told the names of a few songs that you play.",
+        suggestions.allowed,
+        _setting(("recommend", "suggestions"), True, False),
+    ),
+}
+
+
+def programs() -> list[dict[str, Any]]:
+    """Each program: whether it is there, what it is for, and how to get it."""
+    found = []
+    for name, program in PROGRAMS.items():
+        try:
+            path = program.find()
+        except MusicctlError:
+            path = ""
+        install = "" if path else install_command(program.packages)
+        found.append(
+            {
+                "name": name,
+                "found": bool(path),
+                "purpose": program.purpose,
+                "install": install,
+                "page": program.page,
+            }
+        )
+    return found
+
+
+def choices(cfg: MusicConfig) -> list[dict[str, Any]]:
+    """Each choice, whether it is on, and why it cannot be had here ("" when it can)."""
+    found = []
+    for name, choice in CHOICES.items():
+        on, problem = None, ""
+        try:
+            on = choice.read(cfg)
+        except MusicctlError as exc:
+            problem = str(exc)
+        found.append(
+            {"name": name, "on": on, "question": choice.question, "sends": choice.sends, "problem": problem}
+        )
+    return found
+
+
+def look_for_songs(cfg: MusicConfig, raw: str | Path) -> dict[str, Any]:
+    """
+    How many songs are in a folder and those inside it, without those of the library.
+
+    Raises:
+        UsageError: If there is no such folder.
+    """
+    folder = expand_path(raw)
+    if not folder.is_dir():
+        raise UsageError(f"There is no folder {folder}.")
+    sizes = [
+        path.stat().st_size for path in songs_in(folder, (cfg.tracks_dir, cfg.playlists_dir, cfg.state_dir))
+    ]
+    return {"folder": str(folder), "songs": len(sizes), "size": sum(sizes)}
+
+
+def state(cfg: MusicConfig) -> dict[str, Any]:
+    """Everything that the pages of the setup show."""
+    songs, playlists = folders.look(cfg)
+    music = music_folder()
+    suggested = music / FOLDER
+    return {
+        "needed": not folders.is_set_up(cfg) and not songs.items,
+        "library": {"songs": asdict(songs), "playlists": asdict(playlists)},
+        "suggested": {"folder": str(suggested), "free": free_space(suggested)},
+        "found": [look_for_songs(cfg, music)] if music.is_dir() else [],
+        "programs": programs(),
+        "logins": [asdict(account_status(cfg, service)) for service in SERVICES],
+        "choices": choices(cfg),
+    }

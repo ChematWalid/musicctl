@@ -8,6 +8,9 @@ Everything you can do day to day, grouped by task. For exact flags of any comman
 
 ## 0. Setup (one time)
 
+`musicctl setup` asks everything that is needed, one question after another, and tells which programs are missing
+and how to install them here. Everything can be answered again later.
+
 ```sh
 # shell completion (commands, flags AND your playlist names)
 musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
@@ -525,6 +528,34 @@ journalctl --user -u spotify-sync -n 50
 tail -f ~/.local/state/musicctl/sync.log
 ```
 
+### The folders of the library
+
+```sh
+musicctl library                          # where songs and playlists are, how large, what is wrong
+musicctl library use /mnt/disk/Music      # another library, or an empty folder; the present one stays as it is
+musicctl -n library move /mnt/big/Music   # what a move would do
+musicctl library move /mnt/big/Music      # songs and playlists go there
+musicctl library add ~/Albums             # songs from a folder and those inside it: copied
+musicctl library add ~/Albums --move      # ... and deleted there
+musicctl library add ~/Albums --link      # ... or left there, and used from there
+```
+
+**Moving** never leaves you without a library. On the same drive the songs only get another place. To another drive
+each file is copied, read back and compared. Then the config changes, players learn the new place, and the old files
+are deleted: only those whose copy was compared and that did not change since. Everything else in the old folders
+stays, and is named. "Date added" and the links between playlists and songs stay as they are.
+
+- Ctrl+C, no space, a disk pulled out: the library in use is still complete, and the same command goes on where it
+  stopped. `musicctl library move --give-up` forgets the move instead and deletes nothing.
+- FAT and exFAT have no links: there the playlists work, but their folders are empty (`sync.link_mode` becomes
+  `m3u`). A drive that does not take some of the names is refused before anything is copied.
+- Music that musicctl plays is stopped; `musicctl play --resume` goes on. Players that you started yourself, and
+  the `music_directory` of MPD, you have to tell yourself.
+
+**Adding** names songs after their tags, leaves out those that the library has already, and takes lyrics files
+(`.lrc`) along. With `--move`, a file that was left out stays where it is, unless it is the very same file.
+If you delete or move files that you added with `--link` from another drive, they are missing in the library.
+
 ### Backup, restore, moving to another computer
 
 ```sh
@@ -587,6 +618,38 @@ rpc '"method":"cancel","params":{"job":1}'
 ```
 
 ---
+
+### The setup, for programs
+
+`musicctl setup --json` only looks. Each answer is an option, sent on its own or with others, and every call returns
+the whole state again:
+
+| Option | |
+| --- | --- |
+| `--folder FOLDER` | where the music goes; it is made if it is not there |
+| `--look FOLDER` | only counts the songs in it and inside it: `looked` |
+| `--add FOLDER [--how copy\|move\|link]` | adds them, with progress; can be cancelled: `added` |
+| `--count-plays`, `--daily`, `--recommendations` with `on\|off` | the three choices |
+
+`data` is:
+
+| Key | |
+| --- | --- |
+| `needed` | nobody has chosen a folder yet, and there are no songs: show the setup |
+| `library` | `songs` and `playlists`, each with `path`, `exists`, `items`, `size`, `free` (bytes) and `problem` ("" or a sentence, such as that its disk is missing: then do not offer an empty library in its place) |
+| `suggested` | `folder` and its `free` bytes |
+| `found` | folders that may have songs already, each with `folder`, `songs`, `size` |
+| `programs` | each with `name`, `found`, `purpose` (after "for"), `install` (the command for this computer, or "") and `page` (a web page, for when there is no command). Ask again to check again |
+| `logins` | each with `service`, `state` (`connected`, `expired`, `disconnected`, `unconfigured`), `account`, `detail`; log in with `musicctl auth SERVICE` |
+| `choices` | each with `name`, `question`, `sends` (what is sent where), `on` (`null`: never decided) and `problem` (why it cannot be had here, or "") |
+| `looked` | `folder`, `songs`, `size`, or `null` |
+| `added` | `found`, `size`, `added`, `lyrics`, `doubles` and `failed` (lists of files), or `null` |
+
+`musicctl library --json` has `songs` and `playlists` as above, and `unfinished_move`: `null`, or `folder` and
+`in_use` (whether the new place is used already, so that only old files are left to delete). `library move` returns
+`tracks`, `playlists`, `songs`, `lists`, `size`, `linked` (nothing had to be copied), `left` (what stays in the old
+folders) and `notes` (sentences for the user); with `-n` the same before anything happens. `library add` returns
+the same as `added`.
 
 ## 12. Your own plugins
 

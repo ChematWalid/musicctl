@@ -80,7 +80,7 @@ def library_changes(config: Callable[[], MusicConfig], stop: threading.Event) ->
 
 def player_changes(config: Callable[[], MusicConfig], stop: threading.Event) -> Iterator[Event]:
     """`player` events: the status now and after every change."""
-    return ({"type": "player", **asdict(status)} for status in follow(config(), stop))
+    return ({"type": "player", **asdict(status)} for status in follow(config, stop))
 
 
 def activity_changes(config: Callable[[], MusicConfig], stop: threading.Event) -> Iterator[Event]:

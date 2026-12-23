@@ -1,0 +1,160 @@
+"""Where the library is, what is wrong with that, and using another one."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+from ...core.computer import free_space
+from ...core.config import MusicConfig, expand_path, resolve_config_path
+from ...core.naming import AUDIO_EXTENSIONS
+from ...core.toml import set_key
+from ...errors import MusicctlError, UsageError
+from ..config_file import rewrite
+from .plan import load
+
+TRACKS, PLAYLISTS = "Tracks", "Playlists"
+"""The two folders in the folder of a library."""
+SONG_FILES = AUDIO_EXTENSIONS | {".lrc"}
+INDEX = ".m3u8"
+
+
+@dataclass(frozen=True)
+class FolderState:
+    """One of the two folders.
+
+    Attributes:
+        items: How many songs or playlists are in it.
+        size: Bytes that it takes; what playlists link to counts for the songs.
+        free: Bytes that are free on its drive.
+        problem: What is wrong with it, for people ("" when nothing is).
+    """
+
+    path: str
+    exists: bool
+    items: int
+    size: int
+    free: int
+    problem: str
+
+
+def files_in(folder: Path, suffixes: frozenset[str]) -> list[Path]:
+    """The files directly in `folder` with one of `suffixes`, sorted, without hidden ones and dead links."""
+    if not folder.is_dir():
+        return []
+    with os.scandir(folder) as entries:
+        names = [
+            entry.name
+            for entry in entries
+            if os.path.splitext(entry.name)[1].lower() in suffixes
+            and not entry.name.startswith(".")
+            and entry.is_file()
+        ]
+    return [folder / name for name in sorted(names)]
+
+
+def _stats(folder: Path) -> Iterator[os.stat_result]:
+    """Of every file in `folder` and the folders inside it."""
+    for root, _, names in os.walk(folder):
+        for name in names:
+            yield os.lstat(os.path.join(root, name))
+
+
+def is_set_up(cfg: MusicConfig) -> bool:
+    """Whether the user has chosen a folder: if it is missing then, its disk is, and it is not to be made anew."""
+    return bool(cfg.section("paths").get("tracks_dir"))
+
+
+def _problem(cfg: MusicConfig, path: Path, what: str) -> str:
+    if not path.is_dir() and not is_set_up(cfg):
+        return ""  # it is made with the first song
+    if not path.is_dir():
+        return f"The folder of the {what} is not there: {path}. Is its disk connected?"
+    if not os.access(path, os.W_OK | os.X_OK):
+        return f"The folder of the {what} cannot be changed: {path}."
+    return ""
+
+
+def look(cfg: MusicConfig) -> tuple[FolderState, FolderState]:
+    """The folder of the songs, and that of the playlists."""
+    songs, playlists = cfg.tracks_dir, cfg.playlists_dir
+    counted = {(st.st_dev, st.st_ino): st.st_size for st in _stats(songs)}
+    linked = {(st.st_dev, st.st_ino): st.st_size for st in _stats(playlists)}
+    return (
+        FolderState(
+            str(songs),
+            songs.is_dir(),
+            len(files_in(songs, AUDIO_EXTENSIONS)),
+            sum(counted.values()),
+            free_space(songs),
+            _problem(cfg, songs, "songs"),
+        ),
+        FolderState(
+            str(playlists),
+            playlists.is_dir(),
+            len(files_in(playlists, frozenset({INDEX}))),
+            sum(size for file, size in linked.items() if file not in counted),
+            free_space(playlists),
+            _problem(cfg, playlists, "playlists"),
+        ),
+    )
+
+
+def refuse_inside(cfg: MusicConfig, folder: Path) -> None:
+    """Raises `UsageError` for a folder in one that musicctl fills itself."""
+    for own, what in ((cfg.tracks_dir, "songs"), (cfg.playlists_dir, "playlists"), (cfg.state_dir, "state")):
+        if folder == own or own in folder.parents:
+            raise UsageError(f"{folder} is in the folder of the {what} ({own}): choose one outside of it.")
+
+
+def point_to(
+    cfg: MusicConfig, tracks: Path, playlists: Path, link_mode: str = "", dry_run: bool = False
+) -> MusicConfig:
+    """Write both folders into the config file, at once, and `sync.link_mode` if one is given."""
+
+    def change(text: str) -> str:
+        text = set_key(text, ("paths", "tracks_dir"), str(tracks))
+        text = set_key(text, ("paths", "playlists_dir"), str(playlists))
+        return set_key(text, ("sync", "link_mode"), link_mode) if link_mode else text
+
+    return rewrite(cfg, cfg.path or resolve_config_path(), change, dry_run)
+
+
+def use(cfg: MusicConfig, raw: str | Path, create: bool = False, dry_run: bool = False) -> MusicConfig:
+    """
+    Make another folder the library: one that is a library already, or an empty one.
+
+    Args:
+        create: It may be missing: then it is made.
+
+    Raises:
+        UsageError: If it is neither, or in a folder of musicctl, or a move has not ended.
+        MusicctlError: If it cannot be written, or is the library in use and its disk is missing.
+    """
+    folder = expand_path(raw)
+    if load(cfg.state_dir):
+        raise UsageError("A move of the library has not ended: see `musicctl library`.")
+    if folder / TRACKS == cfg.tracks_dir and is_set_up(cfg) and not cfg.tracks_dir.is_dir():
+        raise MusicctlError(_problem(cfg, cfg.tracks_dir, "songs"))
+    refuse_inside(cfg, folder)
+    if folder.exists() and not folder.is_dir():
+        raise UsageError(f"{folder} is not a folder.")
+    if not folder.exists() and not create:
+        raise UsageError(f"There is no folder {folder}.")
+    tracks, playlists = folder / TRACKS, folder / PLAYLISTS
+    if folder.is_dir() and not tracks.is_dir() and any(folder.iterdir()):
+        raise UsageError(
+            f"{folder} is no library: it has other files, but no folder “{TRACKS}”. "
+            f"`musicctl library add FOLDER` takes songs from there."
+        )
+    if not dry_run:
+        try:
+            for path in (tracks, playlists):
+                path.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise MusicctlError(f"Cannot write in {folder}: {exc.strerror}.") from exc
+        if not os.access(tracks, os.W_OK | os.X_OK) or not os.access(playlists, os.W_OK | os.X_OK):
+            raise MusicctlError(f"Cannot write in {folder}.")
+    return point_to(cfg, tracks, playlists, dry_run=dry_run)
