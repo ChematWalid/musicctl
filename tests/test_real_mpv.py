@@ -16,7 +16,7 @@ from musicctl.core.models import PlaylistEntry
 from musicctl.platform.players import end
 from musicctl.server import Service
 from musicctl.services import control, last_played, player_settings, queue, watch
-from musicctl.services.control import Status, act, last, status
+from musicctl.services.control import Status, act, follow, last, status
 from musicctl.services.listening import Playback
 from musicctl.services.modes import set_mode
 from musicctl.services.place import Place, Source, begin
@@ -55,6 +55,33 @@ def test_previous_goes_to_the_start_of_the_song_first(mix: Path, cfg: MusicConfi
     now = act(cfg, "previous")
     assert now.title == "Two" and (now.position or 0) < 3
     assert act(cfg, "previous").title == "One"  # the second press
+
+
+def test_who_follows_hears_of_every_restart_however_quick(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    told: list[tuple[float, float]] = []
+    stopped = threading.Event()
+
+    def listen() -> None:
+        for now in follow(lambda: cfg, stopped):
+            told.append((time.monotonic(), now.position or 0))
+
+    def lead() -> float:
+        told_at, position = told[-1]
+        return position + time.monotonic() - told_at - (status(cfg).position or 0)
+
+    thread = threading.Thread(target=listen)
+    thread.start()
+    try:
+        until(cfg, lambda now: bool(told) and (now.position or 0) > 0)
+        for _ in range(4):
+            time.sleep(1.2)
+            act(cfg, "previous")
+        time.sleep(0.6)
+        assert abs(lead()) < 1.1
+    finally:
+        stopped.set()
+        thread.join(timeout=5)
 
 
 def test_next_on_the_last_song_is_no_error(
