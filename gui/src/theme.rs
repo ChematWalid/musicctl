@@ -298,8 +298,6 @@ pub mod size {
     pub const ADDED_FROM: f32 = 1100.0;
     pub const ALBUM_FROM: f32 = 950.0;
     pub const COLUMNS_FROM: f32 = 800.0;
-    /// The part of the names of columns, which are as high as a row, that is cut off.
-    pub const COLUMNS_CUT: f32 = 12.0;
 
     /// Inputs, by what goes into them.
     pub const INPUT_COUNT: f32 = 110.0;

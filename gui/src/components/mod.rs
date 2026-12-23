@@ -6,6 +6,7 @@ pub mod activity;
 pub mod bare_table;
 pub mod close_dialog;
 pub mod collection_header;
+pub mod column_names;
 pub mod cover;
 pub mod cut_text;
 pub mod dialogs;

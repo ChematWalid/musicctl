@@ -2,14 +2,15 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{IconName, Response, Sort, TableResponse, Theme, Ui};
+use cpui::{IconName, Response, TableResponse, Theme, Ui};
 
 use super::bare_table::bare;
+use super::column_names::column_names;
 use super::cover::cover_with;
 use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_dragging};
 use super::playing_mark::playing_mark;
 use super::song_names::title_and_artist;
-use super::track_columns::{Cell, Column, columns};
+use super::track_columns::{Cell, columns};
 use crate::state::covers::Art;
 use crate::state::library::Track;
 use crate::state::sorting::{Order, SortKey};
@@ -74,17 +75,14 @@ impl TrackTable<'_> {
     ) -> TrackTableEvents {
         let before = selection.clone();
         let shown = columns(self);
-        let declared: Vec<_> = shown.iter().map(|column| column.declare(self.is_named())).collect();
-        let sorted = self.sort(&shown);
-        let mut sort = sorted;
+        let declared: Vec<_> = shown.iter().map(|column| column.declare()).collect();
+        let named = self.order.filter(|_| self.has_room(size::COLUMNS_FROM));
         let dragging = is_dragging(ui);
         let mut rowing = Rowing::new(self.tracks, &before, current);
         rowing.hovered = ui.local("hovered", || None);
         rowing.droppable = self.sortable && dragging;
-        // The names of the columns are as high as a row, which is more than they need.
-        let cut = if self.is_named() { size::COLUMNS_CUT } else { size::TRACK_ROW };
-        let table = bare(ui, cut, |ui| {
-            let table = ui.table(&declared, self.tracks.len()).row_height(size::TRACK_ROW).sort(&mut sort);
+        let mut rows = |ui: &mut Ui<'_>| {
+            let table = ui.table(&declared, self.tracks.len()).row_height(size::TRACK_ROW);
             table.selection(selection).selected(cursor).h_fill().show(|row, i| {
                 for column in &shown {
                     row.cell(|ui| match column.cell {
@@ -94,6 +92,10 @@ impl TrackTable<'_> {
                     });
                 }
             })
+        };
+        let (sorted, table) = ui.column().fill().children(|ui| {
+            let sorted = named.and_then(|order| column_names(ui, &shown, order));
+            (sorted, bare(ui, &mut rows))
         });
         rowing.keep_hovered(ui, &table);
         if self.sortable {
@@ -105,32 +107,18 @@ impl TrackTable<'_> {
         if menu {
             *selection = before;
         }
-        // After the third click on a name there is no sort: it was the one from before.
-        let clicked = sort.or(sorted).filter(|_| table.sort_changed());
         TrackTableEvents {
             selected: table.changed() && !menu,
-            sorted: clicked.and_then(|sort| shown[sort.column].sort),
+            sorted,
             activated: table.activated().filter(|_| !menu).or(played),
             moved: dropped.map(|(Rows(positions), gap)| (positions, gap)),
             response: table.response(),
         }
     }
 
-    /// Whether its columns have names.
-    fn is_named(&self) -> bool {
-        self.has_room(size::COLUMNS_FROM)
-    }
-
     /// Whether it is a list with an order, in a window that is at least `width` wide.
     pub fn has_room(&self, width: f32) -> bool {
         self.order.is_some() && self.width >= width
-    }
-
-    /// The order as an arrow at the name of its column, if that is among `columns`.
-    fn sort(&self, columns: &[&Column]) -> Option<Sort> {
-        let order = self.order?;
-        let column = columns.iter().position(|column| column.sort == Some(order.key))?;
-        Some(if order.is_descending() { Sort::descending(column) } else { Sort::ascending(column) })
     }
 }
 

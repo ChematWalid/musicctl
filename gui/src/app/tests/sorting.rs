@@ -56,6 +56,65 @@ fn a_header_sorts_turns_around_and_gives_the_own_order_back() {
 }
 
 #[test]
+fn a_header_is_pressed_anywhere_between_the_toolbar_and_the_first_row() {
+    let (_, mut harness) = start_sorted();
+    let first = harness.all(Role::Row)[0].rect();
+    let names = harness.all(Role::ColumnHeader);
+    let of = |name: &str| names.iter().find(|it| it.name() == Some(name)).expect(name).rect();
+    for (name, key) in [("Title", SortKey::Title), ("Plays", SortKey::Plays), ("Length", SortKey::Length)] {
+        let rect = of(name);
+        assert!(first.y - (rect.y + rect.h) < 4.0, "no gap below {name}: {rect:?}, {first:?}");
+        // From the row up, whatever the header says of its own size.
+        for y in [first.y - 5.0, first.y - 20.0, first.y - 36.0] {
+            for x in [rect.x + 3.0, rect.x + rect.w - 3.0] {
+                harness.app.browse.set_order(Order::default());
+                harness.settle();
+                harness.move_to((x, y));
+                harness.settle();
+                harness.click_at((x, y));
+                harness.settle();
+                assert_eq!(harness.app.browse.order().key, key, "{name} at {x}, {y}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_header_works_with_the_keyboard_and_says_how_it_sorts() {
+    let (_, mut harness) = start_sorted();
+    harness.click(Role::ColumnHeader, "Title");
+    harness.settle();
+    for (key, order, says) in [
+        (cpui::Key::Enter, Order { key: SortKey::Title, reversed: true }, Some("Z to A")),
+        (cpui::Key::Space, Order::default(), None),
+        (cpui::Key::Enter, Order { key: SortKey::Title, reversed: false }, Some("A to Z")),
+    ] {
+        harness.key(key);
+        harness.settle();
+        assert_eq!(harness.app.browse.order(), order);
+        assert_eq!(harness.get(Role::ColumnHeader, "Title").node.description(), says);
+    }
+}
+
+#[test]
+fn a_header_is_over_its_column() {
+    let (_, harness) = start_sorted();
+    let label = |text: &str| {
+        let found = harness.all(Role::Label).into_iter().find(|it| it.node.value() == Some(text));
+        found
+            .or_else(|| harness.all(Role::Label).into_iter().find(|it| it.name() == Some(text)))
+            .expect(text)
+            .rect()
+    };
+    let header = |name: &str| harness.get(Role::ColumnHeader, name).rect();
+    // The area is a little wider than its text.
+    let wider = crate::theme::space::TIGHT;
+    assert!((label("Fruit").x - header("Album").x - wider).abs() < 1.5);
+    let length = (label("1:00"), header("Length"));
+    assert!((length.0.x + length.0.w - length.1.x - length.1.w + wider).abs() < 1.5, "{length:?}");
+}
+
+#[test]
 fn removing_from_a_sorted_playlist_takes_the_right_song() {
     let (client, mut harness) = start_sorted();
     header(&mut harness, "Title");

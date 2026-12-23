@@ -13,12 +13,12 @@ use crate::theme::{size, space};
 pub const PINNED: &str = "Pinned: a sync does not remove it";
 
 pub struct Column {
-    title: &'static str,
+    pub title: &'static str,
     /// What a click on its name sorts by.
     pub sort: Option<SortKey>,
     /// `None` shares the room that the others leave.
-    width: Option<f32>,
-    align: Align,
+    pub width: Option<f32>,
+    pub align: Align,
     pub cell: Cell,
     /// Whether a table has it.
     is_shown: fn(&TrackTable<'_>) -> bool,
@@ -111,13 +111,13 @@ pub fn columns(table: &TrackTable<'_>) -> Vec<&'static Column> {
 }
 
 impl Column {
-    /// As CPUI takes it; `named` ones can be clicked to sort.
-    pub fn declare(&self, named: bool) -> TableColumn<'static> {
+    /// As CPUI takes it.
+    pub fn declare(&self) -> TableColumn<'static> {
         let column = TableColumn::new(self.title).align(self.align);
-        let column = self
-            .width
-            .map_or(column.w_fill(), |width| TableColumn::new(self.title).w(width).align(self.align));
-        if named && self.sort.is_some() { column.sortable() } else { column }
+        match self.width {
+            Some(width) => column.w(width),
+            None => column.w_fill(),
+        }
     }
 }
 

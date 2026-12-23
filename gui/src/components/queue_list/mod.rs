@@ -121,7 +121,7 @@ impl QueueList<'_> {
             TableColumn::new("").w(size::COLUMN_ACTION),
         ];
         let mut selected = pass.chosen;
-        let table = bare(ui, size::TRACK_ROW, |ui| {
+        let table = bare(ui, |ui| {
             let table = ui.table(&columns, rows.len()).row_height(size::TRACK_ROW).selected(&mut selected);
             table.h_fill().show(|row, at| match &rows[at] {
                 Row::Heading(text) => heading(row, text, at, rows.len(), &mut pass),

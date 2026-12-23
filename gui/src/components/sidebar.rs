@@ -5,7 +5,7 @@ use cpui::{Font, FontWeight, IconName, Ui};
 
 use super::cover::cover;
 use super::cut_text::is_cut;
-use super::fade_edge::fade_edge;
+use super::fade_edge::{Edge, fade_edge};
 use super::playlist_menu::{LibraryEvent, library_menu};
 use super::pressable::pressable;
 use crate::app::{MUSIC, Page, TOOLS};
@@ -56,7 +56,7 @@ pub fn sidebar(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent
             ui.stack().fill().children(|ui| {
                 let list = ui.scroll().fill().pr(space::SMALL).pb(space::WIDE).gap(space::HAIR);
                 list.children(|ui| playlists(ui, &mut selected, props));
-                fade_edge(ui, shelf);
+                fade_edge(ui, Edge::Bottom, shelf);
             });
             ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
         } else {
@@ -89,8 +89,12 @@ fn playlists(ui: &mut Ui<'_>, selected: &mut Entry, props: &SidebarProps<'_>) {
         let chosen = *selected == entry;
         let pressed = ui.key(&playlist.name, |ui| {
             let mut cut = false;
-            let (pressed, area) =
-                pressable(ui, (Role::Link, &playlist.name), size::SIDEBAR_ROW, chosen, |ui| {
+            let (pressed, area) = pressable(
+                ui,
+                (Role::Link, &playlist.name),
+                size::SIDEBAR_ROW,
+                chosen.then_some("Open now"),
+                |ui| {
                     let row = ui.row().w_fill().h(size::SIDEBAR_ROW).px(space::TIGHT).gap(space::SMALL);
                     row.items_center().children(|ui| {
                         cover(ui, art, &playlist.name, size::COVER_SIDEBAR);
@@ -103,7 +107,8 @@ fn playlists(ui: &mut Ui<'_>, selected: &mut Entry, props: &SidebarProps<'_>) {
                         });
                         ui.text(playlist.tracks).muted().text_sm().tabular_nums(true);
                     });
-                });
+                },
+            );
             if cut {
                 ui.tooltip(&area, &playlist.name);
             }

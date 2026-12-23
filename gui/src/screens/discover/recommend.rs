@@ -220,7 +220,7 @@ fn add_button(ui: &mut Ui<'_>, shared: &Shared, count: usize, selected: usize) -
 
 fn songs_table(ui: &mut Ui<'_>, covers: &mut Covers, songs: &[Song], selection: &mut BTreeSet<usize>) {
     let columns = [TableColumn::new("Title").w_fill(), TableColumn::new("Because of").w_fill()];
-    bare(ui, size::TRACK_ROW, |ui| {
+    bare(ui, |ui| {
         let table = ui.table(&columns, songs.len()).row_height(size::TRACK_ROW);
         table.selection(selection).h_fill().show(|row, i| {
             let song = &songs[i];
