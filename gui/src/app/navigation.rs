@@ -6,7 +6,9 @@ use super::Gui;
 use super::dragging::Door;
 use super::layout::sidebar_form;
 use crate::components::own_keys::take_keys;
-use crate::components::sidebar::{Badge, NavEvent, SidebarEvent, SidebarForm, SidebarProps, edge, sidebar};
+use crate::components::sidebar::{
+    Badge, NavEvent, Now, NowEvent, SidebarEvent, SidebarForm, SidebarProps, edge, sidebar,
+};
 use crate::nav::{Command, NAV, Page};
 use crate::state::asked::{SongAction, Wish};
 use crate::state::client::State;
@@ -83,7 +85,7 @@ impl Gui {
         let Model { shared, browse, page, player, window, .. } = &mut self.model;
         let state = &window.state;
         let badge = Badge { running: shared.running(), failed: shared.failed_since(state.failures_seen) };
-        let Shared { playlists, covers, editing, dragged, .. } = shared;
+        let Shared { playlists, covers, editing, dragged, offline, jobs, .. } = shared;
         let known = playlists.value.as_deref().unwrap_or_default();
         let plays = player.source();
         let playing = match &plays {
@@ -100,6 +102,7 @@ impl Gui {
             playing,
             error: playlists.error.as_deref(),
             badge,
+            now: Now { offline: offline.as_deref(), job: jobs.first_running() },
             open: &state.sidebar.open,
             locked: *editing,
             dragged: dragged.as_ref(),
@@ -126,6 +129,8 @@ impl Gui {
             SidebarEvent::Nav(NavEvent::Linger) => {
                 self.hold.over = self.hold.over.or(Some(Door::Playlists));
             }
+            SidebarEvent::Now(NowEvent::Show) => self.go(ui, Page::Activity),
+            SidebarEvent::Now(NowEvent::Cancel(number)) => self.shared.cancel(ui, number),
             SidebarEvent::Drop(target) => self.shared.drop_on(ui, SongAction::Add(target)),
             SidebarEvent::Nav(NavEvent::Toggle(group)) => self.window.state.sidebar.toggle(group),
             SidebarEvent::Open(name) => self.open(ui, Source::Playlist(name)),
