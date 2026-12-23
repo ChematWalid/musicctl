@@ -20,8 +20,13 @@ def _child(parent: ElementTree.Element, name: str) -> ElementTree.Element:
     return ElementTree.SubElement(parent, _tag(name)) if found is None else found
 
 
+def _without_declaration(xml: str) -> str:
+    """The XML without its first line, which says UTF-16 also when the text was decoded already."""
+    return xml[xml.index("<Task") :]
+
+
 def _parsed(xml: str) -> ElementTree.Element:
-    return ElementTree.fromstring(xml[xml.index("<Task") :])  # it says UTF-16, which it is not any more
+    return ElementTree.fromstring(_without_declaration(xml))
 
 
 def changed(xml: str, at: str | None, program: str, arguments: str) -> str:
@@ -62,4 +67,4 @@ def before(xml: str) -> str:
     if not data.startswith(KEPT):
         return ""
     kept = base64.b64decode(data.removeprefix(KEPT)).decode()
-    return kept[kept.index("<Task") :].encode("ascii", "xmlcharrefreplace").decode()
+    return _without_declaration(kept).encode("ascii", "xmlcharrefreplace").decode()
