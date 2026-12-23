@@ -29,6 +29,7 @@ pub mod filter_menu;
 pub mod filter_notice;
 pub mod first_steps;
 pub mod header;
+pub mod history_sources;
 pub mod library_tabs;
 pub mod like_button;
 pub mod link_text;

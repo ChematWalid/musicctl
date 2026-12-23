@@ -4,8 +4,9 @@ use cpui::{Time, Ui};
 use serde_json::Value;
 
 use crate::args;
-use crate::components::counting_settings::{COUNTED_HERE, counting_settings};
+use crate::components::counting_settings::counting_settings;
 use crate::components::daily_settings::{DailyChange, daily_settings};
+use crate::components::history_sources::{ALL, HISTORY_SOURCES};
 use crate::components::loaded::loaded;
 use crate::components::setting_field::{Kind, Setting, setting_field};
 use crate::state::config::{Settings, lookup};
@@ -70,12 +71,7 @@ const OPTIONS: &[(&str, &[Setting])] = &[
             HISTORY_SOURCE,
             "Plays that the statistics use",
             "Recommendations are based on them too.",
-            Kind::Choice(&[
-                ("cliamp", "cliamp"),
-                (COUNTED_HERE, "Counted by musicctl"),
-                ("listenbrainz", "ListenBrainz"),
-                ("lastfm", "Last.fm"),
-            ]),
+            Kind::Choice(&HISTORY_SOURCES),
         )],
     ),
     (
@@ -268,7 +264,7 @@ fn head(
     match title {
         DAILY => daily_settings(ui, daily, time).map(Changed::Daily),
         PLAYS => {
-            let source = lookup(config, HISTORY_SOURCE).as_str().unwrap_or_default();
+            let source = lookup(config, HISTORY_SOURCE).as_str().unwrap_or(ALL);
             counting_settings(ui, &counting.service, source, busy).map(Changed::Counting)
         }
         _ => None,

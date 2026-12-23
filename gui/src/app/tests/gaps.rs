@@ -210,7 +210,12 @@ fn repairs_and_merges_have_a_preview() {
 }
 
 fn settings(client: &Fake, harness: &mut Harness<Gui>) {
-    answer(client, "config show", json!({}));
+    settings_with(client, harness, json!({}));
+}
+
+/// The settings page over this config file.
+fn settings_with(client: &Fake, harness: &mut Harness<Gui>, config: Value) {
+    answer(client, "config show", config);
     harness.resize(1200, 3000); // all options at once
     harness.click(Role::Link, "Settings");
     until(harness, "for players that sort by name");
@@ -269,10 +274,18 @@ fn counting_begins_only_with_a_click() {
     let lines = until_called(&client, &mut harness, "timer enable");
     assert_eq!(lines[0], "timer enable watch");
     until(&mut harness, "Counting now.");
-    assert!(shows(&harness, "The statistics use other plays now."));
+    assert!(!shows(&harness, "The statistics use other plays now."), "all plays are used");
     answer(&client, "timer status watch", service(false, false, false, Value::Null));
     harness.click(Role::Switch, "Count what I listen to");
     assert_eq!(until_called(&client, &mut harness, "timer disable")[0], "timer disable watch");
+}
+
+#[test]
+fn it_says_when_the_statistics_leave_out_what_is_counted() {
+    let (client, mut harness) = start();
+    answer(&client, "timer status watch", service(true, true, false, true.into()));
+    settings_with(&client, &mut harness, json!({"history": {"source": "cliamp"}}));
+    until(&mut harness, "The statistics use other plays now.");
 }
 
 #[test]
