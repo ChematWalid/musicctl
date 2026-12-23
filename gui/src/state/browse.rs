@@ -152,12 +152,16 @@ impl Browse {
         };
         self.tracks.finish(request, result.into());
         self.sort();
-        let before = before.unwrap_or_default();
+        self.follow_songs(&before.unwrap_or_default());
+    }
+
+    /// Keeps the selection on the songs that it was on in `before`.
+    fn follow_songs(&mut self, before: &[Track]) {
         let tracks = self.tracks.value.as_deref().unwrap_or_default();
-        self.cursor = follow(&before, tracks, &self.cursor.into_iter().collect()).first().copied();
+        self.cursor = follow(before, tracks, &self.cursor.into_iter().collect()).first().copied();
         self.selection = match self.moved.take() {
             Some(rows) => rows.into_iter().filter(|&i| i < tracks.len()).collect(),
-            None => follow(&before, tracks, &self.selection),
+            None => follow(before, tracks, &self.selection),
         };
         if self.selection.is_empty() {
             self.details.clear();

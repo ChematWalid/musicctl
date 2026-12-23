@@ -7,13 +7,22 @@ use cpui::Ui;
 use super::browse::Browse;
 use super::library::{self, Source};
 use super::shared::Shared;
-use super::sorting::{self, Order};
+use super::sorting::{self, Order, SortKey};
 use crate::args;
 
 impl Browse {
     /// How the list is sorted.
     pub fn order(&self) -> Order {
         self.orders.get(&list_key(&self.source)).copied().unwrap_or_else(|| Order::first(&self.source))
+    }
+
+    /// Why the songs of a sorted playlist cannot be dragged.
+    pub fn why_fixed(&self) -> Option<String> {
+        let key = self.order().key;
+        let movable = matches!(self.source, Source::Playlist(_)) && self.applied_filter.is_empty();
+        let by = key.name(&self.source).to_lowercase();
+        (movable && key != SortKey::Own)
+            .then(|| format!("Sorted by {by}. Switch to own order to move songs."))
     }
 
     /// Shows the list in `order`, which is kept for it. The playlist itself stays as it is.

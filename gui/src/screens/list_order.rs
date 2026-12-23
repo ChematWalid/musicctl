@@ -2,7 +2,6 @@
 
 use cpui::Ui;
 
-use crate::app::Command;
 use crate::components::problem::problem;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::state::browse::Browse;
@@ -32,17 +31,4 @@ pub fn order_problem(ui: &mut Ui<'_>, browse: &Browse) {
     if let Some(error) = browse.plays.error.as_ref().filter(|_| browse.order().key.needs_plays()) {
         problem(ui, error);
     }
-}
-
-/// Says why the songs of a sorted playlist cannot be dragged.
-pub fn explain_order(ui: &mut Ui<'_>, browse: &Browse) {
-    let key = browse.order().key;
-    let movable = matches!(browse.source, Source::Playlist(_)) && browse.applied_filter.is_empty();
-    if key == SortKey::Own || !movable {
-        return;
-    }
-    let by = key.name(&browse.source).to_lowercase();
-    ui.toast(format_args!("Sorted by {by}. Switch to own order to move songs."))
-        .action("Own order", Command::OwnOrder)
-        .key("order");
 }

@@ -2,7 +2,7 @@
 
 use cpui::{IconName, Response, Ui};
 
-use super::list_order::{explain_order, order_menu, order_problem};
+use super::list_order::{order_menu, order_problem};
 use super::playlists::Playlists;
 use crate::components::collection_header::CollectionHeader;
 use crate::components::empty::empty;
@@ -35,6 +35,8 @@ pub struct Tracks {
     menu: bool,
     /// Whether the details are open.
     pub pane: bool,
+    /// Somebody tried to drag a song that cannot be moved now: the window says why.
+    pub drag_refused: bool,
 }
 
 impl Tracks {
@@ -214,7 +216,7 @@ impl Tracks {
 
     fn on_events(
         &mut self,
-        ui: &mut Ui<'_>,
+        ui: &Ui<'_>,
         shared: &mut Shared,
         browse: &mut Browse,
         events: &TrackTableEvents,
@@ -230,9 +232,7 @@ impl Tracks {
         if let Some((positions, gap)) = &events.moved {
             browse.move_to_gap(ui, shared, positions, *gap);
         }
-        if events.refused {
-            explain_order(ui, browse);
-        }
+        self.drag_refused |= events.refused;
         if let Some(key) = events.sorted {
             browse.set_order(browse.order().clicked(key));
         }
