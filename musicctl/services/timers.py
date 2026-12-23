@@ -1,5 +1,5 @@
 """
-Timers of the user's systemd that run musicctl: written, turned on and off, and asked how they went.
+Units of the user's systemd that run musicctl: written, turned on and off, and asked how they went.
 
 A unit that the user wrote or copied themselves is turned on and off, but never changed or deleted.
 """
@@ -16,7 +16,9 @@ from pathlib import Path
 
 from ..core.config import DEFAULT_CONFIG_PATH, MusicConfig
 from ..core.fsutil import atomic_write_text
+from ..core.lock import lock_holder
 from ..errors import MusicctlError, UsageError
+from .watch import LOCK_FILENAME as WATCH_LOCK
 
 MARK = "# Written by `musicctl timer`, which also removes it."
 SYSTEMCTL_SECONDS = 30
@@ -25,18 +27,20 @@ OUR_PATH = "%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
 
 @dataclass(frozen=True)
 class Timer:
-    """One kind of timer.
+    """One thing that systemd runs, once a day or all the time.
 
     Attributes:
         unit: Name of its units, without `.timer`.
         command: What it runs, after `musicctl`.
         delay: How much later than planned it may start, so that not all timers start at once.
+        lock: Of a command that runs all the time: the file it locks, so that it runs only once.
     """
 
     unit: str
     description: str
     command: tuple[str, ...]
     delay: str = "20m"
+    lock: str = ""
 
 
 TIMERS = {
@@ -44,7 +48,8 @@ TIMERS = {
         "musicctl-daily-recommend",
         "Daily music recommendation playlist",
         ("--lock-timeout", "3600", "recommend", "--daily", "--if-due"),
-    )
+    ),
+    "watch": Timer("musicctl-watch", "Count what players play", ("watch", "--wait"), lock=WATCH_LOCK),
 }
 
 
@@ -57,7 +62,9 @@ class TimerStatus:
         at: The time of day it is set to, when musicctl wrote it.
         next: When it runs next, ISO 8601.
         last: When it ran last.
-        ok: Whether that worked.
+        ok: Whether that worked; of one that runs all the time, whether systemd has it running.
+        running: Of one that runs all the time: it does its work now, whoever started it.
+        elsewhere: It was not systemd that started what is `running`.
     """
 
     name: str
@@ -67,15 +74,18 @@ class TimerStatus:
     next: str | None = None
     last: str | None = None
     ok: bool | None = None
+    running: bool = False
+    elsewhere: bool = False
 
 
 def _folder() -> Path:
     return Path("~/.config/systemd/user").expanduser()
 
 
-def _files(timer: Timer) -> tuple[Path, Path]:
-    """Its service and its timer unit."""
-    return _folder() / f"{timer.unit}.service", _folder() / f"{timer.unit}.timer"
+def _files(timer: Timer) -> tuple[Path, ...]:
+    """Its service and, unless it runs all the time, its timer unit. The last one is turned on and off."""
+    names = ("service",) if timer.lock else ("service", "timer")
+    return tuple(_folder() / f"{timer.unit}.{name}" for name in names)
 
 
 def _is_own(timer: Timer) -> bool:
@@ -115,8 +125,10 @@ def _command(cfg: MusicConfig, timer: Timer) -> str:
     return " ".join([*map(_word, words), *timer.command])
 
 
-def _units(cfg: MusicConfig, timer: Timer, at: str | None) -> tuple[str, str]:
-    """The text of the service and of the timer."""
+def _units(cfg: MusicConfig, timer: Timer, at: str | None) -> tuple[str, ...]:
+    """The text of each of `_files`."""
+    if timer.lock:
+        return (_steady_service(cfg, timer),)
     service = f"""{MARK}
 [Unit]
 Description={timer.description}
@@ -146,12 +158,29 @@ WantedBy=timers.target
     return service, schedule
 
 
+def _steady_service(cfg: MusicConfig, timer: Timer) -> str:
+    return f"""{MARK}
+[Unit]
+Description={timer.description}
+
+[Service]
+ExecStart={_command(cfg, timer)}
+Environment="PATH={OUR_PATH}"
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
+"""
+
+
 def enable(cfg: MusicConfig, name: str, at: str | None = None) -> TimerStatus:
     """
     Turn a timer on.
 
     Args:
-        at: Time of day, `HH:MM` (default: the present one, else soon after midnight).
+        at: Time of day, `HH:MM` (default: the present one, else soon after midnight). None for one that
+            runs all the time.
 
     Raises:
         UsageError: For a bad time, or for one when the units are the user's own.
@@ -160,6 +189,8 @@ def enable(cfg: MusicConfig, name: str, at: str | None = None) -> TimerStatus:
     timer = TIMERS[name]
     if at is not None and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", at):
         raise UsageError(f"--at is a time like 07:30, not {at!r}.")
+    if at is not None and timer.lock:
+        raise UsageError(f"{name} runs all the time, so it takes no --at.")
     if _is_own(timer):
         if at is not None:
             raise UsageError(f"You wrote {_files(timer)[1]} yourself: set the time there.")
@@ -168,36 +199,40 @@ def enable(cfg: MusicConfig, name: str, at: str | None = None) -> TimerStatus:
         for path, text in zip(_files(timer), _units(cfg, timer, at or _time(timer)), strict=True):
             atomic_write_text(path, text)
         _systemctl("daemon-reload")
-    _systemctl("enable", "--now", f"{timer.unit}.timer")
+    unit = _files(timer)[-1].name
+    _systemctl("enable", "--now", unit)
     if at is not None:
-        _systemctl("restart", f"{timer.unit}.timer")
-    return status(name)
+        _systemctl("restart", unit)
+    return status(cfg, name)
 
 
-def disable(name: str) -> TimerStatus:
+def disable(cfg: MusicConfig, name: str) -> TimerStatus:
     """Turn a timer off, and remove its units if musicctl wrote them. Raises `MusicctlError` if systemd refuses."""
     timer = TIMERS[name]
-    if not _files(timer)[1].exists():
-        return status(name)
-    _systemctl("disable", "--now", f"{timer.unit}.timer")
+    main = _files(timer)[-1]
+    if not main.exists():
+        return status(cfg, name)
+    _systemctl("disable", "--now", main.name)
     if not _is_own(timer):
         for path in _files(timer):
             path.unlink(missing_ok=True)
         _systemctl("daemon-reload")
-    return status(name)
+    return status(cfg, name)
 
 
 def _time(timer: Timer) -> str | None:
     """The time of day in a timer unit that musicctl wrote."""
-    path = _files(timer)[1]
+    path = _files(timer)[-1]
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     found = re.search(r"^OnCalendar=\*-\*-\* (\d\d:\d\d):00$", text, re.M)
     return found[1] if found else None
 
 
-def status(name: str) -> TimerStatus:
+def status(cfg: MusicConfig, name: str) -> TimerStatus:
     """How the timer is doing. Raises `MusicctlError` without systemd."""
     timer = TIMERS[name]
+    if timer.lock:
+        return _steady_status(cfg, name, timer)
     wanted = ("UnitFileState", "ActiveState", "NextElapseUSecRealtime", "LastTriggerUSec")
     found = _show(f"{timer.unit}.timer", wanted)
     last = _moment(found.get("LastTriggerUSec", ""))
@@ -210,6 +245,20 @@ def status(name: str) -> TimerStatus:
         _moment(found.get("NextElapseUSecRealtime", "")),
         last,
         result.get("Result") == "success" if last and result.get("ActiveState") != "activating" else None,
+    )
+
+
+def _steady_status(cfg: MusicConfig, name: str, timer: Timer) -> TimerStatus:
+    found = _show(f"{timer.unit}.service", ("UnitFileState", "ActiveState", "MainPID", "Result"))
+    holder = lock_holder(cfg.state_dir, timer.lock)
+    enabled = found.get("UnitFileState") == "enabled" or found.get("ActiveState") == "active"
+    return TimerStatus(
+        name,
+        enabled,
+        _is_own(timer),
+        ok=(found.get("Result"), found.get("ActiveState")) == ("success", "active") if enabled else None,
+        running=holder is not None,
+        elsewhere=holder is not None and str(holder) != found.get("MainPID"),
     )
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 
+from ..ops.audio_duplicates import merge_changes
 from ..query.base import Run
 from ..query.duplicates import duplicates, duplicates_options
 from .args import add_no_refresh
@@ -26,9 +27,12 @@ def run(ctx: Context) -> int:
         lock_timeout=ctx.args.lock_timeout,
         progress=bar,
     )
-    duplicates(None, state, merge=ctx.args.merge)
+    found = duplicates(None, state, merge=ctx.args.merge)
     state.close()
     bar.finish("Comparison done")
+    if ctx.args.merge and ctx.dry_run:
+        ctx.out.emit_plan(state.reports[-1], merge_changes(ctx.store, found.groups))
+        return state.exit_code
     ctx.out.emit(state.reports[-1], state.messages[-1])
     return state.exit_code
 

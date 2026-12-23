@@ -12,11 +12,13 @@ from __future__ import annotations
 import json
 import logging
 import sys
-from dataclasses import dataclass, field
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .. import __version__
 from ..core.jobs import current_job
+from .planned import Planned, describe
 
 
 class _Collector(logging.Handler):
@@ -65,6 +67,12 @@ class Output:
             self.data = payload
         elif not self.quiet:
             print(message)
+
+    def emit_plan(self, payload: Any, changes: Iterable[Planned]) -> None:
+        """Like `emit` in a dry run: the changes are the message, and `would` in the envelope's `meta`."""
+        would = list(changes)
+        self.meta["would"] = [asdict(change) for change in would]
+        self.emit(payload, describe(would))
 
     def problem(self) -> str:
         """The last error logged during the run, else the last warning ("" if there is none)."""

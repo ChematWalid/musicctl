@@ -9,6 +9,7 @@ the track or 4 minutes of listening; pauses and skipped parts are not listening.
 from __future__ import annotations
 
 import logging
+import math
 import queue
 import threading
 import time
@@ -30,6 +31,7 @@ log = logging.getLogger("musicctl")
 
 
 LOCK_FILENAME = "watch.lock"
+TAKE_OVER_SECONDS = 5.0  # how often it is looked whether another watcher has ended
 SETTLE_SECONDS = 0.2  # players announce a new track in several signals
 RESYNC_SECONDS = 30.0
 RETRY_SECONDS = 60.0
@@ -117,7 +119,11 @@ def _has_own_history(player: str) -> bool:
 
 
 def watch(
-    cfg: MusicConfig, names: list[str], after_play: Callable[[], object] = lambda: None, dry_run: bool = False
+    cfg: MusicConfig,
+    names: list[str],
+    after_play: Callable[[], object] = lambda: None,
+    dry_run: bool = False,
+    wait: bool = False,
 ) -> int:
     """
     Record and submit plays until SIGTERM or Ctrl+C; returns how many were counted.
@@ -125,15 +131,19 @@ def watch(
     A player that is also a history provider (cliamp) is never recorded twice: its own history
     is submitted instead, through the cursors `musicctl scrobble` uses.
 
+    Args:
+        wait: While another watcher is running, wait for its end: no play may be counted twice.
+
     Raises:
         MusicctlError: Without busctl or a session bus.
-        LibraryBusyError: If another watcher is running.
+        LibraryBusyError: If another watcher is running, unless it waits.
     """
     players = watched_players(cfg)
     bus_players(players)
     if dry_run:
         return _watch(cfg, players, None)
-    with library_lock(cfg.state_dir, timeout=0, filename=LOCK_FILENAME):
+    timeout, poll = (math.inf, TAKE_OVER_SECONDS) if wait else (0.0, 0.0)
+    with library_lock(cfg.state_dir, timeout=timeout, poll=poll, filename=LOCK_FILENAME):
         sender = Sender(cfg, names, after_play)
         if not sender.sends:
             log.warning("No scrobble target configured: plays are only recorded.")

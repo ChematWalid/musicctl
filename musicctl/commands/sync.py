@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import subprocess
+from contextlib import nullcontext
 from dataclasses import asdict
 from typing import Any
 
@@ -22,6 +23,7 @@ from ..sources.spotify.auth import run_auth
 from ..sync.engine import SyncEngine, SyncOptions, SyncReport
 from ..sync.logfile import sync_log
 from ..tagging.genres import tag_genres
+from ..ui.planned import Planned, planned
 from ..ui.plural import count
 from .args import add_no_refresh
 from .auth import NAMES
@@ -133,19 +135,22 @@ def run(ctx: Context) -> int:
     if args.no_m3u:
         log.warning("--no-m3u is ignored: the .m3u8 files are musicctl's playlist store.")
 
-    with sync_log(cfg.state_dir):
+    with nullcontext() if ctx.dry_run else sync_log(cfg.state_dir):
         return _sync(ctx, cfg)
 
 
-def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncReport], int]:
-    """Sync each selected source; also returns the exit code."""
+def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncReport], list[Planned], int]:
+    """Sync each selected source; also returns what a dry run would change, and the exit code."""
     request = FetchRequest(queries=tuple(ctx.args.playlist), include_liked=ctx.args.include_liked)
     options = SyncOptions.from_config(cfg, dry_run=ctx.dry_run)
     reports: list[SyncReport] = []
+    plan: list[Planned] = []
     code = 0
     for name in selected_sources(ctx, cfg):
         bar = ctx.steps()
-        report = SyncEngine(cfg, app.store, app.sinks, SOURCES.get(name), progress=bar).run(request, options)
+        engine = SyncEngine(cfg, app.store, app.sinks, SOURCES.get(name), progress=bar)
+        report = engine.run(request, options)
+        plan += engine.plan
         bar.finish(f"{name}: downloads done")
         if report.fetched_nothing:
             log.warning(
@@ -158,7 +163,7 @@ def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncRe
             code = EXIT_PARTIAL
         log_report(report)
         reports.append(report)
-    return reports, code
+    return reports, plan, code
 
 
 def _fill_in(ctx: Context, cfg: MusicConfig, reports: list[SyncReport]) -> None:
@@ -176,18 +181,22 @@ def _fill_in(ctx: Context, cfg: MusicConfig, reports: list[SyncReport]) -> None:
 
 def _sync(ctx: Context, cfg: MusicConfig) -> int:
     app = open_app(cfg)
-    reports, code = _sync_sources(ctx, cfg, app)
+    reports, plan, code = _sync_sources(ctx, cfg, app)
     _fill_in(ctx, cfg, reports)
     synced = [p for r in reports for p in r.playlists]
     rules = configured_rules(cfg)
     if rules and cfg.section("sync").get("refresh_smart", True):
-        synced += [
-            r.name for r in refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run, progress=ctx.steps())
-        ]
+        filled = refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run, progress=ctx.steps())
+        synced += [r.name for r in filled]
+        plan += planned(f"fill {count(len(filled), 'smart playlist')} again", [r.name for r in filled])
     refreshed = ctx.refresh(synced) if synced else app.no_refresh_result()
     ctx.out.result = count(sum(r.downloaded for r in reports), "new song")
+    payload = {"reports": [asdict(r) for r in reports], "refreshed": refreshed}
+    if ctx.dry_run:
+        ctx.out.emit_plan(payload, plan)
+        return code
     ctx.out.emit(
-        {"reports": [asdict(r) for r in reports], "refreshed": refreshed},
+        payload,
         "\n".join(
             f"{r.source}: {count(len(r.playlists), 'playlist')}, {r.downloaded} downloaded, {r.failed_downloads} failed"
             for r in reports

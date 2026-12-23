@@ -14,7 +14,8 @@ from musicctl.core.manifest import pin_track
 from musicctl.core.models import TrackResult
 from musicctl.ops.edit import add_track
 from musicctl.sources.base import FetchRequest, RemoteTrack
-from musicctl.sync.engine import SyncEngine, SyncOptions, group_playlists
+from musicctl.sync.engine import SyncEngine, SyncOptions
+from musicctl.sync.grouping import group_playlists
 
 
 def remote(title: str, artist: str, playlist: str, pos: int, url: str = "", sid: str = "") -> RemoteTrack:

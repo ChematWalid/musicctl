@@ -32,6 +32,8 @@ from ..lyrics.live import Offsets
 from ..services.ytmusic import PushState
 from ..smart.tags import Tags
 from ..sync.index import load_index, save_index
+from ..ui.planned import Planned, planned
+from ..ui.plural import count
 
 log = logging.getLogger("musicctl")
 
@@ -180,6 +182,17 @@ def find_duplicates(
             report.groups.append(DuplicateGroup(keep, others, bool(fingerprints.binary)))
     report.groups.sort(key=lambda g: g.keep)
     return report
+
+
+def merge_changes(store: PlaylistStore, groups: list[DuplicateGroup]) -> list[Planned]:
+    """What `merge_duplicates` would change."""
+    merged = {name: g.keep for g in groups for name in g.others}
+    playlists = [p for p in store.names() if any(e.filename in merged for e in store.load(p))]
+    files = [f"{name} (stays: {kept})" for name, kept in merged.items()]
+    return [
+        *planned(f"move {count(len(files), 'file')} to the trash folder", files, deletes=True),
+        *planned(f"use the file that stays in {count(len(playlists), 'playlist')}", playlists),
+    ]
 
 
 def merge_duplicates(store: PlaylistStore, groups: list[DuplicateGroup]) -> MergeResult:
