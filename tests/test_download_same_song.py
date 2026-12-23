@@ -278,10 +278,31 @@ def test_import_names_the_way_out(
     assert command == command_line(
         ["musicctl", "add", URL + LIVE["id"], "--artist=Juno Reed", "--title=Tide", "-p", "Party"]
     )
+    assert (failed["artist"], failed["title"]) == ("Juno Reed", "Tide")
     found.set()
     capsys.readouterr()
     cli(cfg, "--json", "import", str(playlist), "--yt")  # nothing found at all
     assert "add LINK" in json.loads(capsys.readouterr().out)["meta"]["warnings"][0]
+
+
+def test_another_video_with_the_names_of_a_failed_row_is_found_by_the_next_import(
+    cfg: MusicConfig, found: Downloaders, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    playlist = tmp_path / "Party.m3u8"
+    playlist.write_text("#EXTM3U\n#EXTINF:-1,Juno Reed - Tide\nJuno Reed - Tide.mp3\n", encoding="utf-8")
+    found.set(youtube=[LIVE])
+
+    def import_it() -> dict[str, Any]:
+        capsys.readouterr()
+        cli(cfg, "--json", "import", str(playlist), "--yt")
+        report: dict[str, Any] = json.loads(capsys.readouterr().out)["data"]["imports"][0]
+        return report
+
+    [failed] = import_it()["failed"]
+    names = [f"--artist={failed['artist']}", f"--title={failed['title']}"]
+    assert cli(cfg, "add", failed["choices"][0]["url"], *names, "-p", "Party") == 0
+    again = import_it()
+    assert (again["in_library"], again["failed"]) == (1, [])
 
 
 class Spotify:
