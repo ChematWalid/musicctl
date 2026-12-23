@@ -237,6 +237,11 @@ impl Covers {
     pub fn known(&self, file: &str) -> Option<Option<Arc<Path>>> {
         self.files.get(file).map(|answer| answer.value.clone())
     }
+
+    /// Whether a batch is on its way.
+    pub fn is_asking(&self) -> bool {
+        self.asking
+    }
 }
 
 #[cfg(test)]
