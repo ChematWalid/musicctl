@@ -83,11 +83,17 @@ fn row(ui: &mut Ui<'_>, rank: &Rank, share: f32, first: bool) {
     });
 }
 
-/// Records side by side, as many as there is room for, each with its cover as `art` gives it.
-pub fn shelf(ui: &mut Ui<'_>, title: &str, records: &[Record], mut art: impl FnMut(&Ui<'_>, &str) -> Art) {
+/// Records side by side, as many as fit into a page `width` wide, each with its cover as `art` gives it.
+pub fn shelf(
+    ui: &mut Ui<'_>,
+    title: &str,
+    width: f32,
+    records: &[Record],
+    mut art: impl FnMut(&Ui<'_>, &str) -> Art,
+) {
     ui.column().w_fill().gap(space::SMALL).children(|ui| {
         ui.heading(title);
-        let room = ui.window_size().0 - size::SIDEBAR - 2.0 * space::PAGE;
+        let room = width - 2.0 * space::PAGE;
         let count = ((room + space::LARGE) / (size::COVER_SHELF + space::LARGE)) as usize;
         ui.row().w_fill().gap(space::LARGE).items_start().children(|ui| {
             for record in records.iter().take(count.max(1)) {

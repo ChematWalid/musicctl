@@ -10,6 +10,7 @@ use crate::components::player_bar::{PlayerBar, PlayerEvent};
 use crate::components::problem::offline;
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
+use crate::components::sidebar::SidebarForm;
 use crate::nav::{Command, Page, keymap};
 use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
@@ -18,16 +19,17 @@ use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
+use crate::state::sidebar::SidebarState;
 use crate::theme::{size, space};
 
 impl Gui {
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
-                self.sidebar(ui);
+                let width = ui.window_size().0 - self.sidebar(ui);
                 // Now playing has colours of its own up to its edges.
                 let padding = if self.page == Page::Playing { 0.0 } else { space::PAGE };
-                ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| self.content(ui));
+                ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| self.content(ui, width));
                 if self.page == Page::Tracks {
                     self.tracks.details_pane(ui, &mut self.model.shared, &self.model.browse);
                 }
@@ -40,7 +42,8 @@ impl Gui {
         self.playlists.dialogs(ui, &mut self.model.shared, &mut self.model.import);
     }
 
-    fn content(&mut self, ui: &mut Ui<'_>) {
+    /// The page, `width` wide with the details beside it.
+    fn content(&mut self, ui: &mut Ui<'_>, width: f32) {
         if let Some(why) = &self.shared.offline {
             offline(ui, why);
         }
@@ -50,17 +53,17 @@ impl Gui {
         let shared = &mut model.shared;
         ui.key(model.page as u8, |ui| match model.page {
             Page::Tracks => {
-                self.tracks.show(ui, shared, &mut model.browse, &mut self.playlists, &model.player);
+                self.tracks.show(ui, shared, &mut model.browse, &mut self.playlists, &model.player, width);
                 say_why_fixed(ui, &model.browse, &mut self.tracks.drag_refused);
             }
             Page::Playlists => {
                 let Model { overview, daily, smart, player, .. } = model;
-                let around = Around { overview, daily, smart, player, dialogs: &mut self.playlists };
+                let around = Around { overview, daily, smart, player, dialogs: &mut self.playlists, width };
                 all_playlists::show(ui, shared, around);
             }
             Page::Playing => {
                 let Model { player, queue, words, .. } = model;
-                let music = Music { player, queue, words, keys: move_keys(ui) };
+                let music = Music { player, queue, words, keys: move_keys(ui), width };
                 self.playing.show(ui, shared, music, tint);
             }
             Page::Query => self.query.show(ui, shared, &mut model.query, &model.player),
@@ -70,7 +73,7 @@ impl Gui {
             }
             Page::Services => self.services.show(ui, shared, &mut model.difference, &mut model.sinks),
             Page::Smart => self.smart.show(ui, shared, &mut model.smart),
-            Page::Stats => self.stats.show(ui, shared, &mut model.stats),
+            Page::Stats => self.stats.show(ui, shared, &mut model.stats, width),
             Page::Upkeep => self.upkeep.show(ui, shared, &mut model.upkeep),
             Page::Settings => {
                 let when_closed = &mut model.window.state.when_closed;
@@ -171,6 +174,15 @@ impl Gui {
             let value = asked.value.trim().to_owned();
             shared.later(ui, move |model, ui| (asked.run)(model, ui, value));
         }
+    }
+}
+
+/// What a window `width` wide has room for, as far as the user wants it.
+pub(super) fn sidebar_form(width: f32, wish: &SidebarState) -> SidebarForm {
+    if wish.collapsed || width < size::SIDEBAR_FROM {
+        SidebarForm::Rail
+    } else {
+        SidebarForm::Full(wish.width)
     }
 }
 

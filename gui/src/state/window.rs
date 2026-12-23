@@ -153,6 +153,7 @@ fn read(path: &Path) -> WindowState {
     }
     let (width, height) = state.size;
     state.size = (width.clamp(size::WINDOW_MIN.0, LARGEST), height.clamp(size::WINDOW_MIN.1, LARGEST));
+    state.sidebar.width = state.sidebar.width.clamp(size::SIDEBAR_MIN, size::SIDEBAR_MAX);
     state
 }
 
@@ -205,6 +206,8 @@ mod tests {
                 order: Order { key: PlaylistKey::LastPlayed, reversed: true },
             },
             sidebar: SidebarState {
+                collapsed: true,
+                width: 300.5,
                 open: ["tools".to_owned()].into(),
                 recent: vec!["ليل".into(), "Mix".into()],
             },
@@ -232,6 +235,7 @@ mod tests {
     #[test]
     fn an_impossible_size_is_limited() {
         assert_eq!(loaded("small", r#"{"size": [-5, 1]}"#).size, size::WINDOW_MIN);
+        assert_eq!(loaded("wide", r#"{"sidebar": {"width": 9000}}"#).sidebar.width, size::SIDEBAR_MAX);
         assert_eq!(loaded("large", r#"{"size": [1e30, 800]}"#).size, (LARGEST, 800.0));
     }
 }

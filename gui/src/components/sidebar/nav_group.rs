@@ -1,11 +1,12 @@
 //! Entries of the sidebar that belong together, below a title that may close them.
 
 use cpui::accesskit::Role;
-use cpui::{IconName, Key, Ui};
+use cpui::{IconName, Key, Response, Side, Ui};
 
-use super::nav_item::{Badge, Line};
+use super::SidebarForm;
+use super::nav_item::{Badge, Line, open_bar};
 use crate::nav::{NavGroup, NavItem, Page};
-use crate::theme::space;
+use crate::theme::{size, space};
 
 pub enum NavEvent {
     Page(Page),
@@ -14,52 +15,98 @@ pub enum NavEvent {
 }
 
 /// `selected` is the entry of what the window shows, and `badge` is about [`Page::Activity`]: a closed group
-/// has it on its title.
+/// has it on its title. In the rail a group that closes is one icon with a menu.
 pub fn nav_group(
     ui: &mut Ui<'_>,
     group: &'static NavGroup,
     open: bool,
     selected: Option<Page>,
     badge: Badge,
+    form: SidebarForm,
 ) -> Option<NavEvent> {
     let Some(title) = group.title.filter(|_| group.closable) else {
-        return items(ui, group.items, selected, badge).map(NavEvent::Page);
+        return items(ui, group.items, selected, badge, form).map(NavEvent::Page);
     };
-    let mut event = heading(ui, group, title, open, selected, badge).then_some(NavEvent::Toggle(group.id));
+    let chosen = selected.is_some_and(|page| group.has(page));
+    if form == SidebarForm::Rail {
+        return ui.key(group.id, |ui| menu(ui, group, title, chosen, badge)).map(NavEvent::Page);
+    }
+    let toggled = ui.key(group.id, |ui| heading(ui, title, open, chosen, badge));
+    let mut event = toggled.then_some(NavEvent::Toggle(group.id));
     if open {
         ui.column().w_fill().pl(space::MEDIUM).gap(space::HAIR).children(|ui| {
-            event = items(ui, group.items, selected, badge).map(NavEvent::Page).or(event.take());
+            event = items(ui, group.items, selected, badge, form).map(NavEvent::Page).or(event.take());
         });
     }
     event
 }
 
 /// Returns whether to open or close the group.
-fn heading(
-    ui: &mut Ui<'_>,
-    group: &NavGroup,
-    title: &str,
-    open: bool,
-    selected: Option<Page>,
-    badge: Badge,
-) -> bool {
-    let badge = if !open && group.has(Page::Activity) { badge } else { Badge::default() };
+fn heading(ui: &mut Ui<'_>, title: &str, open: bool, chosen: bool, badge: Badge) -> bool {
+    // shortcut: a canvas of CPUI cannot say `aria-expanded`, so that it is in words. Use that once it can.
+    let state = if open { "Open" } else { "Closed" };
+    let badge = if open { Badge::default() } else { badge };
     let line = Line {
-        // shortcut: a canvas of CPUI cannot say `aria-expanded`, so that it is in words. Use that once it can.
         role: Role::Button,
         name: title,
-        about: &badge.about(Some(if open { "Open" } else { "Closed" })),
+        about: &badge.about(Some(state)),
         icon: if open { IconName::ChevronDown } else { IconName::ChevronRight },
-        chosen: !open && selected.is_some_and(|page| group.has(page)),
+        key: None,
+        chosen: chosen && !open,
         badge,
     };
-    let pressed = line.show(ui);
+    let pressed = line.show(ui, SidebarForm::Full(size::SIDEBAR));
+    keep_focus(ui, &pressed.keys, false);
     let key = if open { Key::Left } else { Key::Right };
     pressed.used || ui.key_pressed_on(&pressed.keys, key)
 }
 
+/// The group as one icon, with its pages in a menu. Returns the page that was chosen.
+fn menu(ui: &mut Ui<'_>, group: &NavGroup, title: &str, chosen: bool, badge: Badge) -> Option<Page> {
+    let t = ui.theme();
+    let around = ui.stack().w_fill().h(size::HIT).rounded(t.radius);
+    let around = if chosen { around.bg(t.muted) } else { around };
+    let button = around.children(|ui| {
+        let button = ui.row().w_fill().h(size::HIT).center().children(|ui| {
+            let button = ui.button(title).icon(group.icon).icon_only().large().ghost().tooltip(title);
+            button.aria_description(badge.about(None)).response()
+        });
+        badge.on_icon(ui);
+        if chosen {
+            open_bar(ui);
+        }
+        button
+    });
+    keep_focus(ui, &button, true);
+    let mut page = None;
+    ui.dropdown_menu(&button).side(Side::Right).children(|ui| {
+        for item in group.items {
+            if ui.menu_item(item.name).icon(item.icon).clicked() {
+                page = Some(item.page);
+            }
+        }
+    });
+    page
+}
+
+/// Gives `title` the keyboard if it had that in the other form, where it is another widget.
+fn keep_focus(ui: &mut Ui<'_>, title: &Response, rail: bool) {
+    let (was_rail, focused) = ui.local("title", || (rail, false));
+    if was_rail != rail && focused {
+        ui.focus(title);
+    }
+    let now = (rail, title.focused() || (was_rail != rail && focused));
+    ui.local_mut("title", || now, |kept| *kept = now);
+}
+
 /// Returns the page that was chosen.
-fn items(ui: &mut Ui<'_>, items: &[NavItem], selected: Option<Page>, badge: Badge) -> Option<Page> {
+fn items(
+    ui: &mut Ui<'_>,
+    items: &[NavItem],
+    selected: Option<Page>,
+    badge: Badge,
+    form: SidebarForm,
+) -> Option<Page> {
     let mut chosen = None;
     for item in items {
         let open = selected == Some(item.page);
@@ -69,10 +116,11 @@ fn items(ui: &mut Ui<'_>, items: &[NavItem], selected: Option<Page>, badge: Badg
             name: item.name,
             about: &badge.about(open.then_some("Open now")),
             icon: item.icon,
+            key: item.key,
             chosen: open,
             badge,
         };
-        if line.show(ui).used {
+        if line.show(ui, form).used {
             chosen = Some(item.page);
         }
     }

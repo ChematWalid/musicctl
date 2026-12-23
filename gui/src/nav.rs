@@ -36,6 +36,8 @@ pub struct NavItem {
 pub struct NavGroup {
     pub id: &'static str,
     pub title: Option<&'static str>,
+    /// Stands for all of it in the rail.
+    pub icon: IconName,
     pub items: &'static [NavItem],
     /// Whether it opens and closes, by its title.
     pub closable: bool,
@@ -50,6 +52,7 @@ pub const NAV: &[NavGroup] = &[
     NavGroup {
         id: "music",
         title: None,
+        icon: IconName::Music,
         items: &[
             item(Page::Tracks, "Library", IconName::Music, Some(Command::Library)),
             item(Page::Playlists, "Playlists", IconName::Layers, Some(Command::Playlists)),
@@ -61,6 +64,7 @@ pub const NAV: &[NavGroup] = &[
     NavGroup {
         id: "tools",
         title: Some("Tools"),
+        icon: IconName::Wrench,
         items: &[
             item(Page::Query, "Query", IconName::Terminal, None),
             item(Page::Services, "Sync and services", IconName::Sync, None),
@@ -72,6 +76,7 @@ pub const NAV: &[NavGroup] = &[
     NavGroup {
         id: "settings",
         title: None,
+        icon: IconName::Settings,
         items: &[item(Page::Settings, "Settings", IconName::Settings, Some(Command::Settings))],
         closable: false,
     },
@@ -130,6 +135,8 @@ cpui::actions! {
         Playing = "playing",
         Settings = "settings",
         Activity = "activity",
+        /// Makes the sidebar a rail of icons, or wide again.
+        Sidebar = "sidebar",
         /// Shows the logins.
         Accounts = "accounts",
     }
@@ -150,4 +157,5 @@ pub fn keymap() -> Keymap {
         .bind("mod-4", Command::Discover)
         .bind("mod-5", Command::Playing)
         .bind("mod-,", Command::Settings)
+        .bind("mod-b", Command::Sidebar)
 }

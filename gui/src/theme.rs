@@ -231,6 +231,10 @@ pub mod motion {
     pub const BREATH: f32 = 2.4;
     pub const BREATH_LOW: f32 = 0.7;
     pub const BREATH_STEP: f32 = 1.0 / 15.0;
+    /// The sidebar becomes a rail, or the other way round.
+    pub const SIDEBAR: f32 = 0.18;
+    /// How long the pointer rests on an icon until its name is there.
+    pub const NAME: f32 = 0.3;
     /// The change to the colours of another cover.
     pub const TINT: f32 = 0.9;
 }
@@ -251,7 +255,20 @@ pub mod size {
     /// The window at first, and at its smallest.
     pub const WINDOW: (f32, f32) = (1200.0, 760.0);
     pub const WINDOW_MIN: (f32, f32) = (900.0, 480.0);
+    /// The sidebar at first, and how narrow and wide it can be made.
     pub const SIDEBAR: f32 = 232.0;
+    pub const SIDEBAR_MIN: f32 = 180.0;
+    pub const SIDEBAR_MAX: f32 = 360.0;
+    /// Made narrower than this, it becomes a rail.
+    pub const SIDEBAR_SNAP: f32 = 140.0;
+    /// The sidebar with icons only, and the narrowest window where it can be more than that.
+    pub const RAIL: f32 = 64.0;
+    pub const SIDEBAR_FROM: f32 = 1000.0;
+    /// Its edge, by which it is made wider, and how far an arrow key moves that.
+    pub const EDGE: f32 = 6.0;
+    pub const EDGE_STEP: f32 = 16.0;
+    /// The bar beside the icon of the open page in the rail.
+    pub const BAR_OPEN: f32 = 3.0;
     /// A page in it, and its icon.
     pub const NAV_ROW: f32 = 36.0;
     pub const NAV_ICON: f32 = 16.0;
@@ -364,6 +381,12 @@ pub mod size {
     /// Forms: their lines would be too long to read across a wide window.
     pub const FORM: f32 = 640.0;
     pub const FORM_SHORT: f32 = 560.0;
+
+    /// How wide the window would be with the sidebar as it is at first, around a page that is `page` wide.
+    /// Which columns a list has goes by that.
+    pub fn window(page: f32) -> f32 {
+        page + SIDEBAR
+    }
 
     /// The bars of a ranking.
     pub const BAR: f32 = 4.0;

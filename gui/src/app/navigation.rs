@@ -1,34 +1,83 @@
 //! The sidebar, and where it and the keys lead.
 
-use cpui::Ui;
+use cpui::{Color, Motion, Side, Ui};
 
 use super::Gui;
-use crate::components::sidebar::{Badge, NavEvent, SidebarEvent, SidebarProps, sidebar};
+use super::layout::sidebar_form;
+use crate::components::sidebar::{Badge, NavEvent, SidebarEvent, SidebarForm, SidebarProps, edge, sidebar};
 use crate::nav::{Command, NAV, Page};
 use crate::state::client::State;
-use crate::state::library::{Playlist, Source};
+use crate::state::library::Source;
 use crate::state::model::Model;
 use crate::state::shared::Shared;
-use crate::theme::size;
+use crate::theme::{self, motion, size, space};
+
+/// The sidebar over the page of a narrow window.
+const OVER: &str = "sidebar";
 
 impl Gui {
-    pub(super) fn sidebar(&mut self, ui: &mut Ui<'_>) {
-        let Model { shared, browse, page, player, window, overview, .. } = &mut self.model;
-        let state = &mut window.state;
+    /// The sidebar, beside the page or over it. Returns how much room it takes from the page.
+    pub(super) fn sidebar(&mut self, ui: &mut Ui<'_>) -> f32 {
+        self.note_playlists(ui);
+        let state = &self.window.state.sidebar;
+        let (window, wide) = (ui.window_size().0, state.width);
+        let form = sidebar_form(window, state);
+        let open = if form == SidebarForm::Rail { 0.0 } else { 1.0 };
+        let open = ui.animate_with("sidebar", open, Motion::new(motion::SIDEBAR).ease_out());
+        let width = size::RAIL + (wide - size::RAIL) * open;
+        let (mut event, mut dragged) = (None, None);
+        ui.stack().w(width).h_fill().overflow_hidden().children(|ui| {
+            event = self.draw_sidebar(ui, form, theme::shelf(&ui.theme()));
+            if window >= size::SIDEBAR_FROM {
+                dragged = edge(ui, width);
+            }
+        });
+        if let Some(to) = dragged {
+            self.window.state.sidebar.resize(to);
+        }
+        if window >= size::SIDEBAR_FROM {
+            ui.close_dialog(OVER);
+        }
+        let over = ui.sheet(OVER).title("Go to").side(Side::Left).size(wide + 2.0 * space::PAGE);
+        let chosen =
+            over.children(|ui| self.draw_sidebar(ui, SidebarForm::Full(wide), ui.theme().surface)).flatten();
+        // What only opens a group leaves it there.
+        if chosen.as_ref().is_some_and(|event| !matches!(event, SidebarEvent::Nav(NavEvent::Toggle(_)))) {
+            ui.close_dialog(OVER);
+        }
+        // Its button there has closed it by now.
+        let chosen = chosen.filter(|event| !matches!(event, SidebarEvent::Collapse));
+        if let Some(event) = chosen.or(event) {
+            self.on_sidebar(ui, event);
+        }
+        width
+    }
+
+    /// Finds out which playlists were played last.
+    fn note_playlists(&mut self, ui: &Ui<'_>) {
+        let Model { shared, overview, window, .. } = &mut self.model;
         if shared.playlists.value.is_some() {
             overview.read_plays(ui, shared);
         }
+        let known = shared.playlists.value.as_deref_mut().unwrap_or_default();
+        overview.note_plays(known);
+        window.state.sidebar.note_recent(known);
+    }
+
+    fn draw_sidebar(&mut self, ui: &mut Ui<'_>, form: SidebarForm, back: Color) -> Option<SidebarEvent> {
+        let Model { shared, browse, page, player, window, .. } = &mut self.model;
+        let state = &window.state;
         let badge = Badge { running: shared.running(), failed: shared.failed_since(state.failures_seen) };
         let Shared { playlists, covers, editing, .. } = shared;
-        let known = playlists.value.as_deref_mut().unwrap_or_default();
-        overview.note_plays(known);
-        state.sidebar.note_recent(known);
+        let known = playlists.value.as_deref().unwrap_or_default();
         let plays = player.source();
         let playing = match &plays {
             Some(Source::Playlist(name)) => Some((name.as_str(), player.now.state == State::Playing)),
             _ => None,
         };
         let props = SidebarProps {
+            form,
+            back,
             page: *page,
             source: &browse.source,
             playlists: &state.sidebar.at_hand(known, playing.map(|(name, _)| name)),
@@ -39,16 +88,25 @@ impl Gui {
             open: &state.sidebar.open,
             locked: *editing,
         };
-        let art =
-            |ui: &Ui<'_>, playlist: &Playlist| covers.playlist(ui, &playlist.front, size::COVER_SIDEBAR);
-        if let Some(event) = sidebar(ui, &props, art) {
-            self.on_sidebar(ui, event);
+        sidebar(ui, &props, |ui, playlist| covers.playlist(ui, &playlist.front, size::COVER_SIDEBAR))
+    }
+
+    /// Makes the sidebar a rail or wide again; in a narrow window, opens it over the page.
+    fn collapse(&mut self, ui: &mut Ui<'_>) {
+        if ui.window_size().0 >= size::SIDEBAR_FROM {
+            let state = &mut self.window.state.sidebar;
+            state.collapsed = !state.collapsed;
+        } else if ui.is_dialog_open(OVER) {
+            ui.close_dialog(OVER);
+        } else {
+            ui.open_dialog(OVER);
         }
     }
 
     fn on_sidebar(&mut self, ui: &mut Ui<'_>, event: SidebarEvent) {
         let shared = &mut self.model.shared;
         match event {
+            SidebarEvent::Collapse => self.collapse(ui),
             SidebarEvent::Nav(NavEvent::Page(page)) => self.go(ui, page),
             SidebarEvent::Nav(NavEvent::Toggle(group)) => self.window.state.sidebar.toggle(group),
             SidebarEvent::Open(name) => self.open(ui, Source::Playlist(name)),
@@ -66,7 +124,10 @@ impl Gui {
     }
 
     /// Goes where keys and the buttons of messages lead.
-    pub(super) fn follow_commands(&mut self, ui: &Ui<'_>) {
+    pub(super) fn follow_commands(&mut self, ui: &mut Ui<'_>) {
+        if ui.action(Command::Sidebar) {
+            self.collapse(ui);
+        }
         for item in NAV.iter().flat_map(|group| group.items) {
             if item.key.is_some_and(|key| ui.action(key)) {
                 self.go(ui, item.page);

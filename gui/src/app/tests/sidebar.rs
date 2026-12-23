@@ -195,3 +195,127 @@ fn a_new_smart_playlist_begins_on_the_page_of_the_playlists() {
     wait(&mut harness, |gui| gui.page == Page::Smart && gui.model.smart.draft.is_some());
     assert_eq!(about(&harness, Role::Link, "Playlists"), "Open now", "where it belongs");
 }
+
+fn width_of(harness: &Harness<Gui>) -> f32 {
+    harness.get(Role::Splitter, "Width of the sidebar").rect().right()
+}
+
+#[test]
+fn the_sidebar_becomes_a_rail_with_a_key_and_with_its_button() {
+    let (_, mut harness) = open(&lists(3, ""));
+    assert_eq!(width_of(&harness), size::SIDEBAR);
+    harness.shortcut(Shortcut::command('b'));
+    harness.settle();
+    assert_eq!(width_of(&harness), size::RAIL);
+    // All that was there is there, with its name.
+    for name in ["Library", "Playlists", "Discover", "Statistics", "Settings", "List 00", "List 02"] {
+        let rect = harness.get(Role::Link, name).rect();
+        assert!(rect.w >= size::HIT && rect.h >= size::HIT, "{name} is easy to hit: {rect:?}");
+    }
+    harness.click(Role::Button, "Open the sidebar");
+    harness.settle();
+    assert_eq!(width_of(&harness), size::SIDEBAR);
+    assert!(!harness.app.window.state.sidebar.collapsed);
+}
+
+#[test]
+fn the_rail_names_what_it_shows_and_opens_the_tools_as_a_menu() {
+    let (client, mut harness) = open(&lists(3, ""));
+    harness.app.window.state.sidebar.collapsed = true;
+    harness.settle();
+    assert!(!shows(&harness, "Discover (Ctrl+4)"));
+    harness.hover(Role::Link, "Discover");
+    harness.advance(Duration::from_millis(500));
+    let tip = |harness: &Harness<Gui>, text| harness.all(Role::Tooltip).len() == 1 && shows(harness, text);
+    assert!(tip(&harness, "Discover (Ctrl+4)"));
+    harness.hover(Role::Link, "List 01");
+    harness.advance(Duration::from_millis(500));
+    assert!(tip(&harness, "List 01"));
+
+    harness.click(Role::Button, "Tools");
+    harness.settle();
+    harness.click(Role::MenuItem, "Maintenance");
+    wait(&mut harness, |gui| gui.page == Page::Upkeep);
+    harness.secondary_click(Role::Link, "List 01");
+    harness.click(Role::MenuItem, "Pin to the top");
+    assert_eq!(until_called(&client, &mut harness, "playlist"), ["playlist pin -- List 01"]);
+}
+
+#[test]
+fn the_keyboard_stays_where_it_is_when_the_form_changes() {
+    let (_, mut harness) = open(&lists(3, ""));
+    let focused = |harness: &Harness<Gui>| harness.focused().and_then(|it| it.name().map(str::to_owned));
+    for (role, name) in [(Role::Link, "Discover"), (Role::Link, "List 01"), (Role::Button, "Tools")] {
+        harness.click(role, name);
+        harness.settle();
+        for _ in 0..2 {
+            harness.shortcut(Shortcut::command('b'));
+            harness.settle();
+            assert_eq!(focused(&harness).as_deref(), Some(name));
+        }
+    }
+}
+
+#[test]
+fn the_edge_is_dragged_and_far_to_the_left_it_snaps() {
+    let (_, mut harness) = open(&lists(3, ""));
+    let drag = |harness: &mut Harness<Gui>, to: f32| {
+        let edge = harness.get(Role::Splitter, "Width of the sidebar").center();
+        harness.drag_at(edge, (to, edge.1));
+        harness.settle();
+    };
+    drag(&mut harness, 300.0);
+    assert_eq!(width_of(&harness), 300.0);
+    drag(&mut harness, 600.0);
+    assert_eq!(width_of(&harness), size::SIDEBAR_MAX);
+    drag(&mut harness, 100.0);
+    assert_eq!(width_of(&harness), size::RAIL);
+    drag(&mut harness, 200.0);
+    assert_eq!(width_of(&harness), 200.0);
+    harness.double_click(Role::Splitter, "Width of the sidebar");
+    harness.settle();
+    assert_eq!(width_of(&harness), size::SIDEBAR);
+    for (key, width) in [(Key::End, 360.0), (Key::Left, 344.0), (Key::Home, 180.0)] {
+        harness.key(key);
+        harness.settle();
+        assert_eq!(width_of(&harness), width, "{key:?}");
+    }
+}
+
+#[test]
+fn a_narrow_window_has_a_rail_and_opens_the_rest_over_the_page() {
+    let (_, mut harness) = open(&lists(3, ""));
+    harness.resize(size::WINDOW_MIN.0, 760);
+    harness.settle();
+    assert!(harness.find(Role::Button, "Open the sidebar").is_some());
+    assert!(!harness.app.window.state.sidebar.collapsed, "that was not the user's wish");
+    harness.shortcut(Shortcut::command('b'));
+    harness.settle();
+    harness.click(Role::Button, "Tools"); // opens in place, and leaves the rest there
+    harness.settle();
+    harness.click(Role::Link, "Query");
+    wait(&mut harness, |gui| gui.page == Page::Query);
+    assert!(harness.find(Role::Link, "Query").is_none(), "a choice closes it");
+    harness.shortcut(Shortcut::command('b'));
+    harness.settle();
+    assert!(harness.find(Role::Link, "Query").is_some());
+    harness.key(Key::Escape);
+    harness.settle();
+    assert!(harness.find(Role::Link, "Query").is_none());
+    harness.resize(1200, 760);
+    harness.settle();
+    assert_eq!(width_of(&harness), size::SIDEBAR, "with room it is back");
+}
+
+#[test]
+fn the_form_goes_by_the_wish_and_by_the_room() {
+    use crate::app::layout::sidebar_form;
+    use crate::components::sidebar::SidebarForm::{Full, Rail};
+    use crate::state::sidebar::SidebarState;
+    let open = SidebarState { width: 300.0, ..SidebarState::default() };
+    let collapsed = SidebarState { collapsed: true, ..open.clone() };
+    for (width, form) in [(899.0, Rail), (999.0, Rail), (1000.0, Full(300.0))] {
+        assert_eq!(sidebar_form(width, &open), form, "{width}");
+        assert_eq!(sidebar_form(width, &collapsed), Rail, "{width}");
+    }
+}

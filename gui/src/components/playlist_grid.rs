@@ -21,6 +21,8 @@ pub struct PlaylistGrid<'a> {
     pub today: Date,
     /// How it is with the playlist of today while there is none.
     pub offer: Option<Today<'a>>,
+    /// Of the page.
+    pub width: f32,
     /// A playlist is being changed.
     pub locked: bool,
 }
@@ -40,10 +42,10 @@ struct Columns {
 }
 
 impl Columns {
-    /// As many as there is room for; the gaps take what is left.
-    fn new(ui: &Ui<'_>) -> Columns {
+    /// As many as fit into a page `width` wide; the gaps take what is left.
+    fn new(width: f32) -> Columns {
         // The space in the first and the last card lies outside of what the covers are in line with.
-        let room = ui.window_size().0 - size::SIDEBAR - 2.0 * space::PAGE;
+        let room = width - 2.0 * space::PAGE;
         let count = ((room / size::CARD) as usize).max(1);
         Columns { count, gap: (room - count as f32 * size::CARD) / count.saturating_sub(1).max(1) as f32 }
     }
@@ -90,7 +92,7 @@ impl PlaylistGrid<'_> {
         mut art: impl FnMut(&Ui<'_>, &Playlist) -> Option<Vec<Art>>,
         playing: impl Fn(&Playlist) -> Option<bool>,
     ) -> Option<GridEvent> {
-        let columns = Columns::new(ui);
+        let columns = Columns::new(self.width);
         let lines = self.lines(columns.count);
         // The card that gets the keyboard once it is drawn.
         let wanted = ui.local("wanted", || None::<usize>);
@@ -200,8 +202,8 @@ fn heading(ui: &mut Ui<'_>, title: &str) {
 }
 
 /// Grey cards in the final size, while the playlists are read: nothing jumps when they come.
-pub fn waiting_cards(ui: &mut Ui<'_>) {
-    let columns = Columns::new(ui);
+pub fn waiting_cards(ui: &mut Ui<'_>, width: f32) {
+    let columns = Columns::new(width);
     ui.row().w_fill().gap(columns.gap + 2.0 * space::SMALL).pt(space::SMALL).children(|ui| {
         for i in 0..columns.count {
             ui.key(i, |ui| {

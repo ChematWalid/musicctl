@@ -43,10 +43,12 @@ pub struct Around<'a> {
     pub player: &'a Player,
     /// They do what the menus ask for.
     pub dialogs: &'a mut Playlists,
+    /// Width of the page.
+    pub width: f32,
 }
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
-    let Around { overview, daily, smart, player, dialogs } = around;
+    let Around { overview, daily, smart, player, dialogs, width } = around;
     let known = shared.playlists.value.as_ref().map(Vec::len);
     // One button stands out: that of today's playlist, if there is one.
     let quiet = offer(overview, daily, shared).is_some_and(|today| today.is_open());
@@ -57,7 +59,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
         None if shared.playlists.error.is_some() => loaded(ui, &shared.playlists, |_, _| {}),
         None => {
             toolbar(ui, overview);
-            waiting_cards(ui);
+            waiting_cards(ui, width);
         }
         Some(0) => {
             if let Some(event) = begin(ui) {
@@ -66,7 +68,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
         }
         Some(_) => {
             toolbar(ui, overview);
-            match playlists(ui, shared, overview, daily, player) {
+            match playlists(ui, shared, overview, daily, player, width) {
                 Some(GridEvent::Card(name, event)) => on_card(ui, shared, dialogs, name, event),
                 Some(GridEvent::Daily(event)) => carry_out(ui, shared, daily, Some(event)),
                 None => {}
@@ -164,6 +166,7 @@ fn playlists(
     overview: &mut Overview,
     daily: &Daily,
     player: &Player,
+    width: f32,
 ) -> Option<GridEvent> {
     let needs_plays = overview.look.order.key.needs_plays();
     if needs_plays || overview.look.view == View::Table {
@@ -183,14 +186,16 @@ fn playlists(
         View::Cards => {
             let (daily, others) = daily_first(shown);
             let (key, today) = (overview.look.order.key, Date::today());
-            let grid = PlaylistGrid { daily: &daily, others: &others, key, today, offer, locked: *editing };
+            let grid =
+                PlaylistGrid { daily: &daily, others: &others, key, today, offer, width, locked: *editing };
             let art = |ui: &Ui<'_>, playlist: &Playlist| {
                 covers.mosaic(ui, playlist.front.iter().map(String::as_str), size::COVER_CARD)
             };
             grid.show(ui, art, playing)
         }
         View::Table => {
-            let table = PlaylistTable { playlists: &shown, order: overview.look.order, locked: *editing };
+            let table =
+                PlaylistTable { playlists: &shown, order: overview.look.order, locked: *editing, width };
             let event = table.show(ui, |ui, it| covers.playlist(ui, &it.front, size::COVER_ROW), playing);
             on_table(overview, event)
         }

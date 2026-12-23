@@ -6,14 +6,19 @@ use serde::{Deserialize, Serialize};
 
 use super::library::Playlist;
 use crate::nav::{NAV, Page};
+use crate::theme::size;
 
 /// So many playlists are in the sidebar; those that the user pinned always are.
 pub const AT_HAND: usize = 10;
 
 /// What is kept until the next start.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SidebarState {
+    /// The user wants a rail of icons, whatever the window has room for.
+    pub collapsed: bool,
+    /// While it is not collapsed.
+    pub width: f32,
     /// The groups that are open, by the `id` in [`NAV`].
     pub open: BTreeSet<String>,
     /// The playlists that were played last, the last one first: they are known at the start, long before
@@ -21,7 +26,21 @@ pub struct SidebarState {
     pub recent: Vec<String>,
 }
 
+impl Default for SidebarState {
+    fn default() -> Self {
+        SidebarState { collapsed: false, width: size::SIDEBAR, open: BTreeSet::new(), recent: Vec::new() }
+    }
+}
+
 impl SidebarState {
+    /// The user drags its edge to `width`: far to the left it becomes a rail.
+    pub fn resize(&mut self, width: f32) {
+        self.collapsed = width < size::SIDEBAR_SNAP;
+        if !self.collapsed {
+            self.width = width.clamp(size::SIDEBAR_MIN, size::SIDEBAR_MAX);
+        }
+    }
+
     /// Opens or closes the group `id`.
     pub fn toggle(&mut self, id: &str) {
         if !self.open.remove(id) {
@@ -81,6 +100,21 @@ mod tests {
 
     fn names(playlists: &[&Playlist]) -> Vec<String> {
         playlists.iter().map(|p| p.name.clone()).collect()
+    }
+
+    #[test]
+    fn dragged_far_to_the_left_it_becomes_a_rail_and_keeps_its_width() {
+        let mut state = SidebarState::default();
+        for (to, now) in [
+            (300.0, (false, 300.0)),
+            (900.0, (false, 360.0)),
+            (150.0, (false, 180.0)),
+            (139.0, (true, 180.0)),
+            (140.0, (false, 180.0)),
+        ] {
+            state.resize(to);
+            assert_eq!((state.collapsed, state.width), now, "{to}");
+        }
     }
 
     #[test]
