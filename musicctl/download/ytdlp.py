@@ -26,6 +26,8 @@ AUDIO_FORMATS = {
     "wav": "wav",
 }
 """What downloads can be, as spotDL calls it, with the name that yt-dlp has for it."""
+LOSSLESS = ("flac", "wav")
+"""Those that have no bit rate to choose."""
 RESULTS = 10
 """How many results of a search are looked at."""
 ENCODING = ("--encoding", "utf-8")

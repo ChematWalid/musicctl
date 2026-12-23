@@ -765,6 +765,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `add_songs` | add the songs of a folder |
 | `add_song` | add one song |
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |
+| `accounts` | the logins: which there are, and which work |
 | `install_programs` | which programs are missing, and how to get them |
 | `edit_settings` | the settings |
 | `create_config` | make the config file, from the example |
@@ -785,7 +786,7 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
 ```json
 {"settings": [
    {"key": "download.format", "type": "choice", "group": "Downloads", "advanced": false,
-    "label": "Audio format", "help": "", "danger": "", "action": "", "example": "",
+    "label": "Audio format", "help": "", "danger": "", "action": "", "example": "", "path": "",
     "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false, "needs": null,
     "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": "", "danger": ""}]}],
  "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment"}],
@@ -800,6 +801,7 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
 - `action` is what these texts lead to, to be offered beside them, or `""`: see
   [above](#what-a-message-leads-to-for-programs).
 - A choice has a `danger` too: a text to confirm before that value is chosen (empty: no need to ask).
+- `path` is `file` or `folder` when a text names one on this computer, so that a dialog can choose it.
 - `type` is `switch` (true or false), `choice` (one `value` of `choices`), `number` (whole, from `min` to `max`;
   `null` is no limit), `text`, or `lines` (a list of texts). `lines` have `choices` too when the texts are known names.
   `others` is true when a value that is not in `choices` is accepted as well.

@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..core.config import config_from_dict, plugins_enabled
 from ..core.daily_names import NAMES as DAYS
 from ..core.liked import KNOWN
+from ..download.ytdlp import AUDIO_FORMATS, LOSSLESS
 from ..history.base import DEFAULT as ALL_PLAYS
 from ..history.listenbrainz import API as LISTENBRAINZ
 from ..lyrics.fix import DEFAULT_LINE_SOURCES, DEFAULT_WORD_SOURCES
@@ -53,7 +54,16 @@ PLAYS = [
 ]
 DOWNLOADS = [
     Setting("download.format", "choice", "Audio format", NOTHING.audio_format, choices=choices.audio_formats),
-    Setting("download.bitrate", "text", "Quality", NOTHING.bitrate, example=NOTHING.bitrate),
+    Setting(
+        "download.bitrate",
+        "choice",
+        "Quality",
+        NOTHING.bitrate,
+        example=NOTHING.bitrate,
+        choices=choices.bitrates,
+        others=True,
+        needs=Needs("download.format", tuple(name for name in AUDIO_FORMATS if name not in LOSSLESS)),
+    ),
     Setting(
         "download.audio_providers",
         "lines",
@@ -186,9 +196,17 @@ OTHER = [
         "text",
         "Model for writing lyrics down",
         "",
-        "Path of a whisper.cpp model file.",
+        "A model file of whisper.cpp.",
+        path="file",
     ),
-    Setting("lyrics.whisper_cli", "text", "Program for writing lyrics down", WHISPER_CLI, advanced=True),
+    Setting(
+        "lyrics.whisper_cli",
+        "text",
+        "Program for writing lyrics down",
+        WHISPER_CLI,
+        path="file",
+        advanced=True,
+    ),
     Setting(
         "lyrics.line_sources",
         "lines",
