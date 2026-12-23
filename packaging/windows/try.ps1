@@ -79,7 +79,7 @@ Wait-Shown "On: Count"
 Invoke-Click "Play something"
 Wait-Shown "Pause"
 Save-Picture "6-playing"
-$status = (musicctl --json status | ConvertFrom-Json).data
+$status = (musicctl --json player | ConvertFrom-Json).data
 Assert ($status.state -eq "playing" -and $status.artist -eq "Mira Vale") "a song plays"
 $config = Get-Content -Raw "$env:APPDATA\musicctl\config.toml"
 
