@@ -38,17 +38,17 @@ musicctl auth lastfm --logout       # delete a saved login
 musicctl doctor
 ```
 
-Secrets never go in config.toml: put them in `~/.config/musicctl/secrets.toml` (chmod 600)
-or in `MUSICCTL_*` environment variables.
-
-```toml
-# ~/.config/musicctl/secrets.toml
-[lastfm]
-api_key = "..."
-api_secret = "..."
-[listenbrainz]
-token = "..."
+```sh
+# keys and passwords of services (never in config.toml)
+musicctl config secret                       # which there are, whether each is set, and where to get it
+musicctl config secret lastfm.api_key        # asks for it, and does not show what you type or paste
+wl-paste | musicctl config secret lastfm.api_key   # or reads it from another program
+musicctl config secret lastfm.api_key --clear      # removes it
 ```
+
+They are in `~/.config/musicctl/secrets.toml`, which only you can read, and in no backup. An environment variable such
+as `MUSICCTL_LASTFM_API_KEY` counts before the file; `config secret` says so when one is set. No output ever has the value
+or a part of it, and it cannot be given as an argument: that would stay in the history of the terminal.
 
 ---
 
@@ -791,7 +791,7 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
     "label": "Audio format", "help": "", "danger": "", "action": "", "example": "", "path": "",
     "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false, "needs": null,
     "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": "", "danger": ""}]}],
- "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment"}],
+ "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment", "...": ""}],
  "lists": {
    "push_privacy": [{"value": "PRIVATE", "label": "Private: only you", "usable": true, "here": true, "why": "", "danger": ""}],
    "playlist_files": [{"value": "m3u8", "label": "M3U8 (most players)", "extensions": ["m3u8", "m3u"],
@@ -815,13 +815,44 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
 - A choice with `usable` false cannot work on this computer now, and `why` says why (a program is missing, no user
   name is set). With `here` false it never can on this system, so do not offer it. A value that is set stays in the
   list in any case.
-- `secrets` never have a value: `set` says whether there is one, `origin` is `environment`, `file` (`secrets.toml`),
-  `config` or `""`. `config set` refuses them.
+- `secrets` never have a value: see [below](#the-secrets-for-programs). `config set` refuses them.
 - `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first, and
   `playlist_files` for `export --format`; `import` reads all of their `extensions`.
 
 Names, defaults, limits and choices are those that musicctl works with, those of plugins included. Smart playlists
 (`smart.*`) are not in the list: `musicctl smart` shows them.
+
+### The secrets, for programs
+
+`secrets` of `config options --json`, and `secrets` in the `data` of `config secret --json`, have a row for each key or
+password that musicctl can use:
+
+```json
+{"key": "lastfm.api_key", "label": "Last.fm API key", "help": "Comes with the secret below when you make an account for it.",
+ "page": "https://www.last.fm/api/account/create", "action": "login_lastfm",
+ "set": true, "origin": "environment", "in_file": true, "variable": "MUSICCTL_LASTFM_API_KEY",
+ "note": "MUSICCTL_LASTFM_API_KEY is set in the environment, and counts before the one that is saved here."}
+```
+
+- No row has the value, a part of it, or its length. There is no way to read one back.
+- `page` is where to get it, or `""`. `action` is what comes next once it is set, or `""`.
+- `origin` is what counts now: `environment` (the variable `variable`), `file` (`secrets.toml`), `config` (only
+  `spotify.client_secret` can be in `config.toml`), or `""` when there is none. `set` is whether there is one at all.
+- `in_file` is whether `secrets.toml` has one: only then is there something to clear.
+- `note` is a sentence to show when what is saved here is not what counts, or `""`.
+
+To change one, `musicctl serve` has a method of its own. `command` and `start` refuse `config secret`.
+
+```json
+{"jsonrpc": "2.0", "id": 1, "method": "secret", "params": {"key": "lastfm.api_key", "value": "..."}}
+{"jsonrpc": "2.0", "id": 2, "method": "secret", "params": {"key": "lastfm.api_key", "clear": true}}
+```
+
+- The `result` is the row as it is afterwards. Show its `note`: the change may have no effect.
+- What is wrong comes as `error` with a `message` for the user, which has neither the value nor the key that was sent: an
+  unknown key, an empty value, one with a line break in it, a file that cannot be written.
+- Spaces at both ends are part of the value. One line end after it is not.
+- It is no job. It comes in no event, in no log and not in `activity`. Ask `config options` again afterwards.
 
 ## 12. Your own plugins
 
