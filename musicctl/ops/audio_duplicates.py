@@ -28,7 +28,7 @@ from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..lyrics.files import sidecar, words_path
-from ..lyrics.live import Offsets
+from ..lyrics.offsets import Offsets
 from ..platform.files import move
 from ..services.ytmusic import PushState
 from ..smart.tags import Tags

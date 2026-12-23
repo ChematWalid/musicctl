@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import curses
 import json
 from pathlib import Path
 from typing import Any
@@ -12,9 +11,9 @@ from mutagen.id3 import ID3, SYLT, USLT
 
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.lyrics import fix as fix_mod
-from musicctl.lyrics import live
 from musicctl.lyrics.files import decode_sylt, read, write
 from musicctl.lyrics.lrc import LyricLine, current_index, is_synced, parse, render
+from musicctl.lyrics.offsets import Offsets
 from musicctl.lyrics.player import Playback, _from_state
 from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
 from musicctl.lyrics.sources.netease import best_song, parse_yrc
@@ -125,6 +124,9 @@ class FakeWin:
 
 
 def test_renderer_highlights_word_by_word() -> None:
+    curses = pytest.importorskip("curses", reason="Python has no curses on Windows", exc_type=ImportError)
+    from musicctl.lyrics import live
+
     colors = {k: i for i, k in enumerate(live.PALETTE, start=1)}
     win = FakeWin()
     lines = [
@@ -145,11 +147,11 @@ def test_renderer_highlights_word_by_word() -> None:
 
 
 def test_offsets_persist(tmp_path: Path) -> None:
-    offsets = live.Offsets(tmp_path)
+    offsets = Offsets(tmp_path)
     offsets.set("/a.mp3", 0.3)
-    assert live.Offsets(tmp_path).get("/a.mp3") == 0.3
+    assert Offsets(tmp_path).get("/a.mp3") == 0.3
     offsets.set("/a.mp3", 0.0)
-    assert live.Offsets(tmp_path).get("/a.mp3") == 0.0
+    assert Offsets(tmp_path).get("/a.mp3") == 0.0
 
 
 def test_enhanced_lrc_roundtrip_and_estimate() -> None:

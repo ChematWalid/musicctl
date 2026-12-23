@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import logging
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -20,6 +21,9 @@ from musicctl.core import config as config_module
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.services.player import started_players
 from tests.fakes import FakeServer
+
+if sys.platform == "win32" and not sys.flags.utf8_mode:
+    pytest.exit("Set PYTHONUTF8=1: the files of the tests are UTF-8.", returncode=2)
 
 REAL_MPV = shutil.which("mpv")
 NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
@@ -56,6 +60,7 @@ def isolate_from_real_library(
     """
     fake_home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setenv("USERPROFILE", str(fake_home))  # the home on Windows
     monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
     monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
     monkeypatch.setenv("PATH", "/nonexistent")
@@ -83,13 +88,13 @@ def sandbox(tmp_path: Path) -> Path:
     (tmp_path / "config.toml").write_text(
         f"""
 [paths]
-tracks_dir = "{tracks}"
-playlists_dir = "{tmp_path / "Playlists"}"
-state_dir = "{tmp_path / "state"}"
+tracks_dir = "{tracks.as_posix()}"
+playlists_dir = "{(tmp_path / "Playlists").as_posix()}"
+state_dir = "{(tmp_path / "state").as_posix()}"
 
 [sync]
 link_mode = "hardlink"
-mpd_playlists_dir = "{tmp_path / "mpd"}"
+mpd_playlists_dir = "{(tmp_path / "mpd").as_posix()}"
 """,
         encoding="utf-8",
     )

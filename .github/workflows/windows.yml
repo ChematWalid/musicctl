@@ -14,7 +14,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --group dev
+      - run: uv run mypy musicctl --exclude platform/posix
       - run: uv run pytest -q
+        env:
+          PYTHONUTF8: "1" # for the files that the tests write; musicctl itself names its encoding
         continue-on-error: true
   window:
     runs-on: windows-latest
