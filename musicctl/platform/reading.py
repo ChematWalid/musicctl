@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from typing import Any
 
 from .files import read_bytes
 
@@ -20,3 +22,15 @@ def read_if_there(path: Path, errors: str = "strict") -> str | None:
         return read_text(path, errors)
     except FileNotFoundError:
         return None
+
+
+def read_json_if_there(path: Path, missing: Any) -> Any:
+    """
+    What is in a JSON file, or `missing` when there is no such file.
+
+    Raises:
+        ValueError: If it is damaged: no JSON, or not even UTF-8.
+        UnreadableError: If it cannot be read. Then `missing` must not take its place.
+    """
+    text = read_if_there(path)
+    return missing if text is None else json.loads(text)

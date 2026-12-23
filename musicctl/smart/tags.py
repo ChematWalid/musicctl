@@ -20,7 +20,7 @@ from ..core.fsutil import atomic_write_text
 from ..core.lock import brief_lock
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
-from ..platform.reading import read_if_there
+from ..platform.reading import read_json_if_there
 
 log = logging.getLogger("musicctl")
 
@@ -145,16 +145,14 @@ class TagCache:
 
     def _stored(self) -> dict[str, Tags]:
         """The entries of the file. Those written before a field existed are left out, and so read again."""
-        if (text := read_if_there(self.path)) is None:
-            return {}
         try:
-            stored = json.loads(text)
+            stored = read_json_if_there(self.path, {})
             return {
                 k: Tags(**v | {"artists": tuple(v["artists"])})
                 for k, v in stored.items()
                 if len(v) == len(fields(Tags))
             }
-        except (json.JSONDecodeError, TypeError, KeyError) as exc:
+        except (ValueError, TypeError, KeyError) as exc:
             log.warning("Rebuilding unreadable %s: %s", self.path, exc)
             return {}
 

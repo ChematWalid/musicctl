@@ -20,7 +20,7 @@ from .core.fsutil import atomic_write_text
 from .core.naming import sanitize_filename
 from .errors import MusicctlError
 from .platform.files import remove, replace
-from .platform.reading import read_if_there
+from .platform.reading import read_json_if_there
 from .registry import Registry
 
 log = logging.getLogger("musicctl")
@@ -108,10 +108,9 @@ def _base_path(state_dir: Path, remote: str, playlist: str) -> Path:
 def load_base(state_dir: Path, remote: str, playlist: str) -> Base:
     """The recorded base state; empty (so nothing counts as removed) if missing or damaged."""
     path = _base_path(state_dir, remote, playlist)
-    if (text := read_if_there(path)) is None:
-        return Base()
     try:
-        data = json.loads(text)
+        if (data := read_json_if_there(path, None)) is None:
+            return Base()
         return Base(str(data["id"]), dict(data["tracks"]), int(data["hidden"]))
     except (ValueError, KeyError, TypeError) as exc:
         log.warning("Ignoring unreadable %s: %s", path, exc)

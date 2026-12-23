@@ -21,7 +21,7 @@ def music_dirs(config_path: Path) -> list[Path]:
     """`music_dirs` from termusic's server.toml (empty if unreadable)."""
     try:
         data = tomllib.loads(read_text(config_path))
-    except (OSError, UnreadableError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, UnreadableError, ValueError) as exc:
         log.warning("Cannot read termusic config %s: %s", config_path, exc)
         return []
     dirs = data.get("music_dirs") or data.get("player", {}).get("music_dirs") or []

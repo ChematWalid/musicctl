@@ -20,7 +20,7 @@ from ..helpers import HELPERS_DIR
 from ..lyrics.cache import MissCache
 from ..platform import folders
 from ..platform.files import remove
-from ..platform.reading import read_if_there
+from ..platform.reading import read_json_if_there
 from ..remotes import RemoteItem, RemotePlaylist
 from ..sync.index import load_index
 
@@ -114,11 +114,10 @@ class PushState:
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "ytmusic_push.json"
         data: dict[str, dict[str, Any]] = {}
-        if (text := read_if_there(self.path)) is not None:
-            try:
-                data = json.loads(text)
-            except json.JSONDecodeError as exc:
-                log.warning("Rebuilding unreadable %s: %s", self.path, exc)
+        try:
+            data = read_json_if_there(self.path, {})
+        except ValueError as exc:
+            log.warning("Rebuilding unreadable %s: %s", self.path, exc)
         self.playlists: dict[str, str] = dict(data.get("playlists", {}))
         self.videos: dict[str, str] = dict(data.get("videos", {}))
         self.origins: dict[str, list[str]] = dict(data.get("origins", {}))
