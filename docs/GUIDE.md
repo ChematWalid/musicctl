@@ -61,22 +61,22 @@ Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist ·
 ## 2. Adding and removing songs
 
 ```sh
-musicctl add "Chase Atlantic - Swim" -p Liked              # search (spotDL, falls back to yt-dlp)
-musicctl add "https://music.youtube.com/watch?v=..." -p YA  # YouTube / YT Music URL
-musicctl add "https://open.spotify.com/track/..." -p Liked  # Spotify URL
+musicctl add "Juno Reed - Harbour" -p Liked                # search (spotDL, falls back to yt-dlp)
+musicctl add "https://music.youtube.com/watch?v=..." -p Party  # YouTube / YT Music URL
+musicctl add "https://open.spotify.com/track/..." -p Liked   # Spotify URL
 musicctl like                                                # the song that plays; `like --toggle` for a key
 musicctl unlike "Artist - Title.mp3"                         # `liked` lists them; config: [library] liked
 musicctl reveal "Artist - Title.mp3"                         # its file in the file manager
 musicctl add ~/Downloads/song.mp3 -p Liked                  # local file
-musicctl add "Artist - Title" -p Liked YA --at start        # several playlists, at the top
+musicctl add "Artist - Title" -p Liked Party --at start     # several playlists, at the top
 musicctl add "..." -p Liked --at 5                          # position 5 (1-based); -1 = last
 musicctl add "..." -p Liked --no-dupes | --force | --move   # duplicate handling
-musicctl add --from-playlist Ezikiel -p Liked --no-dupes    # whole playlist into another
+musicctl add --from-playlist Gym -p Liked --no-dupes        # whole playlist into another
 musicctl add "..." -p Liked --yt                            # force YouTube search
 
-musicctl rm Liked 3                 # remove track #3
-musicctl rm Liked "swim"            # remove every track matching text
-musicctl rm "swim" -p Liked YA      # same, in several playlists
+musicctl rm Liked 3                 # remove song #3
+musicctl rm Liked "harbour"         # remove every song matching text
+musicctl rm "harbour" -p Liked Party  # same, in several playlists
 musicctl undo                       # revert the last playlist change (again = redo)
 musicctl undo Liked --list          # how it was before each of its last 20 changes
 musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
@@ -99,13 +99,13 @@ musicctl batch songs.csv -p Liked --no-dupes
 musicctl list                      # playlists with their songs and playing time
 musicctl list --playlists --sort last_played   # or name, tracks, duration, plays, updated, created, artists
 musicctl list --playlists --kind smart         # or own, daily, followed (copied from a service)
-musicctl list Liked                # numbered tracks ([pinned] marks local additions)
+musicctl list Liked                # numbered songs ([pinned] marks local additions)
 musicctl list --names              # names only (scripts)
-musicctl diff Liked YA             # shared / only-in-each
+musicctl diff Liked Party          # shared / only-in-each
 musicctl diff Liked --remote ytmusic   # what changed on the service since the last push or pull
 musicctl home                      # what to put on now: go on, on repeat, long not heard, new
 musicctl query 'home on_repeat | play'   # also: forgotten, new
-musicctl stats --top 10            # disk usage, playlists, top artists/tracks
+musicctl stats --top 10            # disk usage, playlists, top artists/songs
 musicctl stats forgotten           # favourites you have not played for 6 months
 musicctl stats trends streaks      # plays per month, days in a row
 musicctl stats genres decades coverage   # what the library holds; `stats all` = everything
@@ -125,17 +125,17 @@ musicctl player seek +30           # or 90, or -10
 musicctl player volume 60          # 0 to 100; also: player mute
 musicctl player shuffle smart      # or on, off; also: player repeat all|one|off
 musicctl play Gym --next           # after this song, without a break (--queue: after all that was added)
-musicctl play Best --source artist:Adele   # shown as what plays, instead of the playlist
+musicctl play Best --source "artist:Juno Reed"  # shown as what plays, instead of the playlist
 musicctl player queue              # what comes; also: jump 5, remove 3 4, move 7 2, clear, undo
 
-musicctl search darkness my old    # title, artist, album, genre AND lyrics ("..." = phrase)
+musicctl search kettle on the hob  # title, artist, album, genre AND lyrics ("..." = phrase)
 musicctl search ketle              # No results for "ketle". Showing "kettle".
 musicctl search --group kettle     # songs, artists, albums and playlists by name, and lyrics
 musicctl search --in Gym --where jazz kettle   # only songs of a playlist, or that pass a filter
 musicctl list --where 'genre:rap plays:0'     # filter the library (or: list Liked --where ...)
 musicctl list Liked --sort artist             # or added, album, plays, year...; --reverse; the playlist stays as it is
 musicctl "list Liked | sort artist | play --start 5"  # play it in that order, from the 5th song
-musicctl show "swim"               # tags, plays, playlists and lyrics of one track
+musicctl show "harbour"            # tags, plays, playlists and lyrics of one song
 musicctl browse                    # fzf with preview; Tab selects several
 ```
 
@@ -164,7 +164,7 @@ Waybar, in `config` (add `"custom/musicctl"` to a module list):
 
 ### Filters
 
-`genre:rap AND (plays>3 OR added<30) NOT artist:"Chase Atlantic"` — the same language works in
+`genre:rap AND (plays>3 OR added<30) NOT artist:"Juno Reed"` — the same language works in
 `list --where`, `browse --where`, pipelines and smart playlists (`where = "..."`). `AND` may be
 left out. `:` contains · `=` `!=` whole value · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
 a bare word matches artist, title, album, genre or filename (`jazz`). `musicctl query` without arguments lists
@@ -172,14 +172,14 @@ all fields, e.g. `liked:yes`, `has_lyrics:yes`, `lyrics:"old friend"`, `script:a
 
 ### The language
 
-`musicctl` is a small language. A pipeline passes tracks from a source through filters to actions:
+`musicctl` is a small language. A pipeline passes songs from a source through filters to actions:
 
 ```sh
 musicctl "recommend --genre synthwave --size 15 | add Liked"
 musicctl "list OldMix | where genre:pop plays:0 | remove from OldMix"
 musicctl "library | where script:arabic | sort plays | limit 50 | add Arabic"
-musicctl "add into Liked (recommend --artist 'Chase Atlantic')"     # nested form
-musicctl "search darkness | play"                             # or: play --background
+musicctl "add into Liked (recommend --artist 'Juno Reed')"          # nested form
+musicctl "search harbour | play"                              # or: play --background
 musicctl "remote ytmusic Liked | where genre:rap | add Rap"   # a playlist as it is on a service
 musicctl "library | where plays>=3 last_played>180 | sort plays | add Rediscover"   # forgotten favourites
 musicctl recommend --tag "late night" | musicctl add -p Liked       # ordinary shell pipes
@@ -220,15 +220,15 @@ all stages, clauses and fields; the grammar is in [SPEC.md](../SPEC.md).
 ## 4. Reshaping playlists
 
 ```sh
-musicctl merge Ezikiel YA -p Combined --no-dupes      # combine
+musicctl merge Gym Party -p Combined --no-dupes       # combine
 musicctl dedupe Liked --keep first                    # drop repeats
 musicctl duplicates                                   # same song in several files? (preview)
 musicctl duplicates --merge                           # keep the best file, the others go to the trash
 musicctl shuffle Liked                                # in place
 musicctl shuffle Liked -o "Liked Shuffled"            # into another playlist
-musicctl slice Liked Chill --artist "Chase Atlantic" --random 25
+musicctl slice Liked Chill --artist "Juno Reed" --random 25
 musicctl slice Liked Top50 --range 1:50
-musicctl slice Liked Fresh --exclude YA --sort duration --reverse
+musicctl slice Liked Fresh --exclude Party --sort duration --reverse
 
 musicctl playlist create "Road Trip"                  # an empty one
 musicctl playlist rename "Road Trip" Driving          # links, pins, undo history and players follow
@@ -257,9 +257,9 @@ musicctl sync                      # every configured source (Spotify, YT Music)
 musicctl sync spotify              # = spotify-sync (the daily timer)
 musicctl -n sync                   # what it would download, add, remove and delete; changes nothing
 musicctl sync --playlist URL       # one Spotify playlist only
-musicctl sync --prune-orphans      # also delete tracks no playlist uses
+musicctl sync --prune-orphans      # also delete songs no playlist uses
 musicctl sync ytmusic --playlist "https://music.youtube.com/playlist?list=..."
-musicctl push ytmusic Liked YA     # local -> your YouTube Music account (Metrolist)
+musicctl push ytmusic Liked Party  # local -> your YouTube Music account (Metrolist)
 musicctl push ytmusic --all --privacy UNLISTED   # for playlists that are new there (default: private)
 musicctl -n push ytmusic Liked     # what it would add and remove there
 musicctl pull ytmusic Liked        # edits made on the phone -> local (also: subsonic, jellyfin)
@@ -280,7 +280,7 @@ Spotify playlist comes back with the next sync, even after `pull --remove`.
 
 What sync does: fetch → download missing (progress bar) → rebuild playlists in remote order
 (+ your pins) → refresh players → rebuild smart playlists → tag genres of new downloads
-(if `[tagging] auto_genres = true`). Tracks that keep failing are retried weekly only.
+(if `[tagging] auto_genres = true`). Songs that keep failing are retried weekly only.
 
 Config: `[spotify] queries`, `ignore_playlists` · `[ytmusic] playlists = ["library", "PL..."]`.
 
@@ -291,9 +291,9 @@ Config: `[spotify] queries`, `ignore_playlists` · `[ytmusic] playlists = ["libr
 ```sh
 musicctl recommend --from Liked --size 15             # print
 musicctl recommend --from-history --size 20 --save    # new playlist "Recommendation"
-musicctl recommend --seed "Chase Atlantic - Swim" -p YA --at start
+musicctl recommend --seed "Juno Reed - Harbour" -p Party --at start
 musicctl recommend --genre synthwave --size 15        # also --tag "late night"
-musicctl recommend --artist "Chase Atlantic" -p Liked # the artist and similar ones
+musicctl recommend --artist "Juno Reed" -p Liked # the artist and similar ones
 musicctl recommend --refresh-cache                   # others than the last ones, for `musicctl home`
 musicctl recommend last                              # the songs found last, again
 musicctl play --url URL --background                 # listen to one before you download it
@@ -377,8 +377,8 @@ musicctl tag genres                # write them into the files
 musicctl tag genres --overwrite --max 3
 musicctl tag clean -n              # "(Official Video)" out of the tags, missing album/year in
 musicctl tag cover                 # embed missing cover art (Cover Art Archive)
-musicctl tag gain                  # ReplayGain: same volume for every track (needs ffmpeg)
-musicctl "list Liked | tag gain"   # only these tracks
+musicctl tag gain                  # ReplayGain: same volume for every song (needs ffmpeg)
+musicctl "list Liked | tag gain"   # only these songs
 musicctl history --source lastfm
 musicctl stats --source listenbrainz
 musicctl scrobble                  # cliamp plays -> ListenBrainz / Last.fm
@@ -398,7 +398,7 @@ cp ~/.local/share/musicctl/contrib/systemd/musicctl-scrobble.* ~/.config/systemd
 systemctl --user daemon-reload && systemctl --user enable --now musicctl-scrobble.timer
 ```
 
-Or scrobble live (a track counts after half of it or 4 minutes of listening):
+Or scrobble live (a song counts after half of it or 4 minutes of listening):
 
 ```sh
 musicctl timer enable watch
@@ -433,7 +433,7 @@ Install [whisper.cpp](https://github.com/ggml-org/whisper.cpp), download a
 [model](https://huggingface.co/ggerganov/whisper.cpp) and set `whisper_model` under `[lyrics]` in the config. Then:
 
 ```sh
-musicctl lyrics transcribe "swim" --language en             # one song (leave --language out to detect it)
+musicctl lyrics transcribe "harbour" --language en          # one song (leave --language out to detect it)
 musicctl list Liked --where has_lyrics:no | musicctl lyrics transcribe
 ```
 
@@ -460,7 +460,7 @@ tail -f ~/.local/state/spotify-sync/sync.log
 musicctl backup                    # musicctl-backup-<time>.zip here: playlists, pins, state, lyrics, config
 musicctl backup -o /media/usb --audio    # also the songs
 musicctl -n restore FILE.zip       # check a backup and show what would change
-musicctl restore FILE.zip          # playlists and tracks you added since stay
+musicctl restore FILE.zip          # playlists and songs you added since stay
 musicctl restore FILE.zip --with-paths   # also take the folder settings from the backup
 ```
 
@@ -486,7 +486,7 @@ Build and use it as described in [gui/README.md](../gui/README.md).
 
 ```sh
 musicctl --json list | jq -r '.data[] | "\(.name)\t\(.tracks)"'
-musicctl --json diff Liked YA | jq '.data.only_first | length'
+musicctl --json diff Liked Party | jq '.data.only_first | length'
 musicctl --json sync | jq '.ok'
 for pl in $(musicctl list --names); do musicctl dedupe "$pl"; done   # names without spaces
 musicctl list --names | while read -r pl; do musicctl export "$pl" -f xspf -o out/; done
@@ -501,7 +501,7 @@ musicctl cover -- 'Artist - Title.mp3'   # its album art as an image file
 musicctl serve &                   # JSON-RPC on 127.0.0.1:8765
 S=~/.local/state/spotify-sync/serve.json
 curl -s "$(jq -r .url $S)" -H "Authorization: Bearer $(jq -r .token $S)" -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"query","params":{"pipeline":"search swim | limit 5"}}' | jq .result.data.tracks
+  -d '{"jsonrpc":"2.0","id":1,"method":"query","params":{"pipeline":"search harbour | limit 5"}}' | jq .result.data.tracks
 ```
 
 Long work runs as a job: `start` returns its number at once, and the event stream shows progress,
@@ -605,8 +605,8 @@ registry. Raise `musicctl.errors.MusicctlError` for expected failures such as a 
 
 | What | Where |
 | --- | --- |
-| Audio (one copy each) | `~/E/Songs/Tracks/` |
-| Playlists (`.m3u8` + link folders) | `~/E/Songs/Playlists/` |
+| Audio (one copy each) | `[paths] tracks_dir` |
+| Playlists (`.m3u8` + link folders) | `[paths] playlists_dir` |
 | Config | `~/.config/musicctl/config.toml` (fallback `~/.config/spotify-sync/config.toml`) |
 | Plugins | `~/.config/musicctl/plugins/*.py` |
 | Secrets | `~/.config/musicctl/secrets.toml`, `ytmusic_auth.json` |

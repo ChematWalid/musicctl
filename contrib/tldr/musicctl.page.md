@@ -7,11 +7,15 @@
 
 `musicctl add "{{artist - title}}" -p {{playlist}}`
 
-- List playlists, or the tracks of one playlist:
+- List playlists, or the songs of one playlist:
 
 `musicctl list {{playlist}}`
 
-- Remove track number 3 from a playlist, then undo it:
+- Find songs, artists, albums and playlists, also with typing mistakes:
+
+`musicctl search --group {{words}}`
+
+- Remove song number 3 from a playlist, then undo it:
 
 `musicctl rm {{playlist}} {{3}} && musicctl undo`
 
@@ -59,7 +63,7 @@
 
 `musicctl recommend --from-history --size {{20}} --save`
 
-- Combine commands: filter, sort and add tracks; `;` separates statements:
+- Combine commands: filter, sort and add songs; `;` separates statements:
 
 `musicctl "sync ; from library where {{genre:rap plays:0}} order by title limit {{20}} | add {{playlist}}"`
 

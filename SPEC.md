@@ -13,13 +13,13 @@
 `musicctl` and `spotify-sync` share a single source-of-truth audio pool and configuration:
 
 ```text
-~/E/Songs/
+Songs/                          # wherever `[paths]` says
 ├── Tracks/                     # Deduplicated audio files + .lrc synced lyrics
 │   ├── Artist - Title.mp3
 │   └── Artist - Title.lrc
 └── Playlists/                  # Per-playlist hardlinks + .m3u8 files
-    ├── Ezikiel/                # Hardlinks -> ../Tracks/*.mp3 (0 duplicate bytes)
-    ├── Ezikiel.m3u8            # Relative paths (../Tracks/...) in exact order
+    ├── Gym/                # Hardlinks -> ../Tracks/*.mp3 (0 duplicate bytes)
+    ├── Gym.m3u8            # Relative paths (../Tracks/...) in exact order
     └── ...
 
 ~/.mpd/playlists/               # MPD-relative .m3u files for rmpc
@@ -111,8 +111,8 @@ When `musicctl` adds, merges, slices, or recommends tracks into a playlist (unle
 {
   "Liked": [
     {
-      "file": "millkzy - RUSSIAN ROULETTE(I ADORE U).mp3",
-      "title": "millkzy - RUSSIAN ROULETTE(I ADORE U)",
+      "file": "Juno Reed - Harbour.mp3",
+      "title": "Juno Reed - Harbour",
       "duration": 145,
       "position": "start",
       "added_at": "2026-11-28T11:24:16+00:00"
@@ -184,27 +184,28 @@ Batch download and add from a `.csv` or `.json` file.
 **CSV schema** (case-insensitive headers; `playlist` and `position` override CLI defaults per row):
 ```csv
 url,artist,title,playlist,position
-https://www.youtube.com/watch?v=...,Artist,Title,Liked;YA,start
-,Chase Atlantic,Swim,Ezikiel,5
+https://www.youtube.com/watch?v=...,Artist,Title,Liked;Party,start
+,Juno Reed,Harbour,Gym,5
 ```
 
 **JSON schemas supported:**
-1. Array of track objects: `[{"url": "...", "artist": "...", "title": "...", "playlist": ["Liked", "YA"], "position": "start"}]`
+1. Array of track objects: `[{"url": "...", "artist": "...", "title": "...", "playlist": ["Liked", "Party"], "position": "start"}]`
 2. Object with `tracks`: `{"name": "MyMix", "tracks": [...]}`
-3. Exported Spotify playlist JSON: `[{"id": "...", "name": "Ezikiel", "tracks": [{"id": "...", "title": "...", "artists": [...]}]}]`
+3. Exported Spotify playlist JSON: `[{"id": "...", "name": "Gym", "tracks": [{"id": "...", "title": "...", "artists": [...]}]}]`
 
 #### `musicctl import`
 Create or extend playlists from playlist files: `.m3u`/`.m3u8`, `.pls`, `.xspf`, `.jspf`, `.csv`.
 Audio files among them are copied into `Tracks/`, and added to a playlist only if `-p` names one; a file whose name another song has is refused.
-- Positional: `FILE...`; `-p/--into NAME` (default: file name), `--replace`, `--at POS`, `--no-dupes`/`--force`/`--move` (default: skip duplicates)
-- Each track is resolved in order: file already in `Tracks/` → same filename in `Tracks/` → artist+title match → local file outside the library (hardlinked/copied into `Tracks/`) → download (URL provider, or spotDL/yt-dlp search) unless `--no-download`.
+- Positional: `FILE...`; `-p, --playlist, --into NAME` (default: file name), `--replace`, `--at POS`, `--no-dupes`/`--force`/`--move` (default: skip duplicates)
+- Each track is resolved in order: file already in `Tracks/` → same filename in `Tracks/` → artist+title match → local file outside the library (hardlinked/copied into `Tracks/`) → download (URL provider, or spotDL/yt-dlp search) unless `--no-download`. `--yt` searches with yt-dlp only.
+- `--no-pin`, `--no-refresh`
 - Exit code `1` when some tracks stay unresolved (they are listed).
 - `--json`: `imports` has a row for each playlist file; `songs` (or `null`) says of the audio files `copied`, `in_library`, `unresolved` and `playlist`.
 
 #### `musicctl export`
 Write playlists for other players/apps.
 - Positional: `NAME...` or `--all`; `-f/--format m3u8|pls|xspf|jspf|csv` (default: from `-o` suffix, else `m3u8`)
-- `-o PATH`: a file (single playlist), a directory (`<dir>/<name>.<ext>`, default `.`), or `-` for stdout
+- `-o, --output PATH`: a file (single playlist), a directory (`<dir>/<name>.<ext>`, default `.`), or `-` for stdout
 - Paths are relative to the output file unless `--absolute`.
 
 #### `musicctl home`
@@ -252,6 +253,7 @@ Find the same song stored in several audio files, and merge them. Without `--mer
 - **Match:** same primary artist and title without download noise (tags and filename), at most 3 s apart, and the same version words: live, remix, acoustic, slowed... never merge with the plain song. If `fpcalc` (Chromaprint) is installed, the sound must match too; pairs that only look alike are listed and left alone.
 - **Kept file:** lossless first, then bitrate (Opus, AAC and Vorbis count for more than MP3), then the most complete tags.
 - **Merge:** playlists (undoable), link folders, pins, `tracks_index.json`, YouTube Music ids and lyrics offsets point to the kept file. It also gets the other file's `.lrc`/`.words.lrc` if it has none. Then the other files move to `<state_dir>/trash/<time>/`. Nothing is deleted.
+- `--no-refresh` skips reloading players.
 - `merged_files.json` remembers the old names, so `sync`, `add`, `import`, `recommend`, play counts and `undo` use the kept file. To get a file back, move it from the trash to `Tracks/`.
 - Pipelines: `"list Liked | duplicates"` selects, `"list Liked | duplicates --merge"` merges. Only files in the input are compared.
 
@@ -273,7 +275,7 @@ Shuffle a playlist in-place or into a new/existing destination playlist.
 - `--no-refresh`
 
 #### `musicctl playlist create|rename|delete|move|drop|sort|pin|unpin`
-Manage whole playlists, and edit one by position. Each command takes one snapshot per playlist, so `undo` reverts it.
+Manage whole playlists, and edit one by position. Each command takes one snapshot per playlist, so `undo` reverts it. `--no-refresh` skips reloading players.
 - `create NAME`: an empty playlist. `rename OLD NEW`: a new name that is taken (in any case) is refused with exit `2`, nothing is overwritten; changing only the case works. Unsafe characters become `_`; a name may have 200 bytes.
 - `delete NAME...`: nothing is deleted unless all exist. `undo NAME` restores tracks and pins.
 - `move NAME POSITION... --to POS`: the tracks keep their order and the first one ends up at `POS` (`start`, `end`, 1-based or negative, as in `add --at`). `drop NAME POSITION...` removes exactly these entries, also one of several identical ones; a file is unpinned when no entry of it remains. Positions are those of `list NAME`; a wrong one changes nothing.
@@ -298,7 +300,7 @@ Merge edits made on `ytmusic`, `subsonic` or `jellyfin` into local playlists (de
 - Order is not compared; repeated tracks count once.
 
 #### `musicctl stats [SECTION...]`
-Show `Tracks/` count & size, playlist counts, and top played tracks/artists. `--source cliamp|listenbrainz|lastfm` (default `[history] source`, else cliamp).
+Show `Tracks/` count & size, playlist counts, and top played tracks/artists. `--source cliamp|mpris|listenbrainz|lastfm` (default `[history] source`, else cliamp), `--top N` entries in the lists (default 10).
 Sections replace the overview (`all` = overview and every section); in `--json` each adds one key to the overview's keys:
 - `forgotten`: library tracks with at least 3 plays and none in the last 180 days (`stats forgotten --json | musicctl add -p NAME` works).
 - `genres`, `decades`: tracks and plays per genre (a track counts for its first genre) and release decade.
@@ -312,13 +314,13 @@ Recent plays from any provider (`--source`, `-l/--limit`). `played_at` in `--jso
 #### `musicctl artists`, `albums`, `artist NAME`, `album NAME [--artist A]`
 The library by who made it. `artists` and `albums` list all, sorted by `--sort name|tracks|duration|plays|last_played|added` (`albums` also `artist`, `year`; default `name`), `--reverse` the other way round.
 - In `--json` each has `{"name", "tracks", "duration", "plays", "last_played", "added", "file"}`, artists also the number of `albums`, albums `artist` and `year`. `file` is the song whose cover stands for it. `artist` and `album` add `songs`, `playlists` (names), and for an artist `albums` (a list) and `most_played` (at most 5).
-- Names are compared without case, accents and extra spaces, as a whole: `artist Sia` is not Anastasia. The filter `artist:sia` finds a part of a name.
+- Names are compared without case, accents and extra spaces, as a whole: `artist Ann` is not Anna. The filter `artist:ann` finds a part of a name.
 - A song counts for each artist its tag names: several values, or one with "/". "A & B" and "A feat. B" are one name, as nothing tells a band from two artists. Of "A, B" each part finds the song too, as `stats` counts plays for each part.
 - An album is its title and its album artist (the tag `albumartist`, else the first artist), so a compilation stays together. Two albums with one title are two; `album` then needs `--artist` and names the choices (exit `2`). Songs without an album are in none.
 - The stages `artist NAME` and `album NAME [--artist A]` are sources with the same songs: `artist "Juno Reed" | play --shuffle`.
 
 #### `musicctl scrobble [listenbrainz] [lastfm]`
-Submit new cliamp plays (≥ 30 s) to the named or every configured target. Each target keeps a cursor in `scrobble_state.json`; a failed submission keeps its plays queued for the next run (exit `1`). `contrib/systemd/musicctl-scrobble.timer` runs it every 30 minutes. Credentials: secret `listenbrainz.token`; Last.fm `lastfm.api_key` + `lastfm.api_secret` and `musicctl auth lastfm` (then `--finish`).
+Submit new cliamp plays (≥ 30 s) to the named or every configured target; `--from SOURCE` reads another local history than that of cliamp. Each target keeps a cursor in `scrobble_state.json`; a failed submission keeps its plays queued for the next run (exit `1`). `contrib/systemd/musicctl-scrobble.timer` runs it every 30 minutes. Credentials: secret `listenbrainz.token`; Last.fm `lastfm.api_key` + `lastfm.api_secret` and `musicctl auth lastfm` (then `--finish`).
 
 #### `musicctl watch [listenbrainz] [lastfm] [--smart] [--wait]`
 Scrobble live, until SIGTERM or Ctrl+C. Needs `busctl` (systemd) and the session bus.
@@ -333,10 +335,12 @@ Scrobble live, until SIGTERM or Ctrl+C. Needs `busctl` (systemd) and the session
 Remove a track by 1-based index or substring match.
 - Supports `musicctl remove "<target>" -p <pl1> <pl2>...` or `musicctl remove <playlist> <target>`.
 - `... | musicctl remove -p <pl>` removes the tracks read from stdin.
+- `-p, --playlist NAME [...]`, `--no-refresh`
 
 #### `musicctl list` (alias: `ls`)
 List all playlists (with pinned counts) or numbered tracks inside a playlist. `-w/--where FILTER` lists matching tracks of the playlist or library; so do filter fields as options (`--genre pop --plays 0`). In `--json`, `index` is the 1-based position in the playlist, also when filtered or sorted; for the library and in pipelines it only numbers the result.
 - `--sort KEY [--reverse]`: `added`, `album` (then disc and number), `artist` (then album and title), `duration`, `genre`, `last_played`, `plays`, `title`, `year`. `added`, `plays` and `last_played` begin with the highest. Text is compared without case, accents and a leading "The". Songs without the value come last in both directions, equal ones keep the order of the list. Without a playlist it sorts the library. The `sort` stage, smart playlists and `playlist sort` use the same orders (`smart/sorting.py`).
+- `--names` prints only the names of the playlists, one per line, for scripts.
 - `--with plays` reads the history for `plays` and `last_played`, which are `null` otherwise.
 - `list` without a playlist and options, and `--playlists`, list playlists. In `--json` each has `name`, `tracks`, `pinned`, `favourite` (`playlist pin` keeps it at the top), `duration` (seconds; `untimed` is the number of entries whose length is not known), `artists` (different ones), `missing` (entries whose file is gone), `updated` and `created` (seconds since 1970; the latter as far as snapshots and pins tell), `kind` (`own`, `smart`: a rule fills it, `daily`: recommendations for one `day`, `followed`: a sync copies it from `source`), `rule` (the name of the rule that fills a smart one), `front` (the first files, whose covers stand for it), `plays` and `last_played` (of all its songs) and `sort_name` (the name as it is compared).
 - `--playlists --sort KEY [--reverse]`: `name`, `tracks`, `duration`, `plays`, `last_played`, `updated`, `created`, `artists`. All but `name` and `duration` begin with the highest; what is not known comes last. `--kind KIND` lists only those. `--playlists` is needed because `--sort` and `--with` alone are about songs. The numbers are made in one place, `core/playlist_info.py`.
@@ -384,7 +388,7 @@ Any command that prints tracks (human text or `--json`) can be piped into `music
 - `--group` shows results by kind, the kind with the best result first: `[{"kind": "songs"|"artists"|"albums"|"playlists"|"lyrics", "total", "items"}]`, at most `--limit` of each. Items of the kinds `songs` and `lyrics` (found only there) are rows as above, the others `{"name", "artist" (of an album), "year" (of an album), "tracks", "file" (a song whose cover stands for it)}`.
 - `--in PLAYLIST` and `--where FILTER` leave only songs of a playlist, or that pass a filter; `--group` then has only songs and lyrics. The stage `search` takes `--in` too.
 
-`show` prints one track's tags, plays, playlists and lyrics; with `--json` also `timed`: the lyric lines as `{"start", "end", "text", "words": [{"start", "text"}]}` in seconds (`words` is empty when only the lines are timed). `browse` picks tracks in fzf with `show` as preview and prints them.
+`show` prints one track's tags, plays, playlists and lyrics; with `--json` also `timed`: the lyric lines as `{"start", "end", "text", "words": [{"start", "text"}]}` in seconds (`words` is empty when only the lines are timed). `--lines N` prints at most so many lines of lyrics (`0`: all). `browse` picks tracks in fzf with `show` as preview and prints them.
 
 #### `musicctl cover FILE...`
 The embedded cover art of tracks as image files: `[{"file", "cover": absolute path | null}]` in the order given. FILE is a file name in `Tracks/` (a path is refused with exit `2`; write `--` before names, because one may begin with `-`). `null`: no such track, or no picture in it.
@@ -462,6 +466,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - `preview [NAME...]`: `{name: [label]}`; `preview --rule JSON` does it for a rule that is not saved, under the name `""`.
 - `save NAME --rule JSON` creates or replaces a rule and returns it as `list` does. JSON is an object with the settings below (not `name`, `built` or `tracks`); a missing one gets its default. The rule is checked completely first (exit `2`). Only the settings that differ are written, as in `config set`; comments and other tables stay. The name is stored as a playlist name (`AC/DC` becomes `AC_DC`); case does not matter for an existing rule. The playlist is built by `refresh`. A warning tells when an ordinary playlist of that name exists.
 - `delete NAME [--playlist]` removes the rule, and with the flag its playlist too (`undo NAME` restores the playlist, not the rule): `{"deleted": name, "playlist": name | null}`.
+- `--no-refresh` skips reloading players.
 - `starters`: rules to begin with, `[{"name", "about", "rule"}]`; `rule` can be given to `--rule` (registry `smart/starters.py`).
 
 Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `where` (a filter expression), `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
@@ -473,11 +478,11 @@ Health checks (one module each in `health/`): missing external programs, playlis
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
 
 #### `musicctl undo [PLAYLIST] [--list | --to VERSION]`
-Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
+Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. `--no-refresh` skips reloading players. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
 - `--list`: `{"playlist", "snapshots": [id], "versions": [{"id", "until" (when it was changed, ISO 8601), "tracks", "change" (what was done then, in words)}]}`, the newest version first; without the times when the playlist did not exist.
 - `--to VERSION` (an `id`) makes PLAYLIST what it was then, pins included, under its present name. The present songs become a version, so `undo` takes that back; the version stays in the list.
 
-#### `musicctl backup [-o FILE|DIR] [--audio]`
+#### `musicctl backup [-o, --output FILE|DIR] [--audio]`
 Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index, scrobble positions, lyrics and genre caches...), `.lrc`/`.words.lrc` files, `config.toml` and, with `--audio`, the audio. Not included: `secrets.toml`, the YouTube Music login, the Last.fm session (each is listed in the output), undo snapshots, and the rebuildable tag cache and search index. Secret values in config.toml (`client_secret`, passwords, tokens, API keys, logins in URLs) are emptied; a config whose secrets cannot be removed is left out. Names in the archive are relative; playlist entries are written as `../tracks/<file>`. Exit `1` when something could not be read (it is named).
 
 #### `musicctl restore FILE [--with-paths]`
@@ -529,7 +534,8 @@ Timers of the user's systemd (`services/timers.py`). `enable` writes `musicctl-d
 `path --json` also returns `state_dir`, where a running server leaves its `serve.json`. `init` writes `musicctl/config.example.toml` (never overwrites); `migrate` copies the legacy spotify-sync config to `~/.config/musicctl/config.toml` (the old file stays).
 
 #### `musicctl completion zsh|bash|tcsh`
-Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`).
+Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`); `--install` writes it to the usual place of the shell.
+
 #### `musicctl tag genres`
 Fill missing genre tags (`--overwrite` replaces existing ones) from artist genres: MusicBrainz first (no account, ≤ 1 request/s), then Last.fm when `lastfm.api_key` is set, then configured plugin providers (`--source` picks the order). Results are cached per artist in `genre_cache.json` (unknown artists are retried after 30 days); `--max N` genres per file (default `[tagging] max_genres` = 2). Tags are written in place, so playlist hardlinks keep pointing at the tagged file. `--dry-run` shows examples without writing. With `[tagging] auto_genres = true`, a sync that downloaded tracks tags new files automatically.
 
@@ -554,10 +560,10 @@ Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). Files
 - **Sync:** new downloads go through the same pipeline after every sync (`[lyrics] after_sync = false` to disable).
 
 #### `musicctl refresh`
-Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`.
+Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`; with `-p, --playlist NAME [...]` only these.
 
 #### `musicctl like [FILE...] [--toggle]`, `unlike [FILE...]`, `liked`
-Liked songs are a normal playlist: `like` adds files of `Tracks/` to its end and pins them as `add` does, so a sync keeps them; `unlike` takes every copy out. Without a file: the song that plays (exit `1` if nothing plays, or it is not in the library). `--toggle` turns each around.
+Liked songs are a normal playlist: `like` adds files of `Tracks/` to its end and pins them as `add` does, so a sync keeps them; `unlike` takes every copy out. Without a file: the song that plays (exit `1` if nothing plays, or it is not in the library). `--toggle` turns each around, `--no-refresh` skips reloading players.
 - The playlist is `[library] liked`, else the first of `Liked`, `Liked Songs` and `Favourites` that exists, else a new `Liked`. The first like into another one than `Liked` writes the setting, so that a later `Liked` does not take its place. `playlist rename` changes the setting too; a deleted one is made again by the next like. `undo` works.
 - `--json`: `{"playlist", "liked": [files], "unliked": [files]}` with what changed. `liked` returns `{"playlist", "files"}`. `liked` is also a key of songs in `list`, `query`, `show`, `artist` and `album`, of the status of the player, and the filter field `liked:yes`.
 - An unliked song that a synced service still has comes back with the next sync: a warning says so.

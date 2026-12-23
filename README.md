@@ -19,7 +19,7 @@ External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffprobe`, 
 ## Quick start
 
 ```sh
-musicctl add 'Chase Atlantic - Swim' -p Liked --at start
+musicctl add 'Juno Reed - Harbour' -p Liked --at start
 musicctl like                          # the song that plays, into Liked; also: unlike, liked
 musicctl reveal "Artist - Title.mp3"    # shows the file in the file manager
 musicctl list Liked
@@ -28,7 +28,7 @@ musicctl list Liked --sort artist            # playlist sort Liked artist: for g
 musicctl list --playlists --sort last_played  # also name, tracks, duration, plays, updated, created, artists
 musicctl "list Liked | sort artist | play"
 musicctl recommend --from Liked --size 15 --save
-musicctl merge Ezikiel YA -p Combined --no-dupes
+musicctl merge Gym Party -p Combined --no-dupes
 musicctl sync              # mirror configured Spotify playlists (what the daily timer runs)
 musicctl "sync spotify ; from library where added<7 order by plays limit 20 | add New"   # a small language (docs/GUIDE.md)
 ```
@@ -64,7 +64,7 @@ Metrolist streams from YouTube Music, so the way to get local playlists onto the
 
 ```sh
 musicctl auth ytmusic --clipboard  # once: copy a 'browse' request's headers in DevTools first
-musicctl push ytmusic Liked YA   # or --all; re-running replaces the same playlists
+musicctl push ytmusic Liked Party  # or --all; re-running replaces the same playlists
 ```
 
 To bring edits made on the phone back, run `musicctl pull ytmusic Liked` (also `subsonic`, `jellyfin`; `--remove` also applies removals). Pull before you push: a push replaces the remote playlist.
@@ -102,7 +102,7 @@ limit = 50
 musicctl home                          # what to put on now: go on, on repeat, long not heard, new
 musicctl artist "Juno Reed"            # albums and songs of an artist; also: artists, album, albums
 musicctl history                       # recent plays (cliamp by default)
-musicctl stats --source listenbrainz   # top tracks/artists from any provider
+musicctl stats --source listenbrainz   # top songs/artists from any provider
 musicctl stats forgotten trends        # also: genres, decades, streaks, coverage, all
 musicctl scrobble                      # send new cliamp plays to ListenBrainz / Last.fm
 ```
@@ -119,7 +119,7 @@ musicctl doctor --fix           # find and repair broken entries, links, stale p
 musicctl undo                   # revert the last playlist change (again = redo)
 musicctl undo Gym --list        # how it was before each change; `undo Gym --to VERSION` goes back to one
 musicctl -n sync                # what a sync would download, add and delete; also: pull, push, doctor --fix
-musicctl playlist rename A B    # also: create, delete, move and drop tracks by position
+musicctl playlist rename A B    # also: create, delete, move and drop songs by position
 musicctl playlist pin Gym       # keep it at the top of the window's list; unpin takes it down
 musicctl backup                 # one portable file with everything but audio and logins (restore FILE brings it back)
 musicctl play                   # pick a playlist with fzf, play it in mpv/cliamp/vlc
@@ -170,7 +170,7 @@ Every command accepts `--json` and then prints a single envelope:
 On failure `ok` is false and `error` holds `type`, `message` and `exit_code`.
 
 `musicctl activity` shows what was done: by you, the desktop app and the timers. `musicctl cover FILE`
-gives the album art of a track as an image file.
+gives the album art of a song as an image file.
 
 `musicctl serve` answers the same commands as JSON-RPC on localhost, without the start-up time
 (protocol in [SPEC.md](SPEC.md)).
@@ -190,7 +190,7 @@ gives the album art of a track as an image file.
 | 3 | Library locked by a running sync (`--lock-timeout` to wait longer) |
 | 130 | Interrupted, or a cancelled job of `serve` |
 
-`sync` returns 1 when a source returned nothing or a track failed to download for the first time. Tracks that keep failing (3 times) are only retried weekly (`download_failures.json`).
+`sync` returns 1 when a source returned nothing or a song failed to download for the first time. Songs that keep failing (3 times) are only retried weekly (`download_failures.json`).
 
 ## Concurrency
 

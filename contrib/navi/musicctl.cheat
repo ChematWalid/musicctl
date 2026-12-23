@@ -12,11 +12,23 @@ musicctl add "<query>" -p "<playlist>" "<playlist2>" --no-dupes
 # List playlists
 musicctl list
 
-# List the tracks of a playlist
+# List the songs of a playlist
 musicctl list "<playlist>"
 
-# Remove a track (by number or text) from a playlist
-musicctl rm "<playlist>" "<track>"
+# Find songs, artists, albums and playlists, also with typing mistakes
+musicctl search --group <words>
+
+# Show the file of a song in the file manager
+musicctl reveal "<audio_file>"
+
+# Keep a playlist at the top of the window's sidebar
+musicctl playlist pin "<playlist>"
+
+# Put a playlist in another order for good
+musicctl playlist sort "<playlist>" <key>
+
+# Remove a song (by number or text) from a playlist
+musicctl rm "<playlist>" "<song>"
 
 # Create an empty playlist
 musicctl playlist create "<new_name>"
@@ -27,10 +39,10 @@ musicctl playlist rename "<playlist>" "<new_name>"
 # Delete a playlist (undo brings it back)
 musicctl playlist delete "<playlist>"
 
-# Move a track to another position in a playlist
+# Move a song to another position in a playlist
 musicctl playlist move "<playlist>" <position> --to <new_position>
 
-# Remove the track at a position from a playlist
+# Remove the song at a position from a playlist
 musicctl playlist drop "<playlist>" <position>
 
 # Undo the last change to a playlist
@@ -54,7 +66,7 @@ musicctl restore "<backup_file>"
 # Merge a playlist into another, skipping duplicates
 musicctl merge "<playlist>" -p "<playlist2>" --no-dupes
 
-# Remove duplicate tracks from a playlist
+# Remove duplicate songs from a playlist
 musicctl dedupe "<playlist>"
 
 # Find the same song stored in several files (add --merge to keep the best one)
@@ -63,7 +75,7 @@ musicctl duplicates
 # Shuffle a playlist into a new one
 musicctl shuffle "<playlist>" -o "<new_name>"
 
-# Make a sub-playlist of one artist (random N tracks)
+# Make a sub-playlist of one artist (random N songs)
 musicctl slice "<playlist>" "<new_name>" --artist "<artist>" --random <n>
 
 # Compare two playlists
@@ -75,13 +87,22 @@ musicctl play "<playlist>" --player mpv --shuffle
 # Play a playlist in the background
 musicctl play "<playlist>" --background
 
+# Go on with the last list where it stopped
+musicctl play --resume --background
+
+# Play a playlist after the song that plays (--queue: after all that was added)
+musicctl play "<playlist>" --next
+
+# Show what plays next
+musicctl player queue
+
 # Show what plays now
 musicctl player
 
 # Pause or resume the player
 musicctl player toggle
 
-# Skip to the next track
+# Skip to the next song
 musicctl player next
 
 # Stop the player
@@ -123,7 +144,7 @@ musicctl home
 # Save recommendations from your most played songs as a new playlist
 musicctl recommend --from-history --size <n> --save
 
-# Import a playlist file (m3u, pls, xspf, jspf, csv)
+# Import a playlist file (m3u, pls, xspf, jspf, csv), or copy audio files into the library
 musicctl import "<file>" -p "<playlist>"
 
 # Export a playlist for another player
@@ -189,10 +210,10 @@ musicctl auth status --check
 # Show what musicctl did, from the app, the terminal and timers
 musicctl activity
 
-# Tracks of a playlist that match a filter, sorted
+# Songs of a playlist that match a filter, sorted
 musicctl "from '<playlist>' where <filter> order by title limit <n>"
 
-# Copy matching tracks to another playlist
+# Copy matching songs to another playlist
 musicctl "from '<playlist>' where <filter> | add '<playlist2>'"
 
 # Run several statements, stopping at the first that fails
@@ -212,6 +233,8 @@ $ sink: musicctl players --json | python3 -c 'import json,sys; print("\n".join(r
 $ format: printf 'xspf\nm3u8\npls\njspf\ncsv\n'
 $ tag_what: printf 'clean\ncover\ngain\n'
 $ service: printf 'ytmusic\nspotify\nlastfm\n'
+$ key: printf 'artist\ntitle\nalbum\nadded\nplays\nyear\n'
 $ filter: printf 'genre:rap\nplays:0\nplays>3\nadded<30\nhas_lyrics:no\n'
 $ n: printf '10\n15\n20\n30\n50\n'
 $ file: ls *.m3u *.m3u8 *.pls *.xspf *.jspf *.csv 2>/dev/null
+$ audio_file: musicctl --json list --sort title | python3 -c 'import json,sys; print("\n".join(r["file"] for r in json.load(sys.stdin)["data"]))'
