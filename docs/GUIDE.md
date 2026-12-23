@@ -8,6 +8,8 @@ Everything you can do day to day, grouped by task. For exact flags of any comman
 
 ## 0. Setup (one time)
 
+On Windows, begin with [WINDOWS.md](WINDOWS.md): the installer, and the programs that musicctl uses.
+
 `musicctl setup` asks everything that is needed, one question after another, and tells which programs are missing
 and how to install them here. Everything can be answered again later.
 

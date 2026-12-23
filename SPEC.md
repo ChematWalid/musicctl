@@ -54,6 +54,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `plugins.py` | Loads the user's plugin directory into the registries (trust checks, rollback) |
 | `errors.py` | Typed exceptions carrying exit codes |
 | `commands/` | One module per subcommand, each registering a `CommandSpec` |
+| `packaging/windows/` | The installer for Windows: `build.ps1` packs the window and the command (PyInstaller, one folder) and makes the setup file (Inno Setup, one user, no administrator); `try.ps1` goes the way of a new user on a clean machine. See [docs/WINDOWS.md](docs/WINDOWS.md) |
 | `platform/` | What depends on the operating system: one module per job (`locks`, `files`, `links`, `names`, `folders`, `processes`, `programs`, `text`, `players`, `ipc`, `media`, `timers`, `file_manager`), which takes the same functions from `posix/` or `windows/`. It is below `core/`, and nothing else may ask which system it is |
 | `core/` | `config`, `models` (`PlaylistEntry`, `TrackResult`), `naming`, `positions`, `fsutil` (atomic writes, links), `store` (canonical playlists), `lock`, `manifest` (pins) |
 | `formats/` | Playlist formats (`PlaylistFormat` over `TrackRef`): `m3u` (M3U/M3U8, also the store's canonical format), `pls`, `xspf`, `jspf`, `csv` (Exportify/TuneMyMusic/Soundiiz/generic) |
@@ -651,7 +652,7 @@ Both timers use `OnCalendar=daily` and `Persistent=true`.
 
 ## 6c. Desktop GUI (`gui/`)
 
-A separate Rust crate (Linux, CPUI), not part of the Python wheel and with its own CI workflow. It holds no
+A separate Rust crate (Linux and Windows, CPUI), not part of the Python wheel and with its own CI workflow. It holds no
 library logic: its `Client` trait (`gui/src/state/client.rs`) runs commands through `musicctl serve`, with
 `start`, `cancel`, `jobs` and `GET /events` for long work and live changes. It uses the server named in
 `<state_dir>/serve.json` if that serves the same config, else starts its own with `serve --with-stdin`, which ends with it. Keep the
