@@ -94,14 +94,21 @@ def test_programs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr("shutil.which", lambda name, path=None: f"/bin/{name}" if name in there else None)
     monkeypatch.setattr(setup, "INSTALLERS", POSIX)
     found = {it["name"]: it for it in setup.programs()}
-    assert found["mpv"]["found"] and found["mpv"]["install"] == ""
-    assert found["ffmpeg"]["install"] == "sudo apt install ffmpeg"
-    assert found["yt-dlp"]["install"] == "uv tool install yt-dlp"  # apt has it too, but often too old
+    assert found["mpv"]["found"] and found["mpv"]["steps"] == []
+    assert found["ffmpeg"]["steps"] == ["sudo apt install ffmpeg"]
+    assert found["yt-dlp"]["steps"] == ["uv tool install yt-dlp"]
+    there.remove("uv")
+    found = {it["name"]: it for it in setup.programs()}
+    assert found["spotdl"]["steps"] == ["sudo apt install pipx", "pipx install spotdl"]
     there.clear()
-    assert all(it["install"] == "" and it["page"].startswith("https://") for it in setup.programs())
+    assert all(it["steps"] == [] and it["page"].startswith("https://") for it in setup.programs())
     monkeypatch.setattr(setup, "INSTALLERS", WINDOWS)
     there.add("winget")
-    assert setup.programs()[0]["install"] == "winget install --id shinchiro.mpv"
+    steps = {it["name"]: it["steps"] for it in setup.programs()}
+    assert steps["mpv"] == ["winget install --id shinchiro.mpv"]
+    assert steps["spotdl"] == ["winget install --id astral-sh.uv", "uv tool install spotdl"]
+    guide = Path(__file__).parent.parent.joinpath("docs", "WINDOWS.md").read_text(encoding="utf-8")
+    assert [step for each in steps.values() for step in each if step not in guide] == []
 
 
 @on_linux("Windows is asked itself")

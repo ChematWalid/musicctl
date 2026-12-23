@@ -30,24 +30,31 @@ fn line(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
         ui.column().w_fill().children(|ui| {
             ui.text(format_args!("{}: {state}", program.name)).font_medium();
             ui.text(format_args!("For {}.", program.purpose)).muted().text_sm().w_fill();
-            if !program.install.is_empty() {
-                ui.text(&program.install).mono().text_sm().w_fill().selectable();
-            }
+            event = steps(ui, program);
         });
-        if program.found {
-            return;
-        }
-        if program.install.is_empty() {
+        if !program.found && program.steps.is_empty() {
             let page = ui.button("How to install it").icon(IconName::ExternalLink).outline();
             if page.aria_label(format_args!("How to install {}", program.name)).clicked() {
                 event = Some(ProgramEvent::OpenPage(program.page.clone()));
             }
-        } else {
-            let copy = ui.button("Copy the command").icon(IconName::Copy).outline();
-            if copy.aria_label(format_args!("Copy the command for {}", program.name)).clicked() {
-                event = Some(ProgramEvent::Copy(program.install.clone()));
-            }
         }
     });
+    event
+}
+
+/// Each command with its own button.
+fn steps(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
+    let mut event = None;
+    for (i, step) in program.steps.iter().enumerate() {
+        ui.key(i, |ui| {
+            ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
+                ui.text(step).mono().text_sm().w_fill().selectable();
+                let copy = ui.button("Copy the command").icon(IconName::Copy).outline();
+                if copy.aria_label(format_args!("Copy {step}")).clicked() {
+                    event = Some(ProgramEvent::Copy(step.clone()));
+                }
+            });
+        });
+    }
     event
 }

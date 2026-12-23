@@ -54,6 +54,11 @@ def _on_path(name: str) -> Callable[[], str]:
 
 
 _SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
+TOOLS = {
+    "uv": {"winget": "astral-sh.uv"} | dict.fromkeys(("pacman", "dnf", "brew"), "uv"),
+    "pipx": {"apt": "pipx"},
+}
+"""Those of `INSTALLERS` that may have to be installed first, with their own packages."""
 
 PROGRAMS = {
     "mpv": Program(
@@ -130,8 +135,21 @@ CHOICES = {
 }
 
 
-def install_command(packages: dict[str, str]) -> str:
-    """How to install a program here: `packages` has its name for each of `INSTALLERS` ("" if none is found)."""
+def install_steps(packages: dict[str, str]) -> list[str]:
+    """
+    The commands that install a program here, one after the other (none: no way is known).
+
+    `packages` has its name for each of `INSTALLERS`. When only `TOOLS` have it, the first step gets the tool.
+    """
+    if command := _install_command(packages):
+        return [command]
+    for tool, its_packages in TOOLS.items():
+        if tool in packages and (first := _install_command(its_packages)):
+            return [first, INSTALLERS[tool].format(packages[tool])]
+    return []
+
+
+def _install_command(packages: dict[str, str]) -> str:
     for installer, command in INSTALLERS.items():
         if installer in packages and shutil.which(installer):
             return command.format(packages[installer])
@@ -146,13 +164,12 @@ def programs() -> list[dict[str, Any]]:
             path = program.find()
         except MusicctlError:
             path = ""
-        install = "" if path else install_command(program.packages)
         found.append(
             {
                 "name": name,
                 "found": bool(path),
                 "purpose": program.purpose,
-                "install": install,
+                "steps": [] if path else install_steps(program.packages),
                 "page": program.page,
             }
         )

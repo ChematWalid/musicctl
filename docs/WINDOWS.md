@@ -18,7 +18,8 @@ Get-FileHash musicctl-*-windows-setup.exe
 
 ## The programs that musicctl uses
 
-They are not in the installer. The window tells which are missing and copies the command for each; in a terminal:
+They are not in the installer. The window tells which are missing and copies the commands for each. In a terminal, a new
+one for each command, so that it finds what the one before installed:
 
 ```powershell
 winget install --id shinchiro.mpv     # plays
