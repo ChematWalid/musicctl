@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from ..core.fsutil import atomic_write_text
+from ..download.same_song import add_command
+from ..sources.base import RemoteTrack
 
 log = logging.getLogger("musicctl")
 
@@ -24,11 +27,30 @@ RETRY_INTERVAL = timedelta(days=7)
 
 @dataclass
 class Failure:
-    """Failure history of one track."""
+    """
+    Failure history of one track.
+
+    Attributes:
+        why: The reason, for people ("": it was not kept, as before 2026-12).
+        url: The closest that was found instead ("": nothing).
+        command: What adds another video as this song.
+        source: Which source asked for it.
+    """
 
     label: str
     count: int
     last_attempt: str
+    why: str = ""
+    url: str = ""
+    playlist: str = ""
+    command: str = ""
+    source: str = ""
+
+    def describe(self) -> str:
+        """The song, why it is not there, and what to do."""
+        why = self.why or "it could not be downloaded"
+        other = "the closest result" if self.url else "a video by its link"
+        return f"{self.label}: {why}." + (f" To add {other}: {self.command}" if self.command else "")
 
 
 class FailureLog:
@@ -56,12 +78,34 @@ class FailureLog:
         """Whether the track has failed before."""
         return source_id in self.items
 
-    def record_failure(self, source_id: str, label: str) -> None:
+    def record_failure(self, track: RemoteTrack, source: str) -> Failure:
         """Count another failed attempt."""
-        previous = self.items.get(source_id)
-        self.items[source_id] = Failure(
-            label, (previous.count if previous else 0) + 1, self.now.isoformat(timespec="seconds")
+        previous = self.items.get(track.source_id)
+        names = (", ".join(track.artists), track.title)
+        failure = self.items[track.source_id] = Failure(
+            label=track.expected_stem,
+            count=(previous.count if previous else 0) + 1,
+            last_attempt=self.now.isoformat(timespec="seconds"),
+            why=track.trouble.why or "nothing was found, or it could not be downloaded",
+            url=track.trouble.url,
+            playlist=track.playlist,
+            command=add_command(track.trouble.url, names, track.playlist),
+            source=source,
         )
+        return failure
+
+    def forget(self, source: str, fetched: Collection[str], missing: Collection[str], complete: bool) -> None:
+        """
+        Drop the songs that are there by now, and if `complete` those that no playlist of `source` has any more.
+
+        Args:
+            fetched: The ids of all songs that the source named.
+            missing: Those of them that are not in the library.
+        """
+        for key, failure in list(self.items.items()):
+            left = complete and failure.source == source and key not in fetched
+            if left or (key in fetched and key not in missing):
+                del self.items[key]
 
     def record_success(self, source_id: str) -> None:
         """Forget a track that finally downloaded."""

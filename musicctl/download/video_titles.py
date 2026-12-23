@@ -20,6 +20,8 @@ LEEWAY = 30.0
 """How many seconds a video may have more or less than the song: a title before it, a pause after it."""
 LONG_SECONDS = 15 * 60
 """Above it, a video whose song has no known length may be a mix, or the song again and again."""
+OTHER_LETTERS = "its title is in other letters"
+"""Why a video cannot be compared whose artist and length are right: Arabic letters for a Latin title, or so."""
 NOISE = frozenset(
     [
         "official",
@@ -199,6 +201,11 @@ def difference_of(wanted: Recording, video: Video, leeway: float = LEEWAY) -> st
     for song in _readings(wanted, video):
         if wanted.artists:
             why = difference(_without_the(wanted), _without_the(song), leeway)
+            if why == "another title" and _in_other_letters(wanted, song):
+                rest = difference(
+                    _without_the(wanted), _without_the(replace(song, title=wanted.title)), leeway
+                )
+                why = OTHER_LETTERS if not rest else why if rest == "another artist" else rest
         else:
             why = _by_words(wanted.title, song) or difference(replace(wanted, title=song.title), song, leeway)
         if not why:
@@ -206,6 +213,12 @@ def difference_of(wanted: Recording, video: Video, leeway: float = LEEWAY) -> st
         reasons.append(why)
     # The reading that fits best says most: only the length is wrong, or only the artist.
     return min(reasons, key=lambda why: (why == "another title", why == "another artist"))
+
+
+def _in_other_letters(wanted: Recording, song: Recording) -> bool:
+    """Whether the titles are in different scripts. `fold`, because Latin letters may have any accents."""
+    ours, theirs = (_is_latin(fold(strip_noise(title))) for title in (wanted.title, song.title))
+    return ours is not None and theirs is not None and ours is not theirs
 
 
 def _doubt(wanted: Recording, video: Video) -> tuple[bool, int]:
@@ -226,8 +239,23 @@ def _strange_length(wanted: Recording, video: Video) -> str:
     return f"it is {minutes // 60}:{minutes % 60:02d}:{seconds:02d} long, perhaps a mix"
 
 
-def pick(wanted: Recording, videos: Sequence[Video]) -> tuple[Video | None, list[str]]:
-    """The surest of `videos` that is the song `wanted` (None: none is), and for each why it is not ("": it is)."""
+def is_sure(wanted: Recording, video: Video) -> bool:
+    """Whether a title in other letters is the song all the same: from its artist, and just as long."""
+    near = bool(wanted.seconds and video.seconds) and abs(video.seconds - wanted.seconds) <= SECONDS
+    return near and _doubt(wanted, video)[1] < 2
+
+
+def pick(wanted: Recording, videos: Sequence[Video]) -> tuple[list[Video], list[str]]:
+    """
+    Those of `videos` that are the song `wanted`, the surest first, and for each video why it is not ("": it is).
+
+    If none is, a title in other letters is taken when it is the only one that `is_sure`.
+    """
     reasons = [difference_of(wanted, video) or _strange_length(wanted, video) for video in videos]
     fitting = [video for video, why in zip(videos, reasons, strict=True) if not why]
-    return min(fitting, key=lambda video: _doubt(wanted, video), default=None), reasons
+    if not fitting:
+        other = [
+            v for v, why in zip(videos, reasons, strict=True) if why == OTHER_LETTERS and is_sure(wanted, v)
+        ]
+        fitting = other if len(other) == 1 else []
+    return sorted(fitting, key=lambda video: _doubt(wanted, video)), reasons

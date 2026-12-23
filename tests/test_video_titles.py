@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from musicctl.core.same_song import Recording
-from musicctl.download.video_titles import Video, difference_of, pick
+from musicctl.download.video_titles import OTHER_LETTERS, Video, difference_of, pick
 
 TIDE = Recording("Tide", ("Juno Reed",), 200)
 MIRA, BAHR = "\u0645\u064a\u0631\u0627 \u0641\u0627\u0644", "\u0628\u062d\u0631"
@@ -198,8 +198,7 @@ def test_the_surest_is_taken() -> None:
         Video("b", "Tide (Official Video)", "Juno Reed", 200),
         Video("c", "Tide", "Juno Reed - Topic", 200),
     )
-    assert pick(TIDE, [other, own, topic])[0] == topic
-    assert pick(TIDE, [other, own])[0] == own
+    assert pick(TIDE, [other, own, topic])[0] == [topic, own, other]
 
 
 def test_a_mix_of_an_hour_when_the_length_is_not_known() -> None:
@@ -209,9 +208,67 @@ def test_a_mix_of_an_hour_when_the_length_is_not_known() -> None:
         Video("b", "Juno Reed - Tide", "somebody", 0),
     )
     song = Video("c", "Juno Reed - Tide", "somebody", 200)
-    assert pick(unknown, [mix, live, song])[0] == song
+    assert pick(unknown, [mix, live, song])[0] == [song]
     found, reasons = pick(unknown, [mix, live])
-    assert found is None and "1:01:40" in reasons[0] and "length" in reasons[1]
+    assert found == [] and "1:01:40" in reasons[0] and "length" in reasons[1]
     long = Recording("Tide", ("Juno Reed",), 3700)
-    assert pick(long, [mix])[0] == mix  # it is asked for
+    assert pick(long, [mix])[0] == [mix]  # it is asked for
     assert pick(unknown, [Video("d", "Tide", "Juno Reed - Topic", 1500)])[0]  # and that is no mix
+
+
+LATIN = Recording("Bahr", ("Mira Vale",), 200)
+MIXED = Recording(BAHR, ("Mira Vale",), 200)
+UNKNOWN = Recording("Bahr", ("Mira Vale",))
+
+
+@pytest.mark.parametrize(
+    ("wanted", "title", "channel", "seconds", "why"),
+    [
+        (LATIN, BAHR, "Mira Vale - Topic", 200, OTHER_LETTERS),
+        (LATIN, f"{BAHR} (Official Video) [4K]", "Mira Vale", 200, OTHER_LETTERS),
+        (LATIN, f"{BAHR} ({OFFICIAL})", "Mira Vale", 200, OTHER_LETTERS),
+        (LATIN, f"Mira Vale - {BAHR}", "Some Label", 200, OTHER_LETTERS),
+        (UNKNOWN, BAHR, "Mira Vale", 200, OTHER_LETTERS),
+        (MIXED, "Bahr", "Mira Vale - Topic", 200, OTHER_LETTERS),
+        (MIXED, "Mira Vale - Bahr (Official Video)", "Some Label", 200, OTHER_LETTERS),
+        # Something else is known to differ.
+        (LATIN, BAHR, "Mira Vale", 260, "60 seconds longer"),
+        (LATIN, f"{BAHR} (Live)", "Mira Vale", 200, "it is \u201clive\u201d"),
+        (LATIN, BAHR, "Juno Reed", 200, "another title"),
+        (LATIN, f"{MIRA} - {BAHR}", MIRA, 200, "another title"),  # the artist cannot be compared either
+        # The title is there in the same letters, and another one; or a spelling, which is not guessed.
+        (LATIN, f"Mira Vale - Harbour | {BAHR}", "Mira Vale", 200, "another title"),
+        (LATIN, "Mira Vale - Baher", "Mira Vale", 200, "another title"),
+        (
+            Recording("B\u1ea1hr", ("Mira Vale",), 200),
+            "Mira Vale - Harbour",
+            "Mira Vale",
+            200,
+            "another title",
+        ),
+    ],
+)
+def test_titles_in_other_letters(wanted: Recording, title: str, channel: str, seconds: int, why: str) -> None:
+    assert difference_of(wanted, Video("x", title, channel, seconds)) == why
+
+
+@pytest.mark.parametrize(
+    ("wanted", "videos", "taken"),
+    [
+        (LATIN, [(BAHR, "Mira Vale - Topic", 203)], [0]),
+        (LATIN, [(BAHR, "Mira Vale", 197)], [0]),
+        (MIXED, [("Bahr", "Mira Vale", 200)], [0]),
+        (LATIN, [(BAHR, "Mira Vale", 206)], []),  # not near enough
+        (LATIN, [(BAHR, "Mira Vale", 0)], []),
+        (UNKNOWN, [(BAHR, "Mira Vale - Topic", 200)], []),
+        (LATIN, [(f"Mira Vale - {BAHR}", "somebody", 200)], []),
+        (LATIN, [(BAHR, "Mira Vale - Topic", 200), (f"{BAHR} {BAHR}", "Mira Vale", 202)], []),  # which one?
+        (LATIN, [(BAHR, "Mira Vale", 200), (BAHR, "Mira Vale", 230)], [0]),  # the second fits less
+        (LATIN, [(BAHR, "Mira Vale", 200), ("Mira Vale - Bahr", "somebody", 220)], [1]),  # names are surer
+    ],
+)
+def test_other_letters_are_taken_only_when_nothing_else_can_be_meant(
+    wanted: Recording, videos: list[tuple[str, str, int]], taken: list[int]
+) -> None:
+    found = [Video(str(i), title, channel, seconds) for i, (title, channel, seconds) in enumerate(videos)]
+    assert pick(wanted, found)[0] == [found[i] for i in taken]

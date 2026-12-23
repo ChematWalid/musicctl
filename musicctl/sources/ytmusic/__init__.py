@@ -14,6 +14,7 @@ from typing import Any
 
 from ...core.config import MusicConfig
 from ...core.progress import StepProgress, no_progress
+from ...download.same_song import last_line
 from ...download.spotdl_env import run_json_helper
 from ...download.ytdlp import download_via_ytdlp
 from ...helpers import HELPERS_DIR
@@ -62,7 +63,8 @@ class YouTubeMusicSource:
                     track.url, cfg, artist=", ".join(track.artists), title=track.title
                 )
             except RuntimeError as exc:
-                log.warning("yt-dlp failed for %s: %s", track.expected_stem, exc)
+                track.trouble.why = last_line(exc)
+                log.debug("yt-dlp failed for %s: %s", track.expected_stem, exc)
                 continue
             paths.append(result.path)
         progress(len(tracks), len(tracks), "Downloads finished")

@@ -8,7 +8,7 @@ from dataclasses import asdict
 from typing import Any
 
 from ..core.models import TrackResult
-from ..download import SPOTDL, YOUTUBE, NoSameSongError, resolve_and_download
+from ..download import SPOTDL, YOUTUBE, NoSameSongError, resolve_and_download, way_out
 from ..errors import EXIT_PARTIAL
 from ..ops.duplicates import DuplicatePolicy
 from ..ops.edit import add_track
@@ -53,7 +53,9 @@ def add_piped(ctx: Context) -> int:
     """`PRODUCER | musicctl add -p NAME`: add every track read from stdin, in order."""
     args = ctx.args
     tracks = read_tracks(ctx.store)
-    entries, failed = localize(ctx.store, tracks, ctx.dry_run, ctx.progress(len(tracks)))
+    entries, failed = localize(
+        ctx.store, tracks, ctx.dry_run, ctx.progress(len(tracks)), playlist=args.playlist[0]
+    )
     results = {
         name: insert_entries(
             ctx.store,
@@ -101,7 +103,7 @@ def _add_to_targets(
 
 def _show_choices(ctx: Context, error: NoSameSongError) -> int:
     """Nothing is the song: the closest results, each with the link that adds it all the same."""
-    log.error("%s", error)
+    log.error("%s%s", error, way_out(error, ctx.args.playlist[0]))
     lines = [f"  {c.title} - {c.channel} ({c.why})\n    {c.url}" for c in error.choices]
     ctx.out.emit(
         {"track": None, "choices": [asdict(choice) for choice in error.choices]},

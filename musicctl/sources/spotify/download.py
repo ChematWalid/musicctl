@@ -51,7 +51,9 @@ def _without_others(paths: list[Path], tracks: list[RemoteTrack], before: set[st
         if None in others:
             kept.append(path)
         elif other := others[0]:
-            log.warning("spotDL found another song for %s: %s. Its file is not kept.", path.stem, other.why)
+            for track in named:
+                track.trouble.why = f"spotDL found another one, which was not kept: {other.why}"
+                track.trouble.url = other.url
             drop_new(path, before)
     return kept
 

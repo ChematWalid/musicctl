@@ -204,7 +204,7 @@ gives the album art of a song as an image file.
 | 3 | Library locked by a running sync (`--lock-timeout` to wait longer) |
 | 130 | Interrupted, or a cancelled job of `serve` |
 
-`sync` returns 1 when a source returned nothing or a song failed to download for the first time. Songs that keep failing (3 times) are only retried weekly (`download_failures.json`).
+`sync` returns 1 when a source returned nothing or a song failed to download for the first time. Songs that keep failing (3 times) are only retried weekly (`download_failures.json`); every sync still names them, `musicctl doctor` lists them, and both say why and how to add another video.
 
 ## Concurrency
 
