@@ -4,21 +4,19 @@ mod actions;
 mod details;
 mod header;
 mod list_order;
+mod search;
 
 use cpui::{IconName, Response, Ui};
 
-use self::actions::{act, actions};
+use self::actions::{act, actions, use_songs};
 use self::details::details_width;
 use self::list_order::order_problem;
 use super::playlists::Playlists;
 use crate::components::artist_overview::artist_overview;
-use crate::components::back_button::back_button;
 use crate::components::empty::empty;
 use crate::components::filter_notice::{FilterNotice, filter_notice};
 use crate::components::library_tabs::library_tabs;
 use crate::components::loaded::loaded;
-use crate::components::problem::problem;
-use crate::components::search_bar::{SearchBar, SearchEvent, search_bar};
 use crate::components::selection_bar::selection_bar;
 use crate::components::track_actions::TrackAction;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
@@ -27,6 +25,7 @@ use crate::screens::stats::on_stats;
 use crate::state::browse::Browse;
 use crate::state::library::Source;
 use crate::state::player::Player;
+use crate::state::search::Search;
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
@@ -35,6 +34,8 @@ pub struct Tracks {
     pub focus_search: bool,
     /// Gives the keyboard to the songs, once they are there.
     focus_table: bool,
+    /// The same for the first of the results.
+    focus_results: bool,
     /// Whether rows were selected with Ctrl or Shift: then also one gets the bar for a selection.
     marking: bool,
     /// Whether the tracks' menu was open in the last pass.
@@ -45,6 +46,18 @@ pub struct Tracks {
     pub back: Option<String>,
     /// Somebody tried to drag a song that cannot be moved now: the window says why.
     pub drag_refused: bool,
+    /// Words that found nothing here, to look for a song to download.
+    pub download: Option<String>,
+}
+
+/// What this screen shows and changes, besides what it keeps itself.
+pub struct Songs<'a> {
+    pub browse: &'a mut Browse,
+    pub search: &'a mut Search,
+    pub playlists: &'a mut Playlists,
+    pub player: &'a Player,
+    /// Of the page and the details.
+    pub width: f32,
 }
 
 impl Tracks {
@@ -53,25 +66,20 @@ impl Tracks {
         Tracks { pane, ..Tracks::default() }
     }
 
-    /// `width` is that of the page and the details.
-    pub fn show(
-        &mut self,
-        ui: &mut Ui<'_>,
-        shared: &mut Shared,
-        browse: &mut Browse,
-        playlists: &mut Playlists,
-        player: &Player,
-        width: f32,
-    ) {
-        if browse.is_gone(shared) {
-            browse.open(ui, shared, Source::Library);
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, songs: &mut Songs<'_>) {
+        if songs.browse.is_gone(shared) {
+            songs.browse.open(ui, shared, Source::Library);
         }
-        if browse.source == Source::Library
+        if songs.browse.source == Source::Library
             && let Some(page) = library_tabs(ui, Page::Tracks, self.back.as_deref(), |_| {})
         {
             shared.later(ui, move |model, ui| model.show_library(ui, page));
         }
-        self.search(ui, shared, browse);
+        if self.search(ui, shared, songs) {
+            return self.results(ui, shared, songs);
+        }
+        let Songs { browse, playlists, player, width, .. } = songs;
+        let width = *width;
         let playing = player.plays(&browse.source);
         self.header(ui, shared, browse, playlists, playing);
         let beside = if self.pane { details_width(ui) } else { 0.0 };
@@ -96,40 +104,6 @@ impl Tracks {
         }
     }
 
-    fn search(&mut self, ui: &mut Ui<'_>, shared: &Shared, browse: &mut Browse) {
-        let bar = SearchBar {
-            searched: matches!(browse.source, Source::Search(_)),
-            filtered: !browse.applied_filter.is_empty() || browse.filter_error.is_some(),
-            search: &mut browse.search,
-            filter: &mut browse.filter,
-            focus: std::mem::take(&mut self.focus_search),
-        };
-        let row = ui.row().w_fill().gap(space::SMALL).items_center();
-        let event = row.children(|ui| {
-            if browse.source != Source::Library {
-                back_button(ui, self.back.as_deref());
-            }
-            search_bar(ui, bar)
-        });
-        match event {
-            Some(SearchEvent::Search) => {
-                let words = browse.search.trim();
-                let source =
-                    if words.is_empty() { Source::Library } else { Source::Search(words.to_owned()) };
-                browse.open(ui, shared, source);
-            }
-            Some(SearchEvent::Filter) => browse.apply_filter(ui, shared),
-            Some(SearchEvent::LeaveFilter) => {
-                browse.clear_filter(ui, shared);
-                self.focus_table = true;
-            }
-            None => {}
-        }
-        if let Some(error) = &browse.filter_error {
-            problem(ui, error);
-        }
-    }
-
     fn table(
         &mut self,
         ui: &mut Ui<'_>,
@@ -141,7 +115,7 @@ impl Tracks {
         if !browse.applied_filter.is_empty() && browse.tracks.value.is_some() {
             let shown = browse.shown().len();
             if let Some(FilterNotice::Clear) =
-                filter_notice(ui, shown, browse.whole.songs, &browse.applied_filter)
+                filter_notice(ui, shown, browse.whole.songs, &browse.filter_on().in_words())
             {
                 browse.clear_filter(ui, shared);
                 self.focus_table = true;
@@ -184,7 +158,7 @@ impl Tracks {
             tracks: browse.tracks.value.as_deref().unwrap_or_default(),
             numbered: matches!(browse.source, Source::Playlist(_)),
             likes: Some(&shared.likes),
-            lyrics: matches!(browse.source, Source::Search(_)),
+            lyrics: browse.source.words().is_some(),
             sortable: browse.sortable().is_some() && !shared.editing,
             menu_open: self.menu,
             order: Some(browse.order()),
@@ -207,18 +181,7 @@ impl Tracks {
         browse: &mut Browse,
         events: &TrackTableEvents,
     ) {
-        if let Some(row) = events.activated {
-            browse.play_from(ui, shared, row);
-        }
-        if let Some(source) = &events.opened {
-            let source = source.clone();
-            shared.later(ui, |model, ui| model.open(ui, source));
-        }
-        if let Some((row, like)) = events.liked
-            && let Some(track) = browse.shown().get(row)
-        {
-            shared.like(ui, vec![track.file.clone()], like);
-        }
+        use_songs(ui, shared, browse, events);
         if events.selected {
             let input = ui.input();
             self.marking = input.command || input.shift;

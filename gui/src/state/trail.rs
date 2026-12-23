@@ -4,8 +4,10 @@ use std::collections::BTreeSet;
 
 use cpui::{Response, Ui};
 
+use super::filter::Filter;
 use super::library::Source;
 use super::model::Model;
+use super::search::Asking;
 use crate::nav::Page;
 
 /// Places that are kept.
@@ -36,14 +38,20 @@ pub struct Place {
     pub page: Page,
     /// What [`Page::Tracks`] shows, and how.
     pub source: Source,
-    filter: String,
+    /// The words that are searched there.
+    asking: Asking,
+    filter: Filter,
     selection: BTreeSet<usize>,
     offset: f32,
 }
 
 impl Place {
     pub fn name(&self) -> String {
-        if self.page == Page::Tracks { self.source.title() } else { self.page.name().to_owned() }
+        match self.page {
+            Page::Tracks if self.asking.typed.is_empty() => self.source.title(),
+            Page::Tracks => Source::Search(self.asking.typed.clone()).title(),
+            page => page.name().to_owned(),
+        }
     }
 
     /// Whether it is the same list, however it is filtered and scrolled.
@@ -84,7 +92,8 @@ impl Model {
         let here = Place {
             page: self.page,
             source: self.browse.source.clone(),
-            filter: self.browse.applied_filter.clone(),
+            asking: self.search.asking(&self.browse),
+            filter: self.browse.filter_on(),
             selection: self.browse.selection.clone(),
             offset: self.shared.scrolled.offset,
         };
@@ -96,9 +105,9 @@ impl Model {
     /// Goes back to the place before this one, as it was left.
     pub fn back(&mut self, ui: &Ui<'_>) {
         let playlists = self.shared.playlists.value.as_deref();
-        let is_there = |place: &Place| match &place.source {
-            Source::Playlist(name) if place.page == Page::Tracks => {
-                playlists.is_none_or(|playlists| playlists.iter().any(|playlist| playlist.name == *name))
+        let is_there = |place: &Place| match place.source.playlist() {
+            Some(name) if place.page == Page::Tracks => {
+                playlists.is_none_or(|playlists| playlists.iter().any(|playlist| playlist.name == name))
             }
             _ => true,
         };
@@ -109,6 +118,7 @@ impl Model {
             self.page = place.page;
             if place.page == Page::Tracks {
                 let (source, filter) = (place.source.clone(), place.filter.clone());
+                self.search.resume(&source, place.asking.clone());
                 self.browse.open_as(ui, &self.shared, source, filter, place.selection.clone());
             }
             self.shared.scrolled = Scrolled { offset: place.offset, wanted: Some(place.offset) };
@@ -124,17 +134,28 @@ mod tests {
 
     fn place(page: Page, name: &str) -> Place {
         let source = Source::Artist(name.into());
-        Place { page, source, filter: String::new(), selection: BTreeSet::new(), offset: 0.0 }
+        Place {
+            page,
+            source,
+            asking: Asking::default(),
+            filter: Filter::default(),
+            selection: BTreeSet::new(),
+            offset: 0.0,
+        }
     }
 
     #[test]
     fn only_another_place_is_a_step() {
         let mut trail = Trail::default();
         assert!(!trail.follow(place(Page::Tracks, "A")));
-        assert!(!trail.follow(Place { offset: 90.0, filter: "x".into(), ..place(Page::Tracks, "A") }));
+        assert!(!trail.follow(Place {
+            offset: 90.0,
+            filter: Filter::written("x".into()),
+            ..place(Page::Tracks, "A")
+        }));
         assert!(trail.follow(place(Page::Tracks, "B")));
         let left = trail.last().unwrap();
-        assert_eq!((left.offset, left.filter.as_str()), (90.0, "x"), "as it was left");
+        assert_eq!((left.offset, left.filter.text.as_str()), (90.0, "x"), "as it was left");
         assert!(trail.follow(place(Page::Stats, "B")));
         assert!(!trail.follow(place(Page::Stats, "C")), "statistics do not show a list of songs");
         for i in 0..2 * MOST {

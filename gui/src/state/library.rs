@@ -2,42 +2,16 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use super::client::Client;
 use super::collections::{self, About};
+use super::filter::Facets;
+pub use super::source::Source;
 use crate::args;
 
 /// Most results a search returns.
 pub const SEARCH_LIMIT: usize = 500;
-
-/// Where the listed tracks come from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Source {
-    Library,
-    Playlist(String),
-    Artist(String),
-    /// `artist` is that of the whole album; empty when nobody is named.
-    Album {
-        artist: String,
-        album: String,
-    },
-    /// Words found in tags or lyrics, anywhere in the library.
-    Search(String),
-}
-
-impl Source {
-    /// What its page is called.
-    pub fn title(&self) -> String {
-        match self {
-            Source::Library => "Library".to_owned(),
-            Source::Playlist(name) | Source::Artist(name) => name.clone(),
-            Source::Album { album, .. } => album.clone(),
-            Source::Search(words) => format!("Results for “{words}”"),
-        }
-    }
-}
 
 /// A playlist, with the numbers that musicctl counted.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -106,6 +80,7 @@ pub struct Track {
     pub album: String,
     /// That of the whole album.
     pub album_artist: String,
+    pub genre: String,
     pub year: Option<u32>,
     /// Seconds since 1970.
     pub added: Option<f64>,
@@ -118,8 +93,9 @@ pub struct Track {
     #[serde(skip)]
     pub missing: bool,
     /// The lyric line a search matched, if any.
-    #[serde(skip)]
     pub line: String,
+    /// Where the words are in it: first letter, and the one after the last.
+    pub marks: Vec<(usize, usize)>,
 }
 
 /// What a song is compared by: its texts without case, accents and a leading "The".
@@ -177,6 +153,8 @@ pub struct Listing {
     pub whole: Amount,
     /// Of an artist or album.
     pub about: Option<About>,
+    /// Of what there is without the filter.
+    pub facets: Facets,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -194,16 +172,15 @@ impl Amount {
 /// The songs of `source` that pass `filter`, which may be empty.
 pub fn listing(client: &dyn Client, source: &Source, filter: &str) -> Result<Listing, String> {
     if let Some((about, songs)) = collections::page(client, source)? {
-        let whole = Amount::of(&songs);
+        let (whole, facets) = (Amount::of(&songs), Facets::of(&songs));
         let tracks = if filter.is_empty() { songs } else { passing(client, songs, filter)? };
-        return Ok(Listing { tracks, whole, about: Some(about) });
+        return Ok(Listing { tracks, whole, about: Some(about), facets });
     }
     let tracks = tracks(client, source, filter)?;
-    let whole = match filter.is_empty() {
-        true => Amount::of(&tracks),
-        false => Amount::of(&self::tracks(client, source, "")?),
-    };
-    Ok(Listing { tracks, whole, about: None })
+    let all = if filter.is_empty() { None } else { Some(self::tracks(client, source, "")?) };
+    let all = all.as_ref().unwrap_or(&tracks);
+    let (whole, facets) = (Amount::of(all), Facets::of(all));
+    Ok(Listing { tracks, whole, about: None, facets })
 }
 
 /// Those of `songs` that pass `filter`.
@@ -231,6 +208,10 @@ pub fn plays(client: &dyn Client) -> Result<Plays, String> {
 
 /// Tracks of `source` that pass `filter` (musicctl's filter language; may be empty).
 pub fn tracks(client: &dyn Client, source: &Source, filter: &str) -> Result<Vec<Track>, String> {
+    if let Some(words) = source.words() {
+        let found = client.command(&search_args(words, source.playlist(), filter, SEARCH_LIMIT, &[]))?;
+        return if found.is_empty_result() { Ok(Vec::new()) } else { found.data() };
+    }
     // A blank (not empty) filter matches everything, and makes `list` without a name mean the
     // library instead of the playlists.
     let mut args = args!["list", format!("--where={filter} ")];
@@ -239,22 +220,29 @@ pub fn tracks(client: &dyn Client, source: &Source, filter: &str) -> Result<Vec<
     }
     let listed: Vec<Track> = client.command(&args)?.data()?;
     match source {
-        // The pages of artists and albums are read by `collections::page`.
-        Source::Library | Source::Artist(_) | Source::Album { .. } => Ok(listed),
         Source::Playlist(name) => {
             // Only the plain list has the pins, and the entries whose file is gone.
             let entries = client.command(&args!["list", "--", name.as_str()])?.data()?;
             Ok(merge_entries(entries, listed, !filter.trim().is_empty()))
         }
-        Source::Search(words) => {
-            let search = args!["search", format!("--limit={SEARCH_LIMIT}"), "--", words.as_str()];
-            let found = client.command(&search)?;
-            if found.is_empty_result() {
-                return Ok(Vec::new());
-            }
-            Ok(merge_hits(found.data()?, listed))
-        }
+        _ => Ok(listed),
     }
+}
+
+/// The command line that finds `words`, with more `options`.
+pub fn search_args(
+    words: &str,
+    within: Option<&str>,
+    filter: &str,
+    limit: usize,
+    options: &[&str],
+) -> Vec<String> {
+    let mut args = args!["search", format!("--limit={limit}")];
+    args.extend(options.iter().map(|&option| option.to_owned()));
+    args.extend(within.map(|name| format!("--in={name}")));
+    args.extend((!filter.is_empty()).then(|| format!("--where={filter}")));
+    args.extend(args!["--", words]);
+    args
 }
 
 pub fn show(client: &dyn Client, file: &str) -> Result<Details, String> {
@@ -274,39 +262,12 @@ fn merge_entries(entries: Vec<Track>, listed: Vec<Track>, filtered: bool) -> Vec
     entries.into_iter().filter_map(merge).collect()
 }
 
-#[derive(Deserialize)]
-struct Hit {
-    file: String,
-    line: String,
-}
-
-/// The `tracks` that were found, best match first.
-fn merge_hits(hits: Vec<Hit>, tracks: Vec<Track>) -> Vec<Track> {
-    let mut by_file: HashMap<_, _> = tracks.into_iter().map(|t| (t.file.clone(), t)).collect();
-    let mut found: Vec<_> = hits
-        .into_iter()
-        .filter_map(|hit| Some(Track { line: hit.line, ..by_file.remove(&hit.file)? }))
-        .collect();
-    for (i, track) in found.iter_mut().enumerate() {
-        track.index = i + 1;
-    }
-    found
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn track(file: &str) -> Track {
         Track { label: format!("label {file}"), file: file.into(), ..Track::default() }
-    }
-
-    #[test]
-    fn hits_keep_their_order_and_the_filter() {
-        let hit = |file: &str| Hit { file: file.into(), line: format!("in {file}") };
-        let merged = merge_hits(vec![hit("b"), hit("filtered"), hit("a")], vec![track("a"), track("b")]);
-        let lines: Vec<_> = merged.iter().map(|t| t.line.as_str()).collect();
-        assert_eq!(lines, ["in b", "in a"]);
     }
 
     #[test]

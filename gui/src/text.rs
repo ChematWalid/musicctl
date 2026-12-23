@@ -7,6 +7,14 @@ use serde_json::Value;
 
 const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+/// `name`, cut after `most` letters: for controls that do not cut what they show.
+pub fn shortened(name: &str, most: usize) -> String {
+    match name.char_indices().nth(most) {
+        Some((end, _)) => format!("{}…", &name[..end]),
+        None => name.to_owned(),
+    }
+}
+
 pub fn count_tracks(count: usize) -> String {
     format!("{count} song{}", if count == 1 { "" } else { "s" })
 }

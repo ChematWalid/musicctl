@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import copy
+import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import cached_property
+from typing import TYPE_CHECKING
 
 from ..core.config import MusicConfig
 from ..core.liked import liked_files
@@ -17,6 +20,9 @@ from ..history.base import Play
 from ..history.stats import FilePlays, plays_by_file
 from ..search import SearchIndex
 from .tags import TagCache, Tags
+
+if TYPE_CHECKING:
+    from ..services.names import Names
 
 
 def default_history(cfg: MusicConfig) -> str:
@@ -103,6 +109,20 @@ class EvalContext:
     def liked(self) -> frozenset[str]:
         """Filenames of the liked songs."""
         return liked_files(self.store)
+
+    @cached_property
+    def names(self) -> Names:
+        """The artists, albums and playlists."""
+        from ..services.names import names_of  # which needs the songs that are defined here
+
+        return names_of(self)
+
+    @cached_property
+    def words(self) -> dict[str, int]:
+        """Every word that a search can find, with how often it is there."""
+        words = Counter(self.index.words())
+        words.update(word for playlist in self.names.playlists for word in re.findall(r"\w+", playlist.text))
+        return words
 
     @cached_property
     def playlists(self) -> dict[str, list[str]]:

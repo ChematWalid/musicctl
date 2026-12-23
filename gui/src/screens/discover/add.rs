@@ -8,7 +8,7 @@ use crate::theme::{size, space};
 
 #[derive(Default)]
 pub struct Add {
-    song: String,
+    pub(super) song: String,
     target: String,
 }
 

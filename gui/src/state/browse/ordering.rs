@@ -95,6 +95,6 @@ pub fn list_key(source: &Source) -> String {
         Source::Playlist(name) => format!("playlist:{name}"),
         Source::Artist(name) => format!("artist:{name}"),
         Source::Album { artist, album } => format!("album:{artist}/{album}"),
-        Source::Search(_) => "search".into(),
+        Source::Search(_) | Source::Within { .. } => "search".into(),
     }
 }

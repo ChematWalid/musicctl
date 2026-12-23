@@ -46,6 +46,8 @@ class Output:
     message: str = ""
     result: str = ""
     """What came out in a few words, such as "12 new songs": the activity log puts it behind the title."""
+    meta: dict[str, Any] = field(default_factory=dict)
+    """More that the envelope tells about the result, besides its `data`."""
     _collector: _Collector = field(default_factory=_Collector, repr=False)
 
     def __post_init__(self) -> None:
@@ -93,5 +95,10 @@ class Output:
             "command": self.command,
             "data": self.data,
             "error": failure,
-            "meta": {"version": __version__, "dry_run": self.dry_run, "warnings": self._collector.warnings},
+            "meta": {
+                "version": __version__,
+                "dry_run": self.dry_run,
+                "warnings": self._collector.warnings,
+                **self.meta,
+            },
         }

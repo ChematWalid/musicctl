@@ -321,6 +321,8 @@ pub mod size {
     pub const CARD_LINE: f32 = 220.0;
     pub const SIDEBAR_ROW: f32 = 40.0;
     pub const TRACK_ROW: f32 = 56.0;
+    /// What a table of CPUI needs besides its rows. With less it scrolls by itself, and takes the wheel.
+    pub const TABLE_FRAME: f32 = 3.0;
     /// Least height and width of what is clicked, around controls that look smaller.
     pub const HIT: f32 = 40.0;
 
@@ -381,6 +383,7 @@ pub mod size {
     pub const INPUT_KIND: f32 = 180.0;
     pub const INPUT_SERVICE: f32 = 200.0;
     pub const INPUT_FILTER: f32 = 220.0;
+    pub const FILTER_MENU: f32 = 300.0;
     pub const INPUT_CHOICE: f32 = 260.0;
     pub const INPUT_SEED: f32 = 280.0;
     pub const INPUT_NAMES: f32 = 300.0;

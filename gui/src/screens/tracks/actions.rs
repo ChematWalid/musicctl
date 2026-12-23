@@ -4,6 +4,7 @@ use cpui::Ui;
 
 use crate::components::link_text::{Words, album_words, artist_words};
 use crate::components::track_actions::{TrackAction, TrackActions};
+use crate::components::track_table::TrackTableEvents;
 use crate::state::browse::Browse;
 use crate::state::library::Source;
 use crate::state::playlists::Target;
@@ -55,5 +56,20 @@ pub fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: Tr
         TrackAction::MoveTo => browse.move_to_typed(ui, shared),
         TrackAction::Unpin => browse.unpin(ui, shared),
         TrackAction::Deselect => browse.selection.clear(),
+    }
+}
+
+/// Plays a song of a list, opens the page of a name in it, or likes it: what its row was used for.
+pub fn use_songs(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse, events: &TrackTableEvents) {
+    if let Some(row) = events.activated {
+        browse.play_from(ui, shared, row);
+    }
+    if let Some(source) = events.opened.clone() {
+        shared.later(ui, |model, ui| model.open(ui, source));
+    }
+    if let Some((row, like)) = events.liked
+        && let Some(track) = browse.shown().get(row)
+    {
+        shared.like(ui, vec![track.file.clone()], like);
     }
 }

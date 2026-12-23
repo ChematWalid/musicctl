@@ -73,7 +73,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `query/` | Pipelines: `checker` (tree → plan), `evaluator`, `explain`; `base` (`Stage`, `STAGES`, `Run`), the built-in stages in `sources`, `filters`, `duplicates` and `actions`, registered by `stages`; `playing` (the options of `play`), `text` (track lists as text, stdin); `expr` only for plugins |
 | `transcode.py` | One-file ffmpeg conversion (`Profile`), used by the `device` sink |
 | `backup/` | Portable backup archive: `layout` (names and places), `config` (secret scrubbing, merging), `state` (checks, merging), `create`, `archive` (reading, all checks), `restore` (`core/toml.py` writes and edits TOML) |
-| `search.py` | SQLite FTS5 index over tags and lyrics |
+| `search.py` | SQLite FTS5 index over tags and lyrics; `services/finding.py` ranks and groups what it finds, `core/spelling.py` corrects words |
 | `smart/` | `rules` (validated `SmartRule`), `context` (`Candidate`, `EvalContext` with lazy tags/plays/membership), `engine` (registered filter functions), `sorting` (the orders of songs), `tags` (mutagen + mtime cache), `refresh`, `starters` (ready-made rules), `warm` (data `serve` keeps in memory) |
 | `core/jobs.py` | `Job`: progress and cancel for the command running in this context, its child processes (`Popen`, `run`) and threads (`JobThreads`) |
 | `core/progress.py` | `StepProgress` callback type; rendered by `ui.progress.StepBar` (percentage, elapsed, ETA) |
@@ -146,7 +146,7 @@ During `spotify-sync`:
 - `-q, --quiet` — Errors only
 - `--lock-timeout SECONDS` — Wait this long for a running sync to release `sync.lock` (default `10`)
 - `--json` — Machine-readable output: exactly one JSON object per run,
-  `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code"} | null, "meta": {"version", "dry_run", "warnings"}}`;
+  `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code"} | null, "meta": {"version", "dry_run", "warnings"}}`; some commands add to `meta`, see there;
   `ok` is true when the exit code is 0 (progress bars are hidden)
 - `-V, --version` — Print version and exit
 
@@ -365,7 +365,13 @@ Filters are shared by `where`, `list --where`, `browse --where` and the smart-pl
 Any command that prints tracks (human text or `--json`) can be piped into `musicctl add -p NAME` or `musicctl remove -p NAME`. Tracks are matched to library files by file, label, then artist and title; `add` downloads the rest.
 
 #### `musicctl search WORDS`, `show TRACK`, `browse [PLAYLIST...]`
-`search` uses an SQLite FTS5 index (`<state_dir>/search.db`, a disposable cache updated by file mtime) over title, artist, album, genre and lyrics; accents and Arabic vowel marks are ignored. `show` prints one track's tags, plays, playlists and lyrics; with `--json` also `timed`: the lyric lines as `{"start", "end", "text", "words": [{"start", "text"}]}` in seconds (`words` is empty when only the lines are timed). `browse` picks tracks in fzf with `show` as preview and prints them.
+`search` uses an SQLite FTS5 index (`<state_dir>/search.db`, a disposable cache updated by file mtime) over title, artist, album, genre and lyrics; accents and Arabic vowel marks are ignored, as is the difference between the forms of alef, between ى and ي, and between ة and ه. Every word must be there, in any order, the last one also as the beginning of a word. The one ranking is in `services/finding.py`: a song that is called exactly so comes first, then those that begin with the words, then the others by BM25; songs that have some of the words only in their lyrics come last.
+- Only when nothing is found, each unknown word is replaced by the nearest one of the index (`core/spelling.py`: at least 3 letters, no digits, the same first or second letter, at most 2 letters more or less, similarity 0.75). The words that were searched for instead are `corrected` in `meta`; people read `No results for "ketle". Showing "kettle".` on stderr.
+- Rows are those of `list` with `line`, the lyric line that has the words ("" if none), and `marks`, where they are in it (`[[first, end], ...]` in characters). `meta.total` counts all results, also those beyond `--limit` (default 20). Exit `1` when nothing is found.
+- `--group` shows results by kind, the kind with the best result first: `[{"kind": "songs"|"artists"|"albums"|"playlists"|"lyrics", "total", "items"}]`, at most `--limit` of each. Items of the kinds `songs` and `lyrics` (found only there) are rows as above, the others `{"name", "artist" (of an album), "year" (of an album), "tracks", "file" (a song whose cover stands for it)}`.
+- `--in PLAYLIST` and `--where FILTER` leave only songs of a playlist, or that pass a filter; `--group` then has only songs and lyrics. The stage `search` takes `--in` too.
+
+`show` prints one track's tags, plays, playlists and lyrics; with `--json` also `timed`: the lyric lines as `{"start", "end", "text", "words": [{"start", "text"}]}` in seconds (`words` is empty when only the lines are timed). `browse` picks tracks in fzf with `show` as preview and prints them.
 
 #### `musicctl cover FILE...`
 The embedded cover art of tracks as image files: `[{"file", "cover": absolute path | null}]` in the order given. FILE is a file name in `Tracks/` (a path is refused with exit `2`; write `--` before names, because one may begin with `-`). `null`: no such track, or no picture in it.
@@ -395,6 +401,7 @@ JSON-RPC 2.0 over HTTP for local clients, until SIGTERM or Ctrl+C.
   - `{"type": "progress", "job", "done", "total", "message"}`: whole numbers. `total` counts steps, or is 100 for downloads (then `done` is a percentage). One job may go through several rounds (downloads, then genres...).
   - `{"type": "log", "job", "level": "info"|"warning"|"error", "message"}`
   - `{"type": "finished", "job", "envelope"}`: the last event of a job.
+  - `{"type": "reading", "done", "total"}`: a request has to read many files of the library first, as after the first start: how many it has read. It ends with the answer to the request.
   - `{"type": "library", "playlists": [names] | null}`: these playlists were written or deleted, by any program; `null`: tracks (at most every 5 s), pins of playlists, the config file with its smart playlists, or anything else changed. Files are compared once a second, only while somebody listens.
   - `{"type": "player", ...}`: the fields of `player status`, once at the start and after every change of track, state, volume or a seek; not while the position just advances.
   - `{"type": "activity", "entry"}`: a run of any process started or ended; `entry` is a row of `activity`. A run that takes less than a second may only be reported once, when it has ended.

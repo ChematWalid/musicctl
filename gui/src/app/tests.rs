@@ -14,6 +14,7 @@ mod features;
 mod likes;
 mod player;
 mod playing_now;
+mod search;
 mod sidebar;
 mod sorting;
 
@@ -28,6 +29,10 @@ use crate::state::library::Source;
 #[derive(Default)]
 pub struct Fake {
     pub calls: Mutex<Vec<String>>,
+    /// The searches among what it is asked.
+    pub searches: Mutex<Vec<String>>,
+    /// The command line that takes a while.
+    pub slow: Mutex<Option<String>>,
     /// The files whose covers it was asked for, by command.
     covers: Mutex<Vec<Vec<String>>>,
     /// Answers to commands that start with this text, instead of success.
@@ -81,9 +86,22 @@ impl Client for Fake {
             self.covers.lock().unwrap().push(files.to_vec());
             return Ok(serde_json::from_value(envelope).unwrap());
         }
+        if args[0] == "search" {
+            self.searches.lock().unwrap().push(line.clone());
+        }
+        if self
+            .slow
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|slow| line.starts_with(slow) && !line.contains("blues"))
+        {
+            std::thread::sleep(Duration::from_millis(300));
+        }
         let reads = [
             "liked",
             "list",
+            "search",
             "show",
             "player status",
             "player last",
@@ -199,6 +217,22 @@ fn open_tool(harness: &mut Harness<Gui>, name: &str) {
         harness.settle();
     }
     harness.click(Role::Link, name);
+}
+
+/// Uses `text` as the user's own filter.
+fn filter_by(harness: &mut Harness<Gui>, text: &str) {
+    if harness.find(Role::TextInput, "Filter").is_none() {
+        let button = harness
+            .all(Role::Button)
+            .into_iter()
+            .find(|it| it.name().unwrap_or_default().starts_with("Filter"));
+        harness.click_at(button.expect("the button of the filter").center());
+        harness.settle();
+    }
+    harness.click(Role::TextInput, "Filter");
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text(text);
+    harness.key(cpui::Key::Enter);
 }
 
 /// Whether some widget says `text`.

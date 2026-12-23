@@ -10,21 +10,22 @@ use cpui::Ui;
 
 pub use self::ordering::list_key;
 use super::collections::About;
+use super::filter::{Facets, Filter};
 use super::library::{self, Amount, Details, Listing, Plays, Source, Track};
 use super::loaded::Loaded;
 use super::shared::Shared;
 use super::sorting::{Order, SortKey};
 
 pub struct Browse {
-    /// What is shown; `search` and `filter` are only what is typed.
+    /// What is shown; `filter` is only what is chosen, and `applied_filter` is on.
     pub source: Source,
     pub applied_filter: String,
-    pub search: String,
-    pub filter: String,
-    /// Why the typed filter was not applied.
+    pub filter: Filter,
+    /// Why the chosen filter was not applied.
     pub filter_error: Option<String>,
     /// How much `source` has without the filter.
     pub whole: Amount,
+    pub facets: Facets,
     pub tracks: Loaded<Vec<Track>>,
     /// More about the artist or album that is shown.
     pub about: Option<About>,
@@ -47,10 +48,10 @@ impl Default for Browse {
         Browse {
             source: Source::Library,
             applied_filter: String::new(),
-            search: String::new(),
-            filter: String::new(),
+            filter: Filter::default(),
             filter_error: None,
             whole: Amount::default(),
+            facets: Facets::default(),
             tracks: Loaded::default(),
             about: None,
             selection: BTreeSet::new(),
@@ -67,20 +68,24 @@ impl Default for Browse {
 impl Browse {
     /// Begins with `source`, which is read once musicctl answers.
     pub fn new(source: Source, orders: BTreeMap<String, Order>) -> Browse {
-        let search = if let Source::Search(words) = &source { words.clone() } else { String::new() };
-        Browse { source, search, orders, ..Browse::default() }
+        Browse { source, orders, ..Browse::default() }
+    }
+
+    /// Shows `tracks`, which are some of those of `source` that pass `filter`.
+    pub fn of(source: Source, filter: &str, tracks: Vec<Track>) -> Browse {
+        let mut browse = Browse { source, applied_filter: filter.to_owned(), ..Browse::default() };
+        let request = browse.tracks.begin();
+        browse.tracks.finish(request, Ok(tracks).into());
+        browse
     }
 
     /// Shows all of `source`: a filter belongs to the list that it was typed for.
     pub fn open(&mut self, ui: &Ui<'_>, shared: &Shared, source: Source) {
-        if !matches!(source, Source::Search(_)) {
-            self.search.clear();
-        }
         if source == self.source {
             self.reload(ui, shared);
             return;
         }
-        self.open_as(ui, shared, source, String::new(), BTreeSet::new());
+        self.open_as(ui, shared, source, Filter::default(), BTreeSet::new());
     }
 
     /// Shows what passes `filter` in `source`, with these rows selected.
@@ -89,37 +94,37 @@ impl Browse {
         ui: &Ui<'_>,
         shared: &Shared,
         source: Source,
-        filter: String,
+        filter: Filter,
         selection: BTreeSet<usize>,
     ) {
         self.source = source;
-        if let Source::Search(words) = &self.source {
-            self.search.clone_from(words);
+        if self.source.words().is_some() {
             self.orders.remove(&list_key(&self.source)); // another search begins with its best match
         }
         self.cursor = None;
-        self.filter.clone_from(&filter);
+        let expression = filter.expression();
+        self.filter = filter;
         self.applied_filter.clear();
         self.filter_error = None;
-        self.whole = Amount::default();
+        (self.whole, self.facets) = (Amount::default(), Facets::default());
         self.tracks.clear();
         self.about = None;
         self.selection.clear();
         self.moved = (!selection.is_empty()).then_some(selection);
         self.details.clear();
         self.inspected.clear();
-        self.load(ui, shared, filter);
+        self.load(ui, shared, expression);
     }
 
-    /// Narrows the list to what passes the typed filter.
+    /// Narrows the list to what passes the chosen filter.
     pub fn apply_filter(&mut self, ui: &Ui<'_>, shared: &Shared) {
         self.filter_error = None;
-        self.load(ui, shared, self.filter.trim().to_owned());
+        self.load(ui, shared, self.filter.expression());
     }
 
     /// Shows the whole list again.
     pub fn clear_filter(&mut self, ui: &Ui<'_>, shared: &Shared) {
-        self.filter.clear();
+        self.filter = Filter::default();
         self.apply_filter(ui, shared);
     }
 
@@ -155,7 +160,8 @@ impl Browse {
         let before = self.tracks.value.take();
         let result = match (result, &before) {
             (Ok(listing), _) => {
-                (self.applied_filter, self.whole, self.about) = (filter, listing.whole, listing.about);
+                (self.applied_filter, self.whole) = (filter, listing.whole);
+                (self.about, self.facets) = (listing.about, listing.facets);
                 Ok(listing.tracks)
             }
             // A mistake in a new filter: the list stays as it is.
@@ -217,12 +223,20 @@ impl Browse {
         }
     }
 
+    /// The filter that is on, also while another one is being written.
+    pub fn filter_on(&self) -> Filter {
+        match self.filter.expression() == self.applied_filter {
+            true => self.filter.clone(),
+            false => Filter::written(self.applied_filter.clone()),
+        }
+    }
+
     /// Whether its playlist was deleted or renamed.
     pub fn is_gone(&self, shared: &Shared) -> bool {
-        match &self.source {
-            Source::Playlist(name) if !shared.stale && !shared.playlists.loading => {
+        match self.source.playlist() {
+            Some(name) if !shared.stale && !shared.playlists.loading => {
                 let known = shared.playlists.value.as_ref();
-                known.is_some_and(|playlists| playlists.iter().all(|p| p.name != *name))
+                known.is_some_and(|playlists| playlists.iter().all(|p| p.name != name))
             }
             _ => false,
         }

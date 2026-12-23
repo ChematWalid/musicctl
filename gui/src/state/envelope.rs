@@ -28,6 +28,8 @@ pub struct Failure {
 pub struct Meta {
     pub warnings: Vec<String>,
     pub dry_run: bool,
+    /// What a search looked for instead, as nothing has the given words.
+    pub corrected: Option<String>,
 }
 
 impl Envelope {

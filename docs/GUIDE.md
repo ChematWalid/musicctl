@@ -125,6 +125,9 @@ musicctl play Best --source artist:Adele   # shown as what plays, instead of the
 musicctl player queue              # what comes; also: jump 5, remove 3 4, move 7 2, clear, undo
 
 musicctl search darkness my old    # title, artist, album, genre AND lyrics ("..." = phrase)
+musicctl search ketle              # No results for "ketle". Showing "kettle".
+musicctl search --group kettle     # songs, artists, albums and playlists by name, and lyrics
+musicctl search --in Gym --where jazz kettle   # only songs of a playlist, or that pass a filter
 musicctl list --where 'genre:rap plays:0'     # filter the library (or: list Liked --where ...)
 musicctl list Liked --sort artist             # or added, album, plays, year...; --reverse; the playlist stays as it is
 musicctl "list Liked | sort artist | play --start 5"  # play it in that order, from the 5th song
@@ -160,7 +163,7 @@ Waybar, in `config` (add `"custom/musicctl"` to a module list):
 `genre:rap AND (plays>3 OR added<30) NOT artist:"Chase Atlantic"` — the same language works in
 `list --where`, `browse --where`, pipelines and smart playlists (`where = "..."`). `AND` may be
 left out. `:` contains · `=` `!=` whole value · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
-a bare word matches artist, title, album or filename. `musicctl query` without arguments lists
+a bare word matches artist, title, album, genre or filename (`jazz`). `musicctl query` without arguments lists
 all fields, e.g. `liked:yes`, `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`, `synced:no`, `bitrate<192`.
 
 ### The language

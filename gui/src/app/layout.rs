@@ -15,6 +15,7 @@ use crate::nav::{Command, Page, keymap};
 use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
 use crate::screens::playing::{Beside, Music};
+use crate::screens::tracks::Songs;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::model::Model;
@@ -32,7 +33,9 @@ impl Gui {
                 // Now playing has colours of its own up to its edges.
                 let padding = if self.page == Page::Playing { 0.0 } else { space::PAGE };
                 ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| self.content(ui, width));
-                if self.page == Page::Tracks {
+                self.follow_download();
+                // While somebody searches, the song that is selected in the list is not seen.
+                if self.page == Page::Tracks && !self.model.search.is_on(&self.model.browse) {
                     self.tracks.details_pane(ui, &mut self.model.shared, &self.model.browse);
                 }
             });
@@ -51,6 +54,14 @@ impl Gui {
         self.lists.back = back;
     }
 
+    /// Leads from a search that found nothing to where the song can be downloaded.
+    fn follow_download(&mut self) {
+        if let Some(song) = self.tracks.download.take() {
+            self.discover.look_for(song);
+            self.page = Page::Discover;
+        }
+    }
+
     /// The page, `width` wide with the details beside it.
     fn content(&mut self, ui: &mut Ui<'_>, width: f32) {
         self.error(ui);
@@ -59,8 +70,10 @@ impl Gui {
         let shared = &mut model.shared;
         ui.key(model.page as u8, |ui| match model.page {
             Page::Tracks => {
-                self.tracks.show(ui, shared, &mut model.browse, &mut self.playlists, &model.player, width);
-                say_why_fixed(ui, &model.browse, &mut self.tracks.drag_refused);
+                let Model { browse, search, player, .. } = model;
+                let playlists = &mut self.playlists;
+                self.tracks.show(ui, shared, &mut Songs { browse, search, playlists, player, width });
+                say_why_fixed(ui, browse, &mut self.tracks.drag_refused);
             }
             Page::Playlists => {
                 let Model { overview, daily, smart, player, .. } = model;

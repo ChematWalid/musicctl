@@ -173,6 +173,7 @@ pub fn keymap() -> Keymap {
         .bind("mod-p", Command::PlayPause)
         .bind("mod-f", Command::Search)
         .bind("alt-left", Command::Back)
+        .bind("/", Command::Search)
         .bind("alt-u", Command::MoveUp)
         .bind("alt-d", Command::MoveDown)
         .bind("i", Command::Details)

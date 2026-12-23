@@ -8,20 +8,12 @@ use crate::state::window::WhenClosed;
 
 const FROM_TWO: &str = "play --background --start 2 -- Mix";
 
-/// Types `text` over what is in the filter field.
-fn type_filter(harness: &mut Harness<Gui>, text: &str) {
-    harness.click(Role::TextInput, "Filter");
-    harness.shortcut(cpui::Shortcut::command('a'));
-    harness.type_text(text);
-}
-
 /// "Mix" with a filter that only "Two" passes.
 fn start_filtered() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     let two = json!([{"index": 2, "label": "A - Two", "artist": "A", "title": "Two", "file": "Two.mp3"}]);
     answer(&client, "list --where=genre:jazz ", two);
-    type_filter(&mut harness, "genre:jazz");
-    harness.key(cpui::Key::Enter);
+    filter_by(&mut harness, "genre:jazz");
     wait(&mut harness, |gui| idle(gui) && gui.browse.applied_filter == "genre:jazz");
     (client, harness)
 }
@@ -56,7 +48,7 @@ fn a_filter_ends_with_the_list_it_was_typed_for() {
     wait(&mut harness, |gui| idle(gui) && gui.browse.source == Source::Library);
     let browse = &harness.app.browse;
     assert_eq!(browse.shown().len(), 3);
-    assert_eq!((browse.filter.as_str(), browse.applied_filter.as_str()), ("", ""));
+    assert_eq!((browse.filter.count(), browse.applied_filter.as_str()), (0, ""));
 }
 
 #[test]
@@ -75,21 +67,8 @@ fn an_active_filter_is_named_and_cleared_with_one_click() {
     until(&mut harness, "None of the 3 songs match genre:jazz");
     harness.click(Role::Button, "Clear the filter");
     wait(&mut harness, |gui| idle(gui) && gui.browse.shown().len() == 3);
-    assert_eq!(harness.app.browse.filter, "");
+    assert_eq!(harness.app.browse.filter.count(), 0);
     assert!(harness.find(Role::Button, "Clear the filter").is_none());
-}
-
-#[test]
-fn escape_clears_the_filter_and_goes_back_to_the_songs() {
-    let (_, mut harness) = start_filtered();
-    harness.click(Role::TextInput, "Filter");
-    harness.key(cpui::Key::Escape);
-    wait(&mut harness, |gui| idle(gui) && gui.browse.shown().len() == 3);
-    assert_eq!(harness.app.browse.filter, "");
-    let focused = harness.focused().expect("something has the keyboard");
-    assert_ne!(focused.node.role(), Role::TextInput);
-    harness.key(cpui::Key::Down);
-    assert_eq!(harness.app.browse.selection.len(), 1, "the arrows move in the songs");
 }
 
 #[test]
@@ -98,8 +77,7 @@ fn a_mistake_in_the_filter_keeps_the_list() {
     let error = json!({"ok": false, "data": null, "meta": {"warnings": []},
         "error": {"type": "UsageError", "message": "Unknown field: gnre", "exit_code": 2}});
     client.answers.lock().unwrap().insert(0, ("list --where=gnre".into(), error));
-    type_filter(&mut harness, "gnre:rap");
-    harness.key(cpui::Key::Enter);
+    filter_by(&mut harness, "gnre:rap");
     until(&mut harness, "Unknown field: gnre");
     assert!(shows(&harness, "Showing 1 of 3 songs · genre:jazz"), "the old filter is still on");
     harness.click(Role::Link, "Library");

@@ -11,6 +11,8 @@ from typing import Any
 from ..core.jobs import Job, current_job
 from ..events import Event
 
+REPORT_EVERY = 20  # files
+
 client_name: ContextVar[str] = ContextVar("musicctl_client", default="")
 
 
@@ -30,6 +32,21 @@ class ServerJob(Job):
         if progress != self.progress:
             self.progress = progress
             self.publish({"type": "progress", "job": self.ident, **progress})
+
+
+class Request(Job):
+    """
+    A command that a client waits for. When it first has to read the library, which takes a while, all
+    clients hear how far it is.
+    """
+
+    def __init__(self, publish: Callable[[Event], None]) -> None:
+        super().__init__(on_progress=self._progress, client=client_name.get())
+        self.publish = publish
+
+    def _progress(self, done: int, total: int, detail: str) -> None:
+        if done % REPORT_EVERY == 0:
+            self.publish({"type": "reading", "done": done, "total": total})
 
 
 class JobLog(logging.Handler):

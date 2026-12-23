@@ -1,0 +1,67 @@
+//! The button "Filter", with menus for what to leave in a list.
+
+use cpui::{IconName, Ui};
+
+use crate::state::filter::{ADDED, Choice, Facets, Filter, PLAYS, decade_name};
+use crate::theme::{size, space};
+
+/// Changes `filter`, for songs that have `facets`. Returns whether it is to be used now.
+pub fn filter_menu(ui: &mut Ui<'_>, facets: &Facets, filter: &mut Filter) -> bool {
+    let name = match filter.count() {
+        0 => "Filter".to_owned(),
+        count => format!("Filter · {count}"),
+    };
+    let button = ui.button(name).icon(IconName::Filter).outline().response();
+    let menu = ui.popover(&button).w(size::FILTER_MENU);
+    menu.children(|ui| {
+        ui.column().w_fill().gap(space::MEDIUM).children(|ui| {
+            let mut changed = facet_menus(ui, facets, filter);
+            changed |= menu_of(ui, "Plays", "Any number of plays", &PLAYS, &mut filter.plays);
+            changed |= menu_of(ui, "Added", "Added at any time", &ADDED, &mut filter.added);
+            changed |= ui.checkbox(&mut filter.in_no_playlist, "In no playlist").changed();
+            changed |= text(ui, &mut filter.text);
+            if ui.button("Clear all").ghost().disabled(filter.count() == 0).clicked() {
+                *filter = Filter::default();
+                changed = true;
+            }
+            changed
+        })
+    })
+    .unwrap_or(false)
+}
+
+/// The menus of what the songs have.
+fn facet_menus(ui: &mut Ui<'_>, facets: &Facets, filter: &mut Filter) -> bool {
+    let genres: Vec<_> = facets.genres.iter().map(|genre| (genre.clone(), genre.clone())).collect();
+    let decades: Vec<_> = facets.decades.iter().map(|&from| (from, decade_name(from))).collect();
+    let genre = select(ui, "Genre", "Any genre", genres, &mut filter.genre);
+    select(ui, "Year", "Any year", decades, &mut filter.decade) || genre
+}
+
+fn menu_of(ui: &mut Ui<'_>, label: &str, any: &str, choices: &[Choice], chosen: &mut Option<Choice>) -> bool {
+    let options = choices.iter().map(|&choice| (choice, choice.name.to_owned())).collect();
+    select(ui, label, any, options, chosen)
+}
+
+/// A menu of `options`, the first of which, `any`, leaves everything in the list.
+fn select<V: Clone + PartialEq>(
+    ui: &mut Ui<'_>,
+    label: &str,
+    any: &str,
+    options: Vec<(V, String)>,
+    chosen: &mut Option<V>,
+) -> bool {
+    let mut all = vec![(None, any.to_owned())];
+    all.extend(options.into_iter().map(|(value, name)| (Some(value), name)));
+    ui.select(chosen, &all).aria_label(label).w_fill().changed()
+}
+
+/// The field for a filter in words of musicctl. It is used on Enter, as half of one is a mistake.
+fn text(ui: &mut Ui<'_>, text: &mut String) -> bool {
+    let about = "A word, or for example genre:rap plays>3. Press Enter to use it.";
+    ui.field("Your own filter").description(about).children(|ui| {
+        let field = ui.text_input(text).aria_label("Filter").clearable().w_fill();
+        let field = field.tooltip("`musicctl query` lists all fields.").response();
+        field.submitted() || (field.changed() && text.is_empty())
+    })
+}

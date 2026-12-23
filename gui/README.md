@@ -75,9 +75,16 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   in it; “Save this order” in “More” makes it that of the playlist. Songs move only in “Own order”.
   In a terminal: `musicctl list Liked --sort artist`, `musicctl playlist sort Liked artist`.
 - **Details** (tags and lyrics) of the selected song open and close with their button or `I`.
-- **Search** finds words in tags and lyrics, in the whole library (at most 500 results). **Filter**
-  narrows the list that is open: `genre:rap plays>3`. Press Enter to apply them. A line above the songs
-  says how many a filter hides; “Clear” or Escape in the field ends it, and so does opening another list.
+- **Search** (Ctrl+F or `/`) finds songs, artists, albums and playlists by name, and lyrics, while you type: a few of
+  each, the best first, and “Show all”. Typing mistakes are forgiven (`ketle` finds *kettle*), as are accents and
+  the ways to write Arabic letters. Names lead to their pages, and Back to the results.
+  Enter plays the best result, Down goes into the list, Escape clears the words and
+  then leaves. From an open playlist it looks there first; “Everywhere” is beside the field. When nothing is found,
+  the page has what to do next, such as looking for the song on YouTube Music. In a terminal:
+  `musicctl search --group ketle`, `musicctl search --in Gym ketle`.
+- **Filter** narrows the list or the results by genre, year, plays, when a song was added, and whether it is in no
+  playlist, or by your own words (`genre:rap plays>3`, then Enter). A line above the songs says how many it hides;
+  “Clear” ends it, and so does opening another list. In a terminal: `musicctl list --where 'genre:rap plays>3'`.
 - **Now playing**: the cover, the next song, and beside them the lyrics or **Up next**: the list of the
   player (mpv), also when it was started in a terminal. Double-click or Enter plays a song of it now; drag it by its
   handle, or Alt+U and Alt+D, to move it; Delete or the cross takes it out. The lyrics follow the song, word by word when their times are known.
@@ -105,7 +112,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 
 What went wrong is said on the page where it happened, until you close the message or leave the page.
 
-Keys: Ctrl+Z undoes the last change to a playlist or to what plays next, Ctrl+P plays or pauses, Ctrl+F searches, Ctrl+2 to
+Keys: Ctrl+Z undoes the last change to a playlist or to what plays next, Ctrl+P plays or pauses, Ctrl+F or `/` searches, Ctrl+2 to
 Ctrl+5 open Library, Playlists, Discover and Now playing, Ctrl+, the settings, Ctrl+B collapses the sidebar, Alt+U and
 Alt+D move the selected tracks up and down, Ctrl+Enter runs a query. Tab and the arrows reach the rest.
 

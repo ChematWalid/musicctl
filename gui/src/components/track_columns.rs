@@ -1,9 +1,8 @@
 //! The columns of a list of songs. A new one is an entry in [`COLUMNS`].
 
-use cpui::{Align, Font, IconName, Ui};
+use cpui::{Align, IconName, RichTextUi, Ui};
 
 use super::column_names::ColumnName;
-use super::cut_text::cut_text;
 use super::track_table::TrackTable;
 use crate::state::library::Track;
 use crate::state::sorting::SortKey;
@@ -54,7 +53,7 @@ const COLUMNS: [Column; 9] = [
     },
     Column {
         name: ColumnName { title: "Lyrics", sort: None, width: None, align: Align::Start },
-        cell: Cell::Plain(|ui, track| one_line(ui, &track.line)),
+        cell: Cell::Plain(lyrics),
         is_shown: |table| table.lyrics,
     },
     Column {
@@ -128,8 +127,44 @@ fn number(ui: &mut Ui<'_>, number: Option<String>) {
     ui.text(number.unwrap_or_default()).muted().tabular_nums(true);
 }
 
-/// Quiet text that is cut at the end of its cell.
-fn one_line(ui: &mut Ui<'_>, text: &str) {
-    let font = Font::ui(ui.theme().font_size);
-    ui.column().w_fill().items_start().children(|ui| cut_text(ui, text, font, |text| text.muted()));
+/// The line that has the words of a search, with those marked.
+fn lyrics(ui: &mut Ui<'_>, track: &Track) {
+    let color = ui.theme().foreground;
+    let line = ui.rich_text(|rich: &mut RichTextUi<'_, '_, ()>| {
+        for (text, marked) in marked(&track.line, &track.marks) {
+            if marked {
+                rich.bold(text).text_color(color);
+            } else {
+                rich.text(text);
+            }
+        }
+    });
+    drop(line.muted().w_fill().truncate());
+}
+
+/// `line` in pieces, and whether each is one of the `marks`, which count letters.
+fn marked<'a>(line: &'a str, marks: &[(usize, usize)]) -> Vec<(&'a str, bool)> {
+    let at = |letter: usize| line.char_indices().nth(letter).map_or(line.len(), |(byte, _)| byte);
+    let (mut pieces, mut done) = (Vec::new(), 0);
+    for &(from, to) in marks {
+        let (from, to) = (at(from).max(done), at(to).max(done));
+        pieces.extend([(&line[done..from], false), (&line[from..to], true)]);
+        done = to;
+    }
+    pieces.push((&line[done..], false));
+    pieces.retain(|(text, _)| !text.is_empty());
+    pieces
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn marks_count_letters_and_not_bytes() {
+        let pieces = marked("Üb the Kéttle on", &[(7, 13), (14, 16)]);
+        assert_eq!(pieces, [("Üb the ", false), ("Kéttle", true), (" ", false), ("on", true)]);
+        assert_eq!(marked("short", &[(3, 99)]), [("sho", false), ("rt", true)]);
+        assert!(marked("", &[(0, 1)]).is_empty());
+    }
 }

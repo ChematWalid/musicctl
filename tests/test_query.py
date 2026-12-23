@@ -22,7 +22,7 @@ from musicctl.language.parser import parse
 from musicctl.language.syntax import Call, Or, Pipeline, Source, Term, Word
 from musicctl.query.stages import STAGES, Run, execute, stage
 from musicctl.query.text import parse_tracks
-from musicctl.search import SearchIndex, match_expression
+from musicctl.search import Found, SearchIndex, match_expression
 from musicctl.services import recommend as rec_service
 from musicctl.smart.context import Candidate, EvalContext
 from musicctl.smart.engine import evaluate
@@ -235,17 +235,17 @@ def test_search_ranks_updates_and_forgets(lib: MusicConfig) -> None:
     ctx = EvalContext(lib, open_app(lib).store)
     index = SearchIndex(lib.state_dir)
     index.update(lib.tracks_dir, ctx.tags)
-    assert [(h.filename, h.line) for h in index.search("darkness hel")] == [
-        ("Alpha - One.mp3", "Hello darkness")
-    ]
-    assert [h.filename for h in index.search("حبيبي")] == ["Beta - Two.mp3"]
-    assert index.search('"old my"') == []
-    assert index.search('"') == index.search("()*:^") == []
+    assert index.find("darkness hel") == Found([], ["Alpha - One.mp3"])
+    assert index.find("alpha hel") == Found([], ["Alpha - One.mp3"])
+    assert index.find("alpha") == Found(["Alpha - One.mp3"], [])
+    assert index.find("حبيبي").sung == ["Beta - Two.mp3"]
+    nothing = Found([], [])
+    assert index.find('"old my"') == index.find('"') == index.find("()*:^") == nothing
     (lib.tracks_dir / "Alpha - One.lrc").write_text("[00:01.00]Something new\n")
     (lib.tracks_dir / "Beta - Two.mp3").unlink()
     index.update(lib.tracks_dir, EvalContext(lib, open_app(lib).store).tags)
-    assert index.search("darkness") == index.search("حبيبي") == []
-    assert [h.filename for h in index.search("something")] == ["Alpha - One.mp3"]
+    assert index.find("darkness") == index.find("حبيبي") == nothing
+    assert index.find("something").sung == ["Alpha - One.mp3"]
 
 
 def test_match_expression_cannot_inject_fts_syntax() -> None:
