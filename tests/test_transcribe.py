@@ -213,7 +213,7 @@ def test_language_problems_are_reported(lib: Path, capsys: pytest.CaptureFixture
 
 
 def test_other_actions_reject_track_names(lib: Path) -> None:
-    assert main(["-c", str(lib / "config.toml"), "lyrics", "fix", "alpha"]) == 2
+    assert main(["-c", str(lib / "config.toml"), "lyrics", "live", "alpha"]) == 2
 
 
 @pytest.mark.parametrize(

@@ -486,6 +486,7 @@ do not know. Rows in `data` have `plays`, `seconds` and `file`, a song in `Track
 
 ```sh
 musicctl lyrics fix        # embed timed lyrics, fetch missing lines + word timing (once)
+musicctl lyrics fix "Harbour"   # only this song, also when nothing was found for it lately
 musicctl lyrics plugin     # install the cliamp "Lyrics" visualizer, then in cliamp: v (V = fullscreen)
 musicctl lyrics            # same view in its own terminal (q quits, +/- fix timing)
 musicctl lyrics check      # counts: ready / fixable / machine / plain / missing

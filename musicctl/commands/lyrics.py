@@ -11,7 +11,7 @@ from typing import Any
 from ..core.lock import library_lock
 from ..core.naming import fold
 from ..errors import EXIT_PARTIAL, UsageError
-from ..lyrics.fix import FixOptions, audio_files, fix
+from ..lyrics.fix import FixOptions, LyricsReport, audio_files, fix, state_of
 from ..lyrics.live import run_live
 from ..lyrics.player import CliampFollower
 from ..lyrics.plugin import install_plugin
@@ -38,7 +38,8 @@ def configure(p: argparse.ArgumentParser) -> None:
         "tracks",
         nargs="*",
         metavar="TRACK",
-        help="transcribe: filename in Tracks/ or part of the name (default: read songs from stdin)",
+        help="fix, check: only these songs, by file name or a part of it (default: all); "
+        "transcribe: the same (default: read songs from stdin)",
     )
     p.add_argument(
         "--no-fetch",
@@ -65,16 +66,24 @@ def _requested_files(ctx: Context, report: TranscribeReport) -> list[Path]:
         tracks = read_tracks(ctx.store)
         report.failed |= {t.label: "not in the library" for t in tracks if not t.filename}
         return [ctx.cfg.tracks_dir / t.filename for t in tracks if t.filename]
+    files, unclear = _named_files(ctx)
+    report.failed |= unclear
+    return files
+
+
+def _named_files(ctx: Context) -> tuple[list[Path], dict[str, str]]:
+    """The library files that the names on the command line mean, and why others mean none."""
     library = audio_files(ctx.cfg.tracks_dir)
-    files = []
+    files: list[Path] = []
+    unclear: dict[str, str] = {}
     for name in ctx.args.tracks:
         found = [p for p in library if name in (p.name, p.stem)]
         found = found or [p for p in library if fold(name) in fold(p.stem)]
         if len(found) == 1:
             files += found
         else:
-            report.failed[name] = f"matches {len(found)} songs" if found else "not in the library"
-    return files
+            unclear[name] = f"matches {len(found)} songs" if found else "not in the library"
+    return list(dict.fromkeys(files)), unclear
 
 
 def _transcribe(ctx: Context) -> int:
@@ -137,7 +146,10 @@ def _plugin(ctx: Context) -> int:
 
 def _check_or_fix(ctx: Context) -> int:
     """Execute `lyrics check` and `lyrics fix`."""
-    files = audio_files(ctx.cfg.tracks_dir)
+    named = bool(ctx.args.tracks)
+    files, unclear = _named_files(ctx) if named else (audio_files(ctx.cfg.tracks_dir), {})
+    if unclear:
+        raise UsageError("; ".join(f"{name!r} {why}" for name, why in unclear.items()))
     bar = ctx.steps()
     check_only = ctx.args.action == "check"
     fetch = not ctx.args.no_fetch and not check_only
@@ -146,6 +158,7 @@ def _check_or_fix(ctx: Context) -> int:
         fetch_lines=fetch,
         fetch_words=fetch and not ctx.args.no_words,
         dry_run=check_only or ctx.dry_run,
+        again=named,  # who names a song wants it to be looked for now
     )
     if options.dry_run:
         report = fix(ctx.cfg, files, options, progress=bar)
@@ -153,21 +166,32 @@ def _check_or_fix(ctx: Context) -> int:
         with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
             report = fix(ctx.cfg, files, options, progress=bar)
     bar.finish("Lyrics done")
+    _show_report(ctx, report, files if named else [])
+    return EXIT_PARTIAL if report.failed else 0
+
+
+def _show_report(ctx: Context, report: LyricsReport, named: list[Path]) -> None:
+    """Print what `check` or `fix` found, and how it is now with each song in `named`."""
     payload: dict[str, Any] = {
         "states": dict(report.states),
         "embedded": report.embedded,
         "fetched": report.fetched,
+        "words": report.words,
         "not_found": report.not_found,
         "failed": report.failed,
     }
+    if named:
+        payload["songs"] = [
+            {"file": path.name, "before": report.songs.get(path.name), "now": state_of(path)}
+            for path in named
+        ]
     lines = [f"  {report.states.get(s, 0):5d}  {s:<8} {why}" for s, why in STATE_HELP.items()]
-    if not check_only:
+    if ctx.args.action == "fix":
         verb = "would " if ctx.dry_run else ""
         lines.append(
             f"\n{verb}embed {report.embedded}, {verb}fetch {report.fetched}, not found {len(report.not_found)}, failed {report.failed}"
         )
     ctx.out.emit(payload, "\n".join(lines))
-    return EXIT_PARTIAL if report.failed else 0
 
 
 ACTIONS = {
@@ -177,18 +201,19 @@ ACTIONS = {
     "plugin": _plugin,
     "transcribe": _transcribe,
 }
+TAKES_SONGS = ("check", "fix", "transcribe")
 
 
 def run(ctx: Context) -> int:
     """Execute `lyrics`."""
     action = ctx.args.action
-    if ctx.args.tracks and action != "transcribe":
-        raise UsageError(f"`lyrics {action}` takes no song names; only `transcribe` does.")
+    if ctx.args.tracks and action not in TAKES_SONGS:
+        raise UsageError(f"`lyrics {action}` takes no song names; only {', '.join(TAKES_SONGS)} do.")
     return ACTIONS[action](ctx)
 
 
 TITLES = {
-    "fix": "Repair the lyrics",
+    "fix": "Find lyrics",
     "plugin": "Install the cliamp lyrics plugin",
     "transcribe": "Transcribe lyrics",
 }

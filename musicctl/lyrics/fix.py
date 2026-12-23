@@ -33,7 +33,11 @@ DEFAULT_WORD_SOURCES = ("netease",)
 
 @dataclass
 class LyricsReport:
-    """Counts per state and what a run did."""
+    """Counts per state and what a run did.
+
+    Attributes:
+        songs: File name -> the state before.
+    """
 
     states: Counter[str] = field(default_factory=Counter)
     embedded: int = 0
@@ -41,15 +45,21 @@ class LyricsReport:
     words: int = 0
     not_found: list[str] = field(default_factory=list)
     failed: int = 0
+    songs: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class FixOptions:
-    """Which steps run and with which sources."""
+    """Which steps run and with which sources.
+
+    Attributes:
+        again: Also ask for what was not found in the last 30 days.
+    """
 
     fetch_lines: bool = True
     fetch_words: bool = True
     dry_run: bool = False
+    again: bool = False
     line_sources: tuple[str, ...] = DEFAULT_LINE_SOURCES
     word_sources: tuple[str, ...] = DEFAULT_WORD_SOURCES
 
@@ -139,7 +149,7 @@ class Pipeline:
         if (
             state not in ("plain", "missing", "machine")
             or not self.options.fetch_lines
-            or self.line_misses.recently_missed(path.name)
+            or (self.line_misses.recently_missed(path.name) and not self.options.again)
         ):
             return
         found = _ask(self.line_sources, query_for(path), want_words=False)
@@ -157,7 +167,7 @@ class Pipeline:
         if (
             not self.options.fetch_words
             or words_path(path).is_file()
-            or self.word_misses.recently_missed(path.name)
+            or (self.word_misses.recently_missed(path.name) and not self.options.again)
         ):
             return
         found = _ask(self.word_sources, query_for(path), want_words=True)
@@ -177,6 +187,7 @@ class Pipeline:
                 try:
                     state = state_of(path)
                     self.report.states[state] += 1
+                    self.report.songs[path.name] = state
                     self.embed(path, state)
                     self.lines(path, state)
                     self.words(path)
