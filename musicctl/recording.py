@@ -10,11 +10,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 
+from .actions import Action
 from .core.activity import ActivityLog, Origin, State
 from .core.config import MusicConfig
 from .core.jobs import current_job
 from .core.secrets import HIDDEN, redact
-from .errors import EXIT_CANCELLED, UnreadableError
+from .errors import EXIT_CANCELLED, MusicctlError, UnreadableError
 from .platform import programs
 from .platform.timers import started_by_timer
 from .ui.output import Output
@@ -101,6 +102,17 @@ def done(title: str, result: str) -> str:
     return f"{text}: {result}" if result and len(parts) == 1 else text
 
 
+def _logged(out: Output, code: int) -> tuple[str, Action]:
+    """Why a command failed that raised nothing, and what helps."""
+    text, action = out.problem()
+    return text or f"It ended with exit code {code}.", action
+
+
+def _raised(exc: BaseException) -> tuple[str, Action]:
+    """The same for an error."""
+    return str(exc) or type(exc).__name__, exc.action if isinstance(exc, MusicctlError) else ""
+
+
 class Outcome:
     """Receives the exit code of a recorded run."""
 
@@ -125,7 +137,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         yield outcome
         return
     state: State = "failed"
-    error: str | None = None
+    why: tuple[str | None, Action] = None, ""
     try:
         yield outcome
         if outcome.code == 0:
@@ -133,17 +145,17 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
             entry = replace(entry, title=done(entry.title, out.result))
         else:
             state = "cancelled" if outcome.code == EXIT_CANCELLED else "failed"
-            error = out.problem() or f"It ended with exit code {outcome.code}."
+            why = _logged(out, outcome.code)
     except KeyboardInterrupt:  # also a cancelled job
         state = "cancelled"
         raise
     except BaseException as exc:
-        error = str(exc) or type(exc).__name__
+        why = _raised(exc)
         raise
     finally:
-        entry = replace(entry, removed=out.removed)
+        entry = replace(entry, removed=out.removed, action=why[1])
         hidden = args.spec.secrets_of(args)  # by now it may have read one from stdin
-        error = error and _without(_clean(error), hidden)
+        error = why[0] and _without(_clean(why[0]), hidden)
         summary = None if hidden else _summary(out.message)
         try:
             journal.finish(entry, state, time.monotonic() - began, error, summary)
