@@ -2,17 +2,15 @@
 
 use cpui::{IconName, Ui};
 
-use crate::components::back_button::back_button;
 use crate::components::collection_table::{CollectionEvent, Entry, collection_table};
 use crate::components::empty::empty;
-use crate::components::header::header;
 use crate::components::library_tabs::library_tabs;
 use crate::components::loaded::loaded;
 use crate::nav::Page;
 use crate::state::collections::{ALBUM_ORDERS, ARTIST_ORDERS, Album, Artist, Collections, List, Order};
 use crate::state::library::Source;
 use crate::state::shared::Shared;
-use crate::theme::{size, space};
+use crate::theme::size;
 
 #[derive(Default)]
 pub struct Lists {
@@ -57,7 +55,7 @@ impl Lists {
     }
 }
 
-/// The title, the way back to the songs, and the order.
+/// The way back, the switch to the songs, and the order.
 fn top<T>(
     ui: &mut Ui<'_>,
     shared: &Shared,
@@ -65,19 +63,15 @@ fn top<T>(
     list: &mut List<T>,
     orders: &[Order],
 ) {
-    ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        back_button(ui, back);
-        header(ui, "Library", "");
-    });
-    ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
-        if let Some(page) = library_tabs(ui, page) {
-            shared.later(ui, move |model, ui| model.show_library(ui, page));
-        }
+    let order = |ui: &mut Ui<'_>| {
         ui.text("Sort by").muted();
         if ui.select(&mut list.order, orders).aria_label("Sort by").w(size::INPUT_KIND).changed() {
             list.rows.reload();
         }
-    });
+    };
+    if let Some(page) = library_tabs(ui, page, back, order) {
+        shared.later(ui, move |model, ui| model.show_library(ui, page));
+    }
 }
 
 fn list<T>(

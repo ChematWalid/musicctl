@@ -68,16 +68,16 @@ pub fn collection_table(
 /// The cover, which plays it, and the names, which open their pages.
 fn name(ui: &mut Ui<'_>, it: &Entry, art: &Art) -> Option<CollectionEvent> {
     ui.row().fill().gap(space::MEDIUM).items_center().children(|ui| {
-        let play = play_cover(ui, art, &it.file, size::COVER_ROW, &it.name);
+        let play = play_cover(ui, art, &it.file, size::COVER_ROW, &it.name, false);
         let open = ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
             let color: Color = ui.theme().foreground;
-            let look = Look { color, weight: FontWeight::MEDIUM, ..Look::quiet(ui) };
+            let look = Look { color, weight: FontWeight::MEDIUM, ..Look::quiet(ui).in_row() };
             let words = [Words { text: it.name.clone(), to: Some(it.source.clone()) }];
             let (open, _) = link_text(ui, &words, look);
             if it.artist.is_empty() {
                 return open;
             }
-            let small = Look::small(ui);
+            let small = Look::small(ui).in_row();
             ui.key("artist", |ui| link_text(ui, &artist_words(&it.artist, &[]), small).0).or(open)
         });
         if play { Some(CollectionEvent::Play(it.source.clone())) } else { open.map(CollectionEvent::Open) }

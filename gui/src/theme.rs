@@ -294,9 +294,8 @@ pub mod size {
     pub const COVER_CARD: f32 = 136.0;
     pub const COVER_HEADER: f32 = 132.0;
     pub const COVER_HEADER_LOW: f32 = 72.0;
-    /// The albums and favourite songs of an artist, and one of the albums.
-    pub const OVERVIEW: f32 = 188.0;
-    pub const OVERVIEW_LOW: f32 = 116.0;
+    /// Above the albums and favourite songs of an artist, and one of the albums.
+    pub const HEADING: f32 = 28.0;
     pub const ALBUM_CARD: f32 = 208.0;
     /// The largest on the Now playing screen.
     pub const COVER_STAGE: f32 = 460.0;

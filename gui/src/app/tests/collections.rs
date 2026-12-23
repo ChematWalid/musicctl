@@ -4,6 +4,7 @@ use cpui::{Key, Shortcut};
 
 use super::features::{answer, until, until_called};
 use super::*;
+use crate::theme::{size, space};
 
 fn song(title: &str) -> Value {
     json!({"index": 1, "label": format!("Juno, Milo - {title}"), "artist": "Juno, Milo",
@@ -210,4 +211,125 @@ fn nothing_in_the_statistics_is_a_dead_end() {
         follow(&mut harness, link);
         assert_eq!((source(&harness), harness.app.browse.applied_filter.as_str()), (Source::Library, filter));
     }
+}
+
+/// The page of Juno, who has this many albums and 30 songs, with five of them played most.
+fn start_juno(albums: usize) -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start_linked();
+    let albums = (1..=albums).map(|i| {
+        let mut album = album();
+        album["name"] = json!(format!("Album {i}"));
+        album
+    });
+    let songs: Vec<_> = (1..=30).map(|i| song(&format!("T{i}"))).collect();
+    let page = json!({"name": "Juno Reed and the Harbour Lights", "albums": albums.collect::<Vec<_>>(),
+        "most_played": songs[..5], "playlists": ["Mix", "Cooking on Sundays", "Late evening"], "songs": songs});
+    answer(&client, "artist -- Juno", page);
+    follow(&mut harness, "Juno");
+    (client, harness)
+}
+
+/// Rows that are whole in the page.
+fn whole_rows(harness: &Harness<Gui>, height: f32) -> usize {
+    let below = height - size::PLAYER_BAR - space::PAGE;
+    harness.all(Role::Row).iter().filter(|row| row.rect().y + row.rect().h <= below).count()
+}
+
+#[test]
+fn the_switch_of_the_library_does_not_move() {
+    let (client, mut harness) = start_linked();
+    answer(&client, "artists", json!([]));
+    answer(&client, "albums", json!([]));
+    harness.click(Role::Link, "Library");
+    wait(&mut harness, idle);
+    for (width, height) in [(1200.0, 760.0), (900.0, 480.0)] {
+        harness.resize(width, height);
+        let mut places = Vec::new();
+        for name in ["Artists", "Albums", "Songs"] {
+            harness.click(Role::RadioButton, name);
+            wait(&mut harness, idle);
+            let at = harness.get(Role::RadioButton, "Albums").rect();
+            places.push((at.x, at.y));
+        }
+        assert!(places.iter().all(|place| *place == places[0]), "{places:?}");
+    }
+}
+
+#[test]
+fn songs_stay_in_view_below_the_albums() {
+    for albums in [1, 3, 5, 12] {
+        let (_, mut harness) = start_juno(albums);
+        for (width, height) in [(1200.0, 760.0), (1200.0, 640.0), (900.0, 619.0), (900.0, 480.0)] {
+            harness.resize(width, height);
+            harness.settle();
+            let rows = whole_rows(&harness, height);
+            assert!(rows >= 3, "{rows} rows with {albums} albums at {width}x{height}");
+        }
+    }
+}
+
+#[test]
+fn a_low_window_has_the_albums_in_a_menu_and_the_whole_name() {
+    let (_, mut harness) = start_juno(3);
+    assert!(harness.find(Role::Button, "Albums").is_none());
+    let name = "Juno Reed and the Harbour Lights";
+    let roomy = harness.get(Role::Label, name).rect().w;
+    harness.resize(900, 480);
+    harness.settle();
+    let low = harness.get(Role::Label, name).rect().w;
+    assert!(low > roomy * 0.6, "{low} of {roomy}, in smaller letters");
+    assert!(!shows(&harness, "Played most"));
+    harness.click(Role::Button, "Albums");
+    harness.click(Role::MenuItem, "Album 2 · 1995");
+    assert_eq!(source(&harness), Source::Album { artist: "Juno".into(), album: "Album 2".into() });
+}
+
+#[test]
+fn the_overview_is_as_tall_as_what_is_in_it() {
+    let (_, mut few) = start_linked();
+    follow(&mut few, "Juno"); // one album, and one song played most
+    let (_, mut many) = start_juno(12);
+    many.settle();
+    let first = |harness: &Harness<Gui>| harness.all(Role::Row)[0].rect().y;
+    assert!(first(&many) > first(&few) + 80.0);
+    let played = many.all(Role::Label).iter().filter(|it| it.name() == Some("4 plays")).count();
+    assert_eq!(played, 5);
+}
+
+#[test]
+fn a_row_is_one_stop_for_tab_and_its_menu_leads_to_the_pages() {
+    let (_, mut harness) = start_linked();
+    let mut stops = Vec::new();
+    for _ in 0..60 {
+        harness.key(Key::Tab);
+        stops.extend(harness.focused().and_then(|it| it.name().map(str::to_owned)));
+    }
+    assert!(
+        !stops.iter().any(|name| ["Juno", "Milo", "Harbour \"live\""].contains(&name.as_str())),
+        "{stops:?}"
+    );
+    let row = harness.all(Role::Row)[1].center();
+    harness.click_at(row);
+    let on = |harness: &mut Harness<Gui>, key: Key, name: &str| {
+        for _ in 0..60 {
+            harness.key(key);
+            harness.settle();
+            if harness.focused().is_some_and(|it| it.name() == Some(name)) {
+                harness.key(Key::Enter);
+                harness.settle();
+                return;
+            }
+        }
+        panic!("the keyboard never reached {name}");
+    };
+    on(&mut harness, Key::Tab, "Song menu");
+    on(&mut harness, Key::Down, "Go to artist");
+    on(&mut harness, Key::Down, "Milo");
+    wait(&mut harness, idle);
+    assert_eq!(source(&harness), Source::Artist("Milo".into()));
+    harness.shortcut(Shortcut::parse("alt-left").unwrap());
+    wait(&mut harness, idle);
+    choose(&mut harness, 1, "Go to album");
+    wait(&mut harness, idle);
+    assert_eq!(source(&harness), harbour());
 }

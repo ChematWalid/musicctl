@@ -57,13 +57,6 @@ pub struct About {
     pub playlists: Vec<String>,
 }
 
-impl About {
-    /// Whether there is more to show than the songs, as for an artist.
-    pub fn has_overview(&self) -> bool {
-        !self.albums.is_empty() || !self.most_played.is_empty()
-    }
-}
-
 #[derive(Deserialize)]
 struct Page {
     #[serde(flatten)]

@@ -1,14 +1,15 @@
 //! What is above the songs: the name of the list, how much is in it, and its buttons.
 
-use cpui::{IconName, Ui};
+use cpui::{Align, IconName, Ui};
 
 use super::Tracks;
 use super::actions::{act, actions};
 use super::list_order::order_menu;
+use crate::components::artist_overview::albums_menu;
 use crate::components::collection_header::CollectionHeader;
 use crate::components::link_text::{Words, artist_words};
 use crate::components::playlist_menu::PlaylistMenu;
-use crate::components::track_actions::list_buttons;
+use crate::components::track_actions::{TrackAction, TrackActions, list_buttons};
 use crate::screens::playlists::Playlists;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
@@ -49,6 +50,15 @@ impl Tracks {
             shared.later(ui, |model, ui| model.open(ui, source));
         }
     }
+}
+
+/// The menu of the selected songs as a button: CPUI opens the one over the table only with the mouse.
+pub(super) fn song_menu(ui: &mut Ui<'_>, actions: &TrackActions<'_>) -> Option<TrackAction> {
+    let none = actions.selected == 0;
+    let button = ui.button("Song menu").icon(IconName::More).icon_only().ghost().disabled(none);
+    let tip = if none { "Select a song to see what can be done with it" } else { "Song menu" };
+    let button = button.focusable_when_disabled(true).tooltip(tip).response();
+    ui.dropdown_menu(&button).align(Align::End).children(|ui| actions.menu(ui)).flatten()
 }
 
 /// Who made it and when, for an album, how much is in it, and the playlists that have some of it.
@@ -121,6 +131,10 @@ fn toolbar(
             playlists.on_playlist(ui, shared, name, event);
         }
         order_menu(ui, browse);
+        let albums = browse.about.as_ref().map_or(&[][..], |about| &about.albums);
+        if let Some(source) = albums_menu(ui, albums) {
+            shared.later(ui, |model, ui| model.open(ui, source));
+        }
     });
     if let Some(action) = actions(browse, shared).keys(ui).or(action) {
         act(ui, shared, browse, action);

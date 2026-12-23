@@ -89,7 +89,7 @@ fn row(ui: &mut Ui<'_>, rank: &Rank, share: f32, first: bool) -> Option<StatsEve
     ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
         if let Some(art) = &rank.art {
             match &rank.play {
-                Some(play) if play_cover(ui, art, &rank.name, size::COVER_ROW, &rank.name) => {
+                Some(play) if play_cover(ui, art, &rank.name, size::COVER_ROW, &rank.name, true) => {
                     event = Some(play.clone());
                 }
                 Some(_) => {}
@@ -168,7 +168,7 @@ pub fn shelf(
 
 fn shelved(ui: &mut Ui<'_>, record: &Record, art: &Art) -> Option<StatsEvent> {
     ui.column().w(size::COVER_SHELF).gap(space::HAIR).items_start().children(|ui| {
-        let play = play_cover(ui, art, &record.file, size::COVER_SHELF, &record.album);
+        let play = play_cover(ui, art, &record.file, size::COVER_SHELF, &record.album, true);
         ui.column().h(space::TIGHT).children(|_| {});
         let name = Look { color: ui.theme().foreground, weight: FontWeight::MEDIUM, ..Look::quiet(ui) };
         let (album, _) = link_text(ui, &album_words(&record.album, &record.artist), name);
@@ -206,13 +206,14 @@ pub fn play_history(
         ui.row().fill().pr(space::LARGE).gap(space::MEDIUM).items_center().children(|ui| {
             let of = format!("{artist} - {title}");
             match file {
-                Some(file) if play_cover(ui, &art, &of, size::COVER_ROW, &title) => {
+                Some(file) if play_cover(ui, &art, &of, size::COVER_ROW, &title, true) => {
                     event = Some(StatsEvent::Play(file));
                 }
                 Some(_) => {}
                 None => cover(ui, &art, &of, size::COVER_ROW),
             }
-            if let (Some(source), _) = title_and_artists(ui, &title, &artist_words(&artist, &[]), false) {
+            let (artists, small) = (artist_words(&artist, &[]), Look::small(ui));
+            if let (Some(source), _) = title_and_artists(ui, &title, &artists, small, false) {
                 event = Some(StatsEvent::Open(source));
             }
             ui.text(when).muted().text_sm().tabular_nums(true);

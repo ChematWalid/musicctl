@@ -7,8 +7,8 @@ use crate::state::covers::Art;
 use crate::theme::{COVER_SCRIM, ON_SCRIM, cover_radius};
 
 /// The cover of `name`, `side` wide, with a play button on it that shows under the pointer and with the
-/// keyboard. `of` names it for [`cover_with`]. Returns whether it was used.
-pub fn play_cover(ui: &mut Ui<'_>, art: &Art, of: &str, side: f32, name: &str) -> bool {
+/// keyboard. `of` names it for [`cover_with`]. Tab stops at it if `tab_stop`. Returns whether it was used.
+pub fn play_cover(ui: &mut Ui<'_>, art: &Art, of: &str, side: f32, name: &str, tab_stop: bool) -> bool {
     let mut clicked = false;
     cover_with(ui, art, of, side, "", |ui| {
         let shown = ui.local("shown", || false);
@@ -24,7 +24,7 @@ pub fn play_cover(ui: &mut Ui<'_>, art: &Art, of: &str, side: f32, name: &str) -
         let button = ui.column().size(side, side).bg(veil).children(|ui| {
             ui.with_theme(over, |ui| {
                 let button = ui.button(format_args!("Play {name}")).icon(IconName::Play).icon_only();
-                button.ghost().tooltip(format_args!("Play {name}")).response()
+                button.ghost().tab_stop(tab_stop).tooltip(format_args!("Play {name}")).response()
             })
         });
         clicked = button.clicked();

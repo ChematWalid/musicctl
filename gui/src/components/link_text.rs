@@ -56,24 +56,31 @@ pub fn album_words(album: &str, album_artist: &str) -> Vec<Words> {
     vec![Words { text: album.to_owned(), to: Some(to) }]
 }
 
-/// How the words look.
+/// How the words look, and how the keyboard gets to them.
 #[derive(Clone, Copy)]
 pub struct Look {
     pub size: f32,
     pub color: Color,
     pub weight: FontWeight,
+    /// Whether Tab stops at each link.
+    pub tab_stop: bool,
 }
 
 impl Look {
     /// For what is less important than the text around it.
     pub fn quiet(ui: &Ui<'_>) -> Look {
         let t = ui.theme();
-        Look { size: t.font_size, color: t.muted_foreground, weight: FontWeight::NORMAL }
+        Look { size: t.font_size, color: t.muted_foreground, weight: FontWeight::NORMAL, tab_stop: true }
     }
 
     /// The same in small letters.
     pub fn small(ui: &Ui<'_>) -> Look {
         Look { size: ui.theme().font_size_sm, ..Look::quiet(ui) }
+    }
+
+    /// For the row of a table, which is one stop for Tab: its menu or Enter lead to the same pages.
+    pub fn in_row(self) -> Look {
+        Look { tab_stop: false, ..self }
     }
 }
 
@@ -82,7 +89,7 @@ impl Look {
 pub fn link_text(ui: &mut Ui<'_>, words: &[Words], look: Look) -> (Option<Source>, Response) {
     let whole: String = words.iter().map(|words| words.text.as_str()).collect();
     let cut = is_cut(ui, &whole, Font::ui(look.size).weight(look.weight));
-    let (clicked, area) = line(ui, words, look).truncate().key_with_response();
+    let (clicked, area) = line(ui, words, look).truncate().tab_stop(look.tab_stop).key_with_response();
     if cut {
         ui.tooltip(&area, &whole);
     }

@@ -35,7 +35,8 @@ impl CollectionHeader<'_> {
                 let opened = if self.low {
                     ui.row().w_fill().gap(space::MEDIUM).items_baseline().children(|ui| {
                         name(ui, self.title, title);
-                        link_text(ui, self.about, look).0
+                        // Only the room that the name leaves.
+                        ui.column().w_fill().children(|ui| link_text(ui, self.about, look).0)
                     })
                 } else {
                     name(ui, self.title, title);

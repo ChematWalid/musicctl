@@ -9,6 +9,7 @@ use cpui::{IconName, Response, Ui};
 
 use self::actions::{act, actions};
 use self::details::details_width;
+use self::header::song_menu;
 use self::list_order::order_problem;
 use super::playlists::Playlists;
 use crate::components::artist_overview::artist_overview;
@@ -66,15 +67,16 @@ impl Tracks {
         if browse.is_gone(shared) {
             browse.open(ui, shared, Source::Library);
         }
-        self.search(ui, shared, browse);
-        let playing = player.plays(&browse.source);
-        self.header(ui, shared, browse, playlists, playing);
         if browse.source == Source::Library
-            && let Some(page) = library_tabs(ui, Page::Tracks)
+            && let Some(page) = library_tabs(ui, Page::Tracks, self.back.as_deref(), |_| {})
         {
             shared.later(ui, move |model, ui| model.show_library(ui, page));
         }
-        overview(ui, shared, browse);
+        self.search(ui, shared, browse);
+        let playing = player.plays(&browse.source);
+        self.header(ui, shared, browse, playlists, playing);
+        let beside = if self.pane { details_width(ui) } else { 0.0 };
+        overview(ui, shared, browse, width - beside - 2.0 * space::PAGE);
         self.table(ui, shared, browse, player, width);
     }
 
@@ -95,7 +97,8 @@ impl Tracks {
         }
     }
 
-    fn search(&mut self, ui: &mut Ui<'_>, shared: &Shared, browse: &mut Browse) {
+    fn search(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse) {
+        let songs = actions(browse, shared);
         let bar = SearchBar {
             searched: matches!(browse.source, Source::Search(_)),
             filtered: !browse.applied_filter.is_empty() || browse.filter_error.is_some(),
@@ -103,11 +106,19 @@ impl Tracks {
             filter: &mut browse.filter,
             focus: std::mem::take(&mut self.focus_search),
         };
+        let mut menu = None;
         let row = ui.row().w_fill().gap(space::SMALL).items_center();
         let event = row.children(|ui| {
-            back_button(ui, self.back.as_deref());
-            search_bar(ui, bar)
+            if browse.source != Source::Library {
+                back_button(ui, self.back.as_deref());
+            }
+            let event = ui.row().w_fill().children(|ui| search_bar(ui, bar));
+            menu = song_menu(ui, &songs);
+            event
         });
+        if let Some(action) = menu {
+            act(ui, shared, browse, action);
+        }
         match event {
             Some(SearchEvent::Search) => {
                 let words = browse.search.trim();
@@ -253,11 +264,11 @@ impl Tracks {
     }
 }
 
-/// The albums and favourites of an artist, above all songs.
-fn overview(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse) {
-    let Some(about) = browse.about.as_ref().filter(|about| about.has_overview()) else { return };
+/// The albums and favourites of an artist, above all songs, in this `width`.
+fn overview(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse, width: f32) {
+    let Some(about) = &browse.about else { return };
     let covers = &mut shared.covers;
-    if let Some(event) = artist_overview(ui, about, |ui, file, side| covers.track(ui, file, side)) {
+    if let Some(event) = artist_overview(ui, about, width, |ui, file, side| covers.track(ui, file, side)) {
         on_stats(ui, shared, event);
     }
 }

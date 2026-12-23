@@ -18,11 +18,12 @@ pub fn song_names(ui: &mut Ui<'_>, art: &Art, of: &str, title: &str, artist: &st
 }
 
 /// The same where the artists lead to their pages. Returns the page that was asked for, and the area of the
-/// artists.
+/// artists, which have this `look`.
 pub fn title_and_artists(
     ui: &mut Ui<'_>,
     title: &str,
     artists: &[Words],
+    look: Look,
     current: bool,
 ) -> (Option<Source>, Option<Response>) {
     ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
@@ -30,8 +31,7 @@ pub fn title_and_artists(
         if artists.is_empty() {
             return (None, None);
         }
-        let small = Look::small(ui);
-        let (open, area) = link_text(ui, artists, small);
+        let (open, area) = link_text(ui, artists, look);
         (open, Some(area))
     })
 }

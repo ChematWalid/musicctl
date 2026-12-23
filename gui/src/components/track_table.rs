@@ -198,7 +198,8 @@ impl<'a> Rowing<'a> {
                     this.on_cover(ui, i, current.map(|(_, playing)| playing));
                 });
                 let artists = credits(track);
-                let (opened, area) = title_and_artists(ui, &track.title, &artists, current.is_some());
+                let look = Look::small(ui).in_row();
+                let (opened, area) = title_and_artists(ui, &track.title, &artists, look, current.is_some());
                 this.on_link(i, opened, area);
             });
         });
@@ -206,7 +207,7 @@ impl<'a> Rowing<'a> {
 
     fn album(&mut self, ui: &mut Ui<'_>, i: usize) {
         let track = &self.tracks[i];
-        let look = Look::quiet(ui);
+        let look = Look::quiet(ui).in_row();
         ui.column().w_fill().items_start().children(|ui| {
             let (opened, area) = link_text(ui, &album_words(&track.album, &track.album_artist), look);
             self.on_link(i, opened, Some(area));

@@ -6,7 +6,7 @@ use cpui::{Font, IconName, Ui};
 use super::{PlayerEvent, stop_menu};
 use crate::components::cover::cover;
 use crate::components::cut_text::cut_text;
-use crate::components::link_text::playing_artists;
+use crate::components::link_text::{Look, playing_artists};
 use crate::components::pressable::Pressable;
 use crate::components::song_names::title_and_artists;
 use crate::state::client::Playback;
@@ -34,7 +34,8 @@ pub fn track(ui: &mut Ui<'_>, now: &Playback, art: &Art, from: Option<&Source>) 
             };
             cover(ui, art, now.cover_name().unwrap_or(title), size::COVER_PLAYER);
             ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
-                let (opened, _) = title_and_artists(ui, title, &playing_artists(now), false);
+                let small = Look::small(ui);
+                let (opened, _) = title_and_artists(ui, title, &playing_artists(now), small, false);
                 event = opened.map(PlayerEvent::Open);
                 if now.preview {
                     ui.badge("Preview")

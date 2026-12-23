@@ -5,7 +5,7 @@ use cpui::{IconName, Ui};
 use super::like_button::like_name;
 use super::playlist_menu::target_items;
 use crate::nav::{Command, keymap};
-use crate::state::library::Playlist;
+use crate::state::library::{Playlist, Source};
 use crate::state::playlists::Target;
 use crate::text::count_tracks;
 
@@ -27,6 +27,8 @@ pub enum TrackAction {
     Add(Target),
     /// The selected songs, or no longer.
     Like(bool),
+    /// The page of an artist or album.
+    Open(Source),
     Remove,
     /// Before this row, counted from 0.
     Move(usize),
@@ -65,6 +67,9 @@ pub struct TrackActions<'a> {
     pub pinned: bool,
     /// Whether all of them are liked.
     pub liked: bool,
+    /// The pages of the artists and the album, if one song is selected.
+    pub artists: Vec<Source>,
+    pub album: Option<Source>,
     /// Whether they are entries of a playlist, and whether its order can change now.
     pub in_playlist: bool,
     pub sortable: bool,
@@ -126,6 +131,7 @@ impl TrackActions<'_> {
                 action = Some(TrackAction::Add(target));
             }
         });
+        action = self.go_items(ui).or(action);
         if !self.in_playlist {
             return action;
         }
@@ -141,6 +147,25 @@ impl TrackActions<'_> {
             action = Some(TrackAction::Remove);
         }
         action
+    }
+
+    fn go_items(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {
+        let mut to = None;
+        match self.artists.as_slice() {
+            [] => {}
+            [artist] => to = ui.menu_item("Go to artist").clicked().then_some(artist),
+            several => {
+                ui.submenu("Go to artist").children(|ui| {
+                    for artist in several {
+                        to = ui.menu_item(artist.title()).clicked().then_some(artist).or(to);
+                    }
+                });
+            }
+        }
+        if let Some(album) = &self.album {
+            to = ui.menu_item("Go to album").clicked().then_some(album).or(to);
+        }
+        to.cloned().map(TrackAction::Open)
     }
 
     fn move_items(&self, ui: &mut Ui<'_>) -> Option<TrackAction> {
