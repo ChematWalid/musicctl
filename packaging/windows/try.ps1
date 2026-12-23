@@ -1,7 +1,12 @@
-# Goes the way of a new user: installs an older version, follows the guide to a playing song, installs the new
-# version while the window is open, and uninstalls. Only for a machine that has no musicctl and no library: CI.
-# Usage: try.ps1 -Older build/older/setup.exe -Setup dist/musicctl-VERSION-windows-setup.exe
-# mpv and ffmpeg have to be on the PATH.
+<#
+.SYNOPSIS
+Goes the way of a new user: installs an older version, follows the guide to a playing song, installs the new version
+while the window is open, and uninstalls.
+.DESCRIPTION
+Only for a machine that has no musicctl and no library: CI. mpv and ffmpeg have to be on the PATH.
+.EXAMPLE
+try.ps1 -Older build/older/setup.exe -Setup dist/musicctl-VERSION-windows-setup.exe
+#>
 param([Parameter(Mandatory)] [string]$Older, [Parameter(Mandatory)] [string]$Setup)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -23,15 +28,23 @@ function Assert([bool]$Holds, [string]$What) {
 }
 function Get-Version { (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object { $_.PSObject.Properties["DisplayName"] -and $_.DisplayName -like "musicctl*" }).DisplayVersion }
 
+function Set-PlayerWithoutSound {
+    [void](New-Item -ItemType Directory -Force "$env:APPDATA\mpv")
+    Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
+}
+
+function Add-OldSongs([string[]]$Titles) {
+    [void](New-Item -ItemType Directory -Force "$music\Old songs")
+    foreach ($title in $Titles) {
+        ffmpeg -v error -f lavfi -i "sine=duration=120" -metadata "title=$title" -metadata "artist=Mira Vale" "$music\Old songs\$title.mp3"
+    }
+}
+
 Assert (-not (Test-Path $library) -and -not (Test-Path "$env:APPDATA\musicctl")) "nobody has used musicctl here"
 $before = Get-UserPath
 
-# What the user has: some songs, and a player. There is no sound on this machine.
-[void](New-Item -ItemType Directory -Force "$music\Old songs", "$env:APPDATA\mpv")
-Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
-foreach ($title in "Lanterns", "Seven Windows", "Zo$([char]0xEB)") { # Windows PowerShell reads this file in the code page of the country
-    ffmpeg -v error -f lavfi -i "sine=duration=120" -metadata "title=$title" -metadata "artist=Mira Vale" "$music\Old songs\$title.mp3"
-}
+Set-PlayerWithoutSound
+Add-OldSongs "Lanterns", "Seven Windows", "Zo$([char]0xEB)"
 
 Invoke-Setup $Older "install-older.log"
 Assert (Test-Path $menu) "it is in the Start menu"

@@ -1,4 +1,3 @@
-; The installer for Windows, for one user and without administrator rights. See build.ps1.
 #ifndef Version
   #error Give the version: iscc /DVersion=1.2.3
 #endif
@@ -17,7 +16,6 @@ DefaultDirName={autopf}\musicctl
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\musicctl-gui.exe
 ChangesEnvironment=yes
-; An open window, its server and a counting task are ended; the task is started again by Windows.
 CloseApplications=force
 RestartApplications=no
 SourceDir=..\..
@@ -27,7 +25,6 @@ SolidCompression=yes
 WizardStyle=modern
 
 [InstallDelete]
-; What an older version had, and this one has not.
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]

@@ -1,6 +1,12 @@
-# Builds dist/musicctl-VERSION-windows-setup.exe: the window, the command and the Python that it needs.
-# With -Older also build/older/setup.exe, which stands for the version before, for try.ps1.
-# Needs uv, cargo and Inno Setup 6. Used by .github/workflows/windows-installer.yml.
+<#
+.SYNOPSIS
+Builds dist/musicctl-VERSION-windows-setup.exe: the window, the command and the Python that it needs.
+.DESCRIPTION
+Needs uv, cargo and Inno Setup 6. Everything is packed as one folder, not as one file: that starts faster, and virus
+scanners suspect it less often. The helpers are in it as files, because the Python of spotDL runs them.
+.PARAMETER Older
+Also build build/older/setup.exe, which stands for the version before, for try.ps1.
+#>
 param([switch]$Older)
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "../..")
@@ -13,8 +19,6 @@ Invoke-Checked cargo build --release --locked
 Pop-Location
 $window = (Resolve-Path "$target/release/musicctl-gui.exe").Path
 
-# One folder, not one file: that starts faster, and virus scanners suspect it less often.
-# The helpers run in the Python of spotDL, so they have to be there as files.
 Invoke-Checked uv run --group windows pyinstaller --noconfirm --clean --log-level WARN --name musicctl `
     --distpath build/windows --workpath build/pyinstaller --specpath build `
     --icon "$window,0" --collect-submodules musicctl --collect-data musicctl `

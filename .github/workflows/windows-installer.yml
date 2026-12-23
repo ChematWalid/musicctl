@@ -1,5 +1,4 @@
 name: Windows installer
-# Builds the installer, tries it on a clean machine and keeps it as a file of the run. It publishes nothing.
 on:
   workflow_call:
 jobs:
@@ -30,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: packaging/windows/try.ps1 -Older build/older/setup.exe -Setup (Get-Item dist/*-windows-setup.exe).FullName
-        shell: powershell # its .NET can look into windows
+        shell: powershell
       - uses: actions/upload-artifact@v4
         if: always()
         with:

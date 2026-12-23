@@ -5,6 +5,11 @@ import sys
 
 from musicctl.cli import main
 
-# Else yt-dlp, mpv and others would get the libraries that were packed for musicctl.
-ctypes.windll.kernel32.SetDllDirectoryW(None)
+
+def let_other_programs_use_their_own_libraries() -> None:
+    """PyInstaller makes yt-dlp, mpv and others look into the folder of musicctl first: take that back."""
+    ctypes.windll.kernel32.SetDllDirectoryW(None)
+
+
+let_other_programs_use_their_own_libraries()
 sys.exit(main())

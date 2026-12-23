@@ -1,4 +1,7 @@
-# Real mouse clicks in the window, for try.ps1. Things are found by their name, as a screen reader finds them.
+<#
+.SYNOPSIS
+Real mouse clicks in the window, for try.ps1. Things are found by their name, as a screen reader finds them.
+#>
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 Add-Type -Namespace Native -Name User -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
@@ -7,22 +10,24 @@ Add-Type -Namespace Native -Name User -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
 "@
 [void][Native.User]::SetProcessDPIAware()
-$Patience = 90 # seconds: the machines of the CI are slow
+$PatienceSeconds = 90
+$SecondsUntilNothingMoves = 1
 $LeftDown, $LeftUp, $Maximised = 2, 4, 3
 
 function Wait-For([string]$What, [scriptblock]$Look) {
-    $end = (Get-Date).AddSeconds($Patience)
+    $end = (Get-Date).AddSeconds($PatienceSeconds)
     while ((Get-Date) -lt $end) {
         $found = & $Look
         if ($found) { return $found }
         Start-Sleep -Milliseconds 200
     }
     Save-Picture "failed"
-    throw "Not there after $Patience s: $What"
+    throw "Not there after $PatienceSeconds s: $What"
 }
 
-# The topmost thing in the window whose name begins like this: the player bar at the bottom has a "Next" too.
 function Find-Element([string]$Begins) {
+    <# .SYNOPSIS
+    The topmost thing in the window whose name begins like this: the player bar at the bottom has a "Next" too. #>
     $own = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $script:window.Id)
     $top = [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, $own)
     if (-not $top) { return }
@@ -44,7 +49,7 @@ function Invoke-Click([string]$Begins) {
 }
 
 function Save-Picture([string]$Name) {
-    Start-Sleep 1 # covers and movements
+    Start-Sleep $SecondsUntilNothingMoves
     $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $picture = New-Object Drawing.Bitmap($screen.Width, $screen.Height)
     $canvas = [Drawing.Graphics]::FromImage($picture)
@@ -57,5 +62,5 @@ function Save-Picture([string]$Name) {
 function Open-Window([string]$Program) {
     $script:window = Start-Process $Program -PassThru
     [void](Wait-For "the window" { $script:window.Refresh(); $script:window.MainWindowHandle -ne 0 })
-    [void][Native.User]::ShowWindow($script:window.MainWindowHandle, $Maximised) # the screen of the CI is small
+    [void][Native.User]::ShowWindow($script:window.MainWindowHandle, $Maximised)
 }
