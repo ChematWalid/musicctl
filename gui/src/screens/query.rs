@@ -192,6 +192,7 @@ impl Query {
             tracks,
             numbered: false,
             lyrics: false,
+            likes: None,
             sortable: false,
             menu_open: false,
             order: None,

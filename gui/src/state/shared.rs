@@ -11,6 +11,7 @@ use super::client::Client;
 use super::covers::{Art, Covers};
 use super::jobs::Jobs;
 use super::library::{Playlist, Source};
+use super::likes::Likes;
 use super::loaded::{Loaded, answer};
 use super::model::Model;
 use super::notice::Notice;
@@ -51,6 +52,7 @@ pub struct Shared {
     pub stale: bool,
     pub questions: Questions,
     pub covers: Covers,
+    pub likes: Likes,
     /// How far the page is scrolled.
     pub scrolled: Scrolled,
 }
@@ -72,6 +74,7 @@ impl Shared {
             stale: false,
             questions: Questions::default(),
             covers: Covers::default(),
+            likes: Likes::default(),
             scrolled: Scrolled::default(),
         };
         (shared, inbox)

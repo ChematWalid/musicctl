@@ -14,6 +14,7 @@ pub fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
         shown: browse.shown().len(),
         selected: browse.selection.len(),
         pinned: browse.selected().iter().any(|t| t.pinned),
+        liked: browse.selected().iter().all(|t| shared.likes.has(&t.file)),
         in_playlist: matches!(browse.source, Source::Playlist(_)),
         sortable: browse.sortable().is_some(),
         gaps: browse.gaps(),
@@ -33,6 +34,12 @@ pub fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: Tr
         TrackAction::Shuffle => browse.shuffle(ui, shared),
         TrackAction::Add(Target::Existing(name)) => browse.add(ui, shared, &name),
         TrackAction::Add(Target::New) => browse.add_to_new(ui, shared),
+        TrackAction::Like(like) => {
+            // What is gone cannot be liked, only taken out.
+            let there = browse.selected().into_iter().filter(|track| !like || !track.missing);
+            let files: Vec<_> = there.map(|track| track.file.clone()).collect();
+            shared.like(ui, files, like);
+        }
         TrackAction::Remove => browse.remove(ui, shared),
         TrackAction::Move(gap) => browse.move_selected(ui, shared, gap),
         TrackAction::MoveTo => browse.move_to_typed(ui, shared),

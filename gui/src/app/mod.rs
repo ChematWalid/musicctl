@@ -159,6 +159,9 @@ impl Gui {
         if pressed || ui.action(Command::Back) || ui.back_pressed() {
             self.back(ui);
         }
+        if ui.action(Command::Like) {
+            self.like_playing(ui);
+        }
         if ui.action(Command::Undo) {
             let Model { shared, queue, suggestions, .. } = &mut self.model;
             shared.undo(ui, queue, suggestions);

@@ -66,6 +66,9 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   has the albums and the most played songs above all songs. The play button on a cover plays it. The library
   shows its songs, artists or albums. “Back” (Alt+←, or the button of the mouse) leads to the place before, with
   its filter, selection and position. In a terminal: `musicctl artist NAME`, `album NAME`, `artists`, `albums`.
+- **Likes**: the heart of a song (player bar, Now playing, lists, details, menu) puts it into the playlist of liked
+  songs or takes it out; `L` does that for the song that plays. On a preview it downloads the song too. In a
+  terminal: `musicctl like`, `unlike`, `liked`; which playlist it is: `[library] liked`.
 - **Sorting**: click the name of a column (again: the other way round; a third time: the list's own
   order) or use “Sort”, which has all orders. It is only a view, kept for each list, and the songs play
   in it; “Save this order” in “More” makes it that of the playlist. Songs move only in “Own order”.

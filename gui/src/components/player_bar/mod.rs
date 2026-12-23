@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use cpui::{IconName, Response, Ui};
 
+use super::like_button::LikeButton;
 use super::playlist_menu::target_items;
 use crate::state::client::{Playback, Repeat, Shuffle, State};
 use crate::state::covers::Art;
@@ -40,6 +41,8 @@ pub enum PlayerEvent {
     Lyrics,
     /// Open what plays next.
     UpNext,
+    /// Like the song, or no longer.
+    Like,
     /// Show the list that plays, or the page of an artist.
     Open(Source),
     /// Download the song of this preview.
@@ -56,6 +59,7 @@ pub struct PlayerBar<'a> {
     pub from: Option<&'a Source>,
     /// Those that a preview can be added to.
     pub playlists: &'a [Playlist],
+    pub liked: bool,
 }
 
 impl PlayerBar<'_> {
@@ -95,11 +99,12 @@ impl PlayerBar<'_> {
         event
     }
 
-    /// What plays, and for a preview the button to keep it.
+    /// What plays, its heart, and for a preview the button to keep it.
     fn song(&self, ui: &mut Ui<'_>) -> Option<PlayerEvent> {
         let event = track::track(ui, self.now, self.art, self.from);
+        let like = self.now.can_be_liked() && LikeButton::playing(self.liked, self.now.preview).show(ui);
         let add = if self.now.preview { add_menu(ui, self.playlists) } else { None };
-        add.map(PlayerEvent::Add).or(event)
+        add.map(PlayerEvent::Add).or(like.then_some(PlayerEvent::Like)).or(event)
     }
 }
 

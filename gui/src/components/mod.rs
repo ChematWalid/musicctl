@@ -23,6 +23,7 @@ pub mod fade_edge;
 pub mod filter_notice;
 pub mod header;
 pub mod library_tabs;
+pub mod like_button;
 pub mod link_text;
 pub mod loaded;
 pub mod lyric_line;

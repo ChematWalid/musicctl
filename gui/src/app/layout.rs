@@ -138,13 +138,20 @@ impl Gui {
         };
         // A deleted playlist goes on playing, but there is nothing to open.
         let from = player.source().filter(|source| shared.has(source));
-        let bar =
-            PlayerBar { now, position, art: &art, from: from.as_ref(), playlists: shared.known_playlists() };
+        let bar = PlayerBar {
+            now,
+            position,
+            art: &art,
+            from: from.as_ref(),
+            playlists: shared.known_playlists(),
+            liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
+        };
         match bar.show(ui) {
             Some(PlayerEvent::Add(target)) => {
                 let urls = now.url.iter().cloned().collect();
                 suggestions.add_to(ui, shared, urls, target);
             }
+            Some(PlayerEvent::Like) => self.like_playing(ui),
             Some(PlayerEvent::Open(source)) => self.open(ui, source),
             Some(PlayerEvent::Previous) => shared.control(ui, args!["previous"]),
             Some(PlayerEvent::Toggle) => player.toggle(ui, shared),

@@ -11,6 +11,7 @@ mod basics;
 mod collections;
 mod daily;
 mod features;
+mod likes;
 mod player;
 mod playing_now;
 mod sidebar;
@@ -81,6 +82,7 @@ impl Client for Fake {
             return Ok(serde_json::from_value(envelope).unwrap());
         }
         let reads = [
+            "liked",
             "list",
             "show",
             "player status",

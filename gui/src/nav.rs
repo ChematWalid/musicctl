@@ -140,6 +140,8 @@ cpui::actions! {
         Undo = "undo",
         PlayPause = "play-pause",
         Search = "search",
+        /// Likes the song that plays, or no longer.
+        Like = "like",
         /// Goes to the place before this one.
         Back = "back",
         MoveUp = "move-up",
@@ -181,4 +183,5 @@ pub fn keymap() -> Keymap {
         .bind("mod-5", Command::Playing)
         .bind("mod-,", Command::Settings)
         .bind("mod-b", Command::Sidebar)
+        .bind("l", Command::Like)
 }

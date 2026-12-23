@@ -237,6 +237,8 @@ pub mod motion {
     pub const NAME: f32 = 0.3;
     /// The change to the colours of another cover.
     pub const TINT: f32 = 0.9;
+    /// A heart that fills.
+    pub const LIKE: f32 = 0.15;
 }
 
 /// Text sizes besides those of the [`Theme`].
@@ -348,6 +350,8 @@ pub mod size {
     pub const JOB_PROGRESS: f32 = 120.0;
 
     /// Columns of tables.
+    /// The heart of a liked song.
+    pub const HEART: f32 = 18.0;
     pub const COLUMN_GRIP: f32 = 24.0;
     /// With room for a pin before the number.
     pub const COLUMN_INDEX: f32 = 56.0;

@@ -9,6 +9,7 @@ use super::column_names::column_names;
 use super::cover::cover_with;
 use super::cover_button::play_button;
 use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_drag_tried, is_dragging};
+use super::like_button::LikeButton;
 use super::link_text::{Look, Words, album_words, artist_words, link_text};
 use super::playing_mark::playing_mark;
 use super::row_hover::RowHover;
@@ -16,6 +17,7 @@ use super::song_names::title_and_artists;
 use super::track_columns::{Cell, Column, columns};
 use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
+use crate::state::likes::Likes;
 use crate::state::sorting::{Order, SortKey};
 use crate::theme::{size, space};
 
@@ -25,6 +27,8 @@ pub struct TrackTable<'a> {
     pub numbered: bool,
     /// Shows the lyric line that a search matched.
     pub lyrics: bool,
+    /// Has a column with their hearts.
+    pub likes: Option<&'a Likes>,
     /// Rows can be dragged to another place.
     pub sortable: bool,
     /// Keeps the selection: the table also gets the keys of a menu that is open over it.
@@ -44,6 +48,8 @@ pub struct TrackTableEvents {
     pub activated: Option<usize>,
     /// The page of this artist or album was asked for.
     pub opened: Option<Source>,
+    /// The heart of this row was used: to like it, or no longer.
+    pub liked: Option<(usize, bool)>,
     /// The name of the column with this was clicked.
     pub sorted: Option<SortKey>,
     /// The entries at these positions (from 1) were dropped before this row (from 0).
@@ -66,6 +72,8 @@ struct Rowing<'a> {
     dropped: Option<(Rows, usize)>,
     played: Option<usize>,
     opened: Option<Source>,
+    likes: Option<&'a Likes>,
+    liked: Option<(usize, bool)>,
 }
 
 impl TrackTable<'_> {
@@ -94,7 +102,7 @@ impl TrackTable<'_> {
         if self.sortable {
             drag_preview(ui);
         }
-        let Rowing { dropped, played, opened, .. } = rowing;
+        let Rowing { dropped, played, opened, liked, .. } = rowing;
         let menu = self.is_for_menu(ui);
         if menu {
             *selection = before;
@@ -104,6 +112,7 @@ impl TrackTable<'_> {
             sorted,
             activated: table.activated().filter(|_| !menu).or(played),
             opened,
+            liked,
             moved: dropped.map(|(Rows(positions), gap)| (positions, gap)),
             refused: !self.sortable && is_drag_tried(ui, &table.response()),
             response: table.response(),
@@ -144,6 +153,8 @@ impl<'a> Rowing<'a> {
             dropped: None,
             played: None,
             opened: None,
+            likes: table.likes,
+            liked: None,
         }
     }
 
@@ -160,6 +171,7 @@ impl<'a> Rowing<'a> {
                 Cell::Grip if sortable => self.grip(ui, i),
                 Cell::Grip => {}
                 Cell::Song => self.song(ui, i, art),
+                Cell::Like => self.heart(ui, i),
                 Cell::Album => self.album(ui, i),
                 Cell::Plain(cell) => cell(ui, &self.tracks[i]),
             });
@@ -199,6 +211,22 @@ impl<'a> Rowing<'a> {
             let (opened, area) = link_text(ui, &album_words(&track.album, &track.album_artist), look);
             self.on_link(i, opened, Some(area));
         });
+    }
+
+    /// Always there for a liked song, else for the row that the pointer or the keyboard is on.
+    fn heart(&mut self, ui: &mut Ui<'_>, i: usize) {
+        let track = &self.tracks[i];
+        let Some(likes) = self.likes.filter(|_| !track.missing) else { return };
+        let liked = likes.has(&track.file);
+        if !(liked || self.hover.is_on(i) || self.selection.iter().eq([&i])) {
+            return;
+        }
+        let button = LikeButton { liked, adds: false, key: None, tab_stop: false };
+        let (used, area) = ui.row().children_with_response(|ui| button.show(ui));
+        self.hover.note_button(i, &area);
+        if used {
+            self.liked = Some((i, !liked));
+        }
     }
 
     fn on_link(&mut self, i: usize, opened: Option<Source>, area: Option<Response>) {

@@ -15,6 +15,7 @@ pub mod events;
 pub mod found;
 pub mod jobs;
 pub mod library;
+pub mod likes;
 pub mod listening;
 pub mod loaded;
 pub mod model;

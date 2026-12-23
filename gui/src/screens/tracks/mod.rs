@@ -180,6 +180,7 @@ impl Tracks {
         let table = TrackTable {
             tracks: browse.tracks.value.as_deref().unwrap_or_default(),
             numbered: matches!(browse.source, Source::Playlist(_)),
+            likes: Some(&shared.likes),
             lyrics: matches!(browse.source, Source::Search(_)),
             sortable: browse.sortable().is_some() && !shared.editing,
             menu_open: self.menu,
@@ -209,6 +210,11 @@ impl Tracks {
         if let Some(source) = &events.opened {
             let source = source.clone();
             shared.later(ui, |model, ui| model.open(ui, source));
+        }
+        if let Some((row, like)) = events.liked
+            && let Some(track) = browse.shown().get(row)
+        {
+            shared.like(ui, vec![track.file.clone()], like);
         }
         if events.selected {
             let input = ui.input();
