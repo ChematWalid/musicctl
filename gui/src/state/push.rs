@@ -15,10 +15,8 @@ pub const PUSH: &str = "Push to YouTube Music";
 /// The dialogs before and after it.
 pub const BEFORE: &str = "push";
 pub const AFTER: &str = "pushed";
-
-/// Who can see a playlist that is new on YouTube Music, as value and text. The first unless somebody chooses.
-pub const PRIVACY: [(&str, &str); 3] =
-    [("PRIVATE", "Private: only you"), ("UNLISTED", "Unlisted: who has the link"), ("PUBLIC", "Public")];
+/// Only the user can see a playlist that is new there: so it is unless somebody chooses.
+pub const PRIVATE: &str = "PRIVATE";
 
 /// What came of the push of one playlist.
 #[derive(Clone, Debug, Default, Deserialize)]

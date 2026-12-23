@@ -182,7 +182,9 @@ fn done(ui: &mut Ui<'_>, shared: &mut Shared, _: &mut Around<'_>, found: &Found)
     ui.text(format_args!("{} in {}", count_tracks(songs.items), songs.path)).w_fill().selectable();
     let on = found.choices.iter().filter(|choice| choice.on == Some(true));
     for choice in on {
-        ui.key(&choice.name, |ui| drop(ui.text(is_on(choice)).muted().w_fill()));
+        ui.key(&choice.name, |ui| {
+            drop(ui.text(is_on(choice, shared.options.value.as_ref())).muted().w_fill())
+        });
     }
     ui.flow().w_fill().gap(space::SMALL).children(|ui| {
         if songs.items > 0 && ui.button("Play something").icon(IconName::Play).primary().large().clicked() {

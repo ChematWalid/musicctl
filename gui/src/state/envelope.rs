@@ -5,6 +5,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::preview::Change;
+use super::problem::{Action, Problem};
 
 /// What `musicctl --json` answers, see `musicctl/ui/output.py`.
 #[derive(Clone, Debug, Deserialize)]
@@ -23,6 +24,9 @@ pub struct Failure {
     pub kind: String,
     pub message: String,
     pub exit_code: i32,
+    /// What it leads to.
+    #[serde(default)]
+    pub action: Action,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -62,6 +66,12 @@ impl Envelope {
     /// Whether the command worked but had nothing to return (exit code 1 without an exception).
     pub fn is_empty_result(&self) -> bool {
         self.data.is_null() && self.error.as_ref().is_some_and(|e| e.exit_code == 1 && e.is_bare())
+    }
+
+    /// Why the command failed, and what that leads to.
+    pub fn problem(&self) -> Problem {
+        let action = self.error.as_ref().map(|error| error.action).unwrap_or_default();
+        Problem { text: self.message(), action }
     }
 
     /// Why the command failed.

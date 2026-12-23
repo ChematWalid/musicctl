@@ -2,7 +2,7 @@
 
 use cpui::Ui;
 
-use super::problem::problem;
+use super::problem::{problem, problem_with_help};
 use super::reading::waiting;
 use crate::state::loaded::Loaded;
 use crate::state::reading::Progress;
@@ -19,7 +19,10 @@ pub fn loaded_from_library<T>(
     reading: Option<Progress>,
     show: impl FnOnce(&mut Ui<'_>, &T),
 ) {
-    for text in slot.error.iter().chain(&slot.warnings) {
+    if let Some(error) = &slot.error {
+        problem_with_help(ui, error);
+    }
+    for text in &slot.warnings {
         problem(ui, text);
     }
     // What was read before stays while it is read again: nothing moves.

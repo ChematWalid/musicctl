@@ -81,6 +81,11 @@ pub struct Model {
     pub wish: Option<Wish>,
 }
 
+/// Where the window opens after `last`. The guide is no place to come back to: Home opens it if it is needed.
+fn first_page(last: Page) -> Page {
+    if last == Page::Setup { Page::Home } else { last }
+}
+
 impl Model {
     /// Shows what `window` remembers. The tasks are what finished calls do, in the window's thread.
     pub fn new(client: Arc<dyn Client>, window: Window) -> (Model, Receiver<Task>) {
@@ -88,7 +93,7 @@ impl Model {
         let state = &window.state;
         let without_guide = state.without_guide;
         let model = Model {
-            page: state.page,
+            page: first_page(state.page),
             search: Search::new(&state.source),
             browse: Browse::new(state.source.clone(), state.orders.clone()),
             overview: Overview { look: state.playlists, ..Overview::default() },

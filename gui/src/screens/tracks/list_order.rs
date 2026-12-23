@@ -2,7 +2,7 @@
 
 use cpui::Ui;
 
-use crate::components::problem::problem;
+use crate::components::problem::problem_with_help;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::state::browse::Browse;
 use crate::state::library::Source;
@@ -29,6 +29,6 @@ pub fn order_menu(ui: &mut Ui<'_>, browse: &mut Browse) {
 /// the names of its columns are clicked.
 pub fn order_problem(ui: &mut Ui<'_>, browse: &Browse) {
     if let Some(error) = browse.plays.error.as_ref().filter(|_| browse.order().key.needs_plays()) {
-        problem(ui, error);
+        problem_with_help(ui, error);
     }
 }

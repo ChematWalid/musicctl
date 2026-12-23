@@ -151,11 +151,11 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   corrected, which were left out and why, and whether YouTube shows them yet. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
 - **Settings**: what happens to the music when the window closes, new recommendations each day (on or off, how many songs, at what time), “Count what I listen to”
   (a service of systemd that notes what players play, also while the window is closed; in a terminal:
-  `musicctl timer enable watch`), options, the whole config, and the accounts: whether each login still works, whose it
-  is, log in and log out.
+  `musicctl timer enable watch`), every other setting of musicctl (what is rarely needed is
+  under More), and the accounts: whether each login still works, whose it is, log in and log out.
 - **Activity**: what musicctl did and does now, from this window, terminals and timers, with the cover
   of the playlist or song it was about. Work of this
-  window also has its progress, results and log; the bar above the player cancels it.
+  window also has its progress, results and log; the sidebar shows what runs, and cancels it.
 
 What went wrong is said on the page where it happened, until you close the message or leave the page.
 

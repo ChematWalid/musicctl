@@ -5,7 +5,6 @@ pub mod alert;
 pub mod browser;
 pub mod files;
 pub mod folders;
-pub mod offer;
 pub mod programs;
 pub mod settings;
 #[cfg(test)]

@@ -57,8 +57,8 @@ pub enum PlaylistAction {
     Recommend,
     /// Send it to YouTube Music.
     Push,
-    /// In this format.
-    Export(&'static str),
+    /// Save it as a file.
+    Export,
     Delete,
 }
 
@@ -68,8 +68,8 @@ pub enum LibraryAction {
     New,
     NewSmart,
     Import,
-    /// In this format.
-    ExportAll(&'static str),
+    /// Save each as a file.
+    ExportAll,
 }
 
 /// New music to look for on the page Discover.

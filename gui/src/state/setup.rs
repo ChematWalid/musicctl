@@ -161,7 +161,7 @@ impl Setup {
 impl Model {
     /// The library is another one, or has other songs.
     pub fn library_is_another(&mut self) {
-        self.settings.saved();
+        self.config_changed();
         self.library_changed();
     }
 
@@ -233,7 +233,7 @@ impl Shared {
             move |_| browser::open(&folder),
             move |model, _, opened| {
                 if !opened.unwrap_or(false) {
-                    model.shared.error = Some(format!("The folder could not be opened: {shown}"));
+                    model.shared.error = Some(format!("The folder could not be opened: {shown}").into());
                 }
             },
         );

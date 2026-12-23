@@ -17,17 +17,23 @@ pub const IMPORT: &str = "import";
 /// The name of the job that imports.
 const IMPORTING: &str = "Import playlists";
 
-/// Formats of `export` and `import`, with what they are for.
-pub const FORMATS: [(&str, &str); 5] = [
-    ("m3u8", "M3U8 (most players)"),
-    ("xspf", "XSPF"),
-    ("pls", "PLS"),
-    ("csv", "CSV (spreadsheets)"),
-    ("jspf", "JSPF"),
-];
+/// The dialog that asks for the format of a file.
+pub const EXPORT: &str = "export";
+/// The format that most players read.
+const USUAL_FORMAT: &str = "m3u8";
 
-/// The ends of the names of files that `import` reads.
-pub const PLAYLIST_FILES: [&str; 6] = ["m3u8", "xspf", "pls", "csv", "jspf", "m3u"];
+/// How playlists are saved as files.
+pub struct Export {
+    pub format: String,
+    /// All playlists, each as a file.
+    pub all: bool,
+}
+
+impl Default for Export {
+    fn default() -> Self {
+        Export { format: USUAL_FORMAT.to_owned(), all: false }
+    }
+}
 
 /// A playlist to put tracks into.
 #[derive(Clone, Debug, PartialEq)]
@@ -165,11 +171,14 @@ impl Shared {
         ui: &mut Ui<'_>,
         run: impl FnOnce(&mut Model, &mut Ui<'_>, Vec<PathBuf>) + Send + 'static,
     ) {
-        let dialog = FileDialog::open_files().title("Import playlists").filter("Playlists", &PLAYLIST_FILES);
+        let known = self.lists().map(|lists| &lists.playlist_files[..]).unwrap_or_default();
+        let ends: Vec<_> = known.iter().flat_map(|it| &it.extensions).map(String::as_str).collect();
+        let dialog = FileDialog::open_files().title("Import playlists");
+        let dialog = if ends.is_empty() { dialog } else { dialog.filter("Playlists", &ends) };
         self.choose(ui, dialog, run);
     }
 
-    pub fn export_playlist(&mut self, ui: &mut Ui<'_>, name: &str, format: &'static str) {
+    pub fn export_playlist(&mut self, ui: &mut Ui<'_>, name: &str, format: String) {
         let file = format!("{}.{format}", name.replace('/', "-"));
         let dialog = FileDialog::save_file().title(format!("Export {name}")).file_name(file);
         let name = name.to_owned();
@@ -186,7 +195,7 @@ impl Shared {
         });
     }
 
-    pub fn export_all_playlists(&mut self, ui: &mut Ui<'_>, format: &'static str) {
+    pub fn export_all_playlists(&mut self, ui: &mut Ui<'_>, format: String) {
         let dialog = FileDialog::open_folder().title("Export all playlists to");
         self.choose(ui, dialog, move |model, ui, folder| {
             let folder = folder[0].to_string_lossy();

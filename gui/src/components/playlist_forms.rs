@@ -5,7 +5,7 @@ use cpui::Ui;
 
 use super::dialogs::dialog_buttons;
 use crate::components::own_keys::take_keys;
-use crate::state::playlists::{IMPORT, Import, MERGE, Merge, SLICE, Slice};
+use crate::state::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slice};
 use crate::theme::{size, space};
 
 /// Adds some of `playlists` to `target`.
@@ -81,6 +81,20 @@ fn in_which_order(ui: &mut Ui<'_>, form: &mut Slice) {
         ui.select(&mut form.sort, &orders).aria_label("Order").w(size::INPUT_WORD);
         ui.checkbox(&mut form.reverse, "Reversed");
     });
+}
+
+/// Saves `playlist`, or all, in one of `formats`.
+pub fn export_form(ui: &mut Ui<'_>, playlist: &str, formats: &[(String, String)], form: &mut Export) -> bool {
+    let mut confirmed = false;
+    let what = if form.all { "all playlists" } else { playlist };
+    ui.dialog(EXPORT).title(format_args!("Export {what}")).children(|ui| {
+        take_keys();
+        ui.field("Format").children(|ui| {
+            ui.select(&mut form.format, formats).aria_label("Format").w_fill();
+        });
+        confirmed = dialog_buttons(ui, EXPORT, "Choose where…", !formats.is_empty());
+    });
+    confirmed
 }
 
 /// Reads the files of `form`; `exists` tells whether the playlist it names is there.

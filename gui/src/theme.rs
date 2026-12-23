@@ -374,7 +374,6 @@ pub mod size {
     pub const MODE_INSET: f32 = 3.0;
     pub const MODE_DOT: f32 = 4.0;
     pub const MODE_MARK: f32 = 10.0;
-    pub const JOB_PROGRESS: f32 = 120.0;
 
     /// Columns of tables.
     /// The heart of a liked song.
@@ -453,8 +452,6 @@ pub mod size {
     pub const RESULT_MAX: f32 = 120.0;
     /// The list of earlier versions.
     pub const VERSIONS_MAX: f32 = 360.0;
-    /// The line above the player bar about running work.
-    pub const ACTIVITY_STRIP: f32 = 44.0;
 }
 
 #[cfg(test)]

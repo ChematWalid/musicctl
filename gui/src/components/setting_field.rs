@@ -1,119 +1,167 @@
-//! A key of the config file with a label and a fitting widget.
+//! A setting with its label, a fitting widget and what belongs to it.
 
-use cpui::{Field, Ui};
+use cpui::{Field, IconName, Ui};
 use serde_json::Value;
 
-use crate::platform::offer::is_offered;
 use crate::state::config::Drafts;
+use crate::state::options::{Kind, PathKind, Setting, pairs};
+use crate::state::problem::Action;
 use crate::theme::{size, space};
 
-pub enum Kind {
-    /// What it is when the config does not say.
-    Switch(bool),
-    Choice(&'static [(&'static str, &'static str)]),
-    Number(i64),
-    Text(&'static str),
-    /// One per line.
-    Lines(&'static str),
+#[derive(Clone, Debug, PartialEq)]
+pub enum SettingEvent {
+    /// Save this; null and an empty text go back to the default.
+    Set(Value),
+    /// Let the user choose a file or a folder for it.
+    Choose,
+    Act(Action),
 }
 
-pub struct Setting {
-    pub key: &'static str,
-    pub label: &'static str,
-    pub help: &'static str,
-    pub kind: Kind,
-    /// What the user is told before it is switched on; empty when that destroys nothing.
-    pub danger: &'static str,
-}
-
-/// A widget for `setting`; returns the new value when it is to be saved.
-pub fn setting_field(
-    ui: &mut Ui<'_>,
-    setting: &Setting,
-    value: &Value,
-    drafts: &mut Drafts,
-) -> Option<Value> {
-    match setting.kind {
-        Kind::Switch(default) => switch(ui, setting, value.as_bool().unwrap_or(default)),
-        Kind::Choice(choices) => choice(ui, setting, value, choices),
-        Kind::Number(default) => number(ui, setting, value.as_i64().unwrap_or(default)),
-        Kind::Text(hint) => typed(ui, setting, value, drafts, (hint, false)),
-        Kind::Lines(hint) => typed(ui, setting, value, drafts, (hint, true)),
-    }
-}
-
-fn switch(ui: &mut Ui<'_>, setting: &Setting, mut on: bool) -> Option<Value> {
-    let changed = ui.switch(&mut on, setting.label).changed();
-    if !setting.help.is_empty() {
-        ui.text(setting.help).muted().text_sm().w_fill();
-    }
-    changed.then(|| on.into())
-}
-
-fn choice(
-    ui: &mut Ui<'_>,
-    setting: &Setting,
-    value: &Value,
-    choices: &[(&'static str, &'static str)],
-) -> Option<Value> {
-    labelled(ui, setting).children(|ui| {
-        let offered = choices.iter().filter(|(v, _)| is_offered(v));
-        let mut items: Vec<_> = offered.map(|(v, text)| (v.to_string(), text.to_string())).collect();
-        let mut chosen = value.as_str().map_or_else(|| items[0].0.clone(), str::to_owned);
-        if !items.iter().any(|(v, _)| *v == chosen) {
-            items.push((chosen.clone(), chosen.clone())); // of a plugin
+pub fn setting_field(ui: &mut Ui<'_>, setting: &Setting, drafts: &mut Drafts) -> Option<SettingEvent> {
+    let event = match setting.kind {
+        Kind::Switch => switch(ui, setting),
+        Kind::Choice => choice(ui, setting),
+        Kind::Number => number(ui, setting),
+        Kind::Lines if !setting.choices.is_empty() => several(ui, setting),
+        Kind::Text | Kind::Lines => typed(ui, setting, drafts),
+        Kind::Unknown => shown(ui, setting),
+    };
+    let button = match setting.action {
+        Action::Undo => "Undo the last change of a playlist",
+        Action::PreviewSync | Action::PruneOrphans => "Show what a sync would change",
+        Action::MoveLibrary => "Move the library…",
+        Action::LoginSpotify | Action::LoginYtmusic | Action::LoginLastfm | Action::Accounts => {
+            "Open Accounts"
         }
-        ui.select(&mut chosen, &items)
-            .aria_label(setting.label)
-            .w(size::INPUT_CHOICE)
-            .changed()
-            .then(|| chosen.into())
-    })
+        Action::Nothing => return event,
+    };
+    let named = format!("{button}: {}", setting.label);
+    let clicked = ui.button(button).outline().small().aria_label(named).clicked();
+    clicked.then_some(SettingEvent::Act(setting.action)).or(event)
 }
 
-fn number(ui: &mut Ui<'_>, setting: &Setting, mut number: i64) -> Option<Value> {
-    labelled(ui, setting).children(|ui| {
-        let input = ui.number_input(&mut number, 1..=100).aria_label(setting.label);
-        input.w(size::INPUT_NUMBER).changed().then(|| number.into())
-    })
+fn switch(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
+    let mut on = setting.value == true;
+    let changed = ui.switch(&mut on, &setting.label).changed();
+    if !setting.help.is_empty() {
+        ui.text(&setting.help).muted().text_sm().w_fill();
+    }
+    changed.then(|| SettingEvent::Set(on.into()))
 }
 
-/// Text with a `hint`, in one line or in several `lines`. It is kept in `drafts` until it is saved.
-fn typed(
-    ui: &mut Ui<'_>,
-    setting: &Setting,
-    value: &Value,
-    drafts: &mut Drafts,
-    (hint, lines): (&str, bool),
-) -> Option<Value> {
-    let label = setting.label;
+fn choice(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
+    let mut chosen = setting.value.as_str().unwrap_or_default().to_owned();
+    let mut items = pairs(setting.offered());
+    if !items.iter().any(|(value, _)| *value == chosen) {
+        items.push((chosen.clone(), chosen.clone()));
+    }
+    let off = unusable(setting);
+    let mut created = None;
     labelled(ui, setting).children(|ui| {
-        let saved = match value {
-            Value::Array(items) => items.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("\n"),
-            value => value.as_str().unwrap_or_default().to_owned(),
+        let changed = if setting.others {
+            let field = ui.combobox(&mut chosen, &items).creatable(&mut created).disabled_options(&off);
+            field.aria_label(&setting.label).w(size::INPUT_CHOICE).changed()
+        } else {
+            let field = ui.select(&mut chosen, &items).disabled_options(&off);
+            field.aria_label(&setting.label).w(size::INPUT_CHOICE).changed()
         };
-        let mut text = drafts.get(setting.key).unwrap_or(&saved).clone();
-        let mut save = false;
+        let new = created.take().or_else(|| changed.then_some(chosen));
+        new.map(|value| SettingEvent::Set(value.into()))
+    })
+}
+
+/// Several known names, in the order in which they are chosen.
+fn several(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
+    let mut chosen = texts(&setting.value);
+    let mut items = pairs(setting.offered());
+    for value in &chosen {
+        if !items.iter().any(|(known, _)| known == value) {
+            items.push((value.clone(), value.clone()));
+        }
+    }
+    let (off, mut created) = (unusable(setting), None);
+    labelled(ui, setting).children(|ui| {
+        let field = ui.multi_combobox(&mut chosen, &items).disabled_options(&off);
+        let field = field.when(setting.others, |field| field.creatable(&mut created));
+        let changed = field.aria_label(&setting.label).w_fill().changed();
+        let new = created.take();
+        let changed = changed || new.is_some();
+        chosen.extend(new);
+        changed.then(|| SettingEvent::Set(chosen.into()))
+    })
+}
+
+fn unusable(setting: &Setting) -> Vec<String> {
+    setting.choices.iter().filter(|it| !it.usable).map(|it| it.value.clone()).collect()
+}
+
+fn number(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
+    let least = setting.min.unwrap_or(0);
+    let range = least..=setting.max.unwrap_or(i64::from(i32::MAX));
+    let mut event = None;
+    labelled(ui, setting).children(|ui| {
+        let mut own = !setting.value.is_null();
+        if setting.can_be_empty() && ui.checkbox(&mut own, "Choose it yourself").changed() {
+            event = Some(SettingEvent::Set(if own { least.into() } else { Value::Null }));
+        }
+        if let Some(mut number) = setting.value.as_i64() {
+            let input = ui.number_input(&mut number, range).aria_label(&setting.label);
+            if input.w(size::INPUT_NUMBER).changed() {
+                event = Some(SettingEvent::Set(number.into()));
+            }
+        }
+    });
+    event
+}
+
+/// Text in one line, or a list with one text in each line. It is kept in `drafts` until it is saved.
+fn typed(ui: &mut Ui<'_>, setting: &Setting, drafts: &mut Drafts) -> Option<SettingEvent> {
+    let (label, lines) = (&setting.label, setting.kind == Kind::Lines);
+    let saved = match &setting.value {
+        Value::Array(_) => texts(&setting.value).join("\n"),
+        value => value.as_str().unwrap_or_default().to_owned(),
+    };
+    let mut text = drafts.get(&setting.key).unwrap_or(&saved).clone();
+    let (mut save, mut choose) = (false, false);
+    labelled(ui, setting).children(|ui| {
         ui.row().w_fill().gap(space::SMALL).items_end().children(|ui| {
             let input = if lines { ui.textarea(&mut text).multiline(3) } else { ui.text_input(&mut text) };
-            save = input.placeholder(hint).aria_label(label).w_fill().submitted() && !lines;
+            save = input.placeholder(setting.hint()).aria_label(label).w_fill().submitted() && !lines;
+            if setting.path != PathKind::Nothing {
+                let button = ui.button("Choose…").icon(IconName::Folder).outline();
+                choose = button.aria_label(format_args!("Choose {label}")).clicked();
+            }
             if text != saved {
                 save |= ui.button("Save").primary().aria_label(format_args!("Save {label}")).clicked();
             }
         });
-        if text == saved {
-            drafts.remove(setting.key);
-            return None;
-        }
-        drafts.insert(setting.key, text.clone());
-        save.then(|| match lines {
-            true => text.lines().map(str::trim).filter(|line| !line.is_empty()).collect(),
-            false => text.trim().into(),
-        })
-    })
+    });
+    if choose {
+        return Some(SettingEvent::Choose);
+    }
+    if text == saved {
+        drafts.remove(&setting.key);
+        return None;
+    }
+    drafts.insert(setting.key.clone(), text.clone());
+    save.then(|| SettingEvent::Set(if lines { list(&text) } else { text.trim().into() }))
 }
 
-fn labelled<'r, 'a>(ui: &'r mut Ui<'a>, setting: &Setting) -> Field<'r, 'a> {
-    // An empty description would leave a gap.
-    ui.field(setting.label).when(!setting.help.is_empty(), |f| f.description(setting.help))
+/// One that this window cannot change, with its value.
+fn shown(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
+    labelled(ui, setting).children(|ui| drop(ui.text(&setting.value).selectable()));
+    None
+}
+
+fn list(text: &str) -> Value {
+    text.lines().map(str::trim).filter(|line| !line.is_empty()).collect()
+}
+
+fn texts(value: &Value) -> Vec<String> {
+    value.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
+}
+
+/// With its help, unless that is empty: it would leave a gap.
+fn labelled<'r, 'a>(ui: &'r mut Ui<'a>, setting: &'r Setting) -> Field<'r, 'a> {
+    ui.field(&setting.label).when(!setting.help.is_empty(), |field| field.description(&setting.help))
 }

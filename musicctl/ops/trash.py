@@ -12,7 +12,7 @@ import logging
 import os
 from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -98,6 +98,20 @@ def _carry(source: Path, target: Path) -> None:
         raise
 
 
+def _new_folder(root: Path) -> Path:
+    """A folder of its own for a batch of now, also when the clock has not moved on since the last one."""
+    root.mkdir(parents=True, exist_ok=True)
+    now = datetime.now(UTC)
+    while True:
+        folder = root / now.strftime(STAMP)
+        try:
+            folder.mkdir()
+        except FileExistsError:
+            now += timedelta(microseconds=1)
+        else:
+            return folder
+
+
 def discard(
     state_dir: Path, tracks_dir: Path, songs: Sequence[str], reason: str, playlist: str = ""
 ) -> tuple[Batch, list[str]]:
@@ -112,8 +126,7 @@ def discard(
     for name in songs:
         for extra in _lyrics(tracks_dir / name, leaving):
             along.setdefault(extra.name, name)
-    folder = state_dir / DIRNAME / datetime.now(UTC).strftime(STAMP)
-    folder.mkdir(parents=True)
+    folder = _new_folder(state_dir / DIRNAME)
     batch = Batch(folder, reason, tuple(songs), (*songs, *along), playlist)
     _write_list(batch)
     failed = []

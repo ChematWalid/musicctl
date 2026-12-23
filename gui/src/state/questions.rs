@@ -106,7 +106,7 @@ impl Shared {
                         run(model, ui, vec![path]);
                     } else {
                         // The server would look for it in the folder where it was started.
-                        model.shared.error = Some(format!("Not a full path: {}", path.display()));
+                        model.shared.error = Some(format!("Not a full path: {}", path.display()).into());
                     }
                 });
             }
