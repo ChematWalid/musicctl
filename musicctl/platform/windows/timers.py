@@ -1,7 +1,8 @@
 """
 The Task Scheduler: tasks of this user, made, asked and removed without administrator rights.
 
-A task that the user made or changed the source of is turned on and off, but never changed or deleted.
+A task that the user made is never deleted. What the settings say wins all the same: it gets the time and the
+command of the settings and keeps the rest, and `disable` puts back what stood there before (`own_tasks.py`).
 
 Something that runs all the time is started every five minutes, unless it runs: a task that begins at the
 login needs an administrator on some computers, and this one also comes back when it was killed.
@@ -23,7 +24,8 @@ from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
-from ...errors import MusicctlError, UsageError
+from ...errors import MusicctlError
+from .. import own_tasks
 from ..task import Task, TaskState
 from . import processes
 
@@ -63,12 +65,12 @@ SHOW = """
     }
 """
 CREATE = "$task = $folder.RegisterTask($env:MUSICCTL_TASK, [Console]::In.ReadToEnd(), 6, $null, $null, 3)\n"
-TURN_ON = "$task.Enabled = $true\n"
 RUN = """
     if ($task.State -ne 4) { [void]$task.Run($null) }
     foreach ($i in 1..50) { if ($task.State -eq 4) { break }; Start-Sleep -Milliseconds 100 }
 """
-TURN_OFF = "$task.Enabled = $false; $task.Stop(0)\n"
+STOP = "$task.Stop(0)\n"
+TURN_OFF = "$task.Enabled = $false\n"
 DELETE = "$task.Stop(0); $folder.DeleteTask($env:MUSICCTL_TASK, 0)\n"
 
 
@@ -91,8 +93,8 @@ class _Known:
 
     @property
     def at(self) -> str | None:
-        """The time of day that musicctl set it to."""
-        if self.own or "<RandomDelay>" in self.xml or "<ScheduleByDay>" not in self.xml:
+        """The time of day that it is set to, if it is a plain one."""
+        if "<RandomDelay>" in self.xml or "<ScheduleByDay>" not in self.xml:
             return None
         found = re.search(r"<StartBoundary>[^<]*T(\d\d:\d\d):00", self.xml)
         return found[1] if found else None
@@ -127,6 +129,11 @@ def _known(task: Task) -> _Known:
     return _Known(**values)
 
 
+def _arguments(task: Task) -> str:
+    """What `CONSOLE` is told."""
+    return subprocess.list2cmdline(["--headless", *task.program, *task.arguments])
+
+
 def _xml(task: Task, at: str | None) -> str:
     """The task, in ASCII: so no code page on the way matters."""
     if task.steady:
@@ -138,7 +145,6 @@ def _xml(task: Task, at: str | None) -> str:
             f"<CalendarTrigger><StartBoundary>2025-01-01T{at or '00:00'}:00</StartBoundary>{delay}"
             "<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger>"
         )
-    words = subprocess.list2cmdline(["--headless", *task.program, *task.arguments])
     text = f"""<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
 <RegistrationInfo><Source>{SOURCE}</Source><Description>{escape(task.description)}</Description></RegistrationInfo>
 <Triggers>{trigger}</Triggers>
@@ -150,7 +156,7 @@ def _xml(task: Task, at: str | None) -> str:
 <StartWhenAvailable>true</StartWhenAvailable>
 <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
 </Settings>
-<Actions><Exec><Command>{CONSOLE}</Command><Arguments>{escape(words)}</Arguments></Exec></Actions>
+<Actions><Exec><Command>{CONSOLE}</Command><Arguments>{escape(_arguments(task))}</Arguments></Exec></Actions>
 </Task>"""
     return text.encode("ascii", "xmlcharrefreplace").decode()
 
@@ -163,23 +169,24 @@ def enable(task: Task, at: str | None) -> None:
         at: Time of day, `HH:MM` (default: the present one, else soon after midnight).
 
     Raises:
-        UsageError: For a time when the task is the user's own.
         MusicctlError: If the Task Scheduler does not do it.
     """
     now = _known(task)
-    if now.own and at is not None:
-        raise UsageError(f"You made the task {task.name} yourself: set the time there.")
-    text = "" if now.own else _xml(task, at or now.at)
-    _ask(task, (TURN_ON if now.own else CREATE) + (RUN if task.steady else ""), text)
+    text = own_tasks.changed(now.xml, at, CONSOLE, _arguments(task)) if now.own else _xml(task, at or now.at)
+    _ask(task, CREATE + (RUN if task.steady else ""), text)
 
 
 def disable(task: Task) -> None:
-    """Turn a task off, and remove it if musicctl made it. Raises `MusicctlError` if Windows refuses."""
+    """Turn a task off, and remove it if musicctl made it, else put it back as it was. Raises `MusicctlError` if Windows refuses."""
     now = _known(task)
     if not now.xml:
         return
     programs = [pid for console in now.pids for pid in _inside(console)]
-    _ask(task, TURN_OFF if now.own else DELETE)
+    if now.own:
+        before = own_tasks.before(now.xml)
+        _ask(task, STOP + (CREATE if before else "") + TURN_OFF, before)
+    else:
+        _ask(task, DELETE)
     for pid in programs:  # only the console has ended with the task
         with suppress(OSError):
             os.kill(pid, signal.SIGTERM)
