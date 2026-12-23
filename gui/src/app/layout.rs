@@ -80,7 +80,11 @@ impl Gui {
             }
             Page::Tracks => {
                 let Model { browse, search, player, .. } = model;
-                self.tracks.show(ui, shared, &mut Songs { browse, search, playlists: dialogs, player, width });
+                self.tracks.show(
+                    ui,
+                    shared,
+                    &mut Songs { browse, search, playlists: dialogs, player, width },
+                );
             }
             Page::Playlists => {
                 let Model { overview, daily, smart, player, .. } = model;

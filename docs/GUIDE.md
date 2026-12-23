@@ -101,6 +101,8 @@ musicctl list Liked                # numbered tracks ([pinned] marks local addit
 musicctl list --names              # names only (scripts)
 musicctl diff Liked YA             # shared / only-in-each
 musicctl diff Liked --remote ytmusic   # what changed on the service since the last push or pull
+musicctl home                      # what to put on now: go on, on repeat, long not heard, new
+musicctl query 'home on_repeat | play'   # also: forgotten, new
 musicctl stats --top 10            # disk usage, playlists, top artists/tracks
 musicctl stats forgotten           # favourites you have not played for 6 months
 musicctl stats trends streaks      # plays per month, days in a row
@@ -289,6 +291,7 @@ musicctl recommend --from-history --size 20 --save    # new playlist "Recommenda
 musicctl recommend --seed "Chase Atlantic - Swim" -p YA --at start
 musicctl recommend --genre synthwave --size 15        # also --tag "late night"
 musicctl recommend --artist "Chase Atlantic" -p Liked # the artist and similar ones
+musicctl recommend --refresh-cache                   # others than the last ones, for `musicctl home`
 musicctl recommend last                              # the songs found last, again
 musicctl play --url URL --background                 # listen to one before you download it
 musicctl recommend dismiss URL                       # never again (restore URL: the reverse)

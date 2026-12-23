@@ -38,6 +38,13 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   `musicctl playlist pin Gym`), then those played last, then by name. “All playlists” opens the page with the
   rest. What is not needed every day is in **Tools**, which opens and closes with a click or the arrow keys, and
   shows the number of running jobs and a red dot when something failed since you last looked under Activity → Failed.
+- **Home**: the page that the window opens on. It shows the list to go on with, at the song and second where it
+  stopped; the playlists made for you; songs you do not have; what you play often, what you have not heard for half a
+  year and what is new; and your playlists. A row with nothing in it is not shown. The play button on a cover plays
+  the song and then the rest of its row. Tab goes from row to row, the arrows from card to card. **Recommended
+  songs** ask first: to find them, the names of songs that you play go to YouTube Music, about once a day; you can
+  change that in Settings → Home. Without a network the last ones stay, with their date. In a terminal:
+  `musicctl home`, and `musicctl query 'home on_repeat | play'`.
 - **Player bar** (always there): the song (a click opens **Now playing**) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
   next, repeat, position, **Up next**, mute and volume. A click on shuffle or repeat goes to its next mode, a
   right click shows all of them; a dot below the icon says that it is on, and a “1” that this song repeats.
@@ -112,8 +119,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 
 What went wrong is said on the page where it happened, until you close the message or leave the page.
 
-Keys: Ctrl+Z undoes the last change to a playlist or to what plays next, Ctrl+P plays or pauses, Ctrl+F or `/` searches, Ctrl+2 to
-Ctrl+5 open Library, Playlists, Discover and Now playing, Ctrl+, the settings, Ctrl+B collapses the sidebar, Alt+U and
+Keys: Ctrl+Z undoes the last change to a playlist or to what plays next, Ctrl+P plays or pauses, Ctrl+F or `/` searches, Ctrl+1 to
+Ctrl+5 open Home, Library, Playlists, Discover and Now playing, Ctrl+, the settings, Ctrl+B collapses the sidebar, Alt+U and
 Alt+D move the selected tracks up and down, Ctrl+Enter runs a query. Tab and the arrows reach the rest.
 
 The window follows the light or dark setting of the desktop, and nothing moves in it when animations are off at its start
@@ -172,7 +179,8 @@ serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what 
 runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
 the log of every place (by day, repeated runs as one, what can be done again), `questions.rs` the
 dialogs, `notice.rs` messages that stay, `suggestions.rs` songs to try and what is done with each, `daily.rs`
-the playlist of each day and its timer. `browse/` is the list on the screen: what is selected, playing
+the playlist of each day and its timer, `home.rs` the rows of Home: how one looks depends on its `kind`, not on its
+name, so a new row in `musicctl/services/home.py` needs no change here. `browse/` is the list on the screen: what is selected, playing
 it, editing it, and the order kept for each list. `sorting.rs` has the table of orders; the test there
 reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 (`UPDATE_GOLDEN=1 uv run pytest tests/test_sorting.py`). The columns of a list are a table too:
@@ -182,6 +190,9 @@ reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 of `WindowState`, which `app/remember.rs` fills in.
 `covers/` gives the cover of a track as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
+
+`components/card.rs` is what all cards share (keys, buttons on the cover, menu), and `shelf.rs` a row of them that
+scrolls sideways.
 
 A new page is an entry in `Page` and in one of the tables of `nav.rs`, and its place in `app/layout.rs`.
 

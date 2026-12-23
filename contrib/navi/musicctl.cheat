@@ -108,6 +108,9 @@ musicctl play --url <url> --background
 # Make a playlist of new songs every day
 musicctl timer enable daily
 
+# Show what to put on now
+musicctl home
+
 # Save recommendations from your most played songs as a new playlist
 musicctl recommend --from-history --size <n> --save
 
