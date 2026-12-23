@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from ..core.config import DEFAULT_CONFIG_PATH, MusicConfig
 from ..core.lock import lock_holder
+from ..core.own import own_command
 from ..errors import UsageError
 from ..platform import timers as system
 from ..platform.task import Task

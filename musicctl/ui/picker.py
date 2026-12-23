@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.own import own_command
 from ..platform.programs import command_line
 
 if TYPE_CHECKING:

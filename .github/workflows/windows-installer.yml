@@ -1,0 +1,22 @@
+name: Windows installer
+# Builds the installer, tries it on a clean machine and keeps it as a file of the run. It publishes nothing.
+on:
+  workflow_call:
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: packaging/windows/build.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/*-windows-setup.exe
+          if-no-files-found: error
+      - run: packaging/windows/try.ps1 -Setup (Get-Item dist/*-windows-setup.exe).FullName
+        shell: pwsh

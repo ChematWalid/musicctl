@@ -60,3 +60,5 @@ jobs:
           $bytes = [IO.File]::ReadAllBytes($program)
           $header = [BitConverter]::ToInt32($bytes, 0x3C)
           if ([BitConverter]::ToInt16($bytes, $header + 0x5C) -ne 2) { throw "it is a program for the terminal" }
+  installer:
+    uses: ./.github/workflows/windows-installer.yml
