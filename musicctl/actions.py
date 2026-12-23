@@ -1,0 +1,60 @@
+"""What a message can lead to. Its text names no command: a terminal prints it after the text, the window has a button."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+type Action = Literal[
+    "",
+    "undo",
+    "versions",
+    "preview_sync",
+    "prune_orphans",
+    "move_library",
+    "show_library",
+    "add_songs",
+    "add_song",
+    "login_spotify",
+    "login_ytmusic",
+    "login_lastfm",
+    "install_programs",
+    "edit_settings",
+    "create_config",
+    "count_plays",
+    "import_history",
+    "next_song",
+    "refresh_players",
+]
+"""The name of one of `ACTIONS`, or "" for none."""
+
+ACTIONS: dict[Action, str] = {
+    "undo": "musicctl undo",
+    "versions": "musicctl undo PLAYLIST --list",
+    "preview_sync": "musicctl -n sync",
+    "prune_orphans": "musicctl -n sync --prune-orphans",
+    "move_library": "musicctl library move FOLDER",
+    "show_library": "musicctl library",
+    "add_songs": "musicctl library add FOLDER",
+    "add_song": "musicctl add URL -p PLAYLIST",
+    "login_spotify": "musicctl auth spotify",
+    "login_ytmusic": "musicctl auth ytmusic",
+    "login_lastfm": "musicctl auth lastfm",
+    "install_programs": "musicctl setup",
+    "edit_settings": "musicctl config edit",
+    "create_config": "musicctl -c FILE config init",
+    "count_plays": "musicctl timer enable watch",
+    "import_history": "musicctl history import FILE",
+    "next_song": "musicctl player next",
+    "refresh_players": "musicctl refresh",
+}
+"""Each with its command, where words in capitals stand for what the user has to fill in."""
+
+
+def with_command(text: str, action: Action) -> str:
+    """`text` for a terminal: the command is on a line of its own."""
+    return f"{text}\n  {ACTIONS[action]}" if action else text
+
+
+def login(service: str) -> Action:
+    """The one that logs in to `service` ("" when there is no login for it)."""
+    return next((name for name in ACTIONS if name == f"login_{service}"), "")
