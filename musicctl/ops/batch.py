@@ -75,7 +75,7 @@ def add_batch(
                 on_progress=partial(_row_progress, progress, idx, len(items), hint),
             )
         except Exception as exc:  # noqa: BLE001 - one failed row must not abort the batch; logged + counted
-            log.error("Row %d failed (%s): %s%s", idx, hint, exc, way_out(exc, targets[0]))
+            log.error("Row %d failed (%s): %s", idx, hint, exc, extra=way_out(exc, targets[0]))
             report.failed.append({"row": idx, **refusal(hint, exc)})
             report.errors += 1
             continue

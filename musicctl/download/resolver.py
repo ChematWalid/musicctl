@@ -83,7 +83,7 @@ def _search(
         except Exception as exc:
             if YOUTUBE not in searches:
                 raise
-            log.warning("spotDL failed (%s); searching YouTube...", exc)
+            log.info("spotDL did not find it (%s): searching YouTube.", exc)
             refused = exc.choices if isinstance(exc, NoSameSongError) else []
     return download_same_song(cfg, song, wanted, names, refused, on_progress)
 

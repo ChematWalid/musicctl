@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ..core.manifest import pin_tracks
 from ..core.models import PlaylistEntry
 from ..ops.tracks import localize
@@ -14,16 +16,16 @@ from .base import Context
 
 def save(
     ctx: Context, recs: list[Recommendation], name: str, replace: bool
-) -> tuple[list[PlaylistEntry], int]:
+) -> tuple[list[PlaylistEntry], list[dict[str, Any]]]:
     """
     Download `recs` into the playlist `name` ("": none) and those of `-p`.
 
     Returns:
-        The songs that are there, and how many failed. Without any, no playlist changes.
+        The songs that are there, and those that were not downloaded. Without any, no playlist changes.
     """
     args = ctx.args
     tracks = [Candidate("", r.label, r.artist, r.title, 0, 0, url=r.url) for r in recs]
-    entries, failed = localize(
+    entries, refused = localize(
         ctx.store,
         tracks,
         ctx.dry_run,
@@ -31,7 +33,7 @@ def save(
         playlist=name or next(iter(args.playlist), ""),
     )
     if not entries:
-        return entries, failed
+        return entries, refused
     if name and replace:  # in one save, so that `undo` finds the old tracks
         unique = list({e.filename: e for e in entries}.values())
         ctx.store.save(name, unique, dry_run=ctx.dry_run)
@@ -47,4 +49,4 @@ def save(
             pin=not args.no_pin,
             dry_run=ctx.dry_run,
         )
-    return entries, failed
+    return entries, refused

@@ -16,8 +16,10 @@ def action_of(record: logging.LogRecord) -> Action:
 
 
 class TerminalFormatter(logging.Formatter):
-    """Puts the command of the action after the text."""
+    """Puts the command of the action after the text, or the `command` in the `extra` of the message."""
 
     def format(self, record: logging.LogRecord) -> str:
         """The message as a terminal shows it."""
-        return with_command(super().format(record), action_of(record))
+        text = with_command(super().format(record), action_of(record))
+        command: str = getattr(record, "command", "")
+        return f"{text}\n  {command}" if command else text

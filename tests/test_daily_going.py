@@ -643,8 +643,8 @@ def test_a_dry_run_shows_what_would_go(
     week.first()
     _played(week)
 
-    def download(cfg: MusicConfig, query: str, **options: Any) -> TrackResult:
-        return TrackResult(cfg.tracks_dir / f"{query}.mp3", query, 0)
+    def download(cfg: MusicConfig, artist: str, title: str, **options: Any) -> TrackResult:
+        return TrackResult(cfg.tracks_dir / f"{artist} - {title}.mp3", title, 0)
 
     monkeypatch.setattr(tracks, "resolve_and_download", download)
     before = (week.cfg.state_dir / daily_runs.FILENAME).read_bytes()

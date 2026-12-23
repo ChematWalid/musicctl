@@ -195,8 +195,29 @@ def test_suggestions_and_daily_playlists_compare_the_length(
         filename="", artist="Juno Reed", title="Tide", duration=100, label="Juno Reed - Tide", added=0.0
     )
     found.set(youtube=[RIGHT], spotdl=[spotify("Tide", seconds=200)])
-    entries, failed = localize(PlaylistStore(cfg), [song], False, ProgressTracker(1, enabled=False))
-    assert (entries, failed) == ([], 1) and "100 seconds longer" in caplog.text
+    entries, [refused] = localize(
+        PlaylistStore(cfg), [song], False, ProgressTracker(1, enabled=False), playlist="Mix"
+    )
+    assert not entries and "100 seconds longer" in caplog.text and "musicctl add" not in caplog.text
+    assert (refused["song"], refused["playlist"]) == ("Juno Reed - Tide", "Mix") and refused["choices"]
+
+
+def test_a_song_with_a_link_is_not_searched_for(cfg: MusicConfig, found: Downloaders) -> None:
+    song = Candidate(
+        "", "Juno Reed, Mira Vale - Tide", "Juno Reed, Mira Vale", "Tide", 0, 0, url=URL + LIVE["id"]
+    )
+    found.set(youtube=[RIGHT, LIVE], spotdl=[spotify("Tide", seconds=200)])
+    [entry], refused = localize(PlaylistStore(cfg), [song], False, ProgressTracker(1, enabled=False))
+    assert found.downloaded() == [URL + LIVE["id"]] and not refused
+    assert entry.filename == "Juno Reed - Tide.mp3"
+
+
+def test_the_second_search_is_no_problem(
+    cfg: MusicConfig, found: Downloaders, capsys: pytest.CaptureFixture[str]
+) -> None:
+    found.set(youtube=[RIGHT], spotdl=[])
+    assert cli(cfg, "--json", "add", "Juno Reed - Tide", "-p", "Mix") == 0
+    assert json.loads(capsys.readouterr().out)["meta"]["warnings"] == []
 
 
 def remote(title: str, seconds: int) -> RemoteTrack:
@@ -273,16 +294,15 @@ def test_import_names_the_way_out(
     envelope = json.loads(capsys.readouterr().out)
     [failed] = envelope["data"]["imports"][0]["failed"]
     assert failed["song"] == "Juno Reed - Tide" and failed["choices"][0]["url"] == URL + LIVE["id"]
-    [warning] = envelope["meta"]["warnings"]
-    command = warning.partition("To add it: ")[2]
-    assert command == command_line(
-        ["musicctl", "add", URL + LIVE["id"], "--artist=Juno Reed", "--title=Tide", "-p", "Party"]
-    )
+    assert "musicctl add" not in envelope["meta"]["warnings"][0]
+    cli(cfg, "import", str(playlist), "--yt")
+    command = ["musicctl", "add", URL + LIVE["id"], "--artist=Juno Reed", "--title=Tide", "-p", "Party"]
+    assert f"\n  {command_line(command)}\n" in capsys.readouterr().err
     assert (failed["artist"], failed["title"]) == ("Juno Reed", "Tide")
     found.set()
     capsys.readouterr()
-    cli(cfg, "--json", "import", str(playlist), "--yt")  # nothing found at all
-    assert "add LINK" in json.loads(capsys.readouterr().out)["meta"]["warnings"][0]
+    cli(cfg, "import", str(playlist), "--yt")
+    assert "add LINK" in capsys.readouterr().err
 
 
 def test_another_video_with_the_names_of_a_failed_row_is_found_by_the_next_import(
