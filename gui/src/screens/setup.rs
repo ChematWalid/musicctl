@@ -149,8 +149,8 @@ fn needs(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &
     let about = if missing == 0 {
         "All programs that musicctl uses are here."
     } else {
-        "Some things need other programs. Run the command in a terminal, then check again. All the rest works \
-         without them."
+        "Some things need other programs. Run their commands one after the other, each in a new terminal, then \
+         check again. All the rest works without them."
     };
     ui.text(about).w_fill();
     match programs(ui, &found.programs, around.setup.now.loading) {

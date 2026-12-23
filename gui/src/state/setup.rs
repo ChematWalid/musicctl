@@ -72,8 +72,8 @@ pub struct Program {
     pub found: bool,
     /// Follows "for".
     pub purpose: String,
-    /// The command for this computer, or empty.
-    pub install: String,
+    /// The commands for this computer, one after the other.
+    pub steps: Vec<String>,
     pub page: String,
 }
 
