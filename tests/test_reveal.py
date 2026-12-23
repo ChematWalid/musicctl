@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from musicctl.commands import reveal as command
 from musicctl.core.config import MusicConfig
-from musicctl.platform.posix import file_manager
+from musicctl.errors import MusicctlError
 from tests.conftest import on_linux
 from tests.test_playlist_command import A, call
 
-pytestmark = on_linux("#40: a song in the Explorer")
+if sys.platform != "win32":
+    from musicctl.platform.posix import file_manager
+
+desktop = on_linux("the Explorer has its own tests")
 
 
 @pytest.fixture
@@ -33,6 +38,7 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
     return calls
 
 
+@desktop
 def test_the_file_manager_selects_the_file(
     cfg: MusicConfig, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -43,6 +49,7 @@ def test_the_file_manager_selects_the_file(
     assert calls[0][-4:] == ("ass", "1", (cfg.tracks_dir / A).as_uri(), "")
 
 
+@desktop
 def test_without_one_the_folder_opens(
     cfg: MusicConfig, capsys: pytest.CaptureFixture[str], asked: list[tuple[str, ...]]
 ) -> None:
@@ -51,17 +58,35 @@ def test_without_one_the_folder_opens(
 
 
 def test_a_dry_run_and_a_missing_file_open_nothing(
-    cfg: MusicConfig, capsys: pytest.CaptureFixture[str], asked: list[tuple[str, ...]]
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    asked: list[Path] = []
+    monkeypatch.setattr(command, "reveal", asked.append)
     call(cfg, capsys, "-n", "reveal", A)
     assert "no such file" in call(cfg, capsys, "reveal", "Gone.mp3", code=1)["error"]["message"]
     assert asked == []
 
 
+@desktop
 def test_no_way_to_open_it_is_an_error(monkeypatch: pytest.MonkeyPatch, asked: list[tuple[str, ...]]) -> None:
     def run(*_: Any, **__: Any) -> None:
         raise FileNotFoundError("xdg-open")
 
     monkeypatch.setattr(subprocess, "run", run)
-    with pytest.raises(file_manager.MusicctlError, match="Cannot open the folder"):
+    with pytest.raises(MusicctlError, match="Cannot open the folder"):
         file_manager.reveal(Path("/music/a.mp3"))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the Explorer")
+def test_the_explorer_selects_the_file(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    name = "Björk, & 雪 - (Live) 'One'.mp3"
+    (cfg.tracks_dir / name).write_bytes(b"x")
+    assert call(cfg, capsys, "reveal", name)["data"]["selected"] is True
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the Explorer")
+def test_the_explorer_does_not_know_a_file_that_is_gone(tmp_path: Path) -> None:
+    from musicctl.platform.file_manager import reveal
+
+    with pytest.raises(MusicctlError, match="Cannot open the folder"):
+        reveal(tmp_path / "gone" / "a.mp3")

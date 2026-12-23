@@ -30,6 +30,13 @@ jobs:
           (Get-ChildItem $env:RUNNER_TEMP\mpv -Recurse -Filter mpv.exe).DirectoryName >> $env:GITHUB_PATH
         env:
           GH_TOKEN: ${{ github.token }}
+      - run: |
+          New-Item -ItemType Directory $env:RUNNER_TEMP\yt-dlp
+          gh release download 2026.12.12 -R yt-dlp/yt-dlp -p yt-dlp.exe -D $env:RUNNER_TEMP\yt-dlp
+          if ((Get-FileHash $env:RUNNER_TEMP\yt-dlp\yt-dlp.exe).Hash -ne "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6") { throw "another file" }
+          "$env:RUNNER_TEMP\yt-dlp" >> $env:GITHUB_PATH
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: uv run mypy musicctl --exclude 'platform/posix|mpris_server'
       - run: uv run pytest -q
         env:

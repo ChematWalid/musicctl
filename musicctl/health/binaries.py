@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
 
 from ..app import App
+from ..download.spotdl_env import find_spotdl
+from ..errors import MusicctlError
+from ..services.setup import PROGRAMS, install_command
 from ..sinks.base import options
 from .base import CHECKS, Finding, NoFix
 
-REQUIRED = {"yt-dlp": "YouTube downloads", "ffprobe": "audio metadata"}
+REQUIRED = {"yt-dlp": ("yt-dlp", "YouTube downloads"), "ffprobe": ("ffmpeg", "audio metadata")}
+"""Program: its name in `services.setup.PROGRAMS`, and what for."""
 SINK_BINARIES = {"cliamp": "cliamp", "mpd": "rmpc"}
 
 
@@ -22,11 +25,13 @@ class BinariesCheck(NoFix):
     def run(self, app: App) -> list[Finding]:
         """Report each missing program."""
         findings = [
-            Finding(self.name, "error", f"{binary} not found (needed for {why})")
-            for binary, why in REQUIRED.items()
+            Finding(self.name, "error", f"{binary} not found (needed for {why}){_how(program)}")
+            for binary, (program, why) in REQUIRED.items()
             if shutil.which(binary) is None
         ]
-        if shutil.which("spotdl") is None and not Path("~/.local/bin/spotdl").expanduser().is_file():
+        try:
+            find_spotdl()
+        except MusicctlError:
             findings.append(
                 Finding(
                     self.name,
@@ -45,6 +50,12 @@ class BinariesCheck(NoFix):
                     )
                 )
         return findings
+
+
+def _how(program: str) -> str:
+    """How to install it here, to follow the problem."""
+    command = install_command(PROGRAMS[program].packages)
+    return f": {command}" if command else ""
 
 
 CHECKS.register("binaries", BinariesCheck())

@@ -17,6 +17,7 @@ from .core.jobs import JobCancelled
 from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError
 from .language.expr import FIELDS
 from .platform import folders
+from .platform.programs import complete_path
 from .platform.text import use_utf8
 from .plugins import Plugins, load_user_plugins
 from .query.base import clauses
@@ -210,6 +211,7 @@ def load_plugins(argv: list[str]) -> Plugins:
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point. Returns the process exit code."""
     use_utf8()
+    complete_path()
     argv = sys.argv[1:] if argv is None else argv
     plugins = load_plugins(argv)  # first: they can add stages and commands
     argv = expand_pipeline(argv)

@@ -11,6 +11,7 @@ import sqlite3
 import stat
 import sys
 import threading
+import venv
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -482,6 +483,23 @@ def cli(cfg: MusicConfig, *argv: str) -> int:
     return main(["-c", str(cfg.path), *argv])
 
 
+def install_on_windows(interpreter: Path, target: Path) -> None:
+    """Only an `.exe` is an interpreter there: a Python of its own, which begins with the script `interpreter`."""
+    home = interpreter.with_name("spotdl-env")
+    venv.create(home)
+    python = home / "Scripts" / "python.exe"
+    (home / "Lib/site-packages/sitecustomize.py").write_text(
+        f"import os, runpy, sys\n"
+        f"sys.argv = [{str(interpreter)!r}, *sys.orig_argv[1:]]\n"
+        f"try:\n    runpy.run_path({str(interpreter)!r}, run_name='__main__')\n"
+        f"    code = 0\n"
+        f"except SystemExit as end:\n    code = end.code or 0\n"
+        f"sys.stdout.flush()\n"
+        f"os._exit(code)\n"
+    )
+    target.with_suffix(".cmd").write_text(f'@"{python}" spotdl %*\n')
+
+
 @pytest.fixture
 def spotdl(tmp_path: Path) -> Any:
     """
@@ -490,9 +508,6 @@ def spotdl(tmp_path: Path) -> Any:
     Helper scripts run with the interpreter named in spotdl's shebang, so that is faked too; it
     runs the real helper against stub `spotapi`/`ytmusicapi` modules when `modules` is given.
     """
-
-    if sys.platform == "win32":
-        pytest.skip("#40: finding spotDL's Python on Windows")
 
     def install(helper: Any = (), saved: Any = (), modules: dict[str, str] | None = None) -> None:
         stubs = tmp_path / "stubs"
@@ -518,6 +533,9 @@ else:
         )
         target = Path(os.environ["HOME"]) / ".local/bin/spotdl"
         target.parent.mkdir(parents=True, exist_ok=True)
+        if sys.platform == "win32":
+            install_on_windows(interpreter, target)
+            return
         target.write_text(f"#!{interpreter}\n")
         executable(interpreter)
         executable(target)

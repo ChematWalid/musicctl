@@ -3,8 +3,35 @@
 import sys
 
 if sys.platform == "win32":
-    from .windows.programs import EDITOR, INSTALLERS, command_line, escapes
+    from .windows.programs import (
+        CLIPBOARD,
+        EDITOR,
+        INSTALLERS,
+        SPOTDL_PROGRAMS,
+        command_line,
+        complete_path,
+        escapes,
+        interpreter,
+    )
 else:
-    from .posix.programs import EDITOR, INSTALLERS, command_line, escapes
+    from .posix.programs import (
+        CLIPBOARD,
+        EDITOR,
+        INSTALLERS,
+        SPOTDL_PROGRAMS,
+        command_line,
+        complete_path,
+        escapes,
+        interpreter,
+    )
 
-__all__ = ["EDITOR", "INSTALLERS", "command_line", "escapes"]
+__all__ = [
+    "CLIPBOARD",
+    "EDITOR",
+    "INSTALLERS",
+    "SPOTDL_PROGRAMS",
+    "command_line",
+    "complete_path",
+    "escapes",
+    "interpreter",
+]

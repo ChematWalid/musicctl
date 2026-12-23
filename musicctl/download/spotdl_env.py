@@ -14,6 +14,7 @@ from ..core.jobs import Popen
 from ..core.jobs import run as run_process
 from ..core.progress import StepProgress
 from ..errors import MusicctlError, UnreadableError
+from ..platform.programs import interpreter
 from ..platform.reading import read_text
 from .tools import find_bin
 
@@ -30,17 +31,12 @@ def loggable(cmd: list[str]) -> str:
 
 
 def resolve_spotdl_python(spotdl_bin: str) -> str | None:
-    """Interpreter of a spotdl install, read from its shebang (None if unreadable)."""
+    """Interpreter of a spotdl install (None if it cannot be found)."""
     try:
-        first_line = read_text(Path(spotdl_bin), "ignore").splitlines()[0]
-    except (OSError, UnreadableError, IndexError) as exc:
-        log.debug("Could not read spotdl shebang from %s: %s", spotdl_bin, exc)
+        return interpreter(Path(spotdl_bin))
+    except (OSError, UnreadableError) as exc:
+        log.debug("Could not read the interpreter of %s: %s", spotdl_bin, exc)
         return None
-    if first_line.startswith("#!"):
-        interp = first_line[2:].strip().split()[0]
-        if Path(interp).is_file():
-            return interp
-    return None
 
 
 def read_m3u_paths(m3u_file: Path, folder: Path) -> list[Path]:
@@ -54,7 +50,7 @@ def read_m3u_paths(m3u_file: Path, folder: Path) -> list[Path]:
 def find_spotdl() -> str:
     """Path of the spotdl executable (PATH or ~/.local/bin)."""
     try:
-        return find_bin("spotdl", (str(Path("~/.local/bin/spotdl").expanduser()),))
+        return find_bin("spotdl", "~/.local/bin")
     except FileNotFoundError as exc:
         raise MusicctlError(
             "spotdl not found in PATH or ~/.local/bin/spotdl. Install it with: uv tool install spotdl"

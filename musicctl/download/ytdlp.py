@@ -22,6 +22,8 @@ log = logging.getLogger("musicctl")
 
 RESULTS = 10
 """How many results of a search are looked at."""
+ENCODING = ("--encoding", "utf-8")
+"""Of what yt-dlp prints; its .exe takes that of the country."""
 _PERCENT = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%")
 
 
@@ -33,8 +35,8 @@ def search_videos(text: str) -> list[Video]:
         RuntimeError: If yt-dlp fails.
     """
     # shortcut: 10 results; ask for more if the right song is often further down
-    cmd = [find_ytdlp(), "--flat-playlist", "--dump-json", "--no-warnings", f"ytsearch{RESULTS}:{text}"]
-    done = run(cmd, capture_output=True)
+    cmd = [find_ytdlp(), *ENCODING, "--flat-playlist", "--dump-json", "--no-warnings"]
+    done = run([*cmd, f"ytsearch{RESULTS}:{text}"], capture_output=True)
     if done.returncode != 0:
         raise RuntimeError("yt-dlp cannot search:\n" + "\n".join(done.stderr.strip().splitlines()[-10:]))
     found = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
@@ -57,6 +59,7 @@ def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
         *("--embed-thumbnail", "--add-metadata"),
         *("--paths", f"home:{cfg.tracks_dir}", "-o", out_tpl),
         *("--print", "after_move:filepath", "--newline", "--progress"),
+        *ENCODING,
     ]
 
 
@@ -114,7 +117,7 @@ def download_via_ytdlp(
     if on_progress:
         on_progress(5.0, "Fetching video info")
     lines = _run(cmd, target, cfg.tracks_dir, on_progress)
-    file_candidates = [ln for ln in lines if ln.startswith(str(cfg.tracks_dir)) and Path(ln).is_file()]
+    file_candidates = [ln for ln in lines if Path(ln).is_relative_to(cfg.tracks_dir) and Path(ln).is_file()]
     if not file_candidates:
         raise RuntimeError("yt-dlp completed but did not report output file path.")
     out_path = Path(file_candidates[-1])
