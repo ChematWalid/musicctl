@@ -3,8 +3,8 @@
 import sys
 
 if sys.platform == "win32":
-    from .windows.folders import CONFIG, OLD_CONFIG, PLAYLISTS, STATE, TRACKS
+    from .windows.folders import CONFIG, OLD_CONFIG, PLAYLISTS, STATE, TRACKS, music
 else:
-    from .posix.folders import CONFIG, OLD_CONFIG, PLAYLISTS, STATE, TRACKS
+    from .posix.folders import CONFIG, OLD_CONFIG, PLAYLISTS, STATE, TRACKS, music
 
-__all__ = ["CONFIG", "OLD_CONFIG", "PLAYLISTS", "STATE", "TRACKS"]
+__all__ = ["CONFIG", "OLD_CONFIG", "PLAYLISTS", "STATE", "TRACKS", "music"]

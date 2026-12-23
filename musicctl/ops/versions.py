@@ -86,7 +86,7 @@ def go_back(app: App, snaps: Snapshots, name: str, version: str, dry_run: bool =
     if snapshot is None or not text:
         raise UsageError(f"'{name}' has no version {version!r}; `musicctl undo {name!r} --list` shows them.")
     merged, pins = merged_files(app.cfg), snaps.pins(snapshot)
-    entries = repoint(app.store.codec.loads(text), merged)
+    entries = repoint(app.store.from_here(app.store.codec.loads(text)), merged)
     app.store.save(name, entries, dry_run=dry_run)
     if pins is not None and not dry_run:
         set_pins(app.cfg.state_dir, name, repoint_pins(pins, merged))

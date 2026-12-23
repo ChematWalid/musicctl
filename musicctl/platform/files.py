@@ -12,6 +12,10 @@ if sys.platform == "win32":
         remove_tree,
         replace,
         set_mode,
+        settle,
+        settle_all,
+        settle_folder,
+        settle_rename,
         untrusted,
     )
 else:
@@ -24,6 +28,10 @@ else:
         remove_tree,
         replace,
         set_mode,
+        settle,
+        settle_all,
+        settle_folder,
+        settle_rename,
         untrusted,
     )
 
@@ -36,5 +44,9 @@ __all__ = [
     "remove_tree",
     "replace",
     "set_mode",
+    "settle",
+    "settle_all",
+    "settle_folder",
+    "settle_rename",
     "untrusted",
 ]

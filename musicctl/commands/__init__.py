@@ -23,6 +23,7 @@ from . import export as export
 from . import history as history
 from . import home as home
 from . import import_cmd as import_cmd
+from . import library as library
 from . import likes as likes
 from . import list_cmd as list_cmd
 from . import lyrics as lyrics
@@ -43,6 +44,7 @@ from . import reveal as reveal
 from . import scrobble as scrobble
 from . import search as search
 from . import serve as serve
+from . import setup as setup
 from . import show as show
 from . import shuffle as shuffle
 from . import slice_cmd as slice_cmd

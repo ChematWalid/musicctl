@@ -21,6 +21,7 @@ import pytest
 from musicctl.cli import main
 from musicctl.core import config as config_module
 from musicctl.core.config import MusicConfig, load_config
+from musicctl.platform import folders as places
 from musicctl.services.player import started_players
 from tests.fakes import FakeServer
 
@@ -102,6 +103,12 @@ def isolate_from_real_library(
     monkeypatch.setenv("LOCALAPPDATA", str(fake_home / "AppData/Local"))
     monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
     monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)  # it says where the real music is
+    if sys.platform == "win32":  # which does not look at the home of the environment
+        monkeypatch.setattr(places, "music", lambda: fake_home / "Music")
+        monkeypatch.setattr(places, "TRACKS", "~/Music/musicctl/Tracks")
+        monkeypatch.setattr(places, "PLAYLISTS", "~/Music/musicctl/Playlists")
+        monkeypatch.setattr(places, "STATE", "~/AppData/Local/musicctl")
     monkeypatch.setenv("PATH", "/nonexistent")
     monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)  # running players, the session bus
     monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)

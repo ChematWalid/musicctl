@@ -124,6 +124,8 @@ fn sleeve(harness: &Harness<Gui>, text: cpui::Rect, side: f32) -> u32 {
 fn a_song_without_a_cover_looks_the_same_in_the_bar() {
     let (client, mut harness) = discover();
     previewing(&client, &mut harness, "playing");
+    // Grey until it is known that the library has none.
+    wait(&mut harness, |gui| !gui.shared.covers.is_loading());
     let names =
         harness.all(Role::Label).into_iter().filter(|it| it.name().is_some_and(|name| name == "First"));
     let places: Vec<_> = names.map(|it| it.rect()).collect();

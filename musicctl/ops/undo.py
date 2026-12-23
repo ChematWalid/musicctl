@@ -51,7 +51,7 @@ def undo_last(app: App, snaps: Snapshots, name: str, dry_run: bool = False) -> U
 def _restore(app: App, snaps: Snapshots, name: str, snapshot: Path, dry_run: bool) -> Undone:
     text, pins = snapshot.read_text(encoding="utf-8"), snaps.pins(snapshot)
     merged = merged_files(app.cfg)
-    entries = repoint(app.store.codec.loads(text), merged)
+    entries = repoint(app.store.from_here(app.store.codec.loads(text)), merged)
     if text:
         app.store.save(name, entries, dry_run=dry_run)
     else:  # the last change created it
