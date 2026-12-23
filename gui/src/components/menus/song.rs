@@ -27,6 +27,8 @@ pub struct SongMenu<'a> {
     pub album: Option<Source>,
     /// A playlist is being changed.
     pub locked: bool,
+    /// Whether there may be lyrics to look for.
+    pub lyrics: bool,
     /// Those that songs can be added to.
     pub playlists: &'a [Playlist],
 }
@@ -43,6 +45,7 @@ impl<'a> SongMenu<'a> {
             artists: pages(artist_words(artist, artists)),
             album: None,
             locked: false,
+            lyrics: true,
             playlists,
         }
     }
@@ -87,6 +90,14 @@ impl<'a> SongMenu<'a> {
         self.pages(&mut menu);
         if one {
             menu.item("Find similar songs", SongAction::Similar).icon(IconName::Sparkle);
+        }
+        if self.lyrics {
+            let fetch = if one {
+                "Fetch lyrics".to_owned()
+            } else {
+                format!("Fetch lyrics for {}", count_tracks(self.count))
+            };
+            menu.item(fetch, SongAction::FetchLyrics).icon(IconName::Mic).when(self.ready);
         }
         menu.line();
         menu.item("Copy artist and title", SongAction::Copy).icon(IconName::Copy);
@@ -206,10 +217,12 @@ mod tests {
         assert_eq!(
             one.menu().outline(),
             format!(
-                "Play, Play next, Add to the queue, -, {targets}, Like, -, Go to artist, Find similar songs, -, \
+                "Play, Play next, Add to the queue, -, {targets}, Like, -, Go to artist, Find similar songs, Fetch lyrics, -, \
                  Copy artist and title, Show in folder"
             )
         );
+        let known = SongMenu { lyrics: false, ..one }.menu().outline();
+        assert!(!known.contains("lyrics"), "{known}");
         let track = Track {
             file: "a.mp3".into(),
             artist: "A, B".into(),

@@ -32,8 +32,9 @@ pub fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys
             let mut event = None;
             loaded(ui, &queue.tracks, |ui, tracks| {
                 let playing = now.state == State::Playing;
-                let Shared { covers, playlists, likes, .. } = &mut *shared;
-                let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
+                let Shared { covers, playlists, likes, lyrics, .. } = &mut *shared;
+                let known =
+                    Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
                 let list = QueueList { tracks, repeat: now.repeat, playing, keys, known };
                 event = list.show(ui, |ui, file| {
                     file.map_or(Art::None, |file| covers.track(ui, file, size::COVER_ROW))
@@ -59,7 +60,7 @@ pub fn on_next(
     let tracks = queue.tracks.value.as_deref().unwrap_or_default();
     let place = |found: &dyn Fn(&QueueTrack) -> bool| tracks.iter().position(found);
     let (Some(i), Some(current)) = (place(&|it| it.id == next.id), place(&|it| it.current)) else { return };
-    let known = Known { playlists: shared.known_playlists(), likes: &shared.likes };
+    let known = Known { playlists: shared.known_playlists(), likes: &shared.likes, lyrics: &shared.lyrics };
     let menu =
         menu_on(ui, Spot::with_keys(&line.whole, &line.keys), || queue_menu(tracks, (i, current), known));
     if let Some(source) = opened {

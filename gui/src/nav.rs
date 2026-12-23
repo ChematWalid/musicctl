@@ -218,5 +218,7 @@ cpui::actions! {
         Accounts = "accounts",
         /// Shows where a song is added by its link.
         AddSong = "add-song",
+        /// Writes down the lyrics of a song for which none were found, by listening to it.
+        WriteLyrics = "write-lyrics",
     }
 }

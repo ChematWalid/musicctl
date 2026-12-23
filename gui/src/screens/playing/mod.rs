@@ -2,6 +2,7 @@
 
 mod measures;
 mod up_next;
+mod wordless;
 
 use std::time::Duration;
 
@@ -9,6 +10,7 @@ use cpui::{Gradient, IconName, Response, Ui};
 
 use self::measures::Measures;
 use self::up_next::{on_next, up_next};
+use self::wordless::{Used, is_wordless, untimed, without_words};
 use crate::args;
 use crate::components::empty::empty;
 use crate::components::fade_edge::{Edge, fade_edge};
@@ -20,13 +22,14 @@ use crate::components::menus::thing::LineAction;
 use crate::components::menus::{Spot, menu_on};
 use crate::components::player_bar::PlayerEvent;
 use crate::components::queue_list::MoveKeys;
-use crate::components::track_stage::{NextLine, TrackStage};
-use crate::state::client::{Client, Playback, State};
+use crate::components::track_stage::TrackStage;
+use crate::screens::tracks::on_lyrics;
+use crate::state::client::{Client, State};
 use crate::state::covers::Art;
-use crate::state::library::{self, Details, Source};
+use crate::state::library::{self, Details};
 use crate::state::loaded::Loaded;
 use crate::state::model::Model;
-use crate::state::picked::copy;
+use crate::state::picked::{Named, copy};
 use crate::state::player::Player;
 use crate::state::queue::{Queue, QueueTrack};
 use crate::state::shared::Shared;
@@ -98,7 +101,8 @@ impl Playing {
         let (side, width) = (measures.side, measures.names);
         let stage = TrackStage { now, art: &art, side, width, liked, from: from.as_ref(), after };
         if wordless {
-            let (used, song) = without_words(ui, &stage, &measures);
+            let step = now.file.as_deref().and_then(|file| shared.lyrics.step(file));
+            let (used, song) = without_words(ui, &stage, &measures, step);
             self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &song));
             // Where it is beside the lyrics.
             let top = ui.row().absolute().top(0).right(space::WIDE);
@@ -111,6 +115,7 @@ impl Playing {
                 cover: stage.cover(ui),
                 named: stage.names(ui, measures.lines),
                 next: stage.next(ui),
+                lyrics: None,
             });
             self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &song));
             self.beside(ui, shared, music, (measures.lyric, colours));
@@ -142,6 +147,9 @@ impl Playing {
         if let Some((next, line)) = next.zip(used.next) {
             on_next(ui, shared, music.queue, next, line);
         }
+        if let Some((event, track)) = used.lyrics.zip(music.words.value.as_ref()) {
+            on_lyrics(ui, shared, Named::from(track), event);
+        }
         let keys = used.cover.as_ref().map_or(song, |(button, _)| button);
         self.menu(ui, shared, music.player, Spot::with_keys(song, keys));
     }
@@ -150,8 +158,9 @@ impl Playing {
     fn menu(&mut self, ui: &mut Ui<'_>, shared: &Shared, player: &Player, spot: Spot<'_>) {
         let (now, from) = (&player.now, player.source().filter(|source| shared.has(source)));
         let liked = now.file.as_deref().is_some_and(|file| shared.likes.has(file));
+        let lyrics = now.file.as_deref().is_some_and(|file| shared.lyrics.wanted(file));
         let playlists = shared.known_playlists();
-        let menu = PlayingMenu { now, liked, from: from.as_ref(), playlists };
+        let menu = PlayingMenu { now, liked, lyrics, from: from.as_ref(), playlists };
         match menu_on(ui, spot, || menu.menu()).event {
             Some(PlayerEvent::UpNext) => self.beside = Beside::UpNext,
             Some(event) => shared.later(ui, |model, ui| on_menu(model, ui, event)),
@@ -177,12 +186,17 @@ impl Playing {
         (size, colours): (f32, &Stage),
     ) {
         let now = &music.player.now;
+        if let Some(track) = &music.words.value {
+            shared.lyrics.note(track);
+        }
         let Some(track) = &music.words.value else {
             ui.column().fill().justify_center().children(|ui| loaded(ui, music.words, |_, _| {}));
             return;
         };
         if track.timed.is_empty() {
-            untimed(ui, track, size);
+            if let Some(event) = untimed(ui, track, size, shared.lyrics.step(&track.file)) {
+                on_lyrics(ui, shared, Named::from(track), event);
+            }
             return;
         }
         let playing = now.state == State::Playing;
@@ -226,23 +240,6 @@ impl Playing {
     }
 }
 
-fn is_wordless(words: &Loaded<Details>, now: &Playback) -> bool {
-    let none = |track: &Details| track.timed.is_empty() && track.lyrics.is_empty();
-    now.file.is_none() || words.value.as_ref().is_some_and(none)
-}
-
-/// Lyrics without times, for the user to scroll.
-fn untimed(ui: &mut Ui<'_>, track: &Details, size: f32) {
-    ui.key(&track.file, |ui| {
-        ui.scroll().fill().py(space::WIDE).gap(size * 0.4).children(|ui| {
-            ui.text("These lyrics have no times, so they do not follow the music.").muted().text_sm();
-            for line in track.lyrics.lines() {
-                ui.text(line).w_fill().text_size(size).line_height(size * 1.25).selectable();
-            }
-        });
-    });
-}
-
 /// Does what was chosen in the menu of what plays.
 fn on_menu(model: &mut Model, ui: &mut Ui<'_>, event: PlayerEvent) {
     match event {
@@ -265,31 +262,6 @@ fn on_song(ui: &mut Ui<'_>, shared: &Shared, event: Option<SongEvent>) {
         Some(SongEvent::Like(_)) => shared.later(ui, |model, ui| model.like_playing(ui)),
         None => {}
     }
-}
-
-/// What the stage returned.
-struct Used {
-    cover: Option<(Response, Source)>,
-    named: Option<SongEvent>,
-    next: Option<NextLine>,
-}
-
-/// The song alone in the middle, and why no lyrics are there.
-fn without_words(ui: &mut Ui<'_>, stage: &TrackStage<'_>, measures: &Measures) -> (Used, Response) {
-    let why = match stage.now.file {
-        Some(_) => "No lyrics. Maintenance → Lyrics can look for them.",
-        None => "This song is not in your library, so its lyrics are not known.",
-    };
-    let around = if measures.beside { ui.row() } else { ui.column() };
-    let gap = if measures.beside { space::WIDE } else { space::LARGE };
-    around.fill().center().gap(gap).children_with_response(|ui| {
-        let cover = stage.cover(ui);
-        ui.column().gap(space::LARGE).children(|ui| {
-            let (named, next) = (stage.names(ui, measures.lines), stage.next(ui));
-            ui.text(why).muted().text_sm();
-            Used { cover, named, next }
-        })
-    })
 }
 
 fn art_of(ui: &Ui<'_>, shared: &mut Shared, file: Option<&str>, side: f32) -> Art {

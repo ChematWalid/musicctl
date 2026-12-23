@@ -60,7 +60,8 @@ fn song_card(
     tab_stop: bool,
 ) -> (Option<SongCardEvent<SongAction>>, Response) {
     let liked = shared.likes.has(&song.file);
-    let menu = SongMenu { locked: shared.editing, ..SongMenu::of(&[song], liked, shared.known_playlists()) };
+    let menu = SongMenu::of(&[song], liked, shared.known_playlists());
+    let menu = SongMenu { locked: shared.editing, lyrics: shared.lyrics.wanted(&song.file), ..menu };
     let card = SongCard {
         title: &song.title,
         page: None,

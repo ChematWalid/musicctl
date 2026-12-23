@@ -36,6 +36,7 @@ pub mod link_text;
 pub mod loaded;
 pub mod lyric_line;
 pub mod lyrics;
+pub mod lyrics_gap;
 pub mod menus;
 pub mod more_button;
 pub mod new_smart_menu;
