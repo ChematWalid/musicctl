@@ -47,8 +47,13 @@ pub fn column_names<K: Key>(
         let row = ui.row().absolute().top(0).left(out).right(out).h(size::HIT);
         row.px(GAP + LINE).gap(GAP).children(|ui| {
             for column in columns {
-                // By its name: it keeps the keyboard when the grips before it come or go.
-                chosen = ui.key(column.title, |ui| cell(ui, &column, order)).or(chosen);
+                chosen = match column.sort {
+                    // By its name: it keeps the keyboard when the grips before it come or go.
+                    Some(_) => ui.key(column.title, |ui| cell(ui, &column, order)),
+                    // These take no keyboard, and several have no name.
+                    None => cell(ui, &column, order),
+                }
+                .or(chosen);
             }
         });
     });
