@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --group dev
-      - run: uv run mypy musicctl --exclude platform/posix
+      - run: uv run mypy musicctl --exclude 'platform/posix|mpris_server'
       - run: uv run pytest -q
         env:
           PYTHONUTF8: "1" # for the files that the tests write; musicctl itself names its encoding
