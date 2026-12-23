@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from musicctl.core import copying
+from musicctl.core import copying, stamps
 from musicctl.ops import trash
 from musicctl.ops.trash import CONTENTS, Batch, batches, discard, put_back
 
@@ -92,7 +92,7 @@ def test_two_batches_of_one_moment(tmp_path: Path, songs: Path, monkeypatch: pyt
         def now(cls, tz: object = None) -> datetime:
             return datetime(2026, 1, 1, tzinfo=UTC)
 
-    monkeypatch.setattr(trash, "datetime", StoppedClock)
+    monkeypatch.setattr(stamps, "datetime", StoppedClock)
     first, second = (discard(tmp_path, songs, [song], "day")[0] for song in (TIDE, HARBOUR))
     assert [batch.folder for batch in batches(tmp_path)] == [second.folder, first.folder]
 
