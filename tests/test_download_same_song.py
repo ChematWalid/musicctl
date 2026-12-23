@@ -12,6 +12,7 @@ from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.store import PlaylistStore
 from musicctl.download import NoSameSongError, resolve_and_download
+from musicctl.download.spotdl_env import find_spotdl
 from musicctl.ops.tracks import localize
 from musicctl.smart.context import Candidate
 from musicctl.sources.base import RemoteTrack
@@ -203,7 +204,7 @@ def test_sync_does_not_keep_an_hour_of_a_song(
     before = files(cfg)
     found.set(spotdl=[spotify("Tide", seconds=1200), spotify("Harbour", seconds=210)])
     songs = [remote("Tide", 200), remote("Harbour", 200)]
-    kept = download_tracks(str(tmp_path / "programs" / "spotdl"), cfg, songs, tmp_path)
+    kept = download_tracks(find_spotdl(), cfg, songs, tmp_path)
     assert [path.name for path in kept] == ["Juno Reed - Harbour.mp3"]
     assert files(cfg) - before == {"Juno Reed - Harbour.mp3", "Juno Reed - Harbour.lrc"}
     assert "Juno Reed - Tide" in caplog.text and "longer" in caplog.text
