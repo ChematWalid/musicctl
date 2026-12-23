@@ -19,6 +19,7 @@ mod gaps;
 mod home;
 mod keys;
 mod likes;
+mod page_stays;
 mod player;
 mod playing_now;
 mod push;

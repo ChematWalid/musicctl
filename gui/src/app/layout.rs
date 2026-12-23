@@ -4,10 +4,8 @@ use cpui::{Edges, Ui};
 
 use super::Gui;
 use crate::args;
-use crate::components::activity::{StripEvent, activity_strip};
 use crate::components::dialogs::{confirm, prompt};
 use crate::components::player_bar::{PlayerBar, PlayerEvent};
-use crate::components::problem::offline;
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
 use crate::components::shortcut_list::shortcut_list;
@@ -34,6 +32,7 @@ use crate::theme::{Tint, size, space};
 impl Gui {
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
         self.name_back();
+        ui.set_toast_insets(Edges { bottom: size::PLAYER_BAR, ..Edges::default() });
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
                 let width = ui.window_size().0 - self.sidebar(ui);
@@ -51,7 +50,6 @@ impl Gui {
                     self.tracks.details_pane(ui, &mut self.model.shared, &self.model.browse);
                 }
             });
-            self.activity_strip(ui);
             self.player_bar(ui);
         });
         self.questions(ui);
@@ -134,12 +132,8 @@ impl Gui {
         }
     }
 
-    /// Says that musicctl is not there, and why the last action failed: over the page where that was and only
-    /// there.
+    /// Says why the last action failed: over the page where that was and only there.
     fn error(&mut self, ui: &mut Ui<'_>) {
-        if let Some(why) = &self.shared.offline {
-            offline(ui, why);
-        }
         if let Some(error) = self.shared.error.take() {
             let key = self.error.next(ui, self.page);
             let toast =
@@ -150,21 +144,6 @@ impl Gui {
         }
         self.error.keep_to(ui, self.page);
         self.model.shared.problem.keep_to(ui, self.model.page);
-    }
-
-    fn activity_strip(&mut self, ui: &mut Ui<'_>) {
-        // The one that started first.
-        let job = self.shared.jobs.all().iter().rev().find(|job| job.result.is_none());
-        // Messages stay clear of both bars.
-        let bottom = size::PLAYER_BAR + if job.is_some() { size::ACTIVITY_STRIP } else { 0.0 };
-        ui.set_toast_insets(Edges { bottom, ..Edges::default() });
-        let Some(job) = job else { return };
-        let number = job.number;
-        match activity_strip(ui, job, self.shared.jobs.running() - 1) {
-            Some(StripEvent::Show) => ui.trigger(Command::Activity),
-            Some(StripEvent::Cancel) => self.shared.cancel(ui, number),
-            None => {}
-        }
     }
 
     fn player_bar(&mut self, ui: &mut Ui<'_>) {

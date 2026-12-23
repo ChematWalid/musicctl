@@ -3,6 +3,7 @@
 mod edge;
 mod nav_group;
 mod nav_item;
+mod now;
 mod playlist_row;
 
 use std::collections::BTreeSet;
@@ -15,6 +16,7 @@ pub use self::nav_group::NavEvent;
 use self::nav_group::nav_group;
 pub use self::nav_item::Badge;
 use self::nav_item::Line;
+pub use self::now::{Now, NowEvent};
 use self::playlist_row::PlaylistRow;
 use crate::components::drop_target::{drop_target, is_over};
 use crate::components::fade_edge::{Edge, fade_edge};
@@ -53,6 +55,7 @@ pub struct SidebarProps<'a> {
     pub error: Option<&'a str>,
     /// Of [`Page::Activity`].
     pub badge: Badge,
+    pub now: Now<'a>,
     /// The groups that are open, by `id`.
     pub open: &'a BTreeSet<String>,
     /// A playlist is being changed.
@@ -80,6 +83,7 @@ pub enum SidebarEvent {
     /// Make it a rail, or wide again.
     Collapse,
     Nav(NavEvent),
+    Now(NowEvent),
     /// Show this playlist.
     Open(String),
     /// Something asked of one playlist.
@@ -101,18 +105,39 @@ pub fn sidebar(
         SidebarForm::Full(width) => width,
         SidebarForm::Rail => size::RAIL,
     };
-    // The tools stay in view below the playlists, where there is room for both.
     let roomy = ui.window_size().1 >= size::ROOMY_FROM;
     let around = if roomy { ui.column() } else { ui.scroll() };
     around.w(width).h_fill().p(space::SMALL).gap(space::HAIR).bg(props.back).children(|ui| {
-        let (first, others) = NAV.split_at(1);
-        event = top(ui, first, props);
-        event = heading(ui, props).or(event.take());
-        event = playlists(ui, props, roomy, &mut art).or(event.take());
-        ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
-        event = groups(ui, others, props).or(event.take());
+        event = entries(ui, props, roomy, &mut art);
     });
     event
+}
+
+/// Where it is `roomy`, the tools stay in view below the playlists.
+fn entries(
+    ui: &mut Ui<'_>,
+    props: &SidebarProps<'_>,
+    roomy: bool,
+    art: &mut impl FnMut(&Ui<'_>, &Playlist) -> Art,
+) -> Option<SidebarEvent> {
+    let (first, others) = NAV.split_at(1);
+    let signs = !roomy && props.form != SidebarForm::Rail;
+    let mut event = top(ui, first, props);
+    event = heading(ui, props, signs).or(event);
+    event = playlists(ui, props, roomy, art).or(event);
+    if roomy {
+        event = now(ui, props).or(event);
+    }
+    ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
+    event = groups(ui, others, props).or(event);
+    if !roomy && !signs {
+        event = now(ui, props).or(event);
+    }
+    event
+}
+
+fn now(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
+    props.now.show(ui, props.form).map(SidebarEvent::Now)
 }
 
 /// The first pages, and the button for the other form: in the rail above them, else beside the first.
@@ -151,8 +176,10 @@ fn groups(ui: &mut Ui<'_>, groups: &'static [NavGroup], props: &SidebarProps<'_>
 }
 
 /// Above the playlists.
-fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
+/// With the `signs` of what goes on now, where they have no place of their own.
+fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>, signs: bool) -> Option<SidebarEvent> {
     let form = props.form;
+    let mut sign = None;
     let row = ui.row().w_fill().items_center();
     let row = match form {
         SidebarForm::Rail => row.py(space::TIGHT).justify_center(),
@@ -161,6 +188,10 @@ fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
     let (by_button, row) = row.children_with_response(|ui| {
         if form != SidebarForm::Rail {
             ui.sidebar_label("Pinned and recent");
+            ui.spacer();
+        }
+        if signs {
+            sign = props.now.signs(ui).map(SidebarEvent::Now);
         }
         let add = ui.button("New or import").icon(IconName::Plus).icon_only().ghost().small();
         let add = add.tooltip("New playlist, import, export").response();
@@ -169,7 +200,7 @@ fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
     if drop_target(ui, props.dragged, row.rect(), |_| Some(Ok("Add to a new playlist".to_owned()))) {
         return Some(SidebarEvent::Drop(Target::New));
     }
-    menu_on(ui, Spot::of(&row), library_menu).event.or(by_button).map(SidebarEvent::Playlists)
+    menu_on(ui, Spot::of(&row), library_menu).event.or(by_button).map(SidebarEvent::Playlists).or(sign)
 }
 
 /// Where it is `roomy` they scroll by themselves, above the way to all of them.

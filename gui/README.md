@@ -155,7 +155,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   under More), and the accounts: whether each login still works, whose it is, log in and log out.
 - **Activity**: what musicctl did and does now, from this window, terminals and timers, with the cover
   of the playlist or song it was about. Work of this
-  window also has its progress, results and log; the bar above the player cancels it.
+  window also has its progress, results and log; the sidebar shows what runs, and cancels it.
 
 What went wrong is said on the page where it happened, until you close the message or leave the page.
 

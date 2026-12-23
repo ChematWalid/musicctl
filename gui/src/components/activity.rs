@@ -1,4 +1,4 @@
-//! What ran: one line about what runs now, and a card for each run.
+//! What ran, a card for each run.
 
 use cpui::{IconName, Ui};
 
@@ -15,47 +15,9 @@ use crate::state::covers::Art;
 use crate::state::jobs::Job;
 use crate::state::loaded::Answer;
 use crate::text::{ago, now, took};
-use crate::theme::{self, size, space};
+use crate::theme::{size, space};
 
-pub enum StripEvent {
-    /// Show all work.
-    Show,
-    Cancel,
-}
-
-/// The line above the player bar about `job`, and how many `more` run.
-pub fn activity_strip(ui: &mut Ui<'_>, job: &Job, more: usize) -> Option<StripEvent> {
-    let mut event = None;
-    let shelf = theme::shelf(&ui.theme());
-    let strip = ui.row().w_fill().h(size::ACTIVITY_STRIP).px(space::LARGE).gap(space::MEDIUM);
-    strip.items_center().bg(shelf).children(|ui| {
-        ui.spinner();
-        ui.text(&job.title).truncate();
-        let fraction = job.fraction();
-        ui.progress(fraction).w(size::JOB_PROGRESS).aria_label(&job.title);
-        if fraction.is_some() {
-            // Downloads count to 100: the same as a percentage.
-            let count = match job.total {
-                100.0 => format!("{} %", job.done),
-                total => format!("{} of {total}", job.done),
-            };
-            ui.text(count).muted().text_sm().tabular_nums(true);
-        }
-        ui.text(&job.message).muted().text_sm().truncate().w_fill();
-        if more > 0 {
-            ui.text(format_args!("and {more} more")).muted().text_sm();
-        }
-        if ui.button("Show").ghost().small().aria_label("Show activity").clicked() {
-            event = Some(StripEvent::Show);
-        }
-        if cancel_button(ui, job) {
-            event = Some(StripEvent::Cancel);
-        }
-    });
-    event
-}
-
-fn cancel_button(ui: &mut Ui<'_>, job: &Job) -> bool {
+pub fn cancel_button(ui: &mut Ui<'_>, job: &Job) -> bool {
     let text = if job.cancelled { "Cancelling…" } else { "Cancel" };
     ui.button(text)
         .outline()
