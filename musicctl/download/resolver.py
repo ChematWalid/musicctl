@@ -106,8 +106,6 @@ def resolve_and_download(
     (only those in `searches`). What a search finds has to be the song that was asked for,
     also in its length if `seconds` says it; a link is taken as it is.
 
-    A dry run does not search: that takes time, and only the download shows whether it worked.
-
     Raises:
         UsageError: If nothing to search for was given.
         NoSameSongError: If the search found only other songs.
@@ -131,8 +129,8 @@ def resolve_and_download(
     if not search_text:
         raise UsageError("Provide a URL, 'Artist - Title', or --artist/--title.")
 
-    if dry_run:
+    if dry_run:  # searching takes time, and only the download shows whether it worked
         return TrackResult(cfg.tracks_dir / f"{search_text}.{cfg.audio_format}", search_text, 0)
-    seconds = max(seconds, 0)
+    seconds = max(seconds, 0)  # playlists write -1 when they do not know it
     wanted = Recording(title, (artist,), seconds) if artist and title else Recording(search_text, (), seconds)
     return _search(cfg, search_text, wanted, (artist, title), searches, on_progress)
