@@ -5,11 +5,12 @@ from __future__ import annotations
 import curses
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from mutagen.id3 import ID3, SYLT, USLT
 
-from musicctl.core.config import MusicConfig
+from musicctl.core.config import MusicConfig, load_config
 from musicctl.lyrics import fix as fix_mod
 from musicctl.lyrics import live
 from musicctl.lyrics.files import decode_sylt, read, write
@@ -219,6 +220,39 @@ def test_lyrics_fix_and_check_through_the_cli(
     ):
         assert main([*cfg, *argv, "--json"]) == 0, argv
         assert json.loads(capsys.readouterr().out)["ok"] is True
+
+
+def test_lyrics_of_one_song_are_looked_for_again(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from musicctl.cli import main
+
+    asked: list[str] = []
+    answers = [FetchedLyrics(), FetchedLyrics(lines=[LyricLine(1000, "Hello")])]
+
+    class Later:
+        name = "later"
+        provides_words = True
+
+        def fetch(self, query: TrackQuery) -> FetchedLyrics:
+            asked.append(query.artist)
+            return answers.pop(0)
+
+    for name in ("lrclib", "netease"):
+        monkeypatch.setitem(LYRIC_SOURCES._items, name, Later())
+    (sandbox / "config.toml").open("a").write('\n[lyrics]\nline_sources = ["lrclib"]\n')
+    tracks = load_config(sandbox / "config.toml").tracks_dir
+    song = mp3(tracks, "Juno Reed - Harbour.mp3")
+
+    def fix(*names: str) -> tuple[int, dict[str, Any]]:
+        code = main(["-c", str(sandbox / "config.toml"), "lyrics", "fix", "--no-words", "--json", *names])
+        return code, json.loads(capsys.readouterr().out)
+
+    assert fix("harbour")[1]["data"]["songs"] == [{"file": song.name, "before": "missing", "now": "missing"}]
+    assert fix("harbour")[1]["data"]["songs"] == [{"file": song.name, "before": "missing", "now": "ready"}]
+    assert len(asked) == 2, "nobody asked for the other songs, and the first miss did not count"
+    code, out = fix("nothing like it")
+    assert code != 0 and "not in the library" in out["error"]["message"]
 
 
 def test_live_without_cliamp_is_an_error_message(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
