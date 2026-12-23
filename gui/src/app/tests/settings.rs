@@ -244,3 +244,83 @@ fn counting_that_does_not_run_is_started_again_here() {
     harness.click(Role::Button, "Start it again");
     assert_eq!(until_called(&client, &mut harness, "timer")[0], "timer enable watch");
 }
+
+/// The page with one more setting, of which the choice "delete" destroys something.
+fn show_dangerous(client: &Fake, harness: &mut Harness<Gui>, kind: &str, value: &Value) {
+    let choice = |name: &str, danger: &str| json!({"value": name, "label": name.to_uppercase(), "usable": true, "here": true, "danger": danger});
+    let mut all = options(&[]);
+    all["settings"].as_array_mut().unwrap().push(json!({
+        "key": "made.up", "type": kind, "group": "Made up", "label": "Old songs", "value": value,
+        "choices": [choice("keep", ""), choice("delete", "They are gone for good.")]}));
+    show(client, harness, all);
+}
+
+fn sets(client: &Fake) -> Vec<String> {
+    calls(client).into_iter().filter(|line| line.starts_with("config set")).collect()
+}
+
+#[test]
+fn a_choice_that_destroys_something_asks_first() {
+    let (client, mut harness) = start();
+    show_dangerous(&client, &mut harness, "choice", &json!("keep"));
+    let choose = |harness: &mut Harness<Gui>| {
+        harness.click(Role::ComboBox, "Old songs");
+        harness.settle();
+        harness.click(Role::ListBoxOption, "DELETE");
+        harness.settle();
+    };
+    choose(&mut harness);
+    picture(&harness, "danger");
+    let question = harness.app.shared.questions.question.as_ref().unwrap();
+    assert_eq!(
+        (question.title.as_str(), question.text.as_str()),
+        ("Old songs: DELETE?", "They are gone for good.")
+    );
+    harness.click(Role::Button, "Cancel");
+    harness.settle();
+    assert!(sets(&client).is_empty());
+    assert_eq!(harness.get(Role::ComboBox, "Old songs").node.value(), Some("KEEP".into()), "as it was");
+    choose(&mut harness);
+    harness.click(Role::Button, "Save");
+    assert_eq!(until_called(&client, &mut harness, "config")[0], "config set -- made.up \"delete\"");
+}
+
+#[test]
+fn a_list_asks_only_about_what_is_new_in_it() {
+    let (client, mut harness) = start();
+    show_dangerous(&client, &mut harness, "lines", &json!(["keep"]));
+    harness.click(Role::ComboBox, "Old songs");
+    harness.settle();
+    harness.click(Role::ListBoxOption, "DELETE");
+    harness.settle();
+    assert!(sets(&client).is_empty(), "it asks first");
+    harness.click(Role::Button, "Save");
+    assert_eq!(
+        until_called(&client, &mut harness, "config")[0],
+        "config set -- made.up [\"keep\",\"delete\"]"
+    );
+}
+
+#[test]
+fn what_a_newer_musicctl_adds_is_shown_as_far_as_it_is_known() {
+    let (client, mut harness) = start();
+    let mut all = options(&[]);
+    let known = setting(&mut all, "sync.playlist_numbering");
+    (known["action"], known["colour"]) = ("earlier_days".into(), json!({"new": [1]}));
+    all["settings"].as_array_mut().unwrap().push(json!({
+        "key": "made.up", "type": "map", "group": "New", "label": "A new kind", "value": {"a": 1}}));
+    all["news"] = json!([1, 2]);
+    show(&client, &mut harness, all);
+    assert!(shows(&harness, r#"{"a":1}"#), "its value");
+    let buttons = harness.all(Role::Button);
+    assert!(
+        !buttons
+            .iter()
+            .any(|it| it.name().is_some_and(|name| name.ends_with("Number the songs in these folders")))
+    );
+    harness.click(Role::Switch, "Number the songs in these folders");
+    assert_eq!(
+        until_called(&client, &mut harness, "config")[0],
+        "config set -- sync.playlist_numbering true"
+    );
+}

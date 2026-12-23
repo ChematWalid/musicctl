@@ -35,8 +35,8 @@ pub struct Setting {
     advanced: bool,
     pub label: String,
     pub help: String,
-    /// What is asked before it is switched on; empty when that destroys nothing.
-    pub danger: String,
+    /// What is asked before it is set, or switched on; empty when that destroys nothing.
+    danger: String,
     pub action: Action,
     example: String,
     default: Value,
@@ -105,6 +105,8 @@ pub struct Choice {
     /// It can ever work on this system.
     pub here: bool,
     pub why: String,
+    /// What is asked before it is chosen; empty when that destroys nothing.
+    danger: String,
     /// The ends of the names of such files.
     pub extensions: Vec<String>,
 }
@@ -141,10 +143,21 @@ impl Setting {
     }
 
     fn has(&self, value: &str) -> bool {
-        match &self.value {
-            Value::Array(items) => items.iter().any(|item| item == value),
-            now => now == value,
-        }
+        contains(&self.value, value)
+    }
+
+    /// What has to be asked before `value` is set, with a title: about the setting, and about each choice that
+    /// was not chosen before.
+    fn question(&self, value: &Value) -> Option<(String, String)> {
+        let new: Vec<_> =
+            self.choices.iter().filter(|it| it.is_in(value) && !it.is_in(&self.value)).collect();
+        let dangers = new.iter().filter(|it| !it.danger.is_empty());
+        let names: Vec<_> = dangers.clone().map(|it| it.label.as_str()).collect();
+        let is_off = matches!(value, Value::Null | Value::Bool(false)) || value == "";
+        let own = Some(self.danger.as_str()).filter(|danger| !danger.is_empty() && !is_off);
+        let texts: Vec<_> = own.into_iter().chain(dangers.map(|it| it.danger.as_str())).collect();
+        let title = if names.is_empty() { String::new() } else { format!(": {}", names.join(", ")) };
+        (!texts.is_empty()).then(|| (format!("{}{title}?", self.label), texts.join("\n\n")))
     }
 
     /// An example of a text, else what it is when nobody sets it.
@@ -158,7 +171,20 @@ impl Setting {
     }
 }
 
+/// Whether `value` is this one, or a list with it.
+fn contains(value: &Value, wanted: &str) -> bool {
+    match value {
+        Value::Array(items) => items.iter().any(|item| item == wanted),
+        Value::Null => wanted.is_empty(),
+        one => one == wanted,
+    }
+}
+
 impl Choice {
+    fn is_in(&self, value: &Value) -> bool {
+        contains(value, &self.value)
+    }
+
     /// Its name, with the reason if it cannot be used now.
     pub fn words(&self) -> String {
         if self.usable || self.why.is_empty() {
@@ -195,12 +221,12 @@ impl Shared {
             _ => args!["config", "set", "--", setting.key.as_str(), value.to_string()],
         };
         let (key, done) = (setting.key.clone(), format!("Saved: {}", setting.label));
-        if setting.danger.is_empty() || value != true {
+        let Some((title, danger)) = setting.question(value) else {
             self.write_setting(ui, args, key, done);
             return;
-        }
-        let title = format!("{}?", setting.label);
-        self.ask(ui, title, setting.danger.as_str(), "Turn on", move |model, ui| {
+        };
+        let confirm = if setting.kind == Kind::Switch { "Turn on" } else { "Save" };
+        self.ask(ui, title, danger, confirm, move |model, ui| {
             model.shared.write_setting(ui, args, key, done);
         });
     }
