@@ -4,7 +4,7 @@ use cpui::Ui;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::listening::{self, Record};
+use super::collections::Album;
 use super::loaded::Loaded;
 use super::shared::Shared;
 use crate::args;
@@ -12,7 +12,8 @@ use crate::args;
 #[derive(Default)]
 pub struct Statistics {
     pub overview: Loaded<Overview>,
-    pub records: Loaded<Vec<Record>>,
+    /// The most played first.
+    pub albums: Loaded<Vec<Album>>,
     pub sections: Loaded<Sections>,
     pub history: Loaded<History>,
 }
@@ -107,7 +108,7 @@ impl Statistics {
     /// Has everything read again, and shows the old until then.
     pub fn reload(&mut self) {
         self.overview.reload();
-        self.records.reload();
+        self.albums.reload();
         self.sections.reload();
         self.history.reload();
     }
@@ -116,8 +117,9 @@ impl Statistics {
         if self.overview.is_new() && !self.overview.loading {
             shared.read(ui, &mut self.overview, |model| &mut model.stats.overview, args!["stats"]);
         }
-        if self.records.is_new() && !self.records.loading {
-            shared.load(ui, &mut self.records, |model| &mut model.stats.records, listening::records);
+        if self.albums.is_new() && !self.albums.loading {
+            let args = args!["albums", "--sort=plays"];
+            shared.read(ui, &mut self.albums, |model| &mut model.stats.albums, args);
         }
     }
 

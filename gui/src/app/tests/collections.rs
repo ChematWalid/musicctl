@@ -369,3 +369,27 @@ fn an_artist_or_album_that_plays_is_paused_and_found_again() {
         assert_eq!(pauses(&harness, "Pause"), 0);
     }
 }
+
+#[test]
+fn the_statistics_have_each_album_once_as_musicctl_counts_it() {
+    let (client, mut harness) = start();
+    let top = json!({"track": "Ann - One", "plays": 5, "file": "One.mp3"});
+    answer(&client, "stats", json!({"total_plays": 9, "top_tracks": [top]}));
+    let album = |name: &str, plays: usize| json!({"name": name, "artist": "Ann", "file": "One.mp3", "tracks": 3, "plays": plays});
+    let mut albums = vec![album("Red", 7), album("Blue", 2), album("Never", 0)];
+    answer(&client, "albums --sort=plays", json!(albums));
+    harness.app.page = Page::Stats;
+    until(&mut harness, "Records you keep coming back to");
+    harness.settle();
+    let cards = |harness: &Harness<Gui>, name: &str| {
+        harness.all(Role::Button).iter().filter(|it| it.name() == Some(name)).count()
+    };
+    assert_eq!([cards(&harness, "Red, Ann"), cards(&harness, "Blue, Ann")], [1, 1]);
+    assert_eq!(cards(&harness, "Never, Ann"), 0, "it was not played");
+
+    albums.splice(2.., (0..20).map(|i| album(&format!("More {i}"), 1)));
+    answer(&client, "albums --sort=plays", json!(albums));
+    harness.app.model.stats.reload();
+    until(&mut harness, "More 0");
+    assert_eq!([cards(&harness, "More 5, Ann"), cards(&harness, "More 6, Ann")], [1, 0], "eight of them");
+}
