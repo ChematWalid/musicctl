@@ -5,6 +5,7 @@ use super::song::{SongMenu, collection_menu};
 use crate::state::asked::SongAction;
 use crate::state::library::{Playlist, Source};
 use crate::state::likes::Likes;
+use crate::state::lyrics::SongLyrics;
 use crate::state::picked::{Named, Picked};
 
 /// What the menus of such things have to know.
@@ -12,6 +13,7 @@ use crate::state::picked::{Named, Picked};
 pub struct Known<'a> {
     pub playlists: &'a [Playlist],
     pub likes: &'a Likes,
+    pub lyrics: &'a SongLyrics,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,7 +37,8 @@ impl Thing {
     pub fn menu(&self, known: Known<'_>) -> Menu<SongAction> {
         match self {
             Thing::Song { song, artist } => {
-                SongMenu::one(artist, &[], known.likes.has(&song.file), known.playlists).menu()
+                let menu = SongMenu::one(artist, &[], known.likes.has(&song.file), known.playlists);
+                SongMenu { lyrics: known.lyrics.wanted(&song.file), ..menu }.menu()
             }
             Thing::All { source, artist } => collection_menu(source, artist, known.playlists),
         }

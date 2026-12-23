@@ -239,8 +239,9 @@ impl Query {
         }
         let liked = chosen.iter().all(|track| shared.likes.has(&track.file));
         let songs = SongMenu::of(&chosen, liked, shared.known_playlists());
+        let lyrics = chosen.iter().any(|track| shared.lyrics.wanted(&track.file));
         // What follows a song here is for the button above: the list is no place that can be played by name.
-        let songs = SongMenu { in_list: false, ..songs };
+        let songs = SongMenu { in_list: false, lyrics, ..songs };
         let menu = menu_on(ui, events.spot(), || songs.menu());
         if let Some(action) = menu.event
             && let Some(picked) = pick(chosen.iter().copied())

@@ -164,6 +164,9 @@ impl Gui {
         if ui.action(Command::AddSong) {
             self.model.wish = Some(Wish::Song(String::new()));
         }
+        if ui.action(Command::WriteLyrics) {
+            self.model.write_offered_lyrics(ui);
+        }
         if ui.action(Command::Search) {
             if self.page != Page::Tracks {
                 self.open(ui, Source::Library);

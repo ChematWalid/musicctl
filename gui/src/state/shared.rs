@@ -14,6 +14,7 @@ use super::jobs::Jobs;
 use super::library::{Playlist, Source};
 use super::likes::Likes;
 use super::loaded::{Loaded, answer};
+use super::lyrics::SongLyrics;
 use super::model::Model;
 use super::notice::Notice;
 use super::preview::Preview;
@@ -59,6 +60,7 @@ pub struct Shared {
     pub preview: Preview,
     pub covers: Covers,
     pub likes: Likes,
+    pub lyrics: SongLyrics,
     /// How often musicctl told by itself what plays.
     pub(super) heard: u64,
     /// How far musicctl is with the files of the library.
@@ -88,6 +90,7 @@ impl Shared {
             preview: Preview::default(),
             covers: Covers::default(),
             likes: Likes::default(),
+            lyrics: SongLyrics::default(),
             heard: 0,
             reading: Reading::default(),
             dragged: None,

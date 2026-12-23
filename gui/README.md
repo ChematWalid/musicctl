@@ -110,6 +110,9 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   player (mpv), also when it was started in a terminal. Double-click or Enter plays a song of it now; drag it by its
   handle, or Alt+U and Alt+D, to move it; Delete or the cross takes it out. The lyrics follow the song, word by word when their times are known.
   Scroll to read elsewhere: they come back after 5 s, or at once with **Follow the song**.
+- **Fetch lyrics**: in the menu of one or several songs, and as a button on Now playing and in the details of a song
+  that has none, or none with times. What is found shows at once, also for the song that plays. If nobody has them,
+  **Write them down by listening** does that, once whisper is set up. In a terminal: `musicctl lyrics fix SONG...`.
 - **Discover**: songs you do not have, from what you play most, playlists, an artist, a genre or a tag; the last
   ones are there at once. The first button of a song streams it (**Preview**) without saving it: your music waits,
   paused, and is in the player bar again when you stop the preview. Next and previous go through the suggestions.

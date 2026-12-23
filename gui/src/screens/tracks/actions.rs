@@ -15,6 +15,7 @@ pub fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
     let selected = browse.selected();
     let liked = selected.iter().all(|t| shared.likes.has(&t.file));
     let songs = SongMenu::of(&selected, liked, shared.known_playlists());
+    let lyrics = selected.iter().any(|t| shared.lyrics.wanted(&t.file));
     let entry = InPlaylist {
         pinned: selected.iter().any(|t| t.pinned),
         sortable: browse.sortable().is_some(),
@@ -22,7 +23,7 @@ pub fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
         shown: browse.shown().len(),
     };
     TrackActions {
-        songs: SongMenu { locked: shared.editing, ..songs },
+        songs: SongMenu { locked: shared.editing, lyrics, ..songs },
         entry: matches!(browse.source, Source::Playlist(_)).then_some(entry),
     }
 }
@@ -35,8 +36,8 @@ pub fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: Tr
         TrackAction::Songs(SongAction::Play) => browse.play_selected(ui, shared),
         TrackAction::Songs(action) => {
             let Some(mut picked) = browse.picked() else { return };
-            if action == SongAction::Like(true) {
-                // What is gone cannot be liked, only taken out.
+            if matches!(action, SongAction::Like(true) | SongAction::FetchLyrics) {
+                // What is gone cannot be liked and has no lyrics: it can only be taken out.
                 let gone: Vec<_> = browse.selected().iter().map(|track| !track.is_there()).collect();
                 let mut gone = gone.into_iter();
                 picked.songs.retain(|_| gone.next() == Some(false));
