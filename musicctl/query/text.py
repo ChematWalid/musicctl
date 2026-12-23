@@ -159,7 +159,7 @@ def read_tracks(store: PlaylistStore) -> list[Candidate]:
         UsageError: If stdin is a terminal or names no track.
     """
     if sys.stdin.isatty():
-        raise UsageError("Name a song, or pipe songs in: musicctl list Liked | musicctl add -p Mix")
+        raise UsageError("Name a song, or pipe songs in from another command.")
     tracks = parse_tracks(store, sys.stdin.read())
     if not tracks:
         raise UsageError("No songs on stdin.")

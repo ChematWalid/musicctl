@@ -178,7 +178,7 @@ def test_a_preview_takes_no_other_options(sandbox: Path, words: list[str]) -> No
 
 def test_without_ytdlp_it_says_how_to_get_it(mix: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert run(mix, "play", "--background", "--url", ONE) == 1
-    assert "uv tool install yt-dlp" in capsys.readouterr().err
+    assert "yt-dlp is not installed.\n  musicctl setup" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

@@ -751,7 +751,8 @@ the same. In a terminal its command is on the line after the text; a program has
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |
 | `install_programs` | which programs are missing, and how to get them |
 | `edit_settings` | the settings |
-| `create_config` | make the config file that was named with `-c` |
+| `create_config` | make the config file, from the example |
+| `smart_starters` | smart playlists to begin with |
 | `count_plays` | count what is played, all the time |
 | `import_history` | read the file with earlier years from Spotify |
 | `next_song` | go on to the next song |

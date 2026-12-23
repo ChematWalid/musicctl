@@ -39,7 +39,11 @@ class Changed:
 def remember(cfg: MusicConfig, name: str) -> None:
     """Notes in the config that `name` is the playlist of liked songs."""
     if cfg.path is None or not cfg.path.is_file():
-        log.warning("Set [library] liked = %r in config.toml: there is no such file to note it in.", name)
+        log.warning(
+            "%r cannot be noted as the playlist of liked songs: there is no config file.",
+            name,
+            extra={"action": "create_config"},
+        )
         return
     rewrite(cfg, cfg.path, lambda text: set_key(text, SETTING, name))
 

@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
+from ..actions import Action, login
 from ..core.config import MusicConfig
 from ..core.secrets import env_name, get_secret
 from ..download.spotdl_env import spotdl_python
@@ -33,12 +34,14 @@ class AccountStatus:
     Attributes:
         account: User name, when known.
         detail: Why it does not work, or what could not be checked.
+        action: What helps.
     """
 
     service: str
     state: State
     account: str | None = None
     detail: str | None = None
+    action: Action = ""
 
 
 @dataclass(frozen=True)
@@ -51,16 +54,24 @@ class Account:
         read: State of the saved login for the JSON object in `file`, without network.
         ask: Account name according to the service. Raises `LoginRefused`, or another
             `MusicctlError` when the service cannot be asked.
+        before: What helps when something is missing.
     """
 
     file: Callable[[MusicConfig], Path]
     missing: Callable[[], str]
     read: Callable[[dict[str, Any]], tuple[State, str | None, str | None]]
     ask: Callable[[MusicConfig], str | None]
+    before: Action = ""
 
 
 def account_status(cfg: MusicConfig, service: str, check: bool = False) -> AccountStatus:
     """State of the login for `service`; `check` asks the service whether it still accepts it."""
+    found = _status(cfg, service, check)
+    helps: dict[State, Action] = {"connected": "", "unconfigured": ACCOUNTS[service].before}
+    return replace(found, action=helps.get(found.state, login(service)))
+
+
+def _status(cfg: MusicConfig, service: str, check: bool) -> AccountStatus:
     account = ACCOUNTS[service]
     if missing := account.missing():
         return AccountStatus(service, "unconfigured", detail=missing)
@@ -151,8 +162,14 @@ def _ask_lastfm(cfg: MusicConfig) -> str | None:
 
 ACCOUNTS: dict[str, Account] = {
     "spotify": Account(
-        lambda cfg: spotify.token_file(), _needs_spotdl, _read_spotify, _ask(spotify.check_auth)
+        lambda cfg: spotify.token_file(),
+        _needs_spotdl,
+        _read_spotify,
+        _ask(spotify.check_auth),
+        "install_programs",
     ),
-    "ytmusic": Account(ytmusic.auth_file, _needs_spotdl, _read_ytmusic, _ask(ytmusic.check_auth)),
+    "ytmusic": Account(
+        ytmusic.auth_file, _needs_spotdl, _read_ytmusic, _ask(ytmusic.check_auth), "install_programs"
+    ),
     "lastfm": Account(lastfm.session_path, _needs_lastfm_keys, _read_lastfm, _ask_lastfm),
 }

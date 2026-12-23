@@ -538,7 +538,7 @@ def test_music_is_stopped_with_a_message(
 
     monkeypatch.setattr(afterwards, "started_players", lambda cfg: [Player()])
     assert main(["-c", str(config), "library", "move", str(tmp_path / "new")]) == 0
-    assert stopped == [1] and "play --resume" in capsys.readouterr().out
+    assert stopped == [1] and "Play goes on" in capsys.readouterr().out
 
 
 def test_player_events_know_the_new_place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -78,7 +78,7 @@ def _row(ctx: Context, rule: SmartRule) -> dict[str, Any]:
 def _list(ctx: Context) -> None:
     rules = _select(ctx)
     if not rules:
-        log.info("No smart playlists. `musicctl smart starters` shows some to begin with.")
+        log.info("There are no smart playlists yet.", extra={"action": "smart_starters"})
     ctx.out.emit([_row(ctx, r) for r in rules], "\n".join(r.name for r in rules))
 
 

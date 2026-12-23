@@ -86,7 +86,7 @@ def test_a_leap_year_has_its_day(cfg: MusicConfig) -> None:
 def test_an_empty_year_says_so(cfg: MusicConfig) -> None:
     made = review(cfg, [play(at(2025, 5, 1))])
     assert made["chapters"] == {} and made["first"] is None and made["estimated"] == 0
-    assert "no plays of 2026" in made["note"] and "2025" in made["note"] and "timer enable" in made["note"]
+    assert "no plays of 2026" in made["note"] and "2025" in made["note"] and made["action"] == "count_plays"
     assert review(cfg, [], 1800)["chapters"] == {}
 
 

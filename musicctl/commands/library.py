@@ -52,7 +52,7 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
     if args.give_up and (args.action != "move" or args.folder):
         raise UsageError("--give-up goes with `library move`, without a folder.")
     if args.action != "show" and not args.folder and not args.give_up:
-        raise UsageError(f"Name the folder: `musicctl library {args.action} FOLDER`.")
+        raise UsageError(f"`library {args.action}` needs a folder.")
     if args.action == "show" and args.folder:
         raise UsageError("`library show` takes no folder.")
 
@@ -98,7 +98,8 @@ def _show(ctx: Context) -> int:
     lines = _lines("Songs:    ", "song", songs) + _lines("Playlists:", "playlist", playlists)
     if going := data["unfinished_move"]:
         lines.append(
-            f"A move to {going['folder']} has not ended: `musicctl library move {going['folder']}` goes on."
+            f"A move to {going['folder']} has not ended: `musicctl library move {going['folder']}` goes on, "
+            "`musicctl library move --give-up` leaves everything as it is now."
         )
     ctx.out.emit(data, "\n".join(lines))
     return 0

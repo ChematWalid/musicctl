@@ -45,8 +45,4 @@ def _stop_music(app: App) -> list[str]:
             player.terminate()
         except MusicctlError as exc:
             log.warning("%s", exc)
-    return (
-        ["The music was stopped, as its songs have moved: `musicctl play --resume` goes on."]
-        if playing
-        else []
-    )
+    return ["The music was stopped, as its songs have moved. Play goes on where it was."] if playing else []

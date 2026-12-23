@@ -44,7 +44,7 @@ class ListenBrainz:
         """Listens after `since`, paging backwards from now; oldest first."""
         user = cfg.section("listenbrainz").get("user")
         if not user:
-            raise MusicctlError("Set [listenbrainz] user in config.toml.")
+            raise MusicctlError("Your ListenBrainz user name is not set.", action="edit_settings")
         plays: list[Play] = []
         max_ts: int | None = None
         while True:
