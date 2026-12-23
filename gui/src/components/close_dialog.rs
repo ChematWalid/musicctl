@@ -14,7 +14,7 @@ pub fn close_dialog(ui: &mut Ui<'_>, remember: &mut bool) -> Option<WhenClosed> 
     let mut choice = None;
     ui.dialog(CLOSE).title("Music is playing").children(|ui| {
         take_keys();
-        let about = "Should it go on after this window closes? It is here again when you open the window.";
+        let about = "Should it go on after the GUI closes? It is here again when you open the GUI.";
         ui.text(about).w_fill();
         ui.checkbox(remember, "Remember");
         ui.text("Settings can change this later.").muted().text_sm();

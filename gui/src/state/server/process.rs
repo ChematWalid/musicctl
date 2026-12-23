@@ -21,7 +21,7 @@ const STOP_LIMIT: Duration = Duration::from_secs(40);
 
 /// The option that ends the server when this program is gone, however it ended: its stdin closes then.
 const WITH_US: &str = "--with-stdin";
-const TOO_OLD: &str = "This musicctl is too old for this window: update it.";
+const TOO_OLD: &str = "This musicctl is too old for this GUI: update it.";
 
 impl Server {
     fn musicctl(&self) -> Vec<OsString> {

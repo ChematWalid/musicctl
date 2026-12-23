@@ -179,7 +179,7 @@ fn a_musicctl_that_does_not_know_the_option_is_too_old() {
     let fake = Fake::new("old");
     fake.write("error", "usage: musicctl\nmusicctl: error: unrecognized arguments: --with-stdin\n");
     let error = fake.server().command(&args!["list"]).unwrap_err();
-    assert_eq!(error, "This musicctl is too old for this window: update it.");
+    assert_eq!(error, "This musicctl is too old for this GUI: update it.");
 }
 
 #[test]

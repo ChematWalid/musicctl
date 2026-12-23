@@ -32,8 +32,8 @@ pub fn window_options(ui: &mut Ui<'_>, when_closed: &mut Option<WhenClosed>) {
         (Some(WhenClosed::Keep), "Keep playing"),
     ];
     ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
-        ui.heading("This window");
-        let label = "When the window closes";
+        ui.heading("The GUI");
+        let label = "When the GUI closes";
         let field = ui.field(label).description("About music that you started here.");
         field.children(|ui| {
             ui.select(when_closed, &choices).aria_label(label).w(size::INPUT_CHOICE);
@@ -126,6 +126,12 @@ fn follow(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting, event: Settin
         SettingEvent::Set(value) => shared.save_setting(ui, setting, &value),
         SettingEvent::Choose => choose(ui, shared, setting),
         SettingEvent::Act(Action::MoveLibrary) => return true,
+        SettingEvent::Act(Action::CountPlays) => {
+            shared.later(ui, |model, ui| model.counting.switch(ui, &mut model.shared, true));
+        }
+        SettingEvent::Act(Action::EarlierDays) => {
+            shared.later(ui, |model, ui| model.daily.offer_earlier(ui, &mut model.shared));
+        }
         SettingEvent::Act(Action::Undo) => shared.undo_in(ui, String::new(), "Redo"),
         SettingEvent::Act(action) => {
             if let Some(sync) = sync_for(action) {

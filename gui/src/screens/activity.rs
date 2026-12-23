@@ -84,7 +84,7 @@ impl Activity {
 enum Used {
     Cover(About),
     /// The number of its job, and its entry in the log.
-    Run(ItemEvent, Option<u64>, Option<Entry>),
+    Run(ItemEvent, Option<u64>, Option<Box<Entry>>),
 }
 
 /// What the cover of a run stands for.
@@ -112,12 +112,13 @@ fn on_item(
     ui: &mut Ui<'_>,
     shared: &mut Shared,
     event: ItemEvent,
-    (job, entry): (Option<u64>, Option<Entry>),
+    (job, entry): (Option<u64>, Option<Box<Entry>>),
 ) {
     match (event, job, entry) {
         (ItemEvent::Cancel, Some(number), _) => shared.cancel(ui, number),
         (ItemEvent::Again, _, Some(entry)) => again(ui, shared, &entry),
         (ItemEvent::Copy(text), ..) => copy(ui, &text, "Copied"),
+        (ItemEvent::BringBack(playlist), ..) => shared.undo_in(ui, playlist, "Redo"),
         (ItemEvent::Remedy(command), ..) => ui.trigger(command),
         _ => {}
     }
@@ -138,7 +139,7 @@ fn card(
     let (cover, about) = run.subject(playlists).map(|it| about(ui, it, playlists, covers)).unzip();
     match ui.key(key, |ui| activity_item(ui, group, cover.as_ref(), open))? {
         ItemEvent::Cover => about.flatten().map(Used::Cover),
-        event => Some(Used::Run(event, run.job.map(|job| job.number), run.entry.cloned())),
+        event => Some(Used::Run(event, run.job.map(|job| job.number), run.entry.cloned().map(Box::new))),
     }
 }
 

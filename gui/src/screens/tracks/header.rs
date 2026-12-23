@@ -10,8 +10,10 @@ use crate::components::collection_header::CollectionHeader;
 use crate::components::link_text::{Words, artist_words};
 use crate::components::menus::playlist::PlaylistMenu;
 use crate::components::track_actions::list_buttons;
+use crate::state::asked::PlaylistAction;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
+use crate::state::daily::Daily;
 use crate::state::library::{Amount, Playlist, Source};
 use crate::state::shared::Shared;
 use crate::state::sorting::SortKey;
@@ -24,19 +26,22 @@ impl Tracks {
         ui: &mut Ui<'_>,
         shared: &mut Shared,
         browse: &mut Browse,
+        daily: &Daily,
         playing: Option<bool>,
     ) {
         let title = match &browse.about {
             Some(about) => about.name.clone(),
             None => browse.source.title(),
         };
-        let about = about(browse);
+        let day = browse.source.playlist().and_then(|name| daily.day(name));
+        let mut about = about(browse);
+        about.extend(day.and_then(|day| daily.goes(day)).map(|goes| Words::plain(format!(" · {goes}"))));
         let art = art(ui, shared, browse);
         let low = ui.window_size().1 < size::ROOMY_FROM;
         let header = CollectionHeader { title: &title, about: &about, art: art.as_deref(), playing, low };
         let opened = header.show(ui, |ui| {
             ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-                toolbar(ui, shared, browse, playing);
+                toolbar(ui, shared, browse, day.is_some(), playing);
                 let name = if self.pane { "Hide details" } else { "Show details" };
                 let button = ui.button(name).icon(IconName::Info).icon_only().ghost();
                 if button.tooltip(format_args!("{name} (I)")).clicked() {
@@ -102,14 +107,23 @@ fn menu(shared: &Shared, browse: &Browse, name: &str) -> PlaylistMenu {
     PlaylistMenu { sorted: browse.order().key != SortKey::Own, page: None, ..menu }
 }
 
+/// What can be done with a playlist; saving the one of a day is the first of it.
+fn playlist_buttons(ui: &mut Ui<'_>, menu: &PlaylistMenu, daily: bool) -> Option<PlaylistAction> {
+    let save = daily && ui.button("Save").outline().disabled(menu.locked).clicked();
+    let asked = menu.button(ui);
+    save.then_some(PlaylistAction::Keep).or(asked)
+}
+
 /// The buttons above the tracks.
-fn toolbar(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, playing: Option<bool>) {
+///
+/// `daily`: it is the playlist of a day.
+fn toolbar(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, daily: bool, playing: Option<bool>) {
     let mut action = None;
     // Wraps where the window is narrow.
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         action = list_buttons(ui, browse.shown().is_empty(), playing);
         if let Source::Playlist(name) = &browse.source
-            && let Some(event) = menu(shared, browse, name).button(ui)
+            && let Some(event) = playlist_buttons(ui, &menu(shared, browse, name), daily)
         {
             let name = name.clone();
             shared.later(ui, move |model, ui| model.on_playlist(ui, &name, event));

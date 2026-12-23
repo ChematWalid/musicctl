@@ -22,7 +22,11 @@ pub fn today(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) -> bool {
         Today::Ready(day) => playlist(shared, &day.name),
         _ => None,
     };
-    let event = ui.key("today", |ui| today_card(ui, &today, (&art, playlist), false));
+    let goes = match today {
+        Today::Ready(day) => daily.goes(day),
+        _ => None,
+    };
+    let event = ui.key("today", |ui| today_card(ui, &today, goes.as_deref(), (&art, playlist), false));
     carry_out(ui, shared, daily, event);
     open
 }
@@ -40,7 +44,8 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) {
             for day in known.days.iter().filter(|day| !day.today) {
                 let art = shared.playlist_cover(ui, &day.name, size::COVER_ROW);
                 let about = (&art, playlist(shared, &day.name));
-                event = ui.key(&day.name, |ui| daily_row(ui, day, about)).or(event.take());
+                let goes = daily.goes(day);
+                event = ui.key(&day.name, |ui| daily_row(ui, day, goes.as_deref(), about)).or(event.take());
             }
         });
     });
