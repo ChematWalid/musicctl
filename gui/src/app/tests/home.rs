@@ -301,7 +301,7 @@ fn a_recommended_song_is_heard_downloaded_or_dismissed() {
 fn without_music_it_says_how_to_begin() {
     let empty = json!({"greeting": "Good evening", "songs": 0, "plays": 0, "sections": []});
     let (_, mut harness) = home(&empty);
-    harness.settle();
+    wait(&mut harness, |gui| gui.model.setup.now.value.is_some());
     assert!(harness.find(Role::Heading, "Add your music").is_some());
     assert!(harness.find(Role::Button, "Add songs from a folder").is_some());
     harness.click(Role::Button, "Add a song by link");

@@ -91,9 +91,12 @@ fn a_new_user_is_led_to_a_library() {
     harness.settle();
     assert!(shows(&harness, "Copied the command"));
     assert!(harness.find(Role::Button, "How to install spotdl").is_some());
-    calls(&client);
+    let mut installed = state(0);
+    installed["programs"] = json!([program("ffmpeg", true, "")]);
+    answer(&client, "setup", installed);
+    wait(&mut harness, |gui| !gui.model.setup.now.loading); // it is off until then
     harness.click(Role::Button, "Check again");
-    until_called(&client, &mut harness, "setup");
+    until(&mut harness, "All programs that musicctl uses are here.");
 
     next(&mut harness, 1);
     picture(&harness, "setup-4");
@@ -103,6 +106,7 @@ fn a_new_user_is_led_to_a_library() {
     next(&mut harness, 1);
     picture(&harness, "setup-5");
     assert!(shows(&harness, "Not possible here: no timers here"));
+    wait(&mut harness, |gui| !gui.model.setup.now.loading);
     harness.click(Role::Switch, "Do count_plays?");
     until_called(&client, &mut harness, "setup --count-plays on");
 
@@ -152,12 +156,15 @@ fn a_missing_disk_is_no_empty_library() {
     assert_eq!(harness.app.page, Page::Home);
     picture(&harness, "missing");
     assert!(shows(&harness, "The folder of the songs is not there: /disk/Tracks."));
-    calls(&client);
-    harness.click(Role::Button, "Try again");
-    until_called(&client, &mut harness, "setup");
     harness.click(Role::Button, "Choose where it is…");
     harness.app.shared.choose_there(vec!["/elsewhere".into()]);
     until_called(&client, &mut harness, "library use -- /elsewhere");
+    answer(&client, "setup", state(5));
+    harness.click(Role::Button, "Try again");
+    wait(&mut harness, |gui| {
+        gui.model.setup.now.value.as_ref().is_some_and(|it| it.library.songs.items == 5)
+    });
+    assert!(!shows(&harness, "The folder of the songs is not there"));
 }
 
 /// Settings → Library, with a move that broke off or not.

@@ -105,9 +105,11 @@ impl Client for Fake {
         let reads = [
             "config show",
             "home",
+            "library show",
             "liked",
             "list",
             "search",
+            "setup",
             "show",
             "player status",
             "player last",
