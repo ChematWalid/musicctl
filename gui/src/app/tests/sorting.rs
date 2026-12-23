@@ -171,8 +171,9 @@ fn ten_thousand_songs_are_sorted_at_once() {
         .collect();
     let start = std::time::Instant::now();
     crate::state::sorting::sort(&mut tracks, Order { key: SortKey::Title, reversed: false });
-    // 50 ms are the aim in a release build; this one is many times slower.
-    assert!(start.elapsed() < Duration::from_millis(500), "{:?}", start.elapsed());
+    // Without optimisation it is many times slower.
+    let most = Duration::from_millis(if cfg!(debug_assertions) { 500 } else { 50 });
+    assert!(start.elapsed() < most, "{:?}", start.elapsed());
 }
 
 #[test]
