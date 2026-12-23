@@ -56,7 +56,7 @@ class Week:
 
     def first(self, *lines: str) -> None:
         self.set(*(lines or ('daily_after = "delete"',)))
-        assert self.make("-q") == 0
+        assert self.make("-q", more=("--include-known",)) == 0
         (self.cfg.tracks_dir / LYRICS).write_text("[00:01.00]la", encoding="utf-8")
 
     def next(self, *more: str) -> int:
@@ -152,6 +152,17 @@ def test_days_beyond_those_that_may_stay_go_too(week: Week) -> None:
     assert set(week.listed) == OLD and week.files == OLD | NEW | {LYRICS}
 
 
+def test_songs_of_an_old_day_that_came_back_stay_when_it_goes_again(week: Week) -> None:
+    week.first('daily_after = "delete"', "daily_keep = 1")
+    for song in ("Dune", "Fern"):
+        week.radio.now += timedelta(days=1)
+        week.radio.songs = [song]
+        assert week.make("-q") == 0
+        assert not week.store.exists(MONDAY)
+        assert (week.files >= OLD) is (song == "Fern")
+        assert week.undo() == 0 and set(week.listed) == OLD
+
+
 def test_a_song_that_is_in_the_new_list_stays(week: Week) -> None:
     week.first()
     week.radio.now += timedelta(days=14)
@@ -239,6 +250,7 @@ def test_the_table_of_cases(
 ) -> None:
     before(week)
     week.first(f'daily_after = "{after}"')
+    assert set(week.listed) == OLD
     then(week)
     capsys.readouterr()
     assert week.next("--json") == 0
@@ -319,6 +331,30 @@ def test_a_file_that_cannot_be_read_is_left_as_it_is(week: Week, capsys: pytest.
 
 
 # ---- When something breaks off -------------------------------------------------------------
+
+
+def test_nothing_goes_when_it_cannot_be_noted(week: Week, monkeypatch: pytest.MonkeyPatch) -> None:
+    week.first()
+    full = OSError(errno.ENOSPC, "No space left on device")
+    with monkeypatch.context() as patched:
+        patched.setattr(daily_runs, "atomic_write_text", _cut(print, 0, full))
+        assert week.next("-q") == 0
+    assert week.files >= OLD and not week.trashed
+
+
+@pytest.mark.parametrize("after", [0, 1])
+def test_no_list_names_a_song_that_is_gone(week: Week, after: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    week.first('daily_after = "delete"', "daily_keep = 1")
+    week.radio.now += timedelta(days=1)
+    week.radio.songs = ["Dune"]
+    with monkeypatch.context() as patched:
+        patched.setattr(trash, "_carry", _cut(trash._carry, after, PowerCutError()))
+        with pytest.raises(PowerCutError):
+            week.make("-q")
+    assert {e.filename for name in week.store.names() for e in week.store.load(name)} <= {
+        path.name for path in week.cfg.tracks_dir.iterdir()
+    }
+    assert week.undo() == 0 and set(week.listed) == OLD and week.files >= OLD
 
 
 def _cut(work: Callable[..., Any], after: int, error: BaseException) -> Callable[..., Any]:
@@ -529,6 +565,7 @@ def test_a_kept_day_whose_name_is_taken_back_is_still_the_users(week: Week) -> N
     assert run(week.sandbox, "-q", "recommend", "keep", "--as", "Best") == 0
     assert run(week.sandbox, "-q", "undo", "Best") == 0
     assert week.store.exists(MONDAY)
+    assert days.let_earlier_go(week.cfg.state_dir, week.store.exists, dry_run=False) == ([], [])
     assert week.next("-q") == 0
     assert week.files >= OLD and daily_runs.read(week.cfg.state_dir).spared >= OLD
 
