@@ -36,3 +36,32 @@ pub fn play_cover(ui: &mut Ui<'_>, art: &Art, of: &str, side: f32, name: &str, t
     });
     clicked
 }
+
+#[cfg(test)]
+mod tests {
+    use cpui::accesskit::Role;
+    use cpui::{App, Key};
+    use cpui_test::Harness;
+
+    use super::*;
+
+    struct Page {
+        art: Art,
+    }
+
+    impl App for Page {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            play_cover(ui, &self.art, "a.mp3", 40.0, "A", true);
+        }
+    }
+
+    #[test]
+    fn the_button_stays_the_same_when_the_cover_arrives() {
+        let mut harness = Harness::new(Page { art: Art::Waiting });
+        harness.key(Key::Tab);
+        assert_eq!(harness.focused().and_then(|it| it.name().map(str::to_owned)).as_deref(), Some("Play A"));
+        harness.app.art = Art::None;
+        harness.settle();
+        assert_eq!(harness.focused().and_then(|it| it.name().map(str::to_owned)).as_deref(), Some("Play A"));
+    }
+}
