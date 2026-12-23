@@ -79,8 +79,11 @@ def _load(state_dir: Path) -> Place | None:
         return loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         pass
-    except (OSError, ValueError, TypeError, LookupError, OverflowError) as exc:
-        log.warning("Ignoring %s: %s", path, exc)
+    except OSError as exc:
+        log.warning("Where the music stopped cannot be read: %s", exc)
+    except (ValueError, TypeError, LookupError, OverflowError) as exc:
+        # Of another version, or damaged. The next song that plays replaces it: nothing to do for the user.
+        log.info("Ignoring %s: %r", path, exc)
     return None
 
 

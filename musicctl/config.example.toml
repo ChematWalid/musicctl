@@ -2,9 +2,9 @@
 # Every table is optional; missing keys use the defaults shown.
 
 [paths]
-tracks_dir = "~/E/Songs/Tracks"          # one copy of every audio file
-playlists_dir = "~/E/Songs/Playlists"    # <name>.m3u8 + a folder of links per playlist
-state_dir = "~/.local/state/spotify-sync"
+tracks_dir = "~/Music/musicctl/Tracks"        # one copy of every audio file
+playlists_dir = "~/Music/musicctl/Playlists"  # <name>.m3u8 + a folder of links per playlist
+state_dir = "~/.local/state/musicctl"
 
 [library]
 # liked = "Liked"                        # the playlist of liked songs (default: Liked, Liked Songs or Favourites)

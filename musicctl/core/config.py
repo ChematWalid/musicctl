@@ -102,9 +102,9 @@ def config_from_dict(data: dict[str, Any]) -> MusicConfig:
 
     mpd_raw = sync.get("mpd_playlists_dir")
     return MusicConfig(
-        tracks_dir=expand_path(paths.get("tracks_dir", "~/E/Songs/Tracks")),
-        playlists_dir=expand_path(paths.get("playlists_dir", "~/E/Songs/Playlists")),
-        state_dir=expand_path(paths.get("state_dir", "~/.local/state/spotify-sync")),
+        tracks_dir=expand_path(paths.get("tracks_dir") or "~/Music/musicctl/Tracks"),
+        playlists_dir=expand_path(paths.get("playlists_dir") or "~/Music/musicctl/Playlists"),
+        state_dir=expand_path(paths.get("state_dir") or "~/.local/state/musicctl"),
         mpd_playlists_dir=expand_path(mpd_raw) if mpd_raw else None,
         audio_format=str(dl.get("format", "mp3")),
         bitrate=str(dl.get("bitrate", "320k")),
