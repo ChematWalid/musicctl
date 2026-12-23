@@ -47,6 +47,11 @@ def _keep_plays(cfg: MusicConfig, stopped: threading.Event) -> None:
             return
 
 
+def _existing(config: Path | None) -> Path | None:
+    """The config file, or None for a new user: the guide in the window makes it."""
+    return config if config is not None and config.is_file() else None
+
+
 def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_stdin: bool = False) -> None:
     """
     Answer requests until SIGTERM or Ctrl+C, or `with_stdin` until the input closes.
@@ -54,8 +59,7 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_st
     Raises:
         MusicctlError: If the address cannot be used.
     """
-    given = cfg.path if cfg.path and cfg.path.is_file() else None  # a new user has none: the guide makes it
-    service = Service(given, dry_run)
+    service = Service(_existing(cfg.path), dry_run)
     try:
         server = RpcServer(service, host, port)
     except (OSError, OverflowError) as exc:
