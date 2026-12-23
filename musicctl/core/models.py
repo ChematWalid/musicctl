@@ -23,8 +23,12 @@ class PlaylistEntry:
 
     @property
     def filename(self) -> str:
-        """Basename of the referenced audio file (the track's identity in `Tracks/`)."""
-        return os.path.basename(self.path_str)  # many times faster than `Path`, for every entry there is
+        """
+        Basename of the referenced audio file (the track's identity in `Tracks/`).
+
+        Not with `Path`, which is many times slower: this is asked for every entry there is.
+        """
+        return os.path.basename(self.path_str)
 
 
 @dataclass(frozen=True)

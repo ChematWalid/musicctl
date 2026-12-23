@@ -17,8 +17,8 @@ from typing import IO
 from .locks import take
 
 LOCK = "lock"
-# Removes the player's folder however the player ends. The trap lets it outlive a signal to the group.
 SUPERVISOR = 'trap : TERM INT; "$@"; code=$?; /bin/rm -rf -- "$0"; exit $code'
+"""Removes the player's folder however the player ends. The trap lets it outlive a signal to the group."""
 MAX_OUTPUT = 1 << 20
 STOPPED = -signal.SIGTERM
 """What `Popen` says of a player that `end` asked to end."""
@@ -84,6 +84,9 @@ def end(folder: Path, leader: int, background: bool, force: bool) -> None:
 
 
 def read_output(output: IO[bytes]) -> bytes:
-    """What a player in the background has printed so far."""
-    # The player writes at the same file offset: never move it.
+    """
+    What a player in the background has printed so far.
+
+    The player writes at the same file offset, so this never moves it.
+    """
     return os.pread(output.fileno(), MAX_OUTPUT, 0)

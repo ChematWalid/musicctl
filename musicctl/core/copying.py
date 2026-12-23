@@ -64,7 +64,11 @@ def same_content(one: Path, other: Path, tick: Tick = no_tick) -> bool:
 
 
 def _write(source: Path, part: Path, tick: Tick) -> bytes:
-    """Copy `source` to `part`, onto the drive, and return the digest of what was read."""
+    """
+    Copy `source` to `part`, onto the drive, and return the digest of what was read.
+
+    The copy keeps the file time, which is the "date added".
+    """
     found = hashlib.blake2b()
     with source.open("rb") as reader, part.open("xb") as writer:
         while chunk := reader.read(CHUNK):
@@ -74,10 +78,10 @@ def _write(source: Path, part: Path, tick: Tick) -> bytes:
         writer.flush()
         settle(writer.fileno())
     st = source.stat()
-    os.utime(part, ns=(st.st_atime_ns, st.st_mtime_ns))  # "date added" comes from the file time
+    os.utime(part, ns=(st.st_atime_ns, st.st_mtime_ns))
     try:
         shutil.copymode(source, part)
-    except OSError as exc:  # such as on FAT
+    except OSError as exc:
         log.debug("%s keeps other permissions: %s", part, exc)
     return found.digest()
 
@@ -123,12 +127,16 @@ def copy(source: Path, target: Path, tick: Tick = no_tick, again: bool = False) 
 
 
 def link(source: Path, target: Path, again: bool = False) -> Stamp:
-    """Make `target` another name of the very same file, which proves itself."""
+    """
+    Make `target` another name of the very same file, which proves itself.
+
+    When both were one file already, the rename leaves the unfinished name, which goes too.
+    """
     part = target.with_name(f".musicctl-{uuid.uuid4().hex}{PART}")
     try:
         os.link(source, part)
         found = stamp(part)
         place(part, target, again)
     finally:
-        remove(part, missing_ok=True)  # it is still there if both were one file already
+        remove(part, missing_ok=True)
     return found

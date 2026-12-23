@@ -78,7 +78,8 @@ class YouTubeProvider:
         )
 
 
-VIDEO_ID = 11  # characters, at the end of what `video_url` returns
+VIDEO_ID = 11
+"""Characters, at the end of what `video_url` returns."""
 _VIDEO = re.compile(
     r"https?://(?:(?:www\.|music\.|m\.)?youtube\.com/watch\?(?:[^\s#]*&)?v=|youtu\.be/)([\w-]{11})(?:[&?#]\S*)?",
     re.IGNORECASE | re.ASCII,

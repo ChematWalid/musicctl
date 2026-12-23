@@ -39,10 +39,11 @@ def search_videos(text: str) -> list[Video]:
     """
     What YouTube finds for `text`, best first. Only the page of results is read, no video.
 
+    shortcut: 10 results; ask for more if the right song is often further down.
+
     Raises:
         RuntimeError: If yt-dlp fails.
     """
-    # shortcut: 10 results; ask for more if the right song is often further down
     cmd = [find_ytdlp(), *ENCODING, "--flat-playlist", "--dump-json", "--no-warnings"]
     done = run([*cmd, f"ytsearch{RESULTS}:{text}"], capture_output=True)
     if done.returncode != 0:
@@ -72,9 +73,12 @@ def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
 
 
 def _report(line: str, on_progress: ProgressCallback) -> None:
-    """Tell the progress that a line of yt-dlp's output stands for."""
+    """
+    Tell the progress that a line of yt-dlp's output stands for.
+
+    The download is 10 to 90 % of the whole; the rest is for ffmpeg and the tags.
+    """
     if m := _PERCENT.search(line):
-        # Map download 0..100% -> 10..90% (leaving 90..100% for ffmpeg/tagging)
         dl_pct = float(m.group(1))
         on_progress(10.0 + dl_pct * 0.8, f"Downloading ({dl_pct:.0f}%)")
     elif "[ExtractAudio]" in line:
@@ -84,9 +88,12 @@ def _report(line: str, on_progress: ProgressCallback) -> None:
 
 
 def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCallback | None) -> list[str]:
-    """The lines that yt-dlp prints. Raises `RuntimeError` when it fails."""
+    """
+    The lines that yt-dlp prints. Raises `RuntimeError` when it fails.
+
+    Unfinished files stay in a folder of their own, on the same disk, until yt-dlp moves the result.
+    """
     lines: list[str] = []
-    # Unfinished files stay in a folder of their own, on the same disk, until yt-dlp moves the result.
     with tempfile.TemporaryDirectory(prefix=".musicctl-", dir=tracks_dir) as tmp:
         proc = Popen([*cmd, "--paths", f"temp:{tmp}", target], stdout=PIPE, stderr=STDOUT, bufsize=1)
         assert proc.stdout is not None

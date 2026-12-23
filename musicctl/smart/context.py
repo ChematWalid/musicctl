@@ -114,10 +114,14 @@ class EvalContext:
 
     @cached_property
     def names(self) -> Names:
-        """The artists, albums and playlists (found at the first search, once for every view)."""
+        """
+        The artists, albums and playlists (found at the first search, once for every view).
+
+        `services.names` is imported late, since it needs the songs that are defined here.
+        """
         if self._viewed:
             return self._viewed.names
-        from ..services.names import names_of  # which needs the songs that are defined here
+        from ..services.names import names_of
 
         return names_of(self)
 

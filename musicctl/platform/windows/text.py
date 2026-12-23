@@ -8,8 +8,12 @@ import sys
 
 
 def use_utf8() -> None:
-    """For this program and those that it starts. Python writes files in it too then, if they are Python."""
+    """
+    For this program and those that it starts. Python writes files in it too then, if they are Python.
+
+    Without a console there are no such streams.
+    """
     os.environ["PYTHONUTF8"] = "1"
     for stream in (sys.stdin, sys.stdout, sys.stderr):
-        if isinstance(stream, io.TextIOWrapper):  # there is none without a console
+        if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(encoding="utf-8")

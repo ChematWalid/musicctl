@@ -15,7 +15,8 @@ from ..errors import UsageError
 from ..language.expr import Predicate, parse
 from .sorting import NEEDS_PLAYS, SORTERS
 
-MAX_DAYS = 700_000  # more would be before the year 1, which no date can hold
+MAX_DAYS = 700_000
+"""More would be before the year 1, which no date can hold."""
 SORT_KEYS = (*SORTERS, "random", "none")
 
 
@@ -162,19 +163,24 @@ def stored_name(document: dict[str, Any], name: str) -> str | None:
 
 
 def put_rule(text: str, rule: SmartRule) -> str:
-    """The config `text` with `rule` in place of the one of that name, or added; comments stay."""
+    """
+    The config `text` with `rule` in place of the one of that name, or added; comments stay.
+
+    New settings come first, so that the rule is never empty. The type is compared too, since true equals 1. A
+    rule that is written in a way that cannot be changed key by key is written anew.
+    """
     key, table = ("smart", rule.name), rule_table(rule)
     old = tomllib.loads(text).get("smart", {}).get(rule.name)
     if old is None:
         return set_key(text, key, table)
     try:
         new = text
-        for name in sorted({**old, **table}, key=lambda n: n not in table):  # new ones first: never empty
+        for name in sorted({**old, **table}, key=lambda n: n not in table):
             value = table.get(name)
-            if old.get(name) != value or type(old.get(name)) is not type(value):  # true equals 1
+            if old.get(name) != value or type(old.get(name)) is not type(value):
                 new = set_key(new, (*key, name), value)
         return new
-    except ValueError:  # written in a way that cannot be changed key by key
+    except ValueError:
         return set_key(set_key(text, key, None), key, table)
 
 

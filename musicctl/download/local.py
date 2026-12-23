@@ -36,13 +36,17 @@ def _titles(stem: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
 
 
 def is_track(stem: str, artist: str, title: str) -> bool:
-    """Whether `stem` names the track: `artist` is one of its artists and the whole title matches."""
+    """
+    Whether `stem` names the track: `artist` is one of its artists and the whole title matches.
+
+    A name without " - " tells no artist to compare. Whole names count too: "AC/DC" and "Florence and the
+    Machine" are one artist.
+    """
     title_key = _title_key(title)
-    if " - " not in stem:  # no structure to compare against
+    if " - " not in stem:
         return normalize_key(artist) in normalize_key(stem) and title_key in normalize_key(stem)
     for key, before in _titles(stem):
         if key == title_key:
-            # Whole names too: "AC/DC" and "Florence and the Machine" are one artist.
             names = [*before, *_FEATURED.findall(stem)]
             credited = {key for n in names for key in (_artist_key(n), *_credits(n))}
             return not artist or _artist_key(artist) in credited or _credits(artist) <= credited

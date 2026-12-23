@@ -19,7 +19,8 @@ log = logging.getLogger("musicctl")
 
 BUS_PREFIX = "org.mpris.MediaPlayer2."
 OBJECT = "/org/mpris/MediaPlayer2"
-OWN_NAME = f"{BUS_PREFIX}musicctl"  # of services/mpris_server
+OWN_NAME = f"{BUS_PREFIX}musicctl"
+"""The name of `services/mpris_server`."""
 INTERFACE = "org.mpris.MediaPlayer2.Player"
 BUSCTL = ("busctl", "--user", "--json=short")
 CHANGES = (
@@ -28,8 +29,8 @@ CHANGES = (
     "arg0namespace='org.mpris.MediaPlayer2'",
 )
 CALL_TIMEOUT = 5
-# What a call may raise; usually the player has just quit.
 BUS_ERRORS = (OSError, ValueError, TypeError, AttributeError, LookupError, subprocess.SubprocessError)
+"""What a call may raise; usually the player has just quit."""
 
 
 @dataclass(frozen=True)

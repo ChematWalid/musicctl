@@ -58,8 +58,12 @@ class Job:
                 child.end()
 
     def check(self) -> None:
-        """Raise `JobCancelled` once the job is cancelled."""
-        with self._lock:  # `cancel` first removes what the killed programs left behind
+        """
+        Raise `JobCancelled` once the job is cancelled.
+
+        It waits for `cancel`, which first removes what the killed programs left behind.
+        """
+        with self._lock:
             if self._cancelled:
                 raise JobCancelled("Cancelled.")
 
@@ -109,6 +113,7 @@ class Popen(subprocess.Popen[str]):
     """
 
     def __init__(self, cmd: list[str], writes_to: Path | None = None, **options: Any) -> None:
+        """The lock makes `cancel` either prevent the start or see the process."""
         options.setdefault("encoding", "utf-8")
         self._folder = writes_to
         self._family = Family()
@@ -116,7 +121,7 @@ class Popen(subprocess.Popen[str]):
         if job is None:
             super().__init__(cmd, **options)
             return
-        with job._lock:  # so that `cancel` either prevents the start or sees the process
+        with job._lock:
             job.check()
             self._before = set(os.listdir(writes_to)) if writes_to and writes_to.is_dir() else set()
             super().__init__(cmd, **self._family.options(options))

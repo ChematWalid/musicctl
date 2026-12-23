@@ -24,8 +24,8 @@ def display(text: str) -> str:
 
 FRAME_MS = 50
 OFFSET_STEP = 0.1
-# Catppuccin Mocha in the 256-colour palette: mauve, text, subtext, overlay, surface, sky
 PALETTE = {"accent": 183, "text": 189, "sub": 146, "dim": 103, "faint": 60, "head": 117}
+"""Catppuccin Mocha in the 256-colour palette: mauve, text, subtext, overlay, surface, sky."""
 INSTRUMENTAL = "♪  ♪  ♪"
 
 
@@ -191,12 +191,12 @@ def run_live(follower: PlayerFollower, state_dir: Path) -> None:
     offsets = Offsets(state_dir)
 
     def loop(win: curses.window) -> None:
+        """A terminal too small for a frame raises `curses.error`; the next resize redraws."""
         curses.curs_set(0)
         win.timeout(FRAME_MS)
         colors = _init_colors()
         view = ViewState()
         while True:
-            # A terminal too small for a frame raises curses.error; the next resize redraws.
             with contextlib.suppress(curses.error):
                 frame(win, follower, view, offsets, colors)
             if not handle_key(win.getch(), view, offsets):

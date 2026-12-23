@@ -18,10 +18,10 @@ def atomic_write_bytes(path: Path, data: bytes, mode: int | None = None) -> None
     """
     Write `data` to `path` via a temp file + rename so readers never see a partial file.
 
-    `mode` sets the permissions; nobody else can read the file before they are set.
+    `mode` sets the permissions; nobody else can read the file before they are set. Each writer has a name of
+    its own: `musicctl serve` may write the same cache from two threads.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    # One name per writer: `musicctl serve` may write the same cache from two threads.
     tmp = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     remove(tmp, missing_ok=True)
     with os.fdopen(

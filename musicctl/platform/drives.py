@@ -87,13 +87,14 @@ def takes_links(folder: Path) -> bool:
 
 
 def _refused(folder: Path, names: Iterable[str]) -> list[str]:
+    """Windows takes some of the others too, and makes something else of them."""
     probe = _probe(folder)
     probe.mkdir()
     refused = []
     try:
         for name in names:
             try:
-                if not allowed(name):  # some of these Windows takes, and makes something else of them
+                if not allowed(name):
                     raise ValueError(name)
                 (probe / name).touch(exist_ok=False)
             except (OSError, ValueError):
@@ -104,7 +105,11 @@ def _refused(folder: Path, names: Iterable[str]) -> list[str]:
 
 
 def refused_names(folder: Path, names: Iterable[str]) -> list[str]:
-    """Those of `names` that no file in the existing `folder` can have, or that mean the same file there."""
-    if not _refused(folder, HARD_NAMES):  # it takes everything that is not too long
+    """
+    Those of `names` that no file in the existing `folder` can have, or that mean the same file there.
+
+    One that takes the hard names takes everything that is not too long.
+    """
+    if not _refused(folder, HARD_NAMES):
         names = [name for name in names if len(name.encode(errors="replace")) > SHORT_NAME]
     return _refused(folder, names)

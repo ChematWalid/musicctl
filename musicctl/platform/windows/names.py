@@ -12,8 +12,11 @@ FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 def allowed(name: str) -> bool:
-    """Whether `name`, one part of a path without control characters, can be the name of a file."""
-    # Windows drops a dot or space at the end without a word.
+    """
+    Whether `name`, one part of a path without control characters, can be the name of a file.
+
+    Windows drops a dot or space at the end without a word.
+    """
     return not (DEVICES.match(name) or FORBIDDEN.search(name) or name.endswith((".", " ")))
 
 

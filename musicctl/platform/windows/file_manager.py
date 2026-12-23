@@ -11,7 +11,8 @@ from ...errors import MusicctlError
 
 assert sys.platform == "win32"
 
-_shell = ctypes.OleDLL("shell32")  # an answer that says "failed" is an OSError
+_shell = ctypes.OleDLL("shell32")
+"""An answer that says "failed" is an `OSError`."""
 _items = ctypes.WinDLL("shell32")
 _ole = ctypes.OleDLL("ole32")
 _items.ILCreateFromPathW.restype = ctypes.c_void_p

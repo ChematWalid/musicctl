@@ -15,12 +15,12 @@ _CHANNEL_SUFFIX = re.compile(r"\s+-\s+Topic$|\s*VEVO$")
 
 _CORE = r"official|audio|video|videoclip|lyrics?|visuali[sz]er|hd|hq|4k|uhd|720p|1080p|mv|m/v"
 _FILLER = r"music|with|full|clip|in|hi-?res"
-# Every word must be noise, so "(Official Remix)" and "(Video Edit)" survive.
 _DOWNLOAD_NOISE = re.compile(
     rf"\s*[\(\[](?:(?:{_FILLER})\s+)*(?:{_CORE})(?:\s+(?:{_CORE}|{_FILLER}))*[\)\]]"
     rf"|\s*[|\-–—]\s*(?:official|lyrics?)(?:\s+(?:{_CORE}|{_FILLER}))+\s*$",  # noqa: RUF001
     re.IGNORECASE,
 )
+"""Every word must be noise, so "(Official Remix)" and "(Video Edit)" survive."""
 
 
 def version_words(text: str) -> frozenset[str]:

@@ -18,7 +18,8 @@ log = logging.getLogger("musicctl")
 LOCK_FILENAME = "sync.lock"
 BRIEF_SECONDS = 2.0
 
-_held: set[Path] = set()  # lock files this process holds
+_held: set[Path] = set()
+"""Lock files that this process holds."""
 
 
 class LibraryBusyError(MusicctlError):

@@ -152,7 +152,8 @@ def parse(text: str) -> Predicate:
     return check(parse_filter(source), source)
 
 
-_OPTION = "filter field "  # no argument declared with `add_argument("--name")` can have such a dest
+_OPTION = "filter field "
+"""No argument declared with `add_argument("--name")` can have such a dest."""
 
 
 def add_field_options(p: argparse.ArgumentParser) -> None:

@@ -2,6 +2,9 @@
 Print YouTube Music playlist tracks as spotDL-style JSON.
 
 Usage: ytm_playlists.py AUTH_FILE_OR_EMPTY '["library" | playlist id | playlist URL, ...]'
+
+A song without `song_id` is gone, or a file of the user. A row with only `list_name` marks a playlist without
+songs to mirror.
 """
 
 import json
@@ -38,7 +41,7 @@ for pid in dict.fromkeys(playlist_ids()):
         linked += bool(vid)
         out.append(
             {
-                "song_id": f"ytm:{vid}" if vid else "",  # without: gone, or a file of the user
+                "song_id": f"ytm:{vid}" if vid else "",
                 "url": f"https://music.youtube.com/watch?v={vid}" if vid else "",
                 "name": track["title"],
                 "artists": artists or ["Unknown"],
@@ -49,5 +52,5 @@ for pid in dict.fromkeys(playlist_ids()):
             }
         )
     if not linked:
-        out.append({"list_name": name})  # marks a playlist without songs to mirror
+        out.append({"list_name": name})
 print(json.dumps(out, ensure_ascii=False))

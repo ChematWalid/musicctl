@@ -69,13 +69,17 @@ def relative_path(path: Path | str, folder: Path) -> str:
 
 
 def link_or_copy(src: Path, dst: Path) -> None:
-    """Hardlink `src` to `dst`, copying instead when they are on different filesystems."""
+    """
+    Hardlink `src` to `dst`, copying instead when they are on different filesystems.
+
+    An interrupted copy has another name, so that it does not look like the file.
+    """
     dst.parent.mkdir(parents=True, exist_ok=True)
     try:
         os.link(src, dst)
     except OSError as exc:
         log.debug("Hardlink %s -> %s failed (%s); copying", src, dst, exc)
-        tmp = dst.with_name(f".{dst.name}.tmp")  # an interrupted copy must not look like the file
+        tmp = dst.with_name(f".{dst.name}.tmp")
         shutil.copy2(src, tmp)
         replace(tmp, dst)
 

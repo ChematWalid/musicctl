@@ -119,7 +119,7 @@ def candidates(rule: SmartRule, ctx: EvalContext, with_tags: bool = False) -> li
     """Build candidates with exactly the data the rule needs (tags always, if `with_tags`)."""
     provider = rule.history or default_history(ctx.cfg)
     plays = ctx.file_plays(provider, rule.played_within_days) if rule.needs_history else {}
-    known = ctx.tags if with_tags or rule.needs_tags else {}  # every file in Tracks/, with its mtime
+    known = ctx.tags if with_tags or rule.needs_tags else {}
     return _candidates(_pool(rule, ctx, known), ctx, known, plays)
 
 

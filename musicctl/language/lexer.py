@@ -125,6 +125,8 @@ class Lexer:
         """
         The next `field op value`, word or separator of a filter. Raises `UsageError` like `word`.
 
+        `bare` takes every character that is not handled before it.
+
         Args:
             grouped: Inside parentheses, where `|` and `;` are ordinary characters.
         """
@@ -138,7 +140,7 @@ class Lexer:
         inline = pipeline and not self.source.words
         limit = next((s for s in self._separators if s > pos and pipeline), len(self.text))
         match = (_IN_PIPELINE if inline else _ALONE).match(self.text, pos, limit)
-        assert match is not None  # `bare` takes every character that is not handled above
+        assert match is not None
         if match["field"]:
             name = Word(match["field"], *match.span("field"))
             return Token("term", pos, match.end(), Term(name, match["op"], self._value(match, "value")))

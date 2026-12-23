@@ -56,10 +56,12 @@ class Snapshots:
 
         The added one remembers which snapshots an earlier playlist called `new` already had, so
         that undoing the rename can leave them there.
+
+        The two names may differ only in case, and then be one folder.
         """
         source, target = self._dir(old), self._dir(new)
         before = [p.stem for p in self.list(new)]
-        if source.is_dir() and target.is_dir() and source.samefile(target):  # only another case
+        if source.is_dir() and target.is_dir() and source.samefile(target):
             replace(source, target)
         target.mkdir(parents=True, exist_ok=True)
         if source.is_dir() and not source.samefile(target):
@@ -110,13 +112,14 @@ class Snapshots:
 
         shortcut: only 20 are kept, so one that changed more often looks younger. To know better,
         write the time down when a playlist is created.
+
+        An empty one says that it did not exist then: what is older was another playlist of the name.
         """
         try:
             with os.scandir(self._dir(playlist)) as entries:
                 sizes = {e.name: e.stat().st_size for e in entries if e.name.endswith(".m3u8")}
         except FileNotFoundError:
             return None
-        # An empty one says that it did not exist then: what is older was another playlist of the name.
         born = max((name for name, size in sizes.items() if not size), default="") or min(sizes, default="")
         if not born:
             return None

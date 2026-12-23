@@ -23,8 +23,8 @@ SAME_SECONDS = 120
 """
 Two providers that have one song begin within this time mean the same listen. A Spotify export tells only
 the end and the time heard, so there a song begins later by the length of its pauses.
+shortcut: a pause of more than two minutes makes one listen two, when that song was also imported.
 """
-# shortcut: a pause of more than two minutes makes one listen two, when that song was also imported.
 NOTED_AT_START = frozenset({cliamp.NAME})
 """Players that note a song when it starts, so also one that is skipped."""
 
@@ -53,11 +53,15 @@ class AllPlays:
 
 
 def without_doubles(providers: Iterable[Sequence[Play]]) -> list[Play]:
-    """The plays of all `providers`; a listen that several of them have is there once."""
+    """
+    The plays of all `providers`; a listen that several of them have is there once.
+
+    Each listen has one double per provider, so a song on repeat stays several.
+    """
     found: list[Play] = []
-    places: defaultdict[tuple[str, int], list[int]] = defaultdict(list)  # by title and time
+    places: defaultdict[tuple[str, int], list[int]] = defaultdict(list)
     for plays in providers:
-        taken: set[int] = set()  # each listen has one double per provider: a song on repeat stays several
+        taken: set[int] = set()
         new: list[tuple[tuple[str, int], Play]] = []
         for play in plays:
             title = normalize_key(play.title) or play.title
@@ -108,7 +112,8 @@ def with_times(plays: Sequence[Play], now: datetime) -> list[Play]:
     """
     `plays` (oldest first) without skips, and with an estimate where the time heard is not known.
 
-    That is the time until the next play, at most the length of the song. Without a length it stays unknown.
+    That is the time until the next play, at most the length of the song. Without a length it stays unknown. A
+    play that lies in the future was noted by a wrong clock.
     """
     result = []
     for i, play in enumerate(plays):
@@ -117,7 +122,7 @@ def with_times(plays: Sequence[Play], now: datetime) -> list[Play]:
             continue
         until = plays[i + 1].played_at if i + 1 < len(plays) else now
         seconds = int((until - play.played_at).total_seconds())
-        if seconds < 0:  # the clock was wrong: it lies in the future
+        if seconds < 0:
             seconds = play.duration or SKIP_SECONDS
         heard = min(play.duration, seconds) if play.duration else seconds
         if heard < SKIP_SECONDS and play.logged_at is None and play.player in NOTED_AT_START:

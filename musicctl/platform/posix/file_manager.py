@@ -20,6 +20,8 @@ def reveal(file: Path) -> bool:
     """
     Open the folder of `file` in the file manager, with the file selected where the desktop can do that.
 
+    Some file managers stay in the foreground: then it is open.
+
     Returns:
         Whether it is selected.
 
@@ -35,7 +37,7 @@ def reveal(file: Path) -> bool:
     try:
         subprocess.run(["xdg-open", str(file.parent)], check=True, capture_output=True, timeout=OPEN_TIMEOUT)
     except subprocess.TimeoutExpired:
-        pass  # some file managers stay in the foreground: it is open
+        pass
     except (OSError, subprocess.CalledProcessError) as exc:
         raise MusicctlError(f"Cannot open the folder {file.parent}: {exc}") from exc
     return False
