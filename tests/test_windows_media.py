@@ -15,6 +15,7 @@ import pytest
 
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
+from musicctl.errors import MusicctlError
 from musicctl.history.mpris import MPRIS
 from musicctl.services import listening
 from musicctl.services.control import act, status
@@ -26,7 +27,9 @@ if sys.platform != "win32":
 if REAL_MPV is None:
     pytest.skip("needs mpv", allow_module_level=True)
 
+from musicctl.platform.ipc import address
 from musicctl.platform.windows import media
+from musicctl.platform.windows.players import _quit
 
 
 @pytest.fixture
@@ -35,13 +38,16 @@ def theirs(tmp_path: Path) -> Iterator[subprocess.Popen[bytes]]:
     songs = [tmp_path / f"{name}.wav" for name in ("a", "b")]
     for song in songs:
         silent(song, SONG_SECONDS)
+    pipe = address(tmp_path)
     options = ["--no-config", "--ao=null", "--no-video", "--force-window=no", "--idle=no"]
-    player = subprocess.Popen([str(REAL_MPV), *options, "--force-media-title=Öne", *map(str, songs)])
+    player = subprocess.Popen(
+        [str(REAL_MPV), *options, "--force-media-title=Öne", f"--input-ipc-server={pipe}", *map(str, songs)]
+    )
     try:
         wait_for(lambda: media.bus_players(["mpv"]), alive=lambda: player.poll() is None)
         yield player
     finally:
-        player.kill()
+        assert _quit(pipe)  # killed, it would stay in the media controls for a while
         player.wait()
         wait_for(lambda: not media.bus_players(["mpv"]))
 
@@ -66,7 +72,7 @@ def test_it_is_shown_and_controlled(cfg: MusicConfig, theirs: subprocess.Popen[b
     assert act(cfg, "seek", 40).position == pytest.approx(40, abs=3)
     assert act(cfg, "resume").state == "playing"
     assert act(cfg, "next").position == pytest.approx(0, abs=5)
-    with pytest.raises(media.MusicctlError, match="only in the player itself"):
+    with pytest.raises(MusicctlError, match="mpv has no volume control"):
         act(cfg, "volume", 30)
 
 

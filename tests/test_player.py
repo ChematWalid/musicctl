@@ -325,7 +325,7 @@ def test_a_player_that_does_not_start_is_an_error(
         file.unlink()
     assert run(sandbox, "play", "Mix", "--background", "--player", "mpv") == 2
     script(players / "vlc", "#!/bin/sh\nexit 0\n")
-    with pytest.raises(MusicctlError, match=r"busctl|other players"):  # nobody could control it
+    with pytest.raises(MusicctlError, match=r"busctl|in the background here"):  # nobody could control it
         play_in_background(cfg, "vlc", "/a.mp3\n")
 
 

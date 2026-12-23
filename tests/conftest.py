@@ -22,9 +22,13 @@ import pytest
 from musicctl.cli import main
 from musicctl.core import config as config_module
 from musicctl.core.config import MusicConfig, load_config
+from musicctl.errors import MusicctlError
 from musicctl.platform import folders as places
 from musicctl.services.player import started_players
 from tests.fakes import FakeServer
+
+if sys.platform == "win32":
+    from musicctl.platform.windows import timers as windows_timers
 
 if sys.platform == "win32" and not sys.flags.utf8_mode:
     pytest.exit("Set PYTHONUTF8=1: the files of the tests are UTF-8.", returncode=2)
@@ -60,6 +64,11 @@ def wait_for[T](found: Callable[[], T], alive: Callable[[], bool] = lambda: True
 def on_linux(reason: str) -> pytest.MarkDecorator:
     """A test that is about Linux, or about what musicctl cannot do on Windows yet."""
     return pytest.mark.skipif(sys.platform == "win32", reason=reason)
+
+
+def no_task_scheduler(*_: object) -> str:
+    """No test may see or change the tasks of who runs it."""
+    raise MusicctlError("There is no Task Scheduler in the tests.")
 
 
 def read_time_zone() -> None:
@@ -112,6 +121,8 @@ def isolate_from_real_library(
         monkeypatch.setattr(places, "PLAYLISTS", "~/Music/musicctl/Playlists")
         monkeypatch.setattr(places, "STATE", "~/AppData/Local/musicctl")
     monkeypatch.setenv("PATH", "/nonexistent")
+    if sys.platform == "win32":  # where nobody has to find the Task Scheduler
+        monkeypatch.setattr(windows_timers, "_ask", no_task_scheduler)
     monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)  # running players, the session bus
     monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
     monkeypatch.setattr("sys.stdin", io.StringIO(""))

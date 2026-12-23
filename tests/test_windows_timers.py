@@ -17,6 +17,7 @@ from musicctl.cli import main
 from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
 from musicctl.core.lock import lock_holder
+from musicctl.errors import MusicctlError
 from musicctl.services import timers
 from musicctl.services.watch import LOCK_FILENAME
 from tests.conftest import wait_for
@@ -24,12 +25,14 @@ from tests.conftest import wait_for
 if sys.platform != "win32":
     pytest.skip("the Task Scheduler is for Windows", allow_module_level=True)
 
-from musicctl.platform.windows.timers import DELETE, _ask
+from musicctl.platform.windows import timers as system
+from musicctl.platform.windows.timers import DELETE, _ask  # before the tests get another one
 
 
 @pytest.fixture(autouse=True)
 def own_names(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Never the tasks of who runs the tests. They are gone at the end."""
+    monkeypatch.setattr(system, "_ask", _ask)
     mine = {name: replace(t, unit=f"{t.unit}-test-{os.getpid()}") for name, t in timers.TIMERS.items()}
     for name, timer in mine.items():
         monkeypatch.setitem(timers.TIMERS, name, timer)
@@ -106,5 +109,5 @@ def test_a_task_of_the_user_is_never_changed(cfg: MusicConfig, capsys: pytest.Ca
 
 def test_what_the_task_scheduler_refuses_is_said(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(timers.TIMERS, "daily", replace(timers.TIMERS["daily"], delay="long"))
-    with pytest.raises(timers.system.MusicctlError, match=r"The Task Scheduler refused: .+"):
+    with pytest.raises(MusicctlError, match=r"The Task Scheduler refused: .+"):
         timers.enable(cfg, "daily")
