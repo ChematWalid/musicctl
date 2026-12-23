@@ -273,6 +273,8 @@ pub mod size {
     pub const LYRIC_FROM: f32 = 560.0;
     /// The choice of what is beside that cover, with the gap above it.
     pub const STAGE_CHOICE: f32 = 56.0;
+    /// The line around what has the keyboard, as CPUI draws it.
+    pub const RING: f32 = 3.0;
     /// A playlist among others, with the space around it, and about the height of a line of them.
     pub const CARD: f32 = COVER_CARD + 2.0 * super::space::SMALL;
     pub const CARD_LINE: f32 = 220.0;

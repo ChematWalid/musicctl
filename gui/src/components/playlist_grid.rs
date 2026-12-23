@@ -117,7 +117,7 @@ impl PlaylistGrid<'_> {
 
     fn offer(&self, ui: &mut Ui<'_>) -> Option<DailyEvent> {
         let offer = self.offer.as_ref()?;
-        let around = ui.column().w_fill().px(space::SMALL).pb(space::SMALL);
+        let around = ui.column().w_fill().px(space::SMALL + size::RING).pb(space::SMALL);
         around.children(|ui| today_card(ui, offer, &Art::None))
     }
 
@@ -176,15 +176,16 @@ fn draw(
     mut card: impl FnMut(&mut Ui<'_>, usize, bool),
 ) -> Response {
     ui.stack().fill().children(|ui| {
-        // Further left, so that the covers and not the cards are in line with what is above.
-        let around = ui.stack().absolute().top(0).bottom(0).left(-space::SMALL).right(0);
+        // Further left, so that the covers and not the cards or their focus rings are in line with what is above.
+        let around = ui.stack().absolute().top(0).bottom(0).left(-space::SMALL - size::RING).right(0);
         around.children(|ui| {
             let list = ui.list(lines.len()).estimated_row_height(size::CARD_LINE).fill();
             list.show(|ui, line| match lines[line] {
                 Line::Title(title) => heading(ui, title),
                 Line::Offer => offer(ui),
                 Line::Cards { from, count, wide } => {
-                    let row = ui.row().w_fill().gap(columns.gap).items_start().pb(space::SMALL);
+                    let row = ui.row().w_fill().gap(columns.gap).items_start();
+                    let row = row.px(size::RING).pt(size::RING).pb(space::SMALL);
                     row.children(|ui| (from..from + count).for_each(|i| card(ui, i, wide && i == from)));
                 }
             })
@@ -193,7 +194,7 @@ fn draw(
 }
 
 fn heading(ui: &mut Ui<'_>, title: &str) {
-    ui.column().w_fill().pl(space::SMALL).pt(space::SMALL).pb(space::TIGHT).children(|ui| {
+    ui.column().w_fill().pl(space::SMALL + size::RING).pt(space::SMALL).pb(space::TIGHT).children(|ui| {
         ui.heading(title);
     });
 }

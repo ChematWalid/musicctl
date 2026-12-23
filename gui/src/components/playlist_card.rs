@@ -47,6 +47,8 @@ impl PlaylistCard<'_> {
         let (mut event, mut on_button, mut cut) = (None, false, false);
         let t = ui.theme();
         let card = ui.stack().w(self.width).rounded(t.radius).hover(move |style| style.bg(t.muted));
+        // The arrows reach cards that are not drawn yet: CPUI then forgets that it was the keyboard.
+        let card = card.focus_within(move |style| style.focus_ring(&t, 1.0));
         let card = if active { card.bg(t.muted) } else { card };
         // The pointer uses the whole card, also where a picture is; the keyboard the area in it.
         let (area, card) = card.children_with_response(|ui| {
