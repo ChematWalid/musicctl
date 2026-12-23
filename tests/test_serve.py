@@ -232,7 +232,7 @@ def test_concurrent_writes_and_reads_lose_nothing(server: RpcServer) -> None:
         assert labels(call(server, "query", pipeline=f"list New{i}")) == ["Alpha - One", "Beta - Two"]
 
 
-@on_linux("#41: how the server ends on Windows")
+@on_linux("Windows has no SIGTERM: there --with-stdin ends the server, see below")
 def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path) -> None:
     state = sandbox / "state" / "serve.json"
     proc = subprocess.Popen(
