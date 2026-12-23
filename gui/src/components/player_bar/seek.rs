@@ -4,10 +4,7 @@ use cpui::Ui;
 
 use crate::state::client::Playback;
 use crate::text::clock;
-
-pub const HEIGHT: f32 = 24.0;
-/// It can be pressed this far above and below that too: down to the edge of the window.
-const REACH: f32 = 10.0;
+use crate::theme::size;
 
 /// Returns the second to go to, once the user lets go of the slider.
 pub fn seek(ui: &mut Ui<'_>, now: &Playback, position: Option<f64>) -> Option<f64> {
@@ -17,7 +14,7 @@ pub fn seek(ui: &mut Ui<'_>, now: &Playback, position: Option<f64>) -> Option<f6
     let time = |known: Option<f64>| known.map_or("–:––".into(), clock);
     ui.text(time(position.map(|_| shown))).muted().text_sm().tabular_nums(true);
     let spoken = clock(shown);
-    let slider = ui.stack().w_fill().h(HEIGHT).children(|ui| {
+    let slider = ui.stack().w_fill().h(size::SEEK_ROW).children(|ui| {
         ui.slider(&mut shown, 0.0..=duration.unwrap_or(1.0))
             .step(1.0)
             .aria_label("Position")
@@ -25,8 +22,8 @@ pub fn seek(ui: &mut Ui<'_>, now: &Playback, position: Option<f64>) -> Option<f6
             .absolute()
             .left(0)
             .right(0)
-            .top(-REACH)
-            .min_h(HEIGHT + 2.0 * REACH)
+            .top(-size::SEEK_REACH)
+            .min_h(size::SEEK_ROW + 2.0 * size::SEEK_REACH)
             .disabled(position.is_none() || duration.is_none() || now.can_seek == Some(false))
             .response()
     });

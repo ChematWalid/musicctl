@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{IconName, Response, TableResponse, Theme, Ui};
+use cpui::{IconName, Response, TableResponse, TableRow, Theme, Ui};
 
 use super::bare_table::bare;
 use super::column_names::column_names;
@@ -10,7 +10,7 @@ use super::cover::cover_with;
 use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_drag_tried, is_dragging};
 use super::playing_mark::playing_mark;
 use super::song_names::title_and_artist;
-use super::track_columns::{Cell, columns};
+use super::track_columns::{Cell, Column, columns};
 use crate::state::covers::Art;
 use crate::state::library::Track;
 use crate::state::sorting::{Order, SortKey};
@@ -78,35 +78,20 @@ impl TrackTable<'_> {
         let before = selection.clone();
         let shown = columns(self);
         let declared: Vec<_> = shown.iter().map(|column| column.declare()).collect();
-        let named = self.order.filter(|_| self.has_room(size::COLUMNS_FROM));
-        let dragging = is_dragging(ui);
-        let mut rowing = Rowing::new(self.tracks, &before, current);
-        rowing.hovered = ui.local("hovered", || None);
-        rowing.droppable = self.sortable && dragging;
+        let mut rowing = Rowing::new(ui, self, &before, current);
         let mut rows = |ui: &mut Ui<'_>| {
             let table = ui.table(&declared, self.tracks.len()).row_height(size::TRACK_ROW);
             table.selection(selection).selected(cursor).h_fill().show(|row, i| {
-                for column in &shown {
-                    row.cell(|ui| match column.cell {
-                        Cell::Grip if self.sortable => rowing.grip(ui, i),
-                        Cell::Grip => {}
-                        Cell::Song => rowing.song(ui, i, &mut art),
-                        Cell::Plain(cell) => cell(ui, &self.tracks[i]),
-                    });
-                }
+                rowing.cells(row, i, &shown, (self.sortable, &mut art));
             })
         };
-        let (sorted, table) = ui.column().fill().children(|ui| {
-            let sorted = named.and_then(|order| column_names(ui, &shown, order));
-            (sorted, bare(ui, &mut rows))
-        });
+        let (sorted, table) = ui.column().fill().children(|ui| (self.names(ui, &shown), bare(ui, &mut rows)));
         rowing.keep_hovered(ui, &table);
         if self.sortable {
             drag_preview(ui);
         }
         let Rowing { dropped, played, .. } = rowing;
-        let input = ui.input();
-        let menu = self.menu_open && !input.pressed && !input.secondary;
+        let menu = self.is_for_menu(ui);
         if menu {
             *selection = before;
         }
@@ -120,6 +105,18 @@ impl TrackTable<'_> {
         }
     }
 
+    /// The names of the columns, where there is room. Returns the one that was clicked.
+    fn names(&self, ui: &mut Ui<'_>, shown: &[&Column]) -> Option<SortKey> {
+        let order = self.order.filter(|_| self.has_room(size::COLUMNS_FROM))?;
+        column_names(ui, shown, order)
+    }
+
+    /// Whether what the table takes for a selection was meant for the menu over it.
+    fn is_for_menu(&self, ui: &Ui<'_>) -> bool {
+        let input = ui.input();
+        self.menu_open && !input.pressed && !input.secondary
+    }
+
     /// Whether it is a list with an order, in a window that is at least `width` wide.
     pub fn has_room(&self, width: f32) -> bool {
         self.order.is_some() && self.width >= width
@@ -127,16 +124,39 @@ impl TrackTable<'_> {
 }
 
 impl<'a> Rowing<'a> {
-    fn new(tracks: &'a [Track], selection: &'a BTreeSet<usize>, current: Option<(&'a str, bool)>) -> Self {
+    fn new(
+        ui: &mut Ui<'_>,
+        table: &TrackTable<'a>,
+        selection: &'a BTreeSet<usize>,
+        current: Option<(&'a str, bool)>,
+    ) -> Self {
         Rowing {
-            tracks,
+            tracks: table.tracks,
             selection,
             current,
-            hovered: None,
-            droppable: false,
+            hovered: ui.local("hovered", || None),
+            droppable: table.sortable && is_dragging(ui),
             dropped: None,
             played: None,
             on_button: None,
+        }
+    }
+
+    /// Row `i` with the columns `shown`. A row that is not `sortable` has no handle.
+    fn cells(
+        &mut self,
+        row: &mut TableRow<'_, '_>,
+        i: usize,
+        shown: &[&Column],
+        (sortable, art): (bool, &mut impl FnMut(&Ui<'_>, &str) -> Art),
+    ) {
+        for column in shown {
+            row.cell(|ui| match column.cell {
+                Cell::Grip if sortable => self.grip(ui, i),
+                Cell::Grip => {}
+                Cell::Song => self.song(ui, i, art),
+                Cell::Plain(cell) => cell(ui, &self.tracks[i]),
+            });
         }
     }
 

@@ -10,7 +10,7 @@ use crate::state::covers::Covers;
 use crate::state::listening::Record;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
-use crate::state::statistics::{Group, History, Overview, Play, Sections, Statistics};
+use crate::state::statistics::{Group, History, Overview, Play, Sections, Statistics, Streaks};
 use crate::text::{count_plays, count_tracks, words};
 use crate::theme::{size, space};
 
@@ -72,14 +72,19 @@ fn split(label: &str) -> (&str, &str) {
     label.split_once(" - ").map_or((label, ""), |(artist, title)| (title, artist))
 }
 
-fn most_played(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Overview, records: &Loaded<Vec<Record>>) {
+/// How much there is of everything.
+fn library_size(stats: &Overview) -> String {
     let size = stats.total_mib / 1024.0;
     let size = if size < 1.0 { format!("{:.0} MiB", stats.total_mib) } else { format!("{size:.1} GiB") };
     let playlists = match stats.playlists.len() {
         1 => "1 playlist".to_owned(),
         n => format!("{n} playlists"),
     };
-    let library = format!("Your library: {} ({size}) in {playlists}.", count_tracks(stats.unique_tracks));
+    format!("Your library: {} ({size}) in {playlists}.", count_tracks(stats.unique_tracks))
+}
+
+fn most_played(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Overview, records: &Loaded<Vec<Record>>) {
+    let library = library_size(stats);
     let Some(first) = stats.top_tracks.first() else {
         let hint = format!("Play something, and what you play most appears here. {library}");
         finding(ui, None, "No plays are recorded yet", &hint);
@@ -127,9 +132,9 @@ fn rank(
     Rank { art, name: name.to_owned(), about: about.to_owned(), amount: amount as f64, shown }
 }
 
-fn habits(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Sections) {
+/// On how many days in a row music was played: the sentence, and more about it.
+fn runs_of_days(streaks: &Streaks) -> (String, String) {
     let days = |n: usize| if n == 1 { "1 day".to_owned() } else { format!("{n} days") };
-    let streaks = &stats.streaks;
     let sentence = match streaks.current {
         _ if streaks.active_days == 0 => "No plays are recorded yet".to_owned(),
         0 => format!("Your longest run was {} of music in a row", days(streaks.longest)),
@@ -142,6 +147,11 @@ fn habits(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Sections) {
     {
         more += &format!(" Your longest run had {}, from {from} to {to}.", days(streaks.longest));
     }
+    (sentence, more)
+}
+
+fn habits(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Sections) {
+    let (sentence, more) = runs_of_days(&stats.streaks);
     finding(ui, None, &sentence, &more);
     let months: Vec<_> = stats
         .trends

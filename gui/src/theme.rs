@@ -257,6 +257,19 @@ pub mod size {
     pub const COVER_HEADER_LOW: f32 = 72.0;
     /// The largest on the Now playing screen.
     pub const COVER_STAGE: f32 = 460.0;
+    pub const COVER_STAGE_MIN: f32 = 120.0;
+    /// It grows in steps: each size is read from the file again.
+    pub const COVER_STAGE_STEP: f32 = 20.0;
+    /// The part of the width that it takes at most beside the lyrics.
+    pub const STAGE_SHARE: f32 = 0.4;
+    /// Room below it for the names, also in a low window, and for what comes next.
+    pub const STAGE_NAMES: f32 = 150.0;
+    pub const STAGE_NAMES_LOW: f32 = 88.0;
+    pub const STAGE_NEXT: f32 = 64.0;
+    /// Below a cover smaller than this the title has one line.
+    pub const STAGE_TWO_LINES_FROM: f32 = 300.0;
+    /// Lyrics with less room than this are smaller.
+    pub const LYRIC_FROM: f32 = 560.0;
     /// The choice of what is beside that cover, with the gap above it.
     pub const STAGE_CHOICE: f32 = 56.0;
     pub const SIDEBAR_ROW: f32 = 40.0;
@@ -276,6 +289,9 @@ pub mod size {
     pub const PLAYER_SIDE_NARROW: f32 = 236.0;
     /// Longest seek bar.
     pub const SEEK: f32 = 560.0;
+    pub const SEEK_ROW: f32 = 24.0;
+    /// It can be pressed this far above and below that too: down to the edge of the window.
+    pub const SEEK_REACH: f32 = 10.0;
     pub const VOLUME: f32 = 110.0;
     pub const VOLUME_NARROW: f32 = 72.0;
     /// The dot below the icon of a mode that is on, the letter beside it, and how far both are from the

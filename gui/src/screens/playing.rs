@@ -126,19 +126,29 @@ impl Playing {
             return;
         };
         if track.timed.is_empty() {
-            ui.key(&track.file, |ui| {
-                ui.scroll().fill().py(space::WIDE).gap(size * 0.4).children(|ui| {
-                    ui.text("These lyrics have no times, so they do not follow the music.").muted().text_sm();
-                    for line in track.lyrics.lines() {
-                        ui.text(line).w_fill().text_size(size).line_height(size * 1.25).selectable();
-                    }
-                });
-            });
+            untimed(ui, track, size);
             return;
         }
         let playing = now.state == State::Playing;
         let position = music.player.position(ui);
-        let seek = ui.stack().fill().children(|ui| {
+        let seek = self.timed(ui, track, (position, playing), (size, colours));
+        if let Some(start) = seek.filter(|_| now.can_seek != Some(false)) {
+            shared.control(ui, args!["seek", format!("{start:.2}")]);
+        }
+        if playing {
+            ui.request_repaint_after(Duration::from_millis(60));
+        }
+    }
+
+    /// Lyrics that follow the music. Returns the start of the line that was clicked.
+    fn timed(
+        &mut self,
+        ui: &mut Ui<'_>,
+        track: &Details,
+        (position, playing): (Option<f64>, bool),
+        (size, colours): (f32, &Stage),
+    ) -> Option<f64> {
+        ui.stack().fill().children(|ui| {
             let seek = ui.key(&track.file, |ui| {
                 let look = (size, colours.unsung);
                 self.lyrics.show(ui, &track.timed, position, playing, look)
@@ -154,19 +164,25 @@ impl Playing {
                 });
             }
             seek
-        });
-        if let Some(start) = seek.filter(|_| now.can_seek != Some(false)) {
-            shared.control(ui, args!["seek", format!("{start:.2}")]);
-        }
-        if playing {
-            ui.request_repaint_after(Duration::from_millis(60));
-        }
+        })
     }
 }
 
 fn is_wordless(words: &Loaded<Details>, now: &Playback) -> bool {
     let none = |track: &Details| track.timed.is_empty() && track.lyrics.is_empty();
     now.file.is_none() || words.value.as_ref().is_some_and(none)
+}
+
+/// Lyrics without times, for the user to scroll.
+fn untimed(ui: &mut Ui<'_>, track: &Details, size: f32) {
+    ui.key(&track.file, |ui| {
+        ui.scroll().fill().py(space::WIDE).gap(size * 0.4).children(|ui| {
+            ui.text("These lyrics have no times, so they do not follow the music.").muted().text_sm();
+            for line in track.lyrics.lines() {
+                ui.text(line).w_fill().text_size(size).line_height(size * 1.25).selectable();
+            }
+        });
+    });
 }
 
 /// How large the parts of the stage are.
@@ -186,20 +202,23 @@ impl Measures {
     fn of((width, height): (f32, f32), wordless: bool, has_next: bool) -> Measures {
         let (width, height) = (width - size::SIDEBAR, height - size::PLAYER_BAR);
         // Below the cover: the names, and what comes next.
-        let (names, after) = (if height < size::ROOMY_FROM { 88.0 } else { 150.0 }, 64.0);
+        let (names, after) = (
+            if height < size::ROOMY_FROM { size::STAGE_NAMES_LOW } else { size::STAGE_NAMES },
+            size::STAGE_NEXT,
+        );
         let room = height - 2.0 * space::WIDE - names - if has_next { after } else { 0.0 };
         // In a low window, what would be below the cover is beside it when no lyrics are there.
         let beside = wordless && height < size::ROOMY_FROM;
         let room = if beside { height - 2.0 * space::WIDE } else { room };
-        // In steps: each size is read from the file again.
-        let side = (room.min(width * 0.4).min(size::COVER_STAGE) / 20.0).floor().max(6.0) * 20.0;
+        let side = room.min(width * size::STAGE_SHARE).clamp(size::COVER_STAGE_MIN, size::COVER_STAGE);
+        let side = (side / size::COVER_STAGE_STEP).floor() * size::COVER_STAGE_STEP;
         let names = if beside { width - side - 3.0 * space::WIDE } else { side };
         Measures {
             beside,
             side,
             names: names.min(size::COVER_STAGE),
-            lines: if beside || side >= 300.0 { 2 } else { 1 },
-            lyric: if width - side < 560.0 { text::LYRIC_NARROW } else { text::LYRIC },
+            lines: if beside || side >= size::STAGE_TWO_LINES_FROM { 2 } else { 1 },
+            lyric: if width - side < size::LYRIC_FROM { text::LYRIC_NARROW } else { text::LYRIC },
         }
     }
 }

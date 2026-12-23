@@ -97,12 +97,8 @@ impl Lyrics {
             self.scrolled_at = Some(now);
         }
         let is_new = self.offset.replace(metrics.offset).is_none();
-        if let Some(at) = self.scrolled_at {
-            let left = (at + READING).saturating_sub(now);
-            if !playing || !left.is_zero() {
-                return;
-            }
-            self.follow();
+        if self.is_reading(now, playing) {
+            return;
         }
         // From the first line, as places in the window are those before the last scroll.
         let middle = sung.map_or(0.0, |(first, line)| {
@@ -119,6 +115,17 @@ impl Lyrics {
         self.offset = Some(offset);
         ui.set_scroll_offset(area, offset);
         ui.request_repaint();
+    }
+
+    /// Whether the user looks at other lines. That ends some time after they were scrolled, while the
+    /// music plays.
+    fn is_reading(&mut self, now: Duration, playing: bool) -> bool {
+        let Some(at) = self.scrolled_at else { return false };
+        if !playing || now < at + READING {
+            return true;
+        }
+        self.follow();
+        false
     }
 }
 

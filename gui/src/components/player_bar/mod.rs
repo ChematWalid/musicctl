@@ -54,10 +54,11 @@ pub fn player_bar(ui: &mut Ui<'_>, now: &Playback, position: Option<f64>, art: &
             }
         });
         ui.column().w_fill().items_center().children(|ui| {
-            let controls = ui.column().w_fill().max_w(size::SEEK).h(size::HIT + seek::HEIGHT).items_center();
+            let controls =
+                ui.column().w_fill().max_w(size::SEEK).h(size::HIT + size::SEEK_ROW).items_center();
             controls.children(|ui| {
                 // First, so that the buttons are above the part of it that reaches under them.
-                let row = ui.row().absolute().left(0).right(0).bottom(0).h(seek::HEIGHT);
+                let row = ui.row().absolute().left(0).right(0).bottom(0).h(size::SEEK_ROW);
                 row.gap(space::SMALL).items_center().children(|ui| {
                     event = seek::seek(ui, now, position).map(PlayerEvent::Seek).or(event);
                 });
