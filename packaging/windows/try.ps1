@@ -90,10 +90,10 @@ Assert (-not (Test-Path "$app\_internal\of-the-older-version.txt")) "nothing of 
 Assert (@(Get-UserPath | Where-Object { $_ -eq $app }).Count -eq 1) "the command is on the PATH once"
 Assert ((Get-Content -Raw "$env:APPDATA\musicctl\config.toml") -eq $config) "the settings are the same"
 Open-Window "$app\musicctl-gui.exe"
-Wait-Shown "Seven Windows"
+Wait-Shown "Pause"
 Save-Picture "7-new-version"
 musicctl player stop
-musicctl timer status watch
+Assert ([bool](Get-ScheduledTask "musicctl*")) "the task that counts is there"
 
 Invoke-Setup "$app\unins000.exe" "uninstall.log"
 [void](Wait-For "the end of the program" { -not (Test-Path $app) })
@@ -101,7 +101,7 @@ Assert $window.HasExited "the window was closed"
 Assert ((Get-Own).Count -eq 0) "nothing of it runs"
 Assert (-not (Get-ScheduledTask "musicctl*" -ErrorAction SilentlyContinue)) "no task is left"
 Assert (-not (Test-Path $menu)) "the Start menu entry is gone"
-Assert (-not (Compare-Object $before (Get-UserPath))) "the PATH is as before"
+Assert (((Get-UserPath) -join ";") -eq ($before -join ";")) "the PATH is as before"
 Assert (@(Get-ChildItem "$library\Tracks\*.mp3").Count -eq 3) "the music is still there"
 Assert ((Get-Content -Raw "$env:APPDATA\musicctl\config.toml") -eq $config) "the settings are still there"
 Assert (Test-Path "$env:LOCALAPPDATA\musicctl\last_played.json") "what musicctl remembers is still there"
