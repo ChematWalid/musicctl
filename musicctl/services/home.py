@@ -18,6 +18,7 @@ from typing import Any, Literal
 from ..app import App
 from ..core.merged import merged_files
 from ..core.playlist_info import PlaylistInfo
+from ..core.progress import StepProgress, no_progress
 from ..download.local import TrackIndex
 from ..errors import MusicctlError
 from ..history import HISTORY
@@ -91,9 +92,9 @@ class Section:
 class Home:
     """What the sections have in common, each read once and only if one needs it."""
 
-    def __init__(self, app: App) -> None:
+    def __init__(self, app: App, progress: StepProgress = no_progress) -> None:
         self.app, self.cfg, self.store = app, app.cfg, app.store
-        self.ctx = app.context()
+        self.ctx = app.context(progress)
 
     @cached_property
     def history(self) -> str:

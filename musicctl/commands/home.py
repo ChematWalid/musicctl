@@ -64,8 +64,10 @@ def _text(section: Section, rows: Sequence[dict[str, Any]]) -> str:
 
 def run(ctx: Context) -> int:
     """Execute `home`."""
-    home = Home(ctx.app)
+    bar = ctx.steps()
+    home = Home(ctx.app, bar)
     found = [(section, _rows(section, home)) for section in sections(home)]
+    bar.finish("Library read")
     shown = [
         {
             "id": section.id,

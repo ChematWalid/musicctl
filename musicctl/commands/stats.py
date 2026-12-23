@@ -107,7 +107,11 @@ def run(ctx: Context) -> int:
         raise UsageError(f"Unknown section: {', '.join(unknown)} (known: {', '.join(SECTIONS)}, all)")
     sections = list(SECTIONS) if "all" in wanted else wanted
     bar = ctx.steps()
-    data = EvalContext(ctx.cfg, ctx.store, progress=bar)
+    if sections:
+        data = ctx.app.context(bar)
+        data.forget_plays()  # a server may have read them a minute ago
+    else:  # the overview does not need the tags, which may still have to be read
+        data = EvalContext(ctx.cfg, ctx.store, progress=bar)
     st = gather_library_stats(data, ctx.args.top, history_source(ctx), sections)
     bar.finish("Library read")
     data.save()

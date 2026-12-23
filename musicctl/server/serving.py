@@ -50,8 +50,9 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False) -> None
     os.dup2(devnull, 0)  # no request may wait for the terminal the server was started from
     path = cfg.state_dir / STATE_FILENAME
     with server, on_stop(lambda: threading.Thread(target=server.shutdown).start()):
-        service.app().context()  # load the library before the first request
+        service.app()  # a wrong config ends it here
         write_state(path, server)
+        service.load()
         log.info("Serving %s (address and token: %s)", server.url, path)
         try:
             server.serve_forever()
