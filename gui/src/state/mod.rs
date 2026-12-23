@@ -37,6 +37,7 @@ pub mod sidebar;
 pub mod sinks;
 pub mod smart;
 pub mod sorting;
+pub mod source;
 pub mod statistics;
 pub mod suggestions;
 pub mod trail;

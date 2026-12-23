@@ -1,9 +1,8 @@
 //! The columns of a list of songs. A new one is an entry in [`COLUMNS`].
 
-use cpui::{Align, Font, IconName, RichTextUi, Ui};
+use cpui::{Align, IconName, RichTextUi, Ui};
 
 use super::column_names::ColumnName;
-use super::cut_text::cut_text;
 use super::track_table::TrackTable;
 use crate::state::library::Track;
 use crate::state::sorting::SortKey;
@@ -155,12 +154,6 @@ fn marked<'a>(line: &'a str, marks: &[(usize, usize)]) -> Vec<(&'a str, bool)> {
     pieces.push((&line[done..], false));
     pieces.retain(|(text, _)| !text.is_empty());
     pieces
-}
-
-/// Quiet text that is cut at the end of its cell.
-fn one_line(ui: &mut Ui<'_>, text: &str) {
-    let font = Font::ui(ui.theme().font_size);
-    ui.column().w_fill().items_start().children(|ui| cut_text(ui, text, font, |text| text.muted()));
 }
 
 #[cfg(test)]

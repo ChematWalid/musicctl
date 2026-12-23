@@ -1,17 +1,20 @@
 //! The search above the songs, and what it finds while somebody types.
 
-use cpui::accesskit::Role;
-use cpui::{IconName, Response, Ui};
+use std::collections::BTreeSet;
 
-use super::actions::{act, actions};
+use cpui::accesskit::Role;
+use cpui::{IconName, Response, Theme, Ui};
+
+use super::actions::{act, actions, use_songs};
 use super::{Songs, Tracks};
+use crate::components::back_button::back_button;
 use crate::components::empty::empty;
 use crate::components::filter_menu::filter_menu;
 use crate::components::nothing_found::{NextStep, nothing_found};
 use crate::components::notice_line::notice_line;
 use crate::components::problem::problem;
 use crate::components::search_bar::{SearchBar, SearchEvent, search_bar};
-use crate::components::search_results::{ResultsEvent, search_results};
+use crate::components::search_results::{ResultsEvent, search_results, widened};
 use crate::components::track_table::TrackTable;
 use crate::state::browse::Browse;
 use crate::state::library::Source;
@@ -26,6 +29,9 @@ impl Tracks {
         let Songs { browse, search, .. } = songs;
         let mut event = None;
         ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
+            if browse.source != Source::Library {
+                back_button(ui, self.back.as_deref());
+            }
             let playlist = browse.source.playlist().map(|name| (name, &mut search.everywhere));
             let focus = std::mem::take(&mut self.focus_search);
             event = search_bar(ui, SearchBar { typed: &mut search.typed, place: playlist, focus });
@@ -87,7 +93,7 @@ impl Tracks {
         let Songs { browse, search, player, width, .. } = songs;
         let to_songs = std::mem::take(&mut self.focus_results);
         let (menu_open, mut opened) = (self.menu, false);
-        let results = ui.scroll().fill().gap(space::LARGE).children(|ui| {
+        let (results, area) = scrolling(ui, |ui| {
             // Both ways need `shared`, but never at once.
             let cell = std::cell::RefCell::new(&mut *shared);
             search_results(
@@ -100,6 +106,7 @@ impl Tracks {
                 },
             )
         });
+        shared.scrolled.keep(ui, &area);
         self.menu = opened;
         if to_songs && let Some(first) = &results.first {
             ui.focus(first);
@@ -111,11 +118,7 @@ impl Tracks {
             }
             Some(ResultsEvent::All(kind)) => search.only = Some(kind),
             Some(ResultsEvent::Few) => search.only = None,
-            Some(ResultsEvent::Open(kind, named)) => {
-                if let Some(source) = kind.source(&named) {
-                    shared.later(ui, |model, ui| model.open(ui, source));
-                }
-            }
+            Some(ResultsEvent::Open(source)) => shared.later(ui, |model, ui| model.open(ui, source)),
             None => {}
         }
     }
@@ -176,6 +179,7 @@ fn song_rows(
     let table = TrackTable {
         tracks: hits.tracks.value.as_deref().unwrap_or_default(),
         numbered: false,
+        likes: Some(&shared.likes),
         lyrics: hits.shown().iter().any(|track| !track.line.is_empty()),
         sortable: false,
         menu_open,
@@ -183,12 +187,15 @@ fn song_rows(
         width,
     };
     let covers = &mut shared.covers;
-    let events = table.show(ui, &mut hits.selection, &mut hits.cursor, player.current(), |ui, file| {
-        covers.track(ui, file, size::COVER_ROW)
+    // The ring around all songs would be cut: `follow_focus` draws one around the row.
+    let t = ui.theme();
+    let ringless = Theme { ring: t.ring.alpha(0.0), ..t };
+    let events = ui.with_theme(ringless, |ui| {
+        table.show(ui, &mut hits.selection, &mut hits.cursor, player.current(), |ui, file| {
+            covers.track(ui, file, size::COVER_ROW)
+        })
     });
-    if let Some(row) = events.activated {
-        hits.play_from(ui, shared, row);
-    }
+    use_songs(ui, shared, hits, &events);
     let mut action = None;
     let actions = actions(hits, shared);
     ui.context_menu(&events.response).children(|ui| {
@@ -198,5 +205,29 @@ fn song_rows(
     if let Some(action) = action {
         act(ui, shared, hits, action);
     }
+    follow_focus(ui, hits, events.response.focused(), menu_open || *opened);
     events.response
+}
+
+/// Of all lists, only the one with the keyboard has a selected row, and a ring around it.
+fn follow_focus(ui: &mut Ui<'_>, hits: &mut Browse, focused: bool, menu: bool) {
+    if focused {
+        let row = *hits.cursor.get_or_insert(0);
+        if hits.selection.is_empty() {
+            hits.selection.insert(row);
+        }
+        let (t, out) = (ui.theme(), -space::MEDIUM);
+        let ring = ui.stack().absolute().top(size::TRACK_ROW * row as f32).left(out).right(out);
+        let ring = ring.h(size::TRACK_ROW).rounded(t.radius).border(space::HAIR, t.ring);
+        ring.children(|_| {});
+    } else if !menu {
+        (hits.cursor, hits.selection) = (None, BTreeSet::new());
+    }
+}
+
+/// `content` in an area that scrolls, and that area. The light of its rows is not cut at the sides.
+fn scrolling<R>(ui: &mut Ui<'_>, content: impl FnOnce(&mut Ui<'_>) -> R) -> (R, Response) {
+    widened(ui, None, |ui| {
+        ui.scroll().fill().px(space::MEDIUM).gap(space::LARGE).children_with_response(content)
+    })
 }

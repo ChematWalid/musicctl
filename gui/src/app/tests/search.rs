@@ -280,3 +280,113 @@ fn a_change_in_the_library_searches_again_and_keeps_what_is_open() {
     assert_eq!(asked(&client).last().unwrap(), "search --limit=500 --group -- kettle");
     assert!(shows(&harness, "All results"));
 }
+
+/// Many results, in a window that has no room for them all.
+fn start_tall() -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start();
+    harness.click(Role::Link, "Library");
+    wait(&mut harness, idle);
+    let songs: Vec<_> = (1..=5).map(|i| song(&format!("Kettle {i}"), "", json!([]))).collect();
+    let artist = json!({"name": "Amber", "artist": "", "year": null, "tracks": 3, "file": "One.mp3"});
+    let album = json!({"name": "Tea", "artist": "Amber", "year": 2012, "tracks": 3, "file": "One.mp3"});
+    let all = json!([{"kind": "songs", "total": 9, "items": songs},
+        {"kind": "artists", "total": 1, "items": [artist]}, {"kind": "albums", "total": 1, "items": [album]},
+        {"kind": "lyrics", "total": 5, "items": songs}]);
+    answer(&client, KETTLE, all);
+    type_words(&mut harness, "kettle");
+    until(&mut harness, "16 results for “kettle”");
+    harness.settle();
+    (client, harness)
+}
+
+#[test]
+fn the_wheel_over_a_song_scrolls_the_results() {
+    let (_, mut harness) = start_tall();
+    let before = harness.get(Role::Heading, "Songs").rect();
+    let row = harness.all(Role::Row)[1].center();
+    harness.scroll_at(row, 0.0, 100.0);
+    harness.settle();
+    assert_ne!(harness.get(Role::Heading, "Songs").rect(), before);
+}
+
+/// The rows that are selected.
+fn selected(harness: &Harness<Gui>) -> Vec<usize> {
+    let rows = harness.all(Role::Row).into_iter().enumerate();
+    rows.filter(|(_, row)| row.node.is_selected() == Some(true)).map(|(i, _)| i).collect()
+}
+
+#[test]
+fn the_keyboard_is_on_one_row_and_each_result_is_one_stop() {
+    let (_, mut harness) = start_tall();
+    for row in [0, 1] {
+        harness.key(cpui::Key::Down);
+        harness.settle();
+        assert_eq!(selected(&harness), [row]);
+    }
+    for stop in ["Amber", "Tea"] {
+        harness.key(cpui::Key::Tab);
+        harness.settle();
+        assert_eq!(harness.focused().unwrap().name(), Some(stop));
+        assert!(selected(&harness).is_empty());
+    }
+}
+
+#[test]
+fn results_open_their_pages_and_back_leads_to_the_results() {
+    let (client, mut harness) = start_tall();
+    harness.resize(1200, 1400);
+    harness.settle();
+    let page = json!({"name": "Amber", "songs": []});
+    for line in ["artist -- A", "album --artist=Amber -- Tea"] {
+        answer(&client, line, page.clone());
+    }
+    let album = Source::Album { artist: "Amber".into(), album: "Tea".into() };
+    let artist = |name: &str| Source::Artist(name.into());
+    // The artist, the album, the artist below its name, and that of a song.
+    for (name, nth, source) in [
+        ("Amber", 0, artist("Amber")),
+        ("Tea", 0, album),
+        ("Amber", 1, artist("Amber")),
+        ("A", 0, artist("A")),
+    ] {
+        let links = harness.all(Role::Link);
+        let link = links.iter().filter(|it| it.name() == Some(name)).nth(nth).expect(name).center();
+        harness.click_at(link);
+        wait(&mut harness, |gui| idle(gui) && gui.browse.source == source);
+        assert_eq!(harness.app.search.typed, "", "{name}");
+        harness.click(Role::Button, "Back");
+        wait(&mut harness, idle);
+        pause(&mut harness);
+        until(&mut harness, "16 results for “kettle”");
+        harness.settle();
+        assert_eq!(harness.app.search.typed, "kettle");
+        assert_eq!(harness.app.browse.source, Source::Library);
+    }
+}
+
+#[test]
+fn songs_that_were_found_have_hearts() {
+    let (client, mut harness) = start_tall();
+    harness.key(cpui::Key::Down);
+    harness.settle();
+    calls(&client);
+    harness.click(Role::Button, "Like");
+    until_called(&client, &mut harness, "like -- Kettle 1.mp3");
+}
+
+#[test]
+fn an_answer_for_a_list_that_was_left_is_dropped() {
+    let (client, mut harness) = start();
+    harness.click(Role::Link, "Library");
+    wait(&mut harness, idle);
+    *client.slow.lock().unwrap() = Some(KETTLE.into());
+    answer(&client, KETTLE, groups());
+    type_words(&mut harness, "kettle");
+    harness.click(Role::Link, "Mix");
+    finds_nothing(&client, "search --limit=5 --group --in=Mix -- teapot");
+    type_words(&mut harness, "teapot");
+    until(&mut harness, "No results for “teapot” in Mix");
+    std::thread::sleep(Duration::from_millis(400)); // the slow answer comes
+    harness.settle();
+    assert!(shows(&harness, "No results for “teapot” in Mix"));
+}

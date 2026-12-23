@@ -1,15 +1,17 @@
 //! The search while typing: when it asks, and what it found.
 
+mod found;
+
 use std::time::Duration;
 
 use cpui::Ui;
-use serde::Deserialize;
 
-use super::browse::Browse;
-use super::client::Client;
-use super::library::{SEARCH_LIMIT, Source, Track, search_args};
-use super::loaded::Loaded;
-use super::shared::Shared;
+pub use self::found::{Found, Group, Items, Kind, Named};
+use self::found::{Question, find};
+use crate::state::browse::Browse;
+use crate::state::library::{SEARCH_LIMIT, Source};
+use crate::state::loaded::Loaded;
+use crate::state::shared::Shared;
 
 /// Without a key, before it asks.
 const PAUSE: Duration = Duration::from_millis(150);
@@ -44,62 +46,6 @@ pub struct Asking {
     only: Option<Kind>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-struct Question {
-    words: String,
-    /// The playlist to look in.
-    within: Option<String>,
-    filter: String,
-    limit: usize,
-}
-
-/// The results for some words.
-#[derive(Default)]
-pub struct Found {
-    pub words: String,
-    /// What was searched for instead, as nothing has the typed words.
-    pub corrected: Option<String>,
-    /// The one with the best result first.
-    pub groups: Vec<Group>,
-}
-
-pub struct Group {
-    pub kind: Kind,
-    /// How many there are, also those that are not in `items`.
-    pub total: usize,
-    pub items: Items,
-}
-
-pub enum Items {
-    /// Songs can be selected, played and added like those of any list.
-    Songs(Box<Browse>),
-    Names(Vec<Named>),
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum Kind {
-    Songs,
-    Artists,
-    Albums,
-    Playlists,
-    /// Songs that have the words only in their lyrics.
-    Lyrics,
-}
-
-/// An artist, an album or a playlist.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
-#[serde(default)]
-pub struct Named {
-    pub name: String,
-    /// Of an album.
-    pub artist: String,
-    pub year: Option<u32>,
-    pub tracks: usize,
-    /// The song whose cover stands for it.
-    pub file: String,
-}
-
 impl Search {
     /// Continues with what the window showed last.
     pub fn new(source: &Source) -> Search {
@@ -108,7 +54,9 @@ impl Search {
 
     /// Another list is opened: what was typed for the last one is over.
     pub fn follow(&mut self, source: &Source) {
-        *self = Search { reading: self.reading, ..Search::new(source) };
+        let mut found = std::mem::take(&mut self.found);
+        found.clear(); // and does not take an answer that is still to come
+        *self = Search { found, reading: self.reading, ..Search::new(source) };
     }
 
     /// What brings its results back; empty while there are none.
@@ -187,7 +135,7 @@ impl Search {
         let request = self.found.begin();
         shared.call(
             ui,
-            move |client| question.answer(client),
+            move |client| find(client, &question),
             move |model, ui, result| {
                 let search = &mut model.search;
                 if !search.found.is_latest(request) {
@@ -232,77 +180,6 @@ impl Search {
 /// Whether `words` say enough to search: two letters, or one where a letter is more than that.
 fn is_enough(words: &str) -> bool {
     words.chars().nth(1).is_some() || words.chars().any(|letter| letter >= TELLING_FROM)
-}
-
-impl Question {
-    fn answer(&self, client: &dyn Client) -> Result<Found, String> {
-        #[derive(Deserialize)]
-        struct Row {
-            kind: Kind,
-            total: usize,
-            items: serde_json::Value,
-        }
-        let within = self.within.as_deref();
-        let args = search_args(&self.words, within, &self.filter, self.limit, &["--group"]);
-        let envelope = client.command(&args)?;
-        let words = self.words.clone();
-        if envelope.is_empty_result() {
-            return Ok(Found { words, ..Found::default() });
-        }
-        let corrected = envelope.meta.corrected.clone();
-        let source = Source::search(corrected.as_deref().unwrap_or(&words), within);
-        let group = |row: Row| {
-            let items = match row.kind {
-                Kind::Songs | Kind::Lyrics => {
-                    let songs: Vec<Track> = read(row.items)?;
-                    Items::Songs(Box::new(Browse::of(source.clone(), &self.filter, songs)))
-                }
-                Kind::Artists | Kind::Albums | Kind::Playlists => Items::Names(read(row.items)?),
-            };
-            Ok(Group { kind: row.kind, total: row.total, items })
-        };
-        let groups = envelope.data::<Vec<Row>>()?.into_iter().map(group).collect::<Result<_, String>>()?;
-        Ok(Found { words, corrected, groups })
-    }
-}
-
-fn read<T: serde::de::DeserializeOwned>(items: serde_json::Value) -> Result<T, String> {
-    serde_json::from_value(items).map_err(|error| format!("musicctl answered something unexpected: {error}"))
-}
-
-impl Found {
-    /// What was found, for the words of a list.
-    pub fn searched(&self) -> &str {
-        self.corrected.as_deref().unwrap_or(&self.words)
-    }
-
-    /// How much there is in all.
-    pub fn total(&self) -> usize {
-        self.groups.iter().map(|group| group.total).sum()
-    }
-}
-
-impl Kind {
-    /// What is above its results.
-    pub fn title(self) -> &'static str {
-        match self {
-            Kind::Songs => "Songs",
-            Kind::Artists => "Artists",
-            Kind::Albums => "Albums",
-            Kind::Playlists => "Playlists",
-            Kind::Lyrics => "In the lyrics",
-        }
-    }
-
-    /// The list that `named`, which is of this kind, stands for.
-    pub fn source(self, named: &Named) -> Option<Source> {
-        match self {
-            Kind::Playlists => Some(Source::Playlist(named.name.clone())),
-            Kind::Artists => Some(Source::Artist(named.name.clone())),
-            Kind::Albums => Some(Source::Album { artist: named.artist.clone(), album: named.name.clone() }),
-            Kind::Songs | Kind::Lyrics => None,
-        }
-    }
 }
 
 #[cfg(test)]

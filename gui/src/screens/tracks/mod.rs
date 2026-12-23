@@ -8,7 +8,7 @@ mod search;
 
 use cpui::{IconName, Response, Ui};
 
-use self::actions::{act, actions};
+use self::actions::{act, actions, use_songs};
 use self::details::details_width;
 use self::list_order::order_problem;
 use super::playlists::Playlists;
@@ -181,18 +181,7 @@ impl Tracks {
         browse: &mut Browse,
         events: &TrackTableEvents,
     ) {
-        if let Some(row) = events.activated {
-            browse.play_from(ui, shared, row);
-        }
-        if let Some(source) = &events.opened {
-            let source = source.clone();
-            shared.later(ui, |model, ui| model.open(ui, source));
-        }
-        if let Some((row, like)) = events.liked
-            && let Some(track) = browse.shown().get(row)
-        {
-            shared.like(ui, vec![track.file.clone()], like);
-        }
+        use_songs(ui, shared, browse, events);
         if events.selected {
             let input = ui.input();
             self.marking = input.command || input.shift;
