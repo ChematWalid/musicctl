@@ -41,9 +41,10 @@ def source_of(data: Any) -> Source | None:
     """A `Source` from JSON. What a newer musicctl wrote is None."""
     if isinstance(data, str):  # from a musicctl that knew only playlists
         return Source("playlist", data) if data else None
-    return (
-        Source(data["kind"], str(data.get("name") or "")) if data and data["kind"] in SOURCE_KINDS else None
-    )
+    if not data or data["kind"] not in SOURCE_KINDS:
+        return None
+    artist = data.get("artist")
+    return Source(data["kind"], str(data.get("name") or ""), None if artist is None else str(artist))
 
 
 def dumps(place: Place) -> str:

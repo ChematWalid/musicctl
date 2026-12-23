@@ -13,8 +13,9 @@ from ..language import expr
 from ..ops.pull import remote_tracks
 from ..registry import nearest
 from ..remotes import REMOTES
-from ..services.collections import album_songs, artist_songs
+from ..services.collections import album_songs, albums, artist_songs
 from ..services.finding import find_songs, in_playlist
+from ..services.place import Source as PlayedFrom
 from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
 from ..smart.context import Candidate, default_history
 from ..smart.engine import candidates
@@ -133,7 +134,10 @@ def _album_options(p: argparse.ArgumentParser) -> None:
 
 @stage("album", "source", "Songs of an album, in its order", _album_options)
 def _album(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    return album_songs(library(run), " ".join(args.name), args.artist)
+    songs = album_songs(library(run), " ".join(args.name), args.artist)
+    [album] = albums(songs)
+    run.source = PlayedFrom("album", album.name, album.artist)  # what the user typed may name neither
+    return songs
 
 
 def _limit_option(p: argparse.ArgumentParser) -> None:

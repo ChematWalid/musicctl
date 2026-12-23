@@ -150,6 +150,9 @@ pub struct PlayingSource {
     /// Of the playlist, artist..., or the words of a search; empty for the library.
     #[serde(default)]
     pub name: String,
+    /// Of an album, if it is known.
+    #[serde(default)]
+    pub artist: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

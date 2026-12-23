@@ -334,15 +334,18 @@ fn a_row_is_one_stop_for_tab_and_its_menu_leads_to_the_pages() {
 fn an_artist_or_album_that_plays_is_paused_and_found_again() {
     let (client, mut harness) = start_linked();
     let mut now = json!({"type": "player", "player": "mpv", "state": "playing", "title": "First", "artist": "Juno, Milo",
-                         "artists": ["Juno", "Milo"], "album": "Harbour \"live\"", "album_artist": "Juno",
+                         "artists": ["Juno", "Milo"], "album": "Harbour \"live\"", "album_artist": null,
                          "file": "First.mp3"});
-    // As somebody typed it in a terminal.
+    // An artist is as somebody typed it in a terminal.
     for (kind, name, link, page) in [
-        ("artist", "juno", "Open Juno", juno()),
-        ("album", "harbour \"live\"", "Open Harbour \"live\"", harbour()),
+        ("artist", "juno", "Open juno", Source::Artist("juno".into())),
+        ("album", "Harbour \"live\"", "Open Harbour \"live\"", harbour()),
     ] {
         harness.click(Role::Link, "Statistics");
-        (now["source"], now["state"]) = (json!({"kind": kind, "name": name}), json!("playing"));
+        (now["source"], now["state"]) = (
+            json!({"kind": kind, "name": name, "artist": (kind == "album").then_some("Juno")}),
+            json!("playing"),
+        );
         client.say(now.clone());
         wait(&mut harness, |gui| gui.player.source().as_ref() == Some(&page));
         for (width, height) in [(1200.0, 760.0), (900.0, 480.0)] {

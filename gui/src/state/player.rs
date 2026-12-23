@@ -64,28 +64,19 @@ impl Player {
     /// Whether `source` plays now (`Some(false)`: paused, or its last song waits); `None` if it is
     /// not what was chosen to play.
     pub fn plays(&self, source: &Source) -> Option<bool> {
-        (self.source().as_ref() == Some(source)).then_some(self.now.state == State::Playing)
+        self.source()?.is_same(source).then_some(self.now.state == State::Playing)
     }
 
     /// The list that was chosen to play, if the window can show it.
     pub fn source(&self) -> Option<Source> {
         let playing = self.now.source.as_ref().filter(|_| self.now.has_song())?;
-        // Of this song: the player tells the names as somebody typed them, and an album without its artist.
-        let spelled = |name: &str| name.to_lowercase() == playing.name.to_lowercase();
+        let name = playing.name.clone();
         match playing.kind {
             SourceKind::Library => Some(Source::Library),
-            SourceKind::Playlist => Some(Source::Playlist(playing.name.clone())),
-            SourceKind::Artist => {
-                let name = self.now.artists.iter().find(|name| spelled(name)).unwrap_or(&playing.name);
-                Some(Source::Artist(name.clone()))
-            }
-            // shortcut: unknown while a song of another album from the queue plays, until musicctl tells the
-            // artist of the album that was chosen.
-            SourceKind::Album => {
-                let album = self.now.album.clone().filter(|name| spelled(name))?;
-                Some(Source::Album { artist: self.now.album_artist.clone().unwrap_or_default(), album })
-            }
-            SourceKind::Search => Some(Source::Search(playing.name.clone())),
+            SourceKind::Playlist => Some(Source::Playlist(name)),
+            SourceKind::Artist => Some(Source::Artist(name)),
+            SourceKind::Album => Some(Source::Album { artist: playing.artist.clone()?, album: name }),
+            SourceKind::Search => Some(Source::Search(name)),
             _ => None,
         }
     }
@@ -250,12 +241,11 @@ mod tests {
         assert_eq!(player(now.clone()).plays(&gym), None);
         now["source"] = json!({"kind": "library", "name": ""});
         assert_eq!(player(now.clone()).plays(&Source::Library), Some(false));
-        now["source"] = json!({"kind": "album", "name": "Gym"});
+        // The song in the player may be one from the queue, or have no tag for the artist of its album.
+        now["source"] = json!({"kind": "album", "name": "Gym", "artist": "Juno"});
         let by = |artist: &str| Source::Album { artist: artist.into(), album: "Gym".into() };
-        assert_eq!(player(now.clone()).plays(&by("Juno")), None, "nobody knows whose it is");
-        (now["album"], now["album_artist"]) = ("Gym".into(), "Juno".into());
         let playing = player(now.clone());
-        assert_eq!((playing.plays(&by("Juno")), playing.plays(&by("Milo"))), (Some(false), None));
+        assert_eq!((playing.plays(&by("juno")), playing.plays(&by("Milo"))), (Some(false), None));
         now["source"] = json!(null); // of another program
         assert_eq!(player(now).plays(&gym), None);
     }

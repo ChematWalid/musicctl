@@ -59,4 +59,16 @@ impl Source {
             _ => None,
         }
     }
+
+    /// Whether both lead to the same page: artists and albums are found in any case.
+    pub fn is_same(&self, other: &Source) -> bool {
+        let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+        match (self, other) {
+            (Source::Artist(a), Source::Artist(b)) => same(a, b),
+            (Source::Album { artist: a, album: x }, Source::Album { artist: b, album: y }) => {
+                same(a, b) && same(x, y)
+            }
+            _ => self == other,
+        }
+    }
 }
