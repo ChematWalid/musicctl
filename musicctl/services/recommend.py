@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..core.config import MusicConfig
+from ..core.liked import liked_files, liked_name
 from ..core.merged import merged_files
 from ..core.naming import normalize_key, sanitize_filename
 from ..core.store import PlaylistStore
@@ -108,8 +109,8 @@ def pick_seeds(
     ):
         return played
 
-    # Fallback: sample from any local .m3u8 playlist
-    for name in store.names():
+    # Fallback: the liked songs, else any of the playlists
+    for name in [liked_name(store)] if liked_files(store) else store.names():
         if "Recommendation" in name:
             continue
         entries = store.load(name)

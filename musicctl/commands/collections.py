@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict
 from typing import Any
 
@@ -70,8 +70,10 @@ def run_albums(ctx: Context) -> int:
     return _show_list(ctx, collections.albums(_songs(ctx)[0]))
 
 
-def _page(it: Numbers, songs: list[Candidate], playlists: list[str]) -> tuple[dict[str, Any], list[str]]:
-    rows, text = track_table(songs, with_plays=True)
+def _page(
+    it: Numbers, songs: list[Candidate], playlists: list[str], liked: Collection[str]
+) -> tuple[dict[str, Any], list[str]]:
+    rows, text = track_table(songs, liked, with_plays=True)
     lines = [_line(it), *([f"In playlists: {', '.join(playlists)}"] if playlists else []), "", text]
     return asdict(it) | {"playlists": playlists, "songs": rows}, lines
 
@@ -84,10 +86,10 @@ def run_artist(ctx: Context) -> int:
     """Execute `artist`."""
     songs, state = _songs(ctx)
     page = collections.artist_page(songs, " ".join(ctx.args.name), state.ctx)
-    data, lines = _page(page.artist, page.songs, page.playlists)
+    data, lines = _page(page.artist, page.songs, page.playlists, state.ctx.liked)
     data |= {
         "albums": [asdict(album) for album in page.albums],
-        "most_played": track_table(page.most_played, with_plays=True)[0],
+        "most_played": track_table(page.most_played, state.ctx.liked, with_plays=True)[0],
     }
     albums = [f"  {_line(album)}" for album in page.albums]
     ctx.out.emit(data, "\n".join([lines[0], *(["Albums:", *albums] if albums else []), *lines[1:]]))
@@ -103,7 +105,7 @@ def run_album(ctx: Context) -> int:
     """Execute `album`."""
     songs, state = _songs(ctx)
     page = collections.album_page(songs, " ".join(ctx.args.name), ctx.args.artist, state.ctx)
-    data, lines = _page(page.album, page.songs, page.playlists)
+    data, lines = _page(page.album, page.songs, page.playlists, state.ctx.liked)
     ctx.out.emit(data, "\n".join(lines))
     return 0
 

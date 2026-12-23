@@ -22,6 +22,7 @@ from . import duplicates as duplicates
 from . import export as export
 from . import history as history
 from . import import_cmd as import_cmd
+from . import likes as likes
 from . import list_cmd as list_cmd
 from . import lyrics as lyrics
 from . import merge as merge

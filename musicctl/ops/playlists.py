@@ -9,6 +9,7 @@ from typing import Any
 from ..app import App
 from ..core.config import MusicConfig
 from ..core.favourites import set_favourites
+from ..core.liked import liked_name
 from ..core.manifest import load_manifest, set_pins
 from ..core.naming import sanitize_filename
 from ..core.store import PlaylistStore
@@ -19,6 +20,7 @@ from ..services.queue import rename_source
 from ..services.ytmusic import PushState
 from ..smart.rules import filled_by_rules
 from ..sync.state import SyncedPlaylists
+from .likes import remember as remember_liked
 
 log = logging.getLogger("musicctl")
 
@@ -149,6 +151,7 @@ def rename(
     old = store.resolve(raw_old)
     entries = store.load_required(old)
     new = _free_name(store, raw_new, renaming=old)
+    was_liked = old == liked_name(store)
     synced, pins = SyncedPlaylists(state_dir), load_manifest(state_dir).get(old, [])
     if sources := synced.sources_of(old):
         log.warning(
@@ -175,6 +178,8 @@ def rename(
     move_bases(state_dir, old, new)
     _rename_push_state(cfg, old, new)
     rename_source(cfg, Source("playlist", old), Source("playlist", new))
+    if was_liked:
+        remember_liked(cfg, new)
     app.remove_from_players(old)
     store.export(new, entries)
     return old, new

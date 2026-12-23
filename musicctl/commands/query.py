@@ -76,7 +76,7 @@ def run_statement(ctx: Context, plan: Plan) -> int:
     )
     tracks = evaluate(plan.steps, state)
     state.close()
-    rows, table = track_table(tracks)
+    rows, table = track_table(tracks, state.ctx.liked)
     message = "\n".join(state.messages) if state.reports else table
     ctx.out.emit({"tracks": rows, "actions": state.reports}, message)
     return state.exit_code

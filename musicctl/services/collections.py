@@ -12,10 +12,10 @@ from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ..core.naming import fold
+from ..core.naming import fold, sort_text
 from ..errors import UsageError
 from ..smart.context import Candidate, EvalContext
-from ..smart.sorting import sort_known, sort_text
+from ..smart.sorting import sort_known
 
 MOST_PLAYED = 5
 NO_YEAR = 9999  # sorts after all others

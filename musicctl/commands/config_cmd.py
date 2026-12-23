@@ -10,11 +10,9 @@ import shutil
 import subprocess
 import tomllib
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from ..app import open_app
 from ..core.config import (
     DEFAULT_CONFIG_PATH,
     LEGACY_CONFIG_PATH,
@@ -23,11 +21,10 @@ from ..core.config import (
     existing_config_path,
     resolve_config_path,
 )
-from ..core.fsutil import atomic_write_text
-from ..core.lock import library_lock
 from ..core.secrets import SECRET_KEY, SECRETS_PATH, env_name, redact
 from ..core.toml import dotted, set_key
-from ..errors import MusicctlError, UsageError
+from ..errors import UsageError
+from ..ops.config_file import rewrite
 from ..smart.refresh import configured_rules
 from .base import CommandSpec, Context, register
 
@@ -104,24 +101,9 @@ def _parse_value(key: tuple[str, ...], text: str, old: Any) -> Any:
 
 
 def rewrite_config(ctx: Context, change: Callable[[str], str]) -> MusicConfig:
-    """
-    Replace the text of the config file with `change(text)` and return the new config.
-
-    Nothing is written in a dry run, or when the result does not load. A symlink and the file's mode stay.
-    """
+    """Change the text of the config file that is used, see `ops.config_file.rewrite`."""
     path = existing_config_path(ctx.args.config)
-    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout, filename="config.lock"):
-        new = change(path.read_bytes().decode() if path.is_file() else "")
-        cfg = config_from_dict(tomllib.loads(new))
-        open_app(cfg)
-        if not ctx.dry_run:
-            target = path.resolve()  # a symlinked config stays a symlink
-            try:
-                mode = target.stat().st_mode & 0o7777 if target.is_file() else None
-                atomic_write_text(target, new, mode)
-            except OSError as exc:
-                raise MusicctlError(f"Cannot write {target}: {exc}") from exc
-    return replace(cfg, path=path)
+    return rewrite(ctx.cfg, path, change, ctx.dry_run, ctx.args.lock_timeout)
 
 
 def _change(ctx: Context, path: Path) -> int:

@@ -141,6 +141,9 @@ musicctl tag <tag_what>
 # Recent plays
 musicctl history --limit <n>
 
+# Like the song that plays, or no longer
+musicctl like --toggle
+
 # Albums and songs of an artist
 musicctl artist "<artist>"
 

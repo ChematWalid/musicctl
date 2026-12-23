@@ -62,13 +62,14 @@ def run(ctx: Context) -> int:
         "file": track.filename,
         "lyrics_by": "speech-to-text (may be wrong)" if machine else "",
     }
-    credits = {
+    extra = {
+        "liked": track.filename in state.ctx.liked,
         "artists": list(artists_of(track)),
         "album_artist": album_artist_of(track) if tags.album else "",
     }
     text = [f"{k:<10} {', '.join(v) if isinstance(v, list) else v}" for k, v in row.items() if v]
     ctx.out.emit(
-        row | credits | {"lyrics": lyrics, "timed": _timed(path) if lyrics else []},
+        row | extra | {"lyrics": lyrics, "timed": _timed(path) if lyrics else []},
         "\n".join([*text, "", *lyrics.splitlines()[: ctx.args.lines]]).rstrip(),
     )
     return 0

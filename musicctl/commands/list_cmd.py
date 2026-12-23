@@ -92,7 +92,7 @@ def _select(ctx: Context, keeps: expr.Predicate) -> int:
     state.close()
     if not args.playlist:
         sort_tracks(tracks, args.sort or "", args.reverse)
-        ctx.out.emit(*track_table(tracks, with_plays=with_plays))
+        ctx.out.emit(*track_table(tracks, state.ctx.liked, with_plays=with_plays))
         return 0
     # Numbered as in the whole playlist, for `remove` and `playlist move/drop`; a song may be there twice.
     found = {t.filename: t for t in tracks}
@@ -101,7 +101,7 @@ def _select(ctx: Context, keeps: expr.Predicate) -> int:
     position = {id(t): i for i, t in hits}
     tracks = [t for _i, t in hits]
     sort_tracks(tracks, args.sort or "", args.reverse)
-    ctx.out.emit(*track_table(tracks, [position[id(t)] for t in tracks], with_plays))
+    ctx.out.emit(*track_table(tracks, state.ctx.liked, [position[id(t)] for t in tracks], with_plays))
     return 0
 
 

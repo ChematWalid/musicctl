@@ -227,6 +227,7 @@ def test_background_mpv_is_controlled_through_its_socket(
         "preview": False,
         "artists": ["Alpha"],
         "album_artist": None,
+        "liked": False,
     }
     assert act(cfg, "pause").state == act(cfg, "pause").state == "paused"
     assert (act(cfg, "toggle").state, act(cfg, "toggle").state) == ("playing", "paused")

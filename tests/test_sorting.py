@@ -68,7 +68,7 @@ def test_the_window_sorts_like_musicctl() -> None:
             tracks = songs()
             sort_tracks(tracks, key, reverse)
             orders[f"{key} --reverse" if reverse else key] = [int(t.filename[:-4]) for t in tracks]
-    shared = {"tracks": track_table(songs(), with_plays=True)[0], "orders": orders}
+    shared = {"tracks": track_table(songs(), {"b.mp3"}, with_plays=True)[0], "orders": orders}
     if os.environ.get("UPDATE_GOLDEN"):
         SHARED.write_text(json.dumps(shared, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     assert json.loads(SHARED.read_text(encoding="utf-8")) == shared

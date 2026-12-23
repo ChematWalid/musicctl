@@ -157,6 +157,7 @@ def test_resume_goes_on_at_the_same_song_and_second(
         "preview": False,
         "artists": ["Beta"],
         "album_artist": None,
+        "liked": False,
     }
     assert Service(mix / "config.toml").command(["play", "--resume", "--background"])["ok"]
     now = status(cfg)

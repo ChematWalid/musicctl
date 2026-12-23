@@ -64,6 +64,8 @@ Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist ·
 musicctl add "Chase Atlantic - Swim" -p Liked              # search (spotDL, falls back to yt-dlp)
 musicctl add "https://music.youtube.com/watch?v=..." -p YA  # YouTube / YT Music URL
 musicctl add "https://open.spotify.com/track/..." -p Liked  # Spotify URL
+musicctl like                                                # the song that plays; `like --toggle` for a key
+musicctl unlike "Artist - Title.mp3"                         # `liked` lists them; config: [library] liked
 musicctl add ~/Downloads/song.mp3 -p Liked                  # local file
 musicctl add "Artist - Title" -p Liked YA --at start        # several playlists, at the top
 musicctl add "..." -p Liked --at 5                          # position 5 (1-based); -1 = last
@@ -159,7 +161,7 @@ Waybar, in `config` (add `"custom/musicctl"` to a module list):
 `list --where`, `browse --where`, pipelines and smart playlists (`where = "..."`). `AND` may be
 left out. `:` contains · `=` `!=` whole value · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
 a bare word matches artist, title, album or filename. `musicctl query` without arguments lists
-all fields, e.g. `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`, `synced:no`, `bitrate<192`.
+all fields, e.g. `liked:yes`, `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`, `synced:no`, `bitrate<192`.
 
 ### The language
 

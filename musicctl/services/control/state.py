@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Literal, Protocol
 
 from ...core.config import MusicConfig
+from ...core.liked import liked_files
+from ...core.store import PlaylistStore
 from ...errors import MusicctlError
 from ...smart.tags import Tags, read_tags
 from ..mpris import names_of
@@ -38,6 +40,7 @@ class Status:
         url: Where the song streams from, in a preview.
         preview: The song is not in the library: it counts as no play, and the list before it waits.
         artists: Each artist that the file names; `artist` is all of them in one text.
+        liked: The song is in the playlist of liked songs.
         album_artist: That of the whole album, by the tags of the file.
     """
 
@@ -63,6 +66,7 @@ class Status:
     preview: bool = False
     artists: tuple[str, ...] = ()
     album_artist: str | None = None
+    liked: bool = False
 
     @property
     def track(self) -> tuple[str | None, ...]:
@@ -163,4 +167,5 @@ def status_of(
         can_seek,
         artists=known.artists or ((artist,) if artist else ()),
         album_artist=known.album_artist or None,
+        liked=file is not None and file in liked_files(PlaylistStore(cfg)),
     )
