@@ -75,6 +75,10 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   The menu of a song has “Go to artist” and “Go to album”. The play button on a cover plays it. The library
   shows its songs, artists or albums. “Back” (Alt+←, or the button of the mouse) leads to the place before, with
   its filter, selection and position. In a terminal: `musicctl artist NAME`, `album NAME`, `artists`, `albums`.
+- **Covers and names** always do something if there is something to play or a page: the cover of a song plays it, that
+  of a playlist or album opens it, and the name of an artist, album or playlist is a link. On **Now playing** the cover
+  and the title open the album (without one, the list that plays), and a click on **Next** plays that song now. What
+  the library does not have is plain text.
 - **Menus**: a right click on a song, playlist, artist, album, queued song, suggestion, lyric line or activity opens its
   menu; it is the same one wherever the thing is shown. Shift+F10 opens it for the row that has the keyboard, and the
   arrows, Enter and Escape work in it. A right click on a row that is not selected selects it. Whatever is in a menu
@@ -225,6 +229,8 @@ of `WindowState`, which `app/remember.rs` fills in.
 `covers/` gives the cover of a song as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
 
+`components/play_cover.rs` draws every cover that plays or opens something (`cover_button`). A bare `cover` does
+nothing: `tests/test_architecture.py` lists the places that may have one, each with its reason.
 `components/menus/` has one menu for each kind of thing, as data: the right click, the keyboard and the “…” all draw it
 (`panel.rs`, as CPUI opens such menus only with the mouse). `state/asked.rs` names what they ask for, and
 `picked.rs` and `playlist_actions.rs` do it. Every key is a line of the table in `nav/keys.rs`, which the keymap, the

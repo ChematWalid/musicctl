@@ -7,15 +7,6 @@ use super::features::{answer, recent, start_smart, until};
 use super::player::queue;
 use super::*;
 
-/// The songs of the library, which are found by their names.
-fn library(client: &Fake) {
-    let song = |title: &str| {
-        json!({"label": format!("A - {title}"), "artist": "A", "artists": ["A"],
-                                    "title": title, "file": format!("{title}.mp3"), "duration": 60})
-    };
-    answer(client, "query -- library", json!({"tracks": [song("One"), song("Two")]}));
-}
-
 fn has(harness: &Harness<Gui>, role: Role, name: &str) -> bool {
     harness.find(role, name).is_some()
 }
@@ -59,6 +50,10 @@ fn on_stage(album: Value) -> (Arc<Fake>, Harness<Gui>) {
 fn the_large_cover_and_the_title_open_the_album_or_else_the_list() {
     let album = Source::Album { album: "Red".into(), artist: "A".into() };
     let (_, mut harness) = on_stage("Red".into());
+    let cover = harness.get(Role::Button, "Open Red").center();
+    harness.move_to(cover);
+    harness.settle();
+    picture(&harness, "stage-cover");
     harness.click(Role::Button, "Open Red");
     opened(&mut harness, &album);
 
@@ -173,13 +168,11 @@ fn a_smart_playlist_opens_by_its_cover_and_name() {
 #[test]
 fn songs_that_a_rule_finds_play() {
     let (client, mut harness) = start_smart();
-    library(&client);
     harness.click(Role::Button, "New smart playlist");
     harness.settle();
     harness.click(Role::MenuItem, "From scratch");
     until(&mut harness, "One");
-    wait(&mut harness, |gui| !gui.shared.covers.is_asking());
-    wait(&mut harness, |_| true);
+    wait(&mut harness, |gui| !gui.shared.covers.is_loading());
     calls(&client);
     assert!(!has(&harness, Role::Button, "Play Two"), "B - Two is not in the library");
     assert!(menu_has(&mut harness, "Play One", "Play next"));
@@ -221,7 +214,6 @@ fn an_earlier_day_opens_its_playlist() {
 /// Discover with a song by an artist of the library, and one by another.
 fn discover() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
-    library(&client);
     let song = |artist: &str, title: &str, seed: &str| {
         json!({"artist": artist, "title": title, "url": format!("https://youtu.be/{title}"), "video_id": title,
                "seed": seed, "duration": 185, "file": null, "cover": null})
@@ -230,8 +222,7 @@ fn discover() -> (Arc<Fake>, Harness<Gui>) {
     answer(&client, "recommend last", json!({"recommendations": songs}));
     harness.click(Role::Link, "Discover");
     until(&mut harness, "First");
-    wait(&mut harness, |gui| !gui.shared.covers.is_asking());
-    wait(&mut harness, |_| true);
+    wait(&mut harness, |gui| !gui.shared.covers.is_loading());
     calls(&client);
     (client, harness)
 }
@@ -262,7 +253,6 @@ fn the_cover_of_a_recommendation_lets_hear_it() {
 /// Activity, of a playlist and a song that are there and of two that are gone.
 fn activity() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
-    library(&client);
     let run = |id, minutes, command, title| recent(id, minutes, command, title, Value::Null);
     let runs = json!([
         run("1", 0.1, "playlist drop -- Mix 1", "Removed from Mix"),
@@ -275,8 +265,7 @@ fn activity() -> (Arc<Fake>, Harness<Gui>) {
     harness.app.browse.source = Source::Library;
     open_tool(&mut harness, "Activity");
     until(&mut harness, "Added another");
-    wait(&mut harness, |gui| !gui.shared.covers.is_asking());
-    wait(&mut harness, |_| true);
+    wait(&mut harness, |gui| !gui.shared.covers.is_loading());
     calls(&client);
     (client, harness)
 }
