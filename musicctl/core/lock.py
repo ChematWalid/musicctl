@@ -16,6 +16,7 @@ from .jobs import check_cancelled, current_job
 log = logging.getLogger("musicctl")
 
 LOCK_FILENAME = "sync.lock"
+BRIEF_SECONDS = 2.0
 
 _held: set[Path] = set()  # lock files this process holds
 
@@ -105,3 +106,24 @@ def library_lock(
         finally:
             _held.discard(lock_path)
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+@contextmanager
+def brief_lock(path: Path) -> Iterator[None]:
+    """
+    Hold `path` while one file of musicctl is read and written, which takes milliseconds.
+
+    Unlike `library_lock` it also works for a job that was cancelled.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as handle:
+        deadline = time.monotonic() + BRIEF_SECONDS
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() > deadline:
+                    raise TimeoutError(f"{handle.name} stays locked") from None
+                time.sleep(0.01)
+        yield

@@ -7,21 +7,19 @@ process appends under a lock, and the one that makes the file too long also shor
 
 from __future__ import annotations
 
-import fcntl
 import json
 import logging
 import os
 import re
 import time
 import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
 from .fsutil import atomic_write_text
+from .lock import brief_lock
 
 log = logging.getLogger("musicctl")
 
@@ -31,7 +29,6 @@ MAX_BYTES = 1024 * 1024
 KEPT_ENTRIES = 500
 KEPT_BYTES = MAX_BYTES // 2
 MAX_TEXT = 500
-LOCK_SECONDS = 2.0
 
 Origin = Literal["gui", "terminal", "timer", "serve"]
 State = Literal["running", "done", "failed", "cancelled"]
@@ -152,7 +149,7 @@ class ActivityLog:
     def _append(self, entry: Entry) -> None:
         line = _line(entry, _process(os.getpid()))
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._locked():
+        with brief_lock(self.path.with_name(LOCK_FILENAME)):
             with os.fdopen(os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600), "r+b") as f:
                 os.fchmod(f.fileno(), 0o600)
                 size = f.seek(0, os.SEEK_END)
@@ -172,21 +169,6 @@ class ActivityLog:
             if (count >= 0 and room >= 0) or _current(*row).state == "running":
                 kept.append(line)
         atomic_write_text(self.path, "".join(reversed(kept)), 0o600)
-
-    @contextmanager
-    def _locked(self) -> Iterator[None]:
-        """Not `library_lock`: this must also work for a job that was cancelled."""
-        with self.path.with_name(LOCK_FILENAME).open("a") as handle:
-            deadline = time.monotonic() + LOCK_SECONDS
-            while True:
-                try:
-                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if time.monotonic() > deadline:
-                        raise TimeoutError(f"{handle.name} stays locked") from None
-                    time.sleep(0.01)
-            yield
 
 
 def _counts(entry: Entry) -> bool:

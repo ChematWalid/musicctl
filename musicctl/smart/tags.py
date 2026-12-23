@@ -8,6 +8,7 @@ import os
 import re
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 import mutagen
@@ -16,12 +17,15 @@ from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3
 
 from ..core.fsutil import atomic_write_text
+from ..core.lock import brief_lock
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 
 log = logging.getLogger("musicctl")
 
 CACHE_FILENAME = "tags_cache.json"
+LOCK_FILENAME = "tags_cache.lock"
+SAVE_SECONDS = 3.0  # of reading that are lost at most when the program is killed
 # shortcut: bands whose name has a slash, alone in the tag; a list, as nothing tells them from two artists.
 WITH_SLASH = {"ac/dc"}
 _YEAR = re.compile(r"(\d{4})")
@@ -126,23 +130,32 @@ def _id3_only(path: Path) -> Any:
 
 
 class TagCache:
-    """`<state_dir>/tags_cache.json`; entries are re-read when a file's mtime changes."""
+    """
+    `<state_dir>/tags_cache.json`; entries are re-read when a file's mtime changes.
+
+    Several programs may read the library at once: `save` adds to the file what this one found out.
+    """
 
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / CACHE_FILENAME
-        self.entries: dict[str, Tags] = {}
-        self.dirty = False
-        if self.path.is_file():
-            try:
-                stored = json.loads(self.path.read_text(encoding="utf-8"))
-                # Entries written before a field existed are read again.
-                self.entries = {
-                    k: Tags(**v | {"artists": tuple(v["artists"])})
-                    for k, v in stored.items()
-                    if len(v) == len(fields(Tags))
-                }
-            except (OSError, json.JSONDecodeError, TypeError, KeyError) as exc:
-                log.warning("Rebuilding unreadable %s: %s", self.path, exc)
+        self.entries = self._stored()
+        self._read: dict[str, Tags] = {}  # since the last `save`
+        self._gone: set[str] = set()  # deleted files, since then
+
+    def _stored(self) -> dict[str, Tags]:
+        """The entries of the file. Those written before a field existed are left out, and so read again."""
+        if not self.path.is_file():
+            return {}
+        try:
+            stored = json.loads(self.path.read_text(encoding="utf-8"))
+            return {
+                k: Tags(**v | {"artists": tuple(v["artists"])})
+                for k, v in stored.items()
+                if len(v) == len(fields(Tags))
+            }
+        except (OSError, json.JSONDecodeError, TypeError, KeyError) as exc:
+            log.warning("Rebuilding unreadable %s: %s", self.path, exc)
+            return {}
 
     def get(self, path: Path, mtime: float | None = None) -> Tags:
         """Cached tags for `path`, refreshed when the file changed. `mtime` saves looking at the file."""
@@ -150,32 +163,45 @@ class TagCache:
         if cached is not None and cached.mtime == (path.stat().st_mtime if mtime is None else mtime):
             return cached
         tags = read_tags(path)
-        self.entries[path.name] = tags
-        self.dirty = True
+        self.entries[path.name] = self._read[path.name] = tags
         return tags
 
     def scan(self, tracks_dir: Path, progress: StepProgress = no_progress) -> dict[str, Tags]:
-        """Tags for every audio file in `tracks_dir` (drops entries for deleted files)."""
+        """
+        Tags for every audio file in `tracks_dir` (drops entries for deleted files).
+
+        They are saved on the way and when it is interrupted, so that the next scan reads only the rest.
+        """
         files: list[tuple[str, float]] = []
         if tracks_dir.is_dir():
             with os.scandir(tracks_dir) as entries:
                 audio = (e for e in entries if os.path.splitext(e.name)[1].lower() in AUDIO_EXTENSIONS)
                 files = [(entry.name, entry.stat().st_mtime) for entry in audio]
         result: dict[str, Tags] = {}
-        for idx, (name, mtime) in enumerate(files, start=1):
-            known = self.entries.get(name)
-            result[name] = tags = self.get(tracks_dir / name, mtime)
-            if tags is not known:  # silent when everything is cached
+        saved = monotonic()
+        try:
+            for idx, (name, mtime) in enumerate(files, start=1):
+                known = self.entries.get(name)
+                result[name] = tags = self.get(tracks_dir / name, mtime)
+                if tags is known:  # silent when everything is cached
+                    continue
                 progress(idx, len(files), f"Reading tags: {name}")
-        if set(self.entries) - set(result):
-            self.entries = {k: v for k, v in self.entries.items() if k in result}
-            self.dirty = True
+                if monotonic() - saved >= SAVE_SECONDS:
+                    self.save()
+                    saved = monotonic()
+            if files:  # an empty folder may be a disk that is not mounted
+                self._gone |= set(self.entries) - set(result)
+        finally:
+            self.save()
         return result
 
     def save(self) -> None:
-        """Persist when something changed."""
-        if self.dirty:
-            atomic_write_text(
-                self.path, json.dumps({k: asdict(v) for k, v in self.entries.items()}, ensure_ascii=False)
-            )
-            self.dirty = False
+        """Persist when something changed, together with what other programs saved meanwhile."""
+        if not self._read and not self._gone:
+            return
+        with brief_lock(self.path.with_name(LOCK_FILENAME)):
+            kept = {name: tags for name, tags in self._stored().items() if name not in self._gone}
+            self.entries = kept | self._read
+            text = json.dumps({k: asdict(v) for k, v in self.entries.items()}, ensure_ascii=False)
+            atomic_write_text(self.path, text)
+        self._read, self._gone = {}, set()
