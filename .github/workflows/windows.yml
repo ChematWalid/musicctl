@@ -14,6 +14,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --group dev
+      - run: |
+          C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-ffmpeg mingw-w64-ucrt-x86_64-chromaprint mingw-w64-ucrt-x86_64-luajit
+          "C:\msys64\ucrt64\bin" >> $env:GITHUB_PATH
       - run: uv run mypy musicctl --exclude 'platform/posix|mpris_server'
       - run: uv run pytest -q
         env:

@@ -54,6 +54,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `plugins.py` | Loads the user's plugin directory into the registries (trust checks, rollback) |
 | `errors.py` | Typed exceptions carrying exit codes |
 | `commands/` | One module per subcommand, each registering a `CommandSpec` |
+| `platform/` | What depends on the operating system: one module per job (`locks`, `files`, `links`, `names`, `folders`, `processes`, `programs`, `text`, `players`, `ipc`, `media`, `timers`, `file_manager`), which takes the same functions from `posix/` or `windows/`. It is below `core/`, and nothing else may ask which system it is |
 | `core/` | `config`, `models` (`PlaylistEntry`, `TrackResult`), `naming`, `positions`, `fsutil` (atomic writes, links), `store` (canonical playlists), `lock`, `manifest` (pins) |
 | `formats/` | Playlist formats (`PlaylistFormat` over `TrackRef`): `m3u` (M3U/M3U8, also the store's canonical format), `pls`, `xspf`, `jspf`, `csv` (Exportify/TuneMyMusic/Soundiiz/generic) |
 | `sinks/` | Player/app/server mirrors (`Sink`): `mpd`, `cliamp`, `cmus`, `termusic`, `audacious`, `folder` (any format, for VLC/mpv/Strawberry/Nuclear), `device` (Syncthing folder), `subsonic` (Navidrome API), `jellyfin` (REST); shared `http`, `remote_match` (id cache) |

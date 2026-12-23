@@ -102,7 +102,8 @@ def test_writes_marked_lrc_and_one_failure_does_not_stop_the_rest(
     assert code == 1
     assert out["data"]["written"] == ["Alpha - One.mp3"]
     assert out["data"]["no_speech"] == ["Beta - Two.mp3"]  # only "[Music]" and "Thank you."
-    assert out["data"]["failed"] == {
+    failed = {song: why.replace(".CMD", "") for song, why in out["data"]["failed"].items()}
+    assert failed == {
         "nope": "not in the library",
         "Delta - Four.mp3": "ffmpeg failed (1): Invalid data found when processing input",
     }
