@@ -9,7 +9,8 @@ from ..core.models import PlaylistEntry
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
 from ..remotes import REMOTES, RemotePlaylist
-from ..services.ytmusic import PushState, known_video_ids, push_playlist, read_playlist
+from ..services.ytm_push import push_playlist
+from ..services.ytmusic import PushState, known_video_ids, read_playlist
 from ..ui.plural import count
 from .base import SINKS, options
 
@@ -30,7 +31,7 @@ class YouTubeMusicSink:
         """No per-write work: pushing happens once per command in `refresh`."""
 
     def refresh(self, cfg: MusicConfig, playlists: list[str], dry_run: bool) -> bool:
-        """Push each in-scope playlist; False on errors or tracks not found on YouTube Music."""
+        """Push each in-scope playlist; False on errors or songs that were left out."""
         opts = options(cfg, "ytmusic")
         wanted = opts.get("playlists")
         names = [p for p in playlists if not wanted or p in wanted]
@@ -39,7 +40,7 @@ class YouTubeMusicSink:
         complete = True
         for name in names:
             try:
-                pushed, missing = push_playlist(
+                done = push_playlist(
                     cfg,
                     name,
                     M3U.read(cfg.playlists_dir / f"{name}.m3u8"),
@@ -48,10 +49,12 @@ class YouTubeMusicSink:
             except MusicctlError as exc:
                 log.warning("%s", exc)
                 return False
-            if missing:
-                log.warning("YouTube Music: %s of '%s' not found", count(missing, "song"), name)
-            complete = complete and missing == 0
-            log.info("YouTube Music: pushed '%s' (%s)", name, count(pushed, "song"))
+            for song in done.missing:
+                log.warning("YouTube Music: '%s' of '%s' was left out: %s", song.label, name, song.problem)
+            complete = complete and not done.missing
+            log.info(
+                "YouTube Music: pushed '%s' (%s)", name, count(len(done.songs) - len(done.missing), "song")
+            )
         return complete
 
     def fetch(self, cfg: MusicConfig, name: str, remote_id: str = "") -> RemotePlaylist:
@@ -65,7 +68,8 @@ class YouTubeMusicSink:
     def remember(self, cfg: MusicConfig, ids: dict[str, str]) -> None:
         """Keep the video ids of pulled tracks for later pushes."""
         state = PushState(cfg.state_dir)
-        state.videos.update(ids)
+        for file, video_id in ids.items():
+            state.note(file, video_id, "sync")
         state.save()
 
     def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:

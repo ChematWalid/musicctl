@@ -10,9 +10,10 @@ import pytest
 
 from musicctl.app import open_app
 from musicctl.core.config import MusicConfig, load_config
-from musicctl.core.models import TrackResult
+from musicctl.core.models import PlaylistEntry, TrackResult
 from musicctl.ops.edit import add_track
 from musicctl.sinks.base import SINKS
+from musicctl.sinks.remote_match import Candidate, pick_match
 from tests.fakes import FakeServer
 
 
@@ -98,6 +99,14 @@ def jellyfin_items(playlists: list[dict[str, str]]) -> Any:
         }
 
     return route
+
+
+def test_a_title_inside_another_is_another_song() -> None:
+    entry = PlaylistEntry(1, "Juno Reed - Home Alone", "../Tracks/Juno Reed - Home Alone.mp3")
+    wrong, right = Candidate("s1", "Home", "Juno Reed"), Candidate("s2", "Home Alone", "Juno Reed")
+    assert pick_match(entry, [wrong]) is None
+    assert pick_match(entry, [wrong, right]) == "s2"
+    assert pick_match(entry, [Candidate("s3", "Home", "Juno Reed", f"x/{entry.filename}")]) == "s3"
 
 
 def test_jellyfin_creates_missing_playlist(

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ...core.naming import normalize_key
+from ...core.same_song import Recording, difference
 from ...sinks.http import build_url, request_json
 from ..lrc import parse
 from ..words import Word, WordLine
@@ -13,7 +13,6 @@ from .base import LYRIC_SOURCES, FetchedLyrics, TrackQuery
 
 API = "https://music.163.com/api"
 HEADERS = {"User-Agent": "Mozilla/5.0", "Referer": "https://music.163.com/"}
-DURATION_TOLERANCE_MS = 5000
 _YRC_LINE = re.compile(r"^\[(\d+),(\d+)\](.*)$")
 _YRC_WORD = re.compile(r"\((\d+),(\d+),\d+\)([^(]*)")
 
@@ -35,17 +34,15 @@ def parse_yrc(text: str) -> list[WordLine]:
 
 
 def best_song(songs: list[dict[str, Any]], query: TrackQuery) -> dict[str, Any] | None:
-    """The search hit whose title and an artist match the query (and duration, when known)."""
-    title_key = normalize_key(query.title)
-    artist_key = normalize_key(query.artist)
+    """The first search hit that is the song of the query."""
+    wanted = Recording(query.title, (query.artist,) if query.artist else (), query.duration)
     for song in songs:
-        names = {normalize_key(a.get("name", "")) for a in song.get("artists") or song.get("ar") or []}
-        if normalize_key(song.get("name", "")) != title_key or (artist_key and artist_key not in names):
-            continue
-        length = int(song.get("duration") or song.get("dt") or 0)
-        if query.duration and length and abs(length - query.duration * 1000) > DURATION_TOLERANCE_MS:
-            continue
-        return song
+        artists = tuple(str(a.get("name", "")) for a in song.get("artists") or song.get("ar") or [])
+        length = int(song.get("duration") or song.get("dt") or 0) / 1000
+        if (artists or not query.artist) and not difference(
+            wanted, Recording(str(song.get("name", "")), artists, length)
+        ):
+            return song
     return None
 
 

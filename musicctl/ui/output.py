@@ -68,11 +68,11 @@ class Output:
         elif not self.quiet:
             print(message)
 
-    def emit_plan(self, payload: Any, changes: Iterable[Planned]) -> None:
-        """Like `emit` in a dry run: the changes are the message, and `would` in the envelope's `meta`."""
+    def emit_plan(self, payload: Any, changes: Iterable[Planned], more: str = "") -> None:
+        """Like `emit` in a dry run: the changes are the message, then `more`; and `would` in the envelope's `meta`."""
         would = list(changes)
         self.meta["would"] = [asdict(change) for change in would]
-        self.emit(payload, describe(would))
+        self.emit(payload, "\n".join(filter(None, [describe(would), more])))
 
     def problem(self) -> str:
         """The last error logged during the run, else the last warning ("" if there is none)."""
