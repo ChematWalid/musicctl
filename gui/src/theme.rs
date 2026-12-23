@@ -239,6 +239,8 @@ pub mod motion {
     pub const TINT: f32 = 0.9;
     /// A heart that fills.
     pub const LIKE: f32 = 0.15;
+    /// How long the pointer rests on another item before the menu beside it goes away.
+    pub const SUBMENU: f32 = 0.3;
 }
 
 /// Text sizes besides those of the [`Theme`].
@@ -252,6 +254,8 @@ pub mod text {
     pub const SUBTITLE: f32 = 18.0;
     pub const LYRIC: f32 = 28.0;
     pub const LYRIC_NARROW: f32 = 24.0;
+    /// The most letters of an item in a menu, which does not cut them by itself.
+    pub const MENU_LETTERS: usize = 40;
 }
 
 /// Widths and heights.
@@ -388,6 +392,10 @@ pub mod size {
     pub const INPUT_SERVICE: f32 = 200.0;
     pub const INPUT_FILTER: f32 = 220.0;
     pub const FILTER_MENU: f32 = 300.0;
+    /// A menu that the keyboard opened, and the field in one with many items.
+    pub const MENU: f32 = 220.0;
+    pub const MENU_SHADOW: f32 = 16.0;
+    pub const MENU_FIELD: f32 = 220.0;
     pub const INPUT_CHOICE: f32 = 260.0;
     pub const INPUT_SEED: f32 = 280.0;
     pub const INPUT_NAMES: f32 = 300.0;

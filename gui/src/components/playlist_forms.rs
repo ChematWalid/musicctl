@@ -4,13 +4,8 @@
 use cpui::Ui;
 
 use super::dialogs::dialog_buttons;
-use crate::state::playlists::{Import, Merge, Slice};
+use crate::state::playlists::{IMPORT, Import, MERGE, Merge, SLICE, Slice};
 use crate::theme::{size, space};
-
-/// Ids of the dialogs.
-pub const MERGE: &str = "merge";
-pub const SLICE: &str = "slice";
-pub const IMPORT: &str = "import";
 
 /// Adds some of `playlists` to `target`.
 pub fn merge_form(ui: &mut Ui<'_>, target: &str, playlists: &[(String, String)], form: &mut Merge) -> bool {

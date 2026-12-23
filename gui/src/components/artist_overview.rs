@@ -3,11 +3,13 @@
 use cpui::{FontWeight, IconName, Ui};
 
 use super::link_text::{Look, album_words, link_text};
+use super::menus::known::{Known, Thing};
 use super::play_cover::play_cover;
-use super::stats::StatsEvent;
+use super::stats::{StatsEvent, thing_menu};
 use crate::state::collections::{About, Album};
 use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
+use crate::state::picked::Named;
 use crate::text::{count_plays, count_tracks};
 use crate::theme::{size, space};
 
@@ -57,7 +59,7 @@ pub fn albums_menu(ui: &mut Ui<'_>, albums: &[Album]) -> Option<Source> {
 /// list. `art` gives the cover of a file in this size.
 pub fn artist_overview(
     ui: &mut Ui<'_>,
-    about: &About,
+    (about, known): (&About, Known<'_>),
     width: f32,
     mut art: impl FnMut(&Ui<'_>, &str, f32) -> Art,
 ) -> Option<StatsEvent> {
@@ -72,12 +74,14 @@ pub fn artist_overview(
     ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
         let album = half(ui, "Albums", &about.albums, |ui, albums| {
             let columns = fitting(width - space::MEDIUM, size::ALBUM_CARD + space::MEDIUM, space::MEDIUM);
-            cards(ui, albums, (columns.max(1), lines), |ui, file| art(ui, file, size::COVER_HEADER_LOW))
+            cards(ui, (albums, known), (columns.max(1), lines), |ui, file| {
+                art(ui, file, size::COVER_HEADER_LOW)
+            })
         });
         let song = half(ui, "Played most", songs, |ui, songs| {
             let row = |song: &Track| {
                 let art = art(ui, &song.file, size::COVER_SIDEBAR);
-                ui.key(&song.file, |ui| song_row(ui, song, &art))
+                ui.key(&song.file, |ui| song_row(ui, song, &art, known))
             };
             songs.iter().map(row).fold(None, Option::or)
         });
@@ -104,7 +108,7 @@ fn half<T>(
 /// The albums in lines of `columns`; more than `lines` of them scroll, a whole one at a time.
 fn cards(
     ui: &mut Ui<'_>,
-    albums: &[Album],
+    (albums, known): (&[Album], Known<'_>),
     (columns, lines): (usize, usize),
     mut art: impl FnMut(&Ui<'_>, &str) -> Art,
 ) -> Option<StatsEvent> {
@@ -117,7 +121,8 @@ fn cards(
                 ui.row().h(size::COVER_HEADER_LOW).gap(space::MEDIUM).children(|ui| {
                     for album in line {
                         let art = art(ui, &album.file);
-                        let used = ui.key((&album.name, &album.artist), |ui| album_card(ui, album, &art));
+                        let used =
+                            ui.key((&album.name, &album.artist), |ui| album_card(ui, album, &art, known));
                         event = used.or(event.take());
                     }
                 });
@@ -127,17 +132,22 @@ fn cards(
     })
 }
 
-fn song_row(ui: &mut Ui<'_>, song: &Track, art: &Art) -> Option<StatsEvent> {
-    ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
+fn song_row(ui: &mut Ui<'_>, song: &Track, art: &Art, known: Known<'_>) -> Option<StatsEvent> {
+    let row = ui.row().w_fill().gap(space::MEDIUM).items_center();
+    let (play, row) = row.children_with_response(|ui| {
         let play = play_cover(ui, art, &song.file, size::COVER_SIDEBAR, &song.title, true);
         ui.text(&song.title).truncate().w_fill();
         ui.text(count_plays(song.plays.unwrap_or(0) as usize)).muted().text_sm().tabular_nums(true);
-        play.then(|| StatsEvent::Play(song.file.clone()))
-    })
+        play
+    });
+    let thing = Thing::Song { song: Named::from(song), artist: song.artist.clone() };
+    let played = play.clicked().then(|| StatsEvent::Play(song.file.clone()));
+    thing_menu(ui, (&row, &play), &thing, known).or(played)
 }
 
-fn album_card(ui: &mut Ui<'_>, album: &Album, art: &Art) -> Option<StatsEvent> {
-    ui.row().w(size::ALBUM_CARD).gap(space::MEDIUM).items_center().children(|ui| {
+fn album_card(ui: &mut Ui<'_>, album: &Album, art: &Art, known: Known<'_>) -> Option<StatsEvent> {
+    let card = ui.row().w(size::ALBUM_CARD).gap(space::MEDIUM).items_center();
+    let ((open, play), card) = card.children_with_response(|ui| {
         let play = play_cover(ui, art, &album.file, size::COVER_HEADER_LOW, &album.name, true);
         let open = ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
             let look = Look { color: ui.theme().foreground, weight: FontWeight::MEDIUM, ..Look::quiet(ui) };
@@ -146,6 +156,9 @@ fn album_card(ui: &mut Ui<'_>, album: &Album, art: &Art) -> Option<StatsEvent> {
             ui.text(format_args!("{year}{}", count_tracks(album.tracks))).muted().text_sm();
             open
         });
-        if play { Some(StatsEvent::PlayAll(album.source())) } else { open.map(StatsEvent::Open) }
-    })
+        (open.map(StatsEvent::Open), play)
+    });
+    let thing = Thing::All { source: album.source(), artist: album.artist.clone() };
+    let played = play.clicked().then(|| StatsEvent::PlayAll(album.source()));
+    thing_menu(ui, (&card, &play), &thing, known).or(played).or(open)
 }

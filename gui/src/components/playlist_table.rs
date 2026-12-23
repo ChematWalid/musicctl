@@ -2,15 +2,17 @@
 
 use cpui::{Align, IconName, Response, Ui};
 
-use super::bare_table::bare;
+use super::bare_table::{bare, pressed_row, row_place};
 use super::column_names::{ColumnName, column_names};
 use super::cover::cover_with;
 use super::cover_button::CoverButton;
+use super::menus::playlist::PlaylistMenu;
+use super::menus::{Shown, Spot, menu_on};
 use super::playing_mark::playing_mark;
 use super::playlist_card::{CardEvent, playing_time};
-use super::playlist_menu::{PlaylistEvent, PlaylistMenu};
 use super::row_hover::RowHover;
 use super::song_names::title_and_artist;
+use crate::state::asked::PlaylistAction;
 use crate::state::covers::Art;
 use crate::state::library::{Kind, Playlist};
 use crate::state::playlist_order::{PlaylistKey, when};
@@ -120,13 +122,14 @@ impl PlaylistTable<'_> {
         });
         rowing.hover.keep(ui, &table);
         scrolled.keep(ui, &table.response());
+        cursor = pressed_row(ui, &table.response(), self.playlists.len()).or(cursor);
         let menu = self.menu(ui, &table.response(), chosen, &mut cursor);
         let now = cursor.map(|i| self.playlists[i].name.clone());
         ui.local_mut("chosen", || None, |kept| *kept = now);
         let of = |i: usize, event| TableEvent::Card(self.playlists[i].name.clone(), event);
-        let opened = table.activated().filter(|_| menu.is_none()).map(|i| of(i, CardEvent::Open));
+        let opened = table.activated().filter(|_| !menu.open).map(|i| of(i, CardEvent::Open));
         let played = rowing.played.map(|i| of(i, CardEvent::Play));
-        let chosen = menu.flatten().and_then(|event| Some(of(chosen?, CardEvent::Menu(event))));
+        let chosen = menu.event.and_then(|event| Some(of(cursor?, CardEvent::Menu(event))));
         sorted.map(TableEvent::Sorted).or(chosen).or(played).or(opened)
     }
 
@@ -137,15 +140,18 @@ impl PlaylistTable<'_> {
         table: &Response,
         chosen: Option<usize>,
         cursor: &mut Option<usize>,
-    ) -> Option<Option<PlaylistEvent>> {
-        ui.context_menu(table).children(|ui| {
-            // The table also gets the keys of the menu that is open over it.
-            let input = ui.input();
-            if !input.pressed && !input.secondary {
-                *cursor = chosen;
-            }
-            cursor.and_then(|i| PlaylistMenu::of(self.playlists[i], self.locked).items(ui))
-        })
+    ) -> Shown<PlaylistAction> {
+        let input = ui.input();
+        let (pressed, first) = (input.pressed || input.secondary, chosen.or(*cursor));
+        let row = if pressed { *cursor } else { first };
+        let Some(row) = row else { return Shown { open: false, event: None } };
+        let spot = Spot { target: table, keys: table, place: row_place(ui, table, row) };
+        let menu = menu_on(ui, spot, || PlaylistMenu::of(self.playlists[row], self.locked).menu());
+        // The table also gets the keys of a menu that is open over it.
+        if menu.open {
+            *cursor = Some(row);
+        }
+        menu
     }
 }
 

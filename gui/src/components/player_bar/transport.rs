@@ -2,11 +2,15 @@
 
 use cpui::{IconName, Theme, Ui};
 
-use super::{PlayerEvent, button, modes, stop_menu};
-use crate::state::client::{Playback, State};
+use super::{PlayerEvent, button, modes};
+use crate::components::menus::player::PlayingMenu;
+use crate::components::menus::{Spot, menu_on};
+use crate::state::client::State;
 use crate::theme::{size, space};
 
-pub fn transport(ui: &mut Ui<'_>, now: &Playback) -> Option<PlayerEvent> {
+/// The song that plays has this `menu`.
+pub fn transport(ui: &mut Ui<'_>, menu: &PlayingMenu<'_>) -> Option<PlayerEvent> {
+    let now = menu.now;
     let mut event = None;
     // Round buttons, as large as what is easily hit.
     let round = Theme { radius: size::HIT / 2.0, ..ui.theme() };
@@ -29,7 +33,7 @@ pub fn transport(ui: &mut Ui<'_>, now: &Playback) -> Option<PlayerEvent> {
             if toggle.clicked() {
                 event = Some(PlayerEvent::Toggle);
             }
-            event = stop_menu(ui, &toggle, now).or(event.take());
+            event = menu_on(ui, Spot::of(&toggle), || menu.menu()).event.or(event.take());
             let last = now.has_next == Some(false);
             let tip = if last { "This is the last song" } else { "Next" };
             if button(ui, IconName::SkipForward, "Next", tip, runs && !last) {

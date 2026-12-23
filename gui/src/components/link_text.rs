@@ -3,6 +3,7 @@
 use cpui::{Color, Element, Font, FontWeight, Response, RichText, Ui};
 
 use super::cut_text::is_cut;
+use super::own_keys::pass_press;
 use crate::state::client::Playback;
 use crate::state::library::Source;
 
@@ -90,6 +91,7 @@ pub fn link_text(ui: &mut Ui<'_>, words: &[Words], look: Look) -> (Option<Source
     let whole: String = words.iter().map(|words| words.text.as_str()).collect();
     let cut = is_cut(ui, &whole, Font::ui(look.size).weight(look.weight));
     let (clicked, area) = line(ui, words, look).truncate().tab_stop(look.tab_stop).key_with_response();
+    pass_press(ui, &area);
     if cut {
         ui.tooltip(&area, &whole);
     }

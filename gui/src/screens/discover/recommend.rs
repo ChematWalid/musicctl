@@ -5,13 +5,17 @@ use std::collections::BTreeSet;
 use cpui::{IconName, Ui};
 
 use crate::args;
-use crate::components::bare_table::bare;
+use crate::components::bare_table::{bare, pressed_row, row_place};
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
-use crate::components::playlist_menu::target_items;
+use crate::components::menus::targets::target_menu;
+use crate::components::menus::thing::suggestion_menu;
+use crate::components::menus::{Spot, menu_button, menu_on};
 use crate::components::suggestion_row::{SuggestionArt, SuggestionEvent, suggestion_columns, suggestion_row};
+use crate::state::asked::Wish;
 use crate::state::client::Playback;
 use crate::state::covers::Covers;
+use crate::state::picked::copy;
 use crate::state::playlists::Target;
 use crate::state::shared::Shared;
 use crate::state::suggestions::{FIND, Suggestion, Suggestions};
@@ -120,6 +124,17 @@ impl Recommend {
         }
     }
 
+    /// Begins with what `wish` names, unless the last search is still running.
+    pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
+        match wish {
+            Wish::Song(song) | Wish::Like(song) => (self.by, self.text) = (Seed::Typed("seed"), song),
+            Wish::For(playlist) => (self.by, self.playlists) = (Seed::Playlist, vec![playlist]),
+        }
+        if !shared.jobs.runs(FIND) {
+            self.find(ui, shared, suggestions);
+        }
+    }
+
     /// Does what was asked of the song at `i`.
     fn carry_out(
         &mut self,
@@ -141,9 +156,10 @@ impl Recommend {
                 suggestions.dismiss(ui, shared, &song);
             }
             SuggestionEvent::MoreLikeThis => {
-                (self.by, self.text) = (Seed::Typed("seed"), song.label());
-                self.find(ui, shared, suggestions);
+                self.look_for(ui, shared, suggestions, Wish::Like(song.label()));
             }
+            SuggestionEvent::OpenPage => shared.open_url(ui, song.url),
+            SuggestionEvent::CopyLink => copy(ui, &song.url, "Copied the link"),
         }
     }
 
@@ -212,9 +228,7 @@ fn add_button(ui: &mut Ui<'_>, shared: &Shared, count: usize, selected: usize) -
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         let what = if selected == 0 { "Add all to…" } else { "Add selected to…" };
         let add = ui.button(what).icon(IconName::Plus).outline().disabled(count == 0).response();
-        ui.dropdown_menu(&add).children(|ui| {
-            target = target_items(ui, shared.known_playlists());
-        });
+        target = menu_button(ui, &add, || target_menu(shared.known_playlists())).event;
         let text = match selected {
             0 => count_tracks(count),
             n => format!("{n} of {count} selected"),
@@ -234,8 +248,8 @@ fn songs_table(
 ) -> Option<(usize, SuggestionEvent)> {
     let songs = suggestions.songs();
     let columns = suggestion_columns();
-    let mut asked = None;
-    bare(ui, |ui| {
+    let (mut asked, before) = (None, selection.clone());
+    let table = bare(ui, |ui| {
         let table = ui.table(&columns, songs.len()).row_height(size::TRACK_ROW);
         table.selection(selection).h_fill().show(|row, i| {
             let song = &songs[i];
@@ -245,8 +259,27 @@ fn songs_table(
             if let Some(event) = suggestion_row(row, song, &progress, art, playlists.unwrap_or_default()) {
                 asked = Some((i, event));
             }
-        });
+        })
     });
+    let area = table.response();
+    if let Some(row) = pressed_row(ui, &area, songs.len()) {
+        *selection = [row].into();
+    }
+    let menu_open = ui.local("menu", || false);
+    // The table also gets the keys of a menu that is open over it.
+    if menu_open && !ui.input().pressed && !ui.input().secondary {
+        *selection = before;
+    }
+    let mut open = false;
+    // One at a time: what it says depends on the song.
+    if let Some(&row) = selection.first().filter(|_| selection.len() == 1) {
+        let spot = Spot { target: &area, keys: &area, place: row_place(ui, &area, row) };
+        let progress = suggestions.progress(&songs[row], shared, now);
+        let menu = menu_on(ui, spot, || suggestion_menu(&progress, shared.known_playlists()));
+        asked = menu.event.map(|event| (row, event)).or(asked);
+        open = menu.open;
+    }
+    ui.local_mut("menu", || false, |kept| *kept = open);
     asked
 }
 

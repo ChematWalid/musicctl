@@ -70,6 +70,13 @@ impl Smart {
         event: RuleEvent,
     ) {
         match event {
+            RuleEvent::Play => {
+                let known = shared.known_playlists().iter();
+                let filled = known.into_iter().find(|playlist| playlist.rule.as_ref() == Some(&rule.name));
+                if let Some(name) = filled.map(|playlist| playlist.name.clone()) {
+                    shared.play_playlist(ui, &name, &[]);
+                }
+            }
             RuleEvent::Open => shared.open_smart(ui, &rule),
             RuleEvent::Rebuild => shared.rebuild_smart(ui, rule.name),
             RuleEvent::Edit => data.write(rule, false),

@@ -20,6 +20,7 @@ mod search;
 mod sidebar;
 mod sorting;
 
+mod menus;
 mod suggestions;
 
 use super::*;
@@ -216,6 +217,12 @@ fn choose(harness: &mut Harness<Gui>, row: usize, item: &str) {
     harness.click(Role::MenuItem, item);
 }
 
+/// The same for an item that is in the menu "Move".
+fn choose_move(harness: &mut Harness<Gui>, row: usize, item: &str) {
+    choose(harness, row, "Move");
+    harness.click(Role::MenuItem, item);
+}
+
 /// Opens a page of the group "Tools".
 fn open_tool(harness: &mut Harness<Gui>, name: &str) {
     if harness.find(Role::Link, name).is_none() {
@@ -306,10 +313,10 @@ fn the_menu_of_a_playlist_changes_it() {
 #[test]
 fn moving_keeps_the_selection_on_the_moved_tracks() {
     let (client, mut harness) = start();
-    choose(&mut harness, 0, "Move down");
+    choose_move(&mut harness, 0, "Move down");
     wait(&mut harness, idle);
     assert_eq!(calls(&client), ["playlist move --to=2 -- Mix 1"]);
-    choose(&mut harness, 1, "Move down");
+    choose_move(&mut harness, 1, "Move down");
     wait(&mut harness, idle);
     assert_eq!(calls(&client), ["playlist move --to=3 -- Mix 2"]);
 }

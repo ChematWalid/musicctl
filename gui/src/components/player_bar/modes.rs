@@ -3,6 +3,7 @@
 use cpui::{IconName, Rect, Response, Theme, Ui};
 
 use super::PlayerEvent;
+use crate::components::menus::{Menu, Spot, menu_on};
 use crate::state::client::{Playback, Repeat, Shuffle};
 use crate::theme::size;
 
@@ -141,15 +142,14 @@ fn menu<M: Copy + PartialEq>(
     modes: &[&Mode<M>],
     present: Option<M>,
 ) -> Option<M> {
-    let mut chosen = None;
-    ui.context_menu(button).children(|ui| {
+    let items = || {
+        let mut menu = Menu::default();
         for it in modes {
-            if ui.menu_item(it.name).checked(present == Some(it.mode)).clicked() {
-                chosen = Some(it.mode);
-            }
+            menu.item(it.name, it.mode).checked(present == Some(it.mode));
         }
-    });
-    chosen
+        menu
+    };
+    menu_on(ui, Spot::of(button), items).event
 }
 
 /// A dot below the icon, as colour alone does not tell everyone that it is on, and `mark` beside it.

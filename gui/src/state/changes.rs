@@ -80,6 +80,38 @@ impl Shared {
         );
     }
 
+    /// Runs `args`, which add songs to the end of `playlist`, and says how many are new there.
+    pub fn add_songs(&mut self, ui: &Ui<'_>, playlist: &str, args: Vec<String>) {
+        self.editing = true;
+        let playlist = playlist.to_owned();
+        self.call(
+            ui,
+            move |client| client.command(&args),
+            move |model, ui, result| {
+                let shared = &mut model.shared;
+                let added = result.as_ref().ok().filter(|e| e.ok).and_then(|e| added(&e.data));
+                match added {
+                    // Nothing was changed: Undo would take back an older change.
+                    Some((0, skipped)) => {
+                        shared.editing = false;
+                        let there = if skipped == 1 { "It is" } else { "They are" };
+                        ui.toast(format!("{there} in {playlist} already")).key("edit");
+                    }
+                    _ => {
+                        let songs = added.map_or("songs".to_owned(), |(added, _)| count_tracks(added));
+                        shared.edited(
+                            ui,
+                            playlist.clone(),
+                            &format!("Added {songs} to {playlist}"),
+                            "Undo",
+                            result,
+                        );
+                    }
+                }
+            },
+        );
+    }
+
     /// Restores what was changed last; for a playlist or the queue a second time, the change itself.
     pub fn undo(&mut self, ui: &mut Ui<'_>, queue: &mut Queue, suggestions: &Suggestions) {
         match self.undo.clone() {
@@ -165,9 +197,16 @@ pub(super) fn report_saved(model: &mut Model, ui: &mut Ui<'_>, name: &str, resul
     }
 }
 
-/// How many tracks a command added, when it left some out.
-fn counts(data: &Value) -> Option<String> {
+/// How many tracks a command added, and how many it left out.
+fn added(data: &Value) -> Option<(usize, usize)> {
     let report = data["actions"].get(0).or_else(|| data["results"].as_object()?.values().next())?;
-    let (added, skipped) = (report["added"].as_u64()?, report["skipped"].as_u64()?);
-    (skipped > 0).then(|| format!("{added} added, {skipped} left out because they are there already"))
+    let count = |key: &str| report[key].as_u64().map(|count| count as usize);
+    Some((count("added")?, count("skipped")?))
+}
+
+/// The same in words, when some were left out.
+fn counts(data: &Value) -> Option<String> {
+    let (added, skipped) = added(data)?;
+    let were = if skipped == 1 { "was" } else { "were" };
+    (skipped > 0).then(|| format!("{added} added, {skipped} {were} there already"))
 }

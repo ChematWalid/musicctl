@@ -7,11 +7,14 @@ use cpui::{IconName, Key, Ui};
 use crate::components::facts::facts;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
+use crate::components::menus::menu_on;
+use crate::components::menus::song::SongMenu;
 use crate::components::option_row::option_row;
 use crate::components::query_reference::query_reference;
-use crate::components::track_table::TrackTable;
+use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::state::covers::Art;
-use crate::state::library::Track;
+use crate::state::library::{Source, Track};
+use crate::state::picked::{Named, Picked};
 use crate::state::player::Player;
 use crate::state::query::{self, Answer};
 use crate::state::shared::Shared;
@@ -59,6 +62,8 @@ pub struct Query {
     text: String,
     selection: BTreeSet<usize>,
     cursor: Option<usize>,
+    /// Whether the menu of the songs was open in the last pass.
+    menu: bool,
 }
 
 /// What was done, and what plain commands returned.
@@ -194,7 +199,7 @@ impl Query {
             lyrics: false,
             likes: None,
             sortable: false,
-            menu_open: false,
+            menu_open: self.menu,
             order: None,
             width: 0.0,
         };
@@ -203,6 +208,7 @@ impl Query {
             // Songs found online have none here.
             if file.is_empty() { Art::None } else { covers.track(ui, file, size::COVER_ROW) }
         });
+        self.songs_menu(ui, shared, &events, tracks);
         if let Some(source) = events.opened {
             shared.later(ui, |model, ui| model.open(ui, source));
         }
@@ -211,6 +217,27 @@ impl Query {
         {
             play_all(ui, shared, asked, tracks, Some(track.file.clone()));
         }
+    }
+
+    /// The menu of the selected ones of `tracks`.
+    fn songs_menu(&mut self, ui: &mut Ui<'_>, shared: &Shared, events: &TrackTableEvents, tracks: &[Track]) {
+        let chosen = self.chosen(tracks);
+        if chosen.is_empty() {
+            self.menu = false;
+            return;
+        }
+        let liked = chosen.iter().all(|track| shared.likes.has(&track.file));
+        let songs = SongMenu::of(&chosen, liked, shared.known_playlists());
+        // What follows a song here is for the button above: the list is no place that can be played by name.
+        let songs = SongMenu { in_list: false, ..songs };
+        let menu = menu_on(ui, events.spot(), || songs.menu());
+        if let Some(action) = menu.event {
+            let there = chosen.iter().filter(|track| track.is_there());
+            let songs = there.map(|track| Named::from(*track)).collect();
+            let picked = Picked { songs, ..Picked::all(Source::Library) };
+            shared.later(ui, move |model, ui| model.on_songs(ui, &picked, action));
+        }
+        self.menu = menu.open;
     }
 
     /// Returns whether one was chosen that runs at once.

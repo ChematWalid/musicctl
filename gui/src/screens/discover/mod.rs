@@ -9,6 +9,7 @@ use cpui::Ui;
 use self::add::Add;
 use self::recommend::Recommend;
 use crate::components::header::header;
+use crate::state::asked::Wish;
 use crate::state::client::Playback;
 use crate::state::daily::Daily;
 use crate::state::shared::Shared;
@@ -38,10 +39,15 @@ pub struct Found<'a> {
 }
 
 impl Discover {
-    /// Shows where a song can be downloaded, with `words` for it filled in.
-    pub fn look_for(&mut self, words: String) {
-        self.tab = Tab::Add;
-        self.add.song = words;
+    /// Shows where a song can be downloaded with its name filled in, or looks for what `wish` says.
+    pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
+        if let Wish::Song(words) = wish {
+            self.tab = Tab::Add;
+            self.add.song = words;
+            return;
+        }
+        self.tab = Tab::Recommend;
+        self.recommend.look_for(ui, shared, suggestions, wish);
     }
 
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, found: Found<'_>) {

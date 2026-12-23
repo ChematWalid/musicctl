@@ -5,6 +5,8 @@ use std::time::Duration;
 use cpui::{Color, Response, Ui};
 
 use super::lyric_line::lyric_line;
+use super::menus::thing::{LineAction, line_menu};
+use super::menus::{Spot, menu_on};
 use crate::state::library::Line;
 use crate::theme::space;
 
@@ -37,7 +39,8 @@ impl Lyrics {
     }
 
     /// `position` is in seconds; `size` is that of the text and `unsung` its colour before and after it
-    /// is sung. Returns the start of the line that was clicked.
+    /// is sung. Returns what was asked of a line; one
+    /// whose start is not in reach of the player, because it `can_seek` nowhere, plays from nowhere.
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,
@@ -45,7 +48,8 @@ impl Lyrics {
         position: Option<f64>,
         playing: bool,
         (size, unsung): (f32, Color),
-    ) -> Option<f64> {
+        can_seek: bool,
+    ) -> Option<LineAction> {
         let current = position.and_then(|at| current(lines, at));
         let mut clicked = None;
         let (mut first, mut sung) = (None, None);
@@ -57,9 +61,12 @@ impl Lyrics {
                     let (shown, place) = ui.column().w_fill().children_with_response(|ui| {
                         lyric_line(ui, line, position.filter(|_| is_sung), (size, unsung))
                     });
-                    if shown.clicked() {
-                        clicked = Some(line.start);
+                    if shown.clicked() && can_seek {
+                        clicked = Some(LineAction::Seek(line.start));
                     }
+                    let start = can_seek.then_some(line.start);
+                    let menu = menu_on(ui, Spot::of(&shown), || line_menu(&line.text, start, &whole(lines)));
+                    clicked = menu.event.or(clicked.take());
                     if is_sung {
                         sung = Some(place);
                     }
@@ -67,7 +74,7 @@ impl Lyrics {
                 });
             }
         });
-        if clicked.is_some() {
+        if matches!(clicked, Some(LineAction::Seek(_))) {
             self.follow();
         }
         if position.is_some() {
@@ -127,6 +134,11 @@ impl Lyrics {
         self.follow();
         false
     }
+}
+
+/// All lines as text.
+fn whole(lines: &[Line]) -> String {
+    lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n")
 }
 
 /// The line sung at `position`: the last one that has started.

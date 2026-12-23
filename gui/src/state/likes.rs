@@ -5,9 +5,11 @@ use std::collections::{BTreeMap, HashSet};
 use cpui::Ui;
 use serde::Deserialize;
 
+use super::asked::SongAction;
 use super::library::Source;
 use super::loaded::Loaded;
 use super::model::Model;
+use super::picked::{Named, Picked};
 use super::shared::{Shared, Undo};
 use crate::args;
 
@@ -129,6 +131,16 @@ impl Model {
             Err(error) => shared.error = Some(error),
         }
         shared.send_likes(ui);
+    }
+
+    /// Something asked of the song that plays, which the library has.
+    pub fn on_playing(&mut self, ui: &mut Ui<'_>, action: SongAction) {
+        let now = &self.player.now;
+        let Some(file) = now.file.clone() else { return };
+        let (artist, title) =
+            (now.artist.as_deref().unwrap_or_default(), now.title.clone().unwrap_or_default());
+        let label = if artist.is_empty() { title.clone() } else { format!("{artist} - {title}") };
+        self.on_songs(ui, &Picked::song(Named { file, label, title }), action);
     }
 
     /// Likes the song that plays, or no longer. A preview is downloaded for it.

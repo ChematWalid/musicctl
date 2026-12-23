@@ -4,7 +4,9 @@ use cpui::{Font, IconName, TableColumn, TableRow, Ui};
 
 use super::cover::cover;
 use super::cut_text::cut_text;
-use super::playlist_menu::target_items;
+use super::menus::menu_button;
+use super::menus::targets::target_menu;
+use super::own_keys::pass_press;
 use super::song_names::song_names;
 use crate::state::covers::Art;
 use crate::state::library::Playlist;
@@ -28,6 +30,9 @@ pub enum SuggestionEvent {
     /// Not interested.
     Dismiss,
     MoreLikeThis,
+    /// Its page on YouTube Music.
+    OpenPage,
+    CopyLink,
 }
 
 /// Its picture, and that of the song it was found with.
@@ -129,9 +134,7 @@ fn actions(
         let add = ui.button(format_args!("Add to a playlist: {label}")).icon(IconName::Plus).icon_only();
         let add = add.large().ghost().disabled(!free).focusable_when_disabled(true);
         let add = add.tooltip("Download and add to…").response();
-        ui.dropdown_menu(&add).children(|ui| {
-            event = target_items(ui, playlists).map(SuggestionEvent::Add);
-        });
+        event = menu_button(ui, &add, || target_menu(playlists)).event.map(SuggestionEvent::Add);
         if button(ui, IconName::Sparkle, format_args!("More like this: {label}"), "More like this", true) {
             event = Some(SuggestionEvent::MoreLikeThis);
         }
@@ -144,5 +147,7 @@ fn actions(
 
 fn button(ui: &mut Ui<'_>, icon: IconName, name: std::fmt::Arguments<'_>, tip: &str, enabled: bool) -> bool {
     let button = ui.button(name).icon(icon).icon_only().large().ghost().disabled(!enabled);
-    button.focusable_when_disabled(true).tooltip(tip).clicked()
+    let button = button.focusable_when_disabled(true).tooltip(tip).response();
+    pass_press(ui, &button);
+    button.clicked()
 }

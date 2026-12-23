@@ -2,11 +2,14 @@
 
 use cpui::{Align, Color, FontWeight, Response, TableColumn, Ui};
 
-use super::bare_table::bare;
+use super::bare_table::{bare, pressed_row, row_place};
 use super::link_text::{Look, Words, artist_words, link_text};
+use super::menus::song::collection_menu;
+use super::menus::{Spot, menu_on};
 use super::play_cover::play_cover;
+use crate::state::asked::SongAction;
 use crate::state::covers::Art;
-use crate::state::library::Source;
+use crate::state::library::{Playlist, Source};
 use crate::text::{count_plays, count_tracks};
 use crate::theme::{size, space};
 
@@ -26,6 +29,8 @@ pub struct Entry {
 pub enum CollectionEvent {
     Open(Source),
     Play(Source),
+    /// Something else asked of it.
+    Songs(Source, SongAction),
 }
 
 /// `entry` and `art` are asked for rows on screen only. `cursor` is the row of the keyboard. Returns the area
@@ -33,7 +38,7 @@ pub enum CollectionEvent {
 pub fn collection_table(
     ui: &mut Ui<'_>,
     count: usize,
-    cursor: &mut Option<usize>,
+    (cursor, playlists): (&mut Option<usize>, &[Playlist]),
     entry: impl Fn(usize) -> Entry,
     mut art: impl FnMut(&Ui<'_>, &str) -> Art,
 ) -> (Option<CollectionEvent>, Response) {
@@ -44,7 +49,7 @@ pub fn collection_table(
         number("Songs", size::COLUMN_ADDED),
         number("Plays", size::COLUMN_ADDED),
     ];
-    let mut event = None;
+    let (mut event, before) = (None, *cursor);
     let table = bare(ui, |ui| {
         let table = ui.table(&columns, count).row_height(size::TRACK_ROW).selected(cursor).h_fill();
         table.show(|row, i| {
@@ -59,10 +64,25 @@ pub fn collection_table(
             }
         })
     });
-    if let Some(row) = table.activated() {
+    // The table also gets the keys of a menu that is open over it.
+    let open = ui.local("menu", || false);
+    if open && !ui.input().pressed && !ui.input().secondary {
+        *cursor = before;
+    } else if let Some(row) = table.activated() {
         event = Some(CollectionEvent::Open(entry(row).source));
     }
-    (event, table.response())
+    let area = table.response();
+    *cursor = pressed_row(ui, &area, count).or(*cursor);
+    let mut open = false;
+    if let Some(row) = *cursor {
+        let spot = Spot { target: &area, keys: &area, place: row_place(ui, &area, row) };
+        let it = entry(row);
+        let menu = menu_on(ui, spot, || collection_menu(&it.source, &it.artist, playlists));
+        event = menu.event.map(|action| CollectionEvent::Songs(it.source, action)).or(event);
+        open = menu.open;
+    }
+    ui.local_mut("menu", || false, |kept| *kept = open);
+    (event, area)
 }
 
 /// The cover, which plays it, and the names, which open their pages.
@@ -80,6 +100,10 @@ fn name(ui: &mut Ui<'_>, it: &Entry, art: &Art) -> Option<CollectionEvent> {
             let small = Look::small(ui).in_row();
             ui.key("artist", |ui| link_text(ui, &artist_words(&it.artist, &[]), small).0).or(open)
         });
-        if play { Some(CollectionEvent::Play(it.source.clone())) } else { open.map(CollectionEvent::Open) }
+        if play.clicked() {
+            Some(CollectionEvent::Play(it.source.clone()))
+        } else {
+            open.map(CollectionEvent::Open)
+        }
     })
 }

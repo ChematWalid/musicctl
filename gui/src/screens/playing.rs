@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use cpui::{Gradient, IconName, Ui};
+use cpui::{Gradient, IconName, Response, Ui};
 
 use crate::args;
 use crate::components::empty::empty;
@@ -10,12 +10,19 @@ use crate::components::fade_edge::{Edge, fade_edge};
 use crate::components::like_button::SongEvent;
 use crate::components::loaded::loaded;
 use crate::components::lyrics::Lyrics;
+use crate::components::menus::known::Known;
+use crate::components::menus::player::PlayingMenu;
+use crate::components::menus::thing::LineAction;
+use crate::components::menus::{Spot, menu_on};
+use crate::components::player_bar::PlayerEvent;
 use crate::components::queue_list::{MoveKeys, QueueEvent, QueueList};
 use crate::components::track_stage::TrackStage;
 use crate::state::client::{Client, Playback, State};
 use crate::state::covers::Art;
 use crate::state::library::{self, Details};
 use crate::state::loaded::Loaded;
+use crate::state::model::Model;
+use crate::state::picked::{Picked, copy};
 use crate::state::player::Player;
 use crate::state::queue::Queue;
 use crate::state::shared::Shared;
@@ -85,20 +92,23 @@ impl Playing {
         let liked = now.file.as_deref().is_some_and(|file| shared.likes.has(file));
         let stage = TrackStage { now, art: &art, side: measures.side, width: measures.names, liked, after };
         if wordless {
-            let opened = without_words(ui, &stage, &measures);
+            let (opened, song) = without_words(ui, &stage, &measures);
             on_song(ui, shared, opened);
+            self.menu(ui, shared, music.player, &song);
             // Where it is beside the lyrics.
             let top = ui.row().absolute().top(0).right(space::WIDE);
             top.children(|ui| self.choice(ui));
             return;
         }
         ui.row().fill().px(space::WIDE).gap(space::WIDE).children(|ui| {
-            ui.column().h_fill().py(space::WIDE).justify_center().gap(space::LARGE).children(|ui| {
+            let song = ui.column().h_fill().py(space::WIDE).justify_center().gap(space::LARGE);
+            let ((), song) = song.children_with_response(|ui| {
                 stage.cover(ui);
                 let opened = stage.names(ui, measures.lines);
                 on_song(ui, shared, opened);
                 stage.next(ui);
             });
+            self.menu(ui, shared, music.player, &song);
             ui.column().fill().children(|ui| {
                 ui.row().w_fill().justify_end().children(|ui| self.choice(ui));
                 match self.beside {
@@ -107,6 +117,19 @@ impl Playing {
                 }
             });
         });
+    }
+
+    /// The menu of what plays, for a right click on its cover and names.
+    fn menu(&mut self, ui: &mut Ui<'_>, shared: &Shared, player: &Player, song: &Response) {
+        let (now, from) = (&player.now, player.source().filter(|source| shared.has(source)));
+        let liked = now.file.as_deref().is_some_and(|file| shared.likes.has(file));
+        let playlists = shared.known_playlists();
+        let menu = PlayingMenu { now, liked, from: from.as_ref(), playlists };
+        match menu_on(ui, Spot::of(song), || menu.menu()).event {
+            Some(PlayerEvent::UpNext) => self.beside = Beside::UpNext,
+            Some(event) => shared.later(ui, |model, ui| on_menu(model, ui, event)),
+            None => {}
+        }
     }
 
     fn choice(&mut self, ui: &mut Ui<'_>) {
@@ -137,27 +160,29 @@ impl Playing {
         }
         let playing = now.state == State::Playing;
         let position = music.player.position(ui);
-        let seek = self.timed(ui, track, (position, playing), (size, colours));
-        if let Some(start) = seek.filter(|_| now.can_seek != Some(false)) {
-            shared.control(ui, args!["seek", format!("{start:.2}")]);
+        let can_seek = now.can_seek != Some(false);
+        match self.timed(ui, track, (position, playing, can_seek), (size, colours)) {
+            Some(LineAction::Seek(start)) => shared.control(ui, args!["seek", format!("{start:.2}")]),
+            Some(LineAction::Copy(text)) => copy(ui, &text, "Copied"),
+            None => {}
         }
         if playing {
             ui.request_repaint_after(Duration::from_millis(60));
         }
     }
 
-    /// Lyrics that follow the music. Returns the start of the line that was clicked.
+    /// Lyrics that follow the music. Returns what was asked of a line.
     fn timed(
         &mut self,
         ui: &mut Ui<'_>,
         track: &Details,
-        (position, playing): (Option<f64>, bool),
+        (position, playing, can_seek): (Option<f64>, bool, bool),
         (size, colours): (f32, &Stage),
-    ) -> Option<f64> {
+    ) -> Option<LineAction> {
         ui.stack().fill().children(|ui| {
             let seek = ui.key(&track.file, |ui| {
                 let look = (size, colours.unsung);
-                self.lyrics.show(ui, &track.timed, position, playing, look)
+                self.lyrics.show(ui, &track.timed, position, playing, look, can_seek)
             });
             let [top, bottom] = colours.colours;
             fade_edge(ui, Edge::Top, top);
@@ -230,6 +255,21 @@ impl Measures {
     }
 }
 
+/// Does what was chosen in the menu of what plays.
+fn on_menu(model: &mut Model, ui: &mut Ui<'_>, event: PlayerEvent) {
+    match event {
+        PlayerEvent::Song(action) => model.on_playing(ui, action),
+        PlayerEvent::Open(source) => model.open(ui, source),
+        PlayerEvent::Stop => model.shared.control(ui, args!["stop"]),
+        PlayerEvent::Add(target) => {
+            let urls = model.player.now.url.iter().cloned().collect();
+            model.suggestions.add_to(ui, &mut model.shared, urls, target);
+        }
+        // The buttons of the bar.
+        _ => {}
+    }
+}
+
 /// Does what was asked of the song.
 fn on_song(ui: &mut Ui<'_>, shared: &Shared, event: Option<SongEvent>) {
     match event {
@@ -240,14 +280,18 @@ fn on_song(ui: &mut Ui<'_>, shared: &Shared, event: Option<SongEvent>) {
 }
 
 /// The song alone in the middle, and why no lyrics are there. Returns what was clicked.
-fn without_words(ui: &mut Ui<'_>, stage: &TrackStage<'_>, measures: &Measures) -> Option<SongEvent> {
+fn without_words(
+    ui: &mut Ui<'_>,
+    stage: &TrackStage<'_>,
+    measures: &Measures,
+) -> (Option<SongEvent>, Response) {
     let why = match stage.now.file {
         Some(_) => "No lyrics. Maintenance → Lyrics can look for them.",
         None => "This song is not in your library, so its lyrics are not known.",
     };
     let around = if measures.beside { ui.row() } else { ui.column() };
     let gap = if measures.beside { space::WIDE } else { space::LARGE };
-    around.fill().center().gap(gap).children(|ui| {
+    around.fill().center().gap(gap).children_with_response(|ui| {
         stage.cover(ui);
         ui.column().gap(space::LARGE).children(|ui| {
             let opened = stage.names(ui, measures.lines);
@@ -279,8 +323,12 @@ fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys, ..
             let mut event = None;
             loaded(ui, &queue.tracks, |ui, tracks| {
                 let playing = now.state == State::Playing;
-                let list = QueueList { tracks, repeat: now.repeat, playing, keys };
-                event = list.show(ui, |ui, file| art_of(ui, shared, file, size::COVER_ROW));
+                let Shared { covers, playlists, likes, .. } = &mut *shared;
+                let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
+                let list = QueueList { tracks, repeat: now.repeat, playing, keys, known };
+                event = list.show(ui, |ui, file| {
+                    file.map_or(Art::None, |file| covers.track(ui, file, size::COVER_ROW))
+                });
             });
             event
         }
@@ -290,6 +338,9 @@ fn up_next(ui: &mut Ui<'_>, shared: &mut Shared, Music { player, queue, keys, ..
         Some(QueueEvent::Remove(id)) => queue.remove(ui, shared, &id),
         Some(QueueEvent::Move(id, gap)) => queue.move_to(ui, shared, &id, gap),
         Some(QueueEvent::Clear) => queue.clear(ui, shared),
+        Some(QueueEvent::Song(song, action)) => {
+            shared.later(ui, |model, ui| model.on_songs(ui, &Picked::song(song), action));
+        }
         Some(QueueEvent::PlayLibrary) => shared.play_library(ui),
         None => {}
     }

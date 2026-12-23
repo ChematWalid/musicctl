@@ -6,17 +6,18 @@ mod header;
 mod list_order;
 mod search;
 
-use cpui::{IconName, Response, Ui};
+use cpui::{IconName, Ui};
 
 use self::actions::{act, actions, use_songs};
 use self::details::details_width;
 use self::list_order::order_problem;
-use super::playlists::Playlists;
 use crate::components::artist_overview::artist_overview;
 use crate::components::empty::empty;
 use crate::components::filter_notice::{FilterNotice, filter_notice};
 use crate::components::library_tabs::library_tabs;
 use crate::components::loaded::loaded;
+use crate::components::menus::known::Known;
+use crate::components::menus::menu_on;
 use crate::components::selection_bar::selection_bar;
 use crate::components::track_actions::TrackAction;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
@@ -46,15 +47,12 @@ pub struct Tracks {
     pub back: Option<String>,
     /// Somebody tried to drag a song that cannot be moved now: the window says why.
     pub drag_refused: bool,
-    /// Words that found nothing here, to look for a song to download.
-    pub download: Option<String>,
 }
 
 /// What this screen shows and changes, besides what it keeps itself.
 pub struct Songs<'a> {
     pub browse: &'a mut Browse,
     pub search: &'a mut Search,
-    pub playlists: &'a mut Playlists,
     pub player: &'a Player,
     /// Of the page and the details.
     pub width: f32,
@@ -78,10 +76,10 @@ impl Tracks {
         if self.search(ui, shared, songs) {
             return self.results(ui, shared, songs);
         }
-        let Songs { browse, playlists, player, width, .. } = songs;
+        let Songs { browse, player, width, .. } = songs;
         let width = *width;
         let playing = player.plays(&browse.source);
-        self.header(ui, shared, browse, playlists, playing);
+        self.header(ui, shared, browse, playing);
         let beside = if self.pane { details_width(ui) } else { 0.0 };
         overview(ui, shared, browse, width - beside - 2.0 * space::PAGE);
         self.table(ui, shared, browse, player, width);
@@ -140,7 +138,7 @@ impl Tracks {
         shared.scrolled.keep(ui, &events.response);
         order_problem(ui, browse);
         self.on_events(ui, shared, browse, &events);
-        if let Some(action) = self.selection_actions(ui, shared, browse, &events.response) {
+        if let Some(action) = self.selection_actions(ui, shared, browse, &events) {
             act(ui, shared, browse, action);
         }
     }
@@ -202,15 +200,16 @@ impl Tracks {
         ui: &mut Ui<'_>,
         shared: &Shared,
         browse: &Browse,
-        table: &Response,
+        events: &TrackTableEvents,
     ) -> Option<TrackAction> {
-        let (mut action, mut open) = (None, false);
+        if browse.selection.is_empty() {
+            self.menu = false; // it closes with what it was about
+            return None;
+        }
         let actions = actions(browse, shared);
-        ui.context_menu(table).children(|ui| {
-            open = true;
-            action = actions.menu(ui);
-        });
-        self.menu = open;
+        let menu = menu_on(ui, events.spot(), || actions.menu());
+        self.menu = menu.open;
+        let mut action = menu.event;
         let selected = browse.selection.len();
         if selected > 1 || (selected == 1 && self.marking) {
             action = selection_bar(ui, &actions).or(action);
@@ -222,8 +221,10 @@ impl Tracks {
 /// The albums and favourites of an artist, above all songs, in this `width`.
 fn overview(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse, width: f32) {
     let Some(about) = &browse.about else { return };
-    let covers = &mut shared.covers;
-    if let Some(event) = artist_overview(ui, about, width, |ui, file, side| covers.track(ui, file, side)) {
+    let Shared { covers, playlists, likes, .. } = shared;
+    let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
+    let art = |ui: &Ui<'_>, file: &str, side| covers.track(ui, file, side);
+    if let Some(event) = artist_overview(ui, (about, known), width, art) {
         on_stats(ui, shared, event);
     }
 }

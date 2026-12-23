@@ -150,6 +150,8 @@ cpui::actions! {
         Back = "back",
         MoveUp = "move-up",
         MoveDown = "move-down",
+        /// Opens the menu of what has the keyboard.
+        Menu = "menu",
         /// Opens or closes the details of the selected song.
         Details = "details",
         /// Shows the playlist in its own order, in which songs can be moved.
@@ -192,4 +194,6 @@ pub fn keymap() -> Keymap {
         .bind("mod-,", Command::Settings)
         .bind("mod-b", Command::Sidebar)
         .bind("l", Command::Like)
+        // CPUI does not pass on the key for menus itself.
+        .bind("shift-f10", Command::Menu)
 }

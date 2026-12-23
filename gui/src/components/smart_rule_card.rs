@@ -4,6 +4,8 @@ use cpui::{Font, FontWeight, IconName, Ui};
 
 use super::cover::cover;
 use super::cut_text::cut_text;
+use super::menus::thing::rule_menu;
+use super::more_button::{more_button, row_menu};
 use crate::state::covers::Art;
 use crate::state::smart::Rule;
 use crate::text::count_tracks;
@@ -11,6 +13,7 @@ use crate::theme::{size, space};
 
 #[derive(Clone, Copy)]
 pub enum RuleEvent {
+    Play,
     /// Show the playlist.
     Open,
     Rebuild,
@@ -21,7 +24,8 @@ pub enum RuleEvent {
 /// `art` is the cover of the playlist. While `busy`, the playlist is being filled.
 pub fn smart_rule_card(ui: &mut Ui<'_>, rule: &Rule, art: &Art, busy: bool) -> Option<RuleEvent> {
     let mut event = None;
-    ui.row().w_fill().py(space::SMALL).gap(space::SMALL).items_center().children(|ui| {
+    let row = ui.row().w_fill().py(space::SMALL).gap(space::SMALL).items_center();
+    let (more, row) = row.children_with_response(|ui| {
         cover(ui, art, &rule.name, size::COVER_ROW);
         ui.column().w_fill().gap(space::HAIR).children(|ui| {
             ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
@@ -47,10 +51,7 @@ pub fn smart_rule_card(ui: &mut Ui<'_>, rule: &Rule, art: &Art, busy: bool) -> O
             button("Rebuild", IconName::Refresh, busy, RuleEvent::Rebuild);
         }
         button("Edit", IconName::Edit, false, RuleEvent::Edit);
-        let delete = ui.button("Delete").icon(IconName::Trash).icon_only().ghost().small().disabled(busy);
-        if delete.tooltip("Delete…").aria_label(format_args!("Delete {}", rule.name)).clicked() {
-            event = Some(RuleEvent::Delete);
-        }
+        more_button(ui, &rule.name)
     });
-    event
+    row_menu(ui, &row, &more, || rule_menu(rule, busy)).event.or(event)
 }

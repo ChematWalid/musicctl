@@ -9,6 +9,7 @@ use crate::components::loaded::loaded;
 use crate::components::section::section;
 use crate::screens::previews;
 use crate::state::loaded::Loaded;
+use crate::state::playlist_actions::PUSH;
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
@@ -19,13 +20,7 @@ const REMOTES: [(&str, &str); 3] =
 /// Playlists to choose from, as value and text.
 type Names = [(String, String)];
 
-/// Title of the job that pushes.
-const PUSH: &str = "Push to YouTube Music";
-
-/// Who can see a playlist that is new on YouTube Music, as value and text.
-const PRIVACY: [(&str, &str); 3] =
-    [("PRIVATE", "Private: only you"), ("UNLISTED", "Unlisted: who has the link"), ("PUBLIC", "Public")];
-
+#[derive(Default)]
 pub struct Exchange {
     push: Vec<String>,
     privacy: &'static str,
@@ -66,14 +61,18 @@ impl Exchange {
         });
     }
 
-    /// The command for the chosen playlists, or for all of them.
-    fn push_command(&self, all: bool) -> Vec<String> {
-        let mut args = args!["push", "ytmusic", format!("--privacy={}", self.privacy)];
-        if all {
-            args.push("--all".into());
-        } else {
-            args.push("--".into());
-            args.extend(self.push.iter().cloned());
+    fn push(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, names: &Names) {
+        ui.multi_combobox(&mut self.push, names)
+            .placeholder("Choose playlists")
+            .aria_label("Playlists to push")
+            .w(size::INPUT_NAMES);
+        let busy = shared.jobs.runs(PUSH);
+        let chosen = ui.button("Push").icon(IconName::Upload).primary();
+        let chosen = chosen.disabled(self.push.is_empty() || busy);
+        let chosen = chosen.clicked().then(|| self.push.clone());
+        let all = ui.button("Push all").outline().disabled(busy).clicked().then(Vec::new);
+        if let Some(names) = chosen.or(all) {
+            shared.push_playlists(ui, names);
         }
         args
     }

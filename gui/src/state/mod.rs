@@ -2,6 +2,7 @@
 
 pub mod accounts;
 pub mod activity;
+pub mod asked;
 pub mod browse;
 pub mod changes;
 pub mod client;
@@ -24,9 +25,11 @@ pub mod loaded;
 pub mod model;
 pub mod notice;
 pub mod overview;
+pub mod picked;
 pub mod picture;
 pub mod pipeline;
 pub mod player;
+pub mod playlist_actions;
 pub mod playlist_order;
 pub mod playlists;
 pub mod preview;

@@ -4,8 +4,12 @@ use cpui::{Button, Element, Font, FontWeight, IconName, Ui};
 
 use super::cover::cover;
 use super::cut_text::cut_text;
+use super::menus::playlist::PlaylistMenu;
+use super::more_button::{more_button, row_menu};
+use crate::state::asked::PlaylistAction;
 use crate::state::covers::Art;
 use crate::state::daily::{Day, Today};
+use crate::state::library::Playlist;
 use crate::text::{count_tracks, day_title};
 use crate::theme::{size, space};
 
@@ -19,15 +23,23 @@ pub enum DailyEvent {
     Make,
     /// Make one each day.
     Enable,
+    /// Something else asked of the playlist of this name.
+    Asked(String, PlaylistAction),
 }
 
 /// How it is with today's playlist, and what can be done about it. `art` is its cover, once it is there.
-/// `quiet`: another button stands out.
-pub fn today_card(ui: &mut Ui<'_>, today: &Today<'_>, art: &Art, quiet: bool) -> Option<DailyEvent> {
+pub fn today_card(
+    ui: &mut Ui<'_>,
+    today: &Today<'_>,
+    (art, playlist): (&Art, Option<&Playlist>),
+) -> Option<DailyEvent> {
     match today {
         Today::Ready(day) => {
             let title = format!("Today's playlist · {}", count_tracks(day.tracks));
-            line(ui, Some((art, &day.name)), &title, &day.reason, |ui| open_buttons(ui, day, &title))
+            let row = |ui: &mut Ui<'_>| {
+                line(ui, Some((art, &day.name)), &title, &day.reason, |ui| open_buttons(ui, day, &title))
+            };
+            with_menu(ui, playlist, row)
         }
         Today::Making(progress) => {
             let about = match progress {
@@ -69,13 +81,35 @@ fn used(button: Element<'_, '_, Button>, quiet: bool) -> bool {
 }
 
 /// The playlist of an earlier day, called by its date: next week there is another "Monday".
-pub fn daily_row(ui: &mut Ui<'_>, day: &Day, art: &Art) -> Option<DailyEvent> {
+pub fn daily_row(
+    ui: &mut Ui<'_>,
+    day: &Day,
+    (art, playlist): (&Art, Option<&Playlist>),
+) -> Option<DailyEvent> {
     let title = day_title(&day.weekday, &day.made_on, &ui.locale().months);
     let about = match day.reason.as_str() {
         "" => count_tracks(day.tracks),
         reason => format!("{} · {reason}", count_tracks(day.tracks)),
     };
-    line(ui, Some((art, &day.name)), &title, &about, |ui| open_buttons(ui, day, &title))
+    let row = |ui: &mut Ui<'_>| {
+        line(ui, Some((art, &day.name)), &title, &about, |ui| open_buttons(ui, day, &title))
+    };
+    with_menu(ui, playlist, row)
+}
+
+/// Draws `row` with the menu of its `playlist`, once that is known.
+fn with_menu(
+    ui: &mut Ui<'_>,
+    playlist: Option<&Playlist>,
+    row: impl FnOnce(&mut Ui<'_>) -> Option<DailyEvent>,
+) -> Option<DailyEvent> {
+    let ((event, more), area) = ui.row().w_fill().items_center().children_with_response(|ui| {
+        let event = ui.column().w_fill().children(row);
+        (event, playlist.map(|playlist| more_button(ui, &playlist.name)))
+    });
+    let (Some(playlist), Some(more)) = (playlist, more) else { return event };
+    let asked = row_menu(ui, &area, &more, || PlaylistMenu::of(playlist, false).menu()).event;
+    asked.map(|action| DailyEvent::Asked(playlist.name.clone(), action)).or(event)
 }
 
 /// `cover` is a picture and what it is of; without one there is a sign in its place.

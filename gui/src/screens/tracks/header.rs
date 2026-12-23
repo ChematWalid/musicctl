@@ -8,9 +8,8 @@ use super::list_order::order_menu;
 use crate::components::artist_overview::albums_menu;
 use crate::components::collection_header::CollectionHeader;
 use crate::components::link_text::{Words, artist_words};
-use crate::components::playlist_menu::PlaylistMenu;
+use crate::components::menus::playlist::PlaylistMenu;
 use crate::components::track_actions::list_buttons;
-use crate::screens::playlists::Playlists;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::library::{Amount, Playlist, Source};
@@ -25,7 +24,6 @@ impl Tracks {
         ui: &mut Ui<'_>,
         shared: &mut Shared,
         browse: &mut Browse,
-        playlists: &mut Playlists,
         playing: Option<bool>,
     ) {
         let title = match &browse.about {
@@ -38,7 +36,7 @@ impl Tracks {
         let header = CollectionHeader { title: &title, about: &about, art: art.as_deref(), playing, low };
         let opened = header.show(ui, |ui| {
             ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-                toolbar(ui, shared, browse, playlists, playing);
+                toolbar(ui, shared, browse, playing);
                 let name = if self.pane { "Hide details" } else { "Show details" };
                 let button = ui.button(name).icon(IconName::Info).icon_only().ghost();
                 if button.tooltip(format_args!("{name} (I)")).clicked() {
@@ -101,17 +99,11 @@ fn art(ui: &Ui<'_>, shared: &mut Shared, browse: &Browse) -> Option<Vec<Art>> {
 fn menu(shared: &Shared, browse: &Browse, name: &str) -> PlaylistMenu {
     let playlist = shared.known_playlists().iter().find(|playlist| playlist.name == name);
     let menu = PlaylistMenu::of(playlist.unwrap_or(&Playlist::default()), shared.editing);
-    PlaylistMenu { sorted: browse.order().key != SortKey::Own, ..menu }
+    PlaylistMenu { sorted: browse.order().key != SortKey::Own, page: None, ..menu }
 }
 
 /// The buttons above the tracks.
-fn toolbar(
-    ui: &mut Ui<'_>,
-    shared: &mut Shared,
-    browse: &mut Browse,
-    playlists: &mut Playlists,
-    playing: Option<bool>,
-) {
+fn toolbar(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, playing: Option<bool>) {
     let mut action = None;
     // Wraps where the window is narrow.
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
@@ -119,7 +111,8 @@ fn toolbar(
         if let Source::Playlist(name) = &browse.source
             && let Some(event) = menu(shared, browse, name).button(ui)
         {
-            playlists.on_playlist(ui, shared, name, event);
+            let name = name.clone();
+            shared.later(ui, move |model, ui| model.on_playlist(ui, &name, event));
         }
         order_menu(ui, browse);
         let albums = browse.about.as_ref().map_or(&[][..], |about| &about.albums);

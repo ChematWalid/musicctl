@@ -2,19 +2,21 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{Response, TableRow, Theme, Ui};
+use cpui::{Rect, Response, TableRow, Theme, Ui};
 
-use super::bare_table::bare;
+use super::bare_table::{bare, pressed_row, row_place};
 use super::column_names::column_names;
 use super::cover::cover_with;
 use super::cover_button::play_button;
 use super::drag_rows::{Rows, drag_preview, drop_cell, grip, is_drag_tried, is_dragging};
 use super::like_button::LikeButton;
 use super::link_text::{Look, Words, album_words, artist_words, link_text};
+use super::menus::Spot;
 use super::playing_mark::playing_mark;
 use super::row_hover::RowHover;
 use super::song_names::title_and_artists;
 use super::track_columns::{Cell, Column, columns};
+use crate::nav::Command;
 use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
 use crate::state::likes::Likes;
@@ -56,8 +58,17 @@ pub struct TrackTableEvents {
     pub moved: Option<(Vec<usize>, usize)>,
     /// Somebody tried to drag a row that cannot be moved now.
     pub refused: bool,
-    /// For a context menu.
+    /// All of it.
     pub response: Response,
+    /// The row that a menu for the selected songs is about, where the keyboard opens it.
+    pub place: Rect,
+}
+
+impl TrackTableEvents {
+    /// Where the menu of the selected songs opens.
+    pub fn spot(&self) -> Spot<'_> {
+        Spot { target: &self.response, keys: &self.response, place: self.place }
+    }
 }
 
 /// What the cells of all rows need, and what was done in them.
@@ -103,6 +114,16 @@ impl TrackTable<'_> {
             drag_preview(ui);
         }
         let Rowing { dropped, played, opened, liked, .. } = rowing;
+        let area = table.response();
+        if let Some(row) = pressed_row(ui, &area, self.tracks.len()) {
+            *cursor = Some(row);
+            if !selection.contains(&row) {
+                *selection = [row].into();
+            }
+        }
+        if area.focused() && ui.action(Command::Menu) && selection.is_empty() && !self.tracks.is_empty() {
+            selection.insert(*cursor.get_or_insert(0));
+        }
         let menu = self.is_for_menu(ui);
         if menu {
             *selection = before;
@@ -114,8 +135,9 @@ impl TrackTable<'_> {
             opened,
             liked,
             moved: dropped.map(|(Rows(positions), gap)| (positions, gap)),
-            refused: !self.sortable && is_drag_tried(ui, &table.response()),
-            response: table.response(),
+            refused: !self.sortable && is_drag_tried(ui, &area),
+            place: row_place(ui, &area, cursor.or(selection.first().copied()).unwrap_or_default()),
+            response: area,
         }
     }
 
@@ -263,7 +285,7 @@ impl<'a> Rowing<'a> {
 
 /// Its artists, with links if the library has the song.
 fn credits(track: &Track) -> Vec<Words> {
-    if track.file.is_empty() || track.missing {
+    if !track.is_there() {
         return vec![Words::plain(&track.artist)];
     }
     artist_words(&track.artist, &track.artists)

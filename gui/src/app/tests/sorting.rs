@@ -152,6 +152,8 @@ fn removing_from_a_sorted_playlist_takes_the_right_song() {
     harness.click(Role::Button, "Remove");
     until_called(&client, &mut harness, "playlist drop");
     // The third row is the second Banana, which is the third in the playlist too; the first row is not.
+    // The message about the first one is over the end of the menu.
+    harness.click(Role::Button, "Close");
     choose(&mut harness, 0, "Remove…");
     harness.click(Role::Button, "Remove");
     let calls = until_called(&client, &mut harness, "playlist drop -- Mix 2");

@@ -5,7 +5,7 @@ use cpui::Ui;
 use super::Browse;
 use crate::args;
 use crate::state::library::Source;
-use crate::state::pipeline::{move_target, pick, quote};
+use crate::state::pipeline::move_target;
 use crate::state::shared::Shared;
 use crate::text::count_tracks;
 
@@ -16,23 +16,6 @@ impl Browse {
         let first = self.selection.first().and_then(|first| first.checked_sub(1));
         let last = self.selection.last().map(|last| last + 2).filter(|&gap| gap <= count);
         (first, last)
-    }
-
-    /// Adds the selected tracks to the playlist `target`.
-    pub fn add(&self, ui: &Ui<'_>, shared: &mut Shared, target: &str) {
-        let files: Vec<_> = self.selected().iter().map(|t| t.file.clone()).collect();
-        if files.is_empty() {
-            return; // no files would mean all tracks
-        }
-        let pipeline = format!("{} | add -- {}", pick(&self.source, &files), quote(target));
-        shared.edit(ui, target, args!["query", "--", pipeline], format!("Added to {target}"));
-    }
-
-    /// Adds the selected tracks to a playlist that the user names.
-    pub fn add_to_new(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        shared.prompt(ui, "New playlist", "Name", "", "Create", |model, ui, name| {
-            model.browse.add(ui, &mut model.shared, &name);
-        });
     }
 
     /// Asks, then takes the selected entries out of the playlist.

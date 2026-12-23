@@ -4,6 +4,8 @@ use cpui::{IconName, Ui};
 
 use super::cover::cover;
 use super::facts::facts;
+use super::menus::thing::run_menu;
+use super::more_button::{more_button, row_menu};
 use super::problem::problem;
 use super::remedy::remedy;
 use crate::nav::Command;
@@ -66,6 +68,8 @@ pub enum ItemEvent {
     Cancel,
     /// Do it again.
     Again,
+    /// Put this on the clipboard.
+    Copy(String),
     /// Do what helps against its error.
     Remedy(Command),
 }
@@ -77,7 +81,8 @@ pub fn activity_item(ui: &mut Ui<'_>, group: &Group<'_>, art: Option<&Art>, open
     let mut event = None;
     let title = run.job.map(|job| &job.title).or(run.entry.map(|entry| &entry.title));
     let title = title.map_or("", String::as_str);
-    ui.row().w_fill().py(space::SMALL).gap(space::MEDIUM).items_start().children(|ui| {
+    let row = ui.row().w_fill().py(space::SMALL).gap(space::MEDIUM).items_start();
+    let (more, row) = row.children_with_response(|ui| {
         picture(ui, art, title);
         ui.column().w_fill().gap(space::SMALL).children(|ui| {
             ui.row().w_fill().min_h(size::COVER_ROW).gap(space::SMALL).items_center().children(|ui| {
@@ -106,8 +111,9 @@ pub fn activity_item(ui: &mut Ui<'_>, group: &Group<'_>, art: Option<&Art>, open
             }
             event = ways_out(ui, run, title).or(event.take());
         });
+        more_button(ui, title)
     });
-    event
+    row_menu(ui, &row, &more, || run_menu(group)).event.or(event)
 }
 
 /// The cover `art`, or a sign in its place.

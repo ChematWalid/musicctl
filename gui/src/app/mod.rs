@@ -13,13 +13,13 @@ use std::sync::mpsc::Receiver;
 
 use cpui::{App, Bitmap, Locale, Options, Theme, Ui, Window as WindowId};
 
+use crate::components::own_keys::begin_frame;
 use crate::nav::{Command, Page, keymap};
 use crate::screens::activity::Activity;
 use crate::screens::collections::Lists;
 use crate::screens::discover::Discover;
 use crate::screens::home::Home;
 use crate::screens::playing::Playing;
-use crate::screens::playlists::Playlists;
 use crate::screens::query::Query;
 use crate::screens::services::Services;
 use crate::screens::settings::Settings;
@@ -94,7 +94,6 @@ pub struct Gui {
     // Screens.
     pub home: Home,
     pub tracks: Tracks,
-    pub playlists: Playlists,
     pub playing: Playing,
     pub lists: Lists,
     pub query: Query,
@@ -120,7 +119,6 @@ impl Gui {
             started: false,
             tint: tint::Fade::default(),
             error: Notice::new("error"),
-            playlists: Playlists::default(),
             playing: Playing::default(),
             lists: Lists::default(),
             query: Query::default(),
@@ -192,6 +190,7 @@ impl App for Gui {
         while let Ok(task) = self.inbox.try_recv() {
             task(&mut self.model, ui);
         }
+        begin_frame();
         self.refresh(ui);
         let Model { shared, daily, home, suggestions, page, .. } = &mut self.model;
         daily.follow(ui, shared);

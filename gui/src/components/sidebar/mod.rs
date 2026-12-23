@@ -17,8 +17,10 @@ pub use self::nav_item::Badge;
 use self::nav_item::Line;
 use self::playlist_row::PlaylistRow;
 use crate::components::fade_edge::{Edge, fade_edge};
-use crate::components::playlist_menu::{LibraryEvent, PlaylistEvent, PlaylistMenu, library_menu};
+use crate::components::menus::playlist::{PlaylistMenu, library_menu};
+use crate::components::menus::{Spot, menu_button, menu_on};
 use crate::nav::{Command, NAV, NavGroup, Page, keymap};
+use crate::state::asked::{LibraryAction, PlaylistAction};
 use crate::state::covers::Art;
 use crate::state::library::{Playlist, Source};
 use crate::theme::{size, space};
@@ -76,9 +78,9 @@ pub enum SidebarEvent {
     /// Show this playlist.
     Open(String),
     /// Something asked of one playlist.
-    Playlist(String, PlaylistEvent),
+    Playlist(String, PlaylistAction),
     /// Something asked of them as a whole.
-    Playlists(LibraryEvent),
+    Playlists(LibraryAction),
 }
 
 /// `art` tells the cover of a playlist; it is asked only for those that are drawn.
@@ -142,15 +144,21 @@ fn groups(ui: &mut Ui<'_>, groups: &'static [NavGroup], props: &SidebarProps<'_>
 }
 
 /// Above the playlists.
-fn heading(ui: &mut Ui<'_>, form: SidebarForm) -> Option<LibraryEvent> {
+fn heading(ui: &mut Ui<'_>, form: SidebarForm) -> Option<LibraryAction> {
     let row = ui.row().w_fill().items_center();
-    if form == SidebarForm::Rail {
-        return row.py(space::TIGHT).justify_center().children(library_menu);
-    }
-    row.pr(space::TIGHT).justify_between().children(|ui| {
-        ui.sidebar_label("Pinned and recent");
-        library_menu(ui)
-    })
+    let row = match form {
+        SidebarForm::Rail => row.py(space::TIGHT).justify_center(),
+        SidebarForm::Full(_) => row.pr(space::TIGHT).justify_between(),
+    };
+    let (by_button, row) = row.children_with_response(|ui| {
+        if form != SidebarForm::Rail {
+            ui.sidebar_label("Pinned and recent");
+        }
+        let add = ui.button("New or import").icon(IconName::Plus).icon_only().ghost().small();
+        let add = add.tooltip("New playlist, import, export").response();
+        menu_button(ui, &add, library_menu).event
+    });
+    menu_on(ui, Spot::of(&row), library_menu).event.or(by_button)
 }
 
 /// Where it is `roomy` they scroll by themselves, above the way to all of them.
@@ -162,10 +170,13 @@ fn playlists(
 ) -> Option<SidebarEvent> {
     let mut event = None;
     if roomy {
-        ui.stack().fill().children(|ui| {
+        let ((), around) = ui.stack().fill().children_with_response(|ui| {
             ui.scroll().fill().gap(space::HAIR).pb(space::LARGE).children(|ui| event = rows(ui, props, art));
             fade_edge(ui, Edge::Bottom, props.back);
         });
+        // Beside the playlists: a press on one of them goes to that.
+        let asked = menu_on(ui, Spot::of(&around), library_menu).event;
+        event = asked.map(SidebarEvent::Playlists).or(event.take());
     } else {
         event = rows(ui, props, art);
     }
@@ -183,10 +194,19 @@ fn rows(
     let mut event = None;
     for &playlist in props.playlists {
         let (open, playing) = (props.is_open(playlist), props.playing_now(playlist));
-        let row = PlaylistRow { playlist, art: &art(ui, playlist), open, playing };
-        let pressed = row.show(ui, props.form);
-        let menu = PlaylistMenu::of(playlist, props.locked);
-        let asked = ui.context_menu(&pressed.whole).children(|ui| menu.items(ui)).flatten();
+        let art = &art(ui, playlist);
+        let (pressed, asked) = ui.key(&playlist.name, |ui| {
+            let lit = ui.local("menu", || false);
+            let pressed = PlaylistRow { playlist, art, open, playing, lit }.show(ui, props.form);
+            let menu = menu_on(ui, Spot::with_keys(&pressed.whole, &pressed.keys), || {
+                PlaylistMenu::of(playlist, props.locked).menu()
+            });
+            if menu.open != lit {
+                ui.local_mut("menu", || false, |kept| *kept = menu.open);
+                ui.request_repaint();
+            }
+            (pressed, menu.event)
+        });
         if pressed.used {
             event = Some(SidebarEvent::Open(playlist.name.clone()));
         } else if let Some(asked) = asked {

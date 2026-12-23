@@ -1,16 +1,18 @@
 //! The keys and the menu of the chosen song.
 
-use cpui::{IconName, Key, Response, Shortcut, Ui};
+use cpui::{IconName, Key, Rect, Response, Ui};
 
 use super::QueueEvent;
+use crate::components::menus::known::Known;
+use crate::components::menus::song::SongMenu;
+use crate::components::menus::{Menu, Spot, menu_on};
+use crate::nav::Command;
+use crate::state::picked::Named;
 use crate::state::queue::QueueTrack;
 
 /// The keys that move a song, which belong to the whole window.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MoveKeys {
-    /// What is said in the menu.
-    pub up: Option<Shortcut>,
-    pub down: Option<Shortcut>,
     /// Pressed now.
     pub pressed: Option<Direction>,
 }
@@ -22,15 +24,17 @@ pub enum Direction {
 }
 
 /// What the user does to the song at `i`, from 0, of `tracks`; the one at `current` plays. Also returns
-/// whether its menu is open.
+/// whether its menu is open, which opens at `place` by the keyboard.
 pub fn actions(
     ui: &mut Ui<'_>,
-    table: &Response,
+    (table, place): (&Response, Rect),
     tracks: &[QueueTrack],
     (i, current): (usize, usize),
     keys: &MoveKeys,
+    known: Known<'_>,
 ) -> (Option<QueueEvent>, bool) {
-    let id = || tracks[i].id.clone();
+    let track = &tracks[i];
+    let id = || track.id.clone();
     let plays = i == current;
     // To the gap on the other side of its neighbour, unless that is the song that plays.
     let up = (!plays && i > 0 && i - 1 != current).then(|| QueueEvent::Move(id(), i - 1));
@@ -43,40 +47,29 @@ pub fn actions(
     if !plays && ui.key_pressed_on(table, Key::Delete) {
         event = Some(QueueEvent::Remove(id()));
     }
-    let chosen = menu(ui, table, &id(), plays, [("Move up", keys.up, up), ("Move down", keys.down, down)]);
-    let open = chosen.is_some();
-    (chosen.flatten().or(event), open)
+    let shown = menu_on(ui, Spot { target: table, keys: table, place }, || {
+        let mut menu = Menu::default();
+        menu.item("Play now", QueueEvent::Jump(id())).icon(IconName::Play).when(!plays);
+        menu.item("Move up", up.clone().unwrap_or(QueueEvent::Clear)).key(Command::MoveUp).when(up.is_some());
+        menu.item("Move down", down.clone().unwrap_or(QueueEvent::Clear))
+            .key(Command::MoveDown)
+            .when(down.is_some());
+        menu.item("Remove from the queue", QueueEvent::Remove(id())).icon(IconName::Close).when(!plays);
+        menu.line();
+        menu.append(song_items(track, known));
+        menu
+    });
+    (shown.event.or(event), shown.open)
 }
 
-/// The menu for the song `id`: `None` while it is closed, and what was chosen in it.
-fn menu(
-    ui: &mut Ui<'_>,
-    table: &Response,
-    id: &str,
-    plays: bool,
-    moves: [(&str, Option<Shortcut>, Option<QueueEvent>); 2],
-) -> Option<Option<QueueEvent>> {
-    ui.context_menu(table).children(|ui| {
-        let mut event = None;
-        if ui.menu_item("Play now").icon(IconName::Play).disabled(plays).clicked() {
-            event = Some(QueueEvent::Jump(id.to_owned()));
-        }
-        ui.menu_separator();
-        for (name, shortcut, moved) in moves {
-            let mut item = ui.menu_item(name).disabled(moved.is_none());
-            if let Some(shortcut) = shortcut {
-                item = item.shortcut(shortcut);
-            }
-            if item.clicked() {
-                event = moved;
-            }
-        }
-        ui.menu_separator();
-        if ui.menu_item("Remove from the queue").icon(IconName::Close).disabled(plays).clicked() {
-            event = Some(QueueEvent::Remove(id.to_owned()));
-        }
-        event
-    })
+/// What can be done with it as a song of the library, if it is one.
+fn song_items(track: &QueueTrack, known: Known<'_>) -> Menu<QueueEvent> {
+    let Some(file) = &track.file else { return Menu::default() };
+    let song = Named { file: file.clone(), label: track.label.clone(), title: track.title.clone() };
+    let menu = SongMenu::one(&track.artist, &[], known.likes.has(file), known.playlists);
+    // It is played and moved as an entry of this list.
+    let menu = SongMenu { current: true, ..menu }.menu();
+    menu.map(&|action| QueueEvent::Song(song.clone(), action))
 }
 
 #[cfg(test)]
@@ -85,6 +78,7 @@ mod tests {
     use cpui_test::Harness;
 
     use super::*;
+    use crate::state::likes::Likes;
 
     struct Pressed {
         song: usize,
@@ -97,8 +91,10 @@ mod tests {
             let track = |id: &str| QueueTrack { id: id.into(), ..QueueTrack::default() };
             let tracks = ["a", "b", "c", "d"].map(track);
             let table = ui.button("Table").response();
-            let keys = MoveKeys { pressed: Some(self.direction), ..MoveKeys::default() };
-            self.event = actions(ui, &table, &tracks, (self.song, 1), &keys).0;
+            let keys = MoveKeys { pressed: Some(self.direction) };
+            let known = Known { playlists: &[], likes: &Likes::default() };
+            let table = (&table, table.rect());
+            self.event = actions(ui, table, &tracks, (self.song, 1), &keys, known).0;
         }
     }
 

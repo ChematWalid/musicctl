@@ -21,19 +21,21 @@ pub struct PlaylistRow<'a> {
     pub open: bool,
     /// Whether it plays or is paused; `None` if it is not in the player.
     pub playing: Option<bool>,
+    /// Its menu is open.
+    pub lit: bool,
 }
 
 impl PlaylistRow<'_> {
     pub fn show(&self, ui: &mut Ui<'_>, form: SidebarForm) -> Pressed {
-        ui.key(&self.playlist.name, |ui| match form {
+        match form {
             SidebarForm::Full(_) => self.wide(ui),
             SidebarForm::Rail => self.only_cover(ui),
-        })
+        }
     }
 
     fn link<'b>(&'b self, about: &'b str) -> Pressable<'b> {
         let (name, height) = (&self.playlist.name, size::SIDEBAR_ROW);
-        Pressable { role: Role::Link, name, about, height, chosen: self.open }
+        Pressable { role: Role::Link, name, about, height, chosen: self.open || self.lit }
     }
 
     fn only_cover(&self, ui: &mut Ui<'_>) -> Pressed {

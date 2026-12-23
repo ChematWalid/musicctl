@@ -104,14 +104,13 @@ impl Gui {
     }
 
     fn on_sidebar(&mut self, ui: &mut Ui<'_>, event: SidebarEvent) {
-        let shared = &mut self.model.shared;
         match event {
             SidebarEvent::Collapse => self.collapse(ui),
             SidebarEvent::Nav(NavEvent::Page(page)) => self.go(ui, page),
             SidebarEvent::Nav(NavEvent::Toggle(group)) => self.window.state.sidebar.toggle(group),
             SidebarEvent::Open(name) => self.open(ui, Source::Playlist(name)),
-            SidebarEvent::Playlist(name, event) => self.playlists.on_playlist(ui, shared, &name, event),
-            SidebarEvent::Playlists(event) => self.playlists.on_library(ui, shared, event),
+            SidebarEvent::Playlist(name, event) => self.on_playlist(ui, &name, event),
+            SidebarEvent::Playlists(event) => self.on_library(ui, event),
         }
     }
 

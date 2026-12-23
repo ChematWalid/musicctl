@@ -5,11 +5,15 @@ use cpui::{Response, Ui};
 
 use super::cover::cover;
 use super::link_text::{Look, Words, artist_words};
-use super::pressable::Pressable;
+use super::menus::playlist::PlaylistMenu;
+use super::menus::song::collection_menu;
+use super::menus::{Spot, menu_on};
+use super::pressable::{Pressable, Pressed};
 use super::song_names::title_and_artists;
+use crate::state::asked::{PlaylistAction, SongAction};
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
-use crate::state::library::Source;
+use crate::state::library::{Playlist, Source};
 use crate::state::search::{Group, Items, Kind, Named};
 use crate::text::count_tracks;
 use crate::theme::{size, space};
@@ -21,6 +25,10 @@ pub enum ResultsEvent {
     Few,
     /// Show this artist, album or playlist.
     Open(Source),
+    /// Something asked of an artist or album.
+    Songs(Source, SongAction),
+    /// Something asked of the playlist of this name.
+    Playlist(String, PlaylistAction),
 }
 
 /// What was done, and what the keyboard goes to from the field above.
@@ -34,7 +42,7 @@ pub struct Results {
 pub fn search_results(
     ui: &mut Ui<'_>,
     groups: &mut [Group],
-    only: Option<Kind>,
+    (only, playlists): (Option<Kind>, &[Playlist]),
     mut art: impl FnMut(&Ui<'_>, &str) -> Art,
     mut songs: impl FnMut(&mut Ui<'_>, &mut Browse) -> Response,
 ) -> Results {
@@ -57,9 +65,9 @@ pub fn search_results(
                     Items::Names(names) => {
                         for named in names.iter() {
                             let art = art(ui, &named.file);
-                            let (opened, keys) = row(ui, kind, named, &art);
+                            let (event, keys) = row(ui, (kind, named), &art, playlists);
                             results.first.get_or_insert(keys);
-                            results.event = opened.map(ResultsEvent::Open).or(results.event.take());
+                            results.event = event.or(results.event.take());
                         }
                     }
                 }
@@ -88,7 +96,12 @@ fn heading(ui: &mut Ui<'_>, kind: Kind, (shown, total): (usize, usize), alone: b
 
 /// An artist, an album or a playlist. Returns the page that was asked for, and its part that takes the
 /// keyboard: one stop for Tab.
-fn row(ui: &mut Ui<'_>, kind: Kind, named: &Named, art: &Art) -> (Option<Source>, Response) {
+fn row(
+    ui: &mut Ui<'_>,
+    (kind, named): (Kind, &Named),
+    art: &Art,
+    playlists: &[Playlist],
+) -> (Option<ResultsEvent>, Response) {
     let mut words = artist_words(&named.artist, &[]);
     let mut more: Vec<String> = named.year.map(|year| year.to_string()).into_iter().collect();
     more.push(count_tracks(named.tracks));
@@ -115,9 +128,27 @@ fn row(ui: &mut Ui<'_>, kind: Kind, named: &Named, art: &Art) -> (Option<Source>
                 });
             });
             let whole = if pressed.used { kind.source(named) } else { None };
-            (opened.or(whole), pressed.keys)
+            let asked = menu(ui, &pressed, (kind, named), playlists);
+            (asked.or(opened.or(whole).map(ResultsEvent::Open)), pressed.keys)
         })
     })
+}
+
+/// The menu of what the row `pressed` is about.
+fn menu(
+    ui: &mut Ui<'_>,
+    pressed: &Pressed,
+    (kind, named): (Kind, &Named),
+    playlists: &[Playlist],
+) -> Option<ResultsEvent> {
+    let (spot, source) = (Spot::with_keys(&pressed.whole, &pressed.keys), kind.source(named)?);
+    if let Source::Playlist(name) = &source {
+        let playlist = playlists.iter().find(|playlist| playlist.name == *name)?;
+        let asked = menu_on(ui, spot, || PlaylistMenu::of(playlist, false).menu()).event;
+        return asked.map(|action| ResultsEvent::Playlist(name.clone(), action));
+    }
+    let asked = menu_on(ui, spot, || collection_menu(&source, &named.artist, playlists)).event;
+    asked.map(|action| ResultsEvent::Songs(source, action))
 }
 
 /// Draws `content` with more room at both sides than what is around it: that for the light of a row.

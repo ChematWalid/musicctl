@@ -1,0 +1,80 @@
+//! What can be asked of songs and playlists, wherever they are shown.
+
+use super::library::Source;
+use super::playlists::Target;
+
+/// Of some songs, or of all of an artist, an album or a playlist.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SongAction {
+    /// One song of a list goes on with the rest of the list.
+    Play,
+    /// In random order.
+    Shuffle,
+    /// Nothing after them.
+    PlayOnly,
+    /// After the one in the player.
+    PlayNext,
+    /// After all that was added before.
+    Queue,
+    Add(Target),
+    /// To like them, or no longer.
+    Like(bool),
+    /// The page of an artist or album.
+    Open(Source),
+    /// Look for songs like this one.
+    Similar,
+    /// Copy artist and title.
+    Copy,
+    /// Show the file in the file manager.
+    Reveal,
+}
+
+/// Of one playlist.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PlaylistAction {
+    /// All of its songs.
+    Songs(SongAction),
+    /// Change the rule that fills it.
+    EditRule,
+    /// Keep it at the top, or no longer.
+    Pin(bool),
+    Undo,
+    /// Keep the order that is shown now.
+    SaveOrder,
+    Rename,
+    /// Change the order of its songs at random.
+    ShuffleOrder,
+    RemoveDuplicates,
+    /// Add other playlists to it.
+    Merge,
+    /// Make a new playlist of a part.
+    Slice,
+    /// Look for songs that fit to it.
+    Recommend,
+    /// Send it to YouTube Music.
+    Push,
+    /// In this format.
+    Export(&'static str),
+    Delete,
+}
+
+/// Of the playlists as a whole.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LibraryAction {
+    New,
+    NewSmart,
+    Import,
+    /// In this format.
+    ExportAll(&'static str),
+}
+
+/// New music to look for on the page Discover.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Wish {
+    /// This very song.
+    Song(String),
+    /// Songs like this one.
+    Like(String),
+    /// Songs that fit to this playlist.
+    For(String),
+}

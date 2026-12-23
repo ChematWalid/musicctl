@@ -118,7 +118,9 @@ fn a_song_whose_file_is_gone_counts_but_does_not_play() {
     wait(&mut harness, |gui| idle(gui) && gui.browse.shown().first().is_some_and(|track| track.missing));
     choose(&mut harness, 1, "Play");
     assert_eq!(played(&client, &mut harness), FROM_TWO);
-    choose(&mut harness, 0, "Play");
+    let row = harness.all(Role::Row)[0].center();
+    harness.click_at(row);
+    harness.key(cpui::Key::Enter);
     until(&mut harness, "The file of “Gone” is gone");
     assert!(calls(&client).is_empty());
 }

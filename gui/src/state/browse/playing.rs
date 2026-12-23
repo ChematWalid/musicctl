@@ -4,10 +4,9 @@ use cpui::Ui;
 
 use super::Browse;
 use crate::args;
-use crate::state::pipeline::{pick, pick_each, quote};
-use crate::state::queue::{Place, Queue};
+use crate::state::picked::{Named, Picked};
+use crate::state::pipeline::{pick_each, quote};
 use crate::state::shared::Shared;
-use crate::text::count_tracks;
 
 impl Browse {
     /// Plays all that is shown.
@@ -31,28 +30,17 @@ impl Browse {
 
     /// Plays the selected songs and nothing after them.
     pub fn play_only(&self, ui: &Ui<'_>, shared: &mut Shared) {
-        if let Some((songs, _)) = self.selected_songs() {
-            shared.play(ui, args!["query", "--", format!("{songs} | play --background")]);
+        if let Some(songs) = self.picked() {
+            shared.play(ui, args!["query", "--", format!("{} | play --background", songs.pipeline())]);
         }
     }
 
-    /// Plays the selected songs after the one in the player.
-    pub fn enqueue(&self, ui: &Ui<'_>, shared: &Shared, place: Place) {
-        if let Some((songs, what)) = self.selected_songs() {
-            Queue::add(ui, shared, &songs, &what, place);
-        }
-    }
-
-    /// The pipeline that picks the selected songs, and what to call them.
-    fn selected_songs(&self) -> Option<(String, String)> {
-        let selected = self.selected();
-        let files: Vec<_> = selected.iter().map(|t| t.file.clone()).collect();
-        let what = match selected.as_slice() {
-            [] => return None, // no files would mean all tracks
-            [track] => track.title.clone(),
-            tracks => count_tracks(tracks.len()),
-        };
-        Some((pick(&self.source, &files) + &self.order().stage(), what))
+    /// The selected songs, in the order that is shown; `None` if none is.
+    pub fn picked(&self) -> Option<Picked> {
+        let songs: Vec<Named> = self.selected().into_iter().map(Named::from).collect();
+        let order = self.order().stage();
+        // No songs would mean all.
+        (!songs.is_empty()).then(|| Picked { source: self.source.clone(), order, songs })
     }
 
     /// Plays all that is shown, beginning at `row`.

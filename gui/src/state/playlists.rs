@@ -9,6 +9,11 @@ use super::model::Model;
 use super::shared::Shared;
 use crate::args;
 
+/// Ids of the dialogs about playlists.
+pub const MERGE: &str = "merge";
+pub const SLICE: &str = "slice";
+pub const IMPORT: &str = "import";
+
 /// Formats of `export` and `import`, with what they are for.
 pub const FORMATS: [(&str, &str); 5] = [
     ("m3u8", "M3U8 (most players)"),
