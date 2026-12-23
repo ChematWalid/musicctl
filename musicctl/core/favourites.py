@@ -18,7 +18,8 @@ class FavouritesError(MusicctlError):
     """`favourites.json` exists but cannot be read."""
 
 
-def _path(state_dir: Path) -> Path:
+def favourites_path(state_dir: Path) -> Path:
+    """Where the names are kept."""
     return state_dir / "favourites.json"
 
 
@@ -29,7 +30,7 @@ def load_favourites(state_dir: Path) -> set[str]:
     Raises:
         FavouritesError: If the file is damaged: it is not taken for an empty one, which would be saved.
     """
-    path = _path(state_dir)
+    path = favourites_path(state_dir)
     if not path.is_file():
         return set()
     try:
@@ -42,7 +43,9 @@ def load_favourites(state_dir: Path) -> set[str]:
 
 
 def _save(state_dir: Path, names: Collection[str]) -> None:
-    atomic_write_text(_path(state_dir), json.dumps(sorted(names), indent=2, ensure_ascii=False) + "\n")
+    atomic_write_text(
+        favourites_path(state_dir), json.dumps(sorted(names), indent=2, ensure_ascii=False) + "\n"
+    )
 
 
 def set_favourites(state_dir: Path, names: Collection[str], favourite: bool) -> None:
