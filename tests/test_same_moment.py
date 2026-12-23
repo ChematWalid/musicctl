@@ -110,4 +110,5 @@ def test_a_rename_to_the_name_of_a_deleted_playlist_can_be_undone(cfg: MusicConf
     assert cli(cfg, "-q", "undo", "New") == 0
     assert [e.filename for e in store.load("New")] == [A, B]
     snaps = Snapshots(cfg.state_dir)
-    assert [snaps.renamed(path) for path in snaps.list("Old")].count(None) == 2
+    told = [snaps.renamed(path) for path in snaps.list("Old")]
+    assert [it and it[0] for it in told] == [None, None, "New"]
