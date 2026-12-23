@@ -36,7 +36,7 @@ def home(sandbox: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iter
     (folder / "mpv").mkdir()
     (folder / "mpv" / "mpv.conf").write_text("ao=null\n", encoding="utf-8")
     monkeypatch.setenv("MPV_HOME", str(folder / "mpv"))
-    monkeypatch.setenv("LOCALAPPDATA", str(folder / "Local"))
+    monkeypatch.setenv("LOCALAPPDATA", str(folder / "AppData" / "Local"))
     monkeypatch.setenv("USERPROFILE", str(folder))
     monkeypatch.setenv("PATH", str(Path(str(REAL_MPV)).parent))
     cfg = load_config(folder / "config.toml")
