@@ -27,7 +27,7 @@ fn nothing_moves(client: &Fake, harness: &mut Harness<Gui>, wanted: &[(Role, &st
         harness.frame();
     }
     assert_eq!(places(harness, wanted), before, "while it runs");
-    picture(harness, &format!("work-{}", harness.snapshot().width));
+    picture(harness, &format!("work-{}-{}", harness.snapshot().width, harness.snapshot().height));
     harness.app.shared.offline = None;
     client.say(json!({"type": "finished", "job": 1, "envelope": {"ok": true, "data": {}, "meta": {}}}));
     wait(harness, |gui| gui.shared.jobs.running() == 0);

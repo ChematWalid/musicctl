@@ -1,5 +1,5 @@
 //! What comes and goes by itself: the work that runs, and that musicctl does not answer. It is in the sidebar,
-//! between the playlists, which scroll, and what is below them: nothing else moves for it.
+//! between the playlists, which scroll, and what is below them, or in a low window at the end: nothing moves for it.
 
 use cpui::{IconName, Ui};
 
@@ -43,7 +43,7 @@ impl Now<'_> {
             }
             if let Some((job, _)) = self.job {
                 let button = ui.button("Show activity").icon(IconName::Clock).icon_only().ghost();
-                let about = [job.title.clone(), job.count()].join(" ");
+                let about = [job.title.clone(), count(job)].join(" ");
                 event = button.tooltip(about.trim_end()).clicked().then_some(NowEvent::Show);
             }
         });
@@ -67,8 +67,10 @@ fn work(ui: &mut Ui<'_>, job: &Job, more: usize) -> Option<NowEvent> {
         });
         ui.progress(job.fraction()).w_fill().aria_label(&job.title);
         let others = if more > 0 { format!("and {more} more") } else { String::new() };
-        let about = [job.count(), others].join(" ");
-        ui.text(about.trim()).muted().text_sm().tabular_nums(true).truncate();
+        let about = [count(job), others].join(" ");
+        if !about.trim().is_empty() {
+            ui.text(about.trim()).muted().text_sm().tabular_nums(true).truncate();
+        }
         ui.row().w_fill().gap(space::SMALL).justify_between().children(|ui| {
             if ui.button("Show").ghost().small().aria_label("Show activity").clicked() {
                 event = Some(NowEvent::Show);
@@ -79,4 +81,13 @@ fn work(ui: &mut Ui<'_>, job: &Job, more: usize) -> Option<NowEvent> {
         });
     });
     event
+}
+
+/// How far it is, in words. Downloads count to 100: the same as a percentage.
+fn count(job: &Job) -> String {
+    match job.total {
+        100.0 => format!("{} %", job.done),
+        total if total > 0.0 => format!("{} of {total}", job.done),
+        _ => String::new(),
+    }
 }

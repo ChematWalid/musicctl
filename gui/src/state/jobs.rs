@@ -74,15 +74,6 @@ impl Job {
         (self.total > 0.0).then(|| self.done / self.total)
     }
 
-    /// How far it is, in words. Downloads count to 100: the same as a percentage.
-    pub fn count(&self) -> String {
-        match self.total {
-            100.0 => format!("{} %", self.done),
-            total if total > 0.0 => format!("{} of {total}", self.done),
-            _ => String::new(),
-        }
-    }
-
     pub fn state(&self) -> RunState {
         match &self.result {
             None => RunState::Running,

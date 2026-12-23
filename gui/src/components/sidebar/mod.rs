@@ -106,12 +106,9 @@ pub fn sidebar(
         SidebarForm::Rail => size::RAIL,
     };
     let roomy = ui.window_size().1 >= size::ROOMY_FROM;
-    ui.column().w(width).h_fill().p(space::SMALL).bg(props.back).children(|ui| {
-        let around = if roomy { ui.column() } else { ui.scroll() };
-        around.fill().gap(space::HAIR).children(|ui| event = entries(ui, props, roomy, &mut art));
-        if !roomy {
-            event = now(ui, props).or(event.take());
-        }
+    let around = if roomy { ui.column() } else { ui.scroll() };
+    around.w(width).h_fill().p(space::SMALL).gap(space::HAIR).bg(props.back).children(|ui| {
+        event = entries(ui, props, roomy, &mut art);
     });
     event
 }
@@ -131,7 +128,11 @@ fn entries(
         event = now(ui, props).or(event);
     }
     ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
-    groups(ui, others, props).or(event)
+    event = groups(ui, others, props).or(event);
+    if !roomy {
+        event = now(ui, props).or(event);
+    }
+    event
 }
 
 fn now(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
