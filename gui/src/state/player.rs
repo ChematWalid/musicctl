@@ -83,11 +83,14 @@ impl Player {
         Some(position.min(self.now.duration.unwrap_or(f64::INFINITY)))
     }
 
-    /// Pauses or goes on, also with the last song after the player ended. When nothing was played yet, plays the
+    /// Pauses or goes on, and shows that at once. Goes on also with the last song after the player ended. When nothing was played yet, plays the
     /// library.
     pub fn toggle(&mut self, ui: &Ui<'_>, shared: &mut Shared) {
         if self.now.player.is_some() {
-            shared.control(ui, args!["toggle"]);
+            let playing = self.now.state == State::Playing;
+            (self.now.position, self.at) = (self.position(ui), ui.elapsed());
+            self.now.state = if playing { State::Paused } else { State::Playing };
+            shared.control(ui, args![if playing { "pause" } else { "resume" }]);
         } else if self.now.has_song() && !self.resuming {
             self.resuming = true;
             shared.play(ui, args!["play", "--resume", "--background"]);
@@ -188,29 +191,6 @@ impl Shared {
     /// See [`Client::own_preview`](super::client::Client::own_preview).
     pub fn own_preview(&self, player: Option<&str>) {
         self.client.own_preview(player);
-    }
-
-    /// `musicctl player ACTION`.
-    pub fn control(&mut self, ui: &Ui<'_>, action: Vec<String>) {
-        let asks = action == ["status"];
-        let args = [args!["player"], action].concat();
-        let heard = self.heard;
-        self.call(
-            ui,
-            move |client| client.command(&args)?.data(),
-            move |model, ui, result: Result<Playback, String>| match result {
-                // An event came in between: nobody knows which of the two is older.
-                Ok(_) if model.shared.heard != heard => model.shared.control(ui, args!["status"]),
-                Ok(playback) => model.playback(ui, playback),
-                Err(error) => {
-                    message(ui, error).danger().key("player");
-                    // What was shown at once is not true.
-                    if !asks {
-                        model.shared.control(ui, args!["status"]);
-                    }
-                }
-            },
-        );
     }
 }
 

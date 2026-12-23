@@ -4,6 +4,13 @@ use cpui::{Key, Shortcut};
 
 use super::features::{answer, until_called};
 use super::*;
+use crate::state::client::State;
+
+fn paused(now: &Value) -> Value {
+    let mut now = now.clone();
+    now["state"] = "paused".into();
+    now
+}
 
 /// A window in which a song plays.
 fn start_playing() -> (Arc<Fake>, Harness<Gui>) {
@@ -12,6 +19,7 @@ fn start_playing() -> (Arc<Fake>, Harness<Gui>) {
         "position": 60.0, "duration": 200.0, "volume": 50.0, "muted": false, "can_seek": true,
         "shuffle": "off", "shuffle_modes": ["off", "on", "smart"], "repeat": "off"});
     answer(&client, "player", now.clone());
+    answer(&client, "player pause", paused(&now));
     now["type"] = "player".into();
     client.say(now);
     (client, harness)
@@ -37,7 +45,7 @@ fn rest(client: &Fake, harness: &mut Harness<Gui>) {
 fn toggles(client: &Fake, harness: &mut Harness<Gui>) -> usize {
     std::thread::sleep(Duration::from_millis(60));
     harness.frame();
-    calls(client).iter().filter(|line| *line == "player toggle").count()
+    calls(client).iter().filter(|line| ["player pause", "player resume"].contains(&line.as_str())).count()
 }
 
 #[test]
@@ -102,14 +110,55 @@ fn a_space_that_is_typed_or_belongs_to_a_dialog_or_menu_pauses_nothing() {
 
 #[test]
 fn a_space_that_is_held_pauses_once() {
+    let (_, mut harness) = start_playing();
+    ready(&mut harness);
+    for repeats in [0, 1, 2, 3, 20] {
+        harness.app.player.now.state = State::Playing;
+        harness.advance(Duration::from_secs(1));
+        press(&mut harness, "space");
+        harness.advance(Duration::from_millis(500));
+        for _ in 0..repeats {
+            press(&mut harness, "space");
+            harness.advance(Duration::from_millis(30));
+        }
+        let expected = if repeats == 1 { State::Playing } else { State::Paused };
+        assert_eq!(harness.app.player.now.state, expected, "{repeats} repeats");
+    }
+}
+
+#[test]
+fn every_tap_of_space_counts_however_quick() {
     let (client, mut harness) = start_playing();
     ready(&mut harness);
-    rest(&client, &mut harness);
-    for pause in [0, 600, 30, 30, 30] {
-        harness.advance(Duration::from_millis(pause));
-        press(&mut harness, "space");
+    for pause in [120, 200, 400, 690] {
+        harness.advance(Duration::from_secs(1));
+        for expected in [State::Paused, State::Playing, State::Paused, State::Playing] {
+            harness.advance(Duration::from_millis(pause));
+            harness.key(Key::Space);
+            assert_eq!(harness.app.player.now.state, expected, "at once, {pause} ms apart");
+        }
+        wait(&mut harness, |gui| !gui.shared.controls.is_waiting());
+        assert_eq!(harness.app.player.now.state, State::Playing, "also when the player has answered");
     }
-    assert_eq!(toggles(&client, &mut harness), 1);
+    assert_eq!(calls(&client).last().unwrap(), "player resume");
+}
+
+#[test]
+fn what_the_player_said_before_a_press_does_not_undo_it() {
+    let (client, mut harness) = start_playing();
+    ready(&mut harness);
+    *client.held.lock().unwrap() = Some("player pause".into());
+    press(&mut harness, "space");
+    let mut old = client.result("player volume")["data"].clone();
+    answer(&client, "player status", paused(&old));
+    old["type"] = "player".into();
+    client.say(old);
+    std::thread::sleep(Duration::from_millis(60));
+    harness.frame();
+    assert_eq!(harness.app.player.now.state, State::Paused);
+    *client.held.lock().unwrap() = None;
+    wait(&mut harness, |gui| !gui.shared.controls.is_waiting());
+    assert_eq!(harness.app.player.now.state, State::Paused);
 }
 
 #[test]
@@ -146,7 +195,7 @@ fn every_key_of_the_player_asks_for_its_command_once() {
         ("s", "player shuffle on"),
         ("r", "player repeat all"),
         ("mod-.", "player stop"),
-        ("mod-p", "player toggle"),
+        ("mod-p", "player pause"),
     ] {
         rest(&client, &mut harness);
         press(&mut harness, key);
