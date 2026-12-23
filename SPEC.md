@@ -589,7 +589,7 @@ Every extension point is a `Registry`. Built-ins register on import; external pa
 register through Python entry points (`musicctl.commands`, `musicctl.sinks`,
 `musicctl.formats`, `musicctl.providers`, `musicctl.history`, `musicctl.checks`,
 `musicctl.sources`, `musicctl.filter_fields`, `musicctl.stages`, `musicctl.lyric_sources`,
-`musicctl.genre_providers`) without editing this repo.
+`musicctl.genre_providers`, `musicctl.home`) without editing this repo.
 
 **User plugins** (`plugins.py`): `cli.main` runs every `*.py` file in `~/.config/musicctl/plugins/`
 once, before the parser is built, so plugins can add commands. A worked example is in

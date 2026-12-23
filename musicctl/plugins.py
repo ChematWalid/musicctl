@@ -19,7 +19,7 @@ import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import ModuleType
+from types import FunctionType, ModuleType
 from typing import Any, Literal
 
 from .commands.base import COMMANDS, CommandSpec
@@ -34,6 +34,7 @@ from .lyrics.sources import LYRIC_SOURCES, LyricSource
 from .query.stages import STAGES, Stage
 from .registry import Registry
 from .remotes import REMOTES, Remote
+from .services.home import SECTIONS
 from .sinks import SINKS, Sink
 from .smart.starters import STARTERS, Starter
 from .sources import SOURCES
@@ -56,6 +57,7 @@ REGISTRIES: tuple[tuple[Registry[Any], Any], ...] = (
     (FIELDS, Field),
     (STAGES, Stage),
     (STARTERS, Starter),
+    (SECTIONS, FunctionType),
     (LYRIC_SOURCES, LyricSource),
     (GENRE_PROVIDERS, GenreProvider),
     (REMOTES, Remote),

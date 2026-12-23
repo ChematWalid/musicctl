@@ -9,7 +9,7 @@ from typing import Any
 
 from ..core.playlist_info import PlaylistInfo
 from ..query.text import track_table
-from ..services.home import Home, Kind, Section, sections
+from ..services.home import Home, Kind, Section, greeting, sections
 from ..smart.context import Candidate
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
@@ -84,7 +84,9 @@ def run(ctx: Context) -> int:
         text = ["There is no music yet. Add some: `musicctl add FILE|URL`, or `musicctl sync`."]
     elif not plays:
         text.append("No plays are recorded yet: `musicctl watch` notes what you listen to.")
-    ctx.out.emit({"sections": shown, "songs": len(home.songs), "plays": plays}, "\n\n".join(text))
+    hello = greeting(home.ctx.now.astimezone())
+    facts = {"greeting": hello, "sections": shown, "songs": len(home.songs), "plays": plays}
+    ctx.out.emit(facts, "\n\n".join([hello, *text]))
     home.ctx.save()
     return 0
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import cached_property
 from typing import Any, Literal
 
@@ -248,3 +248,10 @@ def songs_of(home: Home, ident: str) -> tuple[str, list[Candidate]]:
     if section is None or not songs:
         raise MusicctlError(f"There are no songs in the section {ident!r} of Home now.")
     return section.title, songs
+
+
+def greeting(now: datetime) -> str:
+    """What fits the hour of `now`."""
+    if 5 <= now.hour < 12:
+        return "Good morning"
+    return "Good afternoon" if 12 <= now.hour < 18 else "Good evening"

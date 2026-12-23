@@ -83,7 +83,9 @@ def found(number: int, artist: str = "New", title: str = "") -> Recommendation:
 def test_without_any_music_there_are_no_sections(sandbox: Path, ask: Any) -> None:
     for path in (sandbox / "Tracks").iterdir():
         path.unlink()
-    assert ask("home") == {"sections": [], "songs": 0, "plays": 0}
+    data = ask("home")
+    assert data.pop("greeting").startswith("Good ")
+    assert data == {"sections": [], "songs": 0, "plays": 0}
 
 
 def test_without_history_there_are_new_songs_and_playlists(sandbox: Path, cfg: MusicConfig, ask: Any) -> None:
@@ -198,6 +200,11 @@ def test_a_section_that_fails_does_not_take_the_others_along(
     assert "new" in sections(answer["data"])
     [warning] = answer["meta"]["warnings"]
     assert "recommend.suggestions must be true or false" in warning
+
+
+def test_it_greets_by_the_hour() -> None:
+    at = {hour: home.greeting(datetime(2026, 12, 23, hour)) for hour in (4, 5, 12, 18)}
+    assert at == {4: "Good evening", 5: "Good morning", 12: "Good afternoon", 18: "Good evening"}
 
 
 def test_there_is_never_too_much(cfg: MusicConfig, ask: Any) -> None:
