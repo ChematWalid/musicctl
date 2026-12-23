@@ -19,8 +19,6 @@ from .base import CommandSpec, Context, register
 
 NEEDS = {"seek": "a position in seconds, or +N or -N", "volume": "a number from 0 to 100"}
 MODES = {"shuffle": SHUFFLES, "repeat": REPEATS, "mute": (*MUTES, "toggle")}
-QUEUE = {"jump": "N", "remove": "N...", "move": "N TO", "clear": "", "undo": ""}
-"""What can be done with the queue, and the values for it. N is a position, or an `id` of `player queue --json`."""
 
 
 def configure(p: argparse.ArgumentParser) -> None:
@@ -36,7 +34,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         help="seek: SECONDS, +N or -N; volume: 0 to 100; "
         + "; ".join(f"{mode}: {'|'.join(values)} (none: the next one)" for mode, values in MODES.items())
         + "; queue: nothing to show it, or "
-        + ", ".join(f"{verb} {values}".strip() for verb, values in QUEUE.items()),
+        + ", ".join(f"{verb} {values}".strip() for verb, values in queue.CHANGES.items()),
     )
     p.add_argument(
         "--player",
@@ -55,14 +53,14 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
     elif action == "queue":
         verb, *rest = values or [""]
         wanted = {"": 0, "jump": 1, "move": 2, "clear": 0, "undo": 0}.get(verb, len(rest))
-        if verb and verb not in QUEUE:
-            raise UsageError(f"`player queue` can {', '.join(QUEUE)}, not {verb!r}.")
+        if verb and verb not in queue.CHANGES:
+            raise UsageError(f"`player queue` can {', '.join(queue.CHANGES)}, not {verb!r}.")
         if (
             len(rest) != wanted
             or (verb == "remove" and not rest)
             or (verb == "move" and not rest[1].isdecimal())
         ):
-            raise UsageError(f"Use `player queue {f'{verb} {QUEUE.get(verb, str())}'.strip()}`.")
+            raise UsageError(f"Use `player queue {f'{verb} {queue.CHANGES.get(verb, str())}'.strip()}`.")
     else:
         _number(action, values)
 
@@ -102,35 +100,40 @@ def _song(now: Status) -> str:
 
 def _show_queue(ctx: Context) -> int:
     """Print what plays, what was before and what comes."""
-    place, prefix = queue.read(ctx.cfg)
-    library = ctx.app.context()
-    tags = library.tags if place else {}
+    listing = queue.read(ctx.cfg)
+    rows = _queue_rows(ctx, listing) if listing else []
+    lines = [
+        f"{'>' if row['current'] else '+' if row['added'] else ' '}{row['position']:4d}. {row['label']}"
+        for row in rows
+    ]
+    ctx.out.emit(rows, "\n".join(lines) or "Nothing is playing.")
+    return 0
+
+
+def _queue_rows(ctx: Context, listing: queue.Listing) -> list[dict[str, Any]]:
+    library, place = ctx.app.context(), listing.place
+    tags = library.tags
     library.save()
     rows: list[dict[str, Any]] = []
-    for i, song in enumerate(place.songs if place else (), start=1):
+    for i, song in enumerate(place.songs, start=1):
         artist, separator, title = song.label.partition(" - ")
         known = tags.get(song.file)
         rows.append(
             {
                 "position": i,
-                "id": f"{prefix}{song.id}",
+                "id": f"{listing.prefix}{song.id}",
                 "file": song.file if known else None,
                 "label": song.label,
                 "artist": artist if separator else "",
                 "title": title if separator else song.label,
                 "duration": known.duration if known else 0,
-                "current": place is not None and i == place.position,
-                "added": place is not None and song.id in place.added,
-                "source": place.source if place else "",
+                "current": i == place.position,
+                "turn": listing.turns.get(i),
+                "added": song.id in place.added,
+                "source": place.source,
             }
         )
-    marks = {(True, False): ">", (False, True): "+"}
-    lines = [
-        f"{marks.get((r['current'], r['added']), '>' if r['current'] else ' ')}{r['position']:4d}. {r['label']}"
-        for r in rows
-    ]
-    ctx.out.emit(rows, "\n".join(lines) or "Nothing is playing.")
-    return 0
+    return rows
 
 
 def _change_queue(ctx: Context, verb: str, values: list[str]) -> tuple[Status, str]:

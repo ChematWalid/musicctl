@@ -53,6 +53,12 @@ def test_the_same_song_twice_goes_by_its_place() -> None:
     assert back.position == 3 and back.songs == place.songs
 
 
+def test_the_turn_of_a_song_depends_on_repeat() -> None:
+    place = begin("abcd", 3)
+    assert place.turns(again=False) == {3: 0, 4: 1}
+    assert place.turns(again=True) == {3: 0, 4: 1, 1: 2, 2: 3}
+
+
 def test_added_songs_come_next_in_every_mode() -> None:
     place = p.insert(begin("abc", 2), entries("x"), "next")
     place = p.insert(place, entries("qr"), "queue")

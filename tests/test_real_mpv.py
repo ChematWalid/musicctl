@@ -337,9 +337,21 @@ def test_the_queue_is_changed_while_music_plays(
         "title": "Five",
         "duration": rows[2]["duration"],
         "current": False,
+        "turn": 1,
         "added": True,
         "source": "Mix",
     }
+    assert [r["turn"] for r in rows] == [None, 0, 1, 2, 3, 4]
+    before = status(cfg).queue_version
+    assert run(mix, "-q", "player", "repeat", "all") == 0
+    deadline = time.monotonic() + 5
+    while status(cfg).queue_version == before:  # what comes is another list now
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+    capsys.readouterr()
+    assert run(mix, "--json", "player", "queue") == 0
+    assert [r["turn"] for r in json.loads(capsys.readouterr().out)["data"]] == [5, 0, 1, 2, 3, 4]
+    assert run(mix, "-q", "player", "repeat", "off") == 0
     assert [r["position"] for r in rows if r["current"]] == [2]
     assert run(mix, "player", "queue", "remove", "2") == 2  # it plays
     assert run(mix, "player", "queue", "jump", "9") == 2

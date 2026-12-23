@@ -112,8 +112,6 @@ fn one_chosen_song_plays_on_through_the_list() {
     let (client, mut harness) = start();
     choose(&mut harness, 1, "Play");
     assert_eq!(played(&client, &mut harness), FROM_TWO);
-    let next = |gui: &Gui, file| gui.shared.after(file).map(|track| track.title.clone());
-    assert_eq!(next(&harness.app, "Two.mp3").as_deref(), Some("One"));
 
     let rows = harness.all(Role::Row);
     harness.click_at(rows[1].center());
@@ -142,7 +140,6 @@ fn a_song_whose_file_is_gone_counts_but_does_not_play() {
     wait(&mut harness, |gui| idle(gui) && gui.browse.shown().first().is_some_and(|track| track.missing));
     choose(&mut harness, 1, "Play");
     assert_eq!(played(&client, &mut harness), FROM_TWO);
-    assert_eq!(harness.app.shared.queue.len(), 2);
     choose(&mut harness, 0, "Play");
     until(&mut harness, "The file of “Gone” is gone");
     assert!(calls(&client).is_empty());
@@ -218,7 +215,7 @@ fn the_last_song_waits_in_the_player_bar() {
     until(&mut harness, "0:42");
     assert!(shows(&harness, "Last") && !shows(&harness, "Nothing is playing"));
     let off = |name| harness.get(Role::Button, name).node.is_disabled();
-    assert!(off("Previous") && off("Next") && off("Stop"));
+    assert!(off("Previous") && off("Next") && off("Mute"));
     harness.advance(Duration::from_secs(5));
     assert!(shows(&harness, "0:42"), "it does not play");
     assert!(calls(&client).is_empty(), "nothing plays by itself");

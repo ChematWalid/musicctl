@@ -4,8 +4,7 @@ use std::time::Duration;
 
 use cpui::Ui;
 
-use super::client::{Client, Playback, State};
-use super::library::Track;
+use super::client::{Client, Playback, Repeat, Shuffle, State};
 use super::shared::Shared;
 use crate::args;
 
@@ -46,8 +45,7 @@ impl Player {
             eprintln!("musicctl-gui: the last song is not known: {error}");
             None
         });
-        // Its volume cannot be changed before it plays.
-        self.set(ui, Playback { volume: None, ..last.unwrap_or_default() });
+        self.set(ui, last.unwrap_or_default());
     }
 
     fn set(&mut self, ui: &Ui<'_>, now: Playback) {
@@ -90,6 +88,23 @@ impl Player {
         self.now.volume = Some(volume);
         shared.control(ui, args!["volume", format!("{volume:.0}")]);
     }
+
+    pub fn mute(&mut self, ui: &Ui<'_>, shared: &mut Shared, muted: bool) {
+        self.now.muted = Some(muted);
+        shared.control(ui, args!["mute", if muted { "on" } else { "off" }]);
+    }
+
+    /// Also without a player: then the next list has the mode.
+    pub fn set_shuffle(&mut self, ui: &Ui<'_>, shared: &mut Shared, mode: Shuffle) {
+        self.now.shuffle = Some(mode);
+        shared.control(ui, args!["shuffle", mode.word()]);
+    }
+
+    /// See [`set_shuffle`](Self::set_shuffle).
+    pub fn set_repeat(&mut self, ui: &Ui<'_>, shared: &mut Shared, mode: Repeat) {
+        self.now.repeat = Some(mode);
+        shared.control(ui, args!["repeat", mode.word()]);
+    }
 }
 
 impl Shared {
@@ -98,9 +113,12 @@ impl Shared {
         self.play_with(ui, |_| args);
     }
 
+    pub fn play_library(&mut self, ui: &Ui<'_>) {
+        self.play(ui, args!["query", "--", "library | play --background"]);
+    }
+
     /// [Plays](Self::play) with the command line that `args` finds.
     pub fn play_with(&mut self, ui: &Ui<'_>, args: impl FnOnce(&dyn Client) -> Vec<String> + Send + 'static) {
-        self.queue.clear();
         self.call(
             ui,
             move |client| {
@@ -118,21 +136,12 @@ impl Shared {
                     gui.shared.control(ui, args!["status"]);
                 }
                 Err(error) => {
-                    gui.shared.queue.clear();
                     gui.shared.error = Some(error);
                     // Whether the old music still plays is not known.
                     gui.shared.control(ui, args!["status"]);
                 }
             },
         );
-    }
-
-    /// What plays after `file`, if that is known.
-    pub fn after(&self, file: &str) -> Option<&Track> {
-        let mut places = (0..self.queue.len()).filter(|&i| self.queue[i].file == file);
-        // Where the same track is there twice, which of them plays is not known.
-        let place = places.next().filter(|_| places.next().is_none())?;
-        self.queue.get(place + 1)
     }
 
     /// See [`Client::own_player`](super::client::Client::own_player).
@@ -147,14 +156,19 @@ impl Shared {
 
     /// `musicctl player ACTION`.
     pub fn control(&mut self, ui: &Ui<'_>, action: Vec<String>) {
+        let asks = action == ["status"];
         let args = [args!["player"], action].concat();
         self.call(
             ui,
             move |client| client.command(&args)?.data(),
-            |gui, ui, result: Result<Playback, String>| match result {
+            move |gui, ui, result: Result<Playback, String>| match result {
                 Ok(playback) => gui.playback(ui, playback),
                 Err(error) => {
                     ui.toast(error).danger().key("player");
+                    // What was shown at once is not true.
+                    if !asks {
+                        gui.shared.control(ui, args!["status"]);
+                    }
                 }
             },
         );

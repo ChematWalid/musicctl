@@ -257,6 +257,8 @@ pub mod size {
     pub const COVER_HEADER_LOW: f32 = 72.0;
     /// The largest on the Now playing screen.
     pub const COVER_STAGE: f32 = 460.0;
+    /// The choice of what is beside that cover, with the gap above it.
+    pub const STAGE_CHOICE: f32 = 56.0;
     pub const SIDEBAR_ROW: f32 = 40.0;
     pub const TRACK_ROW: f32 = 56.0;
     /// Least height and width of what is clicked, around controls that look smaller.
@@ -276,12 +278,18 @@ pub mod size {
     pub const SEEK: f32 = 560.0;
     pub const VOLUME: f32 = 110.0;
     pub const VOLUME_NARROW: f32 = 72.0;
+    /// The dot below the icon of a mode that is on, the letter beside it, and how far both are from the
+    /// edge of the button.
+    pub const MODE_INSET: f32 = 3.0;
+    pub const MODE_DOT: f32 = 4.0;
+    pub const MODE_MARK: f32 = 10.0;
     pub const JOB_PROGRESS: f32 = 120.0;
 
     /// Columns of tables.
     pub const COLUMN_GRIP: f32 = 24.0;
     pub const COLUMN_INDEX: f32 = 32.0;
     pub const COLUMN_LENGTH: f32 = 80.0;
+    pub const COLUMN_ACTION: f32 = 40.0;
 
     /// Inputs, by what goes into them.
     pub const INPUT_COUNT: f32 = 110.0;

@@ -36,8 +36,8 @@ pub struct TrackTableEvents {
     pub response: Response,
 }
 
-/// Dragged rows of a playlist: their positions, from 1.
-struct Rows(Vec<usize>);
+/// Dragged rows of a list: their positions, from 1.
+pub(super) struct Rows(pub Vec<usize>);
 
 impl TrackTable<'_> {
     /// `current` is the file that is in the player, and whether it plays now. `art` tells the cover
@@ -93,7 +93,7 @@ impl TrackTable<'_> {
                                 let only = current.is_none() && before.iter().eq([&i]);
                                 if (hovered == Some(i) || only) && !droppable {
                                     // The same button before and after its cover is loaded.
-                                    let play = ui.key("play", |ui| play_button(ui, track));
+                                    let play = ui.key("play", |ui| play_button(ui, &track.title));
                                     played = play.clicked().then_some(i).or(played);
                                     on_button = play.hovered().then_some(i).or(on_button);
                                 } else if let Some((_, playing)) = current {
@@ -176,7 +176,7 @@ pub fn bare<R>(ui: &mut Ui<'_>, table: impl FnOnce(&mut Ui<'_>) -> R) -> R {
 }
 
 /// Covers the cover.
-fn play_button(ui: &mut Ui<'_>, track: &Track) -> Response {
+pub(super) fn play_button(ui: &mut Ui<'_>, title: &str) -> Response {
     let t = ui.theme();
     let over = Theme {
         muted: COVER_SCRIM,
@@ -187,7 +187,7 @@ fn play_button(ui: &mut Ui<'_>, track: &Track) -> Response {
     };
     ui.column().size(size::COVER_ROW, size::COVER_ROW).bg(COVER_SCRIM).children(|ui| {
         ui.with_theme(over, |ui| {
-            let play = ui.button(format_args!("Play {}", track.title)).icon(IconName::Play);
+            let play = ui.button(format_args!("Play {title}")).icon(IconName::Play);
             play.icon_only().ghost().tab_stop(false).tooltip("Play from here").response()
         })
     })
@@ -204,7 +204,11 @@ fn grip(ui: &mut Ui<'_>, tracks: &[Track], selection: &BTreeSet<usize>, i: usize
 }
 
 /// `content` that dragged rows can be dropped on; returns them and the gap they go to.
-fn drop_cell(ui: &mut Ui<'_>, row: usize, content: impl FnOnce(&mut Ui<'_>)) -> Option<(Rows, usize)> {
+pub(super) fn drop_cell(
+    ui: &mut Ui<'_>,
+    row: usize,
+    content: impl FnOnce(&mut Ui<'_>),
+) -> Option<(Rows, usize)> {
     // The target needs the cell's response, which its contents depend on: use the last frame's.
     let side = ui.local("side", || None::<bool>);
     let accent = ui.theme().accent;

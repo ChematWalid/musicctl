@@ -16,6 +16,10 @@ pub enum TrackAction {
     Play,
     /// The selected song, and nothing after it.
     PlayOnly,
+    /// The selected songs, after the one in the player.
+    PlayNext,
+    /// The selected songs, after all that was added before.
+    Queue,
     Add(Target),
     Remove,
     /// Before this row, counted from 0.
@@ -87,6 +91,12 @@ impl TrackActions<'_> {
         }
         if self.selected == 1 && ui.menu_item("Play only this").clicked() {
             action = Some(TrackAction::PlayOnly);
+        }
+        if ui.menu_item("Play next").icon(IconName::ListOrdered).disabled(self.selected == 0).clicked() {
+            action = Some(TrackAction::PlayNext);
+        }
+        if ui.menu_item("Add to the queue").disabled(self.selected == 0).clicked() {
+            action = Some(TrackAction::Queue);
         }
         ui.submenu("Add to").icon(IconName::Plus).disabled(locked).children(|ui| {
             if let Some(target) = target_items(ui, self.playlists) {

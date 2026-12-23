@@ -58,6 +58,7 @@ impl Gui {
         if (&now.file, &now.title) != (&before.file, &before.title) {
             self.stats.reload();
         }
+        self.queue.follow(&now);
         self.player.update(ui, &self.shared, now);
     }
 

@@ -83,6 +83,15 @@ class Place:
         """Position of the song `ident`."""
         return next(i for i, song in enumerate(self.songs, 1) if song.id == ident)
 
+    def turns(self, again: bool) -> dict[int, int]:
+        """
+        When each song plays, by position: 0 is the current one, 1 the next.
+
+        Songs that do not come are left out; with `again` the list begins again after its last song.
+        """
+        coming = [*range(self.position, len(self.songs) + 1), *(range(1, self.position) if again else ())]
+        return {position: turn for turn, position in enumerate(coming)}
+
     def waiting(self) -> int:
         """How many added songs come directly after the current one."""
         after = self.songs[self.position :]

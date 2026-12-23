@@ -4,7 +4,7 @@
 --
 -- What mpv's playlist does not say is in the property user-data/musicctl, which queue.py changes: the ids
 -- in the original order, the songs that the user added, the shuffle mode and the name of the list.
--- user-data/musicctl-version changes with every change of the playlist or of that.
+-- user-data/musicctl-version changes with every change of the playlist, of that or of its repetition.
 local mp = require "mp"
 local utils = require "mp.utils"
 
@@ -82,4 +82,5 @@ local function wait() -- one change of the order is many moves
     soon:resume()
 end
 mp.observe_property("playlist", "none", wait)
+mp.observe_property("loop-playlist", "none", wait) -- it decides what comes after the last song
 mp.observe_property("user-data/musicctl", "none", wait)

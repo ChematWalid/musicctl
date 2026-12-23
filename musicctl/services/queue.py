@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import re
 import tempfile
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..core.config import MusicConfig
@@ -24,6 +25,23 @@ from .player import started_players
 
 DATA = "user-data/musicctl"
 UNDO = "undo.json"
+CHANGES = {"jump": "N", "remove": "N...", "move": "N TO", "clear": "", "undo": ""}
+"""What can be done with the queue, and the values for it. N is a position, or an id of a song."""
+
+
+@dataclass(frozen=True)
+class Listing:
+    """
+    The queue at one moment.
+
+    Attributes:
+        prefix: What the ids of its songs begin with outside this module.
+        turns: See `Place.turns`.
+    """
+
+    place: Place
+    prefix: str
+    turns: Mapping[int, int]
 
 
 def _mpv(cfg: MusicConfig) -> MpvControl | None:
@@ -117,10 +135,13 @@ def _change(control: MpvControl, work: Callable[[Place], Place], undo: bool = Tr
             file.unlink(missing_ok=True)
 
 
-def read(cfg: MusicConfig) -> tuple[Place | None, str]:
-    """The queue (None: nothing plays), and what the ids of its songs begin with outside this module."""
+def read(cfg: MusicConfig) -> Listing | None:
+    """The queue (None: nothing plays)."""
     control = _mpv(cfg)
-    return (_read(control), f"{control.pid}-") if control else (None, "")
+    if control is None:
+        return None
+    place = _read(control)
+    return Listing(place, f"{control.pid}-", place.turns(again=control.status().repeat == "all"))
 
 
 def shuffle_queue(control: MpvControl, mode: Shuffle, draw: Draw) -> None:
