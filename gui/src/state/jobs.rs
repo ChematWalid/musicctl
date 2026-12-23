@@ -113,12 +113,6 @@ impl Jobs {
         self.list.iter().filter(|job| job.result.is_none()).count()
     }
 
-    /// The one that started first of those that run, and how many more there are.
-    pub fn first_running(&self) -> Option<(&Job, usize)> {
-        let mut running = self.list.iter().rev().filter(|job| job.result.is_none());
-        running.next().map(|first| (first, running.count()))
-    }
-
     fn find(&mut self, id: &JobId) -> Option<&mut Job> {
         self.list.iter_mut().find(|job| job.id.as_ref() == Some(id))
     }

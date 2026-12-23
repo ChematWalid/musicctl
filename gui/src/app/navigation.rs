@@ -102,7 +102,7 @@ impl Gui {
             playing,
             error: playlists.error.as_deref(),
             badge,
-            now: Now { offline: offline.as_deref(), job: jobs.first_running() },
+            now: Now::new(offline.as_deref(), jobs.all()),
             open: &state.sidebar.open,
             locked: *editing,
             dragged: dragged.as_ref(),

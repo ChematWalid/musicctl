@@ -27,6 +27,7 @@ fn nothing_moves(client: &Fake, harness: &mut Harness<Gui>, wanted: &[(Role, &st
         harness.frame();
     }
     assert_eq!(places(harness, wanted), before, "while it runs");
+    harness.get(Role::Button, "Show activity");
     picture(harness, &format!("work-{}-{}", harness.snapshot().width, harness.snapshot().height));
     harness.app.shared.offline = None;
     client.say(json!({"type": "finished", "job": 1, "envelope": {"ok": true, "data": {}, "meta": {}}}));
@@ -48,10 +49,14 @@ fn a_job_does_not_move_the_guide() {
 
 #[test]
 fn a_job_does_not_move_a_list_or_the_sidebar() {
-    for (width, height) in [(1200, 760), (1200, 500), (700, 760)] {
+    for (width, height) in [(1200, 760), (1200, 500), (700, 760), (700, 500)] {
         let (client, mut harness) = start();
         harness.resize(width, height);
-        nothing_moves(&client, &mut harness, &[(Role::Link, "Home"), PLAYLIST]);
+        nothing_moves(
+            &client,
+            &mut harness,
+            &[(Role::Link, "Home"), (Role::Button, "New or import"), PLAYLIST, BELOW],
+        );
         harness.click(Role::Link, "Library");
         harness.settle();
         let rows =

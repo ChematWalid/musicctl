@@ -1,5 +1,6 @@
 //! What comes and goes by itself: the work that runs, and that musicctl does not answer. It is in the sidebar,
-//! between the playlists, which scroll, and what is below them, or in a low window at the end: nothing moves for it.
+//! between the playlists, which scroll, and what is below them. Where there is no room, it is two signs in a line
+//! that is always there: nothing moves for it.
 
 use cpui::{IconName, Ui};
 
@@ -25,29 +26,30 @@ pub enum NowEvent {
     Cancel(u64),
 }
 
-impl Now<'_> {
+impl<'a> Now<'a> {
+    pub fn new(offline: Option<&'a str>, jobs: &'a [Job]) -> Now<'a> {
+        let mut running = jobs.iter().rev().filter(|job| job.result.is_none());
+        Now { offline, job: running.next().map(|first| (first, running.count())) }
+    }
+
     pub fn show(&self, ui: &mut Ui<'_>, form: SidebarForm) -> Option<NowEvent> {
         match form {
-            SidebarForm::Rail => self.icons(ui),
+            SidebarForm::Rail => ui.column().w_fill().items_center().children(|ui| self.signs(ui)),
             SidebarForm::Full(_) => self.wide(ui),
         }
     }
 
-    fn icons(&self, ui: &mut Ui<'_>) -> Option<NowEvent> {
-        let mut event = None;
-        ui.column().w_fill().items_center().children(|ui| {
-            if let Some(why) = self.offline {
-                let name = "No connection to musicctl";
-                let sign = ui.button(name).icon(IconName::Warning).icon_only().ghost();
-                sign.tooltip(format_args!("{name}: {why}"));
-            }
-            if let Some((job, _)) = self.job {
-                let button = ui.button("Show activity").icon(IconName::Clock).icon_only().ghost();
-                let about = [job.title.clone(), count(job)].join(" ");
-                event = button.tooltip(about.trim_end()).clicked().then_some(NowEvent::Show);
-            }
-        });
-        event
+    /// Each as an icon, with the rest as its tooltip.
+    pub fn signs(&self, ui: &mut Ui<'_>) -> Option<NowEvent> {
+        if let Some(why) = self.offline {
+            let name = "No connection to musicctl";
+            let sign = ui.button(name).icon(IconName::Warning).icon_only().ghost().small();
+            sign.tooltip(format_args!("{name}: {why}"));
+        }
+        let (job, _) = self.job?;
+        let button = ui.button("Show activity").icon(IconName::Clock).icon_only().ghost().small();
+        let about = [job.title.clone(), count(job)].join(" ");
+        button.tooltip(about.trim_end()).clicked().then_some(NowEvent::Show)
     }
 
     fn wide(&self, ui: &mut Ui<'_>) -> Option<NowEvent> {

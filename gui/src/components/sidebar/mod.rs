@@ -121,15 +121,16 @@ fn entries(
     art: &mut impl FnMut(&Ui<'_>, &Playlist) -> Art,
 ) -> Option<SidebarEvent> {
     let (first, others) = NAV.split_at(1);
+    let signs = !roomy && props.form != SidebarForm::Rail;
     let mut event = top(ui, first, props);
-    event = heading(ui, props).or(event);
+    event = heading(ui, props, signs).or(event);
     event = playlists(ui, props, roomy, art).or(event);
     if roomy {
         event = now(ui, props).or(event);
     }
     ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
     event = groups(ui, others, props).or(event);
-    if !roomy {
+    if !roomy && !signs {
         event = now(ui, props).or(event);
     }
     event
@@ -175,8 +176,10 @@ fn groups(ui: &mut Ui<'_>, groups: &'static [NavGroup], props: &SidebarProps<'_>
 }
 
 /// Above the playlists.
-fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
+/// With the `signs` of what goes on now, where they have no place of their own.
+fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>, signs: bool) -> Option<SidebarEvent> {
     let form = props.form;
+    let mut sign = None;
     let row = ui.row().w_fill().items_center();
     let row = match form {
         SidebarForm::Rail => row.py(space::TIGHT).justify_center(),
@@ -185,6 +188,10 @@ fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
     let (by_button, row) = row.children_with_response(|ui| {
         if form != SidebarForm::Rail {
             ui.sidebar_label("Pinned and recent");
+            ui.spacer();
+        }
+        if signs {
+            sign = props.now.signs(ui).map(SidebarEvent::Now);
         }
         let add = ui.button("New or import").icon(IconName::Plus).icon_only().ghost().small();
         let add = add.tooltip("New playlist, import, export").response();
@@ -193,7 +200,7 @@ fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
     if drop_target(ui, props.dragged, row.rect(), |_| Some(Ok("Add to a new playlist".to_owned()))) {
         return Some(SidebarEvent::Drop(Target::New));
     }
-    menu_on(ui, Spot::of(&row), library_menu).event.or(by_button).map(SidebarEvent::Playlists)
+    menu_on(ui, Spot::of(&row), library_menu).event.or(by_button).map(SidebarEvent::Playlists).or(sign)
 }
 
 /// Where it is `roomy` they scroll by themselves, above the way to all of them.
