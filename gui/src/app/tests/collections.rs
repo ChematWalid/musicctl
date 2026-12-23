@@ -308,23 +308,18 @@ fn a_row_is_one_stop_for_tab_and_its_menu_leads_to_the_pages() {
         !stops.iter().any(|name| ["Juno", "Milo", "Harbour \"live\""].contains(&name.as_str())),
         "{stops:?}"
     );
-    let row = harness.all(Role::Row)[1].center();
-    harness.click_at(row);
-    let on = |harness: &mut Harness<Gui>, key: Key, name: &str| {
+    choose(&mut harness, 1, "Go to artist");
+    let on = |harness: &mut Harness<Gui>, name: &str| {
         for _ in 0..60 {
-            harness.key(key);
-            harness.settle();
             if harness.focused().is_some_and(|it| it.name() == Some(name)) {
-                harness.key(Key::Enter);
-                harness.settle();
-                return;
+                return harness.key(Key::Enter);
             }
+            harness.key(Key::Down);
+            harness.settle();
         }
         panic!("the keyboard never reached {name}");
     };
-    on(&mut harness, Key::Tab, "Song menu");
-    on(&mut harness, Key::Down, "Go to artist");
-    on(&mut harness, Key::Down, "Milo");
+    on(&mut harness, "Milo");
     wait(&mut harness, idle);
     assert_eq!(source(&harness), Source::Artist("Milo".into()));
     harness.shortcut(Shortcut::parse("alt-left").unwrap());

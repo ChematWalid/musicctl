@@ -9,7 +9,6 @@ use cpui::{IconName, Response, Ui};
 
 use self::actions::{act, actions};
 use self::details::details_width;
-use self::header::song_menu;
 use self::list_order::order_problem;
 use super::playlists::Playlists;
 use crate::components::artist_overview::artist_overview;
@@ -97,8 +96,7 @@ impl Tracks {
         }
     }
 
-    fn search(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse) {
-        let songs = actions(browse, shared);
+    fn search(&mut self, ui: &mut Ui<'_>, shared: &Shared, browse: &mut Browse) {
         let bar = SearchBar {
             searched: matches!(browse.source, Source::Search(_)),
             filtered: !browse.applied_filter.is_empty() || browse.filter_error.is_some(),
@@ -106,19 +104,13 @@ impl Tracks {
             filter: &mut browse.filter,
             focus: std::mem::take(&mut self.focus_search),
         };
-        let mut menu = None;
         let row = ui.row().w_fill().gap(space::SMALL).items_center();
         let event = row.children(|ui| {
             if browse.source != Source::Library {
                 back_button(ui, self.back.as_deref());
             }
-            let event = ui.row().w_fill().children(|ui| search_bar(ui, bar));
-            menu = song_menu(ui, &songs);
-            event
+            search_bar(ui, bar)
         });
-        if let Some(action) = menu {
-            act(ui, shared, browse, action);
-        }
         match event {
             Some(SearchEvent::Search) => {
                 let words = browse.search.trim();

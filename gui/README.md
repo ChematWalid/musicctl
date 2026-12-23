@@ -63,8 +63,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   click or “…” has its menu, the arrows go from card to card. In a terminal:
   `musicctl list --playlists --sort last_played --kind smart`.
 - **Artists and albums**: a click on the name of an artist or album, wherever it is, opens its page: an artist
-  has the albums and the most played songs above all songs (a low window has the albums in a menu). With the
-  keyboard: “Go to artist” and “Go to album” in the menu of the selected song (“…” beside the search). The play button on a cover plays it. The library
+  has the albums and the most played songs above all songs (a low window has the albums in a menu).
+  The menu of a song has “Go to artist” and “Go to album”. The play button on a cover plays it. The library
   shows its songs, artists or albums. “Back” (Alt+←, or the button of the mouse) leads to the place before, with
   its filter, selection and position. In a terminal: `musicctl artist NAME`, `album NAME`, `artists`, `albums`.
 - **Likes**: the heart of a song (player bar, Now playing, lists, details, menu) puts it into the playlist of liked
