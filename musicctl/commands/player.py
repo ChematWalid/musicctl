@@ -125,6 +125,7 @@ def _queue_rows(ctx: Context, listing: queue.Listing) -> list[dict[str, Any]]:
                 "file": song.file if known else None,
                 "label": song.label,
                 "artist": artist if separator else "",
+                "artists": list(known.artists) if known else [],
                 "title": title if separator else song.label,
                 "duration": known.duration if known else 0,
                 "current": i == place.position,

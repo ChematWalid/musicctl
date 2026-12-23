@@ -1,15 +1,20 @@
 //! The track that plays, large.
 
+use cpui::accesskit::Role;
 use cpui::{FontWeight, Ui};
 
 use super::cover::{cover, cover_with};
 use super::like_button::{LikeButton, SongEvent};
-use super::link_text::{Look, Words, album_words, link_text, playing_artists};
+use super::link_text::{Look, Words, album_words, link_text, playing_artists, queue_artists};
+use super::pressable::{Pressable, Pressed};
 use crate::state::client::Playback;
 use crate::state::covers::Art;
 use crate::state::library::Source;
 use crate::state::queue::QueueTrack;
 use crate::theme::{self, DISPLAY, size, space, text};
+
+/// What happened to the line about the next song, and the artist in it that was clicked.
+pub type NextLine = (Pressed, Option<Source>);
 
 const UNKNOWN: &str = "Unknown song";
 
@@ -72,16 +77,41 @@ impl TrackStage<'_> {
         })
     }
 
-    /// What comes next, for a line below.
-    pub fn next(&self, ui: &mut Ui<'_>) {
-        let Some((track, art)) = self.after else { return };
-        ui.row().w(self.width).gap(space::MEDIUM).items_center().children(|ui| {
-            cover(ui, art, track.file.as_deref().unwrap_or(&track.label), size::COVER_ROW);
-            ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
-                ui.text("Next").muted().text_sm();
-                let artist = if track.artist.is_empty() { "" } else { ", " };
-                ui.text(format_args!("{}{artist}{}", track.title, track.artist)).truncate();
-            });
+    /// What comes next, for a line below: a press on it is to play it now.
+    pub fn next(&self, ui: &mut Ui<'_>) -> Option<NextLine> {
+        let (track, art) = self.after?;
+        let name = format!("Play now: {}", track.title);
+        let line = Pressable {
+            role: Role::Button,
+            name: &name,
+            about: "Next",
+            height: size::STAGE_NEXT_ROW,
+            chosen: false,
+        };
+        let mut opened = None;
+        let pressed = ui.column().w(self.width).children(|ui| {
+            line.show(ui, |ui| {
+                ui.row().fill().gap(space::MEDIUM).items_center().children(|ui| {
+                    cover(ui, art, track.file.as_deref().unwrap_or(&track.label), size::COVER_ROW);
+                    ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
+                        ui.text("Next").muted().text_sm();
+                        opened = self.next_names(ui, track);
+                    });
+                });
+            })
         });
+        ui.tooltip(&pressed.whole, "Play it now");
+        Some((pressed, opened))
+    }
+
+    /// Its title and artists on one line.
+    fn next_names(&self, ui: &mut Ui<'_>, track: &QueueTrack) -> Option<Source> {
+        let mut words = vec![Words::plain(&track.title)];
+        if !track.artist.is_empty() {
+            words.push(Words::plain(", "));
+            words.extend(queue_artists(track));
+        }
+        let look = Look { color: ui.theme().foreground, ..Look::quiet(ui) };
+        link_text(ui, &words, look).0
     }
 }

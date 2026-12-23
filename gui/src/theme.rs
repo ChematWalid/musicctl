@@ -315,6 +315,8 @@ pub mod size {
     /// Room below it for the names, also in a low window, and for what comes next.
     pub const STAGE_NAMES: f32 = 150.0;
     pub const STAGE_NAMES_LOW: f32 = 88.0;
+    /// The line about the song that comes next.
+    pub const STAGE_NEXT_ROW: f32 = COVER_ROW;
     pub const STAGE_NEXT: f32 = 64.0;
     /// Below a cover smaller than this the title has one line.
     pub const STAGE_TWO_LINES_FROM: f32 = 300.0;

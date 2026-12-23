@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 mod all_playlists;
 mod basics;
+mod clickable;
 mod collections;
 mod daily;
 mod dragging;
@@ -259,6 +260,15 @@ fn shows(harness: &Harness<Gui>, text: &str) -> bool {
         .flat_map(|role| harness.all(role))
         // An alert with a title has its text as the value.
         .any(|it| [it.name(), it.node.value()].into_iter().flatten().any(|words| words.contains(text)))
+}
+
+/// Keeps what the window shows as `$MUSICCTL_PICTURES/name.ppm`, for somebody to look at.
+fn picture(harness: &Harness<Gui>, name: &str) {
+    let Some(folder) = std::env::var_os("MUSICCTL_PICTURES") else { return };
+    let shot = harness.snapshot();
+    let mut ppm = format!("P6 {} {} 255\n", shot.width, shot.height).into_bytes();
+    ppm.extend(shot.pixels.iter().flat_map(|pixel| pixel.to_be_bytes().into_iter().skip(1)));
+    std::fs::write(std::path::Path::new(&folder).join(format!("{name}.ppm")), ppm).unwrap();
 }
 
 fn calls(client: &Fake) -> Vec<String> {

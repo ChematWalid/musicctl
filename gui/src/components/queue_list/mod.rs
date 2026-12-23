@@ -6,7 +6,7 @@ mod rows;
 
 use cpui::{Align, IconName, TableColumn, TableResponse, TableRow, Ui};
 
-pub use self::actions::{Direction, MoveKeys};
+pub use self::actions::{Direction, MoveKeys, queue_menu};
 use self::handles::{grip, remove_button};
 use self::rows::{NOW_ROWS, Row, rows, song_at};
 use super::bare_table::{bare, row_place};

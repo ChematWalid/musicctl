@@ -8,7 +8,7 @@ use std::time::Duration;
 use cpui::{Gradient, IconName, Response, Ui};
 
 use self::measures::Measures;
-use self::up_next::up_next;
+use self::up_next::{on_next, up_next};
 use crate::args;
 use crate::components::empty::empty;
 use crate::components::fade_edge::{Edge, fade_edge};
@@ -20,7 +20,7 @@ use crate::components::menus::thing::LineAction;
 use crate::components::menus::{Spot, menu_on};
 use crate::components::player_bar::PlayerEvent;
 use crate::components::queue_list::MoveKeys;
-use crate::components::track_stage::TrackStage;
+use crate::components::track_stage::{NextLine, TrackStage};
 use crate::state::client::{Client, Playback, State};
 use crate::state::covers::Art;
 use crate::state::library::{self, Details};
@@ -96,8 +96,11 @@ impl Playing {
         let liked = now.file.as_deref().is_some_and(|file| shared.likes.has(file));
         let stage = TrackStage { now, art: &art, side: measures.side, width: measures.names, liked, after };
         if wordless {
-            let (opened, song) = without_words(ui, &stage, &measures);
+            let ((opened, line), song) = without_words(ui, &stage, &measures);
             on_song(ui, shared, opened);
+            if let (Some(next), Some(line)) = (&next, line) {
+                on_next(ui, shared, music.queue, next, line);
+            }
             self.menu(ui, shared, music.player, &song);
             // Where it is beside the lyrics.
             let top = ui.row().absolute().top(0).right(space::WIDE);
@@ -106,12 +109,15 @@ impl Playing {
         }
         ui.row().fill().px(space::WIDE).gap(space::WIDE).children(|ui| {
             let song = ui.column().h_fill().py(space::WIDE).justify_center().gap(space::LARGE);
-            let ((), song) = song.children_with_response(|ui| {
+            let (line, song) = song.children_with_response(|ui| {
                 stage.cover(ui);
                 let opened = stage.names(ui, measures.lines);
                 on_song(ui, shared, opened);
-                stage.next(ui);
+                stage.next(ui)
             });
+            if let (Some(next), Some(line)) = (&next, line) {
+                on_next(ui, shared, music.queue, next, line);
+            }
             self.menu(ui, shared, music.player, &song);
             ui.column().fill().children(|ui| {
                 ui.row().w_fill().justify_end().children(|ui| self.choice(ui));
@@ -249,7 +255,7 @@ fn without_words(
     ui: &mut Ui<'_>,
     stage: &TrackStage<'_>,
     measures: &Measures,
-) -> (Option<SongEvent>, Response) {
+) -> ((Option<SongEvent>, Option<NextLine>), Response) {
     let why = match stage.now.file {
         Some(_) => "No lyrics. Maintenance → Lyrics can look for them.",
         None => "This song is not in your library, so its lyrics are not known.",
@@ -260,9 +266,9 @@ fn without_words(
         stage.cover(ui);
         ui.column().gap(space::LARGE).children(|ui| {
             let opened = stage.names(ui, measures.lines);
-            stage.next(ui);
+            let line = stage.next(ui);
             ui.text(why).muted().text_sm();
-            opened
+            (opened, line)
         })
     })
 }

@@ -6,6 +6,7 @@ use super::cut_text::is_cut;
 use super::own_keys::pass_press;
 use crate::state::client::Playback;
 use crate::state::library::Source;
+use crate::state::queue::QueueTrack;
 
 /// Some words, and the page that they lead to.
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +47,14 @@ pub fn artist_words(artist: &str, artists: &[String]) -> Vec<Words> {
 pub fn playing_artists(now: &Playback) -> Vec<Words> {
     let artist = now.artist.as_deref().unwrap_or_default();
     if now.file.is_some() { artist_words(artist, &now.artists) } else { vec![Words::plain(artist)] }
+}
+
+/// Those of a song in what plays next.
+pub fn queue_artists(track: &QueueTrack) -> Vec<Words> {
+    match &track.file {
+        Some(_) => artist_words(&track.artist, &track.artists),
+        None => vec![Words::plain(&track.artist)],
+    }
 }
 
 /// The name of an album.

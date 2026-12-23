@@ -23,6 +23,8 @@ pub struct QueueTrack {
     pub file: Option<String>,
     pub label: String,
     pub artist: String,
+    /// Each one that the file names; empty for a song that is not in the library.
+    pub artists: Vec<String>,
     pub title: String,
     /// Seconds.
     pub duration: u32,
