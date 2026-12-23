@@ -21,7 +21,7 @@ pub fn bare(ui: &mut Ui<'_>, table: impl FnOnce(&mut Ui<'_>) -> TableResponse) -
             // That of CPUI is outside of the table, where it is cut.
             if by_keys && table.response().focused() {
                 let ring = ui.stack().absolute().top(0).bottom(0).left(0).right(0);
-                ring.rounded(t.radius).border(space::HAIR, t.ring).children(|_| {});
+                ring.rounded(t.radius).border(space::HAIR, t.accent).children(|_| {});
             }
             table
         })

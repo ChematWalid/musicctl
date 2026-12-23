@@ -374,7 +374,7 @@ fn a_lost_connection_is_said_once() {
 #[test]
 fn the_ring_around_the_songs_is_whole_and_only_for_the_keyboard() {
     let (_, mut harness) = start();
-    let ring = harness.ctx.theme().ring;
+    let ring = harness.ctx.theme().accent;
     // Pixels of its colour at the sides of the first and the last row.
     let sides = |harness: &Harness<Gui>| {
         let shot = harness.snapshot();
