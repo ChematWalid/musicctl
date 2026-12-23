@@ -66,6 +66,7 @@ impl Home {
                     daily: around.daily,
                     player: around.player,
                     answering: around.home.answering,
+                    behind: around.home.is_behind(),
                 };
                 self.page(ui, page, &mut drawer)
             }

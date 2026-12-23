@@ -131,7 +131,7 @@ pub struct Home {
     tried: Option<Date>,
     /// It is shown now.
     here: bool,
-    /// Another song played since it was read.
+    /// Music played since it was read.
     played: bool,
     /// The answer to whether songs may be recommended is being saved.
     pub answering: bool,
@@ -196,9 +196,14 @@ impl Home {
         self.page.reload();
     }
 
-    /// Another song plays.
+    /// Music plays.
     pub fn played(&mut self) {
         self.played = true;
+    }
+
+    /// Whether music played since it was read, so that the list to go on with is another one.
+    pub fn is_behind(&self) -> bool {
+        self.played
     }
 
     /// `entry` ended: it may have changed the settings.

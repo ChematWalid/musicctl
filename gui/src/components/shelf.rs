@@ -49,8 +49,8 @@ pub fn shelves<R>(ui: &mut Ui<'_>, gap: f32, content: impl FnOnce(&mut Ui<'_>) -
 }
 
 impl Shelf<'_> {
-    /// `tools` are drawn beside the title and `above` over the cards. `card` draws one card, and whether Tab stops at it, and returns what
-    /// has the keyboard there. For something in [`shelves`].
+    /// `tools` are drawn beside the title and `above` over the cards. `card` draws one card, at which Tab
+    /// stops or not, and returns what has the keyboard there. For something in [`shelves`].
     pub fn show(
         &self,
         ui: &mut Ui<'_>,

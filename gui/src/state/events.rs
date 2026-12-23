@@ -72,6 +72,8 @@ impl Model {
             self.stats.reload();
             self.browse.plays.reload();
             self.overview.plays.reload();
+        }
+        if now.player.is_some() && !now.preview {
             self.home.played();
         }
         self.queue.follow(&now);

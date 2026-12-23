@@ -255,6 +255,29 @@ fn the_last_list_goes_on_after_a_click_and_not_before() {
 }
 
 #[test]
+fn what_stops_while_home_is_open_is_what_goes_on() {
+    let item = json!({"title": "Before", "label": "A - Two", "file": "Two.mp3", "tracks": 20, "left": 12});
+    let (client, mut harness) = home(&page(&[section("Continue", "continue", &json!([item]))]));
+    let stop = |harness: &mut Harness<Gui>, title: &str| {
+        answer(&client, "player last", json!({"player": null, "state": "stopped", "title": title}));
+        client.say(json!({"type": "player", "player": null, "state": "stopped"}));
+        wait(harness, |gui| {
+            gui.player.now.player.is_none() && gui.player.now.title.as_deref() == Some(title)
+        });
+    };
+    stop(&mut harness, "Two");
+    assert!(shows(&harness, "12 of 20 songs left"), "as at each start: nothing played since");
+
+    report(&client, &mut harness, json!({"state": "playing", "player": "mpv", "title": "Later"}));
+    stop(&mut harness, "Later");
+    assert!(harness.find(Role::Heading, "Continue").is_some());
+    assert!(!shows(&harness, "12 of 20 songs left"), "that was the list before");
+    calls(&client);
+    harness.click(Role::Button, "Continue");
+    assert_eq!(until_called(&client, &mut harness, "play")[0], "play --resume --background");
+}
+
+#[test]
 fn it_is_read_again_when_it_is_opened_after_music_and_not_before() {
     let (client, mut harness) = home(&page(&[songs("Old", 2)]));
     answer(&client, "home", page(&[songs("Fresh", 2)]));

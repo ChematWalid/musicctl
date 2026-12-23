@@ -23,7 +23,7 @@ use crate::state::shared::Shared;
 use crate::state::suggestions::{Suggestion, Suggestions};
 
 pub enum Asked {
-    /// Of the list that played last, with its page, or of what plays now (`true`).
+    /// Of the list that played last, with its page, or of what the player has (`true`).
     Resume(ResumeEvent, Option<Source>, bool),
     Daily(DailyEvent),
     /// Of the playlist of this name.

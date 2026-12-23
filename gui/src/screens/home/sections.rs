@@ -26,6 +26,8 @@ pub struct Drawer<'a> {
     pub player: &'a Player,
     /// The answer about recommended songs is being saved.
     pub answering: bool,
+    /// Music played since the sections were read.
+    pub behind: bool,
 }
 
 /// What was asked, and what the row itself wants.
@@ -64,10 +66,11 @@ impl Drawer<'_> {
         }
     }
 
-    /// The list to go on with; while music plays, that.
+    /// The list to go on with; from when music plays, that.
     fn resume(&mut self, ui: &mut Ui<'_>, title: &str, resume: &Resume) -> Option<Asked> {
         let now = &self.player.now;
-        let live = now.player.is_some() && !now.preview;
+        // After the music stops, the player still knows its last song; the answer is about the list before.
+        let live = !now.preview && (now.player.is_some() || self.behind && now.has_song());
         let playing = live && now.state == State::Playing;
         let place = match resume.seconds {
             0.0 => String::new(),
@@ -87,7 +90,7 @@ impl Drawer<'_> {
         let source = source.filter(|source| self.shared.has(source));
         let art = self.shared.covers.track(ui, &file, size::COVER_HEADER_LOW);
         ui.column().w_fill().gap(space::SMALL).children(|ui| {
-            ui.heading(if live { "Now" } else { title });
+            ui.heading(if now.player.is_some() && live { "Now" } else { title });
             let row = ResumeRow {
                 art: &art,
                 of: &file,
