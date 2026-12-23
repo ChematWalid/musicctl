@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
+from functools import lru_cache
 from pathlib import Path
 
-from ..core.naming import AUDIO_EXTENSIONS, normalize_key, strip_noise
+from ..core.naming import AUDIO_EXTENSIONS, KEPT_KEYS, normalize_key, strip_noise
 
 _CREDITS = re.compile(r"\s*[,&/;]\s*|\s+(?:feat\.?|ft\.?|featuring|x|and|with|vs\.?)\s+", re.IGNORECASE)
 _FEATURED = re.compile(r"\b(?:feat|ft|featuring)\b\.?\s+([^()\[\]]+)", re.IGNORECASE)
@@ -23,19 +24,56 @@ def _credits(names: str) -> set[str]:
     return {_artist_key(n) for n in _CREDITS.split(names) if n.strip()}
 
 
+def _title_key(title: str) -> str:
+    return normalize_key(strip_noise(title))
+
+
+@lru_cache(maxsize=KEPT_KEYS)
+def _titles(stem: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Each way to read `Artist - Title`: the key of the title, and the names before it. None without a ` - `."""
+    parts = tuple(stem.split(" - "))
+    return tuple((_title_key(" - ".join(parts[i:])), parts[:i]) for i in range(1, len(parts)))
+
+
 def is_track(stem: str, artist: str, title: str) -> bool:
     """Whether `stem` names the track: `artist` is one of its artists and the whole title matches."""
-    title_key = normalize_key(strip_noise(title))
-    parts = stem.split(" - ")
-    if len(parts) == 1:  # no `Artist - Title` structure to compare against
+    title_key = _title_key(title)
+    if " - " not in stem:  # no structure to compare against
         return normalize_key(artist) in normalize_key(stem) and title_key in normalize_key(stem)
-    for i in range(1, len(parts)):
-        if normalize_key(strip_noise(" - ".join(parts[i:]))) == title_key:
+    for key, before in _titles(stem):
+        if key == title_key:
             # Whole names too: "AC/DC" and "Florence and the Machine" are one artist.
-            names = [*parts[:i], *_FEATURED.findall(stem)]
+            names = [*before, *_FEATURED.findall(stem)]
             credited = {key for n in names for key in (_artist_key(n), *_credits(n))}
             return not artist or _artist_key(artist) in credited or _credits(artist) <= credited
     return False
+
+
+class TrackIndex:
+    """Finds many songs among the files of a library, which are looked at once."""
+
+    def __init__(self, names: Iterable[str], merged: Mapping[str, str] | None = None) -> None:
+        """`merged` are the files that others took the place of."""
+        self._merged = merged or {}
+        self._by_title: dict[str, list[str]] = {}
+        self._without: list[str] = []
+        for name in (*names, *self._merged):
+            stem, _, suffix = name.rpartition(".")
+            if f".{suffix.lower()}" not in AUDIO_EXTENSIONS:
+                continue
+            for key in {key for key, _ in _titles(stem)}:
+                self._by_title.setdefault(key, []).append(name)
+            if " - " not in stem:
+                self._without.append(name)
+
+    def find(self, artist: str, title: str) -> str | None:
+        """The file of the first of several artists with this title, as `find_existing_in_tracks` finds it."""
+        if not normalize_key(title):
+            return None
+        first = artist.split(",")[0].strip()
+        named = (*self._by_title.get(_title_key(title), ()), *self._without)
+        found = next((name for name in named if is_track(name.rpartition(".")[0], first, title)), None)
+        return self._merged.get(found, found) if found else None
 
 
 def find_existing_in_tracks(
