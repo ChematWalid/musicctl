@@ -14,6 +14,7 @@ from ..core.lock import LibraryBusyError, library_lock
 from ..core.signals import on_stop
 from ..errors import MusicctlError
 from ..history.cliamp import CLIAMP
+from ..platform.files import remove, replace
 from .service import STOP_SECONDS, Service
 from .transport import RpcServer
 
@@ -29,10 +30,10 @@ def write_state(path: Path, server: RpcServer) -> None:
     """Tell clients of this user the address and token; the file is never readable by others."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    tmp.unlink(missing_ok=True)
+    remove(tmp, missing_ok=True)
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
         json.dump({"url": server.url, "token": server.token}, f)
-    tmp.replace(path)
+    replace(tmp, path)
 
 
 def _keep_plays(cfg: MusicConfig, stopped: threading.Event) -> None:
@@ -105,6 +106,6 @@ def _forget_state(path: Path, server: RpcServer) -> None:
     """Remove the state file unless a newer server wrote it."""
     try:
         if json.loads(path.read_text(encoding="utf-8")).get("token") == server.token:
-            path.unlink()
+            remove(path)
     except (OSError, ValueError) as exc:
         log.warning("Could not remove %s: %s", path, exc)
