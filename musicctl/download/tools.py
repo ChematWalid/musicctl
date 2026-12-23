@@ -22,4 +22,4 @@ def find_ytdlp() -> str:
     try:
         return find_bin("yt-dlp", SPOTDL_PROGRAMS)
     except FileNotFoundError as exc:
-        raise MusicctlError("yt-dlp is not installed. Install it with: uv tool install yt-dlp") from exc
+        raise MusicctlError("yt-dlp is not installed.", action="install_programs") from exc

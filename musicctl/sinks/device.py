@@ -163,7 +163,10 @@ class DeviceSink:
                 failed = self._convert(cfg, root, playlists, profile) if profile else []
                 self._prune(root, keep_stems={src.stem for src in failed})
         except LibraryBusyError:
-            log.warning("Another musicctl is updating the device folder; run `musicctl refresh` later.")
+            log.warning(
+                "Another musicctl is updating the device folder: refresh it later.",
+                extra={"action": "refresh_players"},
+            )
             return False
         return not failed
 

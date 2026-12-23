@@ -10,6 +10,12 @@ from datetime import date, datetime, time
 from itertools import pairwise
 from typing import Any
 
+from ..errors import UsageError
+
+
+class UnchangeableError(UsageError, ValueError):
+    """A key stands in the file in a way that cannot be changed on its own."""
+
 
 def dump_toml(data: dict[str, Any]) -> str:
     """TOML text for a parsed document (comments are not part of `data`)."""
@@ -88,7 +94,9 @@ def set_key(text: str, key: tuple[str, ...], value: Any) -> str:
     for candidate in _edits(text, key, value):
         if _meaning(candidate) in accepted:
             return candidate
-    raise ValueError(f"cannot change {dotted(key)} without rewriting the file; use `musicctl config edit`")
+    raise UnchangeableError(
+        f"cannot change {dotted(key)} without rewriting the file; it has to be edited", action="edit_settings"
+    )
 
 
 def _meaning(document: str | dict[str, Any]) -> str:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, Protocol, runtime_checkable
 
+from ..actions import Action
 from ..app import App
 from ..registry import Registry
 
@@ -21,6 +22,7 @@ class Finding:
         message: Human-readable description.
         subject: What it is about (playlist, file...), used by `fix`.
         fixable: Whether `doctor --fix` can repair it.
+        action: What helps.
         song: For a song that is missing, what `sync --json` says of it in `not_downloaded`.
     """
 
@@ -30,6 +32,7 @@ class Finding:
     subject: str = ""
     fixable: bool = False
     song: dict[str, str] | None = None
+    action: Action = ""
 
 
 @runtime_checkable

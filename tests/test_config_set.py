@@ -71,7 +71,7 @@ def test_set_key_refuses_what_it_cannot_do_safely() -> None:
     for key in (("plugin", "list", "threads"), ("sync", "link_mode", "x")):
         with pytest.raises(ValueError):
             set_key(CONFIG, key, 1)
-    with pytest.raises(ValueError, match="config edit"):
+    with pytest.raises(ValueError, match="has to be edited"):
         set_key("a = {b = 1}\n", ("a", "b"), 2)
     assert tomllib.loads(set_key("a.b = 1", ("a", "c"), 2)) == {"a": {"b": 1, "c": 2}}
     assert set_key("", ("a", "b"), 1) == "[a]\nb = 1\n"

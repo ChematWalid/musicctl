@@ -13,10 +13,11 @@ import os
 import re
 import time
 import uuid
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import IO, Literal
+from typing import IO, Any, Literal
 
 from ..platform.files import set_mode
 from ..platform.processes import identity
@@ -55,6 +56,7 @@ class Entry:
         seconds: Duration; so far, while it runs.
         kind: `task`: long work that can be done again as it is (a sync, a download). `playback`: only
             recorded when it failed; what was played is in the history.
+        removed: Songs that went with a playlist, as `{"playlist", "songs"}`; `undo` of it brings them back.
     """
 
     id: str
@@ -67,6 +69,7 @@ class Entry:
     error: str | None = None
     summary: str | None = None
     kind: Kind = "change"
+    removed: Sequence[Mapping[str, Any]] = ()
 
 
 def _last_byte(file: IO[bytes], size: int) -> bytes:

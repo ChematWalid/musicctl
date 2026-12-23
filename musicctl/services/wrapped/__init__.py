@@ -54,8 +54,7 @@ CHAPTERS: dict[str, Callable[[Review], Chapter | None]] = {
 
 def _nothing(review: Review, years: list[int]) -> str:
     others = f" There are some of {', '.join(map(str, years))}." if years else ""
-    counting = " `musicctl timer enable watch` counts what you listen to from now on."
-    return f"There are no plays of {review.year}.{others}{counting}"
+    return f"There are no plays of {review.year}.{others} What you listen to can be counted from now on."
 
 
 def wrapped(ctx: EvalContext, year: int | None = None, only: Collection[str] = ()) -> dict[str, Any]:
@@ -76,5 +75,6 @@ def wrapped(ctx: EvalContext, year: int | None = None, only: Collection[str] = (
         "last": listens[-1].at.isoformat() if listens else None,
         "estimated": round(estimated_share(listens), 3),
         "note": notes(since_note(review)) if listens else _nothing(review, years),
+        "action": "" if listens else "count_plays",
         "chapters": [{"id": name, **asdict(it)} for name, it in found.items() if it],
     }

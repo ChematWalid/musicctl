@@ -114,7 +114,9 @@ def finish_auth(cfg: MusicConfig) -> str:
     path = session_path(cfg)
     pending = _stored(cfg).get("pending_token")
     if not pending:
-        raise MusicctlError("Run `musicctl auth lastfm` first and approve access in the browser.")
+        raise MusicctlError(
+            "No login was started: approve access in the browser first.", action="login_lastfm"
+        )
     session = call({"method": "auth.getSession", "token": str(pending)}, signed=True)["session"]
     atomic_write_text(path, json.dumps({"key": session["key"], "name": session["name"]}))
     path.chmod(0o600)
@@ -135,7 +137,7 @@ class LastFM:
         """Scrobbles after `since`, oldest first (skips the 'now playing' entry)."""
         user = cfg.section("lastfm").get("user")
         if not user:
-            raise MusicctlError("Set [lastfm] user in config.toml.")
+            raise MusicctlError("Your Last.fm user name is not set.", action="edit_settings")
         plays: list[Play] = []
         page, total_pages = 1, 1
         while page <= total_pages:
@@ -166,9 +168,7 @@ class LastFM:
     def _session_key(self, cfg: MusicConfig) -> str:
         key = _stored(cfg).get("key")
         if not key:
-            raise MusicctlError(
-                "Last.fm is not authorised: run `musicctl auth lastfm`, approve, then `--finish`."
-            )
+            raise MusicctlError("You are not logged in to Last.fm.", action="login_lastfm")
         return str(key)
 
     def now_playing(self, cfg: MusicConfig, play: Play) -> None:

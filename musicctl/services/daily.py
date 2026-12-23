@@ -8,10 +8,8 @@ changed.
 
 from __future__ import annotations
 
-import json
-import logging
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -19,19 +17,14 @@ from typing import Any
 from ..core.activity import ActivityLog, Entry
 from ..core.config import MusicConfig
 from ..core.daily_names import NAMES, WEEKDAYS, daily_name
-from ..core.fsutil import atomic_write_text
 from ..core.store import PlaylistStore
-from ..errors import MusicctlError
-from ..platform.reading import read_text
-from .recommend import most_played, pick_seeds
+from .daily_cleanup import AFTER, KEEP, SPARE
+from .daily_from import FORMS, MOST_PLAYED, parse
+from .daily_runs import Made, Runs, load
 
-log = logging.getLogger("musicctl")
-
-FILENAME = "daily.json"
 MODES = ("ask", "auto", "off")
 MAX_SIZE = 200
 """How many songs one of these playlists can have."""
-SEEDS = 5
 VARIETY_DAYS = 7
 
 
@@ -44,11 +37,21 @@ class DailySettings:
         daily: What the window does when today's playlist is missing: ask, make it, or not mention it.
         daily_keep: How many of these playlists stay.
         daily_size: Songs in each.
+        daily_after: What becomes of the songs of a day when its playlist goes, one of `AFTER`.
+        daily_spare: Which of them stay all the same, some of `SPARE`.
+        daily_trash_days: How long the others can be brought back.
+        daily_days: The weekdays on which one is made.
+        daily_from: What they are based on, see `daily_from.parse`.
     """
 
     daily: str = "ask"
     daily_keep: int = 7
     daily_size: int = 20
+    daily_after: str = KEEP
+    daily_spare: tuple[str, ...] = SPARE
+    daily_trash_days: int = 30
+    daily_days: tuple[str, ...] = WEEKDAYS
+    daily_from: tuple[str, ...] = (MOST_PLAYED,)
 
 
 @dataclass(frozen=True)
@@ -70,65 +73,62 @@ class DailyPlaylist:
     tracks: int
 
 
+def _one(table: dict[str, Any], key: str, default: str, known: Sequence[str]) -> str:
+    value = str(table.get(key, default))
+    if value not in known:
+        raise ValueError(f"Config key recommend.{key} must be {', '.join(known)}, not {value!r}")
+    return value
+
+
+def _some(table: dict[str, Any], key: str, default: tuple[str, ...], known: Sequence[str]) -> tuple[str, ...]:
+    value = table.get(key, default)
+    if not isinstance(value, list | tuple) or not set(value) <= set(known):
+        raise ValueError(f"Config key recommend.{key} must be a list with some of: {', '.join(known)}")
+    return tuple(value)
+
+
+def _number(table: dict[str, Any], key: str, default: int, most: int | None) -> int:
+    value = int(table.get(key, default))
+    if value < 1 or (most is not None and value > most):
+        limits = "1 or more" if most is None else f"from 1 to {most}"
+        raise ValueError(f"Config key recommend.{key} must be {limits}")
+    return value
+
+
+def _basis(table: dict[str, Any]) -> tuple[str, ...]:
+    value = table.get("daily_from", DailySettings.daily_from)
+    if not isinstance(value, list | tuple):
+        raise ValueError(f"Config key recommend.daily_from must be a list with some of: {FORMS}")
+    try:
+        parse(lines := tuple(map(str, value)))
+    except ValueError as exc:
+        raise ValueError(f"Config key recommend.daily_from: {exc}") from exc
+    return lines
+
+
 def settings(cfg: MusicConfig) -> DailySettings:
     """The `[recommend]` table. Raises `ValueError` for a value that means nothing."""
-    table = cfg.section("recommend")
-    found = DailySettings(
-        str(table.get("daily", DailySettings.daily)),
-        int(table.get("daily_keep", DailySettings.daily_keep)),
-        int(table.get("daily_size", DailySettings.daily_size)),
+    table, default = cfg.section("recommend"), DailySettings
+    return DailySettings(
+        _one(table, "daily", default.daily, MODES),
+        _number(table, "daily_keep", default.daily_keep, len(NAMES)),
+        _number(table, "daily_size", default.daily_size, MAX_SIZE),
+        _one(table, "daily_after", default.daily_after, AFTER),
+        _some(table, "daily_spare", default.daily_spare, SPARE),
+        _number(table, "daily_trash_days", default.daily_trash_days, None),
+        _some(table, "daily_days", default.daily_days, WEEKDAYS),
+        _basis(table),
     )
-    if found.daily not in MODES:
-        raise ValueError(f"Config key recommend.daily must be {', '.join(MODES)}, not {found.daily!r}")
-    if not 1 <= found.daily_keep <= len(NAMES):
-        raise ValueError("Config key recommend.daily_keep must be from 1 to 7: there is one for each weekday")
-    if not 1 <= found.daily_size <= MAX_SIZE:
-        raise ValueError(f"Config key recommend.daily_size must be from 1 to {MAX_SIZE}")
-    return found
-
-
-@dataclass(frozen=True)
-class _Made:
-    """What is remembered of one run."""
-
-    name: str
-    made_on: date
-    seeds: tuple[str, ...]
-    reason: str
-    songs: tuple[str, ...]
-
-
-def _made(state_dir: Path) -> list[_Made]:
-    """The runs of the last days, newest first."""
-    path = state_dir / FILENAME
-    try:
-        rows = json.loads(read_text(path))
-        found = [
-            _Made(
-                str(row["name"]),
-                date.fromisoformat(row["made_on"]),
-                tuple(map(str, row["seeds"])),
-                str(row["reason"]),
-                tuple(map(str, row["songs"])),
-            )
-            for row in rows
-        ]
-    except FileNotFoundError:
-        return []
-    except (ValueError, TypeError, LookupError) as exc:
-        log.warning("Ignoring %s: %s", path, exc)
-        return []
-    return sorted(found, key=lambda made: made.made_on, reverse=True)
 
 
 def daily_playlists(store: PlaylistStore) -> list[DailyPlaylist]:
     """Those that exist, newest first."""
-    runs = _made(store.cfg.state_dir)
+    runs = load(store.cfg.state_dir)
     found = []
     for name, weekday in NAMES.items():
         if not store.exists(name):
             continue
-        run = next((run for run in runs if run.name == name), None)
+        run = runs.newest(name)
         changed = date.fromtimestamp(store.index_path(name).stat().st_mtime)
         since = (changed.weekday() - WEEKDAYS.index(weekday)) % len(WEEKDAYS)
         found.append(
@@ -145,57 +145,47 @@ def daily_playlists(store: PlaylistStore) -> list[DailyPlaylist]:
 
 
 def is_due(store: PlaylistStore, now: datetime) -> bool:
-    """Whether today's playlist does not exist, or is that of another week."""
-    name = daily_name(now.date())
-    return not any(d.name == name and d.made_on == now.date() for d in daily_playlists(store))
+    """Whether today is one of the chosen days, and has no playlist yet, nor one that the user saved."""
+    name, today = daily_name(now.date()), now.date()
+    if WEEKDAYS[today.weekday()] not in settings(store.cfg).daily_days:
+        return False
+    if any(run.saved and run.made_on == today for run in load(store.cfg.state_dir).made):
+        return False
+    return not any(d.name == name and d.made_on == today for d in daily_playlists(store))
 
 
 def recent_songs(state_dir: Path, now: datetime) -> list[str]:
     """`Artist - Title` of what was recommended in the last `VARIETY_DAYS` days."""
     since = now.date() - timedelta(days=VARIETY_DAYS)
-    return [song for run in _made(state_dir) if run.made_on >= since for song in run.songs]
+    return [song for run in load(state_dir).made if run.made_on >= since for song in run.songs]
 
 
-def choose_seeds(store: PlaylistStore, history_source: str) -> tuple[list[str], str]:
-    """
-    The songs to start from, others than the last time, and why.
-
-    Raises:
-        MusicctlError: If nothing was played yet and there is no playlist either.
-    """
-    before = next(iter(_made(store.cfg.state_dir)), None)
-    avoid = before.seeds if before else ()
-    if seeds := most_played(store, SEEDS, history_source, avoid):
-        return seeds, f"Because you play {names_of_artists(seeds)} a lot"
-    if seeds := pick_seeds(store, [], [], False, SEEDS, history_source, avoid):
-        return seeds, f"Based on {names_of_artists(seeds)} in your playlists"
-    raise MusicctlError("There is nothing to start from yet: play some music first.")
+def last_seeds(state_dir: Path) -> tuple[str, ...]:
+    """The songs that the newest playlist started from."""
+    before = next(iter(load(state_dir).made), None)
+    return before.seeds if before else ()
 
 
-def names_of_artists(seeds: Sequence[str]) -> str:
-    """At most three artists of `Artist - Title` texts, as in a sentence ("" without any)."""
-    names = list(dict.fromkeys(seed.partition(" - ")[0].split(",")[0].strip() for seed in seeds))[:3]
-    return " and ".join(filter(None, (", ".join(names[:-1]), *names[-1:])))
+def with_run(runs: Runs, made: Made) -> Runs:
+    """`runs` and `made`, without those that nobody needs any more."""
+    since = made.made_on - timedelta(days=VARIETY_DAYS)
+    earlier = [run for run in runs.made if run.made_on != made.made_on]
+    kept = [run for run in earlier if run.made_on >= since or run.name != made.name]
+    return replace(runs, made=(_with_first_run(runs, made), *kept))
 
 
-def remember(
-    cfg: MusicConfig, name: str, day: date, why: tuple[list[str], str], songs: Sequence[str]
-) -> None:
-    """Note that the playlist `name` was made for `day` from `(seeds, reason)`; `songs` were recommended."""
-    seeds, reason = why
-    since = day - timedelta(days=VARIETY_DAYS)
-    earlier = [run for run in _made(cfg.state_dir) if run.made_on != day]
-    kept = [run for run in earlier if run.made_on >= since or run.name != name]
-    rows: list[dict[str, Any]] = [
-        asdict(run) | {"made_on": run.made_on.isoformat()}
-        for run in (_Made(name, day, tuple(seeds), reason, tuple(songs)), *kept)
-    ]
-    atomic_write_text(cfg.state_dir / FILENAME, json.dumps(rows, ensure_ascii=False))
+def _with_first_run(runs: Runs, made: Made) -> Made:
+    """`made`, with the files of an earlier run of the same day."""
+    first = runs.newest(made.name)
+    if first is None or first.saved or (first.made_on, first.after) != (made.made_on, made.after):
+        return made
+    return replace(made, files=tuple(dict.fromkeys([*(first.files or ()), *(made.files or ())])))
 
 
-def too_many(store: PlaylistStore, keep: int) -> list[str]:
-    """The oldest ones beyond `keep`."""
-    return [daily.name for daily in daily_playlists(store)[keep:]]
+def too_many(store: PlaylistStore, keep: int, newest: str) -> list[str]:
+    """The oldest ones beyond `keep`, once `newest` is made."""
+    others = [daily.name for daily in daily_playlists(store) if daily.name != newest]
+    return others[keep - 1 :]
 
 
 def last_run(state_dir: Path) -> Entry | None:

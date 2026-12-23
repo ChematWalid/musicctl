@@ -11,6 +11,7 @@ from ..core.merged import merged_files, repoint, repoint_pins
 from ..core.snapshots import Snapshots
 from ..errors import UsageError
 from ..platform.reading import read_text
+from .days import bring_back
 from .playlists import rename
 
 
@@ -21,12 +22,14 @@ class Undone:
     Attributes:
         renamed_from: The name it had, when the last change was a new name.
         removed: The last change had created the playlist.
+        songs: Files that came back from the trash with it.
     """
 
     playlist: str
     tracks: int
     renamed_from: str = ""
     removed: bool = False
+    songs: tuple[str, ...] = ()
 
 
 def undo_last(app: App, snaps: Snapshots, name: str, dry_run: bool = False) -> Undone:
@@ -53,6 +56,7 @@ def _restore(app: App, snaps: Snapshots, name: str, snapshot: Path, dry_run: boo
     text, pins = read_text(snapshot), snaps.pins(snapshot)
     merged = merged_files(app.cfg)
     entries = repoint(app.store.from_here(app.store.codec.loads(text)), merged)
+    back = bring_back(app.cfg, name, (e.filename for e in entries), dry_run)
     if text:
         app.store.save(name, entries, dry_run=dry_run)
     else:  # the last change created it
@@ -62,4 +66,4 @@ def _restore(app: App, snaps: Snapshots, name: str, snapshot: Path, dry_run: boo
         if pins is not None:
             set_pins(app.cfg.state_dir, name, repoint_pins(pins, merged))
         snaps.drop(snapshot)
-    return Undone(name, len(entries), removed=not text)
+    return Undone(name, len(entries), removed=not text, songs=tuple(back))

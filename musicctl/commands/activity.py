@@ -7,6 +7,7 @@ from dataclasses import asdict
 
 from ..core.activity import ActivityLog, Entry
 from ..errors import UsageError
+from ..platform.programs import command_line
 from .base import CommandSpec, Context, register
 
 
@@ -16,11 +17,15 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def describe(entry: Entry) -> str:
-    """One line for people."""
+    """One line for people, and more for songs that went."""
     more = entry.error or entry.summary
     when = entry.at[:16].replace("T", " ")
     line = f"{when}  {entry.state:<9} {entry.origin:<8} {entry.title} ({entry.seconds:.0f} s)"
-    return f"{line}: {more}" if more else line
+    lines = [f"{line}: {more}" if more else line]
+    for gone in entry.removed:
+        lines.append(f"    Went with {gone['playlist']}: {', '.join(gone['songs'])}")
+        lines.append(f"    To bring them back: {command_line(['musicctl', 'undo', gone['playlist']])}")
+    return "\n".join(lines)
 
 
 def check(args: argparse.Namespace, interactive: bool = True) -> None:

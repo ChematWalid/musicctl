@@ -14,6 +14,7 @@ from .commands import COMMANDS, Context
 from .commands.base import commands_by_name, run_command
 from .core.config import load_config
 from .core.jobs import JobCancelled
+from .core.messages import TerminalFormatter
 from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError
 from .language.expr import FIELDS
 from .platform import folders
@@ -47,7 +48,7 @@ def configure_logging(verbose: bool, quiet: bool) -> None:
     """Log to stderr at DEBUG (`-v`), ERROR (`-q`) or INFO."""
     level = logging.DEBUG if verbose else (logging.ERROR if quiet else logging.INFO)
     handler = BarAwareHandler(sys.stderr)
-    handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
+    handler.setFormatter(TerminalFormatter("%(levelname)s: %(message)s"))
     logging.basicConfig(level=level, handlers=[handler], force=True)
 
 
