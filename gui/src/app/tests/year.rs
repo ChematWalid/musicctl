@@ -82,9 +82,8 @@ fn space_goes_on_only_while_nothing_is_in_the_player() {
     assert_eq!(open(&harness), 1);
     report(&client, &mut harness, json!({}));
     calls(&client);
-    harness.advance(Duration::from_secs(1)); // else the key is still held
     keys::press(&mut harness, "space");
-    assert_eq!(until_called(&client, &mut harness, "player toggle"), ["player toggle"]);
+    assert_eq!(until_called(&client, &mut harness, "player pause"), ["player pause"]);
     assert_eq!(open(&harness), 1);
 }
 

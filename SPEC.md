@@ -27,7 +27,7 @@ Songs/                          # wherever `[paths]` says
 ~/.local/state/musicctl/
 ├── tracks_index.json           # Spotify song_id -> filename in Tracks/
 ├── merged_files.json          # Merged duplicate -> file that replaced it
-├── trash/                     # Files replaced by `musicctl duplicates --merge` (never emptied)
+├── trash/<time>/              # Files replaced by `musicctl duplicates --merge` (never emptied), and `contents.json`, the list of them
 ├── favourites.json             # Playlists at the top of the window's list
 ├── local_additions.json        # Locally added/pinned tracks preserved by spotify-sync
 ├── last_played.json           # The last list, the song in it and the second (`musicctl play --resume`)

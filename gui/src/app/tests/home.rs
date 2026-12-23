@@ -213,7 +213,7 @@ fn space_on_a_card_pauses_what_plays() {
     calls(&client);
     harness.key(Key::Space);
     harness.settle();
-    assert_eq!(until_called(&client, &mut harness, "player"), ["player toggle"]);
+    assert_eq!(until_called(&client, &mut harness, "player"), ["player pause"]);
     assert!(calls(&client).iter().all(|line| !line.starts_with("query")), "the card is not played");
 }
 
@@ -329,7 +329,7 @@ fn the_last_list_goes_on_after_a_click_and_not_before() {
     // The other one is in the player bar.
     let pause = harness.all(Role::Button).into_iter().find(|it| it.name() == Some("Pause")).unwrap().center();
     harness.click_at(pause);
-    until_called(&client, &mut harness, "player toggle");
+    until_called(&client, &mut harness, "player pause");
     harness.click(Role::Button, "Open the list");
     harness.settle();
     assert_eq!(

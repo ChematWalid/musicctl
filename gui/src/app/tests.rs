@@ -409,7 +409,7 @@ fn events_move_the_player_and_refresh_the_lists() {
     wait(&mut harness, |gui| gui.player.now.player.is_some());
     harness.click(Role::Button, "Pause");
     wait(&mut harness, |_| !client.calls.lock().unwrap().is_empty());
-    assert_eq!(calls(&client), ["player toggle"]);
+    assert_eq!(calls(&client), ["player pause"]);
 
     let gone = json!({"ok": true, "data": [], "meta": {"warnings": []}});
     client.answers.lock().unwrap().push(("list".into(), gone));

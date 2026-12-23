@@ -94,7 +94,8 @@ def test_what_it_plays_is_counted_and_a_player_of_ours_only_once(
     watcher = subprocess.Popen([sys.executable, "-c", code, "-c", str(cfg.path), "watch"])
     try:
         assert main(["-c", str(cfg.path), "-q", "play", "Mix", "--background"]) == 0
-        assert media._sessions() and media.bus_players(["mpv"]) == []
+        wait_for(media._sessions, alive=lambda: watcher.poll() is None)
+        assert media.bus_players(["mpv"]) == []
         [play] = wait_for(lambda: MPRIS.plays(cfg), alive=lambda: watcher.poll() is None)
         assert (play.artist, play.title, play.player) == ("Artist", "Song", "mpv")
     finally:

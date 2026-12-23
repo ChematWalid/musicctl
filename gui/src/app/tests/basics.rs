@@ -206,12 +206,12 @@ fn the_last_song_waits_in_the_player_bar() {
     harness.shortcut(cpui::Shortcut::command('p'));
     let mut lines = until_called(&client, &mut harness, "own");
     // The second press comes while it starts, or pauses it.
-    lines.retain(|line| line != "player toggle");
+    lines.retain(|line| line != "player pause");
     assert_eq!(lines, ["play --resume --background", "own mpv"], "once");
 
     play(&client, &mut harness, "Last.mp3", 43.0);
     harness.click(Role::Button, "Pause");
-    assert_eq!(until_called(&client, &mut harness, "player"), ["player toggle"]);
+    assert_eq!(until_called(&client, &mut harness, "player"), ["player pause"]);
 }
 
 /// A window that plays music of its own.
