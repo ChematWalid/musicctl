@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
+from ..core.models import TrackResult
 from ..download import resolve_and_download
 from ..errors import EXIT_PARTIAL
+from ..ops.duplicates import DuplicatePolicy
 from ..ops.edit import add_track
 from ..ops.tracks import localize
 from ..ops.transform import insert_entries
@@ -68,6 +70,31 @@ def add_piped(ctx: Context) -> int:
     return EXIT_PARTIAL if failed else 0
 
 
+def _add_to_targets(
+    ctx: Context, track: TrackResult, policy: DuplicatePolicy
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """What happened in each target playlist, and the names of those that changed."""
+    results: list[dict[str, Any]] = []
+    changed: list[str] = []
+    for raw_name in ctx.args.playlist:
+        name = ctx.store.resolve(raw_name)
+        is_dup = any(e.filename == track.path.name for e in ctx.store.load(name))
+        effective = ask_duplicate_policy(policy, 1 if is_dup else 0, name)
+        status, pos = add_track(
+            ctx.store,
+            raw_name,
+            track,
+            position=ctx.args.at,
+            on_duplicate=effective,
+            pin=not ctx.args.no_pin,
+            dry_run=ctx.dry_run,
+        )
+        results.append({"playlist": name, "status": status, "position": pos})
+        if status in ("added", "moved"):
+            changed.append(raw_name)
+    return results, changed
+
+
 def run(ctx: Context) -> int:
     """Execute `add`."""
     args = ctx.args
@@ -90,25 +117,7 @@ def run(ctx: Context) -> int:
     )
     tracker.finish(detail=track.path.name)
 
-    results: list[dict[str, Any]] = []
-    changed: list[str] = []
-    for raw_name in args.playlist:
-        name = ctx.store.resolve(raw_name)
-        is_dup = any(e.filename == track.path.name for e in ctx.store.load(name))
-        effective = ask_duplicate_policy(policy, 1 if is_dup else 0, name)
-        status, pos = add_track(
-            ctx.store,
-            raw_name,
-            track,
-            position=args.at,
-            on_duplicate=effective,
-            pin=not args.no_pin,
-            dry_run=ctx.dry_run,
-        )
-        results.append({"playlist": name, "status": status, "position": pos})
-        if status in ("added", "moved"):
-            changed.append(raw_name)
-
+    results, changed = _add_to_targets(ctx, track, policy)
     refreshed = ctx.refresh(changed)
     lines = [f"Track: {track.path.name} ({'reused' if track.reused else 'downloaded'})"]
     lines += [f"  - {r['playlist']}: {r['status']} at #{r['position']}" for r in results]
