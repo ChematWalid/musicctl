@@ -26,6 +26,7 @@ from ..core.fsutil import atomic_write_bytes, atomic_write_text
 from ..core.lock import library_lock
 from ..core.naming import AUDIO_EXTENSIONS
 from ..errors import UsageError
+from ..platform.files import remove
 
 log = logging.getLogger("musicctl")
 
@@ -112,7 +113,7 @@ def covers(cfg: MusicConfig, names: list[str]) -> list[Path | None]:
         UsageError: If a name is a path.
     """
     for name in names:
-        if name in ("", ".", "..") or "/" in name or "\0" in name:
+        if name in ("", ".", "..") or Path(name).name != name or "\0" in name:
             raise UsageError(f"Not the name of a file in Tracks/: {name!r}")
     folder = cfg.state_dir / FOLDER
     index = _load_index(folder)
@@ -162,6 +163,6 @@ def _store(cfg: MusicConfig, found: dict[str, Known], images: dict[str, bytes]) 
         for path, st in sorted(files, key=lambda f: -f[1].st_mtime_ns):
             room -= st.st_size
             if path.name not in used or room < 0:
-                path.unlink()
+                remove(path)
         rows = {n: [k.mtime, k.size, k.image] for n, k in index.items()}
         atomic_write_text(folder / INDEX, json.dumps(rows), 0o600)

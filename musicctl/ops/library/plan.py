@@ -16,6 +16,7 @@ from pathlib import Path
 from ...core.copying import Stamp
 from ...core.fsutil import atomic_write_text
 from ...errors import MusicctlError
+from ...platform.files import remove
 
 log = logging.getLogger("musicctl")
 
@@ -78,8 +79,8 @@ def load(state_dir: Path) -> Plan | None:
 
 def forget(state_dir: Path) -> None:
     """The move is over."""
-    (state_dir / PLAN).unlink(missing_ok=True)  # first: without it, the other one means nothing
-    (state_dir / JOURNAL).unlink(missing_ok=True)
+    remove(state_dir / PLAN, missing_ok=True)  # first: without it, the other one means nothing
+    remove(state_dir / JOURNAL, missing_ok=True)
 
 
 class Journal:

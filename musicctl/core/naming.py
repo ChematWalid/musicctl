@@ -6,6 +6,8 @@ import re
 import unicodedata
 from functools import lru_cache
 
+from ..platform.names import usable
+
 AUDIO_EXTENSIONS = frozenset({".mp3", ".opus", ".flac", ".m4a", ".ogg", ".wav"})
 KEPT_KEYS = 1 << 15
 """How many texts the comparisons remember: `musicctl serve` compares the same library again and again."""
@@ -58,6 +60,6 @@ def sort_text(text: str) -> str:
 
 
 def sanitize_filename(name: str, fallback: str = "Unknown") -> str:
-    """Replace filesystem-unsafe characters with `_` and trim dots/spaces."""
+    """Replace filesystem-unsafe characters with `_` and trim dots/spaces; no name of a device on Windows."""
     cleaned = _UNSAFE_CHARS.sub("_", name).strip(" .")
-    return cleaned or fallback
+    return usable(cleaned or fallback)

@@ -30,7 +30,7 @@ from musicctl.services.listening import Playback
 from musicctl.services.place import Source
 from musicctl.services.player import started_players
 from musicctl.services.suggestions import Recommendation
-from tests.conftest import silent
+from tests.conftest import executable, silent
 from tests.test_real_mpv import run, until
 
 URL = "https://music.youtube.com/watch?v="
@@ -71,7 +71,7 @@ def stream(mix: Path, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path
     threading.Thread(target=server.serve_forever, daemon=True).start()
     ytdlp = mix / "bin" / "yt-dlp"
     ytdlp.write_text(YTDLP.format(python=sys.executable, server=f"http://127.0.0.1:{server.server_port}"))
-    ytdlp.chmod(0o755)
+    executable(ytdlp)
     yield mix
     server.shutdown()
 

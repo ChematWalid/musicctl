@@ -27,7 +27,7 @@ def probe_audio(path: Path) -> tuple[str, int]:
             str(path),
         ],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=False,
     )
     if proc.returncode != 0:

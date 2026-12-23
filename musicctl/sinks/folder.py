@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from ..core.config import MusicConfig
-from ..core.fsutil import atomic_write_text
+from ..core.fsutil import atomic_write_text, relative_path
 from ..core.models import PlaylistEntry
 from ..formats.base import FORMATS, PlaylistFormat, TrackRef
+from ..platform.files import remove
 from .base import SINKS, options
 
 
@@ -37,7 +37,7 @@ class FolderSink:
         tracks = []
         for e in entries:
             path = (cfg.playlists_dir / e.path_str).resolve()
-            location = str(path) if absolute else os.path.relpath(path, target.parent)
+            location = str(path) if absolute else relative_path(path, target.parent)
             tracks.append(TrackRef.from_label(e.label, location, e.duration))
         atomic_write_text(target, fmt.render(playlist, tracks))
 
@@ -49,7 +49,7 @@ class FolderSink:
         """Delete the exported file."""
         directory, fmt, _ = self._settings(cfg)
         if directory is not None and not dry_run:
-            (directory / f"{playlist}{fmt.extensions[0]}").unlink(missing_ok=True)
+            remove(directory / f"{playlist}{fmt.extensions[0]}", missing_ok=True)
 
 
 SINKS.register("folder", FolderSink())

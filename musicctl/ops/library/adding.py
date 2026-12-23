@@ -14,7 +14,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from ...core.computer import same_drive
 from ...core.config import MusicConfig, expand_path
 from ...core.copying import copy, link, same_content, stamp
 from ...core.fsutil import ensure_link
@@ -23,6 +22,8 @@ from ...core.naming import AUDIO_EXTENSIONS, normalize_key, sanitize_filename
 from ...core.progress import StepProgress, no_progress
 from ...download.local import TrackIndex
 from ...errors import MusicctlError, UsageError
+from ...platform.drives import same_drive
+from ...platform.files import remove
 from ...smart.tags import read_tags
 from .checking import enough_space, size_of
 from .folders import is_set_up
@@ -112,7 +113,7 @@ def _bring(source: Path, target: Path, how: How, meter: Meter) -> None:
         except OSError:  # on another drive, or one without links
             proof = copy(source, target, meter.tick)
     if how == "move" and stamp(source) == proof:
-        source.unlink()
+        remove(source)
 
 
 def _bring_lyrics(song: Path, target: Path, how: How, meter: Meter) -> int:
@@ -130,7 +131,7 @@ def _drop_double(song: Path, twin: Path) -> None:
         return
     if song.samefile(twin) and (twin.is_symlink() or song.parent.samefile(twin.parent)):
         return  # the library uses this very file
-    song.unlink()
+    remove(song)
 
 
 def _ready(cfg: MusicConfig, raw: str | Path) -> Path:

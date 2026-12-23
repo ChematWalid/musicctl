@@ -20,6 +20,7 @@ from musicctl.history.mpris import MPRIS
 from musicctl.services.wrapped import CHAPTERS, wrapped
 from musicctl.smart.context import EvalContext
 from musicctl.smart.tags import Tags
+from tests.conftest import read_time_zone
 
 NOW = datetime(2026, 12, 20, 12, tzinfo=UTC)
 JUNO, MIRA, ADA = ("Juno Reed", "Harbour"), ("Mira Vale", "Tides"), ("Ada Finch", "Lanterns")
@@ -29,10 +30,10 @@ JUNO, MIRA, ADA = ("Juno Reed", "Harbour"), ("Mira Vale", "Tides"), ("Ada Finch"
 def behind_utc(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Local time is ten hours behind UTC."""
     monkeypatch.setenv("TZ", "XXX+10")
-    time.tzset()
+    read_time_zone()
     yield
     monkeypatch.undo()
-    time.tzset()
+    read_time_zone()
 
 
 def at(year: int, month: int, day: int, hour: int = 12, minute: int = 0) -> datetime:

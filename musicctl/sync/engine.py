@@ -19,6 +19,7 @@ from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
+from ..platform.files import remove
 from ..sinks import Sink
 from ..sources.base import FetchRequest, RemoteTrack, Source
 from ..ui.planned import Planned, planned
@@ -265,6 +266,6 @@ class SyncEngine:
             return
         for path in found:
             log.info("Pruning orphan song: %s", path.name)
-            path.unlink()
+            remove(path)
         for sid in [sid for sid, fname in index.items() if fname not in used]:
             index.pop(sid, None)

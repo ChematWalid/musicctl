@@ -22,10 +22,12 @@ from musicctl.core.fsutil import atomic_write_text
 from musicctl.core.jobs import JobCancelled
 from musicctl.core.lock import library_lock
 from musicctl.core.store import PlaylistStore
+from musicctl.errors import FileInUseError
 from musicctl.ops.library import afterwards, checking, clearing, meter, moving
 from musicctl.services import last_played
 from musicctl.services.control import following
 from musicctl.services.place import Place, Song
+from tests.conftest import on_linux
 
 SHM = Path("/dev/shm")
 SONGS = {
@@ -343,7 +345,7 @@ def test_drive_full_in_the_middle(tmp_path: Path, target: Path, monkeypatch: pyt
     assert_moved(config, target)
 
 
-@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs rights that can be missing")
+@on_linux("folders have no such rights there")
 def test_no_rights(tmp_path: Path) -> None:
     config, closed = make(tmp_path), tmp_path / "closed"
     closed.mkdir(mode=0o500)
@@ -571,3 +573,25 @@ def test_progress_and_cancelling(tmp_path: Path, target: Path, monkeypatch: pyte
     assert done == total and detail.startswith(f"{len(SONGS) + 1} files ready")  # with the lyrics
     assert [row[0] for row in told[4:]] == sorted(row[0] for row in told[4:])
     assert any("left" in row[2] for row in told)
+
+
+def test_an_old_file_that_is_open_elsewhere(
+    tmp_path: Path, target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows does not delete it then: the others go, and the same command deletes it later."""
+    config, name, real = make(tmp_path), "Juno Reed - Harbour.mp3", clearing.remove
+    song = tmp_path / "old" / "Tracks" / name
+
+    def refuse(path: Path) -> None:
+        if path == song:
+            raise FileInUseError(f"{path} is open")
+        real(path)
+
+    monkeypatch.setattr(clearing, "remove", refuse)
+    assert move(config, target) == 1
+    assert in_use(config) == target
+    assert [path.name for path in song.parent.iterdir()] == [name]
+    assert_complete(config)
+    monkeypatch.setattr(clearing, "remove", real)
+    assert move(config, target) == 0
+    assert_moved(config, target)

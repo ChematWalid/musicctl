@@ -9,8 +9,11 @@ from typing import Any
 import pytest
 
 from musicctl.core.config import MusicConfig
-from musicctl.services import file_manager
+from musicctl.platform.posix import file_manager
+from tests.conftest import on_linux
 from tests.test_playlist_command import A, call
+
+pytestmark = on_linux("#40: a song in the Explorer")
 
 
 @pytest.fixture

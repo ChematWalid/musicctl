@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from ..platform.files import remove, replace
+
 log = logging.getLogger("musicctl")
 
 SNAPSHOT_DIRNAME = "snapshots"
@@ -55,11 +57,13 @@ class Snapshots:
         """
         source, target = self._dir(old), self._dir(new)
         before = [p.stem for p in self.list(new)]
+        if source.is_dir() and target.is_dir() and source.samefile(target):  # only another case
+            replace(source, target)
         target.mkdir(parents=True, exist_ok=True)
-        if source.is_dir():
+        if source.is_dir() and not source.samefile(target):
             for path in list(source.iterdir()):
                 if path.name.split(".")[0] not in leave:
-                    path.replace(target / path.name)
+                    replace(path, target / path.name)
             if not any(source.iterdir()):
                 source.rmdir()
         marker = self.take(new, text, pins).with_suffix(".renamed.json")
@@ -80,9 +84,9 @@ class Snapshots:
 
     def drop(self, snapshot: Path) -> None:
         """Delete one snapshot."""
-        snapshot.unlink()
+        remove(snapshot)
         for suffix in (".pins.json", ".renamed.json"):
-            snapshot.with_suffix(suffix).unlink(missing_ok=True)
+            remove(snapshot.with_suffix(suffix), missing_ok=True)
 
     def list(self, playlist: str) -> list[Path]:
         """Snapshots of `playlist`, oldest first."""

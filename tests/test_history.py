@@ -18,6 +18,7 @@ from musicctl.history import lastfm as lastfm_mod
 from musicctl.history import listenbrainz as lb_mod
 from musicctl.history.scrobble import load_cursors, scrobble
 from musicctl.history.stats import analyze, plays_by_file
+from tests.conftest import executable
 from tests.fakes import FakeServer
 
 CLIAMP_PLAYS = [
@@ -47,7 +48,7 @@ def fake_cliamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     data.write_text(json.dumps(list(reversed(CLIAMP_PLAYS))))
     script = bindir / "cliamp"
     script.write_text(f"#!/bin/sh\ncat '{data}'\n")
-    script.chmod(0o755)
+    executable(script)
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}/usr/bin:/bin")
     return data
 

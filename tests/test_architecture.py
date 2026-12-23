@@ -25,7 +25,10 @@ MAX_FUNCTION = 40
 # ---- Python ---------------------------------------------------------------------------
 
 ENTRY_POINTS = ("__main__", "cli", "entrypoints", "plugins", "server")
-LEVELS = {"core": 0, "errors": 0, "registry": 0, "query": 2, "commands": 3, **dict.fromkeys(ENTRY_POINTS, 4)}
+LEVELS = {
+    **{"platform": -1, "errors": -1, "core": 0, "registry": 0},
+    **{"query": 2, "commands": 3, **dict.fromkeys(ENTRY_POINTS, 4)},
+}
 """Modules import from their own level and those below; what is not named is at 1, like `services` and `ops`."""
 
 
@@ -67,6 +70,89 @@ def python_imports_private(sources: Sources) -> set[str]:
         for module, name in _imports(path, text)
         if name.startswith("_") and not name.startswith("__") and module != name
     }
+
+
+SYSTEM_MODULES = {"fcntl", "msvcrt", "ctypes", "_winapi", "winreg", "winrt"}
+SYSTEM_NAMES = {"sys.platform", "os.name"}
+SYSTEM_WORDS = re.compile(r"/proc\b|/bin/sh|\b(?:systemctl|busctl|xdg-open|schtasks)\b")
+
+
+def python_asks_the_system(sources: Sources) -> set[str]:
+    """Only `musicctl/platform/` knows the operating system; callers never ask which one it is."""
+    return {
+        f"{path} -> {found}"
+        for path, text in _python(sources)
+        if not path.startswith("musicctl/platform/")
+        for found in _system_parts(ast.parse(text))
+    }
+
+
+def _system_parts(tree: ast.AST) -> Iterator[str]:
+    """What belongs to one system: modules, questions which one it is, and texts that are no docstring."""
+    texts = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            yield from (a.name for a in node.names if a.name.split(".")[0] in SYSTEM_MODULES)
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            if (node.module or "").split(".")[0] in SYSTEM_MODULES:
+                yield node.module or ""
+        elif isinstance(node, ast.Attribute) and ast.unparse(node) in SYSTEM_NAMES:
+            yield ast.unparse(node)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in texts:
+            yield from SYSTEM_WORDS.findall(node.value)
+
+
+TEXT_METHODS = {"read_text": 0, "write_text": 1}
+STARTS = {"run", "Popen", "check_output"}
+
+
+def python_text_without_encoding(sources: Sources) -> set[str]:
+    """Every file and program is read and written in UTF-8, which is not what Windows does by itself."""
+    return {
+        f"{path}:{node.lineno}"
+        for path, text in _python(sources)
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.Call) and _guesses_the_encoding(node)
+    }
+
+
+def _guesses_the_encoding(call: ast.Call) -> bool:
+    options = {k.arg: ast.unparse(k.value) for k in call.keywords}
+    name = call.func.attr if isinstance(call.func, ast.Attribute) else ast.unparse(call.func)
+    if "encoding" in options:
+        return False
+    if name in TEXT_METHODS:
+        return len(call.args) <= TEXT_METHODS[name]
+    if name in STARTS:
+        return "text" in options
+    modes = [a.value for a in call.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+    of_path = isinstance(call.func, ast.Attribute) and (not call.args or modes[:1] != [])
+    is_file = name == "open" and (isinstance(call.func, ast.Name) or of_path)
+    return is_file and not any("b" in m for m in [options.get("mode", ""), *modes[-1:]])
+
+
+def the_systems_differ(sources: Sources) -> set[str]:
+    """What `platform/JOB.py` offers has the same arguments in `posix/JOB.py` and `windows/JOB.py`."""
+    sides: dict[str, dict[str, set[str]]] = {"posix": {}, "windows": {}}
+    for path, text in _python(sources):
+        parts = path.split("/")
+        if len(parts) == 4 and parts[1] == "platform" and parts[3] != "__init__.py":
+            sides[parts[2]][parts[3]] = set(_offered(ast.parse(text)))
+    posix, windows = sides["posix"], sides["windows"]
+    return {
+        f"{job}: {name}"
+        for job in posix.keys() | windows.keys()
+        for name in posix.get(job, set()) ^ windows.get(job, set())
+        if re.split(r"\W", name)[0] in sources.get(f"musicctl/platform/{job}", name)
+    }
+
+
+def _offered(tree: ast.AST, owner: str = "") -> Iterator[str]:
+    for node in ast.iter_child_nodes(tree):
+        if isinstance(node, ast.FunctionDef) and not node.name.startswith("_"):
+            yield f"{owner}{node.name}({ast.unparse(node.args)}) -> {node.returns and ast.unparse(node.returns)}"
+        elif isinstance(node, ast.ClassDef) and not node.name.startswith("_"):
+            yield from _offered(node, f"{node.name}.")
 
 
 def _python(sources: Sources) -> Iterator[tuple[str, str]]:
@@ -194,6 +280,9 @@ RULES: tuple[Rule, ...] = (
     long_functions,
     python_imports_upwards,
     python_imports_private,
+    python_asks_the_system,
+    python_text_without_encoding,
+    the_systems_differ,
     rust_imports_upwards,
     rust_colours,
     rust_pixels,
@@ -278,6 +367,19 @@ def rust_function(lines: int) -> str:
         (python_imports_upwards, "musicctl/ops/a.py", "import json", "import musicctl.cli"),
         (python_imports_upwards, "musicctl/ops/a.py", "from .. import services", "from .. import commands"),
         (python_imports_private, "musicctl/sinks/a.py", "from . import b as _b", "from .b import _c"),
+        (python_imports_upwards, "musicctl/platform/a.py", "from ..errors import c", "from ..core import c"),
+        (python_asks_the_system, "musicctl/core/a.py", "import socket", "import fcntl"),
+        (python_asks_the_system, "musicctl/core/a.py", '"""Asks busctl."""', 'x = ["busctl", "list"]'),
+        (python_asks_the_system, "musicctl/core/a.py", "x = os.environ", "x = sys.platform == 'linux'"),
+        (python_text_without_encoding, "musicctl/a.py", 'a.open("rb")', 'a.open("w")'),
+        (
+            python_text_without_encoding,
+            "musicctl/a.py",
+            'a.write_text(b, encoding="utf-8")',
+            "a.write_text(b)",
+        ),
+        (python_text_without_encoding, "musicctl/a.py", "run(a, capture_output=True)", "run(a, text=True)"),
+        (the_systems_differ, "musicctl/platform/posix/a.py", "def _f(): ...", "def f(): ..."),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::theme::size;", "use crate::app::Page;"),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::state::client::State;", RUST_CLIENT),
         (rust_imports_upwards, "gui/src/screens/a.rs", "use crate::components::b;", "use crate::app::Page;"),

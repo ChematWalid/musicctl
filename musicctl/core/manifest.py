@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import MusicctlError
+from ..platform.files import replace
 from .models import PlaylistEntry
 
 
@@ -41,7 +42,7 @@ def save_manifest(state_dir: Path, data: dict[str, list[dict[str, Any]]]) -> Non
     path = manifest_path(state_dir)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    replace(tmp, path)
 
 
 def pin_track(

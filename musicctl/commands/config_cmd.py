@@ -25,10 +25,28 @@ from ..core.secrets import SECRET_KEY, SECRETS_PATH, env_name, redact
 from ..core.toml import dotted, set_key
 from ..errors import UsageError
 from ..ops.config_file import rewrite
+from ..platform import folders
+from ..platform.programs import EDITOR
 from ..smart.refresh import configured_rules
 from .base import CommandSpec, Context, register
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "config.example.toml"
+
+EXAMPLE_FOLDERS = {
+    "~/Music/musicctl/Tracks": folders.TRACKS,
+    "~/Music/musicctl/Playlists": folders.PLAYLISTS,
+    "~/.local/state/musicctl": folders.STATE,
+    "~/.config/musicctl": folders.CONFIG,
+}
+"""What stands in the example, and what it is on this computer."""
+
+
+def example_text() -> str:
+    """The example config with the folders of this computer."""
+    text = EXAMPLE.read_text(encoding="utf-8")
+    for written, here in EXAMPLE_FOLDERS.items():
+        text = text.replace(written, here)
+    return text
 
 
 def configure(p: argparse.ArgumentParser) -> None:
@@ -74,7 +92,7 @@ def _parse_value(key: tuple[str, ...], text: str, old: Any) -> Any:
     """`text` as TOML, else as plain text; its type must be that of the example config or of `old`."""
     name = dotted(key)
     # Optional settings are commented out in the example.
-    example = re.sub(r"^# (?=\w+ = )", "", EXAMPLE.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    example = re.sub(r"^# (?=\w+ = )", "", example_text(), flags=re.MULTILINE)
     known = _find(tomllib.loads(example), key)
     known = old if known is None else known
     if key[0] == "smart":
@@ -164,12 +182,12 @@ def run(ctx: Context) -> int:
         if path.exists():
             raise UsageError(f"{path} already exists; not overwriting.")
         path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(EXAMPLE, path)
+        path.write_text(example_text(), encoding="utf-8")
         ctx.out.emit(
             {"path": str(path)}, f"Created {path} from the example; edit it with `musicctl config edit`."
         )
     elif action == "edit":
-        editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "nano"
+        editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or EDITOR
         return subprocess.run([editor, str(path)], check=False).returncode
     else:
         if DEFAULT_CONFIG_PATH.exists():

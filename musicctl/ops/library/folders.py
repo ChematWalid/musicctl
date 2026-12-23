@@ -7,11 +7,11 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...core.computer import free_space
 from ...core.config import MusicConfig, expand_path, resolve_config_path
 from ...core.naming import AUDIO_EXTENSIONS
 from ...core.toml import set_key
 from ...errors import MusicctlError, UsageError
+from ...platform.drives import free_space
 from ..config_file import rewrite
 from .plan import load
 

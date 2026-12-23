@@ -28,11 +28,13 @@ def _snapshot(sandbox: Path, outputs: list[Any]) -> dict[str, Any]:
         if not base.exists():
             continue
         for path in sorted(base.rglob("*")):
-            rel = str(path.relative_to(sandbox))
+            rel = path.relative_to(sandbox).as_posix()
             if path.is_dir():
                 files[rel] = "<dir>"
             elif path.suffix in (".m3u8", ".m3u"):
-                files[rel] = path.read_text(encoding="utf-8").replace(str(sandbox), "<SANDBOX>")
+                files[rel] = (
+                    path.read_text(encoding="utf-8").replace(str(sandbox), "<SANDBOX>").replace("\\", "/")
+                )
             else:
                 files[rel] = (
                     f"<link ino={path.stat().st_ino == (sandbox / 'Tracks' / path.name).stat().st_ino}>"
@@ -85,8 +87,8 @@ def test_full_session_matches_golden(
         code = main(
             ["-c", cfg, "--json", *argv, *([] if argv[0] in ("list", "diff", "unpin") else ["--no-refresh"])]
         )
-        out = capsys.readouterr().out.replace(str(sandbox), "<SANDBOX>")
-        shown_argv = [a.replace(str(sandbox), "<SANDBOX>") for a in argv]
+        out = capsys.readouterr().out.replace("\\\\", "/").replace(sandbox.as_posix(), "<SANDBOX>")
+        shown_argv = [a.replace(str(sandbox), "<SANDBOX>").replace(os.sep, "/") for a in argv]
         data = json.loads(out)["data"] if out.strip() else None
         if argv == ["list", "--json"]:
             for playlist in data:

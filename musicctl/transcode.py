@@ -20,6 +20,7 @@ from mutagen.oggopus import OggOpus
 from .core import jobs
 from .core.fsutil import link_or_copy
 from .errors import MusicctlError
+from .platform.files import remove, replace
 from .smart.tags import read_tags
 
 ENCODERS = {"opus": "libopus", "mp3": "libmp3lame"}
@@ -69,16 +70,16 @@ def convert(src: Path, dest: Path, profile: Profile) -> None:
     """
     dest.parent.mkdir(parents=True, exist_ok=True)
     if src.suffix.lower() == profile.suffix and 0 < read_tags(src).bitrate <= profile.kbps * VBR_SLACK:
-        dest.unlink(missing_ok=True)
+        remove(dest, missing_ok=True)
         link_or_copy(src, dest)
         return
     tmp = dest.with_name(f"{TMP_PREFIX}{hashlib.md5(dest.name.encode()).hexdigest()}.tmp")
     try:
         _ffmpeg(src, tmp, profile)
         _copy_tags(src, tmp, profile)
-        tmp.replace(dest)
+        replace(tmp, dest)
     finally:
-        tmp.unlink(missing_ok=True)
+        remove(tmp, missing_ok=True)
 
 
 def _ffmpeg(src: Path, out: Path, profile: Profile) -> None:

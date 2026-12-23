@@ -16,12 +16,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ...app import open_app
-from ...core.computer import can_link, remove_probes, settle, settle_all
 from ...core.config import MusicConfig, expand_path
 from ...core.copying import PART, Stamp, copy, link, place, same_content, stamp
 from ...core.progress import StepProgress, no_progress
 from ...core.store import PlaylistStore
 from ...errors import MusicctlError, UsageError
+from ...platform.drives import remove_probes, takes_hard_link
+from ...platform.files import remove, settle, settle_all
 from .afterwards import tell_players
 from .checking import check, prepare, size_of
 from .clearing import clear, left_in
@@ -75,7 +76,7 @@ class _Mover:
         for folder in (self.plan.tracks, self.plan.playlists):
             remove_probes(folder)
             for unfinished in folder.glob(f".musicctl-*{PART}"):
-                unfinished.unlink()
+                remove(unfinished)
         for _ in range(PASSES):
             if not sum([self._bring(old) for old in self.files()]):
                 return
@@ -105,7 +106,9 @@ class _Mover:
         if self.plan.linked:
             return link(old, new, again)
         twin = self.twins.get(mark)
-        if twin and twin.exists() and can_link(twin, self.plan.tracks):  # two names of one file stay that
+        if (
+            twin and twin.exists() and takes_hard_link(twin, self.plan.tracks)
+        ):  # two names of one file stay that
             link(twin, new, again)
             return mark
         self.twins[mark] = new
@@ -124,8 +127,8 @@ class _Mover:
             os.symlink(target.name if target.parent == self.plan.old_tracks.resolve() else target, part)
         except OSError as exc:  # such as on FAT: then the song itself
             log.debug("%s becomes a file, as links are not possible: %s", new, exc)
-            return copy(old, new, self.meter.tick, replace=True)
-        place(part, new, replace=again or new.is_symlink())
+            return copy(old, new, self.meter.tick, again=True)
+        place(part, new, again=again or new.is_symlink())
         return mark
 
     def _list(self, old: Path, new: Path, again: bool) -> Stamp:
@@ -134,7 +137,7 @@ class _Mover:
         written = self.store.codec.read(old)
         entries = self.store.from_here(written)
         if entries == written:
-            mark = copy(old, new, replace=True)
+            mark = copy(old, new, again=True)
         else:
             part = new.with_name(f".musicctl-{uuid.uuid4().hex}{PART}")
             with part.open("x", encoding="utf-8") as file:
@@ -144,7 +147,7 @@ class _Mover:
             os.utime(part, ns=(old.stat().st_atime_ns, old.stat().st_mtime_ns))
             if self.store.codec.read(part) != entries:
                 raise MusicctlError(f"The playlist {old} cannot be written to {new}.")
-            place(part, new, replace=True)
+            place(part, new, again=True)
         self.store.link(old.stem, entries)
         return mark
 

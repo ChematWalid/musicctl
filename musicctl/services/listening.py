@@ -13,7 +13,8 @@ from ..core.config import MusicConfig
 from ..history import Play
 from ..history.mpris import MPRIS
 from ..history.scrobble import eligible
-from .mpris import BUS_ERRORS, bus_players, names_of, read_track
+from ..platform.media import BUS_ERRORS, bus_players
+from .mpris import names_of, read_track
 from .player import PLAYERS
 
 log = logging.getLogger("musicctl")

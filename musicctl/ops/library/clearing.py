@@ -7,14 +7,19 @@ copied stays.
 
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
 from ...core.copying import Stamp, stamp
 from ...core.fsutil import remove_empty
-from ...errors import MusicctlError
+from ...errors import FileInUseError, MusicctlError
+from ...platform.files import remove
+from ...ui.plural import count
 from .folders import INDEX
 from .plan import Journal, Plan, Proof
+
+log = logging.getLogger("musicctl")
 
 
 def _is_one_file(old: Path, new: Path) -> bool:
@@ -48,7 +53,12 @@ def _links(folder: Path, plan: Plan, journal: Journal) -> list[Path]:
 
 
 def clear(plan: Plan, journal: Journal) -> list[str]:
-    """Delete the old files that are proven, and the folders that are empty then; returns what is left."""
+    """Delete the old files that are proven, and the folders that are empty then; returns what is left.
+
+    Raises:
+        FileInUseError: If some cannot be deleted now. All others are gone then.
+        MusicctlError: If the new place is not there.
+    """
     for old, new in ((plan.old_tracks, plan.tracks), (plan.old_playlists, plan.playlists)):
         if old.is_dir() and (not new.is_dir() or old.samefile(new)):
             raise MusicctlError(f"{new} is not where the library was moved to: nothing was deleted.")
@@ -56,14 +66,27 @@ def clear(plan: Plan, journal: Journal) -> list[str]:
     lists = [old for old, _ in proofs if old.parent == plan.old_playlists and old.suffix == INDEX]
     folders = [folder for old in lists if (folder := old.with_suffix("")).is_dir()]
     links = [file for folder in folders for file in _links(folder, plan, journal)]
-    for file in links:  # while the songs are there: afterwards a new file could look like one of them
-        file.unlink()
-    for old, proof in proofs:
-        if _is_proven(old, proof):
-            old.unlink()
+    # The links first, while the songs are there: afterwards a new file could look like one of them.
+    busy = [file for file in links if not _delete(file)]
+    busy += [old for old, proof in proofs if _is_proven(old, proof) and not _delete(old)]
     for folder in (*folders, plan.old_tracks, plan.old_playlists):
         remove_empty(folder)
+    if busy:  # the proofs are still needed for them
+        raise FileInUseError(
+            f"{count(len(busy), 'old file')} cannot be deleted, such as {busy[0]}: another program has it open, "
+            f"or you have no right to"
+        )
     return left_in(plan)
+
+
+def _delete(file: Path) -> bool:
+    """Whether it worked; if not, another program has the file open."""
+    try:
+        remove(file)
+    except PermissionError as exc:
+        log.debug("%s stays for now: %s", file, exc)
+        return False
+    return True
 
 
 def left_in(plan: Plan) -> list[str]:

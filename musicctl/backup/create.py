@@ -18,6 +18,7 @@ from ..core.secrets import SECRETS_PATH
 from ..errors import UsageError
 from ..formats.m3u import M3U
 from ..history.lastfm import session_path
+from ..platform.files import remove, replace
 from ..services.ytmusic import auth_file
 from ..ui.plural import count
 from .config import scrub_config
@@ -142,7 +143,7 @@ def create_backup(
         return report
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(f".{target.name}.tmp")
-    tmp.unlink(missing_ok=True)
+    remove(tmp, missing_ok=True)
     try:
         with (
             open(tmp, "xb", opener=private) as raw,
@@ -160,7 +161,7 @@ def create_backup(
                 progress(done, len(files), path.name)
             about = {"format": FORMAT, "musicctl": __version__, "created": datetime.now(UTC).isoformat()}
             zf.writestr(MANIFEST, json.dumps({**about, "files": listing}, ensure_ascii=False, indent=1))
-        tmp.replace(target)
+        replace(tmp, target)
     finally:
-        tmp.unlink(missing_ok=True)
+        remove(tmp, missing_ok=True)
     return report

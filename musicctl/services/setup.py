@@ -8,7 +8,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from ..core.computer import free_space, install_command, music_folder
 from ..core.config import MusicConfig, expand_path, resolve_config_path
 from ..core.toml import set_key
 from ..download.spotdl_env import find_spotdl
@@ -17,6 +16,9 @@ from ..errors import MusicctlError, UsageError
 from ..ops.config_file import rewrite
 from ..ops.library import folders
 from ..ops.library.adding import songs_in
+from ..platform.drives import free_space
+from ..platform.folders import music as music_folder
+from ..platform.programs import INSTALLERS
 from . import daily, suggestions, timers
 from .accounts import account_status
 
@@ -32,7 +34,7 @@ class Program:
     Attributes:
         purpose: What for, after "for".
         page: Where it tells how to install it, for a computer without any of the package managers.
-        packages: Its name for each of `core.computer.INSTALLERS` that has it.
+        packages: Its name for each of `platform.programs.INSTALLERS` that has it.
         find: Its path; raises `MusicctlError` without it.
     """
 
@@ -126,6 +128,14 @@ CHOICES = {
         _setting(("recommend", "suggestions"), True, False),
     ),
 }
+
+
+def install_command(packages: dict[str, str]) -> str:
+    """How to install a program here: `packages` has its name for each of `INSTALLERS` ("" if none is found)."""
+    for installer, command in INSTALLERS.items():
+        if installer in packages and shutil.which(installer):
+            return command.format(packages[installer])
+    return ""
 
 
 def programs() -> list[dict[str, Any]]:

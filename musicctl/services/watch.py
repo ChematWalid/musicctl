@@ -26,10 +26,10 @@ from ..history import HISTORY, Play
 from ..history.cliamp import CLIAMP
 from ..history.mpris import MPRIS, NAME
 from ..history.scrobble import announce, scrobble, targets
+from ..platform.media import bus_players, monitor
 from . import last_played
 from .control import MpvControl
 from .listening import SETTLE_SECONDS, Playback, Tracker, read_players, recorded_before, watched_players
-from .mpris import bus_players, monitor
 from .player import Started, started_players
 
 log = logging.getLogger("musicctl")

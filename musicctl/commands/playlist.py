@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import shlex
 
 from ..errors import UsageError
 from ..ops import entries, playlists
+from ..platform.programs import command_line
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
 
@@ -78,7 +78,7 @@ def run(ctx: Context) -> int:
         ctx.out.emit({"playlist": new, "from": old}, f"Renamed '{old}' to '{new}'.")
     elif action == "delete":
         names = playlists.delete(ctx.app, [name, *rest], ctx.dry_run)
-        text = "\n".join(f"Deleted '{n}'. To restore it: musicctl undo {shlex.quote(n)}" for n in names)
+        text = "\n".join(f"Deleted '{n}'. To restore it: musicctl undo {command_line([n])}" for n in names)
         ctx.out.emit({"deleted": names}, text)
     elif action in ("pin", "unpin"):
         names = playlists.keep_at_top(ctx.store, [name, *rest], action == "pin", ctx.dry_run)

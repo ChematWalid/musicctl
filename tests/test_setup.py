@@ -11,10 +11,13 @@ from typing import Any
 import pytest
 
 from musicctl.cli import main
-from musicctl.core import computer
 from musicctl.core import config as config_module
 from musicctl.core.config import load_config
+from musicctl.platform.folders import music
+from musicctl.platform.posix.programs import INSTALLERS as POSIX
+from musicctl.platform.windows.programs import INSTALLERS as WINDOWS
 from musicctl.services import setup, timers
+from tests.conftest import on_linux
 
 
 @pytest.fixture
@@ -86,25 +89,27 @@ def test_counting_plays_is_the_timer(
 def test_programs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     there: set[str] = {"mpv", "apt", "uv"}
     monkeypatch.setattr("shutil.which", lambda name: f"/bin/{name}" if name in there else None)
+    monkeypatch.setattr(setup, "INSTALLERS", POSIX)
     found = {it["name"]: it for it in setup.programs()}
     assert found["mpv"]["found"] and found["mpv"]["install"] == ""
     assert found["ffmpeg"]["install"] == "sudo apt install ffmpeg"
     assert found["yt-dlp"]["install"] == "uv tool install yt-dlp"  # apt has it too, but often too old
     there.clear()
     assert all(it["install"] == "" and it["page"].startswith("https://") for it in setup.programs())
+    monkeypatch.setattr(setup, "INSTALLERS", WINDOWS)
     there.add("winget")
     assert setup.programs()[0]["install"] == "winget install --id shinchiro.mpv"
 
 
+@on_linux("Windows is asked itself")
 def test_music_folder_of_the_desktop(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
-    monkeypatch.setattr("sys.platform", "linux")
     (home / ".config").mkdir()
     dirs = home / ".config" / "user-dirs.dirs"
     dirs.write_text('XDG_MUSIC_DIR="$HOME/Musik"\n')
-    assert computer.music_folder() == home / "Musik"
+    assert music() == home / "Musik"
     dirs.write_text('XDG_MUSIC_DIR="/data/music"\n')
-    assert computer.music_folder() == Path("/data/music")
+    assert music() == Path("/data/music")
 
 
 class Terminal(io.StringIO):
@@ -146,7 +151,7 @@ def test_questions_in_the_terminal(home: Path, monkeypatch: pytest.MonkeyPatch, 
 def test_the_terminal_does_not_begin_anew_either(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = home / ".config" / "musicctl" / "config.toml"
     config.parent.mkdir(parents=True)
-    config.write_text(f'[paths]\ntracks_dir = "{home}/disk/Tracks"\n')
+    config.write_text(f'[paths]\ntracks_dir = "{home.as_posix()}/disk/Tracks"\n')
     assert answer(monkeypatch, "") == 1
     assert not (home / "disk").exists()
 

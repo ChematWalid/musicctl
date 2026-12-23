@@ -31,6 +31,7 @@ from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
+from ..platform.files import remove
 from ..transcode import TMP_PREFIX, Profile, convert, parse_profile
 from ..ui.plural import count
 from .base import SINKS, options
@@ -141,7 +142,7 @@ class DeviceSink:
             if not src.is_file():
                 continue
             if converted.items.pop(str(dest), None):  # left from when `transcode` was set
-                dest.unlink(missing_ok=True)
+                remove(dest, missing_ok=True)
                 replaced = True
             if not dest.exists():
                 link_or_copy(src, dest)
@@ -170,7 +171,7 @@ class DeviceSink:
         """Bring the converted audio of `playlists` up to date; returns the sources that failed."""
         tracks = root / "Tracks"
         for leftover in tracks.glob(f"{TMP_PREFIX}*.tmp"):
-            leftover.unlink()
+            remove(leftover)
         rename = device_names(cfg, profile)
         converted = ConvertedFiles(cfg.state_dir)
         stale: dict[Path, Path] = {}
@@ -224,13 +225,13 @@ class DeviceSink:
             unused = path.name not in referenced and path.stem not in keep_stems
             if path.suffix.lower() in AUDIO_EXTENSIONS and unused:
                 log.info("Removing %s from device folder (no longer in any playlist)", path.name)
-                path.unlink()
+                remove(path)
 
     def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
         """Delete the device playlist (its audio is pruned on the next refresh)."""
         root = self._dir(cfg)
         if root is not None and not dry_run:
-            (root / f"{playlist}.m3u8").unlink(missing_ok=True)
+            remove(root / f"{playlist}.m3u8", missing_ok=True)
 
 
 SINKS.register("device", DeviceSink())

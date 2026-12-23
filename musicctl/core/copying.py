@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ..errors import MusicctlError
-from .computer import settle
+from ..platform.files import remove, replace, settle
 
 log = logging.getLogger("musicctl")
 
@@ -77,22 +77,19 @@ def _write(source: Path, part: Path, tick: Tick) -> bytes:
     return found.digest()
 
 
-def place(part: Path, target: Path, replace: bool = False) -> None:
-    """Give the finished `part` its name. Raises `FileExistsError` for a file that is there, unless `replace`."""
-    if replace:
-        os.replace(part, target)
-    elif os.path.lexists(target):
+def place(part: Path, target: Path, again: bool = False) -> None:
+    """Give the finished `part` its name. Raises `FileExistsError` for a file that is there, unless `again`."""
+    if not again and os.path.lexists(target):
         raise FileExistsError(f"{target} exists already.")
-    else:
-        os.rename(part, target)
+    replace(part, target)
 
 
-def copy(source: Path, target: Path, tick: Tick = no_tick, replace: bool = False) -> Stamp:
+def copy(source: Path, target: Path, tick: Tick = no_tick, again: bool = False) -> Stamp:
     """
     Make `target` a copy of `source` that was read back and compared.
 
     Args:
-        replace: `target` may be there: it is an earlier copy.
+        again: `target` may be there: it is an earlier copy.
 
     Returns:
         The stamp of the `source` that was compared: with another one, it is not proven any more.
@@ -109,10 +106,10 @@ def copy(source: Path, target: Path, tick: Tick = no_tick, replace: bool = False
             same = _write(source, part, tick) == digest(part, tick)
             changed = stamp(source) != before
             if same and not changed:
-                place(part, target, replace)
+                place(part, target, again)
                 return before
         finally:
-            part.unlink(missing_ok=True)
+            remove(part, missing_ok=True)
     if changed:
         raise FileChangesError(f"{source} is being changed by another program.")
     raise MusicctlError(
@@ -120,13 +117,13 @@ def copy(source: Path, target: Path, tick: Tick = no_tick, replace: bool = False
     )
 
 
-def link(source: Path, target: Path, replace: bool = False) -> Stamp:
+def link(source: Path, target: Path, again: bool = False) -> Stamp:
     """Make `target` another name of the very same file, which proves itself."""
     part = target.with_name(f".musicctl-{uuid.uuid4().hex}{PART}")
     try:
         os.link(source, part)
         found = stamp(part)
-        place(part, target, replace)
+        place(part, target, again)
     finally:
-        part.unlink(missing_ok=True)  # it is still there if both were one file already
+        remove(part, missing_ok=True)  # it is still there if both were one file already
     return found

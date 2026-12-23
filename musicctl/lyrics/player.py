@@ -92,7 +92,7 @@ class CliampFollower:
 
     def _poll(self) -> None:
         proc = subprocess.run(
-            ["cliamp", "status", "--json"], capture_output=True, text=True, check=False, timeout=5
+            ["cliamp", "status", "--json"], capture_output=True, encoding="utf-8", check=False, timeout=5
         )
         if proc.returncode == 0 and proc.stdout.strip():
             self._set(_from_state(json.loads(proc.stdout)))
@@ -103,7 +103,7 @@ class CliampFollower:
                 ["cliamp", "remote", "events", "runtime.state"],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
-                text=True,
+                encoding="utf-8",
             )
             assert self._proc.stdout is not None
             for line in self._proc.stdout:

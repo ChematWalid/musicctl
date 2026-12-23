@@ -5,14 +5,14 @@ from __future__ import annotations
 import argparse
 import logging
 from dataclasses import asdict
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
 from ..core.lock import library_lock
 from ..core.naming import fold
-from ..errors import EXIT_PARTIAL, UsageError
+from ..errors import EXIT_PARTIAL, MusicctlError, UsageError
 from ..lyrics.fix import FixOptions, LyricsReport, audio_files, fix, state_of
-from ..lyrics.live import run_live
 from ..lyrics.player import CliampFollower
 from ..lyrics.plugin import install_plugin
 from ..lyrics.transcribe import TranscribeReport, Whisper, skip_reason, transcribe_all
@@ -129,6 +129,10 @@ def _live(ctx: Context) -> int:
     """Execute `lyrics live`."""
     if ctx.out.json_mode:
         raise UsageError("lyrics live is interactive; use `lyrics check --json` for data.")
+    if find_spec("_curses") is None:
+        raise MusicctlError("lyrics live needs curses, which Python does not have on Windows.")
+    from ..lyrics.live import run_live
+
     run_live(CliampFollower(), ctx.cfg.state_dir)
     return 0
 

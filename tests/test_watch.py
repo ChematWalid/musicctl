@@ -21,7 +21,7 @@ from musicctl.history.mpris import MPRIS, journal_path
 from musicctl.history.scrobble import load_cursors, scrobble
 from musicctl.services.listening import Playback, Tracker, to_playback
 from musicctl.services.watch import watched_players
-from tests.conftest import wait_for
+from tests.conftest import executable, on_linux, wait_for
 from tests.fakes import FakeServer
 
 SONG = Playback("mpv", "Alpha", "One", duration=200)
@@ -188,6 +188,7 @@ esac
 """
 
 
+@on_linux("#40: other players on Windows")
 def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
     sandbox: Path, fake: tuple[FakeServer, str]
 ) -> None:
@@ -209,7 +210,7 @@ def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
         "cliamp": f"#!/bin/sh\ncat {sandbox}/history.json\n",
     }.items():
         (bindir / name).write_text(script)
-        (bindir / name).chmod(0o755)
+        executable(bindir / name)
     config = sandbox / "config.toml"
     config.write_text(config.read_text() + f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n')
     # Scale the rule down so the test does not listen for 15 seconds.

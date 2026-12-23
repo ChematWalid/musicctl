@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -18,9 +17,11 @@ from musicctl.core.merged import record_merged
 from musicctl.core.models import TrackResult
 from musicctl.download import spotdl_env
 from musicctl.ops.edit import add_track
+from musicctl.platform import folders
 from musicctl.remotes import load_base
 from musicctl.sinks import http, jellyfin, remote_match
 from musicctl.sinks.base import SINKS
+from tests.conftest import executable
 from tests.fakes import FakeServer
 
 NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three", "Delta - Four")
@@ -202,7 +203,7 @@ class YTMusic(Service):
         monkeypatch.setenv("FAKE_YTM_DB", str(self.db))
         monkeypatch.setattr(spotdl_env, "spotdl_python", lambda: sys.executable)
         monkeypatch.setattr(spotdl_env, "RETRY_DELAY_SECONDS", 0.0)
-        auth = Path(os.environ["HOME"]) / ".config/musicctl/ytmusic_auth.json"
+        auth = Path(folders.CONFIG).expanduser() / "ytmusic_auth.json"
         auth.parent.mkdir(parents=True)
         auth.write_text("{}")
 
@@ -246,7 +247,7 @@ def library(sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.Mon
     (sandbox / "bin").mkdir()
     ytdlp = sandbox / "bin" / "yt-dlp"
     ytdlp.write_text(FAKE_YTDLP.format(python=sys.executable))
-    ytdlp.chmod(0o755)
+    executable(ytdlp)
     monkeypatch.setenv("PATH", str(sandbox / "bin"))
     path = sandbox / "config.toml"
     path.write_text(

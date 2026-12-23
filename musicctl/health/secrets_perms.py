@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import stat
 from pathlib import Path
 
 from ..app import App
 from ..core.secrets import SECRETS_PATH
+from ..platform.files import others_have_rights
 from ..services.ytmusic import auth_file
 from .base import CHECKS, Finding
 
@@ -31,7 +31,7 @@ class SecretsPermissionsCheck:
         return [
             Finding(self.name, "error", f"{p} is readable by other users", str(p), True)
             for p in self._files(app)
-            if p.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO)
+            if others_have_rights(p)
         ]
 
     def fix(self, app: App, findings: list[Finding]) -> int:

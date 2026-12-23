@@ -13,6 +13,8 @@ from ..core.secrets import env_name, get_secret
 from ..download.spotdl_env import spotdl_python
 from ..errors import MusicctlError
 from ..history import lastfm
+from ..platform import folders
+from ..platform.files import remove
 from ..sources.spotify import auth as spotify
 from . import ytmusic
 
@@ -85,7 +87,7 @@ def log_out(cfg: MusicConfig, service: str) -> AccountStatus:
     """Delete the saved login of `service`; returns the state after it. The service itself is not told."""
     path = ACCOUNTS[service].file(cfg)
     try:
-        path.unlink(missing_ok=True)
+        remove(path, missing_ok=True)
     except OSError as exc:
         raise MusicctlError(f"Cannot delete the login {path}: {exc.strerror}") from exc
     return account_status(cfg, service)
@@ -105,7 +107,7 @@ def _needs_lastfm_keys() -> str:
         return ""
     return (
         f"Missing {' and '.join(missing)}: create them at https://www.last.fm/api/account/create and put them "
-        f"in ~/.config/musicctl/secrets.toml, or in {' and '.join(map(env_name, missing))}."
+        f"in {folders.CONFIG}/secrets.toml, or in {' and '.join(map(env_name, missing))}."
     )
 
 

@@ -1,0 +1,80 @@
+"""Replacing and deleting files, and who may read them."""
+
+from __future__ import annotations
+
+import os
+import shlex
+import shutil
+import stat
+import sys
+from pathlib import Path
+
+
+def replace(source: Path, target: Path) -> None:
+    """Rename `source` to `target`, which it replaces."""
+    source.replace(target)
+
+
+def remove(path: Path, missing_ok: bool = False) -> None:
+    """Delete a file."""
+    path.unlink(missing_ok=missing_ok)
+
+
+def remove_tree(folder: Path, ignore_errors: bool = False) -> None:
+    """Delete a folder with all that is in it."""
+    shutil.rmtree(folder, ignore_errors=ignore_errors)
+
+
+def move(source: Path, target: Path) -> None:
+    """Move a file, also to another file system."""
+    shutil.move(source, target)
+
+
+def set_mode(descriptor: int, mode: int) -> None:
+    """Give an open file these permissions."""
+    os.fchmod(descriptor, mode)
+
+
+def others_can_read(path: Path) -> bool:
+    """Whether other users can read `path`."""
+    return bool(path.stat().st_mode & (stat.S_IRGRP | stat.S_IROTH))
+
+
+def others_have_rights(path: Path) -> bool:
+    """Whether other users can do anything with `path`."""
+    return bool(path.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO))
+
+
+def make_private_folder(folder: Path) -> bool:
+    """Create `folder` so that only this user can enter it. False when it belongs to somebody else."""
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if folder.is_symlink() or folder.stat().st_uid != os.geteuid():
+        return False
+    folder.chmod(0o700)
+    return True
+
+
+def untrusted(path: Path) -> str:
+    """Why another user could change or replace `path` ("" when none can). Root is trusted."""
+    for start in dict.fromkeys((path, path.resolve())):
+        for p in (start, *start.parents):
+            info = p.stat()
+            if info.st_uid not in (0, os.geteuid()):
+                return f"{p} belongs to another user"
+            # In a sticky directory such as /tmp, others cannot replace what is ours.
+            sticky = info.st_mode & stat.S_ISVTX and p not in (start, start.parent)
+            if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not sticky:
+                return f"{p} is writable by other users (run: chmod go-w {shlex.quote(str(p))})"
+    return ""
+
+
+def settle(descriptor: int) -> None:
+    """Write an open file to its drive, and forget it, so that reading it asks the drive."""
+    os.fsync(descriptor)
+    if sys.platform != "darwin":
+        os.posix_fadvise(descriptor, 0, 0, os.POSIX_FADV_DONTNEED)
+
+
+def settle_all() -> None:
+    """Write everything to the drives, also the names of new files."""
+    os.sync()

@@ -5,10 +5,17 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from ...core.computer import can_have_links, can_link, free_space, refused_names, same_drive, standing
 from ...core.config import MusicConfig
 from ...core.fsutil import LINK_MODES, remove_empty
 from ...errors import MusicctlError, UsageError
+from ...platform.drives import (
+    free_space,
+    refused_names,
+    same_drive,
+    standing,
+    takes_hard_link,
+    takes_links,
+)
 from .folders import INDEX, PLAYLISTS, SONG_FILES, TRACKS, files_in, refuse_inside
 from .plan import Plan
 
@@ -44,6 +51,8 @@ def check(cfg: MusicConfig, folder: Path) -> Plan:
         MusicctlError: If something is missing: a folder, rights or space.
     """
     old, old_playlists = cfg.tracks_dir, cfg.playlists_dir
+    if not any(above.is_dir() for above in folder.parents):
+        raise UsageError(f"There is no drive for {folder}.")
     if not old.is_dir():
         raise MusicctlError(f"The folder of the songs is not there: {old}. Is its disk connected?")
     tracks, playlists = folder / TRACKS, folder / PLAYLISTS
@@ -96,10 +105,10 @@ def prepare(cfg: MusicConfig, plan: Plan) -> Plan:
             f"{', '.join(refused[:SHOWN_NAMES])}{more}. Rename them first."
         )
     plain = next((file for file in songs if not file.is_symlink()), None)
-    linked = plain is not None and can_link(plain, plan.tracks)
+    linked = plain is not None and takes_hard_link(plain, plan.tracks)
     if not linked:
         enough_space(songs, plan.tracks)
-    possible = cfg.link_mode not in LINK_MODES or any(can_have_links(plan.playlists))
+    possible = cfg.link_mode not in LINK_MODES or takes_links(plan.playlists)
     return Plan(
         plan.old_tracks,
         plan.old_playlists,

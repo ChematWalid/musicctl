@@ -25,6 +25,7 @@ from ..core.toml import dump_toml
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
 from ..history.journal import FILENAMES as PLAYS
+from ..platform.files import remove, replace
 from .archive import Contents, read_archive
 from .config import merge_config
 from .create import create_backup
@@ -153,10 +154,10 @@ def _write_private(path: Path, data: bytes) -> None:
     """Atomic write, readable only by the user (the config may hold a client secret)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.tmp")
-    tmp.unlink(missing_ok=True)
+    remove(tmp, missing_ok=True)
     with open(tmp, "xb", opener=private) as f:
         f.write(data)
-    tmp.replace(path)
+    replace(tmp, path)
 
 
 def _write_tracks(
@@ -169,14 +170,14 @@ def _write_tracks(
         target = tracks_dir / name
         if target.suffix.lower() in AUDIO_EXTENSIONS and os.path.lexists(target):
             continue
-        tmp.unlink(missing_ok=True)
+        remove(tmp, missing_ok=True)
         try:
             with zf.open(f"tracks/{name}") as src, tmp.open("xb") as dst:
                 shutil.copyfileobj(src, dst)
             os.utime(tmp, (mtime, mtime))  # "date added" comes from the file time
-            tmp.replace(target)
+            replace(tmp, target)
         finally:
-            tmp.unlink(missing_ok=True)
+            remove(tmp, missing_ok=True)
         progress(done, len(tracks), name)
 
 
@@ -189,7 +190,7 @@ def _set_aside_if_unreadable(path: Path, parse: Any) -> Any:
     except ValueError as exc:
         aside = path.with_name(f"{path.name}.unreadable")
         log.warning("%s was unreadable (%s); kept as %s", path, exc, aside.name)
-        path.replace(aside)
+        replace(path, aside)
         return None
 
 

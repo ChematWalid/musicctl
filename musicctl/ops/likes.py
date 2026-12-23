@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
 
 from ..app import App
@@ -69,7 +70,7 @@ def change(app: App, files: Sequence[str], wish: Wish, dry_run: bool = False) ->
     store = app.store
     files = list(dict.fromkeys(files))
     for file in files:
-        if "/" in file or not (store.cfg.tracks_dir / file).is_file():
+        if Path(file).name != file or not (store.cfg.tracks_dir / file).is_file():
             raise UsageError(f"The library has no file {file!r}.")
     name, before = liked_name(store), liked_files(store)
     liked = [file for file in files if file not in before] if wish != "unlike" else []
