@@ -30,8 +30,14 @@ def stamp(*dirs: Path) -> Stamp:
                         st = entry.stat()
                         files.add((entry.path, st.st_size, st.st_mtime_ns, st.st_ino))
                 except FileNotFoundError:
-                    continue  # deleted meanwhile
+                    continue
     return frozenset(files)
+
+
+def _load_all(context: EvalContext) -> None:
+    """Read what the requests need; the lyrics bring the tags and the search index too."""
+    _ = context.lyrics, context.playlists
+    context.save()
 
 
 class WarmContext:
@@ -49,17 +55,18 @@ class WarmContext:
         self._plays_read = 0.0
 
     def get(self, cfg: MusicConfig, store: PlaylistStore, progress: StepProgress) -> EvalContext:
-        """A context for one request."""
+        """
+        A context for one request.
+
+        The stamp is taken before reading, so that a change made meanwhile causes another round.
+        """
         with self._lock:
-            # Taken before reading, so a change made during the rebuild causes another one.
             found = stamp(cfg.tracks_dir, cfg.playlists_dir)
             if self._context is None or found != self._stamp:
                 fresh = EvalContext(cfg, store, progress=progress)
                 if self._context is not None:
                     fresh.tag_cache = self._context.tag_cache
-                # These load the tags and the search index too.
-                _ = fresh.lyrics, fresh.playlists
-                fresh.save()
+                _load_all(fresh)
                 self._context, self._stamp, self._plays_read = fresh, found, time.monotonic()
             elif time.monotonic() - self._plays_read > PLAYS_SECONDS:
                 self._context.forget_plays()

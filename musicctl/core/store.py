@@ -60,9 +60,13 @@ class PlaylistStore:
         return self.cfg.playlists_dir
 
     def resolve(self, raw_name: str) -> str:
-        """Existing playlist name matched case-insensitively, else the sanitised new name."""
+        """
+        Existing playlist name matched case-insensitively, else the sanitised new name.
+
+        It looks into the list of names, since `is_file` does not tell the case where the disk ignores it.
+        """
         safe = sanitize_filename(raw_name, PLAYLIST_FALLBACK_NAME)
-        names = self.names()  # `is_file` would not tell the case where the disk ignores it
+        names = self.names()
         if safe in names:
             return safe
         return next((name for name in names if name.casefold() == safe.casefold()), safe)
@@ -208,10 +212,14 @@ class PlaylistStore:
         return stats
 
     def delete(self, name: str, dry_run: bool = False) -> None:
-        """Delete a playlist's index file and link folder (snapshotted, so `undo` restores it)."""
+        """
+        Delete a playlist's index file and link folder (snapshotted, so `undo` restores it).
+
+        The favourites come first: when that file is damaged, nothing has changed yet.
+        """
         if dry_run:
             return
-        set_favourites(self.cfg.state_dir, [name], False)  # first: a damaged file stops it here
+        set_favourites(self.cfg.state_dir, [name], False)
         if self.exists(name):
             self._snapshot(name, self._text(name))
         folder = self.folder(name)
@@ -223,10 +231,11 @@ class PlaylistStore:
         """
         Rename a playlist's index file, link folder and snapshots (see `Snapshots.rename` for `leave`).
 
-        The caller makes sure that `new` is free, and moves what else is stored under the name.
+        The caller makes sure that `new` is free, and moves what else is stored under the name. The favourites
+        come first: when that file is damaged, nothing has changed yet.
         """
         state_dir = self.cfg.state_dir
-        rename_favourite(state_dir, old, new)  # first: a damaged file stops it here
+        rename_favourite(state_dir, old, new)
         pins = load_manifest(state_dir).get(old, [])
         Snapshots(state_dir).rename(old, new, self._text(old), pins, leave)
         if self.folder(old).is_dir():

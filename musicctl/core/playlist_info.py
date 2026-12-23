@@ -22,7 +22,8 @@ from .naming import fold, sort_text
 from .snapshots import Snapshots
 from .store import PlaylistStore
 
-FRONT = 12  # songs whose covers stand for a playlist
+FRONT = 12
+"""Songs whose covers stand for a playlist."""
 
 Kind = Literal["own", "smart", "daily", "followed"]
 KINDS: tuple[Kind, ...] = get_args(Kind)
@@ -102,18 +103,21 @@ class PlaylistInfo:
 def playlist_info(
     store: PlaylistStore, origins: Origins, played: Mapping[str, Played] | None = None
 ) -> list[PlaylistInfo]:
-    """Every playlist, by name. `played` has the plays by file; without it they are not known."""
+    """
+    Every playlist, by name. `played` has the plays by file; without it they are not known.
+
+    The folder is read once: asking for each entry takes far longer.
+    """
     state_dir = store.cfg.state_dir
     pins, snapshots = load_manifest(state_dir), Snapshots(state_dir)
     favourites = load_favourites(state_dir)
-    # Looked at once: asking for each entry takes far longer.
     files = set(os.listdir(store.cfg.tracks_dir)) if store.cfg.tracks_dir.is_dir() else set()
     found = []
     for name in store.names():
         try:
             updated = round(store.index_path(name).stat().st_mtime, 3)
         except FileNotFoundError:
-            continue  # deleted meanwhile
+            continue
         kept = pins.get(name, [])
         kind = origins.kind_of(name)
         found.append(
@@ -180,7 +184,6 @@ def _plays(files: Iterable[str], played: Mapping[str, Played] | None) -> tuple[i
     return sum(song.times for song in songs), max((song.last for song in songs), default=None)
 
 
-# What to compare, and whether a playlist has no such value: those come last in both directions.
 PLAYLIST_SORTERS: dict[str, tuple[Callable[[PlaylistInfo], Any], Callable[[PlaylistInfo], bool]]] = {
     "name": (lambda p: p.sort_name, lambda p: False),
     "tracks": (lambda p: p.tracks, lambda p: False),
@@ -191,6 +194,7 @@ PLAYLIST_SORTERS: dict[str, tuple[Callable[[PlaylistInfo], Any], Callable[[Playl
     "created": (lambda p: p.created, lambda p: False),
     "artists": (lambda p: p.artists, lambda p: False),
 }
+"""What to compare, and whether a playlist has no such value: those come last in both directions."""
 BEGINS_WITH_HIGHEST = PLAYLIST_SORTERS.keys() - {"name", "duration"}
 """`duration` begins with the shortest, as for songs."""
 KNOWN_FROM_HISTORY = {"plays", "last_played"}

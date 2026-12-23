@@ -11,7 +11,8 @@ from pathlib import Path
 from ..errors import MusicctlError
 
 WASM_SOURCE = Path(__file__).parent / "wasm" / "lyrics.wasm"
-LUA_SOURCE = Path(__file__).with_name("cliamp_lyrics.lua")  # for cliamp 1 and 2, which know no other format
+LUA_SOURCE = Path(__file__).with_name("cliamp_lyrics.lua")
+"""For cliamp 1 and 2, which know no other format."""
 PLUGIN_NAME = "lyrics"
 
 
@@ -28,15 +29,18 @@ def _run_cliamp(*args: str) -> subprocess.CompletedProcess[str]:
 
 
 def install_plugin() -> Path:
-    """Copy the plugin into cliamp's plugin folder and trust this exact version (explicit request = consent)."""
+    """
+    Copy the plugin into cliamp's plugin folder and trust this exact version (explicit request = consent).
+
+    A development build reports no such version, and is taken for a current one. Not with
+    `cliamp plugins install`, which refuses to replace a plugin: nobody could ever update.
+    """
     if shutil.which("cliamp") is None:
         raise MusicctlError("cliamp is not installed.")
-    # a development build reports no such version: it is taken for a current one
     old = re.search(r"version v?[12]\.", _run_cliamp("--version").stdout)
     source = LUA_SOURCE if old else WASM_SOURCE
     target = cliamp_config_dir() / "plugins" / f"{PLUGIN_NAME}{source.suffix}"
     target.parent.mkdir(parents=True, exist_ok=True)
-    # not `cliamp plugins install`: it refuses to replace a plugin, so nobody could ever update
     shutil.copyfile(source, target)
     proc = _run_cliamp("plugins", "trust", PLUGIN_NAME, "--yes")
     if proc.returncode != 0:

@@ -19,7 +19,8 @@ from .words import WordLine, estimate, parse_enhanced, render_enhanced
 log = logging.getLogger("musicctl")
 
 Kind = Literal["synced", "plain", "none"]
-MACHINE_TAG = "[by:musicctl speech-to-text, machine-generated]"  # first line of a transcribed `.lrc`
+MACHINE_TAG = "[by:musicctl speech-to-text, machine-generated]"
+"""The first line of a transcribed `.lrc`."""
 
 
 @dataclass(frozen=True)
@@ -50,11 +51,12 @@ def sidecar(path: Path) -> Path:
 
 
 def _id3(path: Path) -> ID3 | None:
+    """None also for a tag of an unknown version, or in a truncated file."""
     if path.suffix.lower() != ".mp3":
         return None
     try:
         return ID3(path)
-    except MutagenError as exc:  # no tag, unsupported version, truncated file...
+    except MutagenError as exc:
         log.debug("No readable ID3 tag in %s: %s", path.name, exc)
         return None
 

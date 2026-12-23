@@ -11,7 +11,8 @@ from itertools import chain, zip_longest
 
 from ytmusicapi import YTMusic
 
-ytm = None  # made for the first seed: that asks YouTube Music already
+ytm = None
+"""Made for the first seed, since that asks YouTube Music already."""
 
 
 def song_radio(text):
@@ -66,7 +67,7 @@ def to_item(track, seed):
         "seed": seed,
         "duration": seconds(track),
         "album": (track.get("album") or {}).get("name"),
-        "thumbnail": pictures[-1].get("url") if pictures else None,  # the largest one
+        "thumbnail": pictures[-1].get("url") if pictures else None,
     }
 
 
@@ -78,7 +79,7 @@ for seed in json.loads(sys.argv[1]):
         ytm = ytm or YTMusic()
         items = (to_item(t, seed["text"]) for t in FETCH[seed["kind"]](seed["text"]))
         per_seed.append([i for i in items if i])
-    except Exception as exc:  # noqa: BLE001 - one bad seed must not abort the others; reported on stderr
+    except Exception as exc:  # noqa: BLE001
         error = str(exc)
         print(f"seed {seed['text']!r} failed: {error}", file=sys.stderr)
 

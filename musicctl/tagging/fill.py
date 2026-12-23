@@ -34,8 +34,10 @@ from .write import has_gain, open_tags, write_cover, write_fields, write_gain
 log = logging.getLogger("musicctl")
 
 COVER_API = "https://coverartarchive.org"
-TAGGABLE = AUDIO_EXTENSIONS - {".wav"}  # WAV has no tags players agree on
-SILENCE_LUFS = -70.0  # what ebur128 reports when nothing was loud enough to measure
+TAGGABLE = AUDIO_EXTENSIONS - {".wav"}
+"""WAV has no tags that players agree on."""
+SILENCE_LUFS = -70.0
+"""What ebur128 reports when nothing was loud enough to measure."""
 MAX_EXAMPLES = 10
 
 
@@ -124,7 +126,11 @@ def _album_and_year(song: Song, tags: Tags, releases: Releases, misses: MissCach
 
 
 def clean(run: TagRun) -> None:
-    """Strip download noise from artist and title; fill a missing album and year from MusicBrainz."""
+    """
+    Strip download noise from artist and title; fill a missing album and year from MusicBrainz.
+
+    A service that cannot be reached is no miss: the next run asks again.
+    """
     releases = Releases(run.cfg)
     misses = MissCache(run.cfg.state_dir, "release_misses")
     try:
@@ -136,7 +142,7 @@ def clean(run: TagRun) -> None:
             try:
                 fields = _cleaned(path)
                 fields |= _album_and_year(_song(path, tags), tags, releases, misses)
-            except MusicctlError as exc:  # unreachable is not a miss: the next run asks again
+            except MusicctlError as exc:
                 run.fail(path, exc)
                 failed = True
             if fields:

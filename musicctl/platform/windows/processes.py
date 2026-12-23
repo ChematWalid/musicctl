@@ -138,8 +138,12 @@ class Family:
         run_in_job(program, self._job)
 
     def end(self, folder: Path | None, before: set[str]) -> None:
-        """Kill all of it, and delete the files in `folder` that it had not finished; those `before` stay."""
-        self._suspend()  # nothing may be finished or started while we look
+        """
+        Kill all of it, and delete the files in `folder` that it had not finished; those `before` stay.
+
+        The processes are stopped first, so that nothing is finished or started meanwhile.
+        """
+        self._suspend()
         new = [p for p in folder.iterdir() if p.name not in before] if folder else []
         unfinished = [path for path in new if _is_open(path)]
         kernel.TerminateJobObject(self._job, 1)

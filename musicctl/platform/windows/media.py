@@ -64,14 +64,18 @@ class BusPlayer:
     connection: tuple[str, int]
 
     def properties(self) -> dict[str, Any]:
-        """What it plays, named and valued as in MPRIS: `{"Name": {"data"}}`. Raises one of `BUS_ERRORS`."""
+        """
+        What it plays, named and valued as in MPRIS: `{"Name": {"data"}}`. Raises one of `BUS_ERRORS`.
+
+        The position is only told now and then, so the time since is added.
+        """
         session = self._session()
         info, song = session.get_playback_info(), _song(session)
         controls, times = info.controls, session.get_timeline_properties()
         state = STATES.get(int(info.playback_status), "Stopped")
         length = times.end_time - times.start_time
         position = times.position
-        if state == "Playing" and length:  # it is only told now and then
+        if state == "Playing" and length:
             position = min(length, position + (datetime.now(UTC) - times.last_updated_time))
         song_data = {
             "mpris:trackid": "\n".join((song.title, song.artist, song.album_title)),
@@ -161,10 +165,13 @@ def bus_players(names: list[str]) -> list[BusPlayer]:
     The running players in `names`. Raises `MusicctlError` when Windows does not tell.
 
     An mpv that musicctl started is reached, and listed, without the media controls.
+
+    The number is negative, which no process has.
+
+    shortcut: while ours runs, no other mpv is seen; ask for the process once Windows tells it.
     """
     try:
         programs = [session.source_app_user_model_id for session in _sessions()]
-        # shortcut: while ours runs, no other mpv is seen; ask for the process once Windows tells it
         ours = "mpv" in names and players.any_alive()
     except OSError as exc:
         raise MusicctlError(f"The media controls of Windows do not answer: {exc}") from exc
@@ -172,7 +179,7 @@ def bus_players(names: list[str]) -> list[BusPlayer]:
     for i, program in enumerate(programs):
         which = programs[:i].count(program)
         if (name := _name(program)) in names and not (name == "mpv" and ours):
-            number = -1 - zlib.crc32(f"{program} {which}".encode())  # negative: no process has it
+            number = -1 - zlib.crc32(f"{program} {which}".encode())
             found.append(BusPlayer(name, number, (program, which)))
     return found
 
@@ -188,13 +195,16 @@ def _what_plays() -> list[tuple[Any, ...]]:
 
 
 def monitor(wake: Callable[[], object], stopped: threading.Event) -> None:
-    """Call `wake` for every change of a player, until `stopped`."""
-    # shortcut: looks once a second, which finds no seek; subscribe to the events if that is too late
+    """
+    Call `wake` for every change of a player, until `stopped`.
+
+    shortcut: looks once a second, which finds no seek; subscribe to the events if that is too late.
+    """
     before: list[tuple[Any, ...]] = []
     while not stopped.wait(LOOK_SECONDS):
         try:
             now = _what_plays()
-        except BUS_ERRORS as exc:  # one has just ended
+        except BUS_ERRORS as exc:
             log.debug("The media controls did not answer: %s", exc)
             continue
         if now != before:

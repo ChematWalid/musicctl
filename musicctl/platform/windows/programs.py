@@ -66,9 +66,9 @@ def command_line(words: list[str]) -> str:
 
 
 def _quoted(word: str) -> str:
+    """A program reads `\\"` as a quote, and `\\\\` before one as a backslash."""
     if _PLAIN.fullmatch(word):
         return word
-    # A program reads \\" as a quote and \\\\ before one as a backslash.
     word = re.sub(r'(\\*)"', r'\1\1\\"', word)
     word = re.sub(r"(\\+)$", r"\1\1", word)
     if _ONLY_POWERSHELL.search(word):

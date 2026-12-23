@@ -27,8 +27,12 @@ def _at_place(file: IO[Any], mode: int) -> None:
 
 
 def take(file: IO[Any], shared: bool = False) -> None:
-    """Lock the open `file`; `shared` makes no difference here. Raises `BlockingIOError` when it is taken."""
-    for look in range(LOOKS):  # `holder` has it for a moment
+    """
+    Lock the open `file`; `shared` makes no difference here. Raises `BlockingIOError` when it is taken.
+
+    It looks more than once, since `holder` has the lock for a moment.
+    """
+    for look in range(LOOKS):
         try:
             return _at_place(file, msvcrt.LK_NBLCK)
         except PermissionError as exc:

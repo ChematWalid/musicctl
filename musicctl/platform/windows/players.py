@@ -31,7 +31,8 @@ kernel = processes.kernel
 STOPPED = 0x40010004
 """What `Popen` says of a player that `end` asked to end."""
 QUIT_SECONDS = 1.0
-QUIT = b'{"command": ["quit", 4]}\n'  # as when it gets a signal on Linux
+QUIT = b'{"command": ["quit", 4]}\n'
+"""What a signal does on Linux."""
 MAX_OUTPUT = 1 << 20
 NOT_HERE = ("cliamp",)
 """Players that there are for other systems only."""
@@ -58,9 +59,12 @@ def folders(state_dir: Path) -> list[Path]:
 def start(
     command: list[str], environment: dict[str, str], folder: Path, output: IO[bytes] | None
 ) -> subprocess.Popen[bytes]:
-    """Start a player with the lock of `folder`; with `output` in the background."""
+    """
+    Start a player with the lock of `folder`; with `output` in the background.
+
+    Of mpv, `.com` is the one for the terminal; nobody needs it in the background.
+    """
     program, *arguments = command
-    # Of mpv, `.com` is the one for the terminal; nobody needs it in the background.
     found = (output and shutil.which(f"{program}.exe")) or shutil.which(program) or program
     job = kernel.CreateJobObjectW(None, _name(folder))
     if not job:
@@ -117,20 +121,28 @@ def owns(folder: Path, leader: int, background: bool, pid: int) -> bool:
 
 
 def end(folder: Path, leader: int, background: bool, force: bool) -> None:
-    """Ask the player that was started as `leader` to end; with `force` it has no choice."""
+    """
+    Ask the player that was started as `leader` to end; with `force` it has no choice.
+
+    Other players than mpv cannot be asked, so they are ended.
+    """
     if not force and _quit(address(folder)):
         return
-    with _job(folder, JOB_TERMINATE) as job:  # the others cannot be asked
+    with _job(folder, JOB_TERMINATE) as job:
         if job:
             kernel.TerminateJobObject(job, STOPPED)
 
 
 def _quit(mpv: Path) -> bool:
-    """Ask mpv to quit, which may still take a while: it saves its place first. False if it cannot be asked."""
+    """
+    Ask mpv to quit, which may still take a while: it saves its place first. False if it cannot be asked.
+
+    mpv must have read this before the connection ends.
+    """
     try:
         with closing(connect(mpv, QUIT_SECONDS)) as connection:
             connection.sendall(QUIT)
-            with suppress(OSError):  # it must have read this before the connection ends
+            with suppress(OSError):
                 while connection.recv(MAX_OUTPUT):
                     pass
     except OSError:
@@ -139,8 +151,11 @@ def _quit(mpv: Path) -> bool:
 
 
 def read_output(output: IO[bytes]) -> bytes:
-    """What a player in the background has printed so far."""
-    # The player writes at the same file offset: never move it. This handle has one of its own.
+    """
+    What a player in the background has printed so far.
+
+    The player writes at the same file offset, so this never moves it: it has a handle of its own.
+    """
     handle = kernel.ReOpenFile(msvcrt.get_osfhandle(output.fileno()), GENERIC_READ, SHARE_ALL, 0)
     if handle == ctypes.c_void_p(-1).value:
         raise ctypes.WinError(ctypes.get_last_error())
@@ -149,7 +164,8 @@ def read_output(output: IO[bytes]) -> bytes:
 
 
 def _name(folder: Path) -> str:
-    return f"Global\\musicctl-{folder.name}"  # also for the other sessions of the user
+    """It is valid in all sessions of the user."""
+    return f"Global\\musicctl-{folder.name}"
 
 
 @contextmanager

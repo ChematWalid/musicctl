@@ -35,17 +35,17 @@ KEPT_PLAYS = 1 << 17
 
 _FIELDS = frozenset(f.name for f in fields(Play))
 _TIMES = ("played_at", "logged_at")
-_decode = (
-    json.JSONDecoder().raw_decode
-)  # with less around it than `json.loads`, for tens of thousands of lines
+_decode = json.JSONDecoder().raw_decode
+"""There is less around it than around `json.loads`, for tens of thousands of lines."""
 
 
 @lru_cache(maxsize=KEPT_PLAYS)
 def _play(line: str) -> Play:
+    """A newer musicctl may have written more fields."""
     row, end = _decode(line)
     if end != len(line):
         raise ValueError("something follows the play")
-    if not row.keys() <= _FIELDS:  # from a newer musicctl
+    if not row.keys() <= _FIELDS:
         row = {key: value for key, value in row.items() if key in _FIELDS}
     for key in _TIMES:
         if row.get(key):
@@ -54,13 +54,17 @@ def _play(line: str) -> Play:
 
 
 def read(path: Path) -> list[Play]:
-    """Every play in the file, in the order of recording. Unreadable lines are a warning."""
+    """
+    Every play in the file, in the order of recording. Unreadable lines are a warning.
+
+    Not with `splitlines`, which also splits inside of some titles.
+    """
     try:
         text = read_text(path, "replace")
     except FileNotFoundError:
         return []
     plays = []
-    for line in text.split("\n"):  # splitlines() would also split inside of some titles
+    for line in text.split("\n"):
         if not line:
             continue
         try:
@@ -71,11 +75,14 @@ def read(path: Path) -> list[Play]:
 
 
 def append(path: Path, rows: Iterable[dict[str, Any]]) -> None:
-    """Write `rows` at the end of the file."""
+    """
+    Write `rows` at the end of the file.
+
+    The newline comes first, so that a line cut short by a crash cannot swallow the next one.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = (json.dumps(row, ensure_ascii=False, default=datetime.isoformat) for row in rows)
     with path.open("a", encoding="utf-8") as f:
-        # The newline comes first so that a line cut short by a crash cannot swallow this one.
         f.write("".join(f"\n{line}" for line in lines))
 
 
