@@ -24,12 +24,7 @@ pub struct Lists {
 }
 
 impl Lists {
-    /// The artists, or else the albums.
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections, artists: bool) {
-        if artists { self.artists(ui, shared, known) } else { self.albums(ui, shared, known) }
-    }
-
-    fn artists(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections) {
+    pub fn artists(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections) {
         known.read_artists(ui, shared);
         top(ui, shared, (Page::Artists, self.back.as_deref()), &mut known.artists, ARTIST_ORDERS);
         list(ui, shared, &known.artists, &mut self.artist, |artist: &Artist| Entry {
@@ -47,7 +42,7 @@ impl Lists {
         });
     }
 
-    fn albums(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections) {
+    pub fn albums(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections) {
         known.read_albums(ui, shared);
         top(ui, shared, (Page::Albums, self.back.as_deref()), &mut known.albums, ALBUM_ORDERS);
         list(ui, shared, &known.albums, &mut self.album, |album: &Album| Entry {

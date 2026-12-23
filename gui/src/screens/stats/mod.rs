@@ -157,12 +157,16 @@ fn most_played(
         let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_SHELF);
         event = shelf(ui, "Records you keep coming back to", width, records, art).or(event);
     }
-    rankings(ui, covers, stats).or(event)
+    let (songs, artists) = (top_songs(ui, covers, stats), top_artists(ui, covers, stats));
+    ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
+        event = ranking(ui, "Songs", &songs, None).or(event.take());
+        event = ranking(ui, "Artists", &artists, None).or(event.take());
+    });
+    event
 }
 
-/// The songs and the artists that were played most.
-fn rankings(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Overview) -> Option<StatsEvent> {
-    let songs: Vec<_> = stats
+fn top_songs(ui: &Ui<'_>, covers: &mut Covers, stats: &Overview) -> Vec<Rank> {
+    stats
         .top_tracks
         .iter()
         .map(|top| {
@@ -172,8 +176,11 @@ fn rankings(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Overview) -> Option<St
             let about = artist_words(artist, &[]);
             Rank { art, play, about, ..rank(title, top.plays, top.plays.to_string()) }
         })
-        .collect();
-    let artists: Vec<_> = stats
+        .collect()
+}
+
+fn top_artists(ui: &Ui<'_>, covers: &mut Covers, stats: &Overview) -> Vec<Rank> {
+    stats
         .top_artists
         .iter()
         .map(|top| {
@@ -183,11 +190,7 @@ fn rankings(ui: &mut Ui<'_>, covers: &mut Covers, stats: &Overview) -> Option<St
             let rank = rank(&top.artist, top.plays, top.plays.to_string());
             Rank { art, open: Some(open), play: Some(play), ..rank }
         })
-        .collect();
-    ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
-        let song = ranking(ui, "Songs", &songs, None);
-        ranking(ui, "Artists", &artists, None).or(song)
-    })
+        .collect()
 }
 
 fn rank(name: &str, amount: usize, shown: String) -> Rank {

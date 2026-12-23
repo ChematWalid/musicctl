@@ -25,6 +25,7 @@ use crate::theme::{size, space};
 
 impl Gui {
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
+        self.name_back();
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
                 let width = ui.window_size().0 - self.sidebar(ui);
@@ -43,6 +44,13 @@ impl Gui {
         self.playlists.dialogs(ui, &mut self.model.shared, &mut self.model.import);
     }
 
+    /// Tells the pages with links where Back leads to.
+    fn name_back(&mut self) {
+        let back = self.trail.last().map(Place::name);
+        self.tracks.back.clone_from(&back);
+        self.lists.back = back;
+    }
+
     /// The page, `width` wide with the details beside it.
     fn content(&mut self, ui: &mut Ui<'_>, width: f32) {
         if let Some(why) = &self.shared.offline {
@@ -50,12 +58,10 @@ impl Gui {
         }
         self.error(ui);
         let tint = self.tint(ui);
-        let back = self.trail.last().map(Place::name);
         let model = &mut self.model;
         let shared = &mut model.shared;
         ui.key(model.page as u8, |ui| match model.page {
             Page::Tracks => {
-                self.tracks.back = back;
                 self.tracks.show(ui, shared, &mut model.browse, &mut self.playlists, &model.player, width);
                 say_why_fixed(ui, &model.browse, &mut self.tracks.drag_refused);
             }
@@ -64,10 +70,8 @@ impl Gui {
                 let around = Around { overview, daily, smart, player, dialogs: &mut self.playlists, width };
                 all_playlists::show(ui, shared, around);
             }
-            Page::Artists | Page::Albums => {
-                self.lists.back = back;
-                self.lists.show(ui, shared, &mut model.collections, model.page == Page::Artists);
-            }
+            Page::Artists => self.lists.artists(ui, shared, &mut model.collections),
+            Page::Albums => self.lists.albums(ui, shared, &mut model.collections),
             Page::Playing => {
                 let Model { player, queue, words, .. } = model;
                 let music = Music { player, queue, words, keys: move_keys(ui), width };
@@ -90,8 +94,12 @@ impl Gui {
         });
     }
 
-    /// Says why the last action failed, over the page where that was and only there.
+    /// Says that musicctl is not there, and why the last action failed: over the page where that was and only
+    /// there.
     fn error(&mut self, ui: &mut Ui<'_>) {
+        if let Some(why) = &self.shared.offline {
+            offline(ui, why);
+        }
         if let Some(error) = self.shared.error.take() {
             let key = self.error.next(ui, self.page);
             let toast = ui.toast("That did not work").danger().description(&error).key(key).persistent();

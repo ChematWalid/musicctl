@@ -155,7 +155,8 @@ impl Gui {
     fn commands(&mut self, ui: &mut Ui<'_>) {
         // As pressed: what has the focus, such as an entry of the sidebar, may take the arrow for itself.
         let pressed = &ui.input().shortcuts;
-        if ui.back_pressed() || keymap().keys(Command::Back).any(|key| pressed.contains(&key)) {
+        let pressed = keymap().keys(Command::Back).any(|key| pressed.contains(&key));
+        if pressed || ui.action(Command::Back) || ui.back_pressed() {
             self.back(ui);
         }
         if ui.action(Command::Undo) {

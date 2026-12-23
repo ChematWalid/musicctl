@@ -127,7 +127,8 @@ fn the_song_that_plays_leads_to_its_artists() {
                          "file": "First.mp3"});
     harness.click(Role::Button, "Now playing");
     client.say(now.clone());
-    until(&mut harness, "First");
+    // The lyrics move the names.
+    wait(&mut harness, |gui| gui.player.now.has_song() && !gui.words.is_new() && !gui.words.loading);
     follow(&mut harness, "Harbour \"live\"");
     assert_eq!((harness.app.page, source(&harness)), (Page::Tracks, harbour()));
     harness.click(Role::Link, "Statistics");
