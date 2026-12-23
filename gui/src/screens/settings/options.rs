@@ -87,8 +87,8 @@ const OPTIONS: &[(&str, &[Setting])] = &[
             ),
             setting(
                 "sync.sync_delete",
-                "Remove tracks that were removed there",
-                "Tracks you added by hand stay.",
+                "Remove songs that were removed there",
+                "Songs you added by hand stay.",
                 Kind::Switch(true),
             ),
             setting(
@@ -98,7 +98,7 @@ const OPTIONS: &[(&str, &[Setting])] = &[
                 Kind::Switch(false),
             ),
             setting("tagging.auto_genres", "Look up genres of new downloads", "", Kind::Switch(false)),
-            setting("tagging.max_genres", "Genres per track", "", Kind::Number(2)),
+            setting("tagging.max_genres", "Genres per song", "", Kind::Number(2)),
             setting("lyrics.after_sync", "Look up lyrics of new downloads", "", Kind::Switch(true)),
         ],
     ),

@@ -58,7 +58,7 @@ impl Settings {
 
     /// Every key of the config file.
     fn other(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        ui.text("Other keys can be changed in the file itself, or here by name.").muted().w_fill();
+        ui.text("Everything that can be set, also what is rarely needed. Change it here by its name, or in the file itself.").muted().w_fill();
         if ui.button("Set a key…").icon(IconName::Edit).outline().clicked() {
             shared.set_typed_key(ui);
         }

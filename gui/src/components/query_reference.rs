@@ -14,14 +14,14 @@ pub struct Language {
 /// The steps that work in this window, by what they are for, and the fields of filters.
 pub fn query_reference(ui: &mut Ui<'_>, language: &Language) {
     for (title, about, kinds) in [
-        ("Begin with", "Where the tracks come from.", ["source", "either"].as_slice()),
+        ("Begin with", "Where the songs come from.", ["source", "either"].as_slice()),
         (
             "Choose",
             "After “|”. Directly after from, library or history, you can write where, sort by (or order by) and limit \
              without “|”.",
             &["filter"],
         ),
-        ("Do something", "After “|”, with the tracks chosen so far.", &["action"]),
+        ("Do something", "After “|”, with the songs chosen so far.", &["action"]),
     ] {
         let stages = language.stages.values().filter(|stage| kinds.iter().any(|kind| stage["kind"] == *kind));
         section(ui, title, about, stages.filter_map(|stage| Some((usage(stage)?, stage))));

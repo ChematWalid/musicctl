@@ -38,6 +38,8 @@ impl Default for Remote {
 impl Exchange {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
         let names = shared.playlist_options();
+        let about = "“Push” sends your playlists to a service. “Pull” brings back what you changed there.";
+        ui.text(about).muted().w_fill();
         let about = "Replaces these playlists there with the ones here. Metrolist then shows them too.";
         section(ui, "Push to YouTube Music", about, |ui| {
             ui.flow().w_fill().gap(space::SMALL).children(|ui| {
@@ -98,7 +100,7 @@ impl Exchange {
                     args.extend(args!["--", service]);
                     args.extend(self.pull.iter().cloned());
                     if self.remove {
-                        let text = "Tracks that are gone there are also removed from your playlists here. \
+                        let text = "Songs that are gone there are also removed from your playlists here. \
                                     Each playlist's “More” menu can undo it.";
                         shared.ask(ui, "Pull and remove?", text, "Pull", move |gui, ui| {
                             gui.shared.run(ui, title, args);
@@ -108,7 +110,7 @@ impl Exchange {
                     }
                 }
             });
-            ui.checkbox(&mut self.remove, "Also remove tracks that were removed there");
+            ui.checkbox(&mut self.remove, "Also remove songs that were removed there");
             loaded(ui, &self.difference, facts);
         });
     }

@@ -16,12 +16,12 @@ pub const IMPORT: &str = "import";
 pub fn merge_form(ui: &mut Ui<'_>, target: &str, playlists: &[(String, String)], form: &mut Merge) -> bool {
     let mut confirmed = false;
     ui.dialog(MERGE).title(format_args!("Add playlists to {target}")).children(|ui| {
-        let about = "Their tracks go to the end. The other playlists stay as they are.";
+        let about = "Their songs go to the end. The other playlists stay as they are.";
         ui.text(about).muted().w_fill();
         ui.field("Playlists").children(|ui| {
             ui.multi_combobox(&mut form.playlists, playlists).placeholder("Choose playlists").w_fill();
         });
-        ui.checkbox(&mut form.keep_duplicates, "Also add tracks that are there already");
+        ui.checkbox(&mut form.keep_duplicates, "Also add songs that are there already");
         confirmed = dialog_buttons(ui, MERGE, "Add", !form.playlists.is_empty());
     });
     confirmed
@@ -37,10 +37,10 @@ pub fn slice_form(
 ) -> bool {
     let mut confirmed = false;
     ui.dialog(SLICE).title(format_args!("New playlist from {source}")).children(|ui| {
-        ui.text("Takes the tracks that match everything you fill in.").muted().w_fill();
+        ui.text("Takes the songs that match everything you fill in.").muted().w_fill();
         let mut enter = false;
         let name = ui.field("Name").required();
-        name.when(exists, |f| f.error("This playlist exists: its tracks will be replaced."))
+        name.when(exists, |f| f.error("This playlist exists: its songs will be replaced."))
             .children(|ui| enter |= ui.text_input(&mut form.name).w_fill().submitted());
         ui.row().w_fill().gap(space::MEDIUM).children(|ui| {
             ui.field("Artist contains")
@@ -48,7 +48,7 @@ pub fn slice_form(
             ui.field("Title contains")
                 .children(|ui| enter |= ui.text_input(&mut form.title).w_fill().submitted());
         });
-        ui.field("Leave out tracks that are also in").children(|ui| {
+        ui.field("Leave out songs that are also in").children(|ui| {
             ui.multi_combobox(&mut form.exclude, others).placeholder("No playlist").w_fill();
         });
         ui.row().w_fill().gap(space::MEDIUM).children(|ui| {
@@ -92,11 +92,11 @@ pub fn import_form(ui: &mut Ui<'_>, exists: bool, form: &mut Import) -> bool {
         if single {
             ui.field("Playlist").children(|ui| drop(ui.text_input(&mut form.name).w_fill()));
             if exists {
-                ui.text("This playlist exists: the tracks are added to it.").muted().text_sm();
+                ui.text("This playlist exists: the songs are added to it.").muted().text_sm();
             }
         }
         ui.checkbox(&mut form.replace, "Replace what is in the playlist now");
-        ui.checkbox(&mut form.local_only, "Do not download tracks that are missing here");
+        ui.checkbox(&mut form.local_only, "Do not download songs that are missing here");
         confirmed = dialog_buttons(ui, IMPORT, "Import", !single || !form.name.trim().is_empty());
     });
     confirmed
