@@ -9,7 +9,9 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
+from functools import partial
 from pathlib import Path
+from typing import BinaryIO
 
 import pytest
 
@@ -50,6 +52,14 @@ def home(sandbox: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iter
         player.terminate()
 
 
+def opened(path: Path) -> BinaryIO | None:
+    """None in the moment in which mpv replaces it."""
+    try:
+        return path.open("rb")
+    except PermissionError:
+        return None
+
+
 def run(cfg: MusicConfig, *args: str) -> int:
     return main(["-c", str(cfg.path), "-q", *args])
 
@@ -61,7 +71,9 @@ def test_the_music_goes_on_after_the_command_and_is_there_again_after_a_stop(hom
     assert started.owns(started.pid) and not started.owns(os.getpid())
     assert (status(home).title, status(home).file) == ("Two", "Beta - Two.mp3")
     act(home, "seek", 40)
-    with (home.state_dir / "last_played.json").open("rb"):  # as a virus scanner has it for a moment
+    with wait_for(
+        partial(opened, home.state_dir / "last_played.json")
+    ):  # as a virus scanner has it for a moment
         stopping = threading.Thread(target=act, args=(home, "stop"))
         stopping.start()
         time.sleep(0.5)
