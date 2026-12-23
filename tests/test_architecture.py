@@ -187,7 +187,6 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         "gui/src/theme.rs": "one long table of names",
         **_until("musicctl/", "ops/playlists.py", "query/stages.py", "smart/engine.py"),
         **_until("gui/src/screens/", "tracks.rs"),
-        **_until("gui/src/state/", "activity.rs", "browse.rs", "covers.rs"),
     },
     long_functions: {
         **_until(
@@ -199,10 +198,6 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
             "gui/src/screens/",
             *("activity.rs: show", "playing.rs: words"),
             *("services/exchange.rs: show", "stats.rs: habits", "stats.rs: most_played", "tracks.rs: header"),
-        ),
-        **_until(
-            "gui/src/state/",
-            *("covers.rs: load_covers", "jobs.rs: start", "picture.rs: header", "server/process.rs: launch"),
         ),
     },
     python_imports_upwards: {

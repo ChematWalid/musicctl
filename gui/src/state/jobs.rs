@@ -49,6 +49,25 @@ pub struct Job {
 }
 
 impl Job {
+    fn new(number: u64, title: String, args: &[String], then: Done) -> Job {
+        Job {
+            number,
+            id: None,
+            title,
+            command: command_line(args),
+            started: now(),
+            ended: None,
+            entry: None,
+            done: 0.0,
+            total: 0.0,
+            message: String::new(),
+            log: Vec::new(),
+            cancelled: false,
+            result: None,
+            then: Some(then),
+        }
+    }
+
     /// From 0 to 1, when the command counts its steps.
     pub fn fraction(&self) -> Option<f64> {
         (self.total > 0.0).then(|| self.done / self.total)
@@ -113,25 +132,7 @@ impl Shared {
     ) {
         self.jobs.started += 1;
         let number = self.jobs.started;
-        self.jobs.list.insert(
-            0,
-            Job {
-                number,
-                id: None,
-                title: title.into(),
-                command: command_line(&args),
-                started: now(),
-                ended: None,
-                entry: None,
-                done: 0.0,
-                total: 0.0,
-                message: String::new(),
-                log: Vec::new(),
-                cancelled: false,
-                result: None,
-                then: Some(Box::new(then)),
-            },
-        );
+        self.jobs.list.insert(0, Job::new(number, title.into(), &args, Box::new(then)));
         // Those still running always stay.
         let mut ended = 0;
         self.jobs.list.retain(|job| {

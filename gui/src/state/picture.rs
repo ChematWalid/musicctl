@@ -60,32 +60,43 @@ enum Kind {
 
 /// The format, width and height that the first bytes tell, so that nothing large is decoded.
 fn header(bytes: &[u8]) -> Option<(Kind, u32, u32)> {
-    let big = |at: usize, count: usize| {
-        let bytes = bytes.get(at..at + count)?;
-        Some(bytes.iter().fold(0, |value, &byte| value << 8 | u32::from(byte)))
-    };
-    let little = |at: usize, count: usize| {
-        let bytes = bytes.get(at..at + count)?;
-        Some(bytes.iter().rev().fold(0, |value, &byte| value << 8 | u32::from(byte)))
-    };
-    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return Some((Kind::Png, big(16, 4)?, big(20, 4)?));
-    }
-    if bytes.starts_with(b"RIFF") && bytes.get(8..12)? == b"WEBP" {
-        let (width, height) = match bytes.get(12..16)? {
-            b"VP8X" => (little(24, 3)? + 1, little(27, 3)? + 1),
-            b"VP8L" => {
-                let bits = little(21, 4)?;
-                ((bits & 0x3fff) + 1, (bits >> 14 & 0x3fff) + 1)
-            }
-            b"VP8 " => (little(26, 2)? & 0x3fff, little(28, 2)? & 0x3fff),
-            _ => return None,
-        };
-        return Some((Kind::WebP, width, height));
-    }
-    if !bytes.starts_with(b"\xff\xd8") {
+    let (kind, (width, height)) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        (Kind::Png, (big(bytes, 16, 4)?, big(bytes, 20, 4)?))
+    } else if bytes.starts_with(b"RIFF") && bytes.get(8..12)? == b"WEBP" {
+        (Kind::WebP, webp_size(bytes)?)
+    } else if bytes.starts_with(b"\xff\xd8") {
+        (Kind::Jpeg, jpeg_size(bytes)?)
+    } else {
         return None;
+    };
+    Some((kind, width, height))
+}
+
+/// The number of `count` bytes from `at`, the most significant one first.
+fn big(bytes: &[u8], at: usize, count: usize) -> Option<u32> {
+    let bytes = bytes.get(at..at + count)?;
+    Some(bytes.iter().fold(0, |value, &byte| value << 8 | u32::from(byte)))
+}
+
+/// Like [`big`], the least significant one first.
+fn little(bytes: &[u8], at: usize, count: usize) -> Option<u32> {
+    let bytes = bytes.get(at..at + count)?;
+    Some(bytes.iter().rev().fold(0, |value, &byte| value << 8 | u32::from(byte)))
+}
+
+fn webp_size(bytes: &[u8]) -> Option<(u32, u32)> {
+    match bytes.get(12..16)? {
+        b"VP8X" => Some((little(bytes, 24, 3)? + 1, little(bytes, 27, 3)? + 1)),
+        b"VP8L" => {
+            let bits = little(bytes, 21, 4)?;
+            Some(((bits & 0x3fff) + 1, (bits >> 14 & 0x3fff) + 1))
+        }
+        b"VP8 " => Some((little(bytes, 26, 2)? & 0x3fff, little(bytes, 28, 2)? & 0x3fff)),
+        _ => None,
     }
+}
+
+fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
     let mut at = 2;
     loop {
         // Segments start with 0xff, which may be repeated, and their kind.
@@ -94,12 +105,12 @@ fn header(bytes: &[u8]) -> Option<(Kind, u32, u32)> {
         }
         match (bytes.get(at)?, bytes.get(at + 1)?) {
             (0xff, 0xc4 | 0xc8 | 0xcc) => {}
-            (0xff, 0xc0..=0xcf) => return Some((Kind::Jpeg, big(at + 7, 2)?, big(at + 5, 2)?)),
+            (0xff, 0xc0..=0xcf) => return Some((big(bytes, at + 7, 2)?, big(bytes, at + 5, 2)?)),
             (0xff, 0xda) => return None,
             (0xff, _) => {}
             _ => return None,
         }
-        at += 2 + big(at + 2, 2)? as usize;
+        at += 2 + big(bytes, at + 2, 2)? as usize;
     }
 }
 

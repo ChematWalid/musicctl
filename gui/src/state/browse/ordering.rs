@@ -4,11 +4,11 @@ use std::collections::HashSet;
 
 use cpui::Ui;
 
-use super::browse::Browse;
-use super::library::{self, Source};
-use super::shared::Shared;
-use super::sorting::{self, Order, SortKey};
+use super::Browse;
 use crate::args;
+use crate::state::library::{self, Source};
+use crate::state::shared::Shared;
+use crate::state::sorting::{self, Order, SortKey};
 
 impl Browse {
     /// How the list is sorted.

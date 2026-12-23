@@ -17,7 +17,6 @@ pub mod listening;
 pub mod loaded;
 pub mod model;
 pub mod notice;
-pub mod ordering;
 pub mod picture;
 pub mod pipeline;
 pub mod player;
