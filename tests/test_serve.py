@@ -10,7 +10,6 @@ import stat
 import subprocess
 import sys
 import threading
-import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -24,6 +23,7 @@ from musicctl.core.lock import library_lock
 from musicctl.server import MAX_REQUEST_BYTES, RpcServer, Service
 from musicctl.services.names import Names, names_of
 from musicctl.smart.context import EvalContext
+from tests.conftest import wait_for
 
 JSON = {"Content-Type": "application/json"}
 
@@ -239,9 +239,7 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
         text=True,
     )
     try:
-        deadline = time.monotonic() + 20
-        while not state.is_file() and time.monotonic() < deadline:
-            time.sleep(0.05)
+        wait_for(state.is_file, alive=lambda: proc.poll() is None)
         assert stat.S_IMODE(state.stat().st_mode) == 0o600
         info = json.loads(state.read_text())
         host, _, port = info["url"].removeprefix("http://").rstrip("/").partition(":")
