@@ -328,7 +328,7 @@ def test_damage_and_an_unwritable_log_do_not_stop_commands(
 
 
 def test_the_log_is_not_in_backups(sandbox: Path, cfg: MusicConfig) -> None:
-    from musicctl.backup import _is_state
+    from musicctl.backup.layout import is_state
 
-    assert not _is_state("activity.jsonl")
+    assert not is_state("activity.jsonl")
     assert Service(sandbox / "config.toml").command(["activity"])["data"] == []
