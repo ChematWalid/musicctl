@@ -75,11 +75,16 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_st
             stopped.set()
             _forget_state(path, server)
             service.close()
-            try:
-                with library_lock(cfg.state_dir, timeout=STOP_SECONDS):
-                    pass  # let a request that is changing the library finish
-            except LibraryBusyError as exc:
-                log.warning("%s", exc)
+            _wait_for_changes(cfg)
+
+
+def _wait_for_changes(cfg: MusicConfig) -> None:
+    """Let a request that is changing the library finish."""
+    try:
+        with library_lock(cfg.state_dir, timeout=STOP_SECONDS):
+            pass
+    except LibraryBusyError as exc:
+        log.warning("%s", exc)
 
 
 def _stop_with(starter: int, server: RpcServer) -> None:
