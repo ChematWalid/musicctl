@@ -29,7 +29,7 @@ $before = Get-UserPath
 # What the user has: some songs, and a player. There is no sound on this machine.
 [void](New-Item -ItemType Directory -Force "$music\Old songs", "$env:APPDATA\mpv")
 Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
-foreach ($title in "Lanterns", "Seven Windows", "Zoë") {
+foreach ($title in "Lanterns", "Seven Windows", "Zo$([char]0xEB)") { # Windows PowerShell reads this file in the code page of the country
     ffmpeg -v error -f lavfi -i "sine=duration=120" -metadata "title=$title" -metadata "artist=Mira Vale" "$music\Old songs\$title.mp3"
 }
 
