@@ -39,7 +39,6 @@ pub fn play_cover(ui: &mut Ui<'_>, art: &Art, of: &str, side: f32, name: &str, t
 
 #[cfg(test)]
 mod tests {
-    use cpui::accesskit::Role;
     use cpui::{App, Key};
     use cpui_test::Harness;
 
