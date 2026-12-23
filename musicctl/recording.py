@@ -10,11 +10,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 
+from .actions import Action
 from .core.activity import ActivityLog, Origin, State
 from .core.config import MusicConfig
 from .core.jobs import current_job
 from .core.secrets import HIDDEN, redact
-from .errors import EXIT_CANCELLED, UnreadableError
+from .errors import EXIT_CANCELLED, MusicctlError, UnreadableError
 from .platform import programs
 from .platform.timers import started_by_timer
 from .ui.output import Output
@@ -126,6 +127,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         return
     state: State = "failed"
     error: str | None = None
+    action: Action = ""
     try:
         yield outcome
         if outcome.code == 0:
@@ -133,15 +135,17 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
             entry = replace(entry, title=done(entry.title, out.result))
         else:
             state = "cancelled" if outcome.code == EXIT_CANCELLED else "failed"
-            error = out.problem() or f"It ended with exit code {outcome.code}."
+            error, action = out.problem()
+            error = error or f"It ended with exit code {outcome.code}."
     except KeyboardInterrupt:  # also a cancelled job
         state = "cancelled"
         raise
     except BaseException as exc:
         error = str(exc) or type(exc).__name__
+        action = exc.action if isinstance(exc, MusicctlError) else ""
         raise
     finally:
-        entry = replace(entry, removed=out.removed)
+        entry = replace(entry, removed=out.removed, action=action)
         hidden = args.spec.secrets_of(args)  # by now it may have read one from stdin
         error = error and _without(_clean(error), hidden)
         summary = None if hidden else _summary(out.message)

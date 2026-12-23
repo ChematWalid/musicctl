@@ -33,6 +33,7 @@ class _Collector(logging.Handler):
         self.errors: list[str] = []
         self.actions: list[Action] = []
         self.error_action: Action = ""
+        self.warning_action: Action = ""
         self.job = current_job()
 
     def emit(self, record: logging.LogRecord) -> None:
@@ -44,6 +45,7 @@ class _Collector(logging.Handler):
             self.error_action = action
             return
         self.warnings.append(record.getMessage())
+        self.warning_action = action
         if action and action not in self.actions:
             self.actions.append(action)
 
@@ -88,9 +90,12 @@ class Output:
         self.meta["would"] = [asdict(change) for change in would]
         self.emit(payload, "\n".join(filter(None, [describe(would), more])))
 
-    def problem(self) -> str:
-        """The last error logged during the run, else the last warning ("" if there is none)."""
-        return next(reversed(self._collector.errors or self._collector.warnings), "")
+    def problem(self) -> tuple[str, Action]:
+        """The last error logged during the run, else the last warning ("" if there is none), and what helps."""
+        logged = self._collector
+        if logged.errors:
+            return logged.errors[-1], logged.error_action
+        return next(reversed(logged.warnings), ""), logged.warning_action
 
     def finish(self, exit_code: int, error: BaseException | None = None) -> None:
         """Print the JSON envelope, or in a dry run for humans say (on stderr) that it was one."""
