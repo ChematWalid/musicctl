@@ -33,9 +33,7 @@ STATE_HELP = {
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `lyrics`."""
-    p.add_argument(
-        "action", choices=["live", "check", "fix", "plugin", "transcribe"], nargs="?", default="live"
-    )
+    p.add_argument("action", choices=list(ACTIONS), nargs="?", default="live")
     p.add_argument(
         "tracks",
         nargs="*",
@@ -118,27 +116,27 @@ def _outcome(report: TranscribeReport) -> list[str]:
     ]
 
 
-def run(ctx: Context) -> int:
-    """Execute `lyrics`."""
-    if ctx.args.action == "transcribe":
-        return _transcribe(ctx)
-    if ctx.args.tracks:
-        raise UsageError(f"`lyrics {ctx.args.action}` takes no track names; only `transcribe` does.")
-    if ctx.args.action == "live":
-        if ctx.out.json_mode:
-            raise UsageError("lyrics live is interactive; use `lyrics check --json` for data.")
-        run_live(CliampFollower(), ctx.cfg.state_dir)
-        return 0
-    if ctx.args.action == "plugin":
-        target = install_plugin()
-        text = f"Installed and trusted {target}. Restart cliamp, then press v until 'Lyrics' appears (V = fullscreen)."
-        rtl = {"kitty": '"kitty"', "off": "false"}.get(terminal_mode())
-        if rtl and target.suffix == ".wasm":  # cliamp 3 does not tell plugins which terminal it runs in
-            text += (
-                f"\nFor Arabic in this terminal, set rtl = {rtl} under [plugins.lyrics] in cliamp's config."
-            )
-        ctx.out.emit({"installed": str(target)}, text)
-        return 0
+def _live(ctx: Context) -> int:
+    """Execute `lyrics live`."""
+    if ctx.out.json_mode:
+        raise UsageError("lyrics live is interactive; use `lyrics check --json` for data.")
+    run_live(CliampFollower(), ctx.cfg.state_dir)
+    return 0
+
+
+def _plugin(ctx: Context) -> int:
+    """Execute `lyrics plugin`."""
+    target = install_plugin()
+    text = f"Installed and trusted {target}. Restart cliamp, then press v until 'Lyrics' appears (V = fullscreen)."
+    rtl = {"kitty": '"kitty"', "off": "false"}.get(terminal_mode())
+    if rtl and target.suffix == ".wasm":  # cliamp 3 does not tell plugins which terminal it runs in
+        text += f"\nFor Arabic in this terminal, set rtl = {rtl} under [plugins.lyrics] in cliamp's config."
+    ctx.out.emit({"installed": str(target)}, text)
+    return 0
+
+
+def _check_or_fix(ctx: Context) -> int:
+    """Execute `lyrics check` and `lyrics fix`."""
     files = audio_files(ctx.cfg.tracks_dir)
     bar = ctx.steps()
     check_only = ctx.args.action == "check"
@@ -170,6 +168,23 @@ def run(ctx: Context) -> int:
         )
     ctx.out.emit(payload, "\n".join(lines))
     return EXIT_PARTIAL if report.failed else 0
+
+
+ACTIONS = {
+    "live": _live,
+    "check": _check_or_fix,
+    "fix": _check_or_fix,
+    "plugin": _plugin,
+    "transcribe": _transcribe,
+}
+
+
+def run(ctx: Context) -> int:
+    """Execute `lyrics`."""
+    action = ctx.args.action
+    if ctx.args.tracks and action != "transcribe":
+        raise UsageError(f"`lyrics {action}` takes no track names; only `transcribe` does.")
+    return ACTIONS[action](ctx)
 
 
 TITLES = {
