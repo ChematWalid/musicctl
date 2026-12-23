@@ -101,7 +101,8 @@ limit = 50
 ```sh
 musicctl home                          # what to put on now: go on, on repeat, long not heard, new
 musicctl artist "Juno Reed"            # albums and songs of an artist; also: artists, album, albums
-musicctl history                       # recent plays (cliamp by default)
+musicctl history                       # recent plays, of every player
+musicctl history import my_spotify_data.zip   # the years before, from Spotify's “Extended streaming history”
 musicctl stats --source listenbrainz   # top songs/artists from any provider
 musicctl stats forgotten trends        # also: genres, decades, streaks, coverage, all
 musicctl scrobble                      # send new cliamp plays to ListenBrainz / Last.fm
@@ -109,7 +110,8 @@ musicctl scrobble                      # send new cliamp plays to ListenBrainz /
 
 Set `[listenbrainz] user` (token in `MUSICCTL_LISTENBRAINZ_TOKEN` or secrets.toml) and/or
 `[lastfm] user` (+ `musicctl auth lastfm`). Enable `contrib/systemd/musicctl-scrobble.timer`
-to scrobble every 30 minutes. `musicctl timer enable watch` counts what mpv, VLC, Audacious and cliamp
+to scrobble every 30 minutes. cliamp remembers only its last 200
+songs, so musicctl keeps a copy of its plays. `musicctl timer enable watch` counts what mpv, VLC, Audacious and cliamp
 play all the time, and scrobbles it live (`musicctl watch` does it in a terminal).
 
 ## Everyday tools

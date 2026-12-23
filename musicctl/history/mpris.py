@@ -1,35 +1,27 @@
-"""Plays recorded by `musicctl watch` from MPRIS players: one JSON object per line in `plays.jsonl`."""
+"""Plays recorded by `musicctl watch` from the players on the bus: `plays.jsonl` and `plays-details.jsonl`."""
 
 from __future__ import annotations
 
-import json
-import logging
-from dataclasses import asdict, replace
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from functools import lru_cache
 from pathlib import Path
 
 from ..core.config import MusicConfig
+from . import journal
 from .base import HISTORY, Play
 
-log = logging.getLogger("musicctl")
-
 NAME = "mpris"
-FILENAME = "plays.jsonl"
-KEPT_PLAYS = 1 << 15
-"""Lines that `musicctl serve` need not parse again: the journal only grows at its end."""
+JOURNAL_FIELDS = ("played_at", "artist", "title", "path", "duration", "player", "logged_at")
+"""All that an older musicctl accepts in a line, and each of them has to be there."""
 
 
 def journal_path(cfg: MusicConfig) -> Path:
     """Where the plays are stored."""
-    return cfg.state_dir / FILENAME
+    return cfg.state_dir / journal.COUNTED
 
 
-@lru_cache(maxsize=KEPT_PLAYS)
-def _play(line: str) -> Play:
-    row = json.loads(line)
-    row |= {k: datetime.fromisoformat(row[k]) for k in ("played_at", "logged_at")}
-    return Play(**row)
+def _key(play: Play) -> tuple[datetime, str, str, str]:
+    return play.played_at, play.player, play.artist, play.title
 
 
 class MprisHistory:
@@ -44,32 +36,32 @@ class MprisHistory:
 
     def plays(self, cfg: MusicConfig, since: datetime | None = None) -> list[Play]:
         """Plays recorded after `since`, oldest first."""
-        path = journal_path(cfg)
-        if not path.is_file():
-            return []
-        plays = []
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            if not line:
-                continue
-            try:
-                play = _play(line)
-            except (ValueError, TypeError, KeyError, AttributeError) as exc:
-                log.warning("Skipping an unreadable line in %s: %s", path, exc)
-                continue
-            if since is None or play.cursor > since:
-                plays.append(play)
+        plays = [p for p in journal.read(journal_path(cfg)) if since is None or p.cursor > since]
+        details: dict[tuple[datetime, str, str, str], Play] = {}
+        for line in journal.read(cfg.state_dir / journal.DETAILS) if plays else []:
+            if before := details.get(_key(line)):
+                heard = before.heard if line.heard is None else line.heard
+                line = replace(line, heard=heard, source=line.source or before.source)
+            details[_key(line)] = line
+        for i, play in enumerate(plays):
+            if known := details.get(_key(play)):
+                plays[i] = replace(play, heard=known.heard, source=known.source)
         return sorted(plays, key=lambda p: p.played_at)
 
     def record(self, cfg: MusicConfig, play: Play) -> None:
         """Append `play`, after every earlier one even if the clock was set back."""
         now = datetime.now(UTC)
-        latest = max((p.cursor for p in self.plays(cfg)), default=now - timedelta(1))
-        row = asdict(replace(play, logged_at=max(now, latest + timedelta(microseconds=1))))
         path = journal_path(cfg)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as f:
-            # The newline comes first so that a line cut short by a crash cannot swallow this one.
-            f.write("\n" + json.dumps(row, ensure_ascii=False, default=datetime.isoformat))
+        latest = max((p.cursor for p in journal.read(path)), default=now - timedelta(1))
+        logged = replace(play, logged_at=max(now, latest + timedelta(microseconds=1)))
+        journal.append(path, [{name: getattr(logged, name) for name in JOURNAL_FIELDS}])
+        if play.source:
+            self.note(cfg, play)
+
+    def note(self, cfg: MusicConfig, play: Play) -> None:
+        """Keep what is known by now about `heard` and `source` of a recorded play; the last word counts."""
+        names = ("played_at", "player", "artist", "title", "heard", "source")
+        journal.append(cfg.state_dir / journal.DETAILS, [{name: getattr(play, name) for name in names}])
 
 
 MPRIS = MprisHistory()

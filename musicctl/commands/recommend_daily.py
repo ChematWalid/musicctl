@@ -10,6 +10,7 @@ from typing import Any
 from ..core.daily_names import daily_name
 from ..core.lock import library_lock
 from ..errors import MusicctlError
+from ..history.cliamp import CLIAMP
 from ..ops.playlists import delete
 from ..services import daily
 from ..services.daily import DailyPlaylist
@@ -23,6 +24,8 @@ from .recommend_save import save
 def make_daily(ctx: Context) -> int:
     """Download today's playlist. With `--if-due`, do nothing when it is there."""
     args, store, now = ctx.args, ctx.store, datetime.now()
+    if not ctx.dry_run:
+        CLIAMP.keep(ctx.cfg)  # the timer may be all that runs each day
     if args.if_due and not daily.is_due(store, now):
         return _is_there(ctx, now)
     settings, name = daily.settings(ctx.cfg), daily_name(now.date())

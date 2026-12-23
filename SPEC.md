@@ -62,7 +62,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `ops/` | Playlist operations on the store: `edit` (add/remove), `playlists` (create/rename/delete), `entries` (move/sort/drop), `listing` (all playlists with what is known of them), `transform` (insert/merge/dedupe/slice/shuffle/diff), `pull` (three-way comparison with a remote playlist), `importing`, `exporting`, `batch`, `undo`, `duplicates`, `audio_duplicates` (same song in several files) |
 | `services/` | `home` (the sections of the start page, a registry), `recommend` (ytmusicapi), `suggestions` (the last ones, and those the user does not want), `daily` (the playlist of each day), `timers` (systemd), `mpv_setup` (what mpv is told when it starts), `player` (starts players), `control/` (`state`: what a player does; `mpv` and `mpris`: how to reach one; `players`: which one; `actions`; `start`; `preview`: songs that are not in the library; `following`), `mpris` (the players on the session bus), `mpris_server/` (puts musicctl's mpv there, for media keys), `modes` (shuffle, repeat, mute), `place` (a list and what changes make of it), `queue` (applies that to mpv), `shuffle` (random orders), `last_played`, `player_settings`, `stats`, `watch` (MPRIS listener), `listening` (what counts as a play), `ytmusic` (auth + push), `accounts` (state of the logins, logout), `covers` (embedded art and its cache) |
-| `history/` | `HistoryProvider` registry: `cliamp`, `mpris` (plays recorded by `watch`), `listenbrainz`, `lastfm`; `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
+| `history/` | `HistoryProvider` registry: `all` (every local play), `cliamp` (with those it has dropped), `mpris` (plays recorded by `watch`), `imported`, `listenbrainz`, `lastfm`; `journal` (the files of plays), `scrobble` (cursors per target and source), `stats` (top lists, plays per library file) |
 | `sources/` | Remote playlist sources (`Source`): `ytmusic` (ytmusicapi + yt-dlp), `spotify` (spotapi for public playlists, spotDL for the rest and for downloads; helper scripts run in spotDL's interpreter) |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents and pins (last 20 per playlist) for `undo` |
@@ -214,7 +214,7 @@ What to put on now, for the start page of the window; from what is on this compu
 - `kind` says what the items are: `songs` as in `list`, `playlists` and `days` as in `list --playlists`, `albums` as in `albums`, `recommendations` as in `recommend last`, and `continue`: one `{"title", "source" (null if it is gone), "label", "file", "seconds", "position", "tracks", "left"}`. A program skips kinds that it does not know.
 - Built in: `continue` (`last_played.json`), `days` (also without items, while today's could be made), `recommended`, `on_repeat` (at least 2 plays in 30 days), `forgotten` (as in `stats`), `new` (30 days), `playlists` (those played last, then those changed last).
 - `recommended` shows the songs of the last search (`suggestions.json`) that are not in the library and not dismissed; `made` is when they were found. It needs `[recommend] suggestions = true`, since looking for songs tells YouTube Music what you play. While that is not set, `asks` is true and there are no items; `false` hides the section. Nothing here looks for songs: the window runs `recommend --refresh-cache` once a day, if it is allowed.
-- Plays come from `[history] source`. If that is a service, they come from `musicctl watch` instead: a service would have to be asked.
+- Plays come from `[history] source`. If that is a service, every play on this computer counts instead: a service would have to be asked.
 - The stage `home ID` is a source with the songs of a section: `home on_repeat | play`.
 
 #### `musicctl recommend` (alias: `rec`)
@@ -300,7 +300,7 @@ Merge edits made on `ytmusic`, `subsonic` or `jellyfin` into local playlists (de
 - Order is not compared; repeated tracks count once.
 
 #### `musicctl stats [SECTION...]`
-Show `Tracks/` count & size, playlist counts, and top played tracks/artists. `--source cliamp|mpris|listenbrainz|lastfm` (default `[history] source`, else cliamp), `--top N` entries in the lists (default 10).
+Show `Tracks/` count & size, playlist counts, and top played tracks/artists. `--source all|cliamp|mpris|imported|listenbrainz|lastfm` (default `[history] source`, else `all`), `--top N` entries in the lists (default 10).
 Sections replace the overview (`all` = overview and every section); in `--json` each adds one key to the overview's keys:
 - `forgotten`: library tracks with at least 3 plays and none in the last 180 days (`stats forgotten --json | musicctl add -p NAME` works).
 - `genres`, `decades`: tracks and plays per genre (a track counts for its first genre) and release decade.
@@ -309,7 +309,12 @@ Sections replace the overview (`all` = overview and every section); in `--json` 
 - Tags come from the tag cache and lyrics from the search index, so only the first run reads every file. The filter fields `synced` and `bitrate` find the tracks behind the numbers.
 
 #### `musicctl history`
-Recent plays from any provider (`--source`, `-l/--limit`). `played_at` in `--json` is local time with its offset; `file` is the song in `Tracks/`, or `null`. So it is in `top_tracks` of `stats`.
+Recent plays from any provider (`--source`, `-l/--limit`). `played_at` in `--json` is local time with its offset; `file` is the song in `Tracks/`, or `null`. So it is in `top_tracks` of `stats`. `heard` is the time listened in seconds (`null`: unknown), `estimated` whether it was not measured, `source` what it was started from (such as `playlist:Gym`, or `null`).
+- **`all`**, the default, has the plays of every local provider, oldest first. Two providers that have one song (same title, an artist in common) begin within 2 minutes have the same listen: it is there once, with what each of them knows.
+- Where the time heard is unknown, it is the time until the next play, at most the length of the song; without a length it stays unknown. cliamp notes a song when it starts: under 30 seconds is a skip and left out of `all`.
+- **`cliamp`** lists each file once, with its last time, and at most 200. `watch` (at its start and after every play), `serve` (every 2 minutes), `recommend --daily` and every command that reads these plays copy the new ones to `<state_dir>/plays-cliamp.jsonl`, under `plays.lock`. Nothing is ever deleted there, whatever happens to the list of cliamp.
+- `scrobble` sends only what cliamp itself still lists, and refuses `all` and `imported`: plays that were only copied or imported are never sent.
+- `history import FILE...` reads the "Extended streaming history" of Spotify (ZIP or JSON) into `<state_dir>/plays-imported.jsonl`: songs heard for at least 30 seconds, each once, also after a second import. Only time, title, artist and album are taken from the files. One file that cannot be read stops the import before anything is written. `--json`: `{"plays", "added", "first", "last"}`; `-n` writes nothing.
 
 #### `musicctl artists`, `albums`, `artist NAME`, `album NAME [--artist A]`
 The library by who made it. `artists` and `albums` list all, sorted by `--sort name|tracks|duration|plays|last_played|added` (`albums` also `artist`, `year`; default `name`), `--reverse` the other way round.
@@ -327,6 +332,7 @@ Scrobble live, until SIGTERM or Ctrl+C. Needs `busctl` (systemd) and the session
 - Follows the MPRIS players in `[watch] players` (default: `mpv`, `cliamp`, `vlc`, `audacious`; mpv needs the mpv-mpris plugin, except one that musicctl started). Browsers are left out because they also report videos. Signals only wake it; the state of every player is then read in full.
 - A play counts after half the track or 4 minutes of listening. Pauses and skipped parts do not count, tracks under 30 s never do, a track on repeat counts again. Files without an artist tag count only when they are in `Tracks/`.
 - Counted plays are appended to `<state_dir>/plays.jsonl`, readable as history provider `mpris` (`history --source mpris`, `[history] source`), then submitted. Its cursors in `scrobble_state.json` are named `mpris:<target>` and follow the order of recording, because plays of two players can overlap.
+- What was started and how long it was heard is in `<state_dir>/plays-details.jsonl`, since an older musicctl drops lines of `plays.jsonl` with unknown fields. The source is that of the last list, if musicctl started the player and the song was not added by hand. The time is written when the song ends or `watch` stops; pauses do not count.
 - A play in cliamp is not recorded: it makes `watch` submit cliamp's own history through the cursors `scrobble` uses, so the timer may stay enabled. `scrobble.lock` keeps the two apart.
 - "Now playing" is sent after 3 s. Failed submissions stay queued on disk and are retried after 1 to 30 minutes, at the next play, and at the next start. `musicctl scrobble --from mpris` sends them by hand.
 - `--smart` rebuilds smart playlists after every play. With `--dry-run` it only logs. A second watcher exits with `3`; with `--wait` it takes over when the first one ends. `musicctl timer enable watch` runs it as a service.

@@ -6,7 +6,7 @@ import os
 import re
 
 from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
-from ..history.mpris import FILENAME as PLAYS
+from ..history.journal import FILENAMES as PLAYS
 from ..services.last_played import FILENAME as LAST_PLAYED
 from ..services.suggestions import LAST as LAST_SUGGESTIONS
 from ..smart.tags import CACHE_FILENAME as TAGS_CACHE
@@ -43,7 +43,7 @@ def is_state(name: str) -> bool:
         or name in (TAGS_CACHE, LAST_PLAYED, LAST_SUGGESTIONS)
         or _SECRET_FILE.search(name) is not None
     )
-    return (name.endswith(".json") and not hidden) or name == PLAYS
+    return (name.endswith(".json") and not hidden) or name in PLAYS
 
 
 def private(path: str, flags: int) -> int:

@@ -385,6 +385,7 @@ musicctl scrobble                  # cliamp plays -> ListenBrainz / Last.fm
 musicctl watch                     # live: mpv, VLC, Audacious and cliamp (runs until stopped)
 musicctl timer enable watch        # the same all the time, by systemd; also: status, disable
 musicctl history --source mpris    # what `watch` recorded
+musicctl history import my_spotify_data.zip   # plays of earlier years, from Spotify
 ```
 
 These never rename files and keep lyrics, other tags and the "added" date. `clean` and `cover` ask
@@ -406,9 +407,27 @@ musicctl timer enable watch
 
 A `musicctl watch` that runs already goes on, and the service takes over when it ends: nothing is counted
 twice. It can run next to the timer: nothing is sent twice either. mpv needs the mpv-mpris plugin, unless
-musicctl started it. For the statistics, choose `[history] source = "mpris"`. Choose players
-with `[watch] players = ["mpv", "vlc"]`. Turn off a player's own scrobbling plugin first. Smart
-playlists count cliamp plays unless you set `[history] source = "mpris"`, or `history = "mpris"` in a rule.
+musicctl started it. Choose players with `[watch] players = ["mpv", "vlc"]`. Turn off a player's own
+scrobbling plugin first.
+
+### Which plays count
+
+Statistics, recommendations, Home and smart playlists use every play on this computer: those of cliamp, those
+that `watch` counted, and imported ones. A listen that two of them know counts once, and a song of cliamp that
+was skipped within 30 seconds does not count. For the plays of one player only, set `[history] source = "mpris"`
+(or `cliamp`, `imported`, `lastfm`, `listenbrainz`), or `history = "mpris"` in a smart playlist.
+
+cliamp keeps each song only once, with the last time, and only 200 of them. musicctl copies what is new there
+whenever it reads it. Songs that you play again and again are only all counted while `watch` runs, so turn it on.
+
+### Earlier years, from Spotify
+
+1. On [spotify.com/account/privacy](https://www.spotify.com/account/privacy), ask for the “Extended streaming
+   history” (not the “Account data”). Spotify sends a link by mail, within 30 days.
+2. `musicctl history import my_spotify_data.zip`, or the JSON files from it. `-n` only shows how many are new.
+
+Songs heard for at least 30 seconds are taken, and a second import adds nothing. The files also have your
+address, country and devices: musicctl does not keep them. Imported plays are never sent to other services.
 
 ---
 

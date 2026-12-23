@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import queue
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 
 from ..core.config import MusicConfig
@@ -21,8 +23,10 @@ from ..core.lock import library_lock
 from ..core.signals import on_stop
 from ..errors import MusicctlError
 from ..history import HISTORY, Play
+from ..history.cliamp import CLIAMP
 from ..history.mpris import MPRIS, NAME
 from ..history.scrobble import announce, scrobble, targets
+from . import last_played
 from .control import MpvControl
 from .listening import SETTLE_SECONDS, Playback, Tracker, read_players, recorded_before, watched_players
 from .mpris import bus_players, monitor
@@ -68,6 +72,7 @@ class Sender(threading.Thread):
     def run(self) -> None:
         """Work through the jobs; failed submissions are repeated with growing delays."""
         delay, retry_at = RETRY_SECONDS, 0.0
+        self._guard(partial(CLIAMP.keep, self.cfg))
         while True:
             wait = max(0.0, retry_at - time.monotonic()) if self.unsent else None
             try:
@@ -82,6 +87,7 @@ class Sender(threading.Thread):
                 continue
             if job:
                 self.unsent.add(job)
+                self._guard(partial(CLIAMP.keep, self.cfg))  # it soon forgets, also when nothing is sent
                 self._guard(self.after_play)
             self.unsent = {s for s in self.unsent if not self._submit(s)}
             delay = min(delay * 2, MAX_RETRY_SECONDS) if self.unsent else RETRY_SECONDS
@@ -204,8 +210,19 @@ def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:
                     changes.get_nowait()
             except queue.Empty:
                 pass
+        for kind, play in tracker.update({}, time.monotonic()):  # what plays now ends here for us
+            count += kind == "play"
+            _handle(cfg, kind, play, sender)
         signals.join(timeout=2)
     return count
+
+
+def _source(cfg: MusicConfig, play: Play) -> str:
+    """The list that `play` belongs to, if musicctl started the player."""
+    if not any(own.player == play.player for own in started_players(cfg)):
+        return ""
+    source = last_played.source_of_song(cfg.state_dir, os.path.basename(play.path))
+    return str(source) if source else ""
 
 
 def _handle(cfg: MusicConfig, kind: str, play: Play, sender: Sender | None) -> None:
@@ -214,15 +231,25 @@ def _handle(cfg: MusicConfig, kind: str, play: Play, sender: Sender | None) -> N
         if sender:
             sender.now_playing(play)
         return
+    if kind == "end":
+        if sender and not _has_own_history(play.player):
+            _keep(partial(MPRIS.note, cfg, play), play)
+        return
     log.info("Played in %s: %s", play.player, play.label)
     if sender is None:
         return
     if _has_own_history(play.player):
         sender.played(play.player)
         return
+    if _keep(partial(MPRIS.record, cfg, replace(play, source=_source(cfg, play))), play):
+        sender.played(NAME)
+
+
+def _keep(write: Callable[[], None], play: Play) -> bool:
+    """Whether `write` worked. A full disk must not stop the watcher."""
     try:
-        MPRIS.record(cfg, play)
+        write()
     except OSError as exc:
         log.error("Could not record %s: %s", play.label, exc)
-        return
-    sender.played(NAME)
+        return False
+    return True

@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 
+from ..history import HISTORY
 from ..ops.duplicates import DuplicatePolicy
+from ..smart.context import default_history
+from .base import Context
 
 
 def add_dup_flags(parser: argparse.ArgumentParser) -> None:
@@ -57,13 +60,16 @@ def add_target_playlists(
     )
 
 
-def history_source(ctx_or_args: object) -> str:
-    """`--source`, else `[history] source`, else `cliamp`."""
-    args = getattr(ctx_or_args, "args", ctx_or_args)
-    cfg = getattr(ctx_or_args, "cfg", None)
-    chosen = getattr(args, "source", None)
-    if chosen:
-        return str(chosen)
-    if cfg is not None:
-        return str(cfg.section("history").get("source", "cliamp"))
-    return "cliamp"
+def add_history_source(parser: argparse.ArgumentParser) -> None:
+    """`--source NAME`."""
+    parser.add_argument(
+        "--source",
+        choices=HISTORY.names(),
+        default=None,
+        help="Where the plays come from (default: [history] source, else all that are on this computer)",
+    )
+
+
+def history_source(ctx: Context) -> str:
+    """`--source`, else `[history] source`, else every play on this computer."""
+    return str(ctx.args.source or default_history(ctx.cfg))

@@ -13,6 +13,7 @@ from ..core.config import MusicConfig
 from ..core.lock import LibraryBusyError, library_lock
 from ..core.signals import on_stop
 from ..errors import MusicctlError
+from ..history.cliamp import CLIAMP
 from .service import STOP_SECONDS, Service
 from .transport import RpcServer
 
@@ -20,6 +21,8 @@ log = logging.getLogger("musicctl")
 
 
 STATE_FILENAME = "serve.json"
+KEEP_SECONDS = 120.0
+"""How often the plays of cliamp are copied: it has each song once, so one on repeat replaces itself."""
 
 
 def write_state(path: Path, server: RpcServer) -> None:
@@ -30,6 +33,12 @@ def write_state(path: Path, server: RpcServer) -> None:
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
         json.dump({"url": server.url, "token": server.token}, f)
     tmp.replace(path)
+
+
+def _keep_plays(cfg: MusicConfig, stopped: threading.Event) -> None:
+    CLIAMP.keep(cfg)
+    while not stopped.wait(KEEP_SECONDS):
+        CLIAMP.keep(cfg)
 
 
 def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_stdin: bool = False) -> None:
@@ -50,16 +59,20 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_st
     devnull = os.open(os.devnull, os.O_RDONLY)
     os.dup2(devnull, 0)  # no request may wait for the terminal the server was started from
     path = cfg.state_dir / STATE_FILENAME
+    stopped = threading.Event()
     with server, on_stop(lambda: threading.Thread(target=server.shutdown).start()):
         if starter is not None:
             threading.Thread(target=_stop_with, args=(starter, server), daemon=True).start()
         service.app()  # a wrong config ends it here
         write_state(path, server)
         service.load()
+        if not dry_run:
+            threading.Thread(target=_keep_plays, args=(cfg, stopped), daemon=True).start()
         log.info("Serving %s (address and token: %s)", server.url, path)
         try:
             server.serve_forever()
         finally:
+            stopped.set()
             _forget_state(path, server)
             service.close()
             try:

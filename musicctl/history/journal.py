@@ -1,0 +1,108 @@
+"""
+The files with plays in the state folder: one JSON object per line, added at the end, never deleted.
+
+`plays.jsonl` keeps its first form, since an older musicctl drops lines with other fields. What was added later
+about its plays is in a file of its own, `plays-details.jsonl`.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import fields
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from ..core.lock import brief_lock
+from .base import Play
+
+log = logging.getLogger("musicctl")
+
+COUNTED = "plays.jsonl"
+DETAILS = "plays-details.jsonl"
+CLIAMP = "plays-cliamp.jsonl"
+IMPORTED = "plays-imported.jsonl"
+FILENAMES = (COUNTED, DETAILS, CLIAMP, IMPORTED)
+
+LOCK_FILENAME = "plays.lock"
+KEPT_PLAYS = 1 << 17
+"""Lines that `musicctl serve` need not parse again: the files only grow at their end."""
+
+_FIELDS = frozenset(f.name for f in fields(Play))
+_TIMES = ("played_at", "logged_at")
+
+
+@lru_cache(maxsize=KEPT_PLAYS)
+def _play(line: str) -> Play:
+    row = json.loads(line)
+    if not row.keys() <= _FIELDS:  # from a newer musicctl
+        row = {key: value for key, value in row.items() if key in _FIELDS}
+    for key in _TIMES:
+        if row.get(key):
+            row[key] = datetime.fromisoformat(row[key])
+    return Play(**row)
+
+
+def read(path: Path) -> list[Play]:
+    """Every play in the file, in the order of recording. Unreadable lines are a warning."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        return []
+    plays = []
+    for line in text.split("\n"):  # splitlines() would also split inside of some titles
+        if not line:
+            continue
+        try:
+            plays.append(_play(line))
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            log.warning("Skipping an unreadable line in %s: %s", path, exc)
+    return plays
+
+
+def append(path: Path, rows: Iterable[dict[str, Any]]) -> None:
+    """Write `rows` at the end of the file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = (json.dumps(row, ensure_ascii=False, default=datetime.isoformat) for row in rows)
+    with path.open("a", encoding="utf-8") as f:
+        # The newline comes first so that a line cut short by a crash cannot swallow this one.
+        f.write("".join(f"\n{line}" for line in lines))
+
+
+def row_of(play: Play) -> dict[str, Any]:
+    """What a line has to say about `play`: nothing that is empty."""
+    return {name: value for name, value in vars(play).items() if value}
+
+
+def _key(play: Play) -> tuple[datetime, str]:
+    return play.played_at, play.path or play.label
+
+
+def missing(known: Iterable[Play], plays: Iterable[Play]) -> list[Play]:
+    """Those of `plays` that are not in `known`; one that is there twice has to be known twice."""
+    left = Counter(map(_key, known))
+    new = []
+    for play in plays:
+        if left[_key(play)] > 0:
+            left[_key(play)] -= 1
+        else:
+            new.append(play)
+    return new
+
+
+def add(path: Path, plays: Sequence[Play]) -> int:
+    """
+    Append those of `plays` that the file does not have, whoever else is doing the same; returns how many.
+
+    Raises:
+        OSError: If the file cannot be written, or stays locked.
+    """
+    with brief_lock(path.with_name(LOCK_FILENAME)):
+        new = missing(read(path), plays)
+        if new:
+            append(path, map(row_of, new))
+    return len(new)

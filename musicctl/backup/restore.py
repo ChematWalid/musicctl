@@ -24,7 +24,7 @@ from ..core.store import PlaylistStore
 from ..core.toml import dump_toml
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
-from ..history.mpris import FILENAME as PLAYS
+from ..history.journal import FILENAMES as PLAYS
 from .archive import Contents, read_archive
 from .config import merge_config
 from .create import create_backup
@@ -199,7 +199,7 @@ def write_state(state_dir: Path, contents: Contents) -> None:
         path = state_dir / name
         if not archived and not path.is_file():
             continue
-        local = _set_aside_if_unreadable(path, parse_plays if name == PLAYS else json.loads)
+        local = _set_aside_if_unreadable(path, parse_plays if name in PLAYS else json.loads)
         merged = merge_state(name, local if isinstance(local, dict) else {}, archived, contents.playlists)
-        text = "\n".join(merged) if name == PLAYS else json.dumps(merged, indent=2, ensure_ascii=False)
+        text = "\n".join(merged) if name in PLAYS else json.dumps(merged, indent=2, ensure_ascii=False)
         atomic_write_text(path, text)

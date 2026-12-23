@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any, cast
 
 from ..core.merged import FILENAME as MERGED
-from ..history.mpris import FILENAME as PLAYS
+from ..history.journal import FILENAMES as PLAYS
 from .layout import (
     INDEX,
     PINS,
@@ -26,7 +26,7 @@ def parse_state(name: str, text: str) -> dict[str, Any]:
     Raises:
         ValueError: If it is not a JSON object, or names a file outside Tracks/.
     """
-    if name == PLAYS:
+    if name in PLAYS:
         return parse_plays(text)
     data = json.loads(text)
     if not isinstance(data, dict):
@@ -50,13 +50,13 @@ def parse_state(name: str, text: str) -> dict[str, Any]:
 
 
 def parse_plays(text: str) -> dict[str, Any]:
-    """The readable lines of the `watch` journal, as keys, so that merging two journals drops repeats."""
+    """The readable lines of a file of plays, as keys, so that merging two journals drops repeats."""
     plays = {}
-    for line in filter(None, text.splitlines()):
+    for line in filter(None, text.split("\n")):
         try:
             datetime.fromisoformat(json.loads(line)["played_at"])
         except (ValueError, TypeError, KeyError):
-            log.warning("Skipping an unreadable play in %s", PLAYS)
+            log.warning("Skipping an unreadable play")
             continue
         plays[line] = True
     return plays
