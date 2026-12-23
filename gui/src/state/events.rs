@@ -39,7 +39,10 @@ impl Model {
                 self.shared.reading.hear(ui.elapsed(), Progress { done, total });
             }
             Event::Missed => self.catch_up(ui),
-            Event::Player(now) => self.playback(ui, now),
+            Event::Player(now) => {
+                self.shared.heard += 1;
+                self.playback(ui, now);
+            }
             Event::Activity { entry } => {
                 if entry.state != RunState::Running {
                     self.outdated(&entry);
