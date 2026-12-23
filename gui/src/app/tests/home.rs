@@ -5,6 +5,7 @@ use cpui::{Key, Shortcut};
 use super::daily::filled;
 use super::features::{answer, until, until_called};
 use super::player::report;
+use super::suggestions::{hold, job};
 use super::*;
 use crate::text::now;
 
@@ -246,12 +247,23 @@ fn old_songs_are_replaced_once_a_day_and_nothing_else_is() {
 
     answer(&client, "home", page(&[found(3, 200_000.0), songs("New", 2)]));
     let more: Value = (3..6).map(suggestion).collect();
-    answer(&client, "recommend --refresh-cache", json!({"recommendations": more}));
+    // One `frame` may draw several times and take in what came between: the search ends when it is told to.
+    hold(&client);
     harness.app.model.home.reload();
     until(&mut harness, "Found on");
+    job(&mut harness, |job| job.can_cancel());
+    assert_eq!(calls(&client), ["recommend --refresh-cache"]);
+
+    // Like musicctl, which saves the songs before the job ends.
     let fresh = section("Recommended", "recommendations", &more);
     answer(&client, "home", page(&[fresh, songs("Changed", 2)]));
-    assert_eq!(until_called(&client, &mut harness, "recommend"), ["recommend --refresh-cache"]);
+    *client.held.lock().unwrap() = Some("home".into());
+    let number = *client.started.lock().unwrap();
+    let envelope = json!({"ok": true, "data": {"recommendations": more}, "error": null, "meta": {}});
+    client.say(json!({"type": "finished", "job": number, "envelope": envelope}));
+    wait(&mut harness, |gui| gui.suggestions.songs().len() == 3);
+    assert!(!shows(&harness, "Nothing new was found"), "they are only not read yet");
+    *client.held.lock().unwrap() = None;
     until(&mut harness, "Found 5");
     assert!(harness.find(Role::Button, "New 0, ليل").is_some(), "the other rows stay");
     harness.settle();

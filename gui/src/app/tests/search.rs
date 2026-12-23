@@ -78,7 +78,7 @@ fn one_letter_is_not_searched() {
 #[test]
 fn old_results_stay_until_there_are_new_ones_and_late_ones_are_dropped() {
     let (client, mut harness) = start_found();
-    *client.slow.lock().unwrap() = Some("search --limit=5 --group -- kettles".into());
+    *client.held.lock().unwrap() = Some("search --limit=5 --group -- kettles".into());
     answer(
         &client,
         "search --limit=5 --group -- kettles",
@@ -98,7 +98,8 @@ fn old_results_stay_until_there_are_new_ones_and_late_ones_are_dropped() {
     harness.type_text(" blues");
     pause(&mut harness);
     until(&mut harness, "1 result for “kettles blues”");
-    std::thread::sleep(Duration::from_millis(400)); // the slow answer comes
+    *client.held.lock().unwrap() = None;
+    std::thread::sleep(Duration::from_millis(100)); // the late answer comes
     harness.settle();
     assert!(shows(&harness, "1 result for “kettles blues”"));
 }
@@ -252,19 +253,13 @@ fn the_window_says_how_far_the_library_is_read() {
     let (client, mut harness) = start();
     harness.click(Role::Link, "Library");
     wait(&mut harness, idle);
-    *client.slow.lock().unwrap() = Some("search".into());
+    *client.held.lock().unwrap() = Some(KETTLE.into());
     answer(&client, KETTLE, groups());
     type_words(&mut harness, "kettle");
-    for _ in 0..30 {
-        client.say(json!({"type": "reading", "done": 340, "total": 6000}));
-        harness.advance(Duration::from_millis(20));
-        harness.frame();
-        std::thread::sleep(Duration::from_millis(5));
-        if shows(&harness, "340 of 6000") {
-            break;
-        }
-    }
-    assert!(shows(&harness, "Reading your library…") && shows(&harness, "340 of 6000"));
+    client.say(json!({"type": "reading", "done": 340, "total": 6000}));
+    until(&mut harness, "340 of 6000");
+    assert!(shows(&harness, "Reading your library…"));
+    *client.held.lock().unwrap() = None;
     until(&mut harness, "17 results for “kettle”");
 }
 
@@ -379,14 +374,15 @@ fn an_answer_for_a_list_that_was_left_is_dropped() {
     let (client, mut harness) = start();
     harness.click(Role::Link, "Library");
     wait(&mut harness, idle);
-    *client.slow.lock().unwrap() = Some(KETTLE.into());
+    *client.held.lock().unwrap() = Some(KETTLE.into());
     answer(&client, KETTLE, groups());
     type_words(&mut harness, "kettle");
     harness.click(Role::Link, "Mix");
     finds_nothing(&client, "search --limit=5 --group --in=Mix -- teapot");
     type_words(&mut harness, "teapot");
     until(&mut harness, "No results for “teapot” in Mix");
-    std::thread::sleep(Duration::from_millis(400)); // the slow answer comes
+    *client.held.lock().unwrap() = None;
+    std::thread::sleep(Duration::from_millis(100)); // the late answer comes
     harness.settle();
     assert!(shows(&harness, "No results for “teapot” in Mix"));
 }

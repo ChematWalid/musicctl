@@ -65,6 +65,7 @@ impl Home {
                     answering: around.home.answering,
                     continues: page.sections.iter().any(|it| matches!(it.items, Items::Resume(_))),
                     behind: around.home.is_behind(),
+                    reading: around.home.page.loading || around.home.page.is_new(),
                 };
                 self.page(ui, page, &mut drawer)
             }

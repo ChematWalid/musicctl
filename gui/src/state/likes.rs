@@ -8,6 +8,7 @@ use serde::Deserialize;
 use super::asked::SongAction;
 use super::library::Source;
 use super::loaded::Loaded;
+use super::message::message;
 use super::model::Model;
 use super::picked::{Named, Picked};
 use super::shared::{Shared, Undo};
@@ -125,7 +126,7 @@ impl Model {
                     shared.changed(ui, &playlist, &format!("Removed from {playlist}"));
                 }
                 if !warnings.is_empty() {
-                    ui.toast("It may come back").warning().description(warnings.join("\n")).persistent();
+                    message(ui, "It may come back").warning().description(warnings.join("\n")).persistent();
                 }
             }
             Err(error) => shared.error = Some(error),
@@ -156,7 +157,7 @@ impl Model {
             suggestions.add(ui, shared, urls, &playlist);
         } else {
             let why = if now.has_song() { "This song is not in your library" } else { "Nothing is playing" };
-            ui.toast(why).key("like");
+            message(ui, why).key("like");
         }
     }
 }

@@ -7,6 +7,7 @@ use super::activity::{RunState, command_line};
 use super::client::JobId;
 use super::envelope::Envelope;
 use super::loaded::{Answer, answer};
+use super::message::message;
 use super::model::Model;
 use super::shared::Shared;
 use crate::nav::{Command, Page};
@@ -203,7 +204,7 @@ pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<En
     let Answer { value, error, warnings } = answer::<Value>(result);
     if value.is_some_and(|v| !v.is_null()) && error.is_none() && warnings.is_empty() {
         let text = if partly { "Finished with problems" } else { "Finished" };
-        let toast = ui.toast(format_args!("{text}: {title}")).action("Details", Command::Activity);
+        let toast = message(ui, format_args!("{text}: {title}")).action("Details", Command::Activity);
         if partly {
             toast.warning()
         } else {
@@ -213,11 +214,11 @@ pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<En
     }
     let why = error.unwrap_or_else(|| warnings.join("\n"));
     if why.is_empty() {
-        ui.toast(format_args!("Finished: {title}")).success();
+        message(ui, format_args!("Finished: {title}")).success();
         return;
     }
     let key = model.shared.problem.next(ui, model.page);
-    ui.toast(format_args!("Problems: {title}"))
+    message(ui, format_args!("Problems: {title}"))
         .warning()
         .description(gist(&why))
         .action("Details", Command::Activity)
@@ -258,7 +259,7 @@ impl Model {
         let then = job.then.take();
         let title = job.title.clone();
         if cancelled {
-            ui.toast(format_args!("Cancelled: {title}"));
+            message(ui, format_args!("Cancelled: {title}"));
         }
         if let Some(then) = then {
             then(self, ui, if cancelled { Err(CANCELLED.into()) } else { result });

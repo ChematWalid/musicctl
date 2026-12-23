@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 use super::client::{Client, Playback, Repeat};
 use super::loaded::Loaded;
+use super::message::message;
 use super::model::Model;
 use super::pipeline::move_target;
 use super::shared::{Shared, Undo};
@@ -112,7 +113,7 @@ impl Queue {
     pub fn undo(&mut self, ui: &Ui<'_>, shared: &Shared) {
         if !self.changing {
             self.run(ui, shared, args!["undo"], |ui| {
-                let toast = ui.toast("Undid the last change of what plays next").success();
+                let toast = message(ui, "Undid the last change of what plays next").success();
                 toast.action("Redo", Command::Undo).key("edit");
             });
         }
@@ -192,7 +193,7 @@ impl Queue {
                     // The song may be gone since the list was read.
                     Err(error) => {
                         model.queue.tracks.reload();
-                        ui.toast(error).warning().key("player");
+                        message(ui, error).warning().key("player");
                     }
                 }
             },
@@ -207,7 +208,7 @@ fn changed(model: &mut Model, ui: &mut Ui<'_>, done: &str) {
 
 fn offer_undo(ui: &mut Ui<'_>, done: &str) {
     // The key of every change: an older toast would undo the newer change.
-    ui.toast(done).success().action("Undo", Command::Undo).key("edit");
+    message(ui, done).success().action("Undo", Command::Undo).key("edit");
 }
 
 #[cfg(test)]

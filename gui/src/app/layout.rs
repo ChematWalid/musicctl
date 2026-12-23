@@ -23,6 +23,7 @@ use crate::screens::tracks::Songs;
 use crate::state::asked::SongAction;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
+use crate::state::message::message;
 use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::sidebar::SidebarState;
@@ -124,7 +125,7 @@ impl Gui {
         }
         if let Some(error) = self.shared.error.take() {
             let key = self.error.next(ui, self.page);
-            let toast = ui.toast("That did not work").danger().description(&error).key(key).persistent();
+            let toast = message(ui, "That did not work").danger().description(&error).key(key).persistent();
             if let Some((name, command)) = remedy(&error) {
                 toast.action(name, command);
             }
@@ -247,6 +248,6 @@ fn say_why_fixed(ui: &mut Ui<'_>, browse: &Browse, refused: &mut bool) {
     if std::mem::take(refused)
         && let Some(why) = browse.why_fixed()
     {
-        ui.toast(why).action("Own order", Command::OwnOrder).key("order");
+        message(ui, why).action("Own order", Command::OwnOrder).key("order");
     }
 }

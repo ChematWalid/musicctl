@@ -30,6 +30,8 @@ pub struct Drawer<'a> {
     pub continues: bool,
     /// Music played since the sections were read.
     pub behind: bool,
+    /// The sections are being read again.
+    pub reading: bool,
 }
 
 /// What was asked, and what the row itself wants.

@@ -4,6 +4,9 @@
 use super::features::{answer, until, until_called};
 use super::*;
 use crate::args;
+use crate::nav::Command;
+use crate::state::message::message;
+use crate::state::shared::Undo;
 
 fn previews(client: &Fake, line: &str, would: Value) {
     let envelope = json!({"ok": true, "data": {}, "error": null, "meta": {"warnings": [], "would": would}});
@@ -29,11 +32,69 @@ fn an_earlier_version_is_chosen_and_that_can_be_undone() {
     until(&mut harness, "Until Tuesday 1 December, 14:03");
     assert!(shows(&harness, "Earlier versions of Mix") && shows(&harness, "7 songs · then: 2 songs added"));
     calls(&client);
+    let back = "undo --to=20261201T1 -- Mix";
+    *client.held.lock().unwrap() = Some(back.into());
     harness.click(Role::Button, "Go back to the version until Tuesday 1 December, 14:03");
-    assert_eq!(until_called(&client, &mut harness, "undo"), ["undo --to=20261201T1 -- Mix"]);
+    while client.calls.lock().unwrap().is_empty() {
+        harness.frame();
+    }
+    assert!(harness.find(Role::Button, "Undo").is_none(), "nothing was changed yet");
+    *client.held.lock().unwrap() = None;
+    assert_eq!(until_called(&client, &mut harness, "undo"), [back]);
     assert!(!shows(&harness, "Earlier versions of Mix"), "the dialog is closed");
     harness.click(Role::Button, "Undo");
     assert_eq!(until_called(&client, &mut harness, "undo"), ["undo -- Mix"]);
+}
+
+/// The message with `text` is where it stays, although the window rests now.
+pub fn is_in_place(harness: &mut Harness<Gui>, text: &str) {
+    let place = |harness: &Harness<Gui>| {
+        let all = [Role::Status, Role::Alert].into_iter().flat_map(|role| harness.all(role));
+        let mut found = all.filter(|it| it.name().is_some_and(|name| name.contains(text)));
+        found.next().unwrap_or_else(|| panic!("no message: {text}")).rect()
+    };
+    let before = place(harness);
+    (0..3).for_each(|_| drop(harness.frame()));
+    assert_eq!(place(harness), before, "{text}");
+}
+
+#[test]
+fn a_message_that_comes_alone_is_seen_and_clicked() {
+    let (client, mut harness) = start();
+    harness.settle();
+    calls(&client);
+    // Nothing else that came would have the window drawn again.
+    let (sender, inbox) = std::sync::mpsc::channel::<Task>();
+    let usual = std::mem::replace(&mut harness.app.inbox, inbox);
+    harness.app.shared.undo = Some(Undo::Playlist("Mix".into()));
+    sender.send(Box::new(|_, ui| drop(message(ui, "Changed").action("Undo", Command::Undo)))).unwrap();
+    harness.settle();
+    harness.app.inbox = usual;
+    is_in_place(&mut harness, "Changed");
+    harness.click(Role::Button, "Undo");
+    assert_eq!(until_called(&client, &mut harness, "undo"), ["undo -- Mix"]);
+}
+
+#[test]
+fn a_message_that_the_window_itself_shows_is_seen_at_once() {
+    let (_, mut harness) = start();
+    harness.settle();
+    let like = keymap().keys(Command::Like).next().unwrap();
+    harness.shortcut(like);
+    harness.settle();
+    is_in_place(&mut harness, "Nothing is playing");
+
+    let (_, mut harness) = start();
+    harness.settle();
+    choose(&mut harness, 0, "Copy artist and title");
+    harness.settle();
+    is_in_place(&mut harness, "Copied");
+
+    let (_, mut harness) = start();
+    harness.settle();
+    harness.app.shared.error = Some("No network".into());
+    harness.settle();
+    is_in_place(&mut harness, "That did not work");
 }
 
 #[test]

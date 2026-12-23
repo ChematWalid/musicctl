@@ -26,13 +26,15 @@ impl Drawer<'_> {
         songs: &[Suggestion],
         made: Option<f64>,
     ) -> Done {
+        // After a search, the songs of this section are the old ones until it is read again.
+        let replaced = self.reading && !songs.is_empty();
         let songs = still_wanted(self.suggestions, songs);
         let searching = self.shared.jobs.runs(FIND) || self.suggestions.found.loading;
         let about = about(shelf.about, made);
         let shelf = Shelf { about: &about, more: Some("More"), ..*shelf };
         let error = self.suggestions.found.error.as_deref();
         let (mut refresh, mut asked) = (false, None);
-        let above = |ui: &mut Ui<'_>| state(ui, error, songs.is_empty(), searching);
+        let above = |ui: &mut Ui<'_>| state(ui, error, songs.is_empty(), searching || replaced);
         let now = &self.player.now;
         let progress: Vec<_> =
             songs.iter().map(|song| self.suggestions.progress(song, self.shared, now)).collect();

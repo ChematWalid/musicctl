@@ -19,13 +19,14 @@ pub fn until(harness: &mut Harness<Gui>, text: &str) {
     panic!("never shown: {text}");
 }
 
-/// Waits for `line` among the calls; returns those since the last time.
+/// Waits for `line` among the calls and for what it changes; returns those since the last time.
 pub fn until_called(client: &Fake, harness: &mut Harness<Gui>, line: &str) -> Vec<String> {
     let called = || client.calls.lock().unwrap().iter().any(|call| call.starts_with(line));
     for _ in 0..500 {
         // Not `wait` at once: the spinner of a running job never settles.
         harness.frame();
-        if called() && harness.app.shared.jobs.running() == 0 {
+        let shared = &harness.app.shared;
+        if called() && shared.jobs.running() == 0 && !shared.editing {
             wait(harness, |_| true);
             return calls(client);
         }

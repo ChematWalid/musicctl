@@ -29,11 +29,11 @@ fn fails(client: &Fake, line: &str, why: &str) {
 }
 
 /// Jobs do not end by themselves from now on.
-fn hold(client: &Fake) {
+pub fn hold(client: &Fake) {
     client.ended.lock().unwrap().push((json!(0), json!({"ok": true, "meta": {"warnings": []}})));
 }
 
-fn job(harness: &mut Harness<Gui>, done: impl Fn(&Job) -> bool) {
+pub fn job(harness: &mut Harness<Gui>, done: impl Fn(&Job) -> bool) {
     for _ in 0..500 {
         harness.frame();
         if harness.app.shared.jobs.all().first().is_some_and(&done) {
