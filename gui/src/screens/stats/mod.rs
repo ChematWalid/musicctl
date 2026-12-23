@@ -2,6 +2,7 @@
 
 mod habits;
 mod library;
+pub mod year;
 
 use cpui::{IconName, Response, Ui};
 
@@ -40,8 +41,11 @@ enum Tab {
 
 impl Stats {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, stats: &mut Statistics) {
-        ui.row().w_fill().items_start().children(|ui| {
+        ui.row().w_fill().gap(space::SMALL).items_start().children(|ui| {
             ui.column().w_fill().children(|ui| header(ui, "Statistics", ""));
+            if ui.button("Your year").icon(IconName::Sparkle).outline().clicked() {
+                shared.later(ui, |model, _| model.open_year(None));
+            }
             if ui.button("Refresh").icon(IconName::Refresh).icon_only().ghost().tooltip("Refresh").clicked() {
                 stats.reload();
             }

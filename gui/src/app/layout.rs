@@ -36,8 +36,8 @@ impl Gui {
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
                 let width = ui.window_size().0 - self.sidebar(ui);
-                // Now playing has colours of its own up to its edges.
-                let padding = if self.page == Page::Playing { 0.0 } else { space::PAGE };
+                // These have colours of their own up to their edges.
+                let padding = if matches!(self.page, Page::Playing | Page::Year) { 0.0 } else { space::PAGE };
                 ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| {
                     self.error(ui);
                     let tint = self.tint(ui);
@@ -108,6 +108,7 @@ impl Gui {
             Page::Services => self.services.show(ui, shared, &mut model.difference, &mut model.sinks),
             Page::Smart => self.smart.show(ui, shared, &mut model.smart),
             Page::Stats => self.stats.show(ui, shared, &mut model.stats),
+            Page::Year => self.year_page.show(ui, shared, &mut model.year),
             Page::Upkeep => self.upkeep.show(ui, shared, &mut model.upkeep),
             Page::Settings => {
                 let Model { window, settings, daily, counting, .. } = model;

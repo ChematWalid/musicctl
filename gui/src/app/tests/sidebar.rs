@@ -60,6 +60,11 @@ fn every_page_is_reached_in_two_clicks() {
                 harness.settle();
                 harness.click(Role::Button, "Rules");
             }
+            (Page::Year, None) => {
+                harness.click(Role::Link, "Statistics");
+                harness.settle();
+                harness.click(Role::Button, "Your year");
+            }
             (Page::Artists | Page::Albums, None) => {
                 harness.click(Role::Link, "Library");
                 harness.settle();

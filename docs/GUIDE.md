@@ -463,6 +463,10 @@ musicctl wrapped --json
 It is made on this computer, from the plays described above. What was not recorded is not guessed: it says since
 when there are plays and how much of the time is estimated. A chapter with too little to tell is left out.
 
+In the window it is **Your year**, a button in Statistics, and on Home a card in December and January. One chapter
+fills the page; the arrow keys, the dots and the buttons below lead through them. Each can be saved as a picture. After
+the last one, **Earlier years** takes the file from Spotify.
+
 For programs, `data` of `--json` is:
 
 | Key | |
