@@ -5,7 +5,7 @@ use cpui::{IconName, Ui};
 use super::loaded::loaded;
 use crate::state::loaded::Loaded;
 use crate::state::preview::Change;
-use crate::theme::space;
+use crate::theme::{size, space};
 
 /// Longest list of names shown in full; the rest is counted.
 const NAMES: usize = 200;
@@ -30,15 +30,15 @@ pub fn change_summary(ui: &mut Ui<'_>, changes: &Loaded<Vec<Change>>) {
 fn line(ui: &mut Ui<'_>, change: &Change) {
     let danger = ui.theme().danger;
     let words = format!("Would {}", change.what);
-    ui.row().w_fill().gap(space::SMALL).children(|ui| {
+    ui.row().w_fill().gap(space::SMALL).items_start().children(|ui| {
         // The words say it too.
-        if change.deletes {
-            ui.icon(IconName::Trash).text_color(danger);
-        } else {
-            ui.icon(IconName::Check);
-        }
+        ui.column().w(size::NAV_ICON).pt(space::SNUG).children(|ui| {
+            if change.deletes {
+                ui.icon(IconName::Trash).text_color(danger);
+            }
+        });
         if change.items.is_empty() {
-            ui.text(words).w_fill();
+            ui.column().w_fill().py(space::TIGHT).children(|ui| drop(ui.text(words).w_fill()));
             return;
         }
         ui.column().w_fill().children(|ui| {

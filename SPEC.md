@@ -147,6 +147,7 @@ During `spotify-sync`:
 - `--lock-timeout SECONDS` — Wait this long for a running sync to release `sync.lock` (default `10`)
 - `--json` — Machine-readable output: exactly one JSON object per run,
   `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code"} | null, "meta": {"version", "dry_run", "warnings"}}`; some commands add to `meta`, see there;
+  a dry run of `sync`, `pull`, `push`, `doctor --fix` and `duplicates --merge` adds `would`, what it would change: `[{"what" (follows "would"), "items": [name], "deletes" (something would be gone afterwards, here or on the service)}]`, `[]` for nothing (`ui/planned.py`);
   `ok` is true when the exit code is 0 (progress bars are hidden)
 - `-V, --version` — Print version and exit
 
@@ -317,14 +318,14 @@ The library by who made it. `artists` and `albums` list all, sorted by `--sort n
 #### `musicctl scrobble [listenbrainz] [lastfm]`
 Submit new cliamp plays (≥ 30 s) to the named or every configured target. Each target keeps a cursor in `scrobble_state.json`; a failed submission keeps its plays queued for the next run (exit `1`). `contrib/systemd/musicctl-scrobble.timer` runs it every 30 minutes. Credentials: secret `listenbrainz.token`; Last.fm `lastfm.api_key` + `lastfm.api_secret` and `musicctl auth lastfm` (then `--finish`).
 
-#### `musicctl watch [listenbrainz] [lastfm] [--smart]`
+#### `musicctl watch [listenbrainz] [lastfm] [--smart] [--wait]`
 Scrobble live, until SIGTERM or Ctrl+C. Needs `busctl` (systemd) and the session bus.
-- Follows the MPRIS players in `[watch] players` (default: `mpv`, `cliamp`, `vlc`, `audacious`; mpv needs the mpv-mpris plugin). Browsers are left out because they also report videos. Signals only wake it; the state of every player is then read in full.
+- Follows the MPRIS players in `[watch] players` (default: `mpv`, `cliamp`, `vlc`, `audacious`; mpv needs the mpv-mpris plugin, except one that musicctl started). Browsers are left out because they also report videos. Signals only wake it; the state of every player is then read in full.
 - A play counts after half the track or 4 minutes of listening. Pauses and skipped parts do not count, tracks under 30 s never do, a track on repeat counts again. Files without an artist tag count only when they are in `Tracks/`.
 - Counted plays are appended to `<state_dir>/plays.jsonl`, readable as history provider `mpris` (`history --source mpris`, `[history] source`), then submitted. Its cursors in `scrobble_state.json` are named `mpris:<target>` and follow the order of recording, because plays of two players can overlap.
 - A play in cliamp is not recorded: it makes `watch` submit cliamp's own history through the cursors `scrobble` uses, so the timer may stay enabled. `scrobble.lock` keeps the two apart.
 - "Now playing" is sent after 3 s. Failed submissions stay queued on disk and are retried after 1 to 30 minutes, at the next play, and at the next start. `musicctl scrobble --from mpris` sends them by hand.
-- `--smart` rebuilds smart playlists after every play. With `--dry-run` it only logs. A second watcher exits with `3`.
+- `--smart` rebuilds smart playlists after every play. With `--dry-run` it only logs. A second watcher exits with `3`; with `--wait` it takes over when the first one ends. `musicctl timer enable watch` runs it as a service.
 
 #### `musicctl remove` (alias: `rm`)
 Remove a track by 1-based index or substring match.
@@ -433,6 +434,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - `--no-refresh`: skip reloading players afterwards (by default every enabled sink refreshes the synced playlists)
 - Pins from `local_additions.json` are merged at their recorded position (`start`, `end`, 1-based or negative index).
 - `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed. Nothing is removed after a partial fetch (`--playlist`, or a query that failed or found nothing), a playlist that exists but came back empty keeps its local copy, and `undo` restores a removed playlist.
+- `--dry-run` fetches the lists and changes nothing, not even `sync.log`. It counts what the sync itself would do: a song that leaves its last playlist is among those that `prune_orphans` would delete.
 - `prune_orphans` keeps any track referenced by any playlist (including musicctl-only playlists) or pinned in a deleted one.
 - Logs to `<state_dir>/sync.log` (rotated at 5 MiB).
 
@@ -450,7 +452,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - `musicctl auth status [--check]`: `[{"service": "spotify"|"ytmusic"|"lastfm", "state", "account", "detail"}]`; `account` and `detail` may be `null`. `state` is `connected`, `expired` (a saved login that no longer works; `detail` says why), `disconnected`, or `unconfigured` (`detail` names what is missing: spotDL, API keys). Without `--check` only the saved files are read, so an ended YouTube Music login still counts as connected, and only Last.fm has a name. `--check` asks the services; when one cannot be reached, its state stays and `detail` says so. Secrets are never shown.
 - `musicctl auth SERVICE --logout`: deletes the saved login here (for Spotify the token of spotDL, which spotDL uses too) and returns `{"service", "state"}`. The service is not told: access can be withdrawn in the account settings there.
 - `musicctl sync ytmusic [--playlist ID|URL]`: mirror `[ytmusic] playlists` (`"library"` = your playlists, needs auth; public playlist ids/URLs need none). Uses the same engine as Spotify (index ids `ytm:<videoId>`, pins, links, sinks, known-failure log); downloads with yt-dlp.
-- `musicctl push ytmusic NAME...|--all [--privacy PRIVATE|UNLISTED|PUBLIC]`: create or replace playlists on the account. Video ids come from earlier pushes or YT-synced tracks, otherwise a song search; mapping kept in `ytmusic_push.json`. Exit `1` when some tracks were not found.
+- `musicctl push ytmusic NAME...|--all [--privacy PRIVATE|UNLISTED|PUBLIC]`: create or replace playlists on the account. Video ids come from earlier pushes or YT-synced tracks, otherwise a song search; mapping kept in `ytmusic_push.json`. Exit `1` when some tracks were not found. The privacy (default: private) is that of playlists that are new there. `--dry-run` compares with the copy there, which needs the login, and tells which songs only that one has: a push removes them.
 - Sink `ytmusic` (opt-in) pushes changed playlists automatically. **Metrolist** (and other YouTube Music clients) show them after logging in with the same account.
 
 #### `musicctl smart [list|preview|refresh|save|delete|starters] [NAME...]`
@@ -468,8 +470,10 @@ Health checks (one module each in `health/`): missing external programs, playlis
 #### `musicctl plugins`
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
 
-#### `musicctl undo [PLAYLIST] [--list]`
+#### `musicctl undo [PLAYLIST] [--list | --to VERSION]`
 Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
+- `--list`: `{"playlist", "snapshots": [id], "versions": [{"id", "until" (when it was changed, ISO 8601), "tracks", "change" (what was done then, in words)}]}`, the newest version first; without the times when the playlist did not exist.
+- `--to VERSION` (an `id`) makes PLAYLIST what it was then, pins included, under its present name. The present songs become a version, so `undo` takes that back; the version stays in the list.
 
 #### `musicctl backup [-o FILE|DIR] [--audio]`
 Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index, scrobble positions, lyrics and genre caches...), `.lrc`/`.words.lrc` files, `config.toml` and, with `--audio`, the audio. Not included: `secrets.toml`, the YouTube Music login, the Last.fm session (each is listed in the output), undo snapshots, and the rebuildable tag cache and search index. Secret values in config.toml (`client_secret`, passwords, tokens, API keys, logins in URLs) are emptied; a config whose secrets cannot be removed is left out. Names in the archive are relative; playlist entries are written as `../tracks/<file>`. Exit `1` when something could not be read (it is named).
@@ -499,8 +503,9 @@ Opens the playlist in a player (`[play] player`, else the first installed). With
 
 - `play --url URL... [--start N] [--background]` streams YouTube videos in mpv through yt-dlp, without saving them; other addresses are refused (exit `2`). With `--background`, what plays goes on until the first song is ready, then it is paused, not ended; when the preview ends or is stopped, it is what `player` controls again. If no song can be played, the music goes on and the error says why. `next` and `previous` go through the URLs. A preview has no shuffle, repeat or queue, is not in `last_played.json`, and `watch` does not count it. mpv runs without the user's scripts.
 
-#### `musicctl timer enable|disable|status daily [--at HH:MM]`
+#### `musicctl timer enable|disable|status daily|watch [--at HH:MM]`
 Timers of the user's systemd (`services/timers.py`). `enable` writes `musicctl-daily-recommend.service` and `.timer` to `~/.config/systemd/user` and turns the timer on: soon after midnight, or at the given time; a day that was missed is caught up. `disable` turns it off and deletes them. Units without the mark of musicctl belong to the user: they are turned on and off, never written or deleted, and `--at` is refused. All return `{"name", "enabled", "own", "at", "next", "last", "ok"}`; times are ISO 8601, unknown values `null`, `ok` is null while it runs. Nothing is written before `enable`.
+- `watch` is `musicctl-watch.service`, `musicctl watch --wait` from login to logout, with no `--at`. The status also has `running` (somebody counts now: `watch.lock` is held) and `elsewhere` (that is a `musicctl watch` which was started otherwise; the service waits for its end, so nothing is counted twice). `ok` tells whether systemd has it running.
 
 #### `musicctl player [status|last|pause|resume|toggle|next|previous|seek|volume|shuffle|repeat|mute|queue|stop] [VALUE...] [--player NAME]`
 - `shuffle [off|on|smart]`, `repeat [off|all|one]`, `mute [on|off|toggle]`: without a value the next mode. The song goes on without a break; `shuffle off` brings the original order back, from the present song on. `smart` prefers favourites and what was not heard lately, and keeps the songs of an artist apart (`services/shuffle.py`). Smart shuffle and mute need mpv; other players are asked over MPRIS. Without a player, shuffle and repeat are kept for the next list.
@@ -566,7 +571,7 @@ Remove a track from `local_additions.json` (`musicctl unpin <playlist> <filename
 - `spotify-sync.timer` ([service](~/.config/systemd/user/spotify-sync.service), [timer](~/.config/systemd/user/spotify-sync.timer)): Daily Spotify playlist sync.
 - `musicctl-daily-recommend.timer` ([service](~/.config/systemd/user/musicctl-daily-recommend.service), [timer](~/.config/systemd/user/musicctl-daily-recommend.timer)): Daily `<Weekday> Recommendation` generator (`--daily --if-due`), also written by `musicctl timer enable daily`.
 
-- `musicctl-watch.service` (optional, in `contrib/systemd/`): live scrobbling with `musicctl watch`.
+- `musicctl-watch.service` (optional, in `contrib/systemd/`, also written by `musicctl timer enable watch`): live scrobbling with `musicctl watch`.
 
 Both timers use `OnCalendar=daily` and `Persistent=true`.
 

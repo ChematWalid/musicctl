@@ -108,14 +108,16 @@ musicctl scrobble                      # send new cliamp plays to ListenBrainz /
 
 Set `[listenbrainz] user` (token in `MUSICCTL_LISTENBRAINZ_TOKEN` or secrets.toml) and/or
 `[lastfm] user` (+ `musicctl auth lastfm`). Enable `contrib/systemd/musicctl-scrobble.timer`
-to scrobble every 30 minutes, or `musicctl-watch.service` to scrobble mpv, VLC, Audacious and
-cliamp live (`musicctl watch`).
+to scrobble every 30 minutes. `musicctl timer enable watch` counts what mpv, VLC, Audacious and cliamp
+play all the time, and scrobbles it live (`musicctl watch` does it in a terminal).
 
 ## Everyday tools
 
 ```sh
 musicctl doctor --fix           # find and repair broken entries, links, stale pins, open credentials
 musicctl undo                   # revert the last playlist change (again = redo)
+musicctl undo Gym --list        # how it was before each change; `undo Gym --to VERSION` goes back to one
+musicctl -n sync                # what a sync would download, add and delete; also: pull, push, doctor --fix
 musicctl playlist rename A B    # also: create, delete, move and drop tracks by position
 musicctl playlist pin Gym       # keep it at the top of the window's list; unpin takes it down
 musicctl backup                 # one portable file with everything but audio and logins (restore FILE brings it back)

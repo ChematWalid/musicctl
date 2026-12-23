@@ -47,6 +47,10 @@
 
 `musicctl timer enable daily`
 
+- Show what a sync, pull or push would change:
+
+`musicctl --dry-run {{sync}}`
+
 - Show what to put on now (the last list, what you play often, what is new):
 
 `musicctl home`

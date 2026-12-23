@@ -77,7 +77,8 @@ musicctl rm Liked 3                 # remove track #3
 musicctl rm Liked "swim"            # remove every track matching text
 musicctl rm "swim" -p Liked YA      # same, in several playlists
 musicctl undo                       # revert the last playlist change (again = redo)
-musicctl undo Liked --list          # see available snapshots of a playlist
+musicctl undo Liked --list          # how it was before each of its last 20 changes
+musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
 
 Playlist names are case-insensitive (`liked` = `Liked`). Songs added by hand are **pinned**:
@@ -253,12 +254,13 @@ still uses the old name.
 ```sh
 musicctl sync                      # every configured source (Spotify, YT Music)
 musicctl sync spotify              # = spotify-sync (the daily timer)
-musicctl -n sync                   # preview, downloads nothing
+musicctl -n sync                   # what it would download, add, remove and delete; changes nothing
 musicctl sync --playlist URL       # one Spotify playlist only
 musicctl sync --prune-orphans      # also delete tracks no playlist uses
 musicctl sync ytmusic --playlist "https://music.youtube.com/playlist?list=..."
 musicctl push ytmusic Liked YA     # local -> your YouTube Music account (Metrolist)
-musicctl push ytmusic --all --privacy UNLISTED
+musicctl push ytmusic --all --privacy UNLISTED   # for playlists that are new there (default: private)
+musicctl -n push ytmusic Liked     # what it would add and remove there
 musicctl pull ytmusic Liked        # edits made on the phone -> local (also: subsonic, jellyfin)
 musicctl pull ytmusic --remove     # every playlist pushed or pulled before; drop what you removed there
 ```
@@ -379,6 +381,7 @@ musicctl history --source lastfm
 musicctl stats --source listenbrainz
 musicctl scrobble                  # cliamp plays -> ListenBrainz / Last.fm
 musicctl watch                     # live: mpv, VLC, Audacious and cliamp (runs until stopped)
+musicctl timer enable watch        # the same all the time, by systemd; also: status, disable
 musicctl history --source mpris    # what `watch` recorded
 ```
 
@@ -396,11 +399,12 @@ systemctl --user daemon-reload && systemctl --user enable --now musicctl-scrobbl
 Or scrobble live (a track counts after half of it or 4 minutes of listening):
 
 ```sh
-cp ~/.local/share/musicctl/contrib/systemd/musicctl-watch.service ~/.config/systemd/user/
-systemctl --user daemon-reload && systemctl --user enable --now musicctl-watch.service
+musicctl timer enable watch
 ```
 
-It can run next to the timer: nothing is sent twice. mpv needs the mpv-mpris plugin. Choose players
+A `musicctl watch` that runs already goes on, and the service takes over when it ends: nothing is counted
+twice. It can run next to the timer: nothing is sent twice either. mpv needs the mpv-mpris plugin, unless
+musicctl started it. For the statistics, choose `[history] source = "mpris"`. Choose players
 with `[watch] players = ["mpv", "vlc"]`. Turn off a player's own scrobbling plugin first. Smart
 playlists count cliamp plays unless you set `[history] source = "mpris"`, or `history = "mpris"` in a rule.
 

@@ -36,6 +36,15 @@ musicctl playlist drop "<playlist>" <position>
 # Undo the last change to a playlist
 musicctl undo "<playlist>"
 
+# Show the earlier versions of a playlist
+musicctl undo "<playlist>" --list
+
+# Go back to an earlier version of a playlist
+musicctl undo "<playlist>" --to <version>
+
+# Show what a sync would change
+musicctl --dry-run sync
+
 # Back up playlists, pins, state and config to one file
 musicctl backup -o "<folder>"
 
@@ -161,6 +170,9 @@ musicctl scrobble
 
 # Scrobble live from mpv, VLC, Audacious and cliamp
 musicctl watch
+
+# Count what players play all the time, with systemd
+musicctl timer enable watch
 
 # Check library health and repair what is safe
 musicctl doctor --fix
