@@ -19,7 +19,7 @@ from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
 from ..remotes import load_base, push_finished, push_started, save_base
 from .song_videos import SongVideo, find_videos
-from .ytmusic import PushState, remote_playlist, require_auth
+from .ytmusic import PRIVACY_CHOICES, PushState, remote_playlist, require_auth
 
 log = logging.getLogger("musicctl")
 
@@ -69,7 +69,7 @@ def push_playlist(
     cfg: MusicConfig,
     name: str,
     entries: list[PlaylistEntry],
-    privacy: str = "PRIVATE",
+    privacy: str = PRIVACY_CHOICES[0],
     progress: StepProgress | None = None,
 ) -> Pushed:
     """

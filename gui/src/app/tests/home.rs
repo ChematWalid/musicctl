@@ -45,17 +45,13 @@ fn home(page: &Value) -> (Arc<Fake>, Harness<Gui>) {
     harness.app.suggestions.reload();
     harness.app.model.home.reload();
     harness.app.page = Page::Home;
-    for _ in 0..500 {
-        harness.frame();
+    draw_until(&mut harness, "the answer for the page", |harness| {
         let model = &harness.app.model;
-        if model.home.page.value.is_some() && !model.home.page.loading && !model.suggestions.found.loading {
-            harness.frame();
-            calls(&client);
-            return (client, harness);
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("never read");
+        model.home.page.value.is_some() && !model.home.page.loading && !model.suggestions.found.loading
+    });
+    harness.frame();
+    calls(&client);
+    (client, harness)
 }
 
 fn focused(harness: &Harness<Gui>) -> String {

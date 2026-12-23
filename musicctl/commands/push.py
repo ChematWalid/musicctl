@@ -18,7 +18,10 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument("playlists", nargs="*", metavar="NAME", help="Playlists to push")
     p.add_argument("--all", action="store_true", help="Push every playlist")
     p.add_argument(
-        "--privacy", choices=PRIVACY_CHOICES, default="PRIVATE", help="Privacy of newly created playlists"
+        "--privacy",
+        choices=PRIVACY_CHOICES,
+        default=PRIVACY_CHOICES[0],
+        help="Privacy of newly created playlists",
     )
 
 

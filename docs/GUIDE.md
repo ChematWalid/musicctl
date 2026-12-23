@@ -20,6 +20,7 @@ musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
 # where is my config? create / edit it
 musicctl config path
 musicctl config edit            # $EDITOR
+musicctl config options                      # every setting: what it is now, and what it can be
 musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
 musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
 
@@ -108,7 +109,9 @@ For programs, `--json` has these results too, with exit code 1:
 
 `choices` has at most five, the closest first, and none when the search found nothing. `seconds` is 0
 and `url` is empty when they are not known. `batch` has the same list for each row in `data.failed`,
-and `import` for each song in `data.imports[].failed` (`song`, `why`, `choices`).
+and `import` for each song in `data.imports[].failed`. Both have `song`, `why`, `artist`, `title` and
+`choices`: with `--artist` and `--title`, another video gets the name by which the same file finds it the
+next time. The two are empty when only a search text was given, or when the song failed for another reason.
 
 Batch from a CSV/JSON request list (`url,artist,title,playlist,position`):
 
@@ -715,6 +718,48 @@ the whole state again:
 `tracks`, `playlists`, `songs`, `lists`, `size`, `linked` (nothing had to be copied), `left` (what stays in the old
 folders) and `notes` (sentences for the user); with `-n` the same before anything happens. `library add` returns
 the same as `added`.
+
+### The settings, for programs
+
+`musicctl config options` lists every setting with its label, what it is now, and what it can be. With `--json`,
+`data` is:
+
+```json
+{"settings": [
+   {"key": "download.format", "type": "choice", "group": "Downloads", "advanced": false,
+    "label": "Audio format", "help": "", "danger": "", "action": "", "example": "",
+    "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false, "needs": null,
+    "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": ""}]}],
+ "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment"}],
+ "lists": {
+   "push_privacy": [{"value": "PRIVATE", "label": "Private: only you", "usable": true, "here": true, "why": ""}],
+   "playlist_files": [{"value": "m3u8", "label": "M3U8 (most players)", "extensions": ["m3u8", "m3u"],
+                       "usable": true, "here": true, "why": ""}]}}
+```
+
+- `settings` are in the order to show them; those of one `group` follow each other. `advanced` ones are rarely
+  needed. `help` can be empty. `danger` is a text to confirm before a switch is turned on (empty: no need to ask).
+- `action` is what these texts lead to, to be offered beside them: `undo` (take back the last change of a playlist),
+  `preview_sync` (what a sync would change), `move_library` (move the folders with what is in them), or `""`. The texts
+  themselves never name a command.
+- `type` is `switch` (true or false), `choice` (one `value` of `choices`), `number` (whole, from `min` to `max`;
+  `null` is no limit), `text`, or `lines` (a list of texts). `lines` have `choices` too when the texts are known names.
+  `others` is true when a value that is not in `choices` is accepted as well.
+- `value` is what holds now, `origin` where it comes from: `config` or `default`. `default` is `null` when not setting
+  it means something of its own, which `help` then says. Give `value` to `config set KEY VALUE`; `config unset KEY`
+  goes back to the default. A choice with the value `""` stands for "not set": use `unset` for it.
+- `needs` is `null`, or `{"key", "values"}`: this setting does something only while that other one has one of these
+  values, so show it only then.
+- A choice with `usable` false cannot work on this computer now, and `why` says why (a program is missing, no user
+  name is set). With `here` false it never can on this system, so do not offer it. A value that is set stays in the
+  list in any case.
+- `secrets` never have a value: `set` says whether there is one, `origin` is `environment`, `file` (`secrets.toml`),
+  `config` or `""`. `config set` refuses them.
+- `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first, and
+  `playlist_files` for `export --format`; `import` reads all of their `extensions`.
+
+Names, defaults, limits and choices are those that musicctl works with, those of plugins included. Smart playlists
+(`smart.*`) are not in the list: `musicctl smart` shows them.
 
 ## 12. Your own plugins
 

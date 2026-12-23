@@ -17,14 +17,14 @@ from ..errors import EXIT_PARTIAL, UsageError
 from ..lyrics.fix import FixOptions, lyrics_after_sync
 from ..lyrics.fix import fix as lyrics_fix
 from ..platform.timers import print_old_timer
-from ..smart.refresh import configured_rules, refresh_rules
+from ..smart.refresh import configured_rules, refresh_rules, refreshes_after_sync
 from ..sources import SOURCES
 from ..sources.base import FetchRequest
 from ..sources.spotify.auth import run_auth
 from ..sync.engine import SyncEngine, SyncOptions
 from ..sync.logfile import sync_log
 from ..sync.missing import SyncReport
-from ..tagging.genres import tag_genres
+from ..tagging.genres import genres_per_song, tag_genres
 from ..ui.planned import Planned, planned
 from ..ui.plural import count
 from .args import add_no_refresh
@@ -170,7 +170,7 @@ def _fill_in(ctx: Context, cfg: MusicConfig, reports: list[SyncReport]) -> None:
     """Give the new songs genres and lyrics, as far as the config wants it."""
     if cfg.section("tagging").get("auto_genres") and not ctx.dry_run and any(r.downloaded for r in reports):
         bar = ctx.steps()
-        tag_genres(cfg, max_genres=int(cfg.section("tagging").get("max_genres", 2)), progress=bar)
+        tag_genres(cfg, max_genres=genres_per_song(cfg), progress=bar)
         bar.finish("Genres done")
     new_files = [cfg.tracks_dir / name for r in reports for name in r.new_files]
     if lyrics_after_sync(cfg) and new_files and not ctx.dry_run:
@@ -185,7 +185,7 @@ def _sync(ctx: Context, cfg: MusicConfig) -> int:
     _fill_in(ctx, cfg, reports)
     synced = [p for r in reports for p in r.playlists]
     rules = configured_rules(cfg)
-    if rules and cfg.section("sync").get("refresh_smart", True):
+    if rules and refreshes_after_sync(cfg):
         filled = refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run, progress=ctx.steps())
         synced += [r.name for r in filled]
         plan += planned(f"fill {count(len(filled), 'smart playlist')} again", [r.name for r in filled])

@@ -33,6 +33,8 @@ STOPPED = 0x40010004
 QUIT_SECONDS = 1.0
 QUIT = b'{"command": ["quit", 4]}\n'  # as when it gets a signal on Linux
 MAX_OUTPUT = 1 << 20
+NOT_HERE = ("cliamp",)
+"""Players that there are for other systems only."""
 ONLY_MPV = True
 """Whether no other player can be reached in the background: VLC is not in the media controls."""
 NOT_THERE = 2

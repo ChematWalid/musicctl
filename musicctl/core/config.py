@@ -116,6 +116,15 @@ def config_from_dict(data: dict[str, Any]) -> MusicConfig:
     )
 
 
+def plugins_enabled(data: dict[str, Any]) -> bool:
+    """`[plugins] enabled` of a parsed config (default on). Raises `ValueError` when it says neither."""
+    section = data.get("plugins", {})
+    enabled = section.get("enabled", True) if isinstance(section, dict) else None
+    if not isinstance(enabled, bool):
+        raise ValueError("[plugins] enabled must be true or false")
+    return enabled
+
+
 def with_overrides(cfg: MusicConfig, overrides: dict[str, dict[str, Any]]) -> MusicConfig:
     """Return a copy of `cfg` with `{table: {key: value}}` overrides applied (e.g. from CLI flags)."""
     data = copy.deepcopy(cfg.raw)

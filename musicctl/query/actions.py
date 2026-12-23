@@ -19,7 +19,7 @@ from ..ops.transform import insert_entries
 from ..services.player import PLAYERS, choose_player
 from ..smart.context import Candidate
 from ..tagging.fill import TAGGERS, TagReport, TagRun, fill
-from ..tagging.genres import GenreReport, tag_genres
+from ..tagging.genres import GenreReport, genres_per_song, tag_genres
 from ..ui.plural import count
 from ..ui.progress import ProgressTracker
 from . import playing
@@ -103,7 +103,7 @@ def _tag(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
     report: GenreReport | TagReport
     with run.writing():
         if args.what == "genres":
-            limit = int(run.cfg.section("tagging").get("max_genres", 2))
+            limit = genres_per_song(run.cfg)
             report = tag_genres(
                 run.cfg, max_genres=limit, dry_run=run.dry_run, files=files, progress=run.progress
             )

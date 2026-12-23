@@ -19,7 +19,7 @@ impl Fake {
         let dir = std::env::temp_dir().join(format!("musicctl-gui-test-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let program = stand_in::write(&dir);
+        let program = stand_in::put(&dir);
         let fake = Fake { dir, program, listener: Arc::new(listener) };
         let paths = json!({"path": fake.dir.join("config.toml"), "state_dir": fake.dir});
         fake.write("paths.json", &json!({"ok": true, "data": paths, "meta": {}}).to_string());
@@ -77,6 +77,9 @@ fn reply(result: &str) -> Option<String> {
     Some(format!("HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n{body}", body.len()))
 }
 
+/// Where nothing listens. A port that was free a moment ago may belong to the server of another test by now.
+const NOBODY: &str = "http://127.0.0.1:1";
+
 const CAPABLE: &str = r#"{"methods": {"start": "a command"}}"#;
 
 #[test]
@@ -103,28 +106,28 @@ fn the_server_is_started_used_and_stopped() {
 #[test]
 fn a_lost_request_is_not_sent_again() {
     let fake = Fake::new("lost");
-    let sent = Arc::new(Mutex::new(0));
-    let count = sent.clone();
+    let sent = Arc::new(Mutex::new(Vec::new()));
+    let noted = sent.clone();
     fake.answer(move |request| {
         if request.contains("capabilities") {
             return reply(CAPABLE);
         }
-        *count.lock().unwrap() += 1;
+        noted.lock().unwrap().push(request.to_owned());
         None
     });
     let server = fake.server();
     let error = server.command(&args!["shuffle", "Mix"]).unwrap_err();
     assert!(error.contains("stopped before it answered"), "{error}");
-    assert_eq!(*sent.lock().unwrap(), 1);
+    let sent = sent.lock().unwrap();
+    assert!(sent.len() == 1, "{sent:?}");
+    drop(sent);
     server.close().unwrap();
 }
 
 #[test]
 fn a_dead_server_is_replaced() {
     let fake = Fake::new("dead");
-    // Left by a server that was killed: nothing listens there.
-    let gone = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    fake.write("serve.json", &json!({"url": format!("http://{gone}"), "token": "old"}).to_string());
+    fake.write("serve.json", &json!({"url": NOBODY, "token": "old"}).to_string());
     fake.answer(|request| match request {
         r if r.contains("capabilities") => reply(CAPABLE),
         r if r.contains("Bearer old") => None,
@@ -156,8 +159,10 @@ fn events_are_reported_until_the_end() {
     });
     let seen = seen.into_inner().unwrap();
     // The end is not reported when the window closes; here the test noticed it first.
-    assert_eq!(seen[..2], ["Connected", "Library"]);
-    assert!(seen[2].starts_with("Lost"));
+    assert!(
+        matches!(&seen[..], [a, b, c] if a == "Connected" && b == "Library" && c.starts_with("Lost")),
+        "{seen:?}"
+    );
     server.close().unwrap();
 }
 

@@ -33,6 +33,9 @@ from .lrc import LyricLine, render
 
 log = logging.getLogger("musicctl")
 
+WHISPER_CLI = "whisper-cli"
+"""The program when nothing else is set."""
+
 MAX_THREADS = 4
 LOOP_REPEATS = 5  # a line repeated this often in a row is a decoder loop, not a chorus
 
@@ -65,7 +68,7 @@ class Whisper:
             UsageError: If whisper-cli or the model file is missing (nothing is ever downloaded).
         """
         section = cfg.section("lyrics")
-        name = str(section.get("whisper_cli", "whisper-cli"))
+        name = str(section.get("whisper_cli", WHISPER_CLI))
         cli = shutil.which(os.path.expanduser(name))
         if cli is None:
             raise UsageError(
