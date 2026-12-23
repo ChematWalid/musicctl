@@ -62,8 +62,6 @@ pub struct Days {
 #[serde(default)]
 pub struct Timer {
     pub enabled: bool,
-    /// The user wrote it: musicctl does not change it.
-    pub own: bool,
     /// The time of day that was chosen, `07:30`.
     pub at: Option<String>,
 }
