@@ -16,6 +16,8 @@ from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..remotes import forget_bases, linked_remotes, move_bases
+from ..services.place import Source
+from ..services.queue import rename_source
 from ..services.ytmusic import PushState
 from ..smart.engine import candidates
 from ..smart.rules import SmartRule
@@ -180,6 +182,7 @@ def rename(
     synced.forget(new)
     move_bases(state_dir, old, new)
     _rename_push_state(cfg, old, new)
+    rename_source(cfg, Source("playlist", old), Source("playlist", new))
     app.remove_from_players(old)
     store.export(new, entries)
     return old, new

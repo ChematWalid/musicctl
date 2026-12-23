@@ -391,7 +391,7 @@ def _play(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[C
     if not run.dry_run and playing.queued(run.app, args, entries):
         run.report("play", f"Added to the queue: {songs}", queued=len(entries))
         return tracks
-    place = playing.place_for(run.app, args, entries)
+    place = playing.place_for(run.app, args, entries, run.source)
     player = choose_player(run.cfg, args.player)
     if not run.dry_run:
         playing.start(run.app, args, place)

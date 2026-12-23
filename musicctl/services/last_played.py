@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.fsutil import atomic_write_text
-from .place import SHUFFLES, Place, Song, Where
+from .place import SHUFFLES, SOURCE_KINDS, Place, Song, Source, Where
 
 log = logging.getLogger("musicctl")
 
@@ -33,8 +33,17 @@ def modes_of(data: Mapping[str, Any]) -> dict[str, Any]:
         "order": tuple(int(ident) for ident in data["order"] or []),
         "added": added,
         "shuffle": data["shuffle"] if data["shuffle"] in SHUFFLES else "off",
-        "source": str(data.get("source") or ""),
+        "source": source_of(data.get("source")),
     }
+
+
+def source_of(data: Any) -> Source | None:
+    """A `Source` from JSON. What a newer musicctl wrote is None."""
+    if isinstance(data, str):  # from a musicctl that knew only playlists
+        return Source("playlist", data) if data else None
+    return (
+        Source(data["kind"], str(data.get("name") or "")) if data and data["kind"] in SOURCE_KINDS else None
+    )
 
 
 def dumps(place: Place) -> str:
@@ -83,6 +92,19 @@ def note(state_dir: Path, file: str | None, seconds: float | None) -> None:
     before = place.position - 1
     index = names.index(file, before) if file in names[before:] else names.index(file)
     save(state_dir, replace(place, position=index + 1, seconds=seconds or 0.0))
+
+
+def source(state_dir: Path) -> Source | None:
+    """Where the songs of the last list came from."""
+    place = _load(state_dir)
+    return place.source if place else None
+
+
+def rename_source(state_dir: Path, old: Source, new: Source) -> None:
+    """The last list came from `old`, which is `new` now."""
+    place = _load(state_dir)
+    if place and place.source == old:
+        save(state_dir, replace(place, source=new))
 
 
 def resumable(state_dir: Path) -> Place | None:

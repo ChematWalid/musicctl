@@ -130,7 +130,7 @@ def _queue_rows(ctx: Context, listing: queue.Listing) -> list[dict[str, Any]]:
                 "current": i == place.position,
                 "turn": listing.turns.get(i),
                 "added": song.id in place.added,
-                "source": place.source,
+                "source": place.source.name if place.source else "",
             }
         )
     return rows

@@ -13,6 +13,7 @@ from typing import Any
 
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
+from ..last_played import source_of
 from ..place import SHUFFLES
 from ..player import (
     Started,
@@ -33,7 +34,7 @@ MPV_COMMANDS: dict[str, tuple[Any, ...]] = {
 }
 PLACE = (
     *("playlist-pos", "playlist-count", "loop-playlist", "loop-file", "mute"),
-    *("user-data/musicctl/shuffle", "user-data/musicctl-version"),
+    *("user-data/musicctl/shuffle", "user-data/musicctl/source", "user-data/musicctl-version"),
 )
 BATCH = 500  # more commands at once fill the socket with replies that nobody reads yet
 
@@ -97,7 +98,7 @@ class MpvControl:
             volume,
             bool(seekable),
         )
-        index, tracks, loop, loop_file, mute, shuffle, version = place
+        index, tracks, loop, loop_file, mute, shuffle, source, version = place
         repeats = _loops(loop)
         return replace(
             now,
@@ -108,6 +109,7 @@ class MpvControl:
             shuffle_modes=SHUFFLES,
             repeat="one" if _loops(loop_file) else "all" if repeats else "off",
             queue_version=None if version is None else int(version),
+            source=source_of(source),
         )
 
     def send(self, action: str, value: float) -> None:

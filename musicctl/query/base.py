@@ -20,12 +20,13 @@ from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..registry import Registry
+from ..services.place import Source
 from ..smart.engine import Candidate
 
 
 @dataclass
 class Run:
-    """State of one pipeline run: services for stages, and what its actions reported."""
+    """State of one pipeline run: services for stages, what its actions reported, and where its songs come from."""
 
     app: App
     dry_run: bool = False
@@ -36,6 +37,7 @@ class Run:
     reports: list[dict[str, Any]] = field(default_factory=list)
     messages: list[str] = field(default_factory=list)
     exit_code: int = 0
+    source: Source = field(default_factory=lambda: Source("query"))
 
     def __post_init__(self) -> None:
         self.ctx = self.app.context(self.progress)

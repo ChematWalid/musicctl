@@ -7,16 +7,17 @@ from collections.abc import Sequence
 
 from ..app import App
 from ..core.models import PlaylistEntry
+from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..services import player_settings, queue
 from ..services.control import play, play_in_background
-from ..services.place import SHUFFLES, Draw, Place, arranged, begin
+from ..services.place import SHUFFLES, SOURCE_KINDS, Draw, Place, Source, arranged, begin
 from ..services.player import choose_player
 from ..services.shuffle import drawer
 
 
 def add_options(p: argparse.ArgumentParser) -> None:
-    """`--start`, `--song`, `--shuffle`, `--next`, `--queue` and `--background`."""
+    """`--start`, `--song`, `--shuffle`, `--next`, `--queue`, `--source` and `--background`."""
     p.add_argument("--start", type=int, metavar="N", help="Begin with the N-th song (from 1)")
     p.add_argument(
         "--song",
@@ -38,6 +39,12 @@ def add_options(p: argparse.ArgumentParser) -> None:
         "--queue", action="store_true", help="Play after the present song and all that was queued"
     )
     p.add_argument(
+        "--source",
+        metavar="KIND:NAME",
+        help="What to show as the source of the songs, if it is not what they are picked from: library, "
+        + ", ".join(f"{kind}:NAME" for kind in SOURCE_KINDS if kind != "library"),
+    )
+    p.add_argument(
         "--background",
         action="store_true",
         help="Return at once, without a window; replaces what musicctl played before and pauses other "
@@ -49,8 +56,22 @@ def check_options(args: argparse.Namespace) -> None:
     """Raises `UsageError` for options that do not fit together."""
     if args.shuffle not in (None, *SHUFFLES):
         raise UsageError(f"--shuffle is {', '.join(SHUFFLES)}, not {args.shuffle!r}.")
+    if args.source:
+        Source.parse(args.source)
     if (args.next or args.queue) and (args.shuffle or args.song or args.start is not None):
         raise UsageError("--next and --queue add to what plays: they take no --start, --song or --shuffle.")
+
+
+def source_of(stage: str, args: argparse.Namespace, store: PlaylistStore) -> Source:
+    """What a pipeline that begins with `stage` plays: sorted or filtered, the songs still come from there."""
+    if stage == "search":
+        return Source("search", " ".join(args.words))
+    names = args.playlists if stage in ("list", "from") else []
+    if stage == "library" or (stage == "list" and not names):
+        return Source("library")
+    if stage == "from" and names == ["library"] and "library" not in args.quoted:
+        return Source("library")
+    return Source("playlist", store.resolve(names[0])) if len(names) == 1 else Source("query")
 
 
 def random_order(app: App) -> Draw:
@@ -74,10 +95,17 @@ def _start(args: argparse.Namespace, entries: Sequence[PlaylistEntry]) -> int | 
     return min(places, key=lambda place: abs(place - (wanted or 1)))
 
 
-def place_for(
-    app: App, args: argparse.Namespace, entries: Sequence[PlaylistEntry], source: str = ""
-) -> Place:
-    """Where to begin in `entries`, in the order of the shuffle mode. Raises `UsageError` for a bad `--start` or `--song`."""
+def place_for(app: App, args: argparse.Namespace, entries: Sequence[PlaylistEntry], source: Source) -> Place:
+    """
+    Where to begin in `entries`, in the order of the shuffle mode.
+
+    Args:
+        source: Where they come from, unless `--source` says it.
+
+    Raises:
+        UsageError: For a bad `--start` or `--song`.
+    """
+    source = Source.parse(args.source) if args.source else source
     mode = next((m for m in SHUFFLES if m == args.shuffle), player_settings.load(app.cfg.state_dir).shuffle)
     return begin(entries, _start(args, entries), mode, random_order(app), source)
 

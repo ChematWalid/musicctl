@@ -9,7 +9,7 @@ from typing import Literal, Protocol
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
 from ..mpris import names_of
-from ..place import Shuffle
+from ..place import Shuffle, Source
 from ..player import (
     Started,
 )
@@ -32,6 +32,7 @@ class Status:
         muted: None when the player cannot do it, like `shuffle` and `repeat`.
         shuffle_modes: What `shuffle` can be set to now; empty when the player cannot do it.
         queue_version: Another one after every change of what `player queue` returns; None without a queue.
+        source: What was chosen to play, when musicctl started it.
     """
 
     player: str | None = None
@@ -51,6 +52,7 @@ class Status:
     shuffle_modes: tuple[Shuffle, ...] = ()
     repeat: Repeat | None = None
     queue_version: int | None = None
+    source: Source | None = None
 
     @property
     def track(self) -> tuple[str | None, ...]:

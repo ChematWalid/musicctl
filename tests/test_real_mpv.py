@@ -20,7 +20,7 @@ from musicctl.server import Service
 from musicctl.services import control, last_played, player_settings, queue
 from musicctl.services.control import Status, act, last, status
 from musicctl.services.modes import set_mode
-from musicctl.services.place import Place, begin
+from musicctl.services.place import Place, Source, begin
 from musicctl.services.player import started_players
 from musicctl.services.shuffle import drawer
 
@@ -184,6 +184,7 @@ def test_resume_goes_on_at_the_same_song_and_second(
         "shuffle_modes": ["off", "on", "smart"],
         "repeat": "off",
         "queue_version": None,
+        "source": {"kind": "playlist", "name": "Mix"},
     }
     assert Service(mix / "config.toml").command(["play", "--resume", "--background"])["ok"]
     now = status(cfg)
@@ -408,3 +409,42 @@ def test_a_long_list_is_shuffled_in_a_moment(mix: Path, cfg: MusicConfig) -> Non
     assert listing
     place = listing.place
     assert place.position == 4000 and [s.id for s in place.songs] == [*range(1, 5001)]
+
+
+@pytest.mark.parametrize(
+    ("words", "source"),
+    [
+        (["play", "Mix", "--background"], Source("playlist", "Mix")),
+        (["list mix | sort title | limit 2 | play --background"], Source("playlist", "Mix")),
+        (["from Mix | play --background"], Source("playlist", "Mix")),
+        (["library | play --background"], Source("library")),
+        (["list Mix Other | play --background"], Source("query")),
+        (['library | play --background --source "artist:Alpha Beta"'], Source("artist", "Alpha Beta")),
+        (["play", "Mix", "--background", "--source", "smart:Best: of"], Source("smart", "Best: of")),
+    ],
+)
+def test_the_status_says_what_was_played(
+    mix: Path, cfg: MusicConfig, words: list[str], source: Source
+) -> None:
+    assert run(mix, "-q", "add", str(mix / "Tracks" / "Alpha - One.mp3"), "-p", "Other") == 0
+    assert run(mix, "-q", *words) == 0
+    assert status(cfg).source == source
+    act(cfg, "stop")
+    waiting = last(cfg)
+    assert waiting and waiting.source == source
+    assert run(mix, "-q", "play", "--resume", "--background") == 0
+    assert run(mix, "-q", "player", "shuffle", "on") == 0
+    assert status(cfg).source == source
+
+
+def test_a_renamed_playlist_still_plays(mix: Path, cfg: MusicConfig) -> None:
+    assert run(mix, "-q", "play", "Mix", "--background") == 0
+    assert run(mix, "-q", "play", "Mix", "--background", "--next") == 0
+    assert run(mix, "-q", "playlist", "rename", "Mix", "Gym") == 0
+    assert status(cfg).source == Source("playlist", "Gym")
+    assert run(mix, "-q", "player", "queue", "undo") == 0  # from before the new name
+    assert status(cfg).source == Source("playlist", "Gym")
+    act(cfg, "stop")
+    assert run(mix, "-q", "playlist", "rename", "Gym", "Run") == 0
+    waiting = last(cfg)
+    assert waiting and waiting.source == Source("playlist", "Run")

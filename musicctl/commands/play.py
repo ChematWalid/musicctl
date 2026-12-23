@@ -10,7 +10,7 @@ from ..core.models import PlaylistEntry
 from ..errors import MusicctlError, UsageError
 from ..query import playing
 from ..services.last_played import resumable
-from ..services.place import SHUFFLES, Place
+from ..services.place import SHUFFLES, Place, Source
 from ..services.player import PLAYERS, choose_player, player_command
 from ..ui.picker import pick
 from ..ui.plural import count
@@ -32,7 +32,7 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
     if args.shuffle not in (None, *SHUFFLES) and not args.playlist:  # `play --shuffle Liked`
         args.playlist, args.shuffle = args.shuffle, "on"
     playing.check_options(args)
-    others = args.playlist or args.shuffle or args.start is not None or args.next or args.queue
+    others = args.playlist or args.shuffle or args.start is not None or args.next or args.queue or args.source
     if args.resume and others:
         raise UsageError("--resume goes on with the last list: it takes no playlist, and only --background.")
 
@@ -80,7 +80,7 @@ def run(ctx: Context) -> int:
     if not ctx.dry_run and playing.queued(ctx.app, ctx.args, songs):
         ctx.out.emit({"queued": len(songs)}, f"Added to the queue: {count(len(songs), 'song')}.")
         return 0
-    place = playing.place_for(ctx.app, ctx.args, songs, name)
+    place = playing.place_for(ctx.app, ctx.args, songs, Source("playlist", name))
     return _play(ctx, name, str(ctx.store.index_path(name)), place)
 
 

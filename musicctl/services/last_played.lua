@@ -3,7 +3,7 @@
 -- same form (see last_played.py).
 --
 -- What mpv's playlist does not say is in the property user-data/musicctl, which queue.py changes: the ids
--- in the original order, the songs that the user added, the shuffle mode and the name of the list.
+-- in the original order, the songs that the user added, the shuffle mode and where the list came from.
 -- user-data/musicctl-version changes with every change of the playlist, of that or of its repetition.
 local mp = require "mp"
 local utils = require "mp.utils"

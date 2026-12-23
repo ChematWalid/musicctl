@@ -222,6 +222,7 @@ def test_background_mpv_is_controlled_through_its_socket(
         "shuffle_modes": ["off", "on", "smart"],
         "repeat": "off",
         "queue_version": None,
+        "source": None,
     }
     assert act(cfg, "pause").state == act(cfg, "pause").state == "paused"
     assert (act(cfg, "toggle").state, act(cfg, "toggle").state) == ("playing", "paused")

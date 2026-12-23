@@ -119,4 +119,5 @@ def last(cfg: MusicConfig) -> Status | None:
         shuffle=modes.shuffle,
         shuffle_modes=modes.shuffle_modes,
         repeat=modes.repeat,
+        source=place.source,
     )
