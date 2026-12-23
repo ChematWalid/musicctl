@@ -14,11 +14,13 @@ use self::sections::{Drawer, has_cards};
 use crate::components::first_steps::first_steps;
 use crate::components::header::header;
 use crate::components::loaded::loaded_from_library;
+use crate::components::missing_library::missing_library;
 use crate::components::shelf::{ShelfEvent, shelves, waiting_shelf};
 use crate::components::year_card::year_card;
 use crate::state::daily::Daily;
 use crate::state::home::{Home as Known, Items, Page, Section};
 use crate::state::player::Player;
+use crate::state::setup::Setup;
 use crate::state::shared::Shared;
 use crate::state::suggestions::Suggestions;
 use crate::state::year::season;
@@ -30,6 +32,7 @@ pub struct Around<'a> {
     pub suggestions: &'a mut Suggestions,
     pub daily: &'a mut Daily,
     pub player: &'a mut Player,
+    pub setup: &'a mut Setup,
     /// Width of the page.
     pub width: f32,
 }
@@ -65,7 +68,7 @@ impl Home {
                 });
                 None
             }
-            Some(page) if page.songs == 0 => first_steps(ui).map(Asked::First),
+            Some(page) if page.songs == 0 => begin(ui, shared, around.setup),
             Some(page) => {
                 let mut drawer = Drawer {
                     shared: &mut *shared,
@@ -115,6 +118,19 @@ impl Home {
         }
         drawer.shared.scrolled.keep(ui, &area);
         asked
+    }
+}
+
+/// What there is to do without any song: find the library, make one, or fill it.
+fn begin(ui: &mut Ui<'_>, shared: &Shared, setup: &mut Setup) -> Option<Asked> {
+    setup.read(ui, shared);
+    let found = setup.now.value.as_ref();
+    match found.map(|found| (&found.library.songs.problem, found.needed)) {
+        Some((problem, _)) if !problem.is_empty() => missing_library(ui, problem).map(Asked::Missing),
+        Some((_, true)) if !setup.without_guide => Some(Asked::SetUp(0)),
+        // Not yet known: it would be gone again in a moment.
+        None if setup.now.error.is_none() => None,
+        _ => first_steps(ui).map(Asked::First),
     }
 }
 

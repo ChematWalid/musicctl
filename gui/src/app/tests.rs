@@ -21,8 +21,10 @@ mod keys;
 mod likes;
 mod player;
 mod playing_now;
+mod push;
 mod reading;
 mod search;
+mod setup;
 mod sidebar;
 mod sorting;
 
@@ -104,9 +106,11 @@ impl Client for Fake {
         let reads = [
             "config show",
             "home",
+            "library show",
             "liked",
             "list",
             "search",
+            "setup",
             "show",
             "player status",
             "player last",

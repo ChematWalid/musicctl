@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote
@@ -60,6 +61,7 @@ def _write(
 ) -> tuple[str, dict[str, Any], ImportReport]:
     """Resolve `refs` and write them into `playlist`; into none, only the library, when it is empty."""
     report = ImportReport()
+    options = replace(options, playlist=playlist)
     tracker = ctx.progress(len(refs))
     entries: list[PlaylistEntry] = []
     for idx, ref in enumerate(refs, start=1):

@@ -30,6 +30,8 @@ pub enum Page {
     Year,
     Upkeep,
     Settings,
+    /// The guide for a new library.
+    Setup,
     Activity,
 }
 
@@ -102,7 +104,7 @@ impl NavGroup {
 
 impl Page {
     #[cfg(test)]
-    pub const ALL: [Page; 15] = [
+    pub const ALL: [Page; 16] = [
         Page::Home,
         Page::Tracks,
         Page::Playlists,
@@ -117,6 +119,7 @@ impl Page {
         Page::Year,
         Page::Upkeep,
         Page::Settings,
+        Page::Setup,
         Page::Activity,
     ];
 
@@ -126,6 +129,7 @@ impl Page {
             Page::Playing => None,
             Page::Smart => Some(Page::Playlists),
             Page::Year => Some(Page::Stats),
+            Page::Setup => Some(Page::Settings),
             Page::Artists | Page::Albums => Some(Page::Tracks),
             page => Some(page),
         }
@@ -144,9 +148,13 @@ impl Page {
             | Page::Discover
             | Page::Stats
             | Page::Year => true,
-            Page::Query | Page::Services | Page::Smart | Page::Upkeep | Page::Settings | Page::Activity => {
-                false
-            }
+            Page::Query
+            | Page::Services
+            | Page::Smart
+            | Page::Upkeep
+            | Page::Settings
+            | Page::Setup
+            | Page::Activity => false,
         }
     }
 
@@ -156,6 +164,7 @@ impl Page {
             Page::Playing => "Now playing",
             Page::Smart => "Smart playlists",
             Page::Year => "Your year",
+            Page::Setup => "Setup",
             Page::Artists => "Artists",
             Page::Albums => "Albums",
             page => {
@@ -224,6 +233,8 @@ cpui::actions! {
         Accounts = "accounts",
         /// Shows where a song is added by its link.
         AddSong = "add-song",
+        /// Shows what came of the last push to YouTube Music.
+        Pushed = "pushed",
         /// Writes down the lyrics of a song for which none were found, by listening to it.
         WriteLyrics = "write-lyrics",
     }

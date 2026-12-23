@@ -12,6 +12,7 @@ import logging
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.manifest import load_manifest
@@ -24,7 +25,7 @@ from ..sinks import Sink
 from ..sources.base import FetchRequest, RemoteTrack, Source
 from ..ui.planned import Planned, planned
 from ..ui.plural import count
-from .failures import FailureLog
+from .failures import Failure, FailureLog
 from .grouping import group_playlists, is_empty_remotely
 from .index import load_index, save_index
 from .matching import find_existing, matches, scan_tracks
@@ -80,6 +81,13 @@ class SyncReport:
     orphans_pruned: int = 0
     fetched_nothing: bool = False
     new_files: list[str] = field(default_factory=list)
+    not_downloaded: list[dict[str, Any]] = field(default_factory=list)
+    """The missing songs: `song`, `why`, `url` of the closest result, `playlist`, `command`, and `skipped` (not tried)."""
+
+    def add_missing(self, failure: Failure, skipped: bool) -> None:
+        """List a song that could not be downloaded, now or before."""
+        told = {name: getattr(failure, name) for name in ("why", "url", "playlist", "command")}
+        self.not_downloaded.append({"song": failure.label, **told, "skipped": skipped})
 
 
 class SyncEngine:
@@ -116,13 +124,7 @@ class SyncEngine:
                 return report
             playlists, unique = group_playlists(tracks)
             report.unique_tracks = len(unique)
-            disk = scan_tracks(self.cfg.tracks_dir, self.merged)
-            missing = [
-                t
-                for t in unique.values()
-                if find_existing(t, index, self.cfg.tracks_dir, disk, self.merged) is None
-            ]
-            self._download(missing, index, workdir, options, report)
+            self._download(unique, index, workdir, request, options, report)
 
         disk = scan_tracks(self.cfg.tracks_dir, self.merged)
         for name, occurrences in sorted(playlists.items()):
@@ -145,21 +147,24 @@ class SyncEngine:
 
     def _download(
         self,
-        missing: list[RemoteTrack],
+        unique: dict[str, RemoteTrack],
         index: dict[str, str],
         workdir: Path,
+        request: FetchRequest,
         options: SyncOptions,
         report: SyncReport,
     ) -> None:
         tracks_dir = self.cfg.tracks_dir
+        disk = scan_tracks(tracks_dir, self.merged)
+        missing = [
+            t for t in unique.values() if find_existing(t, index, tracks_dir, disk, self.merged) is None
+        ]
         failures = FailureLog(self.cfg.state_dir)
-        to_fetch = [t for t in missing if not (t.source_id and failures.should_skip(t.source_id))]
-        report.skipped_known_failures = len(missing) - len(to_fetch)
-        if report.skipped_known_failures:
-            log.info(
-                "Skipping %s that failed again and again (retried weekly).",
-                count(report.skipped_known_failures, "song"),
-            )
+        complete = not (request.queries or request.failed)
+        failures.forget(self.source.name, unique, {t.source_id for t in missing}, complete)
+        if not options.dry_run:
+            failures.save()
+        to_fetch = self._without_known_failures(missing, failures, report)
         if not to_fetch:
             log.info("All %d unique songs are already present in %s.", report.unique_tracks, tracks_dir)
             return
@@ -180,6 +185,21 @@ class SyncEngine:
                 self._record_download(track, index, disk, reported, new_files, failures, report)
         failures.save()
 
+    def _without_known_failures(
+        self, missing: list[RemoteTrack], failures: FailureLog, report: SyncReport
+    ) -> list[RemoteTrack]:
+        """The songs to try now. The others are named, with why they are missing."""
+        to_fetch = []
+        for track in missing:
+            if track.source_id and failures.should_skip(track.source_id):
+                failure = failures.items[track.source_id]
+                log.info("Still missing, tried again weekly: %s", failure.describe())
+                report.add_missing(failure, skipped=True)
+            else:
+                to_fetch.append(track)
+        report.skipped_known_failures = len(missing) - len(to_fetch)
+        return to_fetch
+
     def _record_download(
         self,
         track: RemoteTrack,
@@ -196,8 +216,9 @@ class SyncEngine:
         if found is None:
             report.failed_downloads += 1
             report.new_failures += 0 if failures.is_known(track.source_id) else 1
-            failures.record_failure(track.source_id, track.expected_stem)
-            log.warning("Song not found after download: %s", track.expected_stem)
+            failure = failures.record_failure(track, self.source.name)
+            log.warning("Not downloaded: %s", failure.describe())
+            report.add_missing(failure, skipped=False)
             return
         failures.record_success(track.source_id)
         index[track.source_id] = found.name

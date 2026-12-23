@@ -12,7 +12,7 @@ impl Gui {
     /// Notes how the window is now. For every frame.
     pub(super) fn remember(&mut self, ui: &mut Ui<'_>) {
         self.fit(ui);
-        let Model { window, browse, overview, page, .. } = &mut self.model;
+        let Model { window, browse, overview, page, setup, .. } = &mut self.model;
         let state = &mut window.state;
         state.maximised = ui.window_maximized();
         if !state.maximised {
@@ -26,6 +26,7 @@ impl Gui {
         state.orders.clone_from(&browse.orders);
         state.playlists = overview.look;
         state.details = self.tracks.pane;
+        state.without_guide = setup.without_guide;
         window.keep(ui);
     }
 

@@ -49,6 +49,8 @@ else:
     folder = next(a for a in args if a.startswith("home:")).removeprefix("home:")
     video = args[-1].rpartition("=")[2]
     it = next(it for it in found["youtube"] if it["id"] == video)
+    if it.get("gone"):
+        sys.exit("ERROR: [youtube] " + video + ": Video unavailable")
     name = args[args.index("-o") + 1].replace("%(ext)s", "mp3")
     name = name.replace("%(artist,uploader)s", it["channel"]).replace("%(title)s", it["title"])
     song(pathlib.Path(folder) / name, it["channel"], it["title"], it["duration"] or 1, video)

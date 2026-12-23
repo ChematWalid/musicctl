@@ -124,6 +124,13 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   query that changed something is not run again for that.
 - **Smart playlists** (“Rules” on the page Playlists): make one from a ready rule or from scratch, with the songs it finds shown
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
+- **Setup**: the first start asks where the music goes, which songs there are already, what programs are missing, and
+  what may be counted or sent. Each question can be skipped, and every answer is kept at once. “Run the setup again” is
+  in Settings, Library. When the folder of the library is missing (a disk that is not connected), Home says so and
+  never begins an empty one in its place.
+- **Settings, Library**: where songs and playlists are, how much room they take, and moving them to another folder. A
+  move first says what it does; one that broke off can go on. Songs of any folder can be added: copied, moved or left
+  where they are.
 - **Statistics**: what you play most, and what the library is made of. Every cover plays; artists, albums, genres and
   decades open their songs.
 - **Your year** (a button in Statistics, and a card on Home in December and January): the year in chapters, as
@@ -134,7 +141,9 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Sync and services** (sync, push, pull, compare, other players, scrobbling) and
   **Maintenance** (tags, duplicates, problems, lyrics, backup, plugins). “Preview” beside a button that changes much
   lists what it would download, add, remove or delete, and changes nothing. A playlist that is new on YouTube Music
-  is private, unless you choose otherwise. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
+  is private, unless you choose otherwise. “Preview” in the question before a push also lists which videos are
+  corrected. “Details” after it, or **Show the last push** here, has for each playlist how many songs were pushed and
+  corrected, which were left out and why, and whether YouTube shows them yet. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
 - **Settings**: what happens to the music when the window closes, new recommendations each day (on or off, how many songs, at what time), “Count what I listen to”
   (a service of systemd that notes what players play, also while the window is closed; in a terminal:
   `musicctl timer enable watch`), options, the whole config, and the accounts: whether each login still works, whose it
@@ -250,6 +259,9 @@ tooltips and the help read. `dragging.rs` holds the songs on the pointer, and `c
 
 `components/card.rs` is what all cards share (keys, buttons on the cover, menu), and `shelf.rs` a row of them that
 scrolls sideways.
+
+The guide is the table `STEPS` in `screens/setup.rs`: for another question, add a line. What `musicctl setup` and
+`musicctl library` say is in `state/setup.rs`.
 
 A new page is an entry in `Page` and in one of the tables of `nav.rs`, and its place in `app/layout.rs`.
 

@@ -9,7 +9,7 @@ use crate::components::loaded::loaded;
 use crate::components::section::section;
 use crate::screens::previews;
 use crate::state::loaded::Loaded;
-use crate::state::playlist_actions::{PRIVACY, PUSH, push_command};
+use crate::state::push::{AFTER, PRIVACY, PUSH, push_command};
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
@@ -88,6 +88,9 @@ impl Exchange {
             previews::show(ui, shared, &self.push_command(false));
         }
         previews::show(ui, shared, &self.push_command(true));
+        if !shared.push.done.is_empty() && ui.button("Show the last push").outline().clicked() {
+            ui.open_dialog(AFTER);
+        }
     }
 
     fn push_button(&self, ui: &mut Ui<'_>, shared: &mut Shared, all: bool) {

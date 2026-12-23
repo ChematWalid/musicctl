@@ -13,6 +13,7 @@ pub mod previews;
 pub mod query;
 pub mod services;
 pub mod settings;
+pub mod setup;
 pub mod smart;
 pub mod stats;
 pub mod tracks;

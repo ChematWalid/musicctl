@@ -4,6 +4,7 @@
 //! choice itself also gets a line in `Gui::remember` and one in `Gui::new` (`src/app`).
 
 use std::collections::BTreeMap;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -21,6 +22,10 @@ use crate::theme::size;
 
 /// How long after a change it is saved: resizing makes many.
 const DELAY: Duration = Duration::from_secs(1);
+/// A file that cannot be read may be in use by another program for a moment: how often it is tried again, and
+/// after how long.
+const TRIES: usize = 10;
+const PAUSE: Duration = Duration::from_millis(50);
 /// Larger than any screen.
 const LARGEST: f32 = 10_000.0;
 
@@ -44,6 +49,8 @@ pub struct WindowState {
     pub details: bool,
     /// What happens to the music when the window closes; `None` asks.
     pub when_closed: Option<WhenClosed>,
+    /// The user does without the guide for a new library.
+    pub without_guide: bool,
     /// The player that the last window started and left playing: this one takes it over.
     pub left_playing: Option<String>,
 }
@@ -70,6 +77,7 @@ impl Default for WindowState {
             failures_seen: 0.0,
             details: false,
             when_closed: None,
+            without_guide: false,
             left_playing: None,
         }
     }
@@ -87,10 +95,21 @@ pub struct Window {
 }
 
 impl Window {
-    /// Reads the state from `path`. What cannot be read is as at the first start.
+    /// Reads the state from `path`. One that is missing or broken is as at the first start. So is one that
+    /// cannot be read, but then nothing is saved: what the user chose is still in the file.
     pub fn load(path: Option<PathBuf>) -> Window {
-        let state = path.as_deref().map(read).unwrap_or_default();
-        Window { seen: state.clone(), state, path, due: None }
+        let Some(path) = path else { return Window::default() };
+        match patiently(|| std::fs::read(&path), PAUSE) {
+            Ok(text) => {
+                let state = text.map(|text| read(&path, &text)).unwrap_or_default();
+                Window { seen: state.clone(), state, path: Some(path), due: None }
+            }
+            Err(error) => {
+                let what = "it is left as it is, and nothing is remembered this time";
+                eprintln!("musicctl-gui: cannot read {}: {error}; {what}", path.display());
+                Window::default()
+            }
+        }
     }
 
     /// Saves a change a moment after it was made. For every frame.
@@ -122,18 +141,25 @@ pub fn default_path() -> Option<PathBuf> {
     Some(folders::state()?.join("musicctl-gui").join("window.json"))
 }
 
-fn read(path: &Path) -> WindowState {
-    let log = |what: &str| eprintln!("musicctl-gui: {}: {what}", path.display());
-    let fields: Map<String, Value> = match std::fs::read(path).map(|text| serde_json::from_slice(&text)) {
-        Ok(Ok(fields)) => fields,
-        Ok(Err(error)) => {
-            log(&format!("ignored, it is broken: {error}"));
-            return WindowState::default();
+/// What `read` gives, `None` if there is no such file. Tries again after each `pause`.
+fn patiently(mut read: impl FnMut() -> io::Result<Vec<u8>>, pause: Duration) -> io::Result<Option<Vec<u8>>> {
+    for _ in 0..TRIES {
+        match read() {
+            Ok(text) => return Ok(Some(text)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(_) => std::thread::sleep(pause),
         }
+    }
+    read().map(Some)
+}
+
+/// The state in `text`, which `path` has.
+fn read(path: &Path, text: &[u8]) -> WindowState {
+    let log = |what: &str| eprintln!("musicctl-gui: {}: {what}", path.display());
+    let fields: Map<String, Value> = match serde_json::from_slice(text) {
+        Ok(fields) => fields,
         Err(error) => {
-            if error.kind() != std::io::ErrorKind::NotFound {
-                log(&error.to_string());
-            }
+            log(&format!("ignored, it is broken: {error}"));
             return WindowState::default();
         }
     };
@@ -156,7 +182,7 @@ fn read(path: &Path) -> WindowState {
     state
 }
 
-fn write(path: &Path, state: &WindowState) -> std::io::Result<()> {
+fn write(path: &Path, state: &WindowState) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
@@ -213,6 +239,7 @@ mod tests {
             failures_seen: 5.5,
             details: true,
             when_closed: Some(WhenClosed::Keep),
+            without_guide: true,
             left_playing: Some("mpv".into()),
         };
         let album = Source::Album { artist: "Juno".into(), album: "Harbour".into() };
@@ -233,6 +260,40 @@ mod tests {
         }
         let newer = r#"{"page": "Hologram", "weather": [1], "size": "big", "maximised": true}"#;
         assert_eq!(loaded("newer", newer), WindowState { maximised: true, ..WindowState::default() });
+    }
+
+    #[test]
+    fn a_file_that_is_in_use_is_read_a_moment_later() {
+        let mut busy = 3;
+        let read = || match busy {
+            0 => Ok(b"{}".to_vec()),
+            _ => {
+                busy -= 1;
+                Err(io::Error::other("in use by another process"))
+            }
+        };
+        assert_eq!(patiently(read, Duration::ZERO).unwrap(), Some(b"{}".to_vec()));
+        let missing = || Err(io::ErrorKind::NotFound.into());
+        assert_eq!(patiently(missing, Duration::ZERO).unwrap(), None);
+        assert!(patiently(|| Err(io::Error::other("never")), Duration::ZERO).is_err());
+    }
+
+    #[test]
+    fn what_cannot_be_read_is_not_saved_over() {
+        let path = file("unreadable");
+        std::fs::create_dir(&path).unwrap(); // a folder is no file to read, for any user
+        let mut window = Window::load(Some(path.clone()));
+        assert_eq!((&window.state, &window.path), (&WindowState::default(), &None));
+        window.state.maximised = true;
+        window.save();
+        let folder = path.parent().unwrap();
+        assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1, "nothing was written");
+        std::fs::remove_dir_all(folder).unwrap();
+        // One that is broken has nothing to lose.
+        let path = file("broken-saved");
+        std::fs::write(&path, "{").unwrap();
+        assert_eq!(Window::load(Some(path.clone())).path, Some(path.clone()));
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
     #[test]

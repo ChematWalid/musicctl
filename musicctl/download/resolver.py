@@ -52,14 +52,18 @@ def _reused(found: Path, path: Path, why: str, on_progress: ProgressCallback | N
 
 
 def _spotdl_song(
-    cfg: MusicConfig, song: str, wanted: Recording, on_progress: ProgressCallback | None
+    cfg: MusicConfig,
+    song: str,
+    wanted: Recording,
+    names: tuple[str, str],
+    on_progress: ProgressCallback | None,
 ) -> TrackResult:
     """What spotDL finds for `song`. Raises `NoSameSongError` when that is another one, whose file is not kept."""
     before = {path.name for path in cfg.tracks_dir.iterdir()} if cfg.tracks_dir.is_dir() else set()
     track = download_via_spotdl(song, cfg, on_progress=on_progress)
     if other := check_file(track.path, wanted):
         drop_new(track.path, before)
-        raise NoSameSongError(song, [other])
+        raise NoSameSongError(song, names, [other])
     return track
 
 
@@ -75,7 +79,7 @@ def _search(
     refused: list[Choice] = []
     if SPOTDL in searches:
         try:
-            return _spotdl_song(cfg, song, wanted, on_progress)
+            return _spotdl_song(cfg, song, wanted, names, on_progress)
         except Exception as exc:
             if YOUTUBE not in searches:
                 raise

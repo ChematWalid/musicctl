@@ -1,6 +1,7 @@
 //! The config file and the logins. One module per tab.
 
-mod accounts;
+pub mod accounts;
+pub mod library;
 mod options;
 
 use cpui::{IconName, Time, Ui};
@@ -14,6 +15,7 @@ use crate::state::config::{self, flatten};
 use crate::state::counting::Counting;
 use crate::state::daily::Daily;
 use crate::state::loaded::Loaded;
+use crate::state::setup::Setup;
 use crate::state::shared::Shared;
 use crate::state::window::Window;
 use crate::theme::space;
@@ -29,6 +31,7 @@ pub struct Settings {
 enum Tab {
     #[default]
     Options,
+    Library,
     Accounts,
     Other,
 }
@@ -39,6 +42,7 @@ pub struct Around<'a> {
     pub window: &'a mut Window,
     pub daily: &'a mut Daily,
     pub counting: &'a mut Counting,
+    pub setup: &'a mut Setup,
 }
 
 impl Settings {
@@ -47,11 +51,15 @@ impl Settings {
         ui: &mut Ui<'_>,
         shared: &mut Shared,
         settings: &mut config::Settings,
-        Around { window, daily, counting }: Around<'_>,
+        Around { window, daily, counting, setup }: Around<'_>,
     ) {
         header(ui, "Settings", "Changes are saved in musicctl's config file at once.");
-        let tabs =
-            [(Tab::Options, "Options"), (Tab::Accounts, "Accounts"), (Tab::Other, "Whole config file")];
+        let tabs = [
+            (Tab::Options, "Options"),
+            (Tab::Library, "Library"),
+            (Tab::Accounts, "Accounts"),
+            (Tab::Other, "Whole config file"),
+        ];
         ui.tabs(&mut self.tab, &tabs).line();
         if settings.config.is_new() {
             shared.read(
@@ -68,6 +76,7 @@ impl Settings {
                     let time = &mut self.time;
                     options::show(ui, shared, settings, options::Around { daily, counting, time });
                 }
+                Tab::Library => library::show(ui, shared, setup),
                 Tab::Accounts => accounts::show(ui, shared, &mut settings.accounts),
                 Tab::Other => other(ui, shared, &settings.config),
             });

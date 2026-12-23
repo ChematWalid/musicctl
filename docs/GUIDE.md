@@ -11,6 +11,8 @@ Everything you can do day to day, grouped by task. For exact flags of any comman
 `musicctl setup` asks everything that is needed, one question after another, and tells which programs are missing
 and how to install them here. Everything can be answered again later.
 
+The window asks the same when it starts without a library, and again with **Settings, Library, Run the setup again**.
+
 ```sh
 # shell completion (commands, flags AND your playlist names)
 musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
@@ -91,7 +93,8 @@ the daily Spotify sync keeps them (`musicctl unpin PLAYLIST FILE` to stop that).
 A search takes only the song you asked for: same title and artist, about the same length if it is
 known, and no live version, cover or remix unless you name it (`"Juno Reed - Harbour (Live)"`). If
 there is none, nothing is downloaded, and you see the closest results. Add one of them by its link: a
-link is always taken as it is.
+link is always taken as it is. A title in other letters (Arabic for a Latin one, or the reverse) cannot
+be compared, so it comes first among them.
 
 For programs, `--json` has these results too, with exit code 1:
 
@@ -280,6 +283,7 @@ musicctl sync spotify              # = spotify-sync (the daily timer)
 musicctl -n sync                   # what it would download, add, remove and delete; changes nothing
 musicctl sync --playlist URL       # one Spotify playlist only
 musicctl sync --prune-orphans      # also delete songs no playlist uses
+musicctl doctor --only missing-songs  # what a sync could not download, why, and how to add it
 musicctl sync ytmusic --playlist "https://music.youtube.com/playlist?list=..."
 musicctl push ytmusic Liked Party  # local -> your YouTube Music account (Metrolist)
 musicctl push ytmusic --all --privacy UNLISTED   # for playlists that are new there (default: private)
@@ -287,6 +291,19 @@ musicctl -n push ytmusic Liked     # which video each song is, and what it would
 musicctl pull ytmusic Liked        # edits made on the phone -> local (also: subsonic, jellyfin)
 musicctl pull ytmusic --remove     # every playlist pushed or pulled before; drop what you removed there
 ```
+
+A song that a sync cannot download is named each time, with a command that adds another video in its
+place. Keep the artist and title in it: the next sync then knows the file. `sync --json` lists these
+songs in `data.reports[].not_downloaded`:
+
+```json
+{"song": "Juno Reed - Harbour", "why": "spotDL found another one, which was not kept: 45 seconds longer",
+ "url": "https://www.youtube.com/watch?v=...", "playlist": "Mix", "skipped": false,
+ "command": "musicctl add 'https://www.youtube.com/watch?v=...' '--artist=Juno Reed' --title=Harbour -p Mix"}
+```
+
+`url` is the closest result, empty when there is none (`command` then has `LINK` in its place). `skipped`
+is true when it failed three times before and was not tried now; that happens once a week.
 
 **Pulling.** `pull` adds the songs that are new on the service: missing ones are downloaded, and all
 are pinned so the next Spotify sync keeps them. Songs you removed there are only listed; `--remove`

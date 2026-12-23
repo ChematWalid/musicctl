@@ -3,26 +3,33 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
+from musicctl.core.progress import StepProgress, no_progress
 from musicctl.core.store import PlaylistStore
 from musicctl.download import NoSameSongError, resolve_and_download
 from musicctl.download.spotdl_env import find_spotdl
 from musicctl.ops.tracks import localize
+from musicctl.platform.programs import command_line
 from musicctl.smart.context import Candidate
-from musicctl.sources.base import RemoteTrack
+from musicctl.sources.base import SOURCES, FetchRequest, RemoteTrack, Trouble
 from musicctl.sources.spotify.download import download_tracks
+from musicctl.sync.engine import SyncEngine, SyncOptions
+from musicctl.sync.failures import FailureLog
 from musicctl.ui.progress import ProgressTracker
 from tests.fake_downloaders import Downloaders, spotify, video
 
 LIVE = video("live", "Juno Reed - Tide (Live)")
 COVER = video("cover", "Juno Reed - Tide (Cover by Mira Vale)", "Mira Vale")
 RIGHT = video("right", "Juno Reed - Tide (Official Video) [4K]", "Some Label")
+BAHR = "\u0628\u062d\u0631"
 URL = "https://www.youtube.com/watch?v="
 
 
@@ -207,4 +214,156 @@ def test_sync_does_not_keep_an_hour_of_a_song(
     kept = download_tracks(find_spotdl(), cfg, songs, tmp_path)
     assert [path.name for path in kept] == ["Juno Reed - Harbour.mp3"]
     assert files(cfg) - before == {"Juno Reed - Harbour.mp3", "Juno Reed - Harbour.lrc"}
-    assert "Juno Reed - Tide" in caplog.text and "longer" in caplog.text
+    trouble = songs[0].trouble
+    assert "seconds longer" in trouble.why and trouble.url == URL + "spotdlvideo" and not caplog.text
+
+
+def test_the_next_video_when_one_is_gone(cfg: MusicConfig, found: Downloaders) -> None:
+    videos = [video(f"n{i}", "Juno Reed - Tide") | {"gone": True} for i in range(4)]
+    found.set(youtube=[videos[0], LIVE, videos[1], RIGHT])
+    resolve_and_download(cfg, "Juno Reed - Tide", searches=("youtube",))
+    assert found.downloaded() == [URL + v["id"] for v in (videos[0], videos[1], RIGHT)]
+    (cfg.tracks_dir / "Juno Reed - Tide.mp3").unlink()
+    found.set(youtube=videos)
+    before = files(cfg)
+    with pytest.raises(RuntimeError, match="Video unavailable") as error:
+        resolve_and_download(cfg, "Juno Reed - Tide", searches=("youtube",))
+    assert len(found.downloaded()) == 3 + 3 and files(cfg) == before
+    assert videos[2]["id"] in str(error.value) and videos[3]["id"] not in str(error.value)
+
+
+def test_a_title_in_other_letters(
+    cfg: MusicConfig, found: Downloaders, capsys: pytest.CaptureFixture[str]
+) -> None:
+    other = video("arabic", BAHR, "Mira Vale - Topic")
+    found.set(
+        youtube=[video("harbour", "Mira Vale - Harbour"), video("live", "Mira Vale - Bahr (Live)"), other]
+    )
+    code, envelope = add(cfg, capsys, "Mira Vale - Bahr", "--yt")  # its length is not known
+    assert code == 1 and envelope["data"]["choices"][0]["url"] == URL + other["id"]
+    assert envelope["data"]["choices"][0]["why"] == "its title is in other letters"
+    resolve_and_download(cfg, "", "Mira Vale", "Bahr", searches=("youtube",), seconds=203)
+    assert found.downloaded() == [URL + other["id"]] and "Mira Vale - Bahr.mp3" in files(cfg)
+
+
+@pytest.mark.parametrize(("seconds", "kept"), [(203, True), (0, False), (220, False)])
+def test_spotdl_found_a_title_in_other_letters(
+    cfg: MusicConfig, found: Downloaders, seconds: int, kept: bool
+) -> None:
+    found.set(spotdl=[spotify(BAHR, artist="Mira Vale")])
+    if kept:
+        resolve_and_download(cfg, "", "Mira Vale", "Bahr", searches=("spotdl",), seconds=seconds)
+    else:
+        with pytest.raises(NoSameSongError, match="other letters"):
+            resolve_and_download(cfg, "", "Mira Vale", "Bahr", searches=("spotdl",), seconds=seconds)
+
+
+def test_import_names_the_way_out(
+    cfg: MusicConfig, found: Downloaders, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    playlist = tmp_path / "Party.m3u8"
+    playlist.write_text("#EXTM3U\n#EXTINF:-1,Juno Reed - Tide\nJuno Reed - Tide.mp3\n", encoding="utf-8")
+    found.set(youtube=[LIVE])
+    assert cli(cfg, "--json", "import", str(playlist), "--yt") == 1
+    [warning] = json.loads(capsys.readouterr().out)["meta"]["warnings"]
+    command = warning.partition("To add it: ")[2]
+    assert command == command_line(
+        ["musicctl", "add", URL + LIVE["id"], "--artist=Juno Reed", "--title=Tide", "-p", "Party"]
+    )
+    found.set()
+    capsys.readouterr()
+    cli(cfg, "--json", "import", str(playlist), "--yt")  # nothing found at all
+    assert "add LINK" in json.loads(capsys.readouterr().out)["meta"]["warnings"][0]
+
+
+class Spotify:
+    """A playlist there, whose songs the stand-in for spotDL writes."""
+
+    name = "spotify"
+
+    def __init__(self, *songs: RemoteTrack) -> None:
+        self.songs = list(songs)
+
+    def configured(self, cfg: MusicConfig) -> bool:
+        return True
+
+    def fetch(self, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:
+        return [replace(song, trouble=Trouble()) for song in self.songs]
+
+    def download(
+        self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: StepProgress = no_progress
+    ) -> list[Path]:
+        return download_tracks(find_spotdl(), cfg, tracks, workdir, progress)
+
+
+def test_sync_loses_no_song_silently(
+    cfg: MusicConfig, found: Downloaders, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tide = replace(remote("Tide", 200), artists=("Juno Reed", "Mira Vale"))
+    source = Spotify(tide, remote("Harbour", 200))
+    monkeypatch.setitem(SOURCES._items, "spotify", source)
+    found.set(spotdl=[spotify("Tide", seconds=1200) | {"artist": "Juno Reed, Mira Vale"}, spotify("Harbour")])
+
+    def sync(*options: str) -> tuple[int, dict[str, Any], list[str]]:
+        capsys.readouterr()
+        code = cli(cfg, "--json", *options, "sync", "spotify")
+        envelope = json.loads(capsys.readouterr().out)
+        return code, envelope["data"]["reports"][0], envelope["meta"]["warnings"]
+
+    def doctor() -> list[str]:
+        capsys.readouterr()
+        cli(cfg, "--json", "doctor", "--only", "missing-songs")
+        return [f["message"] for f in json.loads(capsys.readouterr().out)["data"]["findings"]]
+
+    names = ["--artist=Juno Reed, Mira Vale", "--title=Tide", "-p", "Mix"]
+    command = command_line(["musicctl", "add", URL + "spotdlvideo", *names])
+    code, report, warnings = sync()
+    [missing] = report["not_downloaded"]
+    assert code == 1 and "seconds longer" in missing["why"] and missing["command"] == command
+    assert (missing["song"], missing["url"]) == ("Juno Reed, Mira Vale - Tide", URL + "spotdlvideo")
+    assert (missing["playlist"], missing["skipped"]) == ("Mix", False)
+    assert any(command in warning for warning in warnings)
+    assert sync()[1]["not_downloaded"] == sync()[1]["not_downloaded"] == [missing]
+    calls = len(found.calls())
+    for options in ((), ("--dry-run",)):  # it failed three times: not tried, but named
+        assert sync(*options)[1]["not_downloaded"] == [missing | {"skipped": True}]
+    assert len(found.calls()) == calls
+    assert len(doctor()) == 1 and command in doctor()[0]
+
+    # What the command says, with another video: the sync knows the file, and nothing is missing any more.
+    found.set(youtube=[RIGHT])
+    assert cli(cfg, "add", URL + RIGHT["id"], *names) == 0
+    assert sync()[1]["not_downloaded"] == [] and doctor() == []
+    entries = [entry.filename for entry in PlaylistStore(cfg).load("Mix")]
+    assert sorted(entries) == ["Juno Reed - Harbour.mp3", "Juno Reed, Mira Vale - Tide.mp3"]
+
+
+def test_a_missing_song_that_left_its_playlist(cfg: MusicConfig, found: Downloaders) -> None:
+    app = open_app(cfg)
+
+    def sync(source: Spotify, *queries: str) -> list[str]:
+        SyncEngine(cfg, app.store, app.sinks, source).run(FetchRequest(queries), SyncOptions())
+        return [failure.label for failure in FailureLog(cfg.state_dir).items.values()]
+
+    found.set(spotdl=[spotify("Harbour")])
+    assert sync(Spotify(remote("Tide", 200), remote("Harbour", 200))) == ["Juno Reed - Tide"]
+    assert sync(Spotify(remote("Harbour", 200)), "one playlist") == [
+        "Juno Reed - Tide"
+    ]  # the others were not read
+    assert sync(Spotify(remote("Harbour", 200))) == []
+
+
+def test_failures_of_older_versions_are_read(cfg: MusicConfig) -> None:
+    cfg.state_dir.mkdir(parents=True, exist_ok=True)
+    old = {"x": {"label": "Juno Reed - Tide", "count": 3, "last_attempt": "2026-12-01T00:00:00+00:00"}}
+    (cfg.state_dir / "download_failures.json").write_text(json.dumps(old), encoding="utf-8")
+    [failure] = FailureLog(cfg.state_dir).items.values()
+    assert failure.describe() == "Juno Reed - Tide: it could not be downloaded."
+
+    # They do not say which source asked for them: a complete fetch without the song drops them too.
+    app = open_app(cfg)
+    source = Spotify(remote("Harbour", 200))
+    (cfg.tracks_dir / "Juno Reed - Harbour.mp3").write_bytes(b"")
+    for queries, left in ((("one playlist",), 1), ((), 0)):
+        SyncEngine(cfg, app.store, app.sinks, source).run(FetchRequest(queries), SyncOptions())
+        assert len(FailureLog(cfg.state_dir).items) == left

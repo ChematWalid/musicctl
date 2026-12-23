@@ -173,7 +173,9 @@ def apply(
     """
     state_dir, name, base = store.cfg.state_dir, changes.playlist, changes.base
     tracks = [t for _id, t in changes.added]
-    entries, failed = localize(store, tracks, False, tracker, by_url=True) if tracks else ([], 0)
+    entries, failed = (
+        localize(store, tracks, False, tracker, by_url=True, playlist=name) if tracks else ([], 0)
+    )
     gone = set(changes.dropped(remove))
     old = store.load(name)
     kept = [e for e in old if e.filename not in gone]
