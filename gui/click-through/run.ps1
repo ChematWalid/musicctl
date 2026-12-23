@@ -14,9 +14,11 @@ Add-Type -Namespace Native -Name User -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, UIntPtr extra);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
 "@
 [void][Native.User]::SetProcessDPIAware()
 $LeftDown, $LeftUp = 2, 4
+$Maximised = 3
 $Patience = 60 # seconds: the machines of the CI are slow
 
 function Wait-For([string]$What, [scriptblock]$Look) {
@@ -69,6 +71,8 @@ $Pictures = (Resolve-Path $Pictures).Path
 $window = Start-Process $Program -ArgumentList "--config", "`"$Config`"" -PassThru
 try {
     [void](Wait-For "the playlist in the sidebar" { Find-Element "Evening" })
+    $window.Refresh()
+    [void][Native.User]::ShowWindow($window.MainWindowHandle, $Maximised) # the screen of the CI is small
     Save-Picture "1-home"
     Invoke-Click "Library"
     [void](Wait-For "a song" { Find-Element "Seven Windows" })
