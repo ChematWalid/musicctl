@@ -9,7 +9,7 @@ use self::habits::habits;
 use self::library::library;
 use crate::components::header::header;
 use crate::components::link_text::{Words, artist_words};
-use crate::components::loaded::loaded;
+use crate::components::loaded::loaded_from_library;
 use crate::components::menus::known::{Known, Thing};
 use crate::components::shelf::shelves;
 use crate::components::stats::{Played, Rank, StatsEvent, finding, play_history, ranking, records_shelf};
@@ -66,19 +66,20 @@ impl Stats {
         if self.tab == Tab::History {
             return played(ui, shared, stats);
         }
+        let reading = shared.reading.now(ui);
         let Shared { covers, playlists, likes, scrolled, .. } = shared;
         let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
         let mut event = None;
         ui.key(self.tab as u8, |ui| {
             let (there, area) = shelves(ui, space::WIDE, |ui| match self.tab {
                 Tab::Overview => {
-                    loaded(ui, &stats.overview, |ui, overview| {
+                    loaded_from_library(ui, &stats.overview, reading, |ui, overview| {
                         event = most_played(ui, (covers, known), overview, &stats.albums);
                     });
                     stats.overview.value.is_some()
                 }
                 tab => {
-                    loaded(ui, &stats.sections, |ui, sections| {
+                    loaded_from_library(ui, &stats.sections, reading, |ui, sections| {
                         event = if tab == Tab::Habits {
                             habits(ui, (covers, known), sections)
                         } else {
@@ -99,7 +100,8 @@ impl Stats {
 /// What was played last: a list of its own, which builds only the rows on screen.
 fn played(ui: &mut Ui<'_>, shared: &mut Shared, stats: &Statistics) -> Option<StatsEvent> {
     let mut event = None;
-    loaded(ui, &stats.history, |ui, history| {
+    let reading = shared.reading.now(ui);
+    loaded_from_library(ui, &stats.history, reading, |ui, history| {
         let Shared { covers, playlists, likes, scrolled, .. } = &mut *shared;
         let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
         let (asked, area) = recent(ui, (covers, known), history);

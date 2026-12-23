@@ -18,6 +18,7 @@ use super::model::Model;
 use super::notice::Notice;
 use super::preview::Preview;
 use super::questions::Questions;
+use super::reading::Reading;
 use super::trail::Scrolled;
 use crate::text::shortened;
 
@@ -58,6 +59,8 @@ pub struct Shared {
     pub preview: Preview,
     pub covers: Covers,
     pub likes: Likes,
+    /// How far musicctl is with the files of the library.
+    pub reading: Reading,
     /// Songs that the pointer carries.
     pub dragged: Option<Dragged>,
     /// How far the page is scrolled.
@@ -83,6 +86,7 @@ impl Shared {
             preview: Preview::default(),
             covers: Covers::default(),
             likes: Likes::default(),
+            reading: Reading::default(),
             dragged: None,
             scrolled: Scrolled::default(),
         };

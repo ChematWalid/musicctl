@@ -19,6 +19,7 @@ use crate::components::library_tabs::library_tabs;
 use crate::components::loaded::loaded;
 use crate::components::menus::known::Known;
 use crate::components::menus::menu_on;
+use crate::components::reading::waiting;
 use crate::components::selection_bar::selection_bar;
 use crate::components::track_actions::TrackAction;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
@@ -27,6 +28,7 @@ use crate::screens::stats::on_stats;
 use crate::state::browse::Browse;
 use crate::state::library::Source;
 use crate::state::player::Player;
+use crate::state::reading::Reading;
 use crate::state::search::Search;
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
@@ -141,7 +143,7 @@ impl Tracks {
             }
         }
         if browse.shown().is_empty() {
-            nothing(ui, browse);
+            nothing(ui, browse, &shared.reading);
             return;
         }
         let beside = if self.pane { details_width(ui) } else { 0.0 };
@@ -251,13 +253,18 @@ fn overview(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse, width: f32) {
 }
 
 /// Why there are no tracks.
-fn nothing(ui: &mut Ui<'_>, browse: &Browse) {
+fn nothing(ui: &mut Ui<'_>, browse: &Browse, reading: &Reading) {
     if browse.tracks.error.is_some() {
         loaded(ui, &browse.tracks, |_, _| {});
     } else if browse.tracks.loading || browse.tracks.is_new() {
-        ui.empty("Loading…").children(|ui| {
-            ui.spinner();
-        });
+        match reading.now(ui) {
+            Some(progress) => waiting(ui, Some(progress)),
+            None => {
+                ui.empty("Loading…").children(|ui| {
+                    ui.spinner();
+                });
+            }
+        }
     } else if matches!(browse.source, Source::Playlist(_)) {
         let about = "Select songs in the library, then “Add to…”.";
         empty(ui, IconName::Music, "This playlist is empty", about);

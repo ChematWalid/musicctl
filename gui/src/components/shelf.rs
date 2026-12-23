@@ -106,8 +106,8 @@ impl Shelf<'_> {
             if room != Room::default() {
                 let title = self.title;
                 for (icon, way, open, by) in [
-                    (IconName::ChevronLeft, "Back", room.left, -PAGE),
-                    (IconName::ChevronRight, "On", room.right, PAGE),
+                    (IconName::ChevronLeft, "Previous", room.left, -PAGE),
+                    (IconName::ChevronRight, "Next", room.right, PAGE),
                 ] {
                     // The arrow keys do the same.
                     let button = ui.button(format_args!("{way}: {title}")).icon(icon).icon_only();

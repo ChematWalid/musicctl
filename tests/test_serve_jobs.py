@@ -30,6 +30,7 @@ from musicctl.download.spotdl import download_via_spotdl
 from musicctl.events import EventHub
 from musicctl.server import RpcServer, Service
 from musicctl.services.control import Status
+from musicctl.smart.tags import TagCache, Tags
 from tests.test_serve import call
 
 log = logging.getLogger("musicctl")
@@ -463,10 +464,33 @@ def test_store_writes_survive_a_cancelled_job(cfg: MusicConfig) -> None:
     assert store.exists("Mix")
 
 
-def test_clients_hear_how_far_the_first_reading_of_the_library_is(cfg: MusicConfig, rpc: RpcServer) -> None:
+@pytest.mark.parametrize("args", [["search", "alpha"], ["home"], ["artists"], ["albums"], ["stats", "all"]])
+def test_clients_hear_how_far_the_first_reading_of_the_library_is(
+    cfg: MusicConfig, rpc: RpcServer, args: list[str]
+) -> None:
     for i in range(40):
         (cfg.tracks_dir / f"Many {i} - Song.mp3").write_bytes(b"x")
     listener = Listener(rpc)
-    assert call(rpc, "command", args=["search", "alpha"])["ok"]
+    assert call(rpc, "command", args=args)["ok"]
     heard = listener.until(lambda event: event["type"] == "reading" and event["done"] == 40)
     assert {"type": "reading", "done": 20, "total": 44} in heard
+
+
+def test_the_library_is_read_while_the_server_answers_and_a_stop_keeps_what_was_read(
+    cfg: MusicConfig, rpc: RpcServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for i in range(400):
+        (cfg.tracks_dir / f"Many {i} - Song.mp3").write_bytes(b"x")
+
+    def slow(path: Path) -> Tags:
+        time.sleep(0.01)
+        return Tags(title=path.stem, mtime=path.stat().st_mtime)
+
+    monkeypatch.setattr("musicctl.smart.tags.read_tags", slow)
+    listener = Listener(rpc)
+    rpc.service.load()
+    listener.until(lambda event: event["type"] == "reading" and event["done"] == 40)
+    assert call(rpc, "command", args=["config", "show"])["ok"], "what does not need the songs does not wait"
+    rpc.service.close()
+    kept = len(TagCache(cfg.state_dir).entries)
+    assert 40 <= kept < 400

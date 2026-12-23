@@ -6,6 +6,7 @@ use super::activity::{Entry, RunState};
 use super::client::{Event, Playback};
 use super::library;
 use super::model::Model;
+use super::reading::Progress;
 use crate::args;
 
 impl Model {
@@ -34,7 +35,9 @@ impl Model {
             }
             Event::Finished { job, envelope } => self.finish(ui, &job, Ok(envelope)),
             Event::Library => self.library_changed(),
-            Event::Reading { done, total } => self.search.reading = Some((done, total)),
+            Event::Reading { done, total } => {
+                self.shared.reading.hear(ui.elapsed(), Progress { done, total });
+            }
             Event::Missed => self.catch_up(ui),
             Event::Player(now) => self.playback(ui, now),
             Event::Activity { entry } => {

@@ -13,7 +13,7 @@ use self::asked::Asked;
 use self::sections::{Drawer, has_cards};
 use crate::components::first_steps::first_steps;
 use crate::components::header::header;
-use crate::components::loaded::loaded;
+use crate::components::loaded::loaded_from_library;
 use crate::components::shelf::{ShelfEvent, shelves, waiting_shelf};
 use crate::state::daily::Daily;
 use crate::state::home::{Home as Known, Items, Page, Section};
@@ -46,7 +46,8 @@ impl Home {
         around.suggestions.read(ui, shared);
         let page = around.home.page.value.as_ref();
         header(ui, page.map_or("Home", |page| page.greeting.as_str()), "");
-        loaded(ui, &around.home.page, |_, _| {});
+        let reading = shared.reading.now(ui);
+        loaded_from_library(ui, &around.home.page, reading, |_, _| {});
         let asked = match &around.home.page.value {
             None if around.home.page.error.is_some() => None,
             None => {

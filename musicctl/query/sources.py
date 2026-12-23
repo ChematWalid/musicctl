@@ -125,7 +125,7 @@ def _section_name(p: argparse.ArgumentParser) -> None:
 
 @stage("home", "source", "Songs of a section of `musicctl home`", _section_name)
 def _home(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    title, songs = songs_of(Home(run.app), args.section)
+    title, songs = songs_of(Home(run.app, run.progress), args.section)
     run.source = PlayedFrom("query", title)
     return songs
 

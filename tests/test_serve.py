@@ -257,6 +257,26 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
     assert info["token"] not in errors
 
 
+def test_the_server_can_be_reached_while_the_library_is_read(sandbox: Path) -> None:
+    state, song = sandbox / "state" / "serve.json", sandbox / "Tracks" / "Slow - Disk.mp3"
+    os.mkfifo(song)  # who reads it waits until somebody writes
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"],
+        env={**os.environ, "PATH": "/usr/bin:/bin"},
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        wait_for(state.is_file, alive=lambda: proc.poll() is None)
+        writer = os.open(song, os.O_WRONLY)  # which waits for the reader
+        song.unlink()
+        os.close(writer)
+    finally:
+        proc.send_signal(signal.SIGTERM)
+    proc.communicate(timeout=20)
+    assert proc.returncode == 0
+
+
 def test_server_without_a_config_file_uses_defaults() -> None:
     answer = Service().command(["config", "show"])
     assert answer["ok"] and answer["data"] == {}

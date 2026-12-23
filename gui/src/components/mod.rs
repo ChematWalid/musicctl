@@ -55,6 +55,7 @@ pub mod preview_button;
 pub mod problem;
 pub mod query_reference;
 pub mod queue_list;
+pub mod reading;
 pub mod remedy;
 pub mod resume_row;
 pub mod row_hover;

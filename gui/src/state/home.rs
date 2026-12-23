@@ -173,6 +173,7 @@ impl Home {
             ui,
             |client| answer(client.command(&args!["home"])),
             move |model, _, mut answer: Answer<Page>| {
+                model.shared.reading.over();
                 let slot = &mut model.home.page;
                 let old = slot.value.take();
                 answer.value = match (old, answer.value) {

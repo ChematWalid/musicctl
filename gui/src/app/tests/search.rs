@@ -250,6 +250,7 @@ fn choices_in_the_filter_menu_are_used_at_once() {
 
 #[test]
 fn the_window_says_how_far_the_library_is_read() {
+    const READ: &str = "Reading your library: 340 of 6,000 songs. This happens once.";
     let (client, mut harness) = start();
     harness.click(Role::Link, "Library");
     wait(&mut harness, idle);
@@ -257,8 +258,7 @@ fn the_window_says_how_far_the_library_is_read() {
     answer(&client, KETTLE, groups());
     type_words(&mut harness, "kettle");
     client.say(json!({"type": "reading", "done": 340, "total": 6000}));
-    until(&mut harness, "340 of 6000");
-    assert!(shows(&harness, "Reading your library…"));
+    until(&mut harness, READ);
     *client.held.lock().unwrap() = None;
     until(&mut harness, "17 results for “kettle”");
 }

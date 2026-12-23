@@ -18,7 +18,7 @@ from ..app import App, open_app
 from ..cli import build_parser, dispatch
 from ..commands import COMMANDS
 from ..core.config import MusicConfig, load_config, resolve_config_path
-from ..core.jobs import Job
+from ..core.jobs import Job, JobCancelled, report
 from ..errors import EXIT_PARTIAL, MusicctlError, UsageError
 from ..events import EventHub
 from ..language.expr import FIELDS
@@ -55,6 +55,8 @@ class Service:
         self._jobs: dict[int, ServerJob] = {}
         self._idents = itertools.count(1)
         self._jobs_lock = threading.Lock()
+        self._first = Request(self.hub.publish)
+        self._loader = threading.Thread(target=self._load, daemon=True)
         self._closing = False
         self._lock = threading.Lock()
         self._app: App | None = None
@@ -70,6 +72,19 @@ class Service:
                 self._app = replace(opened, warm=WarmContext(), interactive=False)
                 self._config_mtime = mtime
             return self._app
+
+    def load(self) -> None:
+        """Read the library in the background, before somebody needs it. Clients hear how far it is."""
+        self._loader.start()
+
+    def _load(self) -> None:
+        try:
+            with self._first.active():
+                self.app().context(report)
+        except JobCancelled:
+            log.debug("The server stops before the library is read.")
+        except (MusicctlError, OSError, ValueError) as exc:
+            log.warning("Cannot read the library: %s", exc)
 
     def _library_config(self) -> MusicConfig:
         """The config in use; a file that became invalid is reported by requests, not by the event stream."""
@@ -162,12 +177,12 @@ class Service:
         with self._jobs_lock:
             self._closing = True
             running = [j for j in self._jobs.values() if j.envelope is None]
-        for job in running:
+        for job in (self._first, *running):
             job.cancel()
         deadline = time.monotonic() + STOP_SECONDS
-        for job in running:
-            if job.thread is not None:
-                job.thread.join(max(0.0, deadline - time.monotonic()))
+        for thread in (self._loader, *(job.thread for job in running)):
+            if thread is not None and thread.is_alive():
+                thread.join(max(0.0, deadline - time.monotonic()))
         self.hub.close()
 
     def _run(self, args: list[str], job: Job) -> dict[str, Any]:
