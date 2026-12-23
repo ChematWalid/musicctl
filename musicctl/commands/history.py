@@ -35,7 +35,7 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 def _import(ctx: Context) -> int:
     if not ctx.args.files:
-        raise UsageError("Name the file from Spotify: `musicctl history import my_spotify_data.zip`.")
+        raise UsageError("Name the file from Spotify, my_spotify_data.zip.", action="import_history")
     done = import_files(ctx.cfg, [path.expanduser() for path in ctx.args.files], ctx.dry_run)
     first, last = (t.astimezone().isoformat() if t else None for t in (done.first, done.last))
     period = f" ({first[:10]} to {last[:10]})" if first and last else ""

@@ -38,7 +38,10 @@ class YouTubeMusicSource:
         selectors = list(request.queries) or [str(p) for p in cfg.section("ytmusic").get("playlists", [])]
         auth = auth_file(cfg)
         if "library" in selectors and not auth.is_file():
-            log.error("'library' needs `musicctl auth ytmusic`; skipping it.")
+            log.error(
+                "Your YouTube Music library is left out: you are not logged in.",
+                extra={"action": "login_ytmusic"},
+            )
             selectors.remove("library")
             request.failed.append("library")
         if not selectors:

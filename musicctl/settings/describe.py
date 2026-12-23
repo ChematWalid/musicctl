@@ -7,11 +7,12 @@ import os
 from dataclasses import asdict
 from typing import Any
 
+from ..actions import ACTIONS
 from ..core.config import MusicConfig, config_from_dict
 from ..core.secrets import env_name, get_secret, redact
 from ..formats import FORMATS
 from . import choices
-from .base import ACTIONS, Choice, Setting
+from .base import Choice, Setting
 from .table import groups
 
 SECRETS = {

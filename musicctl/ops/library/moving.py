@@ -169,8 +169,8 @@ def move(
     plan = load(cfg.state_dir)
     if plan is not None and plan.tracks.parent != folder:
         raise UsageError(
-            f"A move to {plan.tracks.parent} has not ended. `musicctl library move {plan.tracks.parent}` goes "
-            f"on with it, `musicctl library move --give-up` leaves everything as it is now."
+            f"A move to {plan.tracks.parent} has not ended: go on with it, or give it up.",
+            action="show_library",
         )
     if dry_run:
         return _preview(cfg, plan or check(cfg, folder))
@@ -204,7 +204,8 @@ def _go(cfg: MusicConfig, plan: Plan, progress: StepProgress) -> Moved:
         )  # the new config has to be on its drive before anything is deleted
     elif used != (plan.tracks, plan.playlists):
         raise UsageError(
-            "The library was set to another folder since this move began: `musicctl library move --give-up`."
+            "The library was set to another folder since this move began: give the move up.",
+            action="show_library",
         )
     journal = Journal(cfg.state_dir)
     notes = tell_players(open_app(cfg), plan)

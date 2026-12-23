@@ -35,21 +35,35 @@ def save(path: Path, content: object) -> Path:
     return path
 
 
-def states(service: Service, *flags: str) -> dict[str, Any]:
+def rows(service: Service, *flags: str) -> list[dict[str, Any]]:
     answer = service.command(["auth", "status", *flags])
     assert answer["ok"] and SECRET not in json.dumps(answer)
-    return {row.pop("service"): tuple(row.values()) for row in answer["data"]}
+    return list(answer["data"])
+
+
+def states(service: Service, *flags: str) -> dict[str, Any]:
+    return {row["service"]: (row["state"], row["account"], row["detail"]) for row in rows(service, *flags)}
+
+
+def helps(service: Service) -> dict[str, str]:
+    return {row["service"]: row["action"] for row in rows(service)}
 
 
 def test_nothing_is_set_up(sandbox: Path) -> None:
     found = states(Service(sandbox / "config.toml"))
     assert {s[0] for s in found.values()} == {"unconfigured"}
-    assert "spotdl not found" in found["spotify"][2] and "spotdl not found" in found["ytmusic"][2]
+    assert found["spotify"][2] == found["ytmusic"][2] == "spotDL is not installed."
+    assert helps(Service(sandbox / "config.toml")) == {
+        "spotify": "install_programs",
+        "ytmusic": "install_programs",
+        "lastfm": "",
+    }
     assert "Missing lastfm.api_key and lastfm.api_secret" in found["lastfm"][2]
 
 
 def test_states_are_read_from_the_saved_logins(ready: Service, cfg: MusicConfig) -> None:
     assert states(ready) == dict.fromkeys(("spotify", "ytmusic", "lastfm"), ("disconnected", None, None))
+    assert helps(ready) == {name: f"login_{name}" for name in ("spotify", "ytmusic", "lastfm")}
     save(spotify.token_file(), {"access_token": SECRET, "refresh_token": SECRET, "expires_at": 1})
     save(ytmusic.auth_file(cfg), {"cookie": SECRET})
     save(lastfm.session_path(cfg), {"key": SECRET, "name": "me"})
@@ -58,6 +72,7 @@ def test_states_are_read_from_the_saved_logins(ready: Service, cfg: MusicConfig)
         "ytmusic": ("connected", None, None),
         "lastfm": ("connected", "me", None),
     }
+    assert set(helps(ready).values()) == {""}
     save(spotify.token_file(), {"access_token": SECRET})
     save(ytmusic.auth_file(cfg), f'{{"cookie": "{SECRET}')
     save(lastfm.session_path(cfg), {"pending_token": SECRET})

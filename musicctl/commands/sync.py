@@ -8,6 +8,7 @@ from contextlib import nullcontext
 from dataclasses import asdict
 from typing import Any
 
+from ..actions import login
 from ..app import App, open_app
 from ..core.config import MusicConfig, with_overrides
 from ..core.naming import AUDIO_EXTENSIONS
@@ -154,9 +155,9 @@ def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncRe
         bar.finish(f"{name}: downloads done")
         if report.fetched_nothing:
             log.warning(
-                "No songs fetched from %s. For private/liked playlists run `musicctl sync %s --auth` first.",
+                "No songs fetched from %s. Private and liked playlists need a login.",
                 name,
-                name,
+                extra={"action": login(name)},
             )
             code = EXIT_PARTIAL
         elif report.new_failures:

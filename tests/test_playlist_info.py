@@ -203,8 +203,8 @@ def test_playlists_in_words(lib: MusicConfig, capsys: pytest.CaptureFixture[str]
         (["--playlists", "--where", "plays:0"], "no filter for songs"),
         (["--playlists", "--genre", "rock"], "no filter for songs"),
         (["--playlists", "--sort", "album"], "cannot be sorted by album"),
-        (["--sort", "updated"], "musicctl list --playlists --sort updated"),
-        (["--kind", "smart"], "musicctl list --playlists --kind"),
+        (["--sort", "updated"], "--sort updated is about playlists"),
+        (["--kind", "smart"], "--kind is about playlists"),
     ],
 )
 def test_options_that_do_not_fit(

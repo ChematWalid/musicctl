@@ -34,7 +34,8 @@ class OrphansCheck(NoFix):
             Finding(
                 self.name,
                 "info",
-                f"{count(len(orphans), 'song')} in no playlist: {preview} (remove with `musicctl sync --prune-orphans`)",
+                f"{count(len(orphans), 'song')} in no playlist: {preview}",
+                action="prune_orphans",
             )
         ]
 
