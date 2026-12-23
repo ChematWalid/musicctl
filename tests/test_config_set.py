@@ -140,7 +140,7 @@ def test_config_set_refuses_secrets_without_printing_them(
     ):
         assert config_run(sandbox, "set", key, value) == 2
     shown = capsys.readouterr()
-    assert "hunter2" not in shown.out + shown.err and "secrets.toml as subsonic.password" in shown.err
+    assert "hunter2" not in shown.out + shown.err and "musicctl config secret" in shown.err
     assert (sandbox / "config.toml").read_text() == before
 
 

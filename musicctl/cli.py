@@ -12,6 +12,7 @@ from . import __version__
 from .app import App, open_app
 from .commands import COMMANDS, Context
 from .commands.base import commands_by_name, run_command
+from .commands.config_secret import refuse_value
 from .core.config import load_config
 from .core.jobs import JobCancelled
 from .core.messages import TerminalFormatter
@@ -21,7 +22,7 @@ from .platform import folders
 from .platform.programs import complete_path
 from .platform.text import use_utf8
 from .plugins import Plugins, load_user_plugins
-from .query.base import clauses
+from .query.base import RaisingParser, clauses
 from .query.stages import STAGES
 from .recording import recorded
 from .ui.output import Output

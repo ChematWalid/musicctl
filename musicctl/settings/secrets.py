@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import tomllib
 import unicodedata
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -38,18 +39,19 @@ def _note(variable: str, origin: str, in_file: bool) -> str:
     return "It stands in config.toml. This is the safer place for it." if origin == "config" else ""
 
 
+def _origin(key: str, cfg: MusicConfig, in_file: bool) -> str:
+    """Where the one that counts comes from."""
+    if os.environ.get(env_name(key)):
+        return "environment"
+    if in_file:
+        return "file"
+    return "config" if _in_config(key, cfg) else ""
+
+
 def state(key: str, cfg: MusicConfig) -> dict[str, Any]:
     """One of `SECRETS` as JSON, without its value; docs/GUIDE.md describes it."""
     secret, variable, in_file = SECRETS[key], env_name(key), saved_secret(key) is not None
-    origin = (
-        "environment"
-        if os.environ.get(variable)
-        else "file"
-        if in_file
-        else "config"
-        if _in_config(key, cfg)
-        else ""
-    )
+    origin = _origin(key, cfg, in_file)
     return {
         "key": key,
         "label": secret.label,
@@ -82,7 +84,9 @@ def cleaned(value: str) -> str:
     if not value.strip():
         raise UsageError("No value was given. Nothing was changed.")
     if len(value) > MAX_CHARACTERS or any(unicodedata.category(c) in UNFIT for c in value):
-        raise UsageError("This cannot be a key or password: it must be one line of text. Nothing was changed.")
+        raise UsageError(
+            "This cannot be a key or password: it must be one line of text. Nothing was changed."
+        )
     return value
 
 
@@ -116,16 +120,14 @@ def _changed(path: Path, key: str, value: str | None) -> bytes:
     """
     try:
         old = read_bytes(path).decode()
+        tomllib.loads(old)
     except FileNotFoundError:
         old = ""
-    except UnicodeDecodeError:
+    except ValueError:
         old = None
     if old is not None:
-        try:
-            tomllib.loads(old)
+        with suppress(ValueError):
             return set_key(old, tuple(key.split(".")), value).encode()
-        except ValueError:
-            old = None
     raise UsageError(f"{path} is damaged, or written in a way that musicctl cannot change. It is as it was.")
 
 

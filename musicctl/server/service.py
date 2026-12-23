@@ -23,6 +23,7 @@ from ..errors import EXIT_PARTIAL, MusicctlError, UsageError
 from ..events import EventHub
 from ..language.expr import FIELDS
 from ..query.stages import STAGES, RaisingParser, Stage
+from ..settings import secrets
 from ..smart.warm import WarmContext
 from ..ui.output import Output
 from .jobs import JobLog, Request, ServerJob, client_name
@@ -179,8 +180,10 @@ class Service:
             raise UsageError("Either a value or clear.")
         try:
             return secrets.change(self.app().cfg, key, None if clear else value, self.dry_run)
-        except (MusicctlError, OSError) as exc:
+        except MusicctlError as exc:
             problem = str(exc)
+        except (OSError, ValueError):
+            problem = "The config file cannot be read. Nothing was changed."
         raise UsageError(problem)
 
     def close(self) -> None:
@@ -201,9 +204,10 @@ class Service:
             return self._envelope(args)
 
     def _envelope(self, args: list[str]) -> dict[str, Any]:
-        out = Output(json_mode=True, command=args[0] if args else "")
+        out = Output(json_mode=True, command="")
         try:
             refuse_secret_value(args)
+            out.command = args[0] if args else ""
             parsed = self.parser.parse_args(args)
             out.command = parsed.spec.name
             out.dry_run = parsed.dry_run = parsed.dry_run or self.dry_run

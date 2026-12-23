@@ -14,6 +14,7 @@ from . import choices, secrets
 from .base import Choice, Setting
 from .table import groups
 
+
 def _stored(data: dict[str, Any], key: str) -> Any:
     node: Any = data
     for part in key.split("."):

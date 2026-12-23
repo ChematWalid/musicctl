@@ -829,7 +829,7 @@ Names, defaults, limits and choices are those that musicctl works with, those of
 password that musicctl can use:
 
 ```json
-{"key": "lastfm.api_key", "label": "Last.fm API key", "help": "Comes with the secret below when you make an account for it.",
+{"key": "lastfm.api_key", "label": "Last.fm API key", "help": "You get it together with the API secret.",
  "page": "https://www.last.fm/api/account/create", "action": "login_lastfm",
  "set": true, "origin": "environment", "in_file": true, "variable": "MUSICCTL_LASTFM_API_KEY",
  "note": "MUSICCTL_LASTFM_API_KEY is set in the environment, and counts before the one that is saved here."}
@@ -852,7 +852,10 @@ To change one, `musicctl serve` has a method of its own. `command` and `start` r
 - The `result` is the row as it is afterwards. Show its `note`: the change may have no effect.
 - What is wrong comes as `error` with a `message` for the user, which has neither the value nor the key that was sent: an
   unknown key, an empty value, one with a line break in it, a file that cannot be written.
-- Spaces at both ends are part of the value. One line end after it is not.
+- Send what was typed, unchanged: one line end after it, as from pasting, is taken off. Spaces at the ends stay, as they
+  can belong to a password. A value of spaces only is refused like an empty one.
+- When the environment has one, the value is saved all the same: `in_file` is true, `origin` stays `environment`, and
+  `note` says that the saved one is not what counts.
 - It is no job. It comes in no event, in no log and not in `activity`. Ask `config options` again afterwards.
 
 ## 12. Your own plugins
