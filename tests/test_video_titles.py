@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from musicctl.core.same_song import Recording
-from musicctl.download.video_titles import OTHER_LETTERS, Video, difference_of, pick
+from musicctl.download.video_titles import NAMES_IN_OTHER_LETTERS, OTHER_LETTERS, Video, difference_of, pick
 
 TIDE = Recording("Tide", ("Juno Reed",), 200)
 MIRA, BAHR = "\u0645\u064a\u0631\u0627 \u0641\u0627\u0644", "\u0628\u062d\u0631"
@@ -235,7 +235,17 @@ UNKNOWN = Recording("Bahr", ("Mira Vale",))
         (LATIN, BAHR, "Mira Vale", 260, "60 seconds longer"),
         (LATIN, f"{BAHR} (Live)", "Mira Vale", 200, "it is \u201clive\u201d"),
         (LATIN, BAHR, "Juno Reed", 200, "another title"),
-        (LATIN, f"{MIRA} - {BAHR}", MIRA, 200, "another title"),  # the artist cannot be compared either
+        # The artist cannot be compared either.
+        (LATIN, f"{MIRA} - {BAHR}", MIRA, 200, NAMES_IN_OTHER_LETTERS),
+        (LATIN, f"{BAHR} - {MIRA} ({OFFICIAL})", "Some Label", 210, NAMES_IN_OTHER_LETTERS),
+        (LATIN, BAHR, f"{MIRA} - Topic", 200, NAMES_IN_OTHER_LETTERS),
+        (UNKNOWN, f"{MIRA} - {BAHR}", MIRA, 200, NAMES_IN_OTHER_LETTERS),
+        (ARABIC, "Mira Vale - Bahr (Official Video)", "Some Label", 200, NAMES_IN_OTHER_LETTERS),
+        (Recording("mira vale bahr"), f"{MIRA} - {BAHR}", MIRA, 200, NAMES_IN_OTHER_LETTERS),
+        (LATIN, f"{MIRA} - {BAHR}", MIRA, 260, "60 seconds longer"),
+        (LATIN, f"{MIRA} - {BAHR} ({CONCERT})", MIRA, 200, f"it is \u201c{CONCERT}\u201d"),
+        (LATIN, f"Juno Reed - {BAHR}", "Some Label", 200, "another title"),
+        (LATIN, f"{MIRA} - {BAHR} | Juno Reed - Harbour", MIRA, 200, "another title"),
         # The title is there in the same letters, and another one; or a spelling, which is not guessed.
         (LATIN, f"Mira Vale - Harbour | {BAHR}", "Mira Vale", 200, "another title"),
         (LATIN, "Mira Vale - Baher", "Mira Vale", 200, "another title"),
@@ -255,6 +265,7 @@ def test_titles_in_other_letters(wanted: Recording, title: str, channel: str, se
 @pytest.mark.parametrize(
     ("wanted", "videos", "taken"),
     [
+        (LATIN, [(BAHR, f"{MIRA} - Topic", 200)], []),  # only the length speaks for it
         (LATIN, [(BAHR, "Mira Vale - Topic", 203)], [0]),
         (LATIN, [(BAHR, "Mira Vale", 197)], [0]),
         (MIXED, [("Bahr", "Mira Vale", 200)], [0]),

@@ -305,8 +305,10 @@ songs in `data.reports[].not_downloaded`:
 ```
 
 `url` is the closest result, empty when there is none (`command` then has `LINK` in its place). `skipped`
-is true when it failed three times before and was not tried now; that happens once a week. `doctor --json`
-has the same, without `skipped`, as `song` in each finding of `missing-songs`.
+is true when it was not tried now: it failed three times before (then it is tried once a week), or the
+service has no link for it, as for a file of your own in a Spotify playlist.
+`doctor --json` has the same, without `skipped`, as `song` in each finding of `missing-songs`; songs without
+a link are not among them.
 
 **Pulling.** `pull` adds the songs that are new on the service: missing ones are downloaded, and all
 are pinned so the next Spotify sync keeps them. Songs you removed there are only listed; `--remove`

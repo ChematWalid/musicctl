@@ -55,6 +55,23 @@ class Failure:
         names = ("why", "url", "playlist", "command", "artist", "title")
         return {"song": self.label} | {name: getattr(self, name) for name in names}
 
+    @classmethod
+    def of(cls, track: RemoteTrack, source: str, count: int = 0, last_attempt: str = "") -> Failure:
+        """`track`, with the reason that its `trouble` has."""
+        artist = ", ".join(track.artists)
+        return cls(
+            label=track.expected_stem,
+            count=count,
+            last_attempt=last_attempt,
+            why=track.trouble.why or "nothing was found, or it could not be downloaded",
+            url=track.trouble.url,
+            playlist=track.playlist,
+            command=add_command(track.trouble.url, (artist, track.title), track.playlist),
+            source=source,
+            artist=artist,
+            title=track.title,
+        )
+
     def describe(self) -> str:
         """The song, why it is not there, and what to do."""
         why = self.why or "it could not be downloaded"
@@ -89,18 +106,8 @@ class FailureLog:
     def record_failure(self, track: RemoteTrack, source: str) -> Failure:
         """Count another failed attempt."""
         previous = self.items.get(track.source_id)
-        names = (", ".join(track.artists), track.title)
-        failure = self.items[track.source_id] = Failure(
-            label=track.expected_stem,
-            count=(previous.count if previous else 0) + 1,
-            last_attempt=self.now.isoformat(timespec="seconds"),
-            why=track.trouble.why or "nothing was found, or it could not be downloaded",
-            url=track.trouble.url,
-            playlist=track.playlist,
-            command=add_command(track.trouble.url, names, track.playlist),
-            source=source,
-            artist=names[0],
-            title=names[1],
+        failure = self.items[track.source_id] = Failure.of(
+            track, source, (previous.count if previous else 0) + 1, self.now.isoformat(timespec="seconds")
         )
         return failure
 

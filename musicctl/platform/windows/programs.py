@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 from pathlib import Path
 
 from ..reading import read_text
 
+_PLAIN = re.compile(r"(?!-)[\w/\\:=.-]+|-[\w/\\:=-]*")
+"""What needs no quotes. PowerShell takes a word with a hyphen before it apart at a dot."""
+_ONLY_POWERSHELL = re.compile('["\u201c\u201d\u201e$`]')
+"""What means something between double quotes there; it takes typographic quotes for plain ones."""
 EDITOR = "notepad"
 """When the user has not chosen one."""
 INSTALLERS = {
@@ -49,8 +52,24 @@ def interpreter(program: Path) -> str | None:
 
 
 def command_line(words: list[str]) -> str:
-    """`words` as one line for the shell."""
-    return subprocess.list2cmdline(words)
+    """
+    `words` as one line for `cmd` and PowerShell.
+
+    A word with a double quote, `$` or a backtick has no form that both read alike: it is written for the
+    PowerShell that is part of Windows (5.1). In `cmd`, `%NAME%` is always replaced if there is such a variable.
+    """
+    return " ".join(map(_quoted, words))
+
+
+def _quoted(word: str) -> str:
+    if _PLAIN.fullmatch(word):
+        return word
+    # A program reads \\" as a quote and \\\\ before one as a backslash.
+    word = re.sub(r'(\\*)"', r'\1\1\\"', word)
+    word = re.sub(r"(\\+)$", r"\1\1", word)
+    if _ONLY_POWERSHELL.search(word):
+        return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", word) + "'"
+    return f'"{word}"'
 
 
 def escapes(after: str) -> bool:
