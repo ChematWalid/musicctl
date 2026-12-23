@@ -8,6 +8,9 @@ from pathlib import Path
 from ...core import jobs
 from ...core.config import MusicConfig
 from ...core.progress import StepProgress, no_progress
+from ...core.same_song import Recording
+from ...download.local import is_track
+from ...download.same_song import check_file, drop_new
 from ...download.spotdl_env import OUTPUT_TEMPLATE, loggable, read_m3u_paths
 from ..base import RemoteTrack
 from .spotdl_cli import common_args
@@ -36,6 +39,23 @@ def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_fil
     return jobs.run(cmd, writes_to=cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=2).returncode
 
 
+def _without_others(paths: list[Path], tracks: list[RemoteTrack], before: set[str]) -> list[Path]:
+    """`paths` without files that are not their song, such as an hour of it; new ones of these are deleted."""
+    kept = []
+    for path in paths:
+        named = [t for t in tracks if is_track(path.stem, t.primary_artist, t.title)]
+        if not path.is_file() or path.name in before or not named:
+            kept.append(path)
+            continue
+        others = [check_file(path, Recording(t.title, t.artists, t.duration)) for t in named]
+        if None in others:
+            kept.append(path)
+        elif other := others[0]:
+            log.warning("spotDL found another song for %s: %s. Its file is not kept.", path.stem, other.why)
+            drop_new(path, before)
+    return kept
+
+
 def download_tracks(
     spotdl_bin: str,
     cfg: MusicConfig,
@@ -47,10 +67,13 @@ def download_tracks(
     Download `tracks` in batches of 25. A failing batch is retried track by track so one
     bad track does not block the others.
 
+    A file that is another song by its tags or its length is not kept.
+
     Returns:
         Audio paths spotDL reported writing (used to match tracks whose names differ).
     """
     cfg.tracks_dir.mkdir(parents=True, exist_ok=True)
+    before = {path.name for path in cfg.tracks_dir.iterdir()}
     reported: list[Path] = []
     for start in range(0, len(tracks), BATCH_SIZE):
         urls = [t.url for t in tracks[start : start + BATCH_SIZE] if t.url]
@@ -75,4 +98,4 @@ def download_tracks(
             log.warning("spotdl download exited with code %d.", code)
         reported += read_m3u_paths(m3u_file, cfg.tracks_dir)
         progress(end, len(tracks), f"Downloaded batch {start + 1}-{end}")
-    return reported
+    return _without_others(reported, tracks, before)

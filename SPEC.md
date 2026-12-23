@@ -135,7 +135,10 @@ During `spotify-sync`:
 
 1. **Local reuse:** Checks `Tracks/` using Unicode-safe normalization (`normalize_key`, preserving Arabic/Japanese/Cyrillic letters & digits) requiring the primary artist to be one of the credited artists and the whole title to match (ignoring noise such as `(Official Audio)`, `(2011 Remaster)` or `(feat. X)`, and a leading "The"). `sync` uses the same rule. Local files outside `Tracks/` are hardlinked or copied into it.
 2. **YouTube URLs (`youtube.com`, `youtu.be`, `music.youtube.com`):** Runs `yt-dlp -x --audio-format <format> --audio-quality 0 --embed-thumbnail --add-metadata --newline --progress` and parses `[download] XX.X%` into the progress bar (`10%–90%`, plus `92%–100%` for conversion/tagging).
-3. **Spotify URLs & `Artist - Title`:** Runs `spotdl` inside its `uv` Python environment with a runtime hook on `SongTracker.yt_dlp_progress_hook` and `SongTracker.update` to stream real byte-level `downloaded_bytes / total_bytes` progress (`20%–80%`) while preserving Spotify cover art, ID3 tags, and `.lrc` lyrics. Falls back to `yt-dlp ytsearch1:` if `spotdl` fails.
+3. **Spotify URLs & `Artist - Title`:** Runs `spotdl` inside its `uv` Python environment with a runtime hook on `SongTracker.yt_dlp_progress_hook` and `SongTracker.update` to stream real byte-level `downloaded_bytes / total_bytes` progress (`20%–80%`) while preserving Spotify cover art, ID3 tags, and `.lrc` lyrics. The tags of the file are compared with what was asked for (`download/same_song.py`): another song or version is not kept (a file that was in the library before stays), and the search goes on as if `spotdl` had failed.
+   - Then `yt-dlp` searches YouTube (10 results, only the page of results). The surest result that is the same song is downloaded: title and artist, no other version (live, cover, remix, an hour of it...), and at most 30 seconds longer or shorter if the length is known. `download/video_titles.py` reads titles and channels: a channel "Artist - Topic" is the surest, then the artist's own, then any other. Without a known length, a video above 15 minutes is taken from a "Topic" channel only.
+   - None fits: nothing is downloaded, and the closest results are named with their addresses. A link is always taken as it is.
+   - `sync` from Spotify compares the files that `spotdl` wrote in the same way, with the length; one that is another song is deleted and counts as a failed download.
 4. **Metadata probing:** Calls `ffprobe` on the resulting file to extract exact `Artist - Title` label and `duration` in seconds.
 
 ---
@@ -174,8 +177,10 @@ Add a single track (or `--from-playlist`) to one or more playlists.
 - `-p, --playlist, --into NAME [NAME ...]` — Target playlist(s) (required; created if missing)
 - `--at POS` — `start` / `0`, `end` (default), 1-based index (e.g. `5`), or negative index (e.g. `-1`)
 - Duplicate policy: interactive prompt in TTY by default, or `--no-dupes` (skip), `--force` (allow), `--move` (reposition existing entry)
-- `--yt` — Force `yt-dlp` search instead of `spotdl`
-- `--no-fallback-yt`, `--no-pin`, `--no-refresh`
+- `--yt` — Search on YouTube only, not with `spotdl`
+- `--no-fallback-yt` — Search with `spotdl` only
+- `--no-pin`, `--no-refresh`
+- No result is the song: exit code 1, and `data` is `{"track": null, "choices": [{"title", "channel", "seconds", "url", "why"}]}`, the closest first (at most 5); `url` can be `""`
 
 #### `musicctl batch`
 Batch download and add from a `.csv` or `.json` file.
@@ -183,6 +188,7 @@ Batch download and add from a `.csv` or `.json` file.
 - `-p, --playlist, --into NAME [...]` — Default target playlist(s)
 - `--at POS` — Default insert position
 - `--no-dupes` / `--force` / `--move`, `--yt`, `--no-pin`, `--no-refresh`
+- `data.failed` lists the rows that were not downloaded: `[{"row", "song", "why", "choices"}]`, with `choices` as in `add`
 
 **CSV schema** (case-insensitive headers; `playlist` and `position` override CLI defaults per row):
 ```csv

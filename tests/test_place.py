@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import threading
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict
@@ -13,6 +14,7 @@ import pytest
 
 from musicctl.core.models import PlaylistEntry
 from musicctl.errors import UsageError
+from musicctl.platform.files import replace
 from musicctl.services import last_played
 from musicctl.services import place as p
 from musicctl.services.place import Place, Shuffle, Song, Source
@@ -194,3 +196,38 @@ def test_a_place_of_another_version_is_nobodys_problem(
     (tmp_path / last_played.FILENAME).write_text(text)
     assert last_played.resumable(tmp_path) is None
     assert not [r for r in caplog.records if r.levelname != "INFO"], "the window would show it as an error"
+
+
+def test_a_place_that_mpv_was_about_to_rename_counts_while_there_is_no_other(tmp_path: Path) -> None:
+    def place(second: float) -> str:
+        return last_played.dumps(Place((Song(1, "/a.mp3", "A", 5),), seconds=second))
+
+    def seconds() -> float | None:
+        found = last_played._load(tmp_path)
+        return found.seconds if found else None
+
+    saved = tmp_path / last_played.FILENAME
+    unfinished = tmp_path / (last_played.FILENAME + last_played.UNFINISHED)
+    assert seconds() is None
+    unfinished.write_text(place(40)[:-9])
+    assert seconds() is None
+    unfinished.write_text(place(40))
+    assert seconds() == 40
+    saved.write_text(place(50))
+    assert seconds() == 50
+
+
+def test_a_place_that_mpv_renames_meanwhile_is_found(tmp_path: Path) -> None:
+    saved = tmp_path / last_played.FILENAME
+    unfinished = tmp_path / (last_played.FILENAME + last_played.UNFINISHED)
+    text = last_played.dumps(Place((Song(1, "/a.mp3", "A", 5),)))
+    unfinished.write_text(text[:9])
+
+    def finish() -> None:
+        unfinished.write_text(text)
+        replace(unfinished, saved)
+
+    timer = threading.Timer(0.05, finish)
+    timer.start()
+    assert last_played._load(tmp_path) is not None
+    timer.join()

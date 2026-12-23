@@ -51,6 +51,7 @@ def localize(
                 title=track.title,
                 dry_run=dry_run,
                 on_progress=on_progress,
+                seconds=track.duration,
             )
         except Exception as exc:  # noqa: BLE001 - one failed download must not abort the rest; logged + counted
             log.warning("Failed to download '%s': %s", track.label, exc)

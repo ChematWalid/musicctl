@@ -422,7 +422,10 @@ def test_cancelled_download_ends_its_programs_and_leaves_no_partial_file(
 
 
 FAKE_YTDLP = """#!{python}
-import sys, time
+import json, sys, time
+if "--dump-json" in sys.argv:
+    print(json.dumps(dict(id="slowsong001", title="Slow - Song", channel="Slow", duration=60)))
+    sys.exit()
 folder = next(a for a in sys.argv if a.startswith("temp:")).removeprefix("temp:")
 open(folder + "/Slow - Song.webm.part", "w").close()
 time.sleep(60)
@@ -445,7 +448,7 @@ def test_cancelled_ytdlp_download_leaves_nothing(
 
     threading.Thread(target=cancel).start()
     with job.active(), pytest.raises(JobCancelled):
-        resolve_and_download(cfg, query="Slow - Song", force_yt=True)
+        resolve_and_download(cfg, query="Slow - Song", searches=("youtube",))
     assert sorted(cfg.tracks_dir.rglob("*")) == before
 
 
