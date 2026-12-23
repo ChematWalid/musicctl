@@ -253,6 +253,7 @@ pub mod size {
     pub const COVER_ROW: f32 = 40.0;
     pub const COVER_PLAYER: f32 = 60.0;
     pub const COVER_SHELF: f32 = 148.0;
+    pub const COVER_CARD: f32 = 136.0;
     pub const COVER_HEADER: f32 = 132.0;
     pub const COVER_HEADER_LOW: f32 = 72.0;
     /// The largest on the Now playing screen.
@@ -272,6 +273,9 @@ pub mod size {
     pub const LYRIC_FROM: f32 = 560.0;
     /// The choice of what is beside that cover, with the gap above it.
     pub const STAGE_CHOICE: f32 = 56.0;
+    /// A playlist among others, with the space around it, and about the height of a line of them.
+    pub const CARD: f32 = COVER_CARD + 2.0 * super::space::SMALL;
+    pub const CARD_LINE: f32 = 220.0;
     pub const SIDEBAR_ROW: f32 = 40.0;
     pub const TRACK_ROW: f32 = 56.0;
     /// Least height and width of what is clicked, around controls that look smaller.
@@ -310,6 +314,8 @@ pub mod size {
     /// One button, and the three of a suggestion, with the space that a cell has at its sides.
     pub const COLUMN_BUTTON: f32 = 64.0;
     pub const COLUMN_SUGGESTION: f32 = 144.0;
+    pub const COLUMN_SONGS: f32 = 72.0;
+    pub const COLUMN_TIME: f32 = 116.0;
     pub const COLUMN_ADDED: f32 = 120.0;
     pub const COLUMN_PLAYS: f32 = 72.0;
     /// For the longest order: nothing moves when another one is chosen.
@@ -318,6 +324,7 @@ pub mod size {
     pub const DRAG_FROM: f32 = 8.0;
     pub const PIN: f32 = 14.0;
     /// Which columns a list has, by the width of the window without the details.
+    pub const CREATED_FROM: f32 = 1300.0;
     pub const ADDED_FROM: f32 = 1100.0;
     pub const ALBUM_FROM: f32 = 950.0;
     pub const COLUMNS_FROM: f32 = 800.0;
@@ -328,6 +335,7 @@ pub mod size {
     pub const INPUT_WORD: f32 = 160.0;
     pub const INPUT_KIND: f32 = 180.0;
     pub const INPUT_SERVICE: f32 = 200.0;
+    pub const INPUT_FILTER: f32 = 220.0;
     pub const INPUT_CHOICE: f32 = 260.0;
     pub const INPUT_SEED: f32 = 280.0;
     pub const INPUT_NAMES: f32 = 300.0;

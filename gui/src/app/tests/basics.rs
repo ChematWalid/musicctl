@@ -362,3 +362,21 @@ fn a_song_of_a_query_plays_on_through_its_result() {
     harness.key(cpui::Key::Enter);
     assert_eq!(played(&client, &mut harness), "query -- library | sort title | play --background --start 2");
 }
+
+#[test]
+fn a_playlist_in_the_sidebar_opens_by_its_cover_too() {
+    let (client, mut harness) = start();
+    answer(&client, "list", json!([{"name": "Mix", "tracks": 3, "front": ["One.mp3"]}]));
+    answer(&client, "list --where", json!([]));
+    answer(&client, "list -- ", json!([]));
+    harness.app.browse.source = Source::Library;
+    harness.app.shared.stale = true;
+    wait(&mut harness, |gui| idle(gui) && gui.shared.known_playlists().len() == 1);
+    for _ in 0..50 {
+        harness.frame(); // the picture is read
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let row = harness.get(Role::Link, "Mix").rect();
+    harness.click_at((row.x + size::COVER_SIDEBAR / 2.0, row.y + row.h / 2.0));
+    wait(&mut harness, |gui| gui.browse.source == Source::Playlist("Mix".into()));
+}

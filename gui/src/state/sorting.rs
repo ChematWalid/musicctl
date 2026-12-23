@@ -26,9 +26,17 @@ pub enum SortKey {
     Year,
 }
 
+/// Something that a list can be sorted by.
+pub trait Key: Copy + PartialEq {
+    /// Both directions in words, the usual one first; `None` if it has only one.
+    fn directions(self) -> Option<[&'static str; 2]>;
+    /// Whether the usual one begins with the highest value.
+    fn begins_with_highest(self) -> bool;
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Order {
-    pub key: SortKey,
+pub struct Order<K = SortKey> {
+    pub key: K,
     /// The other way round than one wants at first, which is the newest and the most played on top.
     pub reversed: bool,
 }
@@ -51,7 +59,7 @@ struct Sorter {
     compare: fn(&Track, &Track) -> Ordering,
 }
 
-const LETTERS: [&str; 2] = ["A to Z", "Z to A"];
+pub(super) const LETTERS: [&str; 2] = ["A to Z", "Z to A"];
 
 /// All keys but [`SortKey::Own`], as in `SORTERS` of `musicctl/smart/sorting.py`.
 const SORTERS: [Sorter; 8] = [
@@ -143,7 +151,7 @@ const SORTERS: [Sorter; 8] = [
     },
 ];
 
-fn times(a: Option<f64>, b: Option<f64>) -> Ordering {
+pub(super) fn times(a: Option<f64>, b: Option<f64>) -> Ordering {
     a.unwrap_or_default().total_cmp(&b.unwrap_or_default())
 }
 
@@ -168,14 +176,19 @@ impl SortKey {
         self.sorter().map_or_else(|| own_order(source), |sorter| sorter.name)
     }
 
-    /// Both directions in words, the usual one first; `None` if it has only one.
-    pub fn directions(self) -> Option<[&'static str; 2]> {
-        self.sorter().map(|sorter| sorter.directions)
-    }
-
     /// Whether the history is needed for it.
     pub fn needs_plays(self) -> bool {
         self.sorter().is_some_and(|sorter| sorter.needs_plays)
+    }
+}
+
+impl Key for SortKey {
+    fn directions(self) -> Option<[&'static str; 2]> {
+        self.sorter().map(|sorter| sorter.directions)
+    }
+
+    fn begins_with_highest(self) -> bool {
+        self.sorter().is_some_and(|sorter| sorter.descending)
     }
 }
 
@@ -185,6 +198,18 @@ fn own_order(source: &Source) -> &'static str {
         Source::Library => "File name",
         Source::Playlist(_) => "Own order",
         Source::Search(_) => "Best match",
+    }
+}
+
+impl<K: Key> Order<K> {
+    /// Whether the highest value is on top.
+    pub fn is_descending(self) -> bool {
+        self.key.begins_with_highest() != self.reversed
+    }
+
+    /// The direction in words, if there are two.
+    pub fn direction(self) -> Option<&'static str> {
+        Some(self.key.directions()?[usize::from(self.reversed)])
     }
 }
 
@@ -202,11 +227,6 @@ impl Order {
             (true, false) => Order { key, reversed: true },
             (true, true) => Order::default(),
         }
-    }
-
-    /// Whether the highest value is on top.
-    pub fn is_descending(self) -> bool {
-        self.key.sorter().is_some_and(|sorter| sorter.descending) != self.reversed
     }
 
     /// The step of a pipeline that sorts like this, with the "|" before it.

@@ -92,7 +92,9 @@ musicctl batch songs.csv -p Liked --no-dupes
 ## 3. Looking at your library
 
 ```sh
-musicctl list                      # playlists with track counts
+musicctl list                      # playlists with their songs and playing time
+musicctl list --playlists --sort last_played   # or name, tracks, duration, plays, updated, created, artists
+musicctl list --playlists --kind smart         # or own, daily, followed (copied from a service)
 musicctl list Liked                # numbered tracks ([pinned] marks local additions)
 musicctl list --names              # names only (scripts)
 musicctl diff Liked YA             # shared / only-in-each

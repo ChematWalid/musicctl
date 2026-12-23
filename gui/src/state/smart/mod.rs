@@ -18,6 +18,8 @@ pub struct Smart {
     pub starters: Loaded<Vec<Starter>>,
     /// The rule that is being written.
     pub draft: Option<Draft>,
+    /// The name of the rule to edit once the rules are known.
+    wanted: Option<String>,
 }
 
 /// The tracks that rules find now, by the rule's name.

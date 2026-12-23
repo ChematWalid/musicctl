@@ -2,11 +2,10 @@
 //! high as a row.
 
 use cpui::accesskit::Role;
-use cpui::{Align, IconName, Ui};
+use cpui::{Align, IconName, TableColumn, Ui};
 
 use super::pressable::pressable;
-use super::track_columns::Column;
-use crate::state::sorting::{Order, SortKey};
+use crate::state::sorting::{Key, Order};
 use crate::theme::{size, space};
 
 /// The room before the first column of [`bare`](super::bare_table::bare) tables, and between columns.
@@ -14,8 +13,34 @@ const GAP: f32 = 12.0;
 /// The table has a line around it, which is not seen.
 const LINE: f32 = 1.0;
 
+/// The top of a column.
+#[derive(Clone, Copy)]
+pub struct ColumnName<K> {
+    pub title: &'static str,
+    /// What a click on it sorts by.
+    pub sort: Option<K>,
+    /// `None` shares the room that the others leave.
+    pub width: Option<f32>,
+    pub align: Align,
+}
+
+impl<K> ColumnName<K> {
+    /// The column as CPUI takes it.
+    pub fn declare(&self) -> TableColumn<'static> {
+        let column = TableColumn::new(self.title).align(self.align);
+        match self.width {
+            Some(width) => column.w(width),
+            None => column.w_fill(),
+        }
+    }
+}
+
 /// Shows `order` at the column that has it. Returns what a chosen name sorts by.
-pub fn column_names(ui: &mut Ui<'_>, columns: &[&Column], order: Order) -> Option<SortKey> {
+pub fn column_names<K: Key>(
+    ui: &mut Ui<'_>,
+    columns: impl Iterator<Item = ColumnName<K>>,
+    order: Order<K>,
+) -> Option<K> {
     let mut chosen = None;
     ui.stack().w_fill().h(size::HIT).children(|ui| {
         let out = -space::MEDIUM;
@@ -23,7 +48,7 @@ pub fn column_names(ui: &mut Ui<'_>, columns: &[&Column], order: Order) -> Optio
         row.px(GAP + LINE).gap(GAP).children(|ui| {
             for column in columns {
                 // By its name: it keeps the keyboard when the grips before it come or go.
-                chosen = ui.key(column.title, |ui| cell(ui, column, order)).or(chosen);
+                chosen = ui.key(column.title, |ui| cell(ui, &column, order)).or(chosen);
             }
         });
     });
@@ -31,7 +56,7 @@ pub fn column_names(ui: &mut Ui<'_>, columns: &[&Column], order: Order) -> Optio
 }
 
 /// Returns what `column` sorts by if it was chosen.
-fn cell(ui: &mut Ui<'_>, column: &Column, order: Order) -> Option<SortKey> {
+fn cell<K: Key>(ui: &mut Ui<'_>, column: &ColumnName<K>, order: Order<K>) -> Option<K> {
     let cell = ui.stack().h(size::HIT);
     let cell = match column.width {
         Some(width) => cell.w(width),
@@ -47,16 +72,16 @@ fn cell(ui: &mut Ui<'_>, column: &Column, order: Order) -> Option<SortKey> {
 }
 
 /// The name of a column that cannot be sorted by.
-fn plain(ui: &mut Ui<'_>, column: &Column) {
+fn plain<K>(ui: &mut Ui<'_>, column: &ColumnName<K>) {
     ui.row().fill().items_center().when(column.align == Align::End, |row| row.justify_end()).children(|ui| {
         ui.text(column.title).muted().text_sm().font_bold();
     });
 }
 
 /// The name of a column that sorts by `key`. Returns whether it was chosen.
-fn name(ui: &mut Ui<'_>, column: &Column, key: SortKey, order: Order) -> bool {
+fn name<K: Key>(ui: &mut Ui<'_>, column: &ColumnName<K>, key: K, order: Order<K>) -> bool {
     let sorted = (order.key == key).then_some(order);
-    let direction = sorted.and_then(|order| Some(key.directions()?[usize::from(order.reversed)]));
+    let direction = sorted.and_then(Order::direction);
     let end = column.align == Align::End;
     // Wider than the column, so that the light under the pointer does not touch the text.
     let area = ui.stack().absolute().top(0).left(-space::TIGHT).right(-space::TIGHT).h(size::HIT);
@@ -79,7 +104,7 @@ fn name(ui: &mut Ui<'_>, column: &Column, key: SortKey, order: Order) -> bool {
     })
 }
 
-fn arrow(ui: &mut Ui<'_>, sorted: Option<Order>) {
+fn arrow<K: Key>(ui: &mut Ui<'_>, sorted: Option<Order<K>>) {
     let Some(order) = sorted else { return };
     let icon = if order.is_descending() { IconName::ArrowDown } else { IconName::ArrowUp };
     ui.icon(icon).size(size::PIN);

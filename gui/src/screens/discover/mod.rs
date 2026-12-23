@@ -1,7 +1,7 @@
 //! New music. One module per tab.
 
 mod add;
-mod daily;
+pub(super) mod daily;
 mod recommend;
 
 use cpui::Ui;

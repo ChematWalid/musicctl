@@ -6,6 +6,7 @@ use std::time::Duration;
 use cpui_test::{Harness, Role, Setup};
 use serde_json::{Value, json};
 
+mod all_playlists;
 mod basics;
 mod daily;
 mod features;

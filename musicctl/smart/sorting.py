@@ -12,16 +12,10 @@ import random
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from ..core.naming import fold
+from ..core.naming import sort_text
 
 if TYPE_CHECKING:
     from .context import Candidate
-
-
-def sort_text(text: str) -> str:
-    """`text` as it is compared: without case, accents and a leading "The"."""
-    folded = " ".join(fold(text).split())
-    return folded.removeprefix("the ") or folded
 
 
 def sort_texts(c: Candidate) -> dict[str, Any]:

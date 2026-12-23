@@ -61,6 +61,7 @@ impl Model {
         if (&now.file, &now.title) != (&before.file, &before.title) {
             self.stats.reload();
             self.browse.plays.reload();
+            self.overview.plays.reload();
         }
         self.queue.follow(&now);
         self.player.update(ui, &self.shared, now);
@@ -87,6 +88,7 @@ impl Model {
             self.shared.playlists = slot;
             self.browse.reload(ui, &self.shared);
             self.browse.plays.reload();
+            self.overview.plays.reload();
         }
     }
 }

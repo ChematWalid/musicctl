@@ -13,6 +13,7 @@ use super::config::Settings;
 use super::daily::Daily;
 use super::library::{Details, Source};
 use super::loaded::Loaded;
+use super::overview::Overview;
 use super::player::Player;
 use super::playlists::Import;
 use super::query::Query;
@@ -35,6 +36,8 @@ pub struct Model {
     /// What plays next.
     pub queue: Queue,
     pub browse: Browse,
+    /// The page of all playlists.
+    pub overview: Overview,
     /// The lyrics of the song that plays, with the rest that is known of it.
     pub words: Loaded<Details>,
     pub query: Query,
@@ -60,6 +63,7 @@ impl Model {
         let model = Model {
             page: state.page,
             browse: Browse::new(state.source.clone(), state.orders.clone()),
+            overview: Overview { look: state.playlists, ..Overview::default() },
             shared,
             window,
             player: Player::default(),

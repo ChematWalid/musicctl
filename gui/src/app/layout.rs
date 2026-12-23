@@ -12,11 +12,15 @@ use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
 use crate::components::sidebar::{SidebarEvent, SidebarProps, sidebar};
 use crate::nav::{Command, Page, keymap};
+use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
 use crate::screens::playing::{Beside, Music};
+use crate::state::browse::Browse;
 use crate::state::covers::Art;
+use crate::state::library::Playlist;
 use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
+use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
 impl Gui {
@@ -41,18 +45,18 @@ impl Gui {
 
     fn sidebar(&mut self, ui: &mut Ui<'_>) {
         let Model { shared, browse, page, .. } = &mut self.model;
-        let names = shared.playlist_names();
-        let covers = &mut shared.covers;
-        let art: Vec<_> = names.iter().map(|name| covers.playlist(ui, name, size::COVER_SIDEBAR)).collect();
+        let running = shared.running();
+        let Shared { playlists, covers, .. } = shared;
         let props = SidebarProps {
             page: *page,
             source: &browse.source,
-            playlists: shared.known_playlists(),
-            art: &art,
-            error: shared.playlists.error.as_deref(),
-            running: shared.running(),
+            playlists: playlists.value.as_deref().unwrap_or_default(),
+            error: playlists.error.as_deref(),
+            running,
         };
-        match sidebar(ui, &props) {
+        let art =
+            |ui: &Ui<'_>, playlist: &Playlist| covers.playlist(ui, &playlist.front, size::COVER_SIDEBAR);
+        match sidebar(ui, &props, art) {
             Some(SidebarEvent::Page(page)) => self.page = page,
             Some(SidebarEvent::Open(source)) => self.open(ui, source),
             Some(SidebarEvent::Playlists(event)) => {
@@ -73,11 +77,12 @@ impl Gui {
         ui.key(model.page as u8, |ui| match model.page {
             Page::Tracks => {
                 self.tracks.show(ui, shared, &mut model.browse, &mut self.playlists, &model.player);
-                if std::mem::take(&mut self.tracks.drag_refused)
-                    && let Some(why) = model.browse.why_fixed()
-                {
-                    ui.toast(why).action("Own order", Command::OwnOrder).key("order");
-                }
+                say_why_fixed(ui, &model.browse, &mut self.tracks.drag_refused);
+            }
+            Page::Playlists => {
+                let Model { overview, daily, player, .. } = model;
+                let around = Around { overview, daily, player, dialogs: &mut self.playlists };
+                all_playlists::show(ui, shared, around);
             }
             Page::Playing => {
                 let Model { player, queue, words, .. } = model;
@@ -199,5 +204,14 @@ fn move_keys(ui: &Ui<'_>) -> MoveKeys {
         up: shortcut(Command::MoveUp),
         down: shortcut(Command::MoveDown),
         pressed: both.into_iter().find_map(|(command, way)| ui.action(command).then_some(way)),
+    }
+}
+
+/// Says it once after somebody tried to drag a song of a sorted playlist, which `refused` notes.
+fn say_why_fixed(ui: &mut Ui<'_>, browse: &Browse, refused: &mut bool) {
+    if std::mem::take(refused)
+        && let Some(why) = browse.why_fixed()
+    {
+        ui.toast(why).action("Own order", Command::OwnOrder).key("order");
     }
 }

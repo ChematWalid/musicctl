@@ -535,47 +535,185 @@
         {
           "name": "Batch",
           "tracks": 1,
-          "pinned": 1
+          "pinned": 1,
+          "duration": 0,
+          "untimed": 1,
+          "artists": 1,
+          "missing": 0,
+          "kind": "own",
+          "source": null,
+          "rule": null,
+          "day": null,
+          "front": [
+            "Delta - Four.mp3"
+          ],
+          "plays": null,
+          "last_played": null,
+          "sort_name": "batch"
         },
         {
           "name": "Combined",
           "tracks": 4,
-          "pinned": 3
+          "pinned": 3,
+          "duration": 0,
+          "untimed": 4,
+          "artists": 4,
+          "missing": 0,
+          "kind": "own",
+          "source": null,
+          "rule": null,
+          "day": null,
+          "front": [
+            "Delta - Four.mp3",
+            "Beta - Two.mp3",
+            "Gamma - Three.mp3",
+            "Alpha - One.mp3"
+          ],
+          "plays": null,
+          "last_played": null,
+          "sort_name": "combined"
         },
         {
           "name": "Default",
           "tracks": 1,
-          "pinned": 1
+          "pinned": 1,
+          "duration": 0,
+          "untimed": 1,
+          "artists": 1,
+          "missing": 0,
+          "kind": "own",
+          "source": null,
+          "rule": null,
+          "day": null,
+          "front": [
+            "Gamma - Three.mp3"
+          ],
+          "plays": null,
+          "last_played": null,
+          "sort_name": "default"
         },
         {
           "name": "Ex",
           "tracks": 2,
-          "pinned": 0
+          "pinned": 0,
+          "duration": 0,
+          "untimed": 2,
+          "artists": 2,
+          "missing": 0,
+          "kind": "own",
+          "source": null,
+          "rule": null,
+          "day": null,
+          "front": [
+            "Beta - Two.mp3",
+            "Alpha - One.mp3"
+          ],
+          "plays": null,
+          "last_played": null,
+          "sort_name": "ex"
         },
         {
           "name": "Liked",
           "tracks": 3,
-          "pinned": 3
+          "pinned": 3,
+          "duration": 0,
+          "untimed": 3,
+          "artists": 3,
+          "missing": 0,
+          "kind": "own",
+          "source": null,
+          "rule": null,
+          "day": null,
+          "front": [
+            "Delta - Four.mp3",
+            "Gamma - Three.mp3",
+            "Alpha - One.mp3"
+          ],
+          "plays": null,
+          "last_played": null,
+          "sort_name": "liked"
         },
         {
           "name": "Rand",
           "tracks": 2,
-          "pinned": 2
+          "pinned": 2,
+          "duration": 0,
+          "untimed": 2,
+          "artists": 2,
+          "missing": 0,
+          "kind": "own",
+          "source": null,
+          "rule": null,
+          "day": null,
+          "front": [
+            "Alpha - One.mp3",
+            "Delta - Four.mp3"
+          ],
+          "plays": null,
+          "last_played": null,
+          "sort_name": "rand"
         },
         {
           "name": "Shuf",
           "tracks": 4,
-          "pinned": 0
+          "pinned": 0,
+          "duration": 0,
+          "untimed": 4,
+          "artists": 4,
+          "missing": 0,
+          "kind": "own",
+          "source": null,
+          "rule": null,
+          "day": null,
+          "front": [
+            "Beta - Two.mp3",
+            "Gamma - Three.mp3",
+            "Alpha - One.mp3",
+            "Delta - Four.mp3"
+          ],
+          "plays": null,
+          "last_played": null,
+          "sort_name": "shuf"
         },
         {
           "name": "Sub",
           "tracks": 3,
-          "pinned": 3
+          "pinned": 3,
+          "duration": 0,
+          "untimed": 3,
+          "artists": 3,
+          "missing": 0,
+          "kind": "own",
+          "source": null,
+          "rule": null,
+          "day": null,
+          "front": [
+            "Beta - Two.mp3",
+            "Gamma - Three.mp3",
+            "Delta - Four.mp3"
+          ],
+          "plays": null,
+          "last_played": null,
+          "sort_name": "sub"
         },
         {
           "name": "YA",
           "tracks": 1,
-          "pinned": 1
+          "pinned": 1,
+          "duration": 0,
+          "untimed": 1,
+          "artists": 1,
+          "missing": 0,
+          "kind": "own",
+          "source": null,
+          "rule": null,
+          "day": null,
+          "front": [
+            "Gamma - Three.mp3"
+          ],
+          "plays": null,
+          "last_played": null,
+          "sort_name": "ya"
         }
       ]
     },

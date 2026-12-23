@@ -18,8 +18,6 @@ pub struct SidebarProps<'a> {
     /// What [`Page::Tracks`] shows.
     pub source: &'a Source,
     pub playlists: &'a [Playlist],
-    /// Their covers, in the same order.
-    pub art: &'a [Art],
     /// Why the playlists could not be read.
     pub error: Option<&'a str>,
     /// Number of jobs that run now.
@@ -34,7 +32,12 @@ pub enum SidebarEvent {
 
 type Entry = (Page, Option<Source>);
 
-pub fn sidebar(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {
+/// `art` tells the cover of a playlist; it is asked only for those that are drawn.
+pub fn sidebar(
+    ui: &mut Ui<'_>,
+    props: &SidebarProps<'_>,
+    mut art: impl FnMut(&Ui<'_>, &Playlist) -> Art,
+) -> Option<SidebarEvent> {
     // The selected entry: a page, or a source of tracks.
     let on_tracks = props.page == Page::Tracks;
     let mut selected = (props.page, on_tracks.then(|| props.source.clone()));
@@ -48,19 +51,15 @@ pub fn sidebar(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent
         ui.sidebar_item(&mut selected, (Page::Tracks, Some(Source::Library)), "Library")
             .icon(IconName::Music);
         pages(ui, &MUSIC, &mut selected, props);
-        ui.row().w_fill().pr(space::TIGHT).items_center().justify_between().children(|ui| {
-            ui.sidebar_label("Playlists");
-            event = library_menu(ui).map(SidebarEvent::Playlists);
-        });
+        event = heading(ui).map(SidebarEvent::Playlists);
         if roomy {
-            ui.stack().fill().children(|ui| {
-                let list = ui.scroll().fill().pr(space::SMALL).pb(space::WIDE).gap(space::HAIR);
-                list.children(|ui| playlists(ui, &mut selected, props));
-                fade_edge(ui, Edge::Bottom, shelf);
-            });
+            playlists(ui, &mut selected, props, &mut art);
             ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
         } else {
-            playlists(ui, &mut selected, props);
+            for playlist in props.playlists {
+                row(ui, &mut selected, playlist, &art(ui, playlist));
+            }
+            failure(ui, props);
             ui.sidebar_label("Tools");
         }
         pages(ui, &TOOLS, &mut selected, props);
@@ -83,41 +82,68 @@ fn pages(ui: &mut Ui<'_>, pages: &[(Page, &str, IconName)], selected: &mut Entry
     }
 }
 
-fn playlists(ui: &mut Ui<'_>, selected: &mut Entry, props: &SidebarProps<'_>) {
-    for (playlist, art) in props.playlists.iter().zip(props.art) {
-        let entry = (Page::Tracks, Some(Source::Playlist(playlist.name.clone())));
-        let chosen = *selected == entry;
-        let pressed = ui.key(&playlist.name, |ui| {
-            let mut cut = false;
-            let (pressed, area) = pressable(
-                ui,
-                (Role::Link, &playlist.name),
-                size::SIDEBAR_ROW,
-                chosen.then_some("Open now"),
-                |ui| {
-                    let row = ui.row().w_fill().h(size::SIDEBAR_ROW).px(space::TIGHT).gap(space::SMALL);
-                    row.items_center().children(|ui| {
-                        cover(ui, art, &playlist.name, size::COVER_SIDEBAR);
-                        ui.column().w_fill().items_start().children(|ui| {
-                            let weight = if chosen { FontWeight::MEDIUM } else { FontWeight::NORMAL };
-                            let font = Font::ui(ui.theme().font_size).weight(weight);
-                            cut = is_cut(ui, &playlist.name, font);
-                            let name = ui.text(&playlist.name).truncate();
-                            name.when(chosen, |name| name.font_medium());
-                        });
-                        ui.text(playlist.tracks).muted().text_sm().tabular_nums(true);
-                    });
-                },
-            );
-            if cut {
-                ui.tooltip(&area, &playlist.name);
+/// Above the playlists.
+fn heading(ui: &mut Ui<'_>) -> Option<LibraryEvent> {
+    ui.row().w_fill().pr(space::TIGHT).items_center().justify_between().children(|ui| {
+        ui.sidebar_label("Playlists");
+        library_menu(ui)
+    })
+}
+
+/// Only those in view are drawn. The last line is empty: what is above it ends over the edge.
+fn playlists(
+    ui: &mut Ui<'_>,
+    selected: &mut Entry,
+    props: &SidebarProps<'_>,
+    art: &mut impl FnMut(&Ui<'_>, &Playlist) -> Art,
+) {
+    let shelf = theme::shelf(&ui.theme());
+    ui.stack().fill().children(|ui| {
+        let list = ui.list(props.playlists.len() + 1).row_height(size::SIDEBAR_ROW + space::HAIR).fill();
+        list.show(|ui, i| match props.playlists.get(i) {
+            Some(playlist) => {
+                ui.column().w_fill().pr(space::SMALL).children(|ui| {
+                    row(ui, selected, playlist, &art(ui, playlist));
+                });
             }
-            pressed
+            None => failure(ui, props),
         });
-        if pressed {
-            *selected = entry;
+        fade_edge(ui, Edge::Bottom, shelf);
+    });
+}
+
+fn row(ui: &mut Ui<'_>, selected: &mut Entry, playlist: &Playlist, art: &Art) {
+    let entry = (Page::Tracks, Some(Source::Playlist(playlist.name.clone())));
+    let chosen = *selected == entry;
+    let pressed = ui.key(&playlist.name, |ui| {
+        let mut cut = false;
+        let what = (Role::Link, playlist.name.as_str());
+        let (pressed, area) = pressable(ui, what, size::SIDEBAR_ROW, chosen.then_some("Open now"), |ui| {
+            let row = ui.row().w_fill().h(size::SIDEBAR_ROW).px(space::TIGHT).gap(space::SMALL);
+            row.items_center().children(|ui| {
+                cover(ui, art, &playlist.name, size::COVER_SIDEBAR);
+                ui.column().w_fill().items_start().children(|ui| {
+                    let weight = if chosen { FontWeight::MEDIUM } else { FontWeight::NORMAL };
+                    let font = Font::ui(ui.theme().font_size).weight(weight);
+                    cut = is_cut(ui, &playlist.name, font);
+                    let name = ui.text(&playlist.name).truncate();
+                    name.when(chosen, |name| name.font_medium());
+                });
+                ui.text(playlist.tracks).muted().text_sm().tabular_nums(true);
+            });
+        });
+        if cut {
+            ui.tooltip(&area, &playlist.name);
         }
+        pressed
+    });
+    if pressed {
+        *selected = entry;
     }
+}
+
+/// Why the playlists could not be read.
+fn failure(ui: &mut Ui<'_>, props: &SidebarProps<'_>) {
     if let Some(error) = props.error {
         ui.text(error).muted().text_sm().w_fill();
     }

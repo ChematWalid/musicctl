@@ -75,7 +75,8 @@ def test_create_makes_an_empty_playlist_that_survives(
 ) -> None:
     cfg = players
     assert call(cfg, capsys, "playlist", "create", "New/Mix")["data"] == {"playlist": "New_Mix"}
-    assert call(cfg, capsys, "list")["data"] == [{"name": "New_Mix", "tracks": 0, "pinned": 0}]
+    [new] = call(cfg, capsys, "list")["data"]
+    assert (new["name"], new["tracks"], new["pinned"], new["duration"]) == ("New_Mix", 0, 0, 0)
     assert call(cfg, capsys, "list", "New_Mix")["data"] == []
     assert call(cfg, capsys, "list", "New_Mix", "--where", "artist:alpha")["data"] == []
     assert copies(sandbox, "New_Mix") == [True] * 4

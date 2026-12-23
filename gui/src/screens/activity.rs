@@ -9,7 +9,7 @@ use crate::components::empty::empty;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::state::activity::{Entry, Filter, Group, Kind, Run, Subject, by_day, duration};
-use crate::state::covers::Covers;
+use crate::state::covers::{Art, Covers};
 use crate::state::library::Playlist;
 use crate::state::shared::Shared;
 use crate::text::now;
@@ -95,7 +95,10 @@ fn card(
     // A job keeps its key when the log begins to know it.
     let key = (run.job.map(|job| job.number), run.entry.filter(|_| run.job.is_none()).map(|e| &e.id));
     let art = run.subject(playlists).map(|subject| match subject {
-        Subject::Playlist(name) => covers.playlist(ui, name, size::COVER_ROW),
+        Subject::Playlist(name) => {
+            let playlist = playlists.iter().find(|playlist| playlist.name == name);
+            playlist.map_or(Art::None, |playlist| covers.playlist(ui, &playlist.front, size::COVER_ROW))
+        }
         Subject::Song(label) => covers.song(ui, &label, size::COVER_ROW),
     });
     ui.key(key, |ui| activity_item(ui, group, art.as_ref(), open))

@@ -36,6 +36,8 @@ pub fn library_menu(ui: &mut Ui<'_>) -> Option<LibraryEvent> {
 
 /// What the user asked of one playlist.
 pub enum PlaylistEvent {
+    /// Change the rule that fills it.
+    EditRule,
     Undo,
     /// Keep the order that is shown now.
     SaveOrder,
@@ -52,12 +54,31 @@ pub enum PlaylistEvent {
     Delete,
 }
 
-/// The "More" button of a playlist; `locked` while a playlist is being changed, `sorted` when it is
-/// shown in another order than its own.
-pub fn playlist_menu(ui: &mut Ui<'_>, locked: bool, sorted: bool) -> Option<PlaylistEvent> {
-    let more = ui.button("More").icon(IconName::More).outline().response();
-    let mut event = None;
-    ui.dropdown_menu(&more).children(|ui| {
+/// What decides about the menu of a playlist.
+#[derive(Clone, Copy)]
+pub struct PlaylistMenu {
+    /// A playlist is being changed.
+    pub locked: bool,
+    /// It is shown in another order than its own.
+    pub sorted: bool,
+    /// A rule fills it.
+    pub smart: bool,
+}
+
+impl PlaylistMenu {
+    /// The "More" button.
+    pub fn button(self, ui: &mut Ui<'_>) -> Option<PlaylistEvent> {
+        let more = ui.button("More").icon(IconName::More).outline().response();
+        ui.dropdown_menu(&more).children(|ui| self.items(ui)).flatten()
+    }
+
+    /// What is in the menu.
+    pub fn items(self, ui: &mut Ui<'_>) -> Option<PlaylistEvent> {
+        let PlaylistMenu { locked, sorted, smart } = self;
+        let mut event = None;
+        if smart && ui.menu_item("Edit rule…").icon(IconName::Star).clicked() {
+            event = Some(PlaylistEvent::EditRule);
+        }
         if sorted && ui.menu_item("Save this order").icon(IconName::Check).disabled(locked).clicked() {
             event = Some(PlaylistEvent::SaveOrder);
         }
@@ -82,8 +103,8 @@ pub fn playlist_menu(ui: &mut Ui<'_>, locked: bool, sorted: bool) -> Option<Play
         if ui.menu_item("Delete…").icon(IconName::Trash).danger().disabled(locked).clicked() {
             event = Some(PlaylistEvent::Delete);
         }
-    });
-    event
+        event
+    }
 }
 
 /// Menu items to choose where tracks go.

@@ -114,9 +114,11 @@ fn cards(ui: &mut Ui<'_>, shared: &mut Shared, rules: &[Rule]) -> Option<(Rule, 
     let mut chosen = None;
     for rule in rules {
         let busy = shared.jobs.runs(&rebuild_title(&rule.name)) || shared.jobs.runs(REBUILD_ALL);
+        let playlists = shared.playlists.value.iter().flatten();
+        let filled = playlists.into_iter().find(|playlist| playlist.rule.as_ref() == Some(&rule.name));
         // What is not built yet has no covers.
-        let art = match rule.tracks {
-            Some(_) => shared.covers.playlist(ui, &rule.name, size::COVER_ROW),
+        let art = match filled {
+            Some(playlist) => shared.covers.playlist(ui, &playlist.front, size::COVER_ROW),
             None => Art::None,
         };
         if let Some(event) = ui.key(&rule.name, |ui| smart_rule_card(ui, rule, &art, busy)) {

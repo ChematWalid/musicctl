@@ -38,7 +38,7 @@ mod tests {
 
     #[test]
     fn a_command_tells_what_it_is_about() {
-        let list = |name: &str| Playlist { name: name.into(), tracks: 1 };
+        let list = |name: &str| Playlist { name: name.into(), ..Playlist::default() };
         let lists = [list("Mix"), list("Sing Along"), list("drop")];
         let about = |command| subject(command, &lists);
         assert_eq!(about("playlist drop -- Mix 3"), Some(Subject::Playlist("Mix")));

@@ -1,0 +1,213 @@
+{
+ "playlists": [
+  {
+   "name": "Empty",
+   "tracks": 0,
+   "pinned": 0,
+   "duration": 0,
+   "untimed": 0,
+   "artists": 0,
+   "missing": 0,
+   "updated": 5.5,
+   "created": 1.0,
+   "kind": "own",
+   "source": null,
+   "rule": null,
+   "day": null,
+   "front": [],
+   "plays": null,
+   "last_played": null,
+   "sort_name": "empty"
+  },
+  {
+   "name": "Focus",
+   "tracks": 20,
+   "pinned": 0,
+   "duration": 3900,
+   "untimed": 0,
+   "artists": 3,
+   "missing": 0,
+   "updated": 9,
+   "created": 2,
+   "kind": "own",
+   "source": null,
+   "rule": null,
+   "day": null,
+   "front": [],
+   "plays": 0,
+   "last_played": null,
+   "sort_name": "focus"
+  },
+  {
+   "name": "Gym",
+   "tracks": 20,
+   "pinned": 0,
+   "duration": 3900,
+   "untimed": 0,
+   "artists": 9,
+   "missing": 0,
+   "updated": 1.0,
+   "created": 3,
+   "kind": "own",
+   "source": null,
+   "rule": null,
+   "day": null,
+   "front": [],
+   "plays": 142,
+   "last_played": 1700000000.5,
+   "sort_name": "gym"
+  },
+  {
+   "name": "The Best",
+   "tracks": 3,
+   "pinned": 0,
+   "duration": 500,
+   "untimed": 0,
+   "artists": 0,
+   "missing": 0,
+   "updated": 9,
+   "created": 1.0,
+   "kind": "own",
+   "source": null,
+   "rule": null,
+   "day": null,
+   "front": [],
+   "plays": 7,
+   "last_played": 1600000000,
+   "sort_name": "best"
+  },
+  {
+   "name": "ليل",
+   "tracks": 100,
+   "pinned": 0,
+   "duration": 0,
+   "untimed": 100,
+   "artists": 9,
+   "missing": 0,
+   "updated": 1.0,
+   "created": 1.0,
+   "kind": "own",
+   "source": null,
+   "rule": null,
+   "day": null,
+   "front": [],
+   "plays": 142,
+   "last_played": 1700000000.6,
+   "sort_name": "ليل"
+  }
+ ],
+ "orders": {
+  "name": [
+   "The Best",
+   "Empty",
+   "Focus",
+   "Gym",
+   "ليل"
+  ],
+  "name --reverse": [
+   "ليل",
+   "Gym",
+   "Focus",
+   "Empty",
+   "The Best"
+  ],
+  "tracks": [
+   "ليل",
+   "Focus",
+   "Gym",
+   "The Best",
+   "Empty"
+  ],
+  "tracks --reverse": [
+   "Empty",
+   "The Best",
+   "Focus",
+   "Gym",
+   "ليل"
+  ],
+  "duration": [
+   "The Best",
+   "Focus",
+   "Gym",
+   "Empty",
+   "ليل"
+  ],
+  "duration --reverse": [
+   "Focus",
+   "Gym",
+   "The Best",
+   "Empty",
+   "ليل"
+  ],
+  "plays": [
+   "Gym",
+   "ليل",
+   "The Best",
+   "Focus",
+   "Empty"
+  ],
+  "plays --reverse": [
+   "Focus",
+   "The Best",
+   "Gym",
+   "ليل",
+   "Empty"
+  ],
+  "last_played": [
+   "ليل",
+   "Gym",
+   "The Best",
+   "Empty",
+   "Focus"
+  ],
+  "last_played --reverse": [
+   "The Best",
+   "Gym",
+   "ليل",
+   "Empty",
+   "Focus"
+  ],
+  "updated": [
+   "Focus",
+   "The Best",
+   "Empty",
+   "Gym",
+   "ليل"
+  ],
+  "updated --reverse": [
+   "Gym",
+   "ليل",
+   "Empty",
+   "Focus",
+   "The Best"
+  ],
+  "created": [
+   "Gym",
+   "Focus",
+   "Empty",
+   "The Best",
+   "ليل"
+  ],
+  "created --reverse": [
+   "Empty",
+   "The Best",
+   "ليل",
+   "Focus",
+   "Gym"
+  ],
+  "artists": [
+   "Gym",
+   "ليل",
+   "Focus",
+   "Empty",
+   "The Best"
+  ],
+  "artists --reverse": [
+   "Empty",
+   "The Best",
+   "Focus",
+   "Gym",
+   "ليل"
+  ]
+ }
+}

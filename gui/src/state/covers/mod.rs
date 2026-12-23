@@ -15,8 +15,8 @@ pub use self::reading::ask;
 use super::picture::Picture;
 use crate::colour::Palette;
 
-/// Tracks at the start of a playlist whose covers stand for it.
-const FRONT: usize = 12;
+/// Most songs whose covers are looked at for the picture of a list.
+const FRONT: usize = 48;
 /// Memory for pictures, in bytes. Those on screen are kept whatever they take.
 const ROOM: usize = 48 << 20;
 
@@ -37,8 +37,6 @@ pub enum Art {
 pub struct Covers {
     /// By name in the library. Old answers are shown until there are new ones.
     files: HashMap<String, Answer<Option<Arc<Path>>>>,
-    /// The first files of playlists, by name.
-    playlists: HashMap<String, Answer<Vec<String>>>,
     /// Files by what the songs are called, for lists that name no files.
     labels: Option<Answer<Labels>>,
     pictures: HashMap<Key, Kept>,
@@ -48,12 +46,10 @@ pub struct Covers {
     gone: HashSet<Arc<Path>>,
     /// What was missing in this frame.
     wanted_files: Vec<String>,
-    wanted_playlists: Vec<String>,
     wanted_labels: bool,
     wanted_pictures: Vec<Key>,
     /// What is being read.
     asking: bool,
-    looking: bool,
     naming: bool,
     reading: HashSet<Key>,
     readers: usize,
@@ -118,7 +114,7 @@ impl Covers {
         side: f32,
     ) -> Option<Vec<Art>> {
         let (mut paths, mut known) = (Vec::new(), true);
-        for file in files.take(4 * FRONT) {
+        for file in files.take(FRONT) {
             match self.path(file) {
                 Some(Some(path)) if !paths.contains(&path) => paths.push(path),
                 Some(_) => {}
@@ -134,17 +130,25 @@ impl Covers {
         Some(paths.into_iter().map(|path| self.picture(path, pixels(ui, side))).collect())
     }
 
-    /// The first cover in the playlist `name`.
-    pub fn playlist(&mut self, ui: &Ui<'_>, name: &str, side: f32) -> Art {
-        let known = self.playlists.get(name);
-        if known.is_none_or(|known| known.library != self.library) {
-            self.wanted_playlists.push(name.to_owned());
-        }
-        let Some(files) = known.map(|known| known.value.clone()) else { return Art::Waiting };
+    /// The first cover of `files`, the first ones of a playlist.
+    pub fn playlist(&mut self, ui: &Ui<'_>, files: &[String], side: f32) -> Art {
         match self.several(ui, files.iter().map(String::as_str), 1, side) {
             None => Art::Waiting,
             Some(art) => art.into_iter().next().unwrap_or(Art::None),
         }
+    }
+
+    /// The covers of `files` for a picture of them all, `side` wide: four, or one that fills it.
+    /// `None` until enough is known.
+    pub fn mosaic<'a>(
+        &mut self,
+        ui: &Ui<'_>,
+        files: impl Iterator<Item = &'a str> + Clone,
+        side: f32,
+    ) -> Option<Vec<Art>> {
+        let art = self.several(ui, files.clone(), 4, side / 2.0)?;
+        // One cover alone fills the whole square.
+        if art.len() < 4 { self.several(ui, files, 1, side) } else { Some(art) }
     }
 
     /// The colours of the cover of `file`, once it was shown: `None` until then, `Some(None)` when

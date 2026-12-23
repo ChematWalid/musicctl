@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 pub enum Page {
     /// The tracks of `Browse::source`.
     Tracks,
+    /// All playlists.
+    Playlists,
     Playing,
     Query,
     Discover,
@@ -21,7 +23,8 @@ pub enum Page {
 }
 
 /// Those about music, in the sidebar below the library, in order.
-pub const MUSIC: [(Page, &str, IconName); 3] = [
+pub const MUSIC: [(Page, &str, IconName); 4] = [
+    (Page::Playlists, "Playlists", IconName::Layers),
     (Page::Playing, "Now playing", IconName::Mic),
     (Page::Discover, "Discover", IconName::Sparkle),
     (Page::Stats, "Statistics", IconName::History),

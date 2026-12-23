@@ -6,7 +6,7 @@ use crate::components::problem::problem;
 use crate::components::sort_menu::{SortOption, sort_menu};
 use crate::state::browse::Browse;
 use crate::state::library::Source;
-use crate::state::sorting::{Order, SortKey};
+use crate::state::sorting::{Key, Order, SortKey};
 
 /// The menu with all orders.
 pub fn order_menu(ui: &mut Ui<'_>, browse: &mut Browse) {

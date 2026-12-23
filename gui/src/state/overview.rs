@@ -1,0 +1,137 @@
+//! The page of all playlists: which are shown, how, and in which order.
+
+use cpui::Ui;
+use serde::{Deserialize, Serialize};
+
+use super::library::{self, Kind, Playlist, Plays};
+use super::loaded::Loaded;
+use super::playlist_order::{PlaylistKey, sort};
+use super::shared::Shared;
+use super::sorting::Order;
+
+#[derive(Default)]
+pub struct Overview {
+    pub look: Look,
+    /// Part of the name, as it is typed.
+    pub filter: String,
+    /// `None` shows all.
+    pub kind: Option<Kind>,
+    /// Those of whole playlists, by name. Read apart, as a long history takes a while.
+    pub plays: Loaded<Plays>,
+}
+
+/// What is kept until the next start.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Look {
+    pub view: View,
+    pub order: Order<PlaylistKey>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum View {
+    /// To recognise playlists.
+    #[default]
+    Cards,
+    /// To compare them.
+    Table,
+}
+
+impl Overview {
+    /// Those of `playlists` that pass the filters, in order.
+    pub fn shown<'a>(&self, playlists: &'a [Playlist]) -> Vec<&'a Playlist> {
+        let words = self.filter.trim().to_lowercase();
+        // The name to compare has no accents: "apfel" finds "Äpfel" too.
+        let named =
+            |p: &Playlist| p.name.to_lowercase().contains(&words) || p.sort_name.contains(words.as_str());
+        let mut shown: Vec<_> =
+            playlists.iter().filter(|p| self.kind.is_none_or(|kind| p.kind == kind) && named(p)).collect();
+        sort(&mut shown, self.look.order);
+        shown
+    }
+
+    /// Shows all again.
+    pub fn clear_filters(&mut self) {
+        self.filter.clear();
+        self.kind = None;
+    }
+
+    /// Reads the plays, when they are not known or have changed.
+    pub fn read_plays(&mut self, ui: &Ui<'_>, shared: &Shared) {
+        if self.plays.is_new() && !self.plays.loading {
+            shared.load(ui, &mut self.plays, |model| &mut model.overview.plays, library::playlist_plays);
+        }
+    }
+
+    /// Notes the plays, as far as they were read, in `playlists`.
+    pub fn note_plays(&self, playlists: &mut [Playlist]) {
+        let Some(plays) = &self.plays.value else { return };
+        for playlist in playlists {
+            if let Some(&(count, last)) = plays.get(&playlist.name) {
+                (playlist.plays, playlist.last_played) = (Some(count), last);
+            }
+        }
+    }
+}
+
+/// Splits `shown` into the daily ones, the newest first, and the others.
+pub fn daily_first(shown: Vec<&Playlist>) -> (Vec<&Playlist>, Vec<&Playlist>) {
+    let (mut daily, others): (Vec<_>, Vec<_>) = shown.into_iter().partition(|p| p.kind == Kind::Daily);
+    // ISO dates sort like the days.
+    daily.sort_by(|a, b| b.day.cmp(&a.day));
+    (daily, others)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn list(name: &str, kind: Kind, day: Option<&str>) -> Playlist {
+        let sort_name = name.to_lowercase().replace('ä', "a");
+        Playlist { name: name.into(), sort_name, kind, day: day.map(str::to_owned), ..Playlist::default() }
+    }
+
+    fn names(playlists: &[&Playlist]) -> Vec<String> {
+        playlists.iter().map(|p| p.name.clone()).collect()
+    }
+
+    #[test]
+    fn a_name_and_a_kind_narrow_the_page() {
+        let lists =
+            [list("Zoo", Kind::Smart, None), list("Äpfel", Kind::Own, None), list("ليل", Kind::Own, None)];
+        let shown = |filter: &str, kind| {
+            names(&Overview { filter: filter.into(), kind, ..Overview::default() }.shown(&lists))
+        };
+        assert_eq!(shown("", None), ["Äpfel", "Zoo", "ليل"]);
+        assert_eq!(shown(" APF ", None), ["Äpfel"]);
+        assert_eq!(shown("äp", None), ["Äpfel"]);
+        assert_eq!(shown("ليل", None), ["ليل"]);
+        assert_eq!(shown("", Some(Kind::Smart)), ["Zoo"]);
+        assert!(shown("zoo", Some(Kind::Own)).is_empty());
+    }
+
+    #[test]
+    fn the_newest_day_is_first_whatever_the_order() {
+        let lists = [
+            list("Friday", Kind::Daily, Some("2026-12-18")),
+            list("Mine", Kind::Own, None),
+            list("Monday", Kind::Daily, Some("2026-12-21")),
+            list("Saturday", Kind::Daily, Some("2026-12-19")),
+        ];
+        let (daily, others) = daily_first(lists.iter().collect());
+        assert_eq!(names(&daily), ["Monday", "Saturday", "Friday"]);
+        assert_eq!(names(&others), ["Mine"]);
+    }
+
+    #[test]
+    fn plays_are_noted_where_they_are_known() {
+        let mut lists = [list("A", Kind::Own, None), list("New", Kind::Own, None)];
+        let mut overview = Overview::default();
+        overview.note_plays(&mut lists);
+        assert_eq!(lists[0].plays, None);
+        overview.plays.value = Some([("A".to_owned(), (3, Some(5.0)))].into());
+        overview.note_plays(&mut lists);
+        assert_eq!((lists[0].plays, lists[0].last_played, lists[1].plays), (Some(3), Some(5.0), None));
+    }
+}

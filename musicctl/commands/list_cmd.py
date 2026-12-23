@@ -4,16 +4,26 @@ from __future__ import annotations
 
 import argparse
 import logging
-from dataclasses import replace
+from dataclasses import asdict, replace
+from datetime import datetime
 
 from ..core.manifest import load_manifest
-from ..errors import EXIT_USAGE
+from ..core.playlist_info import (
+    KINDS,
+    KNOWN_FROM_HISTORY,
+    PLAYLIST_SORTERS,
+    PlaylistInfo,
+    sort_playlists,
+)
+from ..errors import EXIT_USAGE, UsageError
 from ..language import expr
 from ..language.syntax import Source
+from ..ops.listing import playlists_with_info
 from ..query.base import Run
 from ..query.sources import library
 from ..query.text import track_table
 from ..smart.sorting import NEEDS_PLAYS, SORTERS, sort_tracks
+from ..ui.plural import count, long_time
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")
@@ -28,7 +38,18 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--names", action="store_true", help="Print playlist names only, one per line (for scripts)"
     )
-    p.add_argument("--sort", choices=sorted(SORTERS), metavar="KEY", help=f"By {', '.join(sorted(SORTERS))}")
+    p.add_argument(
+        "--playlists",
+        action="store_true",
+        help="List playlists, not songs: --sort, --kind, --reverse and --with plays then are about those",
+    )
+    p.add_argument("--kind", choices=KINDS, help=f"With --playlists, only these: {', '.join(KINDS)}")
+    p.add_argument(
+        "--sort",
+        choices=sorted({*SORTERS, *PLAYLIST_SORTERS}),
+        metavar="KEY",
+        help=f"Songs by {', '.join(sorted(SORTERS))}; with --playlists by {', '.join(sorted(PLAYLIST_SORTERS))}",
+    )
     p.add_argument("--reverse", action="store_true", help="The other way round; what is not known stays last")
     p.add_argument(
         "--with", dest="extra", choices=["plays"], help="Also read the history, for `plays` and `last_played`"
@@ -37,8 +58,22 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def selection(args: argparse.Namespace) -> expr.Predicate | None:
-    """The filter from `--where` and the field options (None: nothing asks for more than the plain list)."""
+    """
+    The filter from `--where` and the field options (None: nothing asks for more than the plain list).
+
+    Raises:
+        UsageError: For options that do not fit together.
+    """
     where, fields = expr.parse(args.where), expr.field_options(args)
+    if args.playlists:
+        if args.playlist or args.where or fields:
+            raise UsageError("--playlists lists playlists: it takes no playlist and no filter for songs.")
+        if args.sort and args.sort not in PLAYLIST_SORTERS:
+            raise UsageError(f"Playlists cannot be sorted by {args.sort} ({', '.join(PLAYLIST_SORTERS)}).")
+        return None
+    if args.kind or (args.sort and args.sort not in SORTERS):
+        option = "--kind" if args.kind else f"--sort {args.sort}"
+        raise UsageError(f"{option} is about playlists: musicctl list --playlists {option}")
     if not (args.where or fields or args.sort or args.reverse or args.extra):
         return None
     keeps = expr.check(fields, Source(""))
@@ -70,6 +105,31 @@ def _select(ctx: Context, keeps: expr.Predicate) -> int:
     return 0
 
 
+def _playlists(ctx: Context) -> int:
+    """List the playlists."""
+    args = ctx.args
+    with_plays = args.extra == "plays" or args.sort in KNOWN_FROM_HISTORY
+    found = [p for p in playlists_with_info(ctx.app, with_plays) if args.kind in (None, p.kind)]
+    if args.sort:
+        sort_playlists(found, args.sort, args.reverse)
+    elif args.reverse:
+        found.reverse()
+    ctx.out.emit([asdict(p) for p in found], "\n".join(map(_in_words, found)))
+    return 0
+
+
+def _in_words(p: PlaylistInfo) -> str:
+    """`Gym: 20 tracks, 1 h 5 min, 142 plays, last played 2026-12-20 (3 pinned)`, as far as it is known."""
+    parts = [f"{p.tracks} tracks"]
+    if p.duration:
+        parts.append(("about " if p.untimed else "") + long_time(p.duration))
+    if p.plays is not None:
+        parts.append(count(p.plays, "play") if p.last_played else "never played")
+    if p.last_played:
+        parts.append(f"last played {datetime.fromtimestamp(p.last_played):%Y-%m-%d}")
+    return f"{p.name}: {', '.join(parts)}" + (f" ({p.pinned} pinned)" if p.pinned else "")
+
+
 def run(ctx: Context) -> int:
     """Execute `list`."""
     store = ctx.store
@@ -78,25 +138,14 @@ def run(ctx: Context) -> int:
         return 0
     if keeps := selection(ctx.args):
         return _select(ctx, keeps)
-    manifest = load_manifest(ctx.cfg.state_dir)
     if not ctx.args.playlist:
-        rows = [
-            {"name": name, "tracks": len(store.load(name)), "pinned": len(manifest.get(name, []))}
-            for name in store.names()
-        ]
-        text = "\n".join(
-            f"{r['name']}: {r['tracks']} tracks" + (f" ({r['pinned']} pinned)" if r["pinned"] else "")
-            for r in rows
-        )
-        ctx.out.emit(rows, text)
-        return 0
-
+        return _playlists(ctx)
     name = store.resolve(ctx.args.playlist)
     if not store.exists(name):
         log.error("Playlist not found: %s", store.index_path(name))
         return EXIT_USAGE
     entries = store.load(name)
-    pinned = {e.get("file") for e in manifest.get(name, [])}
+    pinned = {e.get("file") for e in load_manifest(ctx.cfg.state_dir).get(name, [])}
     rows = [
         {
             "index": i,

@@ -22,6 +22,12 @@ impl Smart {
         if self.rules.is_new() && !self.rules.loading {
             shared.read(ui, &mut self.rules, |model| &mut model.smart.rules, args!["smart", "list"]);
         }
+        if !self.rules.loading
+            && let Some(name) = self.wanted.take()
+            && let Some(rule) = self.rules.value.iter().flatten().find(|rule| rule.name == name)
+        {
+            self.write(rule.clone(), false);
+        }
     }
 
     pub fn read_starters(&mut self, ui: &Ui<'_>, shared: &Shared) {
@@ -56,6 +62,16 @@ impl Smart {
 }
 
 impl Shared {
+    /// Opens the editor with the rule that fills `playlist`.
+    pub fn edit_rule_of(&mut self, ui: &mut Ui<'_>, playlist: &str) {
+        let found = self.known_playlists().iter().find(|known| known.name == playlist);
+        let Some(rule) = found.and_then(|playlist| playlist.rule.clone()) else { return };
+        self.later(ui, move |model, _| {
+            model.smart.wanted = Some(rule);
+            model.page = Page::Smart;
+        });
+    }
+
     /// Shows the playlist that `rule` fills, and fills it first if that was never done.
     pub fn open_smart(&mut self, ui: &mut Ui<'_>, rule: &Rule) {
         let name = rule.name.clone();

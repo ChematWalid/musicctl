@@ -46,6 +46,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   handle to move it. “More” has undo, rename, a lasting shuffle, remove duplicates, add other playlists, a new
   playlist from a part, export and delete. “+” beside Playlists creates, imports and exports all.
   A pin before the number marks a song that you added by hand, so a sync keeps it.
+- **Playlists**: all of them on one page, as cards to recognise them by or as a table to compare them, sorted
+  by name, songs, playing time, plays, last played, last changed, created or artists. Type a part of a name, or
+  choose a kind: yours, filled by a rule, recommended for a day, or copied from a service. Those for each day
+  come first, today's larger; while there is none, it can be made there. Double-click or Enter opens one, Space or its play button plays it, a right
+  click or “…” has its menu, the arrows go from card to card. In a terminal:
+  `musicctl list --playlists --sort last_played --kind smart`.
 - **Sorting**: click the name of a column (again: the other way round; a third time: the list's own
   order) or use “Sort”, which has all orders. It is only a view, kept for each list, and the songs play
   in it; “Save this order” in “More” makes it that of the playlist. Songs move only in “Own order”.
@@ -141,7 +147,9 @@ the playlist of each day and its timer. `browse/` is the list on the screen: wha
 it, editing it, and the order kept for each list. `sorting.rs` has the table of orders; the test there
 reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 (`UPDATE_GOLDEN=1 uv run pytest tests/test_sorting.py`). The columns of a list are a table too:
-`components/track_columns.rs`. `window.rs` is what the window remembers: a new choice is one more field
+`components/track_columns.rs`. `overview.rs` is the page of all playlists; `playlist_order.rs` has its orders and
+`tests/golden/playlists.json` holds them to those of musicctl. Every number on it is counted by musicctl
+(`musicctl/core/playlist_info.py`). `window.rs` is what the window remembers: a new choice is one more field
 of `WindowState`, which `app/remember.rs` fills in.
 `covers/` gives the cover of a track as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.
