@@ -135,7 +135,7 @@ def use(cfg: MusicConfig, raw: str | Path, create: bool = False, dry_run: bool =
     """
     folder = expand_path(raw)
     if load(cfg.state_dir):
-        raise UsageError("A move of the library has not ended: see `musicctl library`.")
+        raise UsageError("A move of the library has not ended.", action="show_library")
     if folder / TRACKS == cfg.tracks_dir and is_set_up(cfg) and not cfg.tracks_dir.is_dir():
         raise MusicctlError(_problem(cfg, cfg.tracks_dir, "songs"))
     refuse_inside(cfg, folder)
@@ -147,7 +147,8 @@ def use(cfg: MusicConfig, raw: str | Path, create: bool = False, dry_run: bool =
     if folder.is_dir() and not tracks.is_dir() and any(folder.iterdir()):
         raise UsageError(
             f"{folder} is no library: it has other files, but no folder “{TRACKS}”. "
-            f"`musicctl library add FOLDER` takes songs from there."
+            "Songs can be added from there instead.",
+            action="add_songs",
         )
     if not dry_run:
         try:

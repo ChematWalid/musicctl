@@ -43,7 +43,7 @@ def require_auth(cfg: MusicConfig) -> Path:
     path = auth_file(cfg)
     if not path.is_file():
         raise MusicctlError(
-            f"YouTube Music is not authenticated: run `musicctl auth ytmusic` (expects {path})."
+            f"You are not logged in to YouTube Music: there is no {path}.", action="login_ytmusic"
         )
     return path
 

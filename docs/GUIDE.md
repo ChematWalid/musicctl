@@ -737,6 +737,46 @@ the whole state again:
 folders) and `notes` (sentences for the user); with `-n` the same before anything happens. `library add` returns
 the same as `added`.
 
+### What a message leads to, for programs
+
+A text of musicctl never tells the user to run a command. What helps is an *action* beside it: a name that is always
+the same. In a terminal its command is on the line after the text; a program has a button for it.
+
+```json
+{"ok": false, "command": "push", "data": null,
+ "error": {"type": "MusicctlError", "message": "You are not logged in to YouTube Music.", "exit_code": 1,
+           "action": "login_ytmusic"},
+ "meta": {"version": "0.1.0", "dry_run": false, "warnings": [], "actions": []}}
+```
+
+- `error.action` is what the error leads to, or `""`.
+- `meta.actions` are what the `warnings` lead to, each once, in their order.
+- In `data`, `action` is beside the text that it belongs to: in each of the `findings` of `doctor` (`message`), in each
+  login of `auth status` and of `setup` (`detail`), in `wrapped` (`note`), and in the settings below (`help`, `danger`).
+
+| Action | What it is for |
+| --- | --- |
+| `undo` | take back the last change of a playlist |
+| `versions` | show the older versions of a playlist |
+| `preview_sync` | what a sync would change |
+| `prune_orphans` | what a sync would change that also deletes songs in no playlist |
+| `move_library` | move the folders with what is in them |
+| `show_library` | the folders of the library, and a move that has not ended: go on with it, or give it up |
+| `add_songs` | add the songs of a folder |
+| `add_song` | add one song |
+| `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |
+| `install_programs` | which programs are missing, and how to get them |
+| `edit_settings` | the settings |
+| `create_config` | make the config file, from the example |
+| `smart_starters` | smart playlists to begin with |
+| `count_plays` | count what is played, all the time |
+| `earlier_days` | let the daily playlists that are there now go with their songs, like new ones |
+| `import_history` | read the file with earlier years from Spotify |
+| `next_song` | go on to the next song |
+| `refresh_players` | tell the players about the playlists again |
+
+A name that a program does not know, from a newer musicctl, is to be treated like `""`.
+
 ### The settings, for programs
 
 `musicctl config options` lists every setting with its label, what it is now, and what it can be. With `--json`,
@@ -757,9 +797,8 @@ the same as `added`.
 
 - `settings` are in the order to show them; those of one `group` follow each other. `advanced` ones are rarely
   needed. `help` can be empty. `danger` is a text to confirm before a switch is turned on (empty: no need to ask).
-- `action` is what these texts lead to, to be offered beside them: `undo` (take back the last change of a playlist),
-  `preview_sync` (what a sync would change), `move_library` (move the folders with what is in them), `earlier_days`
-  (`recommend days --include-earlier`), `count_plays` (`timer enable watch`; only given while it is off), or `""`. The texts themselves never name a command.
+- `action` is what these texts lead to, to be offered beside them, or `""`: see
+  [above](#what-a-message-leads-to-for-programs).
 - A choice has a `danger` too: a text to confirm before that value is chosen (empty: no need to ask).
 - `type` is `switch` (true or false), `choice` (one `value` of `choices`), `number` (whole, from `min` to `max`;
   `null` is no limit), `text`, or `lines` (a list of texts). `lines` have `choices` too when the texts are known names.

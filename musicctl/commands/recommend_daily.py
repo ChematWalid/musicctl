@@ -14,7 +14,6 @@ from ..history.cliamp import CLIAMP
 from ..ops import days
 from ..ops.days import Gone
 from ..ops.keep_day import find_day, keep_day
-from ..platform.programs import command_line
 from ..services import daily
 from ..services.daily import DailyPlaylist
 from ..services.daily_cleanup import DELETE
@@ -91,7 +90,7 @@ def _tell(ctx: Context, payload: dict[str, Any], message: str, gone: list[Gone],
         ctx.out.emit_plan(payload, plan, message)
         return
     ctx.out.removed = [{"playlist": it.playlist, "songs": it.songs} for it in went]
-    lines = [f"Went with {it.playlist}: {count(len(it.songs), 'song')} (`{_undo(it)}`)" for it in went]
+    lines = [f"Went with {it.playlist}: {count(len(it.songs), 'song')}. Undo brings them back" for it in went]
     if emptied:
         lines.append(f"Deleted from the trash for good: {count(len(emptied), 'song')}")
     ctx.out.emit(payload, "\n".join([message, *lines]))
@@ -99,10 +98,6 @@ def _tell(ctx: Context, payload: dict[str, Any], message: str, gone: list[Gone],
 
 def _to_trash(gone: Gone) -> str:
     return f"move {count(len(gone.songs), 'song')} of {gone.playlist} to the trash"
-
-
-def _undo(gone: Gone) -> str:
-    return command_line(["musicctl", "undo", gone.playlist])
 
 
 def _today(ctx: Context, now: datetime) -> DailyPlaylist | None:
@@ -136,7 +131,10 @@ def _row(found: DailyPlaylist | None, now: datetime) -> dict[str, Any] | None:
 def include_earlier(ctx: Context) -> int:
     """`recommend days --include-earlier`: also those that are there now go with their songs."""
     if daily.settings(ctx.cfg).daily_after != DELETE:
-        raise UsageError("This needs `musicctl config set recommend.daily_after delete`.")
+        raise UsageError(
+            "Songs only go with their day when the setting recommend.daily_after is delete.",
+            action="edit_settings",
+        )
     with nullcontext() if ctx.dry_run else library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
         names, unknown = days.let_earlier_go(ctx.cfg.state_dir, ctx.store.exists, ctx.dry_run)
     lines = [f"Go like new ones: {', '.join(names) or 'none'}"]

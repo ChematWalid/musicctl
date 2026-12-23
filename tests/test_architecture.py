@@ -26,7 +26,7 @@ MAX_FUNCTION = 40
 
 ENTRY_POINTS = ("__main__", "cli", "entrypoints", "plugins", "server")
 LEVELS = {
-    **{"platform": -1, "errors": -1, "core": 0, "registry": 0},
+    **{"platform": -1, "errors": -1, "actions": -1, "core": 0, "registry": 0},
     **{"query": 2, "commands": 3, **dict.fromkeys(ENTRY_POINTS, 4)},
 }
 """Modules import from their own level and those below; what is not named is at 1, like `services` and `ops`."""

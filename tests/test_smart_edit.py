@@ -56,7 +56,7 @@ def test_a_rule_is_removed_with_its_settings_and_comments_of_others_stay() -> No
     assert set_key(nested, ("smart", "X"), None) == "[y]\nb = 1\n"
     for layout in ("[smart]\nX = {limit = 5}\n", "smart.X.limit = 5\n", "[smart.X]\nlimit = 5\n"):
         assert rules(set_key(layout, ("smart", "X"), None)) == {}
-    with pytest.raises(ValueError, match="config edit"):
+    with pytest.raises(ValueError, match="has to be edited"):
         set_key("smart = {X = {limit = 5}, Y = {}}\n", ("smart", "X"), None)
 
 

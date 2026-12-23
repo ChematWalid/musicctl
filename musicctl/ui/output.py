@@ -3,8 +3,8 @@ Command output: text for humans, one JSON envelope for machines, nothing when qu
 
 JSON mode prints exactly one object per invocation (after the command finishes):
 `{"ok", "command", "data", "error", "meta"}` where `ok` is true when the exit code is 0,
-`data` is the command's result, `error` is `{"type", "message", "exit_code"}` or null, and
-`meta` carries the version, dry-run flag and any warnings logged during the run.
+`data` is the command's result, `error` is `{"type", "message", "exit_code", "action"}` or null, and
+`meta` carries the version, dry-run flag, any warnings logged during the run and what these lead to.
 """
 
 from __future__ import annotations
@@ -17,7 +17,10 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .. import __version__
+from ..actions import Action
 from ..core.jobs import current_job
+from ..core.messages import action_of
+from ..errors import MusicctlError
 from .planned import Planned, describe
 
 
@@ -28,12 +31,21 @@ class _Collector(logging.Handler):
         super().__init__(level=logging.WARNING)
         self.warnings: list[str] = []
         self.errors: list[str] = []
+        self.actions: list[Action] = []
+        self.error_action: Action = ""
         self.job = current_job()
 
     def emit(self, record: logging.LogRecord) -> None:
         if current_job() is not self.job:
             return  # another request of `musicctl serve`
-        (self.errors if record.levelno >= logging.ERROR else self.warnings).append(record.getMessage())
+        action = action_of(record)
+        if record.levelno >= logging.ERROR:
+            self.errors.append(record.getMessage())
+            self.error_action = action
+            return
+        self.warnings.append(record.getMessage())
+        if action and action not in self.actions:
+            self.actions.append(action)
 
 
 @dataclass
@@ -99,6 +111,7 @@ class Output:
                 "type": type(error).__name__ if error else "ExitCode",
                 "message": message,
                 "exit_code": exit_code,
+                "action": error.action if isinstance(error, MusicctlError) else self._collector.error_action,
             }
         return {
             "ok": exit_code == 0,
@@ -109,6 +122,7 @@ class Output:
                 "version": __version__,
                 "dry_run": self.dry_run,
                 "warnings": self._collector.warnings,
+                "actions": self._collector.actions,
                 **self.meta,
             },
         }

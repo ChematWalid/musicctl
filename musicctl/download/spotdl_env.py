@@ -52,9 +52,7 @@ def find_spotdl() -> str:
     try:
         return find_bin("spotdl", "~/.local/bin")
     except FileNotFoundError as exc:
-        raise MusicctlError(
-            "spotdl not found in PATH or ~/.local/bin/spotdl. Install it with: uv tool install spotdl"
-        ) from exc
+        raise MusicctlError("spotDL is not installed.", action="install_programs") from exc
 
 
 def spotdl_python() -> str:

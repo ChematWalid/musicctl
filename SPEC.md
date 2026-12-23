@@ -157,7 +157,7 @@ During `spotify-sync`:
 - `-q, --quiet` — Errors only
 - `--lock-timeout SECONDS` — Wait this long for a running sync to release `sync.lock` (default `10`)
 - `--json` — Machine-readable output: exactly one JSON object per run,
-  `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code"} | null, "meta": {"version", "dry_run", "warnings"}}`; some commands add to `meta`, see there;
+  `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code", "action"} | null, "meta": {"version", "dry_run", "warnings", "actions"}}` (actions: [docs/GUIDE.md](docs/GUIDE.md#what-a-message-leads-to-for-programs)); some commands add to `meta`, see there;
   a dry run of `sync`, `pull`, `push`, `doctor --fix` and `duplicates --merge` adds `would`, what it would change: `[{"what" (follows "would"), "items": [name], "deletes" (something would be gone afterwards, here or on the service)}]`, `[]` for nothing (`ui/planned.py`);
   `ok` is true when the exit code is 0 (progress bars are hidden)
 - `-V, --version` — Print version and exit

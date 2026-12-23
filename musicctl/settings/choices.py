@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Callable, Iterable
 
+from ..actions import Action
 from ..core.config import MusicConfig
 from ..core.daily_names import WEEKDAYS
 from ..core.fsutil import LINK_MODES, NO_LINKS
@@ -102,7 +103,7 @@ def lyric_sources(words: bool) -> Callable[[MusicConfig], list[Choice]]:
     return lambda cfg: named(name for name, s in LYRIC_SOURCES.items() if s.provides_words or not words)
 
 
-def turn_counting_on(cfg: MusicConfig) -> str:
+def turn_counting_on(cfg: MusicConfig) -> Action:
     """The action that counts plays all the time ("": it is on, or this system cannot do it)."""
     try:
         now = timers.status(cfg, "watch")

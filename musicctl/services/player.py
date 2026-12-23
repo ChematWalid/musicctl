@@ -54,7 +54,7 @@ BACKGROUND: dict[str, list[str]] = {
 def require_installed(player: str) -> None:
     """Raises `UsageError` when the program of `player` is missing."""
     if shutil.which(PLAYERS[player][0]) is None:
-        raise UsageError(f"{player} is not installed.")
+        raise UsageError(f"{player} is not installed.", action="install_programs")
 
 
 def choose_player(cfg: MusicConfig, requested: str = "") -> str:

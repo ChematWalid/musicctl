@@ -91,7 +91,7 @@ def go_back(
     snapshot = next((path for path in snaps.list(name) if path.stem == version), None)
     text = read_text(snapshot) if snapshot else ""
     if snapshot is None or not text:
-        raise UsageError(f"'{name}' has no version {version!r}; `musicctl undo {name!r} --list` shows them.")
+        raise UsageError(f"'{name}' has no version {version!r}.", action="versions")
     merged, pins = merged_files(app.cfg), snaps.pins(snapshot)
     entries = repoint(app.store.from_here(app.store.codec.loads(text)), merged)
     back = bring_back(app.cfg, name, (e.filename for e in entries), dry_run)
