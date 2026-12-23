@@ -52,7 +52,7 @@ pub struct Around<'a> {
 
 /// What the user changed.
 enum Changed {
-    Setting(Setting, SettingEvent),
+    Setting(Box<Setting>, SettingEvent),
     Daily(DailyChange),
     Counting(bool),
 }
@@ -77,7 +77,9 @@ pub fn show(
                 }
                 for setting in settings {
                     let event = ui.key(&setting.key, |ui| field(ui, shared, setting, drafts));
-                    changed = event.map(|event| Changed::Setting(setting.clone(), event)).or(changed.take());
+                    changed = event
+                        .map(|event| Changed::Setting(Box::new(setting.clone()), event))
+                        .or(changed.take());
                 }
             }
         });

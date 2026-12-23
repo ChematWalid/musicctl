@@ -10,7 +10,7 @@ use crate::components::section::section;
 use crate::screens::previews;
 use crate::state::loaded::Loaded;
 use crate::state::options::pairs;
-use crate::state::push::{AFTER, PUSH, push_command};
+use crate::state::push::{AFTER, PRIVATE, PUSH, push_command};
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
@@ -23,7 +23,7 @@ type Names = [(String, String)];
 
 pub struct Exchange {
     push: Vec<String>,
-    /// Of the choices of musicctl; empty: the first.
+    /// Who can see new playlists there.
     privacy: String,
     remote: &'static str,
     pull: Vec<String>,
@@ -33,7 +33,7 @@ pub struct Exchange {
 impl Default for Exchange {
     fn default() -> Self {
         let remote = REMOTES[0].0;
-        Exchange { push: Vec::new(), privacy: String::new(), remote, pull: Vec::new(), remove: false }
+        Exchange { push: Vec::new(), privacy: PRIVATE.to_owned(), remote, pull: Vec::new(), remove: false }
     }
 }
 
@@ -74,9 +74,6 @@ impl Exchange {
 
     fn push(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, names: &Names) {
         let privacy = shared.lists().map(|lists| pairs(&lists.push_privacy)).unwrap_or_default();
-        if let Some((usual, _)) = privacy.first().filter(|_| self.privacy.is_empty()) {
-            usual.clone_into(&mut self.privacy);
-        }
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
             ui.multi_combobox(&mut self.push, names)
                 .placeholder("Choose playlists")

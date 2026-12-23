@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 from pathlib import Path
+from typing import Any
 
+import pytest
+
+from musicctl.cli import main
 from musicctl.commands import COMMANDS
+from musicctl.core.config import MusicConfig
 
 WINDOW = Path(__file__).parent.parent / "gui" / "src"
 
@@ -16,7 +22,6 @@ TERMINAL_ONLY = {
     "serve": "the window starts it itself",
     "lyrics live": "it is for terminals and status bars",
     "lyrics plugin": "it is for terminals",
-    "config options": "the settings of the window are built from it next",
     "config init": "the first setting that the window saves makes the file",
     "config edit": "it opens an editor in the terminal",
     "player toggle": "its button knows which of `pause` and `resume` it is",
@@ -69,9 +74,23 @@ def test_every_command_is_in_the_window() -> None:
 def test_what_was_missing_once_stays_there() -> None:
     """The gaps of issue #145 were options, which the comparison above does not see."""
     source = _source()
-    wanted = ['"--list"', '"--to={}"', '"--dry-run"', '"--privacy={privacy}"', '"sync.prune_orphans"']
-    wanted += ['"sync.link_mode"', '"sync.playlist_numbering"', '"spotify.include_liked"']
+    wanted = ['"--list"', '"--to={}"', '"--dry-run"', '"--privacy={privacy}"', '"--prune-orphans"']
     assert [text for text in wanted if text not in source] == []
+
+
+def test_the_window_is_tested_with_the_settings_that_there_are(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """After a change of the settings: `musicctl --json config options`, its `data` in an empty home."""
+    assert main(["-c", str(cfg.path), "--json", "config", "options"]) == 0
+    now = json.loads(capsys.readouterr().out)["data"]
+    tested = json.loads((WINDOW / "app" / "tests" / "options.json").read_text(encoding="utf-8"))
+
+    def form(options: dict[str, Any]) -> dict[str, tuple[str, frozenset[str]]]:
+        return {it["key"]: (it["type"], frozenset(it)) for it in options["settings"]}
+
+    assert form(tested) == form(now)
+    assert tested["lists"].keys() == now["lists"].keys()
 
 
 def test_a_new_command_is_noticed() -> None:

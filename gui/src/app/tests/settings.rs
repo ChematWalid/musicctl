@@ -135,10 +135,11 @@ fn a_setting_appears_when_the_one_it_needs_is_on() {
     settings(&client, &mut harness);
     show_more(&mut harness);
     picture(&harness, "settings-more");
-    assert!(!shows(&harness, "Folder of cmus"));
+    let has_folder = |harness: &Harness<Gui>| harness.find(Role::TextInput, "Folder of cmus").is_some();
+    assert!(!has_folder(&harness));
     answer(&client, "config options", options(&[("sinks.cmus.enabled", json!(true))]));
     harness.app.shared.options.reload();
-    until(&mut harness, "Folder of cmus");
+    draw_until(&mut harness, "the folder of cmus", has_folder);
 }
 
 #[test]
@@ -209,8 +210,10 @@ fn a_value_that_musicctl_does_not_describe_is_shown() {
     answer(&client, "config show", config);
     settings(&client, &mut harness);
     show_more(&mut harness);
-    until(&mut harness, "mine.colour");
-    assert!(shows(&harness, "blue") && !shows(&harness, "limit") && !shows(&harness, "play.player"));
+    draw_until(&mut harness, "the other values", |harness| !harness.all(Role::Term).is_empty());
+    let names =
+        |role| harness.all(role).iter().filter_map(|it| it.name().map(str::to_owned)).collect::<Vec<_>>();
+    assert_eq!(names(Role::Term), ["mine.colour"]);
 }
 
 #[test]

@@ -71,23 +71,32 @@ impl Settings {
         }
         ui.key(self.tab as u8, |ui| {
             ui.scroll().fill().gap(space::LARGE).children(|ui| match self.tab {
-                Tab::Options | Tab::More => {
-                    let more = self.tab == Tab::More;
-                    if !more {
-                        window_options(ui, &mut window.state.when_closed);
-                    }
-                    let around = options::Around { daily, counting, time: &mut self.time };
-                    if options::show(ui, shared, &mut settings.drafts, around, more) {
-                        self.tab = Tab::Library;
-                    }
-                    if more {
-                        others(ui, shared, &settings.config);
-                    }
+                Tab::Options => {
+                    window_options(ui, &mut window.state.when_closed);
+                    self.described(ui, shared, settings, (daily, counting));
+                }
+                Tab::More => {
+                    self.described(ui, shared, settings, (daily, counting));
+                    others(ui, shared, &settings.config);
                 }
                 Tab::Library => library::show(ui, shared, setup),
                 Tab::Accounts => accounts::show(ui, shared, &mut settings.accounts),
             });
         });
+    }
+
+    /// What musicctl describes, for this tab.
+    fn described(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        settings: &mut config::Settings,
+        (daily, counting): (&mut Daily, &mut Counting),
+    ) {
+        let around = options::Around { daily, counting, time: &mut self.time };
+        if options::show(ui, shared, &mut settings.drafts, around, self.tab == Tab::More) {
+            self.tab = Tab::Library;
+        }
     }
 
     pub fn show_accounts(&mut self) {

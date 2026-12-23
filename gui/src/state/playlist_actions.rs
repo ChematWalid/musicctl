@@ -9,6 +9,7 @@ use super::library::Source;
 use super::model::Model;
 use super::picked::Picked;
 use super::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slice};
+use super::push::PRIVATE;
 use super::shared::Shared;
 use super::smart::Rule;
 use crate::args;
@@ -26,6 +27,15 @@ pub struct Forms {
     pub import: Import,
 }
 
+impl Forms {
+    /// Asks how to save `playlist`, or all of them.
+    fn ask_to_export(&mut self, ui: &mut Ui<'_>, playlist: Option<&str>) {
+        playlist.unwrap_or_default().clone_into(&mut self.playlist);
+        self.export.all = playlist.is_none();
+        ui.open_dialog(EXPORT);
+    }
+}
+
 impl Model {
     /// Something asked of the playlists as a whole.
     pub fn on_library(&mut self, ui: &mut Ui<'_>, action: LibraryAction) {
@@ -37,10 +47,7 @@ impl Model {
                 self.page = Page::Smart;
             }
             LibraryAction::Import => shared.choose_imports(ui, Model::import),
-            LibraryAction::ExportAll => {
-                self.forms.export.all = true;
-                ui.open_dialog(EXPORT);
-            }
+            LibraryAction::ExportAll => self.forms.ask_to_export(ui, None),
         }
     }
 
@@ -105,12 +112,8 @@ impl Model {
                 ui.open_dialog(SLICE);
             }
             PlaylistAction::Recommend => self.wish = Some(Wish::For(name.to_owned())),
-            PlaylistAction::Push => shared.ask_to_push(ui, &[name.to_owned()], ""),
-            PlaylistAction::Export => {
-                name.clone_into(&mut forms.playlist);
-                forms.export.all = false;
-                ui.open_dialog(EXPORT);
-            }
+            PlaylistAction::Push => shared.ask_to_push(ui, &[name.to_owned()], PRIVATE),
+            PlaylistAction::Export => forms.ask_to_export(ui, Some(name)),
             PlaylistAction::Delete => shared.delete_playlist(ui, name),
         }
     }
