@@ -10,17 +10,18 @@ use serde_json::Value;
 use super::browse::Browse;
 use super::client::Client;
 use super::config::Settings;
+use super::daily::Daily;
 use super::library::{Details, Source};
 use super::loaded::Loaded;
 use super::player::Player;
 use super::playlists::Import;
 use super::query::Query;
 use super::queue::Queue;
-use super::recommendations::Recommendations;
 use super::shared::{Shared, Task};
 use super::sinks::Sink;
 use super::smart::Smart;
 use super::statistics::Statistics;
+use super::suggestions::Suggestions;
 use super::upkeep::Upkeep;
 use super::window::Window;
 use crate::nav::Page;
@@ -37,7 +38,9 @@ pub struct Model {
     /// The lyrics of the song that plays, with the rest that is known of it.
     pub words: Loaded<Details>,
     pub query: Query,
-    pub recommendations: Loaded<Recommendations>,
+    pub suggestions: Suggestions,
+    /// The recommendation playlists of each day.
+    pub daily: Daily,
     /// Between a playlist here and on a service.
     pub difference: Loaded<Value>,
     pub sinks: Loaded<Vec<Sink>>,
@@ -63,7 +66,8 @@ impl Model {
             queue: Queue::default(),
             words: Loaded::default(),
             query: Query::default(),
-            recommendations: Loaded::default(),
+            suggestions: Suggestions::default(),
+            daily: Daily::default(),
             difference: Loaded::default(),
             sinks: Loaded::default(),
             smart: Smart::default(),

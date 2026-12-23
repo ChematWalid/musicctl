@@ -286,6 +286,8 @@ def test_watch_journal_is_merged_and_server_token_left_out(tmp_path: Path) -> No
     from musicctl import backup
 
     assert backup.layout.is_state("plays.jsonl") and not backup.layout.is_state("serve.json")
+    assert backup.layout.is_state("dismissed.json") and backup.layout.is_state("daily.json")
+    assert not backup.layout.is_state("suggestions.json")  # of the last search, with pictures beside it
     one, two = (json.dumps({"played_at": day, "title": "T"}) for day in ("2026-01-01", "2026-01-02"))
     (tmp_path / "plays.jsonl").write_text(f"\n{one}", encoding="utf-8")
     archived = backup.Contents(

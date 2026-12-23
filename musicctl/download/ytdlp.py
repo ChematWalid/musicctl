@@ -14,7 +14,7 @@ from ..core.models import TrackResult
 from ..core.naming import sanitize_filename
 from .probe import probe_audio
 from .progress import ProgressCallback
-from .tools import find_bin
+from .tools import find_ytdlp
 
 log = logging.getLogger("musicctl")
 
@@ -22,9 +22,8 @@ _PERCENT = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%")
 
 
 def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
-    ytdlp = find_bin("yt-dlp", (str(Path("~/.local/share/uv/tools/spotdl/bin/yt-dlp").expanduser()),))
     return [
-        *(ytdlp, "--no-playlist", "-x"),
+        *(find_ytdlp(), "--no-playlist", "-x"),
         *("--audio-format", cfg.audio_format, "--audio-quality", "0"),
         *("--embed-thumbnail", "--add-metadata"),
         *("--paths", f"home:{cfg.tracks_dir}", "-o", out_tpl),

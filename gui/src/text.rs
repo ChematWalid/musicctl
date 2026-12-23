@@ -90,6 +90,16 @@ pub fn date(time: f64) -> String {
     format!("{:04}-{month:02}-{day:02}", era * 400 + year)
 }
 
+/// `2026-12-31` as "Thursday 31 December"; `months` begin with January.
+pub fn day_title(weekday: &str, date: &str, months: &[&str; 12]) -> String {
+    let mut parts = date.split('-').skip(1).map(|part| part.parse::<usize>().ok());
+    let month = parts.next().flatten().and_then(|month| months.get(month.checked_sub(1)?));
+    match (month, parts.next().flatten()) {
+        (Some(month), Some(day)) => format!("{weekday} {day} {month}"),
+        _ => format!("{weekday} {date}"),
+    }
+}
+
 /// How long something took.
 pub fn took(seconds: f64) -> String {
     let whole = seconds.round() as u64;
@@ -162,6 +172,13 @@ mod tests {
         assert_eq!(ago(3_700.0).as_deref(), Some("1 hour ago"));
         assert_eq!(ago(700_000.0), None);
         assert_eq!((took(0.2), took(200.0)), ("less than a second".into(), "3 min 20 s".into()));
+    }
+
+    #[test]
+    fn days_have_a_date() {
+        let months = &cpui::Locale::en().months;
+        assert_eq!(day_title("Monday", "2026-12-07", months), "Monday 7 December");
+        assert_eq!(day_title("Monday", "2026-00-07", months), "Monday 2026-00-07");
     }
 
     #[test]

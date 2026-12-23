@@ -2,9 +2,10 @@
 
 use cpui::{IconName, Ui};
 
-use super::playlist_menu::{Target, target_items};
+use super::playlist_menu::target_items;
 use crate::nav::{Command, keymap};
 use crate::state::library::Playlist;
+use crate::state::playlists::Target;
 use crate::text::count_tracks;
 
 pub enum TrackAction {

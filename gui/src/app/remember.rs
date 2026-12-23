@@ -39,10 +39,10 @@ impl Gui {
         }
     }
 
-    /// The player that this window started, if it plays now.
+    /// The player that this window started, if it plays now. A preview is not music to keep.
     fn own_music(&self) -> Option<String> {
         let now = &self.player.now;
-        let playing = now.player.as_ref().filter(|_| now.state == State::Playing);
+        let playing = now.player.as_ref().filter(|_| now.state == State::Playing && !now.preview);
         self.shared.owned_player().filter(|own| Some(own) == playing)
     }
 
@@ -78,6 +78,9 @@ impl Gui {
     /// The last thing before the window closes. What it still owns then ends with it; music that is
     /// paused does too, as nobody would find it again.
     fn leave(&mut self, choice: WhenClosed) {
+        if !self.player.now.preview {
+            self.shared.own_preview(None); // it has ended, and what plays now may belong to somebody else
+        }
         let left = self.own_music().filter(|_| choice == WhenClosed::Keep);
         if left.is_some() {
             self.shared.own_player(None);

@@ -39,6 +39,14 @@
 
 `musicctl pull ytmusic {{playlist}}`
 
+- Listen to a YouTube song without saving it:
+
+`musicctl play --url {{url}} --background`
+
+- Make a playlist of new songs every day:
+
+`musicctl timer enable daily`
+
 - Save 20 recommendations based on your most played songs:
 
 `musicctl recommend --from-history --size {{20}} --save`

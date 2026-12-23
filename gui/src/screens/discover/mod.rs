@@ -1,6 +1,7 @@
 //! New music. One module per tab.
 
 mod add;
+mod daily;
 mod recommend;
 
 use cpui::Ui;
@@ -8,9 +9,10 @@ use cpui::Ui;
 use self::add::Add;
 use self::recommend::Recommend;
 use crate::components::header::header;
-use crate::state::loaded::Loaded;
-use crate::state::recommendations::Recommendations;
+use crate::state::client::Playback;
+use crate::state::daily::Daily;
 use crate::state::shared::Shared;
+use crate::state::suggestions::Suggestions;
 
 #[derive(Default)]
 pub struct Discover {
@@ -23,15 +25,29 @@ pub struct Discover {
 enum Tab {
     #[default]
     Recommend,
+    Daily,
     Add,
 }
 
+/// What this screen shows and changes, besides what it keeps itself.
+pub struct Found<'a> {
+    pub suggestions: &'a mut Suggestions,
+    pub daily: &'a mut Daily,
+    /// What the player does.
+    pub now: &'a Playback,
+}
+
 impl Discover {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, found: &mut Loaded<Recommendations>) {
+    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, found: Found<'_>) {
         header(ui, "Discover", "Find music you do not have yet, and download it into a playlist.");
-        ui.tabs(&mut self.tab, &[(Tab::Recommend, "Recommendations"), (Tab::Add, "Add a song")]).line();
+        let tabs = [(Tab::Recommend, "Recommendations"), (Tab::Daily, "Each day"), (Tab::Add, "Add a song")];
+        ui.tabs(&mut self.tab, &tabs).line();
         match self.tab {
-            Tab::Recommend => self.recommend.show(ui, shared, found),
+            Tab::Recommend => {
+                self.recommend.quiet = daily::today(ui, shared, found.daily);
+                self.recommend.show(ui, shared, found.suggestions, found.now);
+            }
+            Tab::Daily => daily::show(ui, shared, found.daily),
             Tab::Add => self.add.show(ui, shared),
         }
     }

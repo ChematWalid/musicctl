@@ -49,10 +49,10 @@ class Listing:
 
 def _mpv(cfg: MusicConfig) -> MpvControl | None:
     """The mpv with the queue (None: nothing plays). Raises `MusicctlError` for another player."""
-    started = started_players(cfg)
+    started = [p for p in started_players(cfg) if not p.preview]
     if mpv := next((p for p in started if p.player == "mpv"), None):
         return MpvControl(cfg, mpv)
-    if started or ((found := find(cfg)) and found[1].state != "stopped"):
+    if started or ((found := find(cfg)) and found[1].state != "stopped" and not found[1].preview):
         raise MusicctlError("The queue needs mpv.")
     return None
 

@@ -5,36 +5,25 @@ from __future__ import annotations
 import json
 import logging
 import random
+from collections.abc import Collection
 from dataclasses import dataclass, field
-from datetime import datetime
+from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.merged import merged_files
 from ..core.naming import normalize_key, sanitize_filename
 from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
+from ..download.providers import NO_NETWORK, OFFLINE, VIDEO_ID, video_url
 from ..download.spotdl_env import run_json_helper
+from ..errors import MusicctlError, UsageError
 from ..helpers import HELPERS_DIR
 from ..history import HISTORY
 from ..history.stats import analyze
+from .suggestions import Recommendation as Recommendation
+from .suggestions import dismissed
 
 log = logging.getLogger("musicctl")
-
-
-@dataclass(frozen=True)
-class Recommendation:
-    """Single recommended track."""
-
-    artist: str
-    title: str
-    video_id: str
-    url: str
-    seed: str
-
-    @property
-    def label(self) -> str:
-        """`Artist - Title`."""
-        return f"{self.artist} - {self.title}"
 
 
 @dataclass(frozen=True)
@@ -75,19 +64,21 @@ def next_available_playlist_name(store: PlaylistStore, base_name: str, overwrite
     return f"{safe_base} ({n})"
 
 
-def daily_playlist_name() -> str:
-    """Return e.g. 'Monday Recommendation' for today's weekday."""
-    return f"{datetime.now().strftime('%A')} Recommendation"
-
-
-def _most_played(store: PlaylistStore, count: int, history_source: str) -> list[str]:
+def most_played(
+    store: PlaylistStore, count: int, history_source: str, avoid: Collection[str] = ()
+) -> list[str]:
+    """Some of the songs that are played most; those in `avoid` only when there are no others."""
     hist = analyze(HISTORY.get(history_source).plays(store.cfg), top_n=count * 3)
-    top = [t for t, _ in hist.top_tracks]
+    top = _others([t for t, _ in hist.top_tracks], avoid)
     # Mix top played + slight randomness for daily variety
     head = top[: max(2, count // 2)]
     rest = top[len(head) :]
     random.shuffle(rest)
     return (head + rest)[:count]
+
+
+def _others(songs: list[str], avoid: Collection[str]) -> list[str]:
+    return [song for song in songs if song not in avoid] or songs
 
 
 def pick_seeds(
@@ -97,8 +88,9 @@ def pick_seeds(
     from_history: bool,
     max_seeds: int = 5,
     history_source: str = "cliamp",
+    avoid: Collection[str] = (),
 ) -> list[str]:
-    """Select seed track labels from explicit args, playlists, or cliamp history."""
+    """Select seed track labels from explicit args, playlists, or cliamp history, rather not from `avoid`."""
     if explicit_seeds:
         return explicit_seeds[:max_seeds]
 
@@ -111,7 +103,9 @@ def pick_seeds(
             random.shuffle(candidates)
             return list(dict.fromkeys(candidates))[:max_seeds]
 
-    if (from_history or not from_playlists) and (played := _most_played(store, max_seeds, history_source)):
+    if (from_history or not from_playlists) and (
+        played := most_played(store, max_seeds, history_source, avoid)
+    ):
         return played
 
     # Fallback: sample from any local .m3u8 playlist
@@ -120,11 +114,9 @@ def pick_seeds(
             continue
         entries = store.load(name)
         candidates.extend(e.label for e in entries if e.label)
-    if candidates:
-        random.shuffle(candidates)
-        return list(dict.fromkeys(candidates))[:max_seeds]
-
-    return []
+    candidates = _others(list(dict.fromkeys(candidates)), avoid)
+    random.shuffle(candidates)
+    return candidates[:max_seeds]
 
 
 def fetch_recommendations(
@@ -132,16 +124,23 @@ def fetch_recommendations(
     seeds: list[dict[str, str]],
     size: int = 15,
     include_known: bool = False,
+    skip: Collection[str] = (),
 ) -> list[Recommendation]:
-    """Query YouTube Music for `seeds` (see `resolve_seeds`) and return `size` recommendations."""
+    """
+    Query YouTube Music for `seeds` (see `resolve_seeds`) and return `size` recommendations.
+
+    Args:
+        skip: `Artist - Title` of songs to leave out, besides those the user has dismissed.
+    """
     if not seeds:
         raise ValueError(
             "No seed songs found. Play some tracks first or pass --from, --seed, --artist, --genre or --tag."
         )
 
-    raw_items = run_json_helper(HELPERS_DIR / "ytm_radio.py", json.dumps(seeds), what="YouTube Music radio")
+    raw_items = _ask(seeds)
     seed_keys = {normalize_key(s["text"]) for s in seeds if s["kind"] == "song"}
-    seen_keys: set[str] = set()
+    seen_keys = {normalize_key(label) for label in skip}
+    unwanted = dismissed(cfg.state_dir)
     recs: list[Recommendation] = []
     merged = merged_files(cfg)
 
@@ -155,9 +154,36 @@ def fetch_recommendations(
             primary_artist = artist.split(",")[0].strip()
             if find_existing_in_tracks(cfg.tracks_dir, primary_artist, title, merged) is not None:
                 continue
+        song = _suggested(item)
+        if song is None or unwanted.has(song):
+            continue
         seen_keys.add(key)
-        recs.append(Recommendation(artist, title, item["video_id"], item["url"], item["seed"]))
+        recs.append(song)
         if len(recs) >= size:
             break
 
     return recs
+
+
+def _ask(seeds: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """The songs that YouTube Music has for `seeds`. Raises `MusicctlError` if it answers for none of them."""
+    try:
+        songs: list[dict[str, Any]] = run_json_helper(
+            HELPERS_DIR / "ytm_radio.py", json.dumps(seeds), what="YouTube Music radio"
+        )
+    except MusicctlError as exc:
+        if OFFLINE.search(str(exc)):
+            raise MusicctlError(NO_NETWORK) from exc
+        raise
+    return songs
+
+
+def _suggested(item: dict[str, Any]) -> Recommendation | None:
+    """One answer of YouTube Music (None: its address is none that can be played)."""
+    try:
+        url = video_url(item["url"])
+    except UsageError as exc:
+        log.info("%s", exc)
+        return None
+    more = {name: item.get(name) for name in ("duration", "album", "thumbnail")}
+    return Recommendation(item["artist"], item["title"], url[-VIDEO_ID:], url, item["seed"], **more)

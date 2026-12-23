@@ -46,6 +46,7 @@ from . import smart as smart
 from . import stats as stats
 from . import sync as sync
 from . import tag as tag
+from . import timer as timer
 from . import undo as undo
 from . import unpin as unpin
 from . import watch as watch

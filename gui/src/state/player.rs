@@ -169,6 +169,11 @@ impl Shared {
         self.client.owned_player()
     }
 
+    /// See [`Client::own_preview`](super::client::Client::own_preview).
+    pub fn own_preview(&self, player: Option<&str>) {
+        self.client.own_preview(player);
+    }
+
     /// `musicctl player ACTION`.
     pub fn control(&mut self, ui: &Ui<'_>, action: Vec<String>) {
         let asks = action == ["status"];

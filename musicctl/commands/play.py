@@ -7,8 +7,11 @@ import os
 from dataclasses import replace
 
 from ..core.models import PlaylistEntry
+from ..download.providers import video_url
 from ..errors import MusicctlError, UsageError
 from ..query import playing
+from ..services import suggestions
+from ..services.control import preview
 from ..services.last_played import resumable
 from ..services.place import SHUFFLES, Place, Source
 from ..services.player import PLAYERS, choose_player, player_command
@@ -23,6 +26,14 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--player", choices=sorted(PLAYERS), help="Player (default: [play] player, else the first installed)"
     )
+    p.add_argument(
+        "--url",
+        nargs="+",
+        default=[],
+        metavar="URL",
+        help="Listen to YouTube songs without saving them; what played before waits, and `player resume` goes "
+        "on with it",
+    )
     p.add_argument("--resume", action="store_true", help="Go on where the last list stopped")
     playing.add_options(p)
 
@@ -33,8 +44,29 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
         args.playlist, args.shuffle = args.shuffle, "on"
     playing.check_options(args)
     others = args.playlist or args.shuffle or args.start is not None or args.next or args.queue or args.source
+    if args.url and (args.resume or args.player not in (None, "mpv") or _more_than_start(args)):
+        raise UsageError("--url plays in mpv, and takes only --start and --background.")
     if args.resume and others:
         raise UsageError("--resume goes on with the last list: it takes no playlist, and only --background.")
+
+
+def _more_than_start(args: argparse.Namespace) -> bool:
+    return any((args.playlist, args.shuffle, args.song, args.next, args.queue, args.source))
+
+
+def _preview(ctx: Context) -> int:
+    urls = [video_url(url) for url in ctx.args.url]
+    names = {song.url: song.label for song in suggestions.last(ctx.cfg.state_dir)}
+    songs = [(url, names.get(url, "")) for url in urls]
+    url, label = songs[min(max(ctx.args.start or 1, 1), len(songs)) - 1]
+    label = label or url
+    if ctx.dry_run:
+        ctx.out.emit({"player": "mpv", "url": urls}, f"Would play {label} in mpv.")
+        return 0
+    code = preview(ctx.cfg, songs, ctx.args.start, ctx.args.background)
+    if ctx.args.background:
+        ctx.out.emit({"player": "mpv", "url": urls}, f"Playing {label} in mpv, without saving it.")
+    return code
 
 
 def _songs(ctx: Context, name: str) -> list[PlaylistEntry]:
@@ -68,6 +100,8 @@ def _play(ctx: Context, name: str, file: str, place: Place) -> int:
 def run(ctx: Context) -> int:
     """Execute `play` (blocks until the player exits, unless `--background`)."""
     check(ctx.args)
+    if ctx.args.url:
+        return _preview(ctx)
     if ctx.args.resume:
         return _resume(ctx)
     name = ctx.args.playlist or next(iter(pick(ctx.store.names(), "playlist")), "")
@@ -94,6 +128,6 @@ COMMAND = register(
         interactive=("*",),
         check=check,
         kind="playback",
-        title=lambda args: f"Play {args.playlist or 'a playlist'}",
+        title=lambda args: "Listen to a song" if args.url else f"Play {args.playlist or 'a playlist'}",
     )
 )

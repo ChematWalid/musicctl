@@ -10,16 +10,19 @@ use std::time::Duration;
 use cpui::{IconName, Response, Theme, Ui};
 
 use super::cover::cover_with;
+use super::playlist_menu::target_items;
 use super::song_names::title_and_artist;
 use crate::state::client::{Playback, Repeat, Shuffle, State};
 use crate::state::covers::Art;
+use crate::state::library::Playlist;
+use crate::state::playlists::Target;
 use crate::theme::{self, COVER_SCRIM, ON_SCRIM, size, space};
 
 /// How often the position is drawn again while music plays.
 const TICK: Duration = Duration::from_millis(500);
 
 /// What the user asked of the player.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum PlayerEvent {
     Previous,
     /// Play or pause.
@@ -38,21 +41,27 @@ pub enum PlayerEvent {
     Lyrics,
     /// Open what plays next.
     UpNext,
+    /// Download the song of this preview.
+    Add(Target),
 }
 
-/// `position` is in seconds, counted to now; `art` is the cover of the track.
-pub fn player_bar(ui: &mut Ui<'_>, now: &Playback, position: Option<f64>, art: &Art) -> Option<PlayerEvent> {
+/// `position` is in seconds, counted to now; `art` is the cover of the track; a preview can be added to
+/// `playlists`.
+pub fn player_bar(
+    ui: &mut Ui<'_>,
+    now: &Playback,
+    position: Option<f64>,
+    art: &Art,
+    playlists: &[Playlist],
+) -> Option<PlayerEvent> {
     let narrow = ui.window_size().0 < size::PLAYER_BAR_FROM;
     let side = if narrow { size::PLAYER_SIDE_NARROW } else { size::PLAYER_SIDE };
     let shelf = theme::shelf(&ui.theme());
     let mut event = None;
     let bar = ui.row().w_fill().h(size::PLAYER_BAR).px(space::MEDIUM).gap(space::LARGE);
     let ((), area) = bar.items_center().bg(shelf).children_with_response(|ui| {
-        ui.row().w(side).gap(space::MEDIUM).items_center().children(|ui| {
-            if track(ui, now, art) {
-                event = Some(PlayerEvent::Lyrics);
-            }
-        });
+        let row = ui.row().w(side).gap(space::MEDIUM).items_center();
+        event = row.children(|ui| song(ui, now, art, playlists));
         ui.column().w_fill().items_center().children(|ui| {
             let controls =
                 ui.column().w_fill().max_w(size::SEEK).h(size::HIT + size::SEEK_ROW).items_center();
@@ -60,23 +69,39 @@ pub fn player_bar(ui: &mut Ui<'_>, now: &Playback, position: Option<f64>, art: &
                 // First, so that the buttons are above the part of it that reaches under them.
                 let row = ui.row().absolute().left(0).right(0).bottom(0).h(size::SEEK_ROW);
                 row.gap(space::SMALL).items_center().children(|ui| {
-                    event = seek::seek(ui, now, position).map(PlayerEvent::Seek).or(event);
+                    event = seek::seek(ui, now, position).map(PlayerEvent::Seek).or(event.take());
                 });
-                event = transport::transport(ui, now).or(event);
+                event = transport::transport(ui, now).or(event.take());
             });
         });
         ui.row().w(side).pr(space::SMALL).gap(space::TIGHT).items_center().justify_end().children(|ui| {
             if button(ui, IconName::ListOrdered, "Up next", "Up next", now.has_song()) {
                 event = Some(PlayerEvent::UpNext);
             }
-            event = volume::volume(ui, now, narrow).or(event);
+            event = volume::volume(ui, now, narrow).or(event.take());
         });
     });
-    event = stop_menu(ui, &area, now).or(event);
+    event = stop_menu(ui, &area, now).or(event.take());
     if now.state == State::Playing {
         ui.request_repaint_after(TICK);
     }
     event
+}
+
+/// What plays, and for a preview the button to keep it.
+fn song(ui: &mut Ui<'_>, now: &Playback, art: &Art, playlists: &[Playlist]) -> Option<PlayerEvent> {
+    let lyrics = track(ui, now, art).then_some(PlayerEvent::Lyrics);
+    let add = if now.preview { add_menu(ui, playlists) } else { None };
+    add.map(PlayerEvent::Add).or(lyrics)
+}
+
+/// Downloads the song that is only streamed.
+fn add_menu(ui: &mut Ui<'_>, playlists: &[Playlist]) -> Option<Target> {
+    let add = ui.button("Add to library").icon(IconName::Plus).icon_only().large().ghost();
+    let add = add.tooltip("Download this song and add it to…").response();
+    let mut target = None;
+    ui.dropdown_menu(&add).children(|ui| target = target_items(ui, playlists));
+    target
 }
 
 /// What is not needed every day, for a right click on `target`.
@@ -104,7 +129,7 @@ fn track(ui: &mut Ui<'_>, now: &Playback, art: &Art) -> bool {
     }
     let title = now.title.as_deref().or(now.player.as_deref()).unwrap_or_default();
     let mut open = false;
-    cover_with(ui, art, now.file.as_deref().unwrap_or(title), size::COVER_PLAYER, "", |ui| {
+    cover_with(ui, art, now.cover_name().unwrap_or(title), size::COVER_PLAYER, "", |ui| {
         let t = ui.theme();
         let clear = Theme { muted: COVER_SCRIM, foreground: ON_SCRIM.alpha(0.0), ..t };
         let over = Theme { control_height: size::COVER_PLAYER, radius: 0.0, ..clear };
@@ -120,7 +145,12 @@ fn track(ui: &mut Ui<'_>, now: &Playback, art: &Art) -> bool {
         }
         open = lyrics.clicked();
     });
-    title_and_artist(ui, title, now.artist.as_deref().unwrap_or_default(), false);
+    ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
+        title_and_artist(ui, title, now.artist.as_deref().unwrap_or_default(), false);
+        if now.preview {
+            ui.badge("Preview").primary().tooltip("Not in your library. Stop goes back to your music.");
+        }
+    });
     open
 }
 

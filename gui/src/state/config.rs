@@ -40,7 +40,10 @@ impl Settings {
 impl Shared {
     /// Runs `args`, a change of the config file.
     pub fn save_setting(&mut self, ui: &Ui<'_>, args: Vec<String>, done: String) {
-        self.act_then(ui, args, done, |model, _| model.settings.saved());
+        self.act_then(ui, args, done, |model, _| {
+            model.settings.saved();
+            model.daily.reload();
+        });
     }
 
     /// Sets a key that the user types with its value.

@@ -49,6 +49,8 @@ cpui::actions! {
         Details = "details",
         /// Shows the playlist in its own order, in which songs can be moved.
         OwnOrder = "own-order",
+        /// Previews the song after the one that could not be played.
+        NextPreview = "next-preview",
         Activity = "activity",
         /// Shows the logins.
         Accounts = "accounts",

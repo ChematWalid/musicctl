@@ -33,7 +33,13 @@ DONE = {
     **{"Measure": "Measured", "Merge": "Merged", "Move": "Moved", "Pull": "Pulled", "Push": "Pushed"},
     **{"Rebuild": "Rebuilt", "Refresh": "Refreshed", "Remove": "Removed", "Rename": "Renamed"},
     **{"Repair": "Repaired", "Restore": "Restored", "Save": "Saved", "Shuffle": "Shuffled", "Sort": "Sorted"},
-    **{"Submit": "Submitted", "Sync": "Synced", "Tag": "Tagged", "Transcribe": "Transcribed"},
+    **{
+        "Submit": "Submitted",
+        "Sync": "Synced",
+        "Tag": "Tagged",
+        "Transcribe": "Transcribed",
+        "Turn": "Turned",
+    },
     **{"Undo": "Undid", "Unpin": "Unpinned"},
 }
 """The first words of titles, and what they become when the run has ended well."""

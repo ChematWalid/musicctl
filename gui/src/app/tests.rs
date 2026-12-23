@@ -7,9 +7,11 @@ use cpui_test::{Harness, Role, Setup};
 use serde_json::{Value, json};
 
 mod basics;
+mod daily;
 mod features;
 mod player;
 mod sorting;
+mod suggestions;
 
 use super::*;
 use crate::state::client::{Client, Event, JobId};
@@ -28,6 +30,8 @@ pub struct Fake {
     pub ended: Mutex<Vec<(JobId, Value)>>,
     started: Mutex<u64>,
     pub owned: Mutex<Option<String>>,
+    /// The player of the preview.
+    pub previews: Mutex<Option<String>>,
 }
 
 impl Fake {
@@ -49,6 +53,7 @@ impl Fake {
             "activity --limit=200" => json!([]),
             "player status" => json!({"player": null, "state": "stopped"}),
             "player last" => Value::Null,
+            "recommend last" => json!({"recommendations": []}),
             _ if line.starts_with("query -- list") => json!({"tracks": [row(1, "One")]}),
             _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
             _ => json!({}),
@@ -70,7 +75,17 @@ impl Client for Fake {
             self.covers.lock().unwrap().push(files.to_vec());
             return Ok(serde_json::from_value(envelope).unwrap());
         }
-        let reads = ["list", "show", "player status", "player last", "query -- list", "activity"];
+        let reads = [
+            "list",
+            "show",
+            "player status",
+            "player last",
+            "query -- list",
+            "activity",
+            "recommend last",
+            "recommend days",
+            "timer status",
+        ];
         if line.contains("| play") || !reads.iter().any(|read| line.starts_with(read)) {
             self.calls.lock().unwrap().push(line.clone());
         }
@@ -108,6 +123,9 @@ impl Client for Fake {
     }
     fn owned_player(&self) -> Option<String> {
         self.owned.lock().unwrap().clone()
+    }
+    fn own_preview(&self, player: Option<&str>) {
+        *self.previews.lock().unwrap() = player.map(str::to_owned);
     }
     fn listen(&self, report: &dyn Fn(Event)) {
         report(Event::Connected);

@@ -22,9 +22,9 @@ from ..errors import MusicctlError
 from ..history import HISTORY, Play
 from ..history.mpris import MPRIS, NAME
 from ..history.scrobble import announce, scrobble, targets
-from .listening import Tracker, read_players, recorded_before
+from .listening import Playback, Tracker, read_players, recorded_before
 from .mpris import bus_players, monitor
-from .player import PLAYERS
+from .player import PLAYERS, started_players
 
 log = logging.getLogger("musicctl")
 
@@ -144,6 +144,13 @@ def watch(
             sender.stop()
 
 
+def _heard(cfg: MusicConfig, players: list[str]) -> dict[int, Playback]:
+    """What plays, without previews: with mpv-mpris, one is on the bus like any other mpv."""
+    states = read_players(players, cfg.tracks_dir)
+    previews = [p for p in started_players(cfg, every_library=True) if p.preview]
+    return {pid: s for pid, s in states.items() if not any(p.owns(pid) for p in previews)}
+
+
 def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:
     changes: queue.SimpleQueue[None] = queue.SimpleQueue()  # its put() is safe in signal handlers
     stopped = threading.Event()
@@ -160,7 +167,7 @@ def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:
         log.info("Watching %s", ", ".join(players))
         while not stopped.is_set():
             try:
-                states = read_players(players, cfg.tracks_dir)
+                states = _heard(cfg, players)
             except MusicctlError as exc:
                 if not stopped.is_set():
                     log.warning("Cannot read the players: %s", exc)

@@ -35,6 +35,8 @@ pub struct Server {
     /// shortcut: known by name only, so one that another program started later with `--background`
     /// (it replaces ours) is stopped too; needs `player stop` to accept an identity.
     player: Mutex<Option<String>>,
+    /// The one that plays a preview over it.
+    preview: Mutex<Option<String>>,
 }
 
 #[derive(Default)]
@@ -51,6 +53,7 @@ impl Server {
             link: Mutex::default(),
             closing: AtomicBool::new(false),
             player: Mutex::default(),
+            preview: Mutex::default(),
         }
     }
 
@@ -59,9 +62,13 @@ impl Server {
         // A start in progress holds the lock, and gives up when it sees this.
         self.closing.store(true, Ordering::Relaxed);
         let link = std::mem::take(&mut *self.lock());
-        let player = self.player.lock().unwrap_or_else(PoisonError::into_inner).take();
+        let take =
+            |player: &Mutex<Option<String>>| player.lock().unwrap_or_else(PoisonError::into_inner).take();
+        // The preview first: the player below it is found only then.
+        let players = [take(&self.preview), take(&self.player)];
         let mut result = Ok(());
-        if let (Some(player), Some(address)) = (player, &link.address) {
+        for player in players.into_iter().flatten() {
+            let Some(address) = &link.address else { break };
             let stop = json!({"args": ["player", "stop", "--player", player]});
             // It fails when the player has ended by itself.
             if matches!(address.call("command", &stop), Err(Lost::Unsent(_) | Lost::Unanswered(_))) {
@@ -197,6 +204,10 @@ impl Client for Server {
 
     fn owned_player(&self) -> Option<String> {
         self.player.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn own_preview(&self, player: Option<&str>) {
+        *self.preview.lock().unwrap_or_else(PoisonError::into_inner) = player.map(str::to_owned);
     }
 
     fn listen(&self, report: &dyn Fn(Event)) {

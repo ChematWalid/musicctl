@@ -12,6 +12,7 @@ use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::remedy::remedy;
 use crate::components::sidebar::{SidebarEvent, SidebarProps, sidebar};
 use crate::nav::{Command, Page, keymap};
+use crate::screens::discover::Found;
 use crate::screens::playing::{Beside, Music};
 use crate::state::covers::Art;
 use crate::state::model::Model;
@@ -84,14 +85,17 @@ impl Gui {
                 self.playing.show(ui, shared, music, tint);
             }
             Page::Query => self.query.show(ui, shared, &mut model.query, &model.player),
-            Page::Discover => self.discover.show(ui, shared, &mut model.recommendations),
+            Page::Discover => {
+                let Model { suggestions, daily, player, .. } = model;
+                self.discover.show(ui, shared, Found { suggestions, daily, now: &player.now });
+            }
             Page::Services => self.services.show(ui, shared, &mut model.difference, &mut model.sinks),
             Page::Smart => self.smart.show(ui, shared, &mut model.smart),
             Page::Stats => self.stats.show(ui, shared, &mut model.stats),
             Page::Upkeep => self.upkeep.show(ui, shared, &mut model.upkeep),
             Page::Settings => {
                 let when_closed = &mut model.window.state.when_closed;
-                self.settings.show(ui, shared, &mut model.settings, when_closed);
+                self.settings.show(ui, shared, &mut model.settings, when_closed, &mut model.daily);
             }
             Page::Activity => self.activity.show(ui, shared),
         });
@@ -126,13 +130,20 @@ impl Gui {
     }
 
     fn player_bar(&mut self, ui: &mut Ui<'_>) {
-        let Model { shared, player, .. } = &mut self.model;
+        let Model { shared, player, suggestions, .. } = &mut self.model;
         let position = player.position(ui);
-        let art = match &player.now.file {
-            Some(file) => shared.covers.track(ui, file, size::COVER_PLAYER),
-            None => Art::None,
+        let now = &player.now;
+        let picture = now.url.as_ref().and_then(|url| suggestions.get(url)?.cover.as_deref());
+        let art = match (&now.file, picture) {
+            (Some(file), _) => shared.covers.track(ui, file, size::COVER_PLAYER),
+            (None, Some(path)) => shared.covers.at(ui, path, size::COVER_PLAYER),
+            (None, None) => Art::None,
         };
-        match player_bar(ui, &player.now, position, &art) {
+        match player_bar(ui, now, position, &art, shared.known_playlists()) {
+            Some(PlayerEvent::Add(target)) => {
+                let urls = now.url.iter().cloned().collect();
+                suggestions.add_to(ui, shared, urls, target);
+            }
             Some(PlayerEvent::Previous) => shared.control(ui, args!["previous"]),
             Some(PlayerEvent::Toggle) => player.toggle(ui, shared),
             Some(PlayerEvent::Next) => shared.control(ui, args!["next"]),

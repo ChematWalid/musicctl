@@ -17,6 +17,7 @@ from functools import partial
 from typing import IO
 
 from ...core.config import MusicConfig
+from ...core.jobs import check_cancelled
 from ...core.lock import library_lock
 from ...errors import MusicctlError
 from .. import last_played, player_settings
@@ -42,20 +43,24 @@ BRIDGE = "musicctl.services.mpris_server"  # it imports this package
 BRIDGE_LOG = "media-keys.log"  # next to the folders of the players
 
 
-def play(cfg: MusicConfig, player: str, place: Place) -> int:
+def play(cfg: MusicConfig, player: str, place: Place, preview: bool = False) -> int:
     """
     Play `place` in this terminal, with every other player paused. Its shuffle mode is the one from now on.
+
+    Args:
+        preview: The songs are links (see `preview.py`).
 
     Returns:
         The player's exit code when it ends, 0 if it was stopped from elsewhere.
     """
     require_installed(player)
     pause_others(cfg)
-    player_settings.update(cfg.state_dir, shuffle=place.shuffle)
+    if not preview:
+        player_settings.update(cfg.state_dir, shuffle=place.shuffle)
     settings = player_settings.load(cfg.state_dir)
-    proc, started = spawn(cfg, player, place, settings)
+    proc, started = spawn(cfg, player, place, settings, preview=preview)
     try:
-        _offer_media_keys(cfg, started)
+        offer_media_keys(cfg, started)
         if player != "mpv":
             last_played.save(cfg.state_dir, place)
             threading.Thread(target=_tune_in, args=(cfg, started, place, settings), daemon=True).start()
@@ -70,7 +75,7 @@ def play(cfg: MusicConfig, player: str, place: Place) -> int:
         shutil.rmtree(started.folder, ignore_errors=True)
 
 
-def _offer_media_keys(cfg: MusicConfig, started: Started) -> None:
+def offer_media_keys(cfg: MusicConfig, started: Started) -> None:
     """Put an mpv on the session bus, where the keys of the desktop go. The music never depends on it."""
     if started.player != "mpv" or sys.platform != "linux":
         return
@@ -108,18 +113,18 @@ def play_in_background(cfg: MusicConfig, player: str, place: Place) -> None:
     ):
         replaced = started_players(cfg)
         pause_others(cfg, {p.pid for p in replaced})
-        for old in replaced:
+        for old in reversed(replaced):  # what was set in the newest counts
             _keep_settings(cfg, old)
             old.terminate()
         player_settings.update(cfg.state_dir, shuffle=place.shuffle)
         settings = player_settings.load(cfg.state_dir)
         proc, started = spawn(cfg, player, place, settings, output)
         try:
-            _wait_until_playing(cfg, proc, started, output)
+            wait_until_playing(cfg, proc, started, output)
         except BaseException:
             started.terminate()
             raise
-        _offer_media_keys(cfg, started)
+        offer_media_keys(cfg, started)
         if player != "mpv":
             last_played.save(cfg.state_dir, place)
             _tune(cfg, started, place, settings)
@@ -164,41 +169,52 @@ def _tune_in(cfg: MusicConfig, started: Started, place: Place, settings: PlayerS
     """`_tune` as soon as it plays."""
     deadline = time.monotonic() + START_SECONDS
     while time.monotonic() < deadline and started.alive:
-        if _is_playing(cfg, started):
+        if _plays(_now(cfg, started)):
             return _tune(cfg, started, place, settings)
         time.sleep(POLL_SECONDS)
 
 
-def _wait_until_playing(
-    cfg: MusicConfig, proc: subprocess.Popen[bytes], started: Started, output: IO[bytes]
+def _plays(now: Status) -> bool:
+    return now.state == "playing" and (now.position or 0) > 0
+
+
+def wait_until_playing(
+    cfg: MusicConfig,
+    proc: subprocess.Popen[bytes],
+    started: Started,
+    output: IO[bytes],
+    ready: Callable[[Status], bool] = _plays,
+    seconds: float = START_SECONDS,
 ) -> None:
-    deadline = time.monotonic() + START_SECONDS
+    """Raises `MusicctlError` with the player's own words if it is not `ready` within `seconds`."""
+    deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
+        check_cancelled()
         code = proc.poll()
         if code is not None:
             if started.player == "mpv" and code == 0:  # already at the end; the others always return 0
                 return
             break
-        if _is_playing(cfg, started):
+        if ready(_now(cfg, started)):
             # VLC goes on in silence.
-            if b"failed to create audio output" not in _read(output):
+            if b"failed to create audio output" not in read_output(output):
                 return
             break
         time.sleep(POLL_SECONDS)
-    text = re.sub(r"(?m)^\[ipc_.*$|^\[[0-9a-f]+\] ", "", _read(output).decode(errors="replace"))
+    text = re.sub(r"(?m)^\[ipc_.*$|^\[[0-9a-f]+\] ", "", read_output(output).decode(errors="replace"))
     reason = " / ".join(list(dict.fromkeys(x.strip() for x in text.splitlines() if x.strip()))[-2:])
     raise MusicctlError(f"{started.player} did not start playing{f': {reason}' if reason else '.'}")
 
 
-def _read(output: IO[bytes]) -> bytes:
+def read_output(output: IO[bytes]) -> bytes:
+    """What a background player has printed so far."""
     # The player writes at the same file offset: never move it.
     return os.pread(output.fileno(), 1 << 20, 0)
 
 
-def _is_playing(cfg: MusicConfig, started: Started) -> bool:
+def _now(cfg: MusicConfig, started: Started) -> Status:
     try:
         control = control_of(cfg, started)
-        now = control.status() if control else Status()
+        return control.status() if control else Status()
     except MusicctlError:  # still starting
-        return False
-    return now.state == "playing" and (now.position or 0) > 0
+        return Status()

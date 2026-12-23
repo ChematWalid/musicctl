@@ -1,26 +1,27 @@
-//! Songs the user does not have yet, and their download.
+//! Songs that musicctl suggests, and what they are based on.
 
 use std::collections::BTreeSet;
 
-use cpui::{Font, IconName, TableColumn, Ui};
+use cpui::{IconName, Ui};
 
 use crate::args;
 use crate::components::bare_table::bare;
-use crate::components::cover::cover;
-use crate::components::cut_text::cut_text;
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
-use crate::components::playlist_menu::{Target, target_items};
-use crate::components::song_names::song_names;
-use crate::state::covers::{Art, Covers};
-use crate::state::loaded::Loaded;
-use crate::state::recommendations::{Recommendations, Song};
+use crate::components::playlist_menu::target_items;
+use crate::components::suggestion_row::{SuggestionArt, SuggestionEvent, suggestion_columns, suggestion_row};
+use crate::state::client::Playback;
+use crate::state::covers::Covers;
+use crate::state::playlists::Target;
 use crate::state::shared::Shared;
+use crate::state::suggestions::{FIND, Suggestion, Suggestions};
 use crate::text::count_tracks;
 use crate::theme::{size, space};
 
 #[derive(Default)]
 pub struct Recommend {
+    /// Another button of this view stands out: "Find more" does not.
+    pub quiet: bool,
     by: Seed,
     playlists: Vec<String>,
     text: String,
@@ -46,7 +47,7 @@ struct SeedKind {
     name: &'static str,
     /// What to type; empty where nothing is typed.
     hint: &'static str,
-    /// What to do before "Find" works.
+    /// What to do before "Find more" works.
     missing: &'static str,
 }
 
@@ -88,40 +89,66 @@ impl Default for Size {
 }
 
 impl Recommend {
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Recommendations>) {
-        self.question(ui, shared, slot);
-        loaded(ui, slot, |_, _| {});
-        let Some(found) = &slot.value else {
-            if !slot.loading && slot.error.is_none() {
-                let about = "Choose what they are based on, then “Find”. Nothing is downloaded yet.";
+    /// `now` is what the player does.
+    pub fn show(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        suggestions: &mut Suggestions,
+        now: &Playback,
+    ) {
+        suggestions.read(ui, shared);
+        self.question(ui, shared, suggestions);
+        loaded(ui, &suggestions.found, |_, _| {});
+        if suggestions.songs().is_empty() {
+            if !suggestions.found.loading && suggestions.found.error.is_none() {
+                let about =
+                    "Choose what they are based on, then “Find more”. You can listen before you download.";
                 empty(ui, IconName::Sparkle, "No recommendations yet", about);
             }
             return;
-        };
-        let songs = &found.recommendations;
-        let target = add_button(ui, shared, songs.len(), self.selection.len());
-        songs_table(ui, &mut shared.covers, songs, &mut self.selection);
-        match target {
-            Some(Target::Existing(name)) => shared.download_recommended(ui, &self.chosen(songs), &name),
-            Some(Target::New) => {
-                let chosen = self.chosen(songs);
-                shared.prompt(
-                    ui,
-                    "New playlist",
-                    "Name",
-                    "Recommendations",
-                    "Create",
-                    move |model, ui, name| {
-                        model.shared.download_recommended(ui, &chosen, &name);
-                    },
-                );
-            }
-            None => {}
+        }
+        let songs = suggestions.songs();
+        self.selection.retain(|&i| i < songs.len()); // there may be fewer than in the last frame
+        if let Some(target) = add_button(ui, shared, songs.len(), self.selection.len()) {
+            let chosen = |i: &usize| self.selection.is_empty() || self.selection.contains(i);
+            let urls = (0..songs.len()).filter(chosen).map(|i| songs[i].url.clone()).collect();
+            suggestions.add_to(ui, shared, urls, target);
+        }
+        if let Some((i, event)) = songs_table(ui, shared, suggestions, now, &mut self.selection) {
+            self.carry_out(ui, shared, suggestions, i, event);
         }
     }
 
-    /// What to look for, and "Find".
-    fn question(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Recommendations>) {
+    /// Does what was asked of the song at `i`.
+    fn carry_out(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        suggestions: &mut Suggestions,
+        i: usize,
+        event: SuggestionEvent,
+    ) {
+        let song = suggestions.songs()[i].clone();
+        match event {
+            SuggestionEvent::Preview => suggestions.preview(ui, shared, &song.url),
+            SuggestionEvent::Cancel => suggestions.cancel(ui, shared),
+            SuggestionEvent::Stop => shared.control(ui, args!["stop"]),
+            SuggestionEvent::Play => Suggestions::play(ui, shared, &song),
+            SuggestionEvent::Add(target) => suggestions.add_to(ui, shared, vec![song.url], target),
+            SuggestionEvent::Dismiss => {
+                self.selection.clear(); // the rows below it move up
+                suggestions.dismiss(ui, shared, &song);
+            }
+            SuggestionEvent::MoreLikeThis => {
+                (self.by, self.text) = (Seed::Typed("seed"), song.label());
+                self.find(ui, shared, suggestions);
+            }
+        }
+    }
+
+    /// What to look for, and "Find more".
+    fn question(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions) {
         ui.flow().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
             ui.text("Based on");
             let seeds = SEEDS.map(|kind| (kind.seed, kind.name));
@@ -131,15 +158,14 @@ impl Recommend {
             ui.text("Songs");
             ui.number_input(&mut self.size.0, 1..=200).aria_label("Number of songs").w(size::INPUT_COUNT);
             ui.checkbox(&mut self.include_known, "Also songs I have");
-            let seed = self.seed();
-            let ready = seed.is_some() && !slot.loading;
-            find |= ui.button("Find").icon(IconName::Search).primary().disabled(!ready).clicked();
-            let Some(seed) = seed else {
+            let ready = self.seed().is_some();
+            let free = !shared.jobs.runs(FIND);
+            let button = ui.button("Find more").icon(IconName::Search).disabled(!ready || !free);
+            find |= if self.quiet { button.outline() } else { button.primary() }.clicked();
+            if !ready {
                 ui.text(kind.missing).muted();
-                return;
-            };
-            if find && ready {
-                self.find(ui, shared, slot, seed);
+            } else if find && free {
+                self.find(ui, shared, suggestions);
             }
         });
     }
@@ -158,18 +184,13 @@ impl Recommend {
         input.w(size::INPUT_SEED).submitted()
     }
 
-    fn find(
-        &mut self,
-        ui: &Ui<'_>,
-        shared: &mut Shared,
-        slot: &mut Loaded<Recommendations>,
-        seed: Vec<String>,
-    ) {
-        let mut args = args!["recommend", format!("--size={}", self.size.0)];
-        args.extend(self.include_known.then(|| "--include-known".into()));
-        args.extend(seed);
+    fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions) {
+        let Some(seed) = self.seed() else { return };
+        let mut options = args![format!("--size={}", self.size.0)];
+        options.extend(self.include_known.then(|| "--include-known".into()));
+        options.extend(seed);
         self.selection.clear();
-        shared.read_job(ui, "Find recommendations", slot, |model| &mut model.recommendations, args);
+        suggestions.find(ui, shared, options);
     }
 
     /// The options for what was chosen; `None` when something is missing.
@@ -183,12 +204,6 @@ impl Recommend {
             Seed::Typed(option) => (!text.is_empty()).then(|| args![format!("--{option}={text}")]),
         }
     }
-
-    /// The selected ones of `songs` (none: all).
-    fn chosen(&self, songs: &[Song]) -> Vec<Song> {
-        let is_chosen = |i: &usize| self.selection.is_empty() || self.selection.contains(i);
-        (0..songs.len()).filter(is_chosen).map(|i| songs[i].clone()).collect()
-    }
 }
 
 /// The button that adds the `selected` ones of `count` songs (none: all) to a playlist.
@@ -196,7 +211,7 @@ fn add_button(ui: &mut Ui<'_>, shared: &Shared, count: usize, selected: usize) -
     let mut target = None;
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         let what = if selected == 0 { "Add all to…" } else { "Add selected to…" };
-        let add = ui.button(what).icon(IconName::Plus).primary().disabled(count == 0).response();
+        let add = ui.button(what).icon(IconName::Plus).outline().disabled(count == 0).response();
         ui.dropdown_menu(&add).children(|ui| {
             target = target_items(ui, shared.known_playlists());
         });
@@ -209,33 +224,38 @@ fn add_button(ui: &mut Ui<'_>, shared: &Shared, count: usize, selected: usize) -
     target
 }
 
-fn songs_table(ui: &mut Ui<'_>, covers: &mut Covers, songs: &[Song], selection: &mut BTreeSet<usize>) {
-    let columns = [TableColumn::new("Title").w_fill(), TableColumn::new("Because of").w_fill()];
+/// Returns what was asked, and of which song.
+fn songs_table(
+    ui: &mut Ui<'_>,
+    shared: &mut Shared,
+    suggestions: &Suggestions,
+    now: &Playback,
+    selection: &mut BTreeSet<usize>,
+) -> Option<(usize, SuggestionEvent)> {
+    let songs = suggestions.songs();
+    let columns = suggestion_columns();
+    let mut asked = None;
     bare(ui, |ui| {
         let table = ui.table(&columns, songs.len()).row_height(size::TRACK_ROW);
         table.selection(selection).h_fill().show(|row, i| {
             let song = &songs[i];
-            // Only songs in the library have a cover here.
-            let label = format!("{} - {}", song.artist, song.title);
-            row.cell(|ui| {
-                let art = covers.song(ui, &label, size::COVER_ROW);
-                song_names(ui, &art, &label, &song.title, &song.artist);
-            });
-            row.cell(|ui| {
-                if !song.seed.is_empty() {
-                    let art = covers.song(ui, &song.seed, size::COVER_SMALL);
-                    because_of(ui, &art, &song.seed);
-                }
-            });
+            let progress = suggestions.progress(song, shared, now);
+            let (covers, playlists) = (&mut shared.covers, shared.playlists.value.as_deref());
+            let art = |ui: &Ui<'_>| pictures(ui, covers, song);
+            if let Some(event) = suggestion_row(row, song, &progress, art, playlists.unwrap_or_default()) {
+                asked = Some((i, event));
+            }
         });
     });
+    asked
 }
 
-/// The song that a recommendation comes from.
-fn because_of(ui: &mut Ui<'_>, art: &Art, song: &str) {
-    ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        cover(ui, art, song, size::COVER_SMALL);
-        let font = Font::ui(ui.theme().font_size);
-        ui.column().w_fill().items_start().children(|ui| cut_text(ui, song, font, |text| text.muted()));
-    });
+fn pictures(ui: &Ui<'_>, covers: &mut Covers, song: &Suggestion) -> SuggestionArt {
+    SuggestionArt {
+        song: match &song.cover {
+            Some(path) => covers.at(ui, path, size::COVER_ROW),
+            None => covers.song(ui, &song.label(), size::COVER_ROW),
+        },
+        seed: covers.song(ui, &song.seed, size::COVER_SMALL),
+    }
 }

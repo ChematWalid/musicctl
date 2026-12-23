@@ -34,6 +34,11 @@ playlists = []
 [history]
 source = "cliamp"                        # cliamp | mpris | listenbrainz | lastfm (used by stats, recommend --from-history)
 
+[recommend]
+daily = "ask"                            # today's recommendations are missing: the window asks | auto (makes them) | off
+daily_keep = 7                           # how many of the seven "<Weekday> Recommendation" playlists stay
+daily_size = 20                          # songs in each
+
 [watch]
 # Players followed by `musicctl watch` (live scrobbling), by MPRIS name.
 players = ["mpv", "cliamp", "vlc", "audacious"]

@@ -33,6 +33,8 @@ class Status:
         shuffle_modes: What `shuffle` can be set to now; empty when the player cannot do it.
         queue_version: Another one after every change of what `player queue` returns; None without a queue.
         source: What was chosen to play, when musicctl started it.
+        url: Where the song streams from, in a preview.
+        preview: The song is not in the library: it counts as no play, and the list before it waits.
     """
 
     player: str | None = None
@@ -53,6 +55,8 @@ class Status:
     repeat: Repeat | None = None
     queue_version: int | None = None
     source: Source | None = None
+    url: str | None = None
+    preview: bool = False
 
     @property
     def track(self) -> tuple[str | None, ...]:

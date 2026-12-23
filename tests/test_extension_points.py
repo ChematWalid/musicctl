@@ -69,6 +69,7 @@ def test_every_builtin_command_is_registered() -> None:
         "sync",
         "undo",
         "tag",
+        "timer",
         "unpin",
         "watch",
     }
@@ -104,6 +105,7 @@ def test_lock_free_commands_are_marked() -> None:
         "show",
         "smart",
         "stats",
+        "timer",
         "watch",
     }
 

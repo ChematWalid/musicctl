@@ -307,6 +307,9 @@ pub mod size {
     pub const COLUMN_INDEX: f32 = 56.0;
     pub const COLUMN_LENGTH: f32 = 80.0;
     pub const COLUMN_ACTION: f32 = 40.0;
+    /// One button, and the three of a suggestion, with the space that a cell has at its sides.
+    pub const COLUMN_BUTTON: f32 = 64.0;
+    pub const COLUMN_SUGGESTION: f32 = 144.0;
     pub const COLUMN_ADDED: f32 = 120.0;
     pub const COLUMN_PLAYS: f32 = 72.0;
     /// For the longest order: nothing moves when another one is chosen.

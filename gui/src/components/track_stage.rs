@@ -29,8 +29,8 @@ impl TrackStage<'_> {
         let shadow = ui.theme().shadow;
         let around = ui.column().size(side, side).rounded(theme::cover_radius(side));
         around.shadow(32, 10, shadow).children(|ui| {
-            let file = now.file.as_deref().unwrap_or(title);
-            cover_with(ui, self.art, file, side, &format!("Cover of {of}"), |_| {});
+            let name = now.cover_name().unwrap_or(title);
+            cover_with(ui, self.art, name, side, &format!("Cover of {of}"), |_| {});
         });
     }
 
