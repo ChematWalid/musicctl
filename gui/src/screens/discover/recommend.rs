@@ -248,8 +248,8 @@ fn songs_table(
         table.selection(selection).h_fill().show(|row, i| {
             let song = &songs[i];
             let progress = suggestions.progress(song, shared, now);
-            let Shared { covers, playlists, likes, .. } = &mut *shared;
-            let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
+            let Shared { covers, playlists, likes, lyrics, .. } = &mut *shared;
+            let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
             let art = |ui: &Ui<'_>| pictures(ui, covers, song);
             if let Some(event) = suggestion_row(row, song, &progress, art, known) {
                 asked = Some((i, event));

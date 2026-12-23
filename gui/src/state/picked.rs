@@ -3,7 +3,7 @@
 use cpui::Ui;
 
 use super::asked::{SongAction, Wish};
-use super::library::{Source, Track};
+use super::library::{Details, Source, Track};
 use super::message::message;
 use super::model::Model;
 use super::pipeline::{pick, quote};
@@ -34,6 +34,13 @@ pub struct Picked {
 impl From<&Track> for Named {
     fn from(track: &Track) -> Named {
         Named { file: track.file.clone(), label: track.label.clone(), title: track.title.clone() }
+    }
+}
+
+impl From<&Details> for Named {
+    fn from(track: &Details) -> Named {
+        let label = format!("{} - {}", track.artist, track.title);
+        Named { file: track.file.clone(), label, title: track.title.clone() }
     }
 }
 
@@ -108,6 +115,7 @@ impl Model {
             SongAction::Like(like) => shared.like(ui, picked.files(), like),
             SongAction::Open(source) => self.open(ui, source),
             SongAction::Similar => self.wish = label.map(Wish::Like),
+            SongAction::FetchLyrics => shared.fetch_lyrics(ui, &picked.songs, false),
             SongAction::Copy => {
                 let labels: Vec<_> = picked.songs.iter().map(|song| song.label.as_str()).collect();
                 copy(ui, &labels.join("\n"), "Copied artist and title");

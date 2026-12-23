@@ -23,6 +23,8 @@ pub enum SongAction {
     Open(Source),
     /// Look for songs like this one.
     Similar,
+    /// Look for their lyrics online.
+    FetchLyrics,
     /// Copy artist and title.
     Copy,
     /// Show the file in the file manager.

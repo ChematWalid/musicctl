@@ -14,6 +14,7 @@ mod collections;
 mod daily;
 mod dragging;
 mod features;
+mod fetch_lyrics;
 mod gaps;
 mod home;
 mod keys;

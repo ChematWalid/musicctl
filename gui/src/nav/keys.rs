@@ -109,8 +109,14 @@ mod tests {
     use super::*;
 
     /// What only the buttons of messages ask for.
-    const BY_BUTTON: [Command; 5] =
-        [Command::OwnOrder, Command::NextPreview, Command::Activity, Command::Accounts, Command::AddSong];
+    const BY_BUTTON: [Command; 6] = [
+        Command::OwnOrder,
+        Command::NextPreview,
+        Command::Activity,
+        Command::Accounts,
+        Command::AddSong,
+        Command::WriteLyrics,
+    ];
 
     #[test]
     fn every_command_is_in_the_help_and_every_key_is_known() {

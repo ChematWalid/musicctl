@@ -79,7 +79,7 @@ fn song_items(track: &QueueTrack, known: Known<'_>) -> Menu<QueueEvent> {
     let song = Named { file: file.clone(), label: track.label.clone(), title: track.title.clone() };
     let menu = SongMenu::one(&track.artist, &track.artists, known.likes.has(file), known.playlists);
     // It is played and moved as an entry of this list.
-    let menu = SongMenu { current: true, ..menu }.menu();
+    let menu = SongMenu { current: true, lyrics: known.lyrics.wanted(file), ..menu }.menu();
     menu.map(&|action| QueueEvent::Song(song.clone(), action))
 }
 
@@ -90,6 +90,7 @@ mod tests {
 
     use super::*;
     use crate::state::likes::Likes;
+    use crate::state::lyrics::SongLyrics;
 
     struct Pressed {
         song: usize,
@@ -103,7 +104,7 @@ mod tests {
             let tracks = ["a", "b", "c", "d"].map(track);
             let table = ui.button("Table").response();
             let keys = MoveKeys { pressed: Some(self.direction) };
-            let known = Known { playlists: &[], likes: &Likes::default() };
+            let known = Known { playlists: &[], likes: &Likes::default(), lyrics: &SongLyrics::default() };
             let table = (&table, table.rect());
             self.event = actions(ui, table, &tracks, (self.song, 1), &keys, known).0;
         }

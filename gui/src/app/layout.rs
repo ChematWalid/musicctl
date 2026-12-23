@@ -168,6 +168,7 @@ impl Gui {
             from: from.as_ref(),
             playlists: shared.known_playlists(),
             liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
+            lyrics: now.file.as_deref().is_some_and(|file| shared.lyrics.wanted(file)),
             dragged: shared.dragged.as_ref(),
         };
         if let Some(event) = bar.show(ui) {

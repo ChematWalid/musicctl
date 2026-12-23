@@ -15,6 +15,8 @@ use crate::state::library::{Playlist, Source};
 pub struct PlayingMenu<'a> {
     pub now: &'a Playback,
     pub liked: bool,
+    /// Whether there may be lyrics to look for.
+    pub lyrics: bool,
     /// The list that it comes from, if it can be shown.
     pub from: Option<&'a Source>,
     pub playlists: &'a [Playlist],
@@ -29,7 +31,7 @@ impl PlayingMenu<'_> {
             let artist = now.artist.as_deref().unwrap_or_default();
             let song = SongMenu::one(artist, &now.artists, self.liked, self.playlists);
             let (album, by) = (now.album.as_deref(), now.album_artist.as_deref());
-            let song = SongMenu { current: true, ..song }
+            let song = SongMenu { current: true, lyrics: self.lyrics, ..song }
                 .with_album(album.unwrap_or_default(), by.unwrap_or_default());
             menu = song.menu().map(&PlayerEvent::Song);
         } else if now.preview {

@@ -10,6 +10,7 @@ use cpui::{IconName, Ui};
 
 use self::actions::{act, actions, use_songs};
 use self::details::details_width;
+pub use self::details::on_lyrics;
 use self::list_order::order_problem;
 use crate::components::artist_overview::artist_overview;
 use crate::components::drop_target::is_over;
@@ -244,8 +245,8 @@ impl Tracks {
 /// The albums and favourites of an artist, above all songs, in this `width`.
 fn overview(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse, width: f32) {
     let Some(about) = &browse.about else { return };
-    let Shared { covers, playlists, likes, .. } = shared;
-    let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
+    let Shared { covers, playlists, likes, lyrics, .. } = shared;
+    let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
     let art = |ui: &Ui<'_>, file: &str, side| covers.track(ui, file, side);
     if let Some(event) = artist_overview(ui, (about, known), width, art) {
         on_stats(ui, shared, event);

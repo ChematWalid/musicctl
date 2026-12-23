@@ -151,6 +151,8 @@ pub struct Details {
     pub playlists: Vec<String>,
     pub file: String,
     pub lyrics: String,
+    /// Who wrote them down, if that was a program that listened.
+    pub lyrics_by: String,
     pub timed: Vec<Line>,
 }
 

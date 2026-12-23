@@ -68,8 +68,8 @@ impl Stats {
             return played(ui, shared, stats);
         }
         let reading = shared.reading.now(ui);
-        let Shared { covers, playlists, likes, scrolled, .. } = shared;
-        let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
+        let Shared { covers, playlists, likes, lyrics, scrolled, .. } = shared;
+        let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
         let mut event = None;
         ui.key(self.tab as u8, |ui| {
             let (there, area) = shelves(ui, space::WIDE, |ui| match self.tab {
@@ -103,8 +103,8 @@ fn played(ui: &mut Ui<'_>, shared: &mut Shared, stats: &Statistics) -> Option<St
     let mut event = None;
     let reading = shared.reading.now(ui);
     loaded_from_library(ui, &stats.history, reading, |ui, history| {
-        let Shared { covers, playlists, likes, scrolled, .. } = &mut *shared;
-        let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
+        let Shared { covers, playlists, likes, lyrics, scrolled, .. } = &mut *shared;
+        let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
         let (asked, area) = recent(ui, (covers, known), history);
         event = asked;
         if let Some(area) = area {

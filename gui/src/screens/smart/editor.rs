@@ -55,8 +55,8 @@ pub fn editor(
 
 /// What the rule finds now.
 fn preview(ui: &mut Ui<'_>, shared: &mut Shared, draft: &Draft) {
-    let Shared { covers, playlists, likes, .. } = &mut *shared;
-    let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes };
+    let Shared { covers, playlists, likes, lyrics, .. } = &mut *shared;
+    let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
     let asked = rule_preview(ui, &draft.preview, known, |ui, label| {
         (covers.song(ui, label, size::COVER_ROW), covers.file_of(label))
     });

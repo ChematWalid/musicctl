@@ -5,6 +5,7 @@ use cpui::{Response, Ui};
 use super::Tracks;
 use crate::components::like_button::SongEvent;
 use crate::components::loaded::loaded;
+use crate::components::lyrics_gap::LyricsEvent;
 use crate::components::menus::song::SongMenu;
 use crate::components::menus::{Spot, menu_on};
 use crate::components::track_details::track_details;
@@ -35,24 +36,31 @@ impl Tracks {
             ui.key(&browse.inspected, |ui| {
                 let pane = ui.scroll().fill().p(space::LARGE).gap(space::MEDIUM);
                 pane.children(|ui| match &details.value {
-                    Some(track) => {
-                        let side = width - 2.0 * space::LARGE;
-                        let art = shared.covers.track(ui, &track.file, side);
-                        let liked = shared.likes.has(&track.file);
-                        let (event, cover) = track_details(ui, track, liked, &art, side);
-                        on_cover(ui, shared, track, &cover);
-                        match event {
-                            Some(SongEvent::Open(source)) => {
-                                shared.later(ui, |model, ui| model.open(ui, source));
-                            }
-                            Some(SongEvent::Like(like)) => shared.like(ui, vec![track.file.clone()], like),
-                            None => {}
-                        }
-                    }
+                    Some(track) => about(ui, shared, track, width - 2.0 * space::LARGE),
                     None => loaded(ui, details, |_, _| {}),
                 });
             });
         });
+    }
+}
+
+/// All about `track`, `side` wide.
+fn about(ui: &mut Ui<'_>, shared: &mut Shared, track: &Details, side: f32) {
+    let art = shared.covers.track(ui, &track.file, side);
+    let liked = shared.likes.has(&track.file);
+    shared.lyrics.note(track);
+    let known = (liked, shared.lyrics.step(&track.file));
+    let used = track_details(ui, track, known, &art, side);
+    on_cover(ui, shared, track, &used.cover);
+    if let Some(event) = used.lyrics {
+        on_lyrics(ui, shared, Named::from(track), event);
+    }
+    match used.event {
+        Some(SongEvent::Open(source)) => {
+            shared.later(ui, |model, ui| model.open(ui, source));
+        }
+        Some(SongEvent::Like(like)) => shared.like(ui, vec![track.file.clone()], like),
+        None => {}
     }
 }
 
@@ -65,12 +73,20 @@ fn on_cover(ui: &mut Ui<'_>, shared: &mut Shared, track: &Details, cover: &Respo
     let liked = shared.likes.has(&track.file);
     let menu = menu_on(ui, Spot::of(cover), || {
         let menu = SongMenu::one(&track.artist, &track.artists, liked, shared.known_playlists());
+        let menu = SongMenu { lyrics: shared.lyrics.wanted(&track.file), ..menu };
         menu.with_album(&track.album, &track.album_artist).menu()
     });
     if let Some(action) = menu.event {
-        let label = format!("{} - {}", track.artist, track.title);
-        let song = Named { file: track.file.clone(), label, title: track.title.clone() };
+        let song = Named::from(track);
         shared.later(ui, |model, ui| model.on_songs(ui, &Picked::song(song), action));
+    }
+}
+
+/// Does what was asked where lyrics are missing.
+pub fn on_lyrics(ui: &Ui<'_>, shared: &mut Shared, song: Named, event: LyricsEvent) {
+    match event {
+        LyricsEvent::Fetch => shared.fetch_lyrics(ui, &[song], true),
+        LyricsEvent::Write => shared.write_lyrics(ui, song),
     }
 }
 

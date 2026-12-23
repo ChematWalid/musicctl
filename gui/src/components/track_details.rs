@@ -4,19 +4,29 @@ use cpui::{Response, Ui};
 
 use super::like_button::{LikeButton, SongEvent};
 use super::link_text::{album_words, artist_words, link_paragraph};
+use super::lyrics_gap::{LyricsEvent, lyrics_gap};
 use super::play_cover::{CoverUse, cover_button};
 use crate::state::covers::Art;
 use crate::state::library::{Details, Source};
+use crate::state::lyrics::Step;
 use crate::theme::{DISPLAY, space};
 
-/// `art` is its cover, `side` wide. Returns what was clicked, and the cover, which is to play it.
+/// What was used in the details of a song.
+pub struct DetailsUsed {
+    pub event: Option<SongEvent>,
+    /// The cover, which is to play it.
+    pub cover: Response,
+    pub lyrics: Option<LyricsEvent>,
+}
+
+/// `art` is its cover, `side` wide. `step` is how far the search for its lyrics is.
 pub fn track_details(
     ui: &mut Ui<'_>,
     track: &Details,
-    liked: bool,
+    (liked, step): (bool, Option<Step>),
     art: &Art,
     side: f32,
-) -> (Option<SongEvent>, Response) {
+) -> DetailsUsed {
     let (mut opened, mut used) = (None, false);
     let label = format!("Play {}", track.title);
     let cover = cover_button(ui, (art, &track.file, side), CoverUse::Play, &label, true);
@@ -29,16 +39,15 @@ pub fn track_details(
     });
     let opened = tags(ui, track).or(opened);
     ui.separator();
-    if track.lyrics.is_empty() {
-        ui.text("No lyrics").muted();
-    }
+    let lyrics = if track.lyrics.is_empty() { lyrics_gap(ui, "No lyrics", step) } else { None };
     // One text per line: each is aligned by its own direction.
     ui.column().w_fill().gap(space::TIGHT).children(|ui| {
         for line in track.lyrics.lines() {
             ui.text(line).w_fill().selectable();
         }
     });
-    (used.then_some(SongEvent::Like(!liked)).or(opened.map(SongEvent::Open)), cover)
+    let event = used.then_some(SongEvent::Like(!liked)).or(opened.map(SongEvent::Open));
+    DetailsUsed { event, cover, lyrics }
 }
 
 /// What the tags say, and where the song is. Returns the album if it was clicked.

@@ -71,6 +71,8 @@ pub struct PlayerBar<'a> {
     /// Those that a preview can be added to.
     pub playlists: &'a [Playlist],
     pub liked: bool,
+    /// Whether there may be lyrics to look for.
+    pub lyrics: bool,
     /// Songs that can be dropped on what plays next.
     pub dragged: Option<&'a Dragged>,
 }
@@ -126,8 +128,8 @@ impl PlayerBar<'_> {
     }
 
     fn menu(&self) -> PlayingMenu<'_> {
-        let PlayerBar { now, liked, from, playlists, .. } = *self;
-        PlayingMenu { now, liked, from, playlists }
+        let PlayerBar { now, liked, lyrics, from, playlists, .. } = *self;
+        PlayingMenu { now, liked, lyrics, from, playlists }
     }
 
     /// What plays, its heart, and for a preview the button to keep it.
