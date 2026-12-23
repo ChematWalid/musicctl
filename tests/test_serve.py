@@ -260,6 +260,15 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
     assert info["token"] not in errors
 
 
+def test_a_new_user_without_a_config_file_gets_a_server(tmp_path: Path) -> None:
+    """The window starts it before the guide has made the file."""
+    homes = dict.fromkeys(("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"), str(tmp_path))
+    env = {name: value for name, value in os.environ.items() if not name.startswith("XDG_")} | homes
+    command = [sys.executable, "-m", "musicctl", "serve", "--port", "0", "--with-stdin"]
+    done = subprocess.run(command, env=env, input=b"", capture_output=True, timeout=60, check=False)
+    assert done.returncode == 0, done.stderr
+
+
 @on_linux("Windows has no files that wait for a writer")
 def test_the_server_can_be_reached_while_the_library_is_read(sandbox: Path) -> None:
     state, song = sandbox / "state" / "serve.json", sandbox / "Tracks" / "Slow - Disk.mp3"
