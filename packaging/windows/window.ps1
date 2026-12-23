@@ -38,7 +38,14 @@ function Find-Element([string]$Begins) {
 
 function Wait-Shown([string]$Begins) { [void](Wait-For $Begins { Find-Element $Begins }); "shown: $Begins" }
 
+function Wait-UntilNoJobRuns {
+    <# .SYNOPSIS
+    Waits until the line of a running job is gone: it moves the buttons above it when it goes. #>
+    [void](Wait-For "the end of the job" { -not (Find-Element "Cancel") })
+}
+
 function Invoke-Click([string]$Begins) {
+    Wait-UntilNoJobRuns
     $place = (Wait-For $Begins { Find-Element $Begins }).Current.BoundingRectangle
     [void][Native.User]::SetCursorPos($place.X + $place.Width / 2, $place.Y + $place.Height / 2)
     Start-Sleep -Milliseconds 300
