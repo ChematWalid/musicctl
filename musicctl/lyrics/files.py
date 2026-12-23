@@ -12,6 +12,7 @@ from mutagen.id3 import ID3, SYLT, USLT, ID3NoHeaderError
 
 from ..core.fsutil import atomic_write_text, keep_added_time
 from ..errors import MusicctlError
+from ..platform.reading import read_if_there
 from .lrc import LyricLine, is_synced, parse, render
 from .words import WordLine, estimate, parse_enhanced, render_enhanced
 
@@ -65,8 +66,7 @@ def read(path: Path) -> FileLyrics:
     if is_synced(uslt):
         return FileLyrics(parse(uslt), uslt_synced=True)
     lrc = sidecar(path)
-    if lrc.is_file():
-        text = lrc.read_text(encoding="utf-8", errors="replace")
+    if (text := read_if_there(lrc, "replace")) is not None:
         if is_synced(text):
             return FileLyrics(parse(text), machine=MACHINE_TAG in text)
     sylt = next((f for k, f in tags.items() if k.startswith("SYLT")), None) if tags else None
@@ -118,8 +118,8 @@ def words_path(path: Path) -> Path:
 def read_words(path: Path) -> list[WordLine]:
     """Word timing from the sidecar, else estimated from the line timing (empty without timed lyrics)."""
     sidecar_words = words_path(path)
-    if sidecar_words.is_file():
-        lines = parse_enhanced(sidecar_words.read_text(encoding="utf-8", errors="replace"))
+    if (text := read_if_there(sidecar_words, "replace")) is not None:
+        lines = parse_enhanced(text)
         if lines:
             return lines
     return estimate(read(path).lines)

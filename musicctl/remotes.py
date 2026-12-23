@@ -19,7 +19,8 @@ from .core.config import MusicConfig
 from .core.fsutil import atomic_write_text
 from .core.naming import sanitize_filename
 from .errors import MusicctlError
-from .platform.files import remove
+from .platform.files import remove, replace
+from .platform.reading import read_json_if_there
 from .registry import Registry
 
 log = logging.getLogger("musicctl")
@@ -105,14 +106,13 @@ def _base_path(state_dir: Path, remote: str, playlist: str) -> Path:
 
 
 def load_base(state_dir: Path, remote: str, playlist: str) -> Base:
-    """The recorded base state; empty (so nothing counts as removed) if missing or unreadable."""
+    """The recorded base state; empty (so nothing counts as removed) if missing or damaged."""
     path = _base_path(state_dir, remote, playlist)
-    if not path.is_file():
-        return Base()
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        if (data := read_json_if_there(path, None)) is None:
+            return Base()
         return Base(str(data["id"]), dict(data["tracks"]), int(data["hidden"]))
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (ValueError, KeyError, TypeError) as exc:
         log.warning("Ignoring unreadable %s: %s", path, exc)
         return Base()
 
@@ -137,7 +137,7 @@ def move_bases(state_dir: Path, old: str, new: str) -> None:
     """Keep the base states of a renamed playlist; those of an earlier playlist called `new` are dropped."""
     forget_bases(state_dir, new)
     for remote in linked_remotes(state_dir, old):
-        _base_path(state_dir, remote, old).replace(_base_path(state_dir, remote, new))
+        replace(_base_path(state_dir, remote, old), _base_path(state_dir, remote, new))
 
 
 def forget_bases(state_dir: Path, playlist: str) -> None:

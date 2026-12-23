@@ -20,7 +20,7 @@ from ...core.config import MusicConfig, expand_path
 from ...core.copying import PART, Stamp, copy, link, place, same_content, stamp, stands_for
 from ...core.progress import StepProgress, no_progress
 from ...core.store import PlaylistStore
-from ...errors import MusicctlError, UsageError
+from ...errors import MusicctlError, UnreadableError, UsageError
 from ...platform.drives import remove_probes, takes_hard_link
 from ...platform.files import remove, settle, settle_all
 from ...ui.plural import count
@@ -180,8 +180,8 @@ def move(
             forget(cfg.state_dir)  # nothing of an earlier move may prove anything in this one
             plan.save(cfg.state_dir)
         return _go(cfg, plan, progress)
-    except OSError as exc:
-        raise MusicctlError(f"The move broke off: {exc}. {GOES_ON}.") from exc
+    except (OSError, UnreadableError) as exc:
+        raise MusicctlError(f"The move broke off: {str(exc).rstrip('.')}. {GOES_ON}.") from exc
     except KeyboardInterrupt:
         log.warning("The move was stopped. %s.", GOES_ON)
         raise

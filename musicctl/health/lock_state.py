@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..app import App
 from ..core.lock import LOCK_FILENAME, LibraryBusyError, library_lock
+from ..platform.reading import read_text
 from .base import CHECKS, Finding, NoFix
 
 
@@ -19,7 +20,7 @@ class LockCheck(NoFix):
             with library_lock(app.cfg.state_dir, timeout=0):
                 return []
         except LibraryBusyError:
-            pid = (app.cfg.state_dir / LOCK_FILENAME).read_text(encoding="utf-8").strip() or "?"
+            pid = read_text(app.cfg.state_dir / LOCK_FILENAME).strip() or "?"
             return [
                 Finding(self.name, "info", f"library lock held by pid {pid} (a sync is probably running)")
             ]

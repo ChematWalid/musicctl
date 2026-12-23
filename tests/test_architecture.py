@@ -131,6 +131,36 @@ def _guesses_the_encoding(call: ast.Call) -> bool:
     return is_file and not any("b" in m for m in [options.get("mode", ""), *modes[-1:]])
 
 
+def python_reads_directly(sources: Sources) -> set[str]:
+    """
+    Files are read with `platform.reading` or `platform.files.read_bytes`.
+
+    They wait for one that is just replaced, and one that cannot be read is no empty one.
+    """
+    return {
+        path
+        for path, text in _python(sources)
+        if path.split("/")[1] not in ("platform", "helpers")
+        and any(isinstance(node, ast.Call) and _reads(node) for node in ast.walk(ast.parse(text)))
+    }
+
+
+def _reads(call: ast.Call) -> bool:
+    name = ast.unparse(call.func)
+    if name == "tomllib.load":
+        return True
+    method = isinstance(call.func, ast.Attribute) and call.func.attr
+    if method in ("read_text", "read_bytes"):
+        return True
+    if method != "open" and name != "open":
+        return False
+    arguments = call.args if method else call.args[1:]
+    if not arguments:
+        return not any(k.arg == "mode" for k in call.keywords)
+    mode = arguments[0]
+    return isinstance(mode, ast.Constant) and str(mode.value).startswith("r") and "+" not in str(mode.value)
+
+
 def the_systems_differ(sources: Sources) -> set[str]:
     """What `platform/JOB.py` offers has the same arguments in `posix/JOB.py` and `windows/JOB.py`."""
     sides: dict[str, dict[str, set[str]]] = {"posix": {}, "windows": {}}
@@ -301,6 +331,7 @@ RULES: tuple[Rule, ...] = (
     python_imports_private,
     python_asks_the_system,
     python_text_without_encoding,
+    python_reads_directly,
     the_systems_differ,
     rust_imports_upwards,
     rust_colours,
@@ -313,6 +344,10 @@ RULES: tuple[Rule, ...] = (
 EXCEPTIONS: dict[Rule, dict[str, str]] = {
     long_files: {
         "gui/src/theme.rs": "one long table of names",
+    },
+    python_reads_directly: {
+        "musicctl/core/copying.py": "songs, in parts; nobody replaces them meanwhile",
+        "musicctl/lyrics/wasm/build.py": "it builds the module, for developers",
     },
     python_imports_upwards: {
         "musicctl/commands/completion.py -> cli": "it completes the whole parser; imported when it runs",
@@ -421,6 +456,9 @@ def rust_function(lines: int) -> str:
             "a.write_text(b)",
         ),
         (python_text_without_encoding, "musicctl/a.py", "run(a, capture_output=True)", "run(a, text=True)"),
+        (python_reads_directly, "musicctl/a.py", "read_text(a)", "a.read_text()"),
+        (python_reads_directly, "musicctl/a.py", 'open(a, "xb")', "open(a)"),
+        (python_reads_directly, "musicctl/a.py", 'a.open("a")', 'a.open("rb")'),
         (the_systems_differ, "musicctl/platform/posix/a.py", "def _f(): ...", "def f(): ..."),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::theme::size;", "use crate::app::Page;"),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::state::client::State;", RUST_CLIENT),

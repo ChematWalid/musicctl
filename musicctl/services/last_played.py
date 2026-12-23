@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any
 
 from ..core.fsutil import atomic_write_text
+from ..errors import UnreadableError
+from ..platform.reading import read_text
 from .place import SHUFFLES, SOURCE_KINDS, Place, Song, Source, Where
 
 log = logging.getLogger("musicctl")
@@ -25,7 +27,7 @@ log = logging.getLogger("musicctl")
 FILENAME = "last_played.json"
 UNFINISHED = ".mpv.tmp"
 """What `last_played.lua` adds to the name of the file that it writes first."""
-READ_TRIES = 10
+READ_SECONDS = 0.2
 READ_AGAIN_SECONDS = 0.02
 SCRIPT = Path(__file__).with_suffix(".lua")
 
@@ -87,17 +89,18 @@ def _saved(path: Path) -> Place:
     is killed then, the place is only in the file that it was going to rename.
     """
     unfinished = path.with_name(path.name + UNFINISHED)
-    for _ in range(READ_TRIES):
+    deadline = time.monotonic() + READ_SECONDS
+    while time.monotonic() < deadline:
         with suppress(FileNotFoundError):
-            return loads(path.read_text(encoding="utf-8"))
+            return loads(read_text(path))
         try:
-            return loads(unfinished.read_text(encoding="utf-8"))
+            return loads(read_text(unfinished))
         except FileNotFoundError:
             if not path.is_file():  # else it was renamed just now
                 raise
-        except (PermissionError, ValueError, TypeError, LookupError, OverflowError):
+        except (UnreadableError, ValueError, TypeError, LookupError, OverflowError):
             time.sleep(READ_AGAIN_SECONDS)  # it is being renamed, or only half of it is there
-    raise FileNotFoundError(path)
+    return loads(read_text(path))
 
 
 def _load(state_dir: Path) -> Place | None:
@@ -106,8 +109,8 @@ def _load(state_dir: Path) -> Place | None:
         return _saved(path)
     except FileNotFoundError:
         pass
-    except OSError as exc:
-        log.warning("Where the music stopped cannot be read: %s", exc)
+    except UnreadableError as exc:
+        log.warning("%s", exc)
     except (ValueError, TypeError, LookupError, OverflowError) as exc:
         # Of another version, or damaged. The next song that plays replaces it: nothing to do for the user.
         log.info("Ignoring %s: %r", path, exc)

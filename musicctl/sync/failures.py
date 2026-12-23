@@ -16,6 +16,7 @@ from pathlib import Path
 
 from ..core.fsutil import atomic_write_text
 from ..download.same_song import add_command
+from ..platform.reading import read_json_if_there
 from ..sources.base import RemoteTrack
 
 log = logging.getLogger("musicctl")
@@ -60,12 +61,11 @@ class FailureLog:
         self.path = state_dir / FILENAME
         self.now = now or datetime.now(UTC)
         self.items: dict[str, Failure] = {}
-        if self.path.is_file():
-            try:
-                raw = json.loads(self.path.read_text(encoding="utf-8"))
-                self.items = {k: Failure(**v) for k, v in raw.items()}
-            except (OSError, json.JSONDecodeError, TypeError) as exc:
-                log.warning("Resetting unreadable %s: %s", self.path, exc)
+        try:
+            raw = read_json_if_there(self.path, {})
+            self.items = {k: Failure(**v) for k, v in raw.items()}
+        except (ValueError, TypeError) as exc:
+            log.warning("Resetting unreadable %s: %s", self.path, exc)
 
     def should_skip(self, source_id: str) -> bool:
         """True for a track that failed repeatedly and was tried within the retry interval."""

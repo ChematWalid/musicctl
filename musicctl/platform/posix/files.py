@@ -10,6 +10,18 @@ import stat
 import sys
 from pathlib import Path
 
+from ...errors import UnreadableError
+
+
+def read_bytes(path: Path) -> bytes:
+    """What is in a file. Raises `FileNotFoundError`, or `UnreadableError` for any other reason."""
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        raise
+    except OSError as exc:
+        raise UnreadableError(path, exc) from exc
+
 
 def replace(source: Path, target: Path) -> None:
     """Rename `source` to `target`, which it replaces."""

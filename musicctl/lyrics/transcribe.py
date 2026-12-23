@@ -24,7 +24,9 @@ from ..core.naming import fold
 from ..core.progress import StepProgress, no_progress
 from ..download.tools import find_bin
 from ..errors import MusicctlError, UsageError
+from ..platform.files import read_bytes
 from ..platform.processes import low_priority
+from ..platform.reading import read_if_there
 from .files import MACHINE_TAG, sidecar, words_path
 from .fix import state_of
 from .lrc import LyricLine, render
@@ -96,7 +98,7 @@ class Whisper:
             if not result.is_file():
                 raise MusicctlError(f"whisper-cli wrote no result: {errors}")
             # whisper.cpp may cut a multi-byte character in two
-            data = json.loads(result.read_bytes().decode("utf-8", errors="replace"), strict=False)
+            data = json.loads(read_bytes(result).decode("utf-8", errors="replace"), strict=False)
         if not data["model"]["multilingual"] and self.language not in ("en", "english"):
             raise MusicctlError(f"{self.model.name} only knows English; use another model or --language en")
         return clean([LyricLine(int(s["offsets"]["from"]), s["text"]) for s in data["transcription"]])
@@ -140,7 +142,7 @@ def skip_reason(path: Path, force: bool) -> str:
     if state == "machine":
         return "" if force else "already transcribed (--force redoes it)"
     lrc = sidecar(path)
-    untimed = lrc.is_file() and lrc.read_bytes().strip()  # `state_of` only sees timed sidecars
+    untimed = (read_if_there(lrc, "replace") or "").strip()  # `state_of` only sees timed sidecars
     return "has lyrics" if state != "missing" or untimed or words_path(path).is_file() else ""
 
 

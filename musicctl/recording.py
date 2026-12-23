@@ -15,7 +15,7 @@ from .core.activity import ActivityLog, Origin, State
 from .core.config import MusicConfig
 from .core.jobs import current_job
 from .core.secrets import HIDDEN, redact
-from .errors import EXIT_CANCELLED
+from .errors import EXIT_CANCELLED, UnreadableError
 from .platform import programs
 from .platform.timers import started_by_timer
 from .ui.output import Output
@@ -114,7 +114,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
     try:
         words = _without(_clean(title), hidden)
         entry = journal.start(origin(), command_line(argv, hidden), words, args.spec.kind_of(args))
-    except OSError as exc:
+    except (OSError, UnreadableError) as exc:
         log.warning("This run is not recorded: %s", exc)
         yield outcome
         return
@@ -140,5 +140,5 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         summary = None if hidden else _summary(out.message)
         try:
             journal.finish(entry, state, time.monotonic() - began, error, summary)
-        except OSError as exc:
+        except (OSError, UnreadableError) as exc:
             log.warning("The end of this run is not recorded: %s", exc)

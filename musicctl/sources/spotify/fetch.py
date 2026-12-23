@@ -13,6 +13,7 @@ from ...core.config import MusicConfig
 from ...download.spotdl_env import loggable, run_json_helper
 from ...errors import MusicctlError
 from ...helpers import HELPERS_DIR
+from ...platform.reading import read_text
 from ...ui.plural import count
 from ..base import FetchRequest, RemoteTrack
 from .spotdl_cli import common_args
@@ -104,7 +105,7 @@ def fetch_with_spotdl_save(
     if not save_path.is_file():
         log.warning("No snapshot file produced for query '%s'.", query)
         return None
-    songs: list[dict[str, Any]] = json.loads(save_path.read_text(encoding="utf-8"))
+    songs: list[dict[str, Any]] = json.loads(read_text(save_path))
     if query == "saved":
         for song in songs:
             if not song.get("list_name"):

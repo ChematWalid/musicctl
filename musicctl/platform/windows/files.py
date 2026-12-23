@@ -1,8 +1,9 @@
 """
-Replacing and deleting files, and who may read them.
+Reading, replacing and deleting files, and who may read them.
 
 Windows refuses to replace or delete a file while another program has it open: a virus scanner or the
-search does that for a moment. What is in the profile of a user is private already.
+search does that for a moment. It also refuses to read one in the moment in which it is replaced.
+What is in the profile of a user is private already.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
 
-from ...errors import FileInUseError
+from ...errors import FileInUseError, UnreadableError
 
 assert sys.platform == "win32"
 
@@ -45,6 +46,20 @@ def _patiently(action: Callable[[], None], path: Path) -> None:
                 raise FileInUseError(
                     f"{path} cannot be changed: another program has it open, or it is write-protected."
                 ) from exc
+        time.sleep(POLL_SECONDS)
+
+
+def read_bytes(path: Path) -> bytes:
+    """What is in a file. Raises `FileNotFoundError`, or `UnreadableError` for any other reason."""
+    deadline = time.monotonic() + WAIT_SECONDS
+    while True:
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            raise
+        except OSError as exc:  # `open` does not tell Windows' own number
+            if not isinstance(exc, PermissionError) or time.monotonic() >= deadline:
+                raise UnreadableError(path, exc) from exc
         time.sleep(POLL_SECONDS)
 
 

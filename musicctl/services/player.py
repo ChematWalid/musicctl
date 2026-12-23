@@ -24,6 +24,7 @@ from ..errors import MusicctlError, UsageError
 from ..platform.files import make_private_folder, remove_tree
 from ..platform.ipc import address
 from ..platform.players import alive, end, folders, owns, start
+from ..platform.reading import read_text
 from .mpv_setup import mpv_setup, preview_setup
 from .place import Place
 from .player_settings import PlayerSettings
@@ -143,7 +144,7 @@ def started_players(cfg: MusicConfig, every_library: bool = False) -> list[Start
     found = []
     for file in own.parent.glob("*/*/player.json") if every_library else own.glob("*/player.json"):
         try:
-            player = Started(**json.loads(file.read_text(encoding="utf-8")), folder=file.parent)
+            player = Started(**json.loads(read_text(file)), folder=file.parent)
             since = file.stat().st_mtime_ns
         except FileNotFoundError:  # it has just ended
             continue
@@ -160,7 +161,7 @@ def started_players(cfg: MusicConfig, every_library: bool = False) -> list[Start
 def last_controlled(cfg: MusicConfig) -> str:
     """Name of the player that got the last command ("" when none did)."""
     try:
-        return (_players_dir(cfg) / "last").read_text(encoding="utf-8")
+        return read_text(_players_dir(cfg) / "last")
     except FileNotFoundError:
         return ""
 

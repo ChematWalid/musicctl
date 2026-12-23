@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 
 from ..core.fsutil import atomic_write_text
+from ..platform.reading import read_json_if_there
 
 log = logging.getLogger("musicctl")
 
@@ -16,11 +17,9 @@ INDEX_FILENAME = "tracks_index.json"
 def load_index(state_dir: Path) -> dict[str, str]:
     """Load the index; an unreadable file is logged and rebuilt from disk matches."""
     path = state_dir / INDEX_FILENAME
-    if not path.is_file():
-        return {}
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        data = read_json_if_there(path, {})
+    except ValueError as exc:
         log.warning("Could not read the index of the songs (%s), rebuilding: %s", path, exc)
         return {}
     return {str(k): str(v) for k, v in data.items()}

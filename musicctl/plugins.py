@@ -22,13 +22,14 @@ from typing import Any, Literal
 from .commands.base import COMMANDS, CommandSpec
 from .core import config
 from .download.providers import URL_PROVIDERS, UrlProvider
-from .errors import UsageError
+from .errors import UnreadableError, UsageError
 from .formats import FORMATS, PlaylistFormat
 from .health import CHECKS, Check
 from .history import HISTORY, HistoryProvider
 from .language.expr import FIELDS, Field
 from .lyrics.sources import LYRIC_SOURCES, LyricSource
-from .platform.files import untrusted
+from .platform.files import read_bytes, untrusted
+from .platform.reading import read_if_there
 from .query.stages import STAGES, Stage
 from .registry import Registry
 from .remotes import REMOTES, Remote
@@ -128,7 +129,7 @@ def _load_directory(directory: Path, config_path: Path | None, check: Callable[[
             return Plugins(directory, "off")
         problem = untrusted(directory)
         paths = sorted(p for p in directory.glob("*.py") if p.name[0] not in "._")
-    except (OSError, ValueError, UsageError) as exc:
+    except (OSError, ValueError, UsageError, UnreadableError) as exc:
         problem = str(exc)
     if problem:
         return Plugins(directory, "refused", problem)
@@ -137,9 +138,9 @@ def _load_directory(directory: Path, config_path: Path | None, check: Callable[[
 
 def _enabled(config_path: Path) -> bool:
     """`[plugins] enabled` (default on). Raises `ValueError` when it cannot tell."""
-    if not config_path.is_file():
+    if (text := read_if_there(config_path)) is None:
         return True
-    section = tomllib.loads(config_path.read_text(encoding="utf-8")).get("plugins", {})
+    section = tomllib.loads(text).get("plugins", {})
     enabled = section.get("enabled", True) if isinstance(section, dict) else None
     if not isinstance(enabled, bool):
         raise ValueError(f"[plugins] enabled in {config_path} must be true or false")
@@ -156,7 +157,7 @@ def _load_file(path: Path, check: Callable[[], object]) -> PluginFile:
             return PluginFile(path, problem)
         sys.modules[module.__name__] = module  # dataclasses look their module up
         # Not importlib: it would run a cached .pyc whose permissions nobody checked.
-        exec(compile(path.read_bytes(), str(path), "exec"), module.__dict__)
+        exec(compile(read_bytes(path), str(path), "exec"), module.__dict__)
         adds = _registered(before)
         check()
     except (Exception, SystemExit) as exc:  # noqa: BLE001 - a broken plugin must not break the CLI; reported

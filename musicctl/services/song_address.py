@@ -19,6 +19,7 @@ from mutagen import MutagenError
 from mutagen.id3 import ID3
 
 from ..core.fsutil import atomic_write_text
+from ..platform.reading import read_json_if_there
 
 log = logging.getLogger("musicctl")
 
@@ -87,11 +88,10 @@ class VideoAddresses:
         self._path = state_dir / FILENAME
         self._known: dict[str, list[Any]] = {}
         self._changed = False
-        if self._path.is_file():
-            try:
-                self._known = dict(json.loads(self._path.read_text(encoding="utf-8")))
-            except (OSError, ValueError, TypeError) as exc:
-                log.warning("Rebuilding unreadable %s: %s", self._path, exc)
+        try:
+            self._known = dict(read_json_if_there(self._path, {}))
+        except (ValueError, TypeError) as exc:
+            log.warning("Rebuilding unreadable %s: %s", self._path, exc)
 
     def get(self, path: Path) -> str:
         """The id for a file ("": it has none, or is not there)."""

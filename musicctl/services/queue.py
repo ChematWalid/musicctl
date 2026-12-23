@@ -20,6 +20,7 @@ from ..core.lock import library_lock
 from ..core.models import PlaylistEntry
 from ..errors import MusicctlError, UsageError
 from ..platform import files
+from ..platform.reading import read_text
 from . import last_played, place
 from .control import LOCK_FILENAME, MpvControl, Status, find, pause_others, settled
 from .place import Draw, Place, Shuffle, Song, Source, Where, arranged, m3u
@@ -222,7 +223,7 @@ def undo(cfg: MusicConfig) -> Status:
     """Take the last change back (again: do it again). Raises `MusicctlError` if there is none."""
     control = _needed(cfg)
     try:
-        before = last_played.loads((control.started.folder / UNDO).read_text(encoding="utf-8"))
+        before = last_played.loads(read_text(control.started.folder / UNDO))
     except FileNotFoundError:
         raise MusicctlError("There is no change of the queue to undo.") from None
     _change(control, lambda now: place.restored(now, before))

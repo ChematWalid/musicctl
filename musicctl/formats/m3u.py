@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..core.models import PlaylistEntry
+from ..platform.reading import read_if_there
 from .base import FORMATS, TrackRef
 
 HEADER = "#EXTM3U"
@@ -30,9 +31,7 @@ class M3UCodec:
 
     def read(self, path: Path) -> list[PlaylistEntry]:
         """Store entries of an M3U file; a missing file yields an empty list."""
-        if not path.is_file():
-            return []
-        return self.loads(path.read_text(encoding="utf-8"))
+        return self.loads(read_if_there(path) or "")
 
     def loads(self, text: str) -> list[PlaylistEntry]:
         """Parse extended M3U text into store entries, tolerating plain M3U lines."""

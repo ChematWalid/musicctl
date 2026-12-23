@@ -17,6 +17,7 @@ from ...core.copying import Stamp
 from ...core.fsutil import atomic_write_text
 from ...errors import MusicctlError
 from ...platform.files import remove
+from ...platform.reading import read_if_there, read_text
 
 log = logging.getLogger("musicctl")
 
@@ -60,7 +61,7 @@ def load(state_dir: Path) -> Plan | None:
     """The move that has not ended (None: there is none). Raises `MusicctlError` if it cannot be read."""
     path = state_dir / PLAN
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_text(path))
         return Plan(
             Path(data["old_tracks"]),
             Path(data["old_playlists"]),
@@ -71,7 +72,7 @@ def load(state_dir: Path) -> Plan | None:
         )
     except FileNotFoundError:
         return None
-    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
         raise MusicctlError(
             f"Cannot read {path}, which tells how far a move of the library is: {exc}"
         ) from exc
@@ -89,7 +90,7 @@ class Journal:
     def __init__(self, state_dir: Path) -> None:
         self._path = state_dir / JOURNAL
         self._proofs: dict[Path, Proof] = {}
-        text = self._path.read_text(encoding="utf-8", errors="replace") if self._path.is_file() else ""
+        text = read_if_there(self._path, "replace") or ""
         for line in filter(None, text.split("\n")):
             try:
                 old, new, (size, mtime, inode, device) = json.loads(line)
