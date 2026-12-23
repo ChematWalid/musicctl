@@ -4,18 +4,17 @@ use cpui::{FontWeight, Rect, Response, Sizing, Theme, Ui};
 
 use super::album_card::AlbumCard;
 use super::cover::cover;
-use super::link_text::{Look, Words, artist_words, link_paragraph, link_text};
+use super::link_text::{Look, Words, link_paragraph, link_text};
 use super::menus::known::{Known, Thing};
 use super::menus::{Spot, menu_on};
-use super::play_cover::play_cover;
+use super::play_cover::{CoverUse, cover_button, play_cover};
 use super::shelf::Shelf;
 use super::song_card::SongCardEvent;
-use super::song_names::title_and_artists;
 use crate::state::asked::SongAction;
 use crate::state::collections::Album;
 use crate::state::covers::Art;
 use crate::state::library::Source;
-use crate::state::picked::{Named, Picked};
+use crate::state::picked::Picked;
 use crate::text::count_plays;
 use crate::theme::{DISPLAY, size, space, text};
 
@@ -45,25 +44,35 @@ pub fn thing_menu(
     menu.event.map(|action| StatsEvent::Songs(thing.picked(), action))
 }
 
-/// The one thing to know, as a sentence, and what adds to it, maybe with links.
+/// The one thing to know, as a sentence, and what adds to it, maybe with links. A large cover belongs to the
+/// `first` of a ranking, and does what its line does.
 pub fn finding(
     ui: &mut Ui<'_>,
-    art: Option<(&Art, &str)>,
+    first: Option<(&Art, &Rank, Known<'_>)>,
     sentence: &str,
     more: &[Words],
 ) -> Option<StatsEvent> {
     let low = ui.window_size().1 < size::ROOMY_FROM;
     ui.row().w_fill().gap(space::PAGE).items_center().children(|ui| {
-        if let Some((art, of)) = art {
-            cover(ui, art, of, size::COVER_SHELF);
-        }
+        let used = first.and_then(|(art, rank, known)| first_cover(ui, art, rank, known));
         ui.column().w_fill().max_w(size::FORM).gap(space::SMALL).children(|ui| {
             let size = if low { text::DISPLAY_SMALL } else { text::FINDING };
             let line = ui.text(sentence).font(DISPLAY).font_bold().text_size(size).line_height(size * 1.15);
             line.letter_spacing(-0.2).w_fill().selectable();
-            link_paragraph(ui, more).map(StatsEvent::Open)
+            link_paragraph(ui, more).map(StatsEvent::Open).or(used)
         })
     })
+}
+
+fn first_cover(ui: &mut Ui<'_>, art: &Art, first: &Rank, known: Known<'_>) -> Option<StatsEvent> {
+    let picture = (art, first.name.as_str(), size::COVER_SHELF);
+    let Some(play) = &first.play else {
+        cover(ui, art, &first.name, size::COVER_SHELF);
+        return None;
+    };
+    let button = cover_button(ui, picture, CoverUse::Play, "Play what you play most", true);
+    let asked = first.thing.as_ref().and_then(|thing| thing_menu(ui, (&button, &button), thing, known));
+    asked.or(button.clicked().then(|| play.clone()))
 }
 
 /// One line of a ranking.
@@ -223,53 +232,6 @@ fn record_card(
         SongCardEvent::Open => StatsEvent::Open(source),
         SongCardEvent::Page(page) => StatsEvent::Open(page),
         SongCardEvent::Menu(action) => StatsEvent::Songs(Picked::all(source), action),
-    });
-    (event, area)
-}
-
-/// A play, and when it was.
-pub struct Played {
-    pub art: Art,
-    pub title: String,
-    pub artist: String,
-    /// `None` for a song that is not in the library: it cannot be played.
-    pub file: Option<String>,
-    pub when: String,
-}
-
-/// The newest plays; `play` gives one of them by its place, for those on screen only. Returns the area too,
-/// for its scroll position.
-pub fn play_history(
-    ui: &mut Ui<'_>,
-    count: usize,
-    known: Known<'_>,
-    mut play: impl FnMut(&Ui<'_>, usize) -> Played,
-) -> (Option<StatsEvent>, Response) {
-    let mut event = None;
-    let area = ui.list(count).row_height(size::TRACK_ROW).fill().show(|ui, i| {
-        let Played { art, title, artist, file, when } = play(ui, i);
-        let of = format!("{artist} - {title}");
-        let mut keys = None;
-        let row = ui.row().fill().pr(space::LARGE).gap(space::MEDIUM).items_center();
-        let ((), row) = row.children_with_response(|ui| {
-            match &file {
-                Some(file) => {
-                    let button = play_cover(ui, &art, &of, size::COVER_ROW, &title, true);
-                    event = button.clicked().then(|| StatsEvent::Play(file.clone())).or(event.take());
-                    keys = Some(button);
-                }
-                None => cover(ui, &art, &of, size::COVER_ROW),
-            }
-            let (artists, small) = (artist_words(&artist, &[]), Look::small(ui));
-            if let (Some(source), _) = title_and_artists(ui, &title, &artists, small, false) {
-                event = Some(StatsEvent::Open(source));
-            }
-            ui.text(when).muted().text_sm().tabular_nums(true);
-        });
-        if let (Some(file), Some(keys)) = (file, keys) {
-            let thing = Thing::Song { song: Named { file, label: of, title }, artist };
-            event = thing_menu(ui, (&row, &keys), &thing, known).or(event.take());
-        }
     });
     (event, area)
 }

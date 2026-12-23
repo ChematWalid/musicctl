@@ -94,7 +94,9 @@ impl Playing {
         let next_art = next.as_ref().map(|next| art_of(ui, shared, next.file.as_deref(), size::COVER_ROW));
         let after = next.as_ref().zip(next_art.as_ref());
         let liked = now.file.as_deref().is_some_and(|file| shared.likes.has(file));
-        let stage = TrackStage { now, art: &art, side: measures.side, width: measures.names, liked, after };
+        let from = music.player.source().filter(|source| shared.has(source));
+        let (side, width) = (measures.side, measures.names);
+        let stage = TrackStage { now, art: &art, side, width, liked, from: from.as_ref(), after };
         if wordless {
             let ((opened, line), song) = without_words(ui, &stage, &measures);
             on_song(ui, shared, opened);
@@ -110,8 +112,8 @@ impl Playing {
         ui.row().fill().px(space::WIDE).gap(space::WIDE).children(|ui| {
             let song = ui.column().h_fill().py(space::WIDE).justify_center().gap(space::LARGE);
             let (line, song) = song.children_with_response(|ui| {
-                stage.cover(ui);
-                let opened = stage.names(ui, measures.lines);
+                let page = stage.cover(ui);
+                let opened = stage.names(ui, measures.lines).or(page);
                 on_song(ui, shared, opened);
                 stage.next(ui)
             });
@@ -119,13 +121,18 @@ impl Playing {
                 on_next(ui, shared, music.queue, next, line);
             }
             self.menu(ui, shared, music.player, &song);
-            ui.column().fill().children(|ui| {
-                ui.row().w_fill().justify_end().children(|ui| self.choice(ui));
-                match self.beside {
-                    Beside::Lyrics => self.words(ui, shared, &music, (measures.lyric, colours)),
-                    Beside::UpNext => up_next(ui, shared, music),
-                }
-            });
+            self.beside(ui, shared, music, (measures.lyric, colours));
+        });
+    }
+
+    /// The lyrics, or what plays next.
+    fn beside(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, music: Music<'_>, look: (f32, &Stage)) {
+        ui.column().fill().children(|ui| {
+            ui.row().w_fill().justify_end().children(|ui| self.choice(ui));
+            match self.beside {
+                Beside::Lyrics => self.words(ui, shared, &music, look),
+                Beside::UpNext => up_next(ui, shared, music),
+            }
         });
     }
 
@@ -263,9 +270,9 @@ fn without_words(
     let around = if measures.beside { ui.row() } else { ui.column() };
     let gap = if measures.beside { space::WIDE } else { space::LARGE };
     around.fill().center().gap(gap).children_with_response(|ui| {
-        stage.cover(ui);
+        let page = stage.cover(ui);
         ui.column().gap(space::LARGE).children(|ui| {
-            let opened = stage.names(ui, measures.lines);
+            let opened = stage.names(ui, measures.lines).or(page);
             let line = stage.next(ui);
             ui.text(why).muted().text_sm();
             (opened, line)

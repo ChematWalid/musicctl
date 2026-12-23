@@ -7,12 +7,13 @@ use super::column_names::{ColumnName, column_names};
 use super::cover::cover_with;
 use super::cover_button::CoverButton;
 use super::drop_target::drop_target;
+use super::link_text::{Look, Words};
 use super::menus::playlist::PlaylistMenu;
 use super::menus::rows::{hold_cursor, row_menu_on};
 use super::playing_mark::playing_mark;
 use super::playlist_card::{CardEvent, playing_time};
 use super::row_hover::RowHover;
-use super::song_names::title_and_artist;
+use super::song_names::title_and_artists;
 use crate::state::covers::Art;
 use crate::state::dragging::Dragged;
 use crate::state::library::{Kind, Playlist};
@@ -175,7 +176,13 @@ impl Rowing {
                     playing_mark(ui, size::COVER_ROW, playing);
                 }
             });
-            title_and_artist(ui, &playlist.name, &about(playlist), playing.is_some());
+            title_and_artists(
+                ui,
+                &playlist.name,
+                &[Words::plain(&about(playlist))],
+                Look::small(ui),
+                playing.is_some(),
+            );
         });
     }
 }

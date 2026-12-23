@@ -71,6 +71,7 @@ pub mod sidebar;
 pub mod smart_rule_card;
 pub mod smart_rule_form;
 pub mod song_card;
+pub mod song_line;
 pub mod song_names;
 pub mod sort_menu;
 pub mod stats;

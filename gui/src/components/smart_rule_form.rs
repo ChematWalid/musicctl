@@ -5,7 +5,9 @@ use cpui::Ui;
 use super::dialogs::dialog_buttons;
 use super::history_sources::history_sources;
 use super::loaded::loaded;
-use super::song_names::song_names;
+use super::menus::known::Known;
+use super::song_line::SongLine;
+use super::stats::StatsEvent;
 use crate::state::covers::Art;
 use crate::state::loaded::Loaded;
 use crate::state::smart::{ORDERS, Preview, Rule};
@@ -146,8 +148,14 @@ fn names(
     values.extend(typed);
 }
 
-/// The tracks that the rule finds now. `art` tells the cover of a song on screen, `Artist - Title`.
-pub fn rule_preview(ui: &mut Ui<'_>, preview: &Loaded<Preview>, mut art: impl FnMut(&Ui<'_>, &str) -> Art) {
+/// The tracks that the rule finds now. `find` tells the cover and the file of a song on screen, `Artist - Title`.
+pub fn rule_preview(
+    ui: &mut Ui<'_>,
+    preview: &Loaded<Preview>,
+    known: Known<'_>,
+    mut find: impl FnMut(&Ui<'_>, &str) -> (Art, Option<String>),
+) -> Option<StatsEvent> {
+    let mut event = None;
     ui.row().gap(space::SMALL).items_center().children(|ui| {
         ui.heading("Found now");
         if preview.loading && preview.value.is_some() {
@@ -160,10 +168,12 @@ pub fn rule_preview(ui: &mut Ui<'_>, preview: &Loaded<Preview>, mut art: impl Fn
         ui.list(labels.len()).row_height(size::TRACK_ROW).fill().show(|ui, i| {
             let label = &labels[i];
             let (artist, title) = label.split_once(" - ").unwrap_or(("", label));
-            let art = art(ui, label);
-            song_names(ui, &art, label, title, artist);
+            let (art, file) = find(ui, label);
+            let line = SongLine { art: &art, title, artist, file: file.as_deref() };
+            event = line.show(ui, known, |_| {}).or(event.take());
         });
     });
+    event
 }
 
 /// Asks whether to delete the rule `name`, and with it its playlist if that is `built`.

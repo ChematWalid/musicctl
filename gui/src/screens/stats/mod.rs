@@ -12,7 +12,8 @@ use crate::components::link_text::{Words, artist_words};
 use crate::components::loaded::loaded_from_library;
 use crate::components::menus::known::{Known, Thing};
 use crate::components::shelf::shelves;
-use crate::components::stats::{Played, Rank, StatsEvent, finding, play_history, ranking, records_shelf};
+use crate::components::song_line::{Played, play_history};
+use crate::components::stats::{Rank, StatsEvent, finding, ranking, records_shelf};
 use crate::state::collections::Album;
 use crate::state::covers::Covers;
 use crate::state::library::Source;
@@ -170,14 +171,15 @@ fn most_played(
     more.extend(artist_words(artist, &[]));
     more.push(Words::plain(format!(", {} of {plays} in all. {library}", first.plays)));
     let sentence = format!("“{title}” is what you play most");
-    let mut event = finding(ui, Some((&art, &first.track)), &sentence, &more);
+    let songs = top_songs(ui, covers, stats);
+    let mut event = finding(ui, songs.first().map(|song| (&art, song, known)), &sentence, &more);
     let played = albums.value.iter().flatten().filter(|album| album.plays > 0);
     let records: Vec<_> = played.take(RECORDS).collect();
     if !records.is_empty() {
         let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_CARD);
         event = records_shelf(ui, "Records you keep coming back to", (&records, known), art).or(event);
     }
-    let (songs, artists) = (top_songs(ui, covers, stats), top_artists(ui, covers, stats));
+    let artists = top_artists(ui, covers, stats);
     ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {
         event = ranking(ui, "Songs", &songs, None, known).or(event.take());
         event = ranking(ui, "Artists", &artists, None, known).or(event.take());

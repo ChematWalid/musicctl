@@ -4,12 +4,17 @@ use cpui::{Font, IconName, TableColumn, TableRow, Ui};
 
 use super::cover::cover;
 use super::cut_text::cut_text;
+use super::link_text::{Look, Words, artist_words};
+use super::menus::known::{Known, Thing};
 use super::menus::menu_button;
 use super::menus::targets::target_menu;
 use super::own_keys::pass_press;
-use super::song_names::song_names;
+use super::play_cover::play_cover;
+use super::song_names::title_and_artists;
+use super::stats::{StatsEvent, thing_menu};
 use crate::state::covers::Art;
 use crate::state::library::Playlist;
+use crate::state::picked::Named;
 use crate::state::playlists::Target;
 use crate::state::suggestions::{Progress, Suggestion};
 use crate::text::clock;
@@ -33,12 +38,18 @@ pub enum SuggestionEvent {
     /// Its page on YouTube Music.
     OpenPage,
     CopyLink,
+    /// The page of the artist, or something asked of the song that it was found with.
+    Library(StatsEvent),
 }
 
 /// Its picture, and that of the song it was found with.
 pub struct SuggestionArt {
     pub song: Art,
     pub seed: Art,
+    /// The file of that one, if the library has it.
+    pub seed_file: Option<String>,
+    /// Whether the library has songs of the artist.
+    pub known_artist: bool,
 }
 
 /// For a table of [`suggestion_row`]s.
@@ -58,18 +69,49 @@ pub fn suggestion_row(
     song: &Suggestion,
     progress: &Progress,
     art: impl FnOnce(&Ui<'_>) -> SuggestionArt,
-    playlists: &[Playlist],
+    known: Known<'_>,
 ) -> Option<SuggestionEvent> {
     let label = song.label();
     let (art, listened) = row.cell(|ui| (art(ui), listen(ui, &label, progress)));
-    row.cell(|ui| song_names(ui, &art.song, song.cover_name(), &song.title, &song.artist));
-    row.cell(|ui| state(ui, song, progress, &art.seed));
+    let named = row.cell(|ui| names(ui, song, progress, &art));
+    let seed = row.cell(|ui| state(ui, song, progress, &art, known));
     row.cell(|ui| {
         if let Some(seconds) = song.duration {
             ui.text(clock(seconds)).muted().tabular_nums(true);
         }
     });
-    row.cell(|ui| actions(ui, &label, progress, playlists)).or(listened)
+    row.cell(|ui| actions(ui, &label, progress, known.playlists)).or(listened).or(named).or(seed)
+}
+
+/// Its cover, which plays it as the button before it does, its title and its artist.
+fn names(
+    ui: &mut Ui<'_>,
+    song: &Suggestion,
+    progress: &Progress,
+    art: &SuggestionArt,
+) -> Option<SuggestionEvent> {
+    let plays = match progress {
+        Progress::New | Progress::Downloading(_) | Progress::Blocked(_) => Some(SuggestionEvent::Preview),
+        Progress::InLibrary => Some(SuggestionEvent::Play),
+        Progress::Loading { .. } | Progress::Previewed { .. } => None,
+    };
+    ui.row().fill().gap(space::MEDIUM).items_center().children(|ui| {
+        let (of, side) = (song.cover_name(), size::COVER_ROW);
+        let used = ui.key("cover", |ui| match plays {
+            Some(event) => {
+                play_cover(ui, &art.song, of, side, &song.label(), false).clicked().then_some(event)
+            }
+            None => {
+                cover(ui, &art.song, of, side);
+                None
+            }
+        });
+        let words =
+            if art.known_artist { artist_words(&song.artist, &[]) } else { vec![Words::plain(&song.artist)] };
+        let look = Look::small(ui).in_row();
+        let (opened, _) = title_and_artists(ui, &song.title, &words, look, false);
+        opened.map(|source| SuggestionEvent::Library(StatsEvent::Open(source))).or(used)
+    })
 }
 
 /// The one button for what can be heard now.
@@ -89,10 +131,16 @@ fn listen(ui: &mut Ui<'_>, label: &str, progress: &Progress) -> Option<Suggestio
 }
 
 /// What happens with the song now, else why it is here.
-fn state(ui: &mut Ui<'_>, song: &Suggestion, progress: &Progress, seed: &Art) {
+fn state(
+    ui: &mut Ui<'_>,
+    song: &Suggestion,
+    progress: &Progress,
+    art: &SuggestionArt,
+    known: Known<'_>,
+) -> Option<SuggestionEvent> {
     let (busy, text) = match progress {
-        Progress::New if song.seed.is_empty() => return,
-        Progress::New => return because_of(ui, seed, &song.seed),
+        Progress::New if song.seed.is_empty() => return None,
+        Progress::New => return because_of(ui, art, &song.seed, known).map(SuggestionEvent::Library),
         Progress::Loading { .. } => (true, "Loading…".to_owned()),
         Progress::Previewed { playing: true } => (false, "Preview plays".to_owned()),
         Progress::Previewed { playing: false } => (false, "Preview is paused".to_owned()),
@@ -107,14 +155,29 @@ fn state(ui: &mut Ui<'_>, song: &Suggestion, progress: &Progress, seed: &Art) {
         }
         cell_text(ui, &text);
     });
+    None
 }
 
-/// The song that a suggestion comes from.
-fn because_of(ui: &mut Ui<'_>, art: &Art, song: &str) {
+/// The song that a suggestion comes from. Its cover plays it, and has its menu, if the library has it.
+fn because_of(ui: &mut Ui<'_>, art: &SuggestionArt, label: &str, known: Known<'_>) -> Option<StatsEvent> {
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        cover(ui, art, song, size::COVER_SMALL);
-        cell_text(ui, song);
-    });
+        let event = match &art.seed_file {
+            None => {
+                cover(ui, &art.seed, label, size::COVER_SMALL);
+                None
+            }
+            Some(file) => {
+                let button = play_cover(ui, &art.seed, label, size::COVER_SMALL, label, true);
+                let (artist, title) = label.split_once(" - ").unwrap_or(("", label));
+                let song = Named { file: file.clone(), label: label.into(), title: title.into() };
+                let thing = Thing::Song { song, artist: artist.into() };
+                let asked = thing_menu(ui, (&button, &button), &thing, known);
+                asked.or(button.clicked().then(|| StatsEvent::Play(file.clone())))
+            }
+        };
+        cell_text(ui, label);
+        event
+    })
 }
 
 fn cell_text(ui: &mut Ui<'_>, text: &str) {

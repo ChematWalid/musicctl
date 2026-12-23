@@ -1,4 +1,4 @@
-//! A cover that plays what it stands for.
+//! A cover that plays what it stands for, or opens its page.
 
 use cpui::{IconName, Response, Theme, Ui};
 
@@ -7,9 +7,31 @@ use super::own_keys::pass_press;
 use crate::state::covers::Art;
 use crate::theme::{COVER_SCRIM, ON_SCRIM, cover_radius};
 
+/// What a click on a cover does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoverUse {
+    Play,
+    Open,
+}
+
 /// The cover of `name`, `side` wide, with a play button on it that shows under the pointer and with the
 /// keyboard. `of` names it for [`cover_with`]. Tab stops at it if `tab_stop`. Returns the button.
 pub fn play_cover(ui: &mut Ui<'_>, art: &Art, of: &str, side: f32, name: &str, tab_stop: bool) -> Response {
+    cover_button(ui, (art, of, side), CoverUse::Play, &format!("Play {name}"), tab_stop)
+}
+
+/// The same for any use. `label` says what a click does.
+pub fn cover_button(
+    ui: &mut Ui<'_>,
+    (art, of, side): (&Art, &str, f32),
+    does: CoverUse,
+    label: &str,
+    tab_stop: bool,
+) -> Response {
+    let icon = match does {
+        CoverUse::Play => IconName::Play,
+        CoverUse::Open => IconName::ChevronRight,
+    };
     let mut shown_button = None;
     cover_with(ui, art, of, side, "", |ui| {
         let shown = ui.local("shown", || false);
@@ -24,8 +46,8 @@ pub fn play_cover(ui: &mut Ui<'_>, art: &Art, of: &str, side: f32, name: &str, t
         };
         let button = ui.column().size(side, side).bg(veil).children(|ui| {
             ui.with_theme(over, |ui| {
-                let button = ui.button(format_args!("Play {name}")).icon(IconName::Play).icon_only();
-                button.ghost().tab_stop(tab_stop).tooltip(format_args!("Play {name}")).response()
+                let button = ui.button(label).icon(icon).icon_only();
+                button.ghost().tab_stop(tab_stop).tooltip(label).response()
             })
         });
         pass_press(ui, &button);

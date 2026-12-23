@@ -4,13 +4,14 @@ use std::time::Duration;
 
 use cpui::{IconName, Ui};
 
-use crate::components::activity::{ItemEvent, activity_item};
+use crate::components::activity::{ItemEvent, RunCover, activity_item};
 use crate::components::empty::empty;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
+use crate::components::play_cover::CoverUse;
 use crate::state::activity::{Entry, Filter, Group, Kind, Run, Subject, by_day, duration};
 use crate::state::covers::{Art, Covers};
-use crate::state::library::Playlist;
+use crate::state::library::{Playlist, Source};
 use crate::state::picked::copy;
 use crate::state::shared::Shared;
 use crate::text::now;
@@ -38,7 +39,7 @@ impl Activity {
         let runs = shared.runs();
         // The results of the newest job are open at first.
         let newest = runs.iter().find_map(|run| run.job).map(|job| job.number);
-        let mut event = None;
+        let mut used = None;
         ui.key(self.filter as u8, |ui| {
             ui.scroll().fill().pr(space::LARGE).gap(space::SMALL).children(|ui| {
                 let days = by_day(runs.iter().filter(|run| run.matches(self.filter)).copied(), now());
@@ -48,17 +49,17 @@ impl Activity {
                 for (day, groups) in days {
                     ui.heading(&day);
                     for group in groups {
-                        if let Some(it) = card(ui, &group, shared.known_playlists(), &mut covers, newest) {
-                            let run = group.run;
-                            event = Some((it, run.job.map(|job| job.number), run.entry.cloned()));
-                        }
+                        used =
+                            card(ui, &group, shared.known_playlists(), &mut covers, newest).or(used.take());
                     }
                 }
             });
         });
         shared.covers = covers;
-        if let Some((event, job, entry)) = event {
-            on_item(ui, shared, event, (job, entry));
+        match used {
+            Some(Used::Cover(about)) => about.show(ui, shared),
+            Some(Used::Run(event, job, entry)) => on_item(ui, shared, event, (job, entry)),
+            None => {}
         }
         // A running duration counts in seconds.
         ui.request_repaint_after(if shared.running() > 0 { Duration::from_secs(1) } else { TICK });
@@ -76,6 +77,33 @@ impl Activity {
             drop(if news > 0 { failed.badge(news) } else { failed });
             group.item(Filter::Timers, "From timers");
         });
+    }
+}
+
+/// What was used of a run.
+enum Used {
+    Cover(About),
+    /// The number of its job, and its entry in the log.
+    Run(ItemEvent, Option<u64>, Option<Entry>),
+}
+
+/// What the cover of a run stands for.
+enum About {
+    /// Its name.
+    Playlist(String),
+    /// Its file.
+    Song(String),
+}
+
+impl About {
+    /// Opens or plays it.
+    fn show(self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        match self {
+            About::Playlist(name) => {
+                shared.later(ui, |model, ui| model.open(ui, Source::Playlist(name)));
+            }
+            About::Song(file) => shared.play_song(ui, &file),
+        }
     }
 }
 
@@ -102,19 +130,39 @@ fn card(
     playlists: &[Playlist],
     covers: &mut Covers,
     newest: Option<u64>,
-) -> Option<ItemEvent> {
+) -> Option<Used> {
     let run = group.run;
     let open = run.job.is_some_and(|job| Some(job.number) == newest);
     // A job keeps its key when the log begins to know it.
     let key = (run.job.map(|job| job.number), run.entry.filter(|_| run.job.is_none()).map(|e| &e.id));
-    let art = run.subject(playlists).map(|subject| match subject {
+    let (cover, about) = run.subject(playlists).map(|it| about(ui, it, playlists, covers)).unzip();
+    match ui.key(key, |ui| activity_item(ui, group, cover.as_ref(), open))? {
+        ItemEvent::Cover => about.flatten().map(Used::Cover),
+        event => Some(Used::Run(event, run.job.map(|job| job.number), run.entry.cloned())),
+    }
+}
+
+/// The cover of what a run was about, and that thing if it is still there.
+fn about(
+    ui: &Ui<'_>,
+    subject: Subject<'_>,
+    playlists: &[Playlist],
+    covers: &mut Covers,
+) -> (RunCover, Option<About>) {
+    match subject {
         Subject::Playlist(name) => {
             let playlist = playlists.iter().find(|playlist| playlist.name == name);
-            playlist.map_or(Art::None, |playlist| covers.playlist(ui, &playlist.front, size::COVER_ROW))
+            let art =
+                playlist.map_or(Art::None, |playlist| covers.playlist(ui, &playlist.front, size::COVER_ROW));
+            let does = playlist.map(|_| (CoverUse::Open, format!("Open {name}")));
+            (RunCover { art, does }, playlist.map(|_| About::Playlist(name.to_owned())))
         }
-        Subject::Song(label) => covers.song(ui, &label, size::COVER_ROW),
-    });
-    ui.key(key, |ui| activity_item(ui, group, art.as_ref(), open))
+        Subject::Song(label) => {
+            let (art, file) = (covers.song(ui, &label, size::COVER_ROW), covers.file_of(&label));
+            let does = file.as_ref().map(|_| (CoverUse::Play, format!("Play {label}")));
+            (RunCover { art, does }, file.map(About::Song))
+        }
+    }
 }
 
 fn again(ui: &Ui<'_>, shared: &mut Shared, entry: &Entry) {

@@ -4,6 +4,7 @@ use cpui::Ui;
 
 use crate::args;
 use crate::components::suggestion_row::SuggestionEvent;
+use crate::screens::stats::on_stats;
 use crate::state::asked::Wish;
 use crate::state::picked::copy;
 use crate::state::shared::Shared;
@@ -28,6 +29,7 @@ pub fn on_suggestion(
             shared.later(ui, move |model, _| model.wish = Some(Wish::Like(song.label())));
         }
         SuggestionEvent::OpenPage => shared.open_url(ui, song.url),
+        SuggestionEvent::Library(event) => on_stats(ui, shared, event),
         SuggestionEvent::CopyLink => copy(ui, &song.url, "Copied the link"),
     }
 }

@@ -52,6 +52,7 @@ pub fn playing_artists(now: &Playback) -> Vec<Words> {
 /// Those of a song in what plays next.
 pub fn queue_artists(track: &QueueTrack) -> Vec<Words> {
     match &track.file {
+        _ if track.artist.is_empty() => Vec::new(),
         Some(_) => artist_words(&track.artist, &track.artists),
         None => vec![Words::plain(&track.artist)],
     }
@@ -81,6 +82,12 @@ impl Look {
     pub fn quiet(ui: &Ui<'_>) -> Look {
         let t = ui.theme();
         Look { size: t.font_size, color: t.muted_foreground, weight: FontWeight::NORMAL, tab_stop: true }
+    }
+
+    /// For the name of a thing in a row that has a button for its page too, where Tab stops.
+    pub fn name(ui: &Ui<'_>) -> Look {
+        let color = ui.theme().foreground;
+        Look { color, weight: FontWeight::MEDIUM, tab_stop: false, ..Look::quiet(ui) }
     }
 
     /// The same in small letters.
