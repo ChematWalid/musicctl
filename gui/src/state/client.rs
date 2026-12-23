@@ -118,6 +118,11 @@ pub struct Playback {
 }
 
 impl Playback {
+    /// What names the cover of the song, for the sleeve of one without. A suggestion has the same.
+    pub fn cover_name(&self) -> Option<&str> {
+        self.file.as_deref().or(self.url.as_deref()).or(self.title.as_deref())
+    }
+
     /// Whether there is a song: in a player, or without one the last song, which can go on.
     pub fn has_song(&self) -> bool {
         self.player.is_some() || self.title.is_some()

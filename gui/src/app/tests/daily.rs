@@ -50,6 +50,32 @@ fn old() -> Value {
     json!([day("Monday", "2026-12-07", false)])
 }
 
+/// Whether the button is filled: its inside has another colour than what is beside it.
+fn filled(harness: &Harness<Gui>, name: &str) -> bool {
+    let (area, picture) = (harness.get(Role::Button, name).rect(), harness.snapshot());
+    let row = (area.y + area.h / 2.0) as usize * picture.width as usize;
+    picture.pixels[row + area.x as usize + 5] != picture.pixels[row + area.x as usize - 4]
+}
+
+#[test]
+fn one_button_stands_out() {
+    let (client, mut harness) = discover(days(old(), "ask", Value::Null));
+    let song = json!({"artist": "New", "title": "First", "url": "https://youtu.be/aaaaaaaaaaa"});
+    answer(&client, "recommend last", json!({"recommendations": [song]}));
+    harness.app.suggestions.reload();
+    until(&mut harness, "Add all to…");
+    harness.settle();
+    let shown = |harness: &Harness<Gui>, card: &str| {
+        [card, "Find more", "Add all to…"].map(|name| filled(harness, name))
+    };
+    assert_eq!(shown(&harness, "Make today's playlist"), [true, false, false]);
+
+    say(&client, &mut harness, days(json!([day("Tuesday", "2026-12-08", true)]), "ask", Value::Null));
+    harness.settle();
+    let play = "Play Today's playlist · 20 songs";
+    assert_eq!(shown(&harness, play), [false, true, false], "nothing to do about today's");
+}
+
 #[test]
 fn nothing_is_downloaded_before_somebody_turns_it_on() {
     let (client, mut harness) = discover(days(json!([]), "ask", Value::Null));
@@ -144,4 +170,11 @@ fn a_timer_that_the_user_wrote_keeps_its_time() {
     say(&client, &mut harness, days(old(), "ask", Value::Null));
     harness.click(Role::Link, "Settings");
     until(&mut harness, "You wrote the timer for this yourself");
+}
+
+#[test]
+fn the_clock_is_that_of_the_system() {
+    // Of en_US, ar_SA, de_DE and C, and when it is not known.
+    let formats = ["%r", "%Z %I:%M:%S ", "%T", "%H:%M:%S", ""];
+    assert_eq!(formats.map(counts_to_twelve), [true, true, false, false, false]);
 }

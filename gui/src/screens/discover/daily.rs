@@ -11,15 +11,17 @@ use crate::state::library::Source;
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
-/// Today's playlist, or how to get one.
-pub fn today(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) {
-    let Some(today) = daily.today(shared) else { return };
+/// Today's playlist, or how to get one. Returns whether its button is the one that stands out.
+pub fn today(ui: &mut Ui<'_>, shared: &mut Shared, daily: &mut Daily) -> bool {
+    let Some(today) = daily.today(shared) else { return false };
+    let open = today.is_open();
     let art = match today {
         Today::Ready(day) => shared.covers.playlist(ui, &day.name, size::COVER_ROW),
         _ => Art::None,
     };
     let event = ui.key("today", |ui| today_card(ui, &today, &art));
     carry_out(ui, shared, daily, event);
+    open
 }
 
 /// Today's and the older ones.

@@ -20,6 +20,8 @@ use crate::theme::{size, space};
 
 #[derive(Default)]
 pub struct Recommend {
+    /// Another button of this view stands out: "Find more" does not.
+    pub quiet: bool,
     by: Seed,
     playlists: Vec<String>,
     text: String,
@@ -158,8 +160,8 @@ impl Recommend {
             ui.checkbox(&mut self.include_known, "Also songs I have");
             let ready = self.seed().is_some();
             let free = !shared.jobs.runs(FIND);
-            find |=
-                ui.button("Find more").icon(IconName::Search).primary().disabled(!ready || !free).clicked();
+            let button = ui.button("Find more").icon(IconName::Search).disabled(!ready || !free);
+            find |= if self.quiet { button.outline() } else { button.primary() }.clicked();
             if !ready {
                 ui.text(kind.missing).muted();
             } else if find && free {
@@ -209,7 +211,7 @@ fn add_button(ui: &mut Ui<'_>, shared: &Shared, count: usize, selected: usize) -
     let mut target = None;
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         let what = if selected == 0 { "Add all to…" } else { "Add selected to…" };
-        let add = ui.button(what).icon(IconName::Plus).primary().disabled(count == 0).response();
+        let add = ui.button(what).icon(IconName::Plus).outline().disabled(count == 0).response();
         ui.dropdown_menu(&add).children(|ui| {
             target = target_items(ui, shared.known_playlists());
         });

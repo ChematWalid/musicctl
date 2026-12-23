@@ -82,6 +82,13 @@ pub enum Today<'a> {
     Off(usize),
 }
 
+impl Today<'_> {
+    /// Whether the user can do something about it.
+    pub fn is_open(&self) -> bool {
+        matches!(self, Today::Missing(_) | Today::Failed(_) | Today::Off(_))
+    }
+}
+
 #[derive(Default)]
 pub struct Daily {
     pub days: Loaded<Days>,

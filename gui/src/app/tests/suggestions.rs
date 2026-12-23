@@ -107,6 +107,31 @@ fn the_bar_says_that_a_preview_plays_and_downloads_it() {
     assert!(shows(&harness, "Mine"), "the music from before is there again");
 }
 
+/// The colour that fills most of a square left of a text, where its cover is.
+fn sleeve(harness: &Harness<Gui>, text: cpui::Rect, side: f32) -> u32 {
+    let picture = harness.snapshot();
+    let (right, middle) = (text.x - 12.0, text.y + text.h);
+    let mut counts = std::collections::HashMap::new();
+    for y in (middle - side / 4.0) as usize..(middle + side / 4.0) as usize {
+        for x in (right - side) as usize..right as usize {
+            *counts.entry(picture.pixels[y * picture.width as usize + x]).or_insert(0) += 1;
+        }
+    }
+    counts.into_iter().max_by_key(|&(_, count)| count).unwrap().0
+}
+
+#[test]
+fn a_song_without_a_cover_looks_the_same_in_the_bar() {
+    let (client, mut harness) = discover();
+    previewing(&client, &mut harness, "playing");
+    let names =
+        harness.all(Role::Label).into_iter().filter(|it| it.name().is_some_and(|name| name == "First"));
+    let places: Vec<_> = names.map(|it| it.rect()).collect();
+    let [row, bar] = places[..] else { panic!("{places:?}") };
+    let (row, bar) = if row.y < bar.y { (row, bar) } else { (bar, row) };
+    assert_eq!(sleeve(&harness, row, 40.0), sleeve(&harness, bar, 60.0));
+}
+
 #[test]
 fn a_paused_preview_says_so() {
     let (client, mut harness) = discover();

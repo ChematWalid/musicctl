@@ -10,7 +10,7 @@ use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
-use cpui::{App, Bitmap, Options, Ui, Window as WindowId};
+use cpui::{App, Bitmap, Locale, Options, Ui, Window as WindowId};
 
 use crate::nav::{Command, Page, keymap};
 use crate::screens::activity::Activity;
@@ -45,6 +45,22 @@ pub fn options(state: &WindowState) -> Options {
         .min_size(size::WINDOW_MIN.0, size::WINDOW_MIN.1)
         .themes(theme::light(Tint::default()), theme::dark(Tint::default()))
         .fonts(theme::fonts())
+        .locale(locale())
+}
+
+/// English, as the window is, with the clock of the user's system.
+fn locale() -> Locale {
+    let mut locale = Locale::en();
+    // Without glibc's `locale` nobody knows: then it counts to 24, as most of the world does.
+    let format = std::process::Command::new("locale").arg("t_fmt").output();
+    let format = format.map(|said| String::from_utf8_lossy(&said.stdout).into_owned()).unwrap_or_default();
+    locale.twelve_hour_clock = counts_to_twelve(&format);
+    locale
+}
+
+/// Whether a time in this format of `strftime` has a morning and an afternoon.
+fn counts_to_twelve(format: &str) -> bool {
+    ["%r", "%I", "%l", "%p", "%P"].iter().any(|part| format.contains(part))
 }
 
 pub struct Gui {

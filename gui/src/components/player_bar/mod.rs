@@ -129,7 +129,7 @@ fn track(ui: &mut Ui<'_>, now: &Playback, art: &Art) -> bool {
     }
     let title = now.title.as_deref().or(now.player.as_deref()).unwrap_or_default();
     let mut open = false;
-    cover_with(ui, art, now.file.as_deref().unwrap_or(title), size::COVER_PLAYER, "", |ui| {
+    cover_with(ui, art, now.cover_name().unwrap_or(title), size::COVER_PLAYER, "", |ui| {
         let t = ui.theme();
         let clear = Theme { muted: COVER_SCRIM, foreground: ON_SCRIM.alpha(0.0), ..t };
         let over = Theme { control_height: size::COVER_PLAYER, radius: 0.0, ..clear };

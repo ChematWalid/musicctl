@@ -39,6 +39,11 @@ pub struct Suggestion {
 }
 
 impl Suggestion {
+    /// See [`Playback::cover_name`].
+    pub fn cover_name(&self) -> &str {
+        self.file.as_deref().unwrap_or(&self.url)
+    }
+
     pub fn label(&self) -> String {
         format!("{} - {}", self.artist, self.title)
     }

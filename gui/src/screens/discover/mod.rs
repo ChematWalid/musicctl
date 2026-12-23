@@ -44,7 +44,7 @@ impl Discover {
         ui.tabs(&mut self.tab, &tabs).line();
         match self.tab {
             Tab::Recommend => {
-                daily::today(ui, shared, found.daily);
+                self.recommend.quiet = daily::today(ui, shared, found.daily);
                 self.recommend.show(ui, shared, found.suggestions, found.now);
             }
             Tab::Daily => daily::show(ui, shared, found.daily),

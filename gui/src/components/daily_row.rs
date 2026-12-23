@@ -47,7 +47,7 @@ pub fn today_card(ui: &mut Ui<'_>, today: &Today<'_>, art: &Art) -> Option<Daily
         }
         Today::Failed(why) => line(ui, None, "Today's playlist could not be made", why, |ui| {
             let again =
-                ui.button("Try again").large().outline().aria_label("Try again to make today's playlist");
+                ui.button("Try again").large().primary().aria_label("Try again to make today's playlist");
             again.clicked().then_some(DailyEvent::Make)
         }),
         Today::Off(songs) => {

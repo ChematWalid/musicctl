@@ -57,7 +57,7 @@ pub fn suggestion_row(
 ) -> Option<SuggestionEvent> {
     let label = song.label();
     let (art, listened) = row.cell(|ui| (art(ui), listen(ui, &label, progress)));
-    row.cell(|ui| song_names(ui, &art.song, &label, &song.title, &song.artist));
+    row.cell(|ui| song_names(ui, &art.song, song.cover_name(), &song.title, &song.artist));
     row.cell(|ui| state(ui, song, progress, &art.seed));
     row.cell(|ui| {
         if let Some(seconds) = song.duration {
