@@ -25,7 +25,9 @@ __all__ = [
 
 log = logging.getLogger("musicctl")
 
-LINK_MODES = frozenset({"hardlink", "symlink"})
+LINK_MODES = ("hardlink", "symlink")
+NO_LINKS = "m3u"
+"""The link mode of playlists that are only files."""
 
 
 def ensure_link(src: Path, dst: Path, link_mode: str, dry_run: bool = False) -> bool:

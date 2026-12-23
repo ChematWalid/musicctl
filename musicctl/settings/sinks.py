@@ -1,0 +1,73 @@
+"""The settings of the players and services that get the playlists: `[sinks.NAME]`."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from ..platform.players import NOT_HERE
+from ..services.ytmusic import PRIVACY_CHOICES
+from ..sinks import SINKS
+from ..sinks.audacious import DEFAULT_DIR as AUDACIOUS
+from ..sinks.cmus import DEFAULT_DIR as CMUS
+from ..sinks.folder import ABSOLUTE, DEFAULT_FORMAT
+from ..sinks.termusic import DEFAULT_CONFIG as TERMUSIC
+from ..transcode import parse_profile
+from . import choices
+from .base import Needs, Setting
+
+ONLY = Setting("playlists", "lines", "Only these playlists", [], "One per line. Without any: all.")
+OPTIONS = {
+    "cmus": [Setting("dir", "text", "Folder of cmus", CMUS)],
+    "audacious": [Setting("dir", "text", "Folder of Audacious", AUDACIOUS)],
+    "termusic": [Setting("config", "text", "Config file of termusic", TERMUSIC)],
+    "folder": [
+        Setting("dir", "text", "Folder", "", example="~/Music/Playlists-XSPF"),
+        Setting("format", "choice", "Format", DEFAULT_FORMAT, choices=choices.playlist_formats),
+        Setting("absolute", "switch", "Name songs by their whole path", ABSOLUTE),
+    ],
+    "device": [
+        Setting("dir", "text", "Folder", "", example="~/Sync/Phone/Music"),
+        Setting(
+            "transcode",
+            "text",
+            "Convert the songs",
+            "",
+            "Such as \u201copus 128k\u201d or \u201cmp3 320k\u201d (needs ffmpeg). Empty: as they are.",
+            example="opus 128k",
+            parse=parse_profile,
+        ),
+        ONLY,
+    ],
+    "subsonic": [
+        Setting("url", "text", "Address", "", example="http://localhost:4533"),
+        Setting("user", "text", "User name", ""),
+        ONLY,
+    ],
+    "jellyfin": [
+        Setting("url", "text", "Address", "", example="http://localhost:8096"),
+        Setting("user_id", "text", "Id of the user", ""),
+        ONLY,
+    ],
+    "ytmusic": [
+        ONLY,
+        Setting(
+            "privacy", "choice", "Who can see new playlists", PRIVACY_CHOICES[0], choices=choices.privacy
+        ),
+    ],
+}
+"""What each one has besides `enabled`, by its name in `[sinks]`."""
+
+
+def sink_settings() -> list[Setting]:
+    """All of them, those of plugins with what every one has."""
+    found = []
+    for name, sink in SINKS.items():
+        if name in NOT_HERE:
+            continue
+        switch = f"sinks.{name}.enabled"
+        found.append(Setting(switch, "switch", sink.description, sink.default_enabled, advanced=True))
+        found += [
+            replace(option, key=f"sinks.{name}.{option.key}", advanced=True, needs=Needs(switch, (True,)))
+            for option in OPTIONS.get(name, [])
+        ]
+    return found

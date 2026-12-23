@@ -8,7 +8,7 @@ from dataclasses import asdict
 from ..errors import EXIT_PARTIAL, UsageError
 from ..tagging import GENRE_PROVIDERS
 from ..tagging.fill import TAGGERS, TagRun, fill, library_files
-from ..tagging.genres import tag_genres
+from ..tagging.genres import genres_per_song, tag_genres
 from .base import CommandSpec, Context, register
 
 
@@ -43,7 +43,7 @@ def run(ctx: Context) -> int:
         bar.finish("Tags done")
         ctx.out.emit(asdict(result), result.summary(ctx.dry_run))
         return EXIT_PARTIAL if result.failed else 0
-    max_genres = args.max or int(ctx.cfg.section("tagging").get("max_genres", 2))
+    max_genres = args.max or genres_per_song(ctx.cfg)
     bar = ctx.steps()
     report = tag_genres(ctx.cfg, args.source, args.overwrite, max_genres, ctx.dry_run, progress=bar)
     bar.finish("Genres done")

@@ -20,6 +20,12 @@ from .video_titles import Video
 
 log = logging.getLogger("musicctl")
 
+AUDIO_FORMATS = {
+    **{name: name for name in ("mp3", "opus", "flac", "m4a")},
+    "ogg": "vorbis",
+    "wav": "wav",
+}
+"""What downloads can be, as spotDL calls it, with the name that yt-dlp has for it."""
 RESULTS = 10
 """How many results of a search are looked at."""
 ENCODING = ("--encoding", "utf-8")
@@ -55,7 +61,7 @@ def search_videos(text: str) -> list[Video]:
 def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
     return [
         *(find_ytdlp(), "--no-playlist", "-x"),
-        *("--audio-format", cfg.audio_format, "--audio-quality", "0"),
+        *("--audio-format", AUDIO_FORMATS.get(cfg.audio_format, cfg.audio_format), "--audio-quality", "0"),
         *("--embed-thumbnail", "--add-metadata"),
         *("--paths", f"home:{cfg.tracks_dir}", "-o", out_tpl),
         *("--print", "after_move:filepath", "--newline", "--progress"),

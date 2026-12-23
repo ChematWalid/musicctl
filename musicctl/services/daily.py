@@ -29,6 +29,8 @@ log = logging.getLogger("musicctl")
 
 FILENAME = "daily.json"
 MODES = ("ask", "auto", "off")
+MAX_SIZE = 200
+"""How many songs one of these playlists can have."""
 SEEDS = 5
 VARIETY_DAYS = 7
 
@@ -72,14 +74,16 @@ def settings(cfg: MusicConfig) -> DailySettings:
     """The `[recommend]` table. Raises `ValueError` for a value that means nothing."""
     table = cfg.section("recommend")
     found = DailySettings(
-        str(table.get("daily", "ask")), int(table.get("daily_keep", 7)), int(table.get("daily_size", 20))
+        str(table.get("daily", DailySettings.daily)),
+        int(table.get("daily_keep", DailySettings.daily_keep)),
+        int(table.get("daily_size", DailySettings.daily_size)),
     )
     if found.daily not in MODES:
         raise ValueError(f"Config key recommend.daily must be {', '.join(MODES)}, not {found.daily!r}")
     if not 1 <= found.daily_keep <= len(NAMES):
         raise ValueError("Config key recommend.daily_keep must be from 1 to 7: there is one for each weekday")
-    if not 1 <= found.daily_size <= 200:
-        raise ValueError("Config key recommend.daily_size must be from 1 to 200")
+    if not 1 <= found.daily_size <= MAX_SIZE:
+        raise ValueError(f"Config key recommend.daily_size must be from 1 to {MAX_SIZE}")
     return found
 
 

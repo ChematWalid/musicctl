@@ -22,6 +22,8 @@ log = logging.getLogger("musicctl")
 
 USER_URL = re.compile(r"https?://open\.spotify\.com/user/([^/?#\s]+)")
 PLAYLIST_URL = re.compile(r"https?://open\.spotify\.com/playlist/[A-Za-z0-9]+")
+DEFAULT_QUERIES = ("all-user-playlists",)
+"""What is mirrored when nothing is set: all playlists of the account that is logged in."""
 PLAYLIST_ID = re.compile(r"playlist/([A-Za-z0-9]+)")
 IGNORE_ENTRY = re.compile(r"playlist/([A-Za-z0-9]+)|^([A-Za-z0-9]+)$")
 
@@ -29,7 +31,7 @@ IGNORE_ENTRY = re.compile(r"playlist/([A-Za-z0-9]+)|^([A-Za-z0-9]+)$")
 def configured_queries(cfg: MusicConfig, request: FetchRequest) -> list[str]:
     """Queries from the request or `[spotify] queries`, plus `saved` for liked songs."""
     sp = cfg.section("spotify")
-    queries = list(request.queries) or [str(q) for q in sp.get("queries", ["all-user-playlists"])]
+    queries = list(request.queries) or [str(q) for q in sp.get("queries", DEFAULT_QUERIES)]
     if (request.include_liked or sp.get("include_liked")) and "saved" not in queries:
         queries.append("saved")
     return queries

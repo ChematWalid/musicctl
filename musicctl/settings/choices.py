@@ -1,0 +1,104 @@
+"""The values that settings and commands can have here, from the code that works with them."""
+
+from __future__ import annotations
+
+import shutil
+from collections.abc import Callable, Iterable
+
+from ..core.config import MusicConfig
+from ..core.fsutil import LINK_MODES, NO_LINKS
+from ..core.service_names import NAMES
+from ..download.spotdl import AUDIO_PROVIDERS, LYRICS_PROVIDERS
+from ..download.ytdlp import AUDIO_FORMATS
+from ..formats import FORMATS
+from ..history import HISTORY
+from ..history.base import DEFAULT
+from ..lyrics.sources import LYRIC_SOURCES
+from ..platform.links import no_symlinks
+from ..platform.players import NOT_HERE
+from ..services.daily import MODES
+from ..services.player import PLAYERS
+from ..services.ytmusic import PRIVACY_CHOICES
+from .base import Choice
+
+LABELS = {
+    **{"vlc": "VLC", "audacious": "Audacious"},
+    **{"mp3": "MP3", "opus": "Opus", "flac": "FLAC", "m4a": "M4A", "ogg": "Ogg", "wav": "WAV"},
+    **{"all": "All on this computer", "mpris": "Counted by musicctl", "imported": "Imported from Spotify"},
+    **{"listenbrainz": "ListenBrainz", "lastfm": NAMES["lastfm"]},
+    **{"ask": "Ask in the window", "auto": "Make it", "off": "Do nothing"},
+    **{
+        "hardlink": "Hard links, no extra space",
+        "symlink": "Symbolic links",
+        "m3u": "None, only playlist files",
+    },
+    **{"PRIVATE": "Private: only you", "UNLISTED": "Unlisted: who has the link", "PUBLIC": "Public"},
+    **{"lrclib": "LRCLIB", "netease": "NetEase"},
+}
+"""What values are called. One that is not here, as from a plugin, has its own name."""
+
+
+def named(values: Iterable[str]) -> list[Choice]:
+    """Choices that work everywhere."""
+    return [Choice(value, LABELS.get(value, value)) for value in values]
+
+
+def always(values: Iterable[str]) -> Callable[[MusicConfig], list[Choice]]:
+    """The same for a setting."""
+    return lambda cfg: named(values)
+
+
+def _player(name: str) -> Choice:
+    here, installed = name not in NOT_HERE, shutil.which(PLAYERS[name][0]) is not None
+    why = "" if installed else f"{name} is not installed" if here else f"there is no {name} for this system"
+    return Choice(name, LABELS.get(name, name), here and installed, here, why)
+
+
+def players(cfg: MusicConfig) -> list[Choice]:
+    """The players that musicctl can start."""
+    return [_player(name) for name in PLAYERS]
+
+
+def player_or_first(cfg: MusicConfig) -> list[Choice]:
+    """The same, and none: then it is the first that is installed."""
+    return [Choice("", "First one installed"), *players(cfg)]
+
+
+def history_sources(cfg: MusicConfig) -> list[Choice]:
+    """Where plays can come from, the default first."""
+    names = sorted(HISTORY.names(), key=lambda name: name != DEFAULT)
+    return [_history_source(name, cfg) for name in names]
+
+
+def _history_source(name: str, cfg: MusicConfig) -> Choice:
+    provider, here = HISTORY.get(name), name not in NOT_HERE
+    usable = name == DEFAULT or provider.configured(cfg)
+    missing = "it has no plays yet" if provider.local else "no user name is set for it"
+    why = "" if usable else missing if here else f"there is no {name} for this system"
+    return Choice(name, LABELS.get(name, name), usable, here, why)
+
+
+def link_modes(cfg: MusicConfig) -> list[Choice]:
+    """How the folders of playlists get their songs."""
+    why = no_symlinks()
+    return [
+        Choice(mode, LABELS[mode], not (mode == "symlink" and why), why=why if mode == "symlink" else "")
+        for mode in (*LINK_MODES, NO_LINKS)
+    ]
+
+
+def lyric_sources(words: bool) -> Callable[[MusicConfig], list[Choice]]:
+    """The services with lyrics, for `words` only those that time each word."""
+    return lambda cfg: named(name for name, s in LYRIC_SOURCES.items() if s.provides_words or not words)
+
+
+def playlist_formats(cfg: MusicConfig) -> list[Choice]:
+    """The formats of playlist files."""
+    return [Choice(name, found.description) for name, found in FORMATS.items()]
+
+
+audio_formats = always(AUDIO_FORMATS)
+audio_providers = always(AUDIO_PROVIDERS)
+lyrics_providers = always(LYRICS_PROVIDERS)
+daily_modes = always(MODES)
+privacy = always(PRIVACY_CHOICES)

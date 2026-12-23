@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import tomllib
@@ -28,6 +27,8 @@ from ..ops.config_file import rewrite
 from ..platform import folders
 from ..platform.programs import EDITOR
 from ..platform.reading import read_text
+from ..settings.change import parse_value
+from ..settings.describe import as_text, options
 from ..smart.refresh import configured_rules
 from .base import CommandSpec, Context, register
 
@@ -54,7 +55,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `config`."""
     p.add_argument(
         "action",
-        choices=["path", "show", "set", "unset", "init", "edit", "migrate"],
+        choices=["path", "show", "options", "set", "unset", "init", "edit", "migrate"],
         nargs="?",
         default="path",
     )
@@ -89,36 +90,6 @@ def _find(table: Any, key: tuple[str, ...]) -> Any:
     return table
 
 
-def _parse_value(key: tuple[str, ...], text: str, old: Any) -> Any:
-    """`text` as TOML, else as plain text; its type must be that of the example config or of `old`."""
-    name = dotted(key)
-    # Optional settings are commented out in the example.
-    example = re.sub(r"^# (?=\w+ = )", "", example_text(), flags=re.MULTILINE)
-    known = _find(tomllib.loads(example), key)
-    known = old if known is None else known
-    if key[0] == "smart":
-        known = None  # rules are checked completely afterwards
-    try:
-        document = tomllib.loads(f"value = {text}")
-        value = document["value"] if len(document) == 1 else text
-    except tomllib.TOMLDecodeError:
-        value = text
-    if redact(value) != value:
-        raise UsageError(f"{name}: the value contains a secret, which does not belong in config.toml.")
-    words = ("true", "false", "yes", "no", "on", "off")
-    if isinstance(value, str) and not isinstance(known, str) and text.lower() in words:
-        raise UsageError(f"{name}: write true or false, or '\"{value}\"' for the text")  # any text is true
-    if isinstance(known, str) and not isinstance(value, str | bool):
-        value = text  # bitrate = 320
-    items = value if isinstance(value, list) else [value]
-    if not all(isinstance(item, str | bool | int | float) for item in items):
-        raise UsageError(f"{name}: only text, numbers, true/false and lists of them can be set")
-    if known is not None and type(value) is not type(known):
-        kinds = {bool: "true or false", str: "text", int: "a whole number", list: 'a list like ["a"]'}
-        raise UsageError(f"{name} must be {kinds.get(type(known), 'set key by key: it is a table')}")
-    return value
-
-
 def rewrite_config(ctx: Context, change: Callable[[str], str]) -> MusicConfig:
     """Change the text of the config file that is used, see `ops.config_file.rewrite`."""
     path = existing_config_path(ctx.args.config)
@@ -144,7 +115,7 @@ def _change(ctx: Context, path: Path) -> int:
         nonlocal value
         old = _find(tomllib.loads(text), key)
         if args.action == "set":
-            value = _parse_value(key, args.value, old)
+            value = parse_value(key, args.value, old, ctx.cfg)
         elif old is None:
             raise UsageError(f"{name} is not set in {path}.")
         elif isinstance(old, dict):
@@ -163,6 +134,20 @@ def _change(ctx: Context, path: Path) -> int:
     return 0
 
 
+def _migrate(ctx: Context) -> None:
+    """Copy the config of the former `spotify-sync`."""
+    if DEFAULT_CONFIG_PATH.exists():
+        raise UsageError(f"{DEFAULT_CONFIG_PATH} already exists.")
+    if not LEGACY_CONFIG_PATH.is_file():
+        raise UsageError(f"No legacy config at {LEGACY_CONFIG_PATH}.")
+    DEFAULT_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(LEGACY_CONFIG_PATH, DEFAULT_CONFIG_PATH)
+    ctx.out.emit(
+        {"path": str(DEFAULT_CONFIG_PATH)},
+        f"Copied {LEGACY_CONFIG_PATH} -> {DEFAULT_CONFIG_PATH} (the old file is kept).",
+    )
+
+
 def run(ctx: Context) -> int:
     """Execute `config`."""
     action, path = ctx.args.action, _path(ctx)
@@ -179,6 +164,10 @@ def run(ctx: Context) -> int:
         existing_config_path(ctx.args.config)
         shown = redact(ctx.cfg.raw)
         ctx.out.emit(shown, json.dumps(shown, indent=2, ensure_ascii=False, default=str))
+    elif action == "options":
+        existing_config_path(ctx.args.config)
+        found = options(ctx.cfg)
+        ctx.out.emit(found, as_text(found))
     elif action == "init":
         if path.exists():
             raise UsageError(f"{path} already exists; not overwriting.")
@@ -191,16 +180,7 @@ def run(ctx: Context) -> int:
         editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or EDITOR
         return subprocess.run([editor, str(path)], check=False).returncode
     else:
-        if DEFAULT_CONFIG_PATH.exists():
-            raise UsageError(f"{DEFAULT_CONFIG_PATH} already exists.")
-        if not LEGACY_CONFIG_PATH.is_file():
-            raise UsageError(f"No legacy config at {LEGACY_CONFIG_PATH}.")
-        DEFAULT_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(LEGACY_CONFIG_PATH, DEFAULT_CONFIG_PATH)
-        ctx.out.emit(
-            {"path": str(DEFAULT_CONFIG_PATH)},
-            f"Copied {LEGACY_CONFIG_PATH} -> {DEFAULT_CONFIG_PATH} (the old file is kept).",
-        )
+        _migrate(ctx)
     return 0
 
 

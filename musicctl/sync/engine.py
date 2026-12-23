@@ -58,9 +58,9 @@ class SyncOptions:
         """Read `[sync]` switches."""
         sync = cfg.section("sync")
         return cls(
-            sync_delete=bool(sync.get("sync_delete", True)),
-            remove_deleted_playlists=bool(sync.get("remove_deleted_playlists", False)),
-            prune_orphans=bool(sync.get("prune_orphans", False)),
+            sync_delete=bool(sync.get("sync_delete", cls.sync_delete)),
+            remove_deleted_playlists=bool(sync.get("remove_deleted_playlists", cls.remove_deleted_playlists)),
+            prune_orphans=bool(sync.get("prune_orphans", cls.prune_orphans)),
             dry_run=dry_run,
         )
 
