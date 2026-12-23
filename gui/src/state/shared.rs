@@ -18,6 +18,7 @@ use super::lyrics::SongLyrics;
 use super::model::Model;
 use super::notice::Notice;
 use super::preview::Preview;
+use super::push::Push;
 use super::questions::Questions;
 use super::reading::Reading;
 use super::trail::Scrolled;
@@ -58,6 +59,7 @@ pub struct Shared {
     pub questions: Questions,
     /// What a button would do, before it is pressed.
     pub preview: Preview,
+    pub push: Push,
     pub covers: Covers,
     pub likes: Likes,
     pub lyrics: SongLyrics,
@@ -88,6 +90,7 @@ impl Shared {
             stale: false,
             questions: Questions::default(),
             preview: Preview::default(),
+            push: Push::default(),
             covers: Covers::default(),
             likes: Likes::default(),
             lyrics: SongLyrics::default(),

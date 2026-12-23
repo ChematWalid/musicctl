@@ -36,6 +36,7 @@ pub mod playlist_actions;
 pub mod playlist_order;
 pub mod playlists;
 pub mod preview;
+pub mod push;
 pub mod query;
 pub mod questions;
 pub mod queue;

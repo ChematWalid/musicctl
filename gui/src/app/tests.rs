@@ -21,6 +21,7 @@ mod keys;
 mod likes;
 mod player;
 mod playing_now;
+mod push;
 mod reading;
 mod search;
 mod setup;

@@ -233,6 +233,8 @@ cpui::actions! {
         Accounts = "accounts",
         /// Shows where a song is added by its link.
         AddSong = "add-song",
+        /// Shows what came of the last push to YouTube Music.
+        Pushed = "pushed",
         /// Writes down the lyrics of a song for which none were found, by listening to it.
         WriteLyrics = "write-lyrics",
     }
