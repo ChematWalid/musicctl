@@ -48,6 +48,7 @@ from musicctl.ops.transform import insert_entries
 from musicctl.query.stages import Run, execute
 from musicctl.query.text import parse_tracks
 from musicctl.search import SearchIndex
+from musicctl.services import song_videos, ytm_push
 from musicctl.services import ytmusic as ytm
 from musicctl.sinks import http
 from musicctl.sinks.base import SINKS
@@ -408,13 +409,20 @@ def test_large_youtube_push_does_not_use_the_command_line(
 
     def helper(script: Path, *args: str, **kwargs: object) -> dict[str, Any]:
         seen["longest"] = max(map(len, args))
-        seen["payload"] = json.loads(Path(args[1]).read_text(encoding="utf-8"))
-        return {"playlist_id": "P", "video_ids": ["v"] * len(seen["payload"]["tracks"])}
+        return {"playlist_id": "P", "refused": [], "remote": None}
 
-    monkeypatch.setattr(ytm, "run_json_helper", helper)
-    entries = [PlaylistEntry(1, "فنان - أغنية " * 5, f"../Tracks/{i}.mp3") for i in range(2000)]
-    assert ytm.push_playlist(cfg, "Big", entries) == (2000, 0)
-    assert seen["longest"] < 4096 and len(seen["payload"]["tracks"]) == 2000
+    def search(script: Path, file: str, **kwargs: object) -> list[Any]:
+        texts = json.loads(Path(file).read_text(encoding="utf-8"))
+        return [[{"id": "v", "title": "أغنية " * 5, "artists": ["فنان"], "seconds": 1, "album": None}]] * len(
+            texts
+        )
+
+    monkeypatch.setattr(ytm_push, "run_json_helper", helper)
+    monkeypatch.setattr(song_videos, "run_json_helper", search)
+    entries = [PlaylistEntry(1, "فنان - " + "أغنية " * 5, f"../Tracks/{i}.mp3") for i in range(2000)]
+    done = ytm_push.push_playlist(cfg, "Big", entries)
+    assert (len(done.songs), done.missing) == (2000, [])
+    assert seen["longest"] < 4096
 
 
 def test_lastfm_scrobbles_travel_in_the_request_body(

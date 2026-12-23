@@ -265,7 +265,7 @@ musicctl sync --prune-orphans      # also delete songs no playlist uses
 musicctl sync ytmusic --playlist "https://music.youtube.com/playlist?list=..."
 musicctl push ytmusic Liked Party  # local -> your YouTube Music account (Metrolist)
 musicctl push ytmusic --all --privacy UNLISTED   # for playlists that are new there (default: private)
-musicctl -n push ytmusic Liked     # what it would add and remove there
+musicctl -n push ytmusic Liked     # which video each song is, and what it would add and remove there
 musicctl pull ytmusic Liked        # edits made on the phone -> local (also: subsonic, jellyfin)
 musicctl pull ytmusic --remove     # every playlist pushed or pulled before; drop what you removed there
 ```
@@ -281,6 +281,20 @@ and repeats count once. Use `-n` to preview.
 `push` replaces the remote playlist: pull first if you edited it there. The same is true for sinks
 that push automatically (`[sinks.ytmusic] enabled = true`...). A song that is still in a synced
 Spotify playlist comes back with the next sync, even after `pull --remove`.
+
+**Which video a song is.** `push` takes the address that yt-dlp or spotDL wrote into the file. For files from
+elsewhere it searches, and takes a result only if title, artist and length are the same and none of the two is a live
+version, remix or cover. A song without such a video is left out and named with the reason: better none than a wrong
+one. Wrong matches of earlier versions are corrected by the next push.
+
+`push --json` returns `service` and `results`, one for each playlist:
+
+| Key | |
+| --- | --- |
+| `playlist`, `tracks` | its name, and how many songs it has here |
+| `pushed`, `not_found`, `corrected` | how many songs went there (0 with `-n`), were left out, had a wrong video before |
+| `in_order` | whether they have the same order there; `null` if it could not be read back, and with `-n` |
+| `songs` | one for each song, in order: `file`, `label`, `video_id` (`null`: left out), `from` (`file`, `sync`, `search` or `null`), `was` (the wrong video that is corrected, or `null`), `problem` (a sentence, or "") |
 
 What sync does: fetch → download missing (progress bar) → rebuild playlists in remote order
 (+ your pins) → refresh players → rebuild smart playlists → tag genres of new downloads

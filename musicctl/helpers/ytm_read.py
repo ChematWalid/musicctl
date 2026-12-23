@@ -3,7 +3,7 @@ Read one YouTube Music playlist completely.
 
 Usage: ytm_read.py AUTH_FILE_OR_EMPTY PLAYLIST_ID_OR_EMPTY NAME
 Without an id, NAME is looked up among your own playlists (needs AUTH_FILE).
-Prints: {"id", "hidden", "tracks": [{"id" (may be ""), "title", "artists", "duration"}]}
+Prints: {"id", "hidden", "tracks": [{"id" (may be ""), "title", "artists", "duration", "available"}]}
 """
 
 import json
@@ -23,6 +23,7 @@ def read_playlist(ytm, playlist_id):
                 "title": t.get("title") or "",
                 "artists": [a["name"] for a in t.get("artists") or [] if a.get("name")],
                 "duration": int(t.get("duration_seconds") or 0),
+                "available": t.get("isAvailable", True),
             }
             for t in playlist.get("tracks") or []
         ]
