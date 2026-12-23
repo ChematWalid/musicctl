@@ -37,6 +37,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   right click shows all of them; a dot below the icon says that it is on, and a “1” that this song repeats.
   Both stay on for the next list. Smart shuffle prefers songs you have not heard lately and needs mpv.
   The mouse wheel over the volume changes it by 5. A right click on the bar has **Stop**. When nothing plays it shows the last song: Play goes on where it stopped.
+  The media keys of the keyboard work too, also while the music plays on without the window ([which player gets them](../README.md#media-keys)).
 - **Library and playlists**: click selects, Ctrl+click, Shift+click and Ctrl+A select more,
   double-click, Enter, or the play button on the cover plays from there on through the list, right-click
   shows everything that can be done (“Play only this” stops after the song; “Play next” and “Add to the queue”

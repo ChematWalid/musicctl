@@ -188,6 +188,13 @@ def test_media_keys_control_the_music(bus: Path, cfg: MusicConfig) -> None:
     wait_for(lambda: OWN_NAME not in names())
 
 
+def test_the_desktop_finds_the_icon(bus: Path) -> None:
+    play(bus)
+    done = call("DesktopEntry", member="get-property", interface="org.mpris.MediaPlayer2")
+    name = json.loads(done.stdout)["data"]
+    assert (Path(__file__).parent.parent / "gui" / "assets" / f"{name}.desktop").is_file()
+
+
 def test_what_a_desktop_can_set(bus: Path, cfg: MusicConfig) -> None:
     play(bus, "--shuffle=smart")
     assert call("Volume", "d", "0.4", member="set-property").returncode == 0
