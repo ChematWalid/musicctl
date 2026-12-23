@@ -1,10 +1,13 @@
 # Example musicctl configuration (~/.config/musicctl/config.toml).
-# Every table is optional; missing keys use the defaults shown.
+# Every table is optional; missing keys use the defaults shown, or the one that is named behind the setting.
 
 [paths]
 tracks_dir = "~/Music/musicctl/Tracks"        # one copy of every audio file
 playlists_dir = "~/Music/musicctl/Playlists"  # <name>.m3u8 + a folder of links per playlist
 state_dir = "~/.local/state/musicctl"
+
+[play]
+# player = "mpv"                         # mpv | cliamp | vlc | audacious (default: the first one installed)
 
 [library]
 # liked = "Liked"                        # the playlist of liked songs (default: Liked, Liked Songs or Favourites)
@@ -12,20 +15,20 @@ state_dir = "~/.local/state/musicctl"
 [download]
 format = "mp3"
 bitrate = "320k"
-audio_providers = ["youtube-music", "youtube"]
-lyrics_providers = ["synced", "musixmatch", "genius"]
-extra_args = ["--generate-lrc"]
+audio_providers = ["youtube-music", "youtube"]            # default: none (spotDL decides)
+lyrics_providers = ["synced", "musixmatch", "genius"]     # default: none (spotDL decides)
+extra_args = ["--generate-lrc"]                           # options for spotDL; default: none
 
 [sync]
 link_mode = "hardlink"                   # hardlink | symlink | m3u
-mpd_playlists_dir = "~/.mpd/playlists"
+mpd_playlists_dir = "~/.mpd/playlists"   # default: none
 playlist_numbering = false
 sync_delete = true
 remove_deleted_playlists = false         # only ever removes playlists the source created
 prune_orphans = false                    # keeps tracks used by any playlist
 
 [spotify]
-queries = ["https://open.spotify.com/user/<your-id>"]
+queries = ["https://open.spotify.com/user/<your-id>"]   # default: all-user-playlists (needs a login)
 ignore_playlists = []
 
 [ytmusic]
@@ -103,26 +106,26 @@ enabled = false                          # Audacious overwrites playlists on exi
 
 [sinks.folder]                           # VLC, mpv, Strawberry, Nuclear, Foobar2000...
 enabled = false
-dir = "~/Music/Playlists-XSPF"
+dir = "~/Music/Playlists-XSPF"           # default: none
 format = "xspf"                          # m3u8 | pls | xspf | jspf | csv
 absolute = true
 
 [sinks.device]                           # phone/player folder synced with Syncthing
 enabled = false
-dir = "~/Sync/Phone/Music"
+dir = "~/Sync/Phone/Music"               # default: none
 # transcode = "opus 128k"                # or "mp3 320k": send converted copies (needs ffmpeg)
 # playlists = ["Liked", "Party"]            # default: all
 
 [sinks.subsonic]                         # Navidrome / Gonic / Airsonic
 enabled = false
-url = "http://localhost:4533"
-user = "me"
+url = "http://localhost:4533"            # default: none
+user = "me"                              # default: none
 # password: secret "subsonic.password" (env MUSICCTL_SUBSONIC_PASSWORD or secrets.toml)
 
 [sinks.jellyfin]
 enabled = false
-url = "http://localhost:8096"
-user_id = "<user guid>"
+url = "http://localhost:8096"            # default: none
+user_id = "<user guid>"                  # default: none
 # API key: secret "jellyfin.token" (env MUSICCTL_JELLYFIN_TOKEN or secrets.toml)
 
 [sinks.ytmusic]                          # push to your YouTube Music account (Metrolist shows them)

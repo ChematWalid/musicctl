@@ -10,7 +10,7 @@ from ..errors import MusicctlError
 from ..formats.m3u import M3U
 from ..remotes import REMOTES, RemotePlaylist
 from ..services.ytm_push import push_playlist
-from ..services.ytmusic import PushState, known_video_ids, read_playlist
+from ..services.ytmusic import PRIVACY_CHOICES, PushState, known_video_ids, read_playlist
 from ..ui.plural import count
 from .base import SINKS, options
 
@@ -44,7 +44,7 @@ class YouTubeMusicSink:
                     cfg,
                     name,
                     M3U.read(cfg.playlists_dir / f"{name}.m3u8"),
-                    str(opts.get("privacy", "PRIVATE")),
+                    str(opts.get("privacy", PRIVACY_CHOICES[0])),
                 )
             except MusicctlError as exc:
                 log.warning("%s", exc)

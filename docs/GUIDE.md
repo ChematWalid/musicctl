@@ -20,6 +20,7 @@ musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
 # where is my config? create / edit it
 musicctl config path
 musicctl config edit            # $EDITOR
+musicctl config options                      # every setting: what it is now, and what it can be
 musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
 musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
 
@@ -725,7 +726,7 @@ the same as `added`.
 {"settings": [
    {"key": "download.format", "type": "choice", "group": "Downloads", "advanced": false,
     "label": "Audio format", "help": "", "danger": "", "example": "",
-    "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false,
+    "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false, "needs": null,
     "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": ""}]}],
  "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment"}],
  "lists": {
@@ -742,6 +743,8 @@ the same as `added`.
 - `value` is what holds now, `origin` where it comes from: `config` or `default`. `default` is `null` when not setting
   it means something of its own, which `help` then says. Give `value` to `config set KEY VALUE`; `config unset KEY`
   goes back to the default. A choice with the value `""` stands for "not set": use `unset` for it.
+- `needs` is `null`, or `{"key", "values"}`: this setting does something only while that other one has one of these
+  values, so show it only then.
 - A choice with `usable` false cannot work on this computer now, and `why` says why (a program is missing, no user
   name is set). With `here` false it never can on this system, so do not offer it. A value that is set stays in the
   list in any case.

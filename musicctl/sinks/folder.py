@@ -11,6 +11,10 @@ from ..formats.base import FORMATS, PlaylistFormat, TrackRef
 from ..platform.files import remove
 from .base import SINKS, options
 
+DEFAULT_FORMAT = "xspf"
+ABSOLUTE = True
+"""Whether the files name songs by their whole path when nothing else is set."""
+
 
 class FolderSink:
     """`[sinks.folder] dir = "...", format = "xspf", absolute = true` (opt-in)."""
@@ -22,7 +26,11 @@ class FolderSink:
         opts = options(cfg, "folder")
         raw_dir = opts.get("dir")
         directory = Path(str(raw_dir)).expanduser() if raw_dir else None
-        return directory, FORMATS.get(str(opts.get("format", "xspf"))), bool(opts.get("absolute", True))
+        return (
+            directory,
+            FORMATS.get(str(opts.get("format", DEFAULT_FORMAT))),
+            bool(opts.get("absolute", ABSOLUTE)),
+        )
 
     def default_enabled(self, cfg: MusicConfig) -> bool:
         """Off by default; needs `dir`."""
