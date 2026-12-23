@@ -725,7 +725,7 @@ the same as `added`.
 ```json
 {"settings": [
    {"key": "download.format", "type": "choice", "group": "Downloads", "advanced": false,
-    "label": "Audio format", "help": "", "danger": "", "example": "",
+    "label": "Audio format", "help": "", "danger": "", "action": "", "example": "",
     "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false, "needs": null,
     "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": ""}]}],
  "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment"}],
@@ -737,6 +737,9 @@ the same as `added`.
 
 - `settings` are in the order to show them; those of one `group` follow each other. `advanced` ones are rarely
   needed. `help` can be empty. `danger` is a text to confirm before a switch is turned on (empty: no need to ask).
+- `action` is what these texts lead to, to be offered beside them: `undo` (take back the last change of a playlist),
+  `preview_sync` (what a sync would change), `move_library` (move the folders with what is in them), or `""`. The texts
+  themselves never name a command.
 - `type` is `switch` (true or false), `choice` (one `value` of `choices`), `number` (whole, from `min` to `max`;
   `null` is no limit), `text`, or `lines` (a list of texts). `lines` have `choices` too when the texts are known names.
   `others` is true when a value that is not in `choices` is accepted as well.
