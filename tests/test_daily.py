@@ -16,6 +16,7 @@ from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.commands import recommend_daily
 from musicctl.core.config import MusicConfig, load_config
+from musicctl.core.daily_names import daily_name, is_daily
 from musicctl.core.models import TrackResult
 from musicctl.core.snapshots import Snapshots
 from musicctl.core.store import PlaylistStore
@@ -231,7 +232,9 @@ def test_settings_that_mean_nothing(sandbox: Path, line: str) -> None:
 
 
 def test_names_do_not_depend_on_the_language() -> None:
-    assert daily.playlist_name(MONDAY.date()) == "Monday Recommendation"
+    assert daily_name(MONDAY.date()) == "Monday Recommendation"
+    assert is_daily("Monday Recommendation")
+    assert not is_daily("Monday Recommendation (2)") and not is_daily("Recommendation")
     assert "strftime" not in Path(daily.__file__).read_text()
 
 

@@ -3,7 +3,7 @@
 use cpui::{IconName, Ui};
 
 use crate::state::library::Playlist;
-use crate::state::playlists::FORMATS;
+use crate::state::playlists::{FORMATS, Target};
 
 /// What the user asked of the playlists as a whole.
 pub enum LibraryEvent {
@@ -84,12 +84,6 @@ pub fn playlist_menu(ui: &mut Ui<'_>, locked: bool, sorted: bool) -> Option<Play
         }
     });
     event
-}
-
-/// A playlist to put tracks into.
-pub enum Target {
-    New,
-    Existing(String),
 }
 
 /// Menu items to choose where tracks go.

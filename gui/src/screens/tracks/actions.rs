@@ -2,10 +2,10 @@
 
 use cpui::Ui;
 
-use crate::components::playlist_menu::Target;
 use crate::components::track_actions::{TrackAction, TrackActions};
 use crate::state::browse::Browse;
 use crate::state::library::Source;
+use crate::state::playlists::Target;
 use crate::state::queue::Place;
 use crate::state::shared::Shared;
 

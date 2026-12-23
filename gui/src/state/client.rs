@@ -33,6 +33,9 @@ pub trait Client: Send + Sync {
     fn own_player(&self, player: Option<&str>);
     /// The player that must end with the window.
     fn owned_player(&self) -> Option<String>;
+    /// Remembers that `player` plays a preview for this window, over the music that waits: it ends with
+    /// the window too. With `None`, there is none any more.
+    fn own_preview(&self, player: Option<&str>);
     /// Reports what happens, until the window closes.
     fn listen(&self, report: &dyn Fn(Event));
 }
@@ -108,6 +111,10 @@ pub struct Playback {
     pub queue_version: Option<i64>,
     /// What was chosen to play; `None` for a player that musicctl did not start.
     pub source: Option<PlayingSource>,
+    /// Of a song that is streamed.
+    pub url: Option<String>,
+    /// It is not in the library: somebody listens before downloading it. What played before waits.
+    pub preview: bool,
 }
 
 impl Playback {

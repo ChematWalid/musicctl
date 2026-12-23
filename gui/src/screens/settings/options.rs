@@ -1,11 +1,13 @@
 //! The settings that have a place in the window.
 
-use cpui::Ui;
+use cpui::{Time, Ui};
 
 use crate::args;
+use crate::components::daily_settings::{DailyChange, daily_settings};
 use crate::components::loaded::loaded;
 use crate::components::setting_field::{Kind, Setting, setting_field};
 use crate::state::config::{Settings, lookup};
+use crate::state::daily::Daily;
 use crate::state::shared::Shared;
 use crate::state::window::WhenClosed;
 use crate::theme::{size, space};
@@ -13,6 +15,9 @@ use crate::theme::{size, space};
 const fn setting(key: &'static str, label: &'static str, help: &'static str, kind: Kind) -> Setting {
     Setting { key, label, help, kind }
 }
+
+/// The group that begins with what [`daily_settings`] shows.
+const DAILY: &str = "New recommendations each day";
 
 /// The settings that have a place in the window, in groups.
 const OPTIONS: &[(&str, &[Setting])] = &[
@@ -63,6 +68,7 @@ const OPTIONS: &[(&str, &[Setting])] = &[
             setting("download.bitrate", "Quality", "", Kind::Text("320k")),
         ],
     ),
+    (DAILY, &[setting("recommend.daily_size", "Songs in each", "", Kind::Number(20))]),
     (
         "Sync",
         &[
@@ -128,12 +134,22 @@ pub fn window_options(ui: &mut Ui<'_>, when_closed: &mut Option<WhenClosed>) {
     });
 }
 
-pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, Settings { config, drafts, .. }: &mut Settings) {
-    let mut change = None;
+/// `time` is one for the playlist of each day that is not saved yet.
+pub fn show(
+    ui: &mut Ui<'_>,
+    shared: &mut Shared,
+    Settings { config, drafts, .. }: &mut Settings,
+    daily: &mut Daily,
+    time: &mut Option<Time>,
+) {
+    let (mut change, mut switched) = (None, None);
     loaded(ui, config, |ui, config| {
         ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
             for (title, settings) in OPTIONS {
                 ui.heading(title);
+                if *title == DAILY {
+                    switched = daily_settings(ui, daily, time);
+                }
                 for setting in *settings {
                     ui.key(setting.key, |ui| {
                         if let Some(value) = setting_field(ui, setting, lookup(config, setting.key), drafts) {
@@ -144,6 +160,11 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, Settings { config, drafts, .. 
             }
         });
     });
+    match switched {
+        Some(DailyChange::On(at)) => daily.turn_on(ui, shared, at),
+        Some(DailyChange::Off) => daily.turn_off(ui, shared),
+        None => {}
+    }
     if let Some((key, label, value)) = change {
         // JSON strings, numbers, booleans and lists of strings are also TOML.
         let args = match value.as_str() {

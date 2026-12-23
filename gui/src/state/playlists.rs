@@ -18,6 +18,13 @@ pub const FORMATS: [(&str, &str); 5] = [
     ("jspf", "JSPF"),
 ];
 
+/// A playlist to put tracks into.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Target {
+    New,
+    Existing(String),
+}
+
 /// Which tracks of a playlist a new one gets, and in which order.
 #[derive(Default)]
 pub struct Slice {

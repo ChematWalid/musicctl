@@ -84,6 +84,11 @@ impl Covers {
         }
     }
 
+    /// The picture at `path`.
+    pub fn at(&mut self, ui: &Ui<'_>, path: &Path, side: f32) -> Art {
+        self.picture(Arc::from(path), pixels(ui, side))
+    }
+
     /// The cover of the song called `label` (`Artist - Title`).
     pub fn song(&mut self, ui: &Ui<'_>, label: &str, side: f32) -> Art {
         self.named(ui, side, |labels| labels.file(label))

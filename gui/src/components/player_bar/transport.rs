@@ -29,13 +29,13 @@ pub fn transport(ui: &mut Ui<'_>, now: &Playback) -> Option<PlayerEvent> {
             if toggle.clicked() {
                 event = Some(PlayerEvent::Toggle);
             }
-            event = stop_menu(ui, &toggle, now).or(event);
+            event = stop_menu(ui, &toggle, now).or(event.take());
             let last = now.has_next == Some(false);
             let tip = if last { "This is the last song" } else { "Next" };
             if button(ui, IconName::SkipForward, "Next", tip, runs && !last) {
                 event = Some(PlayerEvent::Next);
             }
-            event = modes::repeat(ui, now).or(event);
+            event = modes::repeat(ui, now).or(event.take());
         });
     });
     event

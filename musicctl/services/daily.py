@@ -17,6 +17,7 @@ from typing import Any
 
 from ..core.activity import ActivityLog, Entry
 from ..core.config import MusicConfig
+from ..core.daily_names import NAMES, daily_name
 from ..core.fsutil import atomic_write_text
 from ..core.store import PlaylistStore
 from ..errors import MusicctlError
@@ -25,8 +26,6 @@ from .recommend import most_played, pick_seeds
 log = logging.getLogger("musicctl")
 
 FILENAME = "daily.json"
-WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-"""Always English, whatever the language of the system: they are names of files."""
 MODES = ("ask", "auto", "off")
 SEEDS = 5
 VARIETY_DAYS = 7
@@ -75,16 +74,11 @@ def settings(cfg: MusicConfig) -> DailySettings:
     )
     if found.daily not in MODES:
         raise ValueError(f"Config key recommend.daily must be {', '.join(MODES)}, not {found.daily!r}")
-    if not 1 <= found.daily_keep <= len(WEEKDAYS):
+    if not 1 <= found.daily_keep <= len(NAMES):
         raise ValueError("Config key recommend.daily_keep must be from 1 to 7: there is one for each weekday")
     if not 1 <= found.daily_size <= 200:
         raise ValueError("Config key recommend.daily_size must be from 1 to 200")
     return found
-
-
-def playlist_name(day: date) -> str:
-    """`Monday Recommendation` for a Monday."""
-    return f"{WEEKDAYS[day.weekday()]} Recommendation"
 
 
 @dataclass(frozen=True)
@@ -125,8 +119,7 @@ def daily_playlists(store: PlaylistStore) -> list[DailyPlaylist]:
     """Those that exist, newest first."""
     runs = _made(store.cfg.state_dir)
     found = []
-    for weekday in WEEKDAYS:
-        name = f"{weekday} Recommendation"
+    for name, weekday in NAMES.items():
         if not store.exists(name):
             continue
         run = next((run for run in runs if run.name == name), None)
@@ -146,7 +139,7 @@ def daily_playlists(store: PlaylistStore) -> list[DailyPlaylist]:
 
 def is_due(store: PlaylistStore, now: datetime) -> bool:
     """Whether today's playlist does not exist, or is that of another week."""
-    name = playlist_name(now.date())
+    name = daily_name(now.date())
     return not any(d.name == name and d.made_on == now.date() for d in daily_playlists(store))
 
 

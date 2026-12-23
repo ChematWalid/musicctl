@@ -9,27 +9,36 @@ use cpui::Ui;
 use serde_json::Value;
 
 use super::jobs::report;
+use super::model::Model;
 use super::shared::Shared;
 use crate::args;
 
 impl Shared {
-    /// Downloads `songs`, objects with `url`, `artist` and `title`, into `playlist`.
-    pub fn download_songs(&mut self, ui: &Ui<'_>, songs: &Value, playlist: &str) {
+    /// Downloads `songs`, objects with `url`, `artist` and `title`, into `playlist`. The job is called
+    /// `title`; `then` runs when it has ended. Returns its number.
+    pub fn download_songs(
+        &mut self,
+        ui: &Ui<'_>,
+        songs: &Value,
+        playlist: &str,
+        title: String,
+        then: impl FnOnce(&mut Model) + Send + 'static,
+    ) -> Option<u64> {
         let file = match temporary_file(&songs.to_string(), "json") {
             Ok(file) => file,
             Err(error) => {
                 self.error = Some(format!("Cannot pass the songs to musicctl: {error}"));
-                return;
+                return None;
             }
         };
-        let title = format!("Download songs into {playlist}");
         let args = args!["batch", format!("--playlist={playlist}"), "--", file.to_string_lossy()];
-        self.start(ui, title.clone(), args, move |model, ui, result| {
+        Some(self.start(ui, title.clone(), args, move |model, ui, result| {
             if let Err(error) = std::fs::remove_file(&file) {
                 eprintln!("musicctl-gui: {}: {error}", file.display());
             }
+            then(model);
             report(model, ui, &title, result);
-        });
+        }))
     }
 }
 

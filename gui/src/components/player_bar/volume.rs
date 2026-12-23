@@ -35,7 +35,8 @@ pub fn volume(ui: &mut Ui<'_>, now: &Playback, narrow: bool) -> Option<PlayerEve
             .min_h(size::HIT)
             .disabled(!enabled)
             .response();
-        event = super::released(ui, "volume", dragged, shown, &slider).map(PlayerEvent::Volume).or(event);
+        event =
+            super::released(ui, "volume", dragged, shown, &slider).map(PlayerEvent::Volume).or(event.take());
         shown
     });
 

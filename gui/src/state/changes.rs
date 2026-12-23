@@ -9,6 +9,7 @@ use super::library::Source;
 use super::model::Model;
 use super::queue::Queue;
 use super::shared::{Shared, Undo};
+use super::suggestions::Suggestions;
 use crate::args;
 use crate::nav::Command;
 use crate::text::count_tracks;
@@ -79,11 +80,12 @@ impl Shared {
         );
     }
 
-    /// Restores the playlist or queue changed last; a second time, the change itself.
-    pub fn undo(&mut self, ui: &mut Ui<'_>, queue: &mut Queue) {
+    /// Restores what was changed last; for a playlist or the queue a second time, the change itself.
+    pub fn undo(&mut self, ui: &mut Ui<'_>, queue: &mut Queue, suggestions: &Suggestions) {
         match self.undo.clone() {
             Some(Undo::Playlist(playlist)) if !self.editing => self.undo_in(ui, playlist, "Redo"),
             Some(Undo::Queue) => queue.undo(ui, self),
+            Some(Undo::Dismissed(url)) => suggestions.restore(ui, self, url),
             _ => {}
         }
     }

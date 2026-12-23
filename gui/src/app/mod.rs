@@ -129,14 +129,19 @@ impl App for Gui {
             task(&mut self.model, ui);
         }
         self.refresh(ui);
+        self.model.daily.follow(ui, &mut self.model.shared);
         if ui.action(Command::Undo) {
-            self.model.shared.undo(ui, &mut self.model.queue);
+            let Model { shared, queue, suggestions, .. } = &mut self.model;
+            shared.undo(ui, queue, suggestions);
         }
         if ui.action(Command::Details) && self.page == Page::Tracks {
             self.tracks.toggle_details(ui, &self.model.shared, &mut self.model.browse);
         }
         if ui.action(Command::OwnOrder) && matches!(self.browse.source, Source::Playlist(_)) {
             self.browse.set_order(Order::default());
+        }
+        if ui.action(Command::NextPreview) {
+            self.model.suggestions.preview_next(ui, &mut self.model.shared);
         }
         if ui.action(Command::Activity) {
             self.page = Page::Activity;

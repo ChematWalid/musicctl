@@ -14,7 +14,7 @@ use crate::text::now;
 
 /// Jobs kept in the list after they ended.
 const KEEP: usize = 30;
-const CANCELLED: &str = "Cancelled.";
+pub(super) const CANCELLED: &str = "Cancelled.";
 
 type Done = Box<dyn FnOnce(&mut Model, &mut Ui<'_>, Result<Envelope, String>) + Send>;
 
@@ -99,6 +99,15 @@ impl Jobs {
         self.list.iter().any(|job| job.result.is_none() && job.title == title)
     }
 
+    /// The job with this number, if it is still in the list.
+    pub fn get(&self, number: u64) -> Option<&Job> {
+        self.list.iter().find(|job| job.number == number)
+    }
+
+    pub fn is_running(&self, number: u64) -> bool {
+        self.get(number).is_some_and(|job| job.result.is_none())
+    }
+
     pub fn running(&self) -> usize {
         self.list.iter().filter(|job| job.result.is_none()).count()
     }
@@ -122,14 +131,14 @@ impl Jobs {
 }
 
 impl Shared {
-    /// Runs a command that takes long; `then` gets its result.
+    /// Runs a command that takes long; `then` gets its result. Returns the number of the job.
     pub fn start(
         &mut self,
         ui: &Ui<'_>,
         title: impl Into<String>,
         args: Vec<String>,
         then: impl FnOnce(&mut Model, &mut Ui<'_>, Result<Envelope, String>) + Send + 'static,
-    ) {
+    ) -> u64 {
         self.jobs.started += 1;
         let number = self.jobs.started;
         self.jobs.list.insert(0, Job::new(number, title.into(), &args, Box::new(then)));
@@ -160,6 +169,7 @@ impl Shared {
                 }
             },
         );
+        number
     }
 
     /// Starts a job whose result is only reported, not shown on a screen.

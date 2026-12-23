@@ -25,6 +25,8 @@ pub enum Undo {
     Playlist(String),
     /// What plays next.
     Queue,
+    /// The suggestion with this address was dismissed.
+    Dismissed(String),
 }
 
 pub struct Shared {

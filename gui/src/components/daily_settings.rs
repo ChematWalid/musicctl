@@ -1,0 +1,58 @@
+//! Turning the playlist of each day on and off, and when it is made.
+
+use cpui::{Time, Ui};
+
+use crate::state::daily::Daily;
+use crate::theme::{size, space};
+
+/// What the user chose.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DailyChange {
+    /// At this time of day, `07:30`; `None`: soon after midnight.
+    On(Option<String>),
+    Off,
+}
+
+/// `typed` is a time that is not saved yet.
+pub fn daily_settings(ui: &mut Ui<'_>, daily: &Daily, typed: &mut Option<Time>) -> Option<DailyChange> {
+    let mut on = daily.is_on();
+    let mut change = None;
+    let switch = ui.switch(&mut on, "Make a new playlist each day").disabled(daily.switching);
+    if switch.changed() {
+        change = Some(if on { DailyChange::On(None) } else { DailyChange::Off });
+    }
+    ui.text(
+        "Downloads songs that you do not have, based on what you play, also while this window is closed.",
+    )
+    .muted()
+    .text_sm()
+    .w_fill();
+    let Some(timer) = daily.timer.value.as_ref().filter(|timer| timer.enabled) else { return change };
+    if timer.own {
+        ui.text("You wrote the timer for this yourself, so its time is not changed here.").muted().w_fill();
+        return change;
+    }
+    let saved = timer.at.as_deref().and_then(time);
+    let mut chosen = typed.or(saved);
+    let label = "Time of day";
+    ui.field(label).description("Without one, soon after midnight.").children(|ui| {
+        ui.row().gap(space::SMALL).items_center().children(|ui| {
+            if ui.time_input(&mut chosen).w(size::INPUT_WORD).aria_label(label).changed() {
+                *typed = chosen;
+            }
+            if let Some(new) = chosen.filter(|_| chosen != saved)
+                && ui.button("Save").primary().aria_label("Save the time of day").clicked()
+            {
+                *typed = None;
+                change = Some(DailyChange::On(Some(new.to_string())));
+            }
+        });
+    });
+    change
+}
+
+/// `07:30` as a time.
+fn time(text: &str) -> Option<Time> {
+    let (hour, minute) = text.split_once(':')?;
+    Time::new(hour.parse().ok()?, minute.parse().ok()?)
+}

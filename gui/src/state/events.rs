@@ -16,6 +16,7 @@ impl Model {
                 self.shared.offline = None;
                 self.shared.covers.forget();
                 self.catch_up(ui);
+                self.daily.reload();
                 self.shared.control(ui, args!["status"]);
             }
             Event::Lost(why) => {
@@ -33,6 +34,8 @@ impl Model {
             Event::Library => {
                 self.shared.stale = true;
                 self.shared.covers.forget();
+                self.suggestions.reload();
+                self.daily.days.reload();
             }
             Event::Missed => self.catch_up(ui),
             Event::Player(now) => self.playback(ui, now),
@@ -69,6 +72,7 @@ impl Model {
         self.settings.reload(entry);
         self.sinks.reload(); // which players are on
         self.stats.reload();
+        self.daily.outdated(entry);
     }
 
     /// Reads playlists and tracks again after a change, one read at a time however many changes come.

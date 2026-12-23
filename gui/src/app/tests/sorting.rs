@@ -329,11 +329,11 @@ fn only_a_cut_name_has_a_tooltip() {
 fn recommendations_can_be_found_at_once() {
     let (_, mut harness) = start();
     harness.click(Role::Link, "Discover");
-    assert!(!harness.get(Role::Button, "Find").node.is_disabled());
+    assert!(!harness.get(Role::Button, "Find more").node.is_disabled());
     harness.click(Role::ComboBox, "Based on");
     harness.click(Role::ListBoxOption, "An artist");
     harness.settle();
-    assert!(harness.get(Role::Button, "Find").node.is_disabled());
+    assert!(harness.get(Role::Button, "Find more").node.is_disabled());
     assert!(shows(&harness, "Type the name of an artist first."));
 }
 

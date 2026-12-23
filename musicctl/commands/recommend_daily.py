@@ -7,6 +7,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 
+from ..core.daily_names import daily_name
 from ..core.lock import library_lock
 from ..errors import MusicctlError
 from ..ops.playlists import delete
@@ -24,7 +25,7 @@ def make_daily(ctx: Context) -> int:
     args, store, now = ctx.args, ctx.store, datetime.now()
     if args.if_due and not daily.is_due(store, now):
         return _is_there(ctx, now)
-    settings, name = daily.settings(ctx.cfg), daily.playlist_name(now.date())
+    settings, name = daily.settings(ctx.cfg), daily_name(now.date())
     source = default_history(ctx.cfg)
     songs, reason = daily.choose_seeds(store, source)
     seeds = [{"kind": "song", "text": song} for song in songs]
@@ -67,7 +68,7 @@ def _is_there(ctx: Context, now: datetime) -> int:
     today = _today(ctx, now)
     ctx.out.emit(
         {"playlists": [], "downloaded": 0, "failed": 0, "refreshed": {}, "daily": _row(today, now)},
-        f"{daily.playlist_name(now.date())} is there already.",
+        f"{daily_name(now.date())} is there already.",
     )
     return 0
 
