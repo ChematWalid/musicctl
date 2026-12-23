@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 import json
-import shutil
-import tempfile
 import threading
 import time
-import wave
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -23,36 +20,7 @@ from musicctl.services.modes import set_mode
 from musicctl.services.place import Place, Source, begin
 from musicctl.services.player import started_players
 from musicctl.services.shuffle import drawer
-
-REAL = shutil.which("mpv")
-pytestmark = pytest.mark.skipif(REAL is None, reason="needs mpv")
-NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
-SECONDS = 100
-
-
-@pytest.fixture
-def mix(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """The playlist Mix of three silent songs, and mpv without the user's settings."""
-    bindir = sandbox / "bin"
-    bindir.mkdir()
-    (bindir / "mpv").write_text(f'#!/bin/sh\nexec {REAL} --no-config --ao=null "$@"\n')
-    (bindir / "mpv").chmod(0o755)
-    runtime = tempfile.mkdtemp(prefix="mc")  # socket paths must be short
-    monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
-    monkeypatch.setenv("PATH", str(bindir))
-    for name in NAMES:
-        silent(sandbox / "Tracks" / f"{name}.mp3", SECONDS)
-        assert run(sandbox, "-q", "add", str(sandbox / "Tracks" / f"{name}.mp3"), "-p", "Mix") == 0
-    yield sandbox
-    for player in started_players(cfg):
-        player.terminate()
-    shutil.rmtree(runtime)
-
-
-def silent(path: Path, seconds: float) -> None:
-    with wave.open(str(path), "wb") as f:  # mpv looks at the content, not at the name
-        f.setparams((1, 1, 8000, 0, "NONE", ""))
-        f.writeframes(b"\x80" * int(8000 * seconds))
+from tests.conftest import SONG_SECONDS, silent
 
 
 def run(sandbox: Path, *args: str) -> int:
@@ -215,7 +183,7 @@ def test_mpv_keeps_its_place_without_musicctl(mix: Path, cfg: MusicConfig) -> No
 
     assert run(mix, "-q", "play", "Mix", "--background", "--start", "3") == 0
     [started] = started_players(cfg)
-    control.MpvControl(cfg, started).send("seek", SECONDS - 0.3)
+    control.MpvControl(cfg, started).send("seek", SONG_SECONDS - 0.3)
     until(cfg, lambda now: now.player is None and place() == ("One", 0))  # it has played all
 
 

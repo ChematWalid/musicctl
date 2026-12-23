@@ -68,7 +68,18 @@ def act(cfg: MusicConfig, action: str, value: float = 0.0, relative: bool = Fals
     found = find(cfg, name)
     if found is None:
         raise MusicctlError(f"{name} is not running." if name else "No player is running.")
-    control, before = found
+    return act_on(cfg, *found, action, value, relative)
+
+
+def act_on(
+    cfg: MusicConfig,
+    control: Control,
+    before: Status,
+    action: str,
+    value: float = 0.0,
+    relative: bool = False,
+) -> Status:
+    """`act` for the player `control`, whose status is `before`."""
     if action == "stop" and control.started is not None:
         note_place(cfg, control, before)
         control.started.terminate()

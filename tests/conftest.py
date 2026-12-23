@@ -3,16 +3,25 @@
 from __future__ import annotations
 
 import io
+import shutil
+import tempfile
 import threading
+import wave
 from collections.abc import Iterator
 from http.server import HTTPServer
 from pathlib import Path
 
 import pytest
 
+from musicctl.cli import main
 from musicctl.core import config as config_module
 from musicctl.core.config import MusicConfig, load_config
+from musicctl.services.player import started_players
 from tests.fakes import FakeServer
+
+REAL_MPV = shutil.which("mpv")
+NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
+SONG_SECONDS = 100
 
 
 @pytest.fixture(autouse=True)
@@ -74,3 +83,31 @@ def fake() -> Iterator[tuple[FakeServer, str]]:
     thread.start()
     yield state, f"http://127.0.0.1:{httpd.server_port}"
     httpd.shutdown()
+
+
+@pytest.fixture
+def mix(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """The playlist Mix of three silent songs, and mpv without the user's settings."""
+    if REAL_MPV is None:
+        pytest.skip("needs mpv")
+    bindir = sandbox / "bin"
+    bindir.mkdir()
+    (bindir / "mpv").write_text(f'#!/bin/sh\nexec {REAL_MPV} --no-config --ao=null "$@"\n')
+    (bindir / "mpv").chmod(0o755)
+    runtime = tempfile.mkdtemp(prefix="mc")  # socket paths must be short
+    monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
+    monkeypatch.setenv("PATH", str(bindir))
+    for name in NAMES:
+        silent(sandbox / "Tracks" / f"{name}.mp3", SONG_SECONDS)
+        song = str(sandbox / "Tracks" / f"{name}.mp3")
+        assert main(["-c", str(sandbox / "config.toml"), "-q", "add", song, "-p", "Mix"]) == 0
+    yield sandbox
+    for player in started_players(cfg):
+        player.terminate()
+    shutil.rmtree(runtime)
+
+
+def silent(path: Path, seconds: float) -> None:
+    with wave.open(str(path), "wb") as f:  # mpv looks at the content, not at the name
+        f.setparams((1, 1, 8000, 0, "NONE", ""))
+        f.writeframes(b"\x80" * int(8000 * seconds))

@@ -8,6 +8,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -19,7 +20,7 @@ from ...core.config import MusicConfig
 from ...core.lock import library_lock
 from ...errors import MusicctlError
 from .. import last_played, player_settings
-from ..mpris import bus_players
+from ..mpris import bus_players, session_bus
 from ..place import Place
 from ..player import (
     Started,
@@ -37,6 +38,8 @@ log = logging.getLogger("musicctl")
 
 LOCK_FILENAME = "player.lock"
 START_SECONDS = 10.0
+BRIDGE = "musicctl.services.mpris_server"  # it imports this package
+BRIDGE_LOG = "media-keys.log"  # next to the folders of the players
 
 
 def play(cfg: MusicConfig, player: str, place: Place) -> int:
@@ -52,6 +55,7 @@ def play(cfg: MusicConfig, player: str, place: Place) -> int:
     settings = player_settings.load(cfg.state_dir)
     proc, started = spawn(cfg, player, place, settings)
     try:
+        _offer_media_keys(cfg, started)
         if player != "mpv":
             last_played.save(cfg.state_dir, place)
             threading.Thread(target=_tune_in, args=(cfg, started, place, settings), daemon=True).start()
@@ -64,6 +68,28 @@ def play(cfg: MusicConfig, player: str, place: Place) -> int:
         raise
     finally:
         shutil.rmtree(started.folder, ignore_errors=True)
+
+
+def _offer_media_keys(cfg: MusicConfig, started: Started) -> None:
+    """Put an mpv on the session bus, where the keys of the desktop go. The music never depends on it."""
+    if started.player != "mpv" or sys.platform != "linux":
+        return
+    if not session_bus():
+        log.debug("No session bus: media keys do not reach the player.")
+        return
+    command = [sys.executable, "-m", BRIDGE, str(cfg.path or ""), str(started.folder)]
+    try:
+        with (started.folder.parent / BRIDGE_LOG).open("w") as output:
+            subprocess.Popen(
+                command,
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=output,
+                start_new_session=True,
+                cwd="/",
+            )
+    except OSError as exc:
+        log.warning("Media keys do not reach the player: %s", exc)
 
 
 def play_in_background(cfg: MusicConfig, player: str, place: Place) -> None:
@@ -93,6 +119,7 @@ def play_in_background(cfg: MusicConfig, player: str, place: Place) -> None:
         except BaseException:
             started.terminate()
             raise
+        _offer_media_keys(cfg, started)
         if player != "mpv":
             last_played.save(cfg.state_dir, place)
             _tune(cfg, started, place, settings)

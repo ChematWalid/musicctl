@@ -39,7 +39,13 @@ def set_mode(cfg: MusicConfig, mode: str, value: str, draw: Draw, name: str = ""
         if name or mode == "mute":
             raise MusicctlError(f"{name} is not running." if name else "No player is running.")
         return _set_for_later(cfg, mode, value)
-    control, before = found
+    return set_mode_of(cfg, *found, mode, value, draw)
+
+
+def set_mode_of(
+    cfg: MusicConfig, control: Control, before: Status, mode: str, value: str, draw: Draw
+) -> Status:
+    """`set_mode` for the player `control`, whose status is `before`."""
     field = "muted" if mode == "mute" else mode
     present = getattr(before, field)
     if present is None:

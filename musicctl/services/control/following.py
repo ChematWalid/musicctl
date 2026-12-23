@@ -34,8 +34,11 @@ LOOK_SECONDS = 5.0  # VLC announces no seek while it is paused
 
 def _changed(last: Status, now: Status, seconds: float) -> bool:
     """Whether more than the passing of `seconds` separates two states."""
-    if replace(last, position=None) != replace(now, position=None):
-        return True
+    return replace(last, position=None) != replace(now, position=None) or jumped(last, now, seconds)
+
+
+def jumped(last: Status, now: Status, seconds: float) -> bool:
+    """Whether the position is not where `seconds` of playing lead to."""
     if last.position is None or now.position is None:
         return last.position is not now.position
     expected = last.position + (seconds if last.state == "playing" else 0)
