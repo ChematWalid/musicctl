@@ -171,13 +171,14 @@ impl Daily {
         if let Some(run) = run.filter(|run| run.state == RunState::Failed && run.at.starts_with(&today)) {
             return Some(Today::Failed(run.error.as_deref().unwrap_or("It could not be made.")));
         }
-        if !known.due && known.mode != Mode::Off {
-            return Some(if known.saved { Today::Saved } else { Today::NotToday });
+        if known.saved {
+            return Some(Today::Saved);
         }
         let unused = known.days.is_empty() && run.is_none() && !self.is_on();
         Some(match known.mode {
             Mode::Off => Today::Off(known.size),
             Mode::Ask if unused => Today::Off(known.size),
+            _ if !known.due => Today::NotToday,
             _ => Today::Missing(known.size),
         })
     }

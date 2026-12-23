@@ -392,9 +392,8 @@ fn letting_songs_go_offers_to_include_the_days_that_are_there() {
     });
     harness.settle();
     harness.click(Role::Button, "Include");
-    let lines = until_called(&client, &mut harness, "recommend days --include-earlier");
-    assert!(lines.contains(&"config set -- recommend.daily_after \"delete\"".to_owned()), "{lines:?}");
     until(&mut harness, "No day was included");
+    assert_eq!(sets(&client), ["config set -- recommend.daily_after \"delete\""]);
     assert!(shows(&harness, "their songs stay: Monday Recommendation"));
 }
 

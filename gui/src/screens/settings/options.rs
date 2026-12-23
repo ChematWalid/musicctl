@@ -32,8 +32,8 @@ pub fn window_options(ui: &mut Ui<'_>, when_closed: &mut Option<WhenClosed>) {
         (Some(WhenClosed::Keep), "Keep playing"),
     ];
     ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
-        ui.heading("This window");
-        let label = "When the window closes";
+        ui.heading("The GUI");
+        let label = "When the GUI closes";
         let field = ui.field(label).description("About music that you started here.");
         field.children(|ui| {
             ui.select(when_closed, &choices).aria_label(label).w(size::INPUT_CHOICE);

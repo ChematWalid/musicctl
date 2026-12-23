@@ -212,20 +212,21 @@ impl Shared {
         let (key, done) = (setting.key.clone(), format!("Saved: {}", setting.label));
         let earlier = setting.action == Action::EarlierDays;
         let Some((title, danger)) = setting.question(value) else {
-            self.write_setting(ui, args, key, done);
+            self.write_setting(ui, args, key, done, false);
             return;
         };
         let confirm = if setting.kind == Kind::Switch { "Turn on" } else { "Save" };
         self.ask(ui, title, danger, confirm, move |model, ui| {
-            model.shared.write_setting(ui, args, key, done);
-            if earlier {
-                model.daily.offer_earlier(ui, &mut model.shared);
-            }
+            model.shared.write_setting(ui, args, key, done, earlier);
         });
     }
 
-    fn write_setting(&mut self, ui: &Ui<'_>, args: Vec<String>, key: String, done: String) {
-        self.act_then(ui, args, done, move |model, _| {
+    /// `earlier`: asks then about the days that were there before.
+    fn write_setting(&mut self, ui: &Ui<'_>, args: Vec<String>, key: String, done: String, earlier: bool) {
+        self.act_then(ui, args, done, move |model, ui| {
+            if earlier {
+                model.daily.offer_earlier(ui, &mut model.shared);
+            }
             model.settings.drafts.remove(&key);
             model.config_changed();
             model.daily.reload();

@@ -51,6 +51,8 @@ fn a_day_is_saved_under_a_name_from_its_card_and_can_be_undone() {
 fn the_page_of_a_day_saves_it_and_follows_its_new_name() {
     let (client, mut harness) = discover(going("auto"));
     answer(&client, "recommend keep", json!({"from": TUESDAY, "playlist": "Calm", "tracks": 20}));
+    answer(&client, "list", json!([{"name": TUESDAY, "tracks": 20}, {"name": "Calm", "tracks": 20}]));
+    harness.app.shared.stale = true;
     harness.app.shared.send(Box::new(|model, ui| model.open(ui, Source::Playlist(TUESDAY.into()))));
     until(&mut harness, "Goes on Tuesday 15 December");
     harness.settle();

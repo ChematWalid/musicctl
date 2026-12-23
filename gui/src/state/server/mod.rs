@@ -92,7 +92,7 @@ impl Server {
     fn address(&self) -> Result<Address, String> {
         let mut link = self.lock();
         if self.is_closing() {
-            return Err("The window is closing.".into());
+            return Err("The GUI is closing.".into());
         }
         if let Some(address) = &link.address {
             return Ok(address.clone());

@@ -65,22 +65,24 @@ pub fn today_card(
         }),
         Today::Off(songs) => offer(ui, *songs, quiet),
         Today::Saved => line(ui, None, "Today's playlist is saved", "It is among your playlists.", |_| None),
-        Today::NotToday => {
-            line(ui, None, "No playlist today", "The days are chosen in the settings.", |ui| {
-                let settings = ui.button("Settings").large().ghost().aria_label("Choose the days");
-                if settings.clicked() {
-                    ui.trigger(Command::Settings);
-                }
-                None
-            })
-        }
+        Today::NotToday => not_today(ui),
     }
+}
+
+/// Today is no chosen day: leads to where they are chosen.
+fn not_today(ui: &mut Ui<'_>) -> Option<DailyEvent> {
+    line(ui, None, "No playlist today", "The days are chosen in the settings.", |ui| {
+        if ui.button("Settings").large().ghost().aria_label("Choose the days").clicked() {
+            ui.trigger(Command::Settings);
+        }
+        None
+    })
 }
 
 /// Offers to make one each day, of about this many songs.
 fn offer(ui: &mut Ui<'_>, songs: usize, quiet: bool) -> Option<DailyEvent> {
     let about = format!(
-        "Downloads about {} each day, also while this window is closed, based on what you play.",
+        "Downloads about {} each day, also while the GUI is closed, based on what you play.",
         count_tracks(songs)
     );
     line(ui, None, "A new playlist each day?", &about, |ui| {

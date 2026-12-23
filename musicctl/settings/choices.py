@@ -32,7 +32,7 @@ LABELS = {
     **{"mp3": "MP3", "opus": "Opus", "flac": "FLAC", "m4a": "M4A", "ogg": "Ogg", "wav": "WAV"},
     **{"all": "All on this computer", "mpris": "Counted by musicctl", "imported": "Imported from Spotify"},
     **{"listenbrainz": "ListenBrainz", "lastfm": NAMES["lastfm"]},
-    **{"ask": "Ask in the window", "auto": "Make it", "off": "Do nothing"},
+    **{"ask": "Ask in the GUI", "auto": "Make it", "off": "Do nothing"},
     **{
         "hardlink": "Hard links, no extra space",
         "symlink": "Symbolic links",

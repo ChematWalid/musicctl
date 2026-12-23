@@ -25,7 +25,7 @@ pub fn daily_settings(ui: &mut Ui<'_>, daily: &Daily, typed: &mut Option<Time>) 
         change = Some(if on { DailyChange::On(None) } else { DailyChange::Off });
     }
     ui.text(
-        "Downloads songs that you do not have, based on what you play, also while this window is closed.",
+        "Downloads songs that you do not have, based on what you play, also while the GUI is closed.",
     )
     .muted()
     .text_sm()
