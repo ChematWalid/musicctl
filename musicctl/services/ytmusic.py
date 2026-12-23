@@ -20,6 +20,7 @@ from ..helpers import HELPERS_DIR
 from ..lyrics.cache import MissCache
 from ..platform import folders
 from ..platform.files import remove
+from ..platform.programs import CLIPBOARD
 from ..platform.reading import read_if_there
 from ..remotes import RemoteItem, RemotePlaylist
 from ..sync.index import load_index
@@ -47,13 +48,14 @@ def require_auth(cfg: MusicConfig) -> Path:
 
 
 def clipboard_text() -> str:
-    """Current clipboard contents (Wayland `wl-paste`, else X11 `xclip`)."""
-    for cmd in (["wl-paste", "--no-newline"], ["xclip", "-selection", "clipboard", "-o"]):
+    """Current clipboard contents."""
+    for cmd in CLIPBOARD:
         if shutil.which(cmd[0]):
             proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
             if proc.returncode == 0 and proc.stdout.strip():
                 return proc.stdout
-    raise MusicctlError("Clipboard is empty or no clipboard tool (wl-paste/xclip) is installed.")
+    tools = "/".join(cmd[0] for cmd in CLIPBOARD)
+    raise MusicctlError(f"Clipboard is empty or no clipboard tool ({tools}) is installed.")
 
 
 def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard: bool = False) -> int:

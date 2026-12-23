@@ -28,6 +28,7 @@ def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
         *("--embed-thumbnail", "--add-metadata"),
         *("--paths", f"home:{cfg.tracks_dir}", "-o", out_tpl),
         *("--print", "after_move:filepath", "--newline", "--progress"),
+        *("--encoding", "utf-8"),  # of what it prints; its .exe takes that of the country
     ]
 
 
@@ -85,7 +86,7 @@ def download_via_ytdlp(
     if on_progress:
         on_progress(5.0, "Fetching video info")
     lines = _run(cmd, target, cfg.tracks_dir, on_progress)
-    file_candidates = [ln for ln in lines if ln.startswith(str(cfg.tracks_dir)) and Path(ln).is_file()]
+    file_candidates = [ln for ln in lines if Path(ln).is_relative_to(cfg.tracks_dir) and Path(ln).is_file()]
     if not file_candidates:
         raise RuntimeError("yt-dlp completed but did not report output file path.")
     out_path = Path(file_candidates[-1])

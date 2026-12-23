@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import io
 import logging
+import os
 import shutil
 import stat
 import sys
@@ -30,6 +31,7 @@ if sys.platform == "win32" and not sys.flags.utf8_mode:
 
 GIT_BASH = Path(shutil.which("git") or "git").parents[1] / "bin/bash.exe" if sys.platform == "win32" else None
 REAL_MPV = shutil.which("mpv")
+REAL_PATH = os.environ.get("PATH", "")
 OTHER_PLAYERS = "#40: other players on Windows"
 TIMERS = "#40: timers on Windows"
 MODES = "Windows has no such permissions"
