@@ -62,13 +62,11 @@ def titles(plays: list[Play]) -> list[str]:
     return [p.title for p in plays]
 
 
-# ---- cliamp ---------------------------------------------------------------------------
-
-
 def test_201_plays_of_cliamp_are_all_there(cfg: MusicConfig, cliamp: Callable[[Rows], None]) -> None:
+    """cliamp has dropped the first one."""
     cliamp([entry(i) for i in range(200)])
     CLIAMP.keep(cfg)
-    cliamp([entry(i) for i in range(1, 201)])  # it has dropped the first one
+    cliamp([entry(i) for i in range(1, 201)])
     for _ in range(2):
         assert titles(everything(cfg)) == titles(CLIAMP.plays(cfg)) == [f"Song {i}" for i in range(201)]
 
@@ -85,16 +83,18 @@ def test_a_song_that_replaces_its_earlier_play_in_cliamp_counts_twice(
 def test_an_empty_list_or_a_wrong_clock_loses_nothing(
     cfg: MusicConfig, cliamp: Callable[[Rows], None]
 ) -> None:
+    """The play is later than the first, but before the one from the future."""
     ahead = (datetime.now(UTC) - START).total_seconds() + 90 * 86400
     cliamp([entry(1), entry(2, seconds=ahead), {**entry(3), "played_at": "0001-01-01T00:00:00Z"}])
     CLIAMP.keep(cfg)
     cliamp([])
     CLIAMP.keep(cfg)
-    cliamp([entry(4)])  # later than the first, but before the one from the future
+    cliamp([entry(4)])
     assert titles(everything(cfg)) == ["Song 1", "Song 4", "Song 2"]
 
 
 def test_two_that_copy_at_once_copy_nothing_twice(cfg: MusicConfig, cliamp: Callable[[Rows], None]) -> None:
+    """Each thread opens the lock for itself."""
     cliamp([entry(i) for i in range(100)])
     together = threading.Barrier(6)
 
@@ -102,7 +102,7 @@ def test_two_that_copy_at_once_copy_nothing_twice(cfg: MusicConfig, cliamp: Call
         together.wait()
         CLIAMP.keep(cfg)
 
-    threads = [threading.Thread(target=keep) for _ in range(6)]  # each one opens the lock for itself
+    threads = [threading.Thread(target=keep) for _ in range(6)]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -113,13 +113,14 @@ def test_two_that_copy_at_once_copy_nothing_twice(cfg: MusicConfig, cliamp: Call
 def test_without_a_place_for_the_copy_the_plays_are_still_shown(
     cfg: MusicConfig, cliamp: Callable[[Rows], None], caplog: pytest.LogCaptureFixture
 ) -> None:
+    """Windows says "not found" there. A folder cannot be opened as a file."""
     cliamp([entry(1)])
     cfg.state_dir.write_text("not a folder")
-    if sys.platform != "win32":  # which says "not found" there
+    if sys.platform != "win32":
         with pytest.raises(UnreadableError):
             journal.read(cfg.state_dir / journal.CLIAMP)
     cfg.state_dir.unlink()
-    (cfg.state_dir / journal.LOCK_FILENAME).mkdir(parents=True)  # which cannot be opened as a file
+    (cfg.state_dir / journal.LOCK_FILENAME).mkdir(parents=True)
     with caplog.at_level("WARNING", "musicctl"):
         assert titles(CLIAMP.plays(cfg)) == ["Song 1"]
     assert "could not be copied" in caplog.text
@@ -145,9 +146,6 @@ def test_the_watcher_copies_also_when_nothing_is_sent(
     assert titles(journal.read(cfg.state_dir / journal.CLIAMP)) == ["Song 1"]
 
 
-# ---- Nothing old is sent --------------------------------------------------------------
-
-
 class Target:
     name = "listenbrainz"
 
@@ -165,13 +163,14 @@ class Target:
 def test_only_what_cliamp_still_lists_is_sent(
     cfg: MusicConfig, cliamp: Callable[[Rows], None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A service without a cursor gets everything."""
     target = Target()
     monkeypatch.setitem(HISTORY._items, "listenbrainz", target)
     import_files(cfg, [spotify(tmp_path, [listen("Imported")])])
     cliamp([entry(1)])
     CLIAMP.keep(cfg)
     cliamp([entry(2)])
-    scrobble(cfg, [])  # a service that gets everything, as it has no cursor yet
+    scrobble(cfg, [])
     assert target.sent == ["Song 2"]
     assert titles(CLIAMP.plays(cfg)) == ["Song 1", "Song 2"]
     for source in ("all", "imported"):
@@ -180,22 +179,20 @@ def test_only_what_cliamp_still_lists_is_sent(
     assert target.sent == ["Song 2"]
 
 
-# ---- All plays together, and the time heard -------------------------------------------
-
-
 def test_a_skip_is_no_play_and_unknown_times_are_estimated(
     cfg: MusicConfig, cliamp: Callable[[Rows], None]
 ) -> None:
+    """The time heard is that until the next play, and at most the length of the song. Nothing is deleted."""
     cliamp([entry(1, 0), entry(2, 29), entry(3, 59), entry(4, 159), entry(5, 9000), entry(6, 9999, length=0)])
     plays = everything(cfg)
     assert [(p.title, p.heard, p.estimated) for p in plays] == [
         ("Song 2", 30, True),
-        ("Song 3", 100, True),  # until the next one
-        ("Song 4", 200, True),  # at most its length
+        ("Song 3", 100, True),
+        ("Song 4", 200, True),
         ("Song 5", 200, True),
         ("Song 6", None, False),
     ]
-    assert len(CLIAMP.plays(cfg)) == 6  # nothing is deleted
+    assert len(CLIAMP.plays(cfg)) == 6
 
 
 def test_a_song_that_has_just_begun_is_no_play_yet() -> None:
@@ -208,12 +205,11 @@ def test_a_song_that_has_just_begun_is_no_play_yet() -> None:
 def test_what_two_know_is_one_play_and_a_repeat_is_not(
     cfg: MusicConfig, cliamp: Callable[[Rows], None], tmp_path: Path
 ) -> None:
+    """Spotify names only the first artist."""
     local = [{**entry(1, 100 * i, length=100), "title": "Juno Reed, Mira Vale - Tides"} for i in range(3)]
     other = {**entry(2, 300), "title": "Ada Finch - Tides"}
     cliamp([*local, other])
-    rows = [
-        listen("Tides", begin=100 * i + 4, seconds=95) for i in range(3)
-    ]  # Spotify names the first artist only
+    rows = [listen("Tides", begin=100 * i + 4, seconds=95) for i in range(3)]
     import_files(cfg, [spotify(tmp_path, [*rows, listen("Tides", begin=9000)])])
     plays = everything(cfg)
     assert [(p.player, p.heard, p.estimated) for p in plays] == [
@@ -223,8 +219,6 @@ def test_what_two_know_is_one_play_and_a_repeat_is_not(
     ]
     assert plays[0].path and plays[0].album == "Lanterns"
 
-
-# ---- What the watcher records ---------------------------------------------------------
 
 SONG = Playback("mpv", "Juno Reed", "Harbour", "/m/Juno Reed - Harbour.mp3", duration=200)
 
@@ -242,16 +236,18 @@ def test_the_end_of_a_song_tells_how_long_it_was_heard() -> None:
 
 
 def test_time_and_source_are_kept_beside_lines_that_an_older_version_reads(cfg: MusicConfig) -> None:
+    """
+    It still plays. The watcher was restarted in between. An older musicctl would drop a play with any
+    other key.
+    """
     play = Play(START, "Juno Reed", "Harbour", SONG.path, 200, "mpv", source="playlist:Gym")
     MPRIS.record(cfg, play)
-    assert [(p.heard, p.source) for p in MPRIS.plays(cfg)] == [(None, "playlist:Gym")]  # it still plays
-    for heard in (120, 180):  # the watcher was restarted in between
+    assert [(p.heard, p.source) for p in MPRIS.plays(cfg)] == [(None, "playlist:Gym")]
+    for heard in (120, 180):
         MPRIS.note(cfg, Play(START, "Juno Reed", "Harbour", player="mpv", heard=heard))
     assert [(p.heard, p.source) for p in MPRIS.plays(cfg)] == [(180, "playlist:Gym")]
     known = {"played_at", "artist", "title", "path", "duration", "player", "logged_at"}
-    assert (
-        json.loads(journal_path(cfg).read_text()).keys() == known
-    )  # any other makes an older musicctl drop the play
+    assert json.loads(journal_path(cfg).read_text()).keys() == known
 
 
 def test_a_line_of_an_older_or_newer_version_is_read(cfg: MusicConfig) -> None:
@@ -277,9 +273,6 @@ def test_only_songs_of_the_last_list_have_its_source(cfg: MusicConfig) -> None:
     last_played.save(cfg.state_dir, Place(songs, added={2: "next"}, source=source))
     found = [last_played.source_of_song(cfg.state_dir, name) for name in ("a.mp3", "b.mp3", "c.mp3")]
     assert found == [source, None, None]
-
-
-# ---- Import ---------------------------------------------------------------------------
 
 
 def listen(title: str | None, begin: float = 0, seconds: float = 180, **more: Any) -> dict[str, Any]:
@@ -312,6 +305,7 @@ def spotify(folder: Path, *files: Rows) -> Path:
 def test_an_import_keeps_songs_once_and_nothing_private(
     sandbox: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
 ) -> None:
+    """The two files overlap."""
     rows = [
         listen("Harbour"),
         listen("Tides", begin=200, seconds=29.9),
@@ -319,7 +313,7 @@ def test_an_import_keeps_songs_once_and_nothing_private(
         listen("Tides", begin=600, seconds=30),
         listen("Tides", begin=900, ts="no time"),
     ]
-    path = spotify(sandbox, rows, rows[:1])  # their files overlap
+    path = spotify(sandbox, rows, rows[:1])
     config = ["-c", str(sandbox / "config.toml"), "--json"]
 
     def run(*args: str) -> dict[str, Any]:
@@ -360,10 +354,8 @@ def test_an_import_without_a_file_is_a_mistake(sandbox: Path) -> None:
     assert main(["-c", str(sandbox / "config.toml"), "history", "import"]) == 2
 
 
-# ---- Speed ----------------------------------------------------------------------------
-
-
 def test_50000_plays_take_less_than_a_second(cfg: MusicConfig) -> None:
+    """The first try also reads the files, and a busy computer slows some of them down."""
     for name, player, shift in ((journal.CLIAMP, "cliamp", 0), (journal.IMPORTED, "spotify", 3)):
         plays = [
             Play(
@@ -377,7 +369,7 @@ def test_50000_plays_take_less_than_a_second(cfg: MusicConfig) -> None:
         ]
         journal.append(cfg.state_dir / name, map(journal.row_of, plays))
     took = []
-    for _ in range(4):  # the first one also reads the files; a busy computer slows some of them down
+    for _ in range(4):
         began = time.process_time()
         assert len(everything(cfg)) == 25_000
         took.append(time.process_time() - began)

@@ -14,19 +14,35 @@ from musicctl.platform import folders
 
 NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three", "Delta - Four")
 EXTRA: dict[str, Any] = {
-    "refused": [],  # ids that cannot be added
-    "shown_as": {},  # id -> the one that the playlist has for it afterwards
-    "results": {},  # searched text -> ids; else the songs of that name
-    "facts": {},  # id -> more of a search result: seconds, album
-    "unlisted": [],  # ids that are only counted
-    "no_count": False,  # YouTube does not say how many songs there are
-    "unseen": [],  # ids that are neither listed nor counted yet
-    "late": 0,  # how many times the playlist is still shown as it was before a push
-    "before": None,  # what it shows then
-    "changes": 0,  # each gives new entry ids
-    "breaks": "",  # what fails: "add", "remove"
-    "log": [],  # what was changed, in order
+    "refused": [],
+    "shown_as": {},
+    "results": {},
+    "facts": {},
+    "unlisted": [],
+    "no_count": False,
+    "unseen": [],
+    "late": 0,
+    "before": None,
+    "changes": 0,
+    "breaks": "",
+    "log": [],
 }
+"""
+What the stand-in does beyond adding, removing and listing.
+
+- refused: ids that cannot be added
+- shown_as: by id, the one that the playlist has for it afterwards
+- results: ids by searched text; else the songs of that name
+- facts: by id, more of a search result: seconds, album
+- unlisted: ids that are only counted
+- no_count: YouTube does not say how many songs there are
+- unseen: ids that are neither listed nor counted yet
+- late: how many times the playlist is still shown as it was before a push
+- before: what it shows then
+- changes: each gives new entry ids
+- breaks: what fails, "add" or "remove"
+- log: what was changed, in order
+"""
 
 FAKE_YTMUSICAPI = """
 import json, os, time
@@ -96,6 +112,7 @@ class YTMusic:
     name = "ytmusic"
 
     def __init__(self, tmp: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Tests compare all files before and after, so Python writes no bytecode."""
         self.db = tmp / "ytm.json"
         songs = {f"v{i}": label for i, label in enumerate(NAMES, 1)}
         self.db.write_text(
@@ -117,7 +134,7 @@ class YTMusic:
         (package / "__init__.py").write_text(FAKE_YTMUSICAPI)
         (package / "exceptions.py").write_text("class YTMusicServerError(Exception): pass\n")
         monkeypatch.setenv("PYTHONPATH", str(tmp / "pylib"))
-        monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")  # tests compare all files before and after
+        monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
         monkeypatch.setenv("FAKE_YTM_DB", str(self.db))
         monkeypatch.setattr(spotdl_env, "spotdl_python", lambda: sys.executable)
         monkeypatch.setattr(spotdl_env, "RETRY_DELAY_SECONDS", 0.0)
@@ -143,4 +160,5 @@ class YTMusic:
         return found
 
     def break_reads(self) -> None:
-        self.set(lose_page=4)  # every read returns a different, incomplete list
+        """Every read returns a different, incomplete list."""
+        self.set(lose_page=4)

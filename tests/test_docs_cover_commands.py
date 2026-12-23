@@ -33,9 +33,9 @@ def test_every_option_is_described(name: str) -> None:
 
 @pytest.mark.parametrize("name", COMMANDS.names())
 def test_the_help_says_songs(name: str) -> None:
+    """The folder Tracks/, and the value `tracks` of --sort, keep their names."""
     spec = COMMANDS.get(name)
     parser = argparse.ArgumentParser(add_help=False)
     spec.configure(parser)
     texts = [spec.help, *(a.help or "" for a in parser._actions)]
-    # The folder Tracks/, and the value `tracks` of --sort, keep their names.
     assert [t for t in texts if re.search(r"(?<!plays, )\btracks?\b(?!/)", t, flags=re.I)] == []

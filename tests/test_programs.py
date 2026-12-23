@@ -52,6 +52,7 @@ def is_python_of(python: str, package: str) -> bool:
 
 @pytest.mark.skipif(UV is None, reason="uv is not installed")
 def test_the_python_of_a_spotdl_that_uv_installed(wheel: Path) -> None:
+    """uv does not put it on the PATH."""
     subprocess.run(
         [UV or "", "tool", "install", "--offline", "--python", sys.executable, str(wheel)],
         check=True,
@@ -60,7 +61,7 @@ def test_the_python_of_a_spotdl_that_uv_installed(wheel: Path) -> None:
     )
     assert Path(find_spotdl()).stem == "spotdl"
     assert is_python_of(spotdl_python(), "spotdl")
-    assert Path(find_ytdlp()).stem == "yt-dlp"  # which uv does not put on the PATH
+    assert Path(find_ytdlp()).stem == "yt-dlp"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="elsewhere it is the same `#!`")

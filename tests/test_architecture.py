@@ -22,8 +22,6 @@ MAX_FILE = 300
 MAX_FUNCTION = 40
 
 
-# ---- Python ---------------------------------------------------------------------------
-
 ENTRY_POINTS = ("__main__", "cli", "entrypoints", "plugins", "server")
 LEVELS = {
     **{"platform": -1, "errors": -1, "actions": -1, "core": 0, "registry": 0},
@@ -201,8 +199,6 @@ def _python_functions(text: str) -> Iterator[tuple[str, int]]:
             yield node.name, node.end_lineno - node.lineno + 1 - doc
 
 
-# ---- Rust -----------------------------------------------------------------------------
-
 FORBIDDEN = {
     "components": r"crate::(?:app|screens)\b|state::shared\b|state::client::(?:Client\b|\{[^}]*\bClient\b)",
     "screens": r"crate::app\b",
@@ -293,7 +289,11 @@ def _uncommented(text: str) -> str:
 
 
 def _rust_functions(text: str) -> Iterator[tuple[str, int]]:
-    """Names and lengths. As rustfmt leaves it, a function ends at the first `}` below its `fn`."""
+    """
+    Names and lengths. As rustfmt leaves it, a function ends at the first `}` below its `fn`.
+
+    One that is only declared, or on one line, has no body.
+    """
     lines = text.split("\n")
     for start, line in enumerate(lines):
         if not (match := FUNCTION.match(line)):
@@ -303,10 +303,7 @@ def _rust_functions(text: str) -> Iterator[tuple[str, int]]:
                 yield match[2], end - start + 1
                 break
             if lines[end].endswith((";", "}")) and lines[end].startswith((f"{match[1]}fn", f"{match[1]})")):
-                break  # only declared, or on one line
-
-
-# ---- Both -----------------------------------------------------------------------------
+                break
 
 
 def long_files(sources: Sources) -> set[str]:

@@ -30,7 +30,8 @@ from tests.test_sync_engine import FakeSource, remote
 from tests.test_sync_engine import files as entries_of
 from tests.test_sync_engine import run as run_sync
 
-FPCALC = shutil.which("fpcalc")  # looked up before the fixture hides PATH
+FPCALC = shutil.which("fpcalc")
+"""Looked up before the fixture hides the PATH."""
 
 
 def song(path: Path, seconds: float = 8, rate: int = 8000, notes: int = 1) -> Path:
@@ -104,6 +105,7 @@ def test_names(cfg: MusicConfig, one: str, other: str, same: bool) -> None:
 
 
 def test_length_and_version_tags_separate_files(cfg: MusicConfig) -> None:
+    """Audio that cannot be read is never guessed."""
     for name in ("Alpha - Song.mp3", "Alpha - Song (1).mp3"):
         (cfg.tracks_dir / name).write_bytes(b"x")
 
@@ -113,7 +115,7 @@ def test_length_and_version_tags_separate_files(cfg: MusicConfig) -> None:
 
     assert found(duration=203)
     assert not found(duration=204)
-    assert not found(duration=0)  # unreadable: never guess
+    assert not found(duration=0)
     assert not found(duration=200, artist="Alpha", title="Song (Live)")
 
 
@@ -169,7 +171,7 @@ def test_shared_lyrics_stay_with_the_remaining_file(cfg: MusicConfig) -> None:
 
 
 def test_sync_neither_downloads_nor_resurrects_a_merged_file(lib: MusicConfig) -> None:
-    # Neither remote name occurs in the kept file's name, so only the merge record can match them.
+    """Neither remote name is in the name of the kept file, so only the record of the merge can match them."""
     shutil.move(lib.tracks_dir / OLD, lib.tracks_dir / "Beta - Song (feat. Alpha).wav")
     source = FakeSource([remote("Song (feat. Alpha)", "Beta", "Mix", 1, sid="known")])
     run_sync(lib, source)
@@ -185,6 +187,7 @@ def test_sync_neither_downloads_nor_resurrects_a_merged_file(lib: MusicConfig) -
 
 
 def test_other_lookups_follow_the_merge(lib: MusicConfig) -> None:
+    """The snapshot still names the merged file."""
     save(lib, "Mix", "Gamma - Other.wav", OLD)
     assert cli(lib, "rm", "Mix", "2", "--no-refresh") == 0
     merge_duplicates(open_app(lib).store, [DuplicateGroup("Gamma - Other.wav", [OLD], True)])
@@ -201,15 +204,16 @@ def test_other_lookups_follow_the_merge(lib: MusicConfig) -> None:
         Play(artist="x", title="y", played_at=now, path=f"/elsewhere/{OLD}"),
     ]
     assert plays_by_file(plays, lib.tracks_dir, merged)["Gamma - Other.wav"].count == 2
-    assert cli(lib, "undo", "Mix", "--no-refresh") == 0  # the snapshot still names the merged file
+    assert cli(lib, "undo", "Mix", "--no-refresh") == 0
     assert entries_of(lib, "Mix") == ["Gamma - Other.wav"]
 
 
 def test_a_restored_file_is_itself_again(lib: MusicConfig) -> None:
+    """Chains lead to the last file."""
     record_merged(lib.state_dir, {"Old.wav": OLD})
     record_merged(lib.state_dir, {OLD: KEPT})
     (lib.tracks_dir / OLD).unlink()
-    assert merged_files(lib) == {"Old.wav": KEPT, OLD: KEPT}  # chains lead to the last file
+    assert merged_files(lib) == {"Old.wav": KEPT, OLD: KEPT}
     song(lib.tracks_dir / OLD)
     assert merged_files(lib) == {"Old.wav": KEPT}
 

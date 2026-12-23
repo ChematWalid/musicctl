@@ -26,12 +26,17 @@ from tests.fakes import FakeServer
 
 
 class Service:
-    """What the tests edit on every fake service: `tracks` (ids) of the one playlist `Mix`."""
+    """
+    What the tests edit on every fake service: `tracks` (ids) of the one playlist `Mix`.
+
+    Attributes:
+        songs: Id and "Artist - Title".
+    """
 
     name: str
     tracks: list[str]
     exists = False
-    songs: dict[str, str]  # id -> "Artist - Title"
+    songs: dict[str, str]
 
     def break_reads(self) -> None:
         raise NotImplementedError
@@ -138,7 +143,8 @@ class Jellyfin(Service):
         return {}
 
     def break_reads(self) -> None:
-        self.lost = 3  # says there are more, but never sends them
+        """It says that there are more, but never sends them."""
+        self.lost = 3
 
 
 FAKE_YTDLP = """#!{python}
@@ -217,13 +223,14 @@ def ids(service: Service, *labels: str) -> list[str]:
 
 
 def test_pull_adds_remote_additions_and_pins_them(library: MusicConfig, service: Service) -> None:
+    """It was added on the phone, twice. A pull never writes there."""
     assert push(library, service)
-    service.tracks = ids(service, *NAMES[:3], "Gamma - Three")  # added on the phone, twice
+    service.tracks = ids(service, *NAMES[:3], "Gamma - Three")
     assert pulled(library, service) == 0
     assert mix(library) == list(NAMES[:3])
     assert [p["file"] for p in load_manifest(library.state_dir)["Mix"]] == ["Gamma - Three.mp3"]
     assert pulled(library, service) == 0 and mix(library) == list(NAMES[:3])
-    assert service.tracks == ids(service, *NAMES[:3], "Gamma - Three")  # pulling never writes there
+    assert service.tracks == ids(service, *NAMES[:3], "Gamma - Three")
 
 
 def test_removals_need_the_flag_and_survive_an_earlier_pull(library: MusicConfig, service: Service) -> None:
@@ -239,9 +246,10 @@ def test_removals_need_the_flag_and_survive_an_earlier_pull(library: MusicConfig
 
 
 def test_track_never_seen_remotely_is_not_a_removal(library: MusicConfig, service: Service) -> None:
+    """Beta was never matched. Gamma is new here, and not pushed yet."""
     service.songs = {i: label for i, label in service.songs.items() if label != "Beta - Two"}
-    assert not push(library, service)  # Beta was never matched
-    add(library, "Gamma - Three")  # new here, not pushed yet
+    assert not push(library, service)
+    add(library, "Gamma - Three")
     assert pulled(library, service, "--remove") == 0
     assert mix(library) == list(NAMES[:3])
 
@@ -322,11 +330,12 @@ def test_diff_and_dry_run_only_read(
 
 
 def test_diff_needs_exactly_one_other_side(library: MusicConfig) -> None:
+    """Nothing was pushed or pulled yet."""
     assert cli(library, "diff", "Mix") == 2
     assert cli(library, "diff", "Mix", "Mix", "--remote", "subsonic") == 2
     assert cli(library, "diff", "Mix", "--remote", "nothing") == 2
     assert cli(library, "diff", "Missing", "--remote", "subsonic") == 2
-    assert cli(library, "pull", "subsonic") == 2  # nothing pushed or pulled yet
+    assert cli(library, "pull", "subsonic") == 2
 
 
 def test_remote_stage_feeds_pipelines(library: MusicConfig, service: Service) -> None:
@@ -339,11 +348,12 @@ def test_remote_stage_feeds_pipelines(library: MusicConfig, service: Service) ->
 def test_unfinished_push_is_no_evidence_of_removal(
     library: MusicConfig, subsonic: Subsonic, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """It was cut off after the first part."""
     assert push(library, subsonic)
     monkeypatch.setattr("musicctl.sinks.subsonic.IDS_PER_REQUEST", 1)
     subsonic.drop_updates = True
     assert not push(library, subsonic)
-    assert subsonic.tracks == ["s1"]  # cut off after the first chunk
+    assert subsonic.tracks == ["s1"]
     assert pulled(library, subsonic, "--remove") == 1
     assert pulled(library, subsonic, "--remove") == 1
     assert mix(library) == list(NAMES[:2])
@@ -355,9 +365,10 @@ def test_unfinished_push_is_no_evidence_of_removal(
 
 
 def test_newly_hidden_tracks_block_removals(library: MusicConfig, subsonic: Subsonic) -> None:
+    """An earlier pull must not turn the doubt into proof."""
     assert push(library, subsonic)
     subsonic.tracks, subsonic.hidden = ["s1"], 1
-    for _ in range(2):  # an earlier pull must not turn the doubt into proof
+    for _ in range(2):
         assert pulled(library, subsonic, "--remove") == 1
         assert mix(library) == list(NAMES[:2])
 
@@ -365,11 +376,12 @@ def test_newly_hidden_tracks_block_removals(library: MusicConfig, subsonic: Subs
 def test_pull_leaves_the_pulled_service_alone_but_updates_others(
     library: MusicConfig, subsonic: Subsonic
 ) -> None:
+    """Alpha was removed and Gamma added; the removal is not applied."""
     assert push(library, subsonic)
     path = library.path
     assert path is not None
     path.write_text(path.read_text().replace("[sinks.subsonic]", "[sinks.subsonic]\nenabled = true"))
-    subsonic.tracks = ["s2", "s3"]  # Alpha removed, Gamma added; the removal is not applied
+    subsonic.tracks = ["s2", "s3"]
     assert cli(library, "pull", "subsonic") == 0
     assert subsonic.tracks == ["s2", "s3"]
     assert mix(library) == list(NAMES[:3])
@@ -378,6 +390,7 @@ def test_pull_leaves_the_pulled_service_alone_but_updates_others(
 def test_ytmusic_downloads_the_exact_video_and_pushes_it_back(
     library: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """One download fails, and the other song is kept."""
     service = YTMusic(tmp_path, monkeypatch)
     assert push(library, service)
     service.songs = {
@@ -387,7 +400,7 @@ def test_ytmusic_downloads_the_exact_video_and_pushes_it_back(
         "vOther": "Epsilon - Five",
     }
     service.tracks = [*service.tracks, "vNew", "vFAIL"]
-    assert pulled(library, service) == 1  # one download failed, the other track is kept
+    assert pulled(library, service) == 1
     assert mix(library) == [*NAMES[:2], "Epsilon - Five"]
     url = "https://music.youtube.com/watch?v=vNew"
     assert (library.tracks_dir / "Epsilon - Five.mp3").read_text() == url
@@ -399,11 +412,12 @@ def test_ytmusic_downloads_the_exact_video_and_pushes_it_back(
 def test_ytmusic_dead_video_is_not_a_removal(
     library: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A song that is greyed out has no id, but still a title; or it is only counted."""
     service = YTMusic(tmp_path, monkeypatch)
     assert push(library, service)
-    service.set(dead=["v1"])  # greyed out: no id, but still titled
+    service.set(dead=["v1"])
     assert pulled(library, service, "--remove") == 0
-    service.set(tracks=["v2"], hidden=1)  # no longer listed, only counted
+    service.set(tracks=["v2"], hidden=1)
     assert pulled(library, service, "--remove") == 1
     assert mix(library) == list(NAMES[:2])
 
@@ -411,8 +425,9 @@ def test_ytmusic_dead_video_is_not_a_removal(
 def test_push_after_pull_updates_the_same_ytmusic_playlist(
     library: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """It was made on the phone, and never pushed from here."""
     service = YTMusic(tmp_path, monkeypatch)
-    service.set(exists=True, tracks=["v3"])  # made on the phone, never pushed from here
+    service.set(exists=True, tracks=["v3"])
     assert pulled(library, service) == 0
     payloads: list[Any] = []
     real = spotdl_env.run_in_spotdl_env

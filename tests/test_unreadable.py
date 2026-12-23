@@ -115,6 +115,7 @@ def kept(path: Path) -> str:
 def test_an_unreadable_file_is_not_overwritten(
     sandbox: Path, cfg: MusicConfig, locked: Callable[[Path], None], name: str
 ) -> None:
+    """The music goes on without these two, with a warning."""
     path = sandbox / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(SAVED, encoding="utf-8")
@@ -125,7 +126,7 @@ def test_an_unreadable_file_is_not_overwritten(
     except MusicctlError as exc:
         told = exc
     assert kept(path) == SAVED
-    warns = (player_settings.FILENAME, last_played.FILENAME)  # the music goes on
+    warns = (player_settings.FILENAME, last_played.FILENAME)
     assert path.name in warns or isinstance(told, UnreadableError)
     assert told is None or f"{path} cannot be read: Permission denied." in str(told)
 
@@ -135,10 +136,11 @@ def test_an_unreadable_file_is_not_overwritten(
 def test_a_damaged_file_starts_anew_or_is_refused(
     sandbox: Path, cfg: MusicConfig, caplog: pytest.LogCaptureFixture, name: str, damage: bytes
 ) -> None:
+    """In a playlist file, any text is a song."""
     path = sandbox / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(damage)
-    if name in REFUSED and not (name.endswith(".m3u8") and damage.isascii()):  # there, any text is a song
+    if name in REFUSED and not (name.endswith(".m3u8") and damage.isascii()):
         with pytest.raises((MusicctlError, ValueError)):
             STORES[name](cfg)
         assert path.read_bytes() == damage
@@ -151,10 +153,11 @@ def test_a_damaged_file_starts_anew_or_is_refused(
 def test_the_activity_log_is_not_emptied(
     cfg: MusicConfig, locked: Callable[[Path], None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """With this limit it would be shortened."""
     log = activity.ActivityLog(cfg.state_dir)
     log.start("terminal", "a", "First")
     before = kept(log.path)
-    monkeypatch.setattr(activity, "MAX_BYTES", 0)  # now it would be shortened
+    monkeypatch.setattr(activity, "MAX_BYTES", 0)
     locked(log.path)
     with pytest.raises(UnreadableError):
         log.start("terminal", "b", "Second")
@@ -198,7 +201,8 @@ def test_who_reads_a_file_that_is_replaced_all_the_time_gets_all_of_it(tmp_path:
 
 
 def test_the_ends_of_lines_are_those_of_every_system(tmp_path: Path) -> None:
+    """A folder is no file."""
     (tmp_path / "a").write_bytes(b"a\r\nb\rc\n")
     assert read_text(tmp_path / "a") == "a\nb\nc\n"
     assert read_if_there(tmp_path / "none") is None
-    assert read_if_there(tmp_path) is None  # a folder is no file
+    assert read_if_there(tmp_path) is None

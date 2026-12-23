@@ -92,6 +92,7 @@ def days(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> Any:
 def test_a_playlist_for_today_says_when_and_why(
     sandbox: Path, cfg: MusicConfig, store: PlaylistStore, radio: Radio, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Midnight comes with the window open."""
     before = days(sandbox, capsys)
     assert (before["due"], before["mode"], before["size"], before["days"]) == (True, "ask", 20, [])
     assert run(sandbox, "--json", "recommend", "--daily") == 0
@@ -102,15 +103,16 @@ def test_a_playlist_for_today_says_when_and_why(
     after = days(sandbox, capsys)
     assert after["due"] is False and after["days"] == [made["daily"]]
     assert after["last_run"]["state"] == "done"
-    radio.now += timedelta(minutes=2)  # midnight, with the window open
+    radio.now += timedelta(minutes=2)
     after = days(sandbox, capsys)
     assert after["due"] is True and after["days"][0]["today"] is False
 
 
 def test_last_weeks_monday_is_not_todays(store: PlaylistStore) -> None:
+    """An older musicctl made the playlist without noting it."""
     store.save("Monday Recommendation", store.load("Mix"))
     file = store.index_path("Monday Recommendation")
-    for made, due in ((MONDAY, False), (MONDAY - timedelta(days=7), True)):  # made by an older musicctl
+    for made, due in ((MONDAY, False), (MONDAY - timedelta(days=7), True)):
         os.utime(file, (made.timestamp(), made.timestamp()))
         assert daily.is_due(store, MONDAY) is due
         [found] = daily.daily_playlists(store)
@@ -132,19 +134,21 @@ def test_if_due_downloads_once(sandbox: Path, store: PlaylistStore, radio: Radio
     assert run(sandbox, "-q", "recommend", "--daily", "--if-due") == 0
     assert run(sandbox, "-q", "recommend", "--daily", "--if-due") == 0
     assert len(radio.downloads) == 20 and len(radio.seeds) == 1
-    assert run(sandbox, "-q", "recommend", "--daily") == 0  # asked for
+    assert run(sandbox, "-q", "recommend", "--daily") == 0
     assert len(radio.seeds) == 2
 
 
 def test_two_runs_at_once_download_once(sandbox: Path, store: PlaylistStore, radio: Radio) -> None:
+    """The fixture undoes the change."""
     barrier, ask = threading.Barrier(2, timeout=10), radio.ask
 
     def together(*args: Any, **options: Any) -> Any:
+        """Both have seen that it is due before one goes on."""
         found = ask(*args, **options)
-        barrier.wait()  # both have seen that it is due
+        barrier.wait()
         return found
 
-    recommend.run_json_helper = together  # type: ignore[assignment]  # undone by the fixture
+    recommend.run_json_helper = together  # type: ignore[assignment]
     codes: list[int] = []
     command = ("-q", "--lock-timeout", "30", "recommend", "--daily", "--if-due")
     threads = [threading.Thread(target=lambda: codes.append(run(sandbox, *command))) for _ in range(2)]
@@ -158,19 +162,23 @@ def test_two_runs_at_once_download_once(sandbox: Path, store: PlaylistStore, rad
 def test_songs_and_seeds_change_from_day_to_day(
     sandbox: Path, cfg: MusicConfig, store: PlaylistStore, radio: Radio
 ) -> None:
+    """
+    A song may be recommended this week and not be in the library any more. What was recommended long ago
+    may come again.
+    """
     for i in range(12):
         (cfg.tracks_dir / f"Seed{i} - S.mp3").write_bytes(b"ID3")
         assert run(sandbox, "-q", "add", str(cfg.tracks_dir / f"Seed{i} - S.mp3"), "-p", "Mix") == 0
     assert run(sandbox, "-q", "recommend", "--daily", "--size", "10") == 0
     for file in cfg.tracks_dir.glob("New - *"):
-        file.unlink()  # not in the library any more, but recommended this week
+        file.unlink()
     radio.now += timedelta(days=1)
     assert run(sandbox, "-q", "recommend", "--daily", "--size", "10") == 0
     assert len(set(radio.downloads)) == 20
     assert not set(radio.seeds[0]) & set(radio.seeds[1])
     radio.now += timedelta(days=8)
     assert run(sandbox, "-q", "recommend", "--daily", "--size", "30") == 0
-    assert "New - Song 0" in radio.downloads[20:]  # long ago
+    assert "New - Song 0" in radio.downloads[20:]
 
 
 def test_a_renamed_playlist_is_the_users(sandbox: Path, store: PlaylistStore, radio: Radio) -> None:
@@ -195,13 +203,14 @@ def test_last_weeks_playlist_can_be_brought_back(sandbox: Path, store: PlaylistS
 def test_only_as_many_as_wanted_stay(
     sandbox: Path, cfg: MusicConfig, store: PlaylistStore, radio: Radio
 ) -> None:
+    """`undo` brings the old one back."""
     with (sandbox / "config.toml").open("a") as file:
         file.write("\n[recommend]\ndaily_keep = 2\ndaily_size = 3\n")
     for _ in range(3):
         assert run(sandbox, "-q", "recommend", "--daily") == 0
         radio.now += timedelta(days=1)
     assert [d.weekday for d in daily.daily_playlists(store)] == ["Wednesday", "Tuesday"]
-    assert Snapshots(cfg.state_dir).list("Monday Recommendation")  # `undo` brings it back
+    assert Snapshots(cfg.state_dir).list("Monday Recommendation")
 
 
 def test_a_failed_run_leaves_the_reason(
@@ -225,11 +234,13 @@ def test_without_any_music_it_says_what_to_do(
 def test_a_dry_run_downloads_nothing(
     sandbox: Path, cfg: MusicConfig, store: PlaylistStore, radio: Radio
 ) -> None:
+    """The fixture undoes the change."""
+
     def download(cfg: MusicConfig, query: str, dry_run: bool, **options: Any) -> TrackResult:
         assert dry_run
         return TrackResult(cfg.tracks_dir / f"{query}.mp3", query, 0)
 
-    tracks.resolve_and_download = download  # type: ignore[assignment]  # undone by the fixture
+    tracks.resolve_and_download = download  # type: ignore[assignment]
     assert run(sandbox, "-q", "-n", "recommend", "--daily") == 0
     assert daily.daily_playlists(store) == [] and not (cfg.state_dir / daily_runs.FILENAME).exists()
 
@@ -249,8 +260,6 @@ def test_names_do_not_depend_on_the_language() -> None:
     assert not is_daily("Monday Recommendation (2)") and not is_daily("Recommendation")
     assert "strftime" not in Path(daily.__file__).read_text()
 
-
-# ---- The timer ------------------------------------------------------------------------
 
 SYSTEMCTL = """#!{python}
 import pathlib, sys
@@ -296,9 +305,10 @@ def units() -> dict[str, str]:
 def test_the_timer_is_written_turned_on_and_removed(
     sandbox: Path, systemctl: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Nothing is written before somebody asks for it. It keeps its time."""
     assert run(sandbox, "--json", "timer", "status", "daily") == 0
     assert json.loads(capsys.readouterr().out)["data"]["enabled"] is False
-    assert units() == {}  # nothing is written before somebody asks for it
+    assert units() == {}
     assert run(sandbox, "--json", "timer", "enable", "daily", "--at", "07:30") == 0
     now = json.loads(capsys.readouterr().out)["data"]
     assert (now["enabled"], now["own"], now["at"], now["ok"]) == (True, False, "07:30", False)
@@ -308,7 +318,7 @@ def test_the_timer_is_written_turned_on_and_removed(
     service, timer = written["musicctl-daily-recommend.service"], written["musicctl-daily-recommend.timer"]
     assert "recommend --daily --if-due" in service and f'"-c" "{sandbox}/config.toml"' in service
     assert "OnCalendar=*-*-* 07:30:00" in timer and "Persistent=true" in timer
-    assert run(sandbox, "-q", "timer", "enable", "daily") == 0  # keeps its time
+    assert run(sandbox, "-q", "timer", "enable", "daily") == 0
     assert units() == written
     asked = (systemctl / "asked").read_text()
     assert asked.index("daemon-reload") < asked.index("enable --now musicctl-daily-recommend.timer")
@@ -319,6 +329,7 @@ def test_the_timer_is_written_turned_on_and_removed(
 def test_settings_win_over_units_of_the_user_which_are_never_changed(
     sandbox: Path, systemctl: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The empty line takes back their command, which may have a fixed number of songs."""
     folder = Path("~/.config/systemd/user").expanduser()
     folder.mkdir(parents=True)
     contrib = Path(__file__).parent.parent / "contrib" / "systemd"
@@ -330,7 +341,6 @@ def test_settings_win_over_units_of_the_user_which_are_never_changed(
     assert json.loads(capsys.readouterr().out)["data"]["own"] is True
     added = units()
     assert added.keys() - mine.keys() == {service}, "their schedule stays until a time is chosen"
-    # The empty line takes back their command, which may have a fixed number of songs.
     assert "[Service]\nExecStart=\nExecStart=" in added[service] and "--daily --if-due\n" in added[service]
     for at in ("07:30", "21:05"):
         assert run(sandbox, "--json", "timer", "enable", "daily", "--at", at) == 0

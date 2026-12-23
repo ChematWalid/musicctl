@@ -31,6 +31,7 @@ def versions(cfg: MusicConfig, capsys: pytest.CaptureFixture[str], name: str = "
 def test_what_each_version_was_and_what_ended_it(
     cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """There is none for the time before there was a playlist."""
     for files in ([A], [A, B, C], [C, B], [B, C]):
         save(cfg, "Mix", *files)
     assert cli(cfg, "-q", "playlist", "rename", "Mix", "New") == 0
@@ -40,13 +41,14 @@ def test_what_each_version_was_and_what_ended_it(
         (2, "order changed"),
         (3, "1 song removed"),
         (1, "2 songs added"),
-    ]  # and none for the time before there was a playlist
+    ]
     assert found[0]["until"] > found[-1]["until"]
     assert cli(cfg, "undo", "New", "--list") == 0
     assert "4 earlier versions" in capsys.readouterr().out
 
 
 def test_going_back_can_be_undone(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    """The oldest can be chosen again."""
     pin_track(cfg.state_dir, "Mix", A, "One", 1)
     save(cfg, "Mix", A)
     save(cfg, "Mix", A, B)
@@ -58,7 +60,7 @@ def test_going_back_can_be_undone(cfg: MusicConfig, capsys: pytest.CaptureFixtur
     assert cli(cfg, "-q", "undo", "Mix", "--to", oldest["id"]) == 0
     assert mix(cfg) == ["Alpha - One"]
     assert [pin["file"] for pin in load_manifest(cfg.state_dir)["Mix"]] == [A]
-    assert oldest in versions(cfg, capsys)  # it can be chosen again
+    assert oldest in versions(cfg, capsys)
     assert cli(cfg, "-q", "undo", "Mix") == 0
     assert mix(cfg) == ["Gamma - Three"]
 

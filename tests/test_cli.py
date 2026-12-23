@@ -39,9 +39,10 @@ def test_global_flags_work_before_the_command(sandbox: Path) -> None:
 
 
 def test_dry_run_says_so_on_stderr(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """stdout may feed a pipe."""
     assert _local_add(sandbox, "Liked", "Alpha - One", "--dry-run") == 0
     captured = capsys.readouterr()
-    assert "Dry run" in captured.err and "Dry run" not in captured.out  # stdout may feed a pipe
+    assert "Dry run" in captured.err and "Dry run" not in captured.out
     _local_add(sandbox, "Liked", "Alpha - One")
     assert "Dry run" not in capsys.readouterr().err
 
@@ -87,6 +88,7 @@ def test_add_detects_duplicate_with_differently_cased_playlist_name(
 
 
 def test_json_envelope_on_success_and_failure(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A part that failed counts, without an exception."""
     _local_add(sandbox, "Liked", "Alpha - One")
     capsys.readouterr()
     assert _run(sandbox, "list", "--json") == 0
@@ -98,13 +100,14 @@ def test_json_envelope_on_success_and_failure(sandbox: Path, capsys: pytest.Capt
     assert bad["ok"] is False and bad["data"] is None
     assert bad["error"]["type"] == "PlaylistNotFoundError" and bad["error"]["exit_code"] == 2
     assert "Nope" in bad["error"]["message"]
-    assert _run(sandbox, "rm", "Liked", "zzz", "--json") == 1  # partial failure without an exception
+    assert _run(sandbox, "rm", "Liked", "zzz", "--json") == 1
     partial = json.loads(capsys.readouterr().out)
     assert partial["ok"] is False and "zzz" in partial["meta"]["warnings"][0]
 
 
 def test_cli_and_gui_have_one_version() -> None:
+    """A release tag must match all three."""
     root = Path(__file__).parents[1]
     project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
     gui = tomllib.loads((root / "gui" / "Cargo.toml").read_text())["package"]
-    assert __version__ == project["version"] == gui["version"]  # a release tag must match all three
+    assert __version__ == project["version"] == gui["version"]

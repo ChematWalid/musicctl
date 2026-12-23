@@ -65,15 +65,14 @@ def run(cfg: MusicConfig, *args: str) -> int:
 
 
 def test_the_music_goes_on_after_the_command_and_is_there_again_after_a_stop(home: MusicConfig) -> None:
+    """A virus scanner has the file like this for a moment."""
     command = [sys.executable, "-m", "musicctl", "-c", str(home.path), "-q"]
     subprocess.run([*command, "play", "حب", "--background", "--start", "2"], check=True, timeout=60)
     [started] = started_players(home)
     assert started.owns(started.pid) and not started.owns(os.getpid())
     assert (status(home).title, status(home).file) == ("Two", "Beta - Two.mp3")
     act(home, "seek", 40)
-    with wait_for(
-        partial(opened, home.state_dir / "last_played.json")
-    ):  # as a virus scanner has it for a moment
+    with wait_for(partial(opened, home.state_dir / "last_played.json")):
         stopping = threading.Thread(target=act, args=(home, "stop"))
         stopping.start()
         time.sleep(0.5)
@@ -84,15 +83,19 @@ def test_the_music_goes_on_after_the_command_and_is_there_again_after_a_stop(hom
 
 
 def test_in_the_terminal_a_stop_from_elsewhere_is_no_failure(home: MusicConfig) -> None:
+    """
+    This ends the program for the terminal, and the mpv that it started. Windows ends the two one after
+    the other.
+    """
     codes: list[int] = []
     thread = threading.Thread(target=lambda: codes.append(run(home, "play", "حب")))
     thread.start()
     wait_for(lambda: status(home).state == "playing", thread.is_alive)
     [started] = started_players(home)
     assert Path(str(shutil.which("mpv"))).suffix.lower() == ".com"
-    started.kill()  # the program for the terminal, and the mpv that it started
+    started.kill()
     thread.join(timeout=20)
-    wait_for(lambda: not started.alive)  # Windows ends the two one after the other
+    wait_for(lambda: not started.alive)
     assert codes == [0] and started_players(home) == []
 
 
