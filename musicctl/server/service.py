@@ -15,7 +15,7 @@ from typing import Any
 
 from .. import __version__
 from ..app import App, open_app
-from ..cli import build_parser, dispatch
+from ..cli import build_parser, dispatch, refuse_secret_value
 from ..commands import COMMANDS
 from ..core.config import MusicConfig, load_config, resolve_config_path
 from ..core.jobs import Job, JobCancelled, report
@@ -50,6 +50,7 @@ class Service:
             "start": self.start,
             "cancel": self.cancel,
             "jobs": self.list_jobs,
+            "secret": self.secret,
         }
         self.hub = EventHub(self._library_config)
         self._jobs: dict[int, ServerJob] = {}
@@ -172,6 +173,16 @@ class Service:
             for j in jobs
         ]
 
+    def secret(self, key: str, value: str = "", clear: bool = False) -> dict[str, Any]:
+        """Save the key or password `value` for `key`, or remove it; returns whether it is set. No event, no log."""
+        if clear and value:
+            raise UsageError("Either a value or clear.")
+        try:
+            return secrets.change(self.app().cfg, key, None if clear else value, self.dry_run)
+        except (MusicctlError, OSError) as exc:
+            problem = str(exc)
+        raise UsageError(problem)
+
     def close(self) -> None:
         """Cancel the running jobs, wait until they have stopped, and end the event streams."""
         with self._jobs_lock:
@@ -192,6 +203,7 @@ class Service:
     def _envelope(self, args: list[str]) -> dict[str, Any]:
         out = Output(json_mode=True, command=args[0] if args else "")
         try:
+            refuse_secret_value(args)
             parsed = self.parser.parse_args(args)
             out.command = parsed.spec.name
             out.dry_run = parsed.dry_run = parsed.dry_run or self.dry_run

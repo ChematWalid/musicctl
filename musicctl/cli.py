@@ -15,7 +15,7 @@ from .commands.base import commands_by_name, run_command
 from .core.config import load_config
 from .core.jobs import JobCancelled
 from .core.messages import TerminalFormatter
-from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError
+from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError, UsageError
 from .language.expr import FIELDS
 from .platform import folders
 from .platform.programs import complete_path
@@ -209,11 +209,33 @@ def load_plugins(argv: list[str]) -> Plugins:
     return load_user_plugins(config, check=lambda: (build_parser().format_help(), clauses()))
 
 
+def refuse_secret_value(argv: list[str]) -> None:
+    """Raise `UsageError` when a key or password may be among the arguments, before anything can repeat it."""
+    parser = RaisingParser(add_help=False)
+    add_global_options(parser, suppress_defaults=False)
+    refuse_value(parser, argv)
+
+
+def _refused(argv: list[str]) -> int:
+    """The exit code of `refuse_secret_value`, with its error told (0: nothing is wrong)."""
+    try:
+        refuse_secret_value(argv)
+    except UsageError as exc:
+        configure_logging(verbose=False, quiet=False)
+        out = Output(json_mode="--json" in argv, command="config")
+        log.error("%s", exc)
+        out.finish(exc.exit_code, exc)
+        return exc.exit_code
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point. Returns the process exit code."""
     use_utf8()
     complete_path()
     argv = sys.argv[1:] if argv is None else argv
+    if code := _refused(argv):
+        return code
     plugins = load_plugins(argv)  # first: they can add stages and commands
     argv = expand_pipeline(argv)
     try:

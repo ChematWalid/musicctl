@@ -771,6 +771,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `update_programs` | how to bring the programs up to date that YouTube and Spotify often break |
 | `edit_settings` | the settings |
 | `create_config` | make the config file, from the example |
+| `set_secret` | the keys and passwords of services: which are missing, and set one |
 | `smart_starters` | smart playlists to begin with |
 | `count_plays` | count what is played, all the time |
 | `earlier_days` | let the daily playlists that are there now go with their songs, like new ones |
