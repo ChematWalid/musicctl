@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
+from ...platform.ipc import waits
 from ...platform.media import bus_players, monitor
 from .. import player_settings
 from ..listening import SETTLE_SECONDS
@@ -71,10 +72,10 @@ def follow(cfg: MusicConfig, stopped: threading.Event) -> Iterator[Status]:
         while not stopped.is_set():
             started = started_players(cfg)
             for player in started:
-                if player.player == "mpv" and player.folder not in followed and player.socket.exists():
+                if player.player == "mpv" and player.folder not in followed and waits(player.socket):
                     watcher = partial(MpvControl(cfg, player).watch, wake, ended)
                     threading.Thread(target=watcher, daemon=True).start()
-            followed = {p.folder for p in started if p.player != "mpv" or p.socket.exists()}
+            followed = {p.folder for p in started if p.player != "mpv" or waits(p.socket)}
             settings = player_settings.load(cfg.state_dir)
             found = find(cfg, bus=bus)
             now, before, read_at = found[1] if found else idle(cfg), read_at, time.monotonic()

@@ -20,6 +20,8 @@ LOCK = "lock"
 # Removes the player's folder however the player ends. The trap lets it outlive a signal to the group.
 SUPERVISOR = 'trap : TERM INT; "$@"; code=$?; /bin/rm -rf -- "$0"; exit $code'
 MAX_OUTPUT = 1 << 20
+STOPPED = -signal.SIGTERM
+"""What `Popen` says of a player that `end` asked to end."""
 
 
 def folders(state_dir: Path) -> list[Path]:
@@ -63,7 +65,7 @@ def alive(folder: Path) -> bool:
     return False
 
 
-def owns(leader: int, background: bool, pid: int) -> bool:
+def owns(folder: Path, leader: int, background: bool, pid: int) -> bool:
     """Whether process `pid` belongs to the player that was started as `leader`."""
     try:
         return pid == leader or (background and os.getsid(pid) == leader)
@@ -71,7 +73,7 @@ def owns(leader: int, background: bool, pid: int) -> bool:
         return False
 
 
-def end(leader: int, background: bool, force: bool) -> None:
+def end(folder: Path, leader: int, background: bool, force: bool) -> None:
     """Ask the player that was started as `leader` to end; with `force` it has no choice."""
     with suppress(ProcessLookupError):
         (os.killpg if background else os.kill)(leader, signal.SIGKILL if force else signal.SIGTERM)

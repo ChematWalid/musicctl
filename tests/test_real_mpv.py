@@ -67,7 +67,7 @@ def test_next_on_the_last_song_is_no_error(
 
 
 def test_previous_and_next_when_the_list_repeats(mix: Path, cfg: MusicConfig) -> None:
-    mpv = mix / "bin" / "mpv"
+    [mpv] = (mix / "bin").glob("mpv*")
     mpv.write_text(mpv.read_text().replace("--no-config", "--no-config --loop-playlist=inf"))
     assert run(mix, "-q", "list Mix | limit 2 | play --background --start 2") == 0
     now = status(cfg)
