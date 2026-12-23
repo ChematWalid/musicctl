@@ -12,13 +12,14 @@ import logging
 import os
 from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from ..core.copying import copy, same_content, stands_for
 from ..core.fsutil import atomic_write_text
 from ..core.naming import AUDIO_EXTENSIONS
+from ..core.stamps import moment, new_stamp
 from ..errors import MusicctlError
 from ..lyrics.files import sidecar, words_path
 from ..platform.files import remove, replace
@@ -28,7 +29,6 @@ log = logging.getLogger("musicctl")
 
 DIRNAME = "trash"
 CONTENTS = "contents.json"
-STAMP = "%Y%m%dT%H%M%S%fZ"
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,7 @@ class Batch:
     @property
     def at(self) -> datetime:
         """When they went."""
-        return datetime.strptime(self.folder.name, STAMP).replace(tzinfo=UTC)
+        return moment(self.folder.name)
 
 
 @dataclass
@@ -99,17 +99,11 @@ def _carry(source: Path, target: Path) -> None:
 
 
 def _new_folder(root: Path) -> Path:
-    """A folder of its own for a batch of now, also when the clock has not moved on since the last one."""
+    """A folder of its own for a batch of now."""
     root.mkdir(parents=True, exist_ok=True)
-    now = datetime.now(UTC)
-    while True:
-        folder = root / now.strftime(STAMP)
-        try:
-            folder.mkdir()
-        except FileExistsError:
-            now += timedelta(microseconds=1)
-        else:
-            return folder
+    folder = root / new_stamp(path.name for path in root.iterdir())
+    folder.mkdir()
+    return folder
 
 
 def discard(

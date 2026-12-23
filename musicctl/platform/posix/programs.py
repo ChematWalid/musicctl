@@ -19,6 +19,13 @@ INSTALLERS = {
     "pipx": "pipx install {}",
 }
 """How each package manager installs something; those of the system come first."""
+UPDATERS = {
+    "brew": ("/Cellar/", "brew upgrade {}"),
+    "pacman": ("/usr/bin/", "sudo pacman -Syu {}"),
+    "dnf": ("/usr/bin/", "sudo dnf upgrade {}"),
+    "zypper": ("/usr/bin/", "sudo zypper update {}"),
+}
+"""What is in the path of a program that a package manager of the system has installed, and how it updates that."""
 CLIPBOARD = (["wl-paste", "--no-newline"], ["xclip", "-selection", "clipboard", "-o"])
 """What prints the text in it: Wayland, X11."""
 SPOTDL_PROGRAMS = "~/.local/share/uv/tools/spotdl/bin"

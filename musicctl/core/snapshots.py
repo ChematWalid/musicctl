@@ -6,18 +6,19 @@ import json
 import logging
 import os
 from collections.abc import Collection
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from ..platform.files import remove, replace
 from ..platform.reading import read_json_if_there
+from .stamps import after, moment, new_stamp
 
 log = logging.getLogger("musicctl")
 
 SNAPSHOT_DIRNAME = "snapshots"
 KEEP_PER_PLAYLIST = 20
-STAMP = "%Y%m%dT%H%M%S%fZ"
+SUFFIXES = (".m3u8", ".pins.json", ".renamed.json")
+"""The files of one snapshot."""
 
 
 class Snapshots:
@@ -39,7 +40,7 @@ class Snapshots:
         """Store `previous` (the text about to be replaced) with its `pins`, and trim old snapshots."""
         folder = self._dir(playlist)
         folder.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(UTC).strftime(STAMP)
+        stamp = new_stamp(path.stem for path in self.list(playlist))
         (folder / f"{stamp}.pins.json").write_text(json.dumps(pins, ensure_ascii=False), encoding="utf-8")
         snapshot = folder / f"{stamp}.m3u8"
         snapshot.write_text(previous, encoding="utf-8")
@@ -62,13 +63,23 @@ class Snapshots:
             replace(source, target)
         target.mkdir(parents=True, exist_ok=True)
         if source.is_dir() and not source.samefile(target):
-            for path in list(source.iterdir()):
-                if path.name.split(".")[0] not in leave:
-                    replace(path, target / path.name)
+            self._move(source, target, leave)
             if not any(source.iterdir()):
                 source.rmdir()
         marker = self.take(new, text, pins).with_suffix(".renamed.json")
         marker.write_text(json.dumps({"from": old, "before": before}, ensure_ascii=False), encoding="utf-8")
+
+    def _move(self, source: Path, target: Path, leave: Collection[str]) -> None:
+        """Move snapshots, in their order; one that has the time of another one in `target` gets the next."""
+        taken, last = {path.name.split(".")[0] for path in target.iterdir()}, ""
+        for stamp in sorted({path.name.split(".")[0] for path in source.iterdir()}.difference(leave)):
+            free = max(stamp, after(last)) if last else stamp
+            while free in taken:
+                free = after(free)
+            for suffix in SUFFIXES:
+                if (source / f"{stamp}{suffix}").exists():
+                    replace(source / f"{stamp}{suffix}", target / f"{free}{suffix}")
+            last = free
 
     def renamed(self, snapshot: Path) -> tuple[str, list[str]] | None:
         """`(old name, timestamps to leave behind)` if `snapshot` was taken by a rename."""
@@ -85,7 +96,7 @@ class Snapshots:
     def drop(self, snapshot: Path) -> None:
         """Delete one snapshot."""
         remove(snapshot)
-        for suffix in (".pins.json", ".renamed.json"):
+        for suffix in SUFFIXES[1:]:
             remove(snapshot.with_suffix(suffix), missing_ok=True)
 
     def list(self, playlist: str) -> list[Path]:
@@ -109,7 +120,7 @@ class Snapshots:
         born = max((name for name, size in sizes.items() if not size), default="") or min(sizes, default="")
         if not born:
             return None
-        return datetime.strptime(born.removesuffix(".m3u8"), STAMP).replace(tzinfo=UTC).timestamp()
+        return moment(born.removesuffix(".m3u8")).timestamp()
 
     def latest_changed(self) -> str | None:
         """Playlist whose most recent snapshot is the newest overall."""

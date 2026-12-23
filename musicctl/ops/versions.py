@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from itertools import pairwise
 from pathlib import Path
 
@@ -13,7 +12,8 @@ from ..app import App
 from ..core.manifest import set_pins
 from ..core.merged import merged_files, repoint, repoint_pins
 from ..core.models import PlaylistEntry
-from ..core.snapshots import STAMP, Snapshots
+from ..core.snapshots import Snapshots
+from ..core.stamps import moment
 from ..errors import UsageError
 from ..platform.reading import read_text
 from ..ui.plural import count
@@ -55,7 +55,7 @@ def versions(app: App, snaps: Snapshots, name: str) -> list[Version]:
 
 
 def _moment(snapshot: Path) -> str:
-    return datetime.strptime(snapshot.stem, STAMP).replace(tzinfo=UTC).astimezone().isoformat()
+    return moment(snapshot.stem).astimezone().isoformat()
 
 
 def _change(before: Sequence[PlaylistEntry], after: Sequence[PlaylistEntry] | None) -> str:

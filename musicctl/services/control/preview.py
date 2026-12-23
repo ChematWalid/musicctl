@@ -25,17 +25,16 @@ GONE = re.compile(
 )
 
 
-def why(printed: str) -> str:
+def why(printed: str) -> MusicctlError:
     """What to tell the user when mpv printed this and played nothing."""
     if OFFLINE.search(printed):
-        return NO_NETWORK
+        return MusicctlError(NO_NETWORK)
     if GONE.search(printed):
-        return "This song is blocked or gone on YouTube."
-    said = re.findall(r"ERROR: (.+)", printed)
+        return MusicctlError("This song is blocked or gone on YouTube.")
+    said = re.findall(r"ERROR: (.+?)(?:; please report .*)?$", printed, re.M)
     reason = f" ({said[-1].strip()})" if said else ""
-    return (
-        f"yt-dlp cannot play this song{reason}. It may be too old for YouTube: "
-        "update it with `uv tool upgrade yt-dlp`, or with your package manager."
+    return MusicctlError(
+        f"yt-dlp cannot play this song{reason}. It may be too old for YouTube.", action="update_programs"
     )
 
 
@@ -83,7 +82,7 @@ def preview(cfg: MusicConfig, songs: Sequence[tuple[str, str]], start: int | Non
             printed = read_output(output).decode(errors="replace")
             if "ytdl_hook" not in printed:  # no audio device, for example
                 raise
-            raise MusicctlError(why(printed)) from exc
+            raise why(printed) from exc
         except BaseException:
             started.terminate()
             raise

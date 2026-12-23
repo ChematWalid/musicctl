@@ -95,11 +95,20 @@ fn a_new_user_is_led_to_a_library() {
     assert!(shows(&harness, "Copied the command"));
     assert!(harness.find(Role::Button, "How to install spotdl").is_some());
     let mut installed = state(0);
-    installed["programs"] = json!([program("ffmpeg", true, &[])]);
+    installed["programs"] =
+        json!([program("ffmpeg", true, &[]), program("yt-dlp", true, &[]), program("spotdl", true, &[])]);
+    installed["programs"][1]["update"] = "uv tool upgrade yt-dlp".into();
+    installed["programs"][2]["update"] = "".into();
     answer(&client, "setup", installed);
     wait(&mut harness, |gui| !gui.model.setup.now.loading); // it is off until then
     harness.click(Role::Button, "Check again");
     until(&mut harness, "All programs that musicctl uses are here.");
+    picture(&harness, "setup-3-found");
+    assert!(harness.find(Role::Button, "How to update it: spotdl").is_some());
+    assert!(harness.find(Role::Button, "Copy the command to update: ffmpeg").is_none());
+    harness.click(Role::Button, "Copy the command to update: yt-dlp");
+    harness.settle();
+    assert!(shows(&harness, "Copied the command"));
 
     next(&mut harness, 1);
     picture(&harness, "setup-4");

@@ -32,7 +32,9 @@ fn line(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
             ui.text(format_args!("For {}.", program.purpose)).muted().text_sm().w_fill();
             event = steps(ui, program);
         });
-        if !program.found && program.steps.is_empty() {
+        if program.found {
+            event = update(ui, program);
+        } else if program.steps.is_empty() {
             let page = ui.button("How to install it").icon(IconName::ExternalLink).outline();
             if page.aria_label(format_args!("How to install {}", program.name)).clicked() {
                 event = Some(ProgramEvent::OpenPage(program.page.clone()));
@@ -40,6 +42,17 @@ fn line(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
         }
     });
     event
+}
+
+fn update(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
+    let command = program.update.as_deref()?;
+    let (name, icon, event) = if command.is_empty() {
+        ("How to update it", IconName::ExternalLink, ProgramEvent::OpenPage(program.page.clone()))
+    } else {
+        ("Copy the command to update", IconName::Copy, ProgramEvent::Copy(command.to_owned()))
+    };
+    let button = ui.button(name).icon(icon).ghost();
+    button.aria_label(format_args!("{name}: {}", program.name)).clicked().then_some(event)
 }
 
 /// Each command with its own button.

@@ -47,9 +47,18 @@ def undo_last(app: App, snaps: Snapshots, name: str, dry_run: bool = False) -> U
         previous, leave = renamed
         rename(app, name, previous, dry_run, leave)
         if not dry_run:
-            snaps.drop(snaps.root / previous / snapshot.name)
+            _drop_rename(snaps, previous)
         return Undone(previous, len(app.store.load(name if dry_run else previous)), renamed_from=name)
     return _restore(app, snaps, name, snapshot, dry_run)
+
+
+def _drop_rename(snaps: Snapshots, name: str) -> None:
+    """The snapshot of the rename that was taken back: `name` was called so before it. It may have another time now."""
+    of_renames = (
+        path for path in reversed(snaps.list(name)) if (told := snaps.renamed(path)) and told[0] == name
+    )
+    if path := next(of_renames, None):
+        snaps.drop(path)
 
 
 def _restore(app: App, snaps: Snapshots, name: str, snapshot: Path, dry_run: bool) -> Undone:

@@ -95,6 +95,7 @@ def test_programs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(setup, "INSTALLERS", POSIX)
     found = {it["name"]: it for it in setup.programs()}
     assert found["mpv"]["found"] and found["mpv"]["steps"] == []
+    assert all(it["update"] is None for it in found.values()), "nothing that ages is there"
     assert found["ffmpeg"]["steps"] == ["sudo apt install ffmpeg"]
     assert found["yt-dlp"]["steps"] == ["uv tool install yt-dlp"]
     there.remove("uv")
