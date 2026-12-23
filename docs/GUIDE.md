@@ -66,7 +66,7 @@ Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist ·
 ## 2. Adding and removing songs
 
 ```sh
-musicctl add "Juno Reed - Harbour" -p Liked                # search (spotDL, falls back to yt-dlp)
+musicctl add "Juno Reed - Harbour" -p Liked                # search (spotDL, then YouTube)
 musicctl add "https://music.youtube.com/watch?v=..." -p Party  # YouTube / YT Music URL
 musicctl add "https://open.spotify.com/track/..." -p Liked   # Spotify URL
 musicctl like                                                # the song that plays; `like --toggle` for a key
@@ -89,6 +89,24 @@ musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo
 
 Playlist names are case-insensitive (`liked` = `Liked`). Songs added by hand are **pinned**:
 the daily Spotify sync keeps them (`musicctl unpin PLAYLIST FILE` to stop that).
+
+A search takes only the song you asked for: same title and artist, about the same length if it is
+known, and no live version, cover or remix unless you name it (`"Juno Reed - Harbour (Live)"`). If
+there is none, nothing is downloaded, and you see the closest results. Add one of them by its link: a
+link is always taken as it is.
+
+For programs, `--json` has these results too, with exit code 1:
+
+```json
+{"ok": false, "command": "add",
+ "data": {"track": null, "choices": [
+   {"title": "Juno Reed - Harbour (Live)", "channel": "Juno Reed", "seconds": 231,
+    "url": "https://www.youtube.com/watch?v=...", "why": "it is \u201clive\u201d"}]},
+ "error": {"type": "ExitCode", "message": "No search result is \u201cJuno Reed - Harbour\u201d. ...", "exit_code": 1}}
+```
+
+`choices` has at most five, the closest first, and none when the search found nothing. `seconds` is 0
+and `url` is empty when they are not known. `batch` has the same list for each row in `data.failed`.
 
 Batch from a CSV/JSON request list (`url,artist,title,playlist,position`):
 

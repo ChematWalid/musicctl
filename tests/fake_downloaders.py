@@ -1,0 +1,106 @@
+"""Stand-ins for yt-dlp and spotDL: what they find is in a file, and what they were asked is written down."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.conftest import executable
+
+SCRIPT = """#!{python}
+import json, pathlib, sys
+from mutagen.id3 import COMM, ID3, TALB, TIT2, TPE1
+here = pathlib.Path({here!r})
+name, args = {name!r}, sys.argv[1:]
+found = json.loads((here / "found.json").read_text(encoding="utf-8"))
+with open(here / "log.txt", "a", encoding="utf-8") as log:
+    log.write(json.dumps([name, *args]) + "\\n")
+
+def song(path, artist, title, seconds, video, album=""):
+    frame = bytes((0xFF, 0xF3, 0x18, 0xC4)) + bytes(32)  # 36 ms of silence
+    path.write_bytes(frame * round(seconds / 0.036))
+    tags = ID3()
+    tags.add(TPE1(encoding=3, text=[artist]))
+    tags.add(TIT2(encoding=3, text=[title]))
+    tags.add(TALB(encoding=3, text=[album]))
+    tags.add(COMM(encoding=3, lang="eng", desc="", text=["https://www.youtube.com/watch?v=" + video]))
+    tags.save(path)
+
+if name in found["broken"]:
+    sys.exit("no network")
+if name == "spotdl":
+    folder, m3u = pathlib.Path.cwd(), pathlib.Path(args[args.index("--m3u") + 1])
+    lines = []
+    for it in found["spotdl"]:
+        path = folder / (it["artist"] + " - " + it["title"] + ".mp3")
+        if not path.exists():
+            song(path, it["artist"], it["title"], it["seconds"], it["video"], it.get("album", ""))
+            path.with_suffix(".lrc").write_text("[00:01.00]la", encoding="utf-8")
+        lines.append(path.name)
+    m3u.write_text("\\n".join(lines), encoding="utf-8")
+elif "--dump-json" in args:
+    for it in found["youtube"]:
+        print(json.dumps(it))
+else:
+    folder = next(a for a in args if a.startswith("home:")).removeprefix("home:")
+    video = args[-1].rpartition("=")[2]
+    it = next(it for it in found["youtube"] if it["id"] == video)
+    name = args[args.index("-o") + 1].replace("%(ext)s", "mp3")
+    name = name.replace("%(artist,uploader)s", it["channel"]).replace("%(title)s", it["title"])
+    song(pathlib.Path(folder) / name, it["channel"], it["title"], it["duration"] or 1, video)
+    print(pathlib.Path(folder) / name)
+"""
+
+
+class Downloaders:
+    """What the two stand-ins find; set `youtube` and `spotdl` before a command."""
+
+    def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._folder = folder
+        folder.mkdir()
+        for name in ("yt-dlp", "spotdl"):
+            script = folder / name
+            script.write_text(
+                SCRIPT.format(python=sys.executable, here=str(folder), name=name), encoding="utf-8"
+            )
+            executable(script)
+        monkeypatch.setenv("PATH", str(folder))
+        monkeypatch.setattr("musicctl.download.spotdl.resolve_spotdl_python", lambda _spotdl: None)
+        self.set()
+
+    def set(
+        self,
+        youtube: list[dict[str, Any]] | None = None,
+        spotdl: list[dict[str, Any]] | None = None,
+        broken: tuple[str, ...] = (),
+    ) -> None:
+        """The results of a search on YouTube, the songs that spotDL writes, and the programs that fail."""
+        found = {"youtube": youtube or [], "spotdl": spotdl or [], "broken": broken}
+        (self._folder / "found.json").write_text(json.dumps(found), encoding="utf-8")
+
+    def calls(self) -> list[list[str]]:
+        """Every call: the program and its arguments."""
+        log = self._folder / "log.txt"
+        return (
+            [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+            if log.exists()
+            else []
+        )
+
+    def downloaded(self) -> list[str]:
+        """The addresses that yt-dlp was told to download."""
+        return [call[-1] for call in self.calls() if call[0] == "yt-dlp" and "--dump-json" not in call]
+
+
+def video(ident: str, title: str, channel: str = "somebody", seconds: float | None = 200) -> dict[str, Any]:
+    """A result as yt-dlp prints it."""
+    return {"id": ident.ljust(11, "0"), "title": title, "channel": channel, "duration": seconds}
+
+
+def spotify(title: str, artist: str = "Juno Reed", seconds: float = 200, album: str = "") -> dict[str, Any]:
+    """A song as spotDL writes it."""
+    return {"artist": artist, "title": title, "seconds": seconds, "video": "spotdlvideo", "album": album}
