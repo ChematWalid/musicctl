@@ -34,15 +34,10 @@ pub fn hold(client: &Fake) {
 }
 
 pub fn job(harness: &mut Harness<Gui>, done: impl Fn(&Job) -> bool) {
-    for _ in 0..500 {
-        harness.frame();
-        if harness.app.shared.jobs.all().first().is_some_and(&done) {
-            harness.frame();
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("the job is not so");
+    draw_until(harness, "the state of the job", |harness| {
+        harness.app.shared.jobs.all().first().is_some_and(&done)
+    });
+    harness.frame();
 }
 
 fn previewing(client: &Fake, harness: &mut Harness<Gui>, state: &str) {

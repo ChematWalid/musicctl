@@ -1,7 +1,7 @@
 //! The whole window against a musicctl that only says what it is told to.
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cpui_test::{Harness, Role, Setup};
 use serde_json::{Value, json};
@@ -182,16 +182,25 @@ impl Client for Fake {
     }
 }
 
-pub fn wait(harness: &mut Harness<Gui>, done: impl Fn(&Gui) -> bool) {
-    for _ in 0..500 {
+/// Only reached when something is wrong, also on a slow machine that draws a large picture.
+const DEADLINE: Duration = Duration::from_secs(30);
+
+/// Draws until `done`. What moves all the time, such as a spinner, does not have to settle.
+pub fn draw_until(harness: &mut Harness<Gui>, wanted: &str, mut done: impl FnMut(&Harness<Gui>) -> bool) {
+    let started = Instant::now();
+    loop {
         harness.frame();
-        if done(&harness.app) {
-            harness.settle();
+        if done(harness) {
             return;
         }
+        assert!(started.elapsed() < DEADLINE, "never happened: {wanted}");
         std::thread::sleep(Duration::from_millis(10));
     }
-    panic!("timed out");
+}
+
+pub fn wait(harness: &mut Harness<Gui>, done: impl Fn(&Gui) -> bool) {
+    draw_until(harness, "what the test waits for", |harness| done(&harness.app));
+    harness.settle();
 }
 
 fn idle(gui: &Gui) -> bool {
@@ -400,7 +409,7 @@ fn events_move_the_player_and_refresh_the_lists() {
     wait(&mut harness, |gui| gui.player.now.player.is_some());
     harness.click(Role::Button, "Pause");
     wait(&mut harness, |_| !client.calls.lock().unwrap().is_empty());
-    assert_eq!(calls(&client), ["player toggle"]);
+    assert_eq!(calls(&client), ["player pause"]);
 
     let gone = json!({"ok": true, "data": [], "meta": {"warnings": []}});
     client.answers.lock().unwrap().push(("list".into(), gone));

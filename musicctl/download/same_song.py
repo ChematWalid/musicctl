@@ -88,9 +88,15 @@ def add_command(url: str, names: tuple[str, str], playlist: str) -> str:
 
 
 def refusal(song: str, error: Exception) -> dict[str, Any]:
-    """For `--json`: a `song` that was not downloaded, why, and other results to choose from."""
-    choices = [asdict(choice) for choice in error.choices] if isinstance(error, NoSameSongError) else []
-    return {"song": song, "why": str(error), "choices": choices}
+    """
+    For `--json`: a `song` that was not downloaded, why, and other results to choose from.
+
+    `artist` and `title` are what the file has to be called to be found again, as in `add_command`.
+    """
+    (artist, title), choices = ("", ""), []
+    if isinstance(error, NoSameSongError):
+        (artist, title), choices = error.names, [asdict(choice) for choice in error.choices]
+    return {"song": song, "why": str(error), "artist": artist, "title": title, "choices": choices}
 
 
 def way_out(error: Exception, playlist: str) -> str:

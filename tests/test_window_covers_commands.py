@@ -20,8 +20,7 @@ TERMINAL_ONLY = {
     "config options": "the settings of the window are built from it next",
     "config init": "the first setting that the window saves makes the file",
     "config edit": "it opens an editor in the terminal",
-    "player pause": "its button asks for `toggle`",
-    "player resume": "its button asks for `toggle`",
+    "player toggle": "its button knows which of `pause` and `resume` it is",
     "config migrate": "it is for the files of an older program",
 }
 """Commands, and actions of commands, that the window leaves out on purpose."""

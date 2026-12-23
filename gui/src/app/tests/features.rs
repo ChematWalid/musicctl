@@ -9,30 +9,18 @@ pub fn answer(client: &Fake, line: &str, data: Value) {
 }
 
 pub fn until(harness: &mut Harness<Gui>, text: &str) {
-    for _ in 0..500 {
-        harness.frame();
-        if shows(harness, text) {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("never shown: {text}");
+    draw_until(harness, text, |harness| shows(harness, text));
 }
 
 /// Waits for `line` among the calls and for what it changes; returns those since the last time.
 pub fn until_called(client: &Fake, harness: &mut Harness<Gui>, line: &str) -> Vec<String> {
     let called = || client.calls.lock().unwrap().iter().any(|call| call.starts_with(line));
-    for _ in 0..500 {
-        // Not `wait` at once: the spinner of a running job never settles.
-        harness.frame();
+    draw_until(harness, line, |harness| {
         let shared = &harness.app.shared;
-        if called() && shared.jobs.running() == 0 && !shared.editing {
-            wait(harness, |_| true);
-            return calls(client);
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("never called: {line}");
+        called() && shared.jobs.running() == 0 && !shared.editing
+    });
+    harness.settle();
+    calls(client)
 }
 
 fn entry(id: &str, origin: &str, command: &str, title: &str, state: &str) -> Value {
