@@ -462,14 +462,14 @@ def test_pruning_works_as_before_when_songs_are_kept(week: Week) -> None:
 
 
 def test_pruning_deletes_nothing_when_the_days_cannot_be_read(
-    week: Week, caplog: pytest.LogCaptureFixture
+    week: Week, capsys: pytest.CaptureFixture[str]
 ) -> None:
     week.first('daily_after = "keep"')
-    assert week.next("-q") == 0
+    assert week.next() == 0
     (week.cfg.state_dir / daily_runs.FILENAME).write_text("{", encoding="utf-8")
-    with caplog.at_level("INFO", "musicctl"):
-        assert _pruned(week) == set()
-    assert "No song is deleted" in caplog.text
+    capsys.readouterr()
+    assert _pruned(week) == set()
+    assert "No song is deleted" in capsys.readouterr().err
 
 
 def _aged(week: Week, age: int) -> None:
