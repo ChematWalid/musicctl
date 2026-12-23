@@ -113,7 +113,7 @@ def covers(cfg: MusicConfig, names: list[str]) -> list[Path | None]:
         UsageError: If a name is a path.
     """
     for name in names:
-        if name in ("", ".", "..") or "/" in name or "\0" in name:
+        if name in ("", ".", "..") or Path(name).name != name or "\0" in name:
             raise UsageError(f"Not the name of a file in Tracks/: {name!r}")
     folder = cfg.state_dir / FOLDER
     index = _load_index(folder)

@@ -31,7 +31,8 @@ def test_source_fetch_maps_helper_output_and_skips_library_without_auth(
     sandbox: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cfg = configure(
-        sandbox, f'\n[ytmusic]\nplaylists = ["library", "PL1"]\nauth_file = "{sandbox}/none.json"\n'
+        sandbox,
+        f'\n[ytmusic]\nplaylists = ["library", "PL1"]\nauth_file = "{sandbox.as_posix()}/none.json"\n',
     )
     calls: list[tuple[Any, ...]] = []
 
@@ -83,7 +84,7 @@ def test_sync_from_ytmusic_reuses_library_files(sandbox: Path, monkeypatch: pyte
 def test_push_uses_known_video_ids_and_records_new_ones(
     sandbox: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cfg = configure(sandbox, f'\n[ytmusic]\nauth_file = "{sandbox}/auth.json"\n')
+    cfg = configure(sandbox, f'\n[ytmusic]\nauth_file = "{sandbox.as_posix()}/auth.json"\n')
     (sandbox / "auth.json").write_text("{}")
     save_index(cfg.state_dir, {"ytm:vA": "Alpha - One.mp3"})
     payloads: list[dict[str, Any]] = []
@@ -124,7 +125,7 @@ def test_sink_is_opt_in(sandbox: Path) -> None:
 def test_auth_from_clipboard_passes_headers_file_to_helper(
     sandbox: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cfg = configure(sandbox, f'\n[ytmusic]\nauth_file = "{sandbox}/auth.json"\n')
+    cfg = configure(sandbox, f'\n[ytmusic]\nauth_file = "{sandbox.as_posix()}/auth.json"\n')
     seen: list[str] = []
 
     def fake_run(cmd: list[str], check: bool) -> Any:

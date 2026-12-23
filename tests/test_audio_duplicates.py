@@ -218,7 +218,7 @@ def test_failed_move_keeps_the_file(lib: MusicConfig, monkeypatch: pytest.Monkey
     def full(*_: object) -> None:
         raise OSError("No space left on device")
 
-    monkeypatch.setattr(shutil, "move", full)
+    monkeypatch.setattr("musicctl.ops.audio_duplicates.move", full)
     save(lib, "Mix", OLD)
     assert cli(lib, "duplicates", "--merge", "--no-refresh") == 1
     assert (lib.tracks_dir / OLD).is_file() and entries_of(lib, "Mix") == [KEPT]

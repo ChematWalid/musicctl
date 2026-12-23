@@ -57,8 +57,10 @@ class Snapshots:
         """
         source, target = self._dir(old), self._dir(new)
         before = [p.stem for p in self.list(new)]
+        if source.is_dir() and target.is_dir() and source.samefile(target):  # only another case
+            replace(source, target)
         target.mkdir(parents=True, exist_ok=True)
-        if source.is_dir():
+        if source.is_dir() and not source.samefile(target):
             for path in list(source.iterdir()):
                 if path.name.split(".")[0] not in leave:
                     replace(path, target / path.name)

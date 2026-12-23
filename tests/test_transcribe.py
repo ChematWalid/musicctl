@@ -15,6 +15,7 @@ from musicctl.lyrics.files import MACHINE_TAG, read, words_path
 from musicctl.lyrics.lrc import LyricLine, parse
 from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
 from musicctl.lyrics.transcribe import clean
+from tests.conftest import executable
 
 FFMPEG = """#!{python}
 import pathlib, sys
@@ -51,11 +52,11 @@ def lib(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     programs.mkdir()
     for name, script in (("ffmpeg", FFMPEG), ("whisper-cli", WHISPER)):
         (programs / name).write_text(script.format(python=sys.executable))
-        (programs / name).chmod(0o755)
+        executable(programs / name)
     monkeypatch.setenv("PATH", str(programs))
     (sandbox / "ggml-tiny.bin").touch()
     with (sandbox / "config.toml").open("a") as config:
-        config.write(f'\n[lyrics]\nwhisper_model = "{sandbox}/ggml-tiny.bin"\n')
+        config.write(f'\n[lyrics]\nwhisper_model = "{sandbox.as_posix()}/ggml-tiny.bin"\n')
     for track in (sandbox / "Tracks").iterdir():
         track.write_bytes(b"")
         ID3().save(track)  # a readable tag

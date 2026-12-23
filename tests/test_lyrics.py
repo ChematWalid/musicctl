@@ -260,5 +260,6 @@ def test_lyrics_of_one_song_are_looked_for_again(
 def test_live_without_cliamp_is_an_error_message(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
     from musicctl.cli import main
 
+    pytest.importorskip("curses", reason="Python has no curses on Windows", exc_type=ImportError)
     assert main(["-c", str(sandbox / "config.toml"), "lyrics", "live"]) == 1
     assert "cliamp is not installed" in capsys.readouterr().err

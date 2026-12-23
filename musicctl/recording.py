@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import logging
 import re
-import shlex
 import sys
 import time
 from collections.abc import Iterator
@@ -17,6 +16,7 @@ from .core.config import MusicConfig
 from .core.jobs import current_job
 from .core.secrets import HIDDEN, redact
 from .errors import EXIT_CANCELLED
+from .platform import programs
 from .platform.timers import started_by_timer
 from .ui.output import Output
 
@@ -66,7 +66,7 @@ def command_line(argv: list[str], hidden: list[str]) -> str:
             if word == value or word.endswith(f"={value}"):
                 word = word.removesuffix(value) + HIDDEN
         words.append(_clean(word))
-    return _without(shlex.join(words), hidden)
+    return _without(programs.command_line(words), hidden)
 
 
 def _without(text: str, hidden: list[str]) -> str:

@@ -3,8 +3,8 @@
 import sys
 
 if sys.platform == "win32":
-    from .windows.programs import EDITOR, command_line
+    from .windows.programs import EDITOR, command_line, escapes
 else:
-    from .posix.programs import EDITOR, command_line
+    from .posix.programs import EDITOR, command_line, escapes
 
-__all__ = ["EDITOR", "command_line"]
+__all__ = ["EDITOR", "command_line", "escapes"]

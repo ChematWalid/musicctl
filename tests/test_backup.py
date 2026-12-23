@@ -17,6 +17,7 @@ from musicctl.cli import main
 from musicctl.core.lock import library_lock
 from musicctl.core.toml import dump_toml
 from musicctl.history import journal
+from tests.conftest import private
 
 SECRET_CONFIG = """
 [spotify]  # my account
@@ -50,7 +51,7 @@ def library(root: Path) -> Path:
     """An empty library whose folders have other names than the sandbox's."""
     root.mkdir()
     (root / "config.toml").write_text(
-        f'[paths]\ntracks_dir = "{root}/music/all"\nplaylists_dir = "{root}/lists"\nstate_dir = "{root}/st"\n'
+        f'[paths]\ntracks_dir = "{root.as_posix()}/music/all"\nplaylists_dir = "{root.as_posix()}/lists"\nstate_dir = "{root.as_posix()}/st"\n'
         "[sinks.cliamp]\nenabled = false\n"
     )
     return root
@@ -111,7 +112,7 @@ def test_round_trip_into_an_empty_library_elsewhere(full: Path, tmp_path: Path) 
 
 def test_secrets_are_left_out_and_the_file_is_private(full: Path, capsys: pytest.CaptureFixture[str]) -> None:
     archive = backup(full, "--audio")
-    assert stat.S_IMODE(archive.stat().st_mode) == 0o600
+    assert private(archive)
     with zipfile.ZipFile(archive) as zf:
         assert all(b"hunter2" not in zf.read(n) for n in zf.namelist())
         assert b"# my account" in zf.read("config.toml")
@@ -188,7 +189,7 @@ def test_config_restore_keeps_local_secrets_and_the_old_file(full: Path) -> None
     assert restored["spotify"]["client_secret"] == "hunter2"
     assert restored["sinks"]["subsonic"]["url"] == "https://me:hunter2@host/music"
     assert restored["download"]["extra_args"][2] == "hunter2"
-    assert stat.S_IMODE(config.stat().st_mode) == 0o600
+    assert private(config)
     (old,) = (full / "state/backups").glob("config-*.toml")
     assert "played_min = 9" in old.read_text()
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import logging
 import shutil
+import stat
 import sys
 import tempfile
 import threading
@@ -25,7 +26,11 @@ from tests.fakes import FakeServer
 if sys.platform == "win32" and not sys.flags.utf8_mode:
     pytest.exit("Set PYTHONUTF8=1: the files of the tests are UTF-8.", returncode=2)
 
+GIT_BASH = Path(shutil.which("git") or "git").parents[1] / "bin/bash.exe" if sys.platform == "win32" else None
 REAL_MPV = shutil.which("mpv")
+PLAYING = "#40: playing on Windows"
+TIMERS = "#40: timers on Windows"
+MODES = "Windows has no such permissions"
 NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
 SONG_SECONDS = 100
 HUNG_SECONDS = 120.0
@@ -46,6 +51,29 @@ def wait_for[T](found: Callable[[], T], alive: Callable[[], bool] = lambda: True
         assert lives, "it ended before"
         assert time.monotonic() < deadline, "it hangs"
         time.sleep(0.05)
+
+
+def on_linux(reason: str) -> pytest.MarkDecorator:
+    """A test that is about Linux, or about what musicctl cannot do on Windows yet."""
+    return pytest.mark.skipif(sys.platform == "win32", reason=reason)
+
+
+def private(path: Path) -> bool:
+    """Whether only the user may read `path`; on Windows that is so for the whole profile."""
+    return sys.platform == "win32" or stat.S_IMODE(path.stat().st_mode) & 0o77 == 0
+
+
+def executable(script: Path) -> None:
+    """Make a script with `#!` a program, on Windows with a `.cmd` beside it."""
+    script.chmod(0o755)
+    if sys.platform == "win32":
+        text = script.read_text(encoding="utf-8")
+        script.write_text(text, encoding="utf-8", newline="\n")
+        interpreter = text.partition("\n")[0].removeprefix("#!")
+        run = GIT_BASH if interpreter == "/bin/sh" else interpreter
+        script.with_name(f"{script.name}.cmd").write_text(
+            f'@"{run}" "%~dp0{script.name}" %*\n', encoding="utf-8"
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -121,12 +149,14 @@ def fake() -> Iterator[tuple[FakeServer, str]]:
 @pytest.fixture
 def mix(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """The playlist Mix of three silent songs, and mpv without the user's settings."""
+    if sys.platform == "win32":
+        pytest.skip(PLAYING)
     if REAL_MPV is None:
         pytest.skip("needs mpv")
     bindir = sandbox / "bin"
     bindir.mkdir()
     (bindir / "mpv").write_text(f'#!/bin/sh\nexec {REAL_MPV} --no-config --ao=null "$@"\n')
-    (bindir / "mpv").chmod(0o755)
+    executable(bindir / "mpv")
     runtime = tempfile.mkdtemp(prefix="mc")  # socket paths must be short
     monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
     monkeypatch.setenv("PATH", str(bindir))

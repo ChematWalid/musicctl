@@ -6,7 +6,6 @@ import http.client
 import json
 import os
 import signal
-import stat
 import subprocess
 import sys
 import threading
@@ -24,7 +23,7 @@ from musicctl.core.lock import library_lock
 from musicctl.server import MAX_REQUEST_BYTES, RpcServer, Service
 from musicctl.services.names import Names, names_of
 from musicctl.smart.context import EvalContext
-from tests.conftest import wait_for
+from tests.conftest import on_linux, private, wait_for
 
 JSON = {"Content-Type": "application/json"}
 
@@ -171,7 +170,7 @@ def test_warm_data_follows_files_playlists_lyrics_and_config(server: RpcServer, 
     assert main(["-c", str(config), "-q", "rm", "Mix", "1"]) == 0  # another process
     assert labels(call(server, "query", pipeline="library | where playlist:Mix")) == ["Beta - Two"]
     (sandbox / "Other").mkdir()
-    config.write_text(config.read_text().replace(str(tracks), str(sandbox / "Other")))
+    config.write_text(config.read_text().replace(tracks.as_posix(), (sandbox / "Other").as_posix()))
     assert labels(call(server, "query", pipeline="library")) == []
     (sandbox / "Other" / "Zeta - Six.mp3").write_bytes(b"ID3")
     config.unlink()  # must not switch to the default library
@@ -226,11 +225,14 @@ def test_concurrent_writes_and_reads_lose_nothing(server: RpcServer) -> None:
     assert len(replies) == 27
     failed = [r["error"]["message"] for r in replies if not r["ok"]]
     # Each failure names its own playlist: errors of parallel requests do not mix.
-    assert sorted(m.rsplit("/", 1)[1] for m in failed) == [f"missing{i}.m3u8" for i in range(9)]
+    assert sorted(m.replace("\\", "/").rsplit("/", 1)[1] for m in failed) == [
+        f"missing{i}.m3u8" for i in range(9)
+    ]
     for i in range(3):
         assert labels(call(server, "query", pipeline=f"list New{i}")) == ["Alpha - One", "Beta - Two"]
 
 
+@on_linux("#41: how the server ends on Windows")
 def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path) -> None:
     state = sandbox / "state" / "serve.json"
     proc = subprocess.Popen(
@@ -241,7 +243,7 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
     )
     try:
         wait_for(state.is_file, alive=lambda: proc.poll() is None)
-        assert stat.S_IMODE(state.stat().st_mode) == 0o600
+        assert private(state)
         info = json.loads(state.read_text())
         host, _, port = info["url"].removeprefix("http://").rstrip("/").partition(":")
         assert host == "127.0.0.1"
@@ -258,6 +260,7 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
     assert info["token"] not in errors
 
 
+@on_linux("Windows has no files that wait for a writer")
 def test_the_server_can_be_reached_while_the_library_is_read(sandbox: Path) -> None:
     state, song = sandbox / "state" / "serve.json", sandbox / "Tracks" / "Slow - Disk.mp3"
     os.mkfifo(song)  # who reads it waits until somebody writes

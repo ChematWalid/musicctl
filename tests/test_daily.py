@@ -23,6 +23,7 @@ from musicctl.core.store import PlaylistStore
 from musicctl.ops import tracks
 from musicctl.platform.posix.timers import quoted
 from musicctl.services import daily, recommend
+from tests.conftest import TIMERS, executable, on_linux
 
 MONDAY = datetime(2026, 12, 21, 23, 59)
 URL = "https://music.youtube.com/watch?v="
@@ -276,11 +277,13 @@ elif args[0] == "show":
 @pytest.fixture
 def systemctl(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A folder with a fake `systemctl` in PATH, what it was `asked`, and whether the timer is `on`."""
+    if sys.platform == "win32":
+        pytest.skip(TIMERS)
     folder = sandbox / "bin"
     folder.mkdir()
     program = folder / "systemctl"
     program.write_text(SYSTEMCTL.format(python=sys.executable, folder=folder))
-    program.chmod(0o755)
+    executable(program)
     monkeypatch.setenv("PATH", str(folder))
     return folder
 
@@ -329,6 +332,7 @@ def test_units_of_the_user_are_never_changed(
     assert units() == mine and not (systemctl / "on").exists()
 
 
+@on_linux(TIMERS)
 def test_what_goes_wrong_with_systemd_is_said(
     sandbox: Path, systemctl: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

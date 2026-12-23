@@ -7,6 +7,7 @@ import logging
 import re
 import sys
 from collections.abc import Collection
+from pathlib import Path
 from typing import Any
 
 from ..core.merged import merged_files
@@ -124,7 +125,7 @@ def find_tracks(store: PlaylistStore, rows: list[dict[str, Any]]) -> list[Candid
         label = row["label"].strip()
         artist, sep, title = (part.strip() for part in label.partition(" - "))
         filename = row.get("file") or by_label.get(label.casefold(), "")
-        if "/" in filename or not (tracks_dir / filename).is_file():
+        if Path(filename).name != filename or not (tracks_dir / filename).is_file():
             filename = ""
         if not filename and not (sep and artist and title):
             log.warning("Not a song, ignored: %s", label)

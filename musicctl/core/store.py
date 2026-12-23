@@ -61,14 +61,10 @@ class PlaylistStore:
     def resolve(self, raw_name: str) -> str:
         """Existing playlist name matched case-insensitively, else the sanitised new name."""
         safe = sanitize_filename(raw_name, PLAYLIST_FALLBACK_NAME)
-        if self.index_path(safe).is_file():
+        names = self.names()  # `is_file` would not tell the case where the disk ignores it
+        if safe in names:
             return safe
-        if self.root.is_dir():
-            target = safe.casefold()
-            for path in self.root.glob("*.m3u8"):
-                if path.stem.casefold() == target:
-                    return path.stem
-        return safe
+        return next((name for name in names if name.casefold() == safe.casefold()), safe)
 
     def index_path(self, name: str) -> Path:
         """Path of the canonical `.m3u8` for an already-resolved `name`."""

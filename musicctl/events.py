@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import queue
 import threading
 import time
@@ -59,7 +60,7 @@ def library_changes(config: Callable[[], MusicConfig], stop: threading.Event) ->
             now, about_now = stamp(cfg.tracks_dir, cfg.playlists_dir), _about_playlists(cfg)
             names = set()
             for path, *_ in now ^ before:
-                folder, _sep, name = path.rpartition("/")
+                folder, name = os.path.split(path)
                 if name.startswith("."):
                     continue  # unfinished
                 if folder != str(cfg.playlists_dir):

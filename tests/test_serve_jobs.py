@@ -31,6 +31,7 @@ from musicctl.events import EventHub
 from musicctl.server import RpcServer, Service
 from musicctl.services.control import Status
 from musicctl.smart.tags import TagCache, Tags
+from tests.conftest import executable
 from tests.test_serve import call
 
 log = logging.getLogger("musicctl")
@@ -387,7 +388,7 @@ def test_cancelled_download_ends_its_programs_and_leaves_no_partial_file(
     (tmp_path / "bin").mkdir()
     spotdl = tmp_path / "bin" / "spotdl"
     spotdl.write_text(FAKE_SPOTDL.format(python=sys.executable))
-    spotdl.chmod(0o755)
+    executable(spotdl)
     monkeypatch.setenv("PATH", str(tmp_path / "bin"))
     partial = cfg.tracks_dir / "Slow - Song.mp3"
     job, other = Job(), Job()
@@ -433,7 +434,7 @@ def test_cancelled_ytdlp_download_leaves_nothing(
 ) -> None:
     ytdlp = tmp_path / "yt-dlp"
     ytdlp.write_text(FAKE_YTDLP.format(python=sys.executable))
-    ytdlp.chmod(0o755)
+    executable(ytdlp)
     monkeypatch.setenv("PATH", str(tmp_path))
     before = sorted(cfg.tracks_dir.rglob("*"))
     job = Job()
@@ -449,9 +450,9 @@ def test_cancelled_ytdlp_download_leaves_nothing(
 
 
 def test_without_a_job_processes_behave_as_usual() -> None:
-    script = "import os, sys; print(sys.stdin.read(), os.getpgrp()); sys.exit(3)"
+    script = "import os, sys; print(sys.stdin.read(), getattr(os, 'getpgrp', int)()); sys.exit(3)"
     done = jobs.run([sys.executable, "-c", script], input="é", capture_output=True)
-    assert (done.returncode, done.stdout.split()) == (3, ["é", str(os.getpgrp())])
+    assert (done.returncode, done.stdout.split()) == (3, ["é", str(getattr(os, "getpgrp", int)())])
 
 
 def test_store_writes_survive_a_cancelled_job(cfg: MusicConfig) -> None:

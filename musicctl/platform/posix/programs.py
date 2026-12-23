@@ -11,3 +11,8 @@ EDITOR = "nano"
 def command_line(words: list[str]) -> str:
     """`words` as one line for the shell."""
     return shlex.join(words)
+
+
+def escapes(after: str) -> bool:
+    """Whether a backslash before `after` stands for that character, and not for itself."""
+    return True

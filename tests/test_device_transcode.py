@@ -18,6 +18,7 @@ from musicctl.core.lock import library_lock
 from musicctl.sinks.base import SINKS
 from musicctl.smart.tags import read_tags
 from musicctl.transcode import parse_profile
+from tests.conftest import executable
 
 FFMPEG = shutil.which("ffmpeg")
 pytestmark = pytest.mark.skipif(FFMPEG is None, reason="needs ffmpeg")
@@ -38,7 +39,7 @@ def ffmpeg_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     bindir.mkdir()
     log.touch()
     (bindir / "ffmpeg").write_text(f'#!/bin/sh\necho run >> "{log}"\nexec "{FFMPEG}" "$@"\n')
-    (bindir / "ffmpeg").chmod(0o755)
+    executable(bindir / "ffmpeg")
     monkeypatch.setenv("PATH", str(bindir))
     return log
 
@@ -52,7 +53,9 @@ def setup(sandbox: Path, profile: str, *files: str) -> MusicConfig:
     path = sandbox / "config.toml"
     base = path.read_text().split("\n[sinks.device]")[0]
     transcode = f'transcode = "{profile}"\n' if profile else ""
-    path.write_text(f'{base}\n[sinks.device]\nenabled = true\ndir = "{sandbox / "phone"}"\n{transcode}')
+    path.write_text(
+        f'{base}\n[sinks.device]\nenabled = true\ndir = "{(sandbox / "phone").as_posix()}"\n{transcode}'
+    )
     lines = "".join(f"#EXTINF:2,{Path(f).stem}\n../Tracks/{f}\n" for f in files)
     (sandbox / "Playlists" / "Mix.m3u8").write_text("#EXTM3U\n" + lines)
     return load_config(path)

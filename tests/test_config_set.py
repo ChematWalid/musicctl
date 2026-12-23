@@ -19,6 +19,7 @@ from musicctl.server import Service
 from musicctl.services import ytmusic
 from musicctl.sources.spotify import auth as spotify
 from musicctl.sources.spotify.spotdl_cli import common_args
+from tests.conftest import private
 from tests.test_ytmusic import configure
 
 CONFIG = """# mine
@@ -88,7 +89,7 @@ def test_config_set_follows_a_symlink_and_keeps_the_mode(sandbox: Path) -> None:
     assert main(["-c", str(link), "-n", "config", "set", "sync.link_mode", "symlink"]) == 0
     assert real.read_text() == before
     assert main(["-c", str(link), "config", "set", "sync.link_mode", "symlink"]) == 0
-    assert link.is_symlink() and real.stat().st_mode & 0o777 == 0o600
+    assert link.is_symlink() and private(real)
     assert real.read_text() == before.replace('"hardlink"', '"symlink"')
     assert main(["-c", str(link), "config", "unset", "sync.link_mode"]) == 0
     assert "link_mode" not in real.read_text()

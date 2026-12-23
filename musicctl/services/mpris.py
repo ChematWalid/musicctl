@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
+
+from ..formats.uri import from_uri
 
 
 @dataclass(frozen=True)
@@ -27,8 +28,7 @@ def read_track(props: dict[str, Any]) -> BusTrack:
     if isinstance(artist, list):
         artist = ", ".join(a for a in artist if a)
     address = str(meta.get("xesam:url") or "")
-    url = urlsplit(address)
-    path = unquote(url.path) if url.scheme == "file" else ""
+    path = from_uri(address) if address.startswith("file:") else ""
     if address.startswith("/"):  # cliamp sends a plain path
         path = address
     return BusTrack(
