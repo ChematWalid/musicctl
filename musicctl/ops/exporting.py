@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from ..core.fsutil import relative_path
 from ..core.store import PlaylistStore
 from ..formats.base import TrackRef
 
@@ -20,6 +21,6 @@ def export_tracks(store: PlaylistStore, name: str, relative_to: Path | None = No
     tracks = []
     for entry in store.load_required(name):
         absolute = os.path.normpath(store.root / entry.path_str)
-        location = os.path.relpath(absolute, relative_to) if relative_to is not None else absolute
+        location = relative_path(absolute, relative_to) if relative_to is not None else absolute
         tracks.append(TrackRef.from_label(entry.label, location, entry.duration))
     return tracks

@@ -7,8 +7,9 @@ from typing import Any
 
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
+from ...platform.media import BUS_ERRORS, BusPlayer
 from .. import last_played
-from ..mpris import BUS_ERRORS, BusPlayer, read_track
+from ..mpris import read_track
 from ..place import Shuffle
 from ..player import (
     Started,

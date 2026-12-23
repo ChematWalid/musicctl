@@ -24,11 +24,11 @@ from dbus_fast.service import ServiceInterface, dbus_method, dbus_property, dbus
 from ...core.config import MusicConfig
 from ...download.providers import VIDEO_ID
 from ...errors import MusicctlError
+from ...platform.media import INTERFACE
 from ..control import LastTrackError, MpvControl, Status, act_on, jumped
 from ..control.mpris import LOOPS
 from ..covers import covers
 from ..modes import set_mode_of
-from ..mpris import INTERFACE
 from ..shuffle import plain
 from ..suggestions import picture
 from .translation import SECOND, to_mpris

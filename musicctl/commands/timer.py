@@ -1,4 +1,4 @@
-"""`musicctl timer`: let systemd run musicctl regularly, or all the time."""
+"""`musicctl timer`: let the system run musicctl regularly, or all the time."""
 
 from __future__ import annotations
 
@@ -6,8 +6,9 @@ import argparse
 from dataclasses import asdict
 from datetime import datetime
 
+from ..core.config import MusicConfig
 from ..errors import UsageError
-from ..services.timers import TIMERS, TimerStatus, disable, enable, status
+from ..services.timers import TIMERS, TimerStatus, disable, enable, status, where_to_look
 from .base import CommandSpec, Context, register
 
 STEADY = [name for name, timer in TIMERS.items() if timer.lock]
@@ -32,19 +33,19 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
         raise UsageError("--at goes with `timer enable`.")
 
 
-def _steady(now: TimerStatus) -> str:
+def _steady(cfg: MusicConfig, now: TimerStatus) -> str:
     state = f"{now.name}: {'on' if now.enabled else 'off'}"
     if now.elsewhere:
         return f"{state}, but one that you started yourself runs"
     if now.enabled and not now.ok:
-        return f"{state}, but not running: `journalctl --user -u {TIMERS[now.name].unit}` says why"
+        return f"{state}, but not running: {where_to_look(cfg, now.name)}"
     return state
 
 
-def describe(now: TimerStatus) -> str:
+def describe(cfg: MusicConfig, now: TimerStatus) -> str:
     """The status for people."""
     if now.name in STEADY:
-        return _steady(now)
+        return _steady(cfg, now)
     if not now.enabled:
         return f"{now.name}: off"
 
@@ -67,7 +68,7 @@ def run(ctx: Context) -> int:
         now = enable(ctx.cfg, args.name, args.at)
     else:
         now = disable(ctx.cfg, args.name)
-    ctx.out.emit(asdict(now), describe(now))
+    ctx.out.emit(asdict(now), describe(ctx.cfg, now))
     return 0
 
 

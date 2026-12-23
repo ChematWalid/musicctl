@@ -28,6 +28,7 @@ from musicctl.services import ytmusic
 from musicctl.services.control import Status
 from musicctl.sources.spotify import auth as spotify
 from musicctl.ui.plural import count
+from tests.conftest import executable, private, wait_for
 from tests.test_serve import post
 from tests.test_serve_jobs import Listener, command, rpc  # noqa: F401 - fixtures
 
@@ -54,7 +55,7 @@ def test_a_change_is_recorded_with_its_result(
     assert activity.datetime.fromisoformat(done["at"]).tzinfo is not None
     assert failed["state"] == "failed" and "exists" in failed["error"]
     path = cfg.state_dir / "activity.jsonl"
-    assert path.stat().st_mode & 0o777 == 0o600
+    assert private(path)
     capsys.readouterr()
     assert musicctl(sandbox, "activity", "--limit", "1", "--json") == 0
     assert json.loads(capsys.readouterr().out)["data"] == [failed]
@@ -96,7 +97,7 @@ def test_playback_is_recorded_only_when_it_fails(
     bindir = sandbox / "bin"
     bindir.mkdir()
     (bindir / "mpv").write_text("")
-    (bindir / "mpv").chmod(0o755)
+    executable(bindir / "mpv")
     monkeypatch.setenv("PATH", str(bindir))
     runs = [["play", "Mix", "--background"], ["list Mix | play --background"], ["player", "next"]]
     for args in runs:
@@ -206,12 +207,14 @@ def test_origin_is_who_asked(
     start = body | {"method": "start", "params": {"args": ["playlist", "create", "C"]}}
     post(rpc, start, {"X-Musicctl-Client": "gui"})
     listener.until(lambda e: e["type"] == "finished")
-    monkeypatch.setenv("SYSTEMD_EXEC_PID", str(os.getpid()))
-    musicctl(sandbox, "playlist", "create", "D")
+    if sys.platform != "win32":  # there it is a part of #40
+        monkeypatch.setenv("SYSTEMD_EXEC_PID", str(os.getpid()))
+        musicctl(sandbox, "playlist", "create", "D")
+        assert log_of(cfg)[0]["origin"] == "timer"
     monkeypatch.setenv("SYSTEMD_EXEC_PID", "1")  # a terminal that systemd started
     musicctl(sandbox, "playlist", "create", "E")
-    found = {e["title"][-1]: e["origin"] for e in log_of(cfg)}
-    assert found == {"A": "gui", "B": "serve", "C": "gui", "D": "timer", "E": "terminal"}
+    found = {e["title"][-1]: e["origin"] for e in log_of(cfg) if e["origin"] != "timer"}
+    assert found == {"A": "gui", "B": "serve", "C": "gui", "E": "terminal"}
 
 
 def test_events_tell_about_every_process(
@@ -274,7 +277,7 @@ def test_a_killed_process_does_not_run_forever(cfg: MusicConfig) -> None:
         [running] = log_of(cfg)
         assert running["state"] == "running" and running["seconds"] > 0
         proc.kill()
-    [ended] = log_of(cfg)
+    [ended] = wait_for(lambda: [e for e in log_of(cfg) if e["state"] != "running"])
     assert ended["state"] == "failed" and "ended before" in ended["error"]
 
 
@@ -289,7 +292,7 @@ def test_many_processes_write_one_bounded_file(cfg: MusicConfig) -> None:
     running = [subprocess.Popen([sys.executable, "-c", code, str(cfg.state_dir), str(n)]) for n in range(5)]
     assert [p.wait(60) for p in running] == [0] * 5
     path = cfg.state_dir / "activity.jsonl"
-    assert 40000 < path.stat().st_size < 121000 and path.stat().st_mode & 0o777 == 0o600
+    assert 40000 < path.stat().st_size < 121000 and private(path)
     for line in path.read_text().splitlines():
         json.loads(line)
     last = {e["command"]: e for e in reversed(log_of(cfg))}

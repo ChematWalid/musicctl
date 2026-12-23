@@ -31,7 +31,10 @@ class CliampSink:
         cliamp_bin = shutil.which("cliamp")
         if cliamp_bin and not dry_run:
             proc = subprocess.run(
-                [cliamp_bin, "playlist", "delete", playlist], capture_output=True, text=True, check=False
+                [cliamp_bin, "playlist", "delete", playlist],
+                capture_output=True,
+                encoding="utf-8",
+                check=False,
             )
             if proc.returncode != 0 and "no such file" not in proc.stderr:  # cliamp may never have had it
                 log.warning("cliamp delete failed for %s: %s", playlist, proc.stderr.strip())
@@ -48,7 +51,10 @@ class CliampSink:
                 continue
             subprocess.run([cliamp_bin, "playlist", "delete", name], capture_output=True, check=False)
             proc = subprocess.run(
-                [cliamp_bin, "playlist", "import", str(m3u8)], capture_output=True, text=True, check=False
+                [cliamp_bin, "playlist", "import", str(m3u8)],
+                capture_output=True,
+                encoding="utf-8",
+                check=False,
             )
             if proc.returncode != 0:
                 ok = False

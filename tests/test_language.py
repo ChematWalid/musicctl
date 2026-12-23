@@ -27,6 +27,7 @@ from musicctl.query.checker import CommandPlan, PipelinePlan, check
 from musicctl.query.stages import STAGES, Run, execute, stage
 from musicctl.server import Service
 from musicctl.smart.context import Candidate
+from tests.conftest import on_linux
 from tests.test_query import files, titles
 from tests.test_query import lib as lib  # lib is a fixture
 from tests.test_smart import library as library  # fixture
@@ -137,7 +138,10 @@ def test_plugin_stages_can_have_clauses_filters_and_raw_text(monkeypatch: pytest
     ("text", "expected"),
     [
         ("list Steins;Gate a;b", [("list", ["Steins;Gate", "a;b"])]),
-        (r"list \| a\ b \; 'it''s'", [("list", ["|", "a b", ";", "its"])]),
+        pytest.param(
+            r"list \| a\ b \; 'it''s'", [("list", ["|", "a b", ";", "its"])],
+            marks=on_linux("a folder may end with a backslash on Windows"),
+        ),
         (r'list "a\"b" "a\x" a"b c"d', [("list", ['a"b', r"a\x", "ab cd"])]),
         ("list a\u00a0b \u00a0| limit 2", [("list", ["a\u00a0b"]), ("limit", ["2"])]),
         (r"where title~a\|b", [("where", Term(Word("title"), "~", Word(r"a\|b")))]),

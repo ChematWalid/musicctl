@@ -12,16 +12,16 @@ child processes that are running. Threads do not inherit context variables: use 
 from __future__ import annotations
 
 import os
-import signal
 import subprocess
 import threading
 from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from contextvars import ContextVar, copy_context
 from pathlib import Path
 from typing import Any
 
+from ..platform.processes import Family
 from .progress import StepProgress, no_progress
 
 
@@ -109,15 +109,18 @@ class Popen(subprocess.Popen[str]):
     """
 
     def __init__(self, cmd: list[str], writes_to: Path | None = None, **options: Any) -> None:
+        options.setdefault("encoding", "utf-8")
         self._folder = writes_to
+        self._family = Family()
         self._job = job = current_job()
         if job is None:
-            super().__init__(cmd, text=True, **options)
+            super().__init__(cmd, **options)
             return
         with job._lock:  # so that `cancel` either prevents the start or sees the process
             job.check()
             self._before = set(os.listdir(writes_to)) if writes_to and writes_to.is_dir() else set()
-            super().__init__(cmd, text=True, start_new_session=True, **options)
+            super().__init__(cmd, **self._family.options(options))
+            self._family.adopt(self)
             job._children.add(self)
 
     def wait(self, timeout: float | None = None) -> int:
@@ -130,27 +133,9 @@ class Popen(subprocess.Popen[str]):
         return code
 
     def end(self) -> None:
-        """Kill the process group."""
-        if self.poll() is not None:
-            return
-        with suppress(ProcessLookupError):
-            os.killpg(self.pid, signal.SIGSTOP)  # nothing may be finished or started while we look
-            unfinished = self._unfinished()
-            os.killpg(self.pid, signal.SIGKILL)
-            for path in unfinished:
-                path.unlink(missing_ok=True)
-
-    def _unfinished(self) -> set[Path]:
-        """New files in the folder that the process group has open. Needs Linux's /proc."""
-        found: set[Path] = set()
-        for stat in Path("/proc").glob("[0-9]*/stat") if self._folder else ():
-            try:
-                # "pid (name) state parent group ...", where the name may contain anything
-                if int(stat.read_text(errors="replace").rpartition(")")[2].split()[2]) == self.pid:
-                    found |= {Path(os.readlink(fd)) for fd in (stat.parent / "fd").iterdir()}
-            except OSError:
-                continue  # it ended meanwhile
-        return {p for p in found if p.parent == self._folder and p.name not in self._before}
+        """Kill it with all that it started."""
+        if self.poll() is None:
+            self._family.end(self._folder, self._before)
 
 
 def run(

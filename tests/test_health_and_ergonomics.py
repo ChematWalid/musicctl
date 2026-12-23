@@ -12,6 +12,7 @@ import pytest
 from musicctl.cli import main
 from musicctl.core import config as config_module
 from musicctl.core.manifest import pin_track
+from tests.conftest import GIT_BASH, MODES, on_linux
 
 
 def run(sandbox: Path, *args: str) -> int:
@@ -90,6 +91,7 @@ def test_doctor_reports_and_fixes(sandbox: Path, capsys: pytest.CaptureFixture[s
     assert run(sandbox, "doctor", "--only", "playlist-entries", "playlist-links", "pins") == 0
 
 
+@on_linux(MODES)
 def test_doctor_fixes_secret_permissions(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from musicctl.health import secrets_perms
 
@@ -181,7 +183,7 @@ def test_completion_completes_live_values(sandbox: Path, capsys: pytest.CaptureF
     assert capsys.readouterr().out.splitlines() == ["Road Trip"]
 
 
-BASH = shutil.which("bash") or "bash"  # the tests themselves have an empty PATH
+BASH = GIT_BASH or shutil.which("bash") or "bash"  # the tests themselves have an empty PATH
 
 
 def test_completion_completes_the_modes_of_the_player(capsys: pytest.CaptureFixture[str]) -> None:
@@ -195,8 +197,10 @@ def test_completion_completes_the_modes_of_the_player(capsys: pytest.CaptureFixt
         ("musicctl player seek 1", "1", ""),
     ]:
         call = f"{script}\nCOMP_WORDS=({line}); _musicctl_player_values {begun}"
-        done = subprocess.run([BASH, "-c", call], capture_output=True, text=True, check=False)
-        assert " ".join(done.stdout.split()) == wanted, done.stderr
+        done = subprocess.run(
+            [BASH], input=call.encode(), capture_output=True, check=False
+        )  # too long for -c
+        assert " ".join(done.stdout.decode().split()) == wanted, done.stderr
     assert "_musicctl_shuffles" in script.partition("_musicctl_player_values()")[2]
     assert main(["completion", "zsh"]) == 0
     assert ":_musicctl_player_values" in capsys.readouterr().out

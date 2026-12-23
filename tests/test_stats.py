@@ -6,7 +6,6 @@ import io
 import json
 import os
 import sqlite3
-import time
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -19,6 +18,7 @@ from musicctl.cli import main
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.services.stats import gather_library_stats
 from musicctl.smart.context import EvalContext
+from tests.conftest import executable, read_time_zone
 
 NOW = datetime(2026, 12, 15, 12, tzinfo=UTC)
 BASE_KEYS = {
@@ -37,10 +37,10 @@ BASE_KEYS = {
 def local_time(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """A zone ten hours behind UTC: evening plays have the next day's UTC date."""
     monkeypatch.setenv("TZ", "XXX+10")
-    time.tzset()
+    read_time_zone()
     yield
     monkeypatch.undo()
-    time.tzset()
+    read_time_zone()
 
 
 def track(path: Path, header: bytes, size: int, *frames: object) -> None:
@@ -73,7 +73,7 @@ def plays(sandbox: Path, when: dict[str, list[datetime]]) -> None:
     (sandbox / "plays.json").write_text(json.dumps(rows))
     script = sandbox / "bin" / "cliamp"
     script.write_text(f"#!/bin/sh\ncat '{sandbox / 'plays.json'}'\n")
-    script.chmod(0o755)
+    executable(script)
 
 
 def section(cfg: MusicConfig, name: str, top: int = 10) -> object:

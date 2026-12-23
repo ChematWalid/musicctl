@@ -1,0 +1,2 @@
+# The same files on every system: tests compare them, and shells and the wasm module need them so.
+* text=auto eol=lf

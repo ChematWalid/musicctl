@@ -15,6 +15,7 @@ from musicctl.server import Service
 from musicctl.services import covers as module
 from musicctl.services.covers import covers, image_suffix
 from musicctl.tagging.write import write_cover
+from tests.conftest import private
 from tests.test_tag_fill import JPEG, every_format, needs_ffmpeg, tone
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"fake png" * 20
@@ -38,7 +39,7 @@ def test_the_picture_of_every_format_comes_out_as_it_is(cfg: MusicConfig, ext: s
     for image, suffix in ((JPEG, ".jpg"), (PNG, ".png")):
         path.unlink()
         write_cover(tone(path, seconds=1), image)
-        os.utime(path, ns=(0, len(image)))  # FLAC has padding: its size stays the same
+        os.utime(path, ns=(0, len(image) * 1000))  # FLAC has padding: its size stays the same
         [found] = covers(cfg, [path.name])
         assert found is not None and found.is_absolute()
         assert found.read_bytes() == image and found.suffix == suffix
@@ -57,7 +58,7 @@ def test_one_private_file_per_picture_in_the_order_asked_for(sandbox: Path, cfg:
     assert Path(found[2]).read_bytes() == JPEG and Path(found[0]).read_bytes() == WEBP
     folder = Path(found[0]).parent
     assert len(list(folder.iterdir())) == 3  # with the index
-    assert folder.stat().st_mode & 0o77 == 0 and all(f.stat().st_mode & 0o77 == 0 for f in folder.iterdir())
+    assert private(folder) and all(map(private, folder.iterdir()))
 
 
 def test_files_are_read_again_only_after_a_change(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:

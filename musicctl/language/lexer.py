@@ -5,7 +5,8 @@ The parser asks for the next token, because the same characters mean different t
 places of the language:
 
 - `word`: names and arguments, with the quoting rules of a POSIX shell (`"My Mix"`, `'b(c'`,
-  `\\|`), except that an apostrophe inside a word is ordinary text (Don't).
+  `\\|`), except that an apostrophe inside a word is ordinary text (Don't), and on Windows a
+  backslash before anything that needs none (C:\\Music).
 - `condition`: filters, where a quoted text ends at the next such quote and a backslash stays, so
   that regular expressions need no escaping.
 
@@ -18,6 +19,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from ..platform.programs import escapes
 from .syntax import Source, Term, Word
 
 BLANKS = " \t\r\n"
@@ -97,7 +99,8 @@ class Lexer:
         quote, opened, quoted = "", start, False
         while pos < len(text):
             ch = text[pos]
-            if ch == "\\" and (not quote or (quote == '"' and text[pos + 1 : pos + 2] in ('"', "\\"))):
+            after = text[pos + 1 : pos + 2]
+            if ch == "\\" and (not quote or (quote == '"' and after in ('"', "\\"))) and escapes(after):
                 pos, quoted = pos + 1, True
                 if pos == len(text):
                     raise self.source.error("Nothing follows the '\\'", pos - 1)

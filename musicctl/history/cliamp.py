@@ -74,7 +74,7 @@ class CliampHistory:
             proc = subprocess.run(
                 [cliamp_bin, "history", "--limit", "0", "--json"],
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
                 check=False,
                 timeout=ANSWER_SECONDS,
             )

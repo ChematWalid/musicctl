@@ -4,15 +4,13 @@ from __future__ import annotations
 
 import contextlib
 import curses
-import json
-import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..core.fsutil import atomic_write_text
 from ..ui.rtl import VisualToken, has_rtl, terminal_mode, visual_line, visual_order
 from .files import FileLyrics, read, read_words
 from .lrc import LyricLine, current_index
+from .offsets import Offsets
 from .player import Playback, PlayerFollower
 from .words import WordLine, current_word
 
@@ -23,8 +21,6 @@ def display(text: str) -> str:
     """Text as the terminal should draw it (shaped, right-to-left where needed)."""
     return visual_line(text, RTL_MODE)
 
-
-log = logging.getLogger("musicctl")
 
 FRAME_MS = 50
 OFFSET_STEP = 0.1
@@ -41,30 +37,6 @@ class ViewState:
     lyrics: FileLyrics | None = None
     words: list[WordLine] | None = None
     offset: float = 0.0
-
-
-class Offsets:
-    """Per-track timing corrections (`lyrics_offsets.json`), seconds added to the position."""
-
-    def __init__(self, state_dir: Path) -> None:
-        self.path = state_dir / "lyrics_offsets.json"
-        try:
-            self.values: dict[str, float] = json.loads(self.path.read_text()) if self.path.is_file() else {}
-        except (OSError, json.JSONDecodeError) as exc:
-            log.warning("Ignoring unreadable %s: %s", self.path, exc)
-            self.values = {}
-
-    def get(self, track: str) -> float:
-        """Offset for `track` (0 when unset)."""
-        return float(self.values.get(track, 0.0))
-
-    def set(self, track: str, value: float) -> None:
-        """Store an offset (0 removes it)."""
-        if abs(value) < 1e-6:
-            self.values.pop(track, None)
-        else:
-            self.values[track] = round(value, 2)
-        atomic_write_text(self.path, json.dumps(self.values, indent=1, ensure_ascii=False))
 
 
 def _init_colors() -> dict[str, int]:

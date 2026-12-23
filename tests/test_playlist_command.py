@@ -22,6 +22,7 @@ from musicctl.remotes import Base, load_base, save_base
 from musicctl.server import Service
 from musicctl.services.ytmusic import PushState
 from musicctl.sync.state import SyncedPlaylists
+from tests.conftest import executable
 from tests.fakes import FakeServer
 from tests.test_regressions import cli, extend, make
 from tests.test_server_sinks import ok
@@ -58,9 +59,9 @@ def players(sandbox: Path) -> MusicConfig:
     """A library with four file sinks."""
     return extend(
         sandbox,
-        f'\n[sinks.folder]\nenabled = true\ndir = "{sandbox}/folder"\n'
-        f'[sinks.device]\nenabled = true\ndir = "{sandbox}/device"\n'
-        f'[sinks.cmus]\nenabled = true\ndir = "{sandbox}/cmus"\n',
+        f'\n[sinks.folder]\nenabled = true\ndir = "{sandbox.as_posix()}/folder"\n'
+        f'[sinks.device]\nenabled = true\ndir = "{sandbox.as_posix()}/device"\n'
+        f'[sinks.cmus]\nenabled = true\ndir = "{sandbox.as_posix()}/cmus"\n',
     )
 
 
@@ -231,7 +232,7 @@ def test_config_that_names_the_playlist_is_reported(
 ) -> None:
     cfg = extend(
         sandbox,
-        f'\n[sinks.device]\nenabled = true\ndir = "{sandbox}/device"\nplaylists = ["Mix"]\n'
+        f'\n[sinks.device]\nenabled = true\ndir = "{sandbox.as_posix()}/device"\nplaylists = ["Mix"]\n'
         '[smart."Best"]\nsource = "mix"\n[smart."Auto"]\nwhere = "playlist:mix"\n',
     )
     write(cfg, "Mix", A)
@@ -302,7 +303,7 @@ def test_cliamp_may_not_have_the_deleted_playlist(
     (tmp_path / "bin").mkdir()
     cliamp = tmp_path / "bin" / "cliamp"
     cliamp.write_text(f"#!/bin/sh\necho '{stderr}' >&2\nexit 1\n")
-    cliamp.chmod(0o755)
+    executable(cliamp)
     write(cfg, "Mix", A)
     monkeypatch.setenv("PATH", str(tmp_path / "bin"))
     assert len(call(cfg, capsys, "playlist", "delete", "Mix")["meta"]["warnings"]) == warned

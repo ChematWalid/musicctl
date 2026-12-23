@@ -9,11 +9,10 @@ from pathlib import Path
 from ..core.config import MusicConfig
 from ..download.tools import find_ytdlp
 from ..errors import MusicctlError
+from ..platform.ipc import MAX_ADDRESS
 from . import last_played
 from .place import Place
 from .player_settings import PlayerSettings
-
-MAX_SOCKET_PATH = 107  # Linux limit
 
 
 def mpv_options(settings: PlayerSettings) -> list[str]:
@@ -43,7 +42,7 @@ def mpv_setup(
 
 def _socket_option(folder: Path, background: bool) -> list[str]:
     socket = folder / "mpv.sock"
-    if len(os.fsencode(socket)) <= MAX_SOCKET_PATH:
+    if len(os.fsencode(socket)) <= MAX_ADDRESS:
         return [f"--input-ipc-server={socket}"]
     if background:
         raise MusicctlError(f"The path of mpv's control socket is too long ({socket}): set XDG_RUNTIME_DIR.")

@@ -28,6 +28,7 @@ from musicctl.services.modes import set_mode
 from musicctl.services.place import SHUFFLES, begin
 from musicctl.services.player import started_players
 from musicctl.services.shuffle import drawer
+from tests.conftest import PLAYING, executable
 
 MPV = """#!{python}
 import json, os, socket, sys, threading
@@ -128,12 +129,14 @@ def play_in_background(cfg: MusicConfig, player: str, text: str, start: int = 1,
 
 def script(path: Path, text: str) -> None:
     path.write_text(text)
-    path.chmod(0o755)
+    executable(path)
 
 
 @pytest.fixture
 def players(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """Directory with a fake `mpv` in PATH; playlist Mix holds Alpha and Beta."""
+    if sys.platform == "win32":
+        pytest.skip(PLAYING)
     bindir = sandbox / "bin"
     bindir.mkdir()
     script(bindir / "mpv", MPV.format(python=sys.executable))

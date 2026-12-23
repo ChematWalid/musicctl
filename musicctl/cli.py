@@ -15,6 +15,8 @@ from .commands.base import commands_by_name, run_command
 from .core.config import load_config
 from .core.jobs import JobCancelled
 from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError
+from .platform import folders
+from .platform.text import use_utf8
 from .plugins import Plugins, load_user_plugins
 from .query.base import clauses
 from .query.stages import STAGES
@@ -64,7 +66,7 @@ def add_global_options(parser: argparse.ArgumentParser, suppress_defaults: bool)
         "--config",
         type=Path,
         default=default(None),
-        help="Config file (default: ~/.config/musicctl/config.toml, else ~/.config/spotify-sync/config.toml)",
+        help=f"Config file (default: {folders.CONFIG}/config.toml, else {folders.OLD_CONFIG}/config.toml)",
     )
     parser.add_argument(
         "-n",
@@ -193,6 +195,7 @@ def load_plugins(argv: list[str]) -> Plugins:
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point. Returns the process exit code."""
+    use_utf8()
     argv = sys.argv[1:] if argv is None else argv
     plugins = load_plugins(argv)  # first: they can add stages and commands
     argv = expand_pipeline(argv)

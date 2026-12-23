@@ -24,7 +24,7 @@ def cliamp_config_dir() -> Path:
 
 
 def _run_cliamp(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["cliamp", *args], capture_output=True, text=True, check=False)
+    return subprocess.run(["cliamp", *args], capture_output=True, encoding="utf-8", check=False)
 
 
 def install_plugin() -> Path:

@@ -17,6 +17,7 @@ from musicctl import plugins
 from musicctl.cli import main
 from musicctl.core.config import load_config
 from musicctl.tagging.genres import tag_genres
+from tests.conftest import MODES, on_linux
 
 REPO = Path(__file__).parent.parent
 FIELD = "from musicctl.query.expr import FIELDS, Field\nFIELDS.register({!r}, Field('flag', lambda c, ctx: True, 'x'))\n"
@@ -68,7 +69,7 @@ def test_documented_example_works(sandbox: Path) -> None:
     guide = (REPO / "docs" / "GUIDE.md").read_text(encoding="utf-8")
     [example] = re.findall(r"plugins/mine\.py`:\n\n```python\n(.*?)```", guide, re.DOTALL)
     home = sandbox / "home"
-    plugin_dir = home / ".config" / "musicctl" / "plugins"
+    plugin_dir = home / (".config" if sys.platform != "win32" else "AppData/Roaming") / "musicctl/plugins"
     plugin_dir.mkdir(parents=True, mode=0o755)
     write(plugin_dir / "mine.py", example)
     for name in ("Alpha - Two (Live)", "Alpha - Three"):
@@ -82,7 +83,12 @@ def test_documented_example_works(sandbox: Path) -> None:
     def run(*args: str) -> dict:
         done = subprocess.run(
             [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "--json", *args],
-            env={**os.environ, "HOME": str(home)},
+            env={
+                **os.environ,
+                "HOME": str(home),
+                "USERPROFILE": str(home),
+                "APPDATA": str(home / "AppData/Roaming"),
+            },
             cwd=REPO,
             capture_output=True,
             text=True,
@@ -191,6 +197,7 @@ def test_unknown_command_still_reports_the_broken_plugin(
     assert "cmd.py not loaded: line 1: RuntimeError: boom" in capsys.readouterr().err
 
 
+@on_linux(MODES)
 @pytest.mark.parametrize("mode", [0o775, 0o757, 0o1777])
 def test_directory_writable_by_others_is_refused(
     sandbox: Path, directory: Path, capsys: pytest.CaptureFixture[str], mode: int
@@ -203,6 +210,7 @@ def test_directory_writable_by_others_is_refused(
     assert "never" not in plugins.FIELDS.names()
 
 
+@on_linux(MODES)
 def test_writable_parent_or_link_target_is_refused(tmp_path: Path) -> None:
     real = tmp_path / "shared" / "plugins"
     real.mkdir(parents=True)
@@ -213,6 +221,7 @@ def test_writable_parent_or_link_target_is_refused(tmp_path: Path) -> None:
     assert "shared is writable" in plugins.untrusted(tmp_path / "link")
 
 
+@on_linux(MODES)
 def test_file_writable_by_others_is_refused(
     sandbox: Path, directory: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -224,6 +233,7 @@ def test_file_writable_by_others_is_refused(
     assert "never" not in plugins.FIELDS.names()
 
 
+@on_linux(MODES)
 def test_file_of_another_user_is_refused(directory: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = write(directory / "a.py", "")
     if os.geteuid() == 0:

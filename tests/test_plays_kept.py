@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import threading
 import time
 import zipfile
@@ -27,6 +28,7 @@ from musicctl.services import last_played
 from musicctl.services.listening import Playback, Tracker, recorded_before
 from musicctl.services.place import Place, Song, Source
 from musicctl.services.watch import Sender
+from tests.conftest import executable
 
 START = datetime(2026, 3, 1, 12, tzinfo=UTC)
 SECRET = "203.0.113.7"
@@ -40,7 +42,7 @@ def cliamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[Rows], 
     bindir, data = tmp_path / "bin", tmp_path / "cliamp.json"
     bindir.mkdir()
     (bindir / "cliamp").write_text(f"#!/bin/sh\ncat '{data}'\n")
-    (bindir / "cliamp").chmod(0o755)
+    executable(bindir / "cliamp")
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}/usr/bin:/bin")
     data.write_text("[]")
     return lambda rows: (data.write_text(json.dumps(rows)), None)[1]
@@ -113,8 +115,9 @@ def test_without_a_place_for_the_copy_the_plays_are_still_shown(
 ) -> None:
     cliamp([entry(1)])
     cfg.state_dir.write_text("not a folder")
-    with pytest.raises(NotADirectoryError):
-        journal.read(cfg.state_dir / journal.CLIAMP)
+    if sys.platform != "win32":  # which says "not found" there
+        with pytest.raises(NotADirectoryError):
+            journal.read(cfg.state_dir / journal.CLIAMP)
     cfg.state_dir.unlink()
     (cfg.state_dir / journal.LOCK_FILENAME).mkdir(parents=True)  # which cannot be opened as a file
     with caplog.at_level("WARNING", "musicctl"):

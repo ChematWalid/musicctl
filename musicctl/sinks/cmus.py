@@ -8,6 +8,7 @@ from pathlib import Path
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.models import PlaylistEntry
+from ..platform.files import remove
 from .base import SINKS, options
 
 DEFAULT_DIR = "~/.config/cmus/playlists"
@@ -42,7 +43,7 @@ class CmusSink:
     def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
         """Delete the cmus playlist file."""
         if not dry_run:
-            (playlists_dir(cfg) / playlist).unlink(missing_ok=True)
+            remove(playlists_dir(cfg) / playlist, missing_ok=True)
 
 
 SINKS.register("cmus", CmusSink())

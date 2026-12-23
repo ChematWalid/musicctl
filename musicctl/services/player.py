@@ -1,23 +1,19 @@
 """
 Starting a local player on a playlist, and knowing which ones musicctl started.
 
-Every started player has a folder with a `lock` it holds (as an inherited file descriptor) for as
-long as any of its processes lives, `player.json`, mpv's control socket, and its temporary playlist.
+Every started player has a folder with a `lock` it holds for as long as any of its processes lives
+(see `platform/players.py`), `player.json`, mpv's control socket, and its temporary playlist.
 """
 
 from __future__ import annotations
 
-import fcntl
-import hashlib
 import json
 import logging
 import os
 import shutil
-import signal
 import subprocess
 import tempfile
 import time
-from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
@@ -25,6 +21,8 @@ from typing import IO
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..errors import MusicctlError, UsageError
+from ..platform.files import make_private_folder, remove_tree
+from ..platform.players import alive, end, folders, owns, start
 from .mpv_setup import mpv_setup, preview_setup
 from .place import Place
 from .player_settings import PlayerSettings
@@ -80,8 +78,6 @@ def player_command(player: str, file: str, position: int = 1, background: bool =
 PLAYLIST = "Selection.m3u8"
 STREAM = "ytdl://"  # before a link: mpv asks yt-dlp at once, without trying the page itself
 STOP_SECONDS = 5.0
-# Removes the player's folder however the player ends. The trap lets it outlive a signal to the group.
-SUPERVISOR = 'trap : TERM INT; "$@"; code=$?; /bin/rm -rf -- "$0"; exit $code'
 
 
 @dataclass(frozen=True)
@@ -108,51 +104,32 @@ class Started:
     @property
     def alive(self) -> bool:
         """Whether any of its processes still runs."""
-        try:
-            with (self.folder / "lock").open() as lock:
-                fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return True
-        except FileNotFoundError:
-            pass
-        return False
+        return alive(self.folder)
 
     def owns(self, pid: int) -> bool:
         """Whether process `pid` belongs to it."""
-        try:
-            return pid == self.pid or (self.background and os.getsid(pid) == self.pid)
-        except ProcessLookupError:
-            return False
+        return owns(self.pid, self.background, pid)
 
     def terminate(self) -> None:
         """End it, by force after a while. Raises `MusicctlError` when it survives."""
-        kill = os.killpg if self.background else os.kill
-        for number in (signal.SIGTERM, signal.SIGKILL):
+        for force in (False, True):
             deadline = time.monotonic() + STOP_SECONDS
             if self.alive:
-                with suppress(ProcessLookupError):
-                    kill(self.pid, number)
+                end(self.pid, self.background, force)
             while self.alive and time.monotonic() < deadline:
                 time.sleep(0.02)
         if self.alive:
             raise MusicctlError(f"{self.player} (process {self.pid}) does not end.")
-        shutil.rmtree(self.folder, ignore_errors=True)
+        remove_tree(self.folder, ignore_errors=True)
 
 
 def _players_dir(cfg: MusicConfig) -> Path:
     """Directory only this user can enter: whoever reaches mpv's socket can run programs."""
-    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
-    if runtime and Path(runtime).is_dir():
-        library = hashlib.sha256(str(cfg.state_dir.absolute()).encode()).hexdigest()[:8]
-        folders = [Path(runtime) / "musicctl", Path(runtime) / "musicctl" / library]
-    else:
-        folders = [cfg.state_dir / "players"]
-    for folder in folders:
-        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if folder.is_symlink() or folder.stat().st_uid != os.geteuid():
+    path = folders(cfg.state_dir)
+    for folder in path:
+        if not make_private_folder(folder):
             raise MusicctlError(f"{folder} belongs to another user.")
-        folder.chmod(0o700)
-    return folders[-1].absolute()
+    return path[-1].absolute()
 
 
 def started_players(cfg: MusicConfig, every_library: bool = False) -> list[Started]:
@@ -171,7 +148,7 @@ def started_players(cfg: MusicConfig, every_library: bool = False) -> list[Start
         if player.alive:
             found.append((since, player))
         else:  # killed together with whatever should have cleaned up
-            shutil.rmtree(player.folder, ignore_errors=True)
+            remove_tree(player.folder, ignore_errors=True)
     return [player for _since, player in sorted(found, key=lambda x: x[0], reverse=True)]
 
 
@@ -186,26 +163,6 @@ def last_controlled(cfg: MusicConfig) -> str:
 def remember_controlled(cfg: MusicConfig, name: str) -> None:
     """So that of two paused players, `toggle` resumes the one it paused."""
     atomic_write_text(_players_dir(cfg) / "last", name)
-
-
-def _run(
-    command: list[str], environment: dict[str, str], folder: Path, output: IO[bytes] | None
-) -> subprocess.Popen[bytes]:
-    """Start `command` with the lock of `folder`; with `output` in the background."""
-    with (folder / "lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        if output is None:
-            return subprocess.Popen(command, pass_fds=[lock.fileno()], env=environment)
-        return subprocess.Popen(
-            ["/bin/sh", "-c", SUPERVISOR, str(folder), *command],
-            stdin=subprocess.DEVNULL,
-            stdout=output,
-            stderr=output,
-            pass_fds=[lock.fileno()],
-            start_new_session=True,
-            cwd="/",
-            env=environment,
-        )
 
 
 def spawn(
@@ -242,9 +199,9 @@ def spawn(
             options, more = mpv_setup(cfg, folder, place, settings, background)
             command += options
             environment |= more
-        proc = _run(command, environment, folder, output)
+        proc = start(command, environment, folder, output)
     except BaseException:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_tree(folder, ignore_errors=True)
         raise
     started = Started(player, proc.pid, background, folder, preview)
     record = {"player": player, "pid": proc.pid, "background": background, "preview": preview}

@@ -15,6 +15,7 @@ from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.lock import library_lock, lock_holder
 from musicctl.services import watch as watching
+from tests.conftest import TIMERS, executable
 
 UNIT = "musicctl-watch.service"
 SYSTEMCTL = """#!{python}
@@ -40,11 +41,13 @@ elif args[0] == "show":
 @pytest.fixture
 def systemctl(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A folder with a fake `systemctl` in PATH: what it was `asked`, and the `pid` of the service."""
+    if sys.platform == "win32":
+        pytest.skip(TIMERS)
     folder = sandbox / "bin"
     folder.mkdir()
     program = folder / "systemctl"
     program.write_text(SYSTEMCTL.format(python=sys.executable, folder=folder))
-    program.chmod(0o755)
+    executable(program)
     monkeypatch.setenv("PATH", str(folder))
     return folder
 
@@ -108,18 +111,20 @@ def test_a_waiting_watcher_takes_over_and_never_counts_beside_another(
     cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     held = (
-        "import sys; from pathlib import Path; from musicctl.core.lock import library_lock\n"
+        "import os, sys; from pathlib import Path; from musicctl.core.lock import library_lock\n"
         f"with library_lock(Path({str(cfg.state_dir)!r}), filename={watching.LOCK_FILENAME!r}):\n"
-        "    print('here', flush=True); sys.stdin.read()"
+        "    print(os.getpid(), flush=True); sys.stdin.read()"
     )
     other = subprocess.Popen(
         [sys.executable, "-c", held], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
     )
-    assert other.stdin and other.stdout and other.stdout.readline() == "here\n"
-    assert lock_holder(cfg.state_dir, watching.LOCK_FILENAME) == other.pid
+    assert other.stdin and other.stdout and (owner := int(other.stdout.readline()))
+    assert lock_holder(cfg.state_dir, watching.LOCK_FILENAME) == owner
     begun: list[int | None] = []
 
     def sleep(seconds: float) -> None:  # it waits: now the other one ends
+        if seconds < 1:  # Windows: the lock may be looked at for a moment, not held
+            return
         assert begun == [] and seconds == watching.TAKE_OVER_SECONDS
         assert other.stdin
         other.stdin.close()

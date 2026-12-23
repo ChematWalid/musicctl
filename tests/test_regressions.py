@@ -61,6 +61,7 @@ from musicctl.sources.spotify import fetch as spotify_fetch
 from musicctl.sync.engine import SyncEngine, SyncOptions
 from musicctl.tagging import GENRE_PROVIDERS
 from musicctl.tagging import genres as genres_mod
+from tests.conftest import executable
 from tests.fakes import FakeServer
 from tests.test_server_sinks import jellyfin_items, ok
 from tests.test_smart import FakeHistory
@@ -136,7 +137,7 @@ def test_undo_dry_run_keeps_the_snapshot(cfg: MusicConfig) -> None:
 
 
 def test_device_sink_refuses_to_prune_the_master_library(sandbox: Path) -> None:
-    cfg = extend(sandbox, f'\n[sinks.device]\nenabled = true\ndir = "{sandbox}"\n')
+    cfg = extend(sandbox, f'\n[sinks.device]\nenabled = true\ndir = "{sandbox.as_posix()}"\n')
     assert SINKS.get("device").refresh(cfg, [], dry_run=False) is False
     assert len(list(cfg.tracks_dir.iterdir())) == 4
 
@@ -482,6 +483,9 @@ def spotdl(tmp_path: Path) -> Any:
     runs the real helper against stub `spotapi`/`ytmusicapi` modules when `modules` is given.
     """
 
+    if sys.platform == "win32":
+        pytest.skip("#40: finding spotDL's Python on Windows")
+
     def install(helper: Any = (), saved: Any = (), modules: dict[str, str] | None = None) -> None:
         stubs = tmp_path / "stubs"
         stubs.mkdir(exist_ok=True)
@@ -507,8 +511,8 @@ else:
         target = Path(os.environ["HOME"]) / ".local/bin/spotdl"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(f"#!{interpreter}\n")
-        interpreter.chmod(0o755)
-        target.chmod(0o755)
+        executable(interpreter)
+        executable(target)
 
     return install
 

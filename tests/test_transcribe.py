@@ -15,6 +15,7 @@ from musicctl.lyrics.files import MACHINE_TAG, read, words_path
 from musicctl.lyrics.lrc import LyricLine, parse
 from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
 from musicctl.lyrics.transcribe import clean
+from tests.conftest import executable
 
 FFMPEG = """#!{python}
 import pathlib, sys
@@ -30,7 +31,7 @@ arg = lambda name: sys.argv[sys.argv.index(name) + 1]
 track = pathlib.Path(arg("-f")).read_text()
 here = pathlib.Path(__file__).parent
 with (here / "calls").open("a") as log:
-    log.write(json.dumps([track, arg("-l"), int(arg("-t")), os.nice(0), arg("-f")]) + "\\n")
+    log.write(json.dumps([track, arg("-l"), int(arg("-t")), getattr(os, "nice", lambda _: 19)(0), arg("-f")]) + "\\n")
 if arg("-l") == "xx":
     sys.exit("error: unknown language 'xx'\\n\\nusage: whisper-cli [options]")
 if (here / "during.py").exists():
@@ -51,11 +52,11 @@ def lib(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     programs.mkdir()
     for name, script in (("ffmpeg", FFMPEG), ("whisper-cli", WHISPER)):
         (programs / name).write_text(script.format(python=sys.executable))
-        (programs / name).chmod(0o755)
+        executable(programs / name)
     monkeypatch.setenv("PATH", str(programs))
     (sandbox / "ggml-tiny.bin").touch()
     with (sandbox / "config.toml").open("a") as config:
-        config.write(f'\n[lyrics]\nwhisper_model = "{sandbox}/ggml-tiny.bin"\n')
+        config.write(f'\n[lyrics]\nwhisper_model = "{sandbox.as_posix()}/ggml-tiny.bin"\n')
     for track in (sandbox / "Tracks").iterdir():
         track.write_bytes(b"")
         ID3().save(track)  # a readable tag
@@ -101,7 +102,8 @@ def test_writes_marked_lrc_and_one_failure_does_not_stop_the_rest(
     assert code == 1
     assert out["data"]["written"] == ["Alpha - One.mp3"]
     assert out["data"]["no_speech"] == ["Beta - Two.mp3"]  # only "[Music]" and "Thank you."
-    assert out["data"]["failed"] == {
+    failed = {song: why.replace(".CMD", "") for song, why in out["data"]["failed"].items()}
+    assert failed == {
         "nope": "not in the library",
         "Delta - Four.mp3": "ffmpeg failed (1): Invalid data found when processing input",
     }
@@ -195,7 +197,8 @@ def test_missing_program_or_model_is_explained(
     (lib / "ggml-tiny.bin").unlink()
     code, out = run(lib, capsys, "transcribe", "alpha")
     assert code == 2 and "ggml-tiny.bin does not exist" in out["error"]["message"]
-    (lib / "bin" / "whisper-cli").unlink()
+    for file in (lib / "bin").glob("whisper-cli*"):
+        file.unlink()
     code, out = run(lib, capsys, "transcribe", "alpha")
     assert code == 2 and "'whisper-cli' not found" in out["error"]["message"]
 
@@ -203,7 +206,8 @@ def test_missing_program_or_model_is_explained(
 def test_language_problems_are_reported(lib: Path, capsys: pytest.CaptureFixture[str]) -> None:
     code, out = run(lib, capsys, "transcribe", "alpha", "--language", "xx")
     assert code == 1
-    assert out["data"]["failed"]["Alpha - One.mp3"] == "whisper-cli failed (1): error: unknown language 'xx'"
+    said = out["data"]["failed"]["Alpha - One.mp3"].replace(".CMD", "")
+    assert said == "whisper-cli failed (1): error: unknown language 'xx'"
     (lib / "ggml-tiny.bin").rename(lib / "ggml-tiny.en.bin")
     config = lib / "config.toml"
     config.write_text(config.read_text().replace("ggml-tiny.bin", "ggml-tiny.en.bin"))

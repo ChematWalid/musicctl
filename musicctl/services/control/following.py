@@ -13,9 +13,9 @@ from pathlib import Path
 
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
+from ...platform.media import bus_players, monitor
 from .. import player_settings
 from ..listening import SETTLE_SECONDS
-from ..mpris import bus_players, monitor
 from ..player import (
     started_players,
 )

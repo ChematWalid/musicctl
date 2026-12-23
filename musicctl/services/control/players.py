@@ -8,9 +8,9 @@ from dataclasses import replace
 
 from ...core.config import MusicConfig
 from ...errors import MusicctlError
+from ...platform.media import bus_players
 from .. import last_played, player_settings
 from ..listening import watched_players
-from ..mpris import bus_players
 from ..place import SHUFFLES
 from ..player import (
     PLAYERS,
