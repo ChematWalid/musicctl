@@ -303,7 +303,8 @@ songs in `data.reports[].not_downloaded`:
 ```
 
 `url` is the closest result, empty when there is none (`command` then has `LINK` in its place). `skipped`
-is true when it failed three times before and was not tried now; that happens once a week.
+is true when it was not tried now: it failed three times before (then it is tried once a week), or the
+service has no link for it, as for a file of your own in a Spotify playlist.
 
 **Pulling.** `pull` adds the songs that are new on the service: missing ones are downloaded, and all
 are pinned so the next Spotify sync keeps them. Songs you removed there are only listed; `--remove`

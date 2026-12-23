@@ -17,13 +17,15 @@ from ..platform.programs import command_line
 from ..services.song_address import read_video_id
 from ..smart.tags import read_tags
 from .progress import ProgressCallback
-from .video_titles import OTHER_LETTERS, Video, difference_of, is_sure, pick
+from .video_titles import NAMES_IN_OTHER_LETTERS, OTHER_LETTERS, Video, difference_of, is_sure, pick
 from .ytdlp import download_via_ytdlp, search_videos
 
 log = logging.getLogger("musicctl")
 
 SHOWN = 5
 """How many results there are to choose from."""
+NOT_COMPARED = (OTHER_LETTERS, NAMES_IN_OTHER_LETTERS)
+"""Reasons that do not say that it is another song, the better one first."""
 TRIES = 3
 """How many results that are the song are tried, when one is gone or blocked."""
 OTHER_ALBUM = re.compile(
@@ -48,6 +50,13 @@ class Choice:
     why: str
 
 
+def _distance(choice: Choice) -> int:
+    """How far a result is from what was asked for: first those that may be it, last other titles."""
+    if choice.why in NOT_COMPARED:
+        return NOT_COMPARED.index(choice.why)
+    return len(NOT_COMPARED) + choice.why.startswith("another title")
+
+
 class NoSameSongError(MusicctlError):
     """
     A search found nothing that is the song.
@@ -59,9 +68,7 @@ class NoSameSongError(MusicctlError):
 
     def __init__(self, song: str, names: tuple[str, str], choices: Iterable[Choice]) -> None:
         self.names = names
-        self.choices = sorted(
-            choices, key=lambda c: (c.why != OTHER_LETTERS, c.why.startswith("another title"))
-        )[:SHOWN]
+        self.choices = sorted(choices, key=_distance)[:SHOWN]
         text = f"No search result is “{song}”."
         if self.choices:
             best = self.choices[0]
