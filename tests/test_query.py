@@ -281,7 +281,8 @@ def radio(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, str]]]:
         asked.append(json.loads(payload))
         names = [("Alpha", "One"), ("New", "Song"), ("Newer", "Tune")]
         return [
-            {"artist": a, "title": t, "video_id": "v", "url": "https://x/v", "seed": "s"} for a, t in names
+            {"artist": a, "title": t, "video_id": "v", "url": "https://youtu.be/abcdefghijk", "seed": "s"}
+            for a, t in names
         ]
 
     monkeypatch.setattr(rec_service, "run_json_helper", helper)

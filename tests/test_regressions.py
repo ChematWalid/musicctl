@@ -595,7 +595,13 @@ def test_ytmusic_playlist_that_came_back_empty_is_reported(cfg: MusicConfig, spo
 
 
 RECS = [
-    {"artist": a, "title": t, "video_id": "v", "url": "https://music.youtube.com/watch?v=v", "seed": "s"}
+    {
+        "artist": a,
+        "title": t,
+        "video_id": "abcdefghijk",
+        "url": "https://music.youtube.com/watch?v=abcdefghijk",
+        "seed": "s",
+    }
     for a, t in (("Alpha", "One"), ("Beta", "Two"))
 ]
 

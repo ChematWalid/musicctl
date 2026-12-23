@@ -83,7 +83,8 @@ def act_on(
     if action == "stop" and control.started is not None:
         note_place(cfg, control, before)
         control.started.terminate()
-        return status(cfg) if control.started.preview else idle(cfg)
+        # A preview leaves the list that waited for it.
+        return status(cfg) if started_players(cfg) else idle(cfg)
     if action == "next" and before.has_next is False:
         raise LastTrackError(before)
     if action == "previous" and _restarts(before):
