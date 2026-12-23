@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import errno
 import json
-import logging
 from collections.abc import Callable, Collection, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -462,21 +461,15 @@ def test_pruning_works_as_before_when_songs_are_kept(week: Week) -> None:
     assert _pruned(week) == OLD
 
 
-def test_pruning_deletes_nothing_when_the_days_cannot_be_read(week: Week) -> None:
+def test_pruning_deletes_nothing_when_the_days_cannot_be_read(
+    week: Week, caplog: pytest.LogCaptureFixture
+) -> None:
     week.first('daily_after = "keep"')
     assert week.next("-q") == 0
     (week.cfg.state_dir / daily_runs.FILENAME).write_text("{", encoding="utf-8")
-    log = logging.getLogger("musicctl")
-    seen: list[str] = []
-    handler = logging.Handler()
-    handler.emit = lambda record: seen.append(record.getMessage())  # type: ignore[method-assign]
-    log.addHandler(handler)
-    log.setLevel(logging.INFO)
-    try:
+    with caplog.at_level("INFO", "musicctl"):
         assert _pruned(week) == set()
-    finally:
-        log.removeHandler(handler)
-    assert any("No song is deleted" in text for text in seen)
+    assert "No song is deleted" in caplog.text
 
 
 def _aged(week: Week, age: int) -> None:
