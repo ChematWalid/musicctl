@@ -22,7 +22,7 @@ def from_uri(location: str) -> str:
     parsed = urlparse(location)
     if parsed.scheme == "file":
         path = unquote(parsed.path)
-        return path[1:] if PurePath(path[1:]).drive else path  # /C:/Music
+        return str(PurePath(path[1:])) if PurePath(path[1:]).drive else path  # /C:/Music
     if parsed.scheme:
         return location
     return unquote(location)

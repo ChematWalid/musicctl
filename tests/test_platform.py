@@ -17,8 +17,11 @@ from musicctl.core import fsutil
 from musicctl.core.jobs import Job, JobCancelled, Popen
 from musicctl.core.lock import library_lock, lock_holder
 from musicctl.errors import FileInUseError
+from musicctl.language import lexer
+from musicctl.language.syntax import Source, Word
 from musicctl.platform import files, links, processes
 from musicctl.platform.windows import names as windows_names
+from musicctl.platform.windows import programs as windows_programs
 from tests.conftest import wait_for
 
 on_windows = pytest.mark.skipif(sys.platform != "win32", reason="what only Windows does")
@@ -49,6 +52,18 @@ def test_what_windows_changes_or_refuses_is_not_allowed(name: str) -> None:
 
 def test_case_makes_no_other_file_on_windows() -> None:
     assert windows_names.same_file("Été - A.mp3") == windows_names.same_file("éTÉ - a.MP3")
+
+
+def test_paths_of_windows_need_no_quotes_in_a_pipeline(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(lexer, "escapes", windows_programs.escapes)
+    text = r'C:\Music\new.csv "D:\My Mix\a.csv" C:\Music\ \| x'
+    read, pos = lexer.Lexer(Source(text)), 0
+    found = []
+    while (token := read.word(pos)).kind == "word":
+        assert isinstance(token.value, Word)
+        found.append(token.value.text)
+        pos = token.end
+    assert found == [r"C:\Music\new.csv", r"D:\My Mix\a.csv", "C:\\Music\\", "|", "x"]
 
 
 def test_a_process_is_the_same_until_it_ends() -> None:

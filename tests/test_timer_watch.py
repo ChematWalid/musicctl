@@ -123,6 +123,8 @@ def test_a_waiting_watcher_takes_over_and_never_counts_beside_another(
     begun: list[int | None] = []
 
     def sleep(seconds: float) -> None:  # it waits: now the other one ends
+        if seconds < 1:  # Windows: the lock may be looked at for a moment, not held
+            return
         assert begun == [] and seconds == watching.TAKE_OVER_SECONDS
         assert other.stdin
         other.stdin.close()

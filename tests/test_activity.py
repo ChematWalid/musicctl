@@ -55,7 +55,7 @@ def test_a_change_is_recorded_with_its_result(
     assert activity.datetime.fromisoformat(done["at"]).tzinfo is not None
     assert failed["state"] == "failed" and "exists" in failed["error"]
     path = cfg.state_dir / "activity.jsonl"
-    assert path.stat().st_mode & 0o777 == 0o600
+    assert private(path)
     capsys.readouterr()
     assert musicctl(sandbox, "activity", "--limit", "1", "--json") == 0
     assert json.loads(capsys.readouterr().out)["data"] == [failed]

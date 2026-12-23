@@ -17,7 +17,8 @@ from musicctl.cli import main
 from musicctl.core.lock import library_lock
 from musicctl.core.toml import dump_toml
 from musicctl.history import journal
-from tests.conftest import private
+from musicctl.platform import folders
+from tests.conftest import on_linux, private
 
 SECRET_CONFIG = """
 [spotify]  # my account
@@ -75,7 +76,7 @@ def full(sandbox: Path) -> Path:
     (state / "scrobble_state.json").write_text('{"lastfm": "2026-01-01T00:00:00+00:00"}')
     (state / "tags_cache.json").write_text("{}")
     (state / "lastfm_session.json").write_text('{"key": "hunter2"}')
-    secrets = Path("~/.config/musicctl/secrets.toml").expanduser()
+    secrets = Path(folders.CONFIG).expanduser() / "secrets.toml"
     secrets.parent.mkdir(parents=True)
     secrets.write_text('[lastfm]\napi_secret = "hunter2"')
     (secrets.parent / "ytmusic_auth.json").write_text('{"cookie": "hunter2"}')
@@ -106,7 +107,7 @@ def test_round_trip_into_an_empty_library_elsewhere(full: Path, tmp_path: Path) 
     for name in ("local_additions.json", "tracks_index.json", "scrobble_state.json"):
         assert json.loads((new / "st" / name).read_text()) == json.loads((full / "state" / name).read_text())
     config = tomllib.loads((new / "config.toml").read_text())
-    assert config["paths"]["tracks_dir"] == f"{new}/music/all"  # this machine's own folders
+    assert config["paths"]["tracks_dir"] == f"{new.as_posix()}/music/all"  # this machine's own folders
     assert "dir" not in config["sinks"]["folder"] and config["smart"]["On Repeat"] == {"played_min": 3}
 
 
@@ -246,7 +247,10 @@ PIN = b'{"Liked": [{"file": "../../evil.mp3"}]}'
         ("tracks/evil.sh", b"x"),
         ("playlists/...m3u8", b"#EXTM3U\n"),
         ("playlists/evil.m3u8", b"#EXTM3U\n../..\n"),
-        ("playlists/evil.m3u8", b"#EXTM3U\na\\..\\evil.mp3\n"),
+        pytest.param(
+            *("playlists/evil.m3u8", b"#EXTM3U\na\\..\\evil.mp3\n"),
+            marks=on_linux("Windows: folders, of which only the name evil.mp3 is used, as of ../../evil.mp3"),
+        ),
         ("state/lastfm_session.json", b"{}"),
         ("state/local_additions.json", PIN),
         ("state/tracks_index.json", b'{"a": "../evil.mp3"}'),

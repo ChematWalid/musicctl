@@ -31,7 +31,7 @@ arg = lambda name: sys.argv[sys.argv.index(name) + 1]
 track = pathlib.Path(arg("-f")).read_text()
 here = pathlib.Path(__file__).parent
 with (here / "calls").open("a") as log:
-    log.write(json.dumps([track, arg("-l"), int(arg("-t")), os.nice(0), arg("-f")]) + "\\n")
+    log.write(json.dumps([track, arg("-l"), int(arg("-t")), getattr(os, "nice", lambda _: 19)(0), arg("-f")]) + "\\n")
 if arg("-l") == "xx":
     sys.exit("error: unknown language 'xx'\\n\\nusage: whisper-cli [options]")
 if (here / "during.py").exists():
@@ -196,7 +196,8 @@ def test_missing_program_or_model_is_explained(
     (lib / "ggml-tiny.bin").unlink()
     code, out = run(lib, capsys, "transcribe", "alpha")
     assert code == 2 and "ggml-tiny.bin does not exist" in out["error"]["message"]
-    (lib / "bin" / "whisper-cli").unlink()
+    for file in (lib / "bin").glob("whisper-cli*"):
+        file.unlink()
     code, out = run(lib, capsys, "transcribe", "alpha")
     assert code == 2 and "'whisper-cli' not found" in out["error"]["message"]
 
@@ -204,7 +205,8 @@ def test_missing_program_or_model_is_explained(
 def test_language_problems_are_reported(lib: Path, capsys: pytest.CaptureFixture[str]) -> None:
     code, out = run(lib, capsys, "transcribe", "alpha", "--language", "xx")
     assert code == 1
-    assert out["data"]["failed"]["Alpha - One.mp3"] == "whisper-cli failed (1): error: unknown language 'xx'"
+    said = out["data"]["failed"]["Alpha - One.mp3"].replace(".CMD", "")
+    assert said == "whisper-cli failed (1): error: unknown language 'xx'"
     (lib / "ggml-tiny.bin").rename(lib / "ggml-tiny.en.bin")
     config = lib / "config.toml"
     config.write_text(config.read_text().replace("ggml-tiny.bin", "ggml-tiny.en.bin"))
