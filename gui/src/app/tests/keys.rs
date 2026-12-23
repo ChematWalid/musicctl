@@ -202,6 +202,33 @@ fn the_help_lists_the_keys() {
 }
 
 #[test]
+fn the_help_is_in_the_middle_and_all_of_it_is_seen() {
+    for (width, height, fits) in [(1200.0, 760.0, true), (size::WINDOW_MIN.0, size::WINDOW_MIN.1, false)] {
+        let (_, mut harness) = start();
+        harness.resize(width, height);
+        press(&mut harness, "?");
+        harness.advance(Duration::from_secs(1));
+        harness.settle();
+        let dialog = harness.get(Role::Dialog, "Keyboard shortcuts").rect();
+        let (left, right) = (dialog.x, width - dialog.right());
+        assert!((left - right).abs() <= 1.0 && left >= 16.0, "{width}: {dialog:?}");
+        let (top, bottom) = (dialog.y, height - dialog.bottom());
+        assert!((top - bottom).abs() <= 1.0 && top >= 15.0, "{height}: {dialog:?}");
+        let keys = harness.all(Role::Label).into_iter().map(|it| it.rect());
+        let keys: Vec<_> = keys.filter(|it| it.x >= dialog.x && it.right() <= dialog.right()).collect();
+        let far = keys.iter().map(|it| it.right()).fold(0.0, f32::max);
+        assert!(dialog.right() - far >= 12.0, "the scrollbar has room: {far} in {dialog:?}");
+        for line in crate::nav::KEYS {
+            assert!(shows(&harness, line.about), "{}", line.about);
+        }
+        if fits {
+            let low = keys.iter().map(|it| it.bottom()).fold(0.0, f32::max);
+            assert!(low <= dialog.bottom(), "nothing to scroll: {low} in {dialog:?}");
+        }
+    }
+}
+
+#[test]
 fn space_plays_the_library_when_nothing_was_played_yet() {
     let (client, mut harness) = start();
     press(&mut harness, "space");

@@ -8,16 +8,16 @@ use super::Command;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
     Playback,
+    Window,
     Lists,
     Places,
 }
 
 impl Group {
-    pub const ALL: [Group; 3] = [Group::Playback, Group::Lists, Group::Places];
-
     pub fn name(self) -> &'static str {
         match self {
             Group::Playback => "Playback",
+            Group::Window => "Window",
             Group::Lists => "Lists",
             Group::Places => "Go to",
         }
@@ -56,6 +56,13 @@ pub const KEYS: &[KeyLine] = &[
     key(Group::Playback, &["s"], Command::Shuffle, "Next shuffle mode"),
     key(Group::Playback, &["r"], Command::Repeat, "Next repeat mode"),
     key(Group::Playback, &["l"], Command::Like, "Like the song that plays"),
+    key(Group::Window, &["mod-f", "/"], Command::Search, "Search"),
+    key(Group::Window, &["mod-z"], Command::Undo, "Undo the last change"),
+    key(Group::Window, &["alt-left"], Command::Back, "Back"),
+    key(Group::Window, &["mod-b"], Command::Sidebar, "Narrow or wide sidebar"),
+    // CPUI does not pass on the key for menus itself.
+    key(Group::Window, &["shift-f10"], Command::Menu, "Open the menu"),
+    key(Group::Window, &["?", "shift-/", "f1"], Command::Help, "This list"),
     list_key(&["enter"], "Play or open what is selected"),
     key(Group::Lists, &["mod-space"], Command::Mark, "Select a row, or not"),
     key(Group::Lists, &["mod-a"], Command::SelectAll, "Select all songs"),
@@ -64,11 +71,7 @@ pub const KEYS: &[KeyLine] = &[
     key(Group::Lists, &["alt-u"], Command::MoveUp, "Move up"),
     key(Group::Lists, &["alt-d"], Command::MoveDown, "Move down"),
     key(Group::Lists, &["f2"], Command::Rename, "Rename the open playlist"),
-    // CPUI does not pass on the key for menus itself.
-    key(Group::Lists, &["shift-f10"], Command::Menu, "Open the menu"),
     key(Group::Lists, &["i"], Command::Details, "Details of the song"),
-    key(Group::Lists, &["mod-z"], Command::Undo, "Undo the last change"),
-    key(Group::Places, &["mod-f", "/"], Command::Search, "Search"),
     key(Group::Places, &["mod-1"], Command::Home, "Home"),
     key(Group::Places, &["mod-2"], Command::Library, "Library"),
     key(Group::Places, &["mod-3"], Command::Playlists, "Playlists"),
@@ -76,9 +79,6 @@ pub const KEYS: &[KeyLine] = &[
     key(Group::Places, &["mod-5"], Command::Playing, "Now playing"),
     key(Group::Places, &["q"], Command::UpNext, "Up next"),
     key(Group::Places, &["mod-,"], Command::Settings, "Settings"),
-    key(Group::Places, &["alt-left"], Command::Back, "Back"),
-    key(Group::Places, &["mod-b"], Command::Sidebar, "Narrow or wide sidebar"),
-    key(Group::Places, &["?", "shift-/", "f1"], Command::Help, "This list"),
 ];
 
 impl KeyLine {

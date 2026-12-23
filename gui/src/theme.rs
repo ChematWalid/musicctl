@@ -393,8 +393,6 @@ pub mod size {
     pub const INPUT_KIND: f32 = 180.0;
     pub const INPUT_SERVICE: f32 = 200.0;
     pub const INPUT_FILTER: f32 = 220.0;
-    /// The list of keys.
-    pub const SHORTCUTS: f32 = 760.0;
     pub const FILTER_MENU: f32 = 300.0;
     /// A menu that the keyboard opened, and the field in one with many items.
     pub const MENU: f32 = 220.0;

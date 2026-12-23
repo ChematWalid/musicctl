@@ -1,34 +1,30 @@
 //! The list of all keys.
 
-use cpui::{Side, Ui};
+use cpui::Ui;
 
 use crate::components::own_keys::take_keys;
 use crate::nav::{Group, KEYS, KeyLine};
-use crate::theme::{size, space};
+use crate::theme::space;
 
 /// Open after `ui.open_dialog(SHORTCUTS)`.
 pub const SHORTCUTS: &str = "shortcuts";
 
-/// At the side, in two columns: a dialog of CPUI is too narrow for these.
+/// In two columns of about the same height, so that all of it is seen at once in a window of the usual size.
 pub fn shortcut_list(ui: &mut Ui<'_>) {
-    let sheet = ui.sheet(SHORTCUTS).title("Keyboard shortcuts").side(Side::Right).size(size::SHORTCUTS);
-    sheet.children(|ui| {
+    ui.dialog(SHORTCUTS).title("Keyboard shortcuts").children(|ui| {
         take_keys();
-        ui.scroll().fill().children(|ui| {
-            ui.row().w_fill().gap(space::PAGE).items_start().children(|ui| {
-                let [playback, lists, places] = Group::ALL;
-                for groups in [&[playback, places][..], &[lists]] {
-                    ui.column().w_fill().gap(space::LARGE).children(|ui| {
-                        groups.iter().for_each(|group| group_of(ui, *group));
-                    });
-                }
-            });
+        ui.row().w_fill().gap(space::LARGE).items_start().children(|ui| {
+            for groups in [[Group::Playback, Group::Window], [Group::Lists, Group::Places]] {
+                ui.column().w_fill().gap(space::LARGE).children(|ui| {
+                    groups.into_iter().for_each(|group| group_of(ui, group));
+                });
+            }
         });
     });
 }
 
 fn group_of(ui: &mut Ui<'_>, group: Group) {
-    ui.column().w_fill().gap(space::SMALL).children(|ui| {
+    ui.column().w_fill().gap(space::TIGHT).children(|ui| {
         ui.heading(group.name());
         for line in KEYS.iter().filter(|line| line.group == group) {
             line_of(ui, line);
