@@ -5,12 +5,10 @@ from __future__ import annotations
 import argparse
 import logging
 from pathlib import Path
-from typing import Any
 
-from ..download import resolve_and_download
 from ..errors import EXIT_PARTIAL, EXIT_USAGE
 from ..inputs.batch import load_batch_file
-from ..ops.edit import add_track
+from ..ops.batch import BatchOptions, add_batch
 from .args import add_dup_flags, add_no_pin, add_no_refresh, add_position, add_target_playlists, dup_mode
 from .base import CommandSpec, Context, register
 
@@ -41,62 +39,22 @@ def run(ctx: Context) -> int:
         log.warning("No valid track rows found in %s.", batch_path)
         return 0
 
-    policy = dup_mode(args, default="skip")
-    changed: list[str] = []
-    report: list[dict[str, Any]] = []
-    errors = 0
-    total = len(items)
-    tracker = ctx.progress(total)
-
-    for idx, item in enumerate(items, start=1):
-        targets = list(item.playlists) or list(args.playlist)
-        if not targets:
-            log.error("Row %d skipped: no playlist specified in row or --playlist.", idx)
-            errors += 1
-            continue
-        label_hint = item.query or f"{item.artist} - {item.title}".strip(" -")
-
-        def on_item_progress(item_pct: float, stage: str, _idx: int = idx, _hint: str = label_hint) -> None:
-            tracker.update(
-                ((_idx - 1 + item_pct / 100.0) / total) * 100.0, detail=f"{_hint}: {stage}", completed=_idx
-            )
-
-        try:
-            track = resolve_and_download(
-                ctx.cfg,
-                query=item.query,
-                artist=item.artist,
-                title=item.title,
-                force_yt=args.yt,
-                dry_run=ctx.dry_run,
-                on_progress=on_item_progress,
-            )
-        except Exception as exc:  # noqa: BLE001 - one failed row must not abort the batch; logged + counted
-            log.error("Row %d failed (%s): %s", idx, label_hint, exc)
-            errors += 1
-            continue
-
-        row: list[dict[str, Any]] = []
-        for pl in targets:
-            status, final_pos = add_track(
-                ctx.store,
-                pl,
-                track,
-                position=item.position or args.at,
-                on_duplicate=policy,
-                pin=not args.no_pin,
-                dry_run=ctx.dry_run,
-            )
-            row.append({"playlist": pl, "status": status, "position": final_pos})
-            if status in ("added", "moved"):
-                changed.append(pl)
-        report.append({"row": idx, "track": track.path.name, "results": row})
-
-    tracker.finish(detail=f"{len(report)} succeeded, {errors} failed")
-    refreshed = ctx.refresh(changed)
+    options = BatchOptions(
+        playlists=args.playlist,
+        position=args.at,
+        on_duplicate=dup_mode(args, default="skip"),
+        force_yt=args.yt,
+        pin=not args.no_pin,
+        dry_run=ctx.dry_run,
+    )
+    tracker = ctx.progress(len(items))
+    report = add_batch(ctx.store, items, options, tracker.update)
+    done, errors = len(report.items), report.errors
+    tracker.finish(detail=f"{done} succeeded, {errors} failed")
+    refreshed = ctx.refresh(report.changed)
     ctx.out.emit(
-        {"processed": len(report), "errors": errors, "items": report, "refreshed": refreshed},
-        f"Batch complete: {len(report)} succeeded, {errors} failed.",
+        {"processed": done, "errors": errors, "items": report.items, "refreshed": refreshed},
+        f"Batch complete: {done} succeeded, {errors} failed.",
     )
     return EXIT_PARTIAL if errors else 0
 
