@@ -81,7 +81,7 @@ def find_videos(
                 ("search", state.known(file, "search")),
             ]
             for origin, video_id in known:
-                if video_id and video_id != state.gone.get(file):
+                if video_id and not state.gone.recently_missed(video_id):
                     found[file] = _video(entry, state, video_id, origin)
                     break
     finally:
@@ -142,13 +142,13 @@ def _checked(
         return _video(
             entry, state, None, "", "its artist or length is not known, so no result can be checked"
         )
-    before, gone = state.videos.get(entry.filename), state.gone.get(entry.filename)
+    before = state.videos.get(entry.filename)
     fitting, reasons = [], []
     for result in results:
         song = Recording(
             result["title"], tuple(result["artists"]), result["seconds"] or 0, result["album"] or ""
         )
-        if not (song.artists and song.seconds) or result["id"] == gone:
+        if not (song.artists and song.seconds) or state.gone.recently_missed(result["id"]):
             continue
         if reason := difference(wanted, song):
             reasons.append(f"“{', '.join(song.artists)} - {song.title}” is not it: {reason}")

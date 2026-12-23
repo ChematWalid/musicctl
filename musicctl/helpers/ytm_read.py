@@ -3,7 +3,7 @@ Read one YouTube Music playlist completely.
 
 Usage: ytm_read.py AUTH_FILE_OR_EMPTY PLAYLIST_ID_OR_EMPTY NAME
 Without an id, NAME is looked up among your own playlists (needs AUTH_FILE).
-Prints: {"id", "hidden", "tracks": [{"id" (may be ""), "title", "artists", "duration", "available"}]}
+Prints: {"id", "counted" (else `hidden` is a guess), "hidden", "tracks": [{"id" (may be ""), "title", "artists", "duration", "available", "entry"}]}
 """
 
 import json
@@ -24,6 +24,7 @@ def read_playlist(ytm, playlist_id):
                 "artists": [a["name"] for a in t.get("artists") or [] if a.get("name")],
                 "duration": int(t.get("duration_seconds") or 0),
                 "available": t.get("isAvailable", True),
+                "entry": t.get("setVideoId"),
             }
             for t in playlist.get("tracks") or []
         ]
@@ -35,7 +36,7 @@ def read_playlist(ytm, playlist_id):
         if read() != (count, tracks):
             raise RuntimeError(f"YouTube sent only part of the playlist ({len(tracks)} of {count} songs)")
     hidden = 1 if count is None else max(0, count - len(tracks))
-    return {"id": playlist_id, "hidden": hidden, "tracks": tracks}
+    return {"id": playlist_id, "counted": count is not None, "hidden": hidden, "tracks": tracks}
 
 
 def own_playlist(ytm, name):

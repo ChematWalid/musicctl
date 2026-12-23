@@ -4,7 +4,9 @@ Create a YouTube Music playlist, or replace the songs of one.
 Usage: ytm_push.py AUTH_FILE PAYLOAD_FILE
 PAYLOAD_FILE (JSON): {"name", "playlist_id" (or null), "privacy", "video_ids"}
 Prints: {"playlist_id", "refused": [ids that YouTube does not take],
-         "remote": the playlist as read back (see ytm_read.py), or null}
+         "stayed": how many old songs cannot be removed, because YouTube does not give their entry,
+         "remote": the playlist as read back (see ytm_read.py), or null while YouTube shows the old songs},
+        or {"too_many": how many songs are there}, when old and new ones have no room together
 The old songs go only after the new ones are there: broken off, the playlist has too many, never none.
 """
 
@@ -18,6 +20,7 @@ from ytmusicapi import YTMusic
 from ytmusicapi.exceptions import YTMusicServerError
 
 AT_ONCE = 100
+MOST = 5000  # songs in one playlist
 NOT_THERE = re.compile(r"HTTP (400|404)\b")
 READS = 3
 READ_SECONDS = 2  # until YouTube shows what was added
@@ -76,37 +79,50 @@ def replace(playlist_id, old):
     return refused
 
 
-def read_back(playlist_id, songs):
-    """The playlist, once it shows as many songs as it should have, or as it is after some time."""
+def read_back(playlist_id, songs, old):
+    """The playlist, with as many songs as it shows after some time; None while it still has the old ones."""
+    entries, shown = {t["setVideoId"] for t in old}, None
     for attempt in range(READS):
         if attempt:
             time.sleep(READ_SECONDS)
-        remote = read_playlist(ytm, playlist_id)
-        if len(remote["tracks"]) == songs:
+        try:
+            remote = read_playlist(ytm, playlist_id)
+        except (KeyError, RuntimeError) as exc:  # not there yet, or changing while it is read
+            print(f"reading it back: {type(exc).__name__}: {exc}", file=sys.stderr)
+            continue
+        tracks = remote["tracks"]
+        shown = None if any(t["entry"] in entries for t in tracks) else remote
+        if shown and len(tracks) == songs:  # else some are only counted: they may still come
             break
-    return remote
+    return shown
 
 
 playlist_id = payload["playlist_id"]
-current = []
+current, counted = [], 0
 if playlist_id:
     try:
-        current = ytm.get_playlist(playlist_id, limit=None).get("tracks") or []
+        playlist = ytm.get_playlist(playlist_id, limit=None)
+        current, counted = playlist.get("tracks") or [], playlist.get("trackCount") or 0
     except (KeyError, YTMusicServerError) as exc:  # KeyError: an empty answer, for one that was deleted
         if isinstance(exc, YTMusicServerError) and not NOT_THERE.search(str(exc)):
             raise
         print(f"playlist {playlist_id} unavailable ({exc}); creating a new one", file=sys.stderr)
         playlist_id = None
+if len(current) + len(wanted) > MOST:
+    print(json.dumps({"too_many": len(current)}))
+    sys.exit()
+old = [t for t in current if t.get("setVideoId")]
+stayed = max(counted, len(current)) - len(old)
 if playlist_id:
-    refused = replace(playlist_id, [t for t in current if t.get("setVideoId")])
+    refused = replace(playlist_id, old)
 else:
     playlist_id, refused = create()
 report(len(wanted) + 1, "Playlist updated")
 try:
-    remote = read_back(playlist_id, len(wanted) - len(refused))
+    remote = read_back(playlist_id, len(wanted) - len(refused), old)
 except Exception as exc:  # noqa: BLE001 - the push itself succeeded; reported on stderr
     print(
         f"could not read the playlist back ({type(exc).__name__}); pull cannot see removals", file=sys.stderr
     )
     remote = None
-print(json.dumps({"playlist_id": playlist_id, "refused": refused, "remote": remote}))
+print(json.dumps({"playlist_id": playlist_id, "refused": refused, "stayed": stayed, "remote": remote}))

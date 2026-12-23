@@ -17,6 +17,7 @@ from ..core.jobs import run as run_process
 from ..download.spotdl_env import run_json_helper, spotdl_python
 from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
+from ..lyrics.cache import MissCache
 from ..platform import folders
 from ..platform.files import remove
 from ..remotes import RemoteItem, RemotePlaylist
@@ -105,7 +106,8 @@ class PushState:
         videos: Local file -> the video that it is there.
         origins: Local file -> `[video id, "sync" or "search"]`, for videos that a pull brought or a search
             whose results were checked. One without this is from an older version, which took any result.
-        gone: Local file -> a video that YouTube does not take any more.
+        gone: Ids of videos that YouTube did not take. They count for a while only: its answer does not tell a
+            video that was deleted from a fault that passes.
     """
 
     def __init__(self, state_dir: Path) -> None:
@@ -119,7 +121,7 @@ class PushState:
         self.playlists: dict[str, str] = dict(data.get("playlists", {}))
         self.videos: dict[str, str] = dict(data.get("videos", {}))
         self.origins: dict[str, list[str]] = dict(data.get("origins", {}))
-        self.gone: dict[str, str] = dict(data.get("gone", {}))
+        self.gone = MissCache(state_dir, "ytmusic_gone")
 
     def known(self, file: str, origin: str) -> str:
         """The video of `file` if it is known from `origin`, else ""."""
@@ -138,7 +140,7 @@ class PushState:
 
     def save(self) -> None:
         """Persist the state."""
-        names = ("playlists", "videos", "origins", "gone")
+        names = ("playlists", "videos", "origins")
         data = {name: getattr(self, name) for name in names}
         atomic_write_text(self.path, json.dumps(data, indent=2, ensure_ascii=False))
 

@@ -287,13 +287,17 @@ elsewhere it searches, and takes a result only if title, artist and length are t
 version, remix or cover. A song without such a video is left out and named with the reason: better none than a wrong
 one. Wrong matches of earlier versions are corrected by the next push.
 
+The new songs are added before the old ones go. YouTube allows 5000 songs in one playlist, so when old and new ones
+are more than that together, nothing is changed and `push` says so: delete the playlist there to push it anew.
+
 `push --json` returns `service` and `results`, one for each playlist:
 
 | Key | |
 | --- | --- |
 | `playlist`, `tracks` | its name, and how many songs it has here |
 | `pushed`, `not_found`, `corrected` | how many songs went there (0 with `-n`), were left out, had a wrong video before |
-| `in_order` | whether they have the same order there; `null` if it could not be read back, and with `-n` |
+| `confirmed` | whether YouTube shows what was pushed. `false`: not yet, the next push or pull looks again; no song is called missing for that. `null`: nothing was pushed |
+| `in_order` | whether they have the same order there; `null` if not confirmed |
 | `songs` | one for each song, in order: `file`, `label`, `video_id` (`null`: left out), `from` (`file`, `sync`, `search` or `null`), `was` (the wrong video that is corrected, or `null`), `problem` (a sentence, or "") |
 
 What sync does: fetch → download missing (progress bar) → rebuild playlists in remote order

@@ -18,16 +18,25 @@ EXTRA: dict[str, Any] = {
     "shown_as": {},  # id -> the one that the playlist has for it afterwards
     "results": {},  # searched text -> ids; else the songs of that name
     "facts": {},  # id -> more of a search result: seconds, album
+    "unlisted": [],  # ids that are only counted
+    "no_count": False,  # YouTube does not say how many songs there are
+    "unseen": [],  # ids that are neither listed nor counted yet
+    "late": 0,  # how many times the playlist is still shown as it was before a push
+    "before": None,  # what it shows then
+    "changes": 0,  # each gives new entry ids
     "breaks": "",  # what fails: "add", "remove"
     "log": [],  # what was changed, in order
 }
 
 FAKE_YTMUSICAPI = """
-import json, os
+import json, os, time
 from .exceptions import YTMusicServerError
 DB = os.environ["FAKE_YTM_DB"]
 def load(): return json.load(open(DB, encoding="utf-8"))
 def store(db): json.dump(db, open(DB, "w", encoding="utf-8"))
+time.sleep = lambda seconds: None
+def keep(db):
+    if db["late"] and db["before"] is None: db["before"] = [db["tracks"], db["changes"]]
 class YTMusic:
     def __init__(self, auth=None): self.auth = auth
     def search(self, text, filter, limit):
@@ -52,27 +61,34 @@ class YTMusic:
     def remove_playlist_items(self, playlist_id, items):
         db = load()
         if db["breaks"] == "remove": raise ConnectionError("the network is gone")
-        gone = {int(item["setVideoId"]) for item in items}
+        gone = {int(item["setVideoId"].split(".")[1]) for item in items}
         db["tracks"] = [v for n, v in enumerate(db["tracks"]) if n not in gone]
-        db["log"].append(["remove", len(gone)]); store(db); return "STATUS_SUCCEEDED"
+        db["changes"] += 1; db["log"].append(["remove", len(gone)]); store(db); return "STATUS_SUCCEEDED"
     def add_playlist_items(self, playlist_id, video_ids, duplicates):
         db = load()
         if db["breaks"] == "add": raise YTMusicServerError("Server returned HTTP 401: Unauthorized.")
         if set(video_ids) & set(db["refused"]): raise YTMusicServerError("Server returned HTTP 400: Bad Request.")
-        db["tracks"] += [db["shown_as"].get(v, v) for v in video_ids]
+        keep(db)
+        db["tracks"] = db["tracks"] + [db["shown_as"].get(v, v) for v in video_ids]
         db["log"].append(["add", len(video_ids)]); store(db); return {"status": "STATUS_SUCCEEDED"}
     def get_playlist(self, playlist_id, limit):
         db = load()
         if not db["exists"]: raise KeyError("Unable to find 'contents'")
-        tracks = []
-        for n, i in enumerate(db["tracks"]):
+        tracks, listed, changes = [], db["tracks"], db["changes"]
+        if db["before"] is not None and db["late"]:
+            (listed, changes), db["late"] = db["before"], db["late"] - 1; store(db)
+        elif db["before"] is not None:
+            db["before"] = None; store(db)
+        unlisted = [i for i in listed if i in db["unlisted"]]
+        for n, i in enumerate(listed):
+            if i in unlisted or i in db["unseen"]: continue
             artist, title = db["songs"][i].split(" - ", 1)
-            tracks.append({"videoId": None if i in db["dead"] else i, "setVideoId": str(n), "title": title,
+            tracks.append({"videoId": None if i in db["dead"] else i, "setVideoId": f"{changes}.{n}", "title": title,
                            "artists": [{"name": artist}], "duration_seconds": 5, "isAvailable": i not in db["dead"]})
-        count = len(tracks) + db["hidden"]
+        count = len(tracks) + len(unlisted) + db["hidden"]
         if db["lose_page"]:  # ytmusicapi returns what it has when a page is lost
             db["lose_page"] -= 1; store(db); tracks = tracks[:db["lose_page"]]
-        return {"trackCount": count, "tracks": tracks}
+        return {"trackCount": None if db["no_count"] else count, "tracks": tracks}
 """
 
 

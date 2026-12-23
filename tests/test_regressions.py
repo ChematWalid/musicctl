@@ -409,7 +409,7 @@ def test_large_youtube_push_does_not_use_the_command_line(
 
     def helper(script: Path, *args: str, **kwargs: object) -> dict[str, Any]:
         seen["longest"] = max(map(len, args))
-        return {"playlist_id": "P", "refused": [], "remote": None}
+        return {"playlist_id": "P", "refused": [], "stayed": 0, "remote": None}
 
     def search(script: Path, file: str, **kwargs: object) -> list[Any]:
         texts = json.loads(Path(file).read_text(encoding="utf-8"))

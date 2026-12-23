@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.models import TrackResult
 from musicctl.ops.edit import add_track
+from musicctl.remotes import UNFINISHED, Base, load_base, save_base
 from musicctl.services import song_address
 from musicctl.services.song_address import VideoAddresses, read_video_id, video_id_of
 from musicctl.services.ytmusic import PushState
@@ -207,14 +209,16 @@ def test_names_in_arabic(cfg: MusicConfig, account: YTMusic, run: Run) -> None:
     assert push(run)[2]["Alpha - One"]["video_id"] == "ar"
 
 
-@pytest.mark.parametrize("how", ["refused", "dead"])
+@pytest.mark.parametrize("how", ["refused", "dead", "unlisted"])
 def test_a_video_that_is_gone(cfg: MusicConfig, account: YTMusic, run: Run, how: str) -> None:
-    """YouTube refuses it, or takes it and shows it greyed out. Another one of the same song is found once."""
+    """YouTube refuses it, shows it greyed out or only counts it. Another one of the same song is found once."""
     tag(cfg.tracks_dir / "Alpha - One.mp3", comment=f"{WATCH}{FILE_ID}")
     account.set(**{how: [FILE_ID]})
     code, _, songs = push(run)
     assert (code, songs["Alpha - One"]["video_id"], songs["Alpha - One"]["from"]) == (0, "v1", "search")
-    assert account.tracks == ["v1", "v2"]
+    assert songs["Alpha - One"]["was"] is None  # it was the right one
+    stays = [FILE_ID] if how == "unlisted" else []  # nobody can remove what YouTube does not list
+    assert account.tracks == [*stays, "v1", "v2"]
     account.set(log=[])
     assert sorted(account.searches()) == ["Alpha One", "Beta Two"]
     assert push(run)[0] == 0
@@ -256,7 +260,7 @@ def test_a_login_that_ended_changes_nothing(
     assert main(["-c", str(sandbox / "config.toml"), "push", "ytmusic", "Mix"]) == 1
     assert "HTTP 401" in capsys.readouterr().err  # and not that YouTube does not take the songs
     assert not account.exists  # the new, empty playlist is gone again
-    assert PushState(cfg.state_dir).gone == {}  # no song was at fault
+    assert PushState(cfg.state_dir).gone.items == {}  # no song was at fault
 
 
 def test_youtube_shows_another_id_for_the_same_song(cfg: MusicConfig, account: YTMusic, run: Run) -> None:
@@ -318,3 +322,91 @@ def test_the_sink_names_what_it_left_out(
     said = capsys.readouterr().err
     assert "'Beta - Two' of 'Mix' was left out: YouTube Music finds nothing for it" in said
     assert "__PROGRESS__" not in said
+
+
+def test_a_video_is_tried_again_after_a_month(cfg: MusicConfig, account: YTMusic, run: Run) -> None:
+    """The answer of YouTube does not tell a deleted video from a fault that passes."""
+    tag(cfg.tracks_dir / "Alpha - One.mp3", comment=f"{WATCH}{FILE_ID}")
+    account.set(refused=[FILE_ID])
+    assert push(run)[2]["Alpha - One"]["video_id"] == "v1"
+    account.set(refused=[])
+    assert push(run)[2]["Alpha - One"]["video_id"] == "v1"
+    gone = PushState(cfg.state_dir).gone
+    gone.items = {FILE_ID: (gone.now - timedelta(days=31)).isoformat()}
+    gone.save()
+    assert push(run)[2]["Alpha - One"]["video_id"] == FILE_ID
+
+
+@pytest.mark.parametrize("new", [True, False])
+def test_youtube_shows_it_one_moment_later(cfg: MusicConfig, account: YTMusic, run: Run, new: bool) -> None:
+    if not new:
+        account.set(exists=True, tracks=["v3", "v4"])
+        save_base(cfg.state_dir, "ytmusic", "Mix", Base("PL1"))
+    account.set(late=1)
+    code, data, _ = push(run)
+    assert (code, data["pushed"], data["confirmed"], data["in_order"]) == (0, 2, True, True)
+    assert load_base(cfg.state_dir, "ytmusic", "Mix").tracks == {
+        "Alpha - One.mp3": "v1",
+        "Beta - Two.mp3": "v2",
+    }
+
+
+def test_youtube_does_not_show_it_yet(cfg: MusicConfig, account: YTMusic, run: Run) -> None:
+    """As many songs as were sent, but the old ones: nothing is concluded, and nothing sent again."""
+    assert push(run)[0] == 0
+    tag(cfg.tracks_dir / "Alpha - One.mp3", comment=f"{WATCH}{FILE_ID}")
+    account.set(late=10, log=[])
+    code, data, songs = push(run)
+    assert (code, data["pushed"], data["confirmed"], data["in_order"]) == (0, 2, False, None)
+    assert songs["Alpha - One"]["video_id"] == FILE_ID and not songs["Alpha - One"]["problem"]
+    assert [entry[0] for entry in account.get("log")] == ["add", "remove"]
+    assert PushState(cfg.state_dir).gone.items == {}
+    assert load_base(cfg.state_dir, "ytmusic", "Mix").hidden == UNFINISHED
+
+    account.set(late=0, before=None, tracks=["v2"])  # and half of it: that is no removal by the user
+    assert run("pull", "ytmusic", "Mix", "--remove")[1]
+    assert [e.label for e in open_app(cfg).store.load("Mix")] == ["Alpha - One", "Beta - Two"]
+    assert push(run)[1]["confirmed"] is True
+    assert account.tracks == [FILE_ID, "v2"]
+
+
+@pytest.mark.parametrize("how", [{"late": 10}, {"unseen": ["v1"]}, {"unseen": ["v1"], "no_count": True}])
+def test_only_a_part_is_shown(cfg: MusicConfig, account: YTMusic, run: Run, how: dict[str, Any]) -> None:
+    """A new playlist whose songs are neither listed nor counted yet."""
+    account.set(**how)
+    code, data, _ = push(run)
+    assert (code, data["confirmed"], data["not_found"]) == (0, False, 0)
+    assert PushState(cfg.state_dir).gone.items == {}
+
+
+def test_no_room_for_old_and_new_together(
+    sandbox: Path, cfg: MusicConfig, account: YTMusic, run: Run, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert push(run)[0] == 0
+    base = load_base(cfg.state_dir, "ytmusic", "Mix")
+    there = ["v3"] * 4999
+    account.set(tracks=there, log=[])
+    assert main(["-c", str(sandbox / "config.toml"), "push", "ytmusic", "Mix"]) == 1
+    said = capsys.readouterr().err
+    assert "4999 songs on YouTube Music and 2 here" in said and "nothing was changed" in said
+    assert account.tracks == there and account.get("log") == []
+    assert load_base(cfg.state_dir, "ytmusic", "Mix") == base  # `pull` still knows what was removed
+
+
+def test_an_old_hidden_song_does_not_stand_for_a_late_one(
+    cfg: MusicConfig, account: YTMusic, run: Run
+) -> None:
+    """The number of songs is right then, but by chance."""
+    account.set(exists=True, tracks=["v3"], unlisted=["v3"], unseen=["v1"])
+    save_base(cfg.state_dir, "ytmusic", "Mix", Base("PL1"))
+    code, data, _ = push(run)
+    assert (code, data["confirmed"], data["not_found"]) == (0, False, 0)
+    assert PushState(cfg.state_dir).gone.items == {}
+
+
+def test_nobody_can_tell_which_one_is_gone(cfg: MusicConfig, account: YTMusic, run: Run) -> None:
+    """One song has another name there, one is only counted."""
+    account.songs = {**account.songs, "video": "AlphaTV - One, the official video"}
+    account.set(shown_as={"v1": "video"}, unlisted=["v2"])
+    assert push(run)[1]["confirmed"] is False
+    assert PushState(cfg.state_dir).gone.items == {}
