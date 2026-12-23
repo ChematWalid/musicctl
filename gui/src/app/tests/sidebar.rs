@@ -60,6 +60,13 @@ fn every_page_is_reached_in_two_clicks() {
                 harness.settle();
                 harness.click(Role::Button, "Rules");
             }
+            (Page::Setup, None) => {
+                harness.click(Role::Link, "Settings");
+                harness.settle();
+                harness.click(Role::Tab, "Library");
+                harness.settle();
+                harness.click(Role::Button, "Run the setup again");
+            }
             (Page::Year, None) => {
                 harness.click(Role::Link, "Statistics");
                 harness.settle();

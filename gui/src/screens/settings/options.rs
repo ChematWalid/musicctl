@@ -34,23 +34,6 @@ const PLAYS: &str = "What you listen to";
 /// The settings that have a place in the window, in groups.
 const OPTIONS: &[(&str, &[Setting])] = &[
     (
-        "Folders",
-        &[
-            setting(
-                "paths.tracks_dir",
-                "Your songs",
-                "Every song is in here once. Choosing another folder moves no files.",
-                Kind::Text("~/Music/musicctl/Tracks"),
-            ),
-            setting(
-                "paths.playlists_dir",
-                "Your playlists",
-                "Choosing another folder moves no files.",
-                Kind::Text("~/Music/musicctl/Playlists"),
-            ),
-        ],
-    ),
-    (
         "Playing",
         &[setting(
             "play.player",

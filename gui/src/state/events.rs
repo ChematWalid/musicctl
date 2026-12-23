@@ -51,7 +51,7 @@ impl Model {
     }
 
     /// Songs, tags or playlists are others: what shows them is read again.
-    fn library_changed(&mut self) {
+    pub(super) fn library_changed(&mut self) {
         self.search.reload();
         self.shared.stale = true;
         self.shared.preview.outdated();
@@ -61,6 +61,7 @@ impl Model {
         self.collections.reload();
         self.daily.days.reload();
         self.home.reload();
+        self.setup.reload();
     }
 
     /// musicctl tells by itself what plays.

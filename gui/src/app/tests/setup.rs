@@ -1,0 +1,228 @@
+//! The guide for a new library, and the folders in Settings.
+
+use super::features::{answer, until, until_called};
+use super::*;
+
+fn place(path: &str, items: usize, problem: &str) -> Value {
+    json!({"path": path, "exists": problem.is_empty(), "items": items, "size": 3_u64 << 30,
+           "free": 200_u64 << 30, "problem": problem})
+}
+
+fn program(name: &str, found: bool, install: &str) -> Value {
+    json!({"name": name, "found": found, "purpose": "playing", "install": install, "page": "https://mpv.io/"})
+}
+
+fn choice(name: &str, on: Option<bool>, problem: &str) -> Value {
+    json!({"name": name, "question": format!("Do {name}?"), "sends": "It stays here.", "on": on, "problem": problem})
+}
+
+/// What `musicctl setup` says for somebody without a library, or with one of so many `songs`.
+fn state(songs: usize) -> Value {
+    json!({
+        "needed": songs == 0,
+        "library": {"songs": place("/music/new/Tracks", songs, ""), "playlists": place("/music/new/Playlists", 0, "")},
+        "suggested": {"folder": "/music/new", "free": 200_u64 << 30},
+        "found": [{"folder": "/music", "songs": 120, "size": 700 << 20}],
+        "programs": [program("mpv", true, ""), program("ffmpeg", false, "sudo pacman -S ffmpeg"),
+                     program("spotdl", false, "")],
+        "logins": [],
+        "choices": [choice("count_plays", None, ""), choice("daily", Some(true), "no timers here")],
+        "looked": null, "added": null,
+    })
+}
+
+/// Home without any song, when the setup says `found`.
+fn start_empty(found: Value) -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start();
+    answer(&client, "home", json!({"greeting": "Good evening", "songs": 0, "plays": 0, "sections": []}));
+    answer(&client, "setup", found);
+    harness.app.model.home.reload();
+    harness.app.page = Page::Home;
+    wait(&mut harness, |gui| gui.model.setup.now.value.is_some());
+    harness.settle();
+    (client, harness)
+}
+
+fn next(harness: &mut Harness<Gui>, times: usize) {
+    for _ in 0..times {
+        let name = if harness.app.model.setup.step == 0 { "Set up" } else { "Next" };
+        // The player bar has one too.
+        let all = harness.all(Role::Button).into_iter().filter(|it| it.name() == Some(name));
+        let first = all.min_by(|a, b| a.rect().y.total_cmp(&b.rect().y)).unwrap().center();
+        harness.click_at(first);
+        harness.settle();
+    }
+}
+
+#[test]
+fn a_new_user_is_led_to_a_library() {
+    let (client, mut harness) = start_empty(state(0));
+    assert_eq!(harness.app.page, Page::Setup);
+    picture(&harness, "setup-0");
+    calls(&client);
+    next(&mut harness, 1);
+    picture(&harness, "setup-1");
+    assert!(shows(&harness, "200.0 GB free"));
+    harness.click(Role::Button, "Use this folder");
+    until_called(&client, &mut harness, "setup --folder=/music/new");
+
+    next(&mut harness, 1);
+    harness.click(Role::Button, "Take the songs in /music");
+    harness.settle();
+    picture(&harness, "setup-2");
+    assert!(shows(&harness, "120 songs (0.7 GB) in /music"));
+    harness.click(Role::RadioButton, "Leave them where they are");
+    answer(
+        &client,
+        "library add",
+        json!({"added": 117, "doubles": ["a", "b"], "failed": ["c.mp3: it is broken"]}),
+    );
+    harness.click(Role::Button, "Add 120 songs");
+    let asked = until_called(&client, &mut harness, "library add");
+    assert!(asked.contains(&"library add --link -- /music".to_owned()), "{asked:?}");
+    assert!(
+        shows(&harness, "117 songs added. 2 in the library already.")
+            && shows(&harness, "c.mp3: it is broken")
+    );
+
+    next(&mut harness, 1);
+    picture(&harness, "setup-3");
+    harness.click(Role::Button, "Copy the command for ffmpeg");
+    harness.settle();
+    assert!(shows(&harness, "Copied the command"));
+    assert!(harness.find(Role::Button, "How to install spotdl").is_some());
+    let mut installed = state(0);
+    installed["programs"] = json!([program("ffmpeg", true, "")]);
+    answer(&client, "setup", installed);
+    wait(&mut harness, |gui| !gui.model.setup.now.loading); // it is off until then
+    harness.click(Role::Button, "Check again");
+    until(&mut harness, "All programs that musicctl uses are here.");
+
+    next(&mut harness, 1);
+    picture(&harness, "setup-4");
+    assert!(
+        harness.find(Role::Heading, "Spotify").is_some() && harness.find(Role::Heading, "Last.fm").is_none()
+    );
+    next(&mut harness, 1);
+    picture(&harness, "setup-5");
+    assert!(shows(&harness, "Not possible here: no timers here"));
+    wait(&mut harness, |gui| !gui.model.setup.now.loading);
+    harness.click(Role::Switch, "Do count_plays?");
+    until_called(&client, &mut harness, "setup --count-plays on");
+
+    answer(&client, "setup", state(117));
+    harness.app.model.setup.now.reload();
+    next(&mut harness, 1);
+    until(&mut harness, "117 songs in /music/new/Tracks");
+    picture(&harness, "setup-6");
+    calls(&client);
+    harness.click(Role::Button, "Play something");
+    assert_eq!(until_called(&client, &mut harness, "query"), ["query -- library | play --background"]);
+}
+
+#[test]
+fn what_the_setup_refuses_is_said_and_the_page_stays() {
+    let (client, mut harness) = start_empty(state(0));
+    next(&mut harness, 1);
+    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": "UsageError", "message": "It has other files", "exit_code": 2}});
+    client.answers.lock().unwrap().insert(0, ("setup --folder".into(), refused));
+    harness.click(Role::Button, "Choose another…");
+    harness.app.shared.choose_there(vec!["/full".into()]);
+    until_called(&client, &mut harness, "setup --folder=/full");
+    assert!(shows(&harness, "/music/new"), "the page is still there");
+}
+
+#[test]
+fn who_does_without_the_guide_is_not_asked_again() {
+    let (_, mut harness) = start_empty(state(0));
+    harness.click(Role::Button, "I will do it myself");
+    harness.settle();
+    assert_eq!(harness.app.page, Page::Home);
+    assert!(harness.find(Role::Heading, "Add your music").is_some());
+    assert!(harness.app.window.state.without_guide);
+    harness.click(Role::Button, "Add songs from a folder");
+    harness.settle();
+    assert_eq!((harness.app.page, harness.app.model.setup.step), (Page::Setup, 2));
+}
+
+#[test]
+fn a_missing_disk_is_no_empty_library() {
+    let mut gone = state(0);
+    gone["needed"] = false.into();
+    gone["library"]["songs"] =
+        place("/disk/Tracks", 0, "The folder of the songs is not there: /disk/Tracks.");
+    let (client, mut harness) = start_empty(gone);
+    assert_eq!(harness.app.page, Page::Home);
+    picture(&harness, "missing");
+    assert!(shows(&harness, "The folder of the songs is not there: /disk/Tracks."));
+    harness.click(Role::Button, "Choose where it is…");
+    harness.app.shared.choose_there(vec!["/elsewhere".into()]);
+    until_called(&client, &mut harness, "library use -- /elsewhere");
+    answer(&client, "setup", state(5));
+    harness.click(Role::Button, "Try again");
+    wait(&mut harness, |gui| {
+        gui.model.setup.now.value.as_ref().is_some_and(|it| it.library.songs.items == 5)
+    });
+    assert!(!shows(&harness, "The folder of the songs is not there"));
+}
+
+/// Settings → Library, with a move that broke off or not.
+fn library(unfinished: Value) -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start();
+    answer(
+        &client,
+        "library show",
+        json!({"songs": place("/music/Tracks", 1, ""),
+        "playlists": place("/music/Playlists", 2, ""), "unfinished_move": unfinished}),
+    );
+    harness.app.page = Page::Settings;
+    harness.settle();
+    harness.click(Role::Tab, "Library");
+    until(&mut harness, "/music/Tracks");
+    harness.settle();
+    calls(&client);
+    (client, harness)
+}
+
+#[test]
+fn a_move_tells_first_what_it_does() {
+    let (client, mut harness) = library(Value::Null);
+    picture(&harness, "library");
+    assert!(shows(&harness, "1 song, 3.0 GB. 200.0 GB free."));
+    let moved = json!({"songs": 1, "size": 3_u64 << 30, "linked": false, "left": ["/music/cover.jpg"],
+                       "notes": ["Close the other player."]});
+    answer(&client, "--dry-run library move", moved.clone());
+    answer(&client, "library move", moved);
+    harness.click(Role::Button, "Move…");
+    harness.app.shared.choose_there(vec!["/big".into()]);
+    until(&mut harness, "Every file is copied and compared.");
+    harness.settle();
+    assert_eq!(calls(&client), ["--dry-run library move -- /big"]);
+    harness.click(Role::Button, "Move");
+    let asked = until_called(&client, &mut harness, "library move");
+    assert!(asked.contains(&"library move -- /big".to_owned()), "{asked:?}");
+    assert!(shows(&harness, "Close the other player."));
+}
+
+#[test]
+fn a_move_that_broke_off_goes_on_or_is_forgotten() {
+    let (client, mut harness) = library(json!({"folder": "/big", "in_use": false}));
+    picture(&harness, "unfinished");
+    assert!(shows(&harness, "The library is still in its old place, and works."));
+    harness.click(Role::Button, "Go on with the move");
+    until_called(&client, &mut harness, "library move -- /big");
+    harness.click(Role::Button, "Forget it");
+    until_called(&client, &mut harness, "library move --give-up");
+}
+
+#[test]
+fn the_setup_can_run_again() {
+    let (client, mut harness) = library(Value::Null);
+    answer(&client, "setup", state(5));
+    harness.click(Role::Button, "Run the setup again");
+    wait(&mut harness, |gui| gui.page == Page::Setup);
+    next(&mut harness, 1);
+    until(&mut harness, "Your songs are in /music/new/Tracks");
+    assert!(harness.find(Role::Button, "Use this folder").is_none(), "nobody loses a library here");
+}

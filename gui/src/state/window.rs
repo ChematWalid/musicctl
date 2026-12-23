@@ -44,6 +44,8 @@ pub struct WindowState {
     pub details: bool,
     /// What happens to the music when the window closes; `None` asks.
     pub when_closed: Option<WhenClosed>,
+    /// The user does without the guide for a new library.
+    pub without_guide: bool,
     /// The player that the last window started and left playing: this one takes it over.
     pub left_playing: Option<String>,
 }
@@ -70,6 +72,7 @@ impl Default for WindowState {
             failures_seen: 0.0,
             details: false,
             when_closed: None,
+            without_guide: false,
             left_playing: None,
         }
     }
@@ -213,6 +216,7 @@ mod tests {
             failures_seen: 5.5,
             details: true,
             when_closed: Some(WhenClosed::Keep),
+            without_guide: true,
             left_playing: Some("mpv".into()),
         };
         let album = Source::Album { artist: "Juno".into(), album: "Harbour".into() };

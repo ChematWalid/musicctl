@@ -18,11 +18,11 @@ pub enum FirstStep {
 
 /// For a library without any song.
 pub fn first_steps(ui: &mut Ui<'_>) -> Option<FirstStep> {
-    let about = "Choose the folder of your songs, get your playlists from a service, or begin with one song.";
+    let about = "Add the songs of a folder, get your playlists from a service, or begin with one song.";
     let mut chosen = None;
     empty_with(ui, IconName::Music, "Add your music", about, |ui| {
         ui.flow().w_fill().gap(space::SMALL).justify_center().children(|ui| {
-            if ui.button("Choose a folder").icon(IconName::Folder).primary().clicked() {
+            if ui.button("Add songs from a folder").icon(IconName::Folder).primary().clicked() {
                 chosen = Some(FirstStep::Folder);
             }
             if ui.button("Connect Spotify or YouTube Music").icon(IconName::Link).outline().clicked() {
@@ -33,7 +33,8 @@ pub fn first_steps(ui: &mut Ui<'_>) -> Option<FirstStep> {
             }
         });
         ui.column().w_fill().pt(space::SMALL).items_center().children(|ui| {
-            let folder = "Choosing a folder changes none of your files. Folders inside it are not searched.";
+            let folder =
+                "The songs in the folder and in those inside it are copied, unless you choose otherwise.";
             ui.text(folder).muted().text_sm();
         });
     });

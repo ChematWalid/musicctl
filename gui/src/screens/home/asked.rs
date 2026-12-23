@@ -1,18 +1,20 @@
 //! What can be asked on Home, and how it is done.
 
-use cpui::{FileDialog, Ui};
-use serde_json::Value;
+use cpui::Ui;
 
 use super::Around;
 use crate::args;
 use crate::components::daily_row::DailyEvent;
 use crate::components::first_steps::FirstStep;
+use crate::components::missing_library::MissingLibrary;
 use crate::components::playlist_card::CardEvent;
 use crate::components::resume_row::ResumeEvent;
 use crate::components::suggestion_row::SuggestionEvent;
 use crate::nav::{Command, Page};
 use crate::screens::all_playlists::on_card;
 use crate::screens::discover::{daily, on_suggestion};
+use crate::screens::settings::library::choose_library;
+use crate::screens::setup::SONGS;
 use crate::state::asked::SongAction;
 use crate::state::home::{Home, Items};
 use crate::state::library::{Kind, Source, Track};
@@ -50,6 +52,10 @@ pub enum Asked {
     First(FirstStep),
     /// The review of a year.
     Year(i32),
+    /// This page of the guide for a library.
+    SetUp(usize),
+    /// The folder of the library is not there.
+    Missing(MissingLibrary),
 }
 
 impl Asked {
@@ -75,6 +81,11 @@ impl Asked {
             Asked::PlayAll(source) => shared.play_source(ui, &source),
             Asked::More(items) => more(ui, shared, &items),
             Asked::First(step) => first(ui, shared, step),
+            Asked::SetUp(step) => set_up(ui, shared, step),
+            Asked::Missing(MissingLibrary::Choose) => choose_library(ui, shared),
+            Asked::Missing(MissingLibrary::TryAgain) => {
+                shared.later(ui, |model, _| model.library_is_another());
+            }
             Asked::Year(year) => shared.later(ui, move |model, _| model.open_year(Some(year))),
         }
     }
@@ -100,16 +111,13 @@ fn first(ui: &mut Ui<'_>, shared: &mut Shared, step: FirstStep) {
     match step {
         FirstStep::Connect => ui.trigger(Command::Accounts),
         FirstStep::Link => ui.trigger(Command::AddSong),
-        FirstStep::Folder => {
-            let dialog = FileDialog::open_folder().title("Where are your songs?");
-            shared.choose(ui, dialog, |model, ui, folder| {
-                // A string of JSON is also one of TOML.
-                let folder = Value::from(folder[0].to_string_lossy()).to_string();
-                let args = args!["config", "set", "--", "paths.tracks_dir", folder];
-                model.shared.save_setting(ui, args, "This is your library now".into());
-            });
-        }
+        FirstStep::Folder => set_up(ui, shared, SONGS),
     }
+}
+
+/// Opens the guide at this page.
+fn set_up(ui: &mut Ui<'_>, shared: &Shared, step: usize) {
+    shared.later(ui, move |model, _| (model.setup.step, model.page) = (step, Page::Setup));
 }
 
 /// `at` is the section, and the place of the song in it: what follows there plays next.

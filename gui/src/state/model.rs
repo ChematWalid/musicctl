@@ -25,6 +25,7 @@ use super::playlist_actions::Forms;
 use super::query::Query;
 use super::queue::Queue;
 use super::search::Search;
+use super::setup::Setup;
 use super::shared::{Shared, Task};
 use super::sinks::Sink;
 use super::smart::Smart;
@@ -71,6 +72,7 @@ pub struct Model {
     pub smart: Smart,
     pub stats: Statistics,
     pub year: Year,
+    pub setup: Setup,
     pub upkeep: Upkeep,
     pub settings: Settings,
     /// The dialogs about playlists.
@@ -84,6 +86,7 @@ impl Model {
     pub fn new(client: Arc<dyn Client>, window: Window) -> (Model, Receiver<Task>) {
         let (shared, inbox) = Shared::new(client);
         let state = &window.state;
+        let without_guide = state.without_guide;
         let model = Model {
             page: state.page,
             search: Search::new(&state.source),
@@ -107,6 +110,7 @@ impl Model {
             smart: Smart::default(),
             stats: Statistics::default(),
             year: Year::default(),
+            setup: Setup { without_guide, ..Setup::default() },
             upkeep: Upkeep::default(),
             settings: Settings::default(),
             forms: Forms::default(),

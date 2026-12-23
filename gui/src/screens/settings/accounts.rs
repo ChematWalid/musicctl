@@ -43,6 +43,14 @@ const ACCOUNTS: [(&str, AccountCard<'static>); 3] = [
 ];
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts) {
+    cards(ui, shared, accounts, &ACCOUNTS.map(|(service, _)| service));
+    let about = "ListenBrainz, Subsonic and Jellyfin use a token or password. For safety it never passes \
+                 through this window: put it in secrets.toml next to the config file.";
+    ui.text(about).muted().w_fill();
+}
+
+/// The logins to these services.
+pub fn cards(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts, services: &[&str]) {
     // A login may have ended since this was shown last.
     if ui.local_mut("opened", || true, std::mem::take) {
         accounts.status.reload();
@@ -52,7 +60,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts) {
         shared.read_accounts(ui, &mut accounts.status);
     }
     loaded(ui, &accounts.status, |_, _| {});
-    for (service, card) in ACCOUNTS {
+    for (service, card) in ACCOUNTS.into_iter().filter(|(service, _)| services.contains(service)) {
         let known = accounts.status.value.iter().flatten().find(|account| account.service == service);
         let login = accounts.logins.get_mut(service);
         match ui.key(service, |ui| card.show(ui, known, login, shared.editing)) {
@@ -68,7 +76,4 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts) {
             None => {}
         }
     }
-    let about = "ListenBrainz, Subsonic and Jellyfin use a token or password. For safety it never passes \
-                 through this window: put it in secrets.toml next to the config file.";
-    ui.text(about).muted().w_fill();
 }
