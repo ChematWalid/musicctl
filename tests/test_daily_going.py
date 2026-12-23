@@ -213,6 +213,40 @@ def test_a_day_that_the_user_deleted_or_renamed_is_no_moment(week: Week) -> None
     assert week.files >= OLD
 
 
+@pytest.mark.parametrize("general", [(), ("-n",)], ids=["for real", "dry run"])
+@pytest.mark.parametrize(
+    "command",
+    [("library", "add", "{folder}"), ("library", "add", "{folder}", "--move"), ("import", "{folder}/{file}")],
+    ids=["add", "move", "import"],
+)
+def test_a_song_that_the_user_adds_without_a_playlist_is_theirs(
+    week: Week, tmp_path: Path, command: tuple[str, ...], general: tuple[str, ...]
+) -> None:
+    week.first()
+    mine = tmp_path / "mine"
+    mine.mkdir()
+    (mine / TIDE).write_bytes((week.cfg.tracks_dir / TIDE).read_bytes())
+    words = [word.format(folder=mine, file=TIDE) for word in command]
+    assert run(week.sandbox, "-q", *general, *words) == 0
+    assert week.next("-q") == 0
+    assert (TIDE in week.files) is (not general) and HARBOUR not in week.files
+    assert (TIDE in _pruned(week)) is False
+
+
+def test_an_undecided_song_that_the_user_adds_is_theirs(week: Week, tmp_path: Path) -> None:
+    week.first(counted=False)
+    assert week.next("-q") == 0 and week.pending == OLD
+    assert run(week.sandbox, "-q", "import", str(week.cfg.tracks_dir / TIDE)) == 0
+    assert week.pending == OLD - {TIDE} and daily_runs.read(week.cfg.state_dir).spared == {TIDE}
+
+
+def test_adding_other_songs_again_notes_nothing(week: Week) -> None:
+    week.first()
+    before = (week.cfg.state_dir / daily_runs.FILENAME).read_bytes()
+    assert run(week.sandbox, "-q", "import", str(week.cfg.tracks_dir / "Alpha - One.mp3")) == 0
+    assert (week.cfg.state_dir / daily_runs.FILENAME).read_bytes() == before
+
+
 # ---- The table of cases --------------------------------------------------------------------
 
 

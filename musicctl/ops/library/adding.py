@@ -25,6 +25,7 @@ from ...download.local import TrackIndex
 from ...errors import MusicctlError, UsageError
 from ...platform.drives import same_drive
 from ...platform.files import remove, settle_folder
+from ...services import daily_runs
 from ...smart.tags import read_tags
 from .checking import enough_space, size_of
 from .folders import is_set_up
@@ -90,7 +91,7 @@ class _Sources:
 
 
 class _Library:
-    """The names in `Tracks/`, with those that were just added."""
+    """The names in `Tracks/`, with those that were just added; `known` are files that were to be added again."""
 
     def __init__(self, cfg: MusicConfig) -> None:
         self.folder = cfg.tracks_dir
@@ -99,6 +100,7 @@ class _Library:
         self._index = TrackIndex(names, merged_files(cfg))
         self._taken = {name.casefold(): self.folder / name for name in names}
         self._new: dict[str, Path] = {}
+        self.known: set[str] = set()
 
     def place(self, song: Path) -> tuple[Path, Path | None]:
         """Where `song` would go, and the file that is the same song (None: there is none)."""
@@ -204,6 +206,8 @@ def add(
             log.warning("%s was not added: %s", song, exc)
             report.failed.append(f"{song}: {exc}")
         meter.end(song)
+    if not dry_run:
+        daily_runs.chosen_by_user(cfg.state_dir, library.known)
     for problem in library.sources.delete():
         log.warning("%s", problem)
         report.failed.append(problem)
@@ -213,6 +217,7 @@ def add(
 def _add_one(song: Path, library: _Library, how: How, dry_run: bool, report: Added, meter: Meter) -> None:
     target, twin = library.place(song)
     if twin is not None:
+        library.known.add(twin.name)
         report.doubles.append(str(song))
         if how == "move" and not dry_run:
             report.lyrics += _bring_lyrics(song, twin, how, meter, library.sources)

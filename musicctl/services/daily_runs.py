@@ -170,3 +170,11 @@ def give_to_library(state_dir: Path, files: Collection[str]) -> None:
         return Runs(tuple(made), runs.spared.union(files), tuple(day for day in days if day.files))
 
     change(state_dir, given)
+
+
+def chosen_by_user(state_dir: Path, files: Iterable[str]) -> None:
+    """The user added `files` to the library, without a playlist: those that a day had brought are theirs now."""
+    runs = load(state_dir)
+    brought = [*(run.files or () for run in runs.made), *(day.files for day in runs.undecided)]
+    if theirs := set().union(*brought).intersection(files):
+        give_to_library(state_dir, theirs)

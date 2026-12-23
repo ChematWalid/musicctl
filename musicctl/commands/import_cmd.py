@@ -15,6 +15,7 @@ from ..formats import FORMATS, TrackRef, format_for_path
 from ..ops.importing import ImportOptions, ImportReport, resolve_ref
 from ..ops.transform import insert_entries
 from ..platform.reading import read_text
+from ..services import daily_runs
 from ..ui.plural import count
 from ..ui.prompt import ask_duplicate_policy
 from .args import add_dup_flags, add_no_pin, add_no_refresh, add_position, dup_mode
@@ -72,6 +73,8 @@ def _write(
     tracker.finish(detail=f"{len(entries)}/{len(refs)} resolved")
 
     if not playlist:
+        if not ctx.dry_run:
+            daily_runs.chosen_by_user(ctx.cfg.state_dir, (entry.filename for entry in entries))
         return "", {}, report
     name = ctx.store.resolve(playlist)
     if refs and not entries:  # nothing resolved: keep what is there, also with --replace
