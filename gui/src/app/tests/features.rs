@@ -364,11 +364,17 @@ fn the_query_reference_leaves_out_what_is_refused() {
 #[test]
 fn settings_follow_changes_from_elsewhere() {
     let (client, mut harness) = start();
+    let says = |player: &str| answer(&client, "config show", json!({"play": {"player": player}}));
+    let has = |gui: &Gui, player| {
+        gui.model.settings.config.value.as_ref().is_some_and(|it| it["play"]["player"] == player)
+    };
+    says("mpv");
     harness.click(Role::Link, "Settings");
-    until_called(&client, &mut harness, "config");
+    wait(&mut harness, |gui| has(gui, "mpv"));
+    says("vlc");
     let set = entry("c", "terminal", "config set play.player vlc", "Change a setting", "done");
     client.say(json!({"type": "activity", "entry": set}));
-    until_called(&client, &mut harness, "config");
+    wait(&mut harness, |gui| has(gui, "vlc"));
 }
 
 #[test]

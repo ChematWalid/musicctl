@@ -160,7 +160,7 @@ fn it_is_turned_on_and_off_in_the_settings() {
     harness.settle();
     harness.click(Role::Switch, "Make a new playlist each day");
     let lines = until_called(&client, &mut harness, "timer disable");
-    assert_eq!(lines[1..3], ["config set -- recommend.daily \"off\"", "timer disable daily"], "{lines:?}");
+    assert_eq!(lines, ["config set -- recommend.daily \"off\"", "timer disable daily"], "{lines:?}");
 }
 
 #[test]

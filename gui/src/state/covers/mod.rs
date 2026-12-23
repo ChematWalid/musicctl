@@ -238,9 +238,10 @@ impl Covers {
         self.files.get(file).map(|answer| answer.value.clone())
     }
 
-    /// Whether a batch is on its way.
-    pub fn is_asking(&self) -> bool {
-        self.asking
+    /// Whether something that the last frame missed is on its way: which songs have which names, where
+    /// their covers are, or the pictures.
+    pub fn is_loading(&self) -> bool {
+        self.asking || self.naming || self.readers > 0
     }
 }
 
