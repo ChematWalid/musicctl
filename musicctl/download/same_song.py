@@ -99,12 +99,12 @@ def refusal(song: str, error: Exception) -> dict[str, Any]:
     return {"song": song, "why": str(error), "artist": artist, "title": title, "choices": choices}
 
 
-def way_out(error: Exception, playlist: str) -> str:
-    """What to do about a song that was not downloaded, to be put behind its `error` ("": nothing special)."""
+def way_out(error: Exception, playlist: str) -> dict[str, str]:
+    """The `extra` of a message about a song that was not downloaded: a terminal shows the command that adds it."""
     if not isinstance(error, NoSameSongError):
-        return ""
+        return {}
     url = error.choices[0].url if error.choices else ""
-    return f" To add {'it' if url else 'one by its link'}: {add_command(url, error.names, playlist)}"
+    return {"command": add_command(url, error.names, playlist)}
 
 
 def _choice(video: Video, why: str) -> Choice:

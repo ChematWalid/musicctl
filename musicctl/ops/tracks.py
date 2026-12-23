@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 from ..core.manifest import unpin_track
 from ..core.models import PlaylistEntry, TrackResult
 from ..core.store import PlaylistStore
-from ..download import resolve_and_download, way_out
+from ..download import refusal, resolve_and_download, way_out
 from ..smart.context import Candidate
 from ..ui.progress import ProgressTracker
 
@@ -21,20 +22,19 @@ def localize(
     tracks: list[Candidate],
     dry_run: bool,
     tracker: ProgressTracker,
-    by_url: bool = False,
     playlist: str = "",
-) -> tuple[list[PlaylistEntry], int]:
+) -> tuple[list[PlaylistEntry], list[dict[str, Any]]]:
     """
     Playlist entries for `tracks`, downloading those that are not in the library yet.
 
-    `by_url` downloads exactly the track's `url` where it has one, instead of searching for its
-    label. `playlist` is where they go, for the message about one that is not found. Downloaded tracks get their `filename` filled in (not in dry runs).
+    A track with a `url` is exactly that song; others are searched for by their names. `playlist` is where they go,
+    for the message about one that is not found. Downloaded tracks get their `filename` filled in (not in dry runs).
 
     Returns:
-        `(entries in order, number of failed downloads)`.
+        `(entries in order, those that were not downloaded as in `refusal`)`.
     """
     entries: list[PlaylistEntry] = []
-    failed = 0
+    refused: list[dict[str, Any]] = []
     for idx, track in enumerate(tracks):
 
         def on_progress(pct: float, stage: str, _idx: int = idx, _label: str = track.label) -> None:
@@ -47,7 +47,7 @@ def localize(
         try:
             found = resolve_and_download(
                 store.cfg,
-                query=track.url if by_url and track.url else track.label,
+                query=track.url or track.label,
                 artist=track.artist.split(",")[0].strip(),
                 title=track.title,
                 dry_run=dry_run,
@@ -55,14 +55,14 @@ def localize(
                 seconds=track.duration,
             )
         except Exception as exc:  # noqa: BLE001 - one failed download must not abort the rest; logged + counted
-            log.warning("Failed to download '%s': %s%s", track.label, exc, way_out(exc, playlist))
-            failed += 1
+            log.warning("Failed to download '%s': %s", track.label, exc, extra=way_out(exc, playlist))
+            refused.append({**refusal(track.label, exc), "playlist": playlist})
             continue
         if not dry_run:
             track.filename = found.path.name
         entries.append(store.entry_for(found))
-    tracker.finish(detail=f"{len(entries)} ready, {failed} failed")
-    return entries, failed
+    tracker.finish(detail=f"{len(entries)} ready, {len(refused)} failed")
+    return entries, refused
 
 
 def remove_files(

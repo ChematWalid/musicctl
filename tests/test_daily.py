@@ -51,13 +51,15 @@ class Radio:
             for i, t in enumerate(self.songs)
         ]
 
-    def download(self, cfg: MusicConfig, query: str, **options: Any) -> TrackResult:
+    def download(self, cfg: MusicConfig, query: str, artist: str, title: str, **options: Any) -> TrackResult:
+        assert query.startswith(URL)
+        name = f"{artist} - {title}"
         if self.offline:
             raise RuntimeError("no network")
-        self.downloads.append(query)
-        path = self.cfg.tracks_dir / f"{query}.mp3"
+        self.downloads.append(name)
+        path = self.cfg.tracks_dir / f"{name}.mp3"
         path.write_bytes(b"ID3")
-        return TrackResult(path, query, 100)
+        return TrackResult(path, name, 100)
 
 
 @pytest.fixture
@@ -225,9 +227,9 @@ def test_without_any_music_it_says_what_to_do(
 def test_a_dry_run_downloads_nothing(
     sandbox: Path, cfg: MusicConfig, store: PlaylistStore, radio: Radio
 ) -> None:
-    def download(cfg: MusicConfig, query: str, dry_run: bool, **options: Any) -> TrackResult:
+    def download(cfg: MusicConfig, title: str, dry_run: bool, **options: Any) -> TrackResult:
         assert dry_run
-        return TrackResult(cfg.tracks_dir / f"{query}.mp3", query, 0)
+        return TrackResult(cfg.tracks_dir / f"{title}.mp3", title, 0)
 
     tracks.resolve_and_download = download  # type: ignore[assignment]  # undone by the fixture
     assert run(sandbox, "-q", "-n", "recommend", "--daily") == 0

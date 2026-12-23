@@ -169,13 +169,11 @@ def apply(
     tracks removed remotely are dropped only if `remove` is set and the removal is proven.
 
     Returns:
-        `{"added", "removed", "failed"}` (filenames, filenames, number of failed downloads).
+        `{"added", "removed", "failed", "not_downloaded"}` (filenames, filenames, how many, and which).
     """
     state_dir, name, base = store.cfg.state_dir, changes.playlist, changes.base
     tracks = [t for _id, t in changes.added]
-    entries, failed = (
-        localize(store, tracks, False, tracker, by_url=True, playlist=name) if tracks else ([], 0)
-    )
+    entries, refused = localize(store, tracks, False, tracker, playlist=name) if tracks else ([], [])
     gone = set(changes.dropped(remove))
     old = store.load(name)
     kept = [e for e in old if e.filename not in gone]
@@ -198,5 +196,6 @@ def apply(
     return {
         "added": list(added),
         "removed": [e.filename for e in old if e.filename in gone],
-        "failed": failed,
+        "failed": len(refused),
+        "not_downloaded": refused,
     }
