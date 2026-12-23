@@ -235,6 +235,8 @@ cpui::actions! {
         AddSong = "add-song",
         /// Shows what came of the last push to YouTube Music.
         Pushed = "pushed",
+        /// Looks for what is wrong with the library, and shows it.
+        Problems = "problems",
         /// Writes down the lyrics of a song for which none were found, by listening to it.
         WriteLyrics = "write-lyrics",
     }

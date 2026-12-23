@@ -23,6 +23,7 @@ mod player;
 mod playing_now;
 mod push;
 mod reading;
+mod refused;
 mod search;
 mod setup;
 mod sidebar;

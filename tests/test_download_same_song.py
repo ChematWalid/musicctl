@@ -236,12 +236,17 @@ def test_a_title_in_other_letters(
     cfg: MusicConfig, found: Downloaders, capsys: pytest.CaptureFixture[str]
 ) -> None:
     other = video("arabic", BAHR, "Mira Vale - Topic")
-    found.set(
-        youtube=[video("harbour", "Mira Vale - Harbour"), video("live", "Mira Vale - Bahr (Live)"), other]
-    )
+    names = video("names", BAHR, "\u0645\u064a\u0631\u0627 - Topic")
+    live = video("live", "Mira Vale - Bahr (Live)")
+    found.set(youtube=[video("harbour", "Mira Vale - Harbour"), live, names, other])
     code, envelope = add(cfg, capsys, "Mira Vale - Bahr", "--yt")  # its length is not known
     assert code == 1 and envelope["data"]["choices"][0]["url"] == URL + other["id"]
-    assert envelope["data"]["choices"][0]["why"] == "its title is in other letters"
+    assert [choice["why"] for choice in envelope["data"]["choices"]] == [
+        "its title is in other letters",
+        "its names are in other letters",
+        "it is \u201clive\u201d",
+        "another title",
+    ]
     resolve_and_download(cfg, "", "Mira Vale", "Bahr", searches=("youtube",), seconds=203)
     assert found.downloaded() == [URL + other["id"]] and "Mira Vale - Bahr.mp3" in files(cfg)
 
@@ -265,7 +270,10 @@ def test_import_names_the_way_out(
     playlist.write_text("#EXTM3U\n#EXTINF:-1,Juno Reed - Tide\nJuno Reed - Tide.mp3\n", encoding="utf-8")
     found.set(youtube=[LIVE])
     assert cli(cfg, "--json", "import", str(playlist), "--yt") == 1
-    [warning] = json.loads(capsys.readouterr().out)["meta"]["warnings"]
+    envelope = json.loads(capsys.readouterr().out)
+    [failed] = envelope["data"]["imports"][0]["failed"]
+    assert failed["song"] == "Juno Reed - Tide" and failed["choices"][0]["url"] == URL + LIVE["id"]
+    [warning] = envelope["meta"]["warnings"]
     command = warning.partition("To add it: ")[2]
     assert command == command_line(
         ["musicctl", "add", URL + LIVE["id"], "--artist=Juno Reed", "--title=Tide", "-p", "Party"]
@@ -310,10 +318,11 @@ def test_sync_loses_no_song_silently(
         envelope = json.loads(capsys.readouterr().out)
         return code, envelope["data"]["reports"][0], envelope["meta"]["warnings"]
 
-    def doctor() -> list[str]:
+    def doctor() -> list[dict[str, Any]]:
         capsys.readouterr()
         cli(cfg, "--json", "doctor", "--only", "missing-songs")
-        return [f["message"] for f in json.loads(capsys.readouterr().out)["data"]["findings"]]
+        findings: list[dict[str, Any]] = json.loads(capsys.readouterr().out)["data"]["findings"]
+        return findings
 
     names = ["--artist=Juno Reed, Mira Vale", "--title=Tide", "-p", "Mix"]
     command = command_line(["musicctl", "add", URL + "spotdlvideo", *names])
@@ -322,13 +331,15 @@ def test_sync_loses_no_song_silently(
     assert code == 1 and "seconds longer" in missing["why"] and missing["command"] == command
     assert (missing["song"], missing["url"]) == ("Juno Reed, Mira Vale - Tide", URL + "spotdlvideo")
     assert (missing["playlist"], missing["skipped"]) == ("Mix", False)
+    assert (missing["artist"], missing["title"]) == ("Juno Reed, Mira Vale", "Tide")
     assert any(command in warning for warning in warnings)
     assert sync()[1]["not_downloaded"] == sync()[1]["not_downloaded"] == [missing]
     calls = len(found.calls())
     for options in ((), ("--dry-run",)):  # it failed three times: not tried, but named
         assert sync(*options)[1]["not_downloaded"] == [missing | {"skipped": True}]
     assert len(found.calls()) == calls
-    assert len(doctor()) == 1 and command in doctor()[0]
+    [finding] = doctor()
+    assert command in finding["message"] and finding["song"] | {"skipped": False} == missing
 
     # What the command says, with another video: the sync knows the file, and nothing is missing any more.
     found.set(youtube=[RIGHT])

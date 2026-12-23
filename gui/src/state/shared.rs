@@ -21,6 +21,7 @@ use super::preview::Preview;
 use super::push::Push;
 use super::questions::Questions;
 use super::reading::Reading;
+use super::refused::Refusals;
 use super::trail::Scrolled;
 use crate::text::shortened;
 
@@ -60,6 +61,8 @@ pub struct Shared {
     /// What a button would do, before it is pressed.
     pub preview: Preview,
     pub push: Push,
+    /// Songs that were not downloaded.
+    pub refusals: Refusals,
     pub covers: Covers,
     pub likes: Likes,
     pub lyrics: SongLyrics,
@@ -91,6 +94,7 @@ impl Shared {
             questions: Questions::default(),
             preview: Preview::default(),
             push: Push::default(),
+            refusals: Refusals::default(),
             covers: Covers::default(),
             likes: Likes::default(),
             lyrics: SongLyrics::default(),

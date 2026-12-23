@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
 from ..core.models import TrackResult
 from ..core.store import PlaylistStore
-from ..download import SPOTDL, YOUTUBE, NoSameSongError, resolve_and_download, way_out
+from ..download import SPOTDL, YOUTUBE, refusal, resolve_and_download, way_out
 from ..inputs.batch import BatchItem
 from .duplicates import DuplicatePolicy
 from .edit import add_track
@@ -76,8 +76,7 @@ def add_batch(
             )
         except Exception as exc:  # noqa: BLE001 - one failed row must not abort the batch; logged + counted
             log.error("Row %d failed (%s): %s%s", idx, hint, exc, way_out(exc, targets[0]))
-            choices = [asdict(choice) for choice in exc.choices] if isinstance(exc, NoSameSongError) else []
-            report.failed.append({"row": idx, "song": hint, "why": str(exc), "choices": choices})
+            report.failed.append({"row": idx, **refusal(hint, exc)})
             report.errors += 1
             continue
         results = _add_to(store, targets, track, item.position or options.position, options, report.changed)

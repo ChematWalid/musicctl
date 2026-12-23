@@ -25,7 +25,7 @@ impl Download {
             let args = [args!["sync", "spotify", "--playlist"], urls].concat();
             ui.row().gap(space::TIGHT).children(|ui| {
                 if ui.button("Download").icon(IconName::Download).primary().disabled(off).clicked() {
-                    shared.run(ui, "Download playlists", args.clone());
+                    shared.sync(ui, "Download playlists", args.clone());
                     self.links.clear();
                 }
                 previews::offer(ui, shared, "Download", &args, off);
@@ -54,7 +54,7 @@ fn update(ui: &mut Ui<'_>, shared: &mut Shared) {
                         if *name == all { button.icon(IconName::Sync).primary() } else { button.outline() };
                     let busy = shared.jobs.runs(title);
                     if button.disabled(busy).clicked() {
-                        shared.run(ui, *title, args.clone());
+                        shared.sync(ui, title, args.clone());
                     }
                     previews::offer(ui, shared, name, args, busy);
                 });

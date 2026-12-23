@@ -9,6 +9,9 @@ use crate::state::counting::Service;
 use crate::state::loaded::Loaded;
 use crate::theme::space;
 
+/// What the switch is called.
+pub const COUNTING: &str = "Count what I listen to";
+
 /// `source` is where the statistics take their plays from. Returns whether it is to be on.
 pub fn counting_settings(
     ui: &mut Ui<'_>,
@@ -18,7 +21,7 @@ pub fn counting_settings(
 ) -> Option<bool> {
     let known = service.value.as_ref();
     let mut on = known.is_some_and(|service| service.enabled);
-    let switch = ui.switch(&mut on, "Count what I listen to").disabled(disabled || known.is_none());
+    let switch = ui.switch(&mut on, COUNTING).disabled(disabled || known.is_none());
     let changed = switch.changed();
     let about = format!(
         "Notes what {COUNTED_PLAYERS} play, also while this window is closed. If you logged in to ListenBrainz \

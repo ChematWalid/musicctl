@@ -16,7 +16,7 @@ class MissingSongsCheck(NoFix):
     def run(self, app: App) -> list[Finding]:
         """One finding for each song."""
         failures = FailureLog(app.cfg.state_dir).items.values()
-        return [Finding(self.name, "warning", f.describe(), f.label) for f in failures]
+        return [Finding(self.name, "warning", f.describe(), f.label, song=f.told()) for f in failures]
 
 
 CHECKS.register("missing-songs", MissingSongsCheck())

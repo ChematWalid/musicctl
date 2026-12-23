@@ -11,6 +11,7 @@ pub mod playing;
 pub mod playlists;
 pub mod previews;
 pub mod query;
+pub mod refused;
 pub mod services;
 pub mod settings;
 pub mod setup;

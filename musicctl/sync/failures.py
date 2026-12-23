@@ -36,6 +36,7 @@ class Failure:
         url: The closest that was found instead ("": nothing).
         command: What adds another video as this song.
         source: Which source asked for it.
+        artist / title: What the file has to be called, so that the next sync knows it.
     """
 
     label: str
@@ -46,10 +47,18 @@ class Failure:
     playlist: str = ""
     command: str = ""
     source: str = ""
+    artist: str = ""
+    title: str = ""
+
+    def told(self) -> dict[str, str]:
+        """For `--json`: what a program needs to say so, and to add another video as this song."""
+        names = ("why", "url", "playlist", "command", "artist", "title")
+        return {"song": self.label} | {name: getattr(self, name) for name in names}
 
     @classmethod
     def of(cls, track: RemoteTrack, source: str, count: int = 0, last_attempt: str = "") -> Failure:
         """`track`, with the reason that its `trouble` has."""
+        artist = ", ".join(track.artists)
         return cls(
             label=track.expected_stem,
             count=count,
@@ -57,8 +66,10 @@ class Failure:
             why=track.trouble.why or "nothing was found, or it could not be downloaded",
             url=track.trouble.url,
             playlist=track.playlist,
-            command=add_command(track.trouble.url, (", ".join(track.artists), track.title), track.playlist),
+            command=add_command(track.trouble.url, (artist, track.title), track.playlist),
             source=source,
+            artist=artist,
+            title=track.title,
         )
 
     def describe(self) -> str:
