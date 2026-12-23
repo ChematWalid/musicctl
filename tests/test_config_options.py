@@ -12,13 +12,14 @@ from typing import Any
 import pytest
 
 from musicctl.cli import main
+from musicctl.commands import COMMANDS
 from musicctl.commands.config_cmd import example_text
 from musicctl.core.config import config_from_dict
 from musicctl.formats import FORMATS
 from musicctl.formats.m3u import M3U
 from musicctl.services.player import PLAYERS
 from musicctl.settings import choices
-from musicctl.settings.base import KINDS, Setting
+from musicctl.settings.base import ACTIONS, KINDS, Setting
 from musicctl.settings.describe import SECRETS, describe, options
 from musicctl.settings.table import find, groups
 
@@ -84,6 +85,18 @@ def test_each_setting_makes_sense() -> None:
         assert setting.needs is None or find(setting.needs.key), setting.key
         if it["default"] not in (None, "", []):
             assert setting.check(it["default"], EMPTY) == it["default"], setting.key
+
+
+def test_texts_lead_to_actions_and_never_to_a_terminal() -> None:
+    commands = re.compile(rf"musicctl (-|({'|'.join(COMMANDS.names())})\b)")
+    used = set()
+    for setting in ALL:
+        texts = " ".join((setting.label, setting.help, setting.danger))
+        assert not commands.search(texts), setting.key
+        used.add(setting.action)
+    assert used == {"", *ACTIONS}
+    for command in ACTIONS.values():
+        assert set(command.split()) & set(COMMANDS.names())
 
 
 def test_every_secret_that_the_code_asks_for_is_listed() -> None:

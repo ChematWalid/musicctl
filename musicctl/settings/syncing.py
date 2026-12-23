@@ -53,9 +53,10 @@ SYNC = [
         "switch",
         "Delete playlists that were deleted there",
         SyncOptions.remove_deleted_playlists,
-        "Deletes files: the playlist here and its folder, not the songs. \u201cmusicctl undo\u201d brings it back.",
+        "Deletes files: the playlist here and its folder, not the songs. It can be undone.",
         "When a playlist is gone from the service, the next sync deletes it here too, with its folder. "
         "Playlists that you made here and the songs themselves stay.",
+        action="undo",
     ),
     Setting(
         "sync.prune_orphans",
@@ -64,7 +65,8 @@ SYNC = [
         SyncOptions.prune_orphans,
         "Deletes files for good: after each sync, every song that no playlist uses.",
         "Each sync then deletes every song of your library that is in no playlist, also those you added "
-        "yourself. They cannot be brought back. \u201cmusicctl -n sync\u201d lists them before.",
+        "yourself. They cannot be brought back, so look at the preview first.",
+        action="preview_sync",
     ),
     Setting(
         "sync.link_mode",
@@ -108,9 +110,17 @@ SYNC = [
         "ytmusic.auth_file", "text", "File with the YouTube Music login", DEFAULT_AUTH_FILE, advanced=True
     ),
 ]
-MOVE = "It only names the folder: \u201cmusicctl library move\u201d takes along what is in it."
+MOVE = "It only names the folder. To take along what is in it, move the library instead."
 FOLDERS = [
-    Setting("paths.tracks_dir", "text", "Songs", folders.TRACKS, MOVE, advanced=True),
-    Setting("paths.playlists_dir", "text", "Playlists", folders.PLAYLISTS, MOVE, advanced=True),
+    Setting("paths.tracks_dir", "text", "Songs", folders.TRACKS, MOVE, action="move_library", advanced=True),
+    Setting(
+        "paths.playlists_dir",
+        "text",
+        "Playlists",
+        folders.PLAYLISTS,
+        MOVE,
+        action="move_library",
+        advanced=True,
+    ),
     Setting("paths.state_dir", "text", "What musicctl remembers", folders.STATE, advanced=True),
 ]
