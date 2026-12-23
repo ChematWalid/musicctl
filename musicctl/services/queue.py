@@ -23,6 +23,7 @@ from ..platform import files
 from ..platform.reading import read_text
 from . import last_played, place
 from .control import LOCK_FILENAME, MpvControl, Status, find, pause_others, settled
+from .control.players import on_bus
 from .place import Draw, Place, Shuffle, Song, Source, Where, arranged, m3u
 from .player import started_players
 
@@ -147,6 +148,19 @@ def read(cfg: MusicConfig) -> Listing | None:
         return None
     place = _read(control)
     return Listing(place, f"{control.pid}-", place.turns(again=control.status().repeat == "all"))
+
+
+def files_in_players(cfg: MusicConfig) -> set[str]:
+    """The files that play or wait in a player. Raises `MusicctlError` when one runs that does not tell its list."""
+    started, found = started_players(cfg), set()
+    for player in started:
+        if player.player != "mpv":
+            raise MusicctlError(f"{player.player} does not tell what waits in it.")
+        found |= {song.file for song in _read(MpvControl(cfg, player)).songs}
+    for control in on_bus(cfg, "", started):
+        if control.status().state != "stopped":
+            raise MusicctlError(f"{control.name} does not tell what waits in it.")
+    return found
 
 
 def shuffle_queue(control: MpvControl, mode: Shuffle, draw: Draw) -> None:

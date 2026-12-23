@@ -28,7 +28,14 @@ MAX_SUMMARY_LINES = 3
 DONE = {
     **{"Add": "Added", "Begin": "Began", "Change": "Changed", "Clean": "Cleaned", "Copy": "Copied"},
     **{"Create": "Created", "Delete": "Deleted", "Edit": "Edited", "Embed": "Embedded", "Export": "Exported"},
-    **{"Fill": "Filled", "Import": "Imported", "Install": "Installed", "Log": "Logged", "Make": "Made"},
+    **{
+        "Fill": "Filled",
+        "Import": "Imported",
+        "Install": "Installed",
+        "Keep": "Kept",
+        "Log": "Logged",
+        "Make": "Made",
+    },
     **{"Measure": "Measured", "Merge": "Merged", "Move": "Moved", "Pull": "Pulled", "Push": "Pushed"},
     **{"Rebuild": "Rebuilt", "Refresh": "Refreshed", "Remove": "Removed", "Rename": "Renamed"},
     **{"Repair": "Repaired", "Restore": "Restored", "Save": "Saved", "Shuffle": "Shuffled", "Sort": "Sorted"},
@@ -134,6 +141,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         error = str(exc) or type(exc).__name__
         raise
     finally:
+        entry = replace(entry, removed=out.removed)
         hidden = args.spec.secrets_of(args)  # by now it may have read one from stdin
         error = error and _without(_clean(error), hidden)
         summary = None if hidden else _summary(out.message)

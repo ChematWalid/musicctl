@@ -18,7 +18,7 @@ from ..services.suggestions import Recommendation
 from ..ui.plural import count
 from .args import add_dup_flags, add_no_pin, add_no_refresh
 from .base import CommandSpec, Context, register
-from .recommend_daily import make_daily, show_days
+from .recommend_daily import include_earlier, keep, make_daily, show_days
 from .recommend_save import save
 
 log = logging.getLogger("musicctl")
@@ -27,6 +27,7 @@ DEFAULT_SIZE = 15
 ACTIONS = {
     "last": "the songs found last",
     "days": "the daily playlists",
+    "keep": "make a daily playlist an ordinary one, which stays",
     "dismiss": "do not recommend these songs again",
     "restore": "the reverse of dismiss",
 }
@@ -42,10 +43,32 @@ def configure(p: argparse.ArgumentParser) -> None:
         metavar="ACTION",
         help="; ".join(f"{name}: {what}" for name, what in ACTIONS.items()) + " (default: find new songs)",
     )
-    p.add_argument("urls", nargs="*", metavar="URL", help="For dismiss and restore: addresses of songs")
+    p.add_argument(
+        "urls",
+        nargs="*",
+        metavar="VALUE",
+        help="For dismiss and restore: addresses of songs; for keep: a weekday (default: the newest)",
+    )
     add_seed_options(p)
     p.set_defaults(size=None)  # to know whether it was given: --daily has a default of its own
     _add_targets(p)
+    _add_days(p)
+
+
+def _add_days(p: argparse.ArgumentParser) -> None:
+    """What `days` and `keep` take."""
+    p.add_argument(
+        "--include-earlier",
+        action="store_true",
+        help='With days: when `daily_after` is "delete", the days that are there now go with their songs too',
+    )
+    p.add_argument(
+        "--as",
+        dest="keep_as",
+        default="",
+        metavar="NAME",
+        help="With keep: the name of the playlist (default: one with the date)",
+    )
 
 
 def _add_targets(p: argparse.ArgumentParser) -> None:
@@ -91,10 +114,17 @@ def _add_targets(p: argparse.ArgumentParser) -> None:
 
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
     """Raises `UsageError` for arguments that do not fit together."""
-    if bool(args.urls) != (args.action in TAKE_URLS):
+    if args.action == "keep":
+        if len(args.urls) > 1:
+            raise UsageError("`recommend keep` takes one day.")
+    elif bool(args.urls) != (args.action in TAKE_URLS):
         raise UsageError(f"Use `recommend {'|'.join(TAKE_URLS)} URL...`; the others take no address.")
     if args.if_due and not args.daily:
         raise UsageError("--if-due goes with --daily.")
+    if args.keep_as and args.action != "keep":
+        raise UsageError("--as goes with `recommend keep`.")
+    if args.include_earlier and args.action != "days":
+        raise UsageError("--include-earlier goes with `recommend days`.")
     if args.refresh_cache and (args.daily or args.save or args.playlist or args.action):
         raise UsageError("--refresh-cache only finds songs: it goes with none of the other actions.")
 
@@ -152,7 +182,9 @@ def _act(ctx: Context) -> int:
     if ctx.args.action == "last":
         return _show(ctx, suggestions.last(state_dir), {})
     if ctx.args.action == "days":
-        return show_days(ctx)
+        return include_earlier(ctx) if ctx.args.include_earlier else show_days(ctx)
+    if ctx.args.action == "keep":
+        return keep(ctx)
     if not ctx.dry_run:
         change = suggestions.dismiss if ctx.args.action == "dismiss" else suggestions.restore
         urls = change(state_dir, urls)
@@ -163,6 +195,10 @@ def _act(ctx: Context) -> int:
 
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" when it only prints)."""
+    if args.action == "keep":
+        return f"Keep {next(iter(args.urls), 'the newest day')} as a playlist"
+    if args.include_earlier:
+        return "Change which daily playlists go with their songs"
     if args.daily:
         return "Make the daily recommendations"
     if args.save:

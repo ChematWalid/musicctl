@@ -239,7 +239,7 @@ def remove(place: Place, idents: Collection[int]) -> Place:
         UsageError: If one of them plays now.
     """
     if place.current.id in idents:
-        raise UsageError("That song plays now. `musicctl player next` goes on to the next one.")
+        raise UsageError("That song plays now.", action="next_song")
     left = _put(place, [s for s in place.songs if s.id not in idents])
     return _reordered(replace(left, added={i: w for i, w in place.added.items() if i not in idents}))
 

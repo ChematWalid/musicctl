@@ -73,7 +73,7 @@ def selection(args: argparse.Namespace) -> expr.Predicate | None:
         return None
     if args.kind or (args.sort and args.sort not in SORTERS):
         option = "--kind" if args.kind else f"--sort {args.sort}"
-        raise UsageError(f"{option} is about playlists: musicctl list --playlists {option}")
+        raise UsageError(f"{option} is about playlists: it needs --playlists.")
     if not (args.where or fields or args.sort or args.reverse or args.extra):
         return None
     keeps = expr.check(fields, Source(""))

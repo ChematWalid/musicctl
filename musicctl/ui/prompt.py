@@ -32,3 +32,11 @@ def ask_duplicate_policy(policy: DuplicatePolicy, dup_count: int, target: str) -
     if choice.startswith("c"):
         raise CancelledError("Cancelled by user.")
     return "skip"
+
+
+def confirm(danger: str) -> None:
+    """Ask before something that has a `danger` ("": none). Without a TTY nobody is asked. Raises `CancelledError`."""
+    if not danger or not sys.stdin.isatty():
+        return
+    if not input(f"{danger}\nGo on? [y/N] ").strip().lower().startswith("y"):
+        raise CancelledError("Nothing was changed.")

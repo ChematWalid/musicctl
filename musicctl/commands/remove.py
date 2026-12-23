@@ -39,7 +39,7 @@ def run(ctx: Context) -> int:
     elif args.second:
         playlists, target = [args.first], args.second
     else:
-        log.error("Name the playlist with -p/--playlist, or use: musicctl remove <playlist> <target>")
+        log.error("Name the playlist before the song, or with -p/--playlist.")
         return EXIT_USAGE
 
     removed_by_playlist: dict[str, list[str]] = {}

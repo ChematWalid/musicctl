@@ -45,7 +45,7 @@ def _positions(raw: list[str]) -> list[int]:
     try:
         return [int(p) for p in raw]
     except ValueError as exc:
-        raise UsageError(f"Positions are numbers, as shown by `musicctl list NAME`: {exc}") from exc
+        raise UsageError(f"Positions are numbers, as in the list of the playlist: {exc}") from exc
 
 
 def check(args: argparse.Namespace, interactive: bool = True) -> None:

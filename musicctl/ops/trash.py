@@ -154,6 +154,14 @@ def put_back(batch: Batch, tracks_dir: Path) -> Restored:
     return done
 
 
+def empty(batch: Batch) -> None:
+    """Delete `batch` for good; its list goes last, so that this can be repeated. Raises `OSError`."""
+    for name in batch.files:
+        remove(batch.folder / name, missing_ok=True)
+    remove(batch.folder / CONTENTS, missing_ok=True)
+    _drop_if_empty(batch.folder)
+
+
 def _drop_if_empty(folder: Path) -> None:
     if not any(folder.iterdir()):
         folder.rmdir()

@@ -174,7 +174,12 @@ def test_cancel_passes_broad_handlers_and_is_a_distinct_error(
     assert call(rpc, "cancel", job=job) == {"job": job, "running": True}
     envelope = client.finished(job)[-1]["envelope"]
     assert not envelope["ok"]
-    assert envelope["error"] == {"type": "JobCancelled", "message": "Cancelled.", "exit_code": 130}
+    assert envelope["error"] == {
+        "type": "JobCancelled",
+        "message": "Cancelled.",
+        "exit_code": 130,
+        "action": "",
+    }
     [done] = call(rpc, "jobs")
     assert done["envelope"] == envelope and done["progress"]["message"] == "working"
     assert call(rpc, "cancel", job=job) == {"job": job, "running": False}

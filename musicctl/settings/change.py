@@ -59,3 +59,13 @@ def parse_value(key: tuple[str, ...], text: str, old: Any, cfg: MusicConfig) -> 
         kinds = dict(KINDS.values())
         raise UsageError(f"{name} must be {kinds.get(wanted, 'set key by key: it is a table')}")
     return value
+
+
+def danger_of(key: tuple[str, ...], text: str, cfg: MusicConfig) -> str:
+    """What to confirm before `text` is set ("" when there is nothing, or when it is set already)."""
+    setting = find(".".join(key))
+    if setting is None or setting.kind != "choice" or setting.choices is None:
+        return ""
+    chosen = next((c for c in setting.choices(cfg) if c.value.casefold() == text.casefold()), None)
+    now = cfg.section(".".join(key[:-1])).get(key[-1])
+    return chosen.danger if chosen and chosen.value != now else ""

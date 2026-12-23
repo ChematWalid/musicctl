@@ -77,7 +77,7 @@ def existing_config_path(config_path: Path | None) -> Path:
     """
     path = resolve_config_path(config_path)
     if config_path is not None and not path.is_file():
-        raise UsageError(f"There is no config file at {path}; `musicctl -c FILE config init` creates one.")
+        raise UsageError(f"There is no config file at {path}.", action="create_config")
     return path
 
 

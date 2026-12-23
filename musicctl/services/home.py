@@ -28,6 +28,7 @@ from ..smart.context import Candidate, default_history
 from ..smart.engine import candidates
 from ..smart.rules import SmartRule
 from . import daily, last_played, suggestions
+from .daily_from import names_of_artists
 from .place import Source
 from .stats import forgotten
 
@@ -196,7 +197,7 @@ def _recommended(home: Home) -> Section | None:
     library = TrackIndex((song.filename for song in home.songs), merged_files(home.cfg))
     rows = [suggestions.row(home.cfg, song, library) for song in suggestions.last(state_dir)]
     items = [row for row in rows if row["file"] is None][:MOST_ITEMS]
-    artists = daily.names_of_artists([row["seed"] for row in items if " - " in row["seed"]])
+    artists = names_of_artists([row["seed"] for row in items if " - " in row["seed"]])
     reason = f"Because you play {artists}" if artists else ""
     return Section("recommended", title, "recommendations", items, reason, suggestions.made(state_dir))
 

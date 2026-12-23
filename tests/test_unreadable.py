@@ -7,7 +7,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -28,7 +28,7 @@ from musicctl.ops.config_file import rewrite
 from musicctl.ops.library import plan
 from musicctl.platform.reading import read_if_there, read_text
 from musicctl.remotes import push_started
-from musicctl.services import covers, daily, last_played, player_settings, suggestions
+from musicctl.services import covers, daily_runs, last_played, player_settings, suggestions
 from musicctl.services.place import Source
 from musicctl.services.song_address import VideoAddresses
 from musicctl.services.ytmusic import PushState
@@ -56,7 +56,7 @@ STORES: dict[str, Callable[[MusicConfig], object]] = {
     f"state/{last_played.FILENAME}": lambda cfg: last_played.rename_source(
         cfg.state_dir, Source("library"), Source("query")
     ),
-    f"state/{daily.FILENAME}": lambda cfg: daily.remember(cfg, "Monday", date(2026, 1, 1), ([], ""), []),
+    f"state/{daily_runs.FILENAME}": lambda cfg: daily_runs.read(cfg.state_dir),
     "state/remotes/x/Mix.json": lambda cfg: push_started(cfg.state_dir, "x", "Mix"),
     "state/download_failures.json": lambda cfg: FailureLog(cfg.state_dir).save(),
     "state/miss.json": lambda cfg: MissCache(cfg.state_dir, "miss").save(),
@@ -81,6 +81,7 @@ REFUSED = {
     "state/local_additions.json",
     "state/favourites.json",
     "state/merged_files.json",
+    f"state/{daily_runs.FILENAME}",
     "state/scrobble_state.json",
     f"state/{plan.PLAN}",
     "config.toml",

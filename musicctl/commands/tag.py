@@ -36,7 +36,7 @@ def run(ctx: Context) -> int:
     what, args = ctx.args.what, ctx.args
     if what != "genres":
         if args.source or args.max or (args.overwrite and what != "gain"):
-            raise UsageError(f"'tag {what}' does not take that option; see 'musicctl tag --help'")
+            raise UsageError(f"'tag {what}' does not take that option.")
         bar = ctx.steps()
         files = library_files(ctx.cfg)
         result = fill(what, TagRun(ctx.cfg, files, args.overwrite, ctx.dry_run, progress=bar))
