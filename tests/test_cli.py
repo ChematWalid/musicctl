@@ -111,3 +111,28 @@ def test_cli_and_gui_have_one_version() -> None:
     project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
     gui = tomllib.loads((root / "gui" / "Cargo.toml").read_text())["package"]
     assert __version__ == project["version"] == gui["version"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["list", "Nope"],
+        ["play", "Nope", "--background"],
+        ["playlist", "rename", "Nope", "New"],
+        ["playlist", "delete", "Nope"],
+        ["export", "Nope"],
+        ["merge", "Nope", "-p", "New"],
+        ["shuffle", "Nope"],
+    ],
+)
+def test_a_playlist_that_is_not_there_is_named_as_people_name_it(
+    sandbox: Path, command: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _run(sandbox, *command) == 2
+    said = capsys.readouterr().err
+    assert "There is no playlist 'Nope'." in said and ".m3u8" not in said
+
+
+def test_an_empty_history_says_so_in_words(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _run(sandbox, "history", "--source", "all") == 0
+    assert "No plays are recorded yet." in capsys.readouterr().out

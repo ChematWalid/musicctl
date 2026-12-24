@@ -116,8 +116,8 @@ def selected_sources(ctx: Context, cfg: MusicConfig) -> list[str]:
 
 
 def log_report(report: SyncReport) -> None:
-    """One summary line per source, in the format of the former spotify-sync."""
-    log.info(
+    """One summary line per source for the log file, in the format of the former spotify-sync."""
+    log.debug(
         "Sync complete (%s): playlists=%d unique_tracks=%d downloaded=%d failed=%d "
         "links_created=%d links_removed=%d orphans_pruned=%d skipped_known_failures=%d",
         report.source,

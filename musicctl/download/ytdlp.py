@@ -15,6 +15,7 @@ from ..core.config import MusicConfig
 from ..core.jobs import Popen, run
 from ..core.models import TrackResult
 from ..core.naming import ARTIST_BYTES, TITLE_BYTES, file_stem
+from ..core.rewriting import rewriting
 from ..core.tag_writing import write_fields
 from ..errors import DownloadError, MusicctlError
 from ..smart.tags import read_tags
@@ -141,7 +142,7 @@ def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCal
     return lines
 
 
-def _name(path: Path, artist: str, title: str, is_known: bool) -> Path:
+def _name(cfg: MusicConfig, path: Path, artist: str, title: str, is_known: bool) -> Path:
     """
     Tag the new file with the names that were asked for, else with those of its video without the noise.
 
@@ -156,7 +157,8 @@ def _name(path: Path, artist: str, title: str, is_known: bool) -> Path:
             is_cut = len(tags.artist.encode()) > ARTIST_BYTES or len(tags.title.encode()) > TITLE_BYTES
             by_title = "" if is_known else tags.title.partition(" - ")[0]
             artist, title = clean_song(tags.artist, tags.title, by_title)
-        write_fields(path, {"artist": [artist] if artist else [], "title": [title] if title else []})
+        with rewriting(path, cfg.playlists_dir) as copy:
+            write_fields(copy, {"artist": [artist] if artist else [], "title": [title] if title else []})
     except MusicctlError as exc:
         log.debug("%s keeps the tags of its video: %s", path.name, exc)
     own = path.with_name(f"{file_stem(artist, title)}{path.suffix}")
@@ -195,6 +197,6 @@ def download_via_ytdlp(
 
     if on_progress:
         on_progress(100.0, "Done")
-    out_path = _name(out_path, artist, title, is_known=ARTIST.strip() not in lines)
+    out_path = _name(cfg, out_path, artist, title, is_known=ARTIST.strip() not in lines)
     label, dur = probe_audio(out_path)
     return TrackResult(path=out_path, label=label, duration=dur, reused=False)

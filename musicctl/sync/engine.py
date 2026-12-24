@@ -22,6 +22,7 @@ from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..download.patience import YouTubeRefusesError
 from ..errors import MusicctlError
+from ..ops.library.folders import refuse_missing
 from ..platform.files import remove
 from ..services.daily_runs import never_pruned
 from ..sinks import Sink
@@ -29,7 +30,7 @@ from ..sources.base import FetchRequest, RemoteTrack, Source
 from ..ui.planned import Planned, planned
 from ..ui.plural import count
 from .failures import Failure, FailureLog
-from .grouping import group_playlists, is_empty_remotely
+from .grouping import group_playlists, is_empty_remotely, still_known
 from .index import load_index, save_index
 from .matching import Disk, find_existing, matches, scan_tracks
 from .missing import SyncReport, name_unlisted, with_link, without_known_failures
@@ -92,7 +93,8 @@ class SyncEngine:
         self._to_download: set[str] = set()
 
     def run(self, request: FetchRequest, options: SyncOptions) -> SyncReport:
-        """Perform the sync and return its report."""
+        """Perform the sync and return its report. Raises `MusicctlError` when the disk of the library is gone."""
+        refuse_missing(self.cfg, needs_playlists=options.prune_orphans)
         report = SyncReport(source=self.source.name)
         index = load_index(self.cfg.state_dir)
         with tempfile.TemporaryDirectory(prefix="musicctl-sync-") as tmp:
@@ -101,8 +103,10 @@ class SyncEngine:
             if not tracks:
                 report.fetched_nothing = True
                 return report
+            synced = SyncedPlaylists(self.cfg.state_dir)
+            known = still_known(synced.addresses(self.source.name), tracks, request)
             tracks = with_link(tracks, self.source.name, self._is_there(index), request, report)
-            playlists, unique = group_playlists(tracks)
+            playlists, unique = group_playlists(tracks, known)
             report.unique_tracks = len(unique)
             self._download(unique, index, workdir, request, options, report)
 
@@ -119,10 +123,11 @@ class SyncEngine:
             self._prune_orphans(index, options, report)
         if not options.dry_run:
             save_index(self.cfg.state_dir, index)
-            synced = SyncedPlaylists(self.cfg.state_dir)
             earlier = synced.get(self.source.name) if partial else []
             kept = [n for n in synced.get(self.source.name) if is_empty_remotely(n, request)]
             synced.set(self.source.name, list({*earlier, *kept, *report.playlists}))
+            named = {found[0].playlist_url: name for name, found in playlists.items()}
+            synced.set_addresses(self.source.name, known | {url: name for url, name in named.items() if url})
         return report
 
     def _is_there(self, index: dict[str, str]) -> Callable[[RemoteTrack], bool]:
