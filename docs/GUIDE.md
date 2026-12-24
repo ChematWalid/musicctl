@@ -866,7 +866,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `preview_sync` | what a sync would change |
 | `prune_orphans` | what a sync would change that also deletes songs in no playlist |
 | `move_library` | move the folders with what is in them |
-| `show_library` | the folders of the library, and a move that has not ended: go on with it, or give it up |
+| `show_library` | the folders of the library: one is missing, for example because its disk is not connected, or a move has not ended: go on with it, or give it up |
 | `add_songs` | add the songs of a folder |
 | `add_song` | add one song |
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |

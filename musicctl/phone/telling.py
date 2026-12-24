@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from ..core.lock import library_lock
 from ..history.base import Play
 from ..history.phone import PHONE
+from ..ops.library.folders import refuse_missing
 from ..ops.likes import Wish, change
 from ..smart.context import Candidate
 from .answers import Data
@@ -34,6 +35,7 @@ def _wish(asked: Asked, wish: Wish) -> Data:
         raise Refusal(NOT_ALLOWED, "Only songs can be liked.")
     files = [song.filename for song in _songs(asked)]
     app = asked.library.app
+    refuse_missing(app.cfg)
     with library_lock(app.cfg.state_dir):
         done = change(app, files, wish)
     if done.liked or done.unliked:

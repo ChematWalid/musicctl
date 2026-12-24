@@ -194,6 +194,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         title=title,
         kind="task",
         check=check,
