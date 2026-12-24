@@ -62,7 +62,7 @@ pub fn today_card(
                 used(make, quiet).then_some(DailyEvent::Make)
             })
         }
-        Today::NothingYet(why, action) => nothing_yet(ui, why, *action, quiet),
+        Today::NothingYet(why, action) => nothing_yet(ui, why, *action),
         Today::Failed(why) => line(ui, None, "Today's playlist could not be made", why, |ui| {
             let again = ui.button("Try again").large().aria_label("Try again to make today's playlist");
             used(again, quiet).then_some(DailyEvent::Make)
@@ -73,12 +73,12 @@ pub fn today_card(
     }
 }
 
-/// Leads to what helps, and lets the user try again after that.
-fn nothing_yet(ui: &mut Ui<'_>, why: &str, helps: Action, quiet: bool) -> Option<DailyEvent> {
+/// Leads to what helps, and lets the user try again after that: that button does not stand out.
+fn nothing_yet(ui: &mut Ui<'_>, why: &str, helps: Action) -> Option<DailyEvent> {
     line(ui, None, "Today's playlist is not made yet", why, |ui| {
         remedies(ui, &[helps]);
         let make = ui.button("Make today's playlist").icon(IconName::Download).large();
-        used(make, quiet).then_some(DailyEvent::Make)
+        used(make, true).then_some(DailyEvent::Make)
     })
 }
 
