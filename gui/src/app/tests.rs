@@ -215,6 +215,7 @@ fn idle(gui: &Gui) -> bool {
         && !plays.is_new()
         && !shared.editing
         && !shared.stale
+        && !shared.playlists.loading
         && !gui.browse.tracks.loading
         && !gui.browse.tracks.is_new()
 }
