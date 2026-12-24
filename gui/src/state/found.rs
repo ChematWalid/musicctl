@@ -5,7 +5,6 @@ use serde_json::{Value, json};
 
 use super::changes::report_saved;
 use super::client::Client;
-use super::downloads::temporary_file;
 use super::library::{Source, Track};
 use super::pipeline::pick;
 use super::shared::Shared;
@@ -67,19 +66,12 @@ impl Shared {
     }
 
     fn import_tracks(&mut self, ui: &Ui<'_>, text: &str, name: &str) {
-        let file = match temporary_file(text, "jspf") {
-            Ok(file) => file,
-            Err(error) => {
-                self.error = Some(format!("Cannot pass the songs to musicctl: {error}").into());
-                return;
-            }
-        };
+        let Some(file) = self.write_list(text, "jspf") else { return };
         let args = args!["import", "--replace", format!("--playlist={name}"), "--", file.to_string_lossy()];
         let name = name.to_owned();
+        let told = args.clone();
         self.start(ui, format!("Save {name}"), args, move |model, ui, result| {
-            if let Err(error) = std::fs::remove_file(&file) {
-                eprintln!("musicctl-gui: {}: {error}", file.display());
-            }
+            model.shared.lists_of_songs.settle(&told, &result);
             report_saved(model, ui, &name, result);
         });
     }

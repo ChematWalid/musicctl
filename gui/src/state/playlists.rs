@@ -4,7 +4,6 @@ use std::path::PathBuf;
 
 use cpui::{FileDialog, Ui};
 
-use super::job_report::report;
 use super::library::Source;
 use super::model::Model;
 use super::shared::Shared;
@@ -177,11 +176,7 @@ impl Shared {
         args.extend(import.local_only.then(|| "--no-download".into()));
         args.push("--".into());
         args.extend(import.files.iter().map(|file| file.to_string_lossy().into_owned()));
-        self.start(ui, IMPORTING, args, |model, ui, result| {
-            if !result.as_ref().is_ok_and(|it| model.shared.tell_failed_imports(ui, it)) {
-                report(model, ui, IMPORTING, result);
-            }
-        });
+        self.run(ui, IMPORTING, args);
     }
 
     /// Lets the user choose playlist files, and gives them to `run`.
