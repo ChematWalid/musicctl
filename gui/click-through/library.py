@@ -81,7 +81,7 @@ def main(root: Path) -> None:
     musicctl = [sys.executable, "-m", "musicctl", "-c", str(config), "-q"]
     for name, part in PLAYLISTS.items():
         for song in songs[part]:
-            subprocess.run([*musicctl, "add", str(song), "-p", name], check=True)
+            subprocess.run([*musicctl, "add", str(song), "-p", name, "--no-refresh"], check=True)
     print(config)
 
 

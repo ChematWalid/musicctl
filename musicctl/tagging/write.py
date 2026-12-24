@@ -17,6 +17,7 @@ from mutagen.mp4 import MP4, MP4Cover, MP4FreeForm
 from mutagen.oggopus import OggOpus
 from mutagen.wave import WAVE
 
+from ..core.copying import PART
 from ..core.fsutil import keep_added_time
 from ..errors import MusicctlError
 
@@ -30,13 +31,14 @@ def open_tags(path: Path, easy: bool = False) -> Any:
     """
     The tags of `path`, ready to edit (and `save(path)`); `easy` uses names like "title".
 
-    MP3 tags are opened without the audio, which works even for files mutagen cannot parse.
+    MP3 tags are opened without the audio, which works even for files mutagen cannot parse. It may be an unfinished
+    copy, whose name ends with `PART`.
 
     Raises:
         MusicctlError: If the file cannot be read or its format has no standard tags.
     """
     try:
-        if path.suffix.lower() == ".mp3":
+        if path.name.lower().removesuffix(PART).endswith(".mp3"):
             kind: Any = EasyID3 if easy else ID3
             try:
                 return kind(path)
@@ -65,10 +67,13 @@ def _editing(path: Path, easy: bool = False) -> Iterator[Any]:
 
 
 def write_fields(path: Path, fields: dict[str, list[str]]) -> None:
-    """Set the given fields ("title", "artist", "album", "date", "genre"); every other tag stays."""
+    """Set the given fields ("title", "artist", "album", "date", "genre"), or remove them; every other tag stays."""
     with _editing(path, easy=True) as tags:
         for name, values in fields.items():
-            tags[name] = values
+            if values:
+                tags[name] = values
+            elif name in tags:
+                del tags[name]
 
 
 def write_cover(path: Path, image: bytes) -> None:

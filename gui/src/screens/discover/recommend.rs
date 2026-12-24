@@ -111,7 +111,9 @@ impl Recommend {
             if !suggestions.found.loading && suggestions.found.error.is_none() {
                 let about =
                     "Choose what they are based on, then “Find more”. You can listen before you download.";
-                empty(ui, IconName::Sparkle, "No recommendations yet", about);
+                ui.scroll().fill().children(|ui| {
+                    empty(ui, IconName::Sparkle, "No recommendations yet", about);
+                });
             }
             return;
         }
@@ -268,8 +270,10 @@ fn songs_table(
     } else if cursor != one(selection) {
         *selection = cursor.into_iter().collect();
     }
+    let known = cursor.map(|row| &songs[row].artist).filter(|artist| shared.covers.has_artist(artist));
     let menu = |row: usize| {
-        suggestion_menu(&suggestions.progress(&songs[row], shared, now), shared.known_playlists())
+        let progress = suggestions.progress(&songs[row], shared, now);
+        suggestion_menu(&progress, shared.known_playlists(), known.map(String::as_str))
     };
     row_menu_on(ui, &area, cursor, menu).and_then(|event| Some((cursor?, event))).or(asked)
 }

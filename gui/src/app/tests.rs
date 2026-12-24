@@ -27,9 +27,11 @@ mod page_stays;
 mod player;
 mod playing_now;
 mod push;
+mod reach;
 mod reading;
 mod refused;
 mod remedies;
+mod same_menus;
 mod search;
 mod secrets;
 mod settings;
@@ -39,6 +41,7 @@ mod sorting;
 
 mod menus;
 mod suggestions;
+mod tag_dialog;
 mod tools;
 mod year;
 

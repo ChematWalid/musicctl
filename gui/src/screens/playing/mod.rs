@@ -88,7 +88,7 @@ impl Playing {
         });
     }
 
-    /// The buttons are where they are beside the lyrics.
+    /// What is beside the cover is chosen at the same place in both forms, so that the keyboard stays on it.
     fn stage(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, mut music: Music<'_>, colours: &Stage) {
         let now = &music.player.now;
         let next = music.queue.next(now.repeat).cloned();
@@ -105,8 +105,7 @@ impl Playing {
             let step = now.file.as_deref().and_then(|file| shared.lyrics.step(file));
             let (used, song) = without_words(ui, &stage, &measures, step);
             self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &song));
-            let top = ui.row().absolute().top(0).right(space::WIDE);
-            top.children(|ui| self.choice(ui));
+            self.choice(ui);
             return;
         }
         ui.row().fill().px(space::WIDE).gap(space::WIDE).children(|ui| {
@@ -120,12 +119,13 @@ impl Playing {
             self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &song));
             self.beside(ui, shared, music, (measures.lyric, colours));
         });
+        self.choice(ui);
     }
 
     /// The lyrics, or what plays next.
     fn beside(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, music: Music<'_>, look: (f32, &Stage)) {
         ui.column().fill().children(|ui| {
-            ui.row().w_fill().justify_end().children(|ui| self.choice(ui));
+            ui.row().w_fill().h(size::STAGE_CHOICE).children(|_| {});
             match self.beside {
                 Beside::Lyrics => self.words(ui, shared, &music, look),
                 Beside::UpNext => up_next(ui, shared, music),
@@ -168,13 +168,18 @@ impl Playing {
         }
     }
 
+    /// It lies above the rest.
     fn choice(&mut self, ui: &mut Ui<'_>) {
-        ui.row().h(size::STAGE_CHOICE).items_end().children(|ui| {
-            ui.segmented(&mut self.beside).aria_label("Beside the cover").children(|g| {
-                g.item(Beside::Lyrics, "Lyrics");
-                g.item(Beside::UpNext, "Up next");
+        let place = |ui: &mut Ui<'_>| {
+            let row = ui.row().absolute().top(0).right(space::WIDE).h(size::STAGE_CHOICE).items_end();
+            row.children(|ui| {
+                ui.segmented(&mut self.beside).aria_label("Beside the cover").children(|g| {
+                    g.item(Beside::Lyrics, "Lyrics");
+                    g.item(Beside::UpNext, "Up next");
+                });
             });
-        });
+        };
+        ui.key("choice", place);
     }
 
     /// The lyrics, as far as they are read.
@@ -226,8 +231,8 @@ impl Playing {
                 self.lyrics.show(ui, &track.timed, position, playing, look, can_seek)
             });
             let [top, bottom] = colours.colours;
-            fade_edge(ui, Edge::Top, top);
-            fade_edge(ui, Edge::Bottom, bottom);
+            fade_edge(ui, Edge::Top, space::WIDE, top);
+            fade_edge(ui, Edge::Bottom, space::WIDE, bottom);
             if self.lyrics.is_away() {
                 ui.row().absolute().bottom(space::PAGE).right(0).children(|ui| {
                     if ui.button("Follow the song").icon(IconName::Mic).primary().clicked() {

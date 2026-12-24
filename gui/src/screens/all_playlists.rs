@@ -6,6 +6,8 @@ use super::discover::daily::carry_out;
 use crate::components::empty::empty_with;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
+use crate::components::menus::playlist::library_menu;
+use crate::components::menus::{Spot, menu_on};
 use crate::components::new_smart_menu::new_smart_menu;
 use crate::components::own_keys::keep_keys;
 use crate::components::playlist_card::CardEvent;
@@ -51,7 +53,9 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
     let Around { overview, daily, smart, player, width } = around;
     let known = shared.playlists.value.as_ref().map(Vec::len);
     let quiet = offer(overview, daily, shared).is_some_and(|today| today.is_open());
-    if let Some(event) = top(ui, shared, smart, known.is_some_and(|count| count > 0), quiet) {
+    if let Some(event) =
+        top(ui, shared, (smart, overview.look.order), (known.is_some_and(|count| count > 0), quiet))
+    {
         shared.later(ui, |model, ui| model.on_library(ui, event));
     }
     match known {
@@ -82,19 +86,21 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
     }
 }
 
-/// The title with the buttons for new playlists, if there are some already.
+/// The title with the buttons for new playlists, if there are some already, and the menu for all.
+/// `quiet`: another button stands out.
 fn top(
     ui: &mut Ui<'_>,
     shared: &Shared,
-    smart: &mut Smart,
-    buttons: bool,
-    quiet: bool,
+    (smart, order): (&mut Smart, Order<PlaylistKey>),
+    (buttons, quiet): (bool, bool),
 ) -> Option<LibraryAction> {
-    ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
+    let row = ui.row().w_fill().gap(space::SMALL).items_center();
+    let (used, row) = row.children_with_response(|ui| {
         ui.column().w_fill().children(|ui| header(ui, "Playlists", ""));
         smart_playlists(ui, shared, smart);
         if buttons { new_and_import(ui, quiet) } else { None }
-    })
+    });
+    menu_on(ui, Spot::of(&row), || library_menu(order)).event.or(used)
 }
 
 /// The ways to the rules that fill playlists.
@@ -178,9 +184,9 @@ fn playlists(
     width: f32,
 ) -> Option<GridEvent> {
     let offer = offer(overview, daily, shared);
-    let Shared { playlists, covers, editing, scrolled, dragged, .. } = shared;
+    let Shared { playlists, covers, editing, scrolled, dragged, likes, .. } = shared;
     let dragged = dragged.as_ref();
-    let shown = overview.shown(playlists.value.as_deref().unwrap_or_default());
+    let shown = overview.shown(playlists.value.as_deref().unwrap_or_default(), likes.playlist());
     if shown.is_empty() && offer.is_none() {
         nothing(ui, overview);
         return None;

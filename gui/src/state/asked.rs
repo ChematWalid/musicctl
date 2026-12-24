@@ -1,7 +1,9 @@
 //! What can be asked of songs and playlists, wherever they are shown.
 
 use super::library::Source;
+use super::playlist_order::PlaylistKey;
 use super::playlists::Target;
+use super::sorting::Order;
 
 /// Of some songs, or of all of an artist, an album or a playlist.
 #[derive(Clone, Debug, PartialEq)]
@@ -25,6 +27,8 @@ pub enum SongAction {
     Similar,
     /// Look for their lyrics online.
     FetchLyrics,
+    /// Change what their tags say.
+    EditTags,
     /// Copy artist and title.
     Copy,
     /// Show the file in the file manager.
@@ -36,8 +40,11 @@ pub enum SongAction {
 pub enum PlaylistAction {
     /// All of its songs.
     Songs(SongAction),
+    /// Fill it again by its rule.
+    Refill,
     /// Change the rule that fills it.
     EditRule,
+    DeleteRule,
     /// Keep it at the top, or no longer.
     Pin(bool),
     Undo,
@@ -69,6 +76,8 @@ pub enum PlaylistAction {
 pub enum LibraryAction {
     New,
     NewSmart,
+    /// Show all in this order.
+    Sort(Order<PlaylistKey>),
     Import,
     /// Save each as a file.
     ExportAll,

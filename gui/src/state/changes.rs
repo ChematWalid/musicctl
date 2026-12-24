@@ -120,10 +120,11 @@ impl Shared {
         );
     }
 
-    /// Restores what was changed last; for a playlist or the queue a second time, the change itself.
+    /// Restores what was changed last; for a playlist, tags or the queue a second time, the change itself.
     pub fn undo(&mut self, ui: &mut Ui<'_>, queue: &mut Queue, suggestions: &Suggestions) {
         match self.undo.clone() {
             Some(Undo::Playlist(playlist)) if !self.editing => self.undo_in(ui, playlist, "Redo"),
+            Some(Undo::Tags(file)) if !self.editing => self.undo_tags(ui, file),
             Some(Undo::Queue) => queue.undo(ui, self),
             Some(Undo::Dismissed(url)) => suggestions.restore(ui, self, url),
             _ => {}

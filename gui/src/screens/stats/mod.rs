@@ -17,9 +17,9 @@ use crate::components::song_line::{Played, play_history};
 use crate::components::stats::{Rank, StatsEvent, finding, ranking, records_shelf};
 use crate::state::collections::Album;
 use crate::state::covers::Covers;
+use crate::state::dragging::Dragged;
 use crate::state::library::Source;
 use crate::state::loaded::Loaded;
-use crate::state::picked::Named;
 use crate::state::shared::Shared;
 use crate::state::statistics::{History, Overview, Play, Statistics};
 use crate::text::{count_plays, count_tracks};
@@ -124,6 +124,7 @@ pub fn on_stats(ui: &mut Ui<'_>, shared: &mut Shared, event: StatsEvent) {
         StatsEvent::Open(source) => shared.later(ui, |model, ui| model.open(ui, source)),
         StatsEvent::Filter(filter) => shared.later(ui, |model, ui| model.open_filtered(ui, filter)),
         StatsEvent::Play(file) => shared.play_song(ui, &file),
+        StatsEvent::Drag(picked) => shared.dragged = Some(Dragged::new(picked)),
         StatsEvent::Songs(picked, action) => {
             shared.later(ui, move |model, ui| model.on_songs(ui, &picked, action));
         }
@@ -138,9 +139,7 @@ fn split(label: &str) -> (&str, &str) {
 
 /// What the menu of the song `label` in the file `file` is about.
 fn song_thing(file: &str, label: &str) -> Thing {
-    let (title, artist) = split(label);
-    let song = Named { file: file.to_owned(), label: label.to_owned(), title: title.to_owned() };
-    Thing::Song { song, artist: artist.to_owned() }
+    Thing::labelled(file.to_owned(), label)
 }
 
 /// How much there is of everything.

@@ -38,7 +38,7 @@ playlists = []
 # auth_file = "~/.config/musicctl/ytmusic_auth.json"
 
 [history]
-source = "all"                           # all (on this computer) | cliamp | mpris (counted by `watch`) | imported | listenbrainz | lastfm
+source = "all"                           # all (on this computer) | cliamp | mpris (counted by `watch`) | phone | imported | listenbrainz | lastfm
 
 [recommend]
 daily = "ask"                            # today's recommendations are missing: the GUI asks | auto (makes them) | off
@@ -54,6 +54,12 @@ daily_trash_days = 30                    # with "delete": how long `musicctl und
 [watch]
 # Players followed by `musicctl watch` (live scrobbling), by MPRIS name.
 players = ["mpv", "cliamp", "vlc", "audacious"]
+
+[phone]
+# The server for a music app on the phone: `musicctl phone on`. See docs/GUIDE.md.
+reach = "tailscale"                      # only through this computer | home (your network at home, not encrypted)
+port = 8766
+user = "musicctl"
 
 [listenbrainz]
 # user = "me"                            # token: secret "listenbrainz.token"

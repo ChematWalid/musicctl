@@ -16,6 +16,7 @@ use crate::screens::discover::{daily, on_suggestion};
 use crate::screens::settings::library::choose_library;
 use crate::screens::setup::SONGS;
 use crate::state::asked::SongAction;
+use crate::state::dragging::Dragged;
 use crate::state::home::{Home, Items};
 use crate::state::library::{Kind, Source, Track};
 use crate::state::picked::Picked;
@@ -45,6 +46,8 @@ pub enum Asked {
     Toggle,
     /// Of all of an album.
     Album(Source, SongAction),
+    /// The pointer carries this from now on.
+    Drag(Picked),
     Open(Source),
     PlayAll(Source),
     /// All that is like these.
@@ -77,6 +80,7 @@ impl Asked {
                 on_song(ui, shared, (&section, place), &song, action);
             }
             Asked::Album(source, action) => on_songs(ui, shared, Picked::all(source), action),
+            Asked::Drag(picked) => shared.dragged = Some(Dragged::new(picked)),
             Asked::Open(source) => open(ui, shared, source),
             Asked::PlayAll(source) => shared.play_source(ui, &source),
             Asked::More(items) => more(ui, shared, &items),

@@ -28,6 +28,7 @@ from . import likes as likes
 from . import list_cmd as list_cmd
 from . import lyrics as lyrics
 from . import merge as merge
+from . import phone as phone
 from . import play as play
 from . import player as player
 from . import players as players

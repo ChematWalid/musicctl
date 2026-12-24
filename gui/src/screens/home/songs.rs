@@ -11,6 +11,7 @@ use crate::components::song_card::{Sign, SongCard, SongCardEvent};
 use crate::state::asked::SongAction;
 use crate::state::covers::Art;
 use crate::state::library::Track;
+use crate::state::picked::{Named, Picked};
 use crate::state::shared::Shared;
 use crate::theme::size;
 
@@ -38,6 +39,7 @@ impl Drawer<'_> {
                 if let Some(event) = event {
                     asked = Some(match event {
                         SongCardEvent::Menu(action) => on_it(action),
+                        SongCardEvent::Drag => Asked::Drag(Picked::song(Named::from(song))),
                         SongCardEvent::Page(page) => on_it(SongAction::Open(page)),
                         _ if playing.is_some() => Asked::Toggle,
                         _ => on_it(SongAction::Play),

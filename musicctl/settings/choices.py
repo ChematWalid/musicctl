@@ -19,7 +19,7 @@ from ..history.base import DEFAULT
 from ..lyrics.sources import LYRIC_SOURCES
 from ..platform.links import no_symlinks
 from ..platform.players import NOT_HERE
-from ..services import timers
+from ..services import phone, timers
 from ..services.daily import MODES
 from ..services.daily_cleanup import DELETE, KEEP, SPARE
 from ..services.daily_from import MOST_PLAYED
@@ -30,7 +30,12 @@ from .base import Choice
 LABELS = {
     **{"vlc": "VLC", "audacious": "Audacious"},
     **{"mp3": "MP3", "opus": "Opus", "flac": "FLAC", "m4a": "M4A", "ogg": "Ogg", "wav": "WAV"},
-    **{"all": "All on this computer", "mpris": "Counted by musicctl", "imported": "Imported from Spotify"},
+    **{
+        "all": "All on this computer",
+        "mpris": "Counted by musicctl",
+        "phone": "Heard on the phone",
+        "imported": "Imported from Spotify",
+    },
     **{"listenbrainz": "ListenBrainz", "lastfm": NAMES["lastfm"]},
     **{"ask": "Ask in the GUI", "auto": "Make it", "off": "Do nothing"},
     **{
@@ -45,6 +50,8 @@ LABELS = {
         MOST_PLAYED: "What you play most",
     },
     **{"lrclib": "LRCLIB", "netease": "NetEase"},
+    "tailscale": "Through Tailscale: encrypted, from everywhere",
+    "home": "In the network at home",
 }
 """What values are called. One that is not here, as from a plugin, has its own name."""
 
@@ -121,6 +128,16 @@ def daily_after(cfg: MusicConfig) -> list[Choice]:
         "there already are not touched, unless you include them."
     )
     return [Choice(KEEP, "They stay in the library"), Choice(DELETE, "They are deleted", danger=danger)]
+
+
+def phone_reach(cfg: MusicConfig) -> list[Choice]:
+    """How the phone gets to this computer."""
+    danger = (
+        "Anybody in the same network can then try to log in, and the way to the phone is not encrypted: in a "
+        "network that is not yours, somebody can overhear the login and use it again. Choose it only for your "
+        "own network at home."
+    )
+    return [Choice(way, LABELS[way], danger=danger if way == "home" else "") for way in phone.HOSTS]
 
 
 def playlist_formats(cfg: MusicConfig) -> list[Choice]:

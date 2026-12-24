@@ -22,7 +22,8 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "name",
         choices=tuple(TIMERS),
-        help="daily: make the recommendation playlist of the day; watch: count what players play, all the time",
+        help="daily: make the recommendation playlist of the day; watch: count what players play, all the time; "
+        "phone: the same as `phone on`",
     )
     p.add_argument("--at", metavar="HH:MM", help="enable: time of day (default: soon after midnight)")
 
@@ -79,7 +80,8 @@ def run(ctx: Context) -> int:
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" for `status`)."""
     names = {"enable": "Turn on", "disable": "Turn off"}
-    what = "the counting of what is played" if args.name == "watch" else f"the {args.name} timer"
+    whats = {"watch": "the counting of what is played", "phone": "the music for the phone"}
+    what = whats.get(args.name, f"the {args.name} timer")
     return f"{names[args.action]} {what}" if args.action in names else ""
 
 

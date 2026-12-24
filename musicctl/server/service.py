@@ -23,6 +23,7 @@ from ..errors import EXIT_PARTIAL, MusicctlError, UsageError
 from ..events import EventHub
 from ..language.expr import FIELDS
 from ..query.stages import STAGES, RaisingParser, Stage
+from ..services import phone
 from ..settings import secrets
 from ..smart.warm import WarmContext
 from ..ui.output import Output
@@ -54,6 +55,7 @@ class Service:
             "cancel": self.cancel,
             "jobs": self.list_jobs,
             "secret": self.secret,
+            "phone_password": self.phone_password,
         }
         self.hub = EventHub(self._library_config)
         self._jobs: dict[int, ServerJob] = {}
@@ -185,6 +187,18 @@ class Service:
             raise UsageError("Either a value or clear.")
         try:
             return secrets.change(self.app().cfg, key, None if clear else value, self.dry_run)
+        except MusicctlError as exc:
+            problem = str(exc)
+        except (OSError, ValueError):
+            problem = "The config file cannot be read. Nothing was changed."
+        raise UsageError(problem)
+
+    def phone_password(self) -> dict[str, str]:
+        """Make a new password for the app on the phone and return it with the user. No event, no log."""
+        if self.dry_run:
+            raise UsageError("Nothing is changed in a dry run.")
+        try:
+            return phone.new_password(self.app().cfg)
         except MusicctlError as exc:
             problem = str(exc)
         except (OSError, ValueError):

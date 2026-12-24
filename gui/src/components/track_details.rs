@@ -1,9 +1,9 @@
 //! Tags and lyrics of one track.
 
-use cpui::{Response, Ui};
+use cpui::{IconName, Response, Ui};
 
 use super::like_button::{LikeButton, SongEvent};
-use super::link_text::{album_words, artist_words, link_paragraph};
+use super::link_text::{album_words, artist_words, link_paragraph, playlist_words};
 use super::lyrics_gap::{LyricsEvent, lyrics_gap};
 use super::play_cover::{CoverUse, cover_button};
 use crate::state::covers::Art;
@@ -17,6 +17,8 @@ pub struct DetailsUsed {
     /// The cover, which is to play it.
     pub cover: Response,
     pub lyrics: Option<LyricsEvent>,
+    /// To change its tags.
+    pub edit: bool,
 }
 
 /// `art` is its cover, `side` wide. `step` is how far the search for its lyrics is.
@@ -40,6 +42,7 @@ pub fn track_details(
         opened = link_paragraph(ui, &artist_words(&track.artist, &track.artists));
     });
     let opened = tags(ui, track).or(opened);
+    let edit = ui.button("Edit tags…").icon(IconName::Edit).outline().small().clicked();
     ui.separator();
     let lyrics = if track.lyrics.is_empty() { lyrics_gap(ui, "No lyrics", step) } else { None };
     ui.column().w_fill().gap(space::TIGHT).children(|ui| {
@@ -48,10 +51,10 @@ pub fn track_details(
         }
     });
     let event = used.then_some(SongEvent::Like(!liked)).or(opened.map(SongEvent::Open));
-    DetailsUsed { event, cover, lyrics }
+    DetailsUsed { event, cover, lyrics, edit }
 }
 
-/// What the tags say, and where the song is. Returns the album if it was clicked.
+/// What the tags say, and where the song is. Returns the album or playlist that was clicked.
 fn tags(ui: &mut Ui<'_>, track: &Details) -> Option<Source> {
     let mut opened = None;
     ui.description_list().children(|list| {
@@ -63,12 +66,17 @@ fn tags(ui: &mut Ui<'_>, track: &Details) -> Option<Source> {
             ("Year", &year),
             ("Length", &track.length),
             ("Plays", &track.plays.to_string()),
-            ("Playlists", &track.playlists.join(", ")),
-            ("File", &track.file),
         ] {
             if !value.is_empty() {
                 list.item(label).text(value);
             }
+        }
+        if !track.playlists.is_empty() {
+            let playlists = playlist_words(&track.playlists);
+            list.item("Playlists").children(|ui| opened = link_paragraph(ui, &playlists).or(opened.take()));
+        }
+        if !track.file.is_empty() {
+            list.item("File").text(&track.file);
         }
     });
     opened

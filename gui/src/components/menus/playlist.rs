@@ -7,14 +7,31 @@ use super::{Menu, menu_button};
 use crate::nav::Command;
 use crate::state::asked::{LibraryAction, PlaylistAction, SongAction};
 use crate::state::library::{Kind, Playlist, Source};
+use crate::state::playlist_order::PlaylistKey;
+use crate::state::sorting::{Key, Order};
 
-/// The menu for the playlists as a whole.
-pub fn library_menu() -> Menu<LibraryAction> {
+/// The menu for the playlists as a whole, which the page of all shows in this `order`.
+pub fn library_menu(order: Order<PlaylistKey>) -> Menu<LibraryAction> {
     let mut menu = Menu::default();
     menu.item("New playlist…", LibraryAction::New).icon(IconName::Plus);
     menu.item("New smart playlist…", LibraryAction::NewSmart).icon(IconName::Star);
     menu.item("Import files…", LibraryAction::Import).icon(IconName::Download);
     menu.item("Export all…", LibraryAction::ExportAll).icon(IconName::Upload);
+    menu.line();
+    menu.more("Sort by", orders(order).map(&LibraryAction::Sort));
+    menu
+}
+
+/// What playlists can be sorted by, and both directions of the one that is chosen.
+fn orders(now: Order<PlaylistKey>) -> Menu<Order<PlaylistKey>> {
+    let mut menu = Menu::default();
+    for key in PlaylistKey::all() {
+        menu.item(key.name(), Order { key, reversed: false }).checked(key == now.key);
+    }
+    menu.line();
+    for (name, reversed) in now.key.directions().into_iter().flatten().zip([false, true]) {
+        menu.item(name, Order { reversed, ..now }).checked(reversed == now.reversed);
+    }
     menu
 }
 
@@ -72,6 +89,9 @@ impl PlaylistMenu {
         menu.item("Push to YouTube Music…", PlaylistAction::Push).icon(IconName::Upload);
         menu.item("Export…", PlaylistAction::Export).icon(IconName::Upload);
         menu.line();
+        if self.smart {
+            menu.item("Delete rule…", PlaylistAction::DeleteRule).danger().when(!self.locked);
+        }
         let delete = menu.item("Delete…", PlaylistAction::Delete).icon(IconName::Trash);
         delete.danger().when(!self.locked);
         menu
@@ -81,6 +101,7 @@ impl PlaylistMenu {
     fn changes(&self, menu: &mut Menu<PlaylistAction>) {
         let ready = !self.locked;
         if self.smart {
+            menu.item("Update now", PlaylistAction::Refill).icon(IconName::Refresh).when(ready);
             menu.item("Edit rule…", PlaylistAction::EditRule).icon(IconName::Star);
         }
         if self.daily {
@@ -122,6 +143,15 @@ mod tests {
         assert!(outline.contains("Earlier versions…"), "{outline}");
         assert!(outline.ends_with("-, Delete…"), "{outline}");
         assert_eq!(outline.matches(", -,").count(), 3, "four groups");
+    }
+
+    #[test]
+    fn a_smart_playlist_has_what_its_rule_can_do() {
+        let list = Playlist { name: "Best".into(), rule: Some("Best".into()), ..Playlist::default() };
+        let outline = PlaylistMenu::of(&list, false).menu().outline();
+        for item in ["Update now, Edit rule…", "Delete rule…, Delete…"] {
+            assert!(outline.contains(item), "{item} in {outline}");
+        }
     }
 
     #[test]

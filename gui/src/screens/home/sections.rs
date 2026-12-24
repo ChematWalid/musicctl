@@ -17,6 +17,7 @@ use crate::state::collections::Album;
 use crate::state::daily::Daily;
 use crate::state::home::{Items, Resume, Section};
 use crate::state::library::Source;
+use crate::state::picked::Picked;
 use crate::state::player::Player;
 use crate::state::shared::Shared;
 use crate::state::suggestions::Suggestions;
@@ -159,6 +160,7 @@ impl Drawer<'_> {
                         SongCardEvent::Play => Asked::PlayAll(source),
                         SongCardEvent::Open => Asked::Open(source),
                         SongCardEvent::Page(page) => Asked::Open(page),
+                        SongCardEvent::Drag => Asked::Drag(Picked::all(source)),
                         SongCardEvent::Menu(action) => Asked::Album(source, action),
                     });
                 }

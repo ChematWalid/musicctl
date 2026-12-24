@@ -22,7 +22,7 @@ from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..errors import MusicctlError
 from ..platform.reading import read_json_if_there
-from . import mpris
+from . import mpris, phone
 from .base import HISTORY, OwnScrobbles, Play
 
 log = logging.getLogger("musicctl")
@@ -107,7 +107,7 @@ def announce(cfg: MusicConfig, names: list[str], play: Play) -> None:
 
 def _cursor_key(source: str, target: str) -> str:
     """The other sources have always shared one cursor; a new key would send their history again."""
-    return f"{source}:{target}" if source == mpris.NAME else target
+    return f"{source}:{target}" if source in (mpris.NAME, phone.NAME) else target
 
 
 def scrobble(

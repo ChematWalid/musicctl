@@ -39,6 +39,15 @@ pub fn prompt(
 
 /// The buttons of the dialog `id`. Closes it when it returns true.
 pub fn dialog_buttons(ui: &mut Ui<'_>, id: &str, confirm: &str, ready: bool) -> bool {
+    let confirmed = staying_buttons(ui, id, confirm, ready);
+    if confirmed {
+        ui.close_dialog(id);
+    }
+    confirmed
+}
+
+/// The same for a dialog that stays open until what it asks for is done.
+pub fn staying_buttons(ui: &mut Ui<'_>, id: &str, confirm: &str, ready: bool) -> bool {
     let mut confirmed = false;
     ui.row().w_fill().gap(space::SMALL).justify_end().children(|ui| {
         if ui.button("Cancel").outline().clicked() {
@@ -46,8 +55,5 @@ pub fn dialog_buttons(ui: &mut Ui<'_>, id: &str, confirm: &str, ready: bool) -> 
         }
         confirmed = ui.button(confirm).primary().disabled(!ready).clicked();
     });
-    if confirmed {
-        ui.close_dialog(id);
-    }
     confirmed
 }

@@ -121,6 +121,11 @@ impl Model {
                 let labels: Vec<_> = picked.songs.iter().map(|song| song.label.as_str()).collect();
                 copy(ui, &labels.join("\n"), "Copied artist and title");
             }
+            SongAction::EditTags => {
+                if let Some(song) = picked.songs.first() {
+                    shared.ask_for_tags(ui, song.clone());
+                }
+            }
             SongAction::Reveal => {
                 if let Some(song) = picked.songs.first() {
                     shared.reveal(ui, &song.file);

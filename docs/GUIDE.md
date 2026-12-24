@@ -425,6 +425,73 @@ takes a while (about 3 s per song and CPU core) and can be stopped and continued
 convert new or changed songs. Your library files are not touched. Edits with `--no-refresh` leave
 the conversion for the next `musicctl refresh`.
 
+### Your songs on the phone
+
+Your songs, playlists, covers and lyrics in a music app on the phone, straight from this computer. What you like or
+play there is liked and counted here. It is off until you turn it on:
+
+```sh
+musicctl phone on          # the system keeps the server running
+musicctl phone password    # makes a new password and shows it: type it into the app
+musicctl phone status      # address, user, and when an app was here last
+musicctl phone off
+```
+
+**It was not tried with a real phone yet.** Tempus 4.35.0 was tried in an Android emulator on the same computer, so
+without Tailscale and without a network: it logged in, showed the songs, covers and playlists, played a song with a
+jump in it to its end and went on to the next one, and the like and the play arrived here. For Amperfy and Subtracks
+only the requests that they send were tried, taken from their sources.
+
+| App | Phone | To know |
+| --- | --- | --- |
+| [Tempus](https://github.com/eddyizm/tempus) | Android | |
+| [Amperfy](https://github.com/BLeeEZ/amperfy) | iPhone | It asks for MP3. If you have songs in other formats, set the format for streaming to Raw or Original |
+| [Subtracks](https://github.com/austinried/subtracks) | Android | |
+
+Other apps for Subsonic or Navidrome may work, if they can log in with a token.
+
+**The way to the phone, with Tailscale (the default).** The server answers only this computer itself.
+[Tailscale](https://tailscale.com) joins your own devices to a network of their own and brings it to the phone:
+encrypted, also away from home, and without an open port in your router.
+
+1. Install Tailscale on this computer and on the phone, and log in on both with the same account.
+2. On this computer: `tailscale serve --bg 8766`. The first time it asks to turn on HTTPS for your devices.
+3. It prints an address like `https://my-pc.my-tailnet.ts.net`. That is the address for the app, with the user and the
+   password of `musicctl phone`.
+
+`tailscale serve status` shows it, `tailscale serve reset` ends all that it shares. For personal use, Tailscale is
+"Free forever", for up to 6 users ([its prices](https://tailscale.com/pricing), read on 2026-12-24). With HTTPS, the
+name of your computer stands in a [public list](https://tailscale.com/kb/1153/enabling-https), so do not call it
+something that nobody should know. Whoever you share this computer with in Tailscale can reach the server too, and
+needs the password.
+
+Use `tailscale serve`, never `tailscale funnel`: that opens the address to the whole internet. musicctl refuses what
+comes in that way, but cannot see it when Funnel is set to pass on plain TCP.
+
+**The way to the phone, in the network at home.** `musicctl config set phone.reach home`, and `musicctl phone status`
+shows the address. This way is not encrypted: choose it only at home. In a network that is not yours, somebody can
+overhear the login and use it again.
+
+- Windows asks about its firewall at the first start. Allow private networks only. musicctl changes no firewall itself.
+- Linux: if you have a firewall, open the port 8766 for your network at home.
+- Devices with an address of the internet are never answered, whatever your router lets through.
+
+**What to know**
+
+- This computer has to be on and awake. On Linux the server also ends when you log out; `loginctl enable-linger` keeps
+  it going.
+- Songs go out as they are, whatever format an app asks for.
+- Playlists cannot be changed on the phone, and only songs can be liked, not albums or artists.
+- While a sync runs here, a like can be refused. Try again when it is over.
+- A song counts once, also when the app tells it twice, or later because there was no connection.
+- Linked songs (`library add --link`) play too.
+- After 5 wrong logins in 20 seconds, the app has to wait a moment. Through Tailscale all devices count together.
+- A new password takes the place of the old one, so every app needs the new one. musicctl keeps it readably in
+  `secrets.toml`, since the login of these apps needs that: use it for nothing else.
+- Android can stop an app that plays with the screen off. Tempus asks about that at its first start: let it turn off
+  the battery saving for itself.
+- Where the system cannot run it (Linux without systemd), `musicctl phone serve` answers as long as it runs.
+
 ---
 
 ## 8. Smart playlists
@@ -472,6 +539,8 @@ musicctl tag genres --overwrite --max 3
 musicctl tag clean -n              # "(Official Video)" out of the tags, missing album/year in
 musicctl tag cover                 # embed missing cover art (Cover Art Archive)
 musicctl tag gain                  # ReplayGain: same volume for every song (needs ffmpeg)
+musicctl tag edit "Ann - Song.mp3" --artist Ann --artist Ben --year 2016 --album ""   # what you say about one song
+musicctl undo --tags "Ann - Song.mp3"                                                 # as it was before (again: redo)
 musicctl "list Liked | tag gain"   # only these songs
 musicctl history --source lastfm
 musicctl stats --source listenbrainz
@@ -507,9 +576,9 @@ scrobbling plugin first.
 ### Which plays count
 
 Statistics, recommendations, Home and smart playlists use every play on this computer: those of cliamp, those
-that `watch` counted, and imported ones. A listen that two of them know counts once, and a song of cliamp that
+that `watch` counted, those heard on the phone, and imported ones. A listen that two of them know counts once, and a song of cliamp that
 was skipped within 30 seconds does not count. For the plays of one player only, set `[history] source = "mpris"`
-(or `cliamp`, `imported`, `lastfm`, `listenbrainz`), or `history = "mpris"` in a smart playlist.
+(or `cliamp`, `phone`, `imported`, `lastfm`, `listenbrainz`), or `history = "mpris"` in a smart playlist.
 
 cliamp keeps each song only once, with the last time, and only 200 of them. musicctl copies what is new there
 whenever it reads it. Songs that you play again and again are only all counted while `watch` runs, so turn it on.
@@ -871,6 +940,34 @@ To change one, `musicctl serve` has a method of its own. `command` and `start` r
 - When the environment has one, the value is saved all the same: `in_file` is true, `origin` stays `environment`, and
   `note` says that the saved one is not what counts.
 - It is no job. It comes in no event, in no log and not in `activity`. Ask `config options` again afterwards.
+
+### The server for the phone, for programs
+
+`musicctl --json phone status`, and what `phone on` and `phone off` return:
+
+```json
+{"on": true, "running": true, "possible": true, "why": "", "ok": true, "reach": "tailscale",
+ "addresses": ["http://127.0.0.1:8766"], "user": "musicctl", "has_password": true,
+ "last_seen": {"at": "2026-12-24T18:30:00+00:00", "app": "Tempus"},
+ "apps": [{"name": "Tempus", "system": "Android", "page": "https://github.com/eddyizm/tempus",
+           "tried": "emulator", "hint": ""}]}
+```
+
+- `on`: the system runs it by itself. `running`: it answers now, whoever started it. `ok` is `null` while it is off.
+- `possible` is `false` where the system cannot run it, and `why` says the reason. `phone on` then ends with an error.
+- `addresses`: with `home`, what to type into the app, or none without a network. With `tailscale` it is only for this
+  computer; the address for the app comes from Tailscale.
+- `last_seen` is the last login that worked, or `null`.
+- `tried` is how musicctl was tried with this app: `phone`, `emulator`, or `requests`, which means only what the app
+  asks for, taken from its source.
+- The password is never in it. `musicctl serve` has a method that makes a new one and gives it to the client that asks:
+
+```json
+{"jsonrpc": "2.0", "id": 1, "method": "phone_password"}
+{"jsonrpc": "2.0", "id": 1, "result": {"user": "musicctl", "password": "..."}}
+```
+
+It comes in no event, in no log and not in `activity`. `command` and `start` refuse `phone password`.
 
 ## 12. Your own plugins
 

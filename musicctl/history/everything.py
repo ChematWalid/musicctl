@@ -1,5 +1,6 @@
 """
-Every play on this computer: what cliamp noted, what `musicctl watch` counted and what was imported.
+Every play on this computer: what cliamp noted, what `musicctl watch` counted, what was heard on
+the phone and what was imported.
 
 One listen that two of them know is one play, and where nobody measured the time it is estimated.
 """
@@ -48,7 +49,7 @@ class AllPlays:
     def to_scrobble(self, cfg: MusicConfig, since: datetime | None = None) -> list[Play]:
         """Refused: some were sent already, and others are years old."""
         raise UsageError(
-            "Only the plays of one player can be sent: choose `--from cliamp` or `--from mpris`."
+            "Only the plays of one player can be sent: choose `--from cliamp`, `--from mpris` or `--from phone`."
         )
 
 

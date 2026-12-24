@@ -38,8 +38,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Sidebar**: Ctrl+B or the button at its top makes it a rail of icons and covers, with the names as tooltips, and
   wide again. Drag its right edge to make it wider or narrower (far to the left it becomes the rail; a double click
   gives it its usual width). In a window narrower than 1000 px it is a rail, and opens over the page. It has the pages, and below them up to ten playlists: those you pinned (right-click, “Pin to the top”, or
-  `musicctl playlist pin Gym`), then those played last, then by name. “All playlists” opens the page with the
-  rest. What is not needed every day is in **Tools**, which opens and closes with a click or the arrow keys, and
+  `musicctl playlist pin Gym`), then those played last, then by name. “All playlists” at their end opens the
+  page with the rest, where the liked songs always come first. What is not needed every day is in **Tools**, which opens and closes with a click or the arrow keys, and
   shows the number of running jobs and a red dot when something failed since you last looked under Activity → Failed.
 - **Home**: the page that the window opens on. It shows the list to go on with, at the song and second where it
   stopped; the playlists made for you; songs you do not have; what you play often, what you have not heard for half a
@@ -85,8 +85,9 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Menus**: a right click on a song, playlist, artist, album, queued song, suggestion, lyric line or activity opens its
   menu; it is the same one wherever the thing is shown. Shift+F10 opens it for the row that has the keyboard, and the
   arrows, Enter and Escape work in it. A right click on a row that is not selected selects it. Whatever is in a menu
-  is also a button or a command. “Show in folder” is `musicctl reveal FILE`.
-- **Dragging**: drag a song, or all that are selected, onto a playlist in the sidebar, onto the “+” above them for a new
+  is also a button or a command. The menu of a smart playlist has “Update now”, “Edit rule…” and “Delete rule…”, that of a
+  run under Activity “Show details”, and that of the heading of the playlists “Sort by”. “Show in folder” is `musicctl reveal FILE`.
+- **Dragging**: drag a song from any list, search result, card or statistic, or all that are selected, onto a playlist in the sidebar, onto the “+” above them for a new
   playlist, or onto “Up next” in the player bar. Hold them over the narrow sidebar to open it, or over “Playlists” to
   open that page and drop them there. The song stays where it is, one that is there already is not added twice, Undo
   takes it back and Escape cancels. Drop files from the file manager on the window to import playlists or to copy
@@ -98,7 +99,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   order) or use “Sort”, which has all orders. It is only a view, kept for each list, and the songs play
   in it; “Save this order” in “More” makes it that of the playlist. Songs move only in “Own order”.
   In a terminal: `musicctl list Liked --sort artist`, `musicctl playlist sort Liked artist`.
-- **Details** (tags and lyrics) of the selected song open and close with their button or `I`.
+- **Details** (tags and lyrics) of the selected song open and close with their button or `I`. **Edit tags…** there and in the menu
+  of a song changes title, artist, album, year and genre in its file (`musicctl tag edit FILE`); Undo takes it back.
 - **Search** (Ctrl+F or `/`) finds songs, artists, albums and playlists by name, and lyrics, while you type: a few of
   each, the best first, and “Show all”. Typing mistakes are forgiven (`ketle` finds *kettle*), as are accents and
   the ways to write Arabic letters. Names lead to their pages, and Back to the results.
