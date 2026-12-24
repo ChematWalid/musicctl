@@ -37,6 +37,10 @@ LAST = "suggestions.json"
 PICTURES = "suggestions"
 DISMISSED = "dismissed.json"
 LOCK_FILENAME = "suggestions.lock"
+CHOICES = "choices"
+"""The folder with the pictures of what a search found, the last `CHOICES_KEPT` of them."""
+CHOICES_KEPT = 100
+THUMBNAIL = "https://i.ytimg.com/vi/{}/mqdefault.jpg"
 PICTURE_HOSTS = ("ytimg.com", "googleusercontent.com", "ggpht.com")
 MAX_PICTURE_BYTES = 2 * 1024**2
 PICTURE_SECONDS = 5.0
@@ -122,19 +126,39 @@ def keep(state_dir: Path, songs: Collection[Recommendation]) -> None:
     """Remember `songs` as the last ones, with their pictures instead of the ones before."""
     with library_lock(state_dir, filename=LOCK_FILENAME):
         _write(state_dir / LAST, [asdict(song) for song in songs])
-        folder = state_dir / PICTURES
-        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        folder = _folder(state_dir, PICTURES)
         wanted = {song.video_id for song in songs}
         for path in folder.iterdir():
             if path.stem not in wanted:
                 remove(path)
-        missing = [s for s in songs if s.thumbnail and picture(state_dir, s.video_id) is None]
-        with ThreadPoolExecutor(PICTURE_THREADS) as pool:
-            for song, data in zip(
-                missing, pool.map(_download, [song.thumbnail or "" for song in missing]), strict=True
-            ):
-                if data:
-                    atomic_write_bytes(folder / f"{song.video_id}{image_suffix(data)}", data, 0o600)
+        _fetch(folder, {song.video_id: song.thumbnail for song in songs if song.thumbnail})
+
+
+def choice_pictures(state_dir: Path, video_ids: Collection[str]) -> dict[str, str]:
+    """The pictures of these videos, as far as there are any: a person knows a song by its cover."""
+    with library_lock(state_dir, filename=LOCK_FILENAME):
+        folder = _folder(state_dir, CHOICES)
+        _fetch(folder, {ident: THUMBNAIL.format(ident) for ident in video_ids})
+        for old in sorted(folder.iterdir(), key=lambda path: path.stat().st_mtime)[:-CHOICES_KEPT]:
+            remove(old)
+        return {ident: str(path) for ident in video_ids if (path := _picture(folder, ident))}
+
+
+def _folder(state_dir: Path, name: str) -> Path:
+    folder = state_dir / name
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return folder
+
+
+def _fetch(folder: Path, addresses: dict[str, str]) -> None:
+    """Get the pictures at `addresses`, by the ids of their videos, that are not in `folder` yet."""
+    missing = [ident for ident in addresses if _picture(folder, ident) is None]
+    with ThreadPoolExecutor(PICTURE_THREADS) as pool:
+        for ident, data in zip(
+            missing, pool.map(_download, map(addresses.__getitem__, missing)), strict=True
+        ):
+            if data:
+                atomic_write_bytes(folder / f"{ident}{image_suffix(data)}", data, 0o600)
 
 
 def allowed(cfg: MusicConfig) -> bool | None:
@@ -169,12 +193,16 @@ def row(cfg: MusicConfig, song: Recommendation, library: TrackIndex) -> dict[str
 
 def picture(state_dir: Path, video_id: str) -> Path | None:
     """The picture of a song that was recommended last."""
-    return next((p for p in (state_dir / PICTURES).glob(f"{video_id}.*") if p.is_file()), None)
+    return _picture(state_dir / PICTURES, video_id)
 
 
 def cover(address: str) -> bytes | None:
     """The picture at `address` for the file of a song (None: it does not come, or not from YouTube)."""
     return _download(address)
+
+
+def _picture(folder: Path, video_id: str) -> Path | None:
+    return next((path for path in folder.glob(f"{video_id}.*") if path.is_file()), None)
 
 
 def _download(thumbnail: str) -> bytes | None:
