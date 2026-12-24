@@ -131,7 +131,8 @@ function Save-Picture([string]$Name) {
 
 function Save-Evidence {
     <# .SYNOPSIS
-    What a failure leaves for whoever looks for its cause: a picture, the windows and threads of the GUI, and its stacks.
+    What a failure leaves for whoever looks for its cause: a picture, the windows and threads of the GUI, its stacks, and a
+    second picture after a click, which shows whether the GUI still draws anything new.
     .DESCRIPTION
     The dump has the stacks and no other memory, as everybody can download it. #>
     Save-Picture "failed"
@@ -139,12 +140,22 @@ function Save-Evidence {
     $script:window.Refresh()
     if ($script:window.HasExited) { Write-Host "The GUI has ended."; return }
     Write-Host "The GUI answers, says Windows: $($script:window.Responding)"
+    Write-Host "Closing goes to window $($script:window.MainWindowHandle)"
     [Evidence]::Windows($script:window.Id) | Write-Host
     $script:window.Threads | Select-Object Id, ThreadState, @{ n = "Why"; e = { if ($_.ThreadState -eq "Wait") { $_.WaitReason } } }, TotalProcessorTime | Format-Table | Out-String | Write-Host
     $dump = "$PWD\pictures\failed.dmp"
     if ([Evidence]::Dump($script:window, $dump) -and (Test-Path $Debugger)) {
         & $Debugger -z $dump -y "srv*$env:TEMP\symbols*https://msdl.microsoft.com/download/symbols;$(Split-Path $script:window.Path)" -c "~*k 60; q" | Write-Host
     }
+    $own = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $script:window.Id)
+    foreach ($top in [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $own)) {
+        Write-Host "UI Automation finds window $($top.Current.NativeWindowHandle), the first is the one that is searched"
+    }
+    $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    [void][Native.User]::SetCursorPos($screen.Width * 0.05, $screen.Height * 0.2)
+    [Native.User]::mouse_event($LeftDown, 0, 0, 0, [UIntPtr]::Zero)
+    [Native.User]::mouse_event($LeftUp, 0, 0, 0, [UIntPtr]::Zero)
+    Save-Picture "failed-after-a-click"
 }
 
 function Open-Window([string]$Program) {
