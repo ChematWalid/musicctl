@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import re
 from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,19 +11,23 @@ from typing import Any
 
 from ..errors import PlaylistNotFoundError
 from ..formats.m3u import M3U, M3UCodec
-from ..platform.files import remove, remove_tree, replace
+from ..platform.files import remove, replace
 from ..platform.names import same_file
 from ..platform.reading import read_if_there
 from .config import MusicConfig
 from .favourites import rename_favourite, set_favourites
-from .fsutil import LINK_MODES, atomic_write_text, ensure_link, relative_path
+from .fsutil import LINK_MODES, atomic_write_text, ensure_link, relative_path, remove_empty
 from .manifest import load_manifest
 from .models import PlaylistEntry, TrackResult
 from .naming import AUDIO_EXTENSIONS, sanitize_filename
 from .positions import resolve_insert_index
 from .snapshots import Snapshots
 
+log = logging.getLogger("musicctl")
+
 PLAYLIST_FALLBACK_NAME = "Unnamed Playlist"
+NUMBER = re.compile(r"^\d{3,} - ")
+"""What `link_name` puts before a song."""
 
 
 @dataclass
@@ -93,11 +99,10 @@ class PlaylistStore:
         """Entries of a resolved playlist (empty if it does not exist)."""
         return self.codec.read(self.index_path(name))
 
-    def load_required(self, name: str, what: str = "Playlist") -> list[PlaylistEntry]:
+    def load_required(self, name: str) -> list[PlaylistEntry]:
         """Entries of a resolved playlist; raises `PlaylistNotFoundError` if missing."""
-        path = self.index_path(name)
-        if (text := read_if_there(path)) is None:
-            raise PlaylistNotFoundError(f"{what} not found: {path}")
+        if (text := read_if_there(self.index_path(name))) is None:
+            raise PlaylistNotFoundError(f"There is no playlist {name!r}.")
         return self.codec.loads(text)
 
     def entry_for(self, track: TrackResult) -> PlaylistEntry:
@@ -200,20 +205,35 @@ class PlaylistStore:
                 made = ensure_link(src, link, self.cfg.link_mode)
                 stats.created += made and not existed
             if prune:
-                for existing in folder.iterdir():
-                    is_audio = existing.suffix.lower() in AUDIO_EXTENSIONS
-                    if (
-                        is_audio
-                        and (existing.is_file() or existing.is_symlink())
-                        and same_file(existing.name) not in desired
-                    ):
+                for existing in self.links(name):
+                    if same_file(existing.name) not in desired:
                         remove(existing)
                         stats.removed += 1
         return stats
 
+    def links(self, name: str) -> list[Path]:
+        """What in the folder of a playlist only leads to songs, so that nothing is lost with it."""
+        folder = self.folder(name)
+        files = list(folder.iterdir()) if folder.is_dir() else []
+        return [file for file in files if file.suffix.lower() in AUDIO_EXTENSIONS and self._is_link(file)]
+
+    def _is_link(self, file: Path) -> bool:
+        """
+        Whether `file` is another name of a song, and not one of the user or the last copy of a song.
+
+        One that has no other name counts too when `Tracks/` has a song called so: a change of the tags can leave
+        the file from before.
+        """
+        if file.is_symlink():
+            return True
+        names = {file.name, NUMBER.sub("", file.name)}
+        return file.is_file() and (
+            file.stat().st_nlink > 1 or any((self.cfg.tracks_dir / name).is_file() for name in names)
+        )
+
     def delete(self, name: str, dry_run: bool = False) -> None:
         """
-        Delete a playlist's index file and link folder (snapshotted, so `undo` restores it).
+        Delete a playlist's index file and links (snapshotted, so `undo` restores it). Other files stay.
 
         The favourites come first: when that file is damaged, nothing has changed yet.
         """
@@ -223,8 +243,11 @@ class PlaylistStore:
         if self.exists(name):
             self._snapshot(name, self._text(name))
         folder = self.folder(name)
-        if folder.is_dir():
-            remove_tree(folder)
+        for link in self.links(name):
+            remove(link)
+        if not remove_empty(folder):
+            left = ", ".join(sorted(file.name for file in folder.iterdir()))
+            log.warning("%s stays, since it has files that are only there: %s", folder, left)
         remove(self.index_path(name), missing_ok=True)
 
     def rename(self, old: str, new: str, leave: Collection[str] = ()) -> None:
