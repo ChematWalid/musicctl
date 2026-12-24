@@ -91,7 +91,7 @@ def _add_row(
     row: int,
     report: BatchReport,
 ) -> None:
-    targets = item.playlists or options.playlists
+    targets = [store.resolve(name) for name in item.playlists or options.playlists]
     position = item.position or options.position
     if not targets:
         log.error("Row %d skipped: no playlist specified in row or --playlist.", row)

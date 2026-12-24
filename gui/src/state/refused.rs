@@ -121,6 +121,12 @@ impl Refusals {
         self.list.retain(|it| !it.is_same(song));
     }
 
+    /// Those for the playlist `old` go to `new`: else a choice would make the old one again.
+    pub fn rename(&mut self, old: &str, new: &str) {
+        let songs = self.list.iter_mut().chain(&mut self.settled).chain(self.missed.values_mut().flatten());
+        songs.filter(|song| song.playlist == old).for_each(|song| new.clone_into(&mut song.playlist));
+    }
+
     fn settle(&mut self, song: Refused) {
         self.forget(&song);
         self.settled.push(song);
@@ -162,13 +168,34 @@ impl Shared {
             let choices = result.as_ref().ok().map(|it| it.data["choices"].clone());
             let choices = choices.and_then(|it| serde_json::from_value::<Vec<Choice>>(it).ok());
             let Some(choices) = choices.filter(|choices| !choices.is_empty()) else {
-                report(model, ui, &title, result);
+                if !result.as_ref().is_ok_and(|it| model.shared.tell_added(ui, &song, &playlist, it)) {
+                    report(model, ui, &title, result);
+                }
                 return;
             };
             let why = "No result is surely this song.".to_owned();
             let refused = Refused { song, why, playlist, choices, ..Refused::default() };
             model.shared.tell_refused(ui, vec![refused]);
         });
+    }
+
+    /// Says which playlist has `song` now, and offers to open it: it may be called otherwise than `asked`. Returns
+    /// whether that went well.
+    fn tell_added(&mut self, ui: &mut Ui<'_>, song: &str, asked: &str, answer: &Envelope) -> bool {
+        let landed = &answer.data["results"][0];
+        let Some(playlist) = landed["playlist"].as_str().filter(|_| answer.ok) else { return false };
+        if playlist != asked {
+            self.renamed.push((asked.to_owned(), playlist.to_owned()));
+        }
+        let text = match landed["status"] == "skipped" {
+            true => format!("{song} is in {playlist} already"),
+            false => format!("Added {song} to {playlist}"),
+        };
+        let toast = self.offer_playlist(ui, playlist, text);
+        if !answer.meta.warnings.is_empty() {
+            toast.description(answer.meta.warnings.join("\n"));
+        }
+        true
     }
 
     /// Notes these songs, and says where they are. Returns whether there are any.
