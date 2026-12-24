@@ -18,7 +18,7 @@ impl Suggestions {
         self.stream(ui, shared, format!("Preview {label}"), vec![url.to_owned()], 0);
     }
 
-    /// Streams the song at `url`; Next and Previous go to the other suggestions.
+    /// Streams the song at `url`; Next and Previous go to the other suggestions, if it is one.
     pub fn preview(&mut self, ui: &Ui<'_>, shared: &mut Shared, url: &str) {
         self.cancel(ui, shared);
         let songs = self
@@ -26,7 +26,9 @@ impl Suggestions {
             .iter()
             .filter(|song| song.url == url || (song.file.is_none() && !self.blocked.contains_key(&song.url)));
         let urls: Vec<_> = songs.map(|song| song.url.clone()).collect();
-        let Some(start) = urls.iter().position(|it| it == url) else { return };
+        let Some(start) = urls.iter().position(|it| it == url) else {
+            return self.stream(ui, shared, "Preview a song".into(), args![url], 0);
+        };
         let title =
             self.get(url).map_or_else(|| "Preview".into(), |song| format!("Preview {}", song.label()));
         self.stream(ui, shared, title, urls, start);
@@ -66,6 +68,7 @@ impl Suggestions {
 impl Model {
     /// The preview of `url` plays, or could not begin. Another one may have been asked for since.
     fn previewed(&mut self, ui: &mut Ui<'_>, url: &str, result: Result<Envelope, String>) {
+        let waits = self.preview_waits(url, &result);
         let suggestions = &mut self.suggestions;
         if suggestions.loading.as_ref().is_some_and(|(loading, _)| loading == url) {
             suggestions.loading = None;
@@ -76,6 +79,7 @@ impl Model {
                 self.shared.own_preview(envelope.started_player());
                 None
             }
+            _ if waits => None,
             Ok(envelope) => Some(envelope.message()),
             Err(error) if error == CANCELLED => None,
             Err(error) => Some(error),

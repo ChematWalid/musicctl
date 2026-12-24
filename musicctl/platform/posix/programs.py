@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shlex
+import stat
 from pathlib import Path
 
 from ..reading import read_text
@@ -30,10 +31,16 @@ CLIPBOARD = (["wl-paste", "--no-newline"], ["xclip", "-selection", "clipboard", 
 """What prints the text in it: Wayland, X11."""
 SPOTDL_PROGRAMS = "~/.local/share/uv/tools/spotdl/bin"
 """Where uv has the programs that came with spotDL."""
+SEARCH: dict[str, str] = {}
+"""What the environment has to say so that programs are only looked for on the PATH: nothing here."""
+FOLDERS = ("~/.local/bin",)
+"""Where uv and pipx put programs. What the desktop started often does not know it. Those of the system are on the PATH."""
 
 
-def complete_path() -> None:
-    """Let programs be found that were installed after this one, or a program that started it, began."""
+def program_folders() -> list[str]:
+    """Where programs may be that are not on the PATH of this process, as far as nobody else can put one there."""
+    folders = [Path(folder).expanduser() for folder in FOLDERS]
+    return [str(folder) for folder in folders if folder.is_dir() and not folder.stat().st_mode & stat.S_IWOTH]
 
 
 def interpreter(program: Path) -> str | None:

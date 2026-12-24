@@ -52,7 +52,7 @@ def helps(service: Service) -> dict[str, str]:
 def test_nothing_is_set_up(sandbox: Path) -> None:
     found = states(Service(sandbox / "config.toml"))
     assert {s[0] for s in found.values()} == {"unconfigured"}
-    assert found["spotify"][2] == found["ytmusic"][2] == "spotDL is not installed."
+    assert found["spotify"][2] == found["ytmusic"][2] == "spotdl is not installed."
     assert helps(Service(sandbox / "config.toml")) == {
         "spotify": "install_programs",
         "ytmusic": "install_programs",

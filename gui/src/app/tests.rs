@@ -21,6 +21,7 @@ mod home;
 mod keys;
 mod likes;
 mod lyric_words;
+mod many_songs;
 mod missing_songs;
 mod new_playlist;
 mod no_timers;
@@ -47,6 +48,7 @@ mod sorting;
 mod menus;
 mod suggestions;
 mod tag_dialog;
+mod taste;
 mod tools;
 mod updated;
 mod ways;
@@ -154,6 +156,7 @@ impl Client for Fake {
         ];
         if line.contains("| play")
             || line.contains("| add -- ")
+            || line.starts_with("setup -")
             || !reads.iter().any(|read| line.starts_with(read))
         {
             self.calls.lock().unwrap().push(line.clone());

@@ -17,14 +17,14 @@ from .core.config import MusicConfig
 from .core.favourites import favourites_path
 from .ops.bring_batch import with_states
 from .services.control import follow
-from .smart.warm import stamp
+from .smart.warm import Stamp, stamp
 
 log = logging.getLogger("musicctl")
 
 QUEUE_SIZE = 1000
 POLL_SECONDS = 1.0
 TRACKS_SECONDS = 5.0
-"""A download or tag run changes `Tracks/` all the time."""
+"""A download or tag run changes `Tracks/` all the time, and to look at thousands of songs takes a while."""
 RUNNING_SECONDS = 5.0
 CLOSE_SECONDS = 2.0
 
@@ -50,34 +50,30 @@ def _about_playlists(cfg: MusicConfig) -> list[tuple[int, int] | None]:
     return found
 
 
+def _changed(before: Stamp, now: Stamp) -> set[str]:
+    """The names of the files that differ, without hidden ones."""
+    names = {os.path.basename(path) for path, *_ in now ^ before}
+    return {name for name in names if not name.startswith(".")}
+
+
 def library_changes(config: Callable[[], MusicConfig], stop: threading.Event) -> Iterator[Event]:
     """`library` events for changes of playlists, their pins and rules, and tracks, whoever makes them."""
     cfg = config()
-    first, first_about = stamp(cfg.tracks_dir, cfg.playlists_dir), _about_playlists(cfg)
+    first, first_songs, first_about = stamp(cfg.playlists_dir), stamp(cfg.tracks_dir), _about_playlists(cfg)
 
     def poll() -> Iterator[Event]:
         """After a change of the config, it may name other folders."""
-        before, about, tracks_changed, last = first, first_about, False, 0.0
+        before, songs, about, looked = first, first_songs, first_about, time.monotonic()
         while not stop.wait(POLL_SECONDS):
             cfg = config()
-            now, about_now = stamp(cfg.tracks_dir, cfg.playlists_dir), _about_playlists(cfg)
-            names = set()
-            for path, *_ in now ^ before:
-                folder, name = os.path.split(path)
-                if name.startswith("."):
-                    continue
-                if folder != str(cfg.playlists_dir):
-                    tracks_changed = True
-                elif name.endswith(".m3u8"):
-                    names.add(name.removesuffix(".m3u8"))
-            before, (about, told) = now, (about_now, about != about_now)
-            if tracks_changed and time.monotonic() - last >= TRACKS_SECONDS:
-                tracks_changed, last = False, time.monotonic()
-                yield {"type": "library", "playlists": None}
-            elif told:
-                yield {"type": "library", "playlists": None}
-            elif names:
-                yield {"type": "library", "playlists": sorted(names)}
+            now, about_now, songs_now = stamp(cfg.playlists_dir), _about_playlists(cfg), songs
+            if time.monotonic() - looked >= TRACKS_SECONDS:
+                songs_now, looked = stamp(cfg.tracks_dir), time.monotonic()
+            names = {n.removesuffix(".m3u8") for n in _changed(before, now) if n.endswith(".m3u8")}
+            everything = about != about_now or bool(_changed(songs, songs_now))
+            before, about, songs = now, about_now, songs_now
+            if everything or names:
+                yield {"type": "library", "playlists": None if everything else sorted(names)}
 
     return poll()
 

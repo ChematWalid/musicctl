@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 from collections.abc import Callable, Iterable
 
 from ..actions import Action
@@ -19,12 +18,14 @@ from ..history.base import DEFAULT
 from ..lyrics.sources import LYRIC_SOURCES
 from ..platform.links import no_symlinks
 from ..platform.players import NOT_HERE
+from ..platform.programs import find_program
 from ..remotes import REMOTES
 from ..services import phone, timers
 from ..services.daily import MODES
 from ..services.daily_cleanup import DELETE, KEEP, SPARE
 from ..services.daily_from import MOST_PLAYED
 from ..services.player import PLAYERS
+from ..services.taste import GENRES
 from ..services.ytmusic import PRIVACY_CHOICES
 from .base import Choice
 
@@ -71,7 +72,7 @@ def always(values: Iterable[str]) -> Callable[[MusicConfig], list[Choice]]:
 
 
 def _player(name: str) -> Choice:
-    here, installed = name not in NOT_HERE, shutil.which(PLAYERS[name][0]) is not None
+    here, installed = name not in NOT_HERE, find_program(PLAYERS[name][0]) is not None
     why = "" if installed else f"{name} is not installed" if here else f"there is no {name} for this system"
     return Choice(name, LABELS.get(name, name), here and installed, here, why)
 
@@ -156,6 +157,7 @@ lyrics_providers = always(LYRICS_PROVIDERS)
 daily_modes = always(MODES)
 weekdays = always(WEEKDAYS)
 spared = always(SPARE)
+genres = always(GENRES)
 daily_bases = always((MOST_PLAYED,))
 privacy = always(PRIVACY_CHOICES)
 

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-import os
+import ntpath
 import re
+import sys
+from contextlib import suppress
 from pathlib import Path
 
 from ..reading import read_text
@@ -33,16 +35,51 @@ CLIPBOARD = (
 """What prints the text in it."""
 SPOTDL_PROGRAMS = "~/AppData/Roaming/uv/tools/spotdl/Scripts"
 """Where uv has the programs that came with spotDL."""
-NEW_PROGRAMS = ("~/AppData/Local/Microsoft/WinGet/Links", "~/.local/bin")
-"""Where winget, and uv and pipx, put programs. They add it to the PATH, but not to that of a running program."""
+SEARCH = {"NoDefaultCurrentDirectoryInExePath": "1"}
+"""What the environment has to say so that programs are only looked for on the PATH, and not in the current folder first."""
+FOLDERS = (
+    "%LOCALAPPDATA%/Microsoft/WinGet/Links",
+    "%ProgramFiles%/WinGet/Links",
+    "%USERPROFILE%/.local/bin",
+    "%ProgramFiles%/MPV Player",
+    "%ProgramFiles%/VideoLAN/VLC",
+)
+"""Where winget, uv and pipx, and the installers of mpv and VLC put programs."""
+PATHS = (
+    r"HKEY_CURRENT_USER\Environment",
+    r"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+)
+"""Where the PATH of a program that starts now comes from. winget adds to it where it cannot make links."""
+PLAYERS = ("mpv.file", r"Applications\mpv.exe", r"Applications\vlc.exe")
+"""What the installers of players register for opening files, also when the user chose another folder."""
+_STARTED = re.compile(r'"([^"]+)"')
+"""The program in the command line that opens a file."""
 PYTHON = re.compile(r'[A-Za-z]:[\\/][^\x00-\x1f"<>|?*:\ufffd]*?pythonw?\.exe', re.IGNORECASE)
 
 
-def complete_path() -> None:
-    """Let programs be found that were installed after this one, or a program that started it, began."""
-    known = os.environ.get("PATH", "").split(os.pathsep)
-    new = [folder for raw in NEW_PROGRAMS if (folder := str(Path(raw).expanduser())) not in known]
-    os.environ["PATH"] = os.pathsep.join([*known, *new])
+def program_folders() -> list[str]:
+    """
+    Where programs may be that are not on the PATH of this process.
+
+    The PATH in the registry changes while musicctl runs, and the installers of players do not add to it. Each is
+    one that Windows itself starts programs from, or in a folder that only the user or an administrator can change.
+    """
+    on_path = [folder for key in PATHS for folder in _registered(key, "Path").split(";")]
+    commands = [_registered(rf"HKEY_CLASSES_ROOT\{name}\shell\open\command") for name in PLAYERS]
+    players = [str(Path(found[1]).parent) for command in commands if (found := _STARTED.match(command))]
+    return [str(Path(ntpath.expandvars(folder))) for folder in (*on_path, *players, *FOLDERS)]
+
+
+def _registered(key: str, name: str = "") -> str:
+    """The text of a value in the registry ("" if there is none)."""
+    if sys.platform != "win32":
+        return ""
+    import winreg
+
+    root, _, path = key.partition("\\")
+    with suppress(OSError), winreg.OpenKey(getattr(winreg, root), path) as opened:
+        return str(winreg.QueryValueEx(opened, name)[0])
+    return ""
 
 
 def interpreter(program: Path) -> str | None:

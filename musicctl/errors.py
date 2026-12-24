@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from .actions import Action
 
-EXIT_OK = 0
 EXIT_PARTIAL = 1
 EXIT_USAGE = 2
 EXIT_BUSY = 3

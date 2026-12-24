@@ -57,7 +57,7 @@ impl Discover {
             Wish::Song(words) if words.is_empty() => self.add.reveal = true,
             Wish::Song(words) => self.add.song = words,
             Wish::SongFor(playlist) => self.add.target = playlist,
-            Wish::Like(_) | Wish::For(_) => {
+            Wish::New | Wish::Like(_) | Wish::For(_) => {
                 self.tab = Tab::Recommend;
                 self.recommend.look_for(ui, shared, suggestions, wish);
             }

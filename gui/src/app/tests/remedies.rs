@@ -32,6 +32,7 @@ fn an_action_leads_to_its_page() {
         (Action::SmartStarters, Page::Smart),
         (Action::InstallPrograms, Page::Setup),
         (Action::UpdatePrograms, Page::Setup),
+        (Action::ChooseTaste, Page::Setup),
         (Action::AddSong, Page::Discover),
     ] {
         let (_, mut harness) = used(action);
