@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
-import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -18,6 +16,7 @@ from musicctl.core import copying
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.errors import FileInUseError
 from musicctl.ops.library import adding
+from tests.conftest import closed, second_drive
 
 type Run = Callable[..., tuple[int, dict[str, Any]]]
 
@@ -106,10 +105,7 @@ def test_add_and_move(run: Run, cfg: MusicConfig, folder: Path) -> None:
 
 
 def test_add_and_move_from_another_drive(run: Run, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
-    if not Path("/dev/shm").is_dir() or Path("/dev/shm").stat().st_dev == cfg.tracks_dir.stat().st_dev:
-        pytest.skip("needs a second drive")
-    root = Path(tempfile.mkdtemp(dir="/dev/shm", prefix="musicctl-test-"))
-    try:
+    with second_drive(cfg.tracks_dir) as root:
         good, bad = song(root / "good.mp3", sound=b"good"), song(root / "bad.mp3", sound=b"bad")
         write = copying._write
 
@@ -125,8 +121,12 @@ def test_add_and_move_from_another_drive(run: Run, cfg: MusicConfig, monkeypatch
         assert bad.read_bytes() == b"bad" and not good.exists()
         assert (cfg.tracks_dir / "good.mp3").read_bytes() == b"good"
         assert not (cfg.tracks_dir / "bad.mp3").exists()
-    finally:
-        shutil.rmtree(root)
+
+
+def test_a_folder_without_rights_is_named(run: Run, cfg: MusicConfig) -> None:
+    with closed(cfg.tracks_dir):
+        assert "cannot be changed" in run("library")[1]["songs"]["problem"]
+    assert not run("library")[1]["songs"]["problem"]
 
 
 def test_a_move_that_broke_off_before_the_old_file_went(run: Run, cfg: MusicConfig, tmp_path: Path) -> None:

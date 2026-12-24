@@ -37,6 +37,14 @@ jobs:
           "$env:RUNNER_TEMP\yt-dlp" >> $env:GITHUB_PATH
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: A second drive, for the tests that move a library to one
+        run: |
+          $disk = "$env:RUNNER_TEMP\second.vhdx"
+          "create vdisk file=$disk maximum=1024 type=expandable", "attach vdisk", "create partition primary",
+            "format fs=ntfs label=second quick", "assign letter=S" | Set-Content "$env:RUNNER_TEMP\second.txt"
+          diskpart /s "$env:RUNNER_TEMP\second.txt"
+          if (-not (Test-Path S:\)) { throw "no second drive" }
+          "MUSICCTL_TEST_DRIVE=S:\" >> $env:GITHUB_ENV
       - run: uv run mypy musicctl --exclude 'platform/posix|mpris_server'
       - run: uv run pytest -q
         env:

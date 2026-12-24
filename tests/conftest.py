@@ -8,12 +8,14 @@ import logging
 import os
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
 import time
 import wave
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from http.server import HTTPServer
 from pathlib import Path
 
@@ -42,6 +44,10 @@ MODES = "Windows has no such permissions"
 NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
 SONG_SECONDS = 100
 HUNG_SECONDS = 120.0
+TEST_DRIVE = "MUSICCTL_TEST_DRIVE"
+EVERYONE = "*S-1-1-0"
+TO_CHANGE_IT = "(OI)(CI)(WD,AD,DC,DE)"
+"""For `icacls`: to write, add and delete, in a folder and all that is in it."""
 
 
 def wait_for[T](found: Callable[[], T], alive: Callable[[], bool] = lambda: True) -> T:
@@ -79,6 +85,41 @@ def read_time_zone() -> None:
         ctypes.CDLL("ucrtbase")._tzset()
     else:
         time.tzset()
+
+
+@contextmanager
+def second_drive(first: Path) -> Iterator[Path]:
+    """
+    A new folder on another drive than `first`.
+
+    Linux has one in memory. The workflow for Windows makes one and names it in `TEST_DRIVE`; then it has to work.
+    """
+    drive = Path(os.environ.get(TEST_DRIVE, "/dev/shm"))
+    another = drive.is_dir() and drive.stat().st_dev != first.stat().st_dev
+    assert another or TEST_DRIVE not in os.environ, f"{drive} is no second drive"
+    if not another:
+        pytest.skip("needs a second drive")
+    folder = Path(tempfile.mkdtemp(dir=drive, prefix="musicctl-test-"))
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder)
+
+
+@contextmanager
+def closed(folder: Path) -> Iterator[None]:
+    """Nobody may change what is in `folder`, which a test has made."""
+    if sys.platform != "win32":
+        folder.chmod(0o500)
+        yield
+        folder.chmod(0o700)
+        return
+    icacls = [str(Path(os.environ["SYSTEMROOT"], "System32", "icacls.exe")), str(folder)]
+    subprocess.run([*icacls, "/deny", f"{EVERYONE}:{TO_CHANGE_IT}"], check=True, capture_output=True)
+    try:
+        yield
+    finally:
+        subprocess.run([*icacls, "/remove:d", EVERYONE], check=True, capture_output=True)
 
 
 def private(path: Path) -> bool:
