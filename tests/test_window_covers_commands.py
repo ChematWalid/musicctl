@@ -28,7 +28,6 @@ TERMINAL_ONLY = {
     "config init": "the first setting that the window saves makes the file",
     "config edit": "it opens an editor in the terminal",
     "player toggle": "its button knows which of `pause` and `resume` it is",
-    "phone serve": "the system runs it, and the switch turns that on",
     "phone password": "the server has a method for it, so that the password comes in no log",
     "config migrate": "it is for the files of an older program",
 }

@@ -11,9 +11,10 @@ const SWITCH: &str = "Play on the phone what is on this computer";
 fn status(changes: Value) -> Value {
     let mut all = json!({"on": true, "running": true, "possible": true, "why": "", "ok": true, "reach": "tailscale",
         "addresses": ["http://127.0.0.1:8766"], "user": "musicctl", "has_password": true, "last_seen": null,
-        "apps": [{"name": "Tempus", "system": "Android", "page": "https://example.org/tempus", "hint": ""},
-                 {"name": "Amperfy", "system": "iPhone", "page": "https://example.org/amperfy", "hint": "Set Raw."}],
-        "tried_on_phone": false});
+        "apps": [{"name": "Tempus", "system": "Android", "page": "https://example.org/tempus", "hint": "",
+                  "tried": "emulator"},
+                 {"name": "Amperfy", "system": "iPhone", "page": "https://example.org/amperfy", "hint": "Set Raw.",
+                  "tried": "requests"}]});
     for (name, value) in changes.as_object().unwrap() {
         all[name] = value.clone();
     }
@@ -78,8 +79,8 @@ fn a_new_password_is_made_only_after_a_question() {
     harness.click(Role::Button, "New password");
     until(&mut harness, "every app has to get the new one");
     harness.settle();
-    let named = |button: &Node<'_>| button.name() == Some("New password");
-    let confirm = harness.all(Role::Button).into_iter().rfind(named).unwrap().center();
+    let mut buttons = harness.all(Role::Button).into_iter();
+    let confirm = buttons.rfind(|button| button.name() == Some("New password")).unwrap().center();
     harness.click_at(confirm);
     until(&mut harness, MADE);
 }
@@ -90,7 +91,11 @@ fn tailscale_has_steps_and_no_address_that_would_not_work() {
     picture(&harness, "phone");
     assert!(has(&harness, Role::Button, "Copy tailscale serve --bg 8766"));
     assert!(!shows(&harness, "127.0.0.1"), "nobody can type that into a phone");
-    assert!(shows(&harness, "not with a real phone yet") && shows(&harness, "No app was here yet."));
+    assert!(shows(&harness, "Tried in an Android emulator, not on a real phone yet."));
+    assert!(
+        shows(&harness, "Not tried with the app itself yet. Set Raw.")
+            && shows(&harness, "No app was here yet.")
+    );
     assert!(shows(&harness, "This computer has to be on and awake."));
 }
 
@@ -98,12 +103,11 @@ fn tailscale_has_steps_and_no_address_that_would_not_work() {
 fn at_home_every_address_can_be_copied_and_the_app_that_was_here_is_named() {
     let seen = json!({"at": "2026-01-02T03:04:05+00:00", "app": "Tempus"});
     let addresses = json!(["http://192.168.1.5:8766", "http://10.0.0.7:8766"]);
-    let (_, mut harness) =
-        tab(json!({"reach": "home", "addresses": addresses, "last_seen": seen, "tried_on_phone": true}));
+    let (_, mut harness) = tab(json!({"reach": "home", "addresses": addresses, "last_seen": seen}));
     assert!(has(&harness, Role::Button, "Copy http://192.168.1.5:8766"));
     harness.click(Role::Button, "Copy http://10.0.0.7:8766");
     until(&mut harness, "Copied");
-    assert!(!shows(&harness, "Install Tailscale") && !shows(&harness, "real phone"));
+    assert!(!shows(&harness, "Install Tailscale"));
     assert!(shows(&harness, "Tempus was here last"));
     let (_, harness) = tab(json!({"reach": "home", "addresses": []}));
     assert!(shows(&harness, "This computer is in no network now."));

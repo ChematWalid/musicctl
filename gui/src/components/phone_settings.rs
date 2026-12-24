@@ -105,7 +105,7 @@ fn with_copy(ui: &mut Ui<'_>, name: &str, about: &str, text: &str) -> Option<Pho
     used.then(|| PhoneEvent::Copy(text.to_owned()))
 }
 
-/// The apps, and which of them was here last.
+/// The apps, how far they were tried, and which of them was here last.
 pub fn phone_apps(ui: &mut Ui<'_>, status: &Status) -> Option<PhoneEvent> {
     let mut event = None;
     for app in &status.apps {
@@ -116,16 +116,13 @@ pub fn phone_apps(ui: &mut Ui<'_>, status: &Status) -> Option<PhoneEvent> {
         format!("{} was here last, {}.", seen.app, when.unwrap_or_else(|| "some time ago".to_owned()))
     });
     ui.text(seen.as_deref().unwrap_or("No app was here yet.")).muted().text_sm().w_fill();
-    if !status.tried_on_phone {
-        let honest = "This was tried with what these apps ask for, but not with a real phone yet.";
-        ui.text(honest).muted().text_sm().w_fill();
-    }
     event
 }
 
 fn app_row(ui: &mut Ui<'_>, app: &App) -> Option<PhoneEvent> {
     let mut used = false;
-    option_row(ui, &format!("{} for {}", app.name, app.system), &app.hint, |ui| {
+    let about = format!("{} {}", app.tried.words(), app.hint);
+    option_row(ui, &format!("{} for {}", app.name, app.system), about.trim_end(), |ui| {
         let show = ui.button("Show").icon(IconName::ExternalLink).outline();
         used = show.aria_label(format_args!("Show {}", app.name)).clicked();
     });

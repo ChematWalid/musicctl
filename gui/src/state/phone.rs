@@ -41,8 +41,6 @@ pub struct Status {
     /// The last login of an app.
     pub last_seen: Option<Seen>,
     pub apps: Vec<App>,
-    /// Whether somebody has used it with a real phone.
-    pub tried_on_phone: bool,
 }
 
 /// How the phone gets here.
@@ -79,6 +77,29 @@ pub struct App {
     pub page: String,
     /// What to set there; may be empty.
     pub hint: String,
+    pub tried: Tried,
+}
+
+/// How far an app was tried with musicctl.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Tried {
+    Phone,
+    Emulator,
+    /// Only what the app asks for.
+    #[default]
+    #[serde(other)]
+    Requests,
+}
+
+impl Tried {
+    pub fn words(self) -> &'static str {
+        match self {
+            Tried::Phone => "Tried on a real phone.",
+            Tried::Emulator => "Tried in an Android emulator, not on a real phone yet.",
+            Tried::Requests => "Not tried with the app itself yet.",
+        }
+    }
 }
 
 impl Status {

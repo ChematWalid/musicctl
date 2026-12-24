@@ -47,7 +47,7 @@ fn parts(ui: &mut Ui<'_>, shared: &mut Shared, status: &Status, drafts: &mut Dra
     section(ui, "What the app has to know", about, |ui| {
         event = phone_login(ui, status, busy).or(event.take());
     });
-    section(ui, "Apps", "Each of them can play from here.", |ui| {
+    section(ui, "Apps", "Others for Subsonic or Navidrome may work too.", |ui| {
         event = phone_apps(ui, status).or(event.take());
     });
     event
