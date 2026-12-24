@@ -115,13 +115,14 @@ def _finish(ctx: Context) -> int:
         spotify.finish_auth(ctx.cfg, value)
     else:
         ytmusic.finish_auth(ctx.cfg, value)
-    ctx.out.emit({"ok": True}, f"Logged in to {service}.")
+    ctx.out.emit({"ok": True}, f"Logged in to {NAMES[service]}.")
     return 0
 
 
 def _line(found: AccountStatus) -> str:
     who = f" as {found.account}" if found.account else ""
-    text = f"{found.service:<8} {found.state}{who}{f' ({found.detail})' if found.detail else ''}"
+    state = "saved, not confirmed" if found.state == "connected" and not found.confirmed else found.state
+    text = f"{found.service:<8} {state}{who}{f' ({found.detail})' if found.detail else ''}"
     return with_command(text, found.action)
 
 
@@ -155,7 +156,9 @@ def run(ctx: Context) -> int:
         return _start(ctx)
     if args.service == "spotify":
         return spotify.run_auth(find_spotdl(), ctx.cfg)
-    return ytmusic.run_auth(ctx.cfg, headers_file=args.headers_file, from_clipboard=args.clipboard)
+    ytmusic.run_auth(ctx.cfg, headers_file=args.headers_file, from_clipboard=args.clipboard)
+    ctx.out.emit({"ok": True}, f"Logged in to {NAMES['ytmusic']}.")
+    return 0
 
 
 def title(args: argparse.Namespace) -> str:

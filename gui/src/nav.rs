@@ -231,10 +231,14 @@ cpui::actions! {
         Sidebar = "sidebar",
         /// Shows the logins.
         Accounts = "accounts",
+        /// Shows what can be synced.
+        Services = "services",
         /// Shows the folders of the library, and where songs are added from another one.
         Folders = "folders",
         /// Shows the page of the guide about programs.
         Programs = "programs",
+        /// Shows the page of the guide that adds songs.
+        Songs = "songs",
         /// Shows the page of the guide about what the user likes.
         Taste = "taste",
         /// Shows the smart playlists and rules to begin with.
