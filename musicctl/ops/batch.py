@@ -58,7 +58,7 @@ def add_batch(
     """Download and add every row; one that fails is logged and counted."""
     report = BatchReport()
     for idx, item in enumerate(items, start=1):
-        targets = item.playlists or options.playlists
+        targets = [store.resolve(name) for name in item.playlists or options.playlists]
         if not targets:
             log.error("Row %d skipped: no playlist specified in row or --playlist.", idx)
             report.errors += 1

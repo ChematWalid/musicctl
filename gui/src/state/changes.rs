@@ -79,27 +79,28 @@ impl Shared {
 
     /// Runs a command that changes `playlist`; its toast offers to undo that.
     pub fn edit(&mut self, ui: &Ui<'_>, playlist: &str, args: Vec<String>, done: impl Into<String>) {
-        self.edit_then(ui, playlist, args, done, |_, _, _| {});
+        let done = done.into();
+        self.edit_then(ui, playlist, args, |_| done, |_, _, _| {});
     }
 
-    /// `then` gets the playlist's name as it was saved.
+    /// `done` and `then` get the playlist's name as it was saved: musicctl changes one that no file can have.
     pub fn edit_then(
         &mut self,
         ui: &Ui<'_>,
         playlist: &str,
         args: Vec<String>,
-        done: impl Into<String>,
+        done: impl FnOnce(&str) -> String + Send + 'static,
         then: impl FnOnce(&mut Model, &mut Ui<'_>, String) + Send + 'static,
     ) {
         self.editing = true;
-        let (playlist, done) = (playlist.to_owned(), done.into());
+        let playlist = playlist.to_owned();
         self.call(
             ui,
             move |client| client.command(&args),
             move |model, ui, result| {
                 let saved = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
                 let saved = saved.unwrap_or(&playlist).to_owned();
-                if model.shared.edited(ui, saved.clone(), &done, "Undo", result) {
+                if model.shared.edited(ui, saved.clone(), &done(&saved), "Undo", result) {
                     then(model, ui, saved);
                 }
             },
@@ -117,6 +118,8 @@ impl Shared {
             move |client| client.command(&args),
             move |model, ui, result| {
                 let shared = &mut model.shared;
+                let saved = result.as_ref().ok().and_then(|e| e.data["actions"][0]["playlist"].as_str());
+                let playlist = saved.map_or(playlist, str::to_owned);
                 let added = result.as_ref().ok().filter(|e| e.ok).and_then(|e| added(&e.data));
                 match added {
                     Some((0, skipped)) => {
