@@ -12,6 +12,7 @@ use crate::components::menus::song::SongMenu;
 use crate::components::option_row::option_row;
 use crate::components::query_reference::query_reference;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
+use crate::nav::Command;
 use crate::state::covers::Art;
 use crate::state::dragging::Dragged;
 use crate::state::library::{Source, Track};
@@ -65,6 +66,7 @@ pub struct Query {
     cursor: Option<usize>,
     /// Whether the menu of the songs was open in the last pass.
     menu: bool,
+    is_answered: bool,
 }
 
 /// What was done, and what plain commands returned.
@@ -97,6 +99,7 @@ fn pick<'a>(tracks: impl Iterator<Item = &'a Track>) -> Option<Picked> {
 
 impl Query {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, query: &mut query::Query, player: &Player) {
+        self.is_answered = query.result.value.is_some();
         header(ui, "Query", "Ask your library questions and change many songs at once.");
         if self.editor(ui, query.result.loading) {
             self.run(ui, shared, query);
@@ -151,6 +154,9 @@ impl Query {
                     }
                 }
             });
+            if self.is_answered && ui.button("All words").outline().clicked() {
+                ui.trigger(Command::QueryWords);
+            }
             ui.text("Steps that change a playlist can be undone from its “More” menu.").muted().text_sm();
         });
         run

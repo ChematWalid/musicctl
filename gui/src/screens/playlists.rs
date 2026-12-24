@@ -13,7 +13,7 @@ use crate::screens::stats::on_stats;
 use crate::state::loaded::Loaded;
 use crate::state::options::pairs;
 use crate::state::playlist_actions::Forms;
-use crate::state::playlists::Export;
+use crate::state::playlists::{Export, MERGE, SLICE};
 use crate::state::shared::Shared;
 use crate::state::smart::Smart;
 use crate::state::versions::Versions;
@@ -38,11 +38,14 @@ pub fn dialogs(
     }
     let names = shared.playlist_names();
     let others: Vec<_> = names.iter().filter(|name| *name != playlist).cloned().collect();
-    if merge_form(ui, playlist, &others, merge) {
-        shared.merge_playlists(ui, playlist, std::mem::take(merge));
+    if merge_form(ui, playlist, &others, merge, (shared.editing, shared.questions.refused(MERGE))) {
+        shared.merge_playlists(ui, playlist, merge);
+        shared.close_when_done(MERGE);
     }
-    if slice_form(ui, playlist, &others, names.contains(&slice.name), slice) {
+    let others = (others.as_slice(), names.contains(&slice.name));
+    if slice_form(ui, playlist, others, slice, (shared.editing, shared.questions.refused(SLICE))) {
         shared.slice_playlist(ui, playlist, slice);
+        shared.close_when_done(SLICE);
     }
     export_dialog(ui, shared, playlist, export);
     let exists = names.iter().any(|name| name == import.name.trim());

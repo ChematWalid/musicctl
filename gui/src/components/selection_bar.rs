@@ -27,7 +27,7 @@ pub fn selection_bar(ui: &mut Ui<'_>, actions: &TrackActions<'_>) -> Option<Trac
             let target = menu_button(ui, &add, || target_menu(actions.songs.playlists)).event;
             action = target.map(|target| TrackAction::Songs(SongAction::Add(target))).or(action.take());
             if actions.entry.is_some() {
-                let remove = ui.button("Remove…").icon(IconName::Trash).outline();
+                let remove = ui.button("Remove").icon(IconName::Trash).outline();
                 if remove.tooltip("Remove from this playlist").disabled(locked).clicked() {
                     action = Some(TrackAction::Entry(EntryAction::Remove));
                 }

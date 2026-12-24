@@ -40,7 +40,7 @@ fn show(client: &Fake, harness: &mut Harness<Gui>, all: Value) {
 /// The settings that are rarely needed.
 fn show_more(harness: &mut Harness<Gui>) {
     harness.resize(1200, 9000);
-    harness.click(Role::Tab, "More");
+    harness.click(Role::Tab, "Advanced");
     until(harness, "Playlists for other players and services");
     harness.settle();
 }

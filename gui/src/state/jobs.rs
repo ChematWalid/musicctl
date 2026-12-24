@@ -8,10 +8,10 @@ use super::client::{JobId, Started};
 use super::envelope::Envelope;
 use super::loaded::{Answer, answer};
 use super::message::message;
-use super::missing::{Missing, asked, without_rows};
+use super::missing::{Missing, asked, without_missing};
 use super::model::Model;
-use super::problem::Action;
 use super::shared::Shared;
+use super::waiting::missing_program;
 use crate::text::now;
 
 /// Jobs kept in the list after they ended.
@@ -48,7 +48,11 @@ pub struct Job {
     pub result: Option<Answer<Value>>,
     /// Songs that it could not download; its `result` does not repeat them.
     pub missing: Option<Missing>,
-    then: Option<Done>,
+    pub(super) then: Option<Done>,
+    /// Nobody asked for it, so nobody is asked anything.
+    pub(super) by_itself: bool,
+    /// The programs with which it began again.
+    pub(super) tried: Vec<String>,
 }
 
 impl Job {
@@ -69,6 +73,8 @@ impl Job {
             result: None,
             missing: None,
             then: Some(then),
+            by_itself: false,
+            tried: Vec::new(),
         }
     }
 
@@ -154,8 +160,14 @@ impl Shared {
     ) -> u64 {
         self.jobs.started += 1;
         let number = self.jobs.started;
-        let title = title.into();
-        self.jobs.list.insert(0, Job::new(number, title.clone(), args.clone(), Box::new(then)));
+        self.launch(ui, Job::new(number, title.into(), args, Box::new(then)));
+        number
+    }
+
+    pub(super) fn launch(&mut self, ui: &Ui<'_>, job: Job) {
+        let (number, args, title) = (job.number, job.args.clone(), job.title.clone());
+        self.jobs.list.retain(|old| old.number != number);
+        self.jobs.list.insert(0, job);
         let mut ended = 0;
         self.jobs.list.retain(|job| {
             ended += usize::from(job.result.is_some());
@@ -182,7 +194,6 @@ impl Shared {
                 }
             },
         );
-        number
     }
 
     /// Starts a job whose result is only told, not shown on a screen.
@@ -212,17 +223,6 @@ impl Shared {
     }
 }
 
-/// `answer` without what is said about `missing` songs in one line, or in a list with their results.
-fn without_missing(mut answer: Answer<Value>, missing: Option<&Missing>) -> Answer<Value> {
-    if let Some(missing) = missing {
-        answer.warnings.retain(|warning| !missing.names(warning));
-        answer.error.take_if(|error| missing.names(error));
-        answer.actions.retain(|action| *action != Action::AddSong);
-        answer.value.iter_mut().for_each(without_rows);
-    }
-    answer
-}
-
 impl Model {
     pub fn finish(&mut self, ui: &mut Ui<'_>, id: &JobId, result: Result<Envelope, String>) {
         match self.shared.jobs.find(id).map(|job| job.number) {
@@ -250,15 +250,20 @@ impl Model {
         let asked = asked(data);
         job.missing = Missing::of(data);
         job.result = Some(without_missing(answer(result.clone()), job.missing.as_ref()));
-        let then = job.then.take();
+        let (then, tried) = (job.then.take(), std::mem::take(&mut job.tried));
         self.shared.stale = true;
-        let title = job.title.clone();
+        let (title, args, by_itself) = (job.title.clone(), job.args.clone(), job.by_itself);
         asked.into_iter().rev().for_each(|song| self.shared.refusals.note(song));
         if cancelled {
             message(ui, format_args!("Cancelled: {title}"));
         }
-        if let Some(then) = then {
-            then(self, ui, if cancelled { Err(CANCELLED.into()) } else { result });
+        let Some(then) = then else { return };
+        if cancelled {
+            then(self, ui, Err(CANCELLED.into()));
+        } else if let Some(program) = missing_program(&result).filter(|_| !by_itself) {
+            self.run_with_program(ui, program, Job { tried, ..Job::new(number, title, args, then) }, result);
+        } else {
+            then(self, ui, result);
         }
     }
 
