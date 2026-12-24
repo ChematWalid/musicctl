@@ -6,6 +6,7 @@ use super::Gui;
 use crate::args;
 use crate::components::dialogs::{confirm, prompt};
 use crate::components::player_bar::{PlayerBar, PlayerEvent};
+use crate::components::program_dialog::{ProgramOffer, program_dialog};
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::secret_rows::secret_dialog;
 use crate::components::shortcut_list::shortcut_list;
@@ -25,10 +26,12 @@ use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::message::message;
 use crate::state::model::Model;
+use crate::state::picked::copy;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::secrets::SECRET;
 use crate::state::sidebar::SidebarState;
 use crate::state::trail::Place;
+use crate::state::waiting::{Came, PROGRAM};
 use crate::theme::{Tint, size, space};
 
 impl Gui {
@@ -230,12 +233,28 @@ impl Gui {
             shared.later(ui, question.run);
         }
         self.ask_for_secret(ui);
+        self.offer_program(ui);
         let shared = &mut self.shared;
         let refused = shared.questions.refused(PROMPT).map(str::to_owned);
         if let Some(asked) = &mut shared.questions.prompt
             && prompt(ui, asked, (shared.editing, refused.as_deref()))
         {
             shared.answer_prompt(ui);
+        }
+    }
+
+    fn offer_program(&mut self, ui: &mut Ui<'_>) {
+        if !self.shared.waiting.asks() {
+            return;
+        }
+        match program_dialog(ui, &self.shared.waiting) {
+            Some(ProgramOffer::Install) => self.model.install_program(ui),
+            Some(ProgramOffer::NotNow) => {
+                ui.close_dialog(PROGRAM);
+                self.model.program_came(ui, Came::NotNow);
+            }
+            Some(ProgramOffer::Copy(command)) => copy(ui, &command, "Copied the command"),
+            None => {}
         }
     }
 

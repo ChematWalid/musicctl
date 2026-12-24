@@ -173,23 +173,28 @@ impl Shared {
                 let args = args(client);
                 let envelope = match client.command(&args) {
                     Ok(envelope) => envelope,
-                    Err(error) => return Err((error.into(), args)),
+                    Err(error) => return Err((error.into(), None, args)),
                 };
                 if let Some(player) = envelope.started_player() {
                     client.own_player(Some(player));
                 }
-                if envelope.ok { Ok(envelope.meta.warnings) } else { Err((envelope.problem(), args)) }
+                if envelope.ok {
+                    Ok(envelope.meta.warnings)
+                } else {
+                    Err((envelope.problem(), envelope.missing_program(), args))
+                }
             },
-            move |model, ui, result: Result<_, (Problem, _)>| {
+            move |model, ui, result: Result<_, (Problem, _, _)>| {
                 model.shared.starting.take_if(|starting| *starting == asked);
                 match result {
                     Ok(warnings) => {
                         model.setup.wanted = None;
+                        model.setup.tried.clear();
                         for warning in warnings {
                             message(ui, warning).warning();
                         }
                     }
-                    Err((why, args)) => model.cannot_play(why, Music::Library(args)),
+                    Err((why, program, args)) => model.cannot_play(ui, why, program, Music::Library(args)),
                 }
                 model.shared.control(ui, args!["status"]);
             },

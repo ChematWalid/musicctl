@@ -113,8 +113,8 @@ impl Suggestions {
 
     /// Looks for others with these options of `recommend`.
     ///
-    /// When that fails, the old ones are better than none.
-    pub fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, options: Vec<String>) {
+    /// When that fails, the old ones are better than none. Returns the number of the job.
+    pub fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, options: Vec<String>) -> u64 {
         let request = self.found.begin();
         let args = [args!["recommend"], options].concat();
         shared.start(ui, FIND, args, move |model, _, result| {
@@ -125,7 +125,7 @@ impl Suggestions {
             }
             found.finish(request, answer);
             model.home.found();
-        });
+        })
     }
 
     /// Of several songs, the job tells only how far it is with all of them.

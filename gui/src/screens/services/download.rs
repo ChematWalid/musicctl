@@ -19,6 +19,9 @@ impl Download {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
         update(ui, shared);
         self.clear_what_is_done(shared);
+        if let Some(links) = shared.waiting.given_back(&args!["sync", "spotify", "--playlist"]) {
+            self.links = links.join("\n");
+        }
         section(ui, "Download playlists by link", "", |ui| {
             let links = ui.textarea(&mut self.links).multiline(2).placeholder("One Spotify link per line");
             links.aria_label("Playlist links").w_fill();
@@ -37,7 +40,7 @@ impl Download {
     }
 
     fn clear_what_is_done(&mut self, shared: &Shared) {
-        if self.running.is_some_and(|job| shared.jobs.is_running(job)) {
+        if self.running.is_some_and(|job| shared.goes_on(job)) {
             return;
         }
         let done = self.running.take().and_then(|job| shared.jobs.get(job));

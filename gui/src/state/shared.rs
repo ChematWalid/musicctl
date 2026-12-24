@@ -28,6 +28,7 @@ use super::reading::Reading;
 use super::refused::Refusals;
 use super::smart::Unsaved;
 use super::trail::Scrolled;
+use super::waiting::Waiting;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
@@ -74,6 +75,8 @@ pub struct Shared {
     /// Playlists or tracks may have changed since they were read.
     pub stale: bool,
     pub questions: Questions,
+    /// What waits until a program is installed.
+    pub waiting: Waiting,
     /// What a button would do, before it is pressed.
     pub preview: Preview,
     pub push: Push,
@@ -117,6 +120,7 @@ impl Shared {
             renamed: Vec::new(),
             stale: false,
             questions: Questions::default(),
+            waiting: Waiting::default(),
             preview: Preview::default(),
             push: Push::default(),
             options: Loaded::default(),

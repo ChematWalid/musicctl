@@ -55,6 +55,7 @@ mod tag_dialog;
 mod taste;
 mod tools;
 mod updated;
+mod waiting;
 mod ways;
 mod year;
 

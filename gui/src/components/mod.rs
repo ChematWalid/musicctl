@@ -62,6 +62,7 @@ pub mod playlist_table;
 pub mod pressable;
 pub mod preview_button;
 pub mod problem;
+pub mod program_dialog;
 pub mod push_dialogs;
 pub mod query_reference;
 pub mod queue_list;
