@@ -190,7 +190,7 @@ fn line(
 
 /// Words that are no row of a list: shown whole, on as many lines as they need.
 fn hint(ui: &mut Ui<'_>, title: &str, about: &str) {
-    ui.text(title).weight(FontWeight::MEDIUM).w_fill();
+    ui.text(title).font_weight(FontWeight::MEDIUM).w_fill();
     if !about.is_empty() {
         ui.text(about).muted().text_sm().w_fill();
     }
