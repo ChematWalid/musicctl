@@ -1,8 +1,8 @@
 """
 Mirror a source's playlists into the library.
 
-Steps: fetch -> group & de-duplicate -> match existing files -> download missing ->
-write each playlist (remote order + preserved pins) -> optionally remove playlists the
+Steps: fetch -> group & de-duplicate -> match existing files -> download missing -> lock the
+library and look again at what others may have changed meanwhile -> write each playlist (remote order + preserved pins) -> optionally remove playlists the
 source no longer has -> optionally prune unreferenced audio -> save the index.
 """
 
@@ -11,16 +11,17 @@ from __future__ import annotations
 import logging
 import tempfile
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..core.config import MusicConfig
+from ..core.downloading import take_turn
 from ..core.manifest import load_manifest
 from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
-from ..download.patience import YouTubeRefusesError
 from ..errors import MusicctlError
 from ..ops.library.folders import refuse_missing
 from ..platform.files import remove
@@ -29,11 +30,12 @@ from ..sinks import Sink
 from ..sources.base import FetchRequest, RemoteTrack, Source
 from ..ui.planned import Planned, planned
 from ..ui.plural import count
-from .failures import Failure, FailureLog
+from .downloads import Downloads
+from .failures import FailureLog
 from .grouping import group_playlists, is_empty_remotely, still_known
 from .index import load_index, save_index
-from .matching import Disk, find_existing, matches, scan_tracks
-from .missing import SyncReport, name_unlisted, with_link, without_known_failures
+from .matching import Disk, find_existing, scan_tracks
+from .missing import SyncReport, with_link, without_known_failures
 from .orphans import orphans, used_files
 from .plan import playlist_changes
 from .state import SyncedPlaylists
@@ -79,8 +81,10 @@ class SyncEngine:
         sinks: tuple[Sink, ...],
         source: Source,
         progress: StepProgress = no_progress,
+        changing: Callable[[], AbstractContextManager[object]] = nullcontext,
     ) -> None:
-        """`_after` is what `used_files` takes."""
+        """`changing` locks the library, only for the writing. `_after` is what `used_files` takes."""
+        self.changing = changing
         self.progress = progress
         self.cfg = cfg
         self.store = store
@@ -91,26 +95,63 @@ class SyncEngine:
         """What a dry run would change."""
         self._after: dict[str, set[str] | None] = {}
         self._to_download: set[str] = set()
+        self._at_start: set[str] = set()
 
     def run(self, request: FetchRequest, options: SyncOptions) -> SyncReport:
-        """Perform the sync and return its report. Raises `MusicctlError` when the disk of the library is gone."""
+        """
+        Perform the sync and return its report. Raises `MusicctlError` when the disk of the library is gone.
+
+        It has the turn to download from the start: no two syncs run at once, and nobody else has a song that is
+        downloaded and not in a playlist yet.
+        """
         refuse_missing(self.cfg, needs_playlists=options.prune_orphans)
+        if not options.dry_run:
+            take_turn()
         report = SyncReport(source=self.source.name)
+        self._at_start = self._names()
         index = load_index(self.cfg.state_dir)
         with tempfile.TemporaryDirectory(prefix="musicctl-sync-") as tmp:
             workdir = Path(tmp)
-            tracks = self.source.fetch(self.cfg, request, workdir)
-            if not tracks:
+            fetched = self.source.fetch(self.cfg, request, workdir)
+            if not fetched:
                 report.fetched_nothing = True
                 return report
-            synced = SyncedPlaylists(self.cfg.state_dir)
-            known = still_known(synced.addresses(self.source.name), tracks, request)
-            tracks = with_link(tracks, self.source.name, self._is_there(index), request, report)
-            playlists, unique = group_playlists(tracks, known)
+            tracks = with_link(fetched, self.source.name, self._is_there(index), request, report)
+            _, unique = group_playlists(tracks)
             report.unique_tracks = len(unique)
-            self._download(unique, index, workdir, request, options, report)
+            got = self._download(unique, index, workdir, request, options, report)
+        with self.changing():
+            self._write(fetched, tracks, got, request, options, report)
+        return report
 
+    def _names(self) -> set[str]:
+        tracks_dir = self.cfg.tracks_dir
+        return {p.name for p in tracks_dir.iterdir() if p.is_file()} if tracks_dir.is_dir() else set()
+
+    def _write(
+        self,
+        fetched: list[RemoteTrack],
+        tracks: list[RemoteTrack],
+        got: Downloads,
+        request: FetchRequest,
+        options: SyncOptions,
+        report: SyncReport,
+    ) -> None:
+        """Bring the playlists in line with `tracks`, in the library as it is now. Its disk may be gone meanwhile."""
+        refuse_missing(self.cfg, needs_playlists=options.prune_orphans)
+        self.merged = merged_files(self.cfg)
+        index = load_index(self.cfg.state_dir)
         disk = scan_tracks(self.cfg.tracks_dir, self.merged)
+        got.record(
+            self.source.name,
+            lambda track: find_existing(track, index, self.cfg.tracks_dir, disk, self.merged),
+            self._names() - self._at_start,
+            index,
+            report,
+        )
+        synced = SyncedPlaylists(self.cfg.state_dir)
+        known = still_known(synced.addresses(self.source.name), fetched, request)
+        playlists, _ = group_playlists(tracks, known)
         for name, occurrences in sorted(playlists.items()):
             self._write_playlist(name, occurrences, index, disk, options, report)
 
@@ -128,7 +169,6 @@ class SyncEngine:
             synced.set(self.source.name, list({*earlier, *kept, *report.playlists}))
             named = {found[0].playlist_url: name for name, found in playlists.items()}
             synced.set_addresses(self.source.name, known | {url: name for url, name in named.items() if url})
-        return report
 
     def _is_there(self, index: dict[str, str]) -> Callable[[RemoteTrack], bool]:
         tracks_dir = self.cfg.tracks_dir
@@ -143,7 +183,7 @@ class SyncEngine:
         request: FetchRequest,
         options: SyncOptions,
         report: SyncReport,
-    ) -> None:
+    ) -> Downloads:
         tracks_dir = self.cfg.tracks_dir
         disk = scan_tracks(tracks_dir, self.merged)
         missing = [
@@ -157,58 +197,16 @@ class SyncEngine:
         to_fetch = without_known_failures(missing, failures, report)
         if not to_fetch:
             log.info("All %d unique songs are already present in %s.", report.unique_tracks, tracks_dir)
-            return
+            return Downloads([], [], failures)
         log.info("%s to download into %s.", count(len(to_fetch), "new song"), tracks_dir)
         if options.dry_run:
             names = [track.expected_stem for track in to_fetch]
             self._to_download = set(names)
             self.plan += planned(f"download {count(len(names), 'song')}", names)
-            return
+            return Downloads([], [], failures)
 
         report.tried = len(to_fetch)
-        tracks_dir.mkdir(parents=True, exist_ok=True)
-        before = {p.name for p in tracks_dir.iterdir() if p.is_file()}
-        reported = self.source.download(self.cfg, to_fetch, workdir, self.progress)
-        new_files = {p.name for p in tracks_dir.iterdir() if p.is_file()} - before
-        disk = scan_tracks(tracks_dir, self.merged)
-        for track in to_fetch:
-            self._record_download(track, index, disk, reported, new_files, failures, report)
-        failures.save()
-
-    def _record_download(
-        self,
-        track: RemoteTrack,
-        index: dict[str, str],
-        disk: Disk,
-        reported: list[Path],
-        new_files: set[str],
-        failures: FailureLog,
-        report: SyncReport,
-    ) -> None:
-        """The failure log and the index have no place for a song without an id, and none for one that YouTube refused."""
-        found = find_existing(track, index, self.cfg.tracks_dir, disk, self.merged)
-        if found is None:
-            found = next((p for p in reported if p.is_file() and matches(track, p.stem)), None)
-        if found is None and track.trouble.later:
-            track.trouble.why = str(YouTubeRefusesError())
-            report.add_missing(Failure.of(track, self.source.name), skipped=False, later=True)
-            return
-        if not track.source_id:
-            if found is None:
-                name_unlisted(track, self.source.name, report, skipped=False)
-            return
-        if found is None:
-            report.failed_downloads += 1
-            report.new_failures += 0 if failures.is_known(track.source_id) else 1
-            failure = failures.record_failure(track, self.source.name)
-            log.warning("Not downloaded: %s", failure.describe())
-            report.add_missing(failure, skipped=False)
-            return
-        failures.record_success(track.source_id)
-        index[track.source_id] = found.name
-        if found.name in new_files:
-            report.downloaded += 1
-            report.new_files.append(found.name)
+        return Downloads(to_fetch, self.source.download(self.cfg, to_fetch, workdir, self.progress), failures)
 
     def _write_playlist(
         self,
@@ -261,13 +259,17 @@ class SyncEngine:
             report.playlists_removed.append(name)
 
     def _prune_orphans(self, index: dict[str, str], options: SyncOptions, report: SyncReport) -> None:
-        """Delete audio no playlist references (pins of deleted ones count), and drop their index entries."""
+        """
+        Delete audio no playlist references (pins of deleted ones count), and drop their index entries.
+
+        What came during this sync stays: somebody may be about to put it into a playlist.
+        """
         try:
             spared = never_pruned(self.cfg.state_dir, self.store.exists)
         except MusicctlError as exc:
             log.warning("No song is deleted, since any may be of a daily playlist. %s", exc)
             return
-        used = used_files(self.store, self._after) | spared
+        used = used_files(self.store, self._after) | spared | (self._names() - self._at_start)
         found = orphans(self.cfg.tracks_dir, used)
         report.orphans_pruned += len(found)
         if options.dry_run:

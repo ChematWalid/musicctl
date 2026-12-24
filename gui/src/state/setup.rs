@@ -32,8 +32,19 @@ pub struct Place {
 pub struct Folders {
     pub songs: Place,
     pub playlists: Place,
+    pub trash: Trash,
     /// A move that broke off.
     pub unfinished_move: Option<Unfinished>,
+}
+
+/// Songs that went out of the library with a daily playlist, or as duplicates.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Trash {
+    pub songs: usize,
+    pub size: u64,
+    /// To empty it makes room for songs.
+    pub same_disk: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]

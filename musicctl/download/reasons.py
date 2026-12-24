@@ -5,11 +5,23 @@ from __future__ import annotations
 import logging
 import re
 
+from ..errors import FullDiskError
+
 log = logging.getLogger("musicctl")
 
 TRACEBACK = "Traceback (most recent call last)"
 _MODULES = re.compile(r"^(?:\w+\.)+(?=\w+(?::|$))")
 """Before the name of an exception."""
+_FULL = re.compile(
+    r"\[Errno 28\]|: No space left on device|\[WinError 112\]|There is not enough space on the disk"
+)
+
+
+def look_for_full_disk(printed: str) -> None:
+    """Raise `FullDiskError` when that is what a program `printed`."""
+    if _FULL.search(printed):
+        log.debug("The disk is full:\n%s", printed.strip())
+        raise FullDiskError
 
 
 def reason(printed: str, otherwise: str = "it does not say why") -> str:

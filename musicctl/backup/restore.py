@@ -109,7 +109,8 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
     existing_parent = next(p for p in (tracks, *tracks.parents) if p.is_dir())
     if needed > shutil.disk_usage(existing_parent).free:
         raise MusicctlError(
-            f"Not enough free space in {existing_parent} ({needed / 1024**2:.0f} MiB needed)."
+            f"Not enough free space in {existing_parent} ({needed / 1024**2:.0f} MiB needed).",
+            action="full_disk",
         )
     wanted = {e.filename for entries in contents.playlists.values() for e in entries}
     report = RestoreReport(

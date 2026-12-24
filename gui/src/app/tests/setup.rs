@@ -185,13 +185,13 @@ fn a_missing_disk_is_no_empty_library() {
 
 /// Settings → Library, with a move that broke off or not.
 fn library(unfinished: Value) -> (Arc<Fake>, Harness<Gui>) {
+    library_with(json!({"songs": place("/music/Tracks", 1, ""),
+        "playlists": place("/music/Playlists", 2, ""), "unfinished_move": unfinished}))
+}
+
+fn library_with(folders: Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
-    answer(
-        &client,
-        "library show",
-        json!({"songs": place("/music/Tracks", 1, ""),
-        "playlists": place("/music/Playlists", 2, ""), "unfinished_move": unfinished}),
-    );
+    answer(&client, "library show", folders);
     harness.app.page = Page::Settings;
     harness.settle();
     harness.click(Role::Tab, "Library");
@@ -337,4 +337,51 @@ fn from_a_result_without_a_player_to_the_result() {
     install_for_a_preview(&client, &mut harness);
     let asked = until_called(&client, &mut harness, "play");
     assert_eq!(asked, ["play --background --start=1 --url https://youtu.be/zzzzzzzzzzz"]);
+}
+
+#[test]
+fn the_trash_is_emptied_only_after_a_question() {
+    for (size, text) in [("normal", 1.0), ("large-text", 1.5)] {
+        let (client, mut harness) = library_with_trash();
+        harness.ctx.set_theme(crate::theme::light(Default::default()));
+        harness.ctx.set_system_text_scale(text);
+        harness.settle();
+        assert!(shows(&harness, "12 songs, 1.0 GB. They went with a daily playlist, or were there twice."));
+        picture(&harness, &format!("trash-{size}"));
+        harness.click(Role::Button, "Empty the trash…");
+        harness.settle();
+        assert!(shows(&harness, "Delete 12 songs for good?"));
+        picture(&harness, &format!("trash-question-{size}"));
+        assert!(!calls(&client).iter().any(|line| line.contains("empty-trash")));
+        harness.click(Role::Button, "Delete for good");
+        until_called(&client, &mut harness, "library empty-trash");
+    }
+}
+
+#[test]
+fn without_anything_in_the_trash_there_is_no_button() {
+    let (_, harness) = library(Value::Null);
+    assert!(!shows(&harness, "Empty the trash…"));
+}
+
+#[test]
+fn a_full_disk_leads_to_what_takes_the_space() {
+    let (client, mut harness) = library_with_trash();
+    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": "FullDiskError", "message": "The disk is full.", "exit_code": 1, "action": "full_disk"}});
+    client.answers.lock().unwrap().push((String::new(), refused));
+    harness.app.page = Page::Home;
+    harness.app.model.library_changed();
+    until(&mut harness, "Show what takes the space");
+    client.answers.lock().unwrap().pop();
+    harness.click(Role::Button, "Show what takes the space");
+    until(&mut harness, "Empty the trash…");
+}
+
+fn library_with_trash() -> (Arc<Fake>, Harness<Gui>) {
+    library_with(
+        json!({"songs": place("/music/Tracks", 1, ""), "playlists": place("/music/Playlists", 2, ""),
+        "trash": {"folder": "/state/trash", "songs": 12, "size": 1_u64 << 30, "same_disk": true},
+        "unfinished_move": null}),
+    )
 }

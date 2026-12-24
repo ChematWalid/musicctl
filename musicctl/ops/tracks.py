@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any
 
 from ..core.config import MusicConfig
+from ..core.lock import LibraryBusyError, library_lock
 from ..core.manifest import unpin_track
+from ..core.merged import merged_files
 from ..core.models import PlaylistEntry, TrackResult
 from ..core.rewriting import rewriting
 from ..core.store import PlaylistStore
@@ -49,13 +51,18 @@ def _download(
 
 
 def _with_details(cfg: MusicConfig, found: TrackResult, track: Candidate) -> TrackResult:
-    """The new file with all artists, the album and its cover, as far as `track` has them."""
+    """
+    The new file with all artists, the album and its cover, as far as `track` has them.
+
+    Somebody else may write tags into it already, so the library is locked for that.
+    """
     known = {"artist": track.artist, "title": track.title, "album": track.tags.album}
     try:
-        with rewriting(found.path, cfg.playlists_dir) as copy:
+        image = cover(track.picture) if track.picture else None
+        with library_lock(cfg.state_dir), rewriting(found.path, cfg.playlists_dir) as copy:
             write_fields(copy, {name: [value] for name, value in known.items() if value})
-        if track.picture and (image := cover(track.picture)):
-            with rewriting(found.path, cfg.playlists_dir) as copy:
+        if image:
+            with library_lock(cfg.state_dir), rewriting(found.path, cfg.playlists_dir) as copy:
                 write_cover(copy, image)
     except MusicctlError as exc:
         log.debug("%s: %s", found.path.name, exc)
@@ -92,6 +99,8 @@ def localize(
                 continue
             try:
                 found = _download(store, track, dry_run, on_progress)
+            except LibraryBusyError:
+                raise
             except Exception as exc:  # noqa: BLE001
                 if not isinstance(exc, YouTubeRefusesError):
                     log.warning("Failed to download '%s': %s", track.label, exc, extra=way_out(exc, playlist))
@@ -104,6 +113,25 @@ def localize(
     tell_left(counts["left"])
     tracker.finish(detail=f"{len(entries)} ready, {counts['failed']} failed")
     return entries, refused
+
+
+def still_there(store: PlaylistStore, entries: Iterable[PlaylistEntry]) -> list[PlaylistEntry]:
+    """
+    `entries` as they are now, for who has just locked the library: others could change it during the downloads.
+
+    One whose file was merged into another leads to that one; one that was deleted is left out, with a warning.
+    """
+    tracks_dir, merged = store.cfg.tracks_dir, merged_files(store.cfg)
+    found = []
+    for entry in entries:
+        path = tracks_dir / merged.get(entry.filename, entry.filename)
+        if (tracks_dir / entry.filename).is_file():
+            found.append(entry)
+        elif path.is_file():
+            found.append(replace(entry, path_str=store.entry_for_path(path)))
+        else:
+            log.warning("“%s” is left out: its file was deleted meanwhile.", entry.label)
+    return found
 
 
 def counted(refused: list[dict[str, Any]]) -> dict[str, Any]:
