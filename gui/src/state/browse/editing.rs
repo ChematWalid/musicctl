@@ -33,7 +33,7 @@ impl Browse {
         let mut args = args!["playlist", "drop", "--", name.as_str()];
         args.extend(tracks.iter().map(|t| t.index.to_string()));
         let done = format!("Removed {what} from {name}");
-        shared.edit_then(ui, name, args, done, |model, _, _| model.browse.selection.clear());
+        shared.edit_then(ui, name, args, |_| done, |model, _, _| model.browse.selection.clear());
     }
 
     /// Moves the selected entries before the row `gap`.
