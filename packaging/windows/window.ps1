@@ -25,28 +25,41 @@ function Wait-For([string]$What, [scriptblock]$Look) {
     throw "Not there after $PatienceSeconds s: $What"
 }
 
-function Find-Element([string]$Begins) {
+function Get-Place($Element, [string]$Begins) {
     <# .SYNOPSIS
-    The topmost thing in the window whose name begins like this: the player bar at the bottom has a "Next" too. #>
+    Where it is, if its name begins like this and it can be clicked. What vanishes meanwhile has no place.
+    .DESCRIPTION
+    Asked with a method: PowerShell hides the errors of properties, and gives nothing instead. #>
+    $of = [Windows.Automation.AutomationElement]
+    try {
+        if ($Element.GetCurrentPropertyValue($of::NameProperty) -notlike "$([WildcardPattern]::Escape($Begins))*") { return }
+        if ($Element.GetCurrentPropertyValue($of::IsOffscreenProperty)) { return }
+        if (-not $Element.GetCurrentPropertyValue($of::IsEnabledProperty)) { return }
+        $Element.GetCurrentPropertyValue($of::BoundingRectangleProperty)
+    } catch [Windows.Automation.ElementNotAvailableException] { return }
+}
+
+function Find-Place([string]$Begins) {
+    <# .SYNOPSIS
+    The place of the topmost thing in the window whose name begins like this: the player bar at the bottom has a "Next" too. #>
     $own = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $script:window.Id)
     $top = [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, $own)
     if (-not $top) { return }
     $all = $top.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
-    $all | Where-Object { $_.Current.Name -like "$([WildcardPattern]::Escape($Begins))*" -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled } |
-        Sort-Object { $_.Current.BoundingRectangle.Y } | Select-Object -First 1
+    $all | ForEach-Object { Get-Place $_ $Begins } | Sort-Object Y | Select-Object -First 1
 }
 
-function Wait-Shown([string]$Begins) { [void](Wait-For $Begins { Find-Element $Begins }); "shown: $Begins" }
+function Wait-Shown([string]$Begins) { [void](Wait-For $Begins { Find-Place $Begins }); "shown: $Begins" }
 
 function Wait-UntilNoJobRuns {
     <# .SYNOPSIS
     Waits until the line of a running job is gone: it moves the buttons above it when it goes. #>
-    [void](Wait-For "the end of the job" { -not (Find-Element "Cancel") })
+    [void](Wait-For "the end of the job" { -not (Find-Place "Cancel") })
 }
 
 function Invoke-Click([string]$Begins) {
     Wait-UntilNoJobRuns
-    $place = (Wait-For $Begins { Find-Element $Begins }).Current.BoundingRectangle
+    $place = Wait-For $Begins { Find-Place $Begins }
     [void][Native.User]::SetCursorPos($place.X + $place.Width / 2, $place.Y + $place.Height / 2)
     Start-Sleep -Milliseconds 300
     [Native.User]::mouse_event($LeftDown, 0, 0, 0, [UIntPtr]::Zero)
