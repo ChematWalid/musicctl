@@ -78,6 +78,13 @@ fn a_list_that_failed_is_done_again_and_one_that_worked_leaves_nothing_behind() 
     harness.click(Role::Button, "Try again: Download songs into Mix");
     assert_eq!(until_called(&client, &mut harness, "batch"), [line]);
     assert_eq!(harness.app.shared.refusals.list[0].playlist, "Mix");
+    let rest = json!({"ok": false, "data": {"failed": [], "left": [{"url": "https://x/z", "playlist": "Mix"}]},
+        "error": {"type": "ExitCode", "message": "", "exit_code": 1}, "meta": {"warnings": ["1 song left."]}});
+    client.answers.lock().unwrap().insert(0, ("batch".into(), rest));
+    harness.click(Role::Button, "Try again: Download songs into Mix");
+    until_called(&client, &mut harness, "batch");
+    let kept = std::fs::read_to_string(&file).unwrap();
+    assert!(kept.contains("https://x/z") && !kept.contains("https://x/y"), "only the rest");
     answer(&client, "batch", json!({"failed": []}));
     harness.click(Role::Button, "Try again: Download songs into Mix");
     until_called(&client, &mut harness, "batch");
