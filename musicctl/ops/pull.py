@@ -18,7 +18,7 @@ from ..smart.context import Candidate
 from ..ui.planned import Planned, planned
 from ..ui.plural import count
 from ..ui.progress import ProgressTracker
-from .tracks import localize
+from .tracks import counted, localize
 
 
 class Matcher:
@@ -200,6 +200,5 @@ def apply(
     return {
         "added": list(added),
         "removed": [e.filename for e in old if e.filename in gone],
-        "failed": len(refused),
-        "not_downloaded": refused,
+        **counted(refused),
     }

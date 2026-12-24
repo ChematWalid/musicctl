@@ -91,6 +91,19 @@ musicctl undo Liked --list          # how it was before each of its last 20 chan
 musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
 
+**When YouTube refuses.** After many downloads, YouTube can take your computer for a robot. A list then waits and goes
+on, more slowly. If that does not help, it stops and says how many songs are left. They are not lost: run the same
+command again later, and it adds only what is missing. If it happens again and again, you can lend yt-dlp your login:
+
+```sh
+musicctl config set download.cookies firefox          # the browser where you are logged in
+musicctl config set download.cookies ~/cookies.txt    # or a file with cookies
+musicctl config unset download.cookies
+```
+
+YouTube then sees your account and can block it for many downloads, so nothing is chosen until you do it. On Windows,
+only Firefox lets other programs read its logins.
+
 Playlist names are case-insensitive (`liked` = `Liked`). Songs added by hand are **pinned**:
 the daily Spotify sync keeps them (`musicctl unpin PLAYLIST FILE` to stop that).
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import tempfile
 from pathlib import Path
 from subprocess import PIPE, STDOUT
@@ -10,15 +11,20 @@ from subprocess import PIPE, STDOUT
 from ..core.config import MusicConfig
 from ..core.jobs import Popen
 from ..core.models import TrackResult
+from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
+from . import cookies
+from .patience import YouTubeRefusesError, look_for_refusal
 from .probe import probe_audio
 from .progress import ProgressCallback
 from .reasons import reason
 from .spotdl_env import OUTPUT_TEMPLATE, find_spotdl, loggable, read_m3u_paths, resolve_spotdl_python
+from .ytdlp import ask_for
 
 log = logging.getLogger("musicctl")
 
 PROGRESS_PREFIX = "__PCT__:"
+_FAILED_VIDEO = re.compile(r"YT-DLP download error - (https://(?:www\.|music\.)?youtube\.com/\S+)")
 AUDIO_PROVIDERS = ("youtube-music", "youtube", "soundcloud", "bandcamp", "piped")
 LYRICS_PROVIDERS = ("synced", "musixmatch", "genius", "azlyrics")
 """What spotDL knows. It may learn more, so other names are passed on too."""
@@ -46,8 +52,25 @@ def spotdl_download_args(query: str, cfg: MusicConfig, m3u_path: Path) -> list[s
         args += ["--audio", *(str(p) for p in dl["audio_providers"])]
     if dl.get("lyrics_providers"):
         args += ["--lyrics", *(str(p) for p in dl["lyrics_providers"])]
+    args += cookies.for_spotdl(cfg)
     args += [str(extra) for extra in dl.get("extra_args", [])]
     return args
+
+
+def find_refusal(printed: str, cfg: MusicConfig) -> None:
+    """
+    Raise `YouTubeRefusesError` when that is why spotDL, which `printed` this, did not get a song.
+
+    It names only the video that it could not download, so YouTube is asked for that one.
+    """
+    look_for_refusal(printed)
+    if failed := _FAILED_VIDEO.search(printed):
+        try:
+            ask_for(failed[1], cfg)
+        except YouTubeRefusesError:
+            raise
+        except (RuntimeError, MusicctlError) as exc:
+            log.debug("%s: %s", failed[1], exc)
 
 
 def stream_output(proc: Popen, on_progress: ProgressCallback | None) -> list[str]:
@@ -103,7 +126,9 @@ def download_via_spotdl(
             on_progress(5.0, "Searching with spotDL")
         proc = Popen(cmd, cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=PIPE, stderr=STDOUT, bufsize=1)
         output = stream_output(proc, on_progress)
-        if proc.wait() != 0:
+        code = proc.wait()
+        find_refusal("\n".join(output), cfg)
+        if code != 0:
             raise RuntimeError(f"spotDL cannot get “{query}”: {reason('\n'.join(output))}")
         paths = read_m3u_paths(m3u_path, cfg.tracks_dir)
 
