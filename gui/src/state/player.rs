@@ -174,7 +174,7 @@ impl Shared {
                 let args = args(client);
                 let envelope = match client.command(&args) {
                     Ok(envelope) => envelope,
-                    Err(error) => return Err((error.into(), None, args)),
+                    Err(error) => return Err(Box::new((error.into(), None, args))),
                 };
                 if let Some(player) = envelope.started_player() {
                     client.own_player(Some(player));
@@ -182,7 +182,7 @@ impl Shared {
                 if envelope.ok {
                     Ok(envelope.meta.warnings)
                 } else {
-                    Err((envelope.problem(), envelope.missing_program(), args))
+                    Err(Box::new((envelope.problem(), envelope.missing_program(), args)))
                 }
             },
             move |model, ui, result| {
@@ -210,7 +210,7 @@ impl Shared {
 }
 
 /// The warnings, or why nothing plays, the program that is missing, and what was asked for.
-type Started = Result<Vec<String>, (Problem, Option<String>, Vec<String>)>;
+type Started = Result<Vec<String>, Box<(Problem, Option<String>, Vec<String>)>>;
 
 impl Model {
     fn play_answered(&mut self, ui: &mut Ui<'_>, result: Started) {
@@ -222,7 +222,10 @@ impl Model {
                     message(ui, warning).warning();
                 }
             }
-            Err((why, program, args)) => self.cannot_play(ui, why, program, Music::Library(args)),
+            Err(failed) => {
+                let (why, program, args) = *failed;
+                self.cannot_play(ui, why, program, Music::Library(args));
+            }
         }
     }
 }
