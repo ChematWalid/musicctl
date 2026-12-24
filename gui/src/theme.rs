@@ -284,6 +284,8 @@ pub mod size {
     /// The window at first, and at its smallest.
     pub const WINDOW: (f32, f32) = (1200.0, 760.0);
     pub const WINDOW_MIN: (f32, f32) = (900.0, 480.0);
+    /// Room for the title bar and the borders, which the system does not tell: those of Windows are the largest.
+    pub const WINDOW_FRAME: (f32, f32) = (16.0, 40.0);
     /// The sidebar at first, and how narrow and wide it can be made.
     pub const SIDEBAR: f32 = 232.0;
     pub const SIDEBAR_MIN: f32 = 180.0;
