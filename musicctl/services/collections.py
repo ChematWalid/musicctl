@@ -202,8 +202,8 @@ def sort_by[N: Numbers](found: list[N], key: str, reverse: bool = False) -> list
 
 
 def _playlists(songs: Iterable[Candidate], ctx: EvalContext) -> list[str]:
-    files = {song.filename for song in songs}
-    return [name for name in ctx.store.names() if files & ctx.members(name)]
+    found = {name for song in songs for name in ctx.playlists.get(song.filename, [])}
+    return [name for name in ctx.store.names() if name in found]
 
 
 def artist_songs(library: Iterable[Candidate], name: str) -> list[Candidate]:

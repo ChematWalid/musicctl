@@ -109,3 +109,15 @@ fn a_job_is_called_as_the_service_calls_itself() {
     until_called(&client, &mut harness, "pull");
     assert_eq!(client.titles.lock().unwrap().last().unwrap(), "Pull from YouTube Music");
 }
+
+#[test]
+fn each_rule_opens_with_its_own_conditions() {
+    let (_, mut harness) = super::features::start_smart();
+    let mut write = |rule: Value| {
+        harness.app.model.smart.write(serde_json::from_value(rule).unwrap(), false);
+        harness.advance(std::time::Duration::from_secs(1));
+        harness.find(Role::TextInput, "Title").is_some()
+    };
+    assert!(!write(json!({"name": "Plain", "limit": 5})));
+    assert!(write(json!({"name": "Titled", "title": "live"})));
+}

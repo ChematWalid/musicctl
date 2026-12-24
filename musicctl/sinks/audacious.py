@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import os
-import shutil
 import subprocess
 import zlib
 from pathlib import Path
@@ -15,6 +14,7 @@ from ..core.fsutil import atomic_write_text
 from ..core.models import PlaylistEntry
 from ..formats.uri import to_uri
 from ..platform.files import remove
+from ..platform.programs import find_program
 from ..platform.reading import read_if_there
 from .base import SINKS, options
 
@@ -43,7 +43,7 @@ def render_audpl(name: str, entries: list[PlaylistEntry], root: Path) -> str:
 
 
 def _running() -> bool:
-    pgrep = shutil.which("pgrep")
+    pgrep = find_program("pgrep")
     if pgrep is None:
         return False
     return subprocess.run([pgrep, "-x", "audacious"], capture_output=True, check=False).returncode == 0

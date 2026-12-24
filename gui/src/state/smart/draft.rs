@@ -53,6 +53,11 @@ impl Unsaved {
 }
 
 impl Draft {
+    /// The name of the rule before anything was changed: each has an editor of its own.
+    pub fn began_as(&self) -> &str {
+        &self.begun.name
+    }
+
     pub fn unsaved(self) -> Option<Unsaved> {
         let Draft { rule, begun, is_new, .. } = self;
         (rule != begun).then_some(Unsaved { rule, begun, is_new })

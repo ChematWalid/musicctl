@@ -210,7 +210,7 @@ impl<'a> Rowing<'a> {
     /// The handle of row `i`, which is quiet until the pointer is on the row.
     fn grip(&mut self, ui: &mut Ui<'_>, i: usize) {
         let t = ui.theme();
-        let quiet = Theme { foreground: t.border_strong, ..t };
+        let quiet = Theme { foreground: t.muted_foreground, ..t };
         let shown = if self.hover.is_on(i) { t } else { quiet };
         let (tracks, selection) = (self.tracks, self.selection);
         ui.with_theme(shown, |ui| self.droppable(ui, i, |_, ui| grip(ui, tracks, selection, i)));

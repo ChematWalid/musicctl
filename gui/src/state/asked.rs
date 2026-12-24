@@ -86,6 +86,8 @@ pub enum LibraryAction {
 /// New music to look for on the page Discover.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Wish {
+    /// Songs like those that the user plays and likes.
+    New,
     /// This very song.
     Song(String),
     /// Any song, for this playlist.

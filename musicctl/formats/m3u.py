@@ -17,8 +17,8 @@ def _parse_extinf(meta: str) -> tuple[int, str]:
         return 0, ""
     dur_part, label = meta.split(",", 1)
     try:
-        return int(float(dur_part.strip())), label.strip()
-    except ValueError:
+        return max(0, int(float(dur_part.strip()))), label.strip()
+    except (ValueError, OverflowError):
         return 0, label.strip()
 
 

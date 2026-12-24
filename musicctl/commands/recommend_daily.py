@@ -18,9 +18,10 @@ from ..services import daily
 from ..services.daily import DailyPlaylist
 from ..services.daily_ahead import songs_go_on
 from ..services.daily_cleanup import DELETE
-from ..services.daily_from import Basis, choose
+from ..services.daily_from import choose
 from ..services.daily_runs import Made, load
-from ..services.recommend import SeedSpec, fetch_recommendations, resolve_seeds
+from ..services.recommend import fetch_recommendations
+from ..services.seeds import Basis, SeedSpec, resolve_seeds
 from ..services.suggestions import Recommendation
 from ..smart.context import default_history
 from ..ui.planned import planned

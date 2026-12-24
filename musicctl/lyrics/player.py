@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import json
 import logging
-import shutil
 import subprocess
 import threading
 import time
 from dataclasses import dataclass
 from typing import Protocol
 
-from ..errors import MusicctlError
+from .plugin import require_cliamp
 
 log = logging.getLogger("musicctl")
 
@@ -92,7 +91,11 @@ class CliampFollower:
 
     def _poll(self) -> None:
         proc = subprocess.run(
-            ["cliamp", "status", "--json"], capture_output=True, encoding="utf-8", check=False, timeout=5
+            [require_cliamp(), "status", "--json"],
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
+            timeout=5,
         )
         if proc.returncode == 0 and proc.stdout.strip():
             self._set(_from_state(json.loads(proc.stdout)))
@@ -100,7 +103,7 @@ class CliampFollower:
     def _events(self) -> None:
         while not self._stop.is_set():
             self._proc = subprocess.Popen(
-                ["cliamp", "remote", "events", "runtime.state"],
+                [require_cliamp(), "remote", "events", "runtime.state"],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 encoding="utf-8",
@@ -125,8 +128,7 @@ class CliampFollower:
 
     def start(self) -> None:
         """Start the event and re-sync threads."""
-        if shutil.which("cliamp") is None:
-            raise MusicctlError("cliamp is not installed; `lyrics live` follows what it plays.")
+        require_cliamp()
         try:
             self._poll()
         except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:

@@ -15,6 +15,7 @@ import pytest
 from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.commands import recommend_daily
+from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.daily_names import daily_name, is_daily
 from musicctl.core.models import TrackResult
@@ -230,7 +231,7 @@ def test_without_any_music_it_says_what_to_do(
     sandbox: Path, radio: Radio, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert run(sandbox, "recommend", "--daily") == 1
-    assert "play some songs" in capsys.readouterr().err
+    assert "Say what you like, or play some music" in capsys.readouterr().err
 
 
 def test_a_dry_run_downloads_nothing(
@@ -355,6 +356,36 @@ def test_the_timer_and_the_log_agree_about_missing_songs(
     assert run(sandbox, "--json", "timer", "status", "daily") == 0
     ok = json.loads(capsys.readouterr().out)["data"]["ok"]
     assert (state, ok) == (("failed", False) if missing == 20 else ("done", True))
+
+
+@pytest.mark.parametrize("broken", [True, False])
+def test_the_timer_and_the_log_agree_about_a_new_user_and_a_broken_setting(
+    sandbox: Path,
+    radio: Radio,
+    systemctl: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    broken: bool,
+) -> None:
+    """The system only knows that neither ended with 0. A later run of the user is not that of the timer."""
+    assert run(sandbox, "-q", "timer", "enable", "daily") == 0
+    if broken:
+        with (sandbox / "config.toml").open("a") as file:
+            file.write("\n[recommend]\ndaily_size = 0\n")
+    monkeypatch.setenv("SYSTEMD_EXEC_PID", str(os.getpid()))
+    assert run(sandbox, "-q", "recommend", "--daily") != 0
+    monkeypatch.delenv("SYSTEMD_EXEC_PID")
+    entry = ActivityLog(load_config(sandbox / "config.toml").state_dir).entries()[0]
+    assert entry.command.endswith("recommend --daily")
+    assert (entry.origin, entry.state) == ("timer", "failed" if broken else "done")
+    assert run(sandbox, "-q", "recommend", "--daily") != 0
+    capsys.readouterr()
+    assert run(sandbox, "--json", "timer", "status", "daily") == 0
+    now = json.loads(capsys.readouterr().out)["data"]
+    assert (now["ok"], now["nothing_yet"]) == ((False, None) if broken else (None, entry.summary))
+    assert run(sandbox, "timer", "status", "daily") == 0
+    assert capsys.readouterr().out.rstrip().endswith("failed" if broken else "or play some music.")
+    assert radio.seeds == []
 
 
 def test_settings_win_over_units_of_the_user_which_are_never_changed(

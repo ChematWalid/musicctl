@@ -10,6 +10,7 @@ from ..errors import MusicctlError
 from . import player_settings
 from .control import POLL_SECONDS, REACT_SECONDS, Control, MpvControl, Status, find, idle
 from .place import SHUFFLES, Draw
+from .player import way_to_mpv
 from .player_settings import REPEATS
 from .queue import shuffle_queue
 
@@ -53,9 +54,9 @@ def set_mode_of(
     field = "muted" if mode == "mute" else mode
     present = getattr(before, field)
     if present is None:
-        raise MusicctlError(
-            f"Mute needs mpv, not {control.name}." if mode == "mute" else f"{control.name} cannot {mode}."
-        )
+        if mode == "mute":
+            raise MusicctlError(f"Mute needs mpv, not {control.name}.", action=way_to_mpv())
+        raise MusicctlError(f"{control.name} cannot {mode}.")
     if mode == "mute":
         value = value if value in MUTES else _following(MUTES, "on" if present else "off")
     elif mode == "repeat":
