@@ -20,6 +20,7 @@ mod gaps;
 mod home;
 mod keys;
 mod likes;
+mod lyric_words;
 mod missing_songs;
 mod no_timers;
 mod page_stays;
@@ -38,6 +39,7 @@ mod sorting;
 
 mod menus;
 mod suggestions;
+mod tools;
 mod year;
 
 use super::*;
@@ -488,10 +490,13 @@ fn start_lyrics(position: f64) -> (Arc<Fake>, Harness<Gui>) {
 }
 
 fn start_lyrics_with(setup: Setup, position: f64) -> (Arc<Fake>, Harness<Gui>) {
+    let line = |n| json!({"start": n * 2, "end": n * 2 + 2, "text": format!("Line {n}"), "words": []});
+    start_song(setup, (0..100).map(line).collect(), position)
+}
+
+/// A window that shows these lyrics while their song plays.
+fn start_song(setup: Setup, lines: Value, position: f64) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start_with(setup);
-    let lines: Vec<_> = (0..100)
-        .map(|n| json!({"start": n * 2, "end": n * 2 + 2, "text": format!("Line {n}"), "words": []}))
-        .collect();
     let song = json!({"ok": true, "meta": {"warnings": []},
         "data": {"title": "Song", "file": "Song.mp3", "timed": lines}});
     client.answers.lock().unwrap().push(("show".into(), song));
