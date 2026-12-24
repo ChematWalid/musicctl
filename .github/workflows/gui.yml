@@ -5,6 +5,9 @@ on:
     paths: ["gui/**", ".github/workflows/gui.yml"]
   pull_request:
     paths: ["gui/**", ".github/workflows/gui.yml"]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -12,8 +15,8 @@ jobs:
       run:
         working-directory: gui
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install $(cat rust-version) --profile minimal --component rustfmt,clippy && rustup default $(cat rust-version)
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked

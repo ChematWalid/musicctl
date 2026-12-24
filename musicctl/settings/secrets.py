@@ -148,7 +148,7 @@ def _changed(path: Path, key: str, value: str | None) -> bytes:
 
 def _write(path: Path, data: bytes) -> None:
     try:
-        atomic_write_bytes(path, data, 0o600)
+        atomic_write_bytes(path, data, 0o600, lasting=True)
     except OSError as exc:
         reason = exc.strerror or type(exc).__name__
     else:
