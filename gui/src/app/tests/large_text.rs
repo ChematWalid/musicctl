@@ -8,7 +8,7 @@ fn enlarged(harness: &mut Harness<Gui>, scale: f32) {
 }
 
 fn width(harness: &Harness<Gui>, role: Role, name: &str) -> f32 {
-    harness.get(role, name).rect().w
+    harness.all(role).into_iter().find(|it| it.name() == Some(name)).unwrap().rect().w
 }
 
 #[test]
