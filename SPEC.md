@@ -182,6 +182,8 @@ Mutating commands hold an exclusive `flock` on `<state_dir>/sync.lock`, the same
 
 Commands that download (`add`, `batch`, `import`, `pull`, `sync`, `recommend`, the stage `add`) hold it only while they write, so likes, playlists and tags can be changed meanwhile. They look again at what others may have changed: a song that was merged leads to the one that stayed, one that was deleted is left out with a warning, and songs for a playlist that was renamed or deleted go into a new one of that name, with a warning. From the first download until the songs are in their playlists they hold `<state_dir>/downloads.lock`, a sync from its start: only one of them downloads at a time, and the others say "Waiting for the downloads...". It is always taken before `sync.lock`. `library use`, `library move` and `restore` wait for it too.
 
+`tag`, the stage `tag`, `lyrics fix`, and the genres and lyrics of a sync ask their services without the lock and take it for each file. A file that got its genre or lyrics meanwhile keeps them; `tag clean`, `cover` and `gain` leave a file that was changed meanwhile as it is and name it.
+
 Songs that are not finished are in a hidden folder `.musicctl-download-…` in `Tracks/`. A finished one never replaces a file there. What a run that was killed left behind goes at the next download.
 
  All `.m3u8`/`.m3u` writes are atomic (temp file + rename).

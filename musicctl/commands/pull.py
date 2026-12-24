@@ -108,7 +108,7 @@ COMMAND = register(
         "Merge edits made on a service into local playlists",
         configure,
         run,
-        downloads=True,
+        locks_itself=True,
         title=lambda args: f"Pull {', '.join(args.playlists) or 'playlists'} from {args.remote}",
         kind="task",
     )

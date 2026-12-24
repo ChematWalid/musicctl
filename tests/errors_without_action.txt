@@ -332,10 +332,12 @@ services/daily_from.py _there 1
 services/daily_runs.py change 1
 sync/engine.py _prune_orphans 1
 
-# Message only: somebody renamed or deleted it during the downloads: the message says where the songs are
+# Message only: somebody changed the library meanwhile: the message says what became of the songs
 ops/edit.py add_track 1
 ops/playlists.py look 1
+ops/tracks.py _with_details 1
 ops/tracks.py still_there 1
+tagging/fill.py write 1
 
 # Message only: there is nothing that could be done
 commands/play.py _resume 1

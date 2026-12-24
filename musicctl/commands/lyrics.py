@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import logging
 from dataclasses import asdict
+from functools import partial
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
 from ..core.lock import library_lock
 from ..core.naming import fold
+from ..core.progress import StepProgress
 from ..errors import EXIT_PARTIAL, MusicctlError, UsageError
 from ..lyrics.fix import FixOptions, LyricsReport, audio_files, fix, state_of
 from ..lyrics.player import CliampFollower
@@ -21,6 +23,8 @@ from ..ui.rtl import terminal_mode
 from .base import CommandSpec, Context, register
 
 log = logging.getLogger("musicctl")
+
+LOCK_FILENAME = "lyrics.lock"
 
 STATE_HELP = {
     "ready": "timed lyrics where players look (cliamp highlights them)",
@@ -106,8 +110,7 @@ def _transcribe(ctx: Context) -> int:
         return EXIT_PARTIAL if report.failed else 0
     bar = ctx.steps()
     if todo and not ctx.args.no_fetch:
-        with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
-            fix(ctx.cfg, todo, FixOptions.from_config(ctx.cfg, fetch_words=False), progress=bar)
+        _fix(ctx, todo, FixOptions.from_config(ctx.cfg, fetch_words=False), bar)
         todo = wanted()
     transcribe_all(ctx.cfg, whisper, todo, report, ctx.args.force, ctx.args.lock_timeout, bar)
     bar.finish("Transcription done")
@@ -148,6 +151,15 @@ def _plugin(ctx: Context) -> int:
     return 0
 
 
+def _fix(ctx: Context, files: list[Path], options: FixOptions, progress: StepProgress) -> LyricsReport:
+    """One run at a time looks for lyrics; the library is only locked while those of one song are written."""
+    if options.dry_run:
+        return fix(ctx.cfg, files, options, progress)
+    lock = partial(library_lock, ctx.cfg.state_dir, timeout=ctx.args.lock_timeout)
+    with lock(filename=LOCK_FILENAME):
+        return fix(ctx.cfg, files, options, progress, changing=lock)
+
+
 def _check_or_fix(ctx: Context) -> int:
     """Execute `lyrics check` and `lyrics fix`. Who names a song wants it to be looked for now."""
     named = bool(ctx.args.tracks)
@@ -164,11 +176,7 @@ def _check_or_fix(ctx: Context) -> int:
         dry_run=check_only or ctx.dry_run,
         again=named,
     )
-    if options.dry_run:
-        report = fix(ctx.cfg, files, options, progress=bar)
-    else:
-        with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
-            report = fix(ctx.cfg, files, options, progress=bar)
+    report = _fix(ctx, files, options, bar)
     bar.finish("Lyrics done")
     _show_report(ctx, report, files if named else [])
     return EXIT_PARTIAL if report.failed else 0

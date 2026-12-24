@@ -56,7 +56,7 @@ def add_piped(ctx: Context) -> int:
     args = ctx.args
     tracks, wanted = read_tracks(ctx.store), Wanted(ctx.store, args.playlist)
     entries, refused = localize(
-        ctx.store, tracks, ctx.dry_run, ctx.progress(len(tracks)), playlist=args.playlist[0]
+        ctx.store, tracks, ctx.dry_run, ctx.progress(len(tracks)), ctx.changing, playlist=args.playlist[0]
     )
     with ctx.changing():
         wanted.look()
@@ -196,7 +196,7 @@ COMMAND = register(
         "Download/reuse a song (or --from-playlist) and add it to playlists",
         configure,
         run,
-        downloads=True,
+        locks_itself=True,
         title=lambda args: (
             f"Add {args.query or ' - '.join(filter(None, (args.artist, args.title))) or ', '.join(args.from_playlist) or 'songs'} to {', '.join(args.playlist)}"
         ),

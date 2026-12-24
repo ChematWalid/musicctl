@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable
-from contextlib import AbstractContextManager
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path, PurePath
 from typing import Any
 
+from ..core.lock import Changing
 from ..core.manifest import pin_tracks, unpin_track
 from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
@@ -171,7 +170,7 @@ def apply(
     changes: Comparison,
     remove: bool,
     tracker: ProgressTracker,
-    changing: Callable[[], AbstractContextManager[object]],
+    changing: Changing,
 ) -> dict[str, Any]:
     """
     Merge `changes` into the local playlist: new tracks are downloaded, pinned and appended;
@@ -185,7 +184,9 @@ def apply(
     """
     name, tracks = changes.playlist, [t for _id, t in changes.added]
     wanted = Wanted(store, [name])
-    entries, refused = localize(store, tracks, False, tracker, playlist=name) if tracks else ([], [])
+    entries, refused = (
+        localize(store, tracks, False, tracker, changing, playlist=name) if tracks else ([], [])
+    )
     with changing():
         wanted.look()
         return _merge(store, changes, remove, still_there(store, entries)) | counted(refused)
