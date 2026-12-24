@@ -51,7 +51,7 @@ impl Model {
     }
 
     /// Songs, tags or playlists are others: what shows them is read again.
-    pub(super) fn library_changed(&mut self) {
+    pub fn library_changed(&mut self) {
         self.search.reload();
         self.shared.stale = true;
         self.shared.preview.outdated();
@@ -123,10 +123,11 @@ impl Model {
     }
 
     /// Reads playlists and tracks again after a change, one read at a time however many changes come.
-    pub fn refresh(&mut self, ui: &Ui<'_>) {
+    pub fn refresh(&mut self, ui: &mut Ui<'_>) {
         if self.shared.activity.is_new() && !self.shared.activity.loading {
             self.shared.read_activity(ui);
         }
+        self.look_for_disk(ui);
         self.shared.read_likes(ui);
         self.shared.read_options(ui);
         if self.shared.stale && !self.shared.playlists.loading && !self.browse.tracks.loading {

@@ -14,6 +14,8 @@ pub enum Action {
     PruneOrphans,
     MoveLibrary,
     ShowLibrary,
+    ConnectDisk,
+    KeepLibrary,
     AddSongs,
     AddSong,
     LoginSpotify,
@@ -37,6 +39,13 @@ pub enum Action {
     #[default]
     #[serde(other)]
     Nothing,
+}
+
+impl Action {
+    /// The library may be back the next time it is looked for.
+    pub fn is_missing_disk(self) -> bool {
+        matches!(self, Action::ConnectDisk | Action::KeepLibrary)
+    }
 }
 
 /// It can be used as its text.

@@ -81,7 +81,7 @@ def test_a_command_says_that_the_disk_is_gone_and_makes_nothing(
     args = [words] if "|" in words else words.split()
     code, _, err = run(*args)
     assert code == 1
-    assert f"{used / gone[0]}. Is its disk connected?" in err
+    assert f"{used / gone[0]}. Connect its disk first." in err
     assert places(used) == before
     assert (used / "state" / "local_additions.json").read_bytes() == pins
 
@@ -108,8 +108,8 @@ def test_a_repair_changes_nothing_without_the_disk(run: Run, used: Path, gone: t
     before = unplug(used, *gone)
     pins = (used / "state" / "local_additions.json").read_bytes()
     code, _, err = run("doctor", "--fix")
-    assert code == 1 and "Is its disk connected?" in err
-    assert "disk connected" not in run("doctor")[2]
+    assert code == 1 and "Connect its disk first." in err
+    assert "disk first" not in run("doctor")[2]
     assert places(used) == before
     assert (used / "state" / "local_additions.json").read_bytes() == pins
 
@@ -117,7 +117,7 @@ def test_a_repair_changes_nothing_without_the_disk(run: Run, used: Path, gone: t
 def test_a_program_gets_the_reason_and_the_way_to_the_folders(run: Run, used: Path) -> None:
     unplug(used, "Tracks", "Playlists")
     answer = json.loads(run("--json", "list")[1])
-    assert not answer["ok"] and answer["error"]["action"] == "show_library"
+    assert not answer["ok"] and answer["error"]["action"] == "connect_disk"
 
 
 def test_a_new_command_needs_the_folders_unless_it_is_said_here() -> None:
