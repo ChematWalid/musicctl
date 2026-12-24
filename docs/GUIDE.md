@@ -846,7 +846,7 @@ the whole state again, except for the first two:
 | `library` | `songs` and `playlists`, each with `path`, `exists`, `items`, `size`, `free` (bytes) and `problem` ("" or a sentence, such as that its disk is missing: then do not offer an empty library in its place) |
 | `suggested` | `folder` and its `free` bytes |
 | `found` | folders that may have songs already, each with `folder`, `songs`, `size` |
-| `programs` | each with `name`, `found`, `purpose` (after "for"), `steps` (the commands for this computer, one after the other and each in a new terminal; often one, such as two when `uv` has to come before spotDL), `update` (`null` when it need not be offered, else the command that updates it the way it was installed, or "" when that is not known) and `page` (a web page, for when there is none). Ask again to check again |
+| `programs` | each with `name`, `title` (as people write it), `found`, `purpose` (after "for"), `steps` (the commands for this computer, one after the other and each in a new terminal; often one, such as two when `uv` has to come before spotDL), `update` (`null` when it need not be offered, else the command that updates it the way it was installed, or "" when that is not known) and `page` (a web page, for when there is none). Ask again to check again |
 | `logins` | each with `service`, `state` (`connected`, `expired`, `disconnected`, `unconfigured`), `account`, `detail`; log in with `musicctl auth SERVICE` |
 | `choices` | each with `name`, `question`, `sends` (what is sent where), `on` (`null`: never decided) and `problem` (why it cannot be had here, or "") |
 | `taste` | what the user likes: `genres` and `artists`; to choose from, `known_genres` and `known_artists`, those of the library first |

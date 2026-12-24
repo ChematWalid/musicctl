@@ -9,7 +9,7 @@ fn place(path: &str, items: usize, problem: &str) -> Value {
 }
 
 fn program(name: &str, found: bool, steps: &[&str]) -> Value {
-    json!({"name": name, "found": found, "purpose": "playing", "steps": steps, "page": "https://mpv.io/"})
+    json!({"name": name.to_lowercase(), "title": name, "found": found, "purpose": "playing", "steps": steps, "page": "https://mpv.io/"})
 }
 
 fn choice(name: &str, on: Option<bool>, problem: &str) -> Value {
@@ -23,9 +23,9 @@ pub fn state(songs: usize) -> Value {
         "library": {"songs": place("/music/new/Tracks", songs, ""), "playlists": place("/music/new/Playlists", 0, "")},
         "suggested": {"folder": "/music/new", "free": 200_u64 << 30},
         "found": [{"folder": "/music", "songs": 120, "size": 700 << 20}],
-        "programs": [program("mpv", true, &[]), program("ffmpeg", false, &["sudo pacman -S ffmpeg"]),
+        "programs": [program("mpv", true, &[]), program("FFmpeg", false, &["sudo pacman -S ffmpeg"]),
                      program("yt-dlp", false, &["winget install --id astral-sh.uv", "uv tool install yt-dlp"]),
-                     program("spotdl", false, &[])],
+                     program("spotDL", false, &[])],
         "logins": [],
         "choices": [choice("count_plays", None, ""), choice("daily", Some(true), "no timers here")],
         "looked": null, "added": null, "found_artists": null,
@@ -98,7 +98,7 @@ fn a_new_user_is_led_to_a_library() {
     assert!(harness.find(Role::Button, "How to install spotdl").is_some());
     let mut installed = state(0);
     installed["programs"] =
-        json!([program("ffmpeg", true, &[]), program("yt-dlp", true, &[]), program("spotdl", true, &[])]);
+        json!([program("FFmpeg", true, &[]), program("yt-dlp", true, &[]), program("spotDL", true, &[])]);
     installed["programs"][1]["update"] = "uv tool upgrade yt-dlp".into();
     installed["programs"][2]["update"] = "".into();
     answer(&client, "setup", installed);
@@ -283,7 +283,7 @@ fn from_a_song_without_a_player_to_the_song_that_plays() {
     picture(&harness, "no-player");
     assert!(harness.find(Role::Button, "Play what you chose").is_none(), "not yet");
     harness.click(Role::Button, "Check again");
-    until(&mut harness, "Still missing: mpv, ffmpeg, yt-dlp, spotdl");
+    until(&mut harness, "Still missing: mpv, FFmpeg, yt-dlp, spotDL");
 
     install_elsewhere(&client, &mut harness);
     picture(&harness, "a-player");
