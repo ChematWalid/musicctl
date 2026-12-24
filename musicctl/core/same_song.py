@@ -6,16 +6,10 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .naming import fold, normalize_key, strip_noise
+from .naming import VERSIONS, fold, normalize_key, strip_noise
 
 SECONDS = 5.0
 """How much the lengths of one recording differ between a file and a service."""
-VERSIONS = re.compile(
-    r"\b(live|remix|cover|sped[\s-]*up|slowed|instrumental|acoustic|karaoke|nightcore|reverb|demo|8d|extended"
-    r"|orchestral|unplugged|tribute|mashup)(?:ed|e?s)?\b",
-    re.IGNORECASE,
-)
-"""Words that name another version. They are looked for in the whole title: `strip_noise` may take them along."""
 _SEPARATOR = re.compile(r",|;|/|&|\b(?:feat|ft|featuring|x|and)\b\.?", re.IGNORECASE)
 
 
@@ -37,6 +31,10 @@ def key(text: str) -> str:
 def versions(text: str) -> set[str]:
     """The words in `text` that name another version."""
     return {re.sub(r"[\s-]", "", word.casefold()) for word in VERSIONS.findall(text)}
+
+
+def _without_versions(title: str) -> str:
+    return key(VERSIONS.sub("", title))
 
 
 def names(artists: Iterable[str]) -> list[str]:
@@ -61,7 +59,8 @@ def difference(wanted: Recording, found: Recording, leeway: float = SECONDS) -> 
     """
     odd = versions(wanted.title) ^ versions(found.title)
     odd |= versions(found.album) - versions(f"{wanted.title} {wanted.album}") - versions(found.title)
-    if key(strip_noise(wanted.title)) != key(strip_noise(found.title)):
+    ours, theirs = (strip_noise(song.title) for song in (wanted, found))
+    if key(ours) != key(theirs) and not (odd and _without_versions(ours) == _without_versions(theirs)):
         return "another title"
     if wanted.artists and found.artists and not _same_artist(wanted, found):
         return "another artist"
