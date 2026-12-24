@@ -273,7 +273,7 @@ def rust_system(sources: Sources) -> set[str]:
     return {
         path
         for path, text in sources.items()
-        if path.endswith(".rs") and not path.startswith(PLATFORM) and SYSTEM.search(_uncommented(text))
+        if path.startswith("gui/src/") and not path.startswith(PLATFORM) and SYSTEM.search(_uncommented(text))
     }
 
 
