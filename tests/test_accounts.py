@@ -56,9 +56,9 @@ def test_nothing_is_set_up(sandbox: Path) -> None:
     assert helps(Service(sandbox / "config.toml")) == {
         "spotify": "install_programs",
         "ytmusic": "install_programs",
-        "lastfm": "",
+        "lastfm": "set_secret",
     }
-    assert "Missing lastfm.api_key and lastfm.api_secret" in found["lastfm"][2]
+    assert "Not set: Last.fm API key and Last.fm API secret." in found["lastfm"][2]
 
 
 def test_states_are_read_from_the_saved_logins(ready: Service, cfg: MusicConfig) -> None:

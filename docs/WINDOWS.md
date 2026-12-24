@@ -46,11 +46,13 @@ recommendations. It does not touch your music, and leaves these two folders, whi
 
 | Folder | What is in it |
 | --- | --- |
-| `%APPDATA%\musicctl` | your settings and logins |
+| `%APPDATA%\musicctl` | your settings, logins, and the keys and passwords of services |
 | `%LOCALAPPDATA%\musicctl` | what musicctl remembers: plays, the last song, undo |
 
 ## What is different from Linux
 
+- The files with logins, keys and passwords have the rights of the folder `%APPDATA%`: usually you, the system and
+  the administrators of the computer can read them. On Linux musicctl gives such a file to you alone.
 - mpv plays in the background. VLC can play from a terminal, in the foreground.
 - While mpv plays for musicctl, another mpv that you started yourself is not seen.
 - cliamp, MPD, cmus and termusic are used only if they run there.

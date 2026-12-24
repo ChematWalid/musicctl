@@ -3,27 +3,16 @@
 from __future__ import annotations
 
 import copy
-import os
 from dataclasses import asdict
 from typing import Any
 
 from ..actions import ACTIONS
 from ..core.config import MusicConfig, config_from_dict
-from ..core.secrets import env_name, get_secret, redact
+from ..core.secrets import redact
 from ..formats import FORMATS
-from . import choices
+from . import choices, secrets
 from .base import Choice, Setting
 from .table import groups
-
-SECRETS = {
-    "listenbrainz.token": "ListenBrainz token",
-    "lastfm.api_key": "Last.fm API key",
-    "lastfm.api_secret": "Last.fm API secret",
-    "spotify.client_secret": "Secret of your own Spotify app",
-    "subsonic.password": "Subsonic password",
-    "jellyfin.token": "Jellyfin API key",
-}
-"""What is asked for with `core.secrets`, and what it is called."""
 
 
 def _stored(data: dict[str, Any], key: str) -> Any:
@@ -83,16 +72,6 @@ def describe(setting: Setting, group: str, cfg: MusicConfig) -> dict[str, Any]:
     }
 
 
-def _secret(name: str, label: str, cfg: MusicConfig) -> dict[str, Any]:
-    if os.environ.get(env_name(name)):
-        origin = "environment"
-    elif get_secret(name) is not None:
-        origin = "file"
-    else:
-        origin = "config" if _stored(cfg.raw, name) else ""
-    return {"key": name, "label": label, "set": bool(origin), "origin": origin}
-
-
 def _playlist_files(cfg: MusicConfig) -> list[dict[str, Any]]:
     ends = {name: [end.lstrip(".") for end in found.extensions] for name, found in FORMATS.items()}
     return [asdict(choice) | {"extensions": ends[choice.value]} for choice in choices.playlist_formats(cfg)]
@@ -102,7 +81,7 @@ def options(cfg: MusicConfig) -> dict[str, Any]:
     """All settings, the secrets without their values, and the choices of commands that are no settings."""
     return {
         "settings": [describe(s, group, cfg) for group, settings in groups().items() for s in settings],
-        "secrets": [_secret(name, label, cfg) for name, label in SECRETS.items()],
+        "secrets": secrets.states(cfg),
         "lists": {
             "push_privacy": [asdict(choice) for choice in choices.privacy(cfg)],
             "playlist_files": _playlist_files(cfg),

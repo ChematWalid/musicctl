@@ -13,16 +13,21 @@ def failure(ident: Any, code: int, message: str) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": ident, "error": {"code": code, "message": message}}
 
 
+TYPES: dict[str, type] = {"args": list, "pipeline": str, "job": int, "key": str, "value": str}
+"""Of the parameters by name; the others are true or false."""
+
+
 def bad_params(method: Callable[..., Any], params: Any) -> str:
     """Why `params` cannot be passed to `method` ("" when they can)."""
     if not isinstance(params, dict):
         return "params must be an object"
     try:
         inspect.signature(method).bind(**params)
-    except TypeError as exc:
-        return str(exc)
+    except TypeError:
+        known = ", ".join(inspect.signature(method).parameters) or "none"
+        return f"wrong or missing params (known: {known})"
     for name, value in params.items():
-        expected: type = {"args": list, "pipeline": str, "job": int}.get(name, bool)
+        expected = TYPES.get(name, bool)
         if type(value) is not expected:  # true is an int for isinstance
             return f"{name} must be a {expected.__name__}"
     if not all(isinstance(a, str) for a in params.get("args", [])):

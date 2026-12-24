@@ -10,11 +10,10 @@ from typing import Any, Literal
 
 from ..actions import Action, login
 from ..core.config import MusicConfig
-from ..core.secrets import env_name, get_secret
+from ..core.secrets import SECRETS, get_secret
 from ..download.spotdl_env import spotdl_python
 from ..errors import MusicctlError, UnreadableError
 from ..history import lastfm
-from ..platform import folders
 from ..platform.files import remove
 from ..platform.reading import read_text
 from ..sources.spotify import auth as spotify
@@ -118,8 +117,8 @@ def _needs_lastfm_keys() -> str:
     if not missing:
         return ""
     return (
-        f"Missing {' and '.join(missing)}: create them at https://www.last.fm/api/account/create and put them "
-        f"in {folders.CONFIG}/secrets.toml, or in {' and '.join(map(env_name, missing))}."
+        f"Not set: {' and '.join(SECRETS[name].label for name in missing)}. "
+        f"You get them at {SECRETS[missing[0]].page}"
     )
 
 
@@ -171,5 +170,5 @@ ACCOUNTS: dict[str, Account] = {
     "ytmusic": Account(
         ytmusic.auth_file, _needs_spotdl, _read_ytmusic, _ask(ytmusic.check_auth), "install_programs"
     ),
-    "lastfm": Account(lastfm.session_path, _needs_lastfm_keys, _read_lastfm, _ask_lastfm),
+    "lastfm": Account(lastfm.session_path, _needs_lastfm_keys, _read_lastfm, _ask_lastfm, "set_secret"),
 }

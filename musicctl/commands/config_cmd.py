@@ -20,7 +20,7 @@ from ..core.config import (
     existing_config_path,
     resolve_config_path,
 )
-from ..core.secrets import SECRET_KEY, SECRETS_PATH, env_name, redact
+from ..core.secrets import SECRET_KEY, redact
 from ..core.toml import dotted, set_key
 from ..errors import UsageError
 from ..ops.config_file import rewrite
@@ -31,6 +31,7 @@ from ..settings.change import danger_of, parse_value
 from ..settings.describe import as_text, options
 from ..smart.refresh import configured_rules
 from ..ui.prompt import confirm
+from . import config_secret
 from .base import CommandSpec, Context, register
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "config.example.toml"
@@ -56,12 +57,13 @@ def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `config`."""
     p.add_argument(
         "action",
-        choices=["path", "show", "options", "set", "unset", "init", "edit", "migrate"],
+        choices=["path", "show", "options", "set", "unset", "secret", "init", "edit", "migrate"],
         nargs="?",
         default="path",
     )
-    p.add_argument("key", nargs="?", help="set, unset: dotted name, e.g. sync.link_mode")
+    p.add_argument("key", nargs="?", help="set, unset, secret: dotted name, e.g. sync.link_mode")
     p.add_argument("value", nargs="?", help="set: a TOML value, or plain text")
+    p.add_argument("--clear", action="store_true", help="secret: remove it from secrets.toml")
 
 
 def _path(ctx: Context) -> Path:
@@ -78,6 +80,8 @@ def _parse_key(text: str) -> tuple[str, ...]:
     while isinstance(node, dict) and len(node) == 1:
         [(part, node)] = node.items()
         parts.append(part)
+    if node != 0 and SECRET_KEY.search(text):
+        raise UsageError("Not a setting name.")
     if node != 0:
         raise UsageError(
             f"Not a setting name: {text!r} (quote parts with spaces: 'smart.\"On Repeat\".limit')"
@@ -105,11 +109,7 @@ def _change(ctx: Context, path: Path) -> int:
     key = _parse_key(args.key)
     name = dotted(key)
     if SECRET_KEY.search(key[-1]):
-        secret = name.removeprefix("sinks.")
-        raise UsageError(
-            f"{name} is a secret and does not belong in config.toml: "
-            f"put it in {SECRETS_PATH} as {secret}, or in {env_name(secret)}."
-        )
+        raise UsageError(f"{name} is a secret and does not belong in config.toml.", action="set_secret")
     danger = danger_of(key, args.value, ctx.cfg) if args.action == "set" else ""
     if not (ctx.out.json_mode or ctx.dry_run):
         confirm(danger)
@@ -155,6 +155,10 @@ def _migrate(ctx: Context) -> None:
 def run(ctx: Context) -> int:
     """Execute `config`."""
     action, path = ctx.args.action, _path(ctx)
+    if action == "secret":
+        return config_secret.run(ctx)
+    if ctx.args.clear:
+        raise UsageError("--clear goes with `config secret KEY`.")
     if action in ("set", "unset"):
         return _change(ctx, path)
     if ctx.args.key is not None:
@@ -213,7 +217,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
-        interactive=("edit",),
+        interactive=("edit", "secret"),
         needs_config=False,
         title=title,
         secrets=secrets,

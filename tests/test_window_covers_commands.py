@@ -26,6 +26,7 @@ TERMINAL_ONLY = {
     "lyrics live": "it is for terminals and status bars",
     "lyrics plugin": "it is for terminals",
     "config init": "the first setting that the window saves makes the file",
+    "config secret": "the window sends the value in a request of its own",
     "config edit": "it opens an editor in the terminal",
     "player toggle": "its button knows which of `pause` and `resume` it is",
     "config migrate": "it is for the files of an older program",

@@ -16,12 +16,13 @@ from musicctl.cli import main
 from musicctl.commands import COMMANDS
 from musicctl.commands.config_cmd import example_text
 from musicctl.core.config import config_from_dict
+from musicctl.core.secrets import SECRETS
 from musicctl.formats import FORMATS
 from musicctl.formats.m3u import M3U
 from musicctl.services.player import PLAYERS
 from musicctl.settings import choices
 from musicctl.settings.base import KINDS, Setting
-from musicctl.settings.describe import SECRETS, describe, options
+from musicctl.settings.describe import describe, options
 from musicctl.settings.table import find, groups
 
 ROOT = Path(__file__).parent.parent
@@ -111,7 +112,7 @@ def test_every_secret_that_the_code_asks_for_is_listed() -> None:
     asked = set()
     for path in (ROOT / "musicctl").rglob("*.py"):
         asked |= set(re.findall(r"(?:get|require)_secret\([\"\']([\w.]+)", path.read_text(encoding="utf-8")))
-    assert asked and asked <= set(SECRETS)
+    assert asked == set(SECRETS)
 
 
 def test_values_and_where_they_come_from() -> None:
