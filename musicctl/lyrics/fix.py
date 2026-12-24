@@ -13,10 +13,13 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..core.config import MusicConfig
+from ..core.lock import Changing, LibraryBusyError
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..errors import MusicctlError
@@ -29,6 +32,8 @@ log = logging.getLogger("musicctl")
 
 DEFAULT_LINE_SOURCES = ("lrclib", "netease")
 DEFAULT_WORD_SOURCES = ("netease",)
+TO_FETCH = ("plain", "missing", "machine")
+"""States in which line timing is looked for."""
 
 
 @dataclass
@@ -129,8 +134,9 @@ def _ask(sources: list[LyricSource], query: TrackQuery, want_words: bool) -> Fet
 class Pipeline:
     """Runs the steps over many tracks, sharing caches and sources."""
 
-    def __init__(self, cfg: MusicConfig, options: FixOptions) -> None:
+    def __init__(self, cfg: MusicConfig, options: FixOptions, changing: Changing) -> None:
         self.options = options
+        self.changing = changing
         self.playlists = cfg.playlists_dir
         self.line_sources = [LYRIC_SOURCES.get(n) for n in options.line_sources]
         self.word_sources = [LYRIC_SOURCES.get(n) for n in options.word_sources]
@@ -138,17 +144,33 @@ class Pipeline:
         self.word_misses = MissCache(cfg.state_dir, "lyrics_word_misses")
         self.report = LyricsReport()
 
+    def _change(self, path: Path, still_wanted: Callable[[], bool], change: Callable[[], None]) -> bool:
+        """
+        Do `change`, unless the song is gone or has got its lyrics since it was looked at. Returns whether it was done.
+
+        A source may take seconds to answer, and others can change the library meanwhile.
+        """
+        if self.options.dry_run:
+            return True
+        with self.changing():
+            if not (path.is_file() and still_wanted()):
+                return False
+            change()
+        return True
+
     def embed(self, path: Path, state: str) -> None:
         """Step 1: put timed lines where players read them."""
         if state == "fixable":
-            if not self.options.dry_run:
-                write(path, read(path).lines, self.playlists)
-            self.report.embedded += 1
+            self.report.embedded += self._change(
+                path,
+                lambda: state_of(path) == "fixable",
+                lambda: write(path, read(path).lines, self.playlists),
+            )
 
     def lines(self, path: Path, state: str) -> None:
         """Step 2: fetch line timing for plain, missing and machine-transcribed tracks."""
         if (
-            state not in ("plain", "missing", "machine")
+            state not in TO_FETCH
             or not self.options.fetch_lines
             or (self.line_misses.recently_missed(path.name) and not self.options.again)
         ):
@@ -159,9 +181,9 @@ class Pipeline:
             self.report.not_found.append(path.stem)
             return
         self.line_misses.hit(path.name)
-        if not self.options.dry_run:
-            write(path, found.lines, self.playlists)
-        self.report.fetched += 1
+        self.report.fetched += self._change(
+            path, lambda: state_of(path) in TO_FETCH, lambda: write(path, found.lines, self.playlists)
+        )
 
     def words(self, path: Path) -> None:
         """Step 3: fetch word timing when no `.words.lrc` exists yet."""
@@ -176,9 +198,9 @@ class Pipeline:
             self.word_misses.miss(path.name)
             return
         self.word_misses.hit(path.name)
-        if not self.options.dry_run:
-            write_words(path, found.words)
-        self.report.words += 1
+        self.report.words += self._change(
+            path, lambda: not words_path(path).is_file(), lambda: write_words(path, found.words)
+        )
 
     def run(self, files: list[Path], progress: StepProgress = no_progress) -> LyricsReport:
         """Apply every step to every file."""
@@ -192,6 +214,8 @@ class Pipeline:
                     self.embed(path, state)
                     self.lines(path, state)
                     self.words(path)
+                except LibraryBusyError:
+                    raise
                 except (MusicctlError, OSError) as exc:
                     log.warning("Lyrics for %s failed: %s", path.name, exc)
                     self.report.failed += 1
@@ -203,7 +227,18 @@ class Pipeline:
 
 
 def fix(
-    cfg: MusicConfig, files: list[Path], options: FixOptions, progress: StepProgress = no_progress
+    cfg: MusicConfig,
+    files: list[Path],
+    options: FixOptions,
+    progress: StepProgress = no_progress,
+    changing: Changing = nullcontext,
 ) -> LyricsReport:
-    """Run the lyrics pipeline over `files`."""
-    return Pipeline(cfg, options).run(files, progress)
+    """
+    Run the lyrics pipeline over `files`.
+
+    `changing` locks the library for the writing alone; without it, the caller holds the lock.
+
+    Raises:
+        LibraryBusyError: If somebody else holds the library too long. What was found before stays.
+    """
+    return Pipeline(cfg, options, changing).run(files, progress)

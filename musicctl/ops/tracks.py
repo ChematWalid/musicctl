@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.config import MusicConfig
-from ..core.lock import LibraryBusyError, library_lock
+from ..core.lock import Changing, LibraryBusyError
 from ..core.manifest import unpin_track
 from ..core.merged import merged_files
 from ..core.models import PlaylistEntry, TrackResult
@@ -36,7 +36,7 @@ log = logging.getLogger("musicctl")
 
 
 def _download(
-    store: PlaylistStore, track: Candidate, dry_run: bool, on_progress: ProgressCallback
+    store: PlaylistStore, track: Candidate, dry_run: bool, on_progress: ProgressCallback, changing: Changing
 ) -> TrackResult:
     found = resolve_and_download(
         store.cfg,
@@ -47,10 +47,14 @@ def _download(
         on_progress=on_progress,
         seconds=track.duration,
     )
-    return found if found.reused or dry_run or not track.url else _with_details(store.cfg, found, track)
+    return (
+        found
+        if found.reused or dry_run or not track.url
+        else _with_details(store.cfg, found, track, changing)
+    )
 
 
-def _with_details(cfg: MusicConfig, found: TrackResult, track: Candidate) -> TrackResult:
+def _with_details(cfg: MusicConfig, found: TrackResult, track: Candidate, changing: Changing) -> TrackResult:
     """
     The new file with all artists, the album and its cover, as far as `track` has them.
 
@@ -59,11 +63,13 @@ def _with_details(cfg: MusicConfig, found: TrackResult, track: Candidate) -> Tra
     known = {"artist": track.artist, "title": track.title, "album": track.tags.album}
     try:
         image = cover(track.picture) if track.picture else None
-        with library_lock(cfg.state_dir), rewriting(found.path, cfg.playlists_dir) as copy:
+        with changing(), rewriting(found.path, cfg.playlists_dir) as copy:
             write_fields(copy, {name: [value] for name, value in known.items() if value})
         if image:
-            with library_lock(cfg.state_dir), rewriting(found.path, cfg.playlists_dir) as copy:
+            with changing(), rewriting(found.path, cfg.playlists_dir) as copy:
                 write_cover(copy, image)
+    except LibraryBusyError as exc:
+        log.warning("“%s” has no album or cover: %s", found.path.stem, exc)
     except MusicctlError as exc:
         log.debug("%s: %s", found.path.name, exc)
     return replace(found, label=probe_audio(found.path)[0])
@@ -74,6 +80,7 @@ def localize(
     tracks: list[Candidate],
     dry_run: bool,
     tracker: ProgressTracker,
+    changing: Changing,
     playlist: str = "",
 ) -> tuple[list[PlaylistEntry], list[dict[str, Any]]]:
     """
@@ -98,7 +105,7 @@ def localize(
                 entries.append(store.entry_for(TrackResult(path, track.label, track.duration, reused=True)))
                 continue
             try:
-                found = _download(store, track, dry_run, on_progress)
+                found = _download(store, track, dry_run, on_progress, changing)
             except LibraryBusyError:
                 raise
             except Exception as exc:  # noqa: BLE001

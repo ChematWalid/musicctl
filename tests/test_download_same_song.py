@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -254,7 +255,7 @@ def test_suggestions_and_daily_playlists_compare_the_length(
     )
     found.set(youtube=[RIGHT], spotdl=[spotify("Tide", seconds=200)])
     entries, [refused] = localize(
-        PlaylistStore(cfg), [song], False, ProgressTracker(1, enabled=False), playlist="Mix"
+        PlaylistStore(cfg), [song], False, ProgressTracker(1, enabled=False), nullcontext, playlist="Mix"
     )
     assert not entries and "100 seconds longer" in caplog.text and "musicctl add" not in caplog.text
     assert (refused["song"], refused["playlist"]) == ("Juno Reed - Tide", "Mix") and refused["choices"]
@@ -265,7 +266,9 @@ def test_a_song_with_a_link_is_not_searched_for(cfg: MusicConfig, found: Downloa
         "", "Juno Reed, Mira Vale - Tide", "Juno Reed, Mira Vale", "Tide", 0, 0, url=URL + LIVE["id"]
     )
     found.set(youtube=[RIGHT, LIVE], spotdl=[spotify("Tide", seconds=200)])
-    [entry], refused = localize(PlaylistStore(cfg), [song], False, ProgressTracker(1, enabled=False))
+    [entry], refused = localize(
+        PlaylistStore(cfg), [song], False, ProgressTracker(1, enabled=False), nullcontext
+    )
     assert found.downloaded() == [URL + LIVE["id"]] and not refused
     assert entry.filename == "Juno Reed - Tide.mp3"
 

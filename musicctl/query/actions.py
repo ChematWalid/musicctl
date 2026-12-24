@@ -71,7 +71,7 @@ def _add(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
     wanted = Wanted(run.store, names)
     policy: Literal["allow", "skip"] = "allow" if args.force else "skip"
     with may_download(run.cfg.state_dir, run.lock_timeout):
-        entries, refused = localize(run.store, tracks, run.dry_run, tracker, playlist=names[0])
+        entries, refused = localize(run.store, tracks, run.dry_run, tracker, run.writing, playlist=names[0])
         missing = counted(refused)
         with run.writing():
             wanted.look()
@@ -110,14 +110,19 @@ def _tag(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
     if not files:
         return _nothing("tag", tracks, run)
     report: GenreReport | TagReport
-    with run.writing():
-        if args.what == "genres":
-            limit = genres_per_song(run.cfg)
-            report = tag_genres(
-                run.cfg, max_genres=limit, dry_run=run.dry_run, files=files, progress=run.progress
-            )
-        else:
-            report = fill(args.what, TagRun(run.cfg, files, dry_run=run.dry_run, progress=run.progress))
+    if args.what == "genres":
+        limit = genres_per_song(run.cfg)
+        report = tag_genres(
+            run.cfg,
+            max_genres=limit,
+            dry_run=run.dry_run,
+            files=files,
+            progress=run.progress,
+            changing=run.writing,
+        )
+    else:
+        tagging = TagRun(run.cfg, files, dry_run=run.dry_run, progress=run.progress, changing=run.writing)
+        report = fill(args.what, tagging)
     if report.failed:
         run.exit_code = EXIT_PARTIAL
     verb = "would tag" if run.dry_run else "tagged"
