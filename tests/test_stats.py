@@ -36,10 +36,10 @@ BASE_KEYS = {
 @pytest.fixture
 def local_time(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """A zone ten hours behind UTC: evening plays have the next day's UTC date."""
-    monkeypatch.setenv("TZ", "XXX+10")
-    read_time_zone()
-    yield
-    monkeypatch.undo()
+    with monkeypatch.context() as zone:
+        zone.setenv("TZ", "XXX+10")
+        read_time_zone()
+        yield
     read_time_zone()
 
 

@@ -18,6 +18,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from http.server import HTTPServer
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -45,6 +46,7 @@ NAMES = ("Alpha - One", "Beta - Two", "Gamma - Three")
 SONG_SECONDS = 100
 HUNG_SECONDS = 120.0
 TEST_DRIVE = "MUSICCTL_TEST_DRIVE"
+XDG = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR")
 EVERYONE = "*S-1-1-0"
 TO_CHANGE_IT = "(OI)(CI)(WD,AD,DC,DE)"
 """For `icacls`: to write, add and delete, in a folder and all that is in it."""
@@ -140,38 +142,87 @@ def executable(script: Path) -> None:
         )
 
 
+REAL_HOME = Path.home()
+HOME = "USERPROFILE" if sys.platform == "win32" else "HOME"
+OF_THE_TESTS = tuple(
+    folder.resolve() for folder in (Path(__file__).parents[1], Path(sys.prefix), Path(tempfile.gettempdir()))
+)
+"""What may be written although it can be in the real home. Windows can give a folder by its short name."""
+CHANGES = ("open", "os.mkdir", "os.rename", "os.remove", "os.rmdir", "os.link", "os.symlink", "shutil.rmtree")
+
+
+class Guard:
+    """Refuses, while tests run, to change the real home, and to start a program that would know it."""
+
+    on = False
+
+    def __call__(self, event: str, args: tuple[Any, ...]) -> None:
+        if not self.on:
+            return
+        if event == "subprocess.Popen":
+            home = (os.environ if args[3] is None else args[3]).get(HOME)
+            if home is None or Path(os.fsdecode(home)) == REAL_HOME:
+                pytest.fail(f"A test starts {args[0]} with the real home")
+        elif event in CHANGES and not (event == "open" and self._reads(args)):
+            for path in args[:2]:
+                if isinstance(path, str | bytes | os.PathLike) and self._is_real(Path(os.fsdecode(path))):
+                    pytest.fail(f"A test changes {os.fsdecode(path)}")
+
+    @staticmethod
+    def _reads(args: tuple[Any, ...]) -> bool:
+        return isinstance(args[0], int) or not (args[2] or 0) & (os.O_WRONLY | os.O_RDWR | os.O_CREAT)
+
+    @staticmethod
+    def _is_real(path: Path) -> bool:
+        path = path if path.is_absolute() else Path.cwd() / path
+        ours = "__pycache__" in path.parts or any(path.is_relative_to(folder) for folder in OF_THE_TESTS)
+        return path.is_relative_to(REAL_HOME) and not ours
+
+
+GUARD = Guard()
+sys.addaudithook(lambda event, args: GUARD(event, args))
+
+
+def pytest_collection_finish() -> None:
+    """From here on; the modules of the tests look for real programs when they are imported."""
+    GUARD.on = True
+
+
+def pytest_sessionfinish() -> None:
+    """What pytest itself still writes is none of a test."""
+    GUARD.on = False
+
+
 @pytest.fixture(autouse=True)
-def isolate_from_real_library(
-    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def isolate_from_real_library(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     """
     Guarantee no test can touch the user's real library, state, or players.
 
     HOME points at an empty temp dir, the default config path is redirected there, and
-    player binaries are hidden from PATH lookups.
+    player binaries are hidden from PATH lookups. It is no `monkeypatch`, whose `undo` in a test would end it.
 
     Windows has the home in `USERPROFILE`. `XDG_CONFIG_HOME` says where the real music is. Nobody has to find
     the Task Scheduler. `XDG_RUNTIME_DIR` leads to running players and the session bus.
     """
     fake_home = tmp_path_factory.mktemp("home")
-    monkeypatch.setenv("HOME", str(fake_home))
-    monkeypatch.setenv("USERPROFILE", str(fake_home))
-    monkeypatch.setenv("APPDATA", str(fake_home / "AppData/Roaming"))
-    monkeypatch.setenv("LOCALAPPDATA", str(fake_home / "AppData/Local"))
-    monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
-    monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
-    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
-    if sys.platform == "win32":
-        monkeypatch.setattr(places, "music", lambda: fake_home / "Music")
-        monkeypatch.setattr(places, "TRACKS", "~/Music/musicctl/Tracks")
-        monkeypatch.setattr(places, "PLAYLISTS", "~/Music/musicctl/Playlists")
-        monkeypatch.setattr(places, "STATE", "~/AppData/Local/musicctl")
-    monkeypatch.setenv("PATH", "/nonexistent")
-    if sys.platform == "win32":
-        monkeypatch.setattr(windows_timers, "_ask", no_task_scheduler)
-    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
-    monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
-    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    with pytest.MonkeyPatch.context() as isolation:
+        isolation.setenv("HOME", str(fake_home))
+        isolation.setenv("USERPROFILE", str(fake_home))
+        isolation.setenv("APPDATA", str(fake_home / "AppData/Roaming"))
+        isolation.setenv("LOCALAPPDATA", str(fake_home / "AppData/Local"))
+        isolation.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
+        isolation.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
+        isolation.setenv("PATH", "/nonexistent")
+        if sys.platform == "win32":
+            isolation.setattr(places, "music", lambda: fake_home / "Music")
+            isolation.setattr(places, "TRACKS", "~/Music/musicctl/Tracks")
+            isolation.setattr(places, "PLAYLISTS", "~/Music/musicctl/Playlists")
+            isolation.setattr(places, "STATE", "~/AppData/Local/musicctl")
+            isolation.setattr(windows_timers, "_ask", no_task_scheduler)
+        for name in (*XDG, "DBUS_SESSION_BUS_ADDRESS", "CLIAMP_CONFIG_DIR"):
+            isolation.delenv(name, raising=False)
+        isolation.setattr("sys.stdin", io.StringIO(""))
+        yield
 
 
 @pytest.fixture(autouse=True)

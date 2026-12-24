@@ -250,13 +250,12 @@ def test_a_copy_that_is_different_deletes_nothing(
             part.write_bytes(b"X" + part.read_bytes()[1:])
         return found
 
-    monkeypatch.setattr(copying, "_write", damaged)
-    assert move(config, target) == 1
+    with monkeypatch.context() as broken:
+        broken.setattr(copying, "_write", damaged)
+        assert move(config, target) == 1
     assert in_use(config) == tmp_path / "old"
     assert_complete(config)
     assert not (target / "Tracks" / "Mira Vale - #1.mp3").exists()
-    monkeypatch.undo()
-    monkeypatch.setattr(os, "sync", lambda: None, raising=False)
     assert move(config, target) == 0
     assert_moved(config, target)
 
@@ -401,11 +400,10 @@ def test_new_disk_pulled_out_before_the_old_files_go(
     tmp_path: Path, target: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config, away = make(tmp_path), target.with_name("away")
-    monkeypatch.setattr(moving, "tell_players", lambda app, plan: target.rename(away) and [])
-    assert move(config, target) == 1
+    with monkeypatch.context() as pulled:
+        pulled.setattr(moving, "tell_players", lambda app, plan: target.rename(away) and [])
+        assert move(config, target) == 1
     assert (tmp_path / "old" / "Tracks" / "Juno Reed - Harbour.mp3").exists()
-    monkeypatch.undo()
-    monkeypatch.setattr(os, "sync", lambda: None, raising=False)
     away.rename(target)
     assert move(config, target) == 0
     assert_moved(config, target)

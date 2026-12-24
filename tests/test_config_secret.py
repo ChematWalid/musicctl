@@ -316,7 +316,7 @@ def test_a_body_that_is_no_json_is_not_repeated(
 def test_a_file_that_cannot_be_written_is_an_answer(
     server: RpcServer, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def full(path: Path, data: bytes, mode: int) -> None:
+    def full(path: Path, data: bytes, mode: int, lasting: bool) -> None:
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(secrets, "atomic_write_bytes", full)

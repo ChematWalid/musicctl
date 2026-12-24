@@ -23,8 +23,9 @@ from ..core.lock import library_lock
 from ..core.naming import normalize_key
 from ..download.local import TrackIndex
 from ..download.providers import video_url
+from ..errors import MusicctlError
 from ..platform.files import remove
-from ..platform.reading import read_text
+from ..platform.reading import read_json_if_there, read_text
 from .covers import image_suffix
 
 log = logging.getLogger("musicctl")
@@ -171,6 +172,18 @@ def _download(song: Recommendation) -> bytes | None:
     return data if len(data) <= MAX_PICTURE_BYTES and image_suffix(data) else None
 
 
+def _unwanted(state_dir: Path) -> list[dict[str, Any]]:
+    """The rows of `DISMISSED`, to be written again. Raises `MusicctlError` for a damaged one: it is no empty one."""
+    path = state_dir / DISMISSED
+    try:
+        rows = read_json_if_there(path, [])
+    except ValueError as exc:
+        raise MusicctlError(f"Cannot read {path}: {exc}. Fix or delete the file.") from exc
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise MusicctlError(f"{path} must contain a list of songs. Fix or delete the file.")
+    return rows
+
+
 def dismissed(state_dir: Path) -> Dismissed:
     """What the user does not want to see again."""
     rows = _read(state_dir / DISMISSED)
@@ -185,7 +198,7 @@ def dismiss(state_dir: Path, urls: Iterable[str]) -> list[str]:
         labels = {
             row.get("url"): f"{row.get('artist')} - {row.get('title')}" for row in _read(state_dir / LAST)
         }
-        rows = [row for row in _read(state_dir / DISMISSED) if row.get("url") not in wanted]
+        rows = [row for row in _unwanted(state_dir) if row.get("url") not in wanted]
         _write(state_dir / DISMISSED, rows + [{"url": url, "label": labels.get(url, "")} for url in wanted])
     return wanted
 
@@ -194,5 +207,5 @@ def restore(state_dir: Path, urls: Iterable[str]) -> list[str]:
     """The reverse of `dismiss`."""
     wanted = [video_url(url) for url in urls]
     with library_lock(state_dir, filename=LOCK_FILENAME):
-        _write(state_dir / DISMISSED, [r for r in _read(state_dir / DISMISSED) if r.get("url") not in wanted])
+        _write(state_dir / DISMISSED, [r for r in _unwanted(state_dir) if r.get("url") not in wanted])
     return wanted

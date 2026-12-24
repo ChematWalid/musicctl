@@ -1,4 +1,8 @@
-"""Writing tags into audio files in place: the inode (playlist hardlinks) and "added" time stay."""
+"""
+Writing tags into audio files; the "added" time stays.
+
+Whoever changes a song of the library gives a copy of it (`core/rewriting.py`): a write that is cut off destroys it.
+"""
 
 from __future__ import annotations
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -11,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from musicctl.cli import main
+from musicctl.cli import build_parser, main
 from musicctl.core.config import MusicConfig
 from musicctl.core.naming import AUDIO_EXTENSIONS
 from musicctl.download.local import TrackIndex, find_track
@@ -252,3 +253,14 @@ def test_the_index_finds_what_looking_at_each_file_finds(artist: str, title: str
 
 def test_the_index_knows_merged_files() -> None:
     assert TrackIndex([ONE], {"Alpha - Uno.mp3": ONE}).find("Alpha", "Uno") == ONE
+
+
+def test_the_hint_of_an_empty_library_names_commands_that_work(
+    sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    capsys.readouterr()
+    assert main(["-c", str(sandbox / "config.toml"), "home"]) == 0
+    hinted = re.findall(r"`musicctl ([^`]+)`", capsys.readouterr().out)
+    assert hinted
+    for command in hinted:
+        build_parser().parse_args(command.split())

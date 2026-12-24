@@ -5,15 +5,14 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from ...core import jobs
 from ...core.config import MusicConfig
 from ...core.progress import StepProgress, no_progress
 from ...core.same_song import Recording
 from ...download.local import is_track
 from ...download.same_song import check_file, drop_new
-from ...download.spotdl_env import OUTPUT_TEMPLATE, loggable, read_m3u_paths
+from ...download.spotdl_env import OUTPUT_TEMPLATE, read_m3u_paths
 from ..base import RemoteTrack
-from .spotdl_cli import common_args
+from .spotdl_cli import common_args, run_spotdl
 
 log = logging.getLogger("musicctl")
 
@@ -22,8 +21,7 @@ BATCH_SIZE = 25
 
 def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_file: Path) -> int:
     """What it prints goes to stderr: stdout is for `--json`."""
-    cmd = [
-        spotdl_bin,
+    args = [
         "download",
         *urls,
         "--output",
@@ -35,8 +33,9 @@ def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_fil
         "--simple-tui",
         *common_args(cfg),
     ]
-    log.debug("Running: %s", loggable(cmd))
-    return jobs.run(cmd, writes_to=cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=2).returncode
+    return run_spotdl(
+        spotdl_bin, cfg, args, writes_to=cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=2
+    ).returncode
 
 
 def _without_others(paths: list[Path], tracks: list[RemoteTrack], before: set[str]) -> list[Path]:

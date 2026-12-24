@@ -431,6 +431,8 @@ takes a while (about 3 s per song and CPU core) and can be stopped and continued
 convert new or changed songs. Your library files are not touched. Edits with `--no-refresh` leave
 the conversion for the next `musicctl refresh`.
 
+The folder may have songs of its own, such as a stick that you used before: musicctl deletes only what it put there.
+
 ### Your songs on the phone
 
 Your songs, playlists, covers and lyrics in a music app on the phone, straight from this computer. What you like or
@@ -483,6 +485,8 @@ overhear the login and use it again.
 - Windows asks about its firewall at the first start. Allow private networks only. musicctl changes no firewall itself.
 - Linux: if you have a firewall, open the port 8766 for your network at home.
 - Devices with an address of the internet are never answered, whatever your router lets through.
+- In the app, use the address, or a name that your network gives, such as `my-pc.local`. A name from the internet that
+  leads here is refused, since a web page could use one too.
 
 **What to know**
 
@@ -738,7 +742,7 @@ musicctl backup                    # musicctl-backup-<time>.zip here: playlists,
 musicctl backup -o /media/usb --audio    # also the songs
 musicctl -n restore FILE.zip       # check a backup and show what would change
 musicctl restore FILE.zip          # playlists and songs you added since stay
-musicctl restore FILE.zip --with-paths   # also take the folder settings from the backup
+musicctl restore FILE.zip --with-paths   # your own backup: also its folders, addresses of servers and programs
 ```
 
 Passwords and logins are never in a backup: on a new computer, repeat the logins from section 0.
