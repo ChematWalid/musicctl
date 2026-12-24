@@ -1,6 +1,8 @@
 //! Commands that change something: what they say when they are done, and undo.
 
-use cpui::Ui;
+use std::fmt::Display;
+
+use cpui::{Toast, Ui};
 use serde_json::Value;
 
 use super::envelope::Envelope;
@@ -17,6 +19,17 @@ use crate::nav::Command;
 use crate::text::count_tracks;
 
 impl Shared {
+    /// Says `done` with a button that opens `playlist`. One such message shows at a time.
+    pub(super) fn offer_playlist<'u, 'a>(
+        &mut self,
+        ui: &'u mut Ui<'a>,
+        playlist: &str,
+        done: impl Display,
+    ) -> Toast<'u, 'a> {
+        self.offered = Some(playlist.to_owned());
+        message(ui, done).success().action("Open", Command::OpenOffered).key("open")
+    }
+
     /// Runs a command that cannot be undone, and says `done`.
     pub fn act(&mut self, ui: &Ui<'_>, args: Vec<String>, done: impl Into<String>) {
         self.act_then(ui, args, done, |_, _| {});
@@ -51,36 +64,43 @@ impl Shared {
                         });
                         then(model, ui);
                     }
-                    Ok(e) => model.shared.error = Some(e.problem()),
-                    Err(error) => model.shared.error = Some(error.into()),
+                    Ok(e) => model.shared.refused(e.problem()),
+                    Err(error) => model.shared.refused(error.into()),
                 }
             },
         );
     }
 
-    /// Runs a command that changes `playlist`; its toast offers to undo that.
-    pub fn edit(&mut self, ui: &Ui<'_>, playlist: &str, args: Vec<String>, done: impl Into<String>) {
-        self.edit_then(ui, playlist, args, done, |_, _, _| {});
+    /// Says `why` nothing was done. A setting may be shown as if it was.
+    fn refused(&mut self, why: Problem) {
+        self.options.reload();
+        self.error = Some(why);
     }
 
-    /// `then` gets the playlist's name as it was saved.
+    /// Runs a command that changes `playlist`; its toast offers to undo that.
+    pub fn edit(&mut self, ui: &Ui<'_>, playlist: &str, args: Vec<String>, done: impl Into<String>) {
+        let done = done.into();
+        self.edit_then(ui, playlist, args, |_| done, |_, _, _| {});
+    }
+
+    /// `done` and `then` get the playlist's name as it was saved: musicctl changes one that no file can have.
     pub fn edit_then(
         &mut self,
         ui: &Ui<'_>,
         playlist: &str,
         args: Vec<String>,
-        done: impl Into<String>,
+        done: impl FnOnce(&str) -> String + Send + 'static,
         then: impl FnOnce(&mut Model, &mut Ui<'_>, String) + Send + 'static,
     ) {
         self.editing = true;
-        let (playlist, done) = (playlist.to_owned(), done.into());
+        let playlist = playlist.to_owned();
         self.call(
             ui,
             move |client| client.command(&args),
             move |model, ui, result| {
                 let saved = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
                 let saved = saved.unwrap_or(&playlist).to_owned();
-                if model.shared.edited(ui, saved.clone(), &done, "Undo", result) {
+                if model.shared.edited(ui, saved.clone(), &done(&saved), "Undo", result) {
                     then(model, ui, saved);
                 }
             },
@@ -98,6 +118,8 @@ impl Shared {
             move |client| client.command(&args),
             move |model, ui, result| {
                 let shared = &mut model.shared;
+                let saved = result.as_ref().ok().and_then(|e| e.data["actions"][0]["playlist"].as_str());
+                let playlist = saved.map_or(playlist, str::to_owned);
                 let added = result.as_ref().ok().filter(|e| e.ok).and_then(|e| added(&e.data));
                 match added {
                     Some((0, skipped)) => {

@@ -37,7 +37,7 @@ pub fn editor(
     };
     let histories = shared.options.value.as_ref().and_then(|it| it.get("history.source"));
     let choices = Choices {
-        playlists: shared.playlist_options(),
+        playlists: shared.playlist_names(),
         genres: options(&draft.genres),
         artists: options(&draft.artists),
         histories: histories.map(|it| pairs(it.offered())).unwrap_or_default(),
