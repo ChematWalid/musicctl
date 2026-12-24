@@ -112,7 +112,7 @@ fn head(
     colours: [Color; 2],
 ) -> Option<i32> {
     let mut year = review.year;
-    let narrow = ui.window_size().0 < size::YEAR_WIDE_FROM;
+    let narrow = ui.window_size().0 / ui.theme().text_scale < size::YEAR_WIDE_FROM;
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         ui.title("Your year").font(DISPLAY).font_bold();
         let mut years: Vec<_> = review.years.iter().rev().map(|&year| (year, year.to_string())).collect();

@@ -44,7 +44,7 @@ pub fn show(
 
 /// Columns, or in a narrow window all below each other.
 fn beside(ui: &mut Ui<'_>, content: impl FnOnce(&mut Ui<'_>)) {
-    if ui.window_size().0 < size::YEAR_WIDE_FROM {
+    if ui.window_size().0 / ui.theme().text_scale < size::YEAR_WIDE_FROM {
         ui.column().w_fill().gap(space::LARGE).children(content);
     } else {
         ui.row().w_fill().gap(space::WIDE).items_start().children(content);
