@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from ..core.config import MusicConfig
-from ..errors import MusicctlError, UsageError
+from ..errors import MusicctlError, UnusableFileError, UsageError
 from ..platform.files import read_bytes
 from . import journal
 from .base import HISTORY, Play
@@ -84,7 +84,7 @@ def import_files(cfg: MusicConfig, paths: Sequence[Path], dry_run: bool = False)
     try:
         added = len(journal.missing(journal.read(target), plays)) if dry_run else journal.add(target, plays)
     except OSError as exc:
-        raise MusicctlError(f"The plays cannot be saved: {exc}") from exc
+        raise UnusableFileError(f"The plays cannot be saved: {exc}", cfg.state_dir) from exc
     return Imported(
         len(plays), added, plays[0].played_at if plays else None, plays[-1].played_at if plays else None
     )

@@ -28,7 +28,7 @@ from ..core.jobs import JobThreads
 from ..core.lock import LibraryBusyError, library_lock
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
-from ..errors import MusicctlError
+from ..errors import MusicctlError, SettingError
 from ..formats.m3u import M3U
 from ..platform.files import remove
 from ..platform.programs import find_program
@@ -84,7 +84,10 @@ class DeviceSink:
     def profile(self, cfg: MusicConfig) -> Profile | None:
         """`transcode`, or None to keep the original files."""
         raw = options(cfg, "device").get("transcode")
-        return parse_profile(str(raw)) if raw else None
+        try:
+            return parse_profile(str(raw)) if raw else None
+        except ValueError as exc:
+            raise SettingError("sinks.device.transcode", f"cannot be used: {exc}") from exc
 
     def default_enabled(self, cfg: MusicConfig) -> bool:
         """Off by default; needs `dir`."""
@@ -141,7 +144,11 @@ class DeviceSink:
         if root is None or dry_run:
             return False
         if (root / "Tracks").resolve() == cfg.tracks_dir:
-            log.error("[sinks.device] dir is the library itself (%s); choose another folder.", root)
+            log.error(
+                "[sinks.device] dir is the library itself (%s); choose another folder.",
+                root,
+                extra={"action": "edit_settings"},
+            )
             return False
         profile = self.profile(cfg)
         try:

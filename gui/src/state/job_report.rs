@@ -9,6 +9,7 @@ use super::loaded::{Answer, answer};
 use super::message::message;
 use super::missing::Missing;
 use super::model::Model;
+use super::problem::Lead;
 use super::refused::left;
 use crate::nav::{Command, Page};
 use crate::text::count_tracks;
@@ -60,10 +61,8 @@ pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<En
     }
     let why = error.unwrap_or_else(|| warnings.join("\n").into());
     if why.is_hint {
-        let toast = message(ui, &why.text);
-        if let Some((name, command)) = model.shared.remedy(why.action) {
-            toast.action(name, command);
-        }
+        let toast = message(ui, &why.text).key("job-hint");
+        model.shared.offer(toast, &why, Lead::Job);
         return;
     }
     let programs = model.shared.remedy(why.action).filter(|(_, command)| *command == Command::Programs);

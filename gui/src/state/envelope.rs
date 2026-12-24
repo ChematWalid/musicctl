@@ -33,6 +33,10 @@ pub struct Failure {
     /// What it leads to.
     #[serde(default)]
     pub action: Action,
+    #[serde(default)]
+    pub setting: String,
+    #[serde(default)]
+    pub folder: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -51,17 +55,14 @@ pub struct Meta {
 }
 
 impl Envelope {
-    /// The data of a command that succeeded.
-    pub fn data<T: DeserializeOwned>(self) -> Result<T, String> {
-        self.data_or_problem().map_err(|problem| problem.text)
+    /// The answer of a command that succeeded, or why it failed with what helps.
+    pub fn worked(self) -> Result<Envelope, Problem> {
+        if self.ok { Ok(self) } else { Err(self.problem()) }
     }
 
-    /// The same, or why it failed with what helps.
+    /// The data of it.
     pub fn data_or_problem<T: DeserializeOwned>(self) -> Result<T, Problem> {
-        if !self.ok {
-            return Err(self.problem());
-        }
-        Ok(read(self.data)?)
+        Ok(read(self.worked()?.data)?)
     }
 
     /// The player that the command started.
@@ -97,14 +98,15 @@ impl Envelope {
 
     /// Why the command failed, and what that leads to.
     pub fn problem(&self) -> Problem {
-        let action = self.error.as_ref().map(|error| error.action).unwrap_or_default();
-        let is_hint = self.error.as_ref().is_some_and(|error| error.kind == NOTHING_YET);
-        let detail = self.error.as_ref().map(|error| error.detail.clone()).unwrap_or_default();
-        Problem { text: self.message(), detail, action, is_hint }
+        let text = self.message();
+        let Some(Failure { kind, detail, action, setting, folder, .. }) = self.error.clone() else {
+            return text.into();
+        };
+        Problem { text, detail, action, setting, folder, is_hint: kind == NOTHING_YET }
     }
 
     /// Why the command failed.
-    pub fn message(&self) -> String {
+    fn message(&self) -> String {
         match &self.error {
             Some(e) if !e.message.is_empty() && !self.is_bare() => e.message.clone(),
             _ if !self.meta.warnings.is_empty() => self.meta.warnings.join("\n"),
@@ -134,7 +136,7 @@ mod tests {
     #[test]
     fn errors_have_a_message() {
         let failed = NOTHING.replace(r#""message": "Nothing found.""#, r#""message": "Library is busy""#);
-        assert_eq!(envelope(&failed).data::<Value>().unwrap_err(), "Library is busy");
+        assert_eq!(envelope(&failed).data_or_problem::<Value>().unwrap_err().text, "Library is busy");
         assert_eq!(envelope(NOTHING).message(), "Nothing found.");
         let several = NOTHING.replace(r#"["Nothing found."]"#, r#"["One is gone.", "Nothing found."]"#);
         assert_eq!(envelope(&several).message(), "One is gone.\nNothing found.");

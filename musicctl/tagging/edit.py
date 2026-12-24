@@ -12,7 +12,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.rewriting import copy_of, link_again, links_to, to_drive
 from ..core.tag_writing import open_tags, write_fields
-from ..errors import FileInUseError, MusicctlError, UsageError
+from ..errors import FileInUseError, MusicctlError, UnusableFileError, UsageError
 from ..platform.files import replace
 from ..platform.reading import read_json_if_there
 
@@ -156,5 +156,7 @@ def _change(cfg: MusicConfig, path: Path, values: Values, edits: TagEdits, befor
     except FileInUseError as exc:
         raise FileInUseError(IN_USE.format(path.name)) from exc
     except (OSError, MusicctlError) as exc:
-        raise MusicctlError(f"Cannot write tags to {path.name}: {exc.__cause__ or exc}") from exc
+        raise UnusableFileError(
+            f"Cannot write tags to {path.name}: {exc.__cause__ or exc}", path.parent
+        ) from exc
     link_again(path, links)

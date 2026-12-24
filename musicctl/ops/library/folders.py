@@ -11,7 +11,7 @@ from ...core.config import MusicConfig, expand_path, resolve_config_path
 from ...core.naming import AUDIO_EXTENSIONS
 from ...core.snapshots import Snapshots
 from ...core.toml import set_key
-from ...errors import MusicctlError, UsageError
+from ...errors import MusicctlError, UnusableFileError, UsageError
 from ...platform.drives import free_space
 from ...platform.files import can_change
 from ..config_file import rewrite
@@ -186,7 +186,7 @@ def use(cfg: MusicConfig, raw: str | Path, create: bool = False, dry_run: bool =
     if load(cfg.state_dir):
         raise UsageError("A move of the library has not ended.", action="show_library")
     if folder / TRACKS == cfg.tracks_dir and is_set_up(cfg) and not cfg.tracks_dir.is_dir():
-        raise MusicctlError(_problem(cfg, cfg.tracks_dir, "songs"))
+        raise MusicctlError(_problem(cfg, cfg.tracks_dir, "songs"), action="connect_disk")
     refuse_inside(cfg, folder)
     if folder.exists() and not folder.is_dir():
         raise UsageError(f"{folder} is not a folder.")
@@ -204,7 +204,7 @@ def use(cfg: MusicConfig, raw: str | Path, create: bool = False, dry_run: bool =
             for path in (tracks, playlists):
                 path.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            raise MusicctlError(f"Cannot write in {folder}: {exc.strerror}.") from exc
+            raise UnusableFileError(f"Cannot write in {folder}: {exc.strerror}.", folder) from exc
         if not can_change(tracks) or not can_change(playlists):
-            raise MusicctlError(f"Cannot write in {folder}.")
+            raise UnusableFileError(f"Cannot write in {folder}.", folder)
     return point_to(cfg, tracks, playlists, dry_run=dry_run)

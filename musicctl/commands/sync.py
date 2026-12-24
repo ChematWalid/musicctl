@@ -111,7 +111,10 @@ def selected_sources(ctx: Context, cfg: MusicConfig) -> list[str]:
             extra={"action": "edit_settings"},
         )
     if not names:
-        raise UsageError("No source configured. Add [spotify] queries to config.toml or name a source.")
+        raise UsageError(
+            "No source configured. Add [spotify] queries to config.toml or name a source.",
+            action="edit_settings",
+        )
     return names
 
 

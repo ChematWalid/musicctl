@@ -66,5 +66,5 @@ def _helper(cfg: MusicConfig, **request: Any) -> Any:
     cmd = [spotdl_python(), str(HELPERS_DIR / "spotify_auth.py")]
     proc = jobs.run(cmd, input=json.dumps(given), capture_output=True)
     if proc.returncode != 0:
-        raise MusicctlError(f"Spotify login failed: {reason(proc.stderr)}")
+        raise MusicctlError(f"Spotify login failed: {reason(proc.stderr)}", action="login_spotify")
     return json.loads(proc.stdout)

@@ -3,9 +3,11 @@
 use cpui::Ui;
 use serde::Deserialize;
 
+use super::envelope::Envelope;
 use super::message::message;
 use super::model::Model;
 use super::picked::Named;
+use super::problem::Problem;
 use super::shared::{Shared, Undo};
 use crate::args;
 use crate::nav::Command;
@@ -94,7 +96,7 @@ impl Shared {
         let args = args!["show", "--", song.file.as_str()];
         self.call(
             ui,
-            move |client| client.command(&args)?.data::<Shown>(),
+            move |client| client.command(&args)?.data_or_problem::<Shown>(),
             |model, ui, shown| match shown {
                 Ok(Shown { tags: Some(tags) }) => {
                     model.forms.tags = TagForm::new(song, &tags);
@@ -104,7 +106,7 @@ impl Shared {
                     let text = format!("{} is a file without tags that can be changed.", song.title);
                     model.shared.error = Some(text.into());
                 }
-                Err(error) => model.shared.error = Some(error.into()),
+                Err(error) => model.shared.error = Some(error),
             },
         );
     }
@@ -135,10 +137,10 @@ impl Shared {
             move |client| client.command(&args),
             move |model, ui, result| {
                 model.shared.editing = false;
-                match result.and_then(|e| if e.ok { Ok(()) } else { Err(e.message()) }) {
-                    Ok(()) => tags_changed(model, ui, file, &done, next),
-                    Err(error) if ui.is_dialog_open(EDIT_TAGS) => model.forms.tags.error = Some(error),
-                    Err(error) => model.shared.error = Some(error.into()),
+                match result.map_err(Problem::from).and_then(Envelope::worked) {
+                    Ok(_) => tags_changed(model, ui, file, &done, next),
+                    Err(error) if ui.is_dialog_open(EDIT_TAGS) => model.forms.tags.error = Some(error.text),
+                    Err(error) => model.shared.error = Some(error),
                 }
             },
         );

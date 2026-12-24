@@ -4,6 +4,7 @@ use serde::de::DeserializeOwned;
 
 use super::envelope::{Envelope, read};
 use super::problem::{Action, Problem};
+use super::remedy::remedy;
 
 /// Something read from musicctl.
 pub struct Loaded<T> {
@@ -74,7 +75,7 @@ pub struct Answer<T> {
     pub value: Option<T>,
     pub error: Option<Problem>,
     pub warnings: Vec<String>,
-    /// What the warnings lead to.
+    /// What the warnings lead to, without what the error has a button for.
     pub actions: Vec<Action>,
 }
 
@@ -100,7 +101,10 @@ pub fn answer<T: DeserializeOwned>(result: Result<Envelope, String>) -> Answer<T
         _ => None,
     };
     let warnings = if nothing && error.is_some() { Vec::new() } else { envelope.meta.warnings };
-    let actions = envelope.meta.actions;
+    let mut actions = envelope.meta.actions;
+    if let Some(offered) = error.as_ref().and_then(|error| remedy(error.action)) {
+        actions.retain(|action| remedy(*action) != Some(offered));
+    }
     match read(envelope.data) {
         _ if nothing && error.is_some() => Answer { value: None, error, warnings, actions },
         Ok(value) => Answer { value: Some(value), error, warnings, actions },
@@ -148,5 +152,15 @@ mod tests {
         let failed = envelope("null", "ExitCode", "w");
         assert_eq!((failed.value, failed.error), (None, Some("w".into())));
         assert!(failed.warnings.is_empty(), "shown once");
+    }
+
+    #[test]
+    fn what_the_error_leads_to_is_offered_once() {
+        let text = r#"{"ok": false, "data": null, "error": {"type": "MusicctlError", "message": "No song.",
+            "exit_code": 1, "action": "add_songs"},
+            "meta": {"warnings": ["No song."], "actions": ["add_songs", "install_programs"]}}"#;
+        let failed = answer::<Vec<u8>>(Ok(serde_json::from_str(text).unwrap()));
+        assert_eq!(failed.error.unwrap().action, Action::AddSongs);
+        assert_eq!(failed.actions, [Action::InstallPrograms]);
     }
 }

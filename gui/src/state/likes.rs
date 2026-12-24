@@ -11,6 +11,7 @@ use super::loaded::Loaded;
 use super::message::message;
 use super::model::Model;
 use super::picked::{Named, Picked};
+use super::problem::Problem;
 use super::shared::{Shared, Undo};
 use crate::args;
 
@@ -100,7 +101,7 @@ impl Shared {
             move |client| {
                 let envelope = client.command(&args)?;
                 let warnings = envelope.meta.warnings.clone();
-                Ok((envelope.data::<Liked>()?.playlist, warnings))
+                Ok((envelope.data_or_problem::<Liked>()?.playlist, warnings))
             },
             move |model, ui, result| model.liked(ui, &files, like, result),
         );
@@ -116,7 +117,7 @@ impl Model {
         ui: &mut Ui<'_>,
         files: &[String],
         like: bool,
-        result: Result<(String, Vec<String>), String>,
+        result: Result<(String, Vec<String>), Problem>,
     ) {
         let shared = &mut self.shared;
         shared.likes.settle(files, like, result.is_ok());
@@ -131,7 +132,7 @@ impl Model {
                     message(ui, "It may come back").warning().description(warnings.join("\n")).persistent();
                 }
             }
-            Err(error) => shared.error = Some(error.into()),
+            Err(error) => shared.error = Some(error),
         }
         shared.send_likes(ui);
     }

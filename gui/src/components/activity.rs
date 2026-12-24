@@ -7,7 +7,7 @@ use super::facts::facts;
 use super::menus::thing::run_menu;
 use super::more_button::{more_button, row_menu};
 use super::play_cover::{CoverUse, cover_button};
-use super::problem::explained;
+use super::problem::problem_with_help;
 use super::remedy::remedies;
 use crate::nav::Command;
 use crate::state::activity::{Group, Removed, Run, RunState, Whereabouts, duration};
@@ -240,7 +240,7 @@ fn own(ui: &mut Ui<'_>, job: &Job, open: bool) {
         }
         Some(Answer { value, error, warnings, actions }) => {
             if let Some(error) = error.as_ref().filter(|_| !job.cancelled) {
-                explained(ui, error);
+                problem_with_help(ui, error);
             }
             quiet(ui, warnings);
             remedies(ui, actions);

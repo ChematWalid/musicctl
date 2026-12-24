@@ -5,7 +5,6 @@ use cpui::Ui;
 use serde::Deserialize;
 
 use super::client::{Client, Playback, Repeat};
-use super::controls::PLAYER;
 use super::loaded::Loaded;
 use super::message::message;
 use super::model::Model;
@@ -136,13 +135,14 @@ impl Queue {
             if player.is_some() {
                 client.own_player(player);
             }
-            if envelope.ok { Ok(player.is_some()) } else { Err(envelope.message()) }
+            let plays = player.is_some();
+            envelope.worked().map(|_| plays)
         };
         shared.call(ui, add, move |model, ui, result| {
             match result {
                 Ok(true) => {}
                 Ok(false) => changed(model, ui, &done),
-                Err(error) => model.shared.error = Some(error.into()),
+                Err(error) => model.shared.error = Some(error),
             }
             model.shared.control(ui, args!["status"]);
         });
@@ -183,7 +183,7 @@ impl Queue {
         let args = [args!["player", "queue"], action].concat();
         shared.call(
             ui,
-            move |client| client.command(&args)?.data::<Playback>(),
+            move |client| client.command(&args)?.data_or_problem::<Playback>(),
             move |model, ui, result| {
                 model.queue.changing = false;
                 match result {
@@ -196,7 +196,7 @@ impl Queue {
                     }
                     Err(error) => {
                         model.queue.tracks.reload();
-                        message(ui, error).warning().key(PLAYER);
+                        model.shared.player_failed(ui, error);
                     }
                 }
             },

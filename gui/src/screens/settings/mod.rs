@@ -11,11 +11,13 @@ use serde_json::Value;
 use self::options::window_options;
 use crate::args;
 use crate::components::header::header;
+use crate::components::problem::problem;
 use crate::components::section::section;
 use crate::state::config::{self, flatten};
 use crate::state::counting::Counting;
 use crate::state::daily::Daily;
 use crate::state::loaded::Loaded;
+use crate::state::options::{PHONE, Setting};
 use crate::state::phone::Phone;
 use crate::state::setup::Setup;
 use crate::state::shared::Shared;
@@ -99,6 +101,12 @@ impl Settings {
         settings: &mut config::Settings,
         (daily, counting): (&mut Daily, &mut Counting),
     ) {
+        let shown = |key: &str| {
+            shared.options.value.as_ref().is_some_and(|options| options.shows(key, self.tab == Tab::More))
+        };
+        if let Some(wrong) = settings.drafts.wrong.as_ref().filter(|wrong| !shown(&wrong.why.setting)) {
+            problem(ui, &wrong.why.text);
+        }
         let around = options::Around { daily, counting, time: &mut self.time };
         if options::show(ui, shared, &mut settings.drafts, around, self.tab == Tab::More) {
             self.tab = Tab::Library;
@@ -107,6 +115,15 @@ impl Settings {
 
     pub fn show_library(&mut self) {
         self.tab = Tab::Library;
+    }
+
+    /// Opens the tab that has `setting`.
+    pub fn show_setting(&mut self, setting: Option<&Setting>) {
+        self.tab = match setting {
+            Some(setting) if setting.group == PHONE => Tab::Phone,
+            Some(setting) if setting.advanced => Tab::More,
+            _ => Tab::Options,
+        };
     }
 
     pub fn show_accounts(&mut self) {

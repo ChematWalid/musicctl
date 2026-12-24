@@ -18,6 +18,7 @@ from ..core.activity import ActivityLog, Entry, Origin
 from ..core.config import MusicConfig
 from ..core.daily_names import NAMES, WEEKDAYS, daily_name
 from ..core.store import PlaylistStore
+from ..errors import SettingError
 from .daily_cleanup import AFTER, KEEP, SPARE
 from .daily_from import FORMS, MOST_PLAYED, parse
 from .daily_runs import Made, Runs, load
@@ -76,14 +77,14 @@ class DailyPlaylist:
 def _one(table: dict[str, Any], key: str, default: str, known: Sequence[str]) -> str:
     value = str(table.get(key, default))
     if value not in known:
-        raise ValueError(f"Config key recommend.{key} must be {', '.join(known)}, not {value!r}")
+        raise SettingError(f"recommend.{key}", f"must be {', '.join(known)}, not {value!r}")
     return value
 
 
 def _some(table: dict[str, Any], key: str, default: tuple[str, ...], known: Sequence[str]) -> tuple[str, ...]:
     value = table.get(key, default)
     if not isinstance(value, list | tuple) or not set(value) <= set(known):
-        raise ValueError(f"Config key recommend.{key} must be a list with some of: {', '.join(known)}")
+        raise SettingError(f"recommend.{key}", f"must be a list with some of: {', '.join(known)}")
     return tuple(value)
 
 
@@ -91,23 +92,23 @@ def _number(table: dict[str, Any], key: str, default: int, most: int | None) -> 
     value = int(table.get(key, default))
     if value < 1 or (most is not None and value > most):
         limits = "1 or more" if most is None else f"from 1 to {most}"
-        raise ValueError(f"Config key recommend.{key} must be {limits}")
+        raise SettingError(f"recommend.{key}", f"must be {limits}")
     return value
 
 
 def _basis(table: dict[str, Any]) -> tuple[str, ...]:
     value = table.get("daily_from", DailySettings.daily_from)
     if not isinstance(value, list | tuple):
-        raise ValueError(f"Config key recommend.daily_from must be a list with some of: {FORMS}")
+        raise SettingError("recommend.daily_from", f"must be a list with some of: {FORMS}")
     try:
         parse(lines := tuple(map(str, value)))
     except ValueError as exc:
-        raise ValueError(f"Config key recommend.daily_from: {exc}") from exc
+        raise SettingError("recommend.daily_from", f"cannot be used: {exc}") from exc
     return lines
 
 
 def settings(cfg: MusicConfig) -> DailySettings:
-    """The `[recommend]` table. Raises `ValueError` for a value that means nothing."""
+    """The `[recommend]` table. Raises `SettingError` for a value that means nothing."""
     table, default = cfg.section("recommend"), DailySettings
     return DailySettings(
         _one(table, "daily", default.daily, MODES),

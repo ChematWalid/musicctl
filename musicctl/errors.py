@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from .actions import Action
 
 EXIT_PARTIAL = 1
@@ -69,6 +71,22 @@ class BrokenConfigError(UsageError, ValueError):
         self.sentence, self.detail = sentence, detail
 
 
+class SettingError(UsageError, ValueError):
+    """
+    The config file has a value that a setting cannot have, or lacks one that is needed.
+
+    Args:
+        setting: Its key, such as `phone.port`: the GUI opens the settings there.
+        what: What is wrong with it, after its name.
+    """
+
+    action: Action = "edit_settings"
+
+    def __init__(self, setting: str, what: str) -> None:
+        super().__init__(f"Config key {setting} {what}")
+        self.setting = setting
+
+
 class UnknownNameError(UsageError, LookupError):
     """A name in the config or on the command line matches no registered implementation."""
 
@@ -105,6 +123,25 @@ class FileInUseError(MusicctlError, PermissionError):
     """A file cannot be replaced or deleted because another program has it open."""
 
 
+class UnusableFileError(MusicctlError):
+    """
+    A file is damaged, or cannot be written or deleted. Only the user can change that: rights are left alone.
+
+    Args:
+        folder: Where it is: the GUI opens it.
+    """
+
+    folder: str
+
+    def __init__(self, text: str, folder: object) -> None:
+        super().__init__(text)
+        self.folder = str(folder)
+
+
+class DamagedSecretsError(UnusableFileError, UsageError):
+    """The file of the keys and passwords is damaged. The text tells nothing of what is in it."""
+
+
 class UnreadableError(MusicctlError):
     """
     A file is there, but cannot be read.
@@ -113,8 +150,11 @@ class UnreadableError(MusicctlError):
     with this one, and then save the empty one over it.
     """
 
+    folder: str
+
     def __init__(self, path: object, cause: OSError) -> None:
         self.reason = cause.strerror or str(cause)
+        self.folder = str(Path(str(path)).parent)
         super().__init__(f"{path} cannot be read: {self.reason}.")
 
 

@@ -13,6 +13,7 @@ use super::activity::{Entry, RunState};
 use super::envelope::Envelope;
 use super::loaded::Loaded;
 use super::model::Model;
+use super::problem::Problem;
 use super::shared::Shared;
 use crate::args;
 
@@ -31,6 +32,15 @@ pub struct Settings {
 pub struct Drafts {
     pub texts: HashMap<String, String>,
     pub numbers: Numbers,
+    /// The setting that a message led to, until the settings change.
+    pub wrong: Option<Wrong>,
+}
+
+/// Why a setting is wrong, which is said beside it.
+pub struct Wrong {
+    pub why: Problem,
+    /// The page was scrolled there.
+    pub is_seen: bool,
 }
 
 /// Numbers are saved by themselves, once nobody types them any more.
