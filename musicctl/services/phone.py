@@ -121,16 +121,26 @@ def _last_seen(cfg: MusicConfig) -> dict[str, str] | None:
         return None
 
 
-def _at_home() -> list[str]:
-    """The addresses of this computer in the network at home. The one it would use for the way out comes first."""
-    found: list[str] = []
-    with suppress(OSError), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as way_out:
-        way_out.connect(SOMEWHERE)
-        found.append(way_out.getsockname()[0])
-    with suppress(OSError):
-        found += [str(row[4][0]) for row in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
+def _near(found: list[str]) -> list[str]:
     ways = (ipaddress.ip_address(address) for address in dict.fromkeys(found))
     return [str(way) for way in ways if way.is_private and not way.is_loopback]
+
+
+def _at_home() -> list[str]:
+    """
+    The address of this computer in the network at home: the one it uses for the way out.
+
+    Without a way out, all that it has. Else those are left out: Docker alone can add a dozen that no phone reaches.
+    """
+    with suppress(OSError), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as way_out:
+        way_out.connect(SOMEWHERE)
+        if near := _near([way_out.getsockname()[0]]):
+            return near
+    with suppress(OSError):
+        return _near(
+            [str(row[4][0]) for row in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
+        )
+    return []
 
 
 def addresses(chosen: PhoneSettings) -> list[str]:
