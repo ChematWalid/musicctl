@@ -188,7 +188,8 @@ class TagCache:
         if tracks_dir.is_dir():
             with os.scandir(tracks_dir) as entries:
                 audio = (e for e in entries if os.path.splitext(e.name)[1].lower() in AUDIO_EXTENSIONS)
-                files = [(entry.name, entry.stat().st_mtime) for entry in audio if entry.is_file()]
+                there = (e for e in audio if not e.is_symlink() or os.path.exists(e))
+                files = [(entry.name, entry.stat().st_mtime) for entry in there]
         result: dict[str, Tags] = {}
         saved = monotonic()
         try:
