@@ -20,6 +20,7 @@ use super::lyrics::SongLyrics;
 use super::model::Model;
 use super::notice::Notice;
 use super::options::Options;
+use super::patience::Patience;
 use super::preview::Preview;
 use super::problem::Problem;
 use super::push::Push;
@@ -64,6 +65,7 @@ pub struct Shared {
     pub without_timers: bool,
     /// A playlist is being changed.
     pub editing: bool,
+    pub patience: Patience,
     /// The music that was asked for and does not play yet.
     pub starting: Option<Vec<String>>,
     /// What Undo restores.
@@ -114,6 +116,7 @@ impl Shared {
             offline: None,
             without_timers: false,
             editing: false,
+            patience: Patience::default(),
             starting: None,
             undo: None,
             offered: None,
@@ -175,12 +178,12 @@ impl Shared {
     }
 
     /// Fills `slot`, which `find` finds again when the answer arrives.
-    pub fn load<T: Send + 'static>(
+    pub fn load<T: Send + 'static, E: Into<Problem> + Send + 'static>(
         &self,
         ui: &Ui<'_>,
         slot: &mut Loaded<T>,
         find: fn(&mut Model) -> &mut Loaded<T>,
-        work: impl FnOnce(&dyn Client) -> Result<T, String> + Send + 'static,
+        work: impl FnOnce(&dyn Client) -> Result<T, E> + Send + 'static,
     ) {
         let request = slot.begin();
         self.call(ui, work, move |model, _, result| find(model).finish(request, result.into()));

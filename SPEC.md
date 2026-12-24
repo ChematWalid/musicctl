@@ -27,7 +27,7 @@ Songs/                          # wherever `[paths]` says
 ~/.local/state/musicctl/
 ├── tracks_index.json           # Spotify song_id -> filename in Tracks/
 ├── merged_files.json          # Merged duplicate -> file that replaced it
-├── trash/<time>/              # Files that `duplicates --merge` replaced (never emptied) or that went with a day (emptied after `daily_trash_days`), and `contents.json`, the list of them
+├── trash/<time>/              # Files that `duplicates --merge` replaced (emptied only by `library empty-trash`) or that went with a day (also after `daily_trash_days`), and `contents.json`, the list of them
 ├── daily.json                 # The daily playlists: when, from what, what each downloaded; and songs that stay
 ├── favourites.json             # Playlists at the top of the window's list
 ├── local_additions.json        # Locally added/pinned tracks preserved by spotify-sync
@@ -36,7 +36,8 @@ Songs/                          # wherever `[paths]` says
 ├── activity.jsonl             # What musicctl did (`musicctl activity`), bounded, mode 600
 ├── covers/                    # Cache of embedded art (`musicctl cover`)
 ├── sync.log                    # Rotating log (5 MiB)
-└── sync.lock                   # flock() lockfile preventing concurrent syncs
+├── downloads.lock              # Who downloads songs; taken before sync.lock
+└── sync.lock                   # flock() lockfile of everything that changes the library
 ```
 
 ### Package Layout (`~/.local/share/musicctl/musicctl/`)
@@ -161,7 +162,7 @@ During `spotify-sync`:
 - `-n, --dry-run` — Preview without modifying files or calling `cliamp`/`rmpc`
 - `-v, --verbose` — Debug logging
 - `-q, --quiet` — Errors only
-- `--lock-timeout SECONDS` — Wait this long for a running sync to release `sync.lock` (default `10`)
+- `--lock-timeout SECONDS` — Wait this long for another change of the library, or for other downloads, to end (default `10`)
 - `--json` — Machine-readable output: exactly one JSON object per run,
   `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code", "action"} | null, "meta": {"version", "dry_run", "warnings", "actions"}}` (actions: [docs/GUIDE.md](docs/GUIDE.md#what-a-message-leads-to-for-programs)); some commands add to `meta`, see there;
   a dry run of `sync`, `pull`, `push`, `doctor --fix` and `duplicates --merge` adds `would`, what it would change: `[{"what" (follows "would"), "items": [name], "deletes" (something would be gone afterwards, here or on the service)}]`, `[]` for nothing (`ui/planned.py`);
@@ -173,11 +174,17 @@ During `spotify-sync`:
 - `0` — Success
 - `1` — Partial failure (e.g., some batch rows failed) or no matches found
 - `2` — Invalid CLI arguments or missing input/playlist file
-- `3` — Library locked by a running `spotify-sync`/`musicctl` (see `--lock-timeout`)
+- `3` — Library or downloads locked by another run (see `--lock-timeout`)
 - `130` — Interrupted with Ctrl+C, or a job of `serve` that was cancelled
 
 ### Concurrency
-Mutating commands hold an exclusive `flock` on `<state_dir>/sync.lock`, the same lock `spotify-sync` uses (which now waits up to 1 h instead of failing). Read-only commands (`list`, `diff`, `stats`) and `--dry-run` skip it. All `.m3u8`/`.m3u` writes are atomic (temp file + rename).
+Mutating commands hold an exclusive `flock` on `<state_dir>/sync.lock`, the same lock `spotify-sync` uses (which now waits up to 1 h instead of failing). Read-only commands (`list`, `diff`, `stats`) and `--dry-run` skip it.
+
+Commands that download (`add`, `batch`, `import`, `pull`, `sync`, `recommend`, the stage `add`) hold it only while they write, so likes, playlists and tags can be changed meanwhile. They look again at what others may have changed: a song that was merged leads to the one that stayed, one that was deleted is left out with a warning, and songs for a playlist that was renamed or deleted go into a new one of that name, with a warning. From the first download until the songs are in their playlists they hold `<state_dir>/downloads.lock`, a sync from its start: only one of them downloads at a time, and the others say "Waiting for the downloads...". It is always taken before `sync.lock`. `library use`, `library move` and `restore` wait for it too.
+
+Songs that are not finished are in a hidden folder `.musicctl-download-…` in `Tracks/`. A finished one never replaces a file there. What a run that was killed left behind goes at the next download.
+
+ All `.m3u8`/`.m3u` writes are atomic (temp file + rename).
 
 ### Subcommands
 
@@ -359,14 +366,17 @@ The first questions. In a terminal without options it asks them; with `--json` o
 - **A program is offered where it is missing**: who needs one raises `ProgramMissingError` with its name, and the envelope has that as `meta.needs`. It means that the same command can run again as it is once the program is there, and does nothing twice. So `batch` and `import` say it only where a second run skips what is there, and a `query` that does several things never does. In a terminal musicctl asks, installs, and runs the command again (`commands/offering.py`); the GUI does the same (`state/waiting.rs`). A timer, a pipe, a dry run and `--json` are never asked. The activity log has one entry for both runs.
 - It writes the config file in use, also one in the old place. A library whose folder is missing is never made anew (exit `1`).
 
-#### `musicctl library [show]`, `use FOLDER`, `move FOLDER | --give-up`, `add FOLDER [--copy | --move | --link]`
-The folders of the library. A library folder has `Tracks/` and `Playlists/`. `library` followed by a clause, a filter or `|` is the stage of that name.
+#### `musicctl library [show]`, `use FOLDER`, `move FOLDER | --give-up`, `add FOLDER [--copy | --move | --link]`, `keep`, `empty-trash`
+The folders of the library, and what the trash takes: `"trash": {"folder", "songs", "size", "same_disk"}`. A library folder has `Tracks/` and `Playlists/`. `library` followed by a clause, a filter or `|` is the stage of that name.
 - `use` takes a folder that has `Tracks/`, or an empty one, outside of the songs, playlists and state folders (exit `2` otherwise). Nothing is moved.
 - `move`: `<state_dir>/library_move.json` (the plan) is written first, then each file gets its copy under a temporary name, is read back, compared, renamed, and noted in `library_move.jsonl` with size, time and inode of the original. On one drive a hard link takes the place of the copy. When a whole pass finds nothing new or changed, the config is replaced in one step; then playlists are exported to the players, the last list is changed, and the old files go.
 - Only files with a line in `library_move.jsonl` that still have the noted size, time and inode are deleted, and links in playlist folders that lead to them. `left` names the rest. A copy must be there and not be empty at that moment. A file that another program has open is named in `notes`; the plan stays, and the same command deletes it later.
 - Every step can be repeated: the same command goes on. Another target is refused until then; `--give-up` forgets the plan.
 - Refused before anything is written: too little space (100 MB must stay free), missing rights, a folder that has `Tracks/` or `Playlists/` already. Names that the new drive does not take are refused before the plan.
 - `add` searches the folders inside, without hidden ones. Names are `Artist - Title` from the tags, else the file name; a different file with the same name gets " (2)". Songs that the library has by artist and title, or byte for byte, are left out. `--move` deletes the files at the end, after the new names are on the drive, and only those whose copy was compared; exit `1` if a file failed.
+- `keep` goes on with an empty folder that was taken for the place of a missing disk.
+- `empty-trash` deletes for good what is in the trash, and only what its `contents.json` lists. It is never done by itself; a terminal asks first. `{"songs", "size", "failed": [folder]}`, exit `1` when a folder could not be emptied.
+- A full disk ends a command with `The disk is full: PATH cannot be written.` and the `action` `full_disk`, or only `The disk is full.` when yt-dlp or spotDL say so.
 
 #### `musicctl wrapped [YEAR]`
 Your year in music, from `[history] source`: the calendar year in local time, by default this one. Nothing is asked or sent; it works on any day.
@@ -514,7 +524,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - Playlists that are called the same on the service become `Name`, `Name (2)` and so on. Which address has which name is kept in `synced_playlists.json`, so a sync of only one of them, or another order, changes nothing. A name is free again when a whole sync no longer finds its playlist.
 - `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed. Nothing is removed after a partial fetch (`--playlist`, or a query that failed or found nothing), a playlist that exists but came back empty keeps its local copy, and `undo` restores a removed playlist.
 - `--dry-run` fetches the lists and changes nothing, not even `sync.log`. It counts what the sync itself would do: a song that leaves its last playlist is among those that `prune_orphans` would delete.
-- `prune_orphans` keeps any track referenced by any playlist (including musicctl-only playlists) or pinned in a deleted one, any that stayed when its daily playlist went (`daily.json`), and what a daily playlist that is still there downloaded. If `daily.json` cannot be read, it deletes nothing and says so.
+- `prune_orphans` leaves alone what came into `Tracks/` while the sync ran. It keeps any track referenced by any playlist (including musicctl-only playlists) or pinned in a deleted one, any that stayed when its daily playlist went (`daily.json`), and what a daily playlist that is still there downloaded. If `daily.json` cannot be read, it deletes nothing and says so.
 - Logs to `<state_dir>/sync.log` (rotated at 5 MiB).
 - A song that could not be downloaded is named with the reason and the command that adds another video as this song, also in the weeks when it is not tried (`<state_dir>/download_failures.json`; after three failures it is tried weekly). `reports[].not_downloaded` is `[{"song", "why", "url" (closest result, may be ""), "playlist", "command", "skipped" (not tried this time)}]`. `musicctl doctor --only missing-songs` lists them at any time. A song leaves the list when it is in the library, or when no playlist of that source has it any more. A song without a link there (a file of the user, or gone) is in `not_downloaded` too, but not in `doctor`: it has no id.
 
@@ -529,7 +539,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 #### YouTube Music (`auth`, `sync ytmusic`, `push ytmusic`)
 - `musicctl auth ytmusic [--clipboard | --headers-file FILE]`: one-time browser-headers login (interactive paste when neither flag is given). It takes the request headers as Chrome, Edge and Firefox copy them, also "copy as cURL" and "copy as fetch (Node.js)", and keeps only those that make the login (`services/ytm_login.py`). YouTube is asked before anything is saved: a login that it refuses does not replace the one before; without an answer it is saved, not confirmed. Mode 600, `~/.config/musicctl/ytmusic_auth.json`. (`musicctl auth spotify` runs the spotDL OAuth.)
 - Logins without a terminal, also through `serve`: `musicctl auth SERVICE --start` returns `{"instructions"}`, plus `"url"` for Spotify and Last.fm; then `--finish [VALUE]`. Last.fm needs no value and returns `{"user"}`. Spotify takes the address the browser was sent to (`http://127.0.0.1:9900/?code=...`), YouTube Music the copied request headers; both return `{"ok": true}` and read stdin when VALUE is missing, which keeps it out of the process list. The values are never logged.
-- `musicctl auth status [--check]`: `[{"service": "spotify"|"ytmusic"|"lastfm", "state", "account", "detail", "action", "confirmed"}]`; `account` and `detail` may be `null`. `confirmed` is true only when the service has just accepted the login (with `--check`). `state` is `connected`, `expired` (a saved login that no longer works; `detail` says why), `disconnected`, or `unconfigured` (`detail` names what is missing: spotDL, API keys). Without `--check` only the saved files are read, so an ended YouTube Music login still counts as connected, and only Last.fm has a name. `--check` asks the services; when one cannot be reached, its state stays and `detail` says so. Secrets are never shown.
+- `musicctl auth status [--check]`: `[{"service": "spotify"|"ytmusic"|"lastfm", "state", "account", "detail", "action", "confirmed"}]`; `account` and `detail` may be `null`. `confirmed` is true only when the service has just accepted the login (with `--check`). `state` is `connected`, `expired` (a saved login that no longer works; `detail` says why), `disconnected`, or `unconfigured` (`detail` names what is missing: spotDL, API keys). Without `--check` only the saved files are read, so an ended YouTube Music login still counts as connected, and only Last.fm has a name. `--check` asks the services; when one cannot be reached, its state stays and `detail` says so. A sync, pull or push that fails with a saved login asks in the same way, and names an ended one with the `action` to log in. Secrets are never shown.
 - `musicctl auth SERVICE --logout`: deletes the saved login here (for Spotify the token of spotDL, which spotDL uses too) and returns `{"service", "state"}`. The service is not told: access can be withdrawn in the account settings there.
 - `musicctl sync ytmusic [--playlist ID|URL]`: mirror `[ytmusic] playlists` (`"library"` = your playlists, needs auth; public playlist ids/URLs need none). Without any, a sync that names `ytmusic` takes the library of who is logged in; one that names no source leaves YouTube Music out and says so. Uses the same engine as Spotify (index ids `ytm:<videoId>`, pins, links, sinks, known-failure log); downloads with yt-dlp.
 - `musicctl push ytmusic NAME...|--all [--privacy PRIVATE|UNLISTED|PUBLIC]`: create or replace playlists on the account. Exit `1` when some songs were left out. The privacy (default: private) is that of playlists that are new there. `--dry-run` compares with the copy there, which needs the login, and tells which songs only that one has: a push removes them.
@@ -550,14 +560,17 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 
 Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `where` (a filter expression), `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). What was read is saved every 3 seconds and when the scan is interrupted, so the next one reads only the rest; programs that read at the same time add to the file under `tags_cache.lock`. After an update that keeps more of the tags, all files are read once more. Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
 
-#### `musicctl doctor [--fix] [--only CHECK...] [--list]`
-Health checks (one module each in `health/`): missing external programs (those that `setup` lists; another player is as good as mpv), playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
+#### `musicctl doctor [--fix] [--only CHECK...] [--list]`, `musicctl doctor --set-aside`
+Health checks (one module each in `health/`): missing external programs (those that `setup` lists; another player is as good as mpv), playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600), damaged files with choices of the user (report). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
+- `--set-aside` goes on without the damaged ones of `local_additions.json`, `favourites.json`, `merged_files.json`, `daily.json` and `dismissed.json`. Each is kept as `<name>.damaged-<time>`. It is never done by itself, also not by `--fix`; a terminal asks first. `{"damaged": [{"path", "holds", "lost"}], "aside": [path]}`; with `-n`, `aside` is empty.
+- No sync deletes a song for want of these files. Pins are those of the last readable snapshot of each playlist, and every song that came into it since; without a readable one, all its songs. Every song in no playlist, or only in a daily one, is spared.
+- `scrobble_state.json` is not among them: without it all plays would be sent again.
 
 #### `musicctl plugins`
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
 
 #### `musicctl undo [PLAYLIST] [--list | --to VERSION]`, `musicctl undo --batch ID`, `musicctl undo --tags FILE`
-Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. `--no-refresh` skips reloading players. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
+A list of songs (`batch`) counts as one change, unless something else changes the playlist in between. Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. `--no-refresh` skips reloading players. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
 - `--list`: `{"playlist", "snapshots": [id], "versions": [{"id", "until" (when it was changed, ISO 8601), "tracks", "change" (what was done then, in words)}]}`, the newest version first; without the times when the playlist did not exist.
 - `--to VERSION` (an `id`) makes PLAYLIST what it was then, pins included, under its present name. The present songs become a version, so `undo` takes that back; the version stays in the list.
 - `--batch ID` brings back the songs that went with one day of `recommend --daily` (`batch` in the activity log), with their lyrics, however long ago and whatever happened to that playlist since. No playlist that is there changes: the day comes back as "Recommendations DATE", with " (2)" and so on if that is taken, and has all songs that it had when it went. What came back never goes again. Broken off, the same call does the rest, in the same playlist.

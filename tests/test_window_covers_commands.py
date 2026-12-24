@@ -33,7 +33,7 @@ TERMINAL_ONLY = {
 }
 """Commands, and actions of commands, that the window leaves out on purpose."""
 
-ACTION = r'args!\[\s*"([a-z]+)",\s*"([a-z]+)"'
+ACTION = r'args!\[\s*"([a-z]+)",\s*"([a-z-]+)"'
 """A command with its action, which says nothing about another command with an action of that name."""
 
 OTHERWISE = {

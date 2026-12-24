@@ -32,7 +32,7 @@ fn line(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
             if program.found { (IconName::Check, "found") } else { (IconName::Warning, "missing") };
         ui.icon(icon);
         ui.column().w_fill().children(|ui| {
-            ui.text(format_args!("{}: {state}", program.name)).font_medium();
+            ui.text(format_args!("{}: {state}", program.title)).font_medium();
             ui.text(format_args!("For {}.", program.purpose)).muted().text_sm().w_fill();
             event = steps(ui, &program.steps).map(ProgramEvent::Copy);
         });
@@ -40,7 +40,7 @@ fn line(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
             event = update(ui, program);
         } else if program.steps.is_empty() {
             let page = ui.button("How to install it").icon(IconName::ExternalLink).outline();
-            if page.aria_label(format_args!("How to install {}", program.name)).clicked() {
+            if page.aria_label(format_args!("How to install {}", program.title)).clicked() {
                 event = Some(ProgramEvent::OpenPage(program.page.clone()));
             }
         }
@@ -56,7 +56,7 @@ fn update(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
         ("Copy the command to update", IconName::Copy, ProgramEvent::Copy(command.to_owned()))
     };
     let button = ui.button(name).icon(icon).ghost();
-    button.aria_label(format_args!("{name}: {}", program.name)).clicked().then_some(event)
+    button.aria_label(format_args!("{name}: {}", program.title)).clicked().then_some(event)
 }
 
 /// Each command with its own button. Returns the one to copy.

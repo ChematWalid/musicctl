@@ -19,7 +19,7 @@ from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
 from ..remotes import load_base, push_finished, push_started, save_base
 from .song_videos import SongVideo, find_videos
-from .ytmusic import PRIVACY_CHOICES, PushState, remote_playlist, require_auth
+from .ytmusic import PRIVACY_CHOICES, PushState, login_in_use, remote_playlist, require_auth
 
 log = logging.getLogger("musicctl")
 
@@ -162,7 +162,7 @@ def _send(
         "video_ids": video_ids,
     }
     push_started(cfg.state_dir, "ytmusic", name)
-    with tempfile.TemporaryDirectory(prefix="musicctl-push-") as tmp:
+    with login_in_use(cfg), tempfile.TemporaryDirectory(prefix="musicctl-push-") as tmp:
         payload_file = Path(tmp) / "payload.json"
         payload_file.write_text(json.dumps(payload), encoding="utf-8")
         result: dict[str, Any] = run_json_helper(

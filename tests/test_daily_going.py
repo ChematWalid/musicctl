@@ -447,7 +447,7 @@ def test_a_file_that_cannot_be_read_is_left_as_it_is(week: Week, capsys: pytest.
     file.write_text("{", encoding="utf-8")
     assert week.next() == 0
     assert week.files >= OLD | NEW and file.read_text(encoding="utf-8") == "{"
-    assert "Cannot read" in capsys.readouterr().err
+    assert "cannot read how the daily playlists were made" in capsys.readouterr().err
 
 
 def test_nothing_goes_when_it_cannot_be_noted(week: Week, monkeypatch: pytest.MonkeyPatch) -> None:

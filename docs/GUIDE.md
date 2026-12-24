@@ -61,7 +61,7 @@ or a part of it, and it cannot be given as an argument: that would stay in the h
 | `--json` | one JSON envelope `{ok, command, data, error, meta}` (for scripts) |
 | `-q` / `-v` | quiet / debug logging |
 | `-c FILE` | use another config file (must exist) |
-| `--lock-timeout S` | wait S seconds if a sync is running (default 10) |
+| `--lock-timeout S` | wait S seconds if something else changes the library or downloads (default 10) |
 
 Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist · `3` library busy.
 
@@ -87,7 +87,7 @@ musicctl rm Liked 3                 # remove song #3
 musicctl rm Liked "harbour"         # remove every song matching text
 musicctl rm "harbour" -p Liked Party  # same, in several playlists
 musicctl undo                       # revert the last playlist change (again = redo)
-musicctl undo Liked --list          # how it was before each of its last 20 changes
+musicctl undo Liked --list          # how it was before each of its last 20 changes; a list of songs is one
 musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
 
@@ -719,6 +719,7 @@ musicctl list Liked --where has_lyrics:no | musicctl lyrics transcribe
 ```sh
 musicctl doctor                    # broken entries, links, duplicates, stale pins, open secrets...
 musicctl doctor --fix              # repair what is safe (undoable)
+musicctl doctor --set-aside        # go on without damaged files of musicctl (it says what is lost, and asks)
 musicctl doctor --list             # available checks
 spotify-sync --status              # library + timer status
 journalctl --user -u spotify-sync -n 50
@@ -730,6 +731,7 @@ tail -f ~/.local/state/musicctl/sync.log
 ```sh
 musicctl library                          # where songs and playlists are, how large, what is wrong
 musicctl library use /mnt/disk/Music      # another library, or an empty folder; the present one stays as it is
+musicctl library empty-trash               # delete for good what went with a daily playlist or as a duplicate (it asks)
 musicctl library keep                      # an empty folder is taken for the place of a missing disk: it is the right one
 musicctl -n library move /mnt/big/Music   # what a move would do
 musicctl library move /mnt/big/Music      # songs and playlists go there
@@ -846,7 +848,7 @@ the whole state again, except for the first two:
 | `library` | `songs` and `playlists`, each with `path`, `exists`, `items`, `size`, `free` (bytes) and `problem` ("" or a sentence, such as that its disk is missing: then do not offer an empty library in its place) |
 | `suggested` | `folder` and its `free` bytes |
 | `found` | folders that may have songs already, each with `folder`, `songs`, `size` |
-| `programs` | each with `name`, `found`, `purpose` (after "for"), `steps` (the commands for this computer, one after the other and each in a new terminal; often one, such as two when `uv` has to come before spotDL), `update` (`null` when it need not be offered, else the command that updates it the way it was installed, or "" when that is not known) and `page` (a web page, for when there is none). Ask again to check again |
+| `programs` | each with `name`, `title` (as people write it), `found`, `purpose` (after "for"), `steps` (the commands for this computer, one after the other and each in a new terminal; often one, such as two when `uv` has to come before spotDL), `update` (`null` when it need not be offered, else the command that updates it the way it was installed, or "" when that is not known) and `page` (a web page, for when there is none). Ask again to check again |
 | `logins` | each with `service`, `state` (`connected`, `expired`, `disconnected`, `unconfigured`), `account`, `detail`; log in with `musicctl auth SERVICE` |
 | `choices` | each with `name`, `question`, `sends` (what is sent where), `on` (`null`: never decided) and `problem` (why it cannot be had here, or "") |
 | `taste` | what the user likes: `genres` and `artists`; to choose from, `known_genres` and `known_artists`, those of the library first |
@@ -891,6 +893,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `show_library` | the folders of the library, and a move that has not ended: go on with it, or give it up |
 | `connect_disk` | a folder of the library is missing: connect its disk and look again, or see the folders |
 | `keep_library` | a folder of the library is empty and not the one from before, as when its disk is not connected: connect it and look again, or begin with the empty folder |
+| `full_disk` | the disk is full: what the songs and the trash take, and how much is free |
 | `add_songs` | add the songs of a folder |
 | `add_song` | add one song |
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |
@@ -901,6 +904,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `edit_settings` | the settings |
 | `create_config` | make the config file, from the example |
 | `restore_config` | the config file cannot be read: go back to the last one that could; the broken file is kept beside it |
+| `set_aside` | a file with your choices is damaged: go on without it; it is kept, and `-n` says what is lost |
 | `set_secret` | the keys and passwords of services: which are missing, and set one |
 | `smart_starters` | smart playlists to begin with |
 | `count_plays` | count what is played, all the time |

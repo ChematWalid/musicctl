@@ -48,9 +48,9 @@ impl Gui {
                 let width = ui.window_size().0 - self.sidebar(ui);
                 let padding = if matches!(self.page, Page::Playing | Page::Year) { 0.0 } else { space::PAGE };
                 ui.column().fill().overflow_hidden().p(padding).gap(space::MEDIUM).children(|ui| {
-                    self.error(ui);
                     let tint = self.tint(ui);
                     self.content(ui, width, tint);
+                    self.error(ui);
                     say_why_fixed(ui, &self.model.browse, &mut self.tracks.drag_refused);
                 });
                 self.follow_wish(ui);
@@ -146,20 +146,6 @@ impl Gui {
             }
             _ => {}
         }
-    }
-
-    /// Says why the last action failed: over the page where that was and only there.
-    fn error(&mut self, ui: &mut Ui<'_>) {
-        if let Some(error) = self.shared.error.take() {
-            let key = self.error.next(ui, self.page);
-            let toast =
-                message(ui, "That did not work").danger().description(&error.text).key(key).persistent();
-            if let Some((name, command)) = self.shared.remedy(error.action) {
-                toast.action(name, command);
-            }
-        }
-        self.error.keep_to(ui, self.page);
-        self.model.shared.problem.keep_to(ui, self.model.page);
     }
 
     /// A deleted playlist goes on playing, but there is nothing to open.

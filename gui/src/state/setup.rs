@@ -9,6 +9,7 @@ use super::message::message;
 use super::model::Model;
 use super::shared::Shared;
 use super::taste::{Liking, Taste};
+use super::trash::Trash;
 use super::wanted::Wanted;
 use crate::args;
 use crate::platform::browser;
@@ -32,6 +33,7 @@ pub struct Place {
 pub struct Folders {
     pub songs: Place,
     pub playlists: Place,
+    pub trash: Trash,
     /// A move that broke off.
     pub unfinished_move: Option<Unfinished>,
 }
@@ -71,6 +73,8 @@ pub struct Suggested {
 #[serde(default)]
 pub struct Program {
     pub name: String,
+    /// How its makers write it.
+    pub title: String,
     pub found: bool,
     /// Follows "for".
     pub purpose: String,
@@ -186,7 +190,7 @@ impl Setup {
 }
 
 impl Model {
-    /// The library is another one, or has other songs.
+    /// The library is another one, or has other songs or another config file, by whoever.
     pub fn library_is_another(&mut self) {
         self.config_changed();
         self.library_changed();
@@ -216,7 +220,7 @@ impl Model {
             move |model, ui, found| {
                 if let Some(found) = &found.value {
                     let missing = found.programs.iter().filter(|program| !program.found);
-                    let missing: Vec<_> = missing.map(|program| program.name.as_str()).collect();
+                    let missing: Vec<_> = missing.map(|program| program.title.as_str()).collect();
                     let said = match missing.as_slice() {
                         [] => message(ui, "All programs are here").success(),
                         _ => message(ui, format_args!("Still missing: {}", missing.join(", "))).warning(),

@@ -65,6 +65,13 @@ def test_cliamp_provider_parses_and_filters(fake_cliamp: Path, cfg: MusicConfig)
     assert len(HISTORY.get("cliamp").plays(cfg, since=at(11))) == 2
 
 
+def test_a_play_without_a_title_is_called_as_its_file(fake_cliamp: Path, cfg: MusicConfig) -> None:
+    song = Path("Music", "Tracks", "Mira Vale - No. 5.mp3").absolute()
+    fake_cliamp.write_text(json.dumps([{"played_at": "2026-11-28T10:00:00Z", "path": str(song)}]))
+    [play] = HISTORY.get("cliamp").plays(cfg)
+    assert (play.artist, play.title) == ("Mira Vale", "No. 5")
+
+
 def test_analyze_and_plays_by_file(cfg: MusicConfig) -> None:
     """ "Beta, Gamma - Two" is another song."""
     plays = [

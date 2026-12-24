@@ -27,6 +27,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup) {
             });
         }
         Some(FolderEvent::Use) => choose_library(ui, shared),
+        Some(FolderEvent::EmptyTrash(trash)) => shared.ask_to_empty_trash(ui, trash),
         Some(FolderEvent::GoOn(folder)) => shared.move_library(ui, &args!["--", folder]),
         Some(FolderEvent::Forget) => shared.move_library(ui, &args!["--give-up"]),
         None => {}

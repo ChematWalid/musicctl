@@ -245,6 +245,8 @@ cpui::actions! {
         Rules = "rules",
         /// Puts the last settings that could be read in the place of a broken file.
         RestoreSettings = "restore-settings",
+        /// Says what is lost without the damaged files of musicctl, and goes on without them.
+        SetAside = "set-aside",
         /// Looks for the disk of the library again.
         LookAgain = "look-again",
         /// Goes on with a folder of the library that is empty and another one than before.
