@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ from typing import Any
 import pytest
 
 from musicctl.cli import main
-from tests.conftest import GUARD, NAMES, SONG_SECONDS, silent, wait_for
+from tests.conftest import GUARD, NAMES, REAL_PATH, SONG_SECONDS, silent, wait_for
 
 ASKED = "MUSICCTL_TEST_WINGET"
 REAL_ENVIRONMENT = dict(os.environ)
@@ -45,6 +46,8 @@ def test_what_winget_installs_is_found_without_a_restart(
     sandbox: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """At the end mpv plays, which winget puts on no PATH."""
+    winget = shutil.which("winget", path=REAL_PATH)
+    assert winget, "This computer has no winget."
     monkeypatch.setattr(GUARD, "on", False)
     config = str(sandbox / "config.toml")
     for name in NAMES:
@@ -60,7 +63,7 @@ def test_what_winget_installs_is_found_without_a_restart(
             wait_for(state.is_file, alive=lambda: server.poll() is None)
             assert not any(found(state)[name] for name in PACKAGES), "they are not there before"
             for name, package in PACKAGES.items():
-                install = ["winget", "install", "--id", package, "--exact", "--silent", "--source", "winget"]
+                install = [winget, "install", "--id", package, "--exact", "--silent", "--source", "winget"]
                 agree = ["--accept-package-agreements", "--accept-source-agreements"]
                 subprocess.run([*install, *agree], check=True, env=REAL_ENVIRONMENT)
                 assert found(state)[name], name
