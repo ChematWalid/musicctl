@@ -236,3 +236,26 @@ fn the_keyboard_reaches_every_control_of_every_page() {
         .collect();
     assert!(left.is_empty(), "the keyboard does not reach {left:?}");
 }
+
+/// Without lyrics the cover has the whole page, and must not lie above the choice.
+#[test]
+fn what_is_beside_the_cover_is_chosen_with_a_click_and_with_the_arrows() {
+    let (_client, mut harness) = filled();
+    show(&mut harness, Page::Playing);
+    let chosen = |harness: &Harness<Gui>| {
+        let all = harness.all(Role::RadioButton).into_iter();
+        all.filter(|it| it.node.toggled() == Some(cpui::accesskit::Toggled::True))
+            .find_map(|it| it.name().map(str::to_owned))
+    };
+    for name in ["Up next", "Lyrics"] {
+        harness.click(Role::RadioButton, name);
+        harness.settle();
+        assert_eq!(chosen(&harness).as_deref(), Some(name));
+    }
+    for (key, name) in [(Key::Right, "Up next"), (Key::Left, "Lyrics")] {
+        harness.key(key);
+        harness.settle();
+        assert_eq!(chosen(&harness).as_deref(), Some(name));
+        assert_eq!(focused(&harness), Some(format!("RadioButton {name}")));
+    }
+}
