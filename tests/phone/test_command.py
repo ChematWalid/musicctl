@@ -295,14 +295,43 @@ def test_nobody_from_the_internet_is_answered(address: str, near: bool) -> None:
     assert transport.is_near(address) is near
 
 
-def test_at_home_the_addresses_are_those_of_the_network(monkeypatch: pytest.MonkeyPatch) -> None:
-    rows = [(0, 0, 0, "", (address, 0)) for address in ("127.0.1.1", "192.168.1.7", "8.8.8.8")]
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *_: rows)
+class WayOut:
+    """A socket whose way out starts at `address`; none if that is empty."""
+
+    def __init__(self, address: str) -> None:
+        self.address = address
+
+    def __enter__(self) -> WayOut:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+    def connect(self, _: object) -> None:
+        if not self.address:
+            raise OSError("Network is unreachable")
+
+    def getsockname(self) -> tuple[str, int]:
+        return self.address, 0
+
+
+@pytest.mark.parametrize(
+    ("way_out", "shown"),
+    [
+        ("192.168.1.7", ["192.168.1.7"]),
+        ("", ["172.17.0.1", "192.168.1.7"]),
+        ("8.8.8.8", ["172.17.0.1", "192.168.1.7"]),
+    ],
+)
+def test_at_home_only_the_address_of_the_way_out_is_shown(
+    monkeypatch: pytest.MonkeyPatch, way_out: str, shown: list[str]
+) -> None:
+    own = ("127.0.1.1", "172.17.0.1", "192.168.1.7", "8.8.8.8")
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *_: [(0, 0, 0, "", (address, 0)) for address in own])
+    monkeypatch.setattr(socket, "socket", lambda *_: WayOut(way_out))
     chosen = phone.PhoneSettings(reach="home")
     assert chosen.host == "0.0.0.0" and phone.DEFAULTS.host == "127.0.0.1"
-    found = phone.addresses(chosen)
-    assert "http://192.168.1.7:8766" in found
-    assert not [address for address in found if "127." in address or "8.8.8.8" in address]
+    assert phone.addresses(chosen) == [f"http://{address}:8766" for address in shown]
 
 
 @on_linux("a process of Windows cannot be asked to end this way")
