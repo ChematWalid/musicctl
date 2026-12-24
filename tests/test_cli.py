@@ -103,6 +103,7 @@ def test_json_envelope_on_success_and_failure(sandbox: Path, capsys: pytest.Capt
     assert _run(sandbox, "rm", "Liked", "zzz", "--json") == 1
     partial = json.loads(capsys.readouterr().out)
     assert partial["ok"] is False and "zzz" in partial["meta"]["warnings"][0]
+    assert partial["error"]["message"] == partial["meta"]["warnings"][-1]
 
 
 def test_cli_and_gui_have_one_version() -> None:
@@ -111,3 +112,28 @@ def test_cli_and_gui_have_one_version() -> None:
     project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
     gui = tomllib.loads((root / "gui" / "Cargo.toml").read_text())["package"]
     assert __version__ == project["version"] == gui["version"]
+
+
+@pytest.mark.parametrize(
+    ("command", "name", "said"),
+    [
+        ("nosuch --json", "", "nosuch"),
+        ("--json list --limit x Mix", "list", "--limit"),
+        ("rm --json --nosuch", "remove", "--nosuch"),
+    ],
+)
+def test_a_wrong_argument_is_json_too(
+    sandbox: Path, capsys: pytest.CaptureFixture[str], command: str, name: str, said: str
+) -> None:
+    assert _run(sandbox, *command.split()) == 2
+    answer = json.loads(capsys.readouterr().out)
+    assert (answer["ok"], answer["command"], answer["data"]) == (False, name, None)
+    assert answer["error"]["type"] == "UsageError" and answer["error"]["exit_code"] == 2
+    assert said in answer["error"]["message"]
+
+
+def test_a_wrong_argument_without_json_is_text(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as end:
+        _run(sandbox, "nosuch")
+    shown = capsys.readouterr()
+    assert end.value.code == 2 and shown.out == "" and "nosuch" in shown.err

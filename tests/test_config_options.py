@@ -253,3 +253,9 @@ def test_ogg_has_another_name_in_ytdlp() -> None:
     from musicctl.download.ytdlp import AUDIO_FORMATS
 
     assert AUDIO_FORMATS["ogg"] == "vorbis" and {f".{name}" for name in AUDIO_FORMATS} == AUDIO_EXTENSIONS
+
+
+def test_every_setting_is_in_a_document() -> None:
+    texts = [(ROOT / name).read_text(encoding="utf-8") for name in ("SPEC.md", "docs/GUIDE.md", "README.md")]
+    words = set(re.findall(r"\w+", "\n".join([*texts, example_text()])))
+    assert [setting.key for setting in ALL if setting.key.rpartition(".")[2] not in words] == []

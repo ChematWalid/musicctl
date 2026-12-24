@@ -160,7 +160,8 @@ During `spotify-sync`:
 - `--json` — Machine-readable output: exactly one JSON object per run,
   `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code", "action"} | null, "meta": {"version", "dry_run", "warnings", "actions"}}` (actions: [docs/GUIDE.md](docs/GUIDE.md#what-a-message-leads-to-for-programs)); some commands add to `meta`, see there;
   a dry run of `sync`, `pull`, `push`, `doctor --fix` and `duplicates --merge` adds `would`, what it would change: `[{"what" (follows "would"), "items": [name], "deletes" (something would be gone afterwards, here or on the service)}]`, `[]` for nothing (`ui/planned.py`);
-  `ok` is true when the exit code is 0 (progress bars are hidden)
+  `ok` is true when the exit code is 0 (progress bars are hidden); without an error of its own, `error.message` is the last of the `warnings`;
+  wrong arguments give such an object too, with `command` `""` if there is none of that name
 - `-V, --version` — Print version and exit
 
 ### Exit Codes
