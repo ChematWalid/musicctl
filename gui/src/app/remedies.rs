@@ -44,6 +44,9 @@ impl Gui {
         if ui.action(Command::UpdatePlayers) {
             shared.update_sinks(ui, "Update players".into(), args!["players", "sync"]);
         }
+        if ui.action(Command::KeepLibrary) {
+            shared.act(ui, args!["library", "keep"], "The library goes on with this folder");
+        }
         if ui.action(Command::Orphans) {
             shared.preview(ui, "Songs in no playlist", orphans_command());
             self.page = Page::Upkeep;

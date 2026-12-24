@@ -14,6 +14,7 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         | Action::Accounts
         | Action::SetSecret => ("Open Accounts", Command::Accounts),
         Action::MoveLibrary | Action::ShowLibrary => ("Show the folders", Command::Folders),
+        Action::KeepLibrary => ("Use the empty folder", Command::KeepLibrary),
         Action::AddSongs => ("Add songs from a folder", Command::Folders),
         Action::AddSong => ("Add a song", Command::AddSong),
         Action::InstallPrograms | Action::UpdatePrograms => ("Show the programs", Command::Programs),

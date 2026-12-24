@@ -53,6 +53,7 @@ fn an_action_that_is_a_command_runs_it() {
     for (action, line) in [
         (Action::CountPlays, "timer enable watch"),
         (Action::RefreshPlayers, "players sync"),
+        (Action::KeepLibrary, "library keep"),
         (Action::PruneOrphans, "--dry-run sync --prune-orphans"),
     ] {
         let (client, mut harness) = used(action);

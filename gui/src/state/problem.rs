@@ -14,6 +14,7 @@ pub enum Action {
     PruneOrphans,
     MoveLibrary,
     ShowLibrary,
+    KeepLibrary,
     AddSongs,
     AddSong,
     LoginSpotify,

@@ -243,6 +243,8 @@ cpui::actions! {
         Taste = "taste",
         /// Shows the smart playlists and rules to begin with.
         Rules = "rules",
+        /// Goes on with a folder of the library that is empty and another one than before.
+        KeepLibrary = "keep-library",
         /// Counts what is played from now on.
         CountPlays = "count-plays",
         /// Lets the user choose the file with the plays of earlier years.

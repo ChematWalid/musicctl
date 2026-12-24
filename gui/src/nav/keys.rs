@@ -121,6 +121,7 @@ mod tests {
         Command::Taste,
         Command::Songs,
         Command::Rules,
+        Command::KeepLibrary,
         Command::CountPlays,
         Command::ImportPlays,
         Command::UpdatePlayers,

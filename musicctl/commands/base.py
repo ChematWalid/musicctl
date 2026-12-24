@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 from ..app import App
@@ -12,6 +13,7 @@ from ..core.config import MusicConfig
 from ..core.lock import library_lock
 from ..core.store import PlaylistStore
 from ..ops.library.folders import refuse_missing
+from ..ops.library.identity import remember
 from ..registry import Registry
 from ..ui.output import Output
 from ..ui.progress import ProgressTracker, StepBar
@@ -130,10 +132,12 @@ def run_command(spec: CommandSpec, ctx: Context) -> int:
     """
     if spec.needs_library(ctx.args):
         refuse_missing(ctx.cfg)
-    if not spec.mutates or ctx.dry_run:
+    if ctx.dry_run:
         return spec.run(ctx)
-    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
-        return spec.run(ctx)
+    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout) if spec.mutates else nullcontext():
+        code = spec.run(ctx)
+    remember(ctx.cfg)
+    return code
 
 
 COMMANDS: Registry[CommandSpec] = Registry("command", "musicctl.commands")
