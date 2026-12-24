@@ -21,9 +21,7 @@ class LockCheck(NoFix):
                 return []
         except LibraryBusyError:
             pid = read_text(app.cfg.state_dir / LOCK_FILENAME).strip() or "?"
-            return [
-                Finding(self.name, "info", f"library lock held by pid {pid} (a sync is probably running)")
-            ]
+            return [Finding(self.name, "info", f"library lock held by pid {pid} (something is changing it)")]
 
 
 CHECKS.register("lock", LockCheck())
