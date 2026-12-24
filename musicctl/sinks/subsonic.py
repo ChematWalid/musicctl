@@ -49,12 +49,14 @@ class SubsonicClient:
     def __init__(self, url: str, user: str, password: str) -> None:
         self.url, self.user, self.password = url, user, password
 
-    def call(self, endpoint: str, params: list[tuple[str, str]] | None = None) -> dict[str, Any]:
-        """Call `/rest/<endpoint>` and return the `subsonic-response` body."""
+    def call(
+        self, endpoint: str, params: list[tuple[str, str]] | None = None, once: bool = False
+    ) -> dict[str, Any]:
+        """Call `/rest/<endpoint>` and return the `subsonic-response` body. `once`: twice does harm."""
         salt = secrets.token_hex(8)
         token = hashlib.md5((self.password + salt).encode()).hexdigest()
         auth = [("u", self.user), ("t", token), ("s", salt), ("v", API_VERSION), ("c", CLIENT), ("f", "json")]
-        data = request_json("GET", build_url(self.url, f"/rest/{endpoint}", auth + (params or [])))
+        data = request_json("GET", build_url(self.url, f"/rest/{endpoint}", auth + (params or [])), once=once)
         body: dict[str, Any] = (data or {}).get("subsonic-response", {})
         if body.get("status") != "ok":
             error = body.get("error", {})
@@ -120,10 +122,13 @@ class SubsonicClient:
         """
         chunks = [list(c) for c in batched(song_ids, IDS_PER_REQUEST)] or [[]]
         target = ("playlistId", playlist_id) if playlist_id else ("name", name)
-        body = self.call("createPlaylist", [target, *(("songId", s) for s in chunks[0])])
+        body = self.call(
+            "createPlaylist", [target, *(("songId", s) for s in chunks[0])], once=not playlist_id
+        )
         new_id = playlist_id or body.get("playlist", {}).get("id") or self.playlist_ids().get(name, "")
         for chunk in chunks[1:]:
-            self.call("updatePlaylist", [("playlistId", str(new_id)), *(("songIdToAdd", s) for s in chunk)])
+            songs = [("songIdToAdd", song) for song in chunk]
+            self.call("updatePlaylist", [("playlistId", str(new_id)), *songs], once=True)
         return str(new_id)
 
 
