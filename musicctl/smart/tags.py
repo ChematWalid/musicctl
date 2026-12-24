@@ -179,6 +179,7 @@ class TagCache:
     def scan(self, tracks_dir: Path, progress: StepProgress = no_progress) -> dict[str, Tags]:
         """
         Tags for every audio file in `tracks_dir` (drops entries for deleted files).
+        A link whose file was deleted is none.
 
         They are saved on the way and when it is interrupted, so that the next scan reads only the rest. When
         the folder is empty, nothing is forgotten: it may be a disk that is not mounted.
@@ -187,7 +188,7 @@ class TagCache:
         if tracks_dir.is_dir():
             with os.scandir(tracks_dir) as entries:
                 audio = (e for e in entries if os.path.splitext(e.name)[1].lower() in AUDIO_EXTENSIONS)
-                files = [(entry.name, entry.stat().st_mtime) for entry in audio]
+                files = [(entry.name, entry.stat().st_mtime) for entry in audio if entry.is_file()]
         result: dict[str, Tags] = {}
         saved = monotonic()
         try:
