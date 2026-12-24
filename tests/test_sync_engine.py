@@ -12,6 +12,7 @@ from musicctl.app import open_app
 from musicctl.core.config import MusicConfig
 from musicctl.core.manifest import pin_track
 from musicctl.core.models import TrackResult
+from musicctl.errors import MusicctlError
 from musicctl.ops.edit import add_track
 from musicctl.sources.base import FetchRequest, RemoteTrack
 from musicctl.sync.engine import SyncEngine, SyncOptions
@@ -160,3 +161,23 @@ def test_repeated_failures_are_retried_weekly_and_only_new_ones_count(cfg: Music
     skipped = run(cfg, source)
     assert skipped.skipped_known_failures == 1 and skipped.failed_downloads == 0  # type: ignore[attr-defined]
     assert source.downloaded == ["Nobody - Gone"] * 3
+
+
+@pytest.mark.parametrize("gone", ["Tracks", "Playlists"])
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_a_sync_stops_when_a_disk_is_gone(cfg: MusicConfig, sandbox: Path, gone: str, dry_run: bool) -> None:
+    """Else it would delete the songs that no playlist has, or download all of them again onto another disk."""
+    add_track(open_app(cfg).store, "Mine", TrackResult(cfg.tracks_dir / "Beta - Two.mp3", "Beta - Two", 1))
+    (sandbox / gone).rename(sandbox / "away")
+    before = sorted(sandbox.rglob("*"))
+    source = FakeSource([remote("One", "Alpha", "Mix", 1), remote("New", "Zeta", "Mix", 2)])
+    with pytest.raises(MusicctlError, match="Is its disk connected"):
+        run(cfg, source, prune_orphans=True, dry_run=dry_run)
+    assert source.downloaded == [] and sorted(sandbox.rglob("*")) == before
+
+
+def test_the_first_sync_makes_the_folder_of_the_playlists(cfg: MusicConfig) -> None:
+    """The user has only said where the songs are."""
+    cfg.playlists_dir.rmdir()
+    run(cfg, FakeSource([remote("One", "Alpha", "Mix", 1)]))
+    assert files(cfg, "Mix") == ["Alpha - One.mp3"]

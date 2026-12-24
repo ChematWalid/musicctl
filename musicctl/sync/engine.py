@@ -21,6 +21,7 @@ from ..core.models import PlaylistEntry
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..errors import MusicctlError
+from ..ops.library.folders import refuse_missing
 from ..platform.files import remove
 from ..services.daily_runs import never_pruned
 from ..sinks import Sink
@@ -91,7 +92,8 @@ class SyncEngine:
         self._to_download: set[str] = set()
 
     def run(self, request: FetchRequest, options: SyncOptions) -> SyncReport:
-        """Perform the sync and return its report."""
+        """Perform the sync and return its report. Raises `MusicctlError` when the disk of the library is gone."""
+        refuse_missing(self.cfg, needs_playlists=options.prune_orphans)
         report = SyncReport(source=self.source.name)
         index = load_index(self.cfg.state_dir)
         with tempfile.TemporaryDirectory(prefix="musicctl-sync-") as tmp:
