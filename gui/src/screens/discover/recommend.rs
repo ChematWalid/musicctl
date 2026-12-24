@@ -96,7 +96,7 @@ impl Default for Size {
 }
 
 impl Recommend {
-    /// `now` is what the player does.
+    /// `now` is what the player does. There may be fewer songs than in the last frame.
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,
@@ -116,7 +116,7 @@ impl Recommend {
             return;
         }
         let songs = suggestions.songs();
-        self.selection.retain(|&i| i < songs.len()); // there may be fewer than in the last frame
+        self.selection.retain(|&i| i < songs.len());
         if let Some(target) = add_button(ui, shared, songs.len(), self.selection.len()) {
             let chosen = |i: &usize| self.selection.is_empty() || self.selection.contains(i);
             let urls = (0..songs.len()).filter(chosen).map(|i| songs[i].url.clone()).collect();
@@ -139,6 +139,8 @@ impl Recommend {
     }
 
     /// Does what was asked of the song at `i`.
+    ///
+    /// When a row goes, those below it move up, so nothing stays selected.
     fn carry_out(
         &mut self,
         ui: &mut Ui<'_>,
@@ -148,7 +150,7 @@ impl Recommend {
         event: SuggestionEvent,
     ) {
         if matches!(event, SuggestionEvent::Dismiss) {
-            self.selection.clear(); // the rows below it move up
+            self.selection.clear();
         }
         let song = suggestions.songs()[i].clone();
         on_suggestion(ui, shared, suggestions, song, event);
@@ -233,6 +235,8 @@ fn add_button(ui: &mut Ui<'_>, shared: &Shared, count: usize, selected: usize) -
 }
 
 /// Returns what was asked, and of which song.
+///
+/// Songs are taken one at a time: what the menu says depends on the song.
 fn songs_table(
     ui: &mut Ui<'_>,
     shared: &mut Shared,
@@ -257,7 +261,6 @@ fn songs_table(
         })
     });
     let area = table.response();
-    // One at a time: what the menu says depends on the song.
     let one = |rows: &BTreeSet<usize>| rows.first().copied().filter(|_| rows.len() == 1);
     let mut cursor = one(selection);
     if hold_cursor(ui, &area, songs.len(), (&mut cursor, one(&before))) {

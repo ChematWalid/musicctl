@@ -83,12 +83,12 @@ fn a_preview_that_loads_can_be_cancelled() {
     assert!(harness.find(Role::Button, "Preview: New - First").is_some());
 }
 
+/// The button is the one in the bar: that of the row is a cell.
 #[test]
 fn the_bar_says_that_a_preview_plays_and_downloads_it() {
     let (client, mut harness) = discover();
     previewing(&client, &mut harness, "playing");
     assert!(shows(&harness, "Preview plays"));
-    // In the bar: that of the row is a cell.
     harness.click(Role::Button, "Add to library");
     harness.click(Role::MenuItem, "Other");
     let lines = until_called(&client, &mut harness, "batch");
@@ -115,11 +115,11 @@ fn sleeve(harness: &Harness<Gui>, text: cpui::Rect, side: f32) -> u32 {
     counts.into_iter().max_by_key(|&(_, count)| count).unwrap().0
 }
 
+/// The button is grey until it is known that the library has none.
 #[test]
 fn a_song_without_a_cover_looks_the_same_in_the_bar() {
     let (client, mut harness) = discover();
     previewing(&client, &mut harness, "playing");
-    // Grey until it is known that the library has none.
     wait(&mut harness, |gui| !gui.shared.covers.is_loading());
     let names =
         harness.all(Role::Label).into_iter().filter(|it| it.name().is_some_and(|name| name == "First"));

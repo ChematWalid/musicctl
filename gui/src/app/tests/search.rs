@@ -75,6 +75,7 @@ fn one_letter_is_not_searched() {
     assert_eq!(harness.all(Role::Row).len(), 3, "the list stays");
 }
 
+/// The late answer comes during the sleep.
 #[test]
 fn old_results_stay_until_there_are_new_ones_and_late_ones_are_dropped() {
     let (client, mut harness) = start_found();
@@ -99,7 +100,7 @@ fn old_results_stay_until_there_are_new_ones_and_late_ones_are_dropped() {
     pause(&mut harness);
     until(&mut harness, "1 result for “kettles blues”");
     *client.held.lock().unwrap() = None;
-    std::thread::sleep(Duration::from_millis(100)); // the late answer comes
+    std::thread::sleep(Duration::from_millis(100));
     harness.settle();
     assert!(shows(&harness, "1 result for “kettles blues”"));
 }
@@ -326,6 +327,7 @@ fn the_keyboard_is_on_one_row_and_each_result_is_one_stop() {
     }
 }
 
+/// The links are the artist, the album, the artist below its name, and that of a song.
 #[test]
 fn results_open_their_pages_and_back_leads_to_the_results() {
     let (client, mut harness) = start_tall();
@@ -337,7 +339,6 @@ fn results_open_their_pages_and_back_leads_to_the_results() {
     }
     let album = Source::Album { artist: "Amber".into(), album: "Tea".into() };
     let artist = |name: &str| Source::Artist(name.into());
-    // The artist, the album, the artist below its name, and that of a song.
     for (name, nth, source) in [
         ("Amber", 0, artist("Amber")),
         ("Tea", 0, album),
@@ -369,6 +370,7 @@ fn songs_that_were_found_have_hearts() {
     until_called(&client, &mut harness, "like -- Kettle 1.mp3");
 }
 
+/// The late answer comes during the sleep.
 #[test]
 fn an_answer_for_a_list_that_was_left_is_dropped() {
     let (client, mut harness) = start();
@@ -382,7 +384,7 @@ fn an_answer_for_a_list_that_was_left_is_dropped() {
     type_words(&mut harness, "teapot");
     until(&mut harness, "No results for “teapot” in Mix");
     *client.held.lock().unwrap() = None;
-    std::thread::sleep(Duration::from_millis(100)); // the late answer comes
+    std::thread::sleep(Duration::from_millis(100));
     harness.settle();
     assert!(shows(&harness, "No results for “teapot” in Mix"));
 }

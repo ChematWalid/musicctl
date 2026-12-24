@@ -21,10 +21,9 @@ fn daily(name: &str, day: Date) -> Value {
     list
 }
 
-/// The page with `lists`.
+/// The page with `lists`. The later answers are looked at first.
 pub fn open(lists: &Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
-    // The later ones are looked at first.
     answer(&client, "list", lists.clone());
     answer(&client, "list -- ", json!([]));
     answer(&client, "list --where", json!([]));
@@ -121,6 +120,7 @@ fn the_play_button_is_there_for_the_pointer_and_stays_under_it() {
     }
 }
 
+/// It can be asked with the keyboard, from the card.
 #[test]
 fn the_menu_of_a_card_is_that_of_the_playlist() {
     let mut smart = list("Fresh", "smart");
@@ -134,7 +134,6 @@ fn the_menu_of_a_card_is_that_of_the_playlist() {
     harness.click(Role::MenuItem, "Shuffle the order");
     until_called(&client, &mut harness, "shuffle -- Gym");
 
-    // With the keyboard, from the card.
     harness.click(Role::Button, "Fresh");
     harness.settle();
     harness.shortcut(cpui::Shortcut::parse("shift-f10").unwrap());
@@ -145,6 +144,7 @@ fn the_menu_of_a_card_is_that_of_the_playlist() {
     assert_eq!((draft.rule.name.as_str(), draft.rule.limit, draft.is_new), ("Fresh", 7, false));
 }
 
+/// The table compares all of them.
 #[test]
 fn each_day_has_a_card_and_today_is_first_and_larger() {
     let today = Date::today();
@@ -162,7 +162,6 @@ fn each_day_has_a_card_and_today_is_first_and_larger() {
     for text in ["Made for you", "Your playlists", "Today", yesterday.as_str()] {
         assert!(shows(&harness, text), "{text}");
     }
-    // The table compares all of them.
     harness.click(Role::RadioButton, "Table");
     harness.settle();
     assert_eq!(harness.all(Role::Row).len(), 4);
@@ -226,6 +225,7 @@ fn the_page_does_not_wait_for_the_plays() {
     assert_eq!(cards(&harness), ["Gym", "Jazz", "Old"], "what was never played is last both ways");
 }
 
+/// The arrow moves in the menu, not in the table.
 #[test]
 fn the_table_sorts_opens_and_plays() {
     let mut long = list("Long", "own");
@@ -263,7 +263,7 @@ fn the_table_sorts_opens_and_plays() {
     harness.click(Role::Button, "Play Long");
     until_called(&client, &mut harness, "play --background -- Long");
     harness.secondary_click_at(last);
-    harness.key(Key::Up); // in the menu, not in the table
+    harness.key(Key::Up);
     harness.settle();
     harness.click(Role::MenuItem, "Remove duplicates");
     until_called(&client, &mut harness, "dedupe -- Long");

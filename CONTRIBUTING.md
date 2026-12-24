@@ -19,7 +19,8 @@ The [README](README.md) says how to install musicctl, [SPEC.md](SPEC.md) what it
 7. **No silent errors.** Handle, log or raise.
 8. **Names, not comments.** Code says itself what it does. Why it does so, a limit or a trap of a system is a name, a
    small function, the docstring of a function or constant, or the name of a test. Public functions have a docstring.
-   Python has only the comments that tools read, such as `# type: ignore[...]` and `# noqa: ...`.
+   Python has only the comments that tools read, such as `# type: ignore[...]` and `# noqa: ...`; Rust has docs
+   (`///`, `//!`) and `// SAFETY:`. Scripts and plugins, which have no docs, say their whys in the header of the file.
 9. **Tests come first where there is logic**, are named after what they show, and need no window, bus or
    network. A bug gets a test that fails without the fix.
 10. **Reuse before you write, and delete before you add.** No options or layers for later. A known limit is

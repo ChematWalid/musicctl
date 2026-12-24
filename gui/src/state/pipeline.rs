@@ -79,9 +79,9 @@ mod tests {
         );
     }
 
+    /// `moved` is what a b c d e becomes when the entries are removed, and inserted as a block at the target.
     #[test]
     fn moves_go_to_the_gap() {
-        // a b c d e: the result of removing the entries and inserting them as a block at the target.
         let moved = |positions: &[usize], gap| {
             move_target(positions, gap).map(|to| {
                 let mut rest: Vec<_> =

@@ -87,11 +87,10 @@ impl Shared {
         ui.open_dialog(BEFORE);
     }
 
-    /// Does what was asked about.
+    /// Does what was asked about. One that left songs out counts as failed, and has its results too.
     pub fn push(&mut self, ui: &Ui<'_>) {
         let args = self.push.args.clone();
         self.start(ui, PUSH, args, |model, ui, result| {
-            // One that left songs out counts as failed, and has its results too.
             let found = result.as_ref().ok().map(|it| serde_json::from_value::<Results>(it.data.clone()));
             let Some(Ok(Results { results })) = found else {
                 report(model, ui, PUSH, result);

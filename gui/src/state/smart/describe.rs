@@ -63,6 +63,8 @@ impl Rule {
 }
 
 /// The terms about plays and dates in words; any other filter as it was written.
+///
+/// It says "Played at least 3 times, not in the last 180 days", but not without the first part.
 fn describe_filter(filter: &str, say: &mut impl FnMut(bool, String)) {
     let term = |text: &str| {
         let at = text.find(|c: char| !c.is_ascii_lowercase() && c != '_')?;
@@ -88,7 +90,6 @@ fn describe_filter(filter: &str, say: &mut impl FnMut(bool, String)) {
     let mut terms: Option<Vec<String>> = words.map(term).collect();
     match &mut terms {
         Some(terms) => {
-            // "Played at least 3 times, not in the last 180 days", but not without the first part.
             if let Some(first) = terms.first_mut()
                 && let Some(rest) = first.strip_prefix("not in")
             {

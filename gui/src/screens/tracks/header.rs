@@ -94,10 +94,11 @@ fn amount(amount: Amount) -> String {
 }
 
 /// Covers of the list; `None` while they are not known.
+///
+/// The covers have one size for every window, as they are kept by size.
 fn art(ui: &Ui<'_>, shared: &mut Shared, browse: &Browse) -> Option<Vec<Art>> {
     browse.tracks.value.as_ref()?;
     let files = browse.shown().iter().map(|track| track.file.as_str());
-    // The same size for every window, as the covers are kept by size.
     shared.covers.mosaic(ui, files, size::COVER_HEADER)
 }
 
@@ -117,9 +118,10 @@ fn playlist_buttons(ui: &mut Ui<'_>, menu: &PlaylistMenu, daily: bool) -> Option
 /// The buttons above the tracks.
 ///
 /// `daily`: it is the playlist of a day.
+///
+/// It wraps where the window is narrow.
 fn toolbar(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, daily: bool, playing: Option<bool>) {
     let mut action = None;
-    // Wraps where the window is narrow.
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         action = list_buttons(ui, browse.shown().is_empty(), playing);
         if let Source::Playlist(name) = &browse.source

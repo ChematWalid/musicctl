@@ -117,12 +117,11 @@ impl Shared {
         (shared, inbox)
     }
 
-    /// Forwards what musicctl reports to [`Model::event`].
+    /// Forwards what musicctl reports to [`Model::event`]. Sending fails only when the window is gone.
     pub fn listen(&self, ui: &Ui<'_>) {
         let (client, sender, waker) = (self.client.clone(), self.sender.clone(), ui.waker());
         std::thread::spawn(move || {
             client.listen(&|event| {
-                // Sending fails only when the window is gone.
                 let _ = sender.send(Box::new(|model, ui| model.event(ui, event)));
                 waker.wake();
             });

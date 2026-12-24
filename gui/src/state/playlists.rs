@@ -85,6 +85,7 @@ impl Shared {
         });
     }
 
+    /// It may be what the last song came from, which nobody reports without a player.
     pub fn rename_playlist(&mut self, ui: &mut Ui<'_>, name: &str) {
         let old = name.to_owned();
         self.prompt(ui, format!("Rename {name}"), "New name", name, "Rename", move |model, ui, new| {
@@ -98,7 +99,6 @@ impl Shared {
                     if model.browse.source == Source::Playlist(old) {
                         model.open(ui, Source::Playlist(new));
                     }
-                    // It may be what the last song came from, which nobody reports without a player.
                     model.shared.control(ui, args!["status"]);
                 },
             );

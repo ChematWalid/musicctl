@@ -8,12 +8,20 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ["3.12", "3.14"]
+        python: ["oldest", "3.12", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v4
+      - name: The oldest Python is the one that pyproject.toml promises
+        id: python
+        run: |
+          version=${{ matrix.python }}
+          if [ "$version" = oldest ]; then
+            version=$(sed -nE 's/^requires-python = ">=([0-9.]+).*/\1/p' pyproject.toml)
+          fi
+          echo "version=${version:?}" >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@v6
         with:
-          python-version: ${{ matrix.python }}
+          python-version: ${{ steps.python.outputs.version }}
       - run: sudo apt-get install -y --no-install-recommends luajit ffmpeg libchromaprint-tools mpv dbus playerctl
       - run: uv sync --group dev
       - run: uv run ruff check .

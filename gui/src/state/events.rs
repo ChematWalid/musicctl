@@ -75,13 +75,14 @@ impl Model {
     }
 
     /// The player says that `now` is true.
+    ///
+    /// Music that the last window left playing belongs to this one. The song before it may count as played
+    /// now.
     pub fn playback(&mut self, ui: &Ui<'_>, now: Playback) {
-        // Music that the last window left playing belongs to this one.
         let left = self.window.state.left_playing.take();
         if left.is_some() && left == now.player {
             self.shared.own_player(left.as_deref());
         }
-        // The song before it may count as played now.
         let before = &self.player.now;
         if (&now.file, &now.title) != (&before.file, &before.title) {
             self.stats.reload();
@@ -96,17 +97,20 @@ impl Model {
     }
 
     /// `entry` ended, here or elsewhere: what it may have changed is read again when it is shown.
+    ///
+    /// Another song or state is a reason to look again which players are on. Another config may have another
+    /// playlist of liked songs.
     fn outdated(&mut self, entry: &Entry) {
         self.smart.reload();
         self.settings.reload(entry);
         self.shared.options.reload();
-        self.sinks.reload(); // which players are on
+        self.sinks.reload();
         self.stats.reload();
         self.shared.preview.outdated();
         self.daily.outdated(entry);
         self.counting.outdated(entry);
         self.home.outdated(entry);
-        self.shared.likes.reload(); // which playlist it is
+        self.shared.likes.reload();
     }
 
     /// Reads playlists and tracks again after a change, one read at a time however many changes come.

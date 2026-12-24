@@ -94,11 +94,12 @@ impl Shared {
     }
 
     /// Asks, then repairs what can be repaired.
+    ///
+    /// The findings are those from before the repair, so it looks again.
     pub fn fix_health(&mut self, ui: &mut Ui<'_>) {
         let text = "Repairs what can be repaired. Changes to playlists can be undone.";
         self.ask(ui, "Fix problems?", text, "Fix", |model, ui| {
             model.upkeep.health.begin();
-            // Its findings are those from before the repair: look again.
             model.shared.start(ui, "Fix problems", fix_command(), |model, ui, result| {
                 report(model, ui, "Fix problems", result);
                 model.shared.check_health(ui, &mut model.upkeep.health);

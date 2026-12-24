@@ -86,6 +86,7 @@ fn several_songs_are_one_job_and_each_is_asked_for_once() {
     until(&mut harness, "Lyrics found for 1 of 2 songs");
 }
 
+/// Each line leads to its place in the song.
 #[test]
 fn found_lyrics_show_at_once_for_the_song_that_plays() {
     let (client, mut harness) = wordless();
@@ -103,7 +104,6 @@ fn found_lyrics_show_at_once_for_the_song_that_plays() {
     wait(&mut harness, |gui| gui.words.value.as_ref().is_some_and(|it| !it.timed.is_empty()));
     assert_eq!(harness.app.player.now.file.as_deref(), Some("Two.mp3"), "the same song");
     assert!(!shows(&harness, "No lyrics"));
-    // Each line leads to its place in the song.
     assert!(harness.find(Role::Link, "First words").is_some(), "they are on the page");
 }
 

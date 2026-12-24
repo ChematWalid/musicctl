@@ -40,8 +40,9 @@ use crate::state::window::{Window, WindowState};
 use crate::theme::{self, Tint, size};
 
 /// How the window opens: as `state` says it was.
+///
+/// The icon is `assets/musicctl-gui.svg` at 128 px. On Wayland it comes from the menu entry instead.
 pub fn options(state: &WindowState) -> Options {
-    // `assets/musicctl-gui.svg` at 128 px. On Wayland the icon comes from the menu entry instead.
     let icon = Bitmap::from_png(include_bytes!("../../assets/icon.png")).expect("icon.png is a valid PNG");
     let still = wants_no_motion();
     let themes = [theme::light(Tint::default()), theme::dark(Tint::default())];
@@ -79,7 +80,6 @@ pub struct Gui {
     hold: dragging::Hold,
     /// Why the last action failed.
     error: Notice,
-    // Screens.
     pub home: Home,
     pub tracks: Tracks,
     pub playing: Playing,
@@ -144,10 +144,11 @@ impl DerefMut for Gui {
 }
 
 impl App for Gui {
+    /// The keys are set here and not in the options, so that tests have them too.
     fn ui(&mut self, ui: &mut Ui<'_>) {
         if !self.started {
             self.started = true;
-            ui.set_keymap(keymap()); // here and not in the options, so that tests have the keys too
+            ui.set_keymap(keymap());
             self.shared.listen(ui);
         }
         while let Ok(task) = self.inbox.try_recv() {

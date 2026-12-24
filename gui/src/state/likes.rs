@@ -56,6 +56,8 @@ impl Likes {
     }
 
     /// `files` were liked, or not, if it is `done`; else their hearts are as before.
+    ///
+    /// Something else may be wanted by the time of the answer.
     fn settle(&mut self, files: &[String], like: bool, done: bool) {
         self.busy = false;
         for file in files {
@@ -66,7 +68,6 @@ impl Likes {
                     liked.files.remove(file)
                 };
             }
-            // Something else may be wanted by now.
             if self.wanted.get(file) == Some(&like) {
                 self.wanted.remove(file);
             }
@@ -108,6 +109,8 @@ impl Shared {
 
 impl Model {
     /// musicctl liked `files`, or no longer, in this playlist and with these warnings; or says why not.
+    ///
+    /// Only when a row goes away with its like, that needs words.
     fn liked(
         &mut self,
         ui: &mut Ui<'_>,
@@ -121,7 +124,6 @@ impl Model {
             Ok((playlist, warnings)) => {
                 shared.undo = Some(Undo::Playlist(playlist.clone()));
                 shared.stale = true;
-                // Its row goes away: the only case that needs words.
                 if !like && self.browse.source == Source::Playlist(playlist.clone()) {
                     shared.changed(ui, &playlist, &format!("Removed from {playlist}"));
                 }
@@ -166,6 +168,7 @@ impl Model {
 mod tests {
     use super::*;
 
+    /// The third one is changed again meanwhile.
     #[test]
     fn hearts_change_at_once_and_go_back_after_a_failure() {
         let mut likes = Likes::default();
@@ -175,7 +178,7 @@ mod tests {
         let (files, like) = likes.next().unwrap();
         assert_eq!((files.join(""), like), ("ac".into(), false));
         assert!(likes.next().is_none(), "one at a time");
-        likes.wanted.insert("c".into(), true); // changed again meanwhile
+        likes.wanted.insert("c".into(), true);
         likes.settle(&files, like, false);
         assert_eq!(["a", "b", "c"].map(|file| likes.has(file)), [true, true, true]);
         let (files, like) = likes.next().unwrap();

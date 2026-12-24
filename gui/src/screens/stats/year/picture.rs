@@ -38,13 +38,12 @@ impl Card {
         }
     }
 
-    /// The PNG file.
+    /// The PNG file. It finds where the covers are, then the covers, and is made with all of them.
     pub fn png(mut self, client: &dyn Client) -> Result<Vec<u8>, String> {
         let (width, height) = picture::SIZE;
         let target = Offscreen::with_fonts(width, height, picture::SCALE, &theme::fonts());
         let mut target = target.map_err(|error| error.to_string())?;
         let mut context = Context::new(self.theme);
-        // Where the covers are, the covers, and then with all of them.
         loop {
             context.frame(&mut target, &mut self);
             if !self.covers.read_missing(client)? {

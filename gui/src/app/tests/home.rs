@@ -234,6 +234,8 @@ fn nothing_is_sent_before_it_is_allowed() {
     assert_eq!(lines, ["config set -- recommend.suggestions true", "recommend --refresh-cache"]);
 }
 
+/// One `frame` may draw several times and take in what came between, so the search ends when it is told to.
+/// The songs are there before the job ends, as musicctl saves them first.
 #[test]
 fn old_songs_are_replaced_once_a_day_and_nothing_else_is() {
     let (client, mut harness) = home(&page(&[found(3, 9.0), songs("New", 2)]));
@@ -243,14 +245,12 @@ fn old_songs_are_replaced_once_a_day_and_nothing_else_is() {
 
     answer(&client, "home", page(&[found(3, 200_000.0), songs("New", 2)]));
     let more: Value = (3..6).map(suggestion).collect();
-    // One `frame` may draw several times and take in what came between: the search ends when it is told to.
     hold(&client);
     harness.app.model.home.reload();
     until(&mut harness, "Found on");
     job(&mut harness, |job| job.can_cancel());
     assert_eq!(calls(&client), ["recommend --refresh-cache"]);
 
-    // Like musicctl, which saves the songs before the job ends.
     let fresh = section("Recommended", "recommendations", &more);
     answer(&client, "home", page(&[fresh, songs("Changed", 2)]));
     *client.held.lock().unwrap() = Some("home".into());
@@ -311,6 +311,7 @@ fn without_music_it_says_how_to_begin() {
     assert_eq!(harness.app.page, Page::Settings);
 }
 
+/// The other button to pause is in the player bar.
 #[test]
 fn the_last_list_goes_on_after_a_click_and_not_before() {
     let item = json!({"title": "Mix", "source": {"kind": "playlist", "name": "Mix"}, "label": "A - Two",
@@ -326,7 +327,6 @@ fn the_last_list_goes_on_after_a_click_and_not_before() {
     let now =
         json!({"state": "playing", "player": "mpv", "file": "One.mp3", "title": "One", "source": source});
     report(&client, &mut harness, now);
-    // The other one is in the player bar.
     let pause = harness.all(Role::Button).into_iter().find(|it| it.name() == Some("Pause")).unwrap().center();
     harness.click_at(pause);
     until_called(&client, &mut harness, "player pause");
