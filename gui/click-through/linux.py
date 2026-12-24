@@ -105,11 +105,16 @@ class Gui:
         run("import", "-window", "root", str(self.pictures / f"{name}.png"))
 
 
+def user_with(home: Path) -> dict[str, str]:
+    """The environment of a user who lives in `home`."""
+    known = {name: value for name, value in os.environ.items() if not name.startswith("XDG_")}
+    return known | {"HOME": str(home)}
+
+
 @contextmanager
 def opened(pictures: Path, home: Path, *command: str) -> Iterator[Gui]:
     """A GUI with a server of its own. At the end it is killed if it still runs, and the server has to go."""
-    known = {name: value for name, value in os.environ.items() if not name.startswith("XDG_")}
-    with subprocess.Popen(command, env=known | {"HOME": str(home)}) as process:
+    with subprocess.Popen(command, env=user_with(home)) as process:
         try:
             yield Gui(process, pictures)
             if process.poll() is None and not servers():
@@ -144,10 +149,7 @@ def new_user(gui: Gui, home: Path) -> None:
     gui.shows("Pause")
     gui.keep("new-5-playing")
     player = subprocess.run(
-        ["musicctl", "--json", "player"],
-        env=os.environ | {"HOME": str(home)},
-        capture_output=True,
-        check=True,
+        ["musicctl", "--json", "player"], env=user_with(home), capture_output=True, check=True
     )
     if (state := json.loads(player.stdout)["data"]["state"]) != "playing":
         raise RuntimeError(f"The player is {state}")
