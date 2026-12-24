@@ -107,3 +107,26 @@ def test_a_login_from_the_clipboard(sandbox: Path, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(yt_service, "finish_auth", lambda cfg, headers: seen.append(headers))
     yt_service.run_auth(cfg, from_clipboard=True)
     assert seen == ["cookie: x"]
+
+
+def test_a_login_alone_does_not_sync_the_whole_library(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """It may be there for pushing only. Plain `sync`, as the timer runs it, leaves it out and says so."""
+    login = sandbox / "login.json"
+    cfg = configure(
+        sandbox, f'\n[ytmusic]\nauth_file = "{login.as_posix()}"\n[spotify]\nqueries = ["saved"]\n'
+    )
+    asked: list[str] = []
+    for name in ("spotify", "ytmusic"):
+        monkeypatch.setattr(SOURCES.get(name), "fetch", lambda *_, name=name: asked.append(name) or [])
+    words = ["-c", str(cfg.path), "sync", "--no-refresh"]
+    main(words)
+    assert "is left out" not in capsys.readouterr().err, "nobody is logged in"
+    login.write_text("{}", encoding="utf-8")
+    main(words)
+    said = capsys.readouterr().err
+    assert "YouTube Music is left out" in said and "musicctl config edit" in said
+    assert asked == ["spotify", "spotify"]
+    main([*words, "ytmusic"])
+    assert asked[-1] == "ytmusic"
