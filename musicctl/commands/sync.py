@@ -157,7 +157,7 @@ def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncRe
     code = 0
     for name in selected_sources(ctx, cfg):
         bar = ctx.steps()
-        engine = SyncEngine(cfg, app.store, app.sinks, SOURCES.get(name), progress=bar)
+        engine = SyncEngine(cfg, app.store, app.sinks, SOURCES.get(name), progress=bar, changing=ctx.changing)
         report = engine.run(request, options)
         plan += engine.plan
         bar.finish(f"{name}: downloads done")
@@ -193,14 +193,16 @@ def _fill_in(ctx: Context, cfg: MusicConfig, reports: list[SyncReport]) -> None:
 def _sync(ctx: Context, cfg: MusicConfig) -> int:
     app = open_app(cfg)
     reports, plan, code = _sync_sources(ctx, cfg, app)
-    _fill_in(ctx, cfg, reports)
+    with ctx.changing():
+        _fill_in(ctx, cfg, reports)
     synced = [p for r in reports for p in r.playlists]
     rules = configured_rules(cfg)
-    if rules and refreshes_after_sync(cfg):
-        filled = refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run, progress=ctx.steps())
-        synced += [r.name for r in filled]
-        plan += planned(f"fill {count(len(filled), 'smart playlist')} again", [r.name for r in filled])
-    refreshed = ctx.refresh(synced) if synced else app.no_refresh_result()
+    with ctx.changing():
+        if rules and refreshes_after_sync(cfg):
+            filled = refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run, progress=ctx.steps())
+            synced += [r.name for r in filled]
+            plan += planned(f"fill {count(len(filled), 'smart playlist')} again", [r.name for r in filled])
+        refreshed = ctx.refresh(synced) if synced else app.no_refresh_result()
     ctx.out.result = count(sum(r.downloaded for r in reports), "new song")
     ctx.out.missing += sum(len(r.not_downloaded) for r in reports)
     ctx.out.only_missing = not any(r.fetched_nothing for r in reports)
@@ -232,6 +234,7 @@ COMMAND = register(
         "Mirror remote playlists (Spotify...) into the library",
         configure,
         run,
+        downloads=True,
         title=title,
         kind="task",
     )

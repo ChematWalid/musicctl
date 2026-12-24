@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -13,7 +13,6 @@ from ..core.config import MusicConfig
 from ..core.models import TrackResult
 from ..core.same_song import Recording
 from ..errors import DownloadError, MusicctlError
-from ..platform.files import remove
 from ..platform.programs import command_line
 from ..services.song_address import read_video_id
 from ..smart.tags import read_tags
@@ -139,13 +138,6 @@ def check_file(path: Path, wanted: Recording) -> Choice | None:
     if why == OTHER_LETTERS and is_sure(wanted, found):
         return None
     return _choice(found, why) if why else None
-
-
-def drop_new(path: Path, before: Collection[str]) -> None:
-    """Delete `path` and its lyrics, but nothing whose name is in `before`: that was in the library already."""
-    for file in (path, path.with_suffix(".lrc")):
-        if file.name not in before:
-            remove(file, missing_ok=True)
 
 
 def _search(cfg: MusicConfig, song: str) -> list[Video]:
