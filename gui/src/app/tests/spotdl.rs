@@ -43,7 +43,7 @@ fn add_a_link(harness: &mut Harness<Gui>, link: &str) {
     harness.settle();
     harness.click(Role::TextInput, "Song");
     harness.type_text(link);
-    harness.click(Role::EditableComboBox, "Playlist");
+    harness.click(Role::ComboBox, "Playlist");
     harness.settle();
     harness.click(Role::ListBoxOption, "Mix");
     harness.settle();

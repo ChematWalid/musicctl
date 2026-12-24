@@ -38,7 +38,7 @@ pub fn spotdl_dialog(ui: &mut Ui<'_>, spotdl: &Spotdl) -> Option<SpotdlEvent> {
                 event = Some(SpotdlEvent::NotNow);
             }
             let install = if failed { "Try again" } else { "Install spotDL" };
-            if ui.button(install).primary().autofocus().clicked() {
+            if ui.button(install).primary().clicked() {
                 event = Some(SpotdlEvent::Install);
             }
         });
