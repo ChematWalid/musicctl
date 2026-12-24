@@ -34,6 +34,7 @@ class AccountStatus:
         account: User name, when known.
         detail: Why it does not work, or what could not be checked.
         action: What helps.
+        confirmed: The service has just said that it accepts the login.
     """
 
     service: str
@@ -41,6 +42,7 @@ class AccountStatus:
     account: str | None = None
     detail: str | None = None
     action: Action = ""
+    confirmed: bool = False
 
 
 @dataclass(frozen=True)
@@ -87,11 +89,11 @@ def _status(cfg: MusicConfig, service: str, check: bool) -> AccountStatus:
     if not check or found.state != "connected":
         return found
     try:
-        return replace(found, account=account.ask(cfg) or found.account)
+        return replace(found, account=account.ask(cfg) or found.account, confirmed=True)
     except LoginRefused as exc:
         return replace(found, state="expired", detail=str(exc))
     except MusicctlError as exc:
-        return replace(found, detail=f"Could not be checked: {exc}")
+        return replace(found, detail=str(exc))
 
 
 def log_out(cfg: MusicConfig, service: str) -> AccountStatus:

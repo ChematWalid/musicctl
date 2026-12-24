@@ -117,6 +117,7 @@ mod tests {
         Command::Accounts,
         Command::Folders,
         Command::Programs,
+        Command::Services,
         Command::Taste,
         Command::Songs,
         Command::Rules,

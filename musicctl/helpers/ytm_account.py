@@ -15,6 +15,8 @@ from ytmusicapi.exceptions import YTMusicServerError, YTMusicUserError
 
 try:
     answer = {"account": YTMusic(sys.argv[1]).get_account_info()["accountName"]}
+except json.JSONDecodeError:
+    sys.exit("YouTube Music sent a web page instead of an answer. Try again later.")
 except LookupError:
     answer = {"refused": "YouTube Music no longer accepts this login."}
 except YTMusicUserError as exc:
