@@ -41,6 +41,7 @@ mod sorting;
 
 mod menus;
 mod suggestions;
+mod tag_dialog;
 mod tools;
 mod year;
 

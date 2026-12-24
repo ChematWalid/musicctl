@@ -12,6 +12,7 @@ from ..errors import UsageError
 from ..ops.bring_batch import bring_batch
 from ..ops.undo import undo_last
 from ..ops.versions import go_back, versions
+from ..tagging.edit import undo_edit
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
@@ -26,13 +27,15 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--batch", metavar="ID", help="Bring back the songs that went with a day (`activity` names the ID)"
     )
+    p.add_argument("--tags", metavar="FILE", help="Take back the last `tag edit` of this song")
     p.add_argument("--no-refresh", action="store_true", help="Skip refreshing players")
 
 
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
     """Raises `UsageError` for `--to` without a playlist, and for options that exclude each other."""
-    if args.batch is not None and (args.playlist or args.list or args.to is not None):
-        raise UsageError("--batch goes with neither a playlist nor --list or --to.")
+    alone = [f"--{name}" for name in ("batch", "tags") if getattr(args, name) is not None]
+    if len(alone) > 1 or (alone and (args.playlist or args.list or args.to is not None)):
+        raise UsageError(f"{alone[0]} goes with neither a playlist nor another option.")
     if args.to is not None and (args.list or not args.playlist):
         raise UsageError("--to goes with the name of a playlist, and not with --list.")
 
@@ -80,10 +83,21 @@ def _bring_batch(ctx: Context) -> int:
     return 0
 
 
+def _undo_tags(ctx: Context) -> int:
+    file = ctx.args.tags
+    values = undo_edit(ctx.cfg, file, ctx.dry_run)
+    ctx.out.emit(
+        {"file": file, "tags": values}, f"The tags of '{file}' are as before. Run undo again to redo."
+    )
+    return 0
+
+
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" for `--list`)."""
     if args.batch is not None:
         return "Bring back the songs of a day"
+    if args.tags is not None:
+        return "Undo the edit of the tags of a song"
     if args.to is not None:
         return f"Restore an earlier version of {args.playlist}"
     return "" if args.list else f"Undo the last change of {args.playlist or 'a playlist'}"
@@ -94,6 +108,8 @@ def run(ctx: Context) -> int:
     check(ctx.args)
     if ctx.args.batch is not None:
         return _bring_batch(ctx)
+    if ctx.args.tags is not None:
+        return _undo_tags(ctx)
     snaps = Snapshots(ctx.cfg.state_dir)
     name = ctx.store.resolve(ctx.args.playlist) if ctx.args.playlist else snaps.latest_changed()
     if name is None:

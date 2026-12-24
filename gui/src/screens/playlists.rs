@@ -6,6 +6,7 @@ use crate::components::menus::known::Known;
 use crate::components::playlist_forms::{export_form, import_form, merge_form, slice_form};
 use crate::components::push_dialogs::{BeforePush, after_push, before_push};
 use crate::components::smart_rule_form::delete_form;
+use crate::components::tag_form::tag_form;
 use crate::components::versions_dialog::versions_dialog;
 use crate::screens::previews;
 use crate::screens::stats::on_stats;
@@ -23,7 +24,10 @@ pub fn dialogs(
     forms: &mut Forms,
     versions: &Loaded<Versions>,
 ) {
-    let Forms { playlist, merge, slice, export, import } = forms;
+    let Forms { playlist, merge, slice, export, import, tags } = forms;
+    if tag_form(ui, tags, shared.editing) {
+        shared.save_tags(ui, tags);
+    }
     if let Some(version) = versions_dialog(ui, playlist, versions) {
         shared.go_back(ui, playlist, &version);
     }

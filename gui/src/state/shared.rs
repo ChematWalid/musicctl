@@ -35,6 +35,8 @@ pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Undo {
     Playlist(String),
+    /// Those of this file.
+    Tags(String),
     /// What plays next.
     Queue,
     /// The suggestion with this address was dismissed.

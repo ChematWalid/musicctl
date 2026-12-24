@@ -61,6 +61,7 @@ pub mod sorting;
 pub mod source;
 pub mod statistics;
 pub mod suggestions;
+pub mod tags;
 pub mod trail;
 pub mod upkeep;
 pub mod versions;

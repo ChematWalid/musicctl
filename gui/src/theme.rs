@@ -457,6 +457,8 @@ pub mod size {
     pub const RESULT_MAX: f32 = 120.0;
     /// The list of earlier versions.
     pub const VERSIONS_MAX: f32 = 360.0;
+    /// What a dialog has above and below its fields, and what stays free around it.
+    pub const AROUND_FIELDS: f32 = 200.0;
 }
 
 #[cfg(test)]

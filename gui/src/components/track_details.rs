@@ -1,6 +1,6 @@
 //! Tags and lyrics of one track.
 
-use cpui::{Response, Ui};
+use cpui::{IconName, Response, Ui};
 
 use super::like_button::{LikeButton, SongEvent};
 use super::link_text::{album_words, artist_words, link_paragraph, playlist_words};
@@ -17,6 +17,8 @@ pub struct DetailsUsed {
     /// The cover, which is to play it.
     pub cover: Response,
     pub lyrics: Option<LyricsEvent>,
+    /// To change its tags.
+    pub edit: bool,
 }
 
 /// `art` is its cover, `side` wide. `step` is how far the search for its lyrics is.
@@ -40,6 +42,7 @@ pub fn track_details(
         opened = link_paragraph(ui, &artist_words(&track.artist, &track.artists));
     });
     let opened = tags(ui, track).or(opened);
+    let edit = ui.button("Edit tags…").icon(IconName::Edit).outline().small().clicked();
     ui.separator();
     let lyrics = if track.lyrics.is_empty() { lyrics_gap(ui, "No lyrics", step) } else { None };
     ui.column().w_fill().gap(space::TIGHT).children(|ui| {
@@ -48,7 +51,7 @@ pub fn track_details(
         }
     });
     let event = used.then_some(SongEvent::Like(!liked)).or(opened.map(SongEvent::Open));
-    DetailsUsed { event, cover, lyrics }
+    DetailsUsed { event, cover, lyrics, edit }
 }
 
 /// What the tags say, and where the song is. Returns the album or playlist that was clicked.

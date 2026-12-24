@@ -65,10 +65,13 @@ def _editing(path: Path, easy: bool = False) -> Iterator[Any]:
 
 
 def write_fields(path: Path, fields: dict[str, list[str]]) -> None:
-    """Set the given fields ("title", "artist", "album", "date", "genre"); every other tag stays."""
+    """Set the given fields ("title", "artist", "album", "date", "genre"), or remove them; every other tag stays."""
     with _editing(path, easy=True) as tags:
         for name, values in fields.items():
-            tags[name] = values
+            if values:
+                tags[name] = values
+            elif name in tags:
+                del tags[name]
 
 
 def write_cover(path: Path, image: bytes) -> None:

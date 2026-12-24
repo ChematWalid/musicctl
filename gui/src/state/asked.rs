@@ -27,6 +27,8 @@ pub enum SongAction {
     Similar,
     /// Look for their lyrics online.
     FetchLyrics,
+    /// Change what their tags say.
+    EditTags,
     /// Copy artist and title.
     Copy,
     /// Show the file in the file manager.

@@ -99,7 +99,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   order) or use “Sort”, which has all orders. It is only a view, kept for each list, and the songs play
   in it; “Save this order” in “More” makes it that of the playlist. Songs move only in “Own order”.
   In a terminal: `musicctl list Liked --sort artist`, `musicctl playlist sort Liked artist`.
-- **Details** (tags and lyrics) of the selected song open and close with their button or `I`.
+- **Details** (tags and lyrics) of the selected song open and close with their button or `I`. **Edit tags…** there and in the menu
+  of a song changes title, artist, album, year and genre in its file (`musicctl tag edit FILE`); Undo takes it back.
 - **Search** (Ctrl+F or `/`) finds songs, artists, albums and playlists by name, and lyrics, while you type: a few of
   each, the best first, and “Show all”. Typing mistakes are forgiven (`ketle` finds *kettle*), as are accents and
   the ways to write Arabic letters. Names lead to their pages, and Back to the results.
