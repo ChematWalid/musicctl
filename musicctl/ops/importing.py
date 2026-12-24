@@ -9,8 +9,10 @@ from pathlib import Path, PurePath
 from typing import Any
 
 from ..core.config import MusicConfig
+from ..core.fsutil import leads_to, on_another_computer
 from ..core.merged import merged_files
 from ..core.models import TrackResult
+from ..core.naming import AUDIO_EXTENSIONS
 from ..download import (
     SPOTDL,
     YOUTUBE,
@@ -40,12 +42,14 @@ class ImportOptions:
         force_yt: Use yt-dlp search instead of spotDL for text searches.
         dry_run: Never copy or download.
         playlist: Where the songs go, for the message about one that is not found.
+        named_by_user: The user typed the files, and no playlist has them that somebody else may have written.
     """
 
     download: bool = True
     force_yt: bool = False
     dry_run: bool = False
     playlist: str = ""
+    named_by_user: bool = False
 
 
 @dataclass
@@ -59,12 +63,15 @@ class ImportReport:
     failed: list[dict[str, Any]] = field(default_factory=list)
 
 
-def _local_file(ref: TrackRef, base_dir: Path) -> Path | None:
+def _local_file(ref: TrackRef, base_dir: Path, named_by_user: bool = False) -> Path | None:
+    """The song on this computer that `ref` names: None for any other file, and for what is not to be asked for."""
     if not ref.location or "://" in ref.location:
         return None
     path = Path(from_uri(ref.location)).expanduser()
+    if path.suffix.lower() not in AUDIO_EXTENSIONS or (on_another_computer(path) and not named_by_user):
+        return None
     path = path if path.is_absolute() else base_dir / path
-    return path if path.is_file() else None
+    return path if path.is_file() and leads_to(path, AUDIO_EXTENSIONS) else None
 
 
 def _result(path: Path, ref: TrackRef, reused: bool) -> TrackResult:
@@ -75,9 +82,8 @@ def _result(path: Path, ref: TrackRef, reused: bool) -> TrackResult:
     return TrackResult(path=path, label=label, duration=ref.duration or duration, reused=reused)
 
 
-def find_in_library(cfg: MusicConfig, ref: TrackRef, base_dir: Path) -> Path | None:
-    """Library file for `ref`: the referenced file itself, a same-named file, or an artist+title match."""
-    local = _local_file(ref, base_dir)
+def find_in_library(cfg: MusicConfig, ref: TrackRef, local: Path | None) -> Path | None:
+    """Library file for `ref`: the file `local` that it names, a same-named file, or an artist+title match."""
     if local is not None and local.resolve().parent == cfg.tracks_dir:
         return local.resolve()
     name = PurePath(from_uri(ref.location)).name if ref.location and "://" not in ref.location else ""
@@ -135,12 +141,12 @@ def resolve_ref(
 
     A local file stays unresolved when another song has its name.
     """
-    found = find_in_library(cfg, ref, base_dir)
+    local = _local_file(ref, base_dir, options.named_by_user)
+    found = find_in_library(cfg, ref, local)
     if found is not None:
         report.in_library += 1
         return _result(found, ref, reused=True)
 
-    local = _local_file(ref, base_dir)
     if local is not None:
         try:
             target = into_library(cfg, local, options.dry_run)

@@ -5,9 +5,9 @@ from __future__ import annotations
 import logging
 import os
 import shutil
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from ..platform.files import remove, replace
 from ..platform.links import symlink
@@ -19,7 +19,9 @@ __all__ = [
     "atomic_write_text",
     "ensure_link",
     "keep_added_time",
+    "leads_to",
     "link_or_copy",
+    "on_another_computer",
     "relative_path",
 ]
 
@@ -82,6 +84,28 @@ def link_or_copy(src: Path, dst: Path) -> None:
         tmp = dst.with_name(f".{dst.name}.tmp")
         shutil.copy2(src, tmp)
         replace(tmp, dst)
+
+
+def leads_to(path: Path, endings: Collection[str]) -> Path | None:
+    """
+    The file itself when `path` is a link, as `library add --link` makes them, else `path`.
+
+    None when there is none, or when its own name has none of `endings`: "song.mp3" may lead to a private file.
+    """
+    try:
+        file = path.resolve(strict=True)
+    except (OSError, RuntimeError):
+        return None
+    return file if file.suffix.lower() in endings else None
+
+
+def on_another_computer(path: PurePath) -> bool:
+    r"""
+    Whether Windows logs in to another computer to look at it, as at `\\host\share\song.mp3`.
+
+    A path that somebody else wrote must not be looked at then: that computer would get the login of the user.
+    """
+    return path.drive.startswith("\\\\")
 
 
 def remove_empty(folder: Path) -> bool:

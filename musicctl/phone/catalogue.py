@@ -9,6 +9,7 @@ from functools import cached_property
 from pathlib import Path
 
 from ..app import App
+from ..core.fsutil import leads_to
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.playlist_info import PlaylistInfo
 from ..ops.listing import playlists_with_info
@@ -16,7 +17,6 @@ from ..search import Found
 from ..services.collections import Album, Artist, albums, artists, artists_of, by_record, same
 from ..smart.context import Candidate, EvalContext
 from ..smart.engine import songs
-from .attachment import leads_to
 from .ids import album_id, album_of, artist_id, playlist_id, song_id
 from .refusal import NOT_FOUND, Refusal
 

@@ -18,6 +18,7 @@ from ..download import (
     resolve_and_download,
     tell_left,
     way_out,
+    written_by_others,
 )
 from ..smart.context import Candidate
 from ..ui.progress import ProgressTracker
@@ -30,7 +31,7 @@ def _download(
 ) -> TrackResult:
     return resolve_and_download(
         store.cfg,
-        query=track.url or track.label,
+        query=written_by_others(track.url or track.label),
         artist=track.artist.split(",")[0].strip(),
         title=track.title,
         dry_run=dry_run,

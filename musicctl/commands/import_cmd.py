@@ -115,7 +115,7 @@ def _import_songs(
         if not path.is_file():
             raise UsageError(f"File not found: {path}")
     refs = [TrackRef(location=quote(str(path.absolute()))) for path in files]
-    name, counts, report = _write(ctx, ctx.args.playlist, refs, Path(), options)
+    name, counts, report = _write(ctx, ctx.args.playlist, refs, Path(), replace(options, named_by_user=True))
     report.unresolved = [unquote(label) for label in report.unresolved]
     lines = [
         f"{count(len(files), 'audio file')}: copied {report.copied}, "
