@@ -68,5 +68,25 @@ jobs:
           $bytes = [IO.File]::ReadAllBytes($program)
           $header = [BitConverter]::ToInt32($bytes, 0x3C)
           if ([BitConverter]::ToInt16($bytes, $header + 0x5C) -ne 2) { throw "it is a program for the terminal" }
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync
+        working-directory: .
+      - run: uv run python gui/click-through/library.py $env:RUNNER_TEMP/library
+        working-directory: .
+        env:
+          PYTHONUTF8: "1"
+      - name: Click through the real GUI, and no server is left after a kill
+        shell: powershell
+        working-directory: .
+        run: |
+          $env:MUSICCTL = "$PWD/.venv/Scripts/musicctl.exe"
+          gui/click-through/run.ps1 -Program gui/target/release/musicctl-gui.exe -Config $env:RUNNER_TEMP/library/config.toml -Pictures pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-gui-pictures
+          path: pictures
   installer:
     uses: ./.github/workflows/windows-installer.yml

@@ -18,3 +18,28 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       - run: cargo build --release --locked
+  real:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked
+        working-directory: gui
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick tesseract-ocr procps fonts-noto-core
+      - run: uv run python gui/click-through/library.py "$RUNNER_TEMP/library"
+      - name: A new user, somebody with a library, and no server left after a kill
+        run: >
+          MUSICCTL="$PWD/.venv/bin/musicctl" xvfb-run -s "-screen 0 1280x900x24"
+          .venv/bin/python gui/click-through/linux.py
+          gui/target/release/musicctl-gui "$RUNNER_TEMP/library/config.toml" pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-gui-pictures
+          path: pictures
