@@ -16,18 +16,17 @@ from typing import Any
 from .. import __version__
 from ..app import App, open_app
 from ..cli import build_parser, dispatch, refuse_secret_value
-from ..commands import COMMANDS
 from ..core.config import MusicConfig, load_config, resolve_config_path
 from ..core.jobs import Job, JobCancelled, report
 from ..errors import EXIT_PARTIAL, BrokenConfigError, MusicctlError, UsageError
 from ..events import EventHub
-from ..language.expr import FIELDS
 from ..ops.config_file import last_good
-from ..query.stages import STAGES, RaisingParser, Stage
+from ..query.stages import RaisingParser
 from ..services import phone
 from ..settings import secrets
 from ..smart.warm import WarmContext
 from ..ui.output import Output
+from .capabilities import known
 from .jobs import JobLog, Request, ServerJob, client_name
 from .rpc import INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR, bad_params, failure
 
@@ -112,25 +111,7 @@ class Service:
         return {
             "version": __version__,
             "methods": {name: inspect.getdoc(fn) for name, fn in self.methods.items()},
-            "commands": {
-                name: {
-                    "help": spec.help,
-                    "aliases": spec.aliases,
-                    "mutates": spec.mutates,
-                    "refused": spec.interactive,
-                }
-                for name, spec in COMMANDS.items()
-            },
-            "stages": {
-                name: {
-                    "kind": stage.kind,
-                    "help": stage.help,
-                    "usage": _usage(name, stage),
-                    "refused": stage.interactive,
-                }
-                for name, stage in STAGES.items()
-            },
-            "fields": {name: {"kind": f.kind, "help": f.help} for name, f in FIELDS.items()},
+            **known(),
         }
 
     def query(self, pipeline: str, dry_run: bool = False, refresh: bool = True) -> dict[str, Any]:
@@ -293,11 +274,3 @@ class Service:
             except UsageError as exc:
                 response = failure(ident, INVALID_PARAMS, str(exc))
         return response if "id" in request else None
-
-
-def _usage(name: str, stage: Stage) -> str:
-    if stage.configure is None:
-        return f"{name} FILTER"
-    parser = RaisingParser(prog=name, add_help=False)
-    stage.configure(parser)
-    return " ".join(parser.format_usage().removeprefix("usage: ").split())
