@@ -130,7 +130,7 @@ fn a_name_that_is_refused_stays_in_the_dialog() {
     harness.key(Key::Enter);
     until(&mut harness, "There is a playlist Other already.");
     picture(&harness, "rename-refused");
-    assert_eq!(harness.get(Role::TextInput, "New name").node.value().as_deref(), Some("Other"));
+    assert_eq!(harness.get(Role::TextInput, "New name").node.value(), Some("Other"));
     client.answers.lock().unwrap().remove(0);
     calls(&client);
     write(&mut harness, "Third");
