@@ -102,14 +102,14 @@ class Snapshots:
         for suffix in SUFFIXES[1:]:
             remove(snapshot.with_suffix(suffix), missing_ok=True)
 
+    def names(self) -> list[str]:
+        """The playlists that have snapshots, also those that are gone."""
+        return [folder.name for folder in self.root.iterdir()] if self.root.is_dir() else []
+
     def list(self, playlist: str) -> list[Path]:
         """Snapshots of `playlist`, oldest first."""
         folder = self._dir(playlist)
         return sorted(folder.glob("*.m3u8")) if folder.is_dir() else []
-
-    def names(self) -> list[str]:
-        """The playlists that have snapshots, also those that are gone."""
-        return [folder.name for folder in self.root.iterdir()] if self.root.is_dir() else []
 
     def created(self, playlist: str) -> float | None:
         """
