@@ -24,8 +24,7 @@ fn write(harness: &mut Harness<Gui>, words: &str) {
     }
 }
 
-/// The settings, with 150 typed for the songs of a day.
-fn number_typed() -> (Arc<Fake>, Harness<Gui>) {
+fn settings() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     answer(&client, "config options", options(&[]));
     harness.app.shared.options.reload();
@@ -34,6 +33,12 @@ fn number_typed() -> (Arc<Fake>, Harness<Gui>) {
     until(&mut harness, "for players that sort by name");
     harness.settle();
     calls(&client);
+    (client, harness)
+}
+
+/// The settings, with 150 typed for the songs of a day.
+fn number_typed() -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = settings();
     harness.click(Role::SpinButton, SIZE);
     write(&mut harness, "150");
     (client, harness)
@@ -63,6 +68,17 @@ fn enter_saves_a_number_once() {
 #[test]
 fn leaving_the_field_saves_a_number_once() {
     is_saved_once(|harness| drop(harness.key(Key::Tab)));
+}
+
+#[test]
+fn a_number_that_a_button_changes_is_saved_at_once() {
+    let (client, mut harness) = settings();
+    let height = harness.get(Role::SpinButton, SIZE).center().1;
+    let more = harness.all(Role::Button).into_iter().filter(|it| it.name() == Some("Increase"));
+    let more = more.min_by_key(|it| (it.center().1 - height).abs() as i32).unwrap().center();
+    harness.click_at(more);
+    let saved = until_called(&client, &mut harness, "config set");
+    assert_eq!(saved[0], "config set -- recommend.daily_size 21");
 }
 
 #[test]
