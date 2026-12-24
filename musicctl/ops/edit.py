@@ -59,6 +59,8 @@ def remove_tracks(store: PlaylistStore, playlist: str, target: str, dry_run: boo
     """
     Remove the track at 1-based index `target`, or every track whose filename/label contains it.
 
+    A number above the length of the playlist is a text, such as a title of digits. 0 is nothing.
+
     Removed files are unlinked from the playlist folder and unpinned, unless another
     copy remains in the playlist.
 
@@ -68,15 +70,11 @@ def remove_tracks(store: PlaylistStore, playlist: str, target: str, dry_run: boo
         Filenames removed (empty if nothing matched).
     """
     name = store.resolve(playlist)
-    entries = store.load(name)
-    if not entries:
-        return []
-
+    entries = store.load_required(name)
     removed: list[str] = []
-    if target.isdigit():
-        idx = int(target) - 1
-        if 0 <= idx < len(entries):
-            removed.append(entries.pop(idx).filename)
+    if target.isdecimal() and int(target) <= len(entries):
+        if position := int(target):
+            removed.append(entries.pop(position - 1).filename)
     else:
         needle = target.casefold()
         kept: list[PlaylistEntry] = []
