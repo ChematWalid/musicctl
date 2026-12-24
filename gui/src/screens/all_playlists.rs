@@ -178,9 +178,9 @@ fn playlists(
     width: f32,
 ) -> Option<GridEvent> {
     let offer = offer(overview, daily, shared);
-    let Shared { playlists, covers, editing, scrolled, dragged, .. } = shared;
+    let Shared { playlists, covers, editing, scrolled, dragged, likes, .. } = shared;
     let dragged = dragged.as_ref();
-    let shown = overview.shown(playlists.value.as_deref().unwrap_or_default());
+    let shown = overview.shown(playlists.value.as_deref().unwrap_or_default(), likes.playlist());
     if shown.is_empty() && offer.is_none() {
         nothing(ui, overview);
         return None;

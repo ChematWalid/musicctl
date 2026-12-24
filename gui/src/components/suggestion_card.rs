@@ -38,7 +38,7 @@ pub fn suggestion_card(
         main,
         opens: false,
         tab_stop,
-        menu: &|| suggestion_menu(progress, playlists),
+        menu: &|| suggestion_menu(progress, playlists, None),
     };
     let (used, area) = card.show(ui);
     let event = used.map(|used| match used {

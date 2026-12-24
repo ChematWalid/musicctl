@@ -31,6 +31,8 @@ use crate::state::trail::Place;
 use crate::theme::{Tint, size, space};
 
 impl Gui {
+    /// A page higher than its place is cut, so that the player bar stays whole.
+    ///
     /// Pages with colours of their own have them up to their edges. While somebody searches, the song that is
     /// selected in the list is not seen.
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
@@ -40,7 +42,7 @@ impl Gui {
             ui.row().fill().children(|ui| {
                 let width = ui.window_size().0 - self.sidebar(ui);
                 let padding = if matches!(self.page, Page::Playing | Page::Year) { 0.0 } else { space::PAGE };
-                ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| {
+                ui.column().fill().overflow_hidden().p(padding).gap(space::MEDIUM).children(|ui| {
                     self.error(ui);
                     let tint = self.tint(ui);
                     self.content(ui, width, tint);

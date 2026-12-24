@@ -203,7 +203,7 @@ fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>, signs: bool) -> Option<Sid
     menu_on(ui, Spot::of(&row), library_menu).event.or(by_button).map(SidebarEvent::Playlists).or(sign)
 }
 
-/// Where it is `roomy` they scroll by themselves, above the way to all of them.
+/// Where it is `roomy` they scroll by themselves.
 ///
 /// The menu of the library is for a press beside the playlists: one on them goes to the playlist.
 fn playlists(
@@ -217,7 +217,7 @@ fn playlists(
         let ((), around) = ui.stack().fill().children_with_response(|ui| {
             let list = ui.scroll().fill().gap(space::HAIR).pb(space::LARGE);
             list.children(|ui| (event, under) = rows(ui, props, art));
-            fade_edge(ui, Edge::Bottom, props.back);
+            fade_edge(ui, Edge::Bottom, space::LARGE, props.back);
         });
         let asked = menu_on(ui, Spot::of(&around), library_menu).event;
         event = asked.map(SidebarEvent::Playlists).or(event.take());
@@ -230,12 +230,11 @@ fn playlists(
     {
         event = Some(SidebarEvent::Drop(Target::Existing(playlist.name.clone())));
     }
-    if props.total > props.playlists.len() {
-        event = all_playlists(ui, props).or(event);
-    }
     event
 }
 
+/// The playlists, and below them the way to all.
+///
 /// Also returns the one that songs are dragged over, and where it is.
 fn rows<'a>(
     ui: &mut Ui<'_>,
@@ -268,6 +267,9 @@ fn rows<'a>(
     }
     if let Some(error) = props.error.filter(|_| props.form != SidebarForm::Rail) {
         ui.text(error).muted().text_sm().w_fill();
+    }
+    if props.total > props.playlists.len() {
+        event = all_playlists(ui, props).or(event);
     }
     (event, under)
 }
