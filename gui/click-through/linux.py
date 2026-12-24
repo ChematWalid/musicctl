@@ -2,7 +2,7 @@
 
 It finds what it clicks on by its name, as a screen reader does. A new user goes from the first start to a song that
 plays, and closes the GUI. Somebody with a library looks at each page, and the GUI is killed. No server may be left.
-It only runs in the CI: `.github/workflows/gui.yml` has the programs that it needs.
+It only runs in the CI: `.github/workflows/gui-linux.yml` has the programs that it needs.
 
 Usage: python3 linux.py GUI HOME CONFIG PICTURES
 """
