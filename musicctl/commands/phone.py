@@ -120,6 +120,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         interactive=("password", "serve"),
         title=title,
         check=check,
