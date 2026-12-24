@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::library::Track;
+use super::pipeline::is;
 
 /// A choice in a menu, and the filter that it stands for.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -54,7 +55,7 @@ impl Filter {
     pub fn expression(&self) -> String {
         let text = self.text.trim();
         let mut parts: Vec<String> = Vec::new();
-        parts.extend(self.genre.as_ref().map(|genre| format!("genre=\"{genre}\"")));
+        parts.extend(self.genre.as_ref().map(|genre| is("genre", genre)));
         parts.extend(self.decade.map(|from| format!("year>={from} year<{}", from + 10)));
         parts.extend([self.plays, self.added].into_iter().flatten().map(|chosen| chosen.filter.into()));
         parts.extend(self.in_no_playlist.then(|| "playlist=\"\"".into()));
@@ -106,12 +107,11 @@ pub struct Facets {
 }
 
 impl Facets {
-    /// Genres are kept by how musicctl compares them, so that "Pop" and "pop" are one. One with a quote is
-    /// left out, as the filter language has no way to write it.
+    /// Genres are kept by how musicctl compares them, so that "Pop" and "pop" are one.
     pub fn of(tracks: &[Track]) -> Facets {
         let mut genres = BTreeMap::new();
         for genre in tracks.iter().map(|track| &track.genre) {
-            if !genre.is_empty() && !genre.contains('"') {
+            if !genre.is_empty() {
                 genres.entry(genre.to_lowercase()).or_insert_with(|| genre.clone());
             }
         }
@@ -153,8 +153,12 @@ mod tests {
             track("jazz", Some(2003)),
             track("Jazz", Some(2009)),
             track("", None),
+            track("7\" mix", None),
         ];
         let facets = Facets::of(&tracks);
-        assert_eq!((facets.genres, facets.decades), (vec!["jazz".into(), "Rock".into()], vec![2000, 1990]));
+        assert_eq!(
+            (facets.genres, facets.decades),
+            (vec!["7\" mix".into(), "jazz".into(), "Rock".into()], vec![2000, 1990])
+        );
     }
 }

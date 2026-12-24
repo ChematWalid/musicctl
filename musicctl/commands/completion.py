@@ -186,6 +186,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         title=lambda args: f"Install the {args.shell} completion" if args.install else "",
     )
 )

@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from ..backup import RestoreReport, apply_restore, plan_restore
+from ..backup.config import PHONE_REACH
 from ..errors import UsageError
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
@@ -35,6 +36,17 @@ def _summary(report: RestoreReport, dry_run: bool) -> str:
         lines.append(
             f"This machine's folders, addresses and programs are kept; not used: {', '.join(report.paths_not_used)} "
             "(--with-paths uses them: only for a backup of your own)."
+        )
+    if ".".join(PHONE_REACH) in report.paths_not_used:
+        lines.append(
+            "The phone does not get here through the network at home, as in the backup: that is decided on this "
+            "computer. Choose it in the settings of the GUI (Phone, “How the phone gets here”) or with "
+            "`musicctl config set phone.reach home`."
+        )
+    if report.queries_not_used:
+        lines.append(
+            f"Not followed, as they are no links of Spotify: {', '.join(report.queries_not_used)}. "
+            "If you typed them yourself, add them again to [spotify] queries in config.toml."
         )
     if report.missing_audio:
         lines.append(
@@ -73,6 +85,7 @@ COMMAND = register(
         "Bring back a backup made with `backup`",
         configure,
         run,
+        without_library=("*",),
         title=lambda args: f"Restore the backup {args.file.name}",
     )
 )

@@ -16,6 +16,7 @@ from ..core.progress import StepProgress
 from ..errors import MusicctlError, UnreadableError
 from ..platform.programs import interpreter
 from ..platform.reading import read_text
+from .reasons import reason
 from .tools import find_bin
 
 log = logging.getLogger("musicctl")
@@ -48,11 +49,8 @@ def read_m3u_paths(m3u_file: Path, folder: Path) -> list[Path]:
 
 
 def find_spotdl() -> str:
-    """Path of the spotdl executable (PATH or ~/.local/bin)."""
-    try:
-        return find_bin("spotdl", "~/.local/bin")
-    except FileNotFoundError as exc:
-        raise MusicctlError("spotDL is not installed.", action="install_programs") from exc
+    """Path of the spotdl executable."""
+    return find_bin("spotdl")
 
 
 def spotdl_python() -> str:
@@ -124,9 +122,10 @@ def run_json_helper(
             try:
                 return json.loads(proc.stdout.strip())
             except json.JSONDecodeError as exc:
-                last_error = f"unparsable output ({exc}): {proc.stdout[:200]!r}"
+                log.debug("%s: %s in %r", what, exc, proc.stdout[:200])
+                last_error = "its answer cannot be read"
         else:
-            last_error = proc.stderr.strip()[-500:] or f"exit code {proc.returncode}"
+            last_error = reason(proc.stderr, f"exit code {proc.returncode}")
         if attempt < attempts:
             log.warning("%s failed (attempt %d/%d): %s; retrying...", what, attempt, attempts, last_error)
             time.sleep(RETRY_DELAY_SECONDS)

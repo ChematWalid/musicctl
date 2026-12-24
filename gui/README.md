@@ -50,7 +50,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   stopped; the playlists made for you; songs you do not have; what you play often, what you have not heard for half a
   year and what is new; and your playlists. A row with nothing in it is not shown. The play button on a cover plays
   the song and then the rest of its row. Tab goes from row to row, the arrows from card to card. **Recommended
-  songs** ask first: to find them, the names of songs that you play go to YouTube Music, about once a day; you can
+  songs** ask first: to find them, the names of songs that you play, and the genres and artists that you like, go to YouTube Music, about once a day; you can
   change that in Settings → Home. Without a network the last ones stay, with their date. In a terminal:
   `musicctl home`, and `musicctl query 'home on_repeat | play'`.
 - **Player bar** (always there): the song (a click opens **Now playing**) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
@@ -123,7 +123,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Fetch lyrics**: in the menu of one or several songs, and as a button on Now playing and in the details of a song
   that has none, or none with times. What is found shows at once, also for the song that plays. If nobody has them,
   **Write them down by listening** does that, once whisper is set up. In a terminal: `musicctl lyrics fix SONG...`.
-- **Discover**: songs you do not have, from what you play most, playlists, an artist, a genre or a tag; the last
+- **Discover**: songs you do not have, from what you play and like, playlists, an artist, a genre or a tag; the last
   ones are there at once. The first button of a song streams it (**Preview**) without saving it: your music waits,
   paused, and is in the player bar again when you stop the preview. Next and previous go through the suggestions.
   Then add it to a playlist, which downloads it, look for more like it, or say that you are not interested (Undo
@@ -131,16 +131,19 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   window when it is open and the timer did not. Older ones carry their date.
   **Save** on the card or the page of a day makes it a playlist like any other, under a name of your choice. If songs
   of a day are to go with it (Settings), the card says when. What went is on the page Activity, with **Bring back**.
-  **Add a song** by name or link.
+  **Add a song** by name or link; some words, such as `juno harbour`, show what YouTube has for them in a few seconds.
   When no result of the search is surely the song, nothing is downloaded: the closest ones are listed there, each with
-  what is different, to add or to open in the browser. So are the songs that an import did not find.
+  its cover and what is different, to listen to, to add to the same playlist or to open in the browser. So are the
+  songs that an import did not find. The page Activity has the same list at the run that asked for them.
 - **Query**: any `musicctl query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
   query is wrong. **Play** and **Save as playlist** take the result, or the songs selected in it; a
   query that changed something is not run again for that.
 - **Smart playlists** (“Rules” on the page Playlists): make one from a ready rule or from scratch, with the songs it finds shown
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Setup**: the first start asks where the music goes, which songs there are already, what programs are missing, and
-  what may be counted or sent. Each question can be skipped, and every answer is kept at once. “Run the setup again” is
+  which genres and artists you like (recommendations start from them, so that there is music without a single play), and
+  what may be counted or sent. Closed in the middle, it goes on there the next time. Each question can be skipped, and every answer is kept at once. The programs are looked for again when you come back from the
+  terminal; music that could not play without one has a button there. “Run the setup again” is
   in Settings, Library. When the folder of the library is missing (a disk that is not connected), Home says so and
   never begins an empty one in its place.
 - **Settings, Library**: where songs and playlists are, how much room they take, and moving them to another folder. A
@@ -169,9 +172,10 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   and passwords of services: whether each is set, set another one, or remove it. A value is never shown again.
   The tab **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
   what to type into the app, makes a password (shown once), and says which app was here last.
-- **Activity** (songs that a run could not download are one line that leads to them; only what failed is red):
+- **Activity** (songs that a run could not download are one line that opens the list with their results; only what
+  failed is red):
   what musicctl did and does now, from the GUI, terminals and timers, with the cover
-  of the playlist or song it was about. Work of this
+  of the playlist or song it was about. “Try again” does the same once more, also for a list of songs. Work of this
   window also has its progress, results and log; the sidebar shows what runs, and cancels it.
 
 What went wrong is said on the page where it happened, until you close the message or leave the page.
@@ -257,7 +261,8 @@ is where the events of musicctl go.
 `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one over `musicctl
 serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read,
 `reading.rs` how far musicctl is with the files of the library, `changes.rs` runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
-the log of every place (by day, repeated runs as one, what can be done again), `questions.rs` the
+the log of every place (by day, repeated runs as one, what can be done again; a job knows its entry by the id that
+`start` returns), `questions.rs` the
 dialogs, `notice.rs` messages that stay, `suggestions.rs` songs to try and what is done with each, `daily.rs`
 the playlist of each day and its timer, `home.rs` the rows of Home: how one looks depends on its `kind`, not on its
 name, so a new row in `musicctl/services/home.py` needs no change here. `browse/` is the list on the screen: what is selected, playing

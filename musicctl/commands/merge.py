@@ -14,6 +14,7 @@ from .base import CommandSpec, Context, register
 def run_merge(ctx: Context, sources: list[str], destinations: list[str], policy: DuplicatePolicy) -> int:
     """Merge `sources` into each destination, refresh sinks, and report counts (shared with `add`)."""
     args = ctx.args
+    destinations = list(dict.fromkeys(map(ctx.store.resolve, destinations)))
     results = {
         dest: merge(
             ctx.store,

@@ -12,7 +12,7 @@ fn song(title: &str, file: Option<&str>) -> Value {
 }
 
 /// The Discover page with three suggestions; the library has the last one.
-fn discover() -> (Arc<Fake>, Harness<Gui>) {
+pub fn discover() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     let songs = [song("First", None), song("Second", None), song("Third", Some("Third.mp3"))];
     answer(&client, "recommend last", json!({"recommendations": songs}));

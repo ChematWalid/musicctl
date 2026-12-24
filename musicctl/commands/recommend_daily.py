@@ -14,13 +14,15 @@ from ..history.cliamp import CLIAMP
 from ..ops import days
 from ..ops.days import Gone
 from ..ops.keep_day import find_day, keep_day
+from ..ops.tracks import counted
 from ..services import daily
 from ..services.daily import DailyPlaylist
 from ..services.daily_ahead import songs_go_on
 from ..services.daily_cleanup import DELETE
-from ..services.daily_from import Basis, choose
+from ..services.daily_from import choose
 from ..services.daily_runs import Made, load
-from ..services.recommend import SeedSpec, fetch_recommendations, resolve_seeds
+from ..services.recommend import fetch_recommendations
+from ..services.seeds import Basis, SeedSpec, resolve_seeds
 from ..services.suggestions import Recommendation
 from ..smart.context import default_history
 from ..ui.planned import planned
@@ -52,14 +54,13 @@ def make_daily(ctx: Context) -> int:
     payload = {
         "playlists": [name, *args.playlist],
         "downloaded": len(entries),
-        "failed": len(refused),
-        "not_downloaded": refused,
+        **counted(refused),
         "refreshed": ctx.refresh([name, *args.playlist]),
         "daily": _row(_today(ctx, now), now),
         "removed": [asdict(it) for it in gone if it.songs or it.stays],
         "emptied": emptied,
     }
-    message = f"{name}: {count(len(entries), 'song')}{_missed(len(refused))}. {basis.reason}."
+    message = f"{name}: {count(len(entries), 'song')}{_missed(counted(refused)['failed'])}. {basis.reason}."
     _tell(ctx, payload, message, gone, emptied)
     return 0
 

@@ -16,17 +16,17 @@ from typing import Any
 from .. import __version__
 from ..app import App, open_app
 from ..cli import build_parser, dispatch, refuse_secret_value
-from ..commands import COMMANDS
 from ..core.config import MusicConfig, load_config, resolve_config_path
 from ..core.jobs import Job, JobCancelled, report
-from ..errors import EXIT_PARTIAL, MusicctlError, UsageError
+from ..errors import EXIT_PARTIAL, BrokenConfigError, MusicctlError, UsageError
 from ..events import EventHub
-from ..language.expr import FIELDS
-from ..query.stages import STAGES, RaisingParser, Stage
+from ..ops.config_file import last_good
+from ..query.stages import RaisingParser
 from ..services import phone
 from ..settings import secrets
 from ..smart.warm import WarmContext
 from ..ui.output import Output
+from .capabilities import known
 from .jobs import JobLog, Request, ServerJob, client_name
 from .rpc import INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR, bad_params, failure
 
@@ -99,7 +99,9 @@ class Service:
         """The config in use; a file that became invalid is reported by requests, not by the event stream."""
         try:
             return self.app().cfg
-        except (MusicctlError, OSError, ValueError):
+        except (MusicctlError, OSError, ValueError) as exc:
+            if self._app is None and isinstance(exc, BrokenConfigError):
+                return last_good(self.config)
             if self._app is None:
                 raise
             return self._app.cfg
@@ -109,25 +111,7 @@ class Service:
         return {
             "version": __version__,
             "methods": {name: inspect.getdoc(fn) for name, fn in self.methods.items()},
-            "commands": {
-                name: {
-                    "help": spec.help,
-                    "aliases": spec.aliases,
-                    "mutates": spec.mutates,
-                    "refused": spec.interactive,
-                }
-                for name, spec in COMMANDS.items()
-            },
-            "stages": {
-                name: {
-                    "kind": stage.kind,
-                    "help": stage.help,
-                    "usage": _usage(name, stage),
-                    "refused": stage.interactive,
-                }
-                for name, stage in STAGES.items()
-            },
-            "fields": {name: {"kind": f.kind, "help": f.help} for name, f in FIELDS.items()},
+            **known(),
         }
 
     def query(self, pipeline: str, dry_run: bool = False, refresh: bool = True) -> dict[str, Any]:
@@ -139,19 +123,23 @@ class Service:
         """Run a musicctl command line such as `["list", "Liked"]`; returns the `--json` envelope."""
         return self._run(args, Request(self.hub.publish))
 
-    def start(self, args: list[str]) -> dict[str, Any]:
-        """Run a musicctl command line in the background; progress and result come as events."""
+    def start(self, args: list[str], title: str = "") -> dict[str, Any]:
+        """
+        Run a musicctl command line in the background; progress and result come as events.
+
+        `title` is what the activity log calls it, where it has the id `entry`.
+        """
         with self._jobs_lock:
             if self._closing:
                 raise UsageError("The server is stopping.")
-            job = ServerJob(next(self._idents), self.hub.publish)
+            job = ServerJob(next(self._idents), self.hub.publish, title)
             finished = [ident for ident, old in self._jobs.items() if old.envelope is not None]
             for ident in finished[:-JOBS_KEPT]:
                 del self._jobs[ident]
             self._jobs[job.ident] = job
             job.thread = threading.Thread(target=self._work, args=(args, job), daemon=True)
             job.thread.start()
-        return {"job": job.ident}
+        return {"job": job.ident, "entry": job.entry}
 
     def _work(self, args: list[str], job: ServerJob) -> None:
         handler = JobLog(job)
@@ -286,11 +274,3 @@ class Service:
             except UsageError as exc:
                 response = failure(ident, INVALID_PARAMS, str(exc))
         return response if "id" in request else None
-
-
-def _usage(name: str, stage: Stage) -> str:
-    if stage.configure is None:
-        return f"{name} FILTER"
-    parser = RaisingParser(prog=name, add_help=False)
-    stage.configure(parser)
-    return " ".join(parser.format_usage().removeprefix("usage: ").split())

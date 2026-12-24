@@ -8,7 +8,6 @@ import logging
 import os
 import socket
 import sqlite3
-import stat
 import sys
 import threading
 import venv
@@ -366,15 +365,17 @@ def test_client_secret_is_never_logged_nor_in_the_list_of_processes(
 
     class Done:
         returncode, stdout, stderr = 0, "", ""
+        wait = int
 
     started: list[tuple[list[str], str]] = []
 
-    def start(cmd: list[str], env: dict[str, str] | None = None, **_: object) -> Done:
+    def start(cmd: list[str], *_: object, env: dict[str, str] | None = None, **__: object) -> Done:
         started.append((cmd, (env or {})[SECRET_VARIABLE]))
         return Done()
 
     monkeypatch.setattr(spotdl_cli, "resolve_spotdl_python", lambda _: "python-of-spotdl")
     monkeypatch.setattr(jobs, "run", start)
+    monkeypatch.setattr(jobs, "Popen", start)
     with caplog.at_level(logging.DEBUG, "musicctl"):
         spotify_download._spotdl_download("spotdl", cfg, ["u"], sandbox / "x")
         spotify_fetch.fetch_with_spotdl_save("spotdl", cfg, "saved", sandbox / "y")
@@ -391,14 +392,15 @@ def test_spotdl_gets_no_folder_whose_dots_it_would_remove(
     calls: list[tuple[list[str], dict[str, object]]] = []
 
     class Done:
-        returncode = 0
+        stdout = ()
+        wait = int
 
-    def run(cmd: list[str], **options: object) -> Done:
+    def run(cmd: list[str], *_: object, **options: object) -> Done:
         calls.append((cmd, options))
         Path(cmd[cmd.index("--m3u") + 1]).write_text("#EXTM3U\nA - B.mp3\n")
         return Done()
 
-    monkeypatch.setattr(jobs, "run", run)
+    monkeypatch.setattr(jobs, "Popen", run)
     track = RemoteTrack("1", "u", "B", ("A",), 1, "P", "p", 1)
     assert spotify_download.download_tracks("spotdl", cfg, [track], sandbox) == [cfg.tracks_dir / "A - B.mp3"]
     cmd, options = calls[0]
@@ -447,36 +449,6 @@ def test_lastfm_scrobbles_travel_in_the_request_body(
     assert query == {} and body["sk"] == ["sk1"] and body["artist[0]"] == ["Alpha"]
 
 
-def test_youtube_login_file_is_private_even_when_login_fails(tmp_path: Path) -> None:
-    """A login that fails must not replace a working one."""
-    import subprocess
-    import sys
-
-    from musicctl.helpers import HELPERS_DIR
-
-    stub = tmp_path / "stub" / "ytmusicapi"
-    stub.mkdir(parents=True)
-    (stub / "__init__.py").write_text(
-        "def setup(filepath, headers_raw):\n    open(filepath, 'w').write('{\"cookie\": \"session=1\"}')\n"
-    )
-    (stub / "exceptions.py").write_text("class YTMusicUserError(Exception): pass\n")
-    headers = tmp_path / "headers.txt"
-    headers.write_text("cookie: session=1\n")
-    out = tmp_path / "auth.json"
-    out.write_text("previous good login")
-    proc = subprocess.run(
-        [sys.executable, str(HELPERS_DIR / "ytm_auth.py"), str(out), str(headers)],
-        env={**os.environ, "PYTHONPATH": str(stub.parent)},
-        capture_output=True,
-        text=True,
-        umask=0o022,
-    )
-    assert proc.returncode != 0 and "SAPISID" in proc.stderr
-    assert out.read_text() == "previous good login"
-    leftovers = [p for p in tmp_path.iterdir() if p.name.startswith("auth.json") and p != out]
-    assert all(stat.S_IMODE(p.stat().st_mode) == 0o600 for p in leftovers)
-
-
 def test_pin_track_still_replaces_an_existing_pin(cfg: MusicConfig) -> None:
     for position in ("start", "end"):
         pin_track(cfg.state_dir, "Mix", "a.mp3", "a", 1, position)
@@ -492,7 +464,9 @@ def install_on_windows(interpreter: Path, target: Path) -> None:
     home = interpreter.with_name("spotdl-env")
     venv.create(home)
     python = home / "Scripts" / "python.exe"
-    (home / "Lib/site-packages/sitecustomize.py").write_text(
+    packages = home / "Lib/site-packages"
+    (packages / "begin.pth").write_text("import begin_with_the_script\n")
+    (packages / "begin_with_the_script.py").write_text(
         f"import os, runpy, sys\n"
         f"sys.argv = [{str(interpreter)!r}, *sys.orig_argv[1:]]\n"
         f"try:\n    runpy.run_path({str(interpreter)!r}, run_name='__main__')\n"

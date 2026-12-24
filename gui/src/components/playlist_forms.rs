@@ -1,22 +1,24 @@
 //! The dialogs for changes to playlists that need more than a name. Each returns whether the user
 //! confirmed it.
 
-use cpui::Ui;
+use cpui::{Sizing, Ui};
 
 use super::dialogs::dialog_buttons;
 use crate::components::own_keys::take_keys;
+use crate::components::playlist_field::playlist_sources;
 use crate::state::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slice};
 use crate::theme::{size, space};
 
 /// Adds some of `playlists` to `target`.
-pub fn merge_form(ui: &mut Ui<'_>, target: &str, playlists: &[(String, String)], form: &mut Merge) -> bool {
+pub fn merge_form(ui: &mut Ui<'_>, target: &str, playlists: &[String], form: &mut Merge) -> bool {
     let mut confirmed = false;
     ui.dialog(MERGE).title(format_args!("Add playlists to {target}")).children(|ui| {
         take_keys();
         let about = "Their songs go to the end. The other playlists stay as they are.";
         ui.text(about).muted().w_fill();
         ui.field("Playlists").children(|ui| {
-            ui.multi_combobox(&mut form.playlists, playlists).placeholder("Choose playlists").w_fill();
+            let none = "Choose playlists";
+            playlist_sources(ui, "Playlists", none, &mut form.playlists, playlists, Sizing::FILL);
         });
         ui.checkbox(&mut form.keep_duplicates, "Also add songs that are there already");
         confirmed = dialog_buttons(ui, MERGE, "Add", !form.playlists.is_empty());
@@ -25,13 +27,7 @@ pub fn merge_form(ui: &mut Ui<'_>, target: &str, playlists: &[(String, String)],
 }
 
 /// Makes a playlist of a part of `source`; `others` are the playlists to leave out tracks of.
-pub fn slice_form(
-    ui: &mut Ui<'_>,
-    source: &str,
-    others: &[(String, String)],
-    exists: bool,
-    form: &mut Slice,
-) -> bool {
+pub fn slice_form(ui: &mut Ui<'_>, source: &str, others: &[String], exists: bool, form: &mut Slice) -> bool {
     let mut confirmed = false;
     ui.dialog(SLICE).title(format_args!("New playlist from {source}")).children(|ui| {
         take_keys();
@@ -46,8 +42,9 @@ pub fn slice_form(
             ui.field("Title contains")
                 .children(|ui| enter |= ui.text_input(&mut form.title).w_fill().submitted());
         });
-        ui.field("Leave out songs that are also in").children(|ui| {
-            ui.multi_combobox(&mut form.exclude, others).placeholder("No playlist").w_fill();
+        let without = "Leave out songs that are also in";
+        ui.field(without).children(|ui| {
+            playlist_sources(ui, without, "No playlist", &mut form.exclude, others, Sizing::FILL);
         });
         how_many(ui, form);
         in_which_order(ui, form);

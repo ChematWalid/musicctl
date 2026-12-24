@@ -19,7 +19,8 @@ from ..services.collections import album_songs, albums, artist_songs
 from ..services.finding import find_songs, in_playlist
 from ..services.home import Home, songs_of
 from ..services.place import Source as PlayedFrom
-from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
+from ..services.recommend import Recommendation, fetch_recommendations
+from ..services.seeds import SeedSpec, resolve_seeds
 from ..smart.context import Candidate, default_history
 from ..smart.engine import candidates
 from ..smart.rules import SmartRule
@@ -185,7 +186,7 @@ def _history(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> lis
 @stage("recommend", "source", "Songs you do not have yet, from YouTube Music", add_seed_options)
 def _recommend(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     _seeds, recs = recommend(run.cfg, run.store, args)
-    return [Candidate("", r.label, r.artist, r.title, 0, 0, url=r.url) for r in recs]
+    return [r.wanted() for r in recs]
 
 
 def _remote_options(p: argparse.ArgumentParser) -> None:

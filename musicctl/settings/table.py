@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from ..core.config import config_from_dict, plugins_enabled
+from ..core.config import plugins_enabled
 from ..core.daily_names import NAMES as DAYS
 from ..core.liked import KNOWN
-from ..download.ytdlp import AUDIO_FORMATS, LOSSLESS
 from ..history.base import DEFAULT as ALL_PLAYS
 from ..history.listenbrainz import API as LISTENBRAINZ
 from ..lyrics.fix import DEFAULT_LINE_SOURCES, DEFAULT_WORD_SOURCES
@@ -20,12 +19,9 @@ from ..tagging.fill import COVER_API
 from ..tagging.musicbrainz import API as MUSICBRAINZ
 from . import choices
 from .base import Needs, Setting
+from .downloads import DOWNLOADS
 from .sinks import sink_settings
 from .syncing import FOLDERS, SYNC
-
-NOTHING = config_from_dict({})
-"""What holds without a config file."""
-
 
 PLAYING = [
     Setting("play.player", "choice", "Player", "", choices=choices.player_or_first),
@@ -52,57 +48,6 @@ PLAYS = [
     Setting("listenbrainz.user", "text", "ListenBrainz user name", ""),
     Setting("lastfm.user", "text", "Last.fm user name", ""),
     Setting("listenbrainz.api_url", "text", "Address of ListenBrainz", LISTENBRAINZ, advanced=True),
-]
-DOWNLOADS = [
-    Setting("download.format", "choice", "Audio format", NOTHING.audio_format, choices=choices.audio_formats),
-    Setting(
-        "download.bitrate",
-        "choice",
-        "Quality",
-        NOTHING.bitrate,
-        example=NOTHING.bitrate,
-        choices=choices.bitrates,
-        others=True,
-        needs=Needs("download.format", tuple(name for name in AUDIO_FORMATS if name not in LOSSLESS)),
-    ),
-    Setting(
-        "download.audio_providers",
-        "lines",
-        "Where spotDL looks for the sound",
-        [],
-        "Tried in order. Without any, spotDL decides.",
-        advanced=True,
-        choices=choices.audio_providers,
-        others=True,
-    ),
-    Setting(
-        "download.lyrics_providers",
-        "lines",
-        "Where spotDL looks for lyrics",
-        [],
-        "Tried in order. Without any, spotDL decides.",
-        advanced=True,
-        choices=choices.lyrics_providers,
-        others=True,
-    ),
-    Setting(
-        "download.threads",
-        "number",
-        "Downloads at the same time",
-        None,
-        "Not set: spotDL decides.",
-        advanced=True,
-        min=1,
-    ),
-    Setting(
-        "download.restrict",
-        "text",
-        "Characters in file names",
-        "none",
-        "The option --restrict of spotDL: strict, ascii or none.",
-        advanced=True,
-    ),
-    Setting("download.extra_args", "lines", "More options for spotDL", [], "One per line.", advanced=True),
 ]
 GOES = Needs("recommend.daily_after", (DELETE,))
 DAILY = [
@@ -175,11 +120,28 @@ DAILY = [
 ]
 HOME = [
     Setting(
+        "recommend.genres",
+        "lines",
+        "Genres that you like",
+        [],
+        "Recommendations start from them, and from the artists, until you have played enough songs.",
+        choices=choices.genres,
+        others=True,
+    ),
+    Setting(
+        "recommend.artists",
+        "lines",
+        "Artists that you like",
+        [],
+        "One per line. Both are sent to YouTube Music only when it is asked for recommendations.",
+    ),
+    Setting(
         "recommend.suggestions",
         "switch",
         "Show songs that you do not have yet",
         None,
-        "To find them, the names of songs that you play are sent to YouTube Music, about once a day. "
+        "To find them, the names of songs that you play, and the genres and artists that you like, are sent to "
+        "YouTube Music, about once a day. "
         "Not set: the GUI asks.",
     ),
 ]

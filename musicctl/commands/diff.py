@@ -7,6 +7,7 @@ import argparse
 from ..errors import UsageError
 from ..ops.pull import compare
 from ..ops.transform import diff
+from ..remotes import REMOTES
 from .base import CommandSpec, Context, register
 from .pull import describe
 
@@ -19,7 +20,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         "--remote",
         default="",
         metavar="SERVICE",
-        help="Compare with the copy on ytmusic, subsonic or jellyfin",
+        help=f"Compare with the copy on a service: {', '.join(REMOTES.names())}",
     )
 
 

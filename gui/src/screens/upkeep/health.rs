@@ -6,13 +6,14 @@ use crate::components::empty::empty;
 use crate::components::loaded::loaded;
 use crate::components::remedy::remedies;
 use crate::components::section::section;
-use crate::screens::{previews, refused};
+use crate::screens::previews;
+use crate::screens::refused::{self, Listening};
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
 use crate::state::upkeep::{Finding, Health, fix_command, orphans_command};
 use crate::theme::space;
 
-pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>) {
+pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>, listening: &mut Listening<'_>) {
     ui.text("Checks the programs, files, links and playlists that musicctl needs.").muted().w_fill();
     let fixable = slot.value.iter().flat_map(|h| &h.findings).filter(|f| f.fixable).count();
     ui.row().gap(space::SMALL).children(|ui| {
@@ -42,7 +43,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>) {
         if !songs.is_empty() {
             let about = "A sync could not download them. One that you add here is known to the next sync.";
             section(ui, "Missing songs", about, |ui| {
-                refused::show(ui, shared, &songs.iter().collect::<Vec<_>>(), false);
+                refused::show(ui, shared, listening, &songs.iter().collect::<Vec<_>>(), false);
             });
         }
     });

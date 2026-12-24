@@ -7,6 +7,9 @@ use serde_json::Value;
 use super::preview::Change;
 use super::problem::{Action, Problem};
 
+/// What a new user meets, see `musicctl/errors.py`.
+const NOTHING_YET: &str = "NothingYetError";
+
 /// What `musicctl --json` answers, see `musicctl/ui/output.py`.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Envelope {
@@ -23,6 +26,9 @@ pub struct Failure {
     #[serde(rename = "type")]
     pub kind: String,
     pub message: String,
+    /// The same in the words of a program, for who knows them.
+    #[serde(default)]
+    pub detail: String,
     pub exit_code: i32,
     /// What it leads to.
     #[serde(default)]
@@ -45,10 +51,15 @@ pub struct Meta {
 impl Envelope {
     /// The data of a command that succeeded.
     pub fn data<T: DeserializeOwned>(self) -> Result<T, String> {
+        self.data_or_problem().map_err(|problem| problem.text)
+    }
+
+    /// The same, or why it failed with what helps.
+    pub fn data_or_problem<T: DeserializeOwned>(self) -> Result<T, Problem> {
         if !self.ok {
-            return Err(self.message());
+            return Err(self.problem());
         }
-        read(self.data)
+        Ok(read(self.data)?)
     }
 
     /// The player that the command started.
@@ -68,30 +79,32 @@ impl Envelope {
 
     /// Whether the command worked but had nothing to return (exit code 1 without an exception).
     pub fn is_empty_result(&self) -> bool {
-        self.data.is_null() && self.error.as_ref().is_some_and(|e| e.exit_code == 1 && e.is_bare())
+        self.data.is_null() && self.error.as_ref().is_some_and(|e| e.exit_code == 1) && self.is_bare()
+    }
+
+    /// Only an exit code: the command said what is wrong in its data or warnings.
+    pub fn is_bare(&self) -> bool {
+        self.error.as_ref().is_some_and(|e| {
+            e.kind == "ExitCode" && (e.message.is_empty() || self.meta.warnings.contains(&e.message))
+        })
     }
 
     /// Why the command failed, and what that leads to.
     pub fn problem(&self) -> Problem {
         let action = self.error.as_ref().map(|error| error.action).unwrap_or_default();
-        Problem { text: self.message(), action }
+        let is_hint = self.error.as_ref().is_some_and(|error| error.kind == NOTHING_YET);
+        let detail = self.error.as_ref().map(|error| error.detail.clone()).unwrap_or_default();
+        Problem { text: self.message(), detail, action, is_hint }
     }
 
     /// Why the command failed.
     pub fn message(&self) -> String {
         match &self.error {
-            Some(e) if !e.message.is_empty() => e.message.clone(),
+            Some(e) if !e.message.is_empty() && !self.is_bare() => e.message.clone(),
             _ if !self.meta.warnings.is_empty() => self.meta.warnings.join("\n"),
             Some(e) => format!("musicctl failed with exit code {}", e.exit_code),
             None => "musicctl failed".into(),
         }
-    }
-}
-
-impl Failure {
-    /// Only an exit code: the command said what is wrong in its data or warnings.
-    pub fn is_bare(&self) -> bool {
-        self.kind == "ExitCode" && self.message.is_empty()
     }
 }
 
@@ -105,7 +118,7 @@ mod tests {
     use serde_json::json;
 
     const NOTHING: &str = r#"{"ok": false, "command": "search", "data": null,
-        "error": {"type": "ExitCode", "message": "", "exit_code": 1},
+        "error": {"type": "ExitCode", "message": "Nothing found.", "exit_code": 1},
         "meta": {"version": "0.1.0", "dry_run": false, "warnings": ["Nothing found."]}}"#;
 
     fn envelope(text: &str) -> Envelope {
@@ -114,15 +127,19 @@ mod tests {
 
     #[test]
     fn errors_have_a_message() {
-        let failed = NOTHING.replace(r#""message": """#, r#""message": "Library is busy""#);
+        let failed = NOTHING.replace(r#""message": "Nothing found.""#, r#""message": "Library is busy""#);
         assert_eq!(envelope(&failed).data::<Value>().unwrap_err(), "Library is busy");
         assert_eq!(envelope(NOTHING).message(), "Nothing found.");
+        let several = NOTHING.replace(r#"["Nothing found."]"#, r#"["One is gone.", "Nothing found."]"#);
+        assert_eq!(envelope(&several).message(), "One is gone.\nNothing found.");
     }
 
     #[test]
     fn only_an_empty_search_is_empty() {
         assert!(envelope(NOTHING).is_empty_result());
         assert!(!envelope(&NOTHING.replace("ExitCode", "MusicctlError")).is_empty_result());
+        let logged = NOTHING.replace(r#""message": "Nothing found.""#, r#""message": "Offline""#);
+        assert!(!envelope(&logged).is_empty_result());
     }
 
     #[test]

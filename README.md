@@ -7,7 +7,7 @@ Manage a local music library (one deduplicated `Tracks/` pool and many playlists
 ## Install
 
 **Windows 10 and 11:** download `musicctl-*-windows-setup.exe` from the [releases](https://github.com/ChematWalid/musicctl/releases)
-and start it. It has the GUI, the command and all they need, except the programs that play and download:
+and start it. It has the GUI, the command and all they need, and offers to install the programs that play and download:
 [docs/WINDOWS.md](docs/WINDOWS.md). Windows warns about an unknown publisher, because the file is not signed.
 
 **Linux:**
@@ -23,7 +23,7 @@ musicctl alone.
 
 This installs two commands: `musicctl` and `spotify-sync` (an alias of `musicctl sync spotify`, kept for the systemd timer).
 
-External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffprobe`, and optionally `cliamp` and `rmpc`/MPD. On X11 the GUI needs libxkbcommon-x11 (Debian and Ubuntu: `libxkbcommon-x11-0`, Arch and Fedora: `libxkbcommon-x11`).
+External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffmpeg` with its `ffprobe`, a player such as `mpv`, and optionally `cliamp` and `rmpc`/MPD. On X11 the GUI needs libxkbcommon-x11 (Debian and Ubuntu: `libxkbcommon-x11-0`, Arch and Fedora: `libxkbcommon-x11`).
 
 ## Quick start
 

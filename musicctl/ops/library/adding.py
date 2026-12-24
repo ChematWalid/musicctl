@@ -19,7 +19,7 @@ from ...core.config import MusicConfig, expand_path
 from ...core.copying import Stamp, copy, link, same_content, stamp, stands_for
 from ...core.fsutil import ensure_link
 from ...core.merged import merged_files
-from ...core.naming import AUDIO_EXTENSIONS, normalize_key, sanitize_filename
+from ...core.naming import AUDIO_EXTENSIONS, file_stem, name_key, sanitize_filename
 from ...core.progress import StepProgress, no_progress
 from ...download.local import TrackIndex
 from ...errors import MusicctlError, UsageError
@@ -28,7 +28,7 @@ from ...platform.files import remove, settle_folder
 from ...services import daily_runs
 from ...smart.tags import read_tags
 from .checking import enough_space, size_of
-from .folders import is_set_up
+from .folders import refuse_missing
 from .meter import Meter
 
 log = logging.getLogger("musicctl")
@@ -114,9 +114,10 @@ class _Library:
         "Track 1" of several albums each get a number.
         """
         tags = read_tags(song)
-        label = f"{tags.artist} - {tags.title}" if tags.artist and tags.title else song.stem
-        stem, key = sanitize_filename(label), normalize_key(label)
+        stem, key = sanitize_filename(song.stem), ""
         if tags.artist and tags.title:
+            stem = file_stem(tags.artist, tags.title)
+            key = name_key(stem)
             found = self._index.find(tags.artist, tags.title)
             twin = self.folder / found if found else self._new.get(key)
             if twin:
@@ -131,7 +132,7 @@ class _Library:
     def note(self, song: Path, target: Path) -> None:
         """`target` is there now, or would be."""
         self._taken[target.name.casefold()] = song if not target.exists() else target
-        self._new[normalize_key(target.stem)] = target
+        self._new[name_key(target.stem)] = target
 
 
 def _bring(source: Path, target: Path, how: How, meter: Meter, sources: _Sources) -> None:
@@ -184,8 +185,7 @@ def _ready(cfg: MusicConfig, raw: str | Path) -> Path:
         raise UsageError(f"There is no folder {folder}.")
     if folder == cfg.tracks_dir or cfg.tracks_dir in folder.parents:
         raise UsageError(f"The songs in {folder} are in the library already.")
-    if not cfg.tracks_dir.is_dir() and is_set_up(cfg):
-        raise MusicctlError(f"The folder of the songs is not there: {cfg.tracks_dir}. Is its disk connected?")
+    refuse_missing(cfg)
     return folder
 
 

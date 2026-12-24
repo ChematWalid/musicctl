@@ -53,6 +53,19 @@ jobs:
         run: uv run pytest -q
         env:
           PYTHONUTF8: "1"
+  winget:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --group dev
+      - name: Programs that are installed while musicctl runs
+        run: uv run pytest -q tests/test_winget.py
+        env:
+          PYTHONUTF8: "1"
+          MUSICCTL_TEST_WINGET: "1"
   window:
     runs-on: windows-latest
     defaults:
@@ -92,6 +105,12 @@ jobs:
           Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: The ways of a new user, without songs, plays, logins and programs
+        shell: powershell
+        working-directory: .
+        run: |
+          $env:MUSICCTL = "$PWD/.venv/Scripts/musicctl.exe"
+          gui/click-through/new-user.ps1 -Program (Resolve-Path gui/target/release/musicctl-gui.exe)
       - name: Click through the real GUI, and no server is left
         shell: powershell
         working-directory: .
@@ -105,3 +124,25 @@ jobs:
           path: pictures
   installer:
     uses: ./.github/workflows/windows-installer.yml
+  programs:
+    needs: installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: windows-installer*
+          path: setups
+          merge-multiple: true
+      - name: The page of the installer, with the real winget
+        run: >
+          packaging/windows/try-programs.ps1 -Setup (Get-Item setups/*-windows-setup.exe).FullName
+          -LargeText (Resolve-Path setups/setup-large-text.exe).Path -Winget
+        shell: powershell
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-winget-pictures
+          path: |
+            pictures
+            *.log

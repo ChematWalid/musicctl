@@ -11,7 +11,7 @@ fn used(action: Action) -> (Arc<Fake>, Harness<Gui>) {
     answer(&client, "auth status", json!([]));
     answer(&client, "doctor", json!({"findings": []}));
     calls(&client);
-    harness.app.shared.error = Some(Problem { text: "It is not so.".into(), action });
+    harness.app.shared.error = Some(Problem { text: "It is not so.".into(), action, ..Problem::default() });
     until(&mut harness, "It is not so.");
     harness.settle();
     harness.frame();
@@ -32,6 +32,7 @@ fn an_action_leads_to_its_page() {
         (Action::SmartStarters, Page::Smart),
         (Action::InstallPrograms, Page::Setup),
         (Action::UpdatePrograms, Page::Setup),
+        (Action::ChooseTaste, Page::Setup),
         (Action::AddSong, Page::Discover),
     ] {
         let (_, mut harness) = used(action);
@@ -52,6 +53,7 @@ fn an_action_that_is_a_command_runs_it() {
     for (action, line) in [
         (Action::CountPlays, "timer enable watch"),
         (Action::RefreshPlayers, "players sync"),
+        (Action::RestoreConfig, "config restore"),
         (Action::PruneOrphans, "--dry-run sync --prune-orphans"),
     ] {
         let (client, mut harness) = used(action);
@@ -74,6 +76,21 @@ fn a_problem_of_the_library_has_its_button() {
     harness.settle();
     harness.click(Role::Button, "Show the programs");
     draw_until(&mut harness, "the guide", |harness| harness.app.page == Page::Setup);
+}
+
+#[test]
+fn a_list_that_cannot_be_read_has_its_button() {
+    let (client, mut harness) = start();
+    let envelope = json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": "MusicctlError", "message": "The disk is gone.", "exit_code": 1,
+                  "action": "show_library"}});
+    client.answers.lock().unwrap().insert(0, ("list --where".into(), envelope));
+    harness.app.browse.source = Source::Library;
+    harness.app.shared.stale = true;
+    until(&mut harness, "The disk is gone.");
+    harness.settle();
+    harness.click(Role::Button, "Show the folders");
+    draw_until(&mut harness, "the folders", |harness| tab(harness, "Library"));
 }
 
 #[test]

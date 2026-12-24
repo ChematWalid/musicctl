@@ -28,7 +28,7 @@ from ..history.journal import FILENAMES as PLAYS
 from ..platform.files import read_bytes, remove, replace
 from ..platform.reading import read_if_there
 from .archive import Contents, read_archive
-from .config import merge_config
+from .config import merge_config, without_searches
 from .create import create_backup
 from .layout import (
     PINS,
@@ -46,6 +46,7 @@ class RestoreReport:
 
     Attributes:
         config: "restored", "unchanged" or "none".
+        queries_not_used: Of `spotify.queries`, those that are no links: see `without_searches`.
     """
 
     playlists: list[str]
@@ -56,6 +57,7 @@ class RestoreReport:
     missing_audio: int
     config: str
     paths_not_used: list[str]
+    queries_not_used: list[str]
     playlists_dir: str
     safety_backup: str = ""
 
@@ -72,14 +74,15 @@ class Plan:
 
 def _config_after(
     cfg: MusicConfig, contents: Contents, with_paths: bool
-) -> tuple[MusicConfig, str | None, list[str]]:
-    """The config after the restore, its text if that changes, and the archived paths that are not used."""
+) -> tuple[MusicConfig, str | None, list[str], list[str]]:
+    """The config after the restore, its text if that changes, and the archived paths and queries not used."""
     if contents.config_text is None:
-        return cfg, None, []
+        return cfg, None, [], []
     archived = tomllib.loads(contents.config_text)
     text: str | None = None
     try:
-        merged, unused = merge_config(archived, cfg.raw, with_paths)
+        usable, queries = (archived, []) if with_paths else without_searches(archived, cfg.raw)
+        merged, unused = merge_config(usable, cfg.raw, with_paths)
         if merged != cfg.raw:
             text = contents.config_text if merged == archived else dump_toml(merged)
         new_cfg = config_from_dict(merged)
@@ -87,7 +90,7 @@ def _config_after(
             raise ValueError("its values cannot be written back")
     except (ValueError, TypeError, AttributeError) as exc:
         raise MusicctlError(f"The config in the backup is not valid: {exc}. Nothing was changed.") from exc
-    return new_cfg, text, unused
+    return new_cfg, text, unused, queries
 
 
 def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False) -> Plan:
@@ -98,7 +101,7 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
         MusicctlError: If the archive or the resulting config is not usable, or the disk is too small.
     """
     contents = read_archive(zf)
-    new_cfg, new_config, unused = _config_after(cfg, contents, with_paths)
+    new_cfg, new_config, unused, queries = _config_after(cfg, contents, with_paths)
     tracks = new_cfg.tracks_dir
     audio = {n for n in contents.tracks if Path(n).suffix.lower() in AUDIO_EXTENSIONS}
     kept = {n for n in audio if os.path.lexists(tracks / n)}
@@ -118,6 +121,7 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
         missing_audio=sum(n not in audio and not (tracks / n).is_file() for n in wanted),
         config="none" if contents.config_text is None else "restored" if new_config else "unchanged",
         paths_not_used=unused,
+        queries_not_used=queries,
         playlists_dir=str(new_cfg.playlists_dir),
     )
     return Plan(contents, new_cfg, new_config, report)

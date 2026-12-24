@@ -19,6 +19,7 @@ from musicctl.core.config import config_from_dict
 from musicctl.core.secrets import SECRETS
 from musicctl.formats import FORMATS
 from musicctl.formats.m3u import M3U
+from musicctl.remotes import REMOTES
 from musicctl.services.player import PLAYERS
 from musicctl.settings import choices
 from musicctl.settings.base import KINDS, Setting
@@ -94,7 +95,7 @@ def test_texts_lead_to_actions_and_never_to_a_terminal() -> None:
 
 
 def test_texts_that_name_a_file_or_a_folder_say_so() -> None:
-    named = re.compile(r"(_dir|\.dir|_file|\.config|whisper_\w+)$")
+    named = re.compile(r"(cookies|_dir|\.dir|_file|\.config|whisper_\w+)$")
     assert {s.key for s in ALL if s.path} == {s.key for s in ALL if named.search(s.key)}
     folders = {s.key for s in ALL if s.path == "folder"}
     assert folders == {s.key for s in ALL if s.key.endswith("dir")} and "paths.tracks_dir" in folders
@@ -131,7 +132,7 @@ def test_values_and_where_they_come_from() -> None:
 
 def test_choices_say_what_can_work(monkeypatch: pytest.MonkeyPatch) -> None:
     """A player that is set is in the list, also when it cannot be used."""
-    monkeypatch.setattr(choices.shutil, "which", lambda name: "/bin/mpv" if name == "mpv" else None)
+    monkeypatch.setattr("shutil.which", lambda name: "/bin/mpv" if name == "mpv" else None)
     monkeypatch.setattr(choices, "NOT_HERE", ("cliamp",))
     monkeypatch.setattr(choices, "no_symlinks", lambda: "not allowed")
     settings = now('[play]\nplayer = "winamp"\n[lastfm]\nuser = "me"\n')
@@ -156,11 +157,14 @@ def test_choices_say_what_can_work(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_what_plugins_add_is_there(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(PLAYERS, "tapedeck", ["tapedeck", "{file}"])
     monkeypatch.setitem(FORMATS._items, "tape", M3U)
+    monkeypatch.setitem(REMOTES._items, "tapeserver", object())
     settings = now()
     assert "tapedeck" in [c["value"] for c in settings["play.player"]["choices"]]
     assert "tapedeck" in settings["watch.players"]["value"]
     assert "tape" in [c["value"] for c in settings["sinks.folder.format"]["choices"]]
     lists = options(EMPTY)["lists"]
+    assert [c["value"] for c in lists["remotes"]] == ["ytmusic", "jellyfin", "subsonic", "tapeserver"]
+    assert "YouTube Music" in [c["label"] for c in lists["remotes"]]
     assert "tape" in [c["value"] for c in lists["playlist_files"]]
     assert [c["value"] for c in lists["push_privacy"]] == ["PRIVATE", "UNLISTED", "PUBLIC"]
 
@@ -253,3 +257,9 @@ def test_ogg_has_another_name_in_ytdlp() -> None:
     from musicctl.download.ytdlp import AUDIO_FORMATS
 
     assert AUDIO_FORMATS["ogg"] == "vorbis" and {f".{name}" for name in AUDIO_FORMATS} == AUDIO_EXTENSIONS
+
+
+def test_every_setting_is_in_a_document() -> None:
+    texts = [(ROOT / name).read_text(encoding="utf-8") for name in ("SPEC.md", "docs/GUIDE.md", "README.md")]
+    words = set(re.findall(r"\w+", "\n".join([*texts, example_text()])))
+    assert [setting.key for setting in ALL if setting.key.rpartition(".")[2] not in words] == []

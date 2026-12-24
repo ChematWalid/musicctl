@@ -86,9 +86,11 @@ fn wait_for_page(harness: &mut Harness<Gui>, page: Page) {
 }
 
 #[test]
-fn the_window_never_opens_on_the_guide() {
-    let mut window = Window::default();
-    window.state.page = Page::Setup;
-    let (model, _) = Model::new(Arc::new(Fake::default()), window);
-    assert_eq!(model.page, Page::Home);
+fn the_guide_goes_on_where_it_was_left() {
+    for (guide, page) in [(0, Page::Home), (4, Page::Setup)] {
+        let mut window = Window::default();
+        (window.state.page, window.state.guide) = (Page::Setup, guide);
+        let (model, _) = Model::new(Arc::new(Fake::default()), window);
+        assert_eq!((model.page, model.setup.step), (page, guide));
+    }
 }

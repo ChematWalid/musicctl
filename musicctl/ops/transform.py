@@ -7,11 +7,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from ..app import App
 from ..core.manifest import pin_tracks
 from ..core.models import PlaylistEntry
 from ..core.positions import parse_range, resolve_insert_index
 from ..core.store import PlaylistStore
 from .duplicates import DuplicatePolicy, PolicyResolver, keep_policy
+from .entries import in_order
 
 SortKey = Literal["", "artist", "title", "duration"]
 
@@ -114,12 +116,9 @@ class SliceSpec:
     reverse: bool = False
 
 
-def _title_of(entry: PlaylistEntry) -> str:
-    return (entry.label.split(" - ", 1)[1] if " - " in entry.label else entry.label).casefold()
-
-
-def select(store: PlaylistStore, entries: list[PlaylistEntry], spec: SliceSpec) -> list[PlaylistEntry]:
-    """Apply `spec` to `entries` and return the selected entries (input is not modified)."""
+def select(app: App, name: str, entries: list[PlaylistEntry], spec: SliceSpec) -> list[PlaylistEntry]:
+    """Apply `spec` to `entries` of the playlist `name` and return the selected ones (input is not modified)."""
+    store = app.store
     result = list(entries)
     if spec.range_spec:
         start, end = parse_range(spec.range_spec, len(result))
@@ -127,7 +126,7 @@ def select(store: PlaylistStore, entries: list[PlaylistEntry], spec: SliceSpec) 
     if spec.exclude:
         excluded: set[str] = set()
         for other in spec.exclude:
-            excluded.update(e.filename for e in store.load(store.resolve(other)))
+            excluded.update(e.filename for e in store.load_required(store.resolve(other)))
         result = [e for e in result if e.filename not in excluded]
     if spec.artist:
         needle = spec.artist.casefold()
@@ -135,13 +134,9 @@ def select(store: PlaylistStore, entries: list[PlaylistEntry], spec: SliceSpec) 
     if spec.match:
         needle = spec.match.casefold()
         result = [e for e in result if needle in e.label.casefold() or needle in e.filename.casefold()]
-    if spec.sort_by == "artist":
-        result.sort(key=lambda e: e.label.casefold())
-    elif spec.sort_by == "title":
-        result.sort(key=_title_of)
-    elif spec.sort_by == "duration":
-        result.sort(key=lambda e: e.duration)
-    if spec.reverse:
+    if spec.sort_by:
+        result = in_order(app, name, result, spec.sort_by, spec.reverse)
+    elif spec.reverse:
         result.reverse()
     if spec.random_n > 0 and len(result) > spec.random_n:
         result = random.sample(result, spec.random_n)
@@ -149,11 +144,11 @@ def select(store: PlaylistStore, entries: list[PlaylistEntry], spec: SliceSpec) 
 
 
 def slice_into(
-    store: PlaylistStore, source: str, dest: str, spec: SliceSpec, pin: bool = True, dry_run: bool = False
+    app: App, source: str, dest: str, spec: SliceSpec, pin: bool = True, dry_run: bool = False
 ) -> dict[str, int]:
     """Create/overwrite `dest` with the tracks of `source` selected by `spec`."""
-    entries = store.load_required(store.resolve(source))
-    selected = select(store, entries, spec)
+    store, name = app.store, app.store.resolve(source)
+    selected = select(app, name, store.load_required(name), spec)
     dest_name = store.resolve(dest)
     store.save(dest_name, selected, dry_run=dry_run)
     if pin and not dry_run:

@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import Literal
 
 from ..core.fsutil import atomic_write_text
-from ..core.positions import resolve_insert_index
+from ..core.positions import position
 from ..errors import EXIT_PARTIAL
 from ..formats import FORMATS, format_for_path
 from ..formats.base import TrackRef
-from ..ops.tracks import absolute_entries, localize, remove_files
+from ..ops.tracks import absolute_entries, counted, localize, remove_files
 from ..ops.transform import insert_entries
 from ..services.player import PLAYERS, choose_player
 from ..smart.context import Candidate
@@ -47,7 +47,7 @@ def _add_options(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--at",
         default="end",
-        type=_valid(lambda text: resolve_insert_index(text, 0)),
+        type=position,
         metavar="POS",
         help="'start', 'end' or a 1-based index",
     )
@@ -66,15 +66,18 @@ def _add(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
         return _nothing("add", tracks, run)
     with run.writing():
         tracker = ProgressTracker(total=len(tracks), enabled=run.show_progress and not run.dry_run)
-        names = targets(args.playlists, "into", "to")
+        names = [run.store.resolve(name) for name in targets(args.playlists, "into", "to")]
         entries, refused = localize(run.store, tracks, run.dry_run, tracker, playlist=names[0])
+        missing = counted(refused)
         for name in names:
             policy: Literal["allow", "skip"] = "allow" if args.force else "skip"
             result = insert_entries(
                 run.store, name, entries, args.at, policy, pin=not args.no_pin, dry_run=run.dry_run
             )
             message = f"{name}: added {result['added']}, skipped {result['skipped']}"
-            run.report("add", message, playlist=name, failed=len(refused), **result)
+            run.report(
+                "add", message, playlist=name, failed=missing["failed"], left=missing["left"], **result
+            )
     if refused:
         run.exit_code = EXIT_PARTIAL
     return tracks if run.dry_run else [t for t in tracks if t.filename]

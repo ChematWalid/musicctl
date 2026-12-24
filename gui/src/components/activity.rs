@@ -7,14 +7,15 @@ use super::facts::facts;
 use super::menus::thing::run_menu;
 use super::more_button::{more_button, row_menu};
 use super::play_cover::{CoverUse, cover_button};
-use super::problem::problem;
+use super::problem::explained;
 use super::remedy::remedies;
 use crate::nav::Command;
-use crate::state::activity::{Filter, Group, Removed, Run, RunState, Whereabouts, duration};
+use crate::state::activity::{Group, Removed, Run, RunState, Whereabouts, duration};
 use crate::state::covers::Art;
 use crate::state::jobs::Job;
 use crate::state::loaded::Answer;
 use crate::state::missing::NOT_DOWNLOADED;
+use crate::state::refused::Refused;
 use crate::state::remedy::remedy;
 use crate::text::{ago, count_tracks, now, took};
 use crate::theme::{size, space};
@@ -56,11 +57,14 @@ pub struct RunCover {
 }
 
 /// How a run goes or went, with the `cover` of what it was about, if that is known. `open` shows its results.
+///
+/// `choose` draws the songs that it could not download, each with what there is instead.
 pub fn activity_item(
     ui: &mut Ui<'_>,
     group: &Group<'_>,
     cover: Option<&RunCover>,
     open: bool,
+    choose: impl FnOnce(&mut Ui<'_>, &[Refused]),
 ) -> Option<ItemEvent> {
     let run = &group.run;
     let mut event = None;
@@ -80,7 +84,7 @@ pub fn activity_item(
                     event = cancel_button(ui, job).then_some(ItemEvent::Cancel);
                 }
             });
-            event = told(ui, run, title, open).or(event.take());
+            event = told(ui, run, title, open, choose).or(event.take());
             event = ways_out(ui, run, title).or(event.take());
             for removed in run.entry.iter().flat_map(|entry| &entry.removed) {
                 event = went(ui, removed).or(event.take());
@@ -96,13 +100,23 @@ pub fn activity_item(
 /// it did.
 ///
 /// It has no box, unlike what was just done here: this is history.
-fn told(ui: &mut Ui<'_>, run: &Run<'_>, title: &str, open: bool) -> Option<ItemEvent> {
+fn told(
+    ui: &mut Ui<'_>,
+    run: &Run<'_>,
+    title: &str,
+    open: bool,
+    choose: impl FnOnce(&mut Ui<'_>, &[Refused]),
+) -> Option<ItemEvent> {
     let summary = run.entry.and_then(|entry| entry.summary.as_deref());
     let missing = run.missing();
     let about_them = summary.filter(|text| missing.is_some() && text.contains(NOT_DOWNLOADED));
-    let summary = summary.filter(|_| about_them.is_none());
+    let summary = summary.filter(|text| about_them.is_none() && run.error() != Some(text));
     let list = missing.and_then(|(words, list)| {
         let line = about_them.map_or(words, str::to_owned);
+        if let Some(missing) = run.job.and_then(|job| job.missing.as_ref()) {
+            ui.collapsible(line).default_open(open).children(|ui| choose(ui, &missing.songs));
+            return None;
+        }
         let Some(list) = list else {
             ui.text(line).muted().w_fill().selectable();
             return None;
@@ -146,11 +160,10 @@ fn picture(ui: &mut Ui<'_>, picture: Option<&RunCover>, title: &str) -> Option<I
     None
 }
 
-/// What can be done about a run that failed.
+/// What can be done about a run that failed, also if it only missed some songs.
 fn ways_out(ui: &mut Ui<'_>, run: &Run<'_>, title: &str) -> Option<ItemEvent> {
-    let failed = run.matches(Filter::Failed);
-    let remedy = remedy(run.action()).filter(|_| failed);
-    let again = run.state() == RunState::Failed && run.entry.is_some_and(|entry| entry.again().is_some());
+    let remedy = remedy(run.action());
+    let again = run.entry.is_some_and(|entry| entry.again().is_some());
     if remedy.is_none() && !again {
         return None;
     }
@@ -226,8 +239,8 @@ fn own(ui: &mut Ui<'_>, job: &Job, open: bool) {
             }
         }
         Some(Answer { value, error, warnings, actions }) => {
-            if let Some(error) = error.as_deref().filter(|_| !job.cancelled) {
-                problem(ui, error);
+            if let Some(error) = error.as_ref().filter(|_| !job.cancelled) {
+                explained(ui, error);
             }
             quiet(ui, warnings);
             remedies(ui, actions);

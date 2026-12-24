@@ -5,7 +5,8 @@ Builds dist/musicctl-VERSION-windows-setup.exe: the window, the command and the 
 Needs uv, cargo and Inno Setup 6. Everything is packed as one folder, not as one file: that starts faster, and virus
 scanners suspect it less often. The helpers are in it as files, because the Python of spotDL runs them.
 .PARAMETER Next
-Also build build/next/setup.exe, the same as version 99.0.0, for try.ps1: whatever is installed, it is newer.
+Also build two for the tests in build/next: setup.exe, the same as version 99.0.0, so that it is newer than whatever is
+installed, and setup-large-text.exe, whose pages look as on a screen at 150 %.
 #>
 param([switch]$Next)
 $ErrorActionPreference = "Stop"
@@ -31,6 +32,9 @@ Invoke-Checked "$folder/musicctl.exe" --version
 
 $compiler = Get-Command iscc -ErrorAction SilentlyContinue
 $compiler = if ($compiler) { $compiler.Source } else { "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" }
-if ($Next) { Invoke-Checked $compiler /Qp /DVersion=99.0.0 /Obuild/next /Fsetup packaging/windows/musicctl.iss }
+if ($Next) {
+    Invoke-Checked $compiler /Qp /DVersion=99.0.0 /Obuild/next /Fsetup packaging/windows/musicctl.iss
+    Invoke-Checked $compiler /Qp "/DVersion=$version" /DLargeText /Obuild/next /Fsetup-large-text packaging/windows/musicctl.iss
+}
 Invoke-Checked $compiler /Qp "/DVersion=$version" packaging/windows/musicctl.iss
 Get-Item "dist/musicctl-$version-windows-setup.exe"

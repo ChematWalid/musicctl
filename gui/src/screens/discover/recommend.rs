@@ -15,6 +15,7 @@ use crate::components::menus::rows::{hold_cursor, row_menu_on};
 use crate::components::menus::targets::target_menu;
 use crate::components::menus::thing::suggestion_menu;
 use crate::components::own_keys::keep_keys;
+use crate::components::playlist_field::playlist_sources;
 use crate::components::suggestion_row::{SuggestionArt, SuggestionEvent, suggestion_columns, suggestion_row};
 use crate::state::asked::Wish;
 use crate::state::client::Playback;
@@ -30,7 +31,7 @@ pub struct Recommend {
     /// Another button of this view stands out: "Find more" does not.
     pub quiet: bool,
     by: Seed,
-    playlists: Vec<String>,
+    pub(super) playlists: Vec<String>,
     text: String,
     size: Size,
     include_known: bool,
@@ -59,7 +60,7 @@ struct SeedKind {
 }
 
 const SEEDS: [SeedKind; 6] = [
-    SeedKind { seed: Seed::History, name: "What I play most", hint: "", missing: "" },
+    SeedKind { seed: Seed::History, name: "What I play and like", hint: "", missing: "" },
     SeedKind { seed: Seed::Playlist, name: "Playlists", hint: "", missing: "Choose a playlist first." },
     SeedKind {
         seed: Seed::Typed("artist"),
@@ -132,8 +133,11 @@ impl Recommend {
     /// Begins with what `wish` names, unless the last search is still running.
     pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
         match wish {
+            Wish::New => self.by = Seed::History,
             Wish::Song(song) | Wish::Like(song) => (self.by, self.text) = (Seed::Typed("seed"), song),
-            Wish::For(playlist) => (self.by, self.playlists) = (Seed::Playlist, vec![playlist]),
+            Wish::SongFor(playlist) | Wish::For(playlist) => {
+                (self.by, self.playlists) = (Seed::Playlist, vec![playlist]);
+            }
         }
         if !shared.jobs.runs(FIND) {
             self.find(ui, shared, suggestions);
@@ -184,16 +188,16 @@ impl Recommend {
 
     /// The field for what is chosen or typed. Returns whether Enter was pressed in it.
     fn details(&mut self, ui: &mut Ui<'_>, shared: &Shared, hint: &str) -> bool {
+        let width = size::INPUT_SEED;
         if self.by == Seed::Playlist {
-            let names = shared.playlist_options();
-            let choice = ui.multi_combobox(&mut self.playlists, &names).placeholder("Choose playlists");
-            keep_keys(&choice.aria_label("Playlists").w(size::INPUT_SEED).response());
+            let (none, names) = ("Choose playlists", shared.playlist_names());
+            keep_keys(&playlist_sources(ui, "Playlists", none, &mut self.playlists, &names, width));
         }
         if hint.is_empty() {
             return false;
         }
         let input = ui.text_input(&mut self.text).placeholder(hint).aria_label(hint);
-        let input = input.w(size::INPUT_SEED).response();
+        let input = input.w(width).response();
         keep_keys(&input);
         input.submitted()
     }

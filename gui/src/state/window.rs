@@ -52,6 +52,8 @@ pub struct WindowState {
     pub when_closed: Option<WhenClosed>,
     /// The user does without the guide for a new library.
     pub without_guide: bool,
+    /// The page of the guide where the user left it; 0 when they did not.
+    pub guide: usize,
     /// The player that this window started, while it plays: the next window takes it over.
     pub left_playing: Option<String>,
     /// The version that was here last.
@@ -84,6 +86,7 @@ impl Default for WindowState {
             details: false,
             when_closed: None,
             without_guide: false,
+            guide: 0,
             left_playing: None,
             version: String::new(),
             other: Map::new(),
@@ -122,6 +125,12 @@ impl Window {
                 Window::default()
             }
         }
+    }
+
+    /// Where it is kept, and what else belongs to the GUI.
+    pub fn folder(&self) -> PathBuf {
+        let folder = self.path.as_deref().and_then(Path::parent).map(Path::to_owned);
+        folder.unwrap_or_else(|| std::env::temp_dir().join("musicctl-gui"))
     }
 
     /// Saves a change a moment after it was made. For every frame.
@@ -253,6 +262,7 @@ mod tests {
             details: true,
             when_closed: Some(WhenClosed::Keep),
             without_guide: true,
+            guide: 3,
             left_playing: Some("mpv".into()),
             version: "0.0.9".into(),
             other: Map::from_iter([("weather".to_owned(), Value::from(1))]),

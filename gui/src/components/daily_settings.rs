@@ -30,7 +30,7 @@ pub fn daily_settings(ui: &mut Ui<'_>, daily: &Daily, typed: &mut Option<Time>) 
         change = Some(if on { DailyChange::On(None) } else { DailyChange::Off });
     }
     let when = when(daily.without_timer());
-    let about = format!("Downloads songs that you do not have, based on what you play, {when}.");
+    let about = format!("Downloads songs that you do not have, based on what you play and like, {when}.");
     ui.text(&about).muted().text_sm().w_fill();
     let Some(timer) = daily.timer.value.as_ref().filter(|timer| timer.enabled) else { return change };
     let saved = timer.at.as_deref().and_then(time);

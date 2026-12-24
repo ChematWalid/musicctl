@@ -20,6 +20,7 @@ from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
+from ..download.patience import YouTubeRefusesError
 from ..errors import MusicctlError
 from ..ops.library.folders import refuse_missing
 from ..platform.files import remove
@@ -28,10 +29,10 @@ from ..sinks import Sink
 from ..sources.base import FetchRequest, RemoteTrack, Source
 from ..ui.planned import Planned, planned
 from ..ui.plural import count
-from .failures import FailureLog
+from .failures import Failure, FailureLog
 from .grouping import group_playlists, is_empty_remotely, still_known
 from .index import load_index, save_index
-from .matching import find_existing, matches, scan_tracks
+from .matching import Disk, find_existing, matches, scan_tracks
 from .missing import SyncReport, name_unlisted, with_link, without_known_failures
 from .orphans import orphans, used_files
 from .plan import playlist_changes
@@ -178,16 +179,20 @@ class SyncEngine:
         self,
         track: RemoteTrack,
         index: dict[str, str],
-        disk: dict[str, Path],
+        disk: Disk,
         reported: list[Path],
         new_files: set[str],
         failures: FailureLog,
         report: SyncReport,
     ) -> None:
-        """The failure log and the index have no place for a song without an id."""
+        """The failure log and the index have no place for a song without an id, and none for one that YouTube refused."""
         found = find_existing(track, index, self.cfg.tracks_dir, disk, self.merged)
         if found is None:
             found = next((p for p in reported if p.is_file() and matches(track, p.stem)), None)
+        if found is None and track.trouble.later:
+            track.trouble.why = str(YouTubeRefusesError())
+            report.add_missing(Failure.of(track, self.source.name), skipped=False, later=True)
+            return
         if not track.source_id:
             if found is None:
                 name_unlisted(track, self.source.name, report, skipped=False)
@@ -210,7 +215,7 @@ class SyncEngine:
         name: str,
         occurrences: list[RemoteTrack],
         index: dict[str, str],
-        disk: dict[str, Path],
+        disk: Disk,
         options: SyncOptions,
         report: SyncReport,
     ) -> None:

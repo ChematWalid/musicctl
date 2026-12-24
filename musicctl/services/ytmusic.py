@@ -4,26 +4,25 @@ from __future__ import annotations
 
 import json
 import logging
-import os
-import shutil
 import subprocess
-import tempfile
+import sys
 from pathlib import Path
 from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
-from ..core.jobs import run as run_process
-from ..download.spotdl_env import run_json_helper, spotdl_python
+from ..core.lock import brief_lock
+from ..download.spotdl_env import run_json_helper
 from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
 from ..lyrics.cache import MissCache
 from ..platform import folders
-from ..platform.files import remove
-from ..platform.programs import CLIPBOARD
-from ..platform.reading import read_json_if_there
+from ..platform.files import remove, replace
+from ..platform.programs import CLIPBOARD, find_program
+from ..platform.reading import read_json_if_there, read_text
 from ..remotes import RemoteItem, RemotePlaylist
 from ..sync.index import load_index
+from .ytm_login import AGAIN, login_headers
 
 log = logging.getLogger("musicctl")
 
@@ -50,60 +49,82 @@ def require_auth(cfg: MusicConfig) -> Path:
 
 def clipboard_text() -> str:
     """Current clipboard contents."""
-    for cmd in CLIPBOARD:
-        if shutil.which(cmd[0]):
-            proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
-            if proc.returncode == 0 and proc.stdout.strip():
-                return proc.stdout
-    tools = "/".join(cmd[0] for cmd in CLIPBOARD)
-    raise MusicctlError(f"Clipboard is empty or no clipboard tool ({tools}) is installed.")
+    readers = [[found, *cmd[1:]] for cmd in CLIPBOARD if (found := find_program(cmd[0]))]
+    for cmd in readers:
+        proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
+        if proc.returncode == 0 and proc.stdout.strip():
+            return proc.stdout
+    if readers:
+        raise MusicctlError("The clipboard is empty.")
+    raise MusicctlError(f"Reading the clipboard needs {' or '.join(cmd[0] for cmd in CLIPBOARD)}.")
 
 
-def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard: bool = False) -> int:
-    """
-    Browser-headers login. Headers come from `headers_file`, the clipboard, or (default)
-    an interactive paste on stdin. Returns the helper's exit code.
-    """
-    path = auth_file(cfg)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [spotdl_python(), str(HELPERS_DIR / "ytm_auth.py"), str(path)]
+def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard: bool = False) -> None:
+    """Log in with request headers from `headers_file`, the clipboard, or (default) a paste on stdin."""
     if from_clipboard:
-        with tempfile.NamedTemporaryFile("w", suffix=".txt", encoding="utf-8", delete=False) as tmp:
-            os.chmod(tmp.name, 0o600)
-            tmp.write(clipboard_text())
+        headers = clipboard_text()
+    elif headers_file is not None:
+        headers = read_text(headers_file.expanduser())
+    else:
+        print(f"{AGAIN} Paste them, then press Enter and Ctrl-D.", file=sys.stderr)
+        headers = sys.stdin.read()
+    finish_auth(cfg, headers)
+
+
+def finish_auth(cfg: MusicConfig, headers: str) -> dict[str, Any]:
+    """
+    Save the login that is in copied request `headers`, unless YouTube Music refuses it.
+
+    Returns what `check_auth` says of it; without an answer, `{}`: it is saved, and nobody has confirmed it.
+    """
+    path, answer = auth_file(cfg), {}
+    pending = path.with_name(f".{path.name}.new")
+    atomic_write_text(pending, json.dumps(login_headers(headers), indent=4), mode=0o600)
+    try:
         try:
-            return subprocess.run([*cmd, tmp.name], check=False).returncode
-        finally:
-            remove(Path(tmp.name), missing_ok=True)
-    if headers_file is not None:
-        return subprocess.run([*cmd, str(headers_file.expanduser())], check=False).returncode
-    return subprocess.run(cmd, check=False).returncode
-
-
-def finish_auth(cfg: MusicConfig, headers: str) -> None:
-    """Save a login from the text of copied request headers."""
-    path = auth_file(cfg)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [spotdl_python(), str(HELPERS_DIR / "ytm_auth.py"), str(path)]
-    proc = run_process(cmd, input=headers, capture_output=True)
-    if proc.returncode != 0:
-        raise MusicctlError((proc.stderr.strip().splitlines() or ["YouTube Music login failed"])[-1])
+            answer = _whose(pending)
+        except MusicctlError as exc:
+            log.warning("The login is saved, but not confirmed: %s", exc)
+        if refused := answer.get("refused"):
+            raise MusicctlError(f"{refused} {AGAIN}", action="login_ytmusic")
+        replace(pending, path)
+    finally:
+        remove(pending, missing_ok=True)
+    return answer
 
 
 def check_auth(cfg: MusicConfig) -> dict[str, Any]:
     """Ask YouTube Music whose login is saved: `{"account"}`, or `{"refused": reason}`."""
-    answer: dict[str, Any] = run_json_helper(
-        HELPERS_DIR / "ytm_account.py",
-        str(auth_file(cfg)),
-        what="Checking the YouTube Music login",
-        attempts=1,
-    )
+    path = auth_file(cfg)
+    try:
+        _repair(path)
+    except MusicctlError:
+        return {"refused": "The saved login is damaged."}
+    return _whose(path)
+
+
+def _repair(path: Path) -> None:
+    """Version 0.1.0 also saved headers that YouTube does not take."""
+    saved = read_json_if_there(path, {})
+    text = "\n".join(f"{name}: {value}" for name, value in saved.items())
+    if any("." in name or "/" in name for name in saved):
+        atomic_write_text(path, json.dumps(login_headers(text), indent=4), mode=0o600)
+
+
+def _whose(login: Path) -> dict[str, Any]:
+    script, what = HELPERS_DIR / "ytm_account.py", "Checking the login to YouTube Music"
+    answer: dict[str, Any] = run_json_helper(script, str(login), what=what, attempts=1)
     return answer
+
+
+PARTS = ("playlists", "videos", "origins")
 
 
 class PushState:
     """
     `ytmusic_push.json`: what is known of playlists and songs on YouTube Music.
+
+    A push takes minutes and another may run meanwhile, so `save` writes only what was changed here.
 
     Attributes:
         playlists: Playlist name -> its id there.
@@ -116,15 +137,22 @@ class PushState:
 
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "ytmusic_push.json"
-        data: dict[str, dict[str, Any]] = {}
+        self._take(self._stored())
+        self.gone = MissCache(state_dir, "ytmusic_gone")
+
+    def _stored(self) -> dict[str, dict[str, Any]]:
         try:
             data = read_json_if_there(self.path, {})
         except ValueError as exc:
             log.warning("Rebuilding unreadable %s: %s", self.path, exc)
-        self.playlists: dict[str, str] = dict(data.get("playlists", {}))
-        self.videos: dict[str, str] = dict(data.get("videos", {}))
-        self.origins: dict[str, list[str]] = dict(data.get("origins", {}))
-        self.gone = MissCache(state_dir, "ytmusic_gone")
+            data = {}
+        return {name: dict(data.get(name, {})) for name in PARTS}
+
+    def _take(self, data: dict[str, dict[str, Any]]) -> None:
+        self._before = {name: dict(data[name]) for name in PARTS}
+        self.playlists: dict[str, str] = data["playlists"]
+        self.videos: dict[str, str] = data["videos"]
+        self.origins: dict[str, list[str]] = data["origins"]
 
     def known(self, file: str, origin: str) -> str:
         """The video of `file` if it is known from `origin`, else ""."""
@@ -142,10 +170,16 @@ class PushState:
             self.origins[file] = [video_id, origin]
 
     def save(self) -> None:
-        """Persist the state."""
-        names = ("playlists", "videos", "origins")
-        data = {name: getattr(self, name) for name in names}
-        atomic_write_text(self.path, json.dumps(data, indent=2, ensure_ascii=False))
+        """Persist what was changed here, together with what other programs saved meanwhile."""
+        with brief_lock(self.path.with_suffix(".lock")):
+            data = self._stored()
+            for name, stored in data.items():
+                before, now = self._before[name], getattr(self, name)
+                for key in before.keys() - now.keys():
+                    stored.pop(key, None)
+                stored.update({key: value for key, value in now.items() if before.get(key) != value})
+            atomic_write_text(self.path, json.dumps(data, indent=2, ensure_ascii=False))
+        self._take(data)
 
 
 def synced_video_ids(cfg: MusicConfig) -> dict[str, str]:

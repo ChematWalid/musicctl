@@ -11,6 +11,7 @@ from ..core.lock import library_lock
 from ..core.merged import merged_files
 from ..download.local import TrackIndex
 from ..errors import EXIT_PARTIAL, UsageError
+from ..ops.tracks import counted
 from ..query.sources import add_seed_options, recommend
 from ..services import suggestions
 from ..services.recommend import next_available_playlist_name
@@ -99,7 +100,7 @@ def _add_targets(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--refresh-cache",
         action="store_true",
-        help="Find others than the last ones, from what you play; for `musicctl home`",
+        help="Find others than the last ones, from what you play and like; for `musicctl home`",
     )
     p.add_argument("--if-due", action="store_true", help="With --daily: only if today's is not there yet")
     p.add_argument(
@@ -167,11 +168,10 @@ def run(ctx: Context) -> int:
         {
             "playlists": targets,
             "downloaded": len(entries),
-            "failed": len(refused),
-            "not_downloaded": refused,
+            **counted(refused),
             "refreshed": ctx.refresh(targets),
         },
-        f"Recommendations saved to {', '.join(targets)} ({count(len(entries), 'song')}, {len(refused)} failed).",
+        f"Recommendations saved to {', '.join(targets)} ({count(len(entries), 'song')}, {counted(refused)['failed']} failed).",
     )
     return EXIT_PARTIAL if refused and not entries else 0
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core import secrets
-from ..core.config import MusicConfig
+from ..core.config import MARK, MusicConfig
 from ..core.lock import library_lock
 from ..core.secrets import SECRETS, env_name, saved_secret
 from ..core.toml import set_key
@@ -134,7 +134,7 @@ def _changed(path: Path, key: str, value: str | None) -> bytes:
     The errors on the way are not chained to the one that is raised: they can carry the content of the file.
     """
     try:
-        old = read_bytes(path).decode()
+        old = read_bytes(path).decode().removeprefix(MARK)
         tomllib.loads(old)
     except FileNotFoundError:
         old = ""
