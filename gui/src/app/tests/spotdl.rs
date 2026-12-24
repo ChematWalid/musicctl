@@ -153,11 +153,11 @@ fn the_question_fits_in_every_window() {
             let (client, mut harness) = start();
             harness.ctx.set_theme(theme(Default::default()));
             harness.ctx.set_system_text_scale(text);
-            harness.resize(w, h);
             without_spotdl(&client, "add ");
             installs(&client, "winget: There is no internet.");
             add_a_link(&mut harness, "https://open.spotify.com/track/1");
             draw_until(&mut harness, "the question", asks);
+            harness.resize(w, h);
             harness.settle();
             picture(&harness, &format!("spotdl-1-{name}-{size}"));
             harness.click(Role::Button, "Install spotDL");
@@ -166,6 +166,10 @@ fn the_question_fits_in_every_window() {
             picture(&harness, &format!("spotdl-2-{name}-{size}"));
             let again = harness.get(Role::Button, "Try again").rect();
             assert!(again.y + again.h <= h as f32 && again.x + again.w <= w as f32, "{size}: {again:?}");
+            harness.click(Role::Button, "Not now");
+            harness.settle();
+            picture(&harness, &format!("spotdl-3-{name}-{size}"));
+            assert_eq!(song(&harness), "https://open.spotify.com/track/1");
         }
     }
 }
