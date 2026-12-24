@@ -31,7 +31,7 @@ from ..ui.plural import count
 from .failures import Failure, FailureLog
 from .grouping import group_playlists, is_empty_remotely
 from .index import load_index, save_index
-from .matching import find_existing, matches, scan_tracks
+from .matching import Disk, find_existing, matches, scan_tracks
 from .missing import SyncReport, name_unlisted, with_link, without_known_failures
 from .orphans import orphans, used_files
 from .plan import playlist_changes
@@ -174,7 +174,7 @@ class SyncEngine:
         self,
         track: RemoteTrack,
         index: dict[str, str],
-        disk: dict[str, Path],
+        disk: Disk,
         reported: list[Path],
         new_files: set[str],
         failures: FailureLog,
@@ -210,7 +210,7 @@ class SyncEngine:
         name: str,
         occurrences: list[RemoteTrack],
         index: dict[str, str],
-        disk: dict[str, Path],
+        disk: Disk,
         options: SyncOptions,
         report: SyncReport,
     ) -> None:

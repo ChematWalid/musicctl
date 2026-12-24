@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from ..core.fsutil import atomic_write_text
-from ..core.positions import resolve_insert_index
+from ..core.positions import position
 from ..errors import EXIT_PARTIAL
 from ..formats import FORMATS, format_for_path
 from ..formats.base import TrackRef
@@ -47,7 +47,7 @@ def _add_options(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--at",
         default="end",
-        type=_valid(lambda text: resolve_insert_index(text, 0)),
+        type=position,
         metavar="POS",
         help="'start', 'end' or a 1-based index",
     )

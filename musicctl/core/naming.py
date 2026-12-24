@@ -9,6 +9,8 @@ from functools import lru_cache
 from ..platform.names import usable
 
 AUDIO_EXTENSIONS = frozenset({".mp3", ".opus", ".flac", ".m4a", ".ogg", ".wav"})
+PART_BYTES = 110
+"""Of the artist and the title in the name of a file. File systems allow 255 for both, the number and the endings."""
 KEPT_KEYS = 1 << 15
 """How many texts the comparisons remember: `musicctl serve` compares the same library again and again."""
 _UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -20,15 +22,31 @@ _NOISE = re.compile(
 )
 
 
+VERSIONS = re.compile(
+    r"\b(live|remix|cover|sped[\s-]*up|slowed|instrumental|acoustic|karaoke|nightcore|reverb|demo|8d|extended"
+    r"|orchestral|unplugged|tribute|mashup)(?:ed|e?s)?\b",
+    re.IGNORECASE,
+)
+"""Words that name another version."""
+_KEPT = re.compile(rf"{VERSIONS.pattern}|\b(?:edit|mix|bootleg|vip|stripped|reprise)\b", re.IGNORECASE)
+_GUEST = re.compile(r"\s*[\(\[]?(?:feat|ft|featuring)\b", re.IGNORECASE)
+
 _NOT_ALPHANUMERIC = re.compile(r"[\W_]+")
 
 
 def strip_noise(text: str) -> str:
     """`text` without "(Official Audio)", "[HD]", "(feat. X)", "- 2011 Remaster" and similar.
 
-    Version markers such as "(Live)" or "(10 Minute Version)" stay: those are different recordings.
+    Version markers such as "(Live)" or "(10 Minute Version)" stay: those are different recordings. Of
+    "(Official Live Video)", "(Live)" stays.
     """
-    return _NOISE.sub("", text).strip() or text
+    return _NOISE.sub(_versions_in, text).strip() or text
+
+
+def _versions_in(noise: re.Match[str]) -> str:
+    """What stays of `noise`; the name of a guest, such as "Cover Drive", is no version."""
+    words = [] if _GUEST.match(noise[0]) else [word[0] for word in _KEPT.finditer(noise[0])]
+    return f" ({' '.join(words)})" if words else ""
 
 
 @lru_cache(maxsize=KEPT_KEYS)
@@ -66,3 +84,10 @@ def sanitize_filename(name: str, fallback: str = "Unknown") -> str:
     """Replace filesystem-unsafe characters with `_` and trim dots/spaces; no name of a device on Windows."""
     cleaned = _UNSAFE_CHARS.sub("_", name).strip(" .")
     return usable(cleaned or fallback)
+
+
+def file_part(name: str) -> str:
+    """The artist or the title as it is in the name of a file: usable, and not longer than `PART_BYTES`."""
+    whole = sanitize_filename(name)
+    short = whole.encode()[:PART_BYTES].decode(errors="ignore")
+    return whole if short == whole else sanitize_filename(short)

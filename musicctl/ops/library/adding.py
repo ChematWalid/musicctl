@@ -19,7 +19,7 @@ from ...core.config import MusicConfig, expand_path
 from ...core.copying import Stamp, copy, link, same_content, stamp, stands_for
 from ...core.fsutil import ensure_link
 from ...core.merged import merged_files
-from ...core.naming import AUDIO_EXTENSIONS, normalize_key, sanitize_filename
+from ...core.naming import AUDIO_EXTENSIONS, file_part, normalize_key, sanitize_filename
 from ...core.progress import StepProgress, no_progress
 from ...download.local import TrackIndex
 from ...errors import MusicctlError, UsageError
@@ -114,9 +114,10 @@ class _Library:
         "Track 1" of several albums each get a number.
         """
         tags = read_tags(song)
-        label = f"{tags.artist} - {tags.title}" if tags.artist and tags.title else song.stem
-        stem, key = sanitize_filename(label), normalize_key(label)
+        stem, key = sanitize_filename(song.stem), ""
         if tags.artist and tags.title:
+            stem = f"{file_part(tags.artist)} - {file_part(tags.title)}"
+            key = normalize_key(stem)
             found = self._index.find(tags.artist, tags.title)
             twin = self.folder / found if found else self._new.get(key)
             if twin:

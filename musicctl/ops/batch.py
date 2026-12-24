@@ -9,6 +9,7 @@ from functools import partial
 from typing import Any
 
 from ..core.models import TrackResult
+from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
 from ..download import (
     SPOTDL,
@@ -23,6 +24,7 @@ from ..download import (
 from ..inputs.batch import BatchItem
 from .duplicates import DuplicatePolicy
 from .edit import add_track
+from .playlists import usable_name
 
 log = logging.getLogger("musicctl")
 
@@ -91,6 +93,9 @@ def _add_row(
         return
     hint = item.query or f"{item.artist} - {item.title}".strip(" -")
     try:
+        resolve_insert_index(position, 0)
+        for name in targets:
+            usable_name(name)
         track = resolve_and_download(
             store.cfg,
             query=item.query,

@@ -14,7 +14,7 @@ from ..core.cleaning import clean_song
 from ..core.config import MusicConfig
 from ..core.jobs import Popen, run
 from ..core.models import TrackResult
-from ..core.naming import sanitize_filename
+from ..core.naming import PART_BYTES, file_part
 from ..core.tag_writing import write_fields
 from ..errors import DownloadError, MusicctlError
 from ..smart.tags import read_tags
@@ -167,9 +167,9 @@ def download_via_ytdlp(
 ) -> TrackResult:
     """Download a YouTube URL using yt-dlp. Raises `DownloadError` when it fails, or `YouTubeRefusesError`."""
     if artist and title:
-        out_tpl = f"{sanitize_filename(artist)} - {sanitize_filename(title)}.%(ext)s"
+        out_tpl = f"{file_part(artist)} - {file_part(title)}.%(ext)s"
     else:
-        out_tpl = "%(artist,uploader)s - %(title)s.%(ext)s"
+        out_tpl = f"%(artist,uploader).{PART_BYTES}B - %(title).{PART_BYTES}B.%(ext)s"
 
     cmd = _command(cfg, out_tpl)
     cfg.tracks_dir.mkdir(parents=True, exist_ok=True)
