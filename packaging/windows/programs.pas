@@ -148,8 +148,8 @@ begin
         ShowOffer(I, False, '')
       else begin
         Number := Number + 1;
-        ProgramsPage.SubCaptionLabel.Caption := Format('Installing %s (%d of %d). This can take some minutes.',
-          [Offers[I].Name, Number, Count]);
+        ProgramsPage.SubCaptionLabel.Caption := 'Installing ' + Offers[I].Name + ' (' + IntToStr(Number) + ' of ' +
+          IntToStr(Count) + '). This can take some minutes.';
         InstallOffer(I);
       end;
       Result := Result and not IsMissing(I);
