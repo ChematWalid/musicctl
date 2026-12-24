@@ -15,12 +15,34 @@ param(
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 . $PSScriptRoot/window.ps1
+Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using Accessibility;
+public static class ScreenReader {
+    const uint Client = 0xFFFFFFFC;
+    [DllImport("oleacc.dll", PreserveSig = false)]
+    static extern void AccessibleObjectFromWindow(
+        IntPtr window, uint part, ref Guid kind, [MarshalAs(UnmanagedType.IUnknown)] out object found);
+    public static object[][] Lines(IntPtr list) {
+        Guid kind = typeof(IAccessible).GUID;
+        object found;
+        AccessibleObjectFromWindow(list, Client, ref kind, out found);
+        IAccessible told = (IAccessible)found;
+        object[][] lines = new object[told.accChildCount][];
+        for (int i = 0; i < lines.Length; i++)
+            lines[i] = new object[] { told.get_accName(i + 1), Convert.ToInt32(told.get_accState(i + 1)) };
+        return lines;
+    }
+}
+"@
+$IsGrey, $IsTicked = 0x1, 0x10
 $app = "$env:LOCALAPPDATA\Programs\musicctl"
 $programs = "mpv", "yt-dlp", "spotdl", "ffmpeg"
 $MinutesForAll = 15
 
 function Assert([bool]$Holds, [string]$What) {
-    if (-not $Holds) { Save-Picture "failed"; throw "Not so: $What" }
+    if (-not $Holds) { throw "Not so: $What" }
     "ok: $What"
 }
 function Get-States {
@@ -28,27 +50,44 @@ function Get-States {
     & "$app\musicctl.exe" setup --programs | ForEach-Object { $name, $state, $text = $_ -split "`t"; $states[$name] = $state }
     $states
 }
-function Get-Line([string]$Begins) {
+function Get-Things {
     <# .SYNOPSIS
-    The checkbox of a program as a screen reader has it, also when it is grey. #>
+    All that UI Automation finds in the window. #>
     $of = [Windows.Automation.AutomationElement]
     $own = New-Object Windows.Automation.PropertyCondition($of::ProcessIdProperty, $script:window.Id)
-    $everything = [Windows.Automation.TreeScope]::Descendants
-    $top = $of::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, $own)
-    $top.FindAll($everything, [Windows.Automation.Condition]::TrueCondition) |
-        Where-Object { $_.Current.Name -like "$Begins*" } | Select-Object -First 1
+    foreach ($top in $of::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $own)) {
+        $top.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+    }
 }
-function Test-Ticked([string]$Begins) {
-    $line = Get-Line $Begins
-    $line.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq "On"
+function Test-Said([string]$Begins) {
+    <# .SYNOPSIS
+    Whether a text of the window begins like this, also when it cannot be clicked. #>
+    [bool](Get-Things | Where-Object { $_.Current.Name -like "$Begins*" })
 }
+function Get-Lines {
+    <# .SYNOPSIS
+    The programs of the page as a screen reader has them. The list of Inno Setup tells whether a line is ticked only
+    to MSAA, which UI Automation does not pass on to .NET. #>
+    $list = Get-Things | Where-Object { $_.Current.ClassName -eq "TNewCheckListBox" -and -not $_.Current.IsOffscreen } | Select-Object -First 1
+    if (-not $list) { return }
+    foreach ($line in [ScreenReader]::Lines([IntPtr]$list.Current.NativeWindowHandle)) {
+        [pscustomobject]@{ Text = $line[0]; Ticked = [bool]($line[1] -band $IsTicked); Grey = [bool]($line[1] -band $IsGrey) }
+    }
+}
+function Get-Line([string]$Begins) {
+    $line = Get-Lines | Where-Object Text -like "$Begins*" | Select-Object -First 1
+    if (-not $line) { throw "There is no line about $Begins" }
+    $line
+}
+function Test-Ticked([string]$Begins) { (Get-Line $Begins).Ticked }
 function Open-ProgramsPage([string]$Program) {
     [void](Start-Process $Program)
     Join-Window "*setup*.tmp"
     if (-not $script:isRepair) { Wait-Shown "Select Destination Location"; Send-Key "{ENTER}" }
     Wait-Shown $(if ($script:isRepair) { "Repair musicctl" } else { "Ready to Install" })
     Send-Key "{ENTER}"
-    [void](Wait-For "the page" { Get-Line "What musicctl works with" })
+    [void](Wait-For "the page" { (Test-Said "What musicctl works with") -and (Get-Lines) })
+    Get-Lines | Out-String | Write-Host
 }
 function Close-Setup {
     Wait-Shown "musicctl $version is installed"
@@ -82,7 +121,7 @@ function Install-All {
     Start-Sleep 5
     Save-Picture "programs-7-installing"
     $script:PatienceSeconds = 60 * $MinutesForAll
-    [void](Wait-For "all programs" { (Get-Line "musicctl $version is installed") -or (Get-Line "Not everything was installed") })
+    [void](Wait-For "all programs" { (Test-Said "musicctl $version is installed") -or (Test-Said "Not everything was installed") })
     $script:PatienceSeconds = 90
     Save-Picture "programs-8-installed"
     Close-Setup
@@ -114,11 +153,16 @@ function Install-All {
     Join-Window "*setup*.tmp"
     Wait-Shown "Repair musicctl"
     Send-Key "{ENTER}"
-    [void](Wait-For "the end" { Get-Line "musicctl $version is installed" })
+    [void](Wait-For "the end" { Test-Said "musicctl $version is installed" })
     "ok: with all of them there, the page is left out"
     Close-Setup
 }
 
+trap {
+    Save-Picture "failed"
+    try { Get-Lines | Out-String | Write-Host } catch { Write-Host "The lines cannot be read: $_" }
+    break
+}
 $version = (Split-Path $Setup -Leaf) -replace "^musicctl-(.+)-windows-setup.exe$", '$1'
 $realPath = $env:PATH
 $isRepair = $false
@@ -131,9 +175,9 @@ Assert (Test-Ticked "mpv") "mpv is ticked"
 Assert (Test-Ticked "ffmpeg") "ffmpeg is ticked"
 Assert (Test-Ticked "spotdl") "spotdl is ticked"
 Send-Key "{ENTER}"
-[void](Wait-For "the end" { Get-Line "Not everything was installed" })
+[void](Wait-For "the end" { Test-Said "Not everything was installed" })
 Save-Picture "programs-2-failed-large-text"
-Assert ((Get-Line "mpv").Current.Name -like "*There is no internet.*") "the page says why"
+Assert ((Get-Line "mpv").Text -like "*There is no internet.*") "the page says why"
 Send-Key "{ENTER}"
 Close-Setup
 Assert ((Get-States)["mpv"] -eq "needed") "musicctl is installed and says that mpv is missing"
@@ -149,8 +193,8 @@ Assert (-not (Test-Ticked "yt-dlp")) "a click unticks it"
 Send-Key "%i"
 Send-Key " "
 Save-Picture "programs-3-stopping"
-[void](Wait-For "the end" { Get-Line "Not everything was installed" })
-Assert ((Get-Line "ffmpeg").Current.Name -notlike "*internet*") "the next one was not begun"
+[void](Wait-For "the end" { Test-Said "Not everything was installed" })
+Assert ((Get-Line "ffmpeg").Text -notlike "*internet*") "the next one was not begun"
 Save-Picture "programs-4-stopped"
 Send-Key "{ENTER}"
 Close-Setup

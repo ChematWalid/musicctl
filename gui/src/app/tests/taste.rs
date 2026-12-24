@@ -137,7 +137,7 @@ fn without_anything_the_page_is_offered_and_nothing_is_red() {
     let (client, mut harness) = start_empty(likes(&[], &[]));
     let nothing = "There is nothing to start from yet. Say what you like, or play some music.";
     let refused = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": nothing, "exit_code": 1, "action": "choose_taste"}});
+        "error": {"type": "NothingYetError", "message": nothing, "exit_code": 1, "action": "choose_taste"}});
     client.answers.lock().unwrap().insert(0, ("recommend --size".into(), refused));
     harness.app.page = Page::Discover;
     harness.settle();
@@ -167,4 +167,47 @@ fn home_goes_without_songs() {
     picture(&harness, "taste-home");
     assert!(harness.find(Role::Button, "Allow recommended songs").is_some());
     assert!(harness.find(Role::Button, "Add songs from a folder").is_some());
+}
+
+/// The library says what to do as long as it is empty.
+#[test]
+fn an_empty_library_leads_to_the_songs_of_a_folder() {
+    let (client, mut harness) = start_empty(likes(&[], &[]));
+    answer(&client, "list", json!([]));
+    harness.click(Role::Link, "Library");
+    until(&mut harness, "No songs yet");
+    harness.settle();
+    picture(&harness, "library-empty");
+    harness.click(Role::Button, "Add songs from a folder");
+    until(&mut harness, "Do you have songs already?");
+}
+
+/// Each name can be clicked and “Next” is in the window, however large the text and small the window.
+#[test]
+fn the_page_fits_in_every_window() {
+    let mut found = likes(&["Jazz", "Electronic"], &["The Paper Kites Club and Friends of the Orchestra"]);
+    let genres = ["Pop", "Rock", "Hip-Hop", "Electronic", "Indie", "Jazz", "Classical", "Metal", "Afrobeats"];
+    found["taste"]["known_genres"] = [genres, genres.map(|_| "Drum and Bass")].concat().into();
+    found["taste"]["known_artists"] = ["Mira Vale", "Juno Reed", "Amber Field", "فيروز"].into();
+    let themes = [("light", crate::theme::light as fn(_) -> _), ("dark", crate::theme::dark)];
+    for (name, theme) in themes {
+        for (size, (w, h), text) in [("small", (900, 480), 1.0), ("large-text", (1200, 760), 1.5)] {
+            let (_, mut harness) = start_empty(found.clone());
+            harness.ctx.set_theme(theme(Default::default()));
+            harness.ctx.set_system_text_scale(text);
+            harness.resize(w, h);
+            for step in [crate::screens::setup::TASTE, crate::screens::setup::LAST] {
+                harness.app.model.setup.step = step;
+                harness.app.page = Page::Setup;
+                harness.settle();
+                picture(&harness, &format!("taste-{step}-{name}-{size}"));
+                for button in harness.all(Role::Button) {
+                    let place = button.rect();
+                    assert!(place.x + place.w <= w as f32, "{size}: {:?} {place:?}", button.name());
+                }
+                let back = harness.get(Role::Button, "Back").rect();
+                assert!(back.y + back.h <= h as f32, "{size}: {back:?}");
+            }
+        }
+    }
 }

@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from ..core.activity import ActivityLog, Entry
+from ..core.activity import ActivityLog, Entry, Origin
 from ..core.config import MusicConfig
 from ..core.daily_names import NAMES, WEEKDAYS, daily_name
 from ..core.store import PlaylistStore
@@ -193,7 +193,8 @@ def too_many(store: PlaylistStore, keep: int, newest: str) -> list[str]:
     return others[keep - 1 :]
 
 
-def last_run(state_dir: Path) -> Entry | None:
-    """How the last run went, whoever started it (None: it is not in the log)."""
+def last_run(state_dir: Path, origin: Origin | None = None) -> Entry | None:
+    """How the last run went that `origin` started, or anyone (None: it is not in the log)."""
     runs = ActivityLog(state_dir).entries()
-    return next((run for run in runs if "--daily" in run.command.split()), None)
+    mine = (run for run in runs if origin in (None, run.origin))
+    return next((run for run in mine if "--daily" in run.command.split()), None)

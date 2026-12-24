@@ -231,10 +231,14 @@ cpui::actions! {
         Sidebar = "sidebar",
         /// Shows the logins.
         Accounts = "accounts",
+        /// Shows what can be synced.
+        Services = "services",
         /// Shows the folders of the library, and where songs are added from another one.
         Folders = "folders",
         /// Shows the page of the guide about programs.
         Programs = "programs",
+        /// Shows the page of the guide that adds songs.
+        Songs = "songs",
         /// Shows the page of the guide about what the user likes.
         Taste = "taste",
         /// Shows the smart playlists and rules to begin with.
@@ -257,8 +261,8 @@ cpui::actions! {
         Problems = "problems",
         /// Shows the words that filters and queries are made of.
         QueryWords = "query-words",
-        /// Opens the playlist that came back last.
-        OpenRestored = "open-restored",
+        /// Opens the playlist that the last message offers.
+        OpenOffered = "open-offered",
         /// Writes down the lyrics of a song for which none were found, by listening to it.
         WriteLyrics = "write-lyrics",
     }

@@ -14,7 +14,7 @@ from ..core.store import PlaylistStore
 from ..download.local import find_existing_in_tracks
 from ..download.providers import NO_NETWORK, OFFLINE, VIDEO_ID, video_url
 from ..download.spotdl_env import run_json_helper
-from ..errors import MusicctlError, UsageError
+from ..errors import MusicctlError, NothingYetError, UsageError
 from ..helpers import HELPERS_DIR
 from .seeds import NOTHING
 from .suggestions import Recommendation as Recommendation
@@ -48,7 +48,7 @@ def fetch_recommendations(
         skip: `Artist - Title` of songs to leave out, besides those the user has dismissed.
     """
     if not seeds:
-        raise MusicctlError(NOTHING, action="choose_taste")
+        raise NothingYetError(NOTHING, action="choose_taste")
 
     raw_items = _ask(seeds)
     seed_keys = {normalize_key(s["text"]) for s in seeds if s["kind"] == "song"}

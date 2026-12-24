@@ -70,6 +70,13 @@ def test_only_songs_of_the_library_can_be_told(
     assert in_the_playlist(cfg) == [] and PHONE.plays(cfg) == []
 
 
+def test_a_like_makes_no_playlist_where_the_disk_is_gone(api: Api, cfg: MusicConfig) -> None:
+    assert ask(api, "star", id=ONE)["status"] == "ok"
+    cfg.playlists_dir.rename(cfg.playlists_dir.with_name("away"))
+    assert ask(api, "star", id=TWO)["status"] == "failed"
+    assert not cfg.playlists_dir.exists()
+
+
 def test_twenty_likes_do_not_wait_for_twenty_refreshes(
     api: Api, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
