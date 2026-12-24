@@ -47,7 +47,7 @@ impl Discover {
     pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
         self.tab = Tab::Add;
         match wish {
-            Wish::Song(words) if words.is_empty() => {}
+            Wish::Song(words) if words.is_empty() => self.add.reveal = true,
             Wish::Song(words) => self.add.song = words,
             Wish::SongFor(playlist) => self.add.target = playlist,
             Wish::Like(_) | Wish::For(_) => {
