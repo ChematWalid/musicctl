@@ -1,5 +1,7 @@
 # Why some checks leave files out: musicctl/helpers/ runs in spotDL's interpreter, not in musicctl's environment;
 # the ID3 frame classes of mutagen are untyped; Arabic lyrics in tests look like confusable characters.
+# Why not every Python 3.12 and 3.13: before 3.12.7 and in 3.13.0, argparse does not take an optional word after an
+# option, as in `library add --copy FOLDER` (gh-59317 of CPython).
 
 [build-system]
 requires = ["hatchling>=1.25"]
@@ -10,7 +12,7 @@ name = "musicctl"
 version = "0.1.0"
 description = "Manage a local music library and keep playlists in sync across players and services."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.12.7,!=3.13.0"
 license = "MIT"
 authors = [{ name = "Walid Chemat" }]
 dependencies = [
