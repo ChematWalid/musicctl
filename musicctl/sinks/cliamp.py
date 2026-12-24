@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import logging
-import shutil
 import subprocess
 
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
+from ..platform.programs import find_program
 from .base import SINKS
 
 log = logging.getLogger("musicctl")
@@ -28,7 +28,7 @@ class CliampSink:
 
     def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
         """Delete the playlist from cliamp. cliamp may never have had it."""
-        cliamp_bin = shutil.which("cliamp")
+        cliamp_bin = find_program("cliamp")
         if cliamp_bin and not dry_run:
             proc = subprocess.run(
                 [cliamp_bin, "playlist", "delete", playlist],
@@ -41,7 +41,7 @@ class CliampSink:
 
     def refresh(self, cfg: MusicConfig, playlists: list[str], dry_run: bool) -> bool:
         """Delete and re-import each playlist in cliamp. False if cliamp is missing or any import fails."""
-        cliamp_bin = shutil.which("cliamp")
+        cliamp_bin = find_program("cliamp")
         if dry_run or not cliamp_bin:
             return False
         ok = True

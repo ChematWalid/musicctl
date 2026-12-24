@@ -8,6 +8,8 @@ from dataclasses import asdict
 from pathlib import Path
 
 from ..backup import RestoreReport, apply_restore, plan_restore
+from ..backup.config import PHONE_REACH
+from ..core.downloading import take_turn
 from ..errors import UsageError
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
@@ -36,6 +38,17 @@ def _summary(report: RestoreReport, dry_run: bool) -> str:
             f"This machine's folders, addresses and programs are kept; not used: {', '.join(report.paths_not_used)} "
             "(--with-paths uses them: only for a backup of your own)."
         )
+    if ".".join(PHONE_REACH) in report.paths_not_used:
+        lines.append(
+            "The phone does not get here through the network at home, as in the backup: that is decided on this "
+            "computer. Choose it in the settings of the GUI (Phone, “How the phone gets here”) or with "
+            "`musicctl config set phone.reach home`."
+        )
+    if report.queries_not_used:
+        lines.append(
+            f"Not followed, as they are no links of Spotify: {', '.join(report.queries_not_used)}. "
+            "If you typed them yourself, add them again to [spotify] queries in config.toml."
+        )
     if report.missing_audio:
         lines.append(
             f"In these playlists, {count(report.missing_audio, 'song')} without an audio file here. "
@@ -61,7 +74,9 @@ def run(ctx: Context) -> int:
         report = plan.report
         if not ctx.dry_run:
             bar = ctx.steps()
-            report = apply_restore(ctx.cfg, zf, plan, progress=bar)
+            take_turn()
+            with ctx.changing():
+                report = apply_restore(ctx.cfg, zf, plan, progress=bar)
             bar.finish("Restored")
     ctx.out.emit(asdict(report), _summary(report, ctx.dry_run))
     return 0
@@ -73,6 +88,8 @@ COMMAND = register(
         "Bring back a backup made with `backup`",
         configure,
         run,
+        downloads=True,
+        without_library=("*",),
         title=lambda args: f"Restore the backup {args.file.name}",
     )
 )

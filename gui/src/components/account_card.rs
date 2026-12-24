@@ -20,11 +20,17 @@ pub struct AccountCard<'a> {
     pub steps: &'a [&'a str],
     /// Whether the user must copy something to finish the login.
     pub needs_code: bool,
+    /// Whether playlists can be synced from there.
+    pub has_playlists: bool,
 }
 
 pub enum AccountEvent {
     LogIn,
     LogOut,
+    /// Ask the service whether it accepts the login.
+    Check,
+    /// Go where its playlists are synced.
+    Sync,
     OpenPage(String),
     /// With what the user typed or pasted.
     Finish(String),
@@ -34,33 +40,31 @@ pub enum AccountEvent {
 
 impl AccountCard<'_> {
     /// `account` is there once its state is known, `login` when one has started. While `busy`,
-    /// something is being changed.
+    /// something is being changed; while `checking`, the services are asked.
     pub fn show(
         &self,
         ui: &mut Ui<'_>,
         account: Option<&Account>,
         login: Option<&mut Login>,
         busy: bool,
+        checking: bool,
     ) -> Option<AccountEvent> {
         let mut event = None;
         let mut asking = ui.local("asking", || false);
         ui.column().w_fill().pb(space::PAGE).gap(space::MEDIUM).children(|ui| {
             ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
                 ui.column().w_fill().gap(space::TIGHT).children(|ui| {
-                    ui.row().gap(space::SMALL).items_center().children(|ui| {
-                        ui.heading(self.name);
-                        if let Some(account) = account {
-                            state(ui, account);
-                        }
-                    });
-                    ui.text(self.about).muted().w_fill();
+                    self.heading(ui, account, checking);
                 });
                 if let Some(account) = account {
-                    event = self.buttons(ui, account, login.is_some(), busy, &mut asking);
+                    let buttons = ui.flow().gap(space::MEDIUM).justify_end();
+                    event =
+                        buttons.children(|ui| self.buttons(ui, account, login.is_some(), busy, &mut asking));
                 }
             });
             if let Some(account) = account {
                 detail(ui, account);
+                event = event.take().or(self.next(ui, account, checking));
             }
             if asking {
                 event = self.log_out(ui, busy, &mut asking).or(event.take());
@@ -71,6 +75,17 @@ impl AccountCard<'_> {
         });
         ui.local_mut("asking", || false, |kept| *kept = asking);
         event
+    }
+
+    /// Its name, whether it works, and what it is for.
+    fn heading(&self, ui: &mut Ui<'_>, account: Option<&Account>, checking: bool) {
+        ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
+            ui.heading(self.name);
+            if let Some(account) = account {
+                state(ui, account, checking);
+            }
+        });
+        ui.text(self.about).muted().w_fill();
     }
 
     /// To log in and out. Sets `asking` once the user wants to log out.
@@ -99,6 +114,25 @@ impl AccountCard<'_> {
             *asking |= button.aria_label(format_args!("Log out of {}", self.name)).clicked();
         }
         event
+    }
+
+    /// On to the playlists, or to ask the service again when it has not confirmed the login.
+    fn next(&self, ui: &mut Ui<'_>, account: &Account, checking: bool) -> Option<AccountEvent> {
+        if account.state != Connection::Connected {
+            return None;
+        }
+        if account.confirmed {
+            let button = self.has_playlists.then(|| ui.button("Sync your playlists").icon(IconName::Sync))?;
+            let button = button.outline().small();
+            let button = button.aria_label(format_args!("Sync your playlists from {}", self.name));
+            return button.clicked().then_some(AccountEvent::Sync);
+        }
+        if checking {
+            return None;
+        }
+        let button = ui.button("Check again").icon(IconName::Refresh).outline().small();
+        let button = button.aria_label(format_args!("Check the login to {} again", self.name));
+        button.clicked().then_some(AccountEvent::Check)
     }
 
     /// Asks whether to log out; `asking` ends with an answer.
@@ -151,7 +185,7 @@ impl AccountCard<'_> {
                 }
                 let ready = !self.needs_code || !login.code.trim().is_empty();
                 if ui.button("Finish").primary().disabled(!ready || busy).clicked() {
-                    event = Some(AccountEvent::Finish(std::mem::take(&mut login.code)));
+                    event = Some(AccountEvent::Finish(login.code.clone()));
                 }
             }
             if ui.button("Cancel").ghost().aria_label("Cancel the login").disabled(busy).clicked() {
@@ -176,8 +210,12 @@ fn detail(ui: &mut Ui<'_>, account: &Account) {
     }
 }
 
-fn state(ui: &mut Ui<'_>, account: &Account) {
+fn state(ui: &mut Ui<'_>, account: &Account, checking: bool) {
     match account.state {
+        Connection::Connected if !account.confirmed && checking => drop(ui.badge("Checking…")),
+        Connection::Connected if !account.confirmed => {
+            ui.badge("Saved, not confirmed").warning().icon(IconName::Warning);
+        }
         Connection::Connected => {
             let text = match &account.account {
                 Some(name) => format!("Connected as {name}"),

@@ -9,7 +9,36 @@ use super::loaded::{Answer, answer};
 use super::message::message;
 use super::missing::Missing;
 use super::model::Model;
+use super::refused::left;
 use crate::nav::{Command, Page};
+use crate::text::count_tracks;
+
+impl Model {
+    /// Says how a job with these `args` ended, and what comes next.
+    pub(super) fn tell(
+        &mut self,
+        ui: &mut Ui<'_>,
+        title: &str,
+        args: &[String],
+        result: Result<Envelope, String>,
+    ) {
+        let shared = &mut self.shared;
+        shared.lists_of_songs.settle(args, &result);
+        let told = |it: &Envelope| shared.tell_refused(ui, args, it) || shared.tell_added(ui, args, it);
+        if !result.as_ref().is_ok_and(told) {
+            report(self, ui, title, result);
+            return;
+        }
+        let left = result.map_or(0, |it| left(&it.data));
+        if left > 0 && self.page != Page::Activity {
+            let toast = message(ui, format_args!("YouTube refuses for now: {} left", count_tracks(left)));
+            toast
+                .warning()
+                .description("“Try again” gets the rest later.")
+                .action("Details", Command::Activity);
+        }
+    }
+}
 
 /// Says how a job ended.
 pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<Envelope, String>) {
@@ -30,11 +59,20 @@ pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<En
         return;
     }
     let why = error.unwrap_or_else(|| warnings.join("\n").into());
+    if why.is_hint {
+        let toast = message(ui, &why.text);
+        if let Some((name, command)) = model.shared.remedy(why.action) {
+            toast.action(name, command);
+        }
+        return;
+    }
+    let programs = model.shared.remedy(why.action).filter(|(_, command)| *command == Command::Programs);
+    let (name, command) = programs.unwrap_or(("Details", Command::Activity));
     let key = model.shared.problem.next(ui, model.page);
     message(ui, format_args!("Problems: {title}"))
         .warning()
         .description(gist(&why))
-        .action("Details", Command::Activity)
+        .action(name, command)
         .key(key)
         .persistent();
 }

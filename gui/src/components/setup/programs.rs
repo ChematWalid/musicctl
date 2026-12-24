@@ -17,7 +17,11 @@ pub fn programs(ui: &mut Ui<'_>, programs: &[Program], busy: bool) -> Option<Pro
     for program in programs {
         event = ui.key(&program.name, |ui| line(ui, program)).or(event);
     }
-    let again = ui.button("Check again").icon(IconName::Refresh).outline().disabled(busy);
+    let again = ui
+        .button(if busy { "Checking…" } else { "Check again" })
+        .icon(IconName::Refresh)
+        .outline()
+        .disabled(busy);
     if again.clicked() { Some(ProgramEvent::CheckAgain) } else { event }
 }
 
@@ -30,7 +34,7 @@ fn line(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
         ui.column().w_fill().children(|ui| {
             ui.text(format_args!("{}: {state}", program.name)).font_medium();
             ui.text(format_args!("For {}.", program.purpose)).muted().text_sm().w_fill();
-            event = steps(ui, program);
+            event = steps(ui, &program.steps).map(ProgramEvent::Copy);
         });
         if program.found {
             event = update(ui, program);
@@ -55,16 +59,16 @@ fn update(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
     button.aria_label(format_args!("{name}: {}", program.name)).clicked().then_some(event)
 }
 
-/// Each command with its own button.
-fn steps(ui: &mut Ui<'_>, program: &Program) -> Option<ProgramEvent> {
+/// Each command with its own button. Returns the one to copy.
+pub fn steps(ui: &mut Ui<'_>, steps: &[String]) -> Option<String> {
     let mut event = None;
-    for (i, step) in program.steps.iter().enumerate() {
+    for (i, step) in steps.iter().enumerate() {
         ui.key(i, |ui| {
             ui.row().w_fill().min_h(size::HIT).gap(space::MEDIUM).items_center().children(|ui| {
                 ui.text(step).mono().text_sm().w_fill().selectable();
                 let copy = ui.button("Copy the command").icon(IconName::Copy).outline();
                 if copy.aria_label(format_args!("Copy {step}")).clicked() {
-                    event = Some(ProgramEvent::Copy(step.clone()));
+                    event = Some(step.clone());
                 }
             });
         });

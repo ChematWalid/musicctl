@@ -181,6 +181,9 @@ impl Gui {
             self.page = Page::Settings;
             self.settings.show_accounts();
         }
+        if ui.action(Command::Services) {
+            self.page = Page::Services;
+        }
         if ui.action(Command::AddSong) {
             self.model.wish = Some(Wish::Song(String::new()));
         }
@@ -193,13 +196,14 @@ impl Gui {
             let Model { shared, upkeep, .. } = &mut self.model;
             shared.check_health(ui, &mut upkeep.health);
         }
-        if ui.action(Command::OpenRestored)
-            && let Some(name) = self.model.shared.restored.take()
+        if ui.action(Command::OpenOffered)
+            && let Some(name) = self.model.shared.offered.take()
         {
             self.model.open(ui, Source::Playlist(name));
         }
         if ui.action(Command::QueryWords) {
             self.page = Page::Query;
+            self.model.query.result.clear();
         }
         if ui.action(Command::WriteLyrics) {
             self.model.write_offered_lyrics(ui);

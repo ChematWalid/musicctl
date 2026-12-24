@@ -11,7 +11,6 @@ from typing import Any, Literal
 from ..actions import Action, login
 from ..core.config import MusicConfig
 from ..core.secrets import SECRETS, get_secret
-from ..download.spotdl_env import spotdl_python
 from ..errors import MusicctlError, UnreadableError
 from ..history import lastfm
 from ..platform.files import remove
@@ -34,6 +33,7 @@ class AccountStatus:
         account: User name, when known.
         detail: Why it does not work, or what could not be checked.
         action: What helps.
+        confirmed: The service has just said that it accepts the login.
     """
 
     service: str
@@ -41,6 +41,7 @@ class AccountStatus:
     account: str | None = None
     detail: str | None = None
     action: Action = ""
+    confirmed: bool = False
 
 
 @dataclass(frozen=True)
@@ -87,11 +88,11 @@ def _status(cfg: MusicConfig, service: str, check: bool) -> AccountStatus:
     if not check or found.state != "connected":
         return found
     try:
-        return replace(found, account=account.ask(cfg) or found.account)
+        return replace(found, account=account.ask(cfg) or found.account, confirmed=True)
     except LoginRefused as exc:
         return replace(found, state="expired", detail=str(exc))
     except MusicctlError as exc:
-        return replace(found, detail=f"Could not be checked: {exc}")
+        return replace(found, detail=str(exc))
 
 
 def log_out(cfg: MusicConfig, service: str) -> AccountStatus:
@@ -104,11 +105,8 @@ def log_out(cfg: MusicConfig, service: str) -> AccountStatus:
     return account_status(cfg, service)
 
 
-def _needs_spotdl() -> str:
-    try:
-        spotdl_python()
-    except MusicctlError as exc:
-        return str(exc)
+def _nothing() -> str:
+    """spotDL, which these logins need, is offered when somebody logs in."""
     return ""
 
 
@@ -164,13 +162,10 @@ def _ask_lastfm(cfg: MusicConfig) -> str | None:
 ACCOUNTS: dict[str, Account] = {
     "spotify": Account(
         lambda cfg: spotify.token_file(),
-        _needs_spotdl,
+        _nothing,
         _read_spotify,
         _ask(spotify.check_auth),
-        "install_programs",
     ),
-    "ytmusic": Account(
-        ytmusic.auth_file, _needs_spotdl, _read_ytmusic, _ask(ytmusic.check_auth), "install_programs"
-    ),
+    "ytmusic": Account(ytmusic.auth_file, _nothing, _read_ytmusic, _ask(ytmusic.check_auth)),
     "lastfm": Account(lastfm.session_path, _needs_lastfm_keys, _read_lastfm, _ask_lastfm, "set_secret"),
 }

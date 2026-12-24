@@ -1,11 +1,11 @@
-//! The log of what ran: read, kept up to date, and joined with this window's jobs.
+//! The log of what ran: read, kept up to date, and joined with this window's jobs by the ids that these have in it.
 
 use cpui::Ui;
 
 use super::{Entry, Kind, Run, RunState};
 use crate::args;
 use crate::state::client::Client;
-use crate::state::jobs::{Job, Jobs};
+use crate::state::jobs::Job;
 use crate::state::loaded::{Answer, answer};
 use crate::state::shared::Shared;
 
@@ -19,7 +19,6 @@ impl Shared {
         let work = move |client: &dyn Client| answer(client.command(&args));
         self.call(ui, work, move |model, _, entries: Answer<Vec<Entry>>| {
             model.shared.activity.finish(request, entries);
-            model.shared.link_jobs();
         });
     }
 
@@ -41,13 +40,15 @@ impl Shared {
                 entries.truncate(KEEP);
             }
         }
-        self.link_jobs();
     }
 
-    /// Finds the log's entries of this window's jobs: the log does not know their numbers.
-    fn link_jobs(&mut self) {
-        for entry in self.activity.value.iter().flatten().rev().filter(|entry| entry.origin == "gui") {
-            self.jobs.link(entry);
+    /// Does again what `entry` is about. Playback is no job: it ends with the window.
+    pub fn again(&mut self, ui: &Ui<'_>, entry: &Entry) {
+        let (Some(args), title) = (entry.again(), entry.title.as_str()) else { return };
+        match entry.kind {
+            Kind::Playback => self.play(ui, args.to_vec()),
+            _ if args[0] == "sync" => _ = self.sync(ui, title, args.to_vec()),
+            _ => self.run(ui, title, args.to_vec()),
         }
     }
 
@@ -86,22 +87,5 @@ impl Entry {
     /// is said at once, where it was asked for.
     fn failed_since(&self, seen: f64) -> bool {
         self.kind == Kind::Task && self.state == RunState::Failed && self.started() + self.seconds > seen
-    }
-}
-
-impl Jobs {
-    /// Remembers that the first job which fits is `entry`.
-    ///
-    /// A job starts here before the server writes that down.
-    fn link(&mut self, entry: &Entry) {
-        if self.list.iter().any(|job| job.entry.as_deref() == Some(&entry.id)) {
-            return;
-        }
-        let fits = |job: &&mut Job| {
-            job.entry.is_none() && job.command == entry.command && job.started <= entry.started() + 1.0
-        };
-        if let Some(job) = self.list.iter_mut().rev().find(fits) {
-            job.entry = Some(entry.id.clone());
-        }
     }
 }

@@ -118,8 +118,8 @@ def test_save_list_preview_refresh_delete(library: MusicConfig, sandbox: Path) -
     }  # fmt: skip
     assert smart("delete", "rock") == {"deleted": "Rock", "playlist": None}
     assert (sandbox / "Playlists/Rock.m3u8").is_file() and smart("list") == []
-    answer = service.command(["smart", "save", "Rock", "--rule", rule])
-    assert "exists already" in answer["meta"]["warnings"][0]
+    assert service.command(["smart", "save", "Rock", "--rule", rule])["error"]["type"] == "NameTakenError"
+    assert smart("list") == [] and smart("save", "Rock", "--overwrite", "--rule", rule)["built"]
     assert service.command(["-n", "smart", "delete", "Rock", "--playlist"])["ok"] and smart("list")
     answer = service.command(["smart", "delete", "Rock", "--playlist"])
     assert answer["data"] == {"deleted": "Rock", "playlist": "Rock"} and answer["meta"]["warnings"] == []
@@ -127,6 +127,23 @@ def test_save_list_preview_refresh_delete(library: MusicConfig, sandbox: Path) -
     assert service.command(["undo", "Rock"])["data"]["tracks"] == 2
     assert service.command(["smart", "delete", "Rock"])["error"]["exit_code"] == 2
     assert config.read_text().startswith("# keep me\n")
+
+
+def test_a_new_rule_does_not_take_a_playlist_whose_cleaned_name_it_has(
+    library: MusicConfig,  # noqa: F811
+    sandbox: Path,
+) -> None:
+    playlist = sandbox / "Playlists/Road_trip.m3u8"
+    playlist.parent.mkdir(exist_ok=True)
+    playlist.write_text("#EXTM3U\n")
+    before = playlist.read_text(), (sandbox / "config.toml").read_text()
+    save = ["smart", "save", "Road/trip", "--rule", "{}"]
+    service = Service(sandbox / "config.toml")
+    error = service.command(save)["error"]
+    assert error["type"] == "NameTakenError" and "'Road_trip'" in error["message"].splitlines()[0]
+    assert before == (playlist.read_text(), (sandbox / "config.toml").read_text())
+    assert service.command([*save, "--overwrite"])["data"]["name"] == "Road_trip"
+    assert service.command(save)["ok"], "the rule is changed, not new"
 
 
 def test_a_broken_rule_can_be_deleted_or_replaced(sandbox: Path) -> None:
@@ -167,7 +184,7 @@ def test_starters_are_valid_rules(
 @pytest.mark.parametrize(
     "args",
     ["save X", "save --rule {}", "save A B --rule {}", "delete", "delete A B", "starters X", "list --rule {}",
-     "preview X --rule {}", "refresh --playlist"],
+     "preview X --rule {}", "refresh --playlist", "refresh --overwrite"],
 )  # fmt: skip
 def test_usage_mistakes(sandbox: Path, args: str) -> None:
     assert main(["-c", str(sandbox / "config.toml"), "smart", *args.split()]) == 2

@@ -13,11 +13,13 @@ from ..app import App, open_app
 from ..core.config import MusicConfig, with_overrides
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.service_names import NAMES
+from ..download import tell_left
 from ..download.spotdl_env import find_spotdl
 from ..errors import EXIT_PARTIAL, UsageError
 from ..lyrics.fix import FixOptions, lyrics_after_sync
 from ..lyrics.fix import fix as lyrics_fix
 from ..platform.timers import print_old_timer
+from ..services.ytmusic import auth_file
 from ..smart.refresh import configured_rules, refresh_rules, refreshes_after_sync
 from ..sources import SOURCES
 from ..sources.base import FetchRequest
@@ -103,6 +105,11 @@ def selected_sources(ctx: Context, cfg: MusicConfig) -> list[str]:
     unknown = [n for n in names if n not in SOURCES.names()]
     if unknown:
         raise UsageError(f"Unknown source: {', '.join(unknown)} (known: {', '.join(SOURCES.names())})")
+    if not ctx.args.sources and "ytmusic" not in names and auth_file(cfg).is_file():
+        log.info(
+            "YouTube Music is left out, since no playlists of it are chosen in the settings.",
+            extra={"action": "edit_settings"},
+        )
     if not names:
         raise UsageError("No source configured. Add [spotify] queries to config.toml or name a source.")
     return names
@@ -150,7 +157,7 @@ def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncRe
     code = 0
     for name in selected_sources(ctx, cfg):
         bar = ctx.steps()
-        engine = SyncEngine(cfg, app.store, app.sinks, SOURCES.get(name), progress=bar)
+        engine = SyncEngine(cfg, app.store, app.sinks, SOURCES.get(name), progress=bar, changing=ctx.changing)
         report = engine.run(request, options)
         plan += engine.plan
         bar.finish(f"{name}: downloads done")
@@ -161,10 +168,11 @@ def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncRe
                 extra={"action": login(name)},
             )
             code = EXIT_PARTIAL
-        elif report.new_failures:
+        elif report.new_failures or report.left:
             code = EXIT_PARTIAL
         log_report(report)
         tell_none_got(ctx.out, report.tried, report.lost)
+        tell_left(report.left)
         reports.append(report)
     return reports, plan, code
 
@@ -185,14 +193,16 @@ def _fill_in(ctx: Context, cfg: MusicConfig, reports: list[SyncReport]) -> None:
 def _sync(ctx: Context, cfg: MusicConfig) -> int:
     app = open_app(cfg)
     reports, plan, code = _sync_sources(ctx, cfg, app)
-    _fill_in(ctx, cfg, reports)
+    with ctx.changing():
+        _fill_in(ctx, cfg, reports)
     synced = [p for r in reports for p in r.playlists]
     rules = configured_rules(cfg)
-    if rules and refreshes_after_sync(cfg):
-        filled = refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run, progress=ctx.steps())
-        synced += [r.name for r in filled]
-        plan += planned(f"fill {count(len(filled), 'smart playlist')} again", [r.name for r in filled])
-    refreshed = ctx.refresh(synced) if synced else app.no_refresh_result()
+    with ctx.changing():
+        if rules and refreshes_after_sync(cfg):
+            filled = refresh_rules(cfg, app.store, rules, dry_run=ctx.dry_run, progress=ctx.steps())
+            synced += [r.name for r in filled]
+            plan += planned(f"fill {count(len(filled), 'smart playlist')} again", [r.name for r in filled])
+        refreshed = ctx.refresh(synced) if synced else app.no_refresh_result()
     ctx.out.result = count(sum(r.downloaded for r in reports), "new song")
     ctx.out.missing += sum(len(r.not_downloaded) for r in reports)
     ctx.out.only_missing = not any(r.fetched_nothing for r in reports)
@@ -224,6 +234,7 @@ COMMAND = register(
         "Mirror remote playlists (Spotify...) into the library",
         configure,
         run,
+        downloads=True,
         title=title,
         kind="task",
     )

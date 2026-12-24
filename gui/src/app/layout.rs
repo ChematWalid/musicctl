@@ -6,6 +6,7 @@ use super::Gui;
 use crate::args;
 use crate::components::dialogs::{confirm, prompt};
 use crate::components::player_bar::{PlayerBar, PlayerEvent};
+use crate::components::program_dialog::{ProgramOffer, program_dialog};
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::secret_rows::secret_dialog;
 use crate::components::shortcut_list::shortcut_list;
@@ -16,6 +17,7 @@ use crate::screens::discover::Found;
 use crate::screens::home;
 use crate::screens::playing::{Beside, Music};
 use crate::screens::playlists::dialogs;
+use crate::screens::refused::Listening;
 use crate::screens::settings;
 use crate::screens::setup;
 use crate::screens::tracks::Songs;
@@ -24,10 +26,12 @@ use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::message::message;
 use crate::state::model::Model;
+use crate::state::picked::copy;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::secrets::SECRET;
 use crate::state::sidebar::SidebarState;
 use crate::state::trail::Place;
+use crate::state::waiting::{Came, PROGRAM};
 use crate::theme::{Tint, size, space};
 
 impl Gui {
@@ -37,6 +41,7 @@ impl Gui {
     /// selected in the list is not seen.
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
         self.name_back();
+        self.model.shared.follow_dialog(ui);
         ui.set_toast_insets(Edges { bottom: size::PLAYER_BAR, ..Edges::default() });
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
@@ -115,7 +120,10 @@ impl Gui {
             Page::Smart => self.smart.show(ui, shared, &mut model.smart),
             Page::Stats => self.stats.show(ui, shared, &mut model.stats),
             Page::Year => self.year_page.show(ui, shared, &mut model.year),
-            Page::Upkeep => self.upkeep.show(ui, shared, &mut model.upkeep),
+            Page::Upkeep => {
+                let Model { suggestions, player, upkeep, .. } = model;
+                self.upkeep.show(ui, shared, upkeep, &mut Listening { suggestions, now: &player.now });
+            }
             Page::Settings | Page::Setup | Page::Activity => self.page_of_musicctl(ui),
         }
     }
@@ -131,7 +139,11 @@ impl Gui {
                 self.settings.show(ui, shared, settings, around);
             }
             Page::Setup => setup::show(ui, shared, &mut model.setup, &mut model.settings.accounts),
-            Page::Activity => self.activity.show(ui, shared, &mut model.window.state.failures_seen),
+            Page::Activity => {
+                let Model { suggestions, player, window, .. } = model;
+                let mut listening = Listening { suggestions, now: &player.now };
+                self.activity.show(ui, shared, &mut listening, &mut window.state.failures_seen);
+            }
             _ => {}
         }
     }
@@ -171,6 +183,7 @@ impl Gui {
             liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
             lyrics: now.file.as_deref().is_some_and(|file| shared.lyrics.wanted(file)),
             dragged: shared.dragged.as_ref(),
+            starting: shared.starting.is_some(),
         };
         if let Some(event) = bar.show(ui) {
             self.on_player(ui, event);
@@ -220,14 +233,28 @@ impl Gui {
             shared.later(ui, question.run);
         }
         self.ask_for_secret(ui);
+        self.offer_program(ui);
         let shared = &mut self.shared;
-        let questions = &mut shared.questions;
-        if let Some(asked) = &mut questions.prompt
-            && prompt(ui, PROMPT, &asked.title, &asked.label, &mut asked.value, &asked.confirm)
-            && let Some(asked) = questions.prompt.take()
+        let refused = shared.questions.refused(PROMPT).map(str::to_owned);
+        if let Some(asked) = &mut shared.questions.prompt
+            && prompt(ui, asked, (shared.editing, refused.as_deref()))
         {
-            let value = asked.value.trim().to_owned();
-            shared.later(ui, move |model, ui| (asked.run)(model, ui, value));
+            shared.answer_prompt(ui);
+        }
+    }
+
+    fn offer_program(&mut self, ui: &mut Ui<'_>) {
+        if !self.shared.waiting.asks() {
+            return;
+        }
+        match program_dialog(ui, &self.shared.waiting) {
+            Some(ProgramOffer::Install) => self.model.install_program(ui),
+            Some(ProgramOffer::NotNow) => {
+                ui.close_dialog(PROGRAM);
+                self.model.program_came(ui, Came::NotNow);
+            }
+            Some(ProgramOffer::Copy(command)) => copy(ui, &command, "Copied the command"),
+            None => {}
         }
     }
 

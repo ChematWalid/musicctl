@@ -1,6 +1,6 @@
 //! A run that made what was asked for, except for some songs.
 
-use super::features::{answer, recent, until};
+use super::features::{answer, recent, until, until_called};
 use super::*;
 
 const SONGS: [&str; 4] = ["Mira - Bahr", "Juno Reed - Harbour", "Nell Quist - Low Tide", "Arvo Hale - Ember"];
@@ -40,12 +40,12 @@ fn log(client: &Fake, harness: &mut Harness<Gui>, state: &str, summary: Value) {
     (entry["origin"], entry["state"], entry["summary"]) = ("gui".into(), state.into(), summary);
     answer(client, "activity", json!([entry]));
     harness.app.shared.activity.reload();
-    draw_until(harness, "both in one", |harness| harness.app.shared.jobs.all()[0].entry.is_some());
+    draw_until(harness, "both in one", |harness| harness.app.shared.runs()[0].entry.is_some());
     harness.settle();
 }
 
 fn times(harness: &Harness<Gui>, text: &str) -> usize {
-    [Role::Label, Role::Alert, Role::Status]
+    [Role::Label, Role::Alert, Role::Status, Role::Button]
         .into_iter()
         .flat_map(|role| harness.all(role))
         .filter(|it| it.name().is_some_and(|name| name.contains(text)))
@@ -59,7 +59,7 @@ fn songs_that_are_missing_are_one_line_with_a_way_to_them() {
     log(&client, &mut harness, "failed", Value::Null);
     picture(&harness, "missing-run");
     assert_eq!(times(&harness, "4 songs could not be downloaded"), 1);
-    assert_eq!(times(&harness, "Video unavailable"), 0, "the list says it");
+    assert_eq!(times(&harness, "Failed to download"), 0, "the list says it");
     assert!(shows(&harness, "Finished") && !shows(&harness, "with problems"));
     harness.click(Role::RadioButton, "Failed");
     harness.settle();
@@ -67,10 +67,10 @@ fn songs_that_are_missing_are_one_line_with_a_way_to_them() {
     harness.click(Role::RadioButton, "All");
     harness.settle();
     calls(&client);
-    harness.click(Role::Button, "Show the songs: Make today's playlist");
-    until(&mut harness, "Nell Quist - Low Tide");
-    assert_eq!(harness.app.shared.refusals.list.len(), 4);
-    harness.get(Role::Button, "Add Mira - Bahr (Live)");
+    harness.get(Role::Button, "Add Nell Quist - Low Tide (Live)");
+    harness.click(Role::Button, "Add Mira - Bahr (Live)");
+    let asked = until_called(&client, &mut harness, "add");
+    assert_eq!(asked, ["add --playlist=Monday Recommendation -- https://youtu.be/aaaaaaaaaaa"]);
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn a_run_that_got_none_of_its_songs_has_failed() {
     (entry["origin"], entry["state"], entry["missing"]) = ("gui".into(), "failed".into(), 4.into());
     answer(&client, "activity", json!([entry]));
     harness.app.shared.activity.reload();
-    draw_until(&mut harness, "both in one", |harness| harness.app.shared.jobs.all()[0].entry.is_some());
+    draw_until(&mut harness, "both in one", |harness| harness.app.shared.runs()[0].entry.is_some());
     harness.settle();
     assert!(shows(&harness, "Finished with problems"));
     harness.click(Role::RadioButton, "Failed");
@@ -98,7 +98,7 @@ fn the_summary_of_the_log_is_the_line_when_it_says_how_many() {
     until(&mut harness, said);
     harness.settle();
     assert_eq!(times(&harness, "could not be downloaded"), 1);
-    harness.get(Role::Button, "Show the songs: Make today's playlist");
+    harness.get(Role::Button, "Add Mira - Bahr (Live)");
 }
 
 #[test]

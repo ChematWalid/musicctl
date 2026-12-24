@@ -40,7 +40,7 @@ fn show(client: &Fake, harness: &mut Harness<Gui>, all: Value) {
 /// The settings that are rarely needed.
 fn show_more(harness: &mut Harness<Gui>) {
     harness.resize(1200, 9000);
-    harness.click(Role::Tab, "More");
+    harness.click(Role::Tab, "Advanced");
     until(harness, "Playlists for other players and services");
     harness.settle();
 }
@@ -250,6 +250,15 @@ fn show_dangerous(client: &Fake, harness: &mut Harness<Gui>, kind: &str, value: 
     all["settings"].as_array_mut().unwrap().push(json!({
         "key": "made.up", "type": kind, "group": "Made up", "label": "Old songs", "value": value,
         "choices": [choice("keep", ""), choice("delete", "They are gone for good.")]}));
+    show(client, harness, all);
+}
+
+/// The page with one more setting, which takes other values than its choices too.
+pub fn show_choice(client: &Fake, harness: &mut Harness<Gui>) {
+    let mut all = options(&[]);
+    all["settings"].as_array_mut().unwrap().push(json!({
+        "key": "made.up", "type": "choice", "group": "Made up", "label": "Old songs", "value": "keep",
+        "others": true, "choices": [{"value": "keep", "label": "KEEP", "usable": true, "here": true}]}));
     show(client, harness, all);
 }
 

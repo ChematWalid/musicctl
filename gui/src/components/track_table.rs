@@ -22,7 +22,7 @@ use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
 use crate::state::likes::Likes;
 use crate::state::sorting::{Order, SortKey};
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 pub struct TrackTable<'a> {
     pub tracks: &'a [Track],
@@ -100,12 +100,12 @@ impl TrackTable<'_> {
         current: Option<(&str, bool)>,
         mut art: impl FnMut(&Ui<'_>, &str) -> Art,
     ) -> TrackTableEvents {
-        let before = selection.clone();
+        let (before, height) = (selection.clone(), track_row(&ui.theme()));
         let shown = columns(self);
-        let declared: Vec<_> = shown.iter().map(|column| column.name.declare()).collect();
+        let declared: Vec<_> = shown.iter().map(|column| column.name.declare(&ui.theme())).collect();
         let mut rowing = Rowing::new(ui, self, &before, current);
         let mut rows = |ui: &mut Ui<'_>| {
-            let table = ui.table(&declared, self.tracks.len()).row_height(size::TRACK_ROW);
+            let table = ui.table(&declared, self.tracks.len()).row_height(height);
             table.selection(selection).selected(cursor).h_fill().show(|row, i| {
                 rowing.cells(row, i, &shown, (self.sortable, &mut art));
             })
@@ -210,7 +210,7 @@ impl<'a> Rowing<'a> {
     /// The handle of row `i`, which is quiet until the pointer is on the row.
     fn grip(&mut self, ui: &mut Ui<'_>, i: usize) {
         let t = ui.theme();
-        let quiet = Theme { foreground: t.border_strong, ..t };
+        let quiet = Theme { foreground: t.muted_foreground, ..t };
         let shown = if self.hover.is_on(i) { t } else { quiet };
         let (tracks, selection) = (self.tracks, self.selection);
         ui.with_theme(shown, |ui| self.droppable(ui, i, |_, ui| grip(ui, tracks, selection, i)));

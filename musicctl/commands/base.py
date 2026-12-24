@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from ..app import App
 from ..core.activity import Kind
 from ..core.config import MusicConfig
+from ..core.downloading import may_download
 from ..core.lock import library_lock
 from ..core.store import PlaylistStore
+from ..ops.library.folders import refuse_missing
+from ..ops.library.identity import remember
 from ..registry import Registry
 from ..ui.output import Output
 from ..ui.progress import ProgressTracker, StepBar
@@ -39,6 +43,16 @@ class Context:
         """`--dry-run` was given."""
         return bool(self.args.dry_run)
 
+    @contextmanager
+    def changing(self) -> Iterator[None]:
+        """Hold the library lock while something is changed (not in a dry run). It cannot be held twice."""
+        if self.dry_run:
+            yield
+            return
+        with library_lock(self.cfg.state_dir, timeout=self.args.lock_timeout):
+            yield
+            remember(self.cfg)
+
     def progress(self, total: int = 1) -> ProgressTracker:
         """Progress bar, disabled in JSON/quiet/dry-run modes."""
         return ProgressTracker(total=total, enabled=self.out.shows_progress and not self.dry_run)
@@ -66,6 +80,8 @@ class CommandSpec:
         aliases: Alternative names.
         mutates: Whether it changes the library (then it runs under the library lock). False also for commands
             that take the lock themselves, for as long as they change something.
+        downloads: Whether it takes the turn to download, or waits for it: then it is `changing` the library itself,
+            only around what it writes.
         interactive: Values of its `action` argument that need a terminal or run until stopped
             (`("*",)`: always); `musicctl serve` refuses them, unless the command has a
             `--background` option and it is given.
@@ -75,6 +91,10 @@ class CommandSpec:
             commands that mutate are recorded under their `help`.
         kind: What sort of run it is for the activity log (see `core.activity.Entry`), or a function that
             tells it from the arguments.
+        without_settings: Values of its `action` argument that also work with a config file that cannot be read
+            (`("*",)`: always): then the last one that could be read counts, or the defaults.
+        without_library: Values of its `action` argument that also work while a folder of the library is
+            missing (`("*",)`: always); everything else is refused then.
         secrets: The values among the arguments that the activity log must not contain.
         check: Finds mistakes that the argument parser cannot see, such as in a filter, before any
             statement of a program runs. Gets the arguments and whether a user is there.
@@ -86,8 +106,11 @@ class CommandSpec:
     run: Callable[[Context], int]
     aliases: tuple[str, ...] = ()
     mutates: bool = True
+    downloads: bool = False
     interactive: tuple[str, ...] = ()
     needs_config: bool = True
+    without_settings: tuple[str, ...] = ()
+    without_library: tuple[str, ...] = ()
     check: Callable[[argparse.Namespace, bool], object] | None = None
     title: str | Callable[[argparse.Namespace], str] | None = None
     secrets: Callable[[argparse.Namespace], list[str]] | None = None
@@ -113,13 +136,28 @@ class CommandSpec:
             return False
         return "*" in self.interactive or getattr(args, "action", None) in self.interactive
 
+    def needs_settings(self, args: argparse.Namespace) -> bool:
+        """Whether running it with `args` is wrong as long as the config file cannot be read."""
+        return "*" not in self.without_settings and getattr(args, "action", None) not in self.without_settings
+
+    def needs_library(self, args: argparse.Namespace) -> bool:
+        """Whether running it with `args` reads or changes the songs or the playlists."""
+        return "*" not in self.without_library and getattr(args, "action", None) not in self.without_library
+
 
 def run_command(spec: CommandSpec, ctx: Context) -> int:
-    """Run `spec`, holding the library lock when it mutates the library (and is not a dry run)."""
-    if not spec.mutates or ctx.dry_run:
-        return spec.run(ctx)
-    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
-        return spec.run(ctx)
+    """
+    Run `spec`, holding the library lock when it mutates the library (and is not a dry run).
+
+    Raises `MusicctlError` when it needs the library and the disk of that is gone.
+    """
+    if spec.needs_library(ctx.args):
+        refuse_missing(ctx.cfg)
+    with may_download(ctx.cfg.state_dir, ctx.args.lock_timeout):
+        if not spec.mutates or spec.downloads:
+            return spec.run(ctx)
+        with ctx.changing():
+            return spec.run(ctx)
 
 
 COMMANDS: Registry[CommandSpec] = Registry("command", "musicctl.commands")

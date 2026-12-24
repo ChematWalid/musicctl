@@ -12,11 +12,13 @@ from typing import Any
 import pytest
 
 from musicctl.cli import main
+from musicctl.commands import auth as auth_command
 from musicctl.core.secrets import redact
 from musicctl.core.toml import set_key
 from musicctl.history import lastfm
 from musicctl.server import Service
 from musicctl.services import ytmusic
+from musicctl.services.ytm_login import ACCOUNT_COOKIE
 from musicctl.sources.spotify import auth as spotify
 from musicctl.sources.spotify.spotdl_cli import credentials
 from tests.conftest import private
@@ -104,7 +106,7 @@ def test_config_set_follows_a_symlink_and_keeps_the_mode(sandbox: Path) -> None:
         ("ytmusic.playlists", '["PL1"]', ["PL1"]),
         ("sinks.ytmusic.playlists", "Liked", None),
         ("sync.sync_delete", "yes", None),
-        ("sync.generate_m3u", "no", None),
+        ("plugin.mode", "no", None),
         ("plugin.mode", '"no"', "no"),
         ("plugin.day", "1979-01-01", None),
         ("plugin.x", "1\ny = 2", "1\ny = 2"),
@@ -193,9 +195,10 @@ def test_logins_without_a_terminal(sandbox: Path, monkeypatch: pytest.MonkeyPatc
             cmd, int(bad), '"https://accounts"', "x\nno cookie\n" if bad else ""
         )
 
-    monkeypatch.setattr(ytmusic, "spotdl_python", lambda: "python")
+    asked: list[str] = []
+    monkeypatch.setattr(ytmusic, "run_json_helper", lambda _, *args, **__: asked.extend(args) or {})
     monkeypatch.setattr(spotify, "spotdl_python", lambda: "python")
-    monkeypatch.setattr(ytmusic, "run_process", fake_run)
+    monkeypatch.setattr(auth_command, "find_spotdl", lambda: "spotdl")
     monkeypatch.setattr(spotify.jobs, "run", fake_run)
     monkeypatch.setattr(lastfm, "start_auth", lambda cfg: "https://last.fm")
     monkeypatch.setattr(lastfm, "finish_auth", lambda cfg: "me")
@@ -208,11 +211,14 @@ def test_logins_without_a_terminal(sandbox: Path, monkeypatch: pytest.MonkeyPatc
     assert auth("lastfm", "--finish") == {"user": "me"}
     assert set(auth("ytmusic", "--start")) == {"instructions"}
     assert auth("spotify", "--start")["url"] == "https://accounts"
-    assert auth("ytmusic", "--finish", "cookie: hunter2") == {"ok": True}
+    login = f"cookie: {ACCOUNT_COOKIE}=hunter2"
+    assert auth("ytmusic", "--finish", login) == {"ok": True}
     assert auth("spotify", "--finish", "http://127.0.0.1:9900/?code=hunter2") == {"ok": True}
     assert "hunter2" in sent[-1][1] and not any("hunter2" in arg for cmd, _ in sent for arg in cmd)
-    assert auth("ytmusic", "--finish", "bad")["message"] == "no cookie"
+    assert asked and not any("hunter2" in arg for arg in asked)
+    assert "no cookie" in auth("ytmusic", "--finish", "bad")["message"]
     assert "code=" in auth("spotify", "--finish", "nonsense")["message"]
     assert "Nothing to finish with" in auth("ytmusic", "--finish")["message"]
-    monkeypatch.setattr("sys.stdin", io.StringIO("cookie: from stdin\n"))
-    assert auth("ytmusic", "--finish") == {"ok": True} and sent[-1][1] == "cookie: from stdin"
+    monkeypatch.setattr("sys.stdin", io.StringIO(f"{login}-of-stdin\n"))
+    assert auth("ytmusic", "--finish") == {"ok": True}
+    assert "hunter2-of-stdin" in ytmusic.auth_file(service.app().cfg).read_text(encoding="utf-8")

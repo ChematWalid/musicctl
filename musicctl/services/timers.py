@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -13,6 +12,7 @@ from ..core.lock import lock_holder
 from ..core.own import own_command
 from ..errors import NoTimersError, UsageError
 from ..platform import timers as system
+from ..platform.programs import find_program
 from ..platform.task import Task
 from . import daily
 from .watch import LOCK_FILENAME as WATCH_LOCK
@@ -74,6 +74,7 @@ class TimerStatus:
         next: When it runs next, ISO 8601.
         last: When it ran last.
         ok: Whether that worked; of one that runs all the time, whether the system has it running.
+        nothing_yet: Why it had nothing to do when it ran last, as with a new user: it neither worked nor failed.
         running: Of one that runs all the time: it does its work now, whoever started it.
         elsewhere: It was not the system that started what is `running`.
         possible: Whether this computer can run it by itself at all.
@@ -89,10 +90,11 @@ class TimerStatus:
     running: bool = False
     elsewhere: bool = False
     possible: bool = True
+    nothing_yet: str | None = None
 
 
 def _task(cfg: MusicConfig, timer: Timer) -> Task:
-    program = shutil.which("musicctl")
+    program = find_program("musicctl")
     words = [program] if program else own_command()
     if cfg.path is not None and cfg.path != DEFAULT_CONFIG_PATH:
         words += ["-c", str(cfg.path)]
@@ -143,14 +145,16 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
 
     Raises `NoTimersError` where the system has no timers, `MusicctlError` when it does not say it.
 
-    Windows only knows that a run ended, so the log says whether it failed.
+    Windows only knows that a run ended, so the log says whether it failed. No system knows that there was
+    nothing to do yet.
     """
     timer = TIMERS[name]
     with _or_instead(timer):
         now = system.state(_task(cfg, timer))
     holder = lock_holder(cfg.state_dir, timer.lock) if timer.lock else None
-    run = None if timer.lock else daily.last_run(cfg.state_dir)
-    failed = run is not None and run.origin == "timer" and run.state == "failed"
+    run = None if timer.lock else daily.last_run(cfg.state_dir, "timer")
+    failed = run is not None and run.state == "failed"
+    nothing_yet = run.summary if run is not None and run.state == "done" and run.action else None
     return TimerStatus(
         name,
         now.enabled,
@@ -158,9 +162,10 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
         now.at,
         now.next,
         now.last,
-        now.ok and not failed,
+        None if nothing_yet else now.ok and not failed,
         running=holder is not None,
         elsewhere=holder is not None and holder != now.pid,
+        nothing_yet=nothing_yet,
     )
 
 

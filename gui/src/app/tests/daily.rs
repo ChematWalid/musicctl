@@ -127,6 +127,20 @@ fn a_failure_says_why_and_can_be_repeated() {
     until_called(&client, &mut harness, "recommend --daily --if-due");
 }
 
+/// The log has it as done, as nothing went wrong.
+#[test]
+fn with_nothing_to_start_from_it_leads_to_what_the_user_likes() {
+    let nothing = "There is nothing to start from yet. Say what you like, or play some music.";
+    let mut last = run("done");
+    (last["error"], last["summary"], last["action"]) = (Value::Null, nothing.into(), "choose_taste".into());
+    let (client, mut harness) = discover(days(old(), "auto", last));
+    assert!(shows(&harness, nothing) && !shows(&harness, "It downloads about 20 songs"));
+    assert!(calls(&client).is_empty(), "not again by itself");
+    picture(&harness, "daily-nothing-yet");
+    harness.click(Role::Button, "Choose what you like");
+    draw_until(&mut harness, "the page", |harness| shows(harness, "What do you like?"));
+}
+
 #[test]
 fn todays_plays_and_older_ones_have_a_date() {
     let list = json!([day("Tuesday", "2026-12-08", true), day("Monday", "2026-12-07", false)]);
@@ -167,4 +181,21 @@ fn the_time_can_be_chosen_whoever_made_the_timer() {
     harness.click(Role::Link, "Settings");
     until(&mut harness, "Without one, soon after midnight.");
     assert!(harness.find(Role::Switch, "Make a new playlist each day").is_some());
+}
+
+#[test]
+fn a_hint_is_shown_whole_with_large_text() {
+    let nothing = "There is nothing to start from yet. Say what you like, or play some music.";
+    let mut last = run("done");
+    (last["error"], last["summary"], last["action"]) = (Value::Null, nothing.into(), "choose_taste".into());
+    let (_, mut harness) = discover(days(old(), "auto", last));
+    let title = "Today's playlist is not made yet";
+    let height = |harness: &Harness<Gui>, words| harness.get(Role::Label, words).rect().h;
+    let (line, title_line) = (height(&harness, nothing), height(&harness, title));
+    harness.ctx.set_system_text_scale(2.0);
+    harness.settle();
+    assert!(height(&harness, nothing) >= 4.0 * line, "it goes on in a second line");
+    assert!(height(&harness, title) >= 4.0 * title_line, "and so does its title");
+    let button = harness.get(Role::Button, "Make today's playlist").rect();
+    assert!(button.right() <= 1200.0, "{button:?}");
 }

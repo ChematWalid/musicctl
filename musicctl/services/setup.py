@@ -2,25 +2,28 @@
 
 from __future__ import annotations
 
-import shutil
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from ..core.config import MusicConfig, expand_path, resolve_config_path
 from ..core.toml import set_key
-from ..download.spotdl_env import find_spotdl
-from ..download.tools import find_ytdlp
+from ..download.spotdl_env import find_spotdl, run_json_helper
+from ..download.tools import find_bin, find_ffmpeg, find_ytdlp
 from ..errors import MusicctlError, UsageError
+from ..helpers import HELPERS_DIR
 from ..ops.config_file import rewrite
 from ..ops.library import folders
 from ..ops.library.adding import songs_in
 from ..platform import folders as places
 from ..platform.drives import free_space
-from ..platform.programs import INSTALLERS
+from ..platform.programs import INSTALLERS, find_program
+from ..smart.context import EvalContext
 from . import daily, suggestions, timers
 from .accounts import account_status
+from .taste import offered
 from .updating import update_command
 
 FOLDER = "musicctl"
@@ -38,6 +41,7 @@ class Program:
         packages: Its name for each of `platform.programs.INSTALLERS` that has it.
         find: Its path; raises `MusicctlError` without it.
         ages: An old one stops working, as the services change.
+        title: How its makers write it, if that is not its name.
     """
 
     purpose: str
@@ -45,15 +49,7 @@ class Program:
     packages: dict[str, str]
     find: Callable[[], str]
     ages: bool = False
-
-
-def _on_path(name: str) -> Callable[[], str]:
-    def find() -> str:
-        if path := shutil.which(name):
-            return path
-        raise MusicctlError(f"{name} is not installed.")
-
-    return find
+    title: str = ""
 
 
 _SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
@@ -68,7 +64,7 @@ PROGRAMS = {
         "playing",
         "https://mpv.io/installation/",
         {"winget": "shinchiro.mpv"} | dict.fromkeys(_SYSTEMS, "mpv"),
-        _on_path("mpv"),
+        partial(find_bin, "mpv"),
     ),
     "yt-dlp": Program(
         "new songs from YouTube",
@@ -78,18 +74,20 @@ PROGRAMS = {
         ages=True,
     ),
     "spotdl": Program(
-        "new songs and playlists from Spotify, and YouTube Music",
+        "Spotify, playlists and the login of YouTube Music, and recommendations",
         "https://spotdl.readthedocs.io/en/latest/installation.html",
         {"uv": "spotdl", "pipx": "spotdl"},
         find_spotdl,
         ages=True,
+        title="spotDL",
     ),
     "ffmpeg": Program(
         "converting new songs, and reading their length",
         "https://ffmpeg.org/download.html",
         {"winget": "Gyan.FFmpeg", "dnf": "ffmpeg-free"}
         | dict.fromkeys(("pacman", "apt", "zypper", "brew"), "ffmpeg"),
-        _on_path("ffmpeg"),
+        find_ffmpeg,
+        title="FFmpeg",
     ),
 }
 """The yt-dlp of apt is left out: it is often too old for YouTube."""
@@ -119,6 +117,9 @@ def _setting(key: tuple[str, ...], on: Any, off: Any) -> Callable[[MusicConfig, 
     return write
 
 
+_TELLS = (
+    "YouTube Music is told the names of a few songs that you play, and the genres and artists that you like."
+)
 CHOICES = {
     "count_plays": Choice(
         "Count what you play, all the time?",
@@ -128,13 +129,13 @@ CHOICES = {
     ),
     "daily": Choice(
         "Make a playlist with recommendations for each day?",
-        "YouTube Music is told the names of a few songs that you play.",
+        _TELLS,
         lambda cfg: {"auto": True, "off": False}.get(daily.settings(cfg).daily),
         _setting(("recommend", "daily"), "auto", "off"),
     ),
     "recommendations": Choice(
         "Show songs on Home that you do not have yet?",
-        "YouTube Music is told the names of a few songs that you play.",
+        _TELLS,
         suggestions.allowed,
         _setting(("recommend", "suggestions"), True, False),
     ),
@@ -157,7 +158,7 @@ def install_steps(packages: dict[str, str]) -> list[str]:
 
 def _install_command(packages: dict[str, str]) -> str:
     for installer, command in INSTALLERS.items():
-        if installer in packages and shutil.which(installer):
+        if installer in packages and find_program(installer):
             return command.format(packages[installer])
     return ""
 
@@ -214,8 +215,15 @@ def look_for_songs(cfg: MusicConfig, raw: str | Path) -> dict[str, Any]:
     return {"folder": str(folder), "songs": len(sizes), "size": sum(sizes)}
 
 
-def state(cfg: MusicConfig) -> dict[str, Any]:
+def find_artists(name: str) -> list[str]:
+    """The artists that YouTube Music, which is told `name`, has for it."""
+    found: list[str] = run_json_helper(HELPERS_DIR / "ytm_artists.py", name, what="YouTube Music")
+    return found
+
+
+def state(ctx: EvalContext) -> dict[str, Any]:
     """Everything that the pages of the setup show."""
+    cfg = ctx.cfg
     songs, playlists = folders.look(cfg)
     music = places.music()
     suggested = music / FOLDER
@@ -227,4 +235,5 @@ def state(cfg: MusicConfig) -> dict[str, Any]:
         "programs": programs(),
         "logins": [asdict(account_status(cfg, service)) for service in SERVICES],
         "choices": choices(cfg),
+        "taste": offered(ctx),
     }

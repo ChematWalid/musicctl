@@ -6,6 +6,7 @@ use serde::Deserialize;
 use super::client::Client;
 use super::library::{Source, Track};
 use super::loaded::Loaded;
+use super::problem::Problem;
 use super::shared::Shared;
 use crate::args;
 
@@ -65,7 +66,7 @@ struct Page {
 }
 
 /// The page of an artist or album and its songs, in their order; `None` for other sources.
-pub fn page(client: &dyn Client, source: &Source) -> Result<Option<(About, Vec<Track>)>, String> {
+pub fn page(client: &dyn Client, source: &Source) -> Result<Option<(About, Vec<Track>)>, Problem> {
     let args = match source {
         Source::Artist(name) => args!["artist", "--", name.as_str()],
         Source::Album { artist, album } => {
@@ -73,7 +74,7 @@ pub fn page(client: &dyn Client, source: &Source) -> Result<Option<(About, Vec<T
         }
         _ => return Ok(None),
     };
-    let Page { about, songs } = client.command(&args)?.data()?;
+    let Page { about, songs } = client.command(&args)?.data_or_problem()?;
     Ok(Some((about, songs)))
 }
 

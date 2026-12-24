@@ -20,6 +20,7 @@ from ..errors import MusicctlError, UsageError
 from ..platform import folders
 from ..platform.files import others_can_read
 from ..platform.reading import read_if_there
+from .config import MARK
 
 log = logging.getLogger("musicctl")
 
@@ -108,7 +109,7 @@ def _load_file(path: Path) -> dict[str, Any]:
     if others_can_read(path):
         log.warning("%s is readable by other users; run: chmod 600 %s", path, path)
     try:
-        return tomllib.loads(text)
+        return tomllib.loads(text.removeprefix(MARK))
     except tomllib.TOMLDecodeError:
         damaged = f"{path} is damaged: it is no valid TOML."
     raise UsageError(damaged)

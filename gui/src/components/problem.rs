@@ -3,7 +3,7 @@
 use cpui::{IconName, Ui};
 
 use super::remedy::remedies;
-use crate::state::problem::Problem;
+use crate::state::problem::{Action, Problem};
 use crate::theme::{size, space};
 
 /// An error or warning of musicctl. One with several lines may point at a column with a caret.
@@ -24,9 +24,24 @@ pub fn problem(ui: &mut Ui<'_>, text: &str) {
 }
 
 /// The same, with a button for what helps.
-pub fn problem_with_help(ui: &mut Ui<'_>, Problem { text, action }: &Problem) {
-    problem(ui, text);
-    remedies(ui, &[*action]);
+pub fn problem_with_help(ui: &mut Ui<'_>, why: &Problem) {
+    explained(ui, why);
+    remedies(ui, &[why.action]);
+    if why.action == Action::RestoreConfig {
+        ui.text("The file as it is now is kept beside it.").muted().text_sm().w_fill();
+    }
+}
+
+/// Without the button. A hint is no error, so it is not red.
+pub fn explained(ui: &mut Ui<'_>, why: &Problem) {
+    if why.is_hint {
+        ui.text(&why.text).muted().w_fill().selectable();
+    } else {
+        problem(ui, &why.text);
+    }
+    if !why.detail.is_empty() {
+        ui.text(&why.detail).muted().text_sm().w_fill().selectable();
+    }
 }
 
 /// Says `why` musicctl does not answer.

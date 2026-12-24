@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
+use std::time::Instant;
 
 use cpui::Ui;
 use serde_json::Value;
@@ -15,6 +16,7 @@ use super::collections::Collections;
 use super::config::Settings;
 use super::counting::Counting;
 use super::daily::Daily;
+use super::downloads::Lists;
 use super::filter::Filter;
 use super::home::Home;
 use super::library::{Details, Source};
@@ -81,23 +83,25 @@ pub struct Model {
     pub settings: Settings,
     /// The dialogs about playlists.
     pub forms: Forms,
+    /// When the disk of the library was looked for last while it is not there.
+    pub missing_disk: Option<Instant>,
     /// New music to look for, until the page for it takes it.
     pub wish: Option<Wish>,
 }
 
-/// Where the window opens after `last`. The guide is no place to come back to: Home opens it if it is needed.
-fn first_page(last: Page) -> Page {
-    if last == Page::Setup { Page::Home } else { last }
+/// Where the window opens after `last`. The guide goes on where it was left; Home opens it if it is needed.
+fn first_page(last: Page, guide: usize) -> Page {
+    if last == Page::Setup && guide == 0 { Page::Home } else { last }
 }
 
 impl Model {
     /// Shows what `window` remembers. The tasks are what finished calls do, in the window's thread.
     pub fn new(client: Arc<dyn Client>, window: Window) -> (Model, Receiver<Task>) {
-        let (shared, inbox) = Shared::new(client);
+        let (shared, inbox) = Shared::new(client, Lists::new(window.folder().join("lists")));
         let state = &window.state;
-        let without_guide = state.without_guide;
+        let (without_guide, step) = (state.without_guide, state.guide);
         let model = Model {
-            page: first_page(state.page),
+            page: first_page(state.page, state.guide),
             search: Search::new(&state.source),
             browse: Browse::new(state.source.clone(), state.orders.clone()),
             overview: Overview { look: state.playlists, ..Overview::default() },
@@ -121,10 +125,11 @@ impl Model {
             smart: Smart::default(),
             stats: Statistics::default(),
             year: Year::default(),
-            setup: Setup { without_guide, ..Setup::default() },
+            setup: Setup { without_guide, step, ..Setup::default() },
             upkeep: Upkeep::default(),
             settings: Settings::default(),
             forms: Forms::default(),
+            missing_disk: None,
             wish: None,
         };
         (model, inbox)

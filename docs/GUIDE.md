@@ -22,6 +22,7 @@ musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
 # where is my config? create / edit it
 musicctl config path
 musicctl config edit            # $EDITOR
+musicctl config restore         # a broken file: back to the last one that could be read; the broken one is kept
 musicctl config options                      # every setting: what it is now, and what it can be
 musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
 musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
@@ -60,7 +61,7 @@ or a part of it, and it cannot be given as an argument: that would stay in the h
 | `--json` | one JSON envelope `{ok, command, data, error, meta}` (for scripts) |
 | `-q` / `-v` | quiet / debug logging |
 | `-c FILE` | use another config file (must exist) |
-| `--lock-timeout S` | wait S seconds if a sync is running (default 10) |
+| `--lock-timeout S` | wait S seconds if something else changes the library or downloads (default 10) |
 
 Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist · `3` library busy.
 
@@ -86,9 +87,22 @@ musicctl rm Liked 3                 # remove song #3
 musicctl rm Liked "harbour"         # remove every song matching text
 musicctl rm "harbour" -p Liked Party  # same, in several playlists
 musicctl undo                       # revert the last playlist change (again = redo)
-musicctl undo Liked --list          # how it was before each of its last 20 changes
+musicctl undo Liked --list          # how it was before each of its last 20 changes; a list of songs is one
 musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
+
+**When YouTube refuses.** After many downloads, YouTube can take your computer for a robot. A list then waits and goes
+on, more slowly. If that does not help, it stops and says how many songs are left. They are not lost: run the same
+command again later, and it adds only what is missing. If it happens again and again, you can lend yt-dlp your login:
+
+```sh
+musicctl config set download.cookies firefox          # the browser where you are logged in
+musicctl config set download.cookies ~/cookies.txt    # or a file with cookies
+musicctl config unset download.cookies
+```
+
+YouTube then sees your account and can block it for many downloads, so nothing is chosen until you do it. On Windows,
+only Firefox lets other programs read its logins.
 
 Playlist names are case-insensitive (`liked` = `Liked`). Songs added by hand are **pinned**:
 the daily Spotify sync keeps them (`musicctl unpin PLAYLIST FILE` to stop that).
@@ -97,7 +111,8 @@ A search takes only the song you asked for: same title and artist, about the sam
 known, and no live version, cover or remix unless you name it (`"Juno Reed - Harbour (Live)"`). If
 there is none, nothing is downloaded, and you see the closest results. Add one of them by its link: a
 link is always taken as it is. A title in other letters (Arabic for a Latin one, or the reverse) cannot
-be compared, so it comes first among them.
+be compared, so it comes first among them. Some words without " - ", such as `musicctl add "juno reed harbour"`,
+are looked for on YouTube alone and show the results in a few seconds.
 
 For programs, `--json` has these results too, with exit code 1:
 
@@ -105,17 +120,19 @@ For programs, `--json` has these results too, with exit code 1:
 {"ok": false, "command": "add",
  "data": {"track": null, "choices": [
    {"title": "Juno Reed - Harbour (Live)", "channel": "Juno Reed", "seconds": 231,
-    "url": "https://www.youtube.com/watch?v=...", "why": "it is \u201clive\u201d"}]},
+    "url": "https://www.youtube.com/watch?v=...", "why": "it is \u201clive\u201d",
+    "cover": "/home/me/.local/state/musicctl/choices/....jpg"}], "not_downloaded": [...]},
  "error": {"type": "ExitCode", "message": "No search result is \u201cJuno Reed - Harbour\u201d. ...", "exit_code": 1}}
 ```
 
 `choices` has at most five, the closest first, and none when the search found nothing. `seconds` is 0
-and `url` is empty when they are not known. `batch` has the same list for each row in `data.failed`,
+and `url` is empty when they are not known. `why` is empty after a search for some words; `cover` is a picture on
+this computer or `null`, and only `add` has it. `batch` has the same list for each row in `data.failed`,
 and `import` for each song in `data.imports[].failed`. Both have `song`, `why`, `artist`, `title` and
 `choices`: with `--artist` and `--title`, another video gets the name by which the same file finds it the
 next time. The two are empty when only a search text was given, or when the song failed for another reason.
 
-`recommend` (also `--daily`), `pull` and `add` of piped songs have the same rows in `data.not_downloaded`, with the
+`recommend` (also `--daily`), `pull` and `add` (also of piped songs) have the same rows in `data.not_downloaded`, with the
 `playlist` that the song was for; `data.failed` is how many. A song that comes with a link, as each recommendation
 does, is downloaded from that link and not searched for. The texts in `meta.warnings` name no command: a terminal
 prints the one that adds another result on the line after the text.
@@ -361,6 +378,8 @@ Config: `[spotify] queries`, `ignore_playlists` · `[ytmusic] playlists = ["libr
 ## 6. Recommendations
 
 ```sh
+musicctl setup --genres Jazz Folk --artists "Mira Vale"   # what you like: a start without a single play
+musicctl recommend                                   # from that, and more and more from what you play
 musicctl recommend --from Liked --size 15             # print
 musicctl recommend --from-history --size 20 --save    # new playlist "Recommendation"
 musicctl recommend --seed "Juno Reed - Harbour" -p Party --at start
@@ -378,6 +397,10 @@ musicctl undo "Monday Recommendation"                # last week's playlist and 
 musicctl undo --batch 20261221T050003123456Z         # one day exactly, beside the others (see `musicctl activity`)
 musicctl timer enable daily --at 07:30               # make it every day; also: status, disable
 ```
+
+What you like is `[recommend] genres` and `artists`, also in **Settings** and in the setup of the GUI. It stays on this
+computer; YouTube Music is told only when you, or a setting that you turned on, ask for recommendations. The more
+different songs you have played, the less it counts.
 
 Nothing is deleted unless you choose it. With `daily_after = "delete"`, only songs that a daily playlist downloaded
 itself go, when that playlist is replaced a week later or there are more than `daily_keep`. Songs that another
@@ -526,6 +549,7 @@ musicctl smart preview "On Repeat" # show without writing
 musicctl smart refresh             # write them (also automatic after sync/scrobble)
 musicctl smart starters            # ready-made rules, with the command that saves each
 musicctl smart save "Rap Mix" --rule '{"genre": ["rap"], "sort": "plays", "limit": 50}'
+                                   # --overwrite: may replace a playlist without a rule
 musicctl smart delete "Rap Mix" --playlist   # the rule and its playlist
 ```
 
@@ -706,6 +730,7 @@ tail -f ~/.local/state/musicctl/sync.log
 ```sh
 musicctl library                          # where songs and playlists are, how large, what is wrong
 musicctl library use /mnt/disk/Music      # another library, or an empty folder; the present one stays as it is
+musicctl library keep                      # an empty folder is taken for the place of a missing disk: it is the right one
 musicctl -n library move /mnt/big/Music   # what a move would do
 musicctl library move /mnt/big/Music      # songs and playlists go there
 musicctl library add ~/Albums             # songs from a folder and those inside it: copied
@@ -784,14 +809,14 @@ curl -s "$(jq -r .url $S)" -H "Authorization: Bearer $(jq -r .token $S)" -H 'Con
   -d '{"jsonrpc":"2.0","id":1,"method":"query","params":{"pipeline":"search harbour | limit 5"}}' | jq .result.data.tracks
 ```
 
-Long work runs as a job: `start` returns its number at once, and the event stream shows progress,
+Long work runs as a job: `start` returns its number and its id in `activity` at once, and the event stream shows progress,
 messages, the result, and every change of your playlists, whoever makes it.
 
 ```sh
 T="Authorization: Bearer $(jq -r .token $S)"; U=$(jq -r .url $S)
 curl -N -H "$T" "${U}events" &     # data: {"type": "progress", "job": 1, "done": 3, "total": 12, "message": "..."}
 rpc() { curl -s "$U" -H "$T" -H 'Content-Type: application/json' -d "{\"jsonrpc\":\"2.0\",\"id\":1,$1}"; }
-rpc '"method":"start","params":{"args":["tag","gain"]}'     # {"job": 1}
+rpc '"method":"start","params":{"args":["tag","gain"]}'     # {"job": 1, "entry": "5f0c…"}
 rpc '"method":"cancel","params":{"job":1}'
 ```
 
@@ -800,13 +825,17 @@ rpc '"method":"cancel","params":{"job":1}'
 ### The setup, for programs
 
 `musicctl setup --json` only looks. Each answer is an option, sent on its own or with others, and every call returns
-the whole state again:
+the whole state again, except for the first two:
 
 | Option | |
 | --- | --- |
+| `--programs` | which programs are there: a list with `name`, `title` (as people write it), `state` (`installed`, `needed`, `impossible`), `text`, `steps` (the commands) and `brings` (what comes with it) |
+| `--install PROGRAM...` | installs them, with progress; can be cancelled: a list with `name` and `problem` ("" when it is there now) |
 | `--folder FOLDER` | where the music goes; it is made if it is not there |
 | `--look FOLDER` | only counts the songs in it and inside it: `looked` |
 | `--add FOLDER [--how copy\|move\|link]` | adds them, with progress; can be cancelled: `added` |
+| `--genres [NAME...]`, `--artists [NAME...]` | what the user likes, in place of the names before; without a name: nothing |
+| `--find-artist NAME` | asks YouTube Music, which is told the name, for artists: `found_artists` |
 | `--count-plays`, `--daily`, `--recommendations` with `on\|off` | the three choices |
 
 `data` is:
@@ -820,6 +849,8 @@ the whole state again:
 | `programs` | each with `name`, `found`, `purpose` (after "for"), `steps` (the commands for this computer, one after the other and each in a new terminal; often one, such as two when `uv` has to come before spotDL), `update` (`null` when it need not be offered, else the command that updates it the way it was installed, or "" when that is not known) and `page` (a web page, for when there is none). Ask again to check again |
 | `logins` | each with `service`, `state` (`connected`, `expired`, `disconnected`, `unconfigured`), `account`, `detail`; log in with `musicctl auth SERVICE` |
 | `choices` | each with `name`, `question`, `sends` (what is sent where), `on` (`null`: never decided) and `problem` (why it cannot be had here, or "") |
+| `taste` | what the user likes: `genres` and `artists`; to choose from, `known_genres` and `known_artists`, those of the library first |
+| `found_artists` | up to 6 names, or `null` when nobody asked |
 | `looked` | `folder`, `songs`, `size`, or `null` |
 | `added` | `found`, `size`, `added`, `lyrics`, `doubles` and `failed` (lists of files), or `null` |
 
@@ -838,11 +869,14 @@ the same. In a terminal its command is on the line after the text; a program has
 {"ok": false, "command": "push", "data": null,
  "error": {"type": "MusicctlError", "message": "You are not logged in to YouTube Music.", "exit_code": 1,
            "action": "login_ytmusic"},
- "meta": {"version": "0.1.0", "dry_run": false, "warnings": [], "actions": []}}
+ "meta": {"version": "0.1.0", "dry_run": false, "warnings": [], "actions": [], "needs": ""}}
 ```
 
 - `error.action` is what the error leads to, or `""`.
+- `error.detail` is only there when the config file cannot be read: the words of the parser.
 - `meta.actions` are what the `warnings` lead to, each once, in their order.
+- `meta.needs` is the name of a program that is missing, or `""`: `setup --install NAME` installs it, and then the same
+  command can run again as it is, and does nothing twice.
 - In `data`, `action` is beside the text that it belongs to: in each of the `findings` of `doctor` (`message`), in each
   login of `auth status` and of `setup` (`detail`), in `wrapped` (`note`), in each run
   of `activity` and of its events (`error`), and in the settings below (`help`, `danger`).
@@ -855,14 +889,18 @@ the same. In a terminal its command is on the line after the text; a program has
 | `prune_orphans` | what a sync would change that also deletes songs in no playlist |
 | `move_library` | move the folders with what is in them |
 | `show_library` | the folders of the library, and a move that has not ended: go on with it, or give it up |
+| `connect_disk` | a folder of the library is missing: connect its disk and look again, or see the folders |
+| `keep_library` | a folder of the library is empty and not the one from before, as when its disk is not connected: connect it and look again, or begin with the empty folder |
 | `add_songs` | add the songs of a folder |
 | `add_song` | add one song |
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |
 | `accounts` | the logins: which there are, and which work |
 | `install_programs` | which programs are missing, and how to get them |
+| `choose_taste` | there is nothing to start recommendations from: lets the user say what they like. It is no fault |
 | `update_programs` | how to bring the programs up to date that YouTube and Spotify often break |
 | `edit_settings` | the settings |
 | `create_config` | make the config file, from the example |
+| `restore_config` | the config file cannot be read: go back to the last one that could; the broken file is kept beside it |
 | `set_secret` | the keys and passwords of services: which are missing, and set one |
 | `smart_starters` | smart playlists to begin with |
 | `count_plays` | count what is played, all the time |
@@ -909,8 +947,8 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
   name is set). With `here` false it never can on this system, so do not offer it. A value that is set stays in the
   list in any case.
 - `secrets` never have a value: see [below](#the-secrets-for-programs). `config set` refuses them.
-- `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first, and
-  `playlist_files` for `export --format`; `import` reads all of their `extensions`.
+- `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first,
+  `remotes` for `pull` and `diff --remote`, and `playlist_files` for `export --format`; `import` reads all of their `extensions`.
 
 Names, defaults, limits and choices are those that musicctl works with, those of plugins included. Smart playlists
 (`smart.*`) are not in the list: `musicctl smart` shows them.

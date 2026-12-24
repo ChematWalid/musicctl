@@ -288,7 +288,7 @@ def test_library_events_tell_of_pins_and_rules_from_a_terminal(rpc: RpcServer, s
     for argv in (
         ["playlist", "pin", "Gym"],
         ["playlist", "unpin", "Gym"],
-        ["smart", "save", "Gym", "--rule", '{"where": "genre:rap"}'],
+        ["smart", "save", "Gym", "--overwrite", "--rule", '{"where": "genre:rap"}'],
         ["smart", "delete", "Gym"],
     ):
         run(*argv)
@@ -379,7 +379,6 @@ def test_close_cancels_jobs_and_ends_streams(
 FAKE_SPOTDL = """#!{python}
 import os, subprocess, sys, time
 folder = os.getcwd()
-open(folder + "/Copied - Meanwhile.mp3", "w").close()
 code = "import sys, time; f = open(sys.argv[1], 'w'); f.write('x'); f.flush(); time.sleep(60)"
 subprocess.Popen([sys.executable, "-c", code, folder + "/Slow - Song.mp3"])
 time.sleep(60)
@@ -391,13 +390,14 @@ time.sleep(60)
 def test_cancelled_download_ends_its_programs_and_leaves_no_partial_file(
     cfg: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A file that is not open may be somebody else's."""
+    """What is in the library is somebody else's."""
     (tmp_path / "bin").mkdir()
     spotdl = tmp_path / "bin" / "spotdl"
     spotdl.write_text(FAKE_SPOTDL.format(python=sys.executable))
     executable(spotdl)
     monkeypatch.setenv("PATH", str(tmp_path / "bin"))
-    partial = cfg.tracks_dir / "Slow - Song.mp3"
+    (cfg.tracks_dir / "Slow - Song.lrc").write_text("mine", encoding="utf-8")
+    before = sorted(cfg.tracks_dir.rglob("*"))
     job, other = Job(), Job()
     outcome: list[BaseException] = []
 
@@ -413,13 +413,12 @@ def test_cancelled_download_ends_its_programs_and_leaves_no_partial_file(
         survivor = Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     thread = threading.Thread(target=work)
     thread.start()
-    wait_for(partial.exists)
+    wait_for(lambda: list(cfg.tracks_dir.rglob("*/Slow - Song.mp3")))
     [child] = job._children
     job.cancel()
     thread.join(10)
     assert [type(e) for e in outcome] == [JobCancelled]
-    assert not partial.exists()
-    assert (cfg.tracks_dir / "Copied - Meanwhile.mp3").exists()
+    assert sorted(cfg.tracks_dir.rglob("*")) == before
     wait_for(lambda: not group_exists(child.pid))
     assert survivor.poll() is None
     other.cancel()

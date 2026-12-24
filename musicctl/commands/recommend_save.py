@@ -6,36 +6,34 @@ from typing import Any
 
 from ..core.manifest import pin_tracks
 from ..core.models import PlaylistEntry
-from ..ops.tracks import localize
+from ..ops.tracks import localize, still_there
 from ..ops.transform import insert_entries
 from ..services.suggestions import Recommendation
-from ..smart.context import Candidate
 from .args import dup_mode
 from .base import Context
 
 
-def save(
-    ctx: Context, recs: list[Recommendation], name: str, replace: bool
+def download(
+    ctx: Context, recs: list[Recommendation], playlist: str
 ) -> tuple[list[PlaylistEntry], list[dict[str, Any]]]:
+    """The songs of `recs`, and those that were not downloaded; the message about these names `playlist`."""
+    tracks = [r.wanted() for r in recs]
+    return localize(ctx.store, tracks, ctx.dry_run, ctx.progress(len(recs)), playlist=playlist)
+
+
+def save(ctx: Context, entries: list[PlaylistEntry], name: str, replace: bool) -> list[PlaylistEntry]:
     """
-    Download `recs` into the playlist `name` ("": none) and those of `-p`.
+    Put what was downloaded into the playlist `name` ("": none) and those of `-p`. The library is locked.
 
     With `replace`, the new songs replace the old ones in one save, so that `undo` finds the old ones.
 
     Returns:
-        The songs that are there, and those that were not downloaded. Without any, no playlist changes.
+        The songs that are still there. Without any, no playlist changes.
     """
     args = ctx.args
-    tracks = [Candidate("", r.label, r.artist, r.title, 0, 0, url=r.url) for r in recs]
-    entries, refused = localize(
-        ctx.store,
-        tracks,
-        ctx.dry_run,
-        ctx.progress(len(recs)),
-        playlist=name or next(iter(args.playlist), ""),
-    )
+    entries = entries if ctx.dry_run else still_there(ctx.store, entries)
     if not entries:
-        return entries, refused
+        return entries
     if name and replace:
         unique = list({e.filename: e for e in entries}.values())
         ctx.store.save(name, unique, dry_run=ctx.dry_run)
@@ -51,4 +49,4 @@ def save(
             pin=not args.no_pin,
             dry_run=ctx.dry_run,
         )
-    return entries, refused
+    return entries

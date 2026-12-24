@@ -11,7 +11,7 @@ use crate::state::covers::Art;
 use crate::state::daily::Today;
 use crate::state::library::{Playlist, Source};
 use crate::state::shared::Shared;
-use crate::theme::size;
+use crate::theme::{size, track_row};
 
 impl Drawer<'_> {
     /// Today's playlist large, or how to get one; the others small.
@@ -26,9 +26,10 @@ impl Drawer<'_> {
             if there {
                 return None;
             }
+            let height = track_row(&ui.theme());
             ui.column()
                 .w_fill()
-                .min_h(size::TRACK_ROW)
+                .min_h(height)
                 .children(|ui| today_card(ui, &offer?, None, (&Art::None, None), quiet).map(Asked::Daily))
         })
     }

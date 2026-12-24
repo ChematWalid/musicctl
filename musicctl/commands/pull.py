@@ -15,7 +15,7 @@ from .none_got import tell_none_got
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `pull`."""
-    p.add_argument("remote", metavar="SERVICE", help="ytmusic, subsonic or jellyfin")
+    p.add_argument("remote", metavar="SERVICE", help=", ".join(REMOTES.names()))
     p.add_argument(
         "playlists",
         nargs="*",
@@ -84,9 +84,12 @@ def run(ctx: Context) -> int:
         ctx.out.emit_plan([c.payload() for c in comparisons], plan)
         return 0
     tried = sum(not track.filename for c in comparisons for _id, track in c.added)
-    results = [(c, apply(ctx.store, c, args.remove, ctx.progress(len(c.added)))) for c in comparisons]
+    results = [
+        (c, apply(ctx.store, c, args.remove, ctx.progress(len(c.added)), ctx.changing)) for c in comparisons
+    ]
     changed = [c.playlist for c, done in results if done["added"] or done["removed"]]
-    ctx.refresh(changed, skip=args.remote)
+    with ctx.changing():
+        ctx.refresh(changed, skip=args.remote)
     ctx.out.emit(
         [{**c.payload(), **done} for c, done in results],
         "\n".join(_summary(c, done, args.remove) for c, done in results),
@@ -102,9 +105,10 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "pull",
-        "Merge edits made on ytmusic/subsonic/jellyfin into local playlists",
+        "Merge edits made on a service into local playlists",
         configure,
         run,
+        downloads=True,
         title=lambda args: f"Pull {', '.join(args.playlists) or 'playlists'} from {args.remote}",
         kind="task",
     )

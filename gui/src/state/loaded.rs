@@ -78,8 +78,8 @@ pub struct Answer<T> {
     pub actions: Vec<Action>,
 }
 
-impl<T> From<Result<T, String>> for Answer<T> {
-    fn from(result: Result<T, String>) -> Self {
+impl<T, E: Into<Problem>> From<Result<T, E>> for Answer<T> {
+    fn from(result: Result<T, E>) -> Self {
         let (value, error) = match result {
             Ok(value) => (Some(value), None),
             Err(error) => (None, Some(error.into())),
@@ -96,7 +96,7 @@ pub fn answer<T: DeserializeOwned>(result: Result<Envelope, String>) -> Answer<T
     };
     let nothing = envelope.data.is_null();
     let error = match &envelope.error {
-        Some(e) if nothing || !e.is_bare() => Some(envelope.problem()),
+        Some(_) if nothing || !envelope.is_bare() => Some(envelope.problem()),
         _ => None,
     };
     let warnings = if nothing && error.is_some() { Vec::new() } else { envelope.meta.warnings };
@@ -118,16 +118,16 @@ mod tests {
     fn late_answers_are_dropped() {
         let mut slot = Loaded::default();
         let (first, second) = (slot.begin(), slot.begin());
-        slot.finish(first, Ok(1).into());
+        slot.finish(first, Ok::<_, Problem>(1).into());
         assert!(slot.loading && slot.value.is_none());
-        slot.finish(second, Ok(2).into());
+        slot.finish(second, Ok::<_, Problem>(2).into());
         assert_eq!(slot.value, Some(2));
         let third = slot.begin();
         slot.reload();
-        slot.finish(third, Ok(3).into());
+        slot.finish(third, Ok::<_, Problem>(3).into());
         assert!(slot.is_new(), "it changed while it was read");
         slot.clear();
-        slot.finish(second, Ok(3).into());
+        slot.finish(second, Ok::<_, Problem>(3).into());
         assert_eq!(slot.value, None);
     }
 
@@ -140,12 +140,12 @@ mod tests {
             );
             answer::<Vec<u8>>(Ok(serde_json::from_str(&text).unwrap()))
         };
-        let findings = envelope("[1]", "ExitCode", "");
+        let findings = envelope("[1]", "ExitCode", "w");
         assert_eq!((findings.value, findings.error), (Some(vec![1]), None));
         assert_eq!(findings.warnings, ["w"]);
         let partial = envelope("[1]", "SyncError", "half");
         assert_eq!((partial.value, partial.error), (Some(vec![1]), Some("half".into())));
-        let failed = envelope("null", "ExitCode", "");
+        let failed = envelope("null", "ExitCode", "w");
         assert_eq!((failed.value, failed.error), (None, Some("w".into())));
         assert!(failed.warnings.is_empty(), "shown once");
     }

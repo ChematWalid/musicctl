@@ -10,15 +10,24 @@ from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.fsutil import leads_to, on_another_computer
+from ..core.lock import LibraryBusyError
 from ..core.merged import merged_files
 from ..core.models import TrackResult
 from ..core.naming import AUDIO_EXTENSIONS
-from ..download import SPOTDL, YOUTUBE, ProgressCallback, refusal, resolve_and_download, way_out
+from ..download import (
+    SPOTDL,
+    YOUTUBE,
+    ProgressCallback,
+    YouTubeRefusesError,
+    refusal,
+    resolve_and_download,
+    way_out,
+)
 from ..download.local import find_existing_in_tracks
 from ..download.probe import probe_audio
 from ..download.providers import provider_for
 from ..download.resolver import into_library
-from ..errors import UsageError
+from ..errors import ProgramMissingError, UsageError
 from ..formats.base import TrackRef
 from ..formats.uri import from_uri
 
@@ -46,13 +55,14 @@ class ImportOptions:
 
 @dataclass
 class ImportReport:
-    """Per-file outcome counts. `failed` has why a download did not work, as in `batch`."""
+    """Per-file outcome counts. `failed` has why a download did not work, and `needs` the program it lacked, as in `batch`."""
 
     in_library: int = 0
     copied: int = 0
     downloaded: int = 0
     unresolved: list[str] = field(default_factory=list)
     failed: list[dict[str, Any]] = field(default_factory=list)
+    needs: str = ""
 
 
 def _local_file(ref: TrackRef, base_dir: Path, named_by_user: bool = False) -> Path | None:
@@ -112,9 +122,14 @@ def _download(
             on_progress=on_progress,
             seconds=ref.duration,
         )
+    except LibraryBusyError:
+        raise
     except Exception as exc:  # noqa: BLE001
-        log.warning("Could not download '%s': %s", ref.label, exc, extra=way_out(exc, options.playlist))
+        if not isinstance(exc, YouTubeRefusesError):
+            log.warning("Could not download '%s': %s", ref.label, exc, extra=way_out(exc, options.playlist))
         report.failed.append(refusal(ref.label, exc))
+        if isinstance(exc, ProgramMissingError):
+            report.needs = exc.program
         return None
 
 

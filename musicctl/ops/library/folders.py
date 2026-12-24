@@ -15,6 +15,7 @@ from ...errors import MusicctlError, UsageError
 from ...platform.drives import free_space
 from ...platform.files import can_change
 from ..config_file import rewrite
+from .identity import is_empty_place, remember
 from .plan import load
 
 TRACKS, PLAYLISTS = "Tracks", "Playlists"
@@ -69,12 +70,25 @@ def is_set_up(cfg: MusicConfig) -> bool:
     return bool(cfg.section("paths").get("tracks_dir"))
 
 
+def _is_chosen(cfg: MusicConfig, what: str) -> bool:
+    """That of the playlists can also be chosen alone."""
+    return is_set_up(cfg) or (what == "playlists" and bool(cfg.section("paths").get("playlists_dir")))
+
+
 def _problem(cfg: MusicConfig, path: Path, what: str) -> str:
     """Why a folder cannot be used; one that is not there yet is made with the first song."""
-    if not path.is_dir() and not is_set_up(cfg):
+    if not path.is_dir() and not _is_chosen(cfg, what):
         return ""
     if not path.is_dir():
-        return f"The folder of the {what} is not there: {path}. Is its disk connected?"
+        return (
+            f"The folder of the {what} is not there: {path}. Connect its disk first. "
+            "If it is to be a new folder, make it."
+        )
+    if is_empty_place(cfg, path):
+        return (
+            f"The folder of the {what} is empty, and not the one that had {what} before: {path}. "
+            "Connect its disk first. Only to begin anew, use the empty folder."
+        )
     if not can_change(path):
         return f"The folder of the {what} cannot be changed: {path}."
     return ""
@@ -82,17 +96,34 @@ def _problem(cfg: MusicConfig, path: Path, what: str) -> str:
 
 def refuse_missing(cfg: MusicConfig, needs_playlists: bool = False) -> None:
     """
-    Raises `MusicctlError` when a folder of the library is not there and is not to be made anew.
+    Raises `MusicctlError` when a folder of the library is not there and is not to be made anew, or when only the
+    empty place of its disk is there.
 
     That of the playlists may be missing until the first one is made, unless `needs_playlists`.
     """
-    had_playlists = needs_playlists or Snapshots(cfg.state_dir).latest_changed() is not None
-    for path, what, needed in (
-        (cfg.tracks_dir, "songs", True),
-        (cfg.playlists_dir, "playlists", had_playlists),
-    ):
-        if needed and not path.is_dir() and (problem := _problem(cfg, path, what)):
-            raise MusicctlError(problem)
+    for path, what in ((cfg.tracks_dir, "songs"), (cfg.playlists_dir, "playlists")):
+        if path.is_dir():
+            if is_empty_place(cfg, path):
+                raise MusicctlError(_problem(cfg, path, what), action="keep_library")
+            continue
+        if not (problem := _problem(cfg, path, what)):
+            continue
+        if what == "songs" or needs_playlists or Snapshots(cfg.state_dir).latest_changed() is not None:
+            raise MusicctlError(problem, action="connect_disk")
+
+
+def keep(cfg: MusicConfig, dry_run: bool = False) -> None:
+    """Go on with the folders as they are, also empty ones. Raises `MusicctlError` when one is not there."""
+    for path, what in ((cfg.tracks_dir, "songs"), (cfg.playlists_dir, "playlists")):
+        if not path.is_dir() and (problem := _problem(cfg, path, what)):
+            raise MusicctlError(problem, action="connect_disk")
+    if not dry_run:
+        remember(cfg, also_empty=True)
+
+
+def begins_anew(cfg: MusicConfig) -> bool:
+    """Whether to go on with the folders as they are means to begin with an empty one."""
+    return any(path.is_dir() and is_empty_place(cfg, path) for path in (cfg.tracks_dir, cfg.playlists_dir))
 
 
 def look(cfg: MusicConfig) -> tuple[FolderState, FolderState]:

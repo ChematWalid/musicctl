@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from ..core.lock import library_lock
 from ..history.base import Play
 from ..history.phone import PHONE
+from ..ops.library.folders import refuse_missing
 from ..ops.likes import Wish, change
 from ..smart.context import Candidate
 from .answers import Data
@@ -15,6 +16,8 @@ from .asked import Asked
 from .refusal import MISSING, NOT_ALLOWED, Refusal
 from .shapes import songs_shape
 
+BUSY_SECONDS = 10.0
+"""How long an app waits for another change to end before it is told so."""
 OTHER_KINDS = ("albumId", "artistId")
 FIRST_YEAR = datetime(2000, 1, 1, tzinfo=UTC)
 """No phone played a song before; a time like that is none."""
@@ -34,7 +37,8 @@ def _wish(asked: Asked, wish: Wish) -> Data:
         raise Refusal(NOT_ALLOWED, "Only songs can be liked.")
     files = [song.filename for song in _songs(asked)]
     app = asked.library.app
-    with library_lock(app.cfg.state_dir):
+    refuse_missing(app.cfg)
+    with library_lock(app.cfg.state_dir, timeout=BUSY_SECONDS):
         done = change(app, files, wish)
     if done.liked or done.unliked:
         asked.library.players.tell(done.playlist)

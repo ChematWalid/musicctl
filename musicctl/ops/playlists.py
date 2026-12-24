@@ -38,6 +38,14 @@ def usable_name(raw: str) -> str:
     return name
 
 
+def check_targets(store: PlaylistStore, names: Iterable[str]) -> None:
+    """Raises `UsageError` if one of the playlists is not there and cannot be made."""
+    there = store.names()
+    for name in names:
+        if store.resolve(name) not in there:
+            usable_name(name)
+
+
 def _free_name(store: PlaylistStore, raw: str, renaming: str = "") -> str:
     """`raw` as a playlist name that nothing uses yet, except the playlist `renaming` itself."""
     name = usable_name(raw)
@@ -243,3 +251,25 @@ def delete(app: App, raw_names: Iterable[str], dry_run: bool = False) -> list[st
             set_pins(cfg.state_dir, name, [])
             synced.forget(name)
     return names
+
+
+class Wanted:
+    """
+    The playlists that songs are being downloaded for, which others can rename or delete meanwhile.
+
+    The songs then go into a new playlist of the same name, and the user is told.
+    """
+
+    def __init__(self, store: PlaylistStore, names: Iterable[str]) -> None:
+        self._store = store
+        self._there = {name for name in map(store.resolve, names) if store.exists(name)}
+
+    def look(self) -> None:
+        """Tell which are gone, each once. The library is locked, and the songs come next."""
+        for name in sorted(self._there):
+            if not self._store.exists(name):
+                self._there.remove(name)
+                log.warning(
+                    "The playlist '%s' was renamed or deleted meanwhile. The new songs are in a new one of that name.",
+                    name,
+                )

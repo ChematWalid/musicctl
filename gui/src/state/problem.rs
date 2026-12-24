@@ -14,6 +14,8 @@ pub enum Action {
     PruneOrphans,
     MoveLibrary,
     ShowLibrary,
+    ConnectDisk,
+    KeepLibrary,
     AddSongs,
     AddSong,
     LoginSpotify,
@@ -24,6 +26,7 @@ pub enum Action {
     UpdatePrograms,
     EditSettings,
     CreateConfig,
+    RestoreConfig,
     SetSecret,
     SmartStarters,
     CountPlays,
@@ -31,17 +34,30 @@ pub enum Action {
     NextSong,
     RefreshPlayers,
     EarlierDays,
+    /// Nothing is wrong: the user has not begun yet.
+    ChooseTaste,
     /// None, or one that the GUI does not know.
     #[default]
     #[serde(other)]
     Nothing,
 }
 
+impl Action {
+    /// The library may be back the next time it is looked for.
+    pub fn is_missing_disk(self) -> bool {
+        matches!(self, Action::ConnectDisk | Action::KeepLibrary)
+    }
+}
+
 /// It can be used as its text.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Problem {
     pub text: String,
+    /// The same in the words of a program, for who knows them.
+    pub detail: String,
     pub action: Action,
+    /// It is normal at the start, and nothing went wrong.
+    pub is_hint: bool,
 }
 
 impl Deref for Problem {
@@ -54,7 +70,13 @@ impl Deref for Problem {
 
 impl From<String> for Problem {
     fn from(text: String) -> Problem {
-        Problem { text, action: Action::Nothing }
+        Problem { text, ..Problem::default() }
+    }
+}
+
+impl From<Problem> for String {
+    fn from(problem: Problem) -> String {
+        problem.text
     }
 }
 

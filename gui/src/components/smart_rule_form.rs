@@ -1,22 +1,23 @@
 //! The settings of a rule that fills a playlist, and the tracks it finds.
 
-use cpui::Ui;
+use cpui::{Sizing, Ui};
 
 use super::dialogs::dialog_buttons;
 use super::loaded::loaded;
 use super::menus::known::Known;
+use super::playlist_field::playlist_sources;
 use super::song_line::SongLine;
 use super::stats::StatsEvent;
 use crate::state::covers::Art;
 use crate::state::loaded::Loaded;
 use crate::state::smart::{DELETE, Doomed, ORDERS, Preview, Rule};
 use crate::text::{capital, count_tracks};
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space, track_row};
 
-/// What the fields offer, as value and text.
+/// What the fields offer; where it is a pair, as value and text.
 #[derive(Default)]
 pub struct Choices {
-    pub playlists: Vec<(String, String)>,
+    pub playlists: Vec<String>,
     pub genres: Vec<(String, String)>,
     pub artists: Vec<(String, String)>,
     /// Where plays can be counted.
@@ -31,8 +32,8 @@ pub fn smart_rule_form(ui: &mut Ui<'_>, rule: &mut Rule, taken: Option<&str>, ch
             input.aria_label("Name").autofocus();
         });
     }
-    names(ui, "Genre", "Any genre", &mut rule.genre, &choices.genres, true);
-    names(ui, "Artist", "Anybody", &mut rule.artist, &choices.artists, true);
+    names(ui, "Genre", "Any genre", &mut rule.genre, &choices.genres);
+    names(ui, "Artist", "Anybody", &mut rule.artist, &choices.artists);
     plays(ui, rule);
     number(ui, "Added within, in days", "0: any time", &mut rule.added_within_days, DAYS);
     order(ui, rule);
@@ -60,10 +61,15 @@ pub fn smart_rule_form(ui: &mut Ui<'_>, rule: &mut Rule, taken: Option<&str>, ch
 const DAYS: u32 = 700_000;
 
 fn more_conditions(ui: &mut Ui<'_>, rule: &mut Rule, choices: &Choices) {
-    let playlists = &choices.playlists;
-    names(ui, "Only from these playlists", "The whole library", &mut rule.source, playlists, false);
-    names(ui, "Also in all of these", "No condition", &mut rule.in_playlist, playlists, false);
-    names(ui, "But in none of these", "No condition", &mut rule.not_in_playlist, playlists, false);
+    for (label, none, chosen) in [
+        ("Only from these playlists", "The whole library", &mut rule.source),
+        ("Also in all of these", "No condition", &mut rule.in_playlist),
+        ("But in none of these", "No condition", &mut rule.not_in_playlist),
+    ] {
+        ui.field(label).children(|ui| {
+            playlist_sources(ui, label, none, chosen, &choices.playlists, Sizing::FILL);
+        });
+    }
     ui.row().w_fill().gap(space::MEDIUM).children(|ui| {
         number(ui, "From year", "0: any", &mut rule.year_min, 9_999);
         number(ui, "To year", "0: any", &mut rule.year_max, 9_999);
@@ -83,7 +89,8 @@ fn more_conditions(ui: &mut Ui<'_>, rule: &mut Rule, choices: &Choices) {
     let mut histories = vec![(String::new(), "As in Settings".to_owned())];
     histories.extend_from_slice(&choices.histories);
     ui.field("Where plays are counted").children(|ui| {
-        ui.select(&mut rule.history, &histories).aria_label("Where plays are counted").w(size::INPUT_CHOICE);
+        let width = grown(&ui.theme(), size::INPUT_CHOICE);
+        ui.select(&mut rule.history, &histories).aria_label("Where plays are counted").w(width);
     });
 }
 
@@ -123,26 +130,17 @@ fn number(ui: &mut Ui<'_>, label: &str, about: &str, value: &mut u32, most: u32)
     });
 }
 
-/// Several of `known`, or with `creatable` others that are typed.
+/// Several of `known`, or others that are typed.
 ///
 /// A value without an option would not be shown, so it gets one.
-fn names(
-    ui: &mut Ui<'_>,
-    label: &str,
-    none: &str,
-    values: &mut Vec<String>,
-    known: &[(String, String)],
-    creatable: bool,
-) {
+fn names(ui: &mut Ui<'_>, label: &str, none: &str, values: &mut Vec<String>, known: &[(String, String)]) {
     let others = values.iter().filter(|value| known.iter().all(|(it, _)| it != *value));
     let others: Vec<_> = others.map(|value| (value.clone(), value.clone())).collect();
     let options = [known, &others].concat();
     let mut typed = None;
     ui.field(label).children(|ui| {
         let choice = ui.multi_combobox(values, &options).placeholder(none).aria_label(label).w_fill();
-        if creatable {
-            choice.creatable(&mut typed);
-        }
+        choice.creatable(&mut typed);
     });
     values.extend(typed);
 }
@@ -164,7 +162,8 @@ pub fn rule_preview(
     loaded(ui, preview, |ui, found| {
         let labels = found.values().next().map_or(&[][..], Vec::as_slice);
         ui.text(count_tracks(labels.len())).muted();
-        ui.list(labels.len()).row_height(size::TRACK_ROW).fill().show(|ui, i| {
+        let height = track_row(&ui.theme());
+        ui.list(labels.len()).row_height(height).fill().show(|ui, i| {
             let label = &labels[i];
             let (artist, title) = label.split_once(" - ").unwrap_or(("", label));
             let (art, file) = find(ui, label);

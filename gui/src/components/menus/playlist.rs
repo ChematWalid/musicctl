@@ -92,7 +92,7 @@ impl PlaylistMenu {
         if self.smart {
             menu.item("Delete rule…", PlaylistAction::DeleteRule).danger().when(!self.locked);
         }
-        let delete = menu.item("Delete…", PlaylistAction::Delete).icon(IconName::Trash);
+        let delete = menu.item("Delete", PlaylistAction::Delete).icon(IconName::Trash);
         delete.danger().when(!self.locked);
         menu
     }
@@ -141,7 +141,7 @@ mod tests {
         let begin = "Play, Shuffle, Play next, Add to the queue, -, Open, Pin to the top, Rename…";
         assert!(outline.starts_with(begin), "{outline}");
         assert!(outline.contains("Earlier versions…"), "{outline}");
-        assert!(outline.ends_with("-, Delete…"), "{outline}");
+        assert!(outline.ends_with("-, Delete"), "{outline}");
         assert_eq!(outline.matches(", -,").count(), 3, "four groups");
     }
 
@@ -149,7 +149,7 @@ mod tests {
     fn a_smart_playlist_has_what_its_rule_can_do() {
         let list = Playlist { name: "Best".into(), rule: Some("Best".into()), ..Playlist::default() };
         let outline = PlaylistMenu::of(&list, false).menu().outline();
-        for item in ["Update now, Edit rule…", "Delete rule…, Delete…"] {
+        for item in ["Update now, Edit rule…", "Delete rule…, Delete"] {
             assert!(outline.contains(item), "{item} in {outline}");
         }
     }
@@ -158,7 +158,7 @@ mod tests {
     fn what_does_not_apply_now_keeps_its_place() {
         let list = Playlist { name: "Gym".into(), ..Playlist::default() };
         let outline = PlaylistMenu::of(&list, true).menu().outline();
-        for item in ["(Play)", "(Add to the queue)", "(Rename…)", "(Delete…)"] {
+        for item in ["(Play)", "(Add to the queue)", "(Rename…)", "(Delete)"] {
             assert!(outline.contains(item), "{item} in {outline}");
         }
     }

@@ -27,7 +27,7 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def run(ctx: Context) -> int:
-    """Execute `batch`. Returns 1 when any row failed."""
+    """Execute `batch`. Returns 1 when any row failed or is left."""
     args = ctx.args
     batch_path = args.file.expanduser().resolve()
     if not batch_path.is_file():
@@ -48,21 +48,25 @@ def run(ctx: Context) -> int:
         dry_run=ctx.dry_run,
     )
     tracker = ctx.progress(len(items))
-    report = add_batch(ctx.store, items, options, tracker.update)
-    done, errors = len(report.items), report.errors
-    tracker.finish(detail=f"{done} succeeded, {errors} failed")
-    refreshed = ctx.refresh(report.changed)
+    report = add_batch(ctx.store, items, options, tracker.update, ctx.changing)
+    done, errors, left = len(report.items), report.errors, len(report.left)
+    ctx.out.needs = report.needs
+    outcome = f"{done} succeeded, {errors} failed{f', {left} left' if left else ''}"
+    tracker.finish(detail=outcome)
+    with ctx.changing():
+        refreshed = ctx.refresh(report.changed)
     ctx.out.emit(
         {
             "processed": done,
             "errors": errors,
             "items": report.items,
             "failed": report.failed,
+            "left": report.left,
             "refreshed": refreshed,
         },
-        f"Batch complete: {done} succeeded, {errors} failed.",
+        f"Batch complete: {outcome}.",
     )
-    return EXIT_PARTIAL if errors else 0
+    return EXIT_PARTIAL if errors or left else 0
 
 
 COMMAND = register(
@@ -71,6 +75,7 @@ COMMAND = register(
         "Batch download and add songs from a .csv or .json request list",
         configure,
         run,
+        downloads=True,
         title=lambda args: f"Add the songs listed in {args.file.name}",
         kind="task",
     )

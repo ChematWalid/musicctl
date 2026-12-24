@@ -1,5 +1,7 @@
 //! Songs that musicctl suggests, and what is done with each of them.
 
+mod previews;
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -8,8 +10,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::client::{Playback, State};
-use super::envelope::Envelope;
-use super::jobs::CANCELLED;
 use super::loaded::{Loaded, answer};
 use super::message::message;
 use super::model::Model;
@@ -113,8 +113,8 @@ impl Suggestions {
 
     /// Looks for others with these options of `recommend`.
     ///
-    /// When that fails, the old ones are better than none.
-    pub fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, options: Vec<String>) {
+    /// When that fails, the old ones are better than none. Returns the number of the job.
+    pub fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, options: Vec<String>) -> u64 {
         let request = self.found.begin();
         let args = [args!["recommend"], options].concat();
         shared.start(ui, FIND, args, move |model, _, result| {
@@ -125,7 +125,7 @@ impl Suggestions {
             }
             found.finish(request, answer);
             model.home.found();
-        });
+        })
     }
 
     /// Of several songs, the job tells only how far it is with all of them.
@@ -150,45 +150,6 @@ impl Suggestions {
         }
     }
 
-    /// Streams the song at `url`; Next and Previous go to the other suggestions.
-    pub fn preview(&mut self, ui: &Ui<'_>, shared: &mut Shared, url: &str) {
-        self.cancel(ui, shared);
-        let songs = self
-            .songs()
-            .iter()
-            .filter(|song| song.url == url || (song.file.is_none() && !self.blocked.contains_key(&song.url)));
-        let urls: Vec<_> = songs.map(|song| song.url.clone()).collect();
-        let Some(start) = urls.iter().position(|it| it == url) else { return };
-        let title =
-            self.get(url).map_or_else(|| "Preview".into(), |song| format!("Preview {}", song.label()));
-        let args = [args!["play", "--background", format!("--start={}", start + 1), "--url"], urls].concat();
-        let wanted = url.to_owned();
-        let number =
-            shared.start(ui, title, args, move |model, ui, result| model.previewed(ui, &wanted, result));
-        self.loading = Some((url.to_owned(), number));
-    }
-
-    /// Gives up the preview that is loading. What played before was not touched yet.
-    pub fn cancel(&mut self, ui: &Ui<'_>, shared: &mut Shared) {
-        if let Some((_, number)) = self.loading.take() {
-            shared.cancel(ui, number);
-        }
-    }
-
-    /// The first song after `url` that may have a preview.
-    fn after(&self, url: &str) -> Option<&Suggestion> {
-        let behind = self.songs().iter().skip_while(|song| song.url != url).skip(1);
-        behind.into_iter().find(|song| song.file.is_none() && !self.blocked.contains_key(&song.url))
-    }
-
-    /// Previews the song after the one that could not be played.
-    pub fn preview_next(&mut self, ui: &Ui<'_>, shared: &mut Shared) {
-        let Some(failed) = self.failed.take() else { return };
-        if let Some(url) = self.after(&failed).map(|song| song.url.clone()) {
-            self.preview(ui, shared, &url);
-        }
-    }
-
     /// Plays a song that is in the library by now.
     pub fn play(ui: &Ui<'_>, shared: &mut Shared, song: &Suggestion) {
         let Some(file) = &song.file else { return };
@@ -200,9 +161,16 @@ impl Suggestions {
         match target {
             Target::Existing(name) => self.add(ui, shared, urls, &name),
             Target::New => {
-                shared.prompt(ui, "New playlist", "Name", "Recommendations", "Create", |model, ui, name| {
-                    model.suggestions.add(ui, &mut model.shared, urls, &name);
-                });
+                shared.prompt(
+                    ui,
+                    "New playlist",
+                    "Name",
+                    "Recommendations",
+                    "Create",
+                    move |model, ui, name| {
+                        model.suggestions.add(ui, &mut model.shared, urls.clone(), &name);
+                    },
+                );
             }
         }
     }
@@ -263,34 +231,5 @@ impl Suggestions {
                 Err(error) => model.shared.error = Some(error.into()),
             },
         );
-    }
-}
-
-impl Model {
-    /// The preview of `url` plays, or could not begin. Another one may have been asked for since.
-    fn previewed(&mut self, ui: &mut Ui<'_>, url: &str, result: Result<Envelope, String>) {
-        let suggestions = &mut self.suggestions;
-        if suggestions.loading.as_ref().is_some_and(|(loading, _)| loading == url) {
-            suggestions.loading = None;
-        }
-        let failed = match result {
-            Ok(envelope) if envelope.ok => {
-                suggestions.blocked.remove(url);
-                self.shared.own_preview(envelope.started_player());
-                None
-            }
-            Ok(envelope) => Some(envelope.message()),
-            Err(error) if error == CANCELLED => None,
-            Err(error) => Some(error),
-        };
-        if let Some(why) = failed {
-            let toast = message(ui, "No preview of this song").warning().description(&why).key("preview");
-            suggestions.blocked.insert(url.to_owned(), why);
-            if suggestions.after(url).is_some() {
-                toast.action("Try the next one", Command::NextPreview);
-            }
-            suggestions.failed = Some(url.to_owned());
-        }
-        self.shared.control(ui, args!["status"]);
     }
 }

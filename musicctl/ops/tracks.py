@@ -4,17 +4,69 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from ..core.config import MusicConfig
+from ..core.lock import LibraryBusyError, library_lock
 from ..core.manifest import unpin_track
+from ..core.merged import merged_files
 from ..core.models import PlaylistEntry, TrackResult
+from ..core.rewriting import rewriting
 from ..core.store import PlaylistStore
-from ..download import refusal, resolve_and_download, way_out, written_by_others
+from ..core.tag_writing import write_cover, write_fields
+from ..download import (
+    ProgressCallback,
+    YouTubeRefusesError,
+    patient,
+    refusal,
+    resolve_and_download,
+    tell_left,
+    way_out,
+    written_by_others,
+)
+from ..download.probe import probe_audio
+from ..errors import MusicctlError
+from ..services.suggestions import cover
 from ..smart.context import Candidate
 from ..ui.progress import ProgressTracker
 
 log = logging.getLogger("musicctl")
+
+
+def _download(
+    store: PlaylistStore, track: Candidate, dry_run: bool, on_progress: ProgressCallback
+) -> TrackResult:
+    found = resolve_and_download(
+        store.cfg,
+        query=written_by_others(track.url or track.label),
+        artist=track.artist.split(",")[0].strip(),
+        title=track.title,
+        dry_run=dry_run,
+        on_progress=on_progress,
+        seconds=track.duration,
+    )
+    return found if found.reused or dry_run or not track.url else _with_details(store.cfg, found, track)
+
+
+def _with_details(cfg: MusicConfig, found: TrackResult, track: Candidate) -> TrackResult:
+    """
+    The new file with all artists, the album and its cover, as far as `track` has them.
+
+    Somebody else may write tags into it already, so the library is locked for that.
+    """
+    known = {"artist": track.artist, "title": track.title, "album": track.tags.album}
+    try:
+        image = cover(track.picture) if track.picture else None
+        with library_lock(cfg.state_dir), rewriting(found.path, cfg.playlists_dir) as copy:
+            write_fields(copy, {name: [value] for name, value in known.items() if value})
+        if image:
+            with library_lock(cfg.state_dir), rewriting(found.path, cfg.playlists_dir) as copy:
+                write_cover(copy, image)
+    except MusicctlError as exc:
+        log.debug("%s: %s", found.path.name, exc)
+    return replace(found, label=probe_audio(found.path)[0])
 
 
 def localize(
@@ -35,34 +87,57 @@ def localize(
     """
     entries: list[PlaylistEntry] = []
     refused: list[dict[str, Any]] = []
-    for idx, track in enumerate(tracks):
+    with patient():
+        for idx, track in enumerate(tracks):
 
-        def on_progress(pct: float, stage: str, _idx: int = idx, _label: str = track.label) -> None:
-            tracker.update((_idx + pct / 100) / len(tracks) * 100, f"{_label}: {stage}", _idx + 1)
+            def on_progress(pct: float, stage: str, _idx: int = idx, _label: str = track.label) -> None:
+                tracker.update((_idx + pct / 100) / len(tracks) * 100, f"{_label}: {stage}", _idx + 1)
 
-        if track.filename:
-            path = store.cfg.tracks_dir / track.filename
-            entries.append(store.entry_for(TrackResult(path, track.label, track.duration, reused=True)))
-            continue
-        try:
-            found = resolve_and_download(
-                store.cfg,
-                query=written_by_others(track.url or track.label),
-                artist=track.artist.split(",")[0].strip(),
-                title=track.title,
-                dry_run=dry_run,
-                on_progress=on_progress,
-                seconds=track.duration,
-            )
-        except Exception as exc:  # noqa: BLE001
-            log.warning("Failed to download '%s': %s", track.label, exc, extra=way_out(exc, playlist))
-            refused.append({**refusal(track.label, exc), "playlist": playlist})
-            continue
-        if not dry_run:
-            track.filename = found.path.name
-        entries.append(store.entry_for(found))
-    tracker.finish(detail=f"{len(entries)} ready, {len(refused)} failed")
+            if track.filename:
+                path = store.cfg.tracks_dir / track.filename
+                entries.append(store.entry_for(TrackResult(path, track.label, track.duration, reused=True)))
+                continue
+            try:
+                found = _download(store, track, dry_run, on_progress)
+            except LibraryBusyError:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                if not isinstance(exc, YouTubeRefusesError):
+                    log.warning("Failed to download '%s': %s", track.label, exc, extra=way_out(exc, playlist))
+                refused.append({**refusal(track.label, exc), "playlist": playlist})
+                continue
+            if not dry_run:
+                track.filename = found.path.name
+            entries.append(store.entry_for(found))
+    counts = counted(refused)
+    tell_left(counts["left"])
+    tracker.finish(detail=f"{len(entries)} ready, {counts['failed']} failed")
     return entries, refused
+
+
+def still_there(store: PlaylistStore, entries: Iterable[PlaylistEntry]) -> list[PlaylistEntry]:
+    """
+    `entries` as they are now, for who has just locked the library: others could change it during the downloads.
+
+    One whose file was merged into another leads to that one; one that was deleted is left out, with a warning.
+    """
+    tracks_dir, merged = store.cfg.tracks_dir, merged_files(store.cfg)
+    found = []
+    for entry in entries:
+        path = tracks_dir / merged.get(entry.filename, entry.filename)
+        if (tracks_dir / entry.filename).is_file():
+            found.append(entry)
+        elif path.is_file():
+            found.append(replace(entry, path_str=store.entry_for_path(path)))
+        else:
+            log.warning("“%s” is left out: its file was deleted meanwhile.", entry.label)
+    return found
+
+
+def counted(refused: list[dict[str, Any]]) -> dict[str, Any]:
+    """For `--json`: the songs that `localize` did not download, how many failed, and how many YouTube left for later."""
+    left = sum(song["later"] for song in refused)
+    return {"failed": len(refused) - left, "left": left, "not_downloaded": refused}
 
 
 def remove_files(

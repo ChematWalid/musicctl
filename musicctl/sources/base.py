@@ -13,10 +13,15 @@ from ..registry import Registry
 
 @dataclass
 class Trouble:
-    """Why a song was not downloaded, and the address of the closest that was found ("": not known)."""
+    """
+    Why a song was not downloaded, and the address of the closest that was found ("": not known).
+
+    `later`: there is nothing wrong with it, YouTube refused this computer.
+    """
 
     why: str = ""
     url: str = ""
+    later: bool = False
 
 
 @dataclass(frozen=True)

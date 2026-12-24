@@ -5,9 +5,9 @@ use serde_json::{Value, json};
 
 use super::changes::report_saved;
 use super::client::Client;
-use super::downloads::temporary_file;
 use super::library::{Source, Track};
 use super::pipeline::pick;
+use super::playlists::stored_name;
 use super::shared::Shared;
 use crate::args;
 
@@ -21,7 +21,8 @@ impl Shared {
         mut files: Vec<String>,
         from: Option<String>,
     ) {
-        self.play_with(ui, move |client| {
+        let asked = [query.iter().chain(&from).cloned().collect(), files.clone()].concat();
+        self.play_with(ui, asked, move |client| {
             let again = query.filter(|query| repeats(client, query));
             let tracks = match &again {
                 Some(query) => query.trim().trim_end_matches(';').to_owned(),
@@ -41,34 +42,43 @@ impl Shared {
     pub fn save_found(&mut self, ui: &mut Ui<'_>, tracks: &[Track]) {
         let file = playlist_file(tracks);
         self.prompt(ui, "Save as playlist", "Name", "", "Save", move |model, ui, name| {
-            let same = |playlist: &str| playlist.to_lowercase() == name.to_lowercase();
-            let shared = &mut model.shared;
-            if !shared.known_playlists().iter().any(|playlist| same(&playlist.name)) {
-                shared.import_tracks(ui, &file, &name);
-                return;
-            }
-            let text = "A playlist of this name is there already. Its songs are replaced. \
-                        Its “More” menu can undo it.";
-            shared.ask(ui, format!("Replace {name}?"), text, "Replace", move |model, ui| {
-                model.shared.import_tracks(ui, &file, &name);
+            let typed = name.clone();
+            let read = move |client: &dyn Client| stored_name(client, &typed);
+            let file = file.clone();
+            model.shared.editing = true;
+            model.shared.call(ui, read, move |model, ui, result| {
+                model.shared.editing = false;
+                match result {
+                    Ok(name) => {
+                        model.shared.close_prompt(ui);
+                        model.shared.save_as(ui, file, name);
+                    }
+                    Err(error) => model.shared.error = Some(error.into()),
+                }
             });
         });
     }
 
+    /// `name` is as musicctl writes it: a playlist that has it is only replaced when the user agrees.
+    fn save_as(&mut self, ui: &mut Ui<'_>, file: String, name: String) {
+        if !self.has(&Source::Playlist(name.clone())) {
+            self.import_tracks(ui, &file, &name);
+            return;
+        }
+        let text = "A playlist of this name is there already. Its songs are replaced. \
+                    Its “More” menu can undo it.";
+        self.ask(ui, format!("Replace {name}?"), text, "Replace", move |model, ui| {
+            model.shared.import_tracks(ui, &file, &name);
+        });
+    }
+
     fn import_tracks(&mut self, ui: &Ui<'_>, text: &str, name: &str) {
-        let file = match temporary_file(text, "jspf") {
-            Ok(file) => file,
-            Err(error) => {
-                self.error = Some(format!("Cannot pass the songs to musicctl: {error}").into());
-                return;
-            }
-        };
+        let Some(file) = self.write_list(text, "jspf") else { return };
         let args = args!["import", "--replace", format!("--playlist={name}"), "--", file.to_string_lossy()];
         let name = name.to_owned();
+        let told = args.clone();
         self.start(ui, format!("Save {name}"), args, move |model, ui, result| {
-            if let Err(error) = std::fs::remove_file(&file) {
-                eprintln!("musicctl-gui: {}: {error}", file.display());
-            }
+            model.shared.lists_of_songs.settle(&told, &result);
             report_saved(model, ui, &name, result);
         });
     }

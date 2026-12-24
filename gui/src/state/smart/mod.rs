@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 pub use self::calls::{REBUILD_ALL, rebuild_title};
-pub use self::draft::Draft;
+pub use self::draft::{Draft, Unsaved};
 use super::loaded::Loaded;
 
 /// Id of the dialog that asks.
@@ -21,6 +21,7 @@ pub struct Smart {
     pub starters: Loaded<Vec<Starter>>,
     /// The rule that is being written.
     pub draft: Option<Draft>,
+    aside: Option<Unsaved>,
     /// The name of the rule to edit once the rules are known.
     wanted: Option<String>,
     pub doomed: Doomed,

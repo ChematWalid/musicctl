@@ -10,14 +10,20 @@ from typing import Any
 
 from ..app import open_app
 from ..core.config import MusicConfig, load_config
+from ..core.downloading import take_turn
 from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL, CancelledError, MusicctlError, UsageError
 from ..ops.library import adding, folders
 from ..services import setup
+from ..services.taste import change as change_taste
+from ..services.taste import taste
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
+from .setup_programs import tell_or_install
 
 HOW: dict[str, adding.How] = {"c": "copy", "m": "move", "l": "link"}
+LIKED = {"genres": "Genres", "artists": "Artists"}
+"""What the user can like, by its key in `[recommend]`."""
 WORDS = {True: "on", False: "off", None: "not decided"}
 
 
@@ -32,6 +38,29 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument("--add", metavar="FOLDER", help="Add the songs in it, as `library add` does")
     p.add_argument(
         "--how", choices=tuple(HOW.values()), help="What --add does with the files (default: copy)"
+    )
+    p.add_argument(
+        "--programs", action="store_true", help="Only tell which programs are there: name, state and text"
+    )
+    p.add_argument(
+        "--install",
+        nargs="+",
+        choices=tuple(setup.PROGRAMS),
+        metavar="PROGRAM",
+        help=f"Install programs that are missing: {', '.join(setup.PROGRAMS)}",
+    )
+    for kind, what in LIKED.items():
+        p.add_argument(
+            f"--{kind}",
+            action="extend",
+            nargs="*",
+            metavar="NAME",
+            help=f"{what} that you like, in place of those before (no name: none)",
+        )
+    p.add_argument(
+        "--find-artist",
+        metavar="NAME",
+        help="Ask YouTube Music, which is told the name, which artists it has",
     )
     for name, choice in setup.CHOICES.items():
         p.add_argument(
@@ -57,6 +86,9 @@ def _describe(state: dict[str, Any]) -> str:
     ]
     lines += [_program(it) for it in state["programs"]]
     lines += [f"{it['service']}: {it['state']}" for it in state["logins"]]
+    lines += [
+        f"{what} you like: {', '.join(state['taste'][kind]) or 'none yet'}" for kind, what in LIKED.items()
+    ]
     lines += [f"{it['name']}: {it['problem'] or WORDS[it['on']]}" for it in state["choices"]]
     return "\n".join(lines)
 
@@ -76,6 +108,7 @@ def _with(ctx: Context, cfg: MusicConfig) -> Context:
 def _use(ctx: Context, folder: str) -> MusicConfig:
     if ctx.dry_run:
         return folders.use(ctx.cfg, folder, create=True, dry_run=True)
+    take_turn()
     with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
         return folders.use(ctx.cfg, folder, create=True)
 
@@ -97,6 +130,10 @@ def _choose(ctx: Context, name: str, on: bool) -> Context:
     return _with(ctx, load_config(ctx.cfg.path, must_exist=False))
 
 
+def _like(ctx: Context, kind: str, names: list[str]) -> Context:
+    return ctx if ctx.dry_run else _with(ctx, change_taste(ctx.app.context(), kind, names))
+
+
 def _answer(ctx: Context) -> int:
     """Carry out what the options say, and tell how everything is then."""
     args, looked, added = ctx.args, None, None
@@ -109,10 +146,17 @@ def _answer(ctx: Context) -> int:
     for name in setup.CHOICES:
         if answer := getattr(args, name):
             ctx = _choose(ctx, name, answer == "on")
-    state = setup.state(ctx.cfg) | {"looked": looked, "added": asdict(added) if added else None}
+    for kind in LIKED:
+        if (names := getattr(args, kind)) is not None:
+            ctx = _like(ctx, kind, names)
+    artists = setup.find_artists(args.find_artist) if args.find_artist else None
+    more = {"looked": looked, "added": asdict(added) if added else None, "found_artists": artists}
+    state = setup.state(ctx.app.context()) | more
     lines = [_describe(state)]
     if looked:
         lines.insert(0, f"{count(looked['songs'], 'song')} in {looked['folder']}")
+    if artists is not None:
+        lines.insert(0, f"Artists: {', '.join(artists) or 'none found'}")
     if added:
         lines.insert(0, f"{count(added.added, 'song')} added, {len(added.doubles)} in the library already")
     ctx.out.emit(state, "\n".join(lines))
@@ -143,7 +187,9 @@ def _ask_folder(ctx: Context) -> Context:
     if songs.problem:
         raise MusicctlError(songs.problem)
     present = folders.is_set_up(ctx.cfg) or songs.items
-    default = str(ctx.cfg.tracks_dir.parent) if present else setup.state(ctx.cfg)["suggested"]["folder"]
+    default = (
+        str(ctx.cfg.tracks_dir.parent) if present else setup.state(ctx.app.context())["suggested"]["folder"]
+    )
 
     def attempt() -> Context:
         folder = _ask("Where should your music go?", default)
@@ -172,12 +218,24 @@ def _ask_songs(ctx: Context) -> None:
     _until(attempt)
 
 
+def _ask_taste(ctx: Context) -> Context:
+    now = taste(ctx.cfg)
+    print("  It stays here until you allow recommendations below.")
+    for kind, before in (("genres", now.genres), ("artists", now.artists)):
+        said = _ask(f"Which {kind} do you like? With commas between them", ", ".join(before))
+        names = [name.strip() for name in said.split(",") if name.strip()]
+        if names != list(before):
+            ctx = _like(ctx, kind, names)
+    return ctx
+
+
 def _ask_all(ctx: Context) -> int:
     """All questions, one after another."""
     ctx = _ask_folder(ctx)
     _ask_songs(ctx)
     for program in setup.programs():
         print(_program(program))
+    ctx = _ask_taste(ctx)
     for it in setup.choices(ctx.cfg):
         if it["problem"]:
             print(f"{it['question']} Not possible here: {it['problem']}")
@@ -197,18 +255,31 @@ def run(ctx: Context) -> int:
     """Execute `setup`."""
     args = ctx.args
     check(args)
-    answers = [args.folder, args.look, args.add, *(getattr(args, name) for name in setup.CHOICES)]
-    if any(answers) or ctx.out.json_mode or not sys.stdin.isatty():
+    if args.programs or args.install:
+        return tell_or_install(ctx)
+    answers = [
+        args.folder,
+        args.look,
+        args.add,
+        args.find_artist,
+        *(getattr(args, name) for name in setup.CHOICES),
+    ]
+    liked = any(getattr(args, kind) is not None for kind in LIKED)
+    if any(answers) or liked or ctx.out.json_mode or not sys.stdin.isatty():
         return _answer(ctx)
     return _ask_all(ctx)
 
 
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" when it only looks)."""
+    if args.install:
+        return f"Install {', '.join(args.install)}"
     if args.add:
         return f"Add the songs in {args.add}"
     if args.folder:
         return f"Change the library to {args.folder}"
+    if any(getattr(args, kind) is not None for kind in LIKED):
+        return "Change what you like"
     return "Change the setup" if any(getattr(args, name) for name in setup.CHOICES) else ""
 
 
@@ -219,6 +290,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         title=title,
         check=check,
     )

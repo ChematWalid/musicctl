@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable, Collection, Iterable, Sequence
+from copy import copy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -59,6 +60,17 @@ class PlaylistStore:
         self.cfg = cfg
         self.codec = codec
         self.exporters = tuple(exporters)
+        self._taken: dict[str, Path] | None = None
+
+    def for_one_undo(self) -> PlaylistStore:
+        """
+        The same store for a run that saves a playlist many times: one `undo` takes back all of it.
+
+        Only as long as nobody else changes the playlist in between: then that can be taken back by itself.
+        """
+        store = copy(self)
+        store._taken = {}
+        return store
 
     @property
     def root(self) -> Path:
@@ -154,7 +166,12 @@ class PlaylistStore:
 
     def _snapshot(self, name: str, text: str) -> None:
         state_dir = self.cfg.state_dir
-        Snapshots(state_dir).take(name, text, load_manifest(state_dir).get(name, []))
+        snapshots = Snapshots(state_dir)
+        if self._taken is not None and self._taken.get(name) in snapshots.list(name)[-1:]:
+            return
+        taken = snapshots.take(name, text, load_manifest(state_dir).get(name, []))
+        if self._taken is not None:
+            self._taken[name] = taken
 
     def link_name(self, filename: str, position: int, total: int) -> str:
         """Name of the link for the `position`-th (1-based) of `total` entries (numbered if configured)."""

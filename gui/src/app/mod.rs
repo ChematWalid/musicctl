@@ -55,13 +55,13 @@ pub fn options(state: &WindowState) -> Options {
         .min_size(size::WINDOW_MIN.0, size::WINDOW_MIN.1)
         .themes(themes[0], themes[1])
         .fonts(theme::fonts())
-        .locale(locale())
 }
 
 /// English, as the window is, with the clock of the user's system.
 fn locale() -> Locale {
     let mut locale = Locale::en();
     locale.twelve_hour_clock = counts_to_twelve();
+    locale.no_results = "Nothing here has this name";
     locale
 }
 
@@ -144,17 +144,20 @@ impl DerefMut for Gui {
 }
 
 impl App for Gui {
-    /// The keys are set here and not in the options, so that tests have them too.
+    /// The keys and words are set here and not in the options, so that tests have them too.
     fn ui(&mut self, ui: &mut Ui<'_>) {
         if !self.started {
             self.started = true;
             ui.set_keymap(keymap());
+            ui.set_locale(locale());
             self.shared.listen(ui);
             self.model.tell_news(ui);
         }
         while let Ok(task) = self.inbox.try_recv() {
             task(&mut self.model, ui);
         }
+        self.shared.refusals.in_sight = false;
+        self.follow_names();
         self.refresh(ui);
         let Model { shared, daily, home, suggestions, page, .. } = &mut self.model;
         daily.follow(ui, shared);
@@ -163,6 +166,7 @@ impl App for Gui {
         self.keys(ui);
         self.take_colour(ui);
         self.layout(ui);
+        self.model.save_numbers(ui);
         self.take_files(ui);
         self.end_dragging(ui);
         self.follow_trail();

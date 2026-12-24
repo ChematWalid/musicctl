@@ -17,6 +17,7 @@ from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.liked import liked_files
 from musicctl.core.models import TrackResult
+from musicctl.core.tag_writing import open_tags, write_cover, write_gain
 from musicctl.errors import FileInUseError, MusicctlError, UsageError
 from musicctl.history.base import Play
 from musicctl.history.stats import plays_by_file
@@ -26,7 +27,6 @@ from musicctl.smart.tags import TagCache, has_cover
 from musicctl.sync.matching import scan_tracks
 from musicctl.tagging import edit as editing
 from musicctl.tagging.edit import KEEP_PER_SONG, TagEdits, edit, read_values, undo_edit
-from musicctl.tagging.write import open_tags, write_cover, write_gain
 from tests.test_tag_fill import JPEG, OLD, every_format, needs_ffmpeg, tone
 
 pytestmark = needs_ffmpeg
@@ -183,7 +183,7 @@ def test_nothing_takes_the_unfinished_copy_for_a_song(
     def listed() -> list[set[str]]:
         return [
             set(TagCache(cfg.state_dir).scan(cfg.tracks_dir)),
-            {path.name for path in scan_tracks(cfg.tracks_dir, {}).values()},
+            {path.name for path in scan_tracks(cfg.tracks_dir, {}).by_name.values()},
             {found.filename for found in read_catalogue(app, app.context()).songs.values()},
         ]
 

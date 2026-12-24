@@ -2,6 +2,8 @@
 
 use serde_json::Value;
 
+use super::loaded::Answer;
+use super::problem::Action;
 use super::refused::{Refused, read};
 use crate::nav::Command;
 use crate::text::count_tracks;
@@ -11,7 +13,7 @@ pub const NOT_DOWNLOADED: &str = "could not be downloaded";
 const ROWS: &str = "not_downloaded";
 
 pub struct Missing {
-    songs: Vec<Refused>,
+    pub songs: Vec<Refused>,
     /// A sync has them among the problems, until it finds them.
     of_sync: bool,
     /// Nothing else went wrong.
@@ -19,12 +21,14 @@ pub struct Missing {
 }
 
 impl Missing {
-    /// What `data`, the answer of a command, says; `None` if no song is missing.
+    /// What `data`, the answer of a command, says; `None` if no song is missing. An import tells itself which it has
+    /// left for later: for these, there is nothing to choose.
     pub fn of(data: &Value) -> Option<Missing> {
         let reports = each(&data["reports"]);
         let synced: Vec<_> = reports.iter().flat_map(|report| read(&report[ROWS], "")).collect();
         let of_sync = !synced.is_empty();
         let imports = each(&data["imports"]).iter().flat_map(|file| read(&file["failed"], ""));
+        let imports = imports.filter(|song| !song.later);
         let others = asked(data).into_iter().chain(read(&data["failed"], "")).chain(imports);
         let songs: Vec<_> = synced.into_iter().chain(others).collect();
         let is_all = !reports.iter().any(|report| report["fetched_nothing"] == true);
@@ -57,14 +61,31 @@ pub fn asked(data: &Value) -> Vec<Refused> {
     parts.flat_map(|part| read(&part[ROWS], "")).collect()
 }
 
+/// `answer` without what is said about `missing` songs in one line, or in a list with their results.
+pub fn without_missing(mut answer: Answer<Value>, missing: Option<&Missing>) -> Answer<Value> {
+    if let Some(missing) = missing {
+        answer.warnings.retain(|warning| !missing.names(warning));
+        answer.error.take_if(|error| missing.names(error));
+        answer.actions.retain(|action| *action != Action::AddSong);
+        answer.value.iter_mut().for_each(without_rows);
+    }
+    answer
+}
+
 /// Takes the rows about them, and how many they are, out of `data`, for a place that has a line about them.
+/// Nothing is left of an answer that had only these.
 pub fn without_rows(data: &mut Value) {
     match data {
         Value::Object(map) => {
-            if map.remove(ROWS).is_some() {
+            let listed = map.get("failed").is_some_and(Value::is_array);
+            if map.remove(ROWS).is_some() || listed {
                 map.remove("failed");
+                map.remove("choices");
             }
             map.values_mut().for_each(without_rows);
+            if map.values().all(Value::is_null) {
+                *data = Value::Null;
+            }
         }
         Value::Array(items) => items.iter_mut().for_each(without_rows),
         _ => {}

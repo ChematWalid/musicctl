@@ -7,12 +7,13 @@ import json
 import logging
 import os
 import threading
+from contextlib import suppress
 from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..core.lock import LibraryBusyError, library_lock
 from ..core.signals import on_stop
-from ..errors import MusicctlError, UnreadableError
+from ..errors import BrokenConfigError, MusicctlError, UnreadableError
 from ..history.cliamp import CLIAMP
 from ..platform.files import remove, replace
 from ..platform.reading import read_text
@@ -58,7 +59,7 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_st
     Answer requests until SIGTERM or Ctrl+C, or `with_stdin` until the input closes.
 
     No request may wait for the terminal that the server was started from. A wrong config ends it here, before
-    it listens.
+    it listens; one that cannot be read at all does not, so that a client can ask for the last good one.
 
     Raises:
         MusicctlError: If the address cannot be used.
@@ -78,7 +79,8 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_st
     with server, on_stop(lambda: threading.Thread(target=server.shutdown).start()):
         if starter is not None:
             threading.Thread(target=_stop_with, args=(starter, server), daemon=True).start()
-        service.app()
+        with suppress(BrokenConfigError):
+            service.app()
         write_state(path, server)
         service.load()
         if not dry_run:

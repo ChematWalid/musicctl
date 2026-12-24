@@ -10,6 +10,7 @@ use super::loaded::{Answer, Loaded, answer};
 use super::message::message;
 use super::problem::Action;
 use super::shared::Shared;
+use super::waiting::Came;
 use crate::args;
 use crate::platform::browser;
 
@@ -27,6 +28,9 @@ pub struct Account {
     /// What helps.
     #[serde(default)]
     pub action: Action,
+    /// Whether the service has just said that it accepts the login; else it is only saved here.
+    #[serde(default)]
+    pub confirmed: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -118,25 +122,29 @@ impl Shared {
     }
 
     /// Starts a login; its page to open goes to its slot.
-    pub fn start_login(&self, ui: &Ui<'_>, service: &'static str, slot: &mut Loaded<Value>) {
+    pub fn start_login(&self, ui: &Ui<'_>, service: &'static str, name: &str, slot: &mut Loaded<Value>) {
         let request = slot.begin();
-        let args = args!["auth", service, "--start"];
-        self.call(
-            ui,
-            move |client| answer(client.command(&args)),
-            move |model, _, started| {
-                if let Some(login) = model.settings.accounts.logins.get_mut(service) {
-                    login.started.finish(request, started);
-                }
-            },
-        );
+        let title = format!("Log in to {name}");
+        self.ask_musicctl(ui, title, args!["auth", service, "--start"], move |model, _, started, came| {
+            let logins = &mut model.settings.accounts.logins;
+            if came == Came::NotNow {
+                logins.remove(service);
+            } else if let Some(login) = logins.get_mut(service) {
+                login.started.finish(request, answer(started));
+            }
+        });
     }
 
     /// Ends the login to `service`, called `name`, with what the user copied; may be empty.
     pub fn finish_login(&mut self, ui: &Ui<'_>, service: &'static str, name: &str, code: &str) {
         let code = code.trim();
         let last = if code.is_empty() { "--finish".into() } else { format!("--finish={code}") };
-        self.change_login(ui, service, args!["auth", service, last], format!("Logged in to {name}"));
+        self.change_login(
+            ui,
+            service,
+            args!["auth", service, last],
+            format!("Your login to {name} is saved"),
+        );
     }
 
     pub fn log_out(&mut self, ui: &Ui<'_>, service: &'static str, name: &str) {

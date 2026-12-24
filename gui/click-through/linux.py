@@ -1,6 +1,7 @@
 """Clicks through the real GUI on a virtual screen of Linux with a real mouse, and keeps a picture of each page.
 
-It finds what it clicks on by its name, as a screen reader does. A new user goes from the first start to a song that
+It finds what it clicks on by its name, as a screen reader does. Somebody without songs, plays, logins and programs goes
+the ways of `new_user.json`, which are the same on Windows: none of them may show an error. Another new user goes from the first start to a song that
 plays, and closes the GUI. Somebody with a library looks at each page, and the GUI is killed. No server may be left.
 It only runs in the CI: `.github/workflows/gui-linux.yml` has the programs that it needs.
 
@@ -35,6 +36,11 @@ ACCESSIBLE = (
     "--method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled <true>"
 )
 """Tells programs that a screen reader is there."""
+TOUR = Path(__file__).with_name("new_user.json")
+KEYS = {"enter": "Return"}
+"""The names of `TOUR`, and those of xdotool."""
+ERROR = "notification"
+"""The role of the red boxes, which only stand for what went wrong. Short messages have another."""
 PAGES = {
     "Home": "Good *",
     "Playlists": "New playlist",
@@ -129,10 +135,42 @@ class Gui:
         run("xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1")
         print("clicked:", name)
 
+    def type(self, text: str) -> None:
+        """Types `text` into what has the keyboard."""
+        run("xdotool", "sleep", "0.3", "type", text)
+
+    def press(self, key: str) -> None:
+        """Presses one of `KEYS`."""
+        run("xdotool", "key", KEYS[key])
+
     def keep(self, name: str) -> None:
         """Saves a picture once nothing moves."""
         time.sleep(SETTLE)
         run("import", "-window", "root", str(self.pictures / f"{name}.png"))
+
+    def keep_without_error(self, name: str) -> None:
+        """The same, of a page where nothing may have gone wrong."""
+        self.keep(name)
+        if errors := [text for text, role, _ in everything() if role == ERROR]:
+            raise RuntimeError(f"{name} shows an error to somebody who only began: {errors}")
+
+    def close(self) -> None:
+        """Closes it, as people do."""
+        run("xdotool", "key", "alt+F4")
+        if code := self.process.wait(PATIENCE):
+            raise RuntimeError(f"The GUI closed with {code}")
+
+    def go(self, steps: list[list[str]]) -> None:
+        """Does the `steps` of a part of `TOUR`."""
+        ways = {
+            "click": self.click,
+            "shows": self.shows,
+            "type": self.type,
+            "key": self.press,
+            "keep": self.keep_without_error,
+        }
+        for what, *arguments in steps:
+            ways[what](*arguments)
 
 
 def user_with(home: Path) -> dict[str, str]:
@@ -172,6 +210,8 @@ def new_user(gui: Gui, home: Path) -> None:
     gui.keep("new-4-programs")
     gui.click("Next")
     gui.shows("Your playlists")
+    gui.click("Next")
+    gui.shows("What do you like?")
     gui.click("Next")
     gui.shows("Your choice")
     gui.click("Next")
@@ -217,14 +257,25 @@ def with_library(gui: Gui) -> None:
         gui.keep(f"settings-{tab}")
 
 
+def without_anything(program: str, home: Path, pictures: Path) -> None:
+    """Goes `TOUR`. The GUI is closed after each part and opened again for the next."""
+    home.mkdir()
+    for part in json.loads(TOUR.read_text(encoding="utf-8")):
+        print("Part:", part["part"])
+        with opened(pictures, home, program) as gui:
+            gui.go(part["steps"])
+            gui.close()
+
+
 def main(program: str, home: Path, config: str, pictures: Path) -> None:
-    """Both, one after the other."""
+    """All of them, one after the other."""
     pictures.mkdir(parents=True, exist_ok=True)
     run(*ACCESSIBLE.split())
     wait_for("the screen", lambda: answers("xdotool", "getdisplaygeometry"))
     with subprocess.Popen(["openbox"]) as desktop:
         try:
             wait_for("the desktop", lambda: answers("xdotool", "get_num_desktops"))
+            without_anything(program, home.with_name("nobody"), pictures)
             with opened(pictures, home, program) as gui:
                 new_user(gui, home)
             with opened(pictures, home, program, "--config", config) as gui:

@@ -19,12 +19,19 @@ mod fetch_lyrics;
 mod gaps;
 mod home;
 mod keys;
+mod large_text;
 mod likes;
 mod lyric_words;
+mod many_songs;
 mod missing_songs;
+mod new_playlist;
 mod no_timers;
+mod nothing_lost;
+mod one_run;
 mod page_stays;
 mod phone;
+mod pick;
+mod plain_ways;
 mod player;
 mod playing_now;
 mod push;
@@ -40,16 +47,21 @@ mod setup;
 mod sidebar;
 mod sorting;
 
+mod broken_settings;
 mod menus;
+mod missing_disk;
 mod suggestions;
 mod tag_dialog;
+mod taste;
 mod tools;
 mod updated;
+mod waiting;
+mod ways;
 mod year;
 
 use super::*;
 use crate::nav::Page;
-use crate::state::client::{Client, Event, JobId, State};
+use crate::state::client::{Client, Event, JobId, Started, State};
 use crate::state::envelope::Envelope;
 use crate::state::library::Source;
 
@@ -57,6 +69,8 @@ use crate::state::library::Source;
 #[derive(Default)]
 pub struct Fake {
     pub calls: Mutex<Vec<String>>,
+    /// What the jobs among them are called.
+    pub titles: Mutex<Vec<String>>,
     /// The searches among what it is asked.
     pub searches: Mutex<Vec<String>>,
     /// The command line that is answered only when this is another one.
@@ -147,6 +161,7 @@ impl Client for Fake {
         ];
         if line.contains("| play")
             || line.contains("| add -- ")
+            || line.starts_with("setup -")
             || !reads.iter().any(|read| line.starts_with(read))
         {
             self.calls.lock().unwrap().push(line.clone());
@@ -161,9 +176,10 @@ impl Client for Fake {
         Ok(serde_json::from_value(result).unwrap())
     }
     /// The event overtakes the answer.
-    fn start(&self, args: &[String]) -> Result<JobId, String> {
+    fn start(&self, args: &[String], title: &str) -> Result<Started, String> {
         let line = args.join(" ");
         self.calls.lock().unwrap().push(line.clone());
+        self.titles.lock().unwrap().push(title.to_owned());
         let job = {
             let mut started = self.started.lock().unwrap();
             *started += 1;
@@ -173,7 +189,7 @@ impl Client for Fake {
             self.say(json!({"type": "finished", "job": job, "envelope": self.result(&line)}));
         }
         std::thread::sleep(Duration::from_millis(30));
-        Ok(json!(job))
+        Ok(Started { job: json!(job), entry: job.to_string() })
     }
     fn secret(&self, key: &str, value: Option<&str>) -> Result<Value, String> {
         self.secrets.lock().unwrap().push((key.to_owned(), value.map(str::to_owned)));
@@ -334,15 +350,9 @@ fn calls(client: &Fake) -> Vec<String> {
 }
 
 #[test]
-fn removing_asks_first_and_drops_one_of_two_equal_entries() {
+fn removing_drops_one_of_two_equal_entries_and_undo_brings_it_back() {
     let (client, mut harness) = start();
-    choose(&mut harness, 2, "Remove…");
-    harness.click(Role::Button, "Cancel");
-    harness.settle();
-    assert!(calls(&client).is_empty());
-
-    choose(&mut harness, 2, "Remove…");
-    harness.click(Role::Button, "Remove");
+    choose(&mut harness, 2, "Remove");
     harness.frame();
     wait(&mut harness, |gui| idle(gui) && gui.shared.undo.is_some());
     assert_eq!(calls(&client), ["playlist drop -- Mix 3"]);
@@ -364,7 +374,6 @@ fn keys_in_the_menu_of_tracks_keep_the_selection() {
     harness.key(cpui::Key::Up);
     harness.key(cpui::Key::Enter);
     harness.settle();
-    harness.click(Role::Button, "Remove");
     harness.frame();
     wait(&mut harness, idle);
     let calls = calls(&client);
@@ -400,8 +409,7 @@ fn errors_are_shown_and_playlists_read_again() {
     let error = json!({"ok": false, "data": null, "meta": {"warnings": []},
         "error": {"type": "LockTimeout", "message": "A sync is running", "exit_code": 4}});
     client.answers.lock().unwrap().push(("playlist drop".into(), error));
-    choose(&mut harness, 0, "Remove…");
-    harness.click(Role::Button, "Remove");
+    choose(&mut harness, 0, "Remove");
     let before = harness.get(Role::Button, "More").rect();
     wait(&mut harness, |gui| idle(gui) && gui.error.is_shown());
     assert!(harness.app.shared.undo.is_none());

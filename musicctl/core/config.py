@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import copy
 import os
+import re
 import tomllib
 from dataclasses import dataclass, replace
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
-from ..errors import UsageError
+from ..errors import BrokenConfigError, UsageError
 from ..platform import folders
 from ..platform.reading import read_if_there
 
@@ -33,6 +35,10 @@ def _table(raw: dict[str, Any], *keys: str) -> dict[str, Any]:
     return node
 
 
+MARK = "\ufeff"
+"""Some editors on Windows put it before the first character of a file (BOM). TOML does not know it."""
+
+
 @dataclass(frozen=True)
 class MusicConfig:
     """
@@ -49,7 +55,6 @@ class MusicConfig:
     audio_format: str
     bitrate: str
     link_mode: str
-    generate_m3u: bool
     playlist_numbering: bool
     raw: dict[str, Any]
     path: Path | None = None
@@ -86,13 +91,46 @@ def existing_config_path(config_path: Path | None) -> Path:
     return path
 
 
+def kept_copy(path: Path) -> Path:
+    """
+    Where the last text of the config file `path` is kept that could be read.
+
+    In the usual state folder: what a broken file says of another one cannot be read. Each file has its own.
+    """
+    name = f"{path.stem}-{sha256(str(path).encode()).hexdigest()[:12]}{path.suffix}"
+    return expand_path(folders.STATE) / "settings" / name
+
+
 def load_config(config_path: Path | None = None, must_exist: bool = True) -> MusicConfig:
-    """Load config.toml. Without one, defaults apply; see `existing_config_path` for `must_exist`."""
+    """
+    Load config.toml. Without one, defaults apply; see `existing_config_path` for `must_exist`.
+
+    Raises:
+        BrokenConfigError: If it cannot be understood.
+    """
     path = existing_config_path(config_path) if must_exist else resolve_config_path(config_path)
-    data: dict[str, Any] = {}
-    if (text := read_if_there(path)) is not None:
-        data = tomllib.loads(text)
-    return replace(config_from_dict(data), path=path)
+    try:
+        return replace(
+            config_from_dict(tomllib.loads((read_if_there(path) or "").removeprefix(MARK))), path=path
+        )
+    except ValueError as exc:
+        raise BrokenConfigError(
+            f"musicctl cannot read its settings: there is a mistake {_place(_reason(exc))} {path}.",
+            _reason(exc),
+            action="restore_config" if kept_copy(path).is_file() else "",
+        ) from exc
+
+
+def _reason(exc: ValueError) -> str:
+    if isinstance(exc, UnicodeDecodeError):
+        return f"there is a character that is not UTF-8 (at line {exc.object.count(b'\n', 0, exc.start) + 1})"
+    return str(exc)
+
+
+def _place(reason: str) -> str:
+    if line := re.search(r"at line (\d+)", reason):
+        return f"in line {line[1]} of"
+    return "at the end of" if "at end of document" in reason else "in"
 
 
 def config_from_dict(data: dict[str, Any]) -> MusicConfig:
@@ -115,7 +153,6 @@ def config_from_dict(data: dict[str, Any]) -> MusicConfig:
         audio_format=str(dl.get("format", "mp3")),
         bitrate=str(dl.get("bitrate", "320k")),
         link_mode=str(sync.get("link_mode", "hardlink")).lower(),
-        generate_m3u=bool(sync.get("generate_m3u", True)),
         playlist_numbering=bool(sync.get("playlist_numbering", False)),
         raw=data,
     )
