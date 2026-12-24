@@ -11,6 +11,7 @@ import pytest
 
 from musicctl.app import open_app
 from musicctl.cli import main
+from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.manifest import load_manifest
 from musicctl.core.merged import record_merged
@@ -401,6 +402,8 @@ def test_ytmusic_downloads_the_exact_video_and_pushes_it_back(
     }
     service.tracks = [*service.tracks, "vNew", "vFAIL"]
     assert pulled(library, service) == 1
+    [entry, *_] = ActivityLog(library.state_dir).entries()
+    assert (entry.state, entry.missing) == ("done", 1)
     assert mix(library) == [*NAMES[:2], "Epsilon - Five"]
     url = "https://music.youtube.com/watch?v=vNew"
     assert (library.tracks_dir / "Epsilon - Five.mp3").read_text() == url
@@ -419,6 +422,8 @@ def test_ytmusic_dead_video_is_not_a_removal(
     assert pulled(library, service, "--remove") == 0
     service.set(tracks=["v2"], hidden=1)
     assert pulled(library, service, "--remove") == 1
+    [entry, *_] = ActivityLog(library.state_dir).entries()
+    assert (entry.state, entry.missing) == ("failed", 0)
     assert mix(library) == list(NAMES[:2])
 
 

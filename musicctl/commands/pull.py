@@ -90,7 +90,10 @@ def run(ctx: Context) -> int:
         "\n".join(_summary(c, done, args.remove) for c, done in results),
     )
     withheld = args.remove and any(c.removed and not c.certain for c in comparisons)
-    return EXIT_PARTIAL if withheld or any(done["failed"] for _c, done in results) else 0
+    missing = sum(done["failed"] for _c, done in results)
+    ctx.out.missing += missing
+    ctx.out.only_missing = not withheld
+    return EXIT_PARTIAL if withheld or missing else 0
 
 
 COMMAND = register(

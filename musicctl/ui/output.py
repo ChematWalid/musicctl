@@ -65,6 +65,10 @@ class Output:
     """What came out in a few words, such as "12 new songs": the activity log puts it behind the title."""
     removed: list[dict[str, Any]] = field(default_factory=list)
     """Songs that went with a playlist, for the activity log: see `Entry.removed`."""
+    missing: int = 0
+    """Songs that could not be got, for the activity log: see `Entry.missing`."""
+    only_missing: bool = False
+    """Whether an exit code of 1 is only because of them."""
     meta: dict[str, Any] = field(default_factory=dict)
     """More that the envelope tells about the result, besides its `data`."""
     _collector: _Collector = field(default_factory=_Collector, repr=False)

@@ -60,6 +60,8 @@ class Entry:
         removed: Songs that went with a playlist, as `{"playlist", "songs", "batch"}`; `undo --batch` brings them
             back. Rows of an older musicctl have no batch.
         action: What helps when it failed.
+        missing: Songs that a sync or pull could not get, also those it knew from before. When nothing else went
+            wrong the run is `done`, though its exit code is 1.
     """
 
     id: str
@@ -74,6 +76,7 @@ class Entry:
     kind: Kind = "change"
     removed: Sequence[Mapping[str, Any]] = ()
     action: Action = ""
+    missing: int = 0
 
 
 def _last_byte(file: IO[bytes], size: int) -> bytes:
