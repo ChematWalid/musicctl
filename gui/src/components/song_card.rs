@@ -49,6 +49,8 @@ pub enum SongCardEvent<M> {
     Open,
     /// The page of an artist or album, by its name on the card.
     Page(Source),
+    /// The pointer carries it from now on.
+    Drag,
     Menu(M),
 }
 
@@ -71,7 +73,8 @@ impl<M> SongCard<'_, M> {
         };
         let used = card.show(ui, self);
         let pressed = if self.opens { SongCardEvent::Open } else { SongCardEvent::Play };
-        (used.event.or(used.pressed.then_some(pressed)), used.area)
+        let dragged = used.dragged.then_some(SongCardEvent::Drag);
+        (used.event.or(dragged).or(used.pressed.then_some(pressed)), used.area)
     }
 
     fn note(&self, ui: &mut Ui<'_>) {

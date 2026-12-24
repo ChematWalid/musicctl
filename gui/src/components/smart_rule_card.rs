@@ -4,27 +4,35 @@ use cpui::{IconName, Ui};
 
 use super::cover::cover;
 use super::link_text::{Look, Words, link_text};
+use super::menus::playlist::PlaylistMenu;
 use super::menus::thing::rule_menu;
 use super::more_button::{more_button, row_menu};
 use super::play_cover::{CoverUse, cover_button};
+use crate::state::asked::PlaylistAction;
 use crate::state::covers::Art;
-use crate::state::library::Source;
+use crate::state::library::{Playlist, Source};
 use crate::state::smart::Rule;
 use crate::text::count_tracks;
 use crate::theme::{size, space};
 
-#[derive(Clone, Copy)]
 pub enum RuleEvent {
-    Play,
     /// Show the playlist.
     Open,
     Rebuild,
     Edit,
     Delete,
+    /// Something asked of its playlist.
+    Playlist(PlaylistAction),
 }
 
-/// `art` is the cover of the playlist. While `busy`, the playlist is being filled.
-pub fn smart_rule_card(ui: &mut Ui<'_>, rule: &Rule, art: &Art, busy: bool) -> Option<RuleEvent> {
+/// `art` is the cover of the `playlist` that it filled. While `busy`, that is being filled.
+pub fn smart_rule_card(
+    ui: &mut Ui<'_>,
+    rule: &Rule,
+    playlist: Option<&Playlist>,
+    art: &Art,
+    busy: bool,
+) -> Option<RuleEvent> {
     let mut event = None;
     let row = ui.row().w_fill().py(space::SMALL).gap(space::SMALL).items_center();
     let (more, row) = row.children_with_response(|ui| {
@@ -52,7 +60,11 @@ pub fn smart_rule_card(ui: &mut Ui<'_>, rule: &Rule, art: &Art, busy: bool) -> O
         button("Edit", IconName::Edit, false, RuleEvent::Edit);
         more_button(ui, &rule.name)
     });
-    row_menu(ui, &row, &more, || rule_menu(rule, busy)).event.or(event)
+    let menu = || match playlist {
+        Some(playlist) => PlaylistMenu::of(playlist, busy).menu().map(&RuleEvent::Playlist),
+        None => rule_menu(rule, busy),
+    };
+    row_menu(ui, &row, &more, menu).event.or(event)
 }
 
 /// The cover, which opens the playlist once there is one.

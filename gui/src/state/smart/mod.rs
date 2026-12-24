@@ -12,6 +12,9 @@ pub use self::calls::{REBUILD_ALL, rebuild_title};
 pub use self::draft::Draft;
 use super::loaded::Loaded;
 
+/// Id of the dialog that asks.
+pub const DELETE: &str = "delete-rule";
+
 #[derive(Default)]
 pub struct Smart {
     pub rules: Loaded<Vec<Rule>>,
@@ -20,6 +23,17 @@ pub struct Smart {
     pub draft: Option<Draft>,
     /// The name of the rule to edit once the rules are known.
     wanted: Option<String>,
+    pub doomed: Doomed,
+}
+
+/// The rule that the dialog asks about before it is deleted.
+#[derive(Default)]
+pub struct Doomed {
+    pub name: String,
+    /// Whether it has filled a playlist.
+    pub built: bool,
+    /// Whether that goes too.
+    pub with_playlist: bool,
 }
 
 /// The tracks that rules find now, by the rule's name.

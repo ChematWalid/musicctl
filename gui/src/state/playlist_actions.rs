@@ -46,6 +46,10 @@ impl Model {
                 self.smart.write(Rule::default(), true);
                 self.page = Page::Smart;
             }
+            LibraryAction::Sort(order) => {
+                self.overview.look.order = order;
+                self.page = Page::Playlists;
+            }
             LibraryAction::Import => shared.choose_imports(ui, Model::import),
             LibraryAction::ExportAll => self.forms.ask_to_export(ui, None),
         }
@@ -90,7 +94,9 @@ impl Model {
             PlaylistAction::Songs(action) => {
                 self.on_songs(ui, &Picked::all(Source::Playlist(name.to_owned())), action);
             }
-            PlaylistAction::EditRule => shared.edit_rule_of(ui, name),
+            PlaylistAction::Refill | PlaylistAction::EditRule | PlaylistAction::DeleteRule => {
+                self.on_rule_of(ui, name, &action);
+            }
             PlaylistAction::Pin(pinned) => shared.pin_playlist(ui, name, pinned),
             PlaylistAction::Undo => shared.undo_in(ui, name.to_owned(), "Redo"),
             PlaylistAction::Versions => {
@@ -115,6 +121,16 @@ impl Model {
             PlaylistAction::Push => shared.ask_to_push(ui, &[name.to_owned()], PRIVATE),
             PlaylistAction::Export => forms.ask_to_export(ui, Some(name)),
             PlaylistAction::Delete => shared.delete_playlist(ui, name),
+        }
+    }
+
+    /// Something asked of the rule that fills the playlist `name`.
+    fn on_rule_of(&mut self, ui: &mut Ui<'_>, name: &str, action: &PlaylistAction) {
+        let Some(rule) = self.shared.rule_of(name) else { return };
+        match action {
+            PlaylistAction::Refill => self.shared.rebuild_smart(ui, rule),
+            PlaylistAction::DeleteRule => self.smart.ask_to_delete(ui, rule, true),
+            _ => self.shared.edit_rule(ui, rule),
         }
     }
 }

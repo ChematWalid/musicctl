@@ -14,7 +14,6 @@ use super::song_names::title_and_artists;
 use super::stats::{StatsEvent, thing_menu};
 use crate::state::covers::Art;
 use crate::state::library::Playlist;
-use crate::state::picked::Named;
 use crate::state::playlists::Target;
 use crate::state::suggestions::{Progress, Suggestion};
 use crate::text::clock;
@@ -169,9 +168,7 @@ fn because_of(ui: &mut Ui<'_>, art: &SuggestionArt, label: &str, known: Known<'_
             }
             Some(file) => {
                 let button = play_cover(ui, &art.seed, label, size::COVER_SMALL, label, true);
-                let (artist, title) = label.split_once(" - ").unwrap_or(("", label));
-                let song = Named { file: file.clone(), label: label.into(), title: title.into() };
-                let thing = Thing::Song { song, artist: artist.into() };
+                let thing = Thing::labelled(file.clone(), label);
                 let asked = thing_menu(ui, (&button, &button), &thing, known);
                 asked.or(button.clicked().then(|| StatsEvent::Play(file.clone())))
             }
