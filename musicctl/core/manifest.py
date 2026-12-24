@@ -7,14 +7,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from ..errors import MusicctlError
 from ..platform.reading import read_json_if_there
 from ..platform.writing import atomic_write_text
+from .damaged import DamagedFileError
 from .models import PlaylistEntry
 
-
-class ManifestError(MusicctlError):
-    """Raised when `local_additions.json` exists but cannot be parsed."""
+HOLDS = "which songs you added to playlists yourself"
+LOST = (
+    "They are taken from the last snapshot of each playlist. A song that you added after that can go "
+    "from a synced playlist with the next sync; its file stays."
+)
 
 
 def manifest_path(state_dir: Path) -> Path:
@@ -22,16 +24,14 @@ def manifest_path(state_dir: Path) -> Path:
 
 
 def load_manifest(state_dir: Path) -> dict[str, list[dict[str, Any]]]:
-    """Load `{playlist_name: [entry, ...]}` from `local_additions.json`."""
+    """Load `{playlist_name: [entry, ...]}` from `local_additions.json`. Raises `DamagedFileError`."""
     path = manifest_path(state_dir)
     try:
         data = read_json_if_there(path, {})
     except ValueError as exc:
-        raise ManifestError(
-            f"Cannot read {path}: {exc}. Fix or move the file; refusing to overwrite pinned songs."
-        ) from exc
+        raise DamagedFileError(path, HOLDS, LOST, exc) from exc
     if not isinstance(data, dict):
-        raise ManifestError(f"{path} must contain a JSON object, got {type(data).__name__}.")
+        raise DamagedFileError(path, HOLDS, LOST, "it is no JSON object")
     return {str(k): list(v) for k, v in data.items() if isinstance(v, list)}
 
 

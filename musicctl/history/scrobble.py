@@ -71,9 +71,10 @@ def load_cursors(cfg: MusicConfig) -> dict[str, datetime]:
     path = _state_path(cfg)
     try:
         return {k: datetime.fromisoformat(v) for k, v in read_json_if_there(path, {}).items()}
-    except ValueError as exc:
+    except (ValueError, TypeError, AttributeError) as exc:
         raise MusicctlError(
-            f"Unreadable {path} ({exc}); fix or delete it (deleting re-sends all history)."
+            f"musicctl cannot read which plays it has sent already: {path} is damaged ({exc}). Nothing is sent, "
+            "as without this file all of them are sent again. A backup can have a good one."
         ) from exc
 
 

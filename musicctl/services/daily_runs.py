@@ -15,6 +15,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from ..core.damaged import DamagedFileError
 from ..core.fsutil import atomic_write_text
 from ..errors import MusicctlError
 from ..platform.reading import read_json_if_there
@@ -23,6 +24,11 @@ from .daily_cleanup import KEEP
 log = logging.getLogger("musicctl")
 
 FILENAME = "daily.json"
+HOLDS = "how the daily playlists were made"
+LOST = (
+    "musicctl no longer knows from what they were made, and which of their songs are to stay: a sync that "
+    "deletes the songs in no playlist deletes these too."
+)
 
 
 @dataclass(frozen=True)
@@ -106,7 +112,7 @@ def _to_leaving(row: dict[str, Any]) -> Leaving:
 
 
 def read(state_dir: Path) -> Runs:
-    """What is noted (nothing without the file). Raises `MusicctlError` when it cannot be read."""
+    """What is noted (nothing without the file). Raises `DamagedFileError` when it cannot be read."""
     path = state_dir / FILENAME
     try:
         found = read_json_if_there(path, [])
@@ -116,7 +122,7 @@ def read(state_dir: Path) -> Runs:
         made = sorted(map(_to_made, rows), key=lambda run: run.made_on, reverse=True)
         return Runs(tuple(made), frozenset(map(str, spared)), tuple(map(_to_leaving, undecided)))
     except (ValueError, TypeError, LookupError, AttributeError) as exc:
-        raise MusicctlError(f"Cannot read {path}: {exc}. Fix it, or move it away.") from exc
+        raise DamagedFileError(path, HOLDS, LOST, exc) from exc
 
 
 def load(state_dir: Path) -> Runs:

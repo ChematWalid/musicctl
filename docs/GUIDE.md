@@ -718,6 +718,7 @@ musicctl list Liked --where has_lyrics:no | musicctl lyrics transcribe
 ```sh
 musicctl doctor                    # broken entries, links, duplicates, stale pins, open secrets...
 musicctl doctor --fix              # repair what is safe (undoable)
+musicctl doctor --set-aside        # go on without damaged files of musicctl (it says what is lost, and asks)
 musicctl doctor --list             # available checks
 spotify-sync --status              # library + timer status
 journalctl --user -u spotify-sync -n 50
@@ -896,6 +897,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `edit_settings` | the settings |
 | `create_config` | make the config file, from the example |
 | `restore_config` | the config file cannot be read: go back to the last one that could; the broken file is kept beside it |
+| `set_aside` | a file with your choices is damaged: go on without it; it is kept, and `-n` says what is lost |
 | `set_secret` | the keys and passwords of services: which are missing, and set one |
 | `smart_starters` | smart playlists to begin with |
 | `count_plays` | count what is played, all the time |

@@ -10,13 +10,12 @@ import json
 from collections.abc import Collection
 from pathlib import Path
 
-from ..errors import MusicctlError
 from ..platform.reading import read_json_if_there
+from .damaged import DamagedFileError
 from .fsutil import atomic_write_text
 
-
-class FavouritesError(MusicctlError):
-    """`favourites.json` exists but cannot be read."""
+HOLDS = "which playlists you keep at the top"
+LOST = "No playlist is at the top then, until you pin them again."
 
 
 def favourites_path(state_dir: Path) -> Path:
@@ -29,15 +28,15 @@ def load_favourites(state_dir: Path) -> set[str]:
     The names of the favourite playlists.
 
     Raises:
-        FavouritesError: If the file is damaged: it is not taken for an empty one, which would be saved.
+        DamagedFileError: If the file is damaged: it is not taken for an empty one, which would be saved.
     """
     path = favourites_path(state_dir)
     try:
         names = read_json_if_there(path, [])
     except ValueError as exc:
-        raise FavouritesError(f"Cannot read {path}: {exc}. Fix or delete the file.") from exc
+        raise DamagedFileError(path, HOLDS, LOST, exc) from exc
     if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
-        raise FavouritesError(f"{path} must contain a list of playlist names. Fix or delete the file.")
+        raise DamagedFileError(path, HOLDS, LOST, "it is no list of names")
     return set(names)
 
 
