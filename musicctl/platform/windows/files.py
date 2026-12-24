@@ -9,6 +9,7 @@ What is in the profile of a user is private already.
 from __future__ import annotations
 
 import ctypes
+import errno
 import os
 import shutil
 import stat
@@ -81,6 +82,15 @@ def read_bytes(path: Path) -> bytes:
             if not isinstance(exc, PermissionError) or time.monotonic() >= deadline:
                 raise UnreadableError(path, exc) from exc
         time.sleep(POLL_SECONDS)
+
+
+def open_itself(path: Path) -> int:
+    """A descriptor to read `path`; an `OSError` if it is a link."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_BINARY | os.O_NOINHERIT)
+    if os.path.samestat(os.fstat(descriptor), os.lstat(path)):
+        return descriptor
+    os.close(descriptor)
+    raise OSError(errno.ELOOP, os.strerror(errno.ELOOP))
 
 
 def replace(source: Path, target: Path) -> None:

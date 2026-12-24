@@ -23,6 +23,11 @@ def read_bytes(path: Path) -> bytes:
         raise UnreadableError(path, exc) from exc
 
 
+def open_itself(path: Path) -> int:
+    """A descriptor to read `path`; an `OSError` if it is a link. It does not wait for the writer of a pipe."""
+    return os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+
+
 def replace(source: Path, target: Path) -> None:
     """Rename `source` to `target`, which it replaces."""
     source.replace(target)
