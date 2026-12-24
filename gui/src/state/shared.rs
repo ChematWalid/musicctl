@@ -55,6 +55,8 @@ pub struct Shared {
     pub problem: Notice,
     /// Why musicctl does not answer now.
     pub offline: Option<String>,
+    /// Nothing here can run musicctl by itself: what it does, it does while something of it is open.
+    pub without_timers: bool,
     /// A playlist is being changed.
     pub editing: bool,
     /// What Undo restores.
@@ -97,6 +99,7 @@ impl Shared {
             error: None,
             problem: Notice::new("problem"),
             offline: None,
+            without_timers: false,
             editing: false,
             undo: None,
             restored: None,

@@ -173,7 +173,7 @@ fn playlists(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, _: &
 
 fn wishes(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &Found) {
     ui.text("All of this is off until you turn it on.").w_fill();
-    if let Some((name, on)) = choices(ui, &found.choices, around.setup.now.loading) {
+    if let Some((name, on)) = choices(ui, &found.choices, shared.without_timers, around.setup.now.loading) {
         let option = format!("--{}", name.replace('_', "-"));
         let state = if on { "on" } else { "off" };
         shared.later(ui, move |model, ui| model.set_up(ui, &args![option, state]));

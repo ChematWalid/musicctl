@@ -17,7 +17,7 @@ fn choice(name: &str, on: Option<bool>, problem: &str) -> Value {
 }
 
 /// What `musicctl setup` says for somebody without a library, or with one of so many `songs`.
-fn state(songs: usize) -> Value {
+pub fn state(songs: usize) -> Value {
     json!({
         "needed": songs == 0,
         "library": {"songs": place("/music/new/Tracks", songs, ""), "playlists": place("/music/new/Playlists", 0, "")},

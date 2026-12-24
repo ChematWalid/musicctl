@@ -25,7 +25,6 @@ use crate::state::covers::Art;
 use crate::state::message::message;
 use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
-use crate::state::remedy::remedy;
 use crate::state::secrets::SECRET;
 use crate::state::sidebar::SidebarState;
 use crate::state::trail::Place;
@@ -140,7 +139,7 @@ impl Gui {
             let key = self.error.next(ui, self.page);
             let toast =
                 message(ui, "That did not work").danger().description(&error.text).key(key).persistent();
-            if let Some((name, command)) = remedy(error.action) {
+            if let Some((name, command)) = self.shared.remedy(error.action) {
                 toast.action(name, command);
             }
         }
