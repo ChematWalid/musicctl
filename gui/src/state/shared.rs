@@ -175,12 +175,12 @@ impl Shared {
     }
 
     /// Fills `slot`, which `find` finds again when the answer arrives.
-    pub fn load<T: Send + 'static>(
+    pub fn load<T: Send + 'static, E: Into<Problem> + Send + 'static>(
         &self,
         ui: &Ui<'_>,
         slot: &mut Loaded<T>,
         find: fn(&mut Model) -> &mut Loaded<T>,
-        work: impl FnOnce(&dyn Client) -> Result<T, String> + Send + 'static,
+        work: impl FnOnce(&dyn Client) -> Result<T, E> + Send + 'static,
     ) {
         let request = slot.begin();
         self.call(ui, work, move |model, _, result| find(model).finish(request, result.into()));
