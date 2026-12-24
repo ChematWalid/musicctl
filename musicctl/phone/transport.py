@@ -7,6 +7,7 @@ Nothing of a request gets into the log but how it was answered: its address hold
 from __future__ import annotations
 
 import io
+import ipaddress
 import logging
 import socket
 import sys
@@ -35,16 +36,30 @@ OF_NO_PAGE = "none"
 SEND_SECONDS = 60.0
 """How long the phone may take for one part of an answer."""
 
+OF_TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
+
+
+def is_near(address: str) -> bool:
+    """Whether nobody can have this address in the internet."""
+    found = ipaddress.ip_address(address)
+    return found.is_private or found in OF_TAILSCALE
+
 
 class PhoneServer(ThreadingHTTPServer):
     """HTTP server for one `Api`; every connection has its own thread."""
 
     daemon_threads = True
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
+    """On Windows it would let two programs listen on one port."""
 
     def __init__(self, api: Api, host: str = THIS_COMPUTER, port: int = 0) -> None:
         super().__init__((host, port), _Handler)
         self.api = api
         self._connections = Connections()
+
+    def verify_request(self, request: Any, client_address: Any) -> bool:
+        """Only from this computer, a network at home or Tailscale, whatever a router lets through."""
+        return is_near(client_address[0])
 
     def process_request(self, request: Any, client_address: Any) -> None:
         """One connection too many is closed at once, before it costs a thread."""

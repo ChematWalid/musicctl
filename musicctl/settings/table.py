@@ -10,6 +10,7 @@ from ..history.base import DEFAULT as ALL_PLAYS
 from ..history.listenbrainz import API as LISTENBRAINZ
 from ..lyrics.fix import DEFAULT_LINE_SOURCES, DEFAULT_WORD_SOURCES
 from ..lyrics.transcribe import WHISPER_CLI
+from ..services import phone
 from ..services.daily import MAX_SIZE, DailySettings
 from ..services.daily_cleanup import DELETE
 from ..services.daily_from import FORMS
@@ -182,6 +183,27 @@ HOME = [
         "Not set: the GUI asks.",
     ),
 ]
+PHONE = [
+    Setting(
+        "phone.reach",
+        "choice",
+        "How the phone gets here",
+        phone.DEFAULTS.reach,
+        "With Tailscale, only this computer itself is asked, and Tailscale brings it to your phone.",
+        choices=choices.phone_reach,
+    ),
+    Setting(
+        "phone.port",
+        "number",
+        "Port",
+        phone.DEFAULTS.port,
+        "A part of the address. Only needed when another program has the same one.",
+        advanced=True,
+        min=phone.PORTS[0],
+        max=phone.PORTS[-1],
+    ),
+    Setting("phone.user", "text", "User name for the app", phone.DEFAULTS.user, advanced=True),
+]
 OTHER = [
     Setting(
         "library.liked",
@@ -242,6 +264,7 @@ def groups() -> dict[str, list[Setting]]:
         "New recommendations each day": DAILY,
         "Home": HOME,
         "Sync": SYNC,
+        "Phone": PHONE,
         "Other": OTHER,
         "Folders": FOLDERS,
         "Playlists for other players and services": sink_settings(),

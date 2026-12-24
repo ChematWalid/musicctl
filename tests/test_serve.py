@@ -170,7 +170,16 @@ def test_interactive_commands_and_stages_are_refused_before_anything_runs(server
 
 def test_capabilities_describe_everything(server: RpcServer) -> None:
     found = call(server, "capabilities")
-    assert set(found["methods"]) == {"capabilities", "query", "command", "start", "cancel", "jobs", "secret"}
+    assert set(found["methods"]) == {
+        "capabilities",
+        "query",
+        "command",
+        "start",
+        "cancel",
+        "jobs",
+        "secret",
+        "phone_password",
+    }
     assert set(found["commands"]) == set(COMMANDS.names())
     assert found["commands"]["lyrics"]["refused"] == ["live"]
     assert found["stages"]["play"]["refused"] and not found["stages"]["add"]["refused"]
