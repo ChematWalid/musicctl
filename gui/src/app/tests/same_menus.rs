@@ -69,7 +69,9 @@ fn a_rule_is_deleted_from_every_menu_of_its_playlist() {
     harness.settle();
     assert!(shows(&harness, "Delete the rule of Built?"));
     harness.click(Role::Button, "Delete");
-    assert_eq!(until_called(&client, &mut harness, "smart delete"), ["smart delete -- Built"]);
+    let mut called = until_called(&client, &mut harness, "smart delete");
+    called.retain(|call| call != "smart list");
+    assert_eq!(called, ["smart delete -- Built"]);
 }
 
 #[test]

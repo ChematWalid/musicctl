@@ -151,13 +151,12 @@ def addresses(chosen: PhoneSettings) -> list[str]:
 
 def status(cfg: MusicConfig) -> dict[str, Any]:
     """How it is doing, as JSON; docs/GUIDE.md describes it. `why` says why the system cannot run it."""
-    why = ""
+    chosen, why = settings(cfg), ""
     try:
         now = timers.status(cfg, "phone")
     except NoTimersError as exc:
         why = str(exc.__cause__ or exc)
         now = timers.TimerStatus("phone", enabled=False, possible=False, running=timers.runs(cfg, "phone"))
-    chosen = settings(cfg)
     return {
         "on": now.enabled,
         "running": now.running,
