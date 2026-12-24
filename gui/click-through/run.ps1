@@ -17,7 +17,8 @@ param(
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+. $PSScriptRoot/../../packaging/windows/own-window.ps1
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type -Namespace Native -Name User -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
@@ -44,10 +45,9 @@ function Wait-For([string]$What, [scriptblock]$Look) {
 
 function Find-Element([string]$Name) {
     $is = { param($property, $value) New-Object Windows.Automation.PropertyCondition($property, $value) }
-    $own = & $is ([Windows.Automation.AutomationElement]::ProcessIdProperty) $window.Id
     $named = & $is ([Windows.Automation.AutomationElement]::NameProperty) $Name
     $all = [Windows.Automation.TreeScope]::Descendants
-    $top = [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, $own)
+    $top = Get-OwnWindow $window
     if ($top) { $top.FindAll($all, $named) | Where-Object { -not $_.Current.IsOffscreen } | Select-Object -First 1 }
 }
 
@@ -91,7 +91,7 @@ function Test-OnScreen {
     <# .SYNOPSIS
     Whether the whole window is on the screen, and not below the taskbar. The screen of CI is smaller than the window at first. #>
     $room = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    $place = [Windows.Automation.AutomationElement]::FromHandle($window.MainWindowHandle).Current.BoundingRectangle
+    $place = (Get-OwnWindow $window).Current.BoundingRectangle
     Write-Host "The window: $place, the room: $room"
     $place.Left -ge $room.Left -and $place.Top -ge $room.Top -and $place.Right -le $room.Right -and $place.Bottom -le $room.Bottom
 }
@@ -105,10 +105,9 @@ $Pictures = (Resolve-Path $Pictures).Path
 $window = Start-Gui
 try {
     [void](Wait-For "the playlist in the sidebar" { Find-Element "Evening" })
-    $window.Refresh()
     [void](Wait-For "all edges of the window on the screen" { Test-OnScreen })
     Save-Picture "0-first-start"
-    [void][Native.User]::ShowWindow($window.MainWindowHandle, $Maximised)
+    [void][Native.User]::ShowWindow([IntPtr](Get-OwnWindow $window).Current.NativeWindowHandle, $Maximised)
     Save-Picture "1-home"
     Invoke-Click "Library"
     [void](Wait-For "a song" { Find-Element "Seven Windows" })
@@ -141,7 +140,7 @@ try {
     Assert-Server
     $window.Refresh()
     if ($Plays) { [void](Wait-For "the song still plays" { Find-Element "Pause" }) }
-    if (-not $window.CloseMainWindow()) { throw "The GUI cannot be closed" }
+    Request-Close $window
     if ($Plays) { Invoke-Click "Stop the music" }
     if (-not $window.WaitForExit($PatienceSeconds * 1000)) { Save-Picture "failed"; throw "The GUI does not close" }
 } finally {
