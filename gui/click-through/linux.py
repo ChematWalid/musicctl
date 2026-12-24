@@ -57,7 +57,7 @@ TABS = {
     "Library": "Run the setup again",
     "Accounts": "Keys and passwords",
     "Phone": "Your songs on the phone",
-    "More": "Players whose plays are counted",
+    "Advanced": "Players whose plays are counted",
 }
 """The tabs of the settings, each with what is only there."""
 
