@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import logging
 from dataclasses import asdict, replace
 from datetime import datetime
 
@@ -15,7 +14,7 @@ from ..core.playlist_info import (
     PlaylistInfo,
     sort_playlists,
 )
-from ..errors import EXIT_USAGE, UsageError
+from ..errors import UsageError
 from ..language import expr
 from ..language.syntax import Source
 from ..ops.listing import all_plays, playlists_with_info
@@ -25,8 +24,6 @@ from ..query.text import track_table
 from ..smart.sorting import NEEDS_PLAYS, SORTERS, sort_tracks
 from ..ui.plural import count, long_time
 from .base import CommandSpec, Context, register
-
-log = logging.getLogger("musicctl")
 
 
 def configure(p: argparse.ArgumentParser) -> None:
@@ -151,10 +148,7 @@ def run(ctx: Context) -> int:
     if not ctx.args.playlist:
         return _playlists(ctx)
     name = store.resolve(ctx.args.playlist)
-    if not store.exists(name):
-        log.error("Playlist not found: %s", store.index_path(name))
-        return EXIT_USAGE
-    entries = store.load(name)
+    entries = store.load_required(name)
     pinned = {e.get("file") for e in load_manifest(ctx.cfg.state_dir).get(name, [])}
     rows = [
         {

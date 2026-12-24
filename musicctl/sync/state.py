@@ -1,10 +1,15 @@
-"""`synced_playlists.json`: which playlists each source created, so only those are ever auto-removed."""
+"""
+`synced_playlists.json`: which playlists each source created, so only those are ever auto-removed.
+
+Under `ADDRESSES` it has the local name of each address, since playlists on a service may have one name.
+"""
 
 from __future__ import annotations
 
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 from ..core.fsutil import atomic_write_text
 from ..platform.reading import read_json_if_there
@@ -12,6 +17,7 @@ from ..platform.reading import read_json_if_there
 log = logging.getLogger("musicctl")
 
 FILENAME = "synced_playlists.json"
+ADDRESSES = "addresses"
 
 
 class SyncedPlaylists:
@@ -20,12 +26,19 @@ class SyncedPlaylists:
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / FILENAME
 
-    def _read(self) -> dict[str, list[str]]:
+    def _load(self) -> dict[str, Any]:
         try:
             data = read_json_if_there(self.path, {})
         except ValueError as exc:
             log.warning("Ignoring unreadable %s: %s", self.path, exc)
             return {}
+        return data if isinstance(data, dict) else {}
+
+    def _save(self, data: dict[str, Any]) -> None:
+        atomic_write_text(self.path, json.dumps(data, indent=2, ensure_ascii=False))
+
+    def _read(self) -> dict[str, list[str]]:
+        data = self._load()
         return {str(k): [str(n) for n in v] for k, v in data.items() if isinstance(v, list)}
 
     def get(self, source: str) -> list[str]:
@@ -34,9 +47,17 @@ class SyncedPlaylists:
 
     def set(self, source: str, names: list[str]) -> None:
         """Record the names `source` just synced."""
-        data = self._read()
-        data[source] = sorted(names)
-        atomic_write_text(self.path, json.dumps(data, indent=2, ensure_ascii=False))
+        self._save(self._load() | {source: sorted(names)})
+
+    def addresses(self, source: str) -> dict[str, str]:
+        """The local name of each playlist of `source`, by its address there."""
+        known = self._load().get(ADDRESSES, {})
+        return dict(known.get(source, {})) if isinstance(known, dict) else {}
+
+    def set_addresses(self, source: str, names: dict[str, str]) -> None:
+        """Remember the names for the next sync of `source`."""
+        data = self._load()
+        self._save(data | {ADDRESSES: data.get(ADDRESSES, {}) | {source: names}})
 
     def followed(self) -> dict[str, str]:
         """Playlist -> the source that wrote it in its last sync (the first of several)."""

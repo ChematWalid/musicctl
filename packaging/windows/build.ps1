@@ -4,10 +4,10 @@ Builds dist/musicctl-VERSION-windows-setup.exe: the window, the command and the 
 .DESCRIPTION
 Needs uv, cargo and Inno Setup 6. Everything is packed as one folder, not as one file: that starts faster, and virus
 scanners suspect it less often. The helpers are in it as files, because the Python of spotDL runs them.
-.PARAMETER Older
-Also build build/older/setup.exe, which stands for the version before, for try.ps1.
+.PARAMETER Next
+Also build build/next/setup.exe, the same as version 99.0.0, for try.ps1: whatever is installed, it is newer.
 #>
-param([switch]$Older)
+param([switch]$Next)
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "../..")
 function Invoke-Checked { & $args[0] @($args | Select-Object -Skip 1); if ($LASTEXITCODE) { throw "$($args[0]) ended with $LASTEXITCODE" } }
@@ -31,10 +31,6 @@ Invoke-Checked "$folder/musicctl.exe" --version
 
 $compiler = Get-Command iscc -ErrorAction SilentlyContinue
 $compiler = if ($compiler) { $compiler.Source } else { "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" }
-if ($Older) {
-    Set-Content "$folder/_internal/of-the-older-version.txt" "The new one does not have this."
-    Invoke-Checked $compiler /Qp /DVersion=0.0.1 /Obuild/older /Fsetup packaging/windows/musicctl.iss
-    Remove-Item "$folder/_internal/of-the-older-version.txt"
-}
+if ($Next) { Invoke-Checked $compiler /Qp /DVersion=99.0.0 /Obuild/next /Fsetup packaging/windows/musicctl.iss }
 Invoke-Checked $compiler /Qp "/DVersion=$version" packaging/windows/musicctl.iss
 Get-Item "dist/musicctl-$version-windows-setup.exe"

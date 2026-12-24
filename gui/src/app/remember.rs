@@ -4,7 +4,6 @@ use cpui::Ui;
 
 use super::Gui;
 use crate::components::close_dialog::{CLOSE, close_dialog};
-use crate::state::client::State;
 use crate::state::model::Model;
 use crate::state::playlists::rename;
 use crate::state::window::WhenClosed;
@@ -44,13 +43,6 @@ impl Gui {
         if !ui.window_maximized() && (width > room.w || height > room.h) {
             ui.set_window_size(width.min(room.w), height.min(room.h));
         }
-    }
-
-    /// The player that this window started, if it plays now. A preview is not music to keep.
-    fn own_music(&self) -> Option<String> {
-        let now = &self.player.now;
-        let playing = now.player.as_ref().filter(|_| now.state == State::Playing && !now.preview);
-        self.shared.owned_player().filter(|own| Some(own) == playing)
     }
 
     /// Whether the window closes at once. Else the next frame asks about the music.

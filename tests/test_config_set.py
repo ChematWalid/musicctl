@@ -18,7 +18,7 @@ from musicctl.history import lastfm
 from musicctl.server import Service
 from musicctl.services import ytmusic
 from musicctl.sources.spotify import auth as spotify
-from musicctl.sources.spotify.spotdl_cli import common_args
+from musicctl.sources.spotify.spotdl_cli import credentials
 from tests.conftest import private
 from tests.test_ytmusic import configure
 
@@ -113,6 +113,10 @@ def test_config_set_follows_a_symlink_and_keeps_the_mode(sandbox: Path) -> None:
         ('smart."On Repeat".limit', "5", 5),
         ("smart.X.nope", "5", None),
         ("paths", "x", None),
+        ("recommend.dailysize", "5", None),
+        ("recomend.daily_size", "5", None),
+        ("foo", "1", None),
+        ("sinks.mine.enabled", "true", True),
     ],
 )
 def test_config_set_checks_the_value(sandbox: Path, key: str, value: str, stored: Any) -> None:
@@ -126,6 +130,14 @@ def test_config_set_checks_the_value(sandbox: Path, key: str, value: str, stored
     for part in key.replace('"', "").split("."):
         node = node[part]
     assert node == stored and type(node) is type(stored)
+
+
+@pytest.mark.parametrize("key", ["recommend.dailysize", "recomend.daily_size"])
+def test_a_misspelled_setting_names_the_right_one(
+    sandbox: Path, key: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert config_run(sandbox, "set", key, "5") == 2
+    assert "did you mean 'recommend.daily_size'?" in capsys.readouterr().err
 
 
 def test_config_set_refuses_secrets_without_printing_them(
@@ -167,7 +179,7 @@ def test_config_show_hides_secrets_everywhere(sandbox: Path, capsys: pytest.Capt
 def test_spotify_secret_may_be_in_the_secrets_file(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = configure(sandbox, '\n[spotify]\nclient_id = "id"\n')
     monkeypatch.setenv("MUSICCTL_SPOTIFY_CLIENT_SECRET", "s")
-    assert common_args(cfg)[:4] == ["--client-id", "id", "--client-secret", "s"]
+    assert credentials(cfg) == ("id", "s")
 
 
 def test_logins_without_a_terminal(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:

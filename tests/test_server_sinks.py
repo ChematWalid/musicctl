@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from musicctl.app import open_app
+from musicctl.cli import main
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.models import PlaylistEntry, TrackResult
 from musicctl.ops.edit import add_track
@@ -154,3 +155,21 @@ def test_http_client_retries_unavailable_then_succeeds(
     server.routes[("GET", "/x")] = flaky
     assert http.request_json("GET", url + "/x") == {"ok": True}
     assert calls["n"] == 2
+
+
+@pytest.mark.parametrize(
+    "command", ["refresh -p Radio", "refresh -p Mix Radio", "import Radio.m3u8 --no-download"]
+)
+def test_a_playlist_that_is_only_on_the_server_is_not_emptied(
+    sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    """The name may be a typing mistake. The import finds none of its songs, so it makes no playlist."""
+    server, url = fake
+    monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
+    monkeypatch.chdir(sandbox)
+    cfg = setup_playlist(sandbox, f'\n[sinks.subsonic]\nenabled = true\nurl = "{url}"\nuser = "me"\n')
+    (sandbox / "Radio.m3u8").write_text("#EXTM3U\nnowhere.mp3\n")
+    server.routes[("GET", "/rest/getPlaylists")] = ok(playlists={"playlist": [{"id": "p7", "name": "Radio"}]})
+    server.requests.clear()
+    assert main(["-c", str(cfg.path), *command.split()]) == (1 if "import" in command else 2)
+    assert not [request for request in server.requests if request[1] == "/rest/createPlaylist"]
