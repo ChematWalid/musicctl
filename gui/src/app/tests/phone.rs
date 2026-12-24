@@ -78,14 +78,8 @@ fn a_new_password_is_made_only_after_a_question() {
     harness.click(Role::Button, "New password");
     until(&mut harness, "every app has to get the new one");
     harness.settle();
-    let buttons = harness.all(Role::Button).into_iter().filter(|it| it.name() == Some("New password"));
-    let confirm = buttons.max_by(|a, b| a.rect().x.total_cmp(&b.rect().x)).unwrap();
-    let confirm =
-        if harness.all(Role::Button).iter().filter(|it| it.name() == Some("New password")).count() > 1 {
-            confirm.center()
-        } else {
-            harness.get(Role::Button, "New password").center()
-        };
+    let named = |button: &Node<'_>| button.name() == Some("New password");
+    let confirm = harness.all(Role::Button).into_iter().rfind(named).unwrap().center();
     harness.click_at(confirm);
     until(&mut harness, MADE);
 }
@@ -109,7 +103,7 @@ fn at_home_every_address_can_be_copied_and_the_app_that_was_here_is_named() {
     assert!(has(&harness, Role::Button, "Copy http://192.168.1.5:8766"));
     harness.click(Role::Button, "Copy http://10.0.0.7:8766");
     until(&mut harness, "Copied");
-    assert!(!shows(&harness, "Tailscale gives") && !shows(&harness, "real phone"));
+    assert!(!shows(&harness, "Install Tailscale") && !shows(&harness, "real phone"));
     assert!(shows(&harness, "Tempus was here last"));
     let (_, harness) = tab(json!({"reach": "home", "addresses": []}));
     assert!(shows(&harness, "This computer is in no network now."));
