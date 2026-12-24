@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import socket
 import threading
 from collections.abc import Iterator
@@ -24,6 +25,18 @@ def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(http, "BACKOFF_SECONDS", 0.0)
 
 
+def whole_request(connection: socket.socket) -> bytes:
+    """Its body too: Windows resets a connection that is closed with something unread."""
+    received = b""
+    while chunk := connection.recv(65536):
+        received += chunk
+        head, blank, body = received.partition(b"\r\n\r\n")
+        length = re.search(rb"(?i)content-length: (\d+)", head)
+        if blank and len(body) >= (int(length[1]) if length else 0):
+            break
+    return received
+
+
 @contextmanager
 def server_that_answers(answer: bytes) -> Iterator[tuple[str, list[bytes]]]:
     """Its address and the requests that reached it; each is cut off after `answer`."""
@@ -37,7 +50,7 @@ def server_that_answers(answer: bytes) -> Iterator[tuple[str, list[bytes]]]:
                 except OSError:
                     return
                 with connection:
-                    requests.append(connection.recv(65536))
+                    requests.append(whole_request(connection))
                     connection.sendall(answer)
 
         threading.Thread(target=serve, daemon=True).start()
