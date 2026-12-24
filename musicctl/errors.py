@@ -33,6 +33,10 @@ class UsageError(MusicctlError):
     exit_code = EXIT_USAGE
 
 
+class BrokenConfigError(UsageError, ValueError):
+    """The config file is there, but it is no TOML, or a table in it is none. The text names the file."""
+
+
 class UnknownNameError(UsageError, LookupError):
     """A name in the config or on the command line matches no registered implementation."""
 

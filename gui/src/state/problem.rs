@@ -24,6 +24,7 @@ pub enum Action {
     UpdatePrograms,
     EditSettings,
     CreateConfig,
+    RestoreConfig,
     SetSecret,
     SmartStarters,
     CountPlays,

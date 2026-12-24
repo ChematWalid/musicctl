@@ -75,6 +75,8 @@ class CommandSpec:
             commands that mutate are recorded under their `help`.
         kind: What sort of run it is for the activity log (see `core.activity.Entry`), or a function that
             tells it from the arguments.
+        without_settings: Values of its `action` argument that also work with a config file that cannot be read
+            (`("*",)`: always): then the last one that could be read counts, or the defaults.
         secrets: The values among the arguments that the activity log must not contain.
         check: Finds mistakes that the argument parser cannot see, such as in a filter, before any
             statement of a program runs. Gets the arguments and whether a user is there.
@@ -88,6 +90,7 @@ class CommandSpec:
     mutates: bool = True
     interactive: tuple[str, ...] = ()
     needs_config: bool = True
+    without_settings: tuple[str, ...] = ()
     check: Callable[[argparse.Namespace, bool], object] | None = None
     title: str | Callable[[argparse.Namespace], str] | None = None
     secrets: Callable[[argparse.Namespace], list[str]] | None = None
@@ -112,6 +115,10 @@ class CommandSpec:
         if getattr(args, "background", False):
             return False
         return "*" in self.interactive or getattr(args, "action", None) in self.interactive
+
+    def needs_settings(self, args: argparse.Namespace) -> bool:
+        """Whether running it with `args` is wrong as long as the config file cannot be read."""
+        return "*" not in self.without_settings and getattr(args, "action", None) not in self.without_settings
 
 
 def run_command(spec: CommandSpec, ctx: Context) -> int:

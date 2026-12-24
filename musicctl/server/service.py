@@ -19,9 +19,10 @@ from ..cli import build_parser, dispatch, refuse_secret_value
 from ..commands import COMMANDS
 from ..core.config import MusicConfig, load_config, resolve_config_path
 from ..core.jobs import Job, JobCancelled, report
-from ..errors import EXIT_PARTIAL, MusicctlError, UsageError
+from ..errors import EXIT_PARTIAL, BrokenConfigError, MusicctlError, UsageError
 from ..events import EventHub
 from ..language.expr import FIELDS
+from ..ops.config_file import last_good
 from ..query.stages import STAGES, RaisingParser, Stage
 from ..services import phone
 from ..settings import secrets
@@ -99,7 +100,9 @@ class Service:
         """The config in use; a file that became invalid is reported by requests, not by the event stream."""
         try:
             return self.app().cfg
-        except (MusicctlError, OSError, ValueError):
+        except (MusicctlError, OSError, ValueError) as exc:
+            if self._app is None and isinstance(exc, BrokenConfigError):
+                return last_good(self.config)
             if self._app is None:
                 raise
             return self._app.cfg

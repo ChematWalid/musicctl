@@ -13,11 +13,12 @@ from .app import App, open_app
 from .commands import COMMANDS, Context
 from .commands.base import commands_by_name, run_command
 from .commands.config_secret import refuse_value
-from .core.config import load_config
+from .core.config import load_config, resolve_config_path
 from .core.jobs import JobCancelled
 from .core.messages import TerminalFormatter
-from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError, UsageError
+from .errors import EXIT_CANCELLED, EXIT_USAGE, BrokenConfigError, MusicctlError, UsageError
 from .language.expr import FIELDS
+from .ops.config_file import last_good, remember
 from .platform import folders
 from .platform.programs import complete_path
 from .platform.text import use_utf8
@@ -125,6 +126,19 @@ def build_parser(
     return parser
 
 
+def _open(args: argparse.Namespace, open_library: Callable[[], App]) -> App:
+    """The library. Settings that can be read are kept, for commands that must work when they no longer can."""
+    try:
+        app = open_library()
+    except BrokenConfigError:
+        if args.spec.needs_settings(args):
+            raise
+        return open_app(last_good(resolve_config_path(args.config)))
+    if not args.dry_run:
+        remember(app.cfg)
+    return app
+
+
 def dispatch(
     args: argparse.Namespace, argv: list[str], out: Output, open_library: Callable[[], App]
 ) -> tuple[int, BaseException | None]:
@@ -134,7 +148,7 @@ def dispatch(
     Returns its exit code and the expected error that ended it, if any.
     """
     try:
-        app = open_library()
+        app = _open(args, open_library)
         with recorded(app.cfg, args, argv, out) as outcome:
             outcome.code = run_command(args.spec, Context(app=app, args=args, out=out))
         return outcome.code, None
