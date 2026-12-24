@@ -1,0 +1,70 @@
+"""From the address of a request to its answer: login first, then the table of endpoints."""
+
+from __future__ import annotations
+
+import logging
+from urllib.parse import urlsplit
+
+from ..errors import MusicctlError
+from .answers import DEFAULT_FORMAT, Answer, Data, answer, refused
+from .endpoints import ENDPOINTS, Asked, Endpoint
+from .limits import Tries
+from .login import Login
+from .params import Params
+from .refusal import FAILED, NOT_FOUND, Refusal
+
+log = logging.getLogger("musicctl")
+
+PREFIX = "/rest/"
+SUFFIX = ".view"
+"""Older apps add it to every name."""
+
+
+class Api:
+    """Answers the requests of the phone."""
+
+    def __init__(self, login: Login, tries: Tries | None = None) -> None:
+        self._login = login
+        self._tries = tries or Tries()
+
+    def answer(self, target: str, address: str) -> Answer:
+        """
+        The answer to a request for `target` (path and query) that came from `address`.
+
+        A fault is named in the log by its kind only: its text could hold what was asked.
+        """
+        form = DEFAULT_FORMAT
+        try:
+            path, query = _split(target)
+            params = Params(query)
+            form = params.get("f", DEFAULT_FORMAT)
+            return answer(form, self._data(path, params, address))
+        except Refusal as exc:
+            return refused(form, exc)
+        except (MusicctlError, OSError) as exc:
+            log.warning("phone: a request failed: %s", type(exc).__name__)
+            return refused(form, Refusal(FAILED, "musicctl could not answer this."))
+
+    def _data(self, path: str, params: Params, address: str) -> Data:
+        """An endpoint that there is not is only named after the login."""
+        endpoint = _endpoint(path)
+        if endpoint is None or not endpoint.public:
+            self._tries.check(address, lambda: self._login.check(params))
+        if endpoint is None:
+            raise Refusal(NOT_FOUND, "musicctl does not have this.")
+        return endpoint.answer(Asked(params, self._login.user))
+
+
+def _split(target: str) -> tuple[str, str]:
+    try:
+        parts = urlsplit(target)
+    except ValueError:
+        unreadable = Refusal(NOT_FOUND, "musicctl does not have this.")
+        raise unreadable from None
+    return parts.path, parts.query
+
+
+def _endpoint(path: str) -> Endpoint | None:
+    if not path.startswith(PREFIX):
+        return None
+    return ENDPOINTS.get(path.removeprefix(PREFIX).removesuffix(SUFFIX))
