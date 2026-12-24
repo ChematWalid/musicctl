@@ -65,7 +65,9 @@ def start(
     Of mpv, `.com` is the one for the terminal; nobody needs it in the background.
     """
     program, *arguments = command
-    found = (output and find_program(f"{program}.exe")) or find_program(program) or program
+    found = (output and find_program(f"{program}.exe")) or find_program(program)
+    if not found:
+        raise FileNotFoundError(f"{program} is not installed.")
     job = kernel.CreateJobObjectW(None, _name(folder))
     if not job:
         raise ctypes.WinError(ctypes.get_last_error())
