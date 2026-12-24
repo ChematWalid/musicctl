@@ -383,6 +383,7 @@
       "stdout": {
         "source": "Combined",
         "dest": "Sub",
+        "playlist": "Sub",
         "tracks": 3
       }
     },
@@ -400,6 +401,7 @@
       "stdout": {
         "source": "Combined",
         "dest": "Ex",
+        "playlist": "Ex",
         "tracks": 2
       }
     },
@@ -417,6 +419,7 @@
       "stdout": {
         "source": "Combined",
         "dest": "Rand",
+        "playlist": "Rand",
         "tracks": 2
       }
     },
