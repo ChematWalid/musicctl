@@ -78,9 +78,8 @@ impl Shared {
         self.known_playlists().iter().find(|playlist| playlist.rule.as_deref() == Some(rule))
     }
 
-    /// Opens the editor with the rule that fills `playlist`.
-    pub fn edit_rule_of(&mut self, ui: &mut Ui<'_>, playlist: &str) {
-        let Some(rule) = self.rule_of(playlist) else { return };
+    /// Opens the editor with the rule of this name.
+    pub fn edit_rule(&mut self, ui: &mut Ui<'_>, rule: String) {
         self.later(ui, move |model, _| {
             model.smart.wanted = Some(rule);
             model.page = Page::Smart;
