@@ -59,7 +59,9 @@ else:
         sys.exit("ERROR: [youtube] " + video + ": Video unavailable")
     name = args[args.index("-o") + 1].replace("%(ext)s", "mp3")
     name = name.replace("%(artist,uploader)s", it["channel"]).replace("%(title)s", it["title"])
-    song(pathlib.Path(folder) / name, it["channel"], it["title"], it["duration"] or 1, video)
+    song(pathlib.Path(folder) / name, it.get("artist") or it["channel"], it["title"], it["duration"] or 1, video)
+    if any("%(artist|)s" in arg for arg in args):
+        print("artist of the video: " + it.get("artist", ""))
     print(pathlib.Path(folder) / name)
 """
 

@@ -17,9 +17,9 @@ from mutagen.mp4 import MP4, MP4Cover, MP4FreeForm
 from mutagen.oggopus import OggOpus
 from mutagen.wave import WAVE
 
-from ..core.copying import PART
-from ..core.fsutil import keep_added_time
 from ..errors import MusicctlError
+from .copying import PART
+from .fsutil import keep_added_time
 
 GAIN, PEAK, OPUS_GAIN = "REPLAYGAIN_TRACK_GAIN", "REPLAYGAIN_TRACK_PEAK", "R128_TRACK_GAIN"
 MP4_PREFIX = "----:com.apple.iTunes:"
@@ -77,13 +77,14 @@ def write_fields(path: Path, fields: dict[str, list[str]]) -> None:
 
 
 def write_cover(path: Path, image: bytes) -> None:
-    """Embed a JPEG or PNG as front cover."""
+    """Embed a JPEG or PNG as front cover, in place of the pictures that are there."""
     png = image.startswith(b"\x89PNG\r\n\x1a\n")
     if not png and not image.startswith(b"\xff\xd8\xff"):
         raise MusicctlError("The cover art is neither JPEG nor PNG")
     mime = "image/png" if png else "image/jpeg"
     with _editing(path) as tags:
         if isinstance(tags, ID3):
+            tags.delall("APIC")
             tags.add(APIC(encoding=3, mime=mime, type=3, desc="Cover", data=image))
         elif isinstance(tags, MP4):
             tags["covr"] = [MP4Cover(image, MP4Cover.FORMAT_PNG if png else MP4Cover.FORMAT_JPEG)]
@@ -91,6 +92,7 @@ def write_cover(path: Path, image: bytes) -> None:
             picture = Picture()
             picture.type, picture.mime, picture.data = 3, mime, image
             if isinstance(tags, FLAC):
+                tags.clear_pictures()
                 tags.add_picture(picture)
             else:
                 tags["metadata_block_picture"] = [base64.b64encode(picture.write()).decode("ascii")]

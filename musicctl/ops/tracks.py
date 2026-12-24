@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from ..core.manifest import unpin_track
 from ..core.models import PlaylistEntry, TrackResult
 from ..core.store import PlaylistStore
+from ..core.tag_writing import write_cover, write_fields
 from ..download import (
     ProgressCallback,
     YouTubeRefusesError,
@@ -19,7 +21,11 @@ from ..download import (
     tell_left,
     way_out,
 )
+from ..download.probe import probe_audio
+from ..errors import MusicctlError
+from ..sinks.http import get_bytes
 from ..smart.context import Candidate
+from ..tagging.musicbrainz import USER_AGENT
 from ..ui.progress import ProgressTracker
 
 log = logging.getLogger("musicctl")
@@ -28,7 +34,7 @@ log = logging.getLogger("musicctl")
 def _download(
     store: PlaylistStore, track: Candidate, dry_run: bool, on_progress: ProgressCallback
 ) -> TrackResult:
-    return resolve_and_download(
+    found = resolve_and_download(
         store.cfg,
         query=track.url or track.label,
         artist=track.artist.split(",")[0].strip(),
@@ -37,6 +43,19 @@ def _download(
         on_progress=on_progress,
         seconds=track.duration,
     )
+    return found if found.reused or dry_run or not track.url else _with_details(found, track)
+
+
+def _with_details(found: TrackResult, track: Candidate) -> TrackResult:
+    """The new file with all artists, the album and its cover, as far as `track` has them."""
+    known = {"artist": track.artist, "title": track.title, "album": track.tags.album}
+    try:
+        write_fields(found.path, {name: [value] for name, value in known.items() if value})
+        if track.picture and (image := get_bytes(track.picture, {"User-Agent": USER_AGENT})):
+            write_cover(found.path, image)
+    except MusicctlError as exc:
+        log.debug("%s: %s", found.path.name, exc)
+    return replace(found, label=probe_audio(found.path)[0])
 
 
 def localize(

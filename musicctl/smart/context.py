@@ -32,7 +32,13 @@ def default_history(cfg: MusicConfig) -> str:
 
 @dataclass
 class Candidate:
-    """A library file being considered for a smart playlist."""
+    """
+    A library file being considered for a smart playlist, or a song that is not there yet.
+
+    Attributes:
+        url: Where to get it.
+        picture: Address of the cover of its album.
+    """
 
     filename: str
     label: str
@@ -44,6 +50,7 @@ class Candidate:
     plays: int = 0
     last_played: datetime | None = None
     url: str = ""
+    picture: str = ""
 
 
 class EvalContext:

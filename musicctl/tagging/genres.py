@@ -13,11 +13,11 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
+from ..core.tag_writing import write_fields
 from ..errors import MusicctlError
 from ..platform.reading import read_json_if_there
 from ..smart.tags import read_tags
 from .base import GENRE_PROVIDERS, GenreProvider
-from .write import write_fields
 
 log = logging.getLogger("musicctl")
 

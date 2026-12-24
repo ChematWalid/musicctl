@@ -223,7 +223,7 @@ def test_mp3_lyrics_and_other_frames_survive(online: Any) -> None:
     frames.add(TXXX(encoding=3, desc="replaygain_track_gain", text=["-99 dB"]))  # type: ignore[no-untyped-call]
     frames.save(path)
     assert run(cfg, "clean", path).tagged == run(cfg, "cover", path).tagged == 1
-    from musicctl.tagging.write import write_gain
+    from musicctl.core.tag_writing import write_gain
 
     write_gain(path, -8.0, 0.5)
     after = ID3(path)  # type: ignore[no-untyped-call]

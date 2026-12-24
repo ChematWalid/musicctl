@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import urllib.request
 from collections.abc import Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +26,8 @@ from ..download.local import TrackIndex
 from ..download.providers import video_url
 from ..platform.files import remove
 from ..platform.reading import read_text
+from ..smart.context import Candidate
+from ..smart.tags import Tags
 from .covers import image_suffix
 
 log = logging.getLogger("musicctl")
@@ -63,6 +66,17 @@ class Recommendation:
     def label(self) -> str:
         """`Artist - Title`."""
         return f"{self.artist} - {self.title}"
+
+    def wanted(self) -> Candidate:
+        """The song to download. The picture of a video is no cover, only that of an album is square."""
+        size = re.compile(r"=w\d+-h\d+")
+        picture = self.thumbnail if self.thumbnail and size.search(self.thumbnail) else ""
+        return Candidate(
+            *("", self.label, self.artist, self.title, 0, 0),
+            tags=Tags(album=self.album or ""),
+            url=self.url,
+            picture=size.sub("=w544-h544", picture),
+        )
 
 
 @dataclass(frozen=True)

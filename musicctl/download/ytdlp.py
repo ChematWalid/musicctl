@@ -10,10 +10,14 @@ from functools import partial
 from pathlib import Path
 from subprocess import PIPE, STDOUT
 
+from ..core.cleaning import clean_song
 from ..core.config import MusicConfig
 from ..core.jobs import Popen, run
 from ..core.models import TrackResult
 from ..core.naming import sanitize_filename
+from ..core.tag_writing import write_fields
+from ..errors import MusicctlError
+from ..smart.tags import read_tags
 from . import cookies
 from .patience import look_for_refusal, patiently
 from .probe import probe_audio
@@ -36,6 +40,8 @@ RESULTS = 10
 """How many results of a search are looked at."""
 ENCODING = ("--encoding", "utf-8")
 """Of what yt-dlp prints; its .exe takes that of the country."""
+ARTIST = "artist of the video: "
+"""Before what yt-dlp prints of it; nothing follows when YouTube knows only who uploaded the video."""
 _PERCENT = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%")
 
 
@@ -90,7 +96,8 @@ def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
         *("--audio-format", AUDIO_FORMATS.get(cfg.audio_format, cfg.audio_format), "--audio-quality", "0"),
         *("--embed-thumbnail", "--add-metadata"),
         *("--paths", f"home:{cfg.tracks_dir}", "-o", out_tpl),
-        *("--print", "after_move:filepath", "--newline", "--progress"),
+        *("--print", f"after_move:{ARTIST}%(artist|)s", "--print", "after_move:filepath"),
+        *("--newline", "--progress"),
         *ENCODING,
         *cookies.for_ytdlp(cfg),
     ]
@@ -134,6 +141,22 @@ def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCal
     return lines
 
 
+def _name(path: Path, artist: str, title: str, is_known: bool) -> None:
+    """
+    Tag the new file with the names that were asked for, else with those of its video without the noise.
+
+    Unless the artist `is_known`, the tag names who uploaded the video, and "Artist - Title" says it better.
+    """
+    try:
+        if not (artist and title):
+            tags = read_tags(path)
+            by_title = "" if is_known else tags.title.partition(" - ")[0]
+            artist, title = clean_song(tags.artist, tags.title, by_title)
+        write_fields(path, {"artist": [artist] if artist else [], "title": [title] if title else []})
+    except MusicctlError as exc:
+        log.debug("%s keeps the tags of its video: %s", path.name, exc)
+
+
 def download_via_ytdlp(
     target: str,
     cfg: MusicConfig,
@@ -166,5 +189,6 @@ def download_via_ytdlp(
 
     if on_progress:
         on_progress(100.0, "Done")
+    _name(out_path, artist, title, is_known=ARTIST.strip() not in lines)
     label, dur = probe_audio(out_path)
     return TrackResult(path=out_path, label=label, duration=dur, reused=False)

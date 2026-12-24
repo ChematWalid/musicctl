@@ -14,13 +14,13 @@ from mutagen.id3 import ID3
 from musicctl.app import open_app
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig, load_config
+from musicctl.core.tag_writing import write_fields
 from musicctl.lyrics import files as lyrics
 from musicctl.lyrics.lrc import LyricLine
 from musicctl.query.stages import Run, execute
 from musicctl.tagging import GENRE_PROVIDERS
 from musicctl.tagging import musicbrainz as mb
 from musicctl.tagging.genres import tag_genres
-from musicctl.tagging.write import write_fields
 from tests.fakes import FakeServer
 
 
