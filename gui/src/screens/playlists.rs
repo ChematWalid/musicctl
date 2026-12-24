@@ -13,6 +13,7 @@ use crate::screens::stats::on_stats;
 use crate::state::loaded::Loaded;
 use crate::state::options::pairs;
 use crate::state::playlist_actions::Forms;
+use crate::state::playlists::Export;
 use crate::state::shared::Shared;
 use crate::state::smart::Smart;
 use crate::state::versions::Versions;
@@ -44,6 +45,14 @@ pub fn dialogs(
     if slice_form(ui, playlist, &others, names.contains(&slice.name), slice) {
         shared.slice_playlist(ui, playlist, slice);
     }
+    export_dialog(ui, shared, playlist, export);
+    let exists = names.iter().any(|name| name == import.name.trim());
+    if import_form(ui, exists, import) {
+        shared.import_playlists(ui, import);
+    }
+}
+
+fn export_dialog(ui: &mut Ui<'_>, shared: &mut Shared, playlist: &str, export: &mut Export) {
     let formats = shared.lists().map(|lists| pairs(&lists.playlist_files)).unwrap_or_default();
     if export_form(ui, playlist, &formats, export) {
         let format = export.format.clone();
@@ -52,10 +61,6 @@ pub fn dialogs(
         } else {
             shared.export_playlist(ui, playlist, format);
         }
-    }
-    let exists = names.iter().any(|name| name == import.name.trim());
-    if import_form(ui, exists, import) {
-        shared.import_playlists(ui, import);
     }
 }
 

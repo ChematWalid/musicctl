@@ -32,6 +32,9 @@ TERMINAL_ONLY = {
 }
 """Commands, and actions of commands, that the window leaves out on purpose."""
 
+ACTION = r'args!\[\s*"([a-z]+)",\s*"([a-z]+)"'
+"""A command with its action, which says nothing about another command with an action of that name."""
+
 OTHERWISE = {
     "refresh": 'args!["players", "sync"]',
     "watch": '"watch"]',
@@ -64,11 +67,16 @@ def _actions(name: str) -> list[str]:
 def _missing(source: str) -> set[str]:
     """The commands and actions that the window never asks for."""
     called = set(re.findall(r'args!\[\s*"([a-z]+)"', source))
-    words = set(re.findall(r'"([a-z]+)"', source))
+    asked = set(re.findall(ACTION, source))
+    words = set(re.findall(r'"([a-z]+)"', re.sub(ACTION, "", source)))
     missing = set()
     for name in COMMANDS.names():
         if name in called or (name in OTHERWISE and OTHERWISE[name] in source):
-            missing |= {f"{name} {action}" for action in _actions(name) if action not in words}
+            missing |= {
+                f"{name} {action}"
+                for action in _actions(name)
+                if (name, action) not in asked and action not in words
+            }
         else:
             missing.add(name)
     return missing
