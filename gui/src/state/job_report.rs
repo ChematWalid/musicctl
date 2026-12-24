@@ -11,6 +11,26 @@ use super::missing::Missing;
 use super::model::Model;
 use crate::nav::{Command, Page};
 
+impl Model {
+    /// Says how a job with these `args` ended, and what comes next.
+    pub(super) fn tell(
+        &mut self,
+        ui: &mut Ui<'_>,
+        title: &str,
+        args: &[String],
+        result: Result<Envelope, String>,
+    ) {
+        let shared = &mut self.shared;
+        shared.lists_of_songs.settle(args, &result);
+        if !result
+            .as_ref()
+            .is_ok_and(|it| shared.tell_refused(ui, args, it) || shared.tell_added(ui, args, it))
+        {
+            report(self, ui, title, result);
+        }
+    }
+}
+
 /// Says how a job ended.
 pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<Envelope, String>) {
     if model.page == Page::Activity || result.as_ref().is_err_and(|e| e == CANCELLED) {
@@ -30,6 +50,13 @@ pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<En
         return;
     }
     let why = error.unwrap_or_else(|| warnings.join("\n").into());
+    if why.is_hint {
+        let toast = message(ui, &why.text);
+        if let Some((name, command)) = model.shared.remedy(why.action) {
+            toast.action(name, command);
+        }
+        return;
+    }
     let key = model.shared.problem.next(ui, model.page);
     message(ui, format_args!("Problems: {title}"))
         .warning()

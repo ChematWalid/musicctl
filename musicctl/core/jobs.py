@@ -38,7 +38,12 @@ class Job:
     Attributes:
         waits: Whether it waits for other jobs of this process as long as they need the library.
         client: The program that asked for it, as it calls itself.
+        title: What that program calls it ("": the activity log has a title for each command).
+        entry: The id that the activity log gives this run ("": it makes one).
     """
+
+    title: str = ""
+    entry: str = ""
 
     def __init__(
         self, waits: bool = False, on_progress: StepProgress = no_progress, client: str = ""

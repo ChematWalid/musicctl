@@ -162,5 +162,6 @@ COMMAND = register(
         configure,
         run,
         title=lambda args: f"Import {', '.join(f.name for f in args.files)}",
+        kind="task",
     )
 )
