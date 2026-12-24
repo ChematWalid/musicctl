@@ -44,7 +44,7 @@ pub fn menu_on<E>(ui: &mut Ui<'_>, spot: Spot<'_>, menu: impl FnOnce() -> Menu<E
 
 pub fn menu_button<E>(ui: &mut Ui<'_>, button: &Response, menu: impl FnOnce() -> Menu<E>) -> Shown<E> {
     let (at, height) = (button.rect(), ui.window_size().1);
-    let most = at.y.max(height - at.bottom()) - 2.0 * space::PAGE;
+    let most = at.y.max(height - at.bottom()) - space::PAGE;
     let event = ui.dropdown_menu(button).children(|ui| {
         take_keys();
         ui.scroll().w_fill().max_h(most).scrollbar(Scrollbar::Auto).children(|ui| menu().draw(ui))
