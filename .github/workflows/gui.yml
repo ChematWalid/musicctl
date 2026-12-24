@@ -38,7 +38,7 @@ jobs:
           dbus libglib2.0-bin at-spi2-core python3-gi gir1.2-atspi-2.0 fonts-noto-core
       - name: Installed as the README says, for a user with songs and a player without sound
         run: |
-          uv tool install .
+          uv tool install --managed-python --python 3.12 .
           mkdir -p "$RUNNER_TEMP/home/Music" "$RUNNER_TEMP/home/.config/mpv"
           echo ao=null > "$RUNNER_TEMP/home/.config/mpv/mpv.conf"
           cp gui/target/release/musicctl-gui gui/
