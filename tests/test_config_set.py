@@ -105,7 +105,7 @@ def test_config_set_follows_a_symlink_and_keeps_the_mode(sandbox: Path) -> None:
         ("ytmusic.playlists", '["PL1"]', ["PL1"]),
         ("sinks.ytmusic.playlists", "Liked", None),
         ("sync.sync_delete", "yes", None),
-        ("sync.generate_m3u", "no", None),
+        ("plugin.mode", "no", None),
         ("plugin.mode", '"no"', "no"),
         ("plugin.day", "1979-01-01", None),
         ("plugin.x", "1\ny = 2", "1\ny = 2"),
