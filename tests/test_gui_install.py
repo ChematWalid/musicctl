@@ -37,7 +37,11 @@ class Computer:
 
     def install(self, version: str, *options: str) -> subprocess.CompletedProcess[str]:
         """What the script of the release `version` says."""
-        script(self.release / "musicctl-gui", f"echo musicctl-gui {version}")
+        return self.install_program(f"echo musicctl-gui {version}", *options)
+
+    def install_program(self, does: str, *options: str) -> subprocess.CompletedProcess[str]:
+        """The same for a program that `does` this."""
+        script(self.release / "musicctl-gui", does)
         env = {"HOME": str(self.home), "PATH": f"{self.programs}{os.pathsep}{REAL_PATH}"}
         command = ["sh", str(self.release / "install.sh"), *options]
         return subprocess.run(command, env=env, capture_output=True, text=True, check=False)
@@ -103,6 +107,13 @@ def test_an_older_version_is_installed_only_when_asked_for(computer: Computer) -
     assert "./install.sh --older" in refused.stderr
     assert computer.version() == "musicctl-gui 0.2.0\n"
     assert computer.install("0.1.9", "--older").returncode == 0
+    assert computer.version() == "musicctl-gui 0.1.9\n"
+
+
+def test_a_program_that_does_not_run_here_replaces_nothing(computer: Computer) -> None:
+    computer.install("0.1.9")
+    done = computer.install_program("echo no such glibc >&2; exit 1")
+    assert done.returncode == 1 and "no such glibc" in done.stderr and "does not run" in done.stderr
     assert computer.version() == "musicctl-gui 0.1.9\n"
 
 

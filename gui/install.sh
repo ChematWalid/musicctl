@@ -20,6 +20,10 @@ version_of() {
     "$1" --version 2>/dev/null | sed -n 's/^musicctl\(-gui\)\{0,1\} //p'
 }
 
+if ! "$program" --version >/dev/null; then
+    echo "This musicctl-gui does not run on this computer. Nothing was changed." >&2
+    exit 1
+fi
 new=$(version_of "$program")
 old=
 if [ -f "$installed" ]; then
