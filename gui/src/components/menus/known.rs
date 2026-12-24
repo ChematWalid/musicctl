@@ -34,6 +34,13 @@ impl Thing {
         Thing::All { source: Source::Artist(name.to_owned()), artist: String::new() }
     }
 
+    /// The song in `file`, whose `label` is `Artist - Title`.
+    pub fn labelled(file: String, label: &str) -> Thing {
+        let (artist, title) = label.split_once(" - ").unwrap_or(("", label));
+        let song = Named { file, label: label.into(), title: title.into() };
+        Thing::Song { song, artist: artist.into() }
+    }
+
     pub fn menu(&self, known: Known<'_>) -> Menu<SongAction> {
         match self {
             Thing::Song { song, artist } => {

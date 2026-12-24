@@ -3,7 +3,7 @@
 use cpui::{Response, Ui};
 
 use super::like_button::{LikeButton, SongEvent};
-use super::link_text::{album_words, artist_words, link_paragraph};
+use super::link_text::{album_words, artist_words, link_paragraph, playlist_words};
 use super::lyrics_gap::{LyricsEvent, lyrics_gap};
 use super::play_cover::{CoverUse, cover_button};
 use crate::state::covers::Art;
@@ -51,7 +51,7 @@ pub fn track_details(
     DetailsUsed { event, cover, lyrics }
 }
 
-/// What the tags say, and where the song is. Returns the album if it was clicked.
+/// What the tags say, and where the song is. Returns the album or playlist that was clicked.
 fn tags(ui: &mut Ui<'_>, track: &Details) -> Option<Source> {
     let mut opened = None;
     ui.description_list().children(|list| {
@@ -63,12 +63,17 @@ fn tags(ui: &mut Ui<'_>, track: &Details) -> Option<Source> {
             ("Year", &year),
             ("Length", &track.length),
             ("Plays", &track.plays.to_string()),
-            ("Playlists", &track.playlists.join(", ")),
-            ("File", &track.file),
         ] {
             if !value.is_empty() {
                 list.item(label).text(value);
             }
+        }
+        if !track.playlists.is_empty() {
+            let playlists = playlist_words(&track.playlists);
+            list.item("Playlists").children(|ui| opened = link_paragraph(ui, &playlists).or(opened.take()));
+        }
+        if !track.file.is_empty() {
+            list.item("File").text(&track.file);
         }
     });
     opened

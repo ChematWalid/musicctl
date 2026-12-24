@@ -33,6 +33,8 @@ pub fn cancel_button(ui: &mut Ui<'_>, job: &Job) -> bool {
 }
 
 pub enum ItemEvent {
+    /// Tell all that is known about it.
+    Details,
     Cancel,
     /// Do it again.
     Again,
@@ -184,18 +186,23 @@ fn went(ui: &mut Ui<'_>, removed: &Removed) -> Option<ItemEvent> {
     None
 }
 
-/// Where, when and how long, or how often.
-///
-/// The date is in the words of the log, in the time zone where it was written.
-fn circumstances(group: &Group<'_>) -> String {
-    let run = &group.run;
-    let origin = match run.entry.map(|entry| entry.origin.as_str()) {
+/// From where it was started.
+pub(super) fn origin<'a>(run: &Run<'a>) -> &'a str {
+    match run.entry.map(|entry| entry.origin.as_str()) {
         None | Some("gui") => "This app",
         Some("terminal") => "Terminal",
         Some("timer") => "Timer",
         Some("serve") => "Another app",
         Some(other) => other,
-    };
+    }
+}
+
+/// Where, when and how long, or how often.
+///
+/// The date is in the words of the log, in the time zone where it was written.
+fn circumstances(group: &Group<'_>) -> String {
+    let run = &group.run;
+    let origin = origin(run);
     let when = ago(now() - run.started());
     let date = run.entry.and_then(|entry| entry.at.get(..16)).map(|at| at.replace('T', " "));
     let when = when.or(date).unwrap_or_default();

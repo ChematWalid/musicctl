@@ -38,12 +38,13 @@ pub fn suggestion_card(
         main,
         opens: false,
         tab_stop,
-        menu: &|| suggestion_menu(progress, playlists),
+        menu: &|| suggestion_menu(progress, playlists, None),
     };
     let (used, area) = card.show(ui);
-    let event = used.map(|used| match used {
-        SongCardEvent::Menu(chosen) => chosen,
-        SongCardEvent::Play | SongCardEvent::Open | SongCardEvent::Page(_) => event,
+    let event = used.and_then(|used| match used {
+        SongCardEvent::Menu(chosen) => Some(chosen),
+        SongCardEvent::Drag => None,
+        SongCardEvent::Play | SongCardEvent::Open | SongCardEvent::Page(_) => Some(event),
     });
     (event, area)
 }

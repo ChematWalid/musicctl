@@ -83,7 +83,7 @@ impl Gui {
     }
 
     fn draw_sidebar(&mut self, ui: &mut Ui<'_>, form: SidebarForm, back: Color) -> Option<SidebarEvent> {
-        let Model { shared, browse, page, player, window, .. } = &mut self.model;
+        let Model { shared, browse, page, player, window, overview, .. } = &mut self.model;
         let state = &window.state;
         let badge = Badge { running: shared.running(), failed: shared.failed_since(state.failures_seen) };
         let Shared { playlists, covers, editing, dragged, offline, jobs, .. } = shared;
@@ -106,6 +106,7 @@ impl Gui {
             now: Now::new(offline.as_deref(), jobs.all()),
             open: &state.sidebar.open,
             locked: *editing,
+            order: overview.look.order,
             dragged: dragged.as_ref(),
         };
         sidebar(ui, &props, |ui, playlist| covers.playlist(ui, &playlist.front, size::COVER_SIDEBAR))

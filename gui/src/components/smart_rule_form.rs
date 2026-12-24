@@ -9,12 +9,9 @@ use super::song_line::SongLine;
 use super::stats::StatsEvent;
 use crate::state::covers::Art;
 use crate::state::loaded::Loaded;
-use crate::state::smart::{ORDERS, Preview, Rule};
+use crate::state::smart::{DELETE, Doomed, ORDERS, Preview, Rule};
 use crate::text::{capital, count_tracks};
 use crate::theme::{size, space};
-
-/// Id of the dialog of [`delete_form`].
-pub const DELETE: &str = "delete-rule";
 
 /// What the fields offer, as value and text.
 #[derive(Default)]
@@ -178,14 +175,15 @@ pub fn rule_preview(
     event
 }
 
-/// Asks whether to delete the rule `name`, and with it its playlist if that is `built`.
-pub fn delete_form(ui: &mut Ui<'_>, name: &str, built: bool, playlist: &mut bool) -> bool {
+/// Asks whether to delete a rule, and with it its playlist if there is one.
+pub fn delete_form(ui: &mut Ui<'_>, doomed: &mut Doomed) -> bool {
+    let Doomed { name, built, with_playlist } = doomed;
     let mut confirmed = false;
     ui.dialog(DELETE).title(format_args!("Delete the rule of {name}?")).children(|ui| {
-        if built {
+        if *built {
             let about = "Without its rule, the playlist stays as it is and you can change it by hand.";
             ui.text(about).muted().w_fill();
-            ui.checkbox(playlist, "Also delete the playlist");
+            ui.checkbox(with_playlist, "Also delete the playlist");
         } else {
             ui.text("It has not filled a playlist yet.").muted().w_fill();
         }

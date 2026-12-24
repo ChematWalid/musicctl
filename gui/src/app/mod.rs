@@ -115,7 +115,7 @@ impl Gui {
             query: Query::default(),
             discover: Discover::default(),
             services: Services::default(),
-            smart: Smart::default(),
+            smart: Smart,
             stats: Stats::default(),
             year_page: YearPage::default(),
             upkeep: Upkeep::default(),

@@ -6,14 +6,20 @@ use super::Menu;
 use super::targets::target_menu;
 use crate::components::activity::ItemEvent;
 use crate::components::smart_rule_card::RuleEvent;
+use crate::components::stats::StatsEvent;
 use crate::components::suggestion_row::SuggestionEvent;
 use crate::state::activity::{Group, RunState};
-use crate::state::library::Playlist;
+use crate::state::library::{Playlist, Source};
 use crate::state::smart::Rule;
 use crate::state::suggestions::Progress;
 
-/// The menu of a song that is not in the library, with how it is with it.
-pub fn suggestion_menu(progress: &Progress, playlists: &[Playlist]) -> Menu<SuggestionEvent> {
+/// The menu of a song that is not in the library, with how it is with it. `artist` is its artist if the
+/// library knows them.
+pub fn suggestion_menu(
+    progress: &Progress,
+    playlists: &[Playlist],
+    artist: Option<&str>,
+) -> Menu<SuggestionEvent> {
     let mut menu = Menu::default();
     let (text, icon, event) = match progress {
         Progress::Loading { .. } => ("Cancel the preview", IconName::Close, SuggestionEvent::Cancel),
@@ -26,6 +32,10 @@ pub fn suggestion_menu(progress: &Progress, playlists: &[Playlist]) -> Menu<Sugg
     let targets = target_menu(playlists).map(&SuggestionEvent::Add);
     menu.more("Download and add to", targets).icon(IconName::Download).when(free);
     menu.line();
+    if let Some(artist) = artist {
+        let page = StatsEvent::Open(Source::Artist(artist.to_owned()));
+        menu.item("Go to artist", SuggestionEvent::Library(page));
+    }
     menu.item("More like this", SuggestionEvent::MoreLikeThis).icon(IconName::Sparkle);
     menu.item("Not interested", SuggestionEvent::Dismiss).icon(IconName::Close).when(free);
     menu.line();
@@ -34,17 +44,16 @@ pub fn suggestion_menu(progress: &Progress, playlists: &[Playlist]) -> Menu<Sugg
     menu
 }
 
-/// The menu of a rule; while `busy` its playlist is being filled.
+/// The menu of a rule whose playlist is not there; while `busy` it is being filled. With a playlist the rule
+/// has the menu of that.
 pub fn rule_menu(rule: &Rule, busy: bool) -> Menu<RuleEvent> {
     let mut menu = Menu::default();
-    let built = rule.tracks.is_some();
-    menu.item("Play", RuleEvent::Play).icon(IconName::Play).when(rule.tracks.is_some_and(|count| count > 0));
-    let open = if built { "Open" } else { "Build and open" };
-    menu.item(open, RuleEvent::Open).icon(IconName::Music).when(built || !busy);
+    let open = if rule.tracks.is_some() { "Open" } else { "Build and open" };
+    menu.item(open, RuleEvent::Open).icon(IconName::Music).when(!busy);
     menu.item("Update now", RuleEvent::Rebuild).icon(IconName::Refresh).when(!busy);
     menu.item("Edit rule…", RuleEvent::Edit).icon(IconName::Edit);
     menu.line();
-    menu.item("Delete…", RuleEvent::Delete).icon(IconName::Trash).danger().when(!busy);
+    menu.item("Delete rule…", RuleEvent::Delete).icon(IconName::Trash).danger().when(!busy);
     menu
 }
 
@@ -52,6 +61,7 @@ pub fn rule_menu(rule: &Rule, busy: bool) -> Menu<RuleEvent> {
 pub fn run_menu(group: &Group<'_>) -> Menu<ItemEvent> {
     let mut menu = Menu::default();
     let run = &group.run;
+    menu.item("Show details", ItemEvent::Details).icon(IconName::Info);
     let again = run.entry.is_some_and(|entry| entry.again().is_some());
     menu.item("Run again", ItemEvent::Again).icon(IconName::Refresh).when(again);
     let command = run.entry.map(|entry| entry.command.clone()).filter(|command| !command.is_empty());

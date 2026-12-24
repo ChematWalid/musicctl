@@ -39,16 +39,17 @@ pub enum View {
 }
 
 impl Overview {
-    /// Those of `playlists` that pass the filters, in order.
+    /// Those of `playlists` that pass the filters, in order. The one of the `liked` songs is always the first.
     ///
     /// The name to compare has no accents: "apfel" finds "Äpfel" too.
-    pub fn shown<'a>(&self, playlists: &'a [Playlist]) -> Vec<&'a Playlist> {
+    pub fn shown<'a>(&self, playlists: &'a [Playlist], liked: Option<&str>) -> Vec<&'a Playlist> {
         let words = self.filter.trim().to_lowercase();
         let named =
             |p: &Playlist| p.name.to_lowercase().contains(&words) || p.sort_name.contains(words.as_str());
         let mut shown: Vec<_> =
             playlists.iter().filter(|p| self.kind.is_none_or(|kind| p.kind == kind) && named(p)).collect();
         sort(&mut shown, self.look.order);
+        shown.sort_by_key(|p| liked != Some(p.name.as_str()));
         shown
     }
 
@@ -101,7 +102,7 @@ mod tests {
         let lists =
             [list("Zoo", Kind::Smart, None), list("Äpfel", Kind::Own, None), list("ليل", Kind::Own, None)];
         let shown = |filter: &str, kind| {
-            names(&Overview { filter: filter.into(), kind, ..Overview::default() }.shown(&lists))
+            names(&Overview { filter: filter.into(), kind, ..Overview::default() }.shown(&lists, None))
         };
         assert_eq!(shown("", None), ["Äpfel", "Zoo", "ليل"]);
         assert_eq!(shown(" APF ", None), ["Äpfel"]);
@@ -109,6 +110,16 @@ mod tests {
         assert_eq!(shown("ليل", None), ["ليل"]);
         assert_eq!(shown("", Some(Kind::Smart)), ["Zoo"]);
         assert!(shown("zoo", Some(Kind::Own)).is_empty());
+    }
+
+    #[test]
+    fn liked_songs_are_first_whatever_the_order() {
+        let lists = ["Zoo", "Liked", "Apple"].map(|name| list(name, Kind::Own, None));
+        for (reversed, expected) in [(false, ["Liked", "Apple", "Zoo"]), (true, ["Liked", "Zoo", "Apple"])] {
+            let look = Look { order: Order { reversed, ..Order::default() }, ..Look::default() };
+            let shown = Overview { look, ..Overview::default() };
+            assert_eq!(names(&shown.shown(&lists, Some("Liked"))), expected);
+        }
     }
 
     #[test]
