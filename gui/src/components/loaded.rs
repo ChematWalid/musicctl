@@ -14,6 +14,8 @@ pub fn loaded<T>(ui: &mut Ui<'_>, slot: &Loaded<T>, show: impl FnOnce(&mut Ui<'_
 }
 
 /// The same for what musicctl knows only after `reading` the files of the library.
+///
+/// What was read before stays while it is read again: nothing moves.
 pub fn loaded_from_library<T>(
     ui: &mut Ui<'_>,
     slot: &Loaded<T>,
@@ -27,7 +29,6 @@ pub fn loaded_from_library<T>(
         problem(ui, text);
     }
     remedies(ui, &slot.actions);
-    // What was read before stays while it is read again: nothing moves.
     if slot.loading && slot.value.is_none() {
         waiting(ui, reading);
     }

@@ -108,7 +108,7 @@ impl TrackStage<'_> {
         page.filter(|_| area.clicked())
     }
 
-    /// The album, and the list that plays.
+    /// The album, and the list that plays. An album that plays is not named twice.
     fn place(&self) -> Vec<Words> {
         let now = self.now;
         let mut words = match now.album.as_deref().filter(|album| !album.is_empty()) {
@@ -116,7 +116,6 @@ impl TrackStage<'_> {
             Some(album) if now.file.is_none() => vec![Words::plain(album)],
             Some(album) => album_words(album, now.album_artist.as_deref().unwrap_or_default()),
         };
-        // An album that plays is not named twice.
         if let Some(from) = self.from.filter(|from| words.iter().all(|it| it.to.as_ref() != Some(*from))) {
             words.push(Words::plain(if words.is_empty() { "from " } else { " · from " }));
             words.push(Words { text: list_name(from), to: Some(from.clone()) });

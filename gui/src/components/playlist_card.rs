@@ -84,6 +84,7 @@ impl Face for PlaylistCard<'_> {
         playing_picture(ui, self.playing, |ui| mosaic(ui, self.art, &self.playlist.name, size::COVER_CARD));
     }
 
+    /// Its button for the menu is no stop for Tab, as the first item of the menu does the same.
     fn buttons(&self, ui: &mut Ui<'_>) -> (Option<CardEvent>, bool) {
         let name = &self.playlist.name;
         let play = format!("Play {name}");
@@ -93,7 +94,7 @@ impl Face for PlaylistCard<'_> {
             name: &play,
             tooltip: if empty { "No songs yet" } else { "Play" },
             disabled: empty,
-            tab_stop: false, // the first item of the menu does the same
+            tab_stop: false,
         };
         let (chosen, play, used) = picture_buttons(ui, name, &play, || self.menu());
         (chosen.or(play.then_some(CardEvent::Play)), used)

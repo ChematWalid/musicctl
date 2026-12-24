@@ -59,6 +59,7 @@ fn one(ui: &mut Ui<'_>, song: &Refused, forget: bool, busy: bool) -> Option<Refu
     event
 }
 
+/// A choice without an address can only be told.
 fn line(ui: &mut Ui<'_>, song: &Refused, choice: &Choice, busy: bool) -> Option<RefusedEvent> {
     let mut event = None;
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
@@ -71,7 +72,6 @@ fn line(ui: &mut Ui<'_>, song: &Refused, choice: &Choice, busy: bool) -> Option<
                 ui.text(about.join(" · ")).muted().text_sm();
             }
         });
-        // One without an address can only be told.
         if choice.url.is_empty() {
             return;
         }

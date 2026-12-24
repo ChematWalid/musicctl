@@ -73,6 +73,7 @@ impl Pass {
     }
 
     /// Draws `content`, on which songs can be dropped while some are dragged.
+    /// Nothing goes before the song that plays.
     fn droppable(
         &mut self,
         ui: &mut Ui<'_>,
@@ -83,7 +84,6 @@ impl Pass {
         if !self.dragging {
             content(ui, self);
         } else if let Some((Rows(positions), gap)) = drop_cell(ui, i, |ui| content(ui, self)) {
-            // Nothing goes before the song that plays.
             self.dropped = Some((positions, if plays { i + 1 } else { gap }));
         }
     }
@@ -100,12 +100,14 @@ impl QueueList<'_> {
         let rows = rows(self.tracks, current, self.repeat);
         let alone = rows.len() == NOW_ROWS;
         let area = ui.column().w_fill();
-        // The rest of the room is for what is said below them.
         let area = if alone { area.h(NOW_ROWS as f32 * size::TRACK_ROW) } else { area.fill() };
         let event = area.children(|ui| self.table(ui, &rows, current, &mut art));
         if alone { nothing_comes(ui).or(event) } else { event }
     }
 
+    /// As in the table of songs, cells that take drops also take the clicks on their row, and in the frame of
+    /// the drop the drag is over already. The chosen one is kept by its id: it stays the same song when the
+    /// list changes.
     fn table(
         &self,
         ui: &mut Ui<'_>,
@@ -113,11 +115,8 @@ impl QueueList<'_> {
         current: usize,
         art: &mut impl FnMut(&Ui<'_>, Option<&str>) -> Art,
     ) -> Option<QueueEvent> {
-        // As in the table of songs: cells that take drops also take the clicks on their row, and in
-        // the frame of the drop the drag is over already.
         let dragging = ui.is_dragging();
         let dragged = ui.local_mut("dragging", || false, |before| std::mem::replace(before, dragging));
-        // By its id: it stays the same song when the list changes.
         let id = ui.local("chosen", || None::<String>);
         let is_chosen = |row: &Row| matches!(row, Row::Song(i) if Some(&self.tracks[*i].id) == id.as_ref());
         let mut pass = Pass {
@@ -145,6 +144,9 @@ impl QueueList<'_> {
     }
 
     /// Keeps what this frame found out for the next one, and tells what the user did.
+    ///
+    /// A row is not hovered while its button is, so the button counts too: it would go away under the
+    /// pointer.
     fn settle(
         &self,
         ui: &mut Ui<'_>,
@@ -153,7 +155,6 @@ impl QueueList<'_> {
         (mut selected, current): (Option<usize>, usize),
         pass: Pass,
     ) -> Option<QueueEvent> {
-        // A row is not hovered while its button is: the button would go away under the pointer.
         let hovered = pass.on_button.or(table.hovered());
         let dragged = drag_started(ui, hovered).and_then(|at| self.named(&rows[at]));
         if hovered != pass.hovered {
@@ -222,11 +223,11 @@ impl QueueList<'_> {
         });
     }
 
+    /// The key keeps the button the same when its cover arrives.
     fn on_cover(&self, ui: &mut Ui<'_>, track: &QueueTrack, at: usize, pass: &mut Pass) {
         if track.current {
             playing_mark(ui, size::COVER_ROW, self.playing);
         } else if pass.is_shown(at) && !pass.dragging {
-            // The same button before and after its cover is loaded.
             let play = ui.key("play", |ui| play_button(ui, &track.title));
             if play.clicked() {
                 pass.event = Some(QueueEvent::Jump(track.id.clone()));
@@ -278,7 +279,6 @@ fn heading(row: &mut TableRow<'_, '_>, text: &str, at: usize, count: usize, pass
         });
     });
     row.cell(|ui| {
-        // Beside the first heading of what comes.
         if at == NOW_ROWS && count > NOW_ROWS {
             let clear = ui.button("Clear").ghost().small().tooltip("Take out all that comes").response();
             if clear.clicked() {

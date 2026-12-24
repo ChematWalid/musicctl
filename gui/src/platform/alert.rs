@@ -8,9 +8,10 @@ pub fn alert(error: &str) {
 }
 
 /// On Windows the program has no terminal, so that no black window opens beside it.
+///
+/// The text goes through the environment: nothing in it can be read as a command.
 #[cfg(windows)]
 fn in_a_dialog(error: &str) {
-    // The text goes through the environment: nothing in it can be read as a command.
     let script = "Add-Type -AssemblyName System.Windows.Forms; \
                   [void][System.Windows.Forms.MessageBox]::Show($env:MUSICCTL_ALERT, 'musicctl')";
     let shown = super::programs::command("powershell")

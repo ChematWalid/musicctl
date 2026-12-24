@@ -11,15 +11,14 @@ use crate::state::asked::SongAction;
 use crate::text::count_tracks;
 use crate::theme::space;
 
+/// It wraps where the window is narrow. One song plays on through the list; several are all that plays.
 pub fn selection_bar(ui: &mut Ui<'_>, actions: &TrackActions<'_>) -> Option<TrackAction> {
     let mut action = None;
     let (selected, locked) = (actions.songs.count, actions.songs.locked);
     let songs = count_tracks(selected);
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        // Wraps where the window is narrow.
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
             ui.text(format_args!("{songs} selected")).font_medium().tabular_nums(true);
-            // One plays on through the list; several are all that plays.
             let play = if selected == 1 { "Play from here".to_owned() } else { format!("Play {songs}") };
             if ui.button(play).icon(IconName::Play).primary().clicked() {
                 action = Some(TrackAction::Songs(SongAction::Play));

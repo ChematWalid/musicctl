@@ -34,11 +34,12 @@ pub enum Cell {
     Plain(fn(&mut Ui<'_>, &Track)),
 }
 
+/// The grip has its column also while it is empty: the others stay where they are when the list is sorted. A
+/// playlist that a rule filled does not know the lengths.
 const COLUMNS: [Column; 9] = [
     Column {
         name: ColumnName { title: "", sort: None, width: Some(size::COLUMN_GRIP), align: Align::Start },
         cell: Cell::Grip,
-        // Also empty: the other columns stay where they are when it is sorted.
         is_shown: |table| table.numbered,
     },
     Column {
@@ -93,7 +94,6 @@ const COLUMNS: [Column; 9] = [
             width: Some(size::COLUMN_LENGTH),
             align: Align::End,
         },
-        // A playlist that a rule filled does not know the lengths.
         cell: Cell::Plain(|ui, track| {
             number(ui, (track.duration > 0).then(|| clock(f64::from(track.duration))));
         }),

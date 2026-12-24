@@ -135,6 +135,9 @@ const SHARE: f32 = 0.015;
 const AREA: f32 = 0.2;
 
 /// What stands out in `rgba`, the pixels of a small picture.
+///
+/// Vivid colours count for more, and those near black or white for less: they look grey. A hue counts with
+/// its neighbours, so that a colour on the border between two is not halved.
 pub fn palette(rgba: &[u8]) -> Option<Palette> {
     let mut hues = [(0.0_f32, 0.0_f32, Lab { l: 0.0, a: 0.0, b: 0.0 }); HUES];
     let mut count = 0.0_f32;
@@ -145,7 +148,6 @@ pub fn palette(rgba: &[u8]) -> Option<Palette> {
         if chroma < GREY {
             continue;
         }
-        // Vivid colours count for more, and those near black or white for less: they look grey.
         let weight = chroma * chroma * (1.0 - (2.0 * lab.l - 1.15).abs().min(1.0)).max(0.05);
         let turn = (lab.hue() / std::f32::consts::TAU).rem_euclid(1.0);
         let (pixels, sum, mean) = &mut hues[(turn * HUES as f32) as usize % HUES];
@@ -157,7 +159,6 @@ pub fn palette(rgba: &[u8]) -> Option<Palette> {
     if count == 0.0 {
         return None;
     }
-    // With its neighbours, so that a colour on the border between two hues is not halved.
     let around = |i: usize| [(i + HUES - 1) % HUES, i, (i + 1) % HUES];
     let pixels = |i: usize| around(i).iter().map(|&i| hues[i].0).sum::<f32>();
     let weight = |i: usize| around(i).iter().map(|&i| hues[i].1).sum::<f32>();
