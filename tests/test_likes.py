@@ -14,7 +14,7 @@ from musicctl.core.liked import liked_files, liked_name
 from musicctl.core.manifest import load_manifest
 from musicctl.core.store import PlaylistStore
 from musicctl.services.control import Status
-from musicctl.services.recommend import pick_seeds
+from musicctl.services.seeds import pick_seeds
 from musicctl.sync.state import SyncedPlaylists
 from tests.test_playlist_command import A, B, C, call, write
 from tests.test_sync_engine import FakeSource, files, remote, run

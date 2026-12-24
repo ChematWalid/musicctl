@@ -29,6 +29,7 @@ type Action = Literal[
     "next_song",
     "refresh_players",
     "earlier_days",
+    "choose_taste",
 ]
 """The name of one of `ACTIONS`, or "" for none."""
 
@@ -56,6 +57,7 @@ ACTIONS: dict[Action, str] = {
     "next_song": "musicctl player next",
     "refresh_players": "musicctl refresh",
     "earlier_days": "musicctl recommend days --include-earlier",
+    "choose_taste": "musicctl setup --genres GENRE --artists ARTIST",
 }
 """Each with its command, where words in capitals stand for what the user has to fill in."""
 

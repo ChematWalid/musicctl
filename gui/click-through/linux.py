@@ -173,6 +173,8 @@ def new_user(gui: Gui, home: Path) -> None:
     gui.click("Next")
     gui.shows("Your playlists")
     gui.click("Next")
+    gui.shows("What do you like?")
+    gui.click("Next")
     gui.shows("Your choice")
     gui.click("Next")
     gui.click("Play something")
