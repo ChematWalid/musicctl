@@ -365,15 +365,17 @@ def test_client_secret_is_never_logged_nor_in_the_list_of_processes(
 
     class Done:
         returncode, stdout, stderr = 0, "", ""
+        wait = int
 
     started: list[tuple[list[str], str]] = []
 
-    def start(cmd: list[str], env: dict[str, str] | None = None, **_: object) -> Done:
+    def start(cmd: list[str], *_: object, env: dict[str, str] | None = None, **__: object) -> Done:
         started.append((cmd, (env or {})[SECRET_VARIABLE]))
         return Done()
 
     monkeypatch.setattr(spotdl_cli, "resolve_spotdl_python", lambda _: "python-of-spotdl")
     monkeypatch.setattr(jobs, "run", start)
+    monkeypatch.setattr(jobs, "Popen", start)
     with caplog.at_level(logging.DEBUG, "musicctl"):
         spotify_download._spotdl_download("spotdl", cfg, ["u"], sandbox / "x")
         spotify_fetch.fetch_with_spotdl_save("spotdl", cfg, "saved", sandbox / "y")
@@ -390,14 +392,15 @@ def test_spotdl_gets_no_folder_whose_dots_it_would_remove(
     calls: list[tuple[list[str], dict[str, object]]] = []
 
     class Done:
-        returncode = 0
+        stdout = ()
+        wait = int
 
-    def run(cmd: list[str], **options: object) -> Done:
+    def run(cmd: list[str], *_: object, **options: object) -> Done:
         calls.append((cmd, options))
         Path(cmd[cmd.index("--m3u") + 1]).write_text("#EXTM3U\nA - B.mp3\n")
         return Done()
 
-    monkeypatch.setattr(jobs, "run", run)
+    monkeypatch.setattr(jobs, "Popen", run)
     track = RemoteTrack("1", "u", "B", ("A",), 1, "P", "p", 1)
     assert spotify_download.download_tracks("spotdl", cfg, [track], sandbox) == [cfg.tracks_dir / "A - B.mp3"]
     cmd, options = calls[0]

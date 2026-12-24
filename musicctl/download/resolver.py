@@ -15,6 +15,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..core.same_song import Recording
 from ..errors import UsageError
 from .local import find_existing_in_tracks
+from .patience import YouTubeRefusesError
 from .plain_words import plain_words
 from .probe import probe_audio
 from .progress import ProgressCallback
@@ -84,6 +85,8 @@ def _search(
     if SPOTDL in searches:
         try:
             return _spotdl_song(cfg, song, wanted, names, on_progress)
+        except YouTubeRefusesError:
+            raise
         except Exception as exc:
             if YOUTUBE not in searches:
                 raise
@@ -127,6 +130,7 @@ def resolve_and_download(
     Raises:
         UsageError: If nothing to search for was given, or a file that is no song.
         NoSameSongError: If the search found only other songs.
+        YouTubeRefusesError: If YouTube refuses this computer.
     """
     if query and Path(query).expanduser().is_file():
         src = Path(query).expanduser().resolve()

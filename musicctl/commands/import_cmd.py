@@ -10,6 +10,7 @@ from urllib.parse import quote, unquote
 
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
+from ..download import patient, tell_left
 from ..errors import EXIT_PARTIAL, UsageError
 from ..formats import FORMATS, TrackRef, format_for_path
 from ..ops.importing import ImportOptions, ImportReport, resolve_ref
@@ -69,11 +70,13 @@ def _write(
     options = replace(options, playlist=playlist)
     tracker = ctx.progress(len(refs))
     entries: list[PlaylistEntry] = []
-    for idx, ref in enumerate(refs, start=1):
-        tracker.update(idx / max(1, len(refs)) * 100.0, detail=ref.label, completed=idx)
-        track = resolve_ref(ctx.cfg, ref, base_dir, options, report)
-        if track is not None:
-            entries.append(ctx.store.entry_for(track))
+    with patient():
+        for idx, ref in enumerate(refs, start=1):
+            tracker.update(idx / max(1, len(refs)) * 100.0, detail=ref.label, completed=idx)
+            track = resolve_ref(ctx.cfg, ref, base_dir, options, report)
+            if track is not None:
+                entries.append(ctx.store.entry_for(track))
+    tell_left(sum(song["later"] for song in report.failed))
     tracker.finish(detail=f"{len(entries)}/{len(refs)} resolved")
 
     if not playlist:

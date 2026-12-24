@@ -10,11 +10,34 @@ from typing import Any
 from ..core.manifest import unpin_track
 from ..core.models import PlaylistEntry, TrackResult
 from ..core.store import PlaylistStore
-from ..download import refusal, resolve_and_download, way_out, written_by_others
+from ..download import (
+    ProgressCallback,
+    YouTubeRefusesError,
+    patient,
+    refusal,
+    resolve_and_download,
+    tell_left,
+    way_out,
+    written_by_others,
+)
 from ..smart.context import Candidate
 from ..ui.progress import ProgressTracker
 
 log = logging.getLogger("musicctl")
+
+
+def _download(
+    store: PlaylistStore, track: Candidate, dry_run: bool, on_progress: ProgressCallback
+) -> TrackResult:
+    return resolve_and_download(
+        store.cfg,
+        query=written_by_others(track.url or track.label),
+        artist=track.artist.split(",")[0].strip(),
+        title=track.title,
+        dry_run=dry_run,
+        on_progress=on_progress,
+        seconds=track.duration,
+    )
 
 
 def localize(
@@ -35,34 +58,36 @@ def localize(
     """
     entries: list[PlaylistEntry] = []
     refused: list[dict[str, Any]] = []
-    for idx, track in enumerate(tracks):
+    with patient():
+        for idx, track in enumerate(tracks):
 
-        def on_progress(pct: float, stage: str, _idx: int = idx, _label: str = track.label) -> None:
-            tracker.update((_idx + pct / 100) / len(tracks) * 100, f"{_label}: {stage}", _idx + 1)
+            def on_progress(pct: float, stage: str, _idx: int = idx, _label: str = track.label) -> None:
+                tracker.update((_idx + pct / 100) / len(tracks) * 100, f"{_label}: {stage}", _idx + 1)
 
-        if track.filename:
-            path = store.cfg.tracks_dir / track.filename
-            entries.append(store.entry_for(TrackResult(path, track.label, track.duration, reused=True)))
-            continue
-        try:
-            found = resolve_and_download(
-                store.cfg,
-                query=written_by_others(track.url or track.label),
-                artist=track.artist.split(",")[0].strip(),
-                title=track.title,
-                dry_run=dry_run,
-                on_progress=on_progress,
-                seconds=track.duration,
-            )
-        except Exception as exc:  # noqa: BLE001
-            log.warning("Failed to download '%s': %s", track.label, exc, extra=way_out(exc, playlist))
-            refused.append({**refusal(track.label, exc), "playlist": playlist})
-            continue
-        if not dry_run:
-            track.filename = found.path.name
-        entries.append(store.entry_for(found))
-    tracker.finish(detail=f"{len(entries)} ready, {len(refused)} failed")
+            if track.filename:
+                path = store.cfg.tracks_dir / track.filename
+                entries.append(store.entry_for(TrackResult(path, track.label, track.duration, reused=True)))
+                continue
+            try:
+                found = _download(store, track, dry_run, on_progress)
+            except Exception as exc:  # noqa: BLE001
+                if not isinstance(exc, YouTubeRefusesError):
+                    log.warning("Failed to download '%s': %s", track.label, exc, extra=way_out(exc, playlist))
+                refused.append({**refusal(track.label, exc), "playlist": playlist})
+                continue
+            if not dry_run:
+                track.filename = found.path.name
+            entries.append(store.entry_for(found))
+    counts = counted(refused)
+    tell_left(counts["left"])
+    tracker.finish(detail=f"{len(entries)} ready, {counts['failed']} failed")
     return entries, refused
+
+
+def counted(refused: list[dict[str, Any]]) -> dict[str, Any]:
+    """For `--json`: the songs that `localize` did not download, how many failed, and how many YouTube left for later."""
+    left = sum(song["later"] for song in refused)
+    return {"failed": len(refused) - left, "left": left, "not_downloaded": refused}
 
 
 def remove_files(

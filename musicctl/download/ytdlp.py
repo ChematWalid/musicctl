@@ -6,6 +6,7 @@ import json
 import logging
 import re
 import tempfile
+from functools import partial
 from pathlib import Path
 from subprocess import PIPE, STDOUT
 
@@ -13,8 +14,11 @@ from ..core.config import MusicConfig
 from ..core.jobs import Popen, run
 from ..core.models import TrackResult
 from ..core.naming import sanitize_filename
+from . import cookies
+from .patience import look_for_refusal, patiently
 from .probe import probe_audio
 from .progress import ProgressCallback
+from .reasons import reason
 from .tools import find_ytdlp
 from .video_titles import Video
 
@@ -35,7 +39,7 @@ ENCODING = ("--encoding", "utf-8")
 _PERCENT = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%")
 
 
-def search_videos(text: str) -> list[Video]:
+def search_videos(text: str, cfg: MusicConfig) -> list[Video]:
     """
     What YouTube finds for `text`, best first. Only the page of results is read, no video.
 
@@ -43,12 +47,11 @@ def search_videos(text: str) -> list[Video]:
 
     Raises:
         RuntimeError: If yt-dlp fails.
+        YouTubeRefusesError: If YouTube refuses this computer.
     """
-    cmd = [find_ytdlp(), *ENCODING, "--flat-playlist", "--dump-json", "--no-warnings"]
-    done = run([*cmd, f"ytsearch{RESULTS}:{text}"], capture_output=True)
-    if done.returncode != 0:
-        raise RuntimeError("yt-dlp cannot search:\n" + "\n".join(done.stderr.strip().splitlines()[-10:]))
-    found = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
+    options = [*ENCODING, *cookies.for_ytdlp(cfg), "--flat-playlist", "--dump-json", "--no-warnings"]
+    printed = patiently(lambda: _printed([*options, f"ytsearch{RESULTS}:{text}"], "yt-dlp cannot search"))
+    found = [json.loads(line) for line in printed.splitlines() if line.startswith("{")]
     return [
         Video(
             str(entry["id"]),
@@ -61,6 +64,26 @@ def search_videos(text: str) -> list[Video]:
     ]
 
 
+def ask_for(url: str, cfg: MusicConfig) -> None:
+    """
+    Ask YouTube for the video `url` without downloading it, as spotDL does not say why it failed.
+
+    Raises:
+        RuntimeError: If there is something wrong with the video.
+        YouTubeRefusesError: If YouTube refuses this computer.
+    """
+    options = [*ENCODING, *cookies.for_ytdlp(cfg), "--no-playlist", "--simulate"]
+    _printed([*options, url], "yt-dlp cannot download it")
+
+
+def _printed(options: list[str], otherwise: str) -> str:
+    done = run([find_ytdlp(), *options], capture_output=True)
+    if done.returncode != 0:
+        look_for_refusal(done.stderr)
+        raise RuntimeError(f"{otherwise}: {reason(done.stderr)}")
+    return done.stdout
+
+
 def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
     return [
         *(find_ytdlp(), "--no-playlist", "-x"),
@@ -69,6 +92,7 @@ def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
         *("--paths", f"home:{cfg.tracks_dir}", "-o", out_tpl),
         *("--print", "after_move:filepath", "--newline", "--progress"),
         *ENCODING,
+        *cookies.for_ytdlp(cfg),
     ]
 
 
@@ -89,7 +113,7 @@ def _report(line: str, on_progress: ProgressCallback) -> None:
 
 def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCallback | None) -> list[str]:
     """
-    The lines that yt-dlp prints. Raises `RuntimeError` when it fails.
+    The lines that yt-dlp prints. Raises `RuntimeError` when it fails, or `YouTubeRefusesError`.
 
     Unfinished files stay in a folder of their own, on the same disk, until yt-dlp moves the result.
     """
@@ -104,7 +128,9 @@ def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCal
                     _report(line, on_progress)
         ret = proc.wait()
     if ret != 0:
-        raise RuntimeError("yt-dlp failed:\n" + "\n".join(lines[-10:]))
+        printed = "\n".join(lines)
+        look_for_refusal(printed)
+        raise RuntimeError(f"yt-dlp cannot download it: {reason(printed)}")
     return lines
 
 
@@ -116,7 +142,7 @@ def download_via_ytdlp(
     dry_run: bool = False,
     on_progress: ProgressCallback | None = None,
 ) -> TrackResult:
-    """Download a YouTube URL using yt-dlp."""
+    """Download a YouTube URL using yt-dlp. Raises `RuntimeError` when it fails, or `YouTubeRefusesError`."""
     if artist and title:
         out_tpl = f"{sanitize_filename(artist)} - {sanitize_filename(title)}.%(ext)s"
     else:
@@ -131,7 +157,8 @@ def download_via_ytdlp(
     log.debug("Running yt-dlp: %s", " ".join([*cmd, target]))
     if on_progress:
         on_progress(5.0, "Fetching video info")
-    lines = _run(cmd, target, cfg.tracks_dir, on_progress)
+    tell = partial(on_progress, 5.0) if on_progress else log.info
+    lines = patiently(lambda: _run(cmd, target, cfg.tracks_dir, on_progress), tell)
     file_candidates = [ln for ln in lines if Path(ln).is_relative_to(cfg.tracks_dir) and Path(ln).is_file()]
     if not file_candidates:
         raise RuntimeError("yt-dlp completed but did not report output file path.")
