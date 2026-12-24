@@ -198,7 +198,7 @@ def test_a_file_that_an_editor_on_windows_marked_is_read_and_stays_so(
     sandbox: Path, config: Path, run: Run
 ) -> None:
     """Some put an invisible mark before the first character."""
-    config.write_bytes(BOM_UTF8 + config.read_bytes().lstrip().replace(b"\n", b"\r\n"))
+    config.write_text("\ufeff" + config.read_text(encoding="utf-8").lstrip(), "utf-8", newline="\r\n")
     assert run("config", "set", "sync.playlist_numbering", "true")[0] == 0
     marked = config.read_bytes()
     assert marked.startswith(BOM_UTF8 + b"[paths]\r\n") and marked.count(BOM_UTF8) == 1
