@@ -195,7 +195,7 @@ impl Shared {
     ) -> bool {
         self.editing = false;
         self.stale = true;
-        match result.map_err(Problem::from).and_then(|e| if e.ok { Ok(e) } else { Err(e.problem()) }) {
+        match result.map_err(Problem::from).and_then(Envelope::worked) {
             Ok(envelope) => {
                 self.undo = Some(Undo::Playlist(playlist));
                 let mut notes = envelope.meta.warnings.clone();

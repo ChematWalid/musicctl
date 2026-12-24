@@ -80,7 +80,7 @@ impl Model {
                 None
             }
             _ if waits => None,
-            Ok(envelope) => Some(envelope.message()),
+            Ok(envelope) => Some(envelope.problem().text),
             Err(error) if error == CANCELLED => None,
             Err(error) => Some(error),
         };

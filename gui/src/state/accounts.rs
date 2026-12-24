@@ -156,16 +156,16 @@ impl Shared {
         self.editing = true;
         self.call(
             ui,
-            move |client| client.command(&args).and_then(|e| if e.ok { Ok(()) } else { Err(e.message()) }),
+            move |client| client.command(&args)?.worked(),
             move |model, ui, result| {
                 model.shared.editing = false;
                 let accounts = &mut model.settings.accounts;
                 accounts.changed(|it| it == service, result.is_ok());
                 match result {
-                    Ok(()) => {
+                    Ok(_) => {
                         message(ui, done).success();
                     }
-                    Err(error) => accounts.logins.entry(service).or_default().error = Some(error),
+                    Err(error) => accounts.logins.entry(service).or_default().error = Some(error.text),
                 }
             },
         );

@@ -37,7 +37,7 @@ impl Player {
         let update = self.updates;
         shared.call(
             ui,
-            |client| client.command(&args!["player", "last"])?.data::<Option<Playback>>(),
+            |client| client.command(&args!["player", "last"])?.data_or_problem::<Option<Playback>>(),
             move |model, ui, last| {
                 if model.player.updates == update {
                     model.player.show_last(ui, last, now);
@@ -47,9 +47,9 @@ impl Player {
     }
 
     /// Shows the last song, or without one the modes that `now` says.
-    fn show_last(&mut self, ui: &Ui<'_>, last: Result<Option<Playback>, String>, now: Playback) {
+    fn show_last(&mut self, ui: &Ui<'_>, last: Result<Option<Playback>, Problem>, now: Playback) {
         let last = last.unwrap_or_else(|error| {
-            eprintln!("musicctl-gui: the last song is not known: {error}");
+            eprintln!("musicctl-gui: the last song is not known: {}", error.text);
             None
         });
         self.set(ui, last.unwrap_or(now));

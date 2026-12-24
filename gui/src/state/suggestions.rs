@@ -222,13 +222,13 @@ impl Suggestions {
         let args = args!["recommend", action, url.as_str()];
         shared.call(
             ui,
-            move |client| client.command(&args)?.data::<Value>(),
+            move |client| client.command(&args)?.data_or_problem::<Value>(),
             move |model, ui, result| match result {
                 Ok(_) => {
                     model.suggestions.reload();
                     then(model, ui, url);
                 }
-                Err(error) => model.shared.error = Some(error.into()),
+                Err(error) => model.shared.error = Some(error),
             },
         );
     }

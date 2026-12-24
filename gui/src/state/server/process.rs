@@ -53,7 +53,7 @@ impl Server {
             let stderr = String::from_utf8_lossy(&output.stderr);
             last_line(&stderr).unwrap_or_else(|| format!("Unexpected answer from musicctl: {e}"))
         })?;
-        let paths: Paths = envelope.data()?;
+        let paths: Paths = envelope.data_or_problem()?;
         Ok((paths.path, paths.state_dir.join("serve.json")))
     }
 

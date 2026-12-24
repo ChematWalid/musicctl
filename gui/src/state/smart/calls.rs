@@ -6,10 +6,12 @@ use super::{DELETE, Doomed, Draft, Rule, Smart, Unsaved};
 use crate::args;
 use crate::nav::{Command, Page};
 use crate::state::client::Client;
+use crate::state::envelope::Envelope;
 use crate::state::job_report::report;
 use crate::state::library::{Playlist, Source};
 use crate::state::message::message;
 use crate::state::playlists::stored_name;
+use crate::state::problem::Problem;
 use crate::state::shared::{Shared, Undo};
 use crate::text::count_tracks;
 
@@ -80,7 +82,7 @@ impl Smart {
     }
 
     /// What was written cannot be saved.
-    fn refused(&mut self, error: String) {
+    fn refused(&mut self, error: Problem) {
         if let Some(draft) = &mut self.draft {
             draft.error = Some(error);
         }
@@ -186,7 +188,7 @@ impl Shared {
             move |client| client.command(&args),
             move |model, ui, result| {
                 model.shared.editing = false;
-                match result.and_then(|e| if e.ok { Ok(e) } else { Err(e.message()) }) {
+                match result.map_err(Problem::from).and_then(Envelope::worked) {
                     Ok(saved) => {
                         let name = saved.data["name"].as_str().unwrap_or(&name).to_owned();
                         model.smart.saved();

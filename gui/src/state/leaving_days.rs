@@ -4,6 +4,7 @@ use cpui::Ui;
 use serde_json::Value;
 
 use super::daily::{Daily, Day};
+use super::envelope::Envelope;
 use super::library::Source;
 use super::message::message;
 use super::problem::Problem;
@@ -60,13 +61,17 @@ impl Daily {
         shared.ask(ui, format!("{INCLUDE}?"), text, "Include", |model, ui| {
             model.shared.call(
                 ui,
-                |client| client.command(&args!["recommend", "days", "--include-earlier"])?.data::<Value>(),
-                |model, ui, result: Result<Value, String>| match result {
+                |client| {
+                    client
+                        .command(&args!["recommend", "days", "--include-earlier"])?
+                        .data_or_problem::<Value>()
+                },
+                |model, ui, result: Result<Value, Problem>| match result {
                     Ok(done) => {
                         model.daily.days.reload();
                         tell(ui, &done);
                     }
-                    Err(error) => model.shared.error = Some(error.into()),
+                    Err(error) => model.shared.error = Some(error),
                 },
             );
         });
@@ -88,10 +93,7 @@ impl Shared {
                 let shared = &mut model.shared;
                 (shared.editing, shared.stale) = (false, true);
                 shared.activity.reload();
-                match result
-                    .map_err(Problem::from)
-                    .and_then(|it| if it.ok { Ok(it) } else { Err(it.problem()) })
-                {
+                match result.map_err(Problem::from).and_then(Envelope::worked) {
                     Ok(done) => shared.tell_back(ui, &done.data),
                     Err(error) => shared.error = Some(error),
                 }

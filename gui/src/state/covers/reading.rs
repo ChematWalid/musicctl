@@ -29,7 +29,7 @@ pub struct Row {
 
 /// Where the covers of `files` are.
 pub fn ask(client: &dyn Client, files: Vec<String>) -> Result<Vec<Row>, String> {
-    client.command(&[args!["cover", "--"], files].concat())?.data()
+    Ok(client.command(&[args!["cover", "--"], files].concat())?.data_or_problem()?)
 }
 
 impl Covers {

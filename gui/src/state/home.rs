@@ -243,13 +243,13 @@ impl Home {
         let args = args!["config", "set", "--", "recommend.suggestions", allowed.to_string()];
         shared.call(
             ui,
-            move |client| client.command(&args)?.data::<Value>(),
+            move |client| client.command(&args)?.data_or_problem::<Value>(),
             |model, _, result| {
                 model.home.answering = false;
                 model.home.reload();
                 model.config_changed();
                 if let Err(error) = result {
-                    model.shared.error = Some(error.into());
+                    model.shared.error = Some(error);
                 }
             },
         );
