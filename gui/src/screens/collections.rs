@@ -3,14 +3,16 @@
 use cpui::{IconName, Ui};
 
 use crate::components::collection_table::{CollectionEvent, Entry, collection_table};
-use crate::components::empty::empty;
+use crate::components::empty::empty_with;
 use crate::components::library_tabs::library_tabs;
 use crate::components::loaded::loaded_from_library;
 use crate::components::own_keys::keep_keys;
+use crate::components::remedy::remedies;
 use crate::nav::Page;
 use crate::state::collections::{ALBUM_ORDERS, ARTIST_ORDERS, Album, Artist, Collections, List, Order};
 use crate::state::library::Source;
 use crate::state::picked::Picked;
+use crate::state::problem::Action;
 use crate::state::shared::Shared;
 use crate::theme::size;
 
@@ -90,7 +92,10 @@ fn list<T>(
     let reading = shared.reading.now(ui);
     loaded_from_library(ui, rows, reading, |ui, rows| {
         if rows.is_empty() {
-            empty(ui, IconName::Music, "Nothing here yet", "The tags of your songs say who made them.");
+            let about = "The tags of your songs say who made them.";
+            empty_with(ui, IconName::Music, "Nothing here yet", about, |ui| {
+                ui.row().w_fill().justify_center().children(|ui| remedies(ui, &[Action::AddSongs]));
+            });
             return;
         }
         let Shared { covers, playlists, .. } = &mut *shared;

@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .. import __version__
-from ..core.config import MusicConfig
+from ..core.config import MARK, MusicConfig
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
 from ..core.progress import StepProgress, no_progress
@@ -55,7 +55,7 @@ def _config(cfg: MusicConfig, report: BackupReport) -> dict[str, str]:
     if cfg.path is None or not cfg.path.is_file():
         return {}
     try:
-        text, keys = scrub_config(read_text(cfg.path))
+        text, keys = scrub_config(read_text(cfg.path).removeprefix(MARK))
     except (OSError, UnreadableError, ValueError) as exc:
         report.problems.append(f"{cfg.path}: {exc}")
         return {}

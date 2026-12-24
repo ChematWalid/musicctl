@@ -46,12 +46,25 @@ impl Lists {
         Ok(path)
     }
 
-    /// Deletes the list that a command with these `args` read, if it did all of it. Files of the user stay.
+    /// Keeps of the list that a command with these `args` read only what it left to do, for “Try again”, and
+    /// deletes it when all is done. Files of the user stay.
     pub(super) fn settle(&self, args: &[String], result: &Result<Envelope, String>) {
-        let mine = args.iter().map(Path::new).filter(|file| file.parent() == Some(&self.folder));
-        if result.as_ref().is_ok_and(|envelope| envelope.ok) {
-            mine.for_each(delete);
+        let Ok(envelope) = result else { return };
+        let left = envelope.data["left"].as_array().filter(|rows| !rows.is_empty());
+        for file in args.iter().map(Path::new).filter(|file| file.parent() == Some(&self.folder)) {
+            if let Some(rows) = left {
+                replace(file, &Value::from(rows.clone()).to_string());
+            } else if envelope.ok {
+                delete(file);
+            }
         }
+    }
+}
+
+/// The file is there already, and only its user can read it.
+fn replace(file: &Path, text: &str) {
+    if let Err(error) = std::fs::write(file, text) {
+        eprintln!("musicctl-gui: {}: {error}", file.display());
     }
 }
 

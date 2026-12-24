@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from mutagen.easyid3 import EasyID3
 
 from musicctl.app import open_app
 from musicctl.cli import expand_pipeline, main
@@ -81,6 +82,17 @@ def titles(cfg: MusicConfig, text: str) -> list[str]:
 )
 def test_filter_expressions(lib: MusicConfig, where: str, expected: set[str]) -> None:
     assert set(titles(lib, f"library | where {where}")) == expected
+
+
+@pytest.mark.parametrize(
+    ("genre", "where"),
+    [('7" mix', "genre='7\" mix'"), ("7\" 'x'", r'genre~"^(?-i:7\x22 \x27x\x27)\Z"')],
+)
+def test_a_genre_with_quotes_is_found_as_the_gui_asks(lib: MusicConfig, genre: str, where: str) -> None:
+    song = EasyID3(lib.tracks_dir / "Alpha - One.mp3")
+    song["genre"] = genre
+    song.save()
+    assert titles(lib, f"library | where {where} | limit 5") == ["One"]
 
 
 @pytest.mark.parametrize(

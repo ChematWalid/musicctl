@@ -46,7 +46,8 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 
 | Package / module | Responsibility |
 | :--- | :--- |
-| `cli.py` | Global options, parser assembled from the command registry, dispatch, error → exit code, library lock |
+| `cli.py` | Parser assembled from the command registry, dispatch, error → exit code, library lock |
+| `global_options.py` | The options that every command takes |
 | `app.py` | Composition root: builds `App` (config + `PlaylistStore` + enabled sinks) |
 | `phone/` | The library for music apps on the phone, by the Subsonic API: `transport` (HTTP, `patience` with slow clients), `limits`, `login`, `endpoints` (all that can be asked), `answers` (XML and JSON). Knows no command, see `the_phone_reaches_no_command` in `tests/test_architecture.py` |
 | `server/` | JSON-RPC daemon of `musicctl serve`: `service` (the methods), `jobs`, `rpc` (errors, parameters), `transport` (HTTP and the event stream), `serving` (start, stop, state file) |

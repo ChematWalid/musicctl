@@ -11,7 +11,7 @@ fn used(action: Action) -> (Arc<Fake>, Harness<Gui>) {
     answer(&client, "auth status", json!([]));
     answer(&client, "doctor", json!({"findings": []}));
     calls(&client);
-    harness.app.shared.error = Some(Problem { text: "It is not so.".into(), action, is_hint: false });
+    harness.app.shared.error = Some(Problem { text: "It is not so.".into(), action, ..Problem::default() });
     until(&mut harness, "It is not so.");
     harness.settle();
     harness.frame();
@@ -53,6 +53,7 @@ fn an_action_that_is_a_command_runs_it() {
     for (action, line) in [
         (Action::CountPlays, "timer enable watch"),
         (Action::RefreshPlayers, "players sync"),
+        (Action::RestoreConfig, "config restore"),
         (Action::PruneOrphans, "--dry-run sync --prune-orphans"),
     ] {
         let (client, mut harness) = used(action);

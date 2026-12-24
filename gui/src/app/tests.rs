@@ -44,6 +44,7 @@ mod setup;
 mod sidebar;
 mod sorting;
 
+mod broken_settings;
 mod menus;
 mod missing_disk;
 mod suggestions;
@@ -51,6 +52,7 @@ mod tag_dialog;
 mod taste;
 mod tools;
 mod updated;
+mod ways;
 mod year;
 
 use super::*;

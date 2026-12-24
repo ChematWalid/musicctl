@@ -84,6 +84,7 @@ def options(cfg: MusicConfig) -> dict[str, Any]:
         "secrets": secrets.states(cfg),
         "lists": {
             "push_privacy": [asdict(choice) for choice in choices.privacy(cfg)],
+            "remotes": [asdict(choice) for choice in choices.remotes(cfg)],
             "playlist_files": _playlist_files(cfg),
         },
     }
