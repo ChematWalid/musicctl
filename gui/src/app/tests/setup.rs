@@ -95,7 +95,7 @@ fn a_new_user_is_led_to_a_library() {
     harness.click(Role::Button, "Copy sudo pacman -S ffmpeg");
     harness.settle();
     assert!(shows(&harness, "Copied the command"));
-    assert!(harness.find(Role::Button, "How to install spotdl").is_some());
+    assert!(harness.find(Role::Button, "How to install spotDL").is_some());
     let mut installed = state(0);
     installed["programs"] =
         json!([program("FFmpeg", true, &[]), program("yt-dlp", true, &[]), program("spotDL", true, &[])]);
@@ -107,8 +107,8 @@ fn a_new_user_is_led_to_a_library() {
     until(&mut harness, "All programs that musicctl uses are here.");
     assert!(shows(&harness, "All programs are here"), "the click is answered");
     picture(&harness, "setup-3-found");
-    assert!(harness.find(Role::Button, "How to update it: spotdl").is_some());
-    assert!(harness.find(Role::Button, "Copy the command to update: ffmpeg").is_none());
+    assert!(harness.find(Role::Button, "How to update it: spotDL").is_some());
+    assert!(harness.find(Role::Button, "Copy the command to update: FFmpeg").is_none());
     harness.click(Role::Button, "Copy the command to update: yt-dlp");
     harness.settle();
     assert!(shows(&harness, "Copied the command"));
