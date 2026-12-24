@@ -5,26 +5,22 @@ use cpui::Ui;
 use super::Gui;
 use crate::args;
 use crate::nav::{Command, Page};
-use crate::screens::setup::{PROGRAMS, TASTE};
+use crate::screens::setup::{PROGRAMS, SONGS, TASTE};
 use crate::state::model::Model;
 use crate::state::news;
 use crate::state::upkeep::orphans_command;
 
 impl Gui {
     pub(super) fn follow_remedies(&mut self, ui: &mut Ui<'_>) {
-        if ui.action(Command::Folders) {
-            self.page = Page::Settings;
-            self.settings.show_library();
-        }
-        for (command, step) in [(Command::Programs, PROGRAMS), (Command::Taste, TASTE)] {
+        self.follow_library(ui);
+        for (command, step) in
+            [(Command::Songs, SONGS), (Command::Programs, PROGRAMS), (Command::Taste, TASTE)]
+        {
             if ui.action(command) {
                 self.model.setup.step = step;
                 self.model.setup.now.reload();
                 self.page = Page::Setup;
             }
-        }
-        if ui.action(Command::News) {
-            self.shared.open_url(ui, news::page());
         }
         if ui.action(Command::News) {
             self.shared.open_url(ui, news::page());
@@ -46,6 +42,20 @@ impl Gui {
             shared.preview(ui, "Songs in no playlist", orphans_command());
             self.page = Page::Upkeep;
             self.upkeep.show_problems();
+        }
+    }
+
+    /// What helps when a folder of the library is not there.
+    fn follow_library(&mut self, ui: &mut Ui<'_>) {
+        if ui.action(Command::Folders) {
+            self.page = Page::Settings;
+            self.settings.show_library();
+        }
+        if ui.action(Command::LookAgain) {
+            self.model.library_changed();
+        }
+        if ui.action(Command::KeepLibrary) {
+            self.shared.keep_library(ui);
         }
     }
 }

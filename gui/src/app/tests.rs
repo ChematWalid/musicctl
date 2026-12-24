@@ -46,6 +46,7 @@ mod sidebar;
 mod sorting;
 
 mod menus;
+mod missing_disk;
 mod suggestions;
 mod tag_dialog;
 mod taste;

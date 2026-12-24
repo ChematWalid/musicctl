@@ -173,7 +173,7 @@ def test_a_sync_stops_when_a_disk_is_gone(cfg: MusicConfig, sandbox: Path, gone:
     (sandbox / gone).rename(sandbox / "away")
     before = sorted(sandbox.rglob("*"))
     source = FakeSource([remote("One", "Alpha", "Mix", 1), remote("New", "Zeta", "Mix", 2)])
-    with pytest.raises(MusicctlError, match="Is its disk connected"):
+    with pytest.raises(MusicctlError, match="Connect its disk first"):
         run(cfg, source, prune_orphans=True, dry_run=dry_run)
     assert source.downloaded == [] and sorted(sandbox.rglob("*")) == before
 

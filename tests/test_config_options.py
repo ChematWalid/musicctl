@@ -95,7 +95,7 @@ def test_texts_lead_to_actions_and_never_to_a_terminal() -> None:
 
 
 def test_texts_that_name_a_file_or_a_folder_say_so() -> None:
-    named = re.compile(r"(_dir|\.dir|_file|\.config|whisper_\w+)$")
+    named = re.compile(r"(cookies|_dir|\.dir|_file|\.config|whisper_\w+)$")
     assert {s.key for s in ALL if s.path} == {s.key for s in ALL if named.search(s.key)}
     folders = {s.key for s in ALL if s.path == "folder"}
     assert folders == {s.key for s in ALL if s.key.endswith("dir")} and "paths.tracks_dir" in folders
