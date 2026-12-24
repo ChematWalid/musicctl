@@ -36,6 +36,8 @@ INDEX = "index.json"
 LOCK_FILENAME = "covers.lock"
 MAX_IMAGE_BYTES = 20 * 1024**2
 MAX_CACHE_BYTES = 512 * 1024**2
+FULL = 0.9
+"""How much of it stays when it is too much, so that the next pictures have room."""
 SUFFIXES = (".jpg", ".png", ".webp")
 FRONT = 3
 """The picture type "front cover", in ID3 and FLAC."""
@@ -100,10 +102,21 @@ def read_cover(path: Path) -> bytes | None:
     return min(usable, key=lambda p: p[0] != FRONT, default=(0, None))[1]
 
 
+_indexes: dict[Path, tuple[tuple[int, int, int], dict[str, Known]]] = {}
+"""The index of each folder as it was last read, with the inode, size and time of its file."""
+_room: dict[Path, int] = {}
+"""How many bytes of pictures each folder can still take, since this process tidied it."""
+
+
 def _load_index(folder: Path) -> dict[str, Known]:
     path = folder / INDEX
     try:
-        return {name: Known(*row) for name, row in json.loads(read_text(path)).items()}
+        st = path.stat()
+        stamp, kept = (st.st_ino, st.st_size, st.st_mtime_ns), _indexes.get(folder)
+        if kept is None or kept[0] != stamp:
+            rows = json.loads(read_text(path)).items()
+            kept = _indexes[folder] = stamp, {name: Known(*row) for name, row in rows}
+        return dict(kept[1])
     except FileNotFoundError:
         return {}
     except (ValueError, TypeError, AttributeError) as exc:
@@ -157,9 +170,9 @@ def covers(cfg: MusicConfig, names: list[str]) -> list[Path | None]:
 
 def _store(cfg: MusicConfig, found: dict[str, Known], images: dict[str, bytes]) -> None:
     """
-    Add to the cache, and drop pictures no track uses and the oldest ones above `MAX_CACHE_BYTES`.
+    Add to the cache, and drop the pictures that these replace.
 
-    shortcut: drops the oldest, not the least used; matters once a library has 512 MiB of covers.
+    All of it is only tidied at the first time in a process and when it is full: that looks at every song.
     """
     folder = cfg.state_dir / FOLDER
     with library_lock(cfg.state_dir, filename=LOCK_FILENAME):
@@ -167,13 +180,32 @@ def _store(cfg: MusicConfig, found: dict[str, Known], images: dict[str, bytes]) 
         for image, data in images.items():
             if not (folder / image).is_file():
                 atomic_write_bytes(folder / image, data, 0o600)
-        index = {n: k for n, k in _load_index(folder).items() if (cfg.tracks_dir / n).is_file()} | found
-        used = {k.image for k in index.values()}
-        files = [(p, p.stat()) for p in folder.iterdir() if p.suffix in SUFFIXES]
-        room = MAX_CACHE_BYTES
-        for path, st in sorted(files, key=lambda f: -f[1].st_mtime_ns):
-            room -= st.st_size
-            if path.name not in used or room < 0:
-                remove(path)
+        before = _load_index(folder)
+        index = before | found
+        replaced = {before[name].image for name in found if name in before}
+        for image in replaced - {k.image for k in index.values()} - {""}:
+            remove(folder / image, missing_ok=True)
+        _room[folder] = _room.get(folder, 0) - sum(map(len, images.values()))
+        if _room[folder] < 0:
+            index = {n: k for n, k in index.items() if (cfg.tracks_dir / n).is_file()}
+            _room[folder] = _tidy(folder, {k.image for k in index.values()})
         rows = {n: [k.mtime, k.size, k.image] for n, k in index.items()}
         atomic_write_text(folder / INDEX, json.dumps(rows), 0o600)
+
+
+def _tidy(folder: Path, used: set[str]) -> int:
+    """
+    Drop pictures that are not `used`, and the oldest ones when it is too much. Returns how many bytes are free.
+
+    shortcut: drops the oldest, not the least used, and each process counts the room on its own, so `serve` and the
+    phone together can go over the limit until one of them tidies again; matters once a library has 512 MiB of covers.
+    """
+    files = [(p, p.stat()) for p in folder.iterdir() if p.suffix in SUFFIXES]
+    too_much = sum(st.st_size for p, st in files if p.name in used) > MAX_CACHE_BYTES
+    limit, total = MAX_CACHE_BYTES * (FULL if too_much else 1), 0
+    for path, st in sorted(files, key=lambda f: -f[1].st_mtime_ns):
+        if path.name in used and total + st.st_size <= limit:
+            total += st.st_size
+        else:
+            remove(path)
+    return MAX_CACHE_BYTES - total
