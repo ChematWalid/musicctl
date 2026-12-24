@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from ..app import open_app
-from ..core.config import MusicConfig, config_from_dict, kept_copy, load_config
+from ..core.config import MARK, MusicConfig, config_from_dict, kept_copy, load_config
 from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..core.stamps import new_stamp
@@ -34,21 +34,22 @@ def rewrite(
     Replace the text of the config file at `path` with `change(text)` and return the new config.
 
     Nothing is written in a dry run, or when the result does not load. A symlink and the file's mode stay. So
-    do the ends of its lines.
+    do the ends of its lines, and the mark at its start if it has one.
     """
     with library_lock(cfg.state_dir, timeout=timeout, filename="config.lock"):
         try:
             old = read_bytes(path).decode()
         except FileNotFoundError:
             old = ""
-        new = change(old)
+        mark = MARK if old.startswith(MARK) else ""
+        new = change(old.removeprefix(MARK))
         changed = config_from_dict(tomllib.loads(new))
         open_app(changed)
         if not dry_run:
             target = path.resolve()
             try:
                 mode = target.stat().st_mode & 0o7777 if target.is_file() else None
-                atomic_write_text(target, new, mode, lasting=True)
+                atomic_write_text(target, mark + new, mode, lasting=True)
             except OSError as exc:
                 raise MusicctlError(f"Cannot write {target}: {exc}") from exc
     return replace(changed, path=path)
@@ -63,7 +64,7 @@ def remember(cfg: MusicConfig) -> None:
         text, mode = read_bytes(cfg.path), _mode(cfg.path)
         if copy.is_file() and _mode(copy) == mode and read_bytes(copy) == text:
             return
-        if tomllib.loads(text.decode()) == cfg.raw:
+        if tomllib.loads(text.decode().removeprefix(MARK)) == cfg.raw:
             atomic_write_bytes(copy, text, mode, lasting=True)
     except (OSError, MusicctlError, ValueError) as exc:
         log.debug("The settings are not kept: %s", exc)

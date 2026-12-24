@@ -6,13 +6,16 @@ import json
 import os
 import stat
 import sys
+from codecs import BOM_UTF8
 from collections.abc import Callable
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
 from musicctl.cli import main
 from musicctl.core.config import kept_copy
+from musicctl.plugins import _enabled
 from musicctl.server.service import Service
 
 type Run = Callable[..., tuple[int, str, str]]
@@ -174,3 +177,22 @@ def test_a_server_that_starts_with_a_broken_file_can_repair_it(config: Path, goo
     assert service.command(["list"])["error"]["action"] == "restore_config"
     assert service.command(["config", "restore"])["ok"]
     assert service.command(["list"])["ok"] and config.read_bytes() == good
+
+
+def test_a_file_that_an_editor_on_windows_marked_is_read_and_stays_so(
+    sandbox: Path, config: Path, run: Run
+) -> None:
+    """Some put an invisible mark before the first character."""
+    config.write_bytes(BOM_UTF8 + config.read_bytes().lstrip().replace(b"\n", b"\r\n"))
+    assert run("config", "set", "sync.playlist_numbering", "true")[0] == 0
+    marked = config.read_bytes()
+    assert marked.startswith(BOM_UTF8 + b"[paths]\r\n") and marked.count(BOM_UTF8) == 1
+    assert b"playlist_numbering = true" in marked
+    assert json.loads(run("--json", "config", "show")[1])["data"]["sync"]["playlist_numbering"] is True
+    assert kept_copy(config).read_bytes() == marked
+    config.write_text(BROKEN, encoding="utf-8")
+    assert run("config", "restore")[0] == 0 and config.read_bytes() == marked
+    assert _enabled(config)
+    archive = sandbox / "backup.zip"
+    assert run("backup", "-o", str(archive))[0] == 0
+    assert "config.toml" in ZipFile(archive).namelist()

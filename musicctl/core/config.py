@@ -34,6 +34,10 @@ def _table(raw: dict[str, Any], *keys: str) -> dict[str, Any]:
     return node
 
 
+MARK = "\ufeff"
+"""Some editors on Windows put it before the first character of a file (BOM). TOML does not know it."""
+
+
 @dataclass(frozen=True)
 class MusicConfig:
     """
@@ -105,7 +109,9 @@ def load_config(config_path: Path | None = None, must_exist: bool = True) -> Mus
     """
     path = existing_config_path(config_path) if must_exist else resolve_config_path(config_path)
     try:
-        return replace(config_from_dict(tomllib.loads(read_if_there(path) or "")), path=path)
+        return replace(
+            config_from_dict(tomllib.loads((read_if_there(path) or "").removeprefix(MARK))), path=path
+        )
     except ValueError as exc:
         raise BrokenConfigError(
             f"The settings in {path} cannot be read: {_reason(exc)}",
