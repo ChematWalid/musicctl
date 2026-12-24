@@ -78,6 +78,7 @@ STORES: dict[str, Callable[[MusicConfig], object]] = {
 }
 
 REFUSED = {
+    "state/dismissed.json",
     "state/local_additions.json",
     "state/favourites.json",
     "state/merged_files.json",

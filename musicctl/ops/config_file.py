@@ -42,7 +42,7 @@ def rewrite(
             target = path.resolve()
             try:
                 mode = target.stat().st_mode & 0o7777 if target.is_file() else None
-                atomic_write_text(target, new, mode)
+                atomic_write_text(target, new, mode, lasting=True)
             except OSError as exc:
                 raise MusicctlError(f"Cannot write {target}: {exc}") from exc
     return replace(changed, path=path)

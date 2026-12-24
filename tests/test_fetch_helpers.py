@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from musicctl.helpers import HELPERS_DIR
+from musicctl.sources.spotify.spotdl_cli import SECRET_VARIABLE
 
 SPOTAPI = """
 import json, os
@@ -76,3 +77,18 @@ def test_youtube_music(tmp_path: Path) -> None:
         ("ytm:abc", "abc", "Harbour"),
     ]
     assert EMPTY in fetch(tmp_path, "ytm_playlists.py", YTMUSICAPI, [gone], "", '["PL1"]')
+
+
+def test_spotdl_gets_the_secret_and_passes_it_on_to_nobody(tmp_path: Path) -> None:
+    console = tmp_path / "spotdl" / "console.py"
+    console.parent.mkdir()
+    console.write_text(
+        "import json, os, sys\ndef console_entry_point(): print(json.dumps([sys.argv, dict(os.environ)]))\n",
+        encoding="utf-8",
+    )
+    env = os.environ | {"PYTHONPATH": str(tmp_path), SECRET_VARIABLE: "made-up"}
+    cmd = [sys.executable, str(HELPERS_DIR / "spotdl_secret.py"), "save", "saved"]
+    done = subprocess.run(cmd, env=env, capture_output=True, encoding="utf-8", check=True)
+    arguments, environment = json.loads(done.stdout)
+    assert arguments == ["spotdl", "save", "saved", "--client-secret", "made-up"]
+    assert SECRET_VARIABLE not in environment
