@@ -98,6 +98,17 @@ impl Shared {
         args: Vec<String>,
         then: impl FnOnce(&mut Model, &mut Ui<'_>, Result<Envelope, String>, Came) + Send + 'static,
     ) {
+        self.ask_with(ui, title, args, Vec::new(), then);
+    }
+
+    fn ask_with(
+        &self,
+        ui: &Ui<'_>,
+        title: String,
+        args: Vec<String>,
+        tried: Vec<String>,
+        then: impl FnOnce(&mut Model, &mut Ui<'_>, Result<Envelope, String>, Came) + Send + 'static,
+    ) {
         let line = args.clone();
         self.call(
             ui,
@@ -108,8 +119,8 @@ impl Shared {
                     return;
                 };
                 let again = title.clone();
-                model.wait_for_program(ui, program, title, move |model, ui, came| match came {
-                    Came::Installed => model.shared.ask_musicctl(ui, again, args, then),
+                model.wait_for_program(ui, program, title, tried, move |model, ui, came, tried| match came {
+                    Came::Installed => model.shared.ask_with(ui, again, args, tried, then),
                     _ => then(model, ui, result, came),
                 });
             },
@@ -124,15 +135,25 @@ pub fn missing_program(result: &Result<Envelope, String>) -> Option<String> {
 
 impl Model {
     /// Offers to install `program` for what the user calls `title`, and then goes on.
+    ///
+    /// `tried` are the programs with which it went on already, and `go_on` gets them for the next time. With the
+    /// same one it does not go on again: that is there, and still the command cannot use it.
     pub fn wait_for_program(
         &mut self,
         ui: &mut Ui<'_>,
         program: String,
         title: String,
-        go_on: impl FnOnce(&mut Model, &mut Ui<'_>, Came) + Send + 'static,
+        mut tried: Vec<String>,
+        go_on: impl FnOnce(&mut Model, &mut Ui<'_>, Came, Vec<String>) + Send + 'static,
     ) {
+        if tried.contains(&program) {
+            go_on(self, ui, Came::Impossible, tried);
+            return;
+        }
+        tried.push(program.clone());
+        let go_on: GoOn = Box::new(move |model, ui, came| go_on(model, ui, came, tried));
         let waiting = &mut self.shared.waiting;
-        waiting.list.push(Held { program, title, go_on: Box::new(go_on) });
+        waiting.list.push(Held { program, title, go_on });
         if waiting.list.len() == 1 {
             self.offer_program(ui);
         }
@@ -164,11 +185,13 @@ impl Model {
         &mut self,
         ui: &mut Ui<'_>,
         program: String,
-        job: Job,
+        mut job: Job,
         result: Result<Envelope, String>,
     ) {
-        self.wait_for_program(ui, program, job.title.clone(), move |model, ui, came| {
+        let tried = std::mem::take(&mut job.tried);
+        self.wait_for_program(ui, program, job.title.clone(), tried, move |model, ui, came, tried| {
             if came == Came::Installed {
+                job.tried = tried;
                 model.shared.launch(ui, job);
                 return;
             }

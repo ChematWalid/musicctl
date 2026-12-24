@@ -37,14 +37,20 @@ impl Setup {
 impl Model {
     /// Offers the `program` that `music` lacks, and then plays it. Where that is not possible, says why.
     pub fn cannot_play(&mut self, ui: &mut Ui<'_>, why: Problem, program: Option<String>, music: Music) {
+        let tried = std::mem::take(&mut self.setup.tried);
         let Some(program) = program else {
             self.keep(why, music);
             return;
         };
-        self.wait_for_program(ui, program, "Play music".into(), move |model, ui, came| match came {
-            Came::Installed => model.play(ui, music),
-            Came::NotNow => {}
-            Came::Impossible => model.keep(why, music),
+        self.wait_for_program(ui, program, "Play music".into(), tried, move |model, ui, came, tried| {
+            match came {
+                Came::Installed => {
+                    model.setup.tried = tried;
+                    model.play(ui, music);
+                }
+                Came::NotNow => {}
+                Came::Impossible => model.keep(why, music),
+            }
         });
     }
 
@@ -59,7 +65,10 @@ impl Model {
     /// Whether the preview of `url` failed for a missing program, which says nothing about the song.
     pub fn preview_waits(&mut self, ui: &mut Ui<'_>, url: &str, result: &Result<Envelope, String>) -> bool {
         let problem = result.as_ref().ok().filter(|envelope| !envelope.ok).map(Envelope::problem);
-        let Some(why) = problem.filter(|why| why.action == Action::InstallPrograms) else { return false };
+        let Some(why) = problem.filter(|why| why.action == Action::InstallPrograms) else {
+            self.setup.tried.clear();
+            return false;
+        };
         self.cannot_play(ui, why, missing_program(result), Music::Preview(url.to_owned()));
         true
     }

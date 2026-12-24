@@ -177,6 +177,7 @@ impl Shared {
             |model, ui, result: Result<_, (Problem, _, _)>| match result {
                 Ok(warnings) => {
                     model.setup.wanted = None;
+                    model.setup.tried.clear();
                     for warning in warnings {
                         message(ui, warning).warning();
                     }

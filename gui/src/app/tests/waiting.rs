@@ -27,6 +27,13 @@ fn installs(client: &Fake, problem: &str) {
     client.answers.lock().unwrap().insert(0, (INSTALL.into(), result));
 }
 
+fn without_mpv(client: &Fake) {
+    let missing = json!({"ok": false, "data": null, "meta": {"warnings": [], "needs": "mpv"},
+        "error": {"type": "NoPlayerError", "message": "No player is installed.", "exit_code": 2,
+                  "action": "install_programs"}});
+    client.answers.lock().unwrap().insert(0, ("play ".into(), missing));
+}
+
 fn asks(harness: &Harness<Gui>) -> bool {
     harness.find(Role::Button, "Not now").is_some()
 }
@@ -177,10 +184,7 @@ fn the_question_fits_in_every_window() {
 #[test]
 fn a_song_plays_when_mpv_is_installed() {
     let (client, mut harness) = start();
-    let missing = json!({"ok": false, "data": null, "meta": {"warnings": [], "needs": "mpv"},
-        "error": {"type": "NoPlayerError", "message": "No player is installed.", "exit_code": 2,
-                  "action": "install_programs"}});
-    client.answers.lock().unwrap().insert(0, ("play ".into(), missing));
+    without_mpv(&client);
     let steps = ["winget install --id shinchiro.mpv"];
     answer(
         &client,
@@ -221,4 +225,49 @@ fn not_now_still_tells_what_was_done() {
     draw_until(&mut harness, "the song that is missing", |harness| {
         !harness.app.shared.refusals.list.is_empty()
     });
+}
+
+/// A broken program, for example: the setup finds it, and the command cannot use it.
+#[test]
+fn what_is_there_and_still_missing_ends_with_its_error() {
+    let there = json!([{"name": "spotdl", "state": "installed"}, {"name": "mpv", "state": "installed"}]);
+    let ends = |client: &Fake, harness: &mut Harness<Gui>, command: &str, why: &str| {
+        until(harness, why);
+        for _ in 0..30 {
+            harness.settle();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let runs = calls(client).iter().filter(|line| line.starts_with(command)).count();
+        assert_eq!(runs, 2, "{command}");
+        assert!(!asks(harness));
+    };
+
+    let (client, mut harness) = start();
+    without_spotdl(&client, "add ");
+    answer(&client, "setup --programs", there.clone());
+    add_a_link(&mut harness, "https://open.spotify.com/track/1");
+    ends(&client, &mut harness, "add ", "spotDL is not installed.");
+    assert!(harness.find(Role::Button, "Show the programs").is_some());
+
+    let (client, mut harness) = start();
+    without_spotdl(&client, "auth spotify --start");
+    answer(&client, "setup --programs", there.clone());
+    answer(&client, "auth status", json!([{"service": "spotify", "state": "disconnected"}]));
+    harness.app.page = Page::Settings;
+    harness.app.settings.show_accounts();
+    until(&mut harness, "For your Liked Songs and private playlists.");
+    harness.settle();
+    harness.click(Role::Button, "Log in to Spotify");
+    ends(&client, &mut harness, "auth spotify --start", "spotDL is not installed.");
+
+    let (client, mut harness) = start();
+    without_mpv(&client);
+    answer(&client, "setup --programs", there);
+    calls(&client);
+    for _ in 0..2 {
+        harness.app.shared.error = None;
+        harness.settle();
+        harness.click(Role::Button, "Play");
+        ends(&client, &mut harness, "play ", "No player is installed.");
+    }
 }

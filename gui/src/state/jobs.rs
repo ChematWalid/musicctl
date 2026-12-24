@@ -52,6 +52,8 @@ pub struct Job {
     pub(super) then: Option<Done>,
     /// Nobody asked for it, so nobody is asked anything.
     pub(super) by_itself: bool,
+    /// The programs with which it began again.
+    pub(super) tried: Vec<String>,
 }
 
 impl Job {
@@ -73,6 +75,7 @@ impl Job {
             missing: None,
             then: Some(then),
             by_itself: false,
+            tried: Vec::new(),
         }
     }
 
@@ -246,7 +249,7 @@ impl Model {
         let asked = asked(data);
         job.missing = Missing::of(data);
         job.result = Some(without_missing(answer(result.clone()), job.missing.as_ref()));
-        let then = job.then.take();
+        let (then, tried) = (job.then.take(), std::mem::take(&mut job.tried));
         self.shared.stale = true;
         let (title, args, by_itself) = (job.title.clone(), job.args.clone(), job.by_itself);
         asked.into_iter().rev().for_each(|song| self.shared.refusals.note(song));
@@ -257,7 +260,7 @@ impl Model {
         if cancelled {
             then(self, ui, Err(CANCELLED.into()));
         } else if let Some(program) = missing_program(&result).filter(|_| !by_itself) {
-            self.run_with_program(ui, program, Job::new(number, title, args, then), result);
+            self.run_with_program(ui, program, Job { tried, ..Job::new(number, title, args, then) }, result);
         } else {
             then(self, ui, result);
         }

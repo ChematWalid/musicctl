@@ -340,3 +340,10 @@ def test_the_activity_has_one_run_that_went_well(
     assert main(["-c", str(cfg.path), "batch", str(lists(tmp_path)["batch"]), "-p", "Mix"]) == 0
     [entry] = ActivityLog(cfg.state_dir).entries()
     assert (entry.state, entry.error, entry.action, entry.missing) == ("done", None, "", 0)
+
+
+def test_ffmpeg_without_its_ffprobe_is_offered(
+    computer: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    program(computer, "ffmpeg", "")
+    assert states(cfg, capsys)["ffmpeg"] == "needed"
