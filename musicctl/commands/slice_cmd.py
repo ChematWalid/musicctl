@@ -37,12 +37,13 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def run(ctx: Context) -> int:
-    """Execute `slice`."""
+    """Execute `slice`. `playlist` is the name that it was saved under, as `playlist create` has it."""
     args = ctx.args
-    dest = args.dest_flag or args.dest
-    if not dest:
+    wanted = args.dest_flag or args.dest
+    if not wanted:
         log.error("Specify destination playlist name positionally or with --into.")
         return EXIT_USAGE
+    dest = ctx.store.resolve(wanted)
     spec = SliceSpec(
         range_spec=args.range_spec,
         random_n=args.random_n,
@@ -55,7 +56,7 @@ def run(ctx: Context) -> int:
     res = slice_into(ctx.store, args.source, dest, spec, pin=not args.no_pin, dry_run=ctx.dry_run)
     ctx.refresh([dest])
     ctx.out.emit(
-        {"source": args.source, "dest": dest, **res},
+        {"source": args.source, "dest": dest, "playlist": dest, **res},
         f"Created sub-playlist '{dest}' with {count(res['tracks'], 'song')}.",
     )
     return 0
