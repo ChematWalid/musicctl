@@ -29,7 +29,7 @@ impl Lists {
     pub fn artists(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections) {
         known.read_artists(ui, shared);
         top(ui, shared, (Page::Artists, self.back.as_deref()), &mut known.artists, ARTIST_ORDERS);
-        list(ui, shared, &known.artists, (&mut self.artist, "Albums"), |artist: &Artist| Entry {
+        list(ui, shared, &known.artists, &mut self.artist, |artist: &Artist| Entry {
             name: artist.name.clone(),
             artist: String::new(),
             more: match artist.albums {
@@ -47,7 +47,7 @@ impl Lists {
     pub fn albums(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections) {
         known.read_albums(ui, shared);
         top(ui, shared, (Page::Albums, self.back.as_deref()), &mut known.albums, ALBUM_ORDERS);
-        list(ui, shared, &known.albums, (&mut self.album, "Year"), |album: &Album| Entry {
+        list(ui, shared, &known.albums, &mut self.album, |album: &Album| Entry {
             name: album.name.clone(),
             artist: album.artist.clone(),
             more: album.year.map(|year| year.to_string()).unwrap_or_default(),
@@ -85,7 +85,7 @@ fn list<T>(
     ui: &mut Ui<'_>,
     shared: &mut Shared,
     List { rows, order }: &List<T>,
-    (cursor, more): (&mut Option<usize>, &str),
+    cursor: &mut Option<usize>,
     entry: impl Fn(&T) -> Entry,
 ) {
     let mut event = None;
@@ -102,7 +102,7 @@ fn list<T>(
         let playlists = playlists.value.as_deref().unwrap_or_default();
         let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_ROW);
         let (asked, area) = ui.key(*order, |ui| {
-            collection_table(ui, (rows.len(), more), (cursor, playlists), |i| entry(&rows[i]), art)
+            collection_table(ui, rows.len(), (cursor, playlists), |i| entry(&rows[i]), art)
         });
         shared.scrolled.keep(ui, &area);
         event = asked;

@@ -91,7 +91,8 @@ fn a_part_of_a_playlist_needs_another_name_and_says_so() {
     harness.click(Role::TextInput, "Name");
     harness.type_text("Mix");
     harness.settle();
-    assert!(shows(&harness, "Choose another name: the songs come from this playlist."));
+    let why = harness.get(Role::TextInput, "Name").node.description().unwrap_or_default().to_string();
+    assert_eq!(why, "Choose another name: the songs come from this playlist.");
     assert!(harness.get(Role::Button, "Create").node.is_disabled());
     picture(&harness, "slice-same-name");
 }
@@ -106,21 +107,4 @@ fn a_job_is_called_as_the_service_calls_itself() {
     harness.click(Role::Button, "Pull");
     until_called(&client, &mut harness, "pull");
     assert_eq!(client.titles.lock().unwrap().last().unwrap(), "Pull from YouTube Music");
-}
-
-#[test]
-fn a_column_says_what_is_in_it() {
-    let (client, mut harness) = start();
-    let artist = json!({"name": "Ann", "tracks": 3, "albums": 2, "plays": 1, "file": "One.mp3"});
-    let album =
-        json!({"name": "Red", "artist": "Ann", "tracks": 3, "year": 2016, "plays": 1, "file": "One.mp3"});
-    answer(&client, "artists", json!([artist]));
-    answer(&client, "albums", json!([album]));
-    for (page, column, value) in [(Page::Artists, "Albums", "2 albums"), (Page::Albums, "Year", "2016")] {
-        harness.app.page = page;
-        until(&mut harness, value);
-        let names: Vec<_> =
-            harness.all(Role::ColumnHeader).iter().filter_map(|it| it.name().map(str::to_owned)).collect();
-        assert!(names.contains(&column.to_owned()), "{names:?}");
-    }
 }

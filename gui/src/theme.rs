@@ -135,13 +135,15 @@ fn accented(theme: Theme, tint: Tint) -> Theme {
     with_danger(theme, &plain)
 }
 
-/// Makes the colour of errors readable on `plain`, and on the badges that it tints itself.
+/// Makes the colour of errors readable on `plain`, and on the badges that it tints itself: those change with it, so
+/// that it is fitted a few times.
 fn with_danger(theme: Theme, plain: &[Color]) -> Theme {
     let dark = theme.is_dark();
     let red = Lab::of(theme.danger);
-    let first = readable(red, plain, READABLE + 0.1, dark);
-    let backs: Vec<_> = plain.iter().flat_map(|&back| [back, back.mix(first, TINTED)]).collect();
-    let danger = readable(red, &backs, READABLE + 0.1, dark);
+    let danger = (0..3).fold(theme.danger, |danger, _| {
+        let backs: Vec<_> = plain.iter().flat_map(|&back| [back, back.mix(danger, TINTED)]).collect();
+        readable(red, &backs, READABLE + 0.1, dark)
+    });
     let lab = Lab::of(danger);
     let step = |by: f32| Lab { l: lab.l + if dark { by } else { -by }, ..lab }.color();
     Theme { danger, danger_hover: step(0.04), danger_active: step(0.08), ..theme }
