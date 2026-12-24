@@ -73,7 +73,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `settings/` | The one description of the settings, for `config options`, `config set` and the window |
 | `health/` | `Check` registry for `doctor`: `binaries`, `playlist-entries`, `playlist-links`, `orphans`, `duplicates`, `pins`, `lock`, `secrets`, `missing-songs`, `lost-links` (each with optional `fix`) |
 | `core/snapshots.py` | Previous playlist contents and pins (last 20 per playlist) for `undo` |
-| `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes); `fill` (`TAGGERS`: clean, cover, gain), `releases` (album/year lookup), `write` (tags per format) |
+| `tagging/` | `GenreProvider` registry (`musicbrainz`: artist search tags ∩ official genre list, 1 req/s; `lastfm`: artist top tags); `genres` (per-artist cache, in-place ID3/Vorbis writes); `fill` (`TAGGERS`: clean, cover, gain), `edit` (the tags of one song, and undo), `releases` (album/year lookup), `write` (tags per format) |
 | `lyrics/` | `lrc`, `words` (enhanced LRC, syllable estimate), `files` (USLT/SYLT/.lrc/.words.lrc, spotDL SYLT repair), `sources/` (`LyricSource` registry: `lrclib` lines, `netease` words+lines), `fix` (embed → lines → words pipeline, miss cache), `player` (cliamp follower), `live` (curses karaoke), `plugin` + `cliamp_lyrics.lua` (cliamp visualizer), `transcribe` (whisper.cpp fallback) |
 | `ui/rtl.py` | Arabic shaping + right-to-left visual order for terminals without bidi |
 | `language/` | The language of queries and filters: `syntax` (tree, positions, error text), `lexer`, `parser`, `expr` (`FIELDS` and the filter check) |
@@ -538,7 +538,7 @@ Health checks (one module each in `health/`): missing external programs, playlis
 #### `musicctl plugins`
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
 
-#### `musicctl undo [PLAYLIST] [--list | --to VERSION]`, `musicctl undo --batch ID`
+#### `musicctl undo [PLAYLIST] [--list | --to VERSION]`, `musicctl undo --batch ID`, `musicctl undo --tags FILE`
 Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. `--no-refresh` skips reloading players. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
 - `--list`: `{"playlist", "snapshots": [id], "versions": [{"id", "until" (when it was changed, ISO 8601), "tracks", "change" (what was done then, in words)}]}`, the newest version first; without the times when the playlist did not exist.
 - `--to VERSION` (an `id`) makes PLAYLIST what it was then, pins included, under its present name. The present songs become a version, so `undo` takes that back; the version stays in the list.
@@ -612,6 +612,13 @@ Prints a completion script (`musicctl completion zsh > ~/.zfunc/_musicctl`); `--
 
 #### `musicctl tag genres`
 Fill missing genre tags (`--overwrite` replaces existing ones) from artist genres: MusicBrainz first (no account, ≤ 1 request/s), then Last.fm when `lastfm.api_key` is set, then configured plugin providers (`--source` picks the order). Results are cached per artist in `genre_cache.json` (unknown artists are retried after 30 days); `--max N` genres per file (default `[tagging] max_genres` = 2). Tags are written in place, so playlist hardlinks keep pointing at the tagged file. `--dry-run` shows examples without writing. With `[tagging] auto_genres = true`, a sync that downloaded tracks tags new files automatically.
+
+#### `musicctl tag edit FILE [--title T] [--artist A ...] [--album B] [--year Y] [--genre G ...]`
+Changes what the tags of one song in `Tracks/` say. Only the named tags change: the others, the cover, the lyrics, the sound, the name of the file and the time when it was added stay. An option given several times sets several values, `""` removes the tag; title and artist cannot be empty, and `--year` is `YYYY`, `YYYY-MM` or `YYYY-MM-DD` (else exit `2`, and nothing changes). Playlists, likes and plays know a song by its file, so they keep it.
+
+- **Safe:** the tags are written into a copy that then replaces the file, so there never is half a file; the hard links in the folders of the playlists are made again to the new one. When something fails, the file and what undo knows are as they were; a song that a player has open is refused on Windows, with what to do. The copy is called `.musicctl-….part`, which nothing takes for a song.
+- **Undo:** `undo --tags FILE` puts back what the last edit changed, a second time does it again. `<state_dir>/tag_edits.json` has what was said before and after, the last 20 edits of each song. If something else changed these tags since, it fails (exit `1`) and changes nothing.
+- `--json`: `{"file", "before": {name: [value]}, "after": {name: [value]}}` with what is different; `undo --tags` returns `{"file", "tags": {name: [value]}}`. `show --json` has `tags`, the values of the five as they are in the file, `null` if it has no tags that can be changed (WAV).
 
 #### `musicctl tag clean|cover|gain`
 Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). Files are written in place: names, hardlinks, lyrics, other tags and the "added" time stay. `--dry-run` previews. Exit `1` when a file failed. As a pipeline action: `"list Liked | tag gain"`.

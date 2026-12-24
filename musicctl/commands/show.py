@@ -6,11 +6,12 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from ..errors import UsageError
+from ..errors import MusicctlError, UsageError
 from ..lyrics.files import read, read_words
 from ..query.base import Run
 from ..query.sources import library
 from ..services.collections import album_artist_of, artists_of
+from ..tagging.edit import Values, read_values
 from .base import CommandSpec, Context, register
 
 
@@ -35,6 +36,14 @@ def _timed(path: Path) -> list[dict[str, Any]]:
         }
         for line in read_words(path)
     ]
+
+
+def _editable(path: Path) -> Values | None:
+    """What `tag edit` can change, as it is in the file; None if its tags cannot be changed."""
+    try:
+        return read_values(path)
+    except MusicctlError:
+        return None
 
 
 def run(ctx: Context) -> int:
@@ -69,6 +78,7 @@ def run(ctx: Context) -> int:
         "liked": track.filename in state.ctx.liked,
         "artists": list(artists_of(track)),
         "album_artist": album_artist_of(track) if tags.album else "",
+        "tags": _editable(path),
     }
     text = [f"{k:<10} {', '.join(v) if isinstance(v, list) else v}" for k, v in row.items() if v]
     ctx.out.emit(

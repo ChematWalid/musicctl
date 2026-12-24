@@ -20,9 +20,12 @@ fn focused(harness: &Harness<Gui>) -> String {
     harness.focused().and_then(|it| it.name().map(str::to_owned)).unwrap_or_default()
 }
 
+/// The window has room for the whole menu below the row.
 #[test]
 fn the_key_opens_the_menu_of_the_selected_song() {
     let (client, mut harness) = start();
+    harness.resize(1200, 900);
+    harness.settle();
     let row = harness.all(Role::Row)[1].center();
     harness.click_at(row);
     harness.secondary_click_at(row);

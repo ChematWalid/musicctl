@@ -539,6 +539,8 @@ musicctl tag genres --overwrite --max 3
 musicctl tag clean -n              # "(Official Video)" out of the tags, missing album/year in
 musicctl tag cover                 # embed missing cover art (Cover Art Archive)
 musicctl tag gain                  # ReplayGain: same volume for every song (needs ffmpeg)
+musicctl tag edit "Ann - Song.mp3" --artist Ann --artist Ben --year 2016 --album ""   # what you say about one song
+musicctl undo --tags "Ann - Song.mp3"                                                 # as it was before (again: redo)
 musicctl "list Liked | tag gain"   # only these songs
 musicctl history --source lastfm
 musicctl stats --source listenbrainz

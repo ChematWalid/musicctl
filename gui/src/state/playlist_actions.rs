@@ -12,6 +12,7 @@ use super::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slic
 use super::push::PRIVATE;
 use super::shared::Shared;
 use super::smart::Rule;
+use super::tags::TagForm;
 use crate::args;
 use crate::nav::Page;
 
@@ -25,6 +26,7 @@ pub struct Forms {
     pub export: Export,
     /// The files that are being imported.
     pub import: Import,
+    pub tags: TagForm,
 }
 
 impl Forms {

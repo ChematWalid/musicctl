@@ -86,6 +86,7 @@ pub mod sort_menu;
 pub mod stats;
 pub mod suggestion_card;
 pub mod suggestion_row;
+pub mod tag_form;
 pub mod track_actions;
 pub mod track_columns;
 pub mod track_details;

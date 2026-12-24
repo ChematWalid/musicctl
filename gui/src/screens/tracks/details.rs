@@ -52,6 +52,9 @@ fn about(ui: &mut Ui<'_>, shared: &mut Shared, track: &Details, side: f32) {
     let known = (liked, shared.lyrics.step(&track.file));
     let used = track_details(ui, track, known, &art, side);
     on_cover(ui, shared, track, &used.cover);
+    if used.edit {
+        shared.ask_for_tags(ui, Named::from(track));
+    }
     if let Some(event) = used.lyrics {
         on_lyrics(ui, shared, Named::from(track), event);
     }
