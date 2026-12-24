@@ -405,6 +405,17 @@ def test_list_numbers_tracks_by_their_position(cfg: MusicConfig, capsys: pytest.
     assert [(r["index"], r["file"]) for r in rows] == [(1, A), (3, A), (4, C)]
 
 
+@pytest.mark.parametrize(("typed", "saved"), [("a/b", "a_b"), ("mix (PART)", "Mix (part)"), ("New", "New")])
+def test_a_part_is_told_by_the_name_it_was_saved_under(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str], typed: str, saved: str
+) -> None:
+    """The GUI opens the playlist that the answer names."""
+    write(cfg, "Mix", A, B)
+    write(cfg, "Mix (part)", A)
+    assert call(cfg, capsys, "slice", "Mix", "--into", typed)["data"]["playlist"] == saved
+    assert files(cfg, saved) == [A, B] and set(names(cfg)) == {"Mix", "Mix (part)", saved}
+
+
 def test_dry_run_changes_nothing(players: MusicConfig, sandbox: Path) -> None:
     make(players, "Mix", "Alpha - One", "Beta - Two", pin=True)
     before = tree(sandbox)
