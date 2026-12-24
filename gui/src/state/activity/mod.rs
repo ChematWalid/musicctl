@@ -1,13 +1,12 @@
 //! What musicctl did, from every place, and which of this window's jobs that was.
 
-mod line;
 mod log;
 mod subject;
 
+use std::path::Path;
+
 use serde::Deserialize;
 
-pub use self::line::command_line;
-use self::line::words;
 pub use self::subject::Subject;
 use self::subject::subject;
 use super::jobs::Job;
@@ -30,6 +29,9 @@ pub struct Entry {
     pub origin: String,
     #[serde(default)]
     pub command: String,
+    /// The words of `command`; none if a secret is among them or they are too long.
+    #[serde(default)]
+    args: Vec<String>,
     pub title: String,
     /// How long it took; so far, while it runs.
     #[serde(default)]
@@ -115,20 +117,23 @@ impl Entry {
         unix_time(&self.at).unwrap_or_default()
     }
 
-    /// The command line that does it again; `None` if that cannot be done, or might do something
+    /// The arguments that do it again; `None` if that cannot be done, or might do something
     /// else than it did then: the positions in a playlist may be others by now.
     ///
-    /// Nor one with a config of its own, as the server has another. Playback without `--background` belongs
+    /// Nor one whose file is gone, or was named from another folder, and none with a config of its own, as the
+    /// server has another. Playback without `--background` belongs
     /// in the terminal.
-    pub fn again(&self) -> Option<Vec<String>> {
-        let args = words(&self.command)?;
-        let elsewhere = args.iter().any(|arg| arg == "-c" || arg.starts_with("--config"));
+    pub fn again(&self) -> Option<&[String]> {
+        let elsewhere = self.args.iter().any(|arg| arg == "-c" || arg.starts_with("--config"));
         let can = match self.kind {
             Kind::Change => false,
             Kind::Task => true,
-            Kind::Playback => self.command.contains("--background"),
+            Kind::Playback => self.args.iter().any(|arg| arg == "--background"),
         };
-        (can && !elsewhere && self.state == RunState::Failed).then_some(args)
+        let reads = self.args.first().is_some_and(|name| name == "batch" || name == "import");
+        let there = |arg: &String| Path::new(arg).is_absolute() && Path::new(arg).is_file();
+        let can = can && (!reads || self.args.iter().any(there));
+        (can && !elsewhere && !self.args.is_empty() && self.state == RunState::Failed).then_some(&self.args)
     }
 
     /// Seconds between its own clock and UTC, from "2026-01-02T03:04:05+01:00".
@@ -151,8 +156,7 @@ pub struct Run<'a> {
 
 impl Run<'_> {
     pub fn subject<'a>(&self, playlists: &'a [Playlist]) -> Option<Subject<'a>> {
-        let command = self.entry.map(|entry| &entry.command).or(self.job.map(|job| &job.command))?;
-        subject(command, playlists)
+        subject(self.job.map(|job| &job.args).or(self.entry.map(|entry| &entry.args))?, playlists)
     }
 
     /// Seconds since 1970.
@@ -177,7 +181,7 @@ impl Run<'_> {
         let missing = self.job.and_then(|job| job.missing.as_ref());
         let only_missing = missing.is_some_and(|missing| missing.is_all);
         self.state() == RunState::Done
-            && (result.is_some_and(|it| it.error.is_some())
+            && (result.and_then(|it| it.error.as_ref()).is_some_and(|error| !error.is_hint)
                 || self.entry.is_some_and(|entry| {
                     entry.state == RunState::Failed && (!only_missing || entry.missing > 0)
                 }))
@@ -220,7 +224,7 @@ impl Run<'_> {
     fn repeats(&self, other: &Run<'_>) -> bool {
         let what = |run: &Run<'_>| {
             let command = run.entry.map(|entry| entry.command.clone());
-            let command = command.or(run.job.map(|job| job.command.clone()));
+            let command = command.or(run.job.map(|job| job.args.join(" ")));
             (command, run.entry.map(|entry| entry.origin.clone()), run.error().map(str::to_owned))
         };
         self.state() != RunState::Running
@@ -280,7 +284,7 @@ mod tests {
 
     fn entry(at: &str, command: &str, state: RunState) -> Entry {
         let entry = serde_json::json!({"id": at, "at": at, "origin": "timer", "command": command,
-            "title": command, "state": "done", "kind": "task"});
+            "args": command.split(' ').collect::<Vec<_>>(), "title": command, "state": "done", "kind": "task"});
         Entry { state, ..serde_json::from_value(entry).unwrap() }
     }
 
@@ -310,7 +314,7 @@ mod tests {
     fn only_what_means_the_same_is_done_again() {
         let run =
             |command: &str, kind| Entry { kind, ..entry("2026-03-02T11:00:00Z", command, RunState::Failed) };
-        assert_eq!(run("sync spotify", Kind::Task).again(), Some(args!["sync", "spotify"]));
+        assert_eq!(run("sync spotify", Kind::Task).again(), Some(&args!["sync", "spotify"][..]));
         assert_eq!(run("playlist drop -- Mix 3", Kind::Change).again(), None);
         assert_eq!(run("-c other.toml sync", Kind::Task).again(), None);
         assert_eq!(run("play Mix", Kind::Playback).again(), None);
