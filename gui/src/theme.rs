@@ -16,6 +16,8 @@ pub const READABLE: f32 = 4.5;
 pub const READABLE_LARGE: f32 = 3.0;
 /// How strongly the accent tints a selected row; CPUI's tables have the same.
 const SELECTED: f32 = 0.14;
+/// How strongly CPUI tints a badge with the colour of its text.
+const TINTED: f32 = 0.14;
 /// The accent when nothing plays and for grey covers: a petrol blue.
 const HOUSE: Color = Color::hex(0x17657d);
 
@@ -129,7 +131,22 @@ fn accented(theme: Theme, tint: Tint) -> Theme {
     let accent = fitted(&theme, tint.accent, &plain);
     let selected = plain[..2].iter().map(|back| back.mix(accent, SELECTED));
     let backs: Vec<_> = plain.into_iter().chain(selected).collect();
-    with_accent(theme, fitted(&theme, tint.accent, &backs))
+    let theme = with_accent(theme, fitted(&theme, tint.accent, &backs));
+    with_danger(theme, &plain)
+}
+
+/// Makes the colour of errors readable on `plain`, and on the badges that it tints itself: those change with it, so
+/// that it is fitted a few times.
+fn with_danger(theme: Theme, plain: &[Color]) -> Theme {
+    let dark = theme.is_dark();
+    let red = Lab::of(theme.danger);
+    let danger = (0..3).fold(theme.danger, |danger, _| {
+        let backs: Vec<_> = plain.iter().flat_map(|&back| [back, back.mix(danger, TINTED)]).collect();
+        readable(red, &backs, READABLE + 0.1, dark)
+    });
+    let lab = Lab::of(danger);
+    let step = |by: f32| Lab { l: lab.l + if dark { by } else { -by }, ..lab }.color();
+    Theme { danger, danger_hover: step(0.04), danger_active: step(0.08), ..theme }
 }
 
 /// `accent` at a lightness where it looks like a colour, then readable on all of `backs`.
@@ -156,7 +173,7 @@ fn with_accent(theme: Theme, accent: Color) -> Theme {
         accent_hover: step(0.04),
         accent_active: step(0.08),
         accent_foreground: on,
-        ring: accent.alpha(0.6),
+        ring: accent,
         selection: accent.alpha(theme.selection.a),
         ..theme
     }
@@ -209,6 +226,16 @@ pub fn glow(theme: &Theme) -> Color {
 /// The edge of a cover, which keeps a white one from melting into a white page.
 pub fn cover_edge(theme: &Theme) -> Color {
     if theme.is_dark() { Color::hex(0xffffff).alpha(0.1) } else { Color::hex(0).alpha(0.1) }
+}
+
+/// `width` of what has words in it, with the text size of the system.
+pub fn grown(theme: &Theme, width: f32) -> f32 {
+    width * theme.text_scale
+}
+
+/// The height of a row with a cover and two lines of words.
+pub fn track_row(theme: &Theme) -> f32 {
+    size::TRACK_ROW.max(size::TWO_LINES * theme.text_scale)
 }
 
 /// The radius of the corners of a cover `side` wide. Small, as card is cut: a sleeve is no button.
@@ -329,6 +356,8 @@ pub mod size {
     pub const COVER_STAGE_MIN: f32 = 120.0;
     /// It grows in steps: each size is read from the file again.
     pub const COVER_STAGE_STEP: f32 = 20.0;
+    /// The names below a small cover have at least this.
+    pub const STAGE_NAMES_WIDE: f32 = 160.0;
     /// The part of the width that it takes at most beside the lyrics.
     pub const STAGE_SHARE: f32 = 0.4;
     /// Room below it for the names, also in a low window, and for what comes next.
@@ -352,6 +381,8 @@ pub mod size {
     pub const CARD_WORDS: f32 = 62.0;
     pub const SIDEBAR_ROW: f32 = 40.0;
     pub const TRACK_ROW: f32 = 56.0;
+    /// A line of text and a small one below it.
+    pub const TWO_LINES: f32 = 38.0;
     /// What a table of CPUI needs besides its rows. With less it scrolls by itself, and takes the wheel.
     pub const TABLE_FRAME: f32 = 3.0;
     /// Least height and width of what is clicked, around controls that look smaller.
@@ -366,7 +397,7 @@ pub mod size {
     pub const PLAYER_BAR_FROM: f32 = 1000.0;
     /// What is on each side of the transport, which is therefore in the middle of the window.
     pub const PLAYER_SIDE: f32 = 320.0;
-    pub const PLAYER_SIDE_NARROW: f32 = 236.0;
+    pub const PLAYER_SIDES_NARROW: (f32, f32) = (296.0, 176.0);
     /// Longest seek bar.
     pub const SEEK: f32 = 560.0;
     pub const SEEK_ROW: f32 = 24.0;
@@ -494,6 +525,14 @@ mod tests {
                 assert_readable("accent", t.accent, back, tint);
                 assert_readable("text", t.foreground, back, tint);
                 assert_readable("quiet text", t.muted_foreground, back, tint);
+                assert!(contrast(t.ring, back) >= READABLE_LARGE && t.ring.a == 1.0, "focus ring, {tint:?}");
+            }
+            for back in [t.background, t.surface, t.muted, shelf(t)] {
+                assert_readable("an error", t.danger, back, tint);
+                assert_readable("a badge", t.danger, back.mix(t.danger, TINTED), tint);
+            }
+            for danger in [t.danger, t.danger_hover, t.danger_active] {
+                assert_readable("text on a red button", t.danger_foreground, danger, tint);
             }
             let stage = stage(theme, tint);
             for t in [t, &stage.theme] {

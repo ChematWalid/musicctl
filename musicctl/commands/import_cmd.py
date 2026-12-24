@@ -150,6 +150,8 @@ def run(ctx: Context) -> int:
         )
         lines += [f"  ? {label}" for label in report.unresolved]
     done = [*results, songs] if songs else results
+    if ctx.args.replace or dup_mode(ctx.args, default="skip") == "skip":
+        ctx.out.needs = next((r["needs"] for r in done if r["needs"]), "")
     ctx.refresh([r["playlist"] for r in done if r["playlist"]])
     ctx.out.emit({"imports": results, "songs": songs}, "\n".join(lines))
     return EXIT_PARTIAL if any(r["unresolved"] for r in done) else 0

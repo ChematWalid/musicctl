@@ -127,7 +127,10 @@ fn what_a_sync_misses_is_among_the_problems_and_keeps_its_name() {
     until(&mut harness, "Finished: Add another result");
     harness.settle();
     assert!(!shows(&harness, "spotDL found another one"));
-    harness.app.shared.send(Box::new(|model, ui| model.shared.sync(ui, "Sync again", vec!["sync".into()])));
+    harness
+        .app
+        .shared
+        .send(Box::new(|model, ui| _ = model.shared.sync(ui, "Sync again", vec!["sync".into()])));
     until(&mut harness, "spotDL found another one");
 }
 
@@ -138,7 +141,7 @@ fn a_song_that_the_service_has_no_link_for_is_shown_with_its_reason() {
     let song = json!({"song": "Home - Demo", "why": "Spotify has no link for it", "url": "", "playlist": "Mix",
                       "command": "musicctl add LINK -p Mix", "artist": "Home", "title": "Demo", "skipped": true});
     answer(&client, "sync", json!({"reports": [{"source": "spotify", "not_downloaded": [song]}]}));
-    harness.app.shared.send(Box::new(|model, ui| model.shared.sync(ui, "Sync", vec!["sync".into()])));
+    harness.app.shared.send(Box::new(|model, ui| _ = model.shared.sync(ui, "Sync", vec!["sync".into()])));
     until(&mut harness, "Still missing: 1 song");
     harness.settle();
     harness.click(Role::Button, "Show");
@@ -156,7 +159,7 @@ fn a_service_that_gave_nothing_is_told_beside_a_missing_song() {
     let reports = json!([{"source": "spotify", "not_downloaded": [song]},
                          {"source": "ytmusic", "fetched_nothing": true, "not_downloaded": []}]);
     partly(&client, "sync", json!({"reports": reports}));
-    harness.app.shared.send(Box::new(|model, ui| model.shared.sync(ui, "Sync", vec!["sync".into()])));
+    harness.app.shared.send(Box::new(|model, ui| _ = model.shared.sync(ui, "Sync", vec!["sync".into()])));
     until(&mut harness, "1 song could not be downloaded");
     until(&mut harness, "Problems: Sync");
 }

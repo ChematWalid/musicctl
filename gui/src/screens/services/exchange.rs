@@ -14,7 +14,7 @@ use crate::state::options::pairs;
 use crate::state::playlists::rename;
 use crate::state::push::{AFTER, PRIVATE, PUSH, push_command};
 use crate::state::shared::Shared;
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 pub struct Exchange {
     push: Vec<String>,
@@ -47,7 +47,7 @@ impl Exchange {
         let names = shared.playlist_names();
         let about = "“Push” sends your playlists to a service. “Pull” brings back what you changed there.";
         ui.text(about).muted().w_fill();
-        let about = "Replaces these playlists there with the ones here. Metrolist then shows them too.";
+        let about = "Replaces these playlists there with the ones here.";
         section(ui, "Push to YouTube Music", about, |ui| self.push(ui, shared, &names));
         let about = "Brings changes made on the service back into your playlists.";
         section(ui, "Compare and pull", about, |ui| {
@@ -56,7 +56,8 @@ impl Exchange {
                 self.remote = remotes.first().map(|(name, _)| name.clone()).unwrap_or_default();
             }
             ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-                ui.select(&mut self.remote, &remotes).aria_label("Service").w(size::INPUT_SERVICE);
+                let width = grown(&ui.theme(), size::INPUT_SERVICE);
+                ui.select(&mut self.remote, &remotes).aria_label("Service").w(width);
                 let (label, none) = ("Playlists to pull", "All linked playlists");
                 playlist_sources(ui, label, none, &mut self.pull, &names, size::INPUT_NAMES);
                 self.compare(ui, shared, difference);
@@ -83,9 +84,8 @@ impl Exchange {
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
             let (label, none) = ("Playlists to push", "Choose playlists");
             playlist_sources(ui, label, none, &mut self.push, names, size::INPUT_NAMES);
-            ui.select(&mut self.privacy, &privacy)
-                .aria_label("Who can see new playlists")
-                .w(size::INPUT_CHOICE);
+            let width = grown(&ui.theme(), size::INPUT_CHOICE);
+            ui.select(&mut self.privacy, &privacy).aria_label("Who can see new playlists").w(width);
             self.push_button(ui, shared, false);
             self.push_button(ui, shared, true);
         });
@@ -113,13 +113,18 @@ impl Exchange {
         });
     }
 
+    fn remote_name(&self, shared: &Shared) -> String {
+        let mut remotes = shared.lists().into_iter().flat_map(|lists| &lists.remotes);
+        remotes.find(|remote| remote.value == self.remote).map_or(self.remote.clone(), |it| it.label.clone())
+    }
+
     fn compare(&self, ui: &mut Ui<'_>, shared: &mut Shared, difference: &mut Loaded<Value>) {
         let (one, service) = (self.pull.len() == 1, &self.remote);
         let compare = ui.button("Compare").icon(IconName::Eye).outline();
         let compare = compare.disabled(!one || service.is_empty() || difference.loading);
         if compare.tooltip("Choose one playlist to compare").clicked() {
             let args = args!["diff", format!("--remote={service}"), "--", self.pull[0].as_str()];
-            let title = format!("Compare {} with {service}", self.pull[0]);
+            let title = format!("Compare {} with {}", self.pull[0], self.remote_name(shared));
             shared.read_job(ui, title, difference, |model| &mut model.difference, args);
         }
     }
@@ -133,8 +138,8 @@ impl Exchange {
     }
 
     fn pull(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        let (title, args) = (format!("Pull from {}", self.remote), self.pull_command());
-        let off = self.remote.is_empty() || shared.jobs.runs(&title);
+        let title = format!("Pull from {}", self.remote_name(shared));
+        let (args, off) = (self.pull_command(), self.remote.is_empty() || shared.jobs.runs(&title));
         ui.row().gap(space::TIGHT).children(|ui| {
             let pull = ui.button("Pull").icon(IconName::Download).primary().disabled(off).clicked();
             previews::offer(ui, shared, "Pull", &args, off);

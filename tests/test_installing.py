@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import io
 import json
+import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from musicctl.cli import main
+from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
+from musicctl.core.models import TrackResult
+from musicctl.core.store import PlaylistStore
+from musicctl.download import YouTubeRefusesError
+from musicctl.download.spotdl_env import find_spotdl
 from musicctl.services import installing, setup
 from tests.conftest import REAL_PATH, executable, on_linux
 
@@ -142,3 +151,220 @@ def test_another_name_is_refused(cfg: MusicConfig, capsys: pytest.CaptureFixture
     with pytest.raises(SystemExit) as refused:
         main(["-c", str(cfg.path), "setup", "--install", "calc"])
     assert refused.value.code == 2
+
+
+class Terminal(io.StringIO):
+    """Somebody who types this."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+@pytest.fixture
+def at_terminal(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
+    def types(text: str) -> None:
+        monkeypatch.setattr("sys.stdin", Terminal(text))
+        monkeypatch.setattr("sys.stderr", Terminal())
+
+    return types
+
+
+NEEDS_IT = [
+    ("auth", "spotify", "--start"),
+    ("auth", "ytmusic", "--start"),
+    ("sync", "spotify"),
+    ("add", "https://open.spotify.com/track/1", "-p", "Mix"),
+    ("recommend", "--from-history"),
+    ("recommend", "--daily"),
+    ("setup", "--find-artist", "Mira"),
+]
+
+
+@pytest.mark.parametrize("args", NEEDS_IT, ids=" ".join)
+def test_whatever_needs_spotdl_says_so_in_the_same_way(
+    computer: Path, cfg: MusicConfig, args: tuple[str, ...], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """That is what lets the GUI ask. A program that reads JSON is not asked, and nothing is installed."""
+    assert main(["-c", str(cfg.path), "setup", "--genres", "Jazz"]) == 0
+    assert main(["-c", str(cfg.path), "playlist", "create", "Mix"]) == 0
+    capsys.readouterr()
+    assert main(["-c", str(cfg.path), "--json", *args]) == 1
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["meta"]["needs"] == "spotdl"
+    assert answer["error"]["action"] == "install_programs"
+    assert not (computer / "asked").exists()
+
+
+def test_in_a_terminal_it_is_installed_and_the_command_goes_on(
+    computer: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str], at_terminal: Callable[[str], None]
+) -> None:
+    at_terminal("y\n")
+    assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 0
+    assert "music.youtube.com" in capsys.readouterr().out
+    assert "It brings uv, which it needs." in cast(Terminal, sys.stderr).getvalue()
+    assert (computer / "asked").read_text() == "install --id astral-sh.uv --silent\n"
+
+
+def test_no_leaves_everything_as_it_was(
+    computer: Path, cfg: MusicConfig, at_terminal: Callable[[str], None]
+) -> None:
+    at_terminal("\n")
+    assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 1
+    assert not (computer / "asked").exists()
+
+
+def test_a_failure_names_the_reason_and_the_commands(
+    computer: Path, cfg: MusicConfig, at_terminal: Callable[[str], None]
+) -> None:
+    program(computer, "winget", "echo No internet.; exit 1")
+    at_terminal("y\n")
+    assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 1
+    said = cast(Terminal, sys.stderr).getvalue()
+    assert "winget: No internet." in said
+    assert "By hand: winget install --id astral-sh.uv, then uv tool install spotdl" in said
+
+
+def test_a_timer_is_never_asked(
+    computer: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("builtins.input", lambda *_: pytest.fail("nobody is there"))
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    assert main(["-c", str(cfg.path), "sync", "spotify"]) == 1
+    assert not (computer / "asked").exists()
+
+
+def test_the_end_of_the_input_is_a_no(
+    computer: Path, cfg: MusicConfig, at_terminal: Callable[[str], None]
+) -> None:
+    at_terminal("")
+    assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 1
+    assert not (computer / "asked").exists()
+
+
+@pytest.mark.parametrize("where", ["builtins.input", "musicctl.services.installing.install"])
+def test_ctrl_c_cancels_the_command(
+    computer: Path,
+    cfg: MusicConfig,
+    at_terminal: Callable[[str], None],
+    monkeypatch: pytest.MonkeyPatch,
+    where: str,
+) -> None:
+    def interrupted(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    at_terminal("y\n")
+    monkeypatch.setattr(where, interrupted)
+    assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 130
+    assert "Interrupted." in cast(Terminal, sys.stderr).getvalue()
+
+
+LINK = "https://open.spotify.com/track/1"
+
+
+@pytest.fixture
+def two_songs(monkeypatch: pytest.MonkeyPatch, cfg: MusicConfig) -> list[str]:
+    """One is found by its name, the other is a link to Spotify. Returns what was downloaded."""
+    downloaded: list[str] = []
+
+    def download(_: MusicConfig, query: str = "", title: str = "", **__: object) -> TrackResult:
+        if query:
+            find_spotdl()
+        name = "Linked" if query else title
+        downloaded.append(name)
+        path = cfg.tracks_dir / f"Mira - {name}.mp3"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+        return TrackResult(path=path, label=f"Mira - {name}", duration=60, reused=False)
+
+    monkeypatch.setattr("musicctl.ops.batch.resolve_and_download", download)
+    monkeypatch.setattr("musicctl.ops.importing.resolve_and_download", download)
+    return downloaded
+
+
+def lists(folder: Path) -> dict[str, Path]:
+    rows = [{"artist": "Mira", "title": "Bahr"}, {"url": LINK}]
+    (folder / "songs.json").write_text(json.dumps(rows))
+    (folder / "Mix.m3u").write_text(
+        f"#EXTM3U\n#EXTINF:60,Mira - Bahr\nBahr.mp3\n#EXTINF:60,Mira - Linked\n{LINK}\n"
+    )
+    return {"batch": folder / "songs.json", "import": folder / "Mix.m3u"}
+
+
+@pytest.mark.parametrize("command", ["batch", "import"])
+def test_a_list_goes_on_and_has_nothing_twice(
+    computer: Path,
+    cfg: MusicConfig,
+    tmp_path: Path,
+    two_songs: list[str],
+    at_terminal: Callable[[str], None],
+    command: str,
+) -> None:
+    at_terminal("y\n")
+    line = ["-c", str(cfg.path), command, str(lists(tmp_path)[command]), "-p", "Mix"]
+    assert main(line) == 0
+    assert "Linked" in two_songs
+    names = [entry.filename for entry in PlaylistStore(cfg).load("Mix")]
+    assert sorted(names) == ["Mira - Bahr.mp3", "Mira - Linked.mp3"]
+
+
+@pytest.mark.parametrize("command", ["batch", "import"])
+def test_a_list_that_may_have_songs_twice_is_not_run_again(
+    computer: Path,
+    cfg: MusicConfig,
+    tmp_path: Path,
+    two_songs: list[str],
+    at_terminal: Callable[[str], None],
+    command: str,
+) -> None:
+    at_terminal("y\n")
+    line = ["-c", str(cfg.path), command, str(lists(tmp_path)[command]), "-p", "Mix", "--force"]
+    assert main(line) == 1
+    assert not (computer / "asked").exists()
+    assert len(PlaylistStore(cfg).load("Mix")) == 1
+
+
+def test_a_list_says_what_youtube_refused_and_which_program_it_needs(
+    computer: Path,
+    cfg: MusicConfig,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def download(_: MusicConfig, query: str = "", **__: object) -> TrackResult:
+        if query:
+            find_spotdl()
+        raise YouTubeRefusesError
+
+    monkeypatch.setattr("musicctl.ops.batch.resolve_and_download", download)
+    assert main(["-c", str(cfg.path), "--json", "batch", str(lists(tmp_path)["batch"]), "-p", "Mix"]) == 1
+    answer = json.loads(capsys.readouterr().out)
+    assert [row["title"] for row in answer["data"]["left"]] == ["Bahr"]
+    assert [row["row"] for row in answer["data"]["failed"]] == [2]
+    assert answer["meta"]["needs"] == "spotdl"
+
+
+def test_a_program_of_several_steps_is_not_run_again(
+    computer: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def needs(text: str) -> str:
+        assert main(["-c", str(cfg.path), "--json", "query", text]) == 2
+        return str(json.loads(capsys.readouterr().out)["meta"]["needs"])
+
+    assert needs("library | play --background") == "mpv"
+    assert needs("library | add Mix; library | play --background") == ""
+
+
+def test_the_activity_has_one_run_that_went_well(
+    computer: Path, cfg: MusicConfig, tmp_path: Path, two_songs: list[str], at_terminal: Callable[[str], None]
+) -> None:
+    at_terminal("y\n")
+    assert main(["-c", str(cfg.path), "batch", str(lists(tmp_path)["batch"]), "-p", "Mix"]) == 0
+    [entry] = ActivityLog(cfg.state_dir).entries()
+    assert (entry.state, entry.error, entry.action, entry.missing) == ("done", None, "", 0)
+
+
+def test_ffmpeg_without_its_ffprobe_is_offered(
+    computer: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    program(computer, "ffmpeg", "")
+    assert states(cfg, capsys)["ffmpeg"] == "needed"

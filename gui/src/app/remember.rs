@@ -49,6 +49,9 @@ impl Gui {
 
     /// Whether the window closes at once. Else the next frame asks about the music.
     pub(super) fn may_close(&mut self) -> bool {
+        if !self.model.save_numbers_now() {
+            return false;
+        }
         match self.window.state.when_closed {
             None if self.own_music().is_some() => {
                 self.closing = true;

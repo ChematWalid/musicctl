@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import argparse
+
 _START_WORDS = frozenset({"start", "top", "first", "begin", "beginning", "0"})
 _END_WORDS = frozenset({"end", "bottom", "last", ""})
 
@@ -42,3 +44,12 @@ def parse_range(range_spec: str, length: int) -> tuple[int, int]:
     start = int(parts[0]) - 1 if parts[0].strip() else 0
     end = int(parts[1]) if parts[1].strip() else length
     return max(0, start), min(length, end)
+
+
+def position(text: str) -> str:
+    """An argument type: `text` if it is a position. Raises `ArgumentTypeError`, before anything is done."""
+    try:
+        resolve_insert_index(text, 0)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+    return text
