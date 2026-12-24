@@ -18,6 +18,7 @@ bitrate = "320k"
 audio_providers = ["youtube-music", "youtube"]            # default: none (spotDL decides)
 lyrics_providers = ["synced", "musixmatch", "genius"]     # default: none (spotDL decides)
 extra_args = ["--generate-lrc"]                           # options for spotDL; default: none
+# restrict = "strict"                                     # characters in the file names of spotDL: strict | ascii (default: none, so all)
 
 [sync]
 link_mode = "hardlink"                   # hardlink | symlink | m3u
@@ -30,6 +31,9 @@ prune_orphans = false                    # keeps tracks used by any playlist
 [spotify]
 queries = ["https://open.spotify.com/user/<your-id>"]   # default: all-user-playlists (needs a login)
 ignore_playlists = []
+# include_liked = true                   # follow your Liked Songs too (needs a login)
+# user_auth = true                       # log in to Spotify for each sync
+# client_id = "<id>"                     # your own Spotify app; its secret: "spotify.client_secret"
 
 [ytmusic]
 # Pull these into the library with `musicctl sync ytmusic` (or a bare `musicctl sync`).
@@ -65,6 +69,7 @@ user = "musicctl"
 
 [listenbrainz]
 # user = "me"                            # token: secret "listenbrainz.token"
+# api_url = "https://api.listenbrainz.org"   # another server that works like ListenBrainz
 
 [lastfm]
 # user = "me"                            # secrets "lastfm.api_key" + "lastfm.api_secret", then `musicctl auth lastfm`

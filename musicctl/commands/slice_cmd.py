@@ -53,7 +53,7 @@ def run(ctx: Context) -> int:
         sort_by=args.sort,
         reverse=args.reverse,
     )
-    res = slice_into(ctx.store, args.source, dest, spec, pin=not args.no_pin, dry_run=ctx.dry_run)
+    res = slice_into(ctx.app, args.source, dest, spec, pin=not args.no_pin, dry_run=ctx.dry_run)
     ctx.refresh([dest])
     ctx.out.emit(
         {"source": args.source, "dest": dest, "playlist": dest, **res},

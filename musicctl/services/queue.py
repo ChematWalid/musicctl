@@ -25,7 +25,7 @@ from . import last_played, place
 from .control import LOCK_FILENAME, MpvControl, Status, find, pause_others, settled
 from .control.players import on_bus
 from .place import Draw, Place, Shuffle, Song, Source, Where, arranged, m3u
-from .player import started_players
+from .player import started_players, way_to_mpv
 
 log = logging.getLogger("musicctl")
 
@@ -56,7 +56,7 @@ def _mpv(cfg: MusicConfig) -> MpvControl | None:
     if mpv := next((p for p in started if p.player == "mpv"), None):
         return MpvControl(cfg, mpv)
     if started or ((found := find(cfg)) and found[1].state != "stopped" and not found[1].preview):
-        raise MusicctlError("The queue needs mpv.")
+        raise MusicctlError("The queue needs mpv.", action=way_to_mpv())
     return None
 
 

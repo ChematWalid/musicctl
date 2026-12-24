@@ -9,6 +9,7 @@ use super::message::message;
 use super::model::Model;
 use super::shared::Shared;
 use super::taste::{Liking, Taste};
+use super::wanted::Wanted;
 use crate::args;
 use crate::platform::browser;
 
@@ -135,6 +136,10 @@ pub struct Setup {
     pub without_guide: bool,
     /// The open page of the guide.
     pub step: usize,
+    /// What was to play when a program was missing.
+    pub wanted: Option<Wanted>,
+    /// Another window had the keyboard, such as the terminal in which programs are installed.
+    pub(super) away: bool,
 }
 
 /// The names of the jobs.
@@ -154,6 +159,14 @@ impl Setup {
     pub fn read(&mut self, ui: &Ui<'_>, shared: &Shared) {
         if self.now.is_new() && !self.now.loading {
             shared.read(ui, &mut self.now, |model| &mut model.setup.now, args!["setup"]);
+        }
+    }
+
+    /// Has the programs looked for again when the user comes back. For every frame that shows them.
+    pub fn follow_programs(&mut self, ui: &Ui<'_>) {
+        let away = !ui.window_focused();
+        if std::mem::replace(&mut self.away, away) && !away {
+            self.now.reload();
         }
     }
 
@@ -190,6 +203,27 @@ impl Model {
             slot.finish(request, Answer { value, ..given });
             model.library_is_another();
         });
+    }
+
+    /// Looks for the programs again, and says what came of it.
+    pub fn check_programs(&mut self, ui: &Ui<'_>) {
+        let request = self.setup.now.begin();
+        self.shared.call(
+            ui,
+            |client| answer::<Found>(client.command(&args!["setup"])),
+            move |model, ui, found| {
+                if let Some(found) = &found.value {
+                    let missing = found.programs.iter().filter(|program| !program.found);
+                    let missing: Vec<_> = missing.map(|program| program.name.as_str()).collect();
+                    let said = match missing.as_slice() {
+                        [] => message(ui, "All programs are here").success(),
+                        _ => message(ui, format_args!("Still missing: {}", missing.join(", "))).warning(),
+                    };
+                    said.key("programs");
+                }
+                model.setup.now.finish(request, found);
+            },
+        );
     }
 
     /// Counts the songs in `folder` and those inside it.

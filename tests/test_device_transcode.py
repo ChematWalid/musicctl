@@ -187,7 +187,7 @@ def test_missing_ffmpeg_is_reported(
     assert not push(setup(sandbox, "opus 96k", "A - B.mp3"))
     assert "needs ffmpeg" in caplog.text
     assert main(["-c", str(sandbox / "config.toml"), "doctor", "--only", "binaries"]) == 1
-    assert "sink 'device' is enabled but ffmpeg is not installed" in capsys.readouterr().out
+    assert "ffmpeg not found (needed for" in capsys.readouterr().out
 
 
 def test_edits_write_the_playlist_before_converting(sandbox: Path, ffmpeg_log: Path) -> None:

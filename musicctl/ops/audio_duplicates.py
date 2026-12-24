@@ -28,6 +28,7 @@ from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
 from ..lyrics.files import sidecar, words_path
 from ..lyrics.offsets import Offsets
+from ..platform.programs import find_program
 from ..services.ytmusic import PushState
 from ..smart.tags import Tags
 from ..sync.index import load_index, save_index
@@ -113,7 +114,7 @@ class Fingerprints:
     """Compares audio with `fpcalc`, fingerprinting each file once."""
 
     def __init__(self) -> None:
-        self.binary = shutil.which("fpcalc")
+        self.binary = find_program("fpcalc")
         self._known: dict[Path, list[int]] = {}
 
     def _of(self, path: Path) -> list[int]:

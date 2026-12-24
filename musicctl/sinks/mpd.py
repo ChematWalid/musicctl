@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import shutil
 import subprocess
 
 from ..core.config import MusicConfig
@@ -11,6 +10,7 @@ from ..core.fsutil import atomic_write_text
 from ..core.models import PlaylistEntry
 from ..formats.m3u import M3U
 from ..platform.files import remove
+from ..platform.programs import find_program
 from .base import SINKS
 
 log = logging.getLogger("musicctl")
@@ -45,7 +45,7 @@ class MPDSink:
 
     def refresh(self, cfg: MusicConfig, playlists: list[str], dry_run: bool) -> bool:
         """Run `rmpc update` so MPD rescans; False if rmpc is missing or fails."""
-        rmpc_bin = shutil.which("rmpc")
+        rmpc_bin = find_program("rmpc")
         if dry_run or cfg.mpd_playlists_dir is None or not rmpc_bin:
             return False
         proc = subprocess.run([rmpc_bin, "update"], capture_output=True, encoding="utf-8", check=False)

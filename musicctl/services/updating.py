@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from ..errors import UnreadableError
-from ..platform.programs import UPDATERS, interpreter
+from ..platform.programs import UPDATERS, find_program, interpreter
 
 TOOL_FOLDERS = {
     "/uv/tools/": "uv tool upgrade {}",
@@ -40,6 +39,6 @@ def update_command(program: str, packages: dict[str, str]) -> str:
             if folder in text:
                 return command.format(text.partition(folder)[2].partition("/")[0])
     for installer, (mark, command) in UPDATERS.items():
-        if mark in place and installer in packages and shutil.which(installer):
+        if mark in place and installer in packages and find_program(installer):
             return command.format(packages[installer])
     return ""

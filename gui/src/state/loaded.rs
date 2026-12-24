@@ -96,7 +96,7 @@ pub fn answer<T: DeserializeOwned>(result: Result<Envelope, String>) -> Answer<T
     };
     let nothing = envelope.data.is_null();
     let error = match &envelope.error {
-        Some(e) if nothing || !e.is_bare() => Some(envelope.problem()),
+        Some(_) if nothing || !envelope.is_bare() => Some(envelope.problem()),
         _ => None,
     };
     let warnings = if nothing && error.is_some() { Vec::new() } else { envelope.meta.warnings };
@@ -140,12 +140,12 @@ mod tests {
             );
             answer::<Vec<u8>>(Ok(serde_json::from_str(&text).unwrap()))
         };
-        let findings = envelope("[1]", "ExitCode", "");
+        let findings = envelope("[1]", "ExitCode", "w");
         assert_eq!((findings.value, findings.error), (Some(vec![1]), None));
         assert_eq!(findings.warnings, ["w"]);
         let partial = envelope("[1]", "SyncError", "half");
         assert_eq!((partial.value, partial.error), (Some(vec![1]), Some("half".into())));
-        let failed = envelope("null", "ExitCode", "");
+        let failed = envelope("null", "ExitCode", "w");
         assert_eq!((failed.value, failed.error), (None, Some("w".into())));
         assert!(failed.warnings.is_empty(), "shown once");
     }
