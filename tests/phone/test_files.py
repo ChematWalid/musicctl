@@ -17,6 +17,7 @@ from musicctl.phone import PhoneServer, attachment, library
 from musicctl.phone.ids import song_id
 from musicctl.phone.ranges import NoSuchPartError, part_of
 from musicctl.phone.refusal import Refusal
+from musicctl.platform import reading
 from musicctl.platform.links import no_symlinks
 from tests.conftest import on_linux
 from tests.phone.asking import XML, api_of, ask, ask_xml, get, running, target
@@ -204,6 +205,14 @@ def test_a_pipe_is_no_song_and_nobody_waits_for_it(cfg: MusicConfig) -> None:
     os.mkfifo(cfg.tracks_dir / "Pipe - One.mp3")
     with pytest.raises(Refusal):
         attachment.attach(cfg.tracks_dir / "Pipe - One.mp3", {".mp3"}, "audio/mpeg")
+
+
+@on_linux("Windows has no devices among the files")
+def test_what_was_opened_has_to_be_a_regular_file(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever its name led to when it was checked."""
+    monkeypatch.setattr(reading, "open_itself", lambda _path: os.open("/dev/zero", os.O_RDONLY))
+    with pytest.raises(UnreadableError):
+        reading.read_part(cfg.tracks_dir / SONG, 0, 10)
 
 
 def with_cover(cfg: MusicConfig) -> str:
