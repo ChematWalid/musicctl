@@ -16,6 +16,11 @@ pub enum DailyChange {
     Off,
 }
 
+/// When it is made, as a part of a sentence.
+pub fn when(without_timer: bool) -> &'static str {
+    if without_timer { "while the GUI is open" } else { "also while the GUI is closed" }
+}
+
 /// `typed` is a time that is not saved yet.
 pub fn daily_settings(ui: &mut Ui<'_>, daily: &Daily, typed: &mut Option<Time>) -> Option<DailyChange> {
     let mut on = daily.is_on();
@@ -24,10 +29,9 @@ pub fn daily_settings(ui: &mut Ui<'_>, daily: &Daily, typed: &mut Option<Time>) 
     if switch.changed() {
         change = Some(if on { DailyChange::On(None) } else { DailyChange::Off });
     }
-    ui.text("Downloads songs that you do not have, based on what you play, also while the GUI is closed.")
-        .muted()
-        .text_sm()
-        .w_fill();
+    let when = when(daily.without_timer());
+    let about = format!("Downloads songs that you do not have, based on what you play, {when}.");
+    ui.text(&about).muted().text_sm().w_fill();
     let Some(timer) = daily.timer.value.as_ref().filter(|timer| timer.enabled) else { return change };
     let saved = timer.at.as_deref().and_then(time);
     let mut chosen = typed.or(saved);

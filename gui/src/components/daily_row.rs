@@ -3,6 +3,7 @@
 use cpui::{Button, Element, Font, IconName, Ui};
 
 use super::cut_text::cut_text;
+use super::daily_settings::when;
 use super::link_text::{Look, Words, link_text};
 use super::menus::playlist::PlaylistMenu;
 use super::more_button::{more_button, row_menu};
@@ -63,7 +64,7 @@ pub fn today_card(
             let again = ui.button("Try again").large().aria_label("Try again to make today's playlist");
             used(again, quiet).then_some(DailyEvent::Make)
         }),
-        Today::Off(songs) => offer(ui, *songs, quiet),
+        Today::Off { songs, without_timer } => offer(ui, *songs, when(*without_timer), quiet),
         Today::Saved => line(ui, None, "Today's playlist is saved", "It is among your playlists.", |_| None),
         Today::NotChosen => not_today(ui),
     }
@@ -80,11 +81,8 @@ fn not_today(ui: &mut Ui<'_>) -> Option<DailyEvent> {
 }
 
 /// Offers to make one each day, of about this many songs.
-fn offer(ui: &mut Ui<'_>, songs: usize, quiet: bool) -> Option<DailyEvent> {
-    let about = format!(
-        "Downloads about {} each day, also while the GUI is closed, based on what you play.",
-        count_tracks(songs)
-    );
+fn offer(ui: &mut Ui<'_>, songs: usize, when: &str, quiet: bool) -> Option<DailyEvent> {
+    let about = format!("Downloads about {} each day, {when}, based on what you play.", count_tracks(songs));
     line(ui, None, "A new playlist each day?", &about, |ui| {
         let on = ui.button("Turn on").large().aria_label("Turn on a new playlist each day");
         used(on, quiet).then_some(DailyEvent::Enable)
