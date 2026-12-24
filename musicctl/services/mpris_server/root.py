@@ -1,6 +1,8 @@
-"""The part of MPRIS that says which program this is."""
+"""
+The part of MPRIS that says which program this is.
 
-# Without `from __future__ import annotations`: dbus-fast reads the signatures, and cannot read "None".
+It is without `from __future__ import annotations`: dbus-fast reads the signatures, and cannot read "None".
+"""
 
 from typing import Annotated
 

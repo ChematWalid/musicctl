@@ -17,7 +17,8 @@ from ..player import (
 from ..player_settings import Repeat
 from .state import State, Status, status_of
 
-PLAIN_SHUFFLES: tuple[Shuffle, ...] = ("off", "on")  # the smart order is musicctl's own
+PLAIN_SHUFFLES: tuple[Shuffle, ...] = ("off", "on")
+"""The smart order is musicctl's own."""
 LOOPS: dict[str, Repeat] = {"None": "off", "Playlist": "all", "Track": "one"}
 """MPRIS's names."""
 

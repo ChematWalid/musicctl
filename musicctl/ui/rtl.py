@@ -17,8 +17,8 @@ from functools import lru_cache
 import arabic_reshaper
 
 _TOKEN = re.compile(r"\S+")
-# Bidi mirroring: paired punctuation flips when a right-to-left run is drawn reversed.
 _MIRROR = str.maketrans("()[]{}<>«»\u2039\u203a", ")(][}{><»«\u203a\u2039")
+"""Bidi mirroring: paired punctuation flips when a right-to-left run is drawn reversed."""
 _TERMINALS_WITH_BIDI = ("KONSOLE_VERSION", "MLTERM")
 
 
@@ -88,10 +88,10 @@ def visual_word(word: str) -> str:
     )
 
 
-# What kitty flips as one piece: letters, and the Arabic comma, question mark and digits.
 _KITTY_RUN = re.compile(
     r"(?P<rtl>[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]+)|(?P<ltr>[0-9A-Za-z\u00C0-\u024F]+)|."
 )
+"""What kitty flips as one piece: letters, and the Arabic comma, question mark and digits."""
 
 
 @lru_cache(maxsize=4096)
@@ -111,11 +111,14 @@ def _reverse(text: str) -> str:
 
 
 def visual_order(words: list[str], mode: str = "visual") -> list[VisualToken]:
-    """Words of one line in drawing order for terminal `mode` (see `terminal_mode`)."""
+    """
+    Words of one line in drawing order for terminal `mode` (see `terminal_mode`).
+
+    Digits and punctuation continue the run they are in: an Arabic phrase stays one run.
+    """
     base = _direction(" ".join(words)) or "ltr"
     runs: list[list[tuple[int, str, str]]] = []
     for idx, word in enumerate(words):
-        # digits and punctuation continue the run they are in (an Arabic phrase stays one run)
         direction = _direction(word) or (runs[-1][0][2] if runs else base)
         if runs and runs[-1][0][2] == direction:
             runs[-1].append((idx, word, direction))

@@ -23,8 +23,12 @@ T = TypeVar("T")
 
 
 def nearest(name: str, names: Iterable[str]) -> str:
-    """ ", did you mean 'x'?" for the most similar of `names` ("" when none is)."""
-    bare = {n.lstrip("-"): n for n in names}  # the dashes of two options say nothing about likeness
+    """
+    ", did you mean 'x'?" for the most similar of `names` ("" when none is).
+
+    The dashes of two options say nothing about how alike they are.
+    """
+    bare = {n.lstrip("-"): n for n in names}
     close = difflib.get_close_matches(name.lstrip("-").lower(), bare, 1, cutoff=0.65)
     return f", did you mean {bare[close[0]]!r}?" if close else ""
 
@@ -83,12 +87,16 @@ class Registry[T]:
         self._items = dict(items)
 
     def load_plugins(self) -> None:
-        """Import every entry point in `entry_point_group` once; plugins register on import."""
+        """
+        Import every entry point in `entry_point_group` once; plugins register on import.
+
+        A broken plugin must not break the command line: it is reported.
+        """
         if self._plugins_loaded:
             return
         self._plugins_loaded = True
         for ep in entry_points(group=self.entry_point_group):
             try:
                 ep.load()
-            except Exception as exc:  # noqa: BLE001 - a broken plugin must not break the CLI; reported
+            except Exception as exc:  # noqa: BLE001
                 log.warning("Failed to load %s plugin %r: %s", self.kind, ep.name, exc)

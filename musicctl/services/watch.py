@@ -36,7 +36,8 @@ log = logging.getLogger("musicctl")
 
 
 LOCK_FILENAME = "watch.lock"
-TAKE_OVER_SECONDS = 5.0  # how often it is looked whether another watcher has ended
+TAKE_OVER_SECONDS = 5.0
+"""How often it is looked whether another watcher has ended."""
 RESYNC_SECONDS = 30.0
 RETRY_SECONDS = 60.0
 MAX_RETRY_SECONDS = 1800.0
@@ -46,12 +47,13 @@ class Sender(threading.Thread):
     """Talks to the scrobble targets, so that a slow server never delays the time keeping."""
 
     def __init__(self, cfg: MusicConfig, names: list[str], after_play: Callable[[], object]) -> None:
+        """What an earlier run could not send is tried first."""
         super().__init__(daemon=True)
         self.cfg = cfg
         self.names = names
         self.after_play = after_play
         self.sends = bool(targets(cfg, names))
-        self.unsent = {NAME}  # what an earlier run could not send
+        self.unsent = {NAME}
         self.current: Play | None = None
         self.jobs: queue.SimpleQueue[Play | str | None] = queue.SimpleQueue()
 
@@ -70,7 +72,11 @@ class Sender(threading.Thread):
         self.join(timeout=10)
 
     def run(self) -> None:
-        """Work through the jobs; failed submissions are repeated with growing delays."""
+        """
+        Work through the jobs; failed submissions are repeated with growing delays.
+
+        cliamp soon forgets its plays, so they are copied also when nothing is sent.
+        """
         delay, retry_at = RETRY_SECONDS, 0.0
         self._guard(partial(CLIAMP.keep, self.cfg))
         while True:
@@ -87,7 +93,7 @@ class Sender(threading.Thread):
                 continue
             if job:
                 self.unsent.add(job)
-                self._guard(partial(CLIAMP.keep, self.cfg))  # it soon forgets, also when nothing is sent
+                self._guard(partial(CLIAMP.keep, self.cfg))
                 self._guard(self.after_play)
             self.unsent = {s for s in self.unsent if not self._submit(s)}
             delay = min(delay * 2, MAX_RETRY_SECONDS) if self.unsent else RETRY_SECONDS
@@ -103,11 +109,12 @@ class Sender(threading.Thread):
         return bool(results) and not any(r.error for r in results)
 
     def _guard[T](self, action: Callable[[], T]) -> T | None:
+        """The watcher must outlive any single failure."""
         try:
             return action()
         except MusicctlError as exc:
             log.warning("%s", exc)
-        except Exception:  # the watcher must outlive any single failure
+        except Exception:
             log.exception("Unexpected error while scrobbling")
         return None
 
@@ -170,7 +177,7 @@ def _own_mpv(cfg: MusicConfig, started: Started) -> Playback | None:
     try:
         now = MpvControl(cfg, started).status()
     except MusicctlError as exc:
-        log.info("%s", exc)  # it has just quit
+        log.info("%s", exc)
         return None
     if now.state == "stopped" or not (now.artist and now.title):
         return None
@@ -180,7 +187,8 @@ def _own_mpv(cfg: MusicConfig, started: Started) -> Playback | None:
 
 
 def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:
-    changes: queue.SimpleQueue[None] = queue.SimpleQueue()  # its put() is safe in signal handlers
+    """`SimpleQueue.put` is safe in signal handlers. What plays when it stops ends here for it."""
+    changes: queue.SimpleQueue[None] = queue.SimpleQueue()
     stopped = threading.Event()
     tracker = Tracker(recorded_before(cfg))
     count = 0
@@ -210,7 +218,7 @@ def _watch(cfg: MusicConfig, players: list[str], sender: Sender | None) -> int:
                     changes.get_nowait()
             except queue.Empty:
                 pass
-        for kind, play in tracker.update({}, time.monotonic()):  # what plays now ends here for us
+        for kind, play in tracker.update({}, time.monotonic()):
             count += kind == "play"
             _handle(cfg, kind, play, sender)
         signals.join(timeout=2)

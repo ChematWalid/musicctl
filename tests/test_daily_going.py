@@ -134,7 +134,10 @@ def test_the_songs_go_with_their_day_and_undo_brings_all_back(
     capsys.readouterr()
     assert week.next("--json") == 0
     answer = json.loads(capsys.readouterr().out)["data"]
-    assert answer["removed"] == [{"playlist": MONDAY, "songs": [TIDE, HARBOUR, EMBER], "stays": {}}]
+    [batch] = batches(week.cfg.state_dir)
+    assert answer["removed"] == [
+        {"playlist": MONDAY, "songs": [TIDE, HARBOUR, EMBER], "stays": {}, "batch": batch.id}
+    ]
     assert week.files == NEW and week.trashed == OLD | {LYRICS} and set(week.listed) == NEW
     assert run(week.sandbox, "--json", "undo", MONDAY) == 0
     assert json.loads(capsys.readouterr().out)["data"]["songs_back"] == [TIDE, HARBOUR, EMBER]
@@ -486,7 +489,7 @@ def _cut(work: Callable[..., Any], after: int, error: BaseException) -> Callable
 BREAKS = [
     ("before anything is noted", daily_runs, "change", 0),
     ("before the playlists go", days, "delete", 0),
-    ("before the list of what goes", trash, "_write_list", 0),
+    ("before the list of what goes", trash, "write_list", 0),
     ("after the list of what goes", trash, "_carry", 0),
     ("after the first file", trash, "_carry", 1),
     ("after the third", trash, "_carry", 3),
@@ -522,7 +525,7 @@ def test_an_undo_that_breaks_off_can_be_repeated(
     assert set(week.listed) == OLD and week.files >= OLD | {LYRICS}
 
 
-@pytest.mark.parametrize("what", ["_write_list", "_carry"])
+@pytest.mark.parametrize("what", ["write_list", "_carry"])
 def test_a_full_drive_keeps_the_songs(week: Week, what: str, monkeypatch: pytest.MonkeyPatch) -> None:
     week.first()
     full = OSError(errno.ENOSPC, "No space left on device")
@@ -619,7 +622,9 @@ def test_the_log_names_each_song_and_the_way_back(week: Week, capsys: pytest.Cap
     capsys.readouterr()
     assert run(week.sandbox, "--json", "activity", "--limit", "1") == 0
     [entry] = json.loads(capsys.readouterr().out)["data"]
-    assert entry["removed"] == [{"playlist": MONDAY, "songs": [TIDE, HARBOUR, EMBER]}]
+    [batch] = batches(week.cfg.state_dir)
+    row = {"playlist": MONDAY, "songs": [TIDE, HARBOUR, EMBER], "batch": batch.id, "state": "trash"}
+    assert entry["removed"] == [row]
     assert run(week.sandbox, "activity", "--limit", "1") == 0
     text = capsys.readouterr().out
     assert all(name in text for name in (*OLD, "undo", MONDAY))

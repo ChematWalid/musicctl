@@ -45,7 +45,11 @@ def set_mode(cfg: MusicConfig, mode: str, value: str, draw: Draw, name: str = ""
 def set_mode_of(
     cfg: MusicConfig, control: Control, before: Status, mode: str, value: str, draw: Draw
 ) -> Status:
-    """`set_mode` for the player `control`, whose status is `before`."""
+    """
+    `set_mode` for the player `control`, whose status is `before`.
+
+    Those of a player that the user opened are not remembered.
+    """
     field = "muted" if mode == "mute" else mode
     present = getattr(before, field)
     if present is None:
@@ -63,7 +67,7 @@ def set_mode_of(
     else:
         control.set_mode(field, value)
     now = _await(control, field, value == "on" if mode == "mute" else value)
-    if control.started is not None:  # not that of a player the user opened
+    if control.started is not None:
         player_settings.update(cfg.state_dir, **{field: getattr(now, field)})
     return now
 

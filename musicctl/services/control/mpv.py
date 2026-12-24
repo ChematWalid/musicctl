@@ -24,7 +24,8 @@ log = logging.getLogger("musicctl")
 
 
 IPC_TIMEOUT = 2.0
-NEW_PLAYER_SECONDS = 1.0  # nothing announces an mpv that musicctl has just started
+NEW_PLAYER_SECONDS = 1.0
+"""Nothing announces an mpv that musicctl has just started."""
 MPV_COMMANDS: dict[str, tuple[Any, ...]] = {
     "pause": ("set_property", "pause", True),
     "resume": ("set_property", "pause", False),
@@ -36,7 +37,8 @@ PLACE = (
     *("playlist-pos", "playlist-count", "loop-playlist", "loop-file", "mute"),
     *("user-data/musicctl/shuffle", "user-data/musicctl/source", "user-data/musicctl-version"),
 )
-BATCH = 500  # more commands at once fill the socket with replies that nobody reads yet
+BATCH = 500
+"""More commands at once fill the socket with replies that nobody reads yet."""
 
 
 def _loops(value: Any) -> bool:
@@ -80,12 +82,16 @@ class MpvControl:
         return [replies[i] for i in sorted(replies)]
 
     def status(self) -> Status:
-        """Its current state."""
+        """
+        Its current state.
+
+        Between two files there is no path. Its script tells the shuffle only once it has begun.
+        """
         names = ("path", "pause", "metadata", "media-title", "time-pos", "duration", "volume", "seekable")
         replies = [r.get("data") for r in self._ask(*(("get_property", name) for name in (*names, *PLACE)))]
         path, pause, metadata, title, position, duration, volume, seekable, *place = replies
         tags = {key.lower(): str(value) for key, value in (metadata or {}).items()}
-        if path is None:  # between two files
+        if path is None:
             return Status("mpv", volume=None if volume is None else round(volume))
         now = status_of(
             self.cfg,
@@ -109,7 +115,7 @@ class MpvControl:
             return self._preview(now, path)
         return replace(
             now,
-            shuffle=shuffle or "off",  # its script has not begun yet
+            shuffle=shuffle or "off",
             shuffle_modes=SHUFFLES,
             repeat="one" if _loops(loop_file) else "all" if repeats else "off",
             queue_version=None if version is None else int(version),
@@ -123,7 +129,7 @@ class MpvControl:
         if found and found.label != unnamed:
             artist, separator, title = found.label.partition(" - ")
             now = replace(now, artist=artist if separator else None, title=title or artist)
-        elif now.title == unnamed:  # not loaded yet
+        elif now.title == unnamed:
             now = replace(now, title=None)
         return replace(now, url=path.removeprefix(STREAM), preview=True)
 

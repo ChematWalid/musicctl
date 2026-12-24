@@ -54,10 +54,11 @@ def duplicates(tracks: list[Candidate] | None, run: Run, merge: bool = False) ->
 
 @stage("duplicates", "either", "Songs stored in several files, the best one first", duplicates_options)
 def _duplicates(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
+    """Without `--merge` it only selects."""
     pool = tracks if args.piped else library(run)
     found = duplicates(pool, run, args.merge)
     by_name = {t.filename: t for t in pool}
-    if not args.merge:  # only a selection, not an action
+    if not args.merge:
         run.reports.pop()
         run.messages.pop()
     elif not run.dry_run:

@@ -1,6 +1,8 @@
-"""The part of MPRIS that plays: what programs on the session bus can read and ask."""
+"""
+The part of MPRIS that plays: what programs on the session bus can read and ask.
 
-# Without `from __future__ import annotations`: dbus-fast reads the signatures, and cannot read "None".
+It is without `from __future__ import annotations`: dbus-fast reads the signatures, and cannot read "None".
+"""
 
 import asyncio
 import logging
@@ -42,21 +44,22 @@ class Player(ServiceInterface):
     """`org.mpris.MediaPlayer2.Player` for one mpv. Commands do what `musicctl player` does."""
 
     def __init__(self, cfg: MusicConfig, control: MpvControl) -> None:
+        """`turn` lets one command after the other through."""
         super().__init__(INTERFACE)
         self.cfg, self.control = cfg, control
-        self.turn = asyncio.Lock()  # one command after the other
+        self.turn = asyncio.Lock()
         self.values = to_mpris(Status(), cfg.tracks_dir)
         self._last, self._known_at = Status(), 0.0
         self._art: Path | None = None
 
     async def refresh(self) -> None:
-        """Read mpv, and announce what has changed."""
+        """Read mpv, and announce what has changed. Between two songs, nothing is told."""
         try:
             now = await asyncio.to_thread(self.control.status)
         except MusicctlError as exc:
-            log.debug("%s", exc)  # it has just quit
+            log.debug("%s", exc)
             return
-        if now.state == "stopped":  # between two songs
+        if now.state == "stopped":
             return
         if (now.file, now.url) != (self._last.file, self._last.url):
             self._art = await asyncio.to_thread(self._cover, now)
@@ -83,12 +86,12 @@ class Player(ServiceInterface):
             return None
 
     async def _do(self, work: Callable[[Status], object]) -> None:
-        """Do `work` with the present status."""
+        """Do `work` with the present status. MPRIS wants no error for what cannot be done."""
         async with self.turn:
             try:
                 await asyncio.to_thread(lambda: work(self.control.status()))
             except LastTrackError:
-                pass  # MPRIS wants no error for it
+                pass
             except MusicctlError as exc:
                 raise DBusError(ErrorType.FAILED, str(exc)) from exc
 
@@ -98,7 +101,8 @@ class Player(ServiceInterface):
 
     async def _set_mode(self, mode: str, value: str) -> None:
         def draw(_mode: object, songs: Any) -> list[int]:
-            return plain(len(songs), random.Random())  # MPRIS knows no smart order
+            """MPRIS knows no smart order."""
+            return plain(len(songs), random.Random())
 
         await self._do(lambda now: set_mode_of(self.cfg, self.control, now, mode, value, draw))
 

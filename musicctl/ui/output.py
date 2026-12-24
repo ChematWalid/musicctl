@@ -37,8 +37,9 @@ class _Collector(logging.Handler):
         self.job = current_job()
 
     def emit(self, record: logging.LogRecord) -> None:
+        """Those of another request of `musicctl serve` are left out."""
         if current_job() is not self.job:
-            return  # another request of `musicctl serve`
+            return
         action = action_of(record)
         if record.levelno >= logging.ERROR:
             self.errors.append(record.getMessage())

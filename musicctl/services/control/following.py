@@ -33,7 +33,8 @@ JUMP_SECONDS = 1.0
 """Players that count whole seconds are off by less."""
 MPV_SETTLE_SECONDS = 0.05
 """mpv tells of a new song in several steps, one right after the other."""
-LOOK_SECONDS = 5.0  # VLC announces no seek while it is paused
+LOOK_SECONDS = 5.0
+"""VLC announces no seek while it is paused."""
 
 
 def _changed(last: Status, now: Status, seconds: float) -> bool:

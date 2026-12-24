@@ -9,6 +9,7 @@ from datetime import datetime
 
 from ..core.snapshots import Snapshots
 from ..errors import UsageError
+from ..ops.bring_batch import bring_batch
 from ..ops.undo import undo_last
 from ..ops.versions import go_back, versions
 from ..ui.plural import count
@@ -22,11 +23,16 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--list", action="store_true", help="Show the earlier versions instead of restoring")
     p.add_argument("--to", metavar="VERSION", help="Go back to this version of PLAYLIST (see --list)")
+    p.add_argument(
+        "--batch", metavar="ID", help="Bring back the songs that went with a day (`activity` names the ID)"
+    )
     p.add_argument("--no-refresh", action="store_true", help="Skip refreshing players")
 
 
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
-    """Raises `UsageError` for `--to` without a playlist, or with `--list`."""
+    """Raises `UsageError` for `--to` without a playlist, and for options that exclude each other."""
+    if args.batch is not None and (args.playlist or args.list or args.to is not None):
+        raise UsageError("--batch goes with neither a playlist nor --list or --to.")
     if args.to is not None and (args.list or not args.playlist):
         raise UsageError("--to goes with the name of a playlist, and not with --list.")
 
@@ -62,8 +68,22 @@ def _go_back(ctx: Context, snaps: Snapshots, name: str) -> int:
     return 0
 
 
+def _bring_batch(ctx: Context) -> int:
+    done = bring_batch(ctx.app, ctx.args.batch, ctx.dry_run)
+    ctx.refresh([done.playlist])
+    message = f"'{done.playlist}' has {count(done.tracks, 'song')}."
+    if done.taken:
+        message += (
+            f" Still in the trash, as the library has other files of that name: {', '.join(done.taken)}."
+        )
+    ctx.out.emit(asdict(done), message + _songs_back(done.songs_back))
+    return 0
+
+
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" for `--list`)."""
+    if args.batch is not None:
+        return "Bring back the songs of a day"
     if args.to is not None:
         return f"Restore an earlier version of {args.playlist}"
     return "" if args.list else f"Undo the last change of {args.playlist or 'a playlist'}"
@@ -72,6 +92,8 @@ def title(args: argparse.Namespace) -> str:
 def run(ctx: Context) -> int:
     """Execute `undo`. Undoing twice redoes (the undo itself is snapshotted)."""
     check(ctx.args)
+    if ctx.args.batch is not None:
+        return _bring_batch(ctx)
     snaps = Snapshots(ctx.cfg.state_dir)
     name = ctx.store.resolve(ctx.args.playlist) if ctx.args.playlist else snaps.latest_changed()
     if name is None:

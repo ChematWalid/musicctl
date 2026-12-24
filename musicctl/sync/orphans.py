@@ -14,6 +14,8 @@ def used_files(store: PlaylistStore, after: Mapping[str, set[str] | None]) -> se
     """
     Files that a playlist lists, or that are pinned in one that was deleted.
 
+    An existing playlist already lists its pins.
+
     Args:
         after: The files of the playlists that a dry run would have changed (None: it would be deleted).
     """
@@ -23,7 +25,7 @@ def used_files(store: PlaylistStore, after: Mapping[str, set[str] | None]) -> se
     names = {name for name, files in lists.items() if files is not None}
     used = {file for files in lists.values() for file in files or ()}
     for name, pins in load_manifest(store.cfg.state_dir).items():
-        if name not in names:  # an existing playlist already lists its pins
+        if name not in names:
             used |= {str(pin.get("file")) for pin in pins}
     return used
 

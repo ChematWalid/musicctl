@@ -11,14 +11,16 @@ from typing import Any
 from ..core.secrets import SECRET_KEY, SECRETS_PATH, URL_LOGIN
 from ..core.toml import dump_toml
 
-_SECRET_ASSIGNMENT = re.compile(  # key = value, also in comments and inline tables
+_SECRET_ASSIGNMENT = re.compile(
     r"""((?:^|[{,.#])\s*(["']?)[\w -]*(?:secret|passw|token|api[_-]?key)[\w -]*\2\s*=\s*)"""
     r"""("(?:\\.|[^"\\\n])*"|'[^'\n]*'|[^\s,}\]#"']+)""",
     re.IGNORECASE | re.MULTILINE,
 )
-_SECRET_OPTION = re.compile(  # in extra_args: ["--client-secret", "x"] or "--password=x"
+"""`key = value`, also in comments and inline tables."""
+_SECRET_OPTION = re.compile(
     r"""(--[\w-]*(?:secret|passw|token|api-?key)[\w-]*(?:=|["']\s*,\s*["']))[^"'\s]+""", re.IGNORECASE
 )
+"""In `extra_args`: `["--client-secret", "x"]` or `"--password=x"`."""
 _PATH_KEYS = {"dir", "config", "auth_file", "mpd_playlists_dir"}
 type KeyPath = tuple[str, ...]
 

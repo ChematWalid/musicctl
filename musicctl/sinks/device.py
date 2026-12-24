@@ -40,7 +40,8 @@ from .base import SINKS, options
 log = logging.getLogger("musicctl")
 
 SAVE_EVERY = 25
-WORKERS = max(1, min(8, (os.cpu_count() or 2) // 2))  # half the cores: the computer stays usable
+WORKERS = max(1, min(8, (os.cpu_count() or 2) // 2))
+"""Half the cores: the computer stays usable."""
 
 
 class ConvertedFiles:
@@ -135,13 +136,14 @@ class DeviceSink:
         atomic_write_text(root / f"{playlist}.m3u8", M3U.dumps(renamed))
 
     def _add_originals(self, cfg: MusicConfig, tracks: Path, entries: list[PlaylistEntry]) -> None:
+        """A copy that is left from when `transcode` was set is forgotten."""
         converted = ConvertedFiles(cfg.state_dir)
         replaced = False
         for e in entries:
             src, dest = cfg.tracks_dir / e.filename, tracks / e.filename
             if not src.is_file():
                 continue
-            if converted.items.pop(str(dest), None):  # left from when `transcode` was set
+            if converted.items.pop(str(dest), None):
                 remove(dest, missing_ok=True)
                 replaced = True
             if not dest.exists():
@@ -171,7 +173,11 @@ class DeviceSink:
         return not failed
 
     def _convert(self, cfg: MusicConfig, root: Path, playlists: list[str], profile: Profile) -> list[Path]:
-        """Bring the converted audio of `playlists` up to date; returns the sources that failed."""
+        """
+        Bring the converted audio of `playlists` up to date; returns the sources that failed.
+
+        The playlist is written again, since `transcode` may have changed since the export.
+        """
         tracks = root / "Tracks"
         for leftover in tracks.glob(f"{TMP_PREFIX}*.tmp"):
             remove(leftover)
@@ -183,7 +189,7 @@ class DeviceSink:
             if not index.is_file() or not self._in_scope(cfg, name):
                 continue
             entries = M3U.read(index)
-            self._write_playlist(root, name, entries, rename)  # `transcode` may have changed since export
+            self._write_playlist(root, name, entries, rename)
             for e in entries:
                 src, dest = cfg.tracks_dir / e.filename, tracks / rename(e.filename)
                 if src.is_file() and not converted.is_current(src, dest, profile):
@@ -194,11 +200,13 @@ class DeviceSink:
         return self._run(stale, profile, converted) if stale else []
 
     def _run(self, stale: dict[Path, Path], profile: Profile, converted: ConvertedFiles) -> list[Path]:
+        """After Ctrl+C only running files are finished, and what is done stays."""
         log.info("Converting %s to %s for the device...", count(len(stale), "song"), profile)
         failed: list[Path] = []
 
         def work(src: Path, dest: Path) -> list[str | int]:
-            version = converted.version(src, profile)  # before converting: a later edit must count as new
+            """The version is taken before converting: a later edit must count as new."""
+            version = converted.version(src, profile)
             convert(src, dest, profile)
             return [*version, dest.stat().st_size]
 
@@ -216,7 +224,7 @@ class DeviceSink:
                     converted.save()
                     log.info("Converted %d/%d", done, len(stale))
         finally:
-            pool.shutdown(cancel_futures=True)  # Ctrl+C: finish running files only, keep what is done
+            pool.shutdown(cancel_futures=True)
             converted.save()
         return failed
 
