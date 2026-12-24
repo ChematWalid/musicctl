@@ -21,6 +21,7 @@ mod home;
 mod keys;
 mod likes;
 mod lyric_words;
+mod many_songs;
 mod missing_songs;
 mod no_timers;
 mod page_stays;
