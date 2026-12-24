@@ -15,6 +15,7 @@ import traceback
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import urlsplit
 
 from .answers import Answer
 from .api import Api
@@ -40,6 +41,9 @@ Tailscale puts it on what `tailscale funnel` lets in from the internet, and take
 """
 SEND_SECONDS = 60.0
 """How long the phone may take for one part of an answer."""
+AT_HOME = (".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain", ".fritz.box")
+"""Names that routers and computers give in the network at home. Nobody else can have them lead here."""
+BY_TAILSCALE = ".ts.net"
 
 OF_TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
 
@@ -48,6 +52,22 @@ def is_near(address: str) -> bool:
     """Whether nobody can have this address in the internet."""
     found = ipaddress.ip_address(address)
     return found.is_private or found in OF_TAILSCALE
+
+
+def is_a_name_of_ours(host: str) -> bool:
+    """
+    Whether a `Host` header names this computer by its address, or as only its owner can call it.
+
+    Whoever has a name in the internet can have it lead to this computer, for a web page that is open here.
+    """
+    try:
+        name = (urlsplit(f"//{host}").hostname or "").removesuffix(".")
+        if name.endswith((*AT_HOME, BY_TAILSCALE)):
+            return True
+        has_no_dot = bool(name) and not set(".:") & set(name)
+        return has_no_dot or bool(ipaddress.ip_address(name))
+    except ValueError:
+        return False
 
 
 class PhoneServer(ThreadingHTTPServer):
@@ -60,7 +80,17 @@ class PhoneServer(ThreadingHTTPServer):
     def __init__(self, api: Api, host: str = THIS_COMPUTER, port: int = 0) -> None:
         super().__init__((host, port), _Handler)
         self.api = api
+        self.ended = False
         self._connections = Connections()
+
+    def server_close(self) -> None:
+        """
+        A phone that is connected gets no more answers either: its login may be the old one.
+
+        The song that is on its way still arrives.
+        """
+        self.ended = True
+        super().server_close()
 
     def verify_request(self, request: Any, client_address: Any) -> bool:
         """Only from this computer, a network at home or Tailscale, whatever a router lets through."""
@@ -121,12 +151,19 @@ class _Handler(BaseHTTPRequestHandler):
         super().handle_one_request()
 
     def _is_from_outside(self) -> bool:
-        """From a web page or the internet: refused before it counts as a try."""
+        """From a web page or the internet: refused before it counts as a try. Every browser sends `Host`."""
         page = self.headers.get(FROM_A_PAGE, OF_NO_PAGE)
-        return page not in (OF_NO_PAGE, "same-origin") or FROM_THE_INTERNET in self.headers
+        return (
+            page not in (OF_NO_PAGE, "same-origin")
+            or FROM_THE_INTERNET in self.headers
+            or not is_a_name_of_ours(self.headers.get("Host", THIS_COMPUTER))
+        )
 
     def do_GET(self) -> None:
         """Answer one request. A body, which `GET` does not need, is not read, so the connection ends."""
+        if self.server.ended:
+            self.close_connection = True
+            return
         if self._is_from_outside():
             self.send_error(HTTPStatus.FORBIDDEN)
             return

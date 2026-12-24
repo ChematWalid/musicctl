@@ -151,6 +151,7 @@ impl App for Gui {
             ui.set_keymap(keymap());
             ui.set_locale(locale());
             self.shared.listen(ui);
+            self.model.tell_news(ui);
         }
         while let Ok(task) = self.inbox.try_recv() {
             task(&mut self.model, ui);

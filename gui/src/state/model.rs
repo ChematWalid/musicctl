@@ -44,6 +44,8 @@ pub struct Model {
     pub shared: Shared,
     /// What is kept until the next start.
     pub window: Window,
+    /// The player that the last window left playing, until this one hears of a player.
+    pub left_playing: Option<String>,
     pub page: Page,
     /// What to put on now.
     pub home: Home,
@@ -101,6 +103,7 @@ impl Model {
             browse: Browse::new(state.source.clone(), state.orders.clone()),
             overview: Overview { look: state.playlists, ..Overview::default() },
             shared,
+            left_playing: state.left_playing.clone(),
             window,
             home: Home::default(),
             player: Player::default(),
