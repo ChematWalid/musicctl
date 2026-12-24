@@ -13,6 +13,7 @@ use super::collections::About;
 use super::filter::{Facets, Filter};
 use super::library::{self, Amount, Details, Listing, Plays, Source, Track};
 use super::loaded::Loaded;
+use super::problem::Problem;
 use super::shared::Shared;
 use super::sorting::{Order, SortKey};
 
@@ -75,7 +76,7 @@ impl Browse {
     pub fn of(source: Source, filter: &str, tracks: Vec<Track>) -> Browse {
         let mut browse = Browse { source, applied_filter: filter.to_owned(), ..Browse::default() };
         let request = browse.tracks.begin();
-        browse.tracks.finish(request, Ok(tracks).into());
+        browse.tracks.finish(request, Ok::<_, Problem>(tracks).into());
         browse
     }
 
@@ -155,7 +156,7 @@ impl Browse {
         shared: &Shared,
         request: u64,
         filter: String,
-        result: Result<Listing, String>,
+        result: Result<Listing, Problem>,
     ) {
         if !self.tracks.is_latest(request) {
             return;
@@ -168,7 +169,7 @@ impl Browse {
                 Ok(listing.tracks)
             }
             (Err(error), before) if filter != self.applied_filter => {
-                self.filter_error = Some(error);
+                self.filter_error = Some(error.text);
                 match before {
                     Some(tracks) => Ok(tracks.clone()),
                     None => return self.load(ui, shared, self.applied_filter.clone()),
