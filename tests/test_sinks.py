@@ -125,6 +125,30 @@ def test_a_song_that_left_the_library_leaves_the_device_too(sandbox: Path) -> No
     assert on_device(tracks) == ["Alpha - One.mp3"]
 
 
+@pytest.mark.parametrize("known", [True, False], ids=["noted", "linked by an older musicctl"])
+def test_a_song_with_new_tags_goes_to_the_device_again(sandbox: Path, known: bool) -> None:
+    """`tag edit` puts another file in the place of the song, so a hard link on the device keeps the old tags."""
+    cfg, tracks = with_device(sandbox)
+    sink = SINKS.get("device")
+    sink.export(cfg, "Mix", entries(cfg), dry_run=False)
+    if not known:
+        (cfg.state_dir / "device" / "copied.json").unlink()
+        sink.export(cfg, "Mix", entries(cfg), dry_run=False)
+    new = cfg.tracks_dir / "new"
+    new.write_bytes(b"with other tags")
+    new.replace(cfg.tracks_dir / "Beta - Two.mp3")
+    sink.export(cfg, "Mix", entries(cfg), dry_run=False)
+    assert (tracks / "Beta - Two.mp3").read_bytes() == b"with other tags"
+
+
+def test_a_better_recording_on_the_device_is_not_replaced(sandbox: Path) -> None:
+    cfg, tracks = with_device(sandbox)
+    tracks.mkdir(parents=True)
+    (tracks / "Beta - Two.mp3").write_bytes(b"mine")
+    SINKS.get("device").export(cfg, "Mix", entries(cfg), dry_run=False)
+    assert (tracks / "Beta - Two.mp3").read_bytes() == b"mine"
+
+
 def test_a_file_that_took_the_place_of_ours_on_the_device_stays(sandbox: Path) -> None:
     cfg, tracks = with_device(sandbox)
     sink = SINKS.get("device")

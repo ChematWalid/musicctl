@@ -13,12 +13,11 @@ original files are musicctl's own in `copied.json`: a stick or phone may have ha
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import shutil
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from concurrent.futures import as_completed
 from pathlib import Path
 
@@ -33,63 +32,16 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
 from ..platform.files import remove
-from ..platform.reading import read_json_if_there
 from ..transcode import TMP_PREFIX, Profile, convert, parse_profile
 from ..ui.plural import count
 from .base import SINKS, options
+from .device_files import ConvertedFiles, CopiedFiles
 
 log = logging.getLogger("musicctl")
 
 SAVE_EVERY = 25
 WORKERS = max(1, min(8, (os.cpu_count() or 2) // 2))
 """Half the cores: the computer stays usable."""
-
-
-class ConvertedFiles:
-    """`converted.json`: device file -> the source version, profile and size it was made with."""
-
-    def __init__(self, state_dir: Path) -> None:
-        self.path = state_dir / "device" / "converted.json"
-        self.items: dict[str, list[str | int]] = {}
-        try:
-            self.items = dict(read_json_if_there(self.path, {}))
-        except ValueError as exc:
-            log.warning("Converting device audio again, unreadable %s: %s", self.path, exc)
-
-    @staticmethod
-    def version(src: Path, profile: Profile) -> list[str | int]:
-        """Identifies the contents of `src` converted with `profile`."""
-        stat = src.stat()
-        return [src.name, stat.st_mtime_ns, stat.st_size, str(profile)]
-
-    def is_current(self, src: Path, dest: Path, profile: Profile) -> bool:
-        """Whether `dest` is complete and was made from this very `src` with `profile`."""
-        item = self.items.get(str(dest))
-        return (
-            item is not None and dest.is_file() and item == [*self.version(src, profile), dest.stat().st_size]
-        )
-
-    def save(self) -> None:
-        """Persist."""
-        atomic_write_text(self.path, json.dumps(self.items, ensure_ascii=False, indent=0))
-
-
-class CopiedFiles:
-    """`copied.json`: the original files that musicctl put on the device -> their size."""
-
-    def __init__(self, state_dir: Path) -> None:
-        self.path = state_dir / "device" / "copied.json"
-        self.items: dict[str, int] = {}
-        try:
-            self.items = dict(read_json_if_there(self.path, {}))
-        except ValueError as exc:
-            log.warning("Songs that left the library stay on the device, unreadable %s: %s", self.path, exc)
-
-    def add(self, files: Iterable[Path]) -> None:
-        """Remember `files`, and forget those that are gone."""
-        there = {name: size for name, size in self.items.items() if os.path.lexists(name)}
-        self.items = there | {str(file): file.stat().st_size for file in files}
-        atomic_write_text(self.path, json.dumps(self.items, ensure_ascii=False, indent=0))
 
 
 def device_names(cfg: MusicConfig, profile: Profile | None) -> Callable[[str], str]:
@@ -155,10 +107,16 @@ class DeviceSink:
         atomic_write_text(root / f"{playlist}.m3u8", M3U.dumps(renamed))
 
     def _add_originals(self, cfg: MusicConfig, tracks: Path, entries: list[PlaylistEntry]) -> None:
-        """A copy that is left from when `transcode` was set is forgotten."""
-        converted = ConvertedFiles(cfg.state_dir)
+        """
+        A copy that is left from when `transcode` was set is forgotten, and one of a song that was changed is made anew.
+
+        A hard link to a song is ours, also when an older musicctl did not note it.
+        """
+        if tracks.resolve() == cfg.tracks_dir:
+            return
+        converted, copied = ConvertedFiles(cfg.state_dir), CopiedFiles(cfg.state_dir)
         replaced = False
-        added = []
+        ours = {}
         for e in entries:
             src, dest = cfg.tracks_dir / e.filename, tracks / e.filename
             if not src.is_file():
@@ -166,11 +124,14 @@ class DeviceSink:
             if converted.items.pop(str(dest), None):
                 remove(dest, missing_ok=True)
                 replaced = True
+            if dest.exists() and not dest.samefile(src) and copied.is_outdated(src, dest):
+                remove(dest)
             if not dest.exists():
                 link_or_copy(src, dest)
-                added.append(dest)
-        if added:
-            CopiedFiles(cfg.state_dir).add(added)
+                ours[dest] = src
+            elif dest.samefile(src):
+                ours[dest] = src
+        copied.add(ours)
         if replaced:
             converted.save()
 
@@ -260,13 +221,13 @@ class DeviceSink:
             unused = path.name not in referenced and path.stem not in keep_stems
             if path.suffix.lower() not in AUDIO_EXTENSIONS or not unused:
                 continue
-            made = {copied.get(str(path)), *converted.get(str(path), [])[-1:]}
+            made = {*copied.get(str(path), [])[-1:], *converted.get(str(path), [])[-1:]}
             if self._is_ours(cfg, path, made):
                 log.info("Removing %s from device folder (no longer in any playlist)", path.name)
                 remove(path)
 
     @staticmethod
-    def _is_ours(cfg: MusicConfig, path: Path, made: set[int | str | None]) -> bool:
+    def _is_ours(cfg: MusicConfig, path: Path, made: set[int | str]) -> bool:
         """
         Whether `path` still has one of the sizes that it was `made` with, or is a song that the library has too.
 
