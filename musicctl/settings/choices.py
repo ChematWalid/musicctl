@@ -19,6 +19,7 @@ from ..history.base import DEFAULT
 from ..lyrics.sources import LYRIC_SOURCES
 from ..platform.links import no_symlinks
 from ..platform.players import NOT_HERE
+from ..remotes import REMOTES
 from ..services import phone, timers
 from ..services.daily import MODES
 from ..services.daily_cleanup import DELETE, KEEP, SPARE
@@ -50,6 +51,9 @@ LABELS = {
         MOST_PLAYED: "What you play most",
     },
     **{"lrclib": "LRCLIB", "netease": "NetEase"},
+    "subsonic": "Subsonic / Navidrome",
+    "ytmusic": NAMES["ytmusic"],
+    "jellyfin": "Jellyfin",
     "tailscale": "Through Tailscale: encrypted, from everywhere",
     "home": "In the network at home",
 }
@@ -154,3 +158,8 @@ weekdays = always(WEEKDAYS)
 spared = always(SPARE)
 daily_bases = always((MOST_PLAYED,))
 privacy = always(PRIVACY_CHOICES)
+
+
+def remotes(cfg: MusicConfig) -> list[Choice]:
+    """The services whose playlists can be compared and pulled, YouTube Music first as it needs no server."""
+    return named(sorted(REMOTES.names(), key=lambda name: (name != "ytmusic", name)))

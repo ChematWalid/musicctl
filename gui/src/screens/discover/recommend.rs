@@ -134,7 +134,9 @@ impl Recommend {
     pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
         match wish {
             Wish::Song(song) | Wish::Like(song) => (self.by, self.text) = (Seed::Typed("seed"), song),
-            Wish::For(playlist) => (self.by, self.playlists) = (Seed::Playlist, vec![playlist]),
+            Wish::SongFor(playlist) | Wish::For(playlist) => {
+                (self.by, self.playlists) = (Seed::Playlist, vec![playlist]);
+            }
         }
         if !shared.jobs.runs(FIND) {
             self.find(ui, shared, suggestions);

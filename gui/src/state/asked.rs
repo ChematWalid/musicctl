@@ -88,6 +88,8 @@ pub enum LibraryAction {
 pub enum Wish {
     /// This very song.
     Song(String),
+    /// Any song, for this playlist.
+    SongFor(String),
     /// Songs like this one.
     Like(String),
     /// Songs that fit to this playlist.

@@ -15,7 +15,7 @@ use crate::theme::{size, space};
 #[derive(Default)]
 pub struct Add {
     pub(super) song: String,
-    target: String,
+    pub(super) target: String,
     /// The number of the job that adds the song in the field, or a result in its place, and that song.
     adding: Option<(u64, String)>,
 }

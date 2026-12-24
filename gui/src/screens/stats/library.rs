@@ -7,14 +7,14 @@ use super::rank;
 use crate::components::link_text::Words;
 use crate::components::menus::known::Known;
 use crate::components::stats::{Rank, StatsEvent, finding, ranking};
-use crate::state::pipeline::quote;
+use crate::state::pipeline::is;
 use crate::state::statistics::{Group, Sections};
 use crate::text::{count_plays, count_tracks, words};
 use crate::theme::space;
 
 /// The filter for the songs of a genre.
 pub fn of_genre(genre: &str) -> String {
-    format!("genre={}", quote(genre))
+    is("genre", genre)
 }
 
 /// The same for a decade, such as "1990s".

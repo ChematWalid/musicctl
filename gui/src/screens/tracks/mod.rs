@@ -15,6 +15,7 @@ use self::list_order::order_problem;
 use crate::components::artist_overview::artist_overview;
 use crate::components::drop_target::is_over;
 use crate::components::empty::empty;
+use crate::components::empty_playlist::{Filling, empty_playlist};
 use crate::components::filter_notice::{FilterNotice, filter_notice};
 use crate::components::library_tabs::library_tabs;
 use crate::components::loaded::loaded;
@@ -26,11 +27,11 @@ use crate::components::track_actions::TrackAction;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
 use crate::nav::Page;
 use crate::screens::stats::on_stats;
+use crate::state::asked::Wish;
 use crate::state::browse::Browse;
 use crate::state::daily::Daily;
 use crate::state::library::Source;
 use crate::state::player::Player;
-use crate::state::reading::Reading;
 use crate::state::search::Search;
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
@@ -146,7 +147,7 @@ impl Tracks {
             }
         }
         if browse.shown().is_empty() {
-            nothing(ui, browse, &shared.reading);
+            nothing(ui, shared, browse);
             return;
         }
         let beside = if self.pane { details_width(ui) } else { 0.0 };
@@ -255,11 +256,11 @@ fn overview(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse, width: f32) {
 }
 
 /// Why there are no tracks.
-fn nothing(ui: &mut Ui<'_>, browse: &Browse, reading: &Reading) {
+fn nothing(ui: &mut Ui<'_>, shared: &mut Shared, browse: &Browse) {
     if browse.tracks.error.is_some() {
         loaded(ui, &browse.tracks, |_, _| {});
     } else if browse.tracks.loading || browse.tracks.is_new() {
-        match reading.now(ui) {
+        match shared.reading.now(ui) {
             Some(progress) => waiting(ui, Some(progress)),
             None => {
                 ui.empty("Loading…").children(|ui| {
@@ -267,10 +268,26 @@ fn nothing(ui: &mut Ui<'_>, browse: &Browse, reading: &Reading) {
                 });
             }
         }
-    } else if matches!(browse.source, Source::Playlist(_)) {
-        let about = "Select songs in the library, then “Add to…”.";
-        empty(ui, IconName::Music, "This playlist is empty", about);
+    } else if let Source::Playlist(name) = &browse.source {
+        fill(ui, shared, name);
     } else {
         empty(ui, IconName::Music, "No songs", "");
+    }
+}
+
+/// The ways to songs in the playlist `name`, which has none.
+fn fill(ui: &mut Ui<'_>, shared: &mut Shared, name: &str) {
+    let rule = shared.known_playlists().iter().find(|playlist| playlist.name == name);
+    match empty_playlist(ui, rule.is_some_and(|playlist| playlist.rule.is_some())) {
+        Some(Filling::Rule) => {
+            let rule = rule.and_then(|playlist| playlist.rule.clone());
+            shared.edit_rule(ui, rule.unwrap_or_default());
+        }
+        Some(Filling::Library) => shared.later(ui, |model, ui| model.open(ui, Source::Library)),
+        Some(Filling::Song) => {
+            let wish = Wish::SongFor(name.to_owned());
+            shared.later(ui, |model, _| model.wish = Some(wish));
+        }
+        None => {}
     }
 }

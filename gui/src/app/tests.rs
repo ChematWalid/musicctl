@@ -47,6 +47,7 @@ mod menus;
 mod suggestions;
 mod tag_dialog;
 mod tools;
+mod ways;
 mod year;
 
 use super::*;

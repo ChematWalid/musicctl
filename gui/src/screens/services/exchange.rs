@@ -15,22 +15,19 @@ use crate::state::push::{AFTER, PRIVATE, PUSH, push_command};
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
 
-/// Services whose playlists can be compared and pulled.
-const REMOTES: [(&str, &str); 3] =
-    [("ytmusic", "YouTube Music"), ("subsonic", "Subsonic / Navidrome"), ("jellyfin", "Jellyfin")];
-
 pub struct Exchange {
     push: Vec<String>,
     /// Who can see new playlists there.
     privacy: String,
-    remote: &'static str,
+    /// The service to compare with and to pull from.
+    remote: String,
     pull: Vec<String>,
     remove: bool,
 }
 
 impl Default for Exchange {
     fn default() -> Self {
-        let remote = REMOTES[0].0;
+        let remote = "ytmusic".to_owned();
         Exchange { push: Vec::new(), privacy: PRIVATE.to_owned(), remote, pull: Vec::new(), remove: false }
     }
 }
@@ -44,13 +41,13 @@ impl Exchange {
         section(ui, "Push to YouTube Music", about, |ui| self.push(ui, shared, &names));
         let about = "Brings changes made on the service back into your playlists.";
         section(ui, "Compare and pull", about, |ui| {
-            let service = self.remote;
+            let remotes = shared.lists().map(|lists| pairs(&lists.remotes)).unwrap_or_default();
             ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-                ui.select(&mut self.remote, &REMOTES).aria_label("Service").w(size::INPUT_SERVICE);
+                ui.select(&mut self.remote, &remotes).aria_label("Service").w(size::INPUT_SERVICE);
                 let (label, none) = ("Playlists to pull", "All linked playlists");
                 playlist_sources(ui, label, none, &mut self.pull, &names, size::INPUT_NAMES);
-                self.compare(ui, shared, service, difference);
-                self.pull(ui, shared, service);
+                self.compare(ui, shared, difference);
+                self.pull(ui, shared);
             });
             ui.checkbox(&mut self.remove, "Also remove songs that were removed there");
             previews::show(ui, shared, &self.pull_command());
@@ -103,8 +100,8 @@ impl Exchange {
         });
     }
 
-    fn compare(&self, ui: &mut Ui<'_>, shared: &mut Shared, service: &str, difference: &mut Loaded<Value>) {
-        let one = self.pull.len() == 1;
+    fn compare(&self, ui: &mut Ui<'_>, shared: &mut Shared, difference: &mut Loaded<Value>) {
+        let (one, service) = (self.pull.len() == 1, &self.remote);
         let compare = ui.button("Compare").icon(IconName::Eye).outline();
         let compare = compare.disabled(!one || difference.loading);
         if compare.tooltip("Choose one playlist to compare").clicked() {
@@ -117,13 +114,13 @@ impl Exchange {
     fn pull_command(&self) -> Vec<String> {
         let mut args = args!["pull"];
         args.extend(self.remove.then(|| "--remove".into()));
-        args.extend(args!["--", self.remote]);
+        args.extend(args!["--", self.remote.as_str()]);
         args.extend(self.pull.iter().cloned());
         args
     }
 
-    fn pull(&self, ui: &mut Ui<'_>, shared: &mut Shared, service: &str) {
-        let (title, args) = (format!("Pull from {service}"), self.pull_command());
+    fn pull(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        let (title, args) = (format!("Pull from {}", self.remote), self.pull_command());
         let busy = shared.jobs.runs(&title);
         ui.row().gap(space::TIGHT).children(|ui| {
             let pull = ui.button("Pull").icon(IconName::Download).primary().disabled(busy).clicked();
