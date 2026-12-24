@@ -11,7 +11,9 @@ import pytest
 
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
+from musicctl.errors import MusicctlError
 from musicctl.ops import config_file
+from musicctl.services import timers
 
 type Run = Callable[..., dict[str, Any]]
 
@@ -53,6 +55,16 @@ def test_a_wrong_setting_is_named(run: Run, more: str, command: tuple[str, str],
     assert (error["action"], error["setting"]) == ("edit_settings", setting)
     assert setting in error["message"]
     assert run(more, "config", "options")["ok"], "the settings open all the same"
+
+
+def test_a_wrong_setting_is_named_before_the_system_is_asked(
+    run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: object) -> None:
+        raise MusicctlError("The system does not say what runs.")
+
+    monkeypatch.setattr(timers, "status", refuse)
+    assert run("[phone]\nport = 7", "phone", "status")["error"]["setting"] == "phone.port"
 
 
 def test_a_file_that_cannot_be_written_leads_to_its_folder(
