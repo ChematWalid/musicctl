@@ -181,6 +181,9 @@ impl Gui {
             self.page = Page::Settings;
             self.settings.show_accounts();
         }
+        if ui.action(Command::Services) {
+            self.page = Page::Services;
+        }
         if ui.action(Command::AddSong) {
             self.model.wish = Some(Wish::Song(String::new()));
         }

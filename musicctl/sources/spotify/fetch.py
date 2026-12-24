@@ -10,6 +10,7 @@ from typing import Any
 
 from ...core import jobs
 from ...core.config import MusicConfig
+from ...download.reasons import reason
 from ...download.spotdl_env import loggable, run_json_helper
 from ...errors import MusicctlError
 from ...helpers import HELPERS_DIR
@@ -102,7 +103,7 @@ def fetch_with_spotdl_save(
     log.debug("Running: %s", loggable(cmd))
     proc = jobs.run(cmd, capture_output=True)
     if proc.returncode != 0:
-        log.error("spotdl save failed for '%s': %s", query, proc.stderr.strip() or proc.stdout.strip())
+        log.error("spotdl save failed for '%s': %s", query, reason(proc.stderr or proc.stdout))
         return None
     if not save_path.is_file():
         log.warning("No snapshot file produced for query '%s'.", query)

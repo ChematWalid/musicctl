@@ -231,6 +231,8 @@ cpui::actions! {
         Sidebar = "sidebar",
         /// Shows the logins.
         Accounts = "accounts",
+        /// Shows what can be synced.
+        Services = "services",
         /// Shows the folders of the library, and where songs are added from another one.
         Folders = "folders",
         /// Shows the page of the guide about programs.

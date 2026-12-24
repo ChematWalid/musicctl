@@ -29,7 +29,8 @@ fn entry(id: &str, origin: &str, command: &str, title: &str, state: &str) -> Val
 }
 
 fn account(service: &str, state: &str, name: Value, detail: Value) -> Value {
-    json!({"service": service, "state": state, "account": name, "detail": detail})
+    let confirmed = state == "connected" && !name.is_null();
+    json!({"service": service, "state": state, "account": name, "detail": detail, "confirmed": confirmed})
 }
 
 fn open_accounts(client: &Fake, harness: &mut Harness<Gui>, saved: &Value, checked: &Value) {
@@ -57,6 +58,40 @@ fn accounts_tell_what_is_saved_and_then_what_the_services_say() {
     assert!(harness.find(Role::Button, "Log in to Last.fm").is_none());
     let asked: Vec<_> = calls(&client).into_iter().filter(|line| line.starts_with("auth")).collect();
     assert_eq!(asked, ["auth status", "auth status --check"]);
+}
+
+/// From the login to its playlists, also when the service cannot be asked at first.
+#[test]
+fn from_a_login_to_its_playlists() {
+    let (client, mut harness) = start();
+    let none = json!([account("ytmusic", "disconnected", Value::Null, Value::Null)]);
+    open_accounts(&client, &mut harness, &none, &none);
+    until(&mut harness, "Not connected");
+    answer(&client, "auth ytmusic --start", json!({"instructions": "for a terminal"}));
+    harness.click(Role::Button, "Log in to YouTube Music");
+    until(&mut harness, "5. Come back");
+    harness.settle();
+    let saved = json!([account("ytmusic", "connected", Value::Null, "YouTube does not answer.".into())]);
+    answer(&client, "auth ytmusic", json!({"ok": true}));
+    answer(&client, "auth status", saved.clone());
+    answer(&client, "auth status --check", saved);
+    harness.click(Role::PasswordInput, "What you copied");
+    harness.type_text("cookie: made-up");
+    harness.click(Role::Button, "Finish");
+    until(&mut harness, "Saved, not confirmed");
+    assert!(shows(&harness, "YouTube does not answer."));
+    assert!(harness.find(Role::Button, "Sync your playlists").is_none());
+    harness.settle();
+    picture(&harness, "login-not-confirmed");
+
+    let confirmed = json!([account("ytmusic", "connected", "Mira".into(), Value::Null)]);
+    answer(&client, "auth status --check", confirmed);
+    harness.click(Role::Button, "Check the login to YouTube Music again");
+    until(&mut harness, "Connected as Mira");
+    harness.settle();
+    picture(&harness, "login-confirmed");
+    harness.click(Role::Button, "Sync your playlists");
+    until(&mut harness, "Only YouTube Music");
 }
 
 #[test]

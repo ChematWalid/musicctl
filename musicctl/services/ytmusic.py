@@ -4,25 +4,24 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import subprocess
-import tempfile
+import sys
 from pathlib import Path
 from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
-from ..core.jobs import run as run_process
-from ..download.spotdl_env import run_json_helper, spotdl_python
+from ..download.spotdl_env import run_json_helper
 from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
 from ..lyrics.cache import MissCache
 from ..platform import folders
-from ..platform.files import remove
+from ..platform.files import remove, replace
 from ..platform.programs import CLIPBOARD, find_program
-from ..platform.reading import read_json_if_there
+from ..platform.reading import read_json_if_there, read_text
 from ..remotes import RemoteItem, RemotePlaylist
 from ..sync.index import load_index
+from .ytm_login import AGAIN, login_headers
 
 log = logging.getLogger("musicctl")
 
@@ -59,45 +58,61 @@ def clipboard_text() -> str:
     raise MusicctlError(f"Reading the clipboard needs {' or '.join(cmd[0] for cmd in CLIPBOARD)}.")
 
 
-def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard: bool = False) -> int:
-    """
-    Browser-headers login. Headers come from `headers_file`, the clipboard, or (default)
-    an interactive paste on stdin. Returns the helper's exit code.
-    """
-    path = auth_file(cfg)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [spotdl_python(), str(HELPERS_DIR / "ytm_auth.py"), str(path)]
+def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard: bool = False) -> None:
+    """Log in with request headers from `headers_file`, the clipboard, or (default) a paste on stdin."""
     if from_clipboard:
-        with tempfile.NamedTemporaryFile("w", suffix=".txt", encoding="utf-8", delete=False) as tmp:
-            os.chmod(tmp.name, 0o600)
-            tmp.write(clipboard_text())
+        headers = clipboard_text()
+    elif headers_file is not None:
+        headers = read_text(headers_file.expanduser())
+    else:
+        print(f"{AGAIN} Paste them, then press Enter and Ctrl-D.", file=sys.stderr)
+        headers = sys.stdin.read()
+    finish_auth(cfg, headers)
+
+
+def finish_auth(cfg: MusicConfig, headers: str) -> dict[str, Any]:
+    """
+    Save the login that is in copied request `headers`, unless YouTube Music refuses it.
+
+    Returns what `check_auth` says of it; without an answer, `{}`: it is saved, and nobody has confirmed it.
+    """
+    path, answer = auth_file(cfg), {}
+    pending = path.with_name(f".{path.name}.new")
+    atomic_write_text(pending, json.dumps(login_headers(headers), indent=4), mode=0o600)
+    try:
         try:
-            return subprocess.run([*cmd, tmp.name], check=False).returncode
-        finally:
-            remove(Path(tmp.name), missing_ok=True)
-    if headers_file is not None:
-        return subprocess.run([*cmd, str(headers_file.expanduser())], check=False).returncode
-    return subprocess.run(cmd, check=False).returncode
-
-
-def finish_auth(cfg: MusicConfig, headers: str) -> None:
-    """Save a login from the text of copied request headers."""
-    path = auth_file(cfg)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [spotdl_python(), str(HELPERS_DIR / "ytm_auth.py"), str(path)]
-    proc = run_process(cmd, input=headers, capture_output=True)
-    if proc.returncode != 0:
-        raise MusicctlError((proc.stderr.strip().splitlines() or ["YouTube Music login failed"])[-1])
+            answer = _whose(pending)
+        except MusicctlError as exc:
+            log.warning("The login is saved, but not confirmed: %s", exc)
+        if refused := answer.get("refused"):
+            raise MusicctlError(f"{refused} {AGAIN}", action="login_ytmusic")
+        replace(pending, path)
+    finally:
+        remove(pending, missing_ok=True)
+    return answer
 
 
 def check_auth(cfg: MusicConfig) -> dict[str, Any]:
     """Ask YouTube Music whose login is saved: `{"account"}`, or `{"refused": reason}`."""
-    answer: dict[str, Any] = run_json_helper(
-        HELPERS_DIR / "ytm_account.py",
-        str(auth_file(cfg)),
-        what="Checking the YouTube Music login",
-        attempts=1,
-    )
+    path = auth_file(cfg)
+    try:
+        _repair(path)
+    except MusicctlError:
+        return {"refused": "The saved login is damaged."}
+    return _whose(path)
+
+
+def _repair(path: Path) -> None:
+    """Version 0.1.0 also saved headers that YouTube does not take."""
+    saved = read_json_if_there(path, {})
+    text = "\n".join(f"{name}: {value}" for name, value in saved.items())
+    if any("." in name or "/" in name for name in saved):
+        atomic_write_text(path, json.dumps(login_headers(text), indent=4), mode=0o600)
+
+
+def _whose(login: Path) -> dict[str, Any]:
+    script, what = HELPERS_DIR / "ytm_account.py", "Checking the login to YouTube Music"
+    answer: dict[str, Any] = run_json_helper(script, str(login), what=what, attempts=1)
     return answer
 
 

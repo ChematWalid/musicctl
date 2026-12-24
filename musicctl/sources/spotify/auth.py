@@ -10,6 +10,7 @@ from typing import Any
 
 from ...core import jobs
 from ...core.config import MusicConfig
+from ...download.reasons import reason
 from ...download.spotdl_env import spotdl_python
 from ...errors import MusicctlError
 from ...helpers import HELPERS_DIR
@@ -67,7 +68,5 @@ def _helper(cfg: MusicConfig, **request: Any) -> Any:
     cmd = [spotdl_python(), str(HELPERS_DIR / "spotify_auth.py")]
     proc = jobs.run(cmd, input=json.dumps(given), capture_output=True)
     if proc.returncode != 0:
-        raise MusicctlError(
-            f"Spotify login failed: {(proc.stderr.strip().splitlines() or ['no output'])[-1]}"
-        )
+        raise MusicctlError(f"Spotify login failed: {reason(proc.stderr)}")
     return json.loads(proc.stdout)

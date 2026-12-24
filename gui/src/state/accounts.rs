@@ -27,6 +27,9 @@ pub struct Account {
     /// What helps.
     #[serde(default)]
     pub action: Action,
+    /// Whether the service has just said that it accepts the login; else it is only saved here.
+    #[serde(default)]
+    pub confirmed: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
