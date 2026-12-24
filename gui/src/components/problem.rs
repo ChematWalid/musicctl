@@ -3,7 +3,7 @@
 use cpui::{IconName, Ui};
 
 use super::remedy::remedies;
-use crate::state::problem::Problem;
+use crate::state::problem::{Action, Problem};
 use crate::theme::{size, space};
 
 /// An error or warning of musicctl. One with several lines may point at a column with a caret.
@@ -23,9 +23,13 @@ pub fn problem(ui: &mut Ui<'_>, text: &str) {
     });
 }
 
-/// The same, with a button for what helps.
+/// The same, with a button for what helps. Where the user only has to begin, it is no error.
 pub fn problem_with_help(ui: &mut Ui<'_>, Problem { text, action }: &Problem) {
-    problem(ui, text);
+    if *action == Action::ChooseTaste {
+        ui.text(text).muted().w_fill();
+    } else {
+        problem(ui, text);
+    }
     remedies(ui, &[*action]);
 }
 

@@ -374,6 +374,8 @@ Config: `[spotify] queries`, `ignore_playlists` · `[ytmusic] playlists = ["libr
 ## 6. Recommendations
 
 ```sh
+musicctl setup --genres Jazz Folk --artists "Mira Vale"   # what you like: a start without a single play
+musicctl recommend                                   # from that, and more and more from what you play
 musicctl recommend --from Liked --size 15             # print
 musicctl recommend --from-history --size 20 --save    # new playlist "Recommendation"
 musicctl recommend --seed "Juno Reed - Harbour" -p Party --at start
@@ -391,6 +393,10 @@ musicctl undo "Monday Recommendation"                # last week's playlist and 
 musicctl undo --batch 20261221T050003123456Z         # one day exactly, beside the others (see `musicctl activity`)
 musicctl timer enable daily --at 07:30               # make it every day; also: status, disable
 ```
+
+What you like is `[recommend] genres` and `artists`, also in **Settings** and in the setup of the GUI. It stays on this
+computer; YouTube Music is told only when you, or a setting that you turned on, ask for recommendations. The more
+different songs you have played, the less it counts.
 
 Nothing is deleted unless you choose it. With `daily_after = "delete"`, only songs that a daily playlist downloaded
 itself go, when that playlist is replaced a week later or there are more than `daily_keep`. Songs that another
@@ -820,6 +826,8 @@ the whole state again:
 | `--folder FOLDER` | where the music goes; it is made if it is not there |
 | `--look FOLDER` | only counts the songs in it and inside it: `looked` |
 | `--add FOLDER [--how copy\|move\|link]` | adds them, with progress; can be cancelled: `added` |
+| `--genres [NAME...]`, `--artists [NAME...]` | what the user likes, in place of the names before; without a name: nothing |
+| `--find-artist NAME` | asks YouTube Music, which is told the name, for artists: `found_artists` |
 | `--count-plays`, `--daily`, `--recommendations` with `on\|off` | the three choices |
 
 `data` is:
@@ -833,6 +841,8 @@ the whole state again:
 | `programs` | each with `name`, `found`, `purpose` (after "for"), `steps` (the commands for this computer, one after the other and each in a new terminal; often one, such as two when `uv` has to come before spotDL), `update` (`null` when it need not be offered, else the command that updates it the way it was installed, or "" when that is not known) and `page` (a web page, for when there is none). Ask again to check again |
 | `logins` | each with `service`, `state` (`connected`, `expired`, `disconnected`, `unconfigured`), `account`, `detail`; log in with `musicctl auth SERVICE` |
 | `choices` | each with `name`, `question`, `sends` (what is sent where), `on` (`null`: never decided) and `problem` (why it cannot be had here, or "") |
+| `taste` | what the user likes: `genres` and `artists`; to choose from, `known_genres` and `known_artists`, those of the library first |
+| `found_artists` | up to 6 names, or `null` when nobody asked |
 | `looked` | `folder`, `songs`, `size`, or `null` |
 | `added` | `found`, `size`, `added`, `lyrics`, `doubles` and `failed` (lists of files), or `null` |
 
@@ -873,6 +883,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |
 | `accounts` | the logins: which there are, and which work |
 | `install_programs` | which programs are missing, and how to get them |
+| `choose_taste` | there is nothing to start recommendations from: lets the user say what they like. It is no fault |
 | `update_programs` | how to bring the programs up to date that YouTube and Spotify often break |
 | `edit_settings` | the settings |
 | `create_config` | make the config file, from the example |
