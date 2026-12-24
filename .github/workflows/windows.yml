@@ -60,7 +60,7 @@ jobs:
         working-directory: gui
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: rustup toolchain install $(cat rust-version) --profile minimal --component clippy && rustup default $(cat rust-version)
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       - run: cargo build --release --locked
