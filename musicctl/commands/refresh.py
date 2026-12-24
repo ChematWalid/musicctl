@@ -21,10 +21,15 @@ def run(ctx: Context) -> int:
     for name in names:
         ctx.store.load_required(name)
     res = ctx.app.refresh(names, dry_run=ctx.dry_run)
-    status = ", ".join(f"{k}={v}" for k, v in res.items())
-    ctx.out.emit(
-        {"playlists": names, "refreshed": res}, f"Refreshed {count(len(names), 'playlist')}: {status}"
+    done, missed = [name for name, ok in res.items() if ok], [name for name, ok in res.items() if not ok]
+    text = (
+        f"Refreshed {count(len(names), 'playlist')} in {', '.join(done)}."
+        if done
+        else "No player was refreshed."
     )
+    if missed and not ctx.dry_run:
+        text += f" Not there, or not complete: {', '.join(missed)}."
+    ctx.out.emit({"playlists": names, "refreshed": res}, text)
     return 0
 
 
