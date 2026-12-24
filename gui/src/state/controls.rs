@@ -10,6 +10,9 @@ use super::model::Model;
 use super::shared::Shared;
 use crate::args;
 
+/// The key of its messages, of which one shows at a time.
+pub const PLAYER: &str = "player";
+
 type Done = Box<dyn FnOnce(Option<Result<Playback, String>>) + Send>;
 
 /// Actions that say where to go. When two of a group follow each other, only the last one counts.
@@ -32,6 +35,8 @@ pub struct Controls {
     worker: Option<Sender<Asked>>,
     /// How many commands have no answer yet.
     waiting: usize,
+    /// What the last message said that a command failed with.
+    pub error: String,
 }
 
 impl Controls {
@@ -78,7 +83,8 @@ impl Model {
             Some(Ok(_)) if newest && self.shared.heard != heard => self.shared.control(ui, args!["status"]),
             Some(Ok(playback)) if newest => self.playback(ui, playback),
             Some(Err(error)) => {
-                message(ui, error).danger().key("player");
+                message(ui, &error).danger().key(PLAYER);
+                self.shared.controls.error = error;
                 if !asks {
                     self.shared.control(ui, args!["status"]);
                 }
