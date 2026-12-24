@@ -18,12 +18,13 @@ from ..core.config import (
     MusicConfig,
     config_from_dict,
     existing_config_path,
+    load_config,
     resolve_config_path,
 )
 from ..core.secrets import SECRET_KEY, redact
 from ..core.toml import dotted, set_key
 from ..errors import MusicctlError, UsageError
-from ..ops.config_file import rewrite
+from ..ops.config_file import restore, rewrite
 from ..platform import folders
 from ..platform.programs import EDITOR, find_program
 from ..platform.reading import read_text
@@ -57,7 +58,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `config`."""
     p.add_argument(
         "action",
-        choices=["path", "show", "options", "set", "unset", "secret", "init", "edit", "migrate"],
+        choices=["path", "show", "options", "set", "unset", "secret", "init", "edit", "restore", "migrate"],
         nargs="?",
         default="path",
     )
@@ -152,6 +153,36 @@ def _migrate(ctx: Context) -> None:
     )
 
 
+def _restore(ctx: Context, path: Path) -> None:
+    """Go back to the last settings that could be read."""
+    aside = restore(path, ctx.dry_run)
+    ctx.out.emit(
+        {"path": str(path), "broken": str(aside)},
+        f"{path} is again as it was when it could last be read. The broken file is kept as {aside.name}.",
+    )
+
+
+def _edit(path: Path) -> int:
+    editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or EDITOR
+    if not (program := find_program(editor)):
+        raise MusicctlError(f"The editor {editor} is not there. Name another one in the variable EDITOR.")
+    return subprocess.run([program, str(path)], check=False).returncode
+
+
+def _init(ctx: Context, path: Path) -> None:
+    """Also makes the folders that the example names: later they are only missing when their disk is."""
+    if path.exists():
+        raise UsageError(f"{path} already exists; not overwriting.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(example_text(), encoding="utf-8")
+    written = load_config(path)
+    for folder in (written.tracks_dir, written.playlists_dir):
+        folder.mkdir(parents=True, exist_ok=True)
+    ctx.out.emit(
+        {"path": str(path)}, f"Created {path} from the example; edit it with `musicctl config edit`."
+    )
+
+
 def run(ctx: Context) -> int:
     """Execute `config`."""
     action, path = ctx.args.action, _path(ctx)
@@ -177,18 +208,11 @@ def run(ctx: Context) -> int:
         found = options(ctx.cfg)
         ctx.out.emit(found, as_text(found))
     elif action == "init":
-        if path.exists():
-            raise UsageError(f"{path} already exists; not overwriting.")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(example_text(), encoding="utf-8")
-        ctx.out.emit(
-            {"path": str(path)}, f"Created {path} from the example; edit it with `musicctl config edit`."
-        )
+        _init(ctx, path)
+    elif action == "restore":
+        _restore(ctx, path)
     elif action == "edit":
-        editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or EDITOR
-        if not (program := find_program(editor)):
-            raise MusicctlError(f"The editor {editor} is not there. Name another one in the variable EDITOR.")
-        return subprocess.run([program, str(path)], check=False).returncode
+        return _edit(path)
     else:
         _migrate(ctx)
     return 0
@@ -201,6 +225,7 @@ def title(args: argparse.Namespace) -> str:
         "unset": f"Remove the setting {args.key}",
         "init": "Create the configuration",
         "edit": "Edit the configuration",
+        "restore": "Go back to the last settings that could be read",
         "migrate": "Copy the old configuration",
     }
     return texts.get(args.action, "")
@@ -219,8 +244,10 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         interactive=("edit", "secret"),
         needs_config=False,
+        without_settings=("path", "edit", "restore"),
         title=title,
         secrets=secrets,
     )

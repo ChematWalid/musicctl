@@ -22,6 +22,7 @@ musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
 # where is my config? create / edit it
 musicctl config path
 musicctl config edit            # $EDITOR
+musicctl config restore         # a broken file: back to the last one that could be read; the broken one is kept
 musicctl config options                      # every setting: what it is now, and what it can be
 musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
 musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
@@ -89,6 +90,19 @@ musicctl undo                       # revert the last playlist change (again = r
 musicctl undo Liked --list          # how it was before each of its last 20 changes
 musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
+
+**When YouTube refuses.** After many downloads, YouTube can take your computer for a robot. A list then waits and goes
+on, more slowly. If that does not help, it stops and says how many songs are left. They are not lost: run the same
+command again later, and it adds only what is missing. If it happens again and again, you can lend yt-dlp your login:
+
+```sh
+musicctl config set download.cookies firefox          # the browser where you are logged in
+musicctl config set download.cookies ~/cookies.txt    # or a file with cookies
+musicctl config unset download.cookies
+```
+
+YouTube then sees your account and can block it for many downloads, so nothing is chosen until you do it. On Windows,
+only Firefox lets other programs read its logins.
 
 Playlist names are case-insensitive (`liked` = `Liked`). Songs added by hand are **pinned**:
 the daily Spotify sync keeps them (`musicctl unpin PLAYLIST FILE` to stop that).
@@ -715,6 +729,7 @@ tail -f ~/.local/state/musicctl/sync.log
 ```sh
 musicctl library                          # where songs and playlists are, how large, what is wrong
 musicctl library use /mnt/disk/Music      # another library, or an empty folder; the present one stays as it is
+musicctl library keep                      # an empty folder is taken for the place of a missing disk: it is the right one
 musicctl -n library move /mnt/big/Music   # what a move would do
 musicctl library move /mnt/big/Music      # songs and playlists go there
 musicctl library add ~/Albums             # songs from a folder and those inside it: copied
@@ -855,6 +870,7 @@ the same. In a terminal its command is on the line after the text; a program has
 ```
 
 - `error.action` is what the error leads to, or `""`.
+- `error.detail` is only there when the config file cannot be read: the words of the parser.
 - `meta.actions` are what the `warnings` lead to, each once, in their order.
 - In `data`, `action` is beside the text that it belongs to: in each of the `findings` of `doctor` (`message`), in each
   login of `auth status` and of `setup` (`detail`), in `wrapped` (`note`), in each run
@@ -868,6 +884,8 @@ the same. In a terminal its command is on the line after the text; a program has
 | `prune_orphans` | what a sync would change that also deletes songs in no playlist |
 | `move_library` | move the folders with what is in them |
 | `show_library` | the folders of the library, and a move that has not ended: go on with it, or give it up |
+| `connect_disk` | a folder of the library is missing: connect its disk and look again, or see the folders |
+| `keep_library` | a folder of the library is empty and not the one from before, as when its disk is not connected: connect it and look again, or begin with the empty folder |
 | `add_songs` | add the songs of a folder |
 | `add_song` | add one song |
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |
@@ -877,6 +895,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `update_programs` | how to bring the programs up to date that YouTube and Spotify often break |
 | `edit_settings` | the settings |
 | `create_config` | make the config file, from the example |
+| `restore_config` | the config file cannot be read: go back to the last one that could; the broken file is kept beside it |
 | `set_secret` | the keys and passwords of services: which are missing, and set one |
 | `smart_starters` | smart playlists to begin with |
 | `count_plays` | count what is played, all the time |

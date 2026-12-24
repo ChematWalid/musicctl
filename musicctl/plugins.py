@@ -144,7 +144,7 @@ def _enabled(config_path: Path) -> bool:
     if (text := read_if_there(config_path)) is None:
         return True
     try:
-        return plugins_enabled(tomllib.loads(text))
+        return plugins_enabled(tomllib.loads(text.removeprefix(config.MARK)))
     except ValueError as exc:
         raise ValueError(f"{config_path}: {exc}") from exc
 

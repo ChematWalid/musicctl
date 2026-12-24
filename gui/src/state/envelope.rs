@@ -26,6 +26,9 @@ pub struct Failure {
     #[serde(rename = "type")]
     pub kind: String,
     pub message: String,
+    /// The same in the words of a program, for who knows them.
+    #[serde(default)]
+    pub detail: String,
     pub exit_code: i32,
     /// What it leads to.
     #[serde(default)]
@@ -48,10 +51,15 @@ pub struct Meta {
 impl Envelope {
     /// The data of a command that succeeded.
     pub fn data<T: DeserializeOwned>(self) -> Result<T, String> {
+        self.data_or_problem().map_err(|problem| problem.text)
+    }
+
+    /// The same, or why it failed with what helps.
+    pub fn data_or_problem<T: DeserializeOwned>(self) -> Result<T, Problem> {
         if !self.ok {
-            return Err(self.message());
+            return Err(self.problem());
         }
-        read(self.data)
+        Ok(read(self.data)?)
     }
 
     /// The player that the command started.
@@ -85,7 +93,8 @@ impl Envelope {
     pub fn problem(&self) -> Problem {
         let action = self.error.as_ref().map(|error| error.action).unwrap_or_default();
         let is_hint = self.error.as_ref().is_some_and(|error| error.kind == NOTHING_YET);
-        Problem { text: self.message(), action, is_hint }
+        let detail = self.error.as_ref().map(|error| error.detail.clone()).unwrap_or_default();
+        Problem { text: self.message(), detail, action, is_hint }
     }
 
     /// Why the command failed.
