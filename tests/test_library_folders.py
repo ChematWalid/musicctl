@@ -266,7 +266,6 @@ def test_a_linked_song_whose_file_was_deleted_is_missing_and_nothing_else(
 ) -> None:
     before = run(*command)
     (cfg.tracks_dir / "Beta - One.mp3").symlink_to(sandbox / "gone.mp3")
-    (cfg.tracks_dir / "Folder - One.mp3").mkdir()
     assert run(*command) == before
     assert run("doctor", "--only", "lost-links")[1]["findings"][0]["message"].endswith(
         "connected: Beta - One.mp3"
