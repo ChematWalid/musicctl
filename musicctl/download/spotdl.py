@@ -123,7 +123,7 @@ def download_via_spotdl(
         )
         log.debug("Running spotdl: %s", loggable(cmd))
         if on_progress:
-            on_progress(5.0, "Resolving song")
+            on_progress(5.0, "Searching with spotDL")
         proc = Popen(cmd, cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=PIPE, stderr=STDOUT, bufsize=1)
         output = stream_output(proc, on_progress)
         code = proc.wait()

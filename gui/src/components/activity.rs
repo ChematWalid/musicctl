@@ -15,6 +15,7 @@ use crate::state::covers::Art;
 use crate::state::jobs::Job;
 use crate::state::loaded::Answer;
 use crate::state::missing::NOT_DOWNLOADED;
+use crate::state::refused::Refused;
 use crate::state::remedy::remedy;
 use crate::text::{ago, count_tracks, now, took};
 use crate::theme::{size, space};
@@ -56,11 +57,14 @@ pub struct RunCover {
 }
 
 /// How a run goes or went, with the `cover` of what it was about, if that is known. `open` shows its results.
+///
+/// `choose` draws the songs that it could not download, each with what there is instead.
 pub fn activity_item(
     ui: &mut Ui<'_>,
     group: &Group<'_>,
     cover: Option<&RunCover>,
     open: bool,
+    choose: impl FnOnce(&mut Ui<'_>, &[Refused]),
 ) -> Option<ItemEvent> {
     let run = &group.run;
     let mut event = None;
@@ -80,7 +84,7 @@ pub fn activity_item(
                     event = cancel_button(ui, job).then_some(ItemEvent::Cancel);
                 }
             });
-            event = told(ui, run, title, open).or(event.take());
+            event = told(ui, run, title, open, choose).or(event.take());
             event = ways_out(ui, run, title).or(event.take());
             for removed in run.entry.iter().flat_map(|entry| &entry.removed) {
                 event = went(ui, removed).or(event.take());
@@ -96,13 +100,23 @@ pub fn activity_item(
 /// it did.
 ///
 /// It has no box, unlike what was just done here: this is history.
-fn told(ui: &mut Ui<'_>, run: &Run<'_>, title: &str, open: bool) -> Option<ItemEvent> {
+fn told(
+    ui: &mut Ui<'_>,
+    run: &Run<'_>,
+    title: &str,
+    open: bool,
+    choose: impl FnOnce(&mut Ui<'_>, &[Refused]),
+) -> Option<ItemEvent> {
     let summary = run.entry.and_then(|entry| entry.summary.as_deref());
     let missing = run.missing();
     let about_them = summary.filter(|text| missing.is_some() && text.contains(NOT_DOWNLOADED));
     let summary = summary.filter(|text| about_them.is_none() && run.error() != Some(text));
     let list = missing.and_then(|(words, list)| {
         let line = about_them.map_or(words, str::to_owned);
+        if let Some(missing) = run.job.and_then(|job| job.missing.as_ref()) {
+            ui.collapsible(line).default_open(open).children(|ui| choose(ui, &missing.songs));
+            return None;
+        }
         let Some(list) = list else {
             ui.text(line).muted().w_fill().selectable();
             return None;

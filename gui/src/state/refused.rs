@@ -1,6 +1,7 @@
 //! Songs that were not downloaded, as no result of the search is surely the song, and what there is instead.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use cpui::Ui;
 use serde::Deserialize;
@@ -10,6 +11,7 @@ use super::envelope::Envelope;
 use super::job_report::report;
 use super::message::message;
 use super::shared::Shared;
+use super::suggestions::Suggestion;
 use crate::args;
 use crate::nav::Command;
 use crate::text::count_tracks;
@@ -25,6 +27,16 @@ pub struct Choice {
     pub url: String,
     /// What is different.
     pub why: String,
+    /// A picture on this computer.
+    pub cover: Option<PathBuf>,
+}
+
+impl Choice {
+    /// It can be listened to like a song that musicctl suggests.
+    pub fn suggestion(&self) -> Suggestion {
+        let Choice { title, channel, url, cover, .. } = self.clone();
+        Suggestion { artist: channel, title, url, cover, ..Suggestion::default() }
+    }
 }
 
 /// A song that was not downloaded.
@@ -78,6 +90,8 @@ pub struct Refusals {
     pub list: Vec<Refused>,
     /// Those for which something else was added: a sync forgets them only the next time.
     settled: Vec<Refused>,
+    /// The list was on the screen when it was drawn last: then no message has to lead there.
+    pub in_sight: bool,
     /// What the last sync of each service missed. `doctor` does not know those that have no id there.
     missed: BTreeMap<String, Vec<Refused>>,
 }
@@ -149,15 +163,12 @@ fn target(args: &[String]) -> &str {
 
 /// The songs that `add`, `batch` or an import with these `args` did not download, by its answer.
 fn refused_by(args: &[String], data: &Value) -> Vec<Refused> {
-    let choices: Vec<Choice> = serde_json::from_value(data["choices"].clone()).unwrap_or_default();
     let mut songs = read(&data["failed"], target(args));
+    if args.first().is_some_and(|name| name == "add") {
+        songs.extend(read(&data["not_downloaded"], target(args)));
+    }
     for file in data["imports"].as_array().into_iter().flatten() {
         songs.extend(read(&file["failed"], file["playlist"].as_str().unwrap_or_default()));
-    }
-    if let Some(song) = args.last().filter(|_| !choices.is_empty()) {
-        let (song, playlist) = (song.clone(), target(args).to_owned());
-        let why = "No result is surely this song.".to_owned();
-        songs.push(Refused { song, why, playlist, choices, ..Refused::default() });
     }
     songs
 }
@@ -180,8 +191,14 @@ fn tell_missing(ui: &mut Ui<'_>, title: &str, songs: &[Refused]) {
 
 impl Shared {
     /// Downloads `song`, a name or a link, into `playlist`.
-    pub fn add_song(&mut self, ui: &Ui<'_>, song: &str, playlist: &str) {
-        self.run(ui, format!("Add {song}"), args!["add", format!("--playlist={playlist}"), "--", song]);
+    ///
+    /// Returns the number of the job.
+    pub fn add_song(&mut self, ui: &Ui<'_>, song: &str, playlist: &str) -> u64 {
+        self.start_and_tell(
+            ui,
+            format!("Add {song}"),
+            args!["add", format!("--playlist={playlist}"), "--", song],
+        )
     }
 
     /// Says which playlist has the song of an `add` now, and offers to open it: it may be called otherwise than it
@@ -212,15 +229,20 @@ impl Shared {
     /// there are any.
     pub(super) fn tell_refused(&mut self, ui: &mut Ui<'_>, args: &[String], answer: &Envelope) -> bool {
         let songs = refused_by(args, &answer.data);
-        let toast = match &songs[..] {
+        let (text, about) = match &songs[..] {
             [] => return false,
-            [one] => message(ui, format_args!("Not downloaded: {}", one.song)),
-            many => message(ui, format_args!("{} were not downloaded", count_tracks(many.len()))),
+            [one] if one.choices.is_empty() => {
+                (format!("Not found: {}", one.song), "Check how it is written.")
+            }
+            [one] => (format!("Not downloaded: {}", one.song), "Choose one of the results."),
+            many => {
+                (format!("{} were not downloaded", count_tracks(many.len())), "Choose among the results.")
+            }
         };
-        toast
-            .warning()
-            .description("The list says why, and what there is instead.")
-            .action("Show", Command::AddSong);
+        if !self.refusals.in_sight {
+            let toast = message(ui, text).warning().description(about);
+            toast.action("Show", Command::AddSong);
+        }
         songs.into_iter().rev().for_each(|song| self.refusals.note(song));
         true
     }
@@ -244,17 +266,24 @@ impl Shared {
 
     /// Adds `choice` in place of `song`: a link is taken as it is.
     pub fn add_choice(&mut self, ui: &Ui<'_>, song: Refused, choice: &Choice) {
-        let title = adding(&song);
-        self.start(ui, title.clone(), song.command(choice), move |model, ui, result| {
-            if result.as_ref().is_ok_and(|it| it.ok) {
+        let title = adding(&song.song);
+        let command = song.command(choice);
+        let playlist = format!("--playlist={}", song.playlist);
+        let name = if song.choices.is_empty() { song.song.clone() } else { choice.title.clone() };
+        self.start(ui, title.clone(), command, move |model, ui, result| {
+            let done = result.as_ref().ok().filter(|it| it.ok);
+            let told = done.is_some_and(|it| model.shared.tell_added(ui, &[playlist, name], it));
+            if done.is_some() {
                 model.shared.refusals.settle(song);
             }
-            report(model, ui, &title, result);
+            if !told {
+                report(model, ui, &title, result);
+            }
         });
     }
 }
 
 /// The name of the job that adds something in place of `song`.
-pub fn adding(song: &Refused) -> String {
-    format!("Add another result for {}", song.song)
+pub fn adding(song: &str) -> String {
+    format!("Add another result for {song}")
 }

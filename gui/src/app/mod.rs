@@ -156,6 +156,7 @@ impl App for Gui {
         while let Ok(task) = self.inbox.try_recv() {
             task(&mut self.model, ui);
         }
+        self.shared.refusals.in_sight = false;
         self.follow_names();
         self.refresh(ui);
         let Model { shared, daily, home, suggestions, page, .. } = &mut self.model;
