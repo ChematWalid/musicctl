@@ -178,7 +178,7 @@ fn playlists(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, _: &
     let about = "Log in to have your playlists here too, now or later in Settings. “Sync and services” then \
                  downloads them.";
     ui.text(about).w_fill();
-    accounts::cards(ui, shared, around.accounts, &["spotify", "ytmusic"]);
+    accounts::cards(ui, shared, around.accounts, &["spotify", "ytmusic"], false);
 }
 
 fn wishes(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &Found) {
