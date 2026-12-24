@@ -28,9 +28,6 @@ impl Gui {
         if ui.action(Command::News) {
             self.shared.open_url(ui, news::page());
         }
-        if ui.action(Command::News) {
-            self.shared.open_url(ui, news::page());
-        }
         if ui.action(Command::Rules) {
             self.page = Page::Smart;
         }
