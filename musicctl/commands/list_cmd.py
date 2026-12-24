@@ -165,6 +165,8 @@ def run(ctx: Context) -> int:
         }
         for i, e in enumerate(entries, start=1)
     ]
+    if not rows:
+        log.info("%s is empty.", name, extra={"action": "add_song"})
     text = "\n".join(f"{r['index']:4d}. {r['label']}" + (" [pinned]" if r["pinned"] else "") for r in rows)
     ctx.out.emit(rows, text)
     return 0

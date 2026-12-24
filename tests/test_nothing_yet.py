@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from musicctl.app import App
@@ -26,6 +28,29 @@ def test_an_empty_list_leads_on(
     shown = capsys.readouterr()
     assert said in shown.err and next_step in shown.err
     assert not shown.out.strip()
+
+
+@pytest.mark.parametrize("what", ["genres", "clean", "cover"])
+def test_tags_of_a_library_that_is_not_made_yet(
+    what: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "config.toml"
+    config.write_text("", encoding="utf-8")
+    assert main(["-c", str(config), "tag", what]) == 0
+    shown = capsys.readouterr()
+    assert "There is no music yet." in shown.err and "Errno" not in shown.err
+
+
+def test_an_empty_playlist_says_so(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    (cfg.playlists_dir / "Evening.m3u8").write_text("#EXTM3U\n", encoding="utf-8")
+    assert main(["-c", str(cfg.path), "list", "Evening"]) == 0
+    shown = capsys.readouterr()
+    assert "Evening is empty." in shown.err and not shown.out.strip()
+
+
+def test_before_the_first_recommendation(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["-c", str(cfg.path), "recommend", "last"]) == 0
+    assert "Nothing was recommended yet." in capsys.readouterr().err
 
 
 def test_a_kind_that_nothing_has_is_no_empty_library(
