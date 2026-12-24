@@ -74,13 +74,24 @@ pub struct Merge {
     pub keep_duplicates: bool,
 }
 
+/// Those of `names` that are `old` become `new`.
+pub fn rename<'a>(names: impl IntoIterator<Item = &'a mut String>, old: &str, new: &str) {
+    names.into_iter().filter(|name| name.trim() == old).for_each(|name| new.clone_into(name));
+}
+
 impl Shared {
     pub fn create_playlist(&mut self, ui: &mut Ui<'_>) {
         self.prompt(ui, "New playlist", "Name", "", "Create", |model, ui, name| {
             let args = args!["playlist", "create", "--", name.as_str()];
-            model.shared.edit_then(ui, &name, args, format!("Created {name}"), |model, ui, name| {
-                model.open(ui, Source::Playlist(name));
-            });
+            model.shared.edit_then(
+                ui,
+                &name,
+                args,
+                |name| format!("Created {name}"),
+                |model, ui, name| {
+                    model.open(ui, Source::Playlist(name));
+                },
+            );
         });
     }
 
@@ -89,14 +100,14 @@ impl Shared {
         let old = name.to_owned();
         self.prompt(ui, format!("Rename {name}"), "New name", name, "Rename", move |model, ui, new| {
             let args = args!["playlist", "rename", "--", old.as_str(), new.as_str()];
-            let old = old.clone();
+            let (old, before) = (old.clone(), old.clone());
             model.shared.edit_then(
                 ui,
                 &new,
                 args,
-                format!("Renamed {old} to {new}"),
+                move |new| format!("Renamed {before} to {new}"),
                 move |model, ui, new| {
-                    model.shared.refusals.rename(&old, &new);
+                    model.shared.renamed.push((old.clone(), new.clone()));
                     if model.browse.source == Source::Playlist(old) {
                         model.open(ui, Source::Playlist(new));
                     }
@@ -136,9 +147,15 @@ impl Shared {
     pub fn slice_playlist(&mut self, ui: &Ui<'_>, source: &str, slice: &Slice) {
         let name = slice.name.trim();
         let args = slice.args(name, source);
-        self.edit_then(ui, name, args, format!("Created {name}"), |model, ui, name| {
-            model.open(ui, Source::Playlist(name));
-        });
+        self.edit_then(
+            ui,
+            name,
+            args,
+            |name| format!("Created {name}"),
+            |model, ui, name| {
+                model.open(ui, Source::Playlist(name));
+            },
+        );
     }
 
     pub fn import_playlists(&mut self, ui: &Ui<'_>, import: &Import) {

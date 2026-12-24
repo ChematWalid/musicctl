@@ -76,7 +76,7 @@ impl Browse {
         args.extend(positions.iter().map(ToString::to_string));
         let rows = (to - 1..to - 1 + positions.len()).collect();
         let done = format!("Moved {} in {name}", count_tracks(positions.len()));
-        shared.edit_then(ui, &name, args, done, |model, _, _| model.browse.moved = Some(rows));
+        shared.edit_then(ui, &name, args, |_| done, |model, _, _| model.browse.moved = Some(rows));
     }
 
     /// Lets a sync remove the selected tracks again.

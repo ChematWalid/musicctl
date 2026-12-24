@@ -13,22 +13,20 @@ from ...core.config import MusicConfig
 from ...download.spotdl_env import spotdl_python
 from ...errors import MusicctlError
 from ...helpers import HELPERS_DIR
-from .spotdl_cli import credentials
+from .spotdl_cli import credentials, run_spotdl
 
 log = logging.getLogger("musicctl")
 
 
 def run_auth(spotdl_bin: str, cfg: MusicConfig) -> int:
     """Launch spotDL's login flow; the token is cached by spotDL. Returns spotDL's exit code."""
-    client_id, client_secret = credentials(cfg)
+    client_id, _secret = credentials(cfg)
     with tempfile.TemporaryDirectory(prefix="musicctl-auth-") as tmp:
-        cmd = [spotdl_bin, "save", "saved", "--save-file", str(Path(tmp) / "auth_test.spotdl"), "--user-auth"]
+        args = ["save", "saved", "--save-file", str(Path(tmp) / "auth_test.spotdl"), "--user-auth"]
         if client_id:
-            cmd += ["--client-id", client_id]
-        if client_secret:
-            cmd += ["--client-secret", client_secret]
+            args += ["--client-id", client_id]
         log.info("Launching spotDL interactive Spotify authentication...")
-        result = jobs.run(cmd)
+        result = run_spotdl(spotdl_bin, cfg, args)
     if result.returncode == 0:
         log.info("Authentication successful and cached for future syncs.")
     else:

@@ -10,7 +10,7 @@ from typing import Any
 from ..core.manifest import unpin_track
 from ..core.models import PlaylistEntry, TrackResult
 from ..core.store import PlaylistStore
-from ..download import refusal, resolve_and_download, way_out
+from ..download import refusal, resolve_and_download, way_out, written_by_others
 from ..smart.context import Candidate
 from ..ui.progress import ProgressTracker
 
@@ -47,7 +47,7 @@ def localize(
         try:
             found = resolve_and_download(
                 store.cfg,
-                query=track.url or track.label,
+                query=written_by_others(track.url or track.label),
                 artist=track.artist.split(",")[0].strip(),
                 title=track.title,
                 dry_run=dry_run,

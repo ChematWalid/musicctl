@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ...core.config import MusicConfig, expand_path, resolve_config_path
 from ...core.naming import AUDIO_EXTENSIONS
+from ...core.snapshots import Snapshots
 from ...core.toml import set_key
 from ...errors import MusicctlError, UsageError
 from ...platform.drives import free_space
@@ -77,6 +78,21 @@ def _problem(cfg: MusicConfig, path: Path, what: str) -> str:
     if not can_change(path):
         return f"The folder of the {what} cannot be changed: {path}."
     return ""
+
+
+def refuse_missing(cfg: MusicConfig, needs_playlists: bool = False) -> None:
+    """
+    Raises `MusicctlError` when a folder of the library is not there and is not to be made anew.
+
+    That of the playlists may be missing until the first one is made, unless `needs_playlists`.
+    """
+    had_playlists = needs_playlists or Snapshots(cfg.state_dir).latest_changed() is not None
+    for path, what, needed in (
+        (cfg.tracks_dir, "songs", True),
+        (cfg.playlists_dir, "playlists", had_playlists),
+    ):
+        if needed and not path.is_dir() and (problem := _problem(cfg, path, what)):
+            raise MusicctlError(problem)
 
 
 def look(cfg: MusicConfig) -> tuple[FolderState, FolderState]:

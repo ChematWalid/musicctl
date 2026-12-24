@@ -11,6 +11,7 @@ use crate::components::section::section;
 use crate::screens::previews;
 use crate::state::loaded::Loaded;
 use crate::state::options::pairs;
+use crate::state::playlists::rename;
 use crate::state::push::{AFTER, PRIVATE, PUSH, push_command};
 use crate::state::shared::Shared;
 use crate::theme::{size, space};
@@ -38,6 +39,10 @@ impl Default for Exchange {
 }
 
 impl Exchange {
+    pub fn rename(&mut self, old: &str, new: &str) {
+        rename(self.push.iter_mut().chain(&mut self.pull), old, new);
+    }
+
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, difference: &mut Loaded<Value>) {
         let names = shared.playlist_names();
         let about = "“Push” sends your playlists to a service. “Pull” brings back what you changed there.";

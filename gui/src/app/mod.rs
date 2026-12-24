@@ -151,11 +151,13 @@ impl App for Gui {
             ui.set_keymap(keymap());
             ui.set_locale(locale());
             self.shared.listen(ui);
+            self.model.tell_news(ui);
         }
         while let Ok(task) = self.inbox.try_recv() {
             task(&mut self.model, ui);
         }
         self.shared.refusals.in_sight = false;
+        self.follow_names();
         self.refresh(ui);
         let Model { shared, daily, home, suggestions, page, .. } = &mut self.model;
         daily.follow(ui, shared);
