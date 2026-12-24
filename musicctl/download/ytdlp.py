@@ -18,6 +18,7 @@ from ..core.naming import ARTIST_BYTES, TITLE_BYTES, file_stem
 from ..core.rewriting import rewriting
 from ..core.tag_writing import write_fields
 from ..errors import DownloadError, MusicctlError
+from ..platform.files import replace
 from ..smart.tags import read_tags
 from . import cookies
 from .patience import look_for_refusal, patiently
@@ -162,7 +163,14 @@ def _name(cfg: MusicConfig, path: Path, artist: str, title: str, is_known: bool)
     except MusicctlError as exc:
         log.debug("%s keeps the tags of its video: %s", path.name, exc)
     own = path.with_name(f"{file_stem(artist, title)}{path.suffix}")
-    return path.rename(own) if is_cut and not own.exists() else path
+    if not is_cut or own.exists():
+        return path
+    try:
+        replace(path, own)
+    except OSError as exc:
+        log.warning("%s keeps its short name: %s", path.name, exc)
+        return path
+    return own
 
 
 def download_via_ytdlp(

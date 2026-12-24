@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import errno
+import os
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -146,6 +150,28 @@ def test_long_titles_that_begin_alike_stay_apart(cfg: MusicConfig, web: Download
     entries = PlaylistStore(cfg).load("Mix")
     assert [entry.label for entry in entries] == [f"Juno Reed - {LONG} I", f"Juno Reed - {LONG} II"]
     assert len({entry.filename for entry in entries}) == 2
+
+
+def test_a_song_that_cannot_be_renamed_keeps_its_name(
+    cfg: MusicConfig, web: Downloaders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Windows, a virus scanner may hold a new file."""
+    own = f"{file_stem('Juno Reed', LONG)}.mp3"
+
+    def unless_held(rename: Callable[..., None]) -> Callable[..., None]:
+        def held(source: Path, target: Path, **options: Any) -> None:
+            if Path(target).name == own:
+                raise PermissionError(errno.EACCES, "It is held", str(target))
+            rename(source, target, **options)
+
+        return held
+
+    for name in ("rename", "replace"):
+        monkeypatch.setattr(os, name, unless_held(getattr(os, name)))
+    assert add(cfg, LINK, "-p", "Mix") == 0
+    [entry] = PlaylistStore(cfg).load("Mix")
+    assert entry.filename != own and entry.label == f"Juno Reed - {LONG}"
+    assert (cfg.tracks_dir / entry.filename).is_file()
 
 
 def test_a_playlist_that_is_there_may_have_a_long_name(cfg: MusicConfig, web: Downloaders) -> None:
