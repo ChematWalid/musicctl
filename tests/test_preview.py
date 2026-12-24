@@ -23,13 +23,12 @@ from musicctl.core.models import PlaylistEntry
 from musicctl.download import spotdl_env
 from musicctl.download.providers import video_url
 from musicctl.errors import MusicctlError, UsageError
-from musicctl.platform.reading import read_text
 from musicctl.services import last_played, player_settings, queue, suggestions, watch
-from musicctl.services.control import act, preview, status
+from musicctl.services.control import MpvControl, act, preview, status
 from musicctl.services.control.preview import why
 from musicctl.services.listening import Playback
-from musicctl.services.place import Source
-from musicctl.services.player import started_players
+from musicctl.services.place import Place, Source
+from musicctl.services.player import Started, started_players
 from musicctl.services.suggestions import Recommendation
 from tests.conftest import executable, silent
 from tests.test_real_mpv import run, until
@@ -81,6 +80,20 @@ def files(folder: Path) -> set[Path]:
     return {path for path in folder.rglob("*") if path.is_file() and path.suffix != ".lock"}
 
 
+def saved_place(cfg: MusicConfig) -> Place:
+    return last_played._saved(cfg.state_dir / last_played.FILENAME)
+
+
+def place_of_the_paused(cfg: MusicConfig, list_player: Started) -> Place:
+    """The saved place, once it is where `list_player` stands: mpv says that it is paused before it saves."""
+    [stands_at] = MpvControl(cfg, list_player).ask(("get_property", "time-pos"))
+    deadline = time.monotonic() + 10
+    while (place := saved_place(cfg)).seconds != stands_at:
+        assert time.monotonic() < deadline, (place, stands_at)
+        time.sleep(0.02)
+    return place
+
+
 def test_a_preview_plays_beside_the_list_which_waits(stream: Path, cfg: MusicConfig) -> None:
     """The place is that of the list that waits. Nobody has recommended the video."""
     assert run(stream, "-q", "play", "Mix", "--background", "--start", "2") == 0
@@ -89,9 +102,10 @@ def test_a_preview_plays_beside_the_list_which_waits(stream: Path, cfg: MusicCon
     act(cfg, "resume")
     suggestions.keep(cfg.state_dir, [song(ONE, "Alif, Ba - Song - Live")])
     before = files(stream)
+    [list_player] = started_players(cfg)
 
     assert run(stream, "-q", "play", "--background", "--url", ONE, TWO) == 0
-    saved = read_text(cfg.state_dir / last_played.FILENAME)
+    waits_at = place_of_the_paused(cfg, list_player)
     now = status(cfg)
     assert (now.preview, now.url, now.file, now.source) == (True, ONE, None, None)
     assert (now.state, now.artist, now.title) == ("playing", "Alif, Ba", "Song - Live")
@@ -102,7 +116,7 @@ def test_a_preview_plays_beside_the_list_which_waits(stream: Path, cfg: MusicCon
 
     assert act(cfg, "next").url == TWO
     until(cfg, lambda now: now.title == "Some video")
-    assert read_text(cfg.state_dir / last_played.FILENAME) == saved
+    assert saved_place(cfg) == waits_at
     now = act(cfg, "stop")
     assert (now.preview, now.title, now.state) == (False, "Two", "paused")
     assert 45 < (now.position or 0) < 60
