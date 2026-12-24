@@ -20,6 +20,8 @@ def save(
     """
     Download `recs` into the playlist `name` ("": none) and those of `-p`.
 
+    With `replace`, the new songs replace the old ones in one save, so that `undo` finds the old ones.
+
     Returns:
         The songs that are there, and those that were not downloaded. Without any, no playlist changes.
     """
@@ -34,7 +36,7 @@ def save(
     )
     if not entries:
         return entries, refused
-    if name and replace:  # in one save, so that `undo` finds the old tracks
+    if name and replace:
         unique = list({e.filename: e for e in entries}.values())
         ctx.store.save(name, unique, dry_run=ctx.dry_run)
         if not args.no_pin and not ctx.dry_run:

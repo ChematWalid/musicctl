@@ -71,16 +71,20 @@ SECRETS = {
 
 
 def redact(value: Any, key: str = "") -> Any:
-    """A setting (or table, or list of program options) with every secret in it replaced by `HIDDEN`."""
+    """
+    A setting (or table, or list of program options) with every secret in it replaced by `HIDDEN`.
+
+    In a list, `--client-secret` hides what follows; in a text, `--password=X` hides X.
+    """
     if isinstance(value, dict):
         return {k: redact(v, k) for k, v in value.items()}
     if SECRET_KEY.search(key) and value:
         return HIDDEN
-    if isinstance(value, list):  # --client-secret X
+    if isinstance(value, list):
         options = [v if isinstance(v, str) and v.startswith("--") and "=" not in v else "" for v in value]
         return [redact(v, option) for option, v in zip(["", *options], value, strict=False)]
     if isinstance(value, str):
-        option, equals, _rest = value.partition("=")  # --password=X
+        option, equals, _rest = value.partition("=")
         if equals and option.startswith("--") and SECRET_KEY.search(option):
             return f"{option}={HIDDEN}"
         return URL_LOGIN.sub(f"{HIDDEN}@", value)

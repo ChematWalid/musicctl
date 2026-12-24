@@ -35,9 +35,10 @@ def symlink(source: Path, link: Path) -> bool:
 
 
 def _target(source: Path, link: Path) -> str:
+    """Relative, except to another drive, to which there is no such path."""
     try:
         return os.path.relpath(source, link.parent)
-    except ValueError:  # on another drive
+    except ValueError:
         return str(source)
 
 
