@@ -36,13 +36,20 @@ uv tool install spotdl
 
 ## A new version
 
-Start the new installer; the old version need not be removed. It closes the window. Music that plays goes on, and
-songs, playlists and settings stay as they are.
+Start the new installer; the old version need not be removed. It says “Update musicctl 0.1.0 to 0.2.0” and asks
+nothing else. It closes the GUI, and the end of the installer opens it again where it was. Music that plays goes on, and
+counting is on again if it was. Songs, playlists, plays, settings and logins stay as they are.
+
+The installer of the version that you have repairs it: it puts all files of the program back.
+
+An older version may not understand everything that a newer one saved. So its installer asks first, and puts a backup of
+your playlists and settings into your documents (`musicctl restore` reads it). Without questions (`/VERYSILENT`) it
+refuses. The installer of 0.1.0 does not do this yet: make a backup yourself before you go back to it.
 
 ## Remove it
 
-Settings of Windows → Apps → Installed apps → musicctl → Uninstall. This also turns off counting and the daily
-recommendations. It does not touch your music, and leaves these two folders, which you can delete yourself:
+Settings of Windows → Apps → Installed apps → musicctl → Uninstall. This also turns off counting, the daily
+recommendations and the music for the phone. It does not touch your music, and leaves these two folders, which you can delete yourself:
 
 | Folder | What is in it |
 | --- | --- |

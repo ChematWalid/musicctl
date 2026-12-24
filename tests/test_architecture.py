@@ -131,6 +131,15 @@ def python_text_without_encoding(sources: Sources) -> set[str]:
     }
 
 
+def what_ends_the_isolation(sources: Sources) -> set[str]:
+    """The `undo` of `monkeypatch` also takes back what fixtures have set; `with monkeypatch.context()` ends its own only."""
+    return {
+        p
+        for p, text in sources.items()
+        if p.startswith("tests/") and re.search(r"\bmonkeypatch\.undo\(", text)
+    }
+
+
 def _guesses_the_encoding(call: ast.Call) -> bool:
     options = {k.arg: ast.unparse(k.value) for k in call.keywords}
     name = call.func.attr if isinstance(call.func, ast.Attribute) else ast.unparse(call.func)
@@ -390,6 +399,7 @@ RULES: tuple[Rule, ...] = (
     python_imports_private,
     python_asks_the_system,
     python_text_without_encoding,
+    what_ends_the_isolation,
     python_reads_directly,
     python_comments,
     the_systems_differ,
@@ -410,6 +420,9 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
     python_reads_directly: {
         "musicctl/core/copying.py": "songs, in parts; nobody replaces them meanwhile",
         "musicctl/lyrics/wasm/build.py": "it builds the module, for developers",
+    },
+    what_ends_the_isolation: {
+        "tests/test_isolation.py": "it shows that the isolation stays",
     },
     python_imports_upwards: {
         "musicctl/commands/completion.py -> cli": "it completes the whole parser; imported when it runs",
@@ -525,6 +538,7 @@ def rust_function(lines: int) -> str:
         (python_imports_upwards, "musicctl/platform/a.py", "from ..errors import c", "from ..core import c"),
         (python_asks_the_system, "musicctl/core/a.py", "import socket", "import fcntl"),
         (python_asks_the_system, "musicctl/core/a.py", '"""Asks busctl."""', 'x = ["busctl", "list"]'),
+        (what_ends_the_isolation, "tests/a.py", "with monkeypatch.context():", "monkeypatch" + ".undo()"),
         (python_asks_the_system, "musicctl/core/a.py", "x = os.environ", "x = sys.platform == 'linux'"),
         (python_text_without_encoding, "musicctl/a.py", 'a.open("rb")', 'a.open("w")'),
         (

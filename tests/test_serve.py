@@ -253,9 +253,7 @@ def test_concurrent_writes_and_reads_lose_nothing(server: RpcServer) -> None:
         t.join()
     assert len(replies) == 27
     failed = [r["error"]["message"] for r in replies if not r["ok"]]
-    assert sorted(m.replace("\\", "/").rsplit("/", 1)[1] for m in failed) == [
-        f"missing{i}.m3u8" for i in range(9)
-    ]
+    assert sorted(failed) == [f"There is no playlist 'missing{i}'." for i in range(9)]
     for i in range(3):
         assert labels(call(server, "query", pipeline=f"list New{i}")) == ["Alpha - One", "Beta - Two"]
 
@@ -266,7 +264,6 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
     state = sandbox / "state" / "serve.json"
     proc = subprocess.Popen(
         [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "-n", "serve", "--port", "0"],
-        env={**os.environ, "PATH": "/usr/bin:/bin"},
         stderr=subprocess.PIPE,
         text=True,
     )
@@ -305,7 +302,6 @@ def test_the_server_can_be_reached_while_the_library_is_read(sandbox: Path) -> N
     os.mkfifo(song)
     proc = subprocess.Popen(
         [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"],
-        env={**os.environ, "PATH": "/usr/bin:/bin"},
         stderr=subprocess.PIPE,
         text=True,
     )

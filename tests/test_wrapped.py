@@ -29,10 +29,10 @@ JUNO, MIRA, ADA = ("Juno Reed", "Harbour"), ("Mira Vale", "Tides"), ("Ada Finch"
 @pytest.fixture(autouse=True)
 def behind_utc(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Local time is ten hours behind UTC."""
-    monkeypatch.setenv("TZ", "XXX+10")
-    read_time_zone()
-    yield
-    monkeypatch.undo()
+    with monkeypatch.context() as zone:
+        zone.setenv("TZ", "XXX+10")
+        read_time_zone()
+        yield
     read_time_zone()
 
 
