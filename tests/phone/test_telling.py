@@ -12,11 +12,12 @@ import pytest
 
 from musicctl.app import App, open_app
 from musicctl.core.config import MusicConfig
+from musicctl.core.lock import library_lock
 from musicctl.errors import UsageError
 from musicctl.history import HISTORY, Play, journal
 from musicctl.history.mpris import MPRIS
 from musicctl.history.phone import PHONE
-from musicctl.phone import Api, refreshing
+from musicctl.phone import Api, refreshing, telling
 from musicctl.phone.ids import song_id
 from tests.phone.asking import XML, api_of, ask, ask_xml
 
@@ -193,3 +194,13 @@ def test_plays_of_the_phone_can_be_a_source_of_their_own(api: Api, cfg: MusicCon
     assert [play.title for play in HISTORY.get("phone").plays(cfg)] == ["One"]
     with pytest.raises(UsageError, match="--from phone"):
         HISTORY.get("all").to_scrobble(cfg)  # type: ignore[attr-defined]
+
+
+def test_a_like_while_something_else_changes_the_library_gets_the_reason(
+    api: Api, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(telling, "BUSY_SECONDS", 0.0)
+    with library_lock(cfg.state_dir):
+        answer = ask(api, "star", id=ONE)
+    assert answer["status"] == "failed" and "being changed" in answer["error"]["message"]
+    assert ask(api, "star", id=ONE)["status"] == "ok"
