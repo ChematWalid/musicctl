@@ -52,6 +52,7 @@ impl Gui {
     fn follow_library(&mut self, ui: &mut Ui<'_>) {
         if ui.action(Command::Folders) {
             self.page = Page::Settings;
+            self.model.setup.folders.reload();
             self.settings.show_library();
         }
         if ui.action(Command::SetAside) {

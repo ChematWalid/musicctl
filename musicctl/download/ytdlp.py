@@ -24,7 +24,7 @@ from . import cookies
 from .patience import look_for_refusal, patiently
 from .probe import probe_audio
 from .progress import ProgressCallback
-from .reasons import reason
+from .reasons import look_for_full_disk, reason
 from .tools import find_ytdlp
 from .video_titles import Video
 
@@ -132,6 +132,7 @@ def _run(cmd: list[str], on_progress: ProgressCallback | None) -> list[str]:
                 _report(line, on_progress)
     if proc.wait() != 0:
         printed = "\n".join(lines)
+        look_for_full_disk(printed)
         look_for_refusal(printed)
         raise DownloadError(f"yt-dlp cannot download it: {reason(printed)}")
     return lines
