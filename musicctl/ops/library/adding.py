@@ -28,7 +28,7 @@ from ...platform.files import remove, settle_folder
 from ...services import daily_runs
 from ...smart.tags import read_tags
 from .checking import enough_space, size_of
-from .folders import is_set_up
+from .folders import refuse_missing
 from .meter import Meter
 
 log = logging.getLogger("musicctl")
@@ -185,8 +185,7 @@ def _ready(cfg: MusicConfig, raw: str | Path) -> Path:
         raise UsageError(f"There is no folder {folder}.")
     if folder == cfg.tracks_dir or cfg.tracks_dir in folder.parents:
         raise UsageError(f"The songs in {folder} are in the library already.")
-    if not cfg.tracks_dir.is_dir() and is_set_up(cfg):
-        raise MusicctlError(f"The folder of the songs is not there: {cfg.tracks_dir}. Is its disk connected?")
+    refuse_missing(cfg)
     return folder
 
 

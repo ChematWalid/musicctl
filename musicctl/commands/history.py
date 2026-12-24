@@ -85,6 +85,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         title=lambda args: "Import plays" if args.action == IMPORT else "",
     )
 )

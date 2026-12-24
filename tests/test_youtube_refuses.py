@@ -13,6 +13,7 @@ from musicctl.core.progress import no_progress
 from musicctl.download import cookies, patience, resolve_and_download
 from musicctl.download.patience import YouTubeRefusesError
 from musicctl.download.spotdl import spotdl_download_args
+from musicctl.download.spotdl_env import find_spotdl
 from musicctl.errors import MusicctlError
 from musicctl.settings import choices
 from musicctl.sources.base import RemoteTrack
@@ -105,11 +106,11 @@ def test_spotdl_keeps_the_reason_for_itself(cfg: MusicConfig, web: Downloaders, 
     web.refuse(FOREVER)
     link = "https://open.spotify.com/track/1"
     track = RemoteTrack("sp:1", link, "Harbour", ("Juno Reed",), 200, "Mix", "u", 1)
-    download_tracks("spotdl", cfg, [track], cfg.path.parent, no_progress)
+    download_tracks(find_spotdl(), cfg, [track], cfg.path.parent, no_progress)
     assert track.trouble.later and waited == [30, 120, 300]
     web.refuse(0)
     other = RemoteTrack("sp:2", link, "Tides", ("Mira Vale",), 200, "Mix", "u", 2)
-    download_tracks("spotdl", cfg, [other], cfg.path.parent, no_progress)
+    download_tracks(find_spotdl(), cfg, [other], cfg.path.parent, no_progress)
     assert not other.trouble.later, "that is something else"
 
 
