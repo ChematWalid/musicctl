@@ -9,6 +9,8 @@ const KEYS: [Key; 4] = [Key::Left, Key::Right, Key::Home, Key::End];
 
 /// Over the edge of a sidebar that is `width` wide and begins at the left of the window. Returns the width
 /// that the user wants: dragged there, set with the keys, or the usual one after a double click.
+///
+/// The width changes only once the pointer has moved: a click on the edge is no wish.
 pub fn edge(ui: &mut Ui<'_>, width: f32) -> Option<f32> {
     let t = ui.theme();
     let place = ui.column().absolute().top(0).bottom(0).right(0).w(size::EDGE);
@@ -29,7 +31,6 @@ pub fn edge(ui: &mut Ui<'_>, width: f32) -> Option<f32> {
     if area.double_clicked() {
         return Some(size::SIDEBAR);
     }
-    // Only once the pointer has moved: a click on the edge is no wish.
     let dragged = ui.pointer().map(|(x, _)| x).filter(|x| area.pressed() && (x - width).abs() > size::EDGE);
     let steps = [
         (Key::Left, width - size::EDGE_STEP),

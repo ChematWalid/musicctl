@@ -159,6 +159,7 @@ class SyncEngine:
             self.plan += planned(f"download {count(len(names), 'song')}", names)
             return
 
+        report.tried = len(to_fetch)
         tracks_dir.mkdir(parents=True, exist_ok=True)
         before = {p.name for p in tracks_dir.iterdir() if p.is_file()}
         reported = self.source.download(self.cfg, to_fetch, workdir, self.progress)

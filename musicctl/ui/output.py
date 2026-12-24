@@ -69,6 +69,8 @@ class Output:
     """Songs that could not be got, for the activity log: see `Entry.missing`."""
     only_missing: bool = False
     """Whether an exit code of 1 is only because of them."""
+    none_got: bool = False
+    """Whether several songs were tried and none came: for the activity log that is a failure at any exit code."""
     meta: dict[str, Any] = field(default_factory=dict)
     """More that the envelope tells about the result, besides its `data`."""
     _collector: _Collector = field(default_factory=_Collector, repr=False)

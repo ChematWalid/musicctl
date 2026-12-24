@@ -8,6 +8,8 @@ use crate::theme::{size, space};
 /// Draws a table whose covers make the rows: without a frame and lines, as CPUI has no option
 /// for that, its covers in line with what is above it, and its header, which is as high as a row,
 /// above what is visible.
+///
+/// The focus ring of CPUI is outside of the table, where it is cut, so it is drawn here.
 pub fn bare(ui: &mut Ui<'_>, table: impl FnOnce(&mut Ui<'_>) -> TableResponse) -> TableResponse {
     let t = ui.theme();
     let plain = Theme { border: t.border.alpha(0.0), ..t };
@@ -18,7 +20,6 @@ pub fn bare(ui: &mut Ui<'_>, table: impl FnOnce(&mut Ui<'_>) -> TableResponse) -
         window.children(|ui| {
             let all = ui.column().absolute().top(-size::TRACK_ROW).bottom(0).left(0).right(0);
             let table = all.children(|ui| ui.with_theme(plain, table));
-            // That of CPUI is outside of the table, where it is cut.
             if by_keys && table.response().focused() {
                 let ring = ui.stack().absolute().top(0).bottom(0).left(0).right(0);
                 ring.rounded(t.radius).border(space::HAIR, t.accent).children(|_| {});

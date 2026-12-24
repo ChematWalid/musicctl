@@ -37,11 +37,12 @@ impl LikeButton {
     }
 
     /// Returns whether it was used.
+    ///
+    /// Filled or not tells the state; a filled button around it would say it twice.
     pub fn show(&self, ui: &mut Ui<'_>) -> bool {
         let name = if self.adds { "Add and like" } else { like_name(self.liked) };
         let tip = self.key.map_or(name.to_owned(), |key| format!("{name} ({key})"));
         let t = ui.theme();
-        // Filled or not tells the state; a filled button around it would say it twice.
         let quiet = Theme { secondary: t.muted.alpha(0.0), ..t };
         let over = if self.liked { Theme { foreground: t.accent, ..quiet } } else { quiet };
         let grown = ui.animate_with("grown", f32::from(self.liked), Motion::new(motion::LIKE));
@@ -64,8 +65,9 @@ impl LikeButton {
 }
 
 /// A heart around (`middle`, `middle`), `side` wide, as large as the outline of the icon.
+///
+/// Points are in the units of the icon, which is 24 wide.
 fn heart(middle: f32, side: f32) -> Path {
-    // In the units of the icon, which is 24 wide.
     let at = |x: f32, y: f32| (middle + (x - 12.0) * side / 24.0, middle + (y - 12.0) * side / 24.0);
     let curves = [
         [(6.5, 16.6), (2.0, 13.4), (2.0, 9.5)],

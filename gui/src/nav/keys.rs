@@ -43,6 +43,8 @@ const fn list_key(keys: &'static [&'static str], about: &'static str) -> KeyLine
 }
 
 /// Single letters do nothing while somebody types.
+///
+/// Shift+F10 is here since CPUI does not pass on the key for menus itself.
 pub const KEYS: &[KeyLine] = &[
     key(Group::Playback, &["space", "mod-p"], Command::PlayPause, "Play or pause"),
     key(Group::Playback, &["mod-."], Command::Stop, "Stop"),
@@ -60,7 +62,6 @@ pub const KEYS: &[KeyLine] = &[
     key(Group::Window, &["mod-z"], Command::Undo, "Undo the last change"),
     key(Group::Window, &["alt-left"], Command::Back, "Back"),
     key(Group::Window, &["mod-b"], Command::Sidebar, "Narrow or wide sidebar"),
-    // CPUI does not pass on the key for menus itself.
     key(Group::Window, &["shift-f10"], Command::Menu, "Open the menu"),
     key(Group::Window, &["?", "shift-/", "f1"], Command::Help, "This list"),
     list_key(&["enter"], "Play or open what is selected"),

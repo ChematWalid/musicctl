@@ -10,18 +10,18 @@ use crate::state::client::State;
 use crate::theme::{size, space};
 
 /// The song that plays has this `menu`.
+///
+/// Its round buttons are as large as what is easily hit. Without a player the bar shows what played last:
+/// that can only be played. Previous always works, as it can go to the beginning of the song.
 pub fn transport(ui: &mut Ui<'_>, menu: &PlayingMenu<'_>) -> Option<PlayerEvent> {
     let now = menu.now;
     let mut event = None;
-    // Round buttons, as large as what is easily hit.
     let round = Theme { radius: size::HIT / 2.0, ..ui.theme() };
     let row = ui.row().gap(space::SMALL).disabled(now.player.is_none() && now.title.is_none());
     row.children(|ui| {
         ui.with_theme(round, |ui| {
             event = modes::shuffle(ui, now);
-            // Without a player the bar shows what played last: that can only be played.
             let runs = now.player.is_some();
-            // It can always go to the beginning of the song.
             if button(ui, IconName::SkipBack, "Previous", &with_key("Previous", Command::Previous), runs) {
                 event = Some(PlayerEvent::Previous);
             }

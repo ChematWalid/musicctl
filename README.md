@@ -20,7 +20,7 @@ Or install the wheel of a [release](https://github.com/ChematWalid/musicctl/rele
 
 This installs two commands: `musicctl` and `spotify-sync` (an alias of `musicctl sync spotify`, kept for the systemd timer).
 
-External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffprobe`, and optionally `cliamp` and `rmpc`/MPD.
+External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffprobe`, and optionally `cliamp` and `rmpc`/MPD. On X11 the GUI needs libxkbcommon-x11 (Debian and Ubuntu: `libxkbcommon-x11-0`, Arch and Fedora: `libxkbcommon-x11`).
 
 ## Quick start
 

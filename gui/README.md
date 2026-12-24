@@ -27,7 +27,8 @@ MUSICCTL=/path/to/musicctl ./target/release/musicctl-gui
 In a source checkout it builds it first.
 It installs into `~/.local` only.
 
-It runs on X11 and Wayland, and needs no GPU. Arabic needs a font that has it, such as Noto Sans Arabic.
+It runs on X11 and Wayland, and needs no GPU. On X11 it needs the library libxkbcommon-x11, which most desktops have
+already, and ends at once without it: `libxkbcommon-x11-0` on Debian and Ubuntu, `libxkbcommon-x11` on Arch and Fedora. Arabic needs a font that has it, such as Noto Sans Arabic.
 
 ## Use
 

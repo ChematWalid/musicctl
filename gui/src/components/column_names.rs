@@ -36,6 +36,9 @@ impl<K> ColumnName<K> {
 }
 
 /// Shows `order` at the column that has it. Returns what a chosen name sorts by.
+///
+/// A column that sorts is known by its name: it keeps the keyboard when the grips before it come or go. The
+/// others take no keyboard, and several have no name.
 pub fn column_names<K: Key>(
     ui: &mut Ui<'_>,
     columns: impl Iterator<Item = ColumnName<K>>,
@@ -48,9 +51,7 @@ pub fn column_names<K: Key>(
         row.px(GAP + LINE).gap(GAP).children(|ui| {
             for column in columns {
                 chosen = match column.sort {
-                    // By its name: it keeps the keyboard when the grips before it come or go.
                     Some(_) => ui.key(column.title, |ui| cell(ui, &column, order)),
-                    // These take no keyboard, and several have no name.
                     None => cell(ui, &column, order),
                 }
                 .or(chosen);
@@ -84,11 +85,13 @@ fn plain<K>(ui: &mut Ui<'_>, column: &ColumnName<K>) {
 }
 
 /// The name of a column that sorts by `key`. Returns whether it was chosen.
+///
+/// The area is wider than the column, so that the light under the pointer does not touch the text. At the end
+/// of a column the arrow is first, so that the name stays in line with its numbers.
 fn name<K: Key>(ui: &mut Ui<'_>, column: &ColumnName<K>, key: K, order: Order<K>) -> bool {
     let sorted = (order.key == key).then_some(order);
     let direction = sorted.and_then(Order::direction);
     let end = column.align == Align::End;
-    // Wider than the column, so that the light under the pointer does not touch the text.
     let area = ui.stack().absolute().top(0).left(-space::TIGHT).right(-space::TIGHT).h(size::HIT);
     area.children(|ui| {
         let area = Pressable {
@@ -101,7 +104,6 @@ fn name<K: Key>(ui: &mut Ui<'_>, column: &ColumnName<K>, key: K, order: Order<K>
         let pressed = area.show(ui, |ui| {
             let row = ui.row().fill().px(space::TIGHT).gap(space::TIGHT).items_center();
             row.when(end, |row| row.justify_end()).children(|ui| {
-                // The arrow first, so that the name stays in line with its numbers.
                 if end {
                     arrow(ui, sorted);
                 }

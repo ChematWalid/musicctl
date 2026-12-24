@@ -49,18 +49,18 @@ pub struct Used<E> {
 }
 
 impl Card<'_> {
+    /// Whether it is active is known from the last frame, as buttons are drawn before they can be asked. One
+    /// that Tab passes over takes the keyboard in the frame after the click. The arrows reach cards that are
+    /// not drawn yet: CPUI then forgets that it was the keyboard. The pointer uses the whole card, also where
+    /// a picture is; the keyboard the area in it, which only a screen reader clicks.
     pub fn show<F: Face>(&self, ui: &mut Ui<'_>, face: &F) -> Used<F::Event> {
-        // By the last frame, as buttons are drawn before they can be asked.
         let active = ui.local("active", || false);
-        // One that Tab passes over takes the keyboard in the frame after the click.
         let taken = ui.local("taken", || false);
         let (mut event, mut on_button, mut cut, mut link) = (None, false, false, None);
         let t = ui.theme();
         let card = ui.stack().w(self.width).rounded(t.radius).hover(move |style| style.bg(t.muted));
-        // The arrows reach cards that are not drawn yet: CPUI then forgets that it was the keyboard.
         let card = card.focus_within(move |style| style.focus_ring(&t, 1.0));
         let card = if active { card.bg(t.muted) } else { card };
-        // The pointer uses the whole card, also where a picture is; the keyboard the area in it.
         let (area, card) = card.children_with_response(|ui| {
             let area = self.area(ui, self.tab_stop || taken);
             let content = if self.wide { ui.row().gap(space::LARGE) } else { ui.column().gap(space::SMALL) };
@@ -85,17 +85,17 @@ impl Card<'_> {
         }
         note(ui, "taken", taken, clicked);
         note(ui, "active", active, card.hovered() || area.focused() || on_button || menu.open);
-        // Only a screen reader clicks the area.
         let pressed = card.double_clicked() || area.clicked() || ui.key_pressed_on(&area, Key::Enter);
         Used { event: menu.event.or(event).or(link), pressed, area }
     }
 
     /// What has the keyboard if it is `reachable`, and is what a screen reader finds.
+    ///
+    /// What takes no keys is no stop for Tab either.
     fn area(&self, ui: &mut Ui<'_>, reachable: bool) -> Response {
         let radius = ui.theme().radius;
         ui.column().absolute().top(0).bottom(0).left(0).right(0).children(|ui| {
             let area = ui.canvas(Sizing::FILL, Sizing::FILL);
-            // What takes no keys is no stop for Tab either.
             let area = if reachable { area.keys(&KEYS) } else { area };
             let area = area.rounded(radius).pointer_events_none().aria_role(Role::Button);
             area.aria_label(self.name).aria_description(&self.about).paint(|_| {})

@@ -74,11 +74,12 @@ pub fn queue_menu(tracks: &[QueueTrack], (i, current): (usize, usize), known: Kn
 }
 
 /// What can be done with it as a song of the library, if it is one.
+///
+/// The song is played and moved as an entry of this list.
 fn song_items(track: &QueueTrack, known: Known<'_>) -> Menu<QueueEvent> {
     let Some(file) = &track.file else { return Menu::default() };
     let song = Named { file: file.clone(), label: track.label.clone(), title: track.title.clone() };
     let menu = SongMenu::one(&track.artist, &track.artists, known.likes.has(file), known.playlists);
-    // It is played and moved as an entry of this list.
     let menu = SongMenu { current: true, lyrics: known.lyrics.wanted(file), ..menu }.menu();
     menu.map(&|action| QueueEvent::Song(song.clone(), action))
 }

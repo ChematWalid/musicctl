@@ -15,6 +15,9 @@ pub fn cover(ui: &mut Ui<'_>, art: &Art, of: &str, side: f32) {
 
 /// The same with `alt`, what a screen reader says of it (empty: nothing, the name is beside it),
 /// and `over` drawn on it.
+///
+/// The button is known by a name: what is before it is another when the picture arrives, and it must stay the
+/// same.
 pub fn cover_with(
     ui: &mut Ui<'_>,
     art: &Art,
@@ -33,7 +36,6 @@ pub fn cover_with(
             }
         }
         edge(ui, side);
-        // By name: what is before it is another when the picture arrives, and a button must stay the same.
         ui.key("over", over);
     });
 }

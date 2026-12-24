@@ -1,12 +1,13 @@
 //! What a part of the page tells the rest of the window, or what is around it, in one frame: that it keeps the
 //! keys for itself, and that it was clicked with the right button but has no menu.
+//!
+//! Both can be anywhere in a page, and CPUI tells neither which widget has the keyboard nor what is around the one
+//! that was pressed. So they belong to the thread that draws the window.
 
 use std::cell::Cell;
 
 use cpui::{Response, Ui};
 
-// Of the window's thread, which draws it. Both can be anywhere in a page, and CPUI tells neither which widget
-// has the keyboard nor what is around the one that was pressed.
 thread_local! {
     static KEYS: Cell<bool> = const { Cell::new(false) };
     static PRESS: Cell<bool> = const { Cell::new(false) };
@@ -32,8 +33,9 @@ pub fn keep_keys(field: &Response) {
 }
 
 /// Notes a right click on a link or button, for the menu of the row that it is in.
+///
+/// A text with links tells only that the pointer is on one of them.
 pub fn pass_press(ui: &Ui<'_>, widget: &Response) {
-    // A text with links tells only that the pointer is on one of them.
     if ui.input().secondary && widget.hovered() {
         PRESS.set(true);
     }

@@ -10,6 +10,7 @@ from ..ops.pull import Comparison, apply, compare
 from ..remotes import REMOTES, known_playlists
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
+from .none_got import tell_none_got
 
 
 def configure(p: argparse.ArgumentParser) -> None:
@@ -82,6 +83,7 @@ def run(ctx: Context) -> int:
         plan = [change for c in comparisons for change in c.changes(args.remove)]
         ctx.out.emit_plan([c.payload() for c in comparisons], plan)
         return 0
+    tried = sum(not track.filename for c in comparisons for _id, track in c.added)
     results = [(c, apply(ctx.store, c, args.remove, ctx.progress(len(c.added)))) for c in comparisons]
     changed = [c.playlist for c, done in results if done["added"] or done["removed"]]
     ctx.refresh(changed, skip=args.remote)
@@ -93,6 +95,7 @@ def run(ctx: Context) -> int:
     missing = sum(done["failed"] for _c, done in results)
     ctx.out.missing += missing
     ctx.out.only_missing = not withheld
+    tell_none_got(ctx.out, tried, missing)
     return EXIT_PARTIAL if withheld or missing else 0
 
 
