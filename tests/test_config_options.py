@@ -141,7 +141,7 @@ def test_choices_say_what_can_work(monkeypatch: pytest.MonkeyPatch) -> None:
     assert (players["vlc"]["usable"], players["vlc"]["here"], players["vlc"]["why"]) == (
         False,
         True,
-        "vlc is not installed",
+        "VLC is not installed",
     )
     assert not players["cliamp"]["here"] and "this system" in players["cliamp"]["why"]
     assert not players["winamp"]["usable"]
