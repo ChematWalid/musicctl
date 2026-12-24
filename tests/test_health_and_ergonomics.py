@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from musicctl.cli import main
 from musicctl.core import config as config_module
 from musicctl.core.manifest import pin_track
+from musicctl.core.snapshots import Snapshots
+from musicctl.platform import writing
 from tests.conftest import GIT_BASH, MODES, on_linux
 
 
@@ -58,8 +62,8 @@ def test_undo_with_nothing_to_undo(sandbox: Path) -> None:
 
 def test_doctor_reports_and_fixes(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """
-    There is an entry without its file (whose link survives), an entry without its link, and a file that
-    is probably a duplicate and in no playlist.
+    There is an entry without its file, an entry without its link, and a file that is probably a duplicate and
+    in no playlist. The link of the first one is the last copy of the song, so it stays.
     """
     add(sandbox, "Mix", "Alpha - One", "Beta - Two", "Gamma - Three")
     (sandbox / "Tracks" / "Gamma - Three.mp3").unlink()
@@ -92,6 +96,7 @@ def test_doctor_reports_and_fixes(sandbox: Path, capsys: pytest.CaptureFixture[s
     assert sorted(p.name for p in (sandbox / "Playlists" / "Mix").iterdir()) == [
         "Alpha - One.mp3",
         "Beta - Two.mp3",
+        "Gamma - Three.mp3",
     ]
     assert run(sandbox, "doctor", "--only", "playlist-entries", "playlist-links", "pins") == 0
 
@@ -243,3 +248,30 @@ def test_an_empty_folder_setting_is_the_default_and_not_the_working_directory() 
         default.state_dir,
     )
     assert default.tracks_dir == Path("~/Music/musicctl/Tracks").expanduser().resolve()
+
+
+def test_a_snapshot_that_could_not_be_written_is_none(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An empty one would say that there was no playlist, and the next `undo` would delete it."""
+    add(sandbox, "Mix", "Beta - Two", "Alpha - One")
+    snapshots = Snapshots(sandbox / "state")
+    before = snapshots.list("Mix")
+    write, replace = Path.write_text, writing.replace
+
+    def write_until_full(path: Path, text: str, **options: Any) -> int:
+        if path.suffix != ".m3u8":
+            return write(path, text, **options)
+        write(path, "", **options)
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    def replace_unless_full(source: Path, target: Path) -> None:
+        if snapshots.root in target.parents and target.suffix == ".m3u8":
+            raise OSError(errno.ENOSPC, "No space left on device")
+        replace(source, target)
+
+    with monkeypatch.context() as full:
+        full.setattr(Path, "write_text", write_until_full)
+        full.setattr(writing, "replace", replace_unless_full)
+        with pytest.raises(OSError, match="No space"):
+            run(sandbox, "playlist", "sort", "Mix", "title")
+    assert snapshots.list("Mix") == before
+    assert files(sandbox, "Mix") == ["Beta - Two.mp3", "Alpha - One.mp3"]

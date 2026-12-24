@@ -15,9 +15,9 @@ from ...download.local import is_track
 from ...download.patience import YouTubeRefusesError, patient, patiently
 from ...download.same_song import check_file, drop_new
 from ...download.spotdl import find_refusal
-from ...download.spotdl_env import OUTPUT_TEMPLATE, loggable, read_m3u_paths
+from ...download.spotdl_env import OUTPUT_TEMPLATE, read_m3u_paths
 from ..base import RemoteTrack
-from .spotdl_cli import common_args
+from .spotdl_cli import common_args, spotdl_command
 
 log = logging.getLogger("musicctl")
 
@@ -26,8 +26,7 @@ BATCH_SIZE = 25
 
 def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_file: Path) -> int:
     """What it prints goes to stderr: stdout is for `--json`."""
-    cmd = [
-        spotdl_bin,
+    args = [
         "download",
         *urls,
         "--output",
@@ -39,9 +38,16 @@ def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_fil
         "--simple-tui",
         *common_args(cfg),
     ]
-    log.debug("Running: %s", loggable(cmd))
+    cmd, env = spotdl_command(spotdl_bin, cfg, args)
     output = jobs.Popen(
-        cmd, cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=PIPE, stderr=STDOUT, bufsize=1, errors="replace"
+        cmd,
+        cfg.tracks_dir,
+        env=env,
+        cwd=cfg.tracks_dir,
+        stdout=PIPE,
+        stderr=STDOUT,
+        bufsize=1,
+        errors="replace",
     )
     printed = []
     assert output.stdout is not None

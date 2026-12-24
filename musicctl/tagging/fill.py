@@ -22,6 +22,7 @@ from ..core.jobs import JobThreads
 from ..core.jobs import run as run_process
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
+from ..core.rewriting import rewriting
 from ..core.tag_writing import has_gain, open_tags, write_cover, write_fields, write_gain
 from ..download.tools import find_bin
 from ..errors import MusicctlError
@@ -72,11 +73,12 @@ class TagRun:
     progress: StepProgress = no_progress
     report: TagReport = field(default_factory=TagReport)
 
-    def write(self, path: Path, what: str, write: Callable[[], None]) -> None:
-        """Run `write` (not in dry runs) and count the result."""
+    def write(self, path: Path, what: str, write: Callable[[Path], None]) -> None:
+        """Run `write` with a copy of `path` that then takes its place (not in dry runs), and count the result."""
         if not self.dry_run:
             try:
-                write()
+                with rewriting(path, self.cfg.playlists_dir) as copy:
+                    write(copy)
             except MusicctlError as exc:
                 self.fail(path, exc)
                 return
@@ -148,7 +150,7 @@ def clean(run: TagRun) -> None:
                 failed = True
             if fields:
                 what = ", ".join(f"{name} = {'/'.join(values)}" for name, values in fields.items())
-                run.write(path, what, partial(write_fields, path, fields))
+                run.write(path, what, partial(write_fields, fields=fields))
             elif not failed and tags.album and tags.year:
                 run.report.nothing_to_do += 1
             elif not failed:
@@ -185,7 +187,7 @@ def cover(run: TagRun) -> None:
                 misses.miss(song.key)
                 run.report.not_found += 1
                 continue
-            run.write(path, f"cover of {release.album}", partial(write_cover, path, image))
+            run.write(path, f"cover of {release.album}", partial(write_cover, image=image))
     finally:
         if not run.dry_run:
             misses.save()
@@ -223,7 +225,7 @@ def gain(run: TagRun) -> None:
             run.fail(path, exc)
     if run.dry_run:
         for path in todo:
-            run.write(path, "needs a gain", lambda: None)
+            run.write(path, "needs a gain", lambda _: None)
         return
     with JobThreads(os.cpu_count()) as pool:
         jobs: list[tuple[Path, Future[tuple[float, float]]]] = [
@@ -242,7 +244,7 @@ def gain(run: TagRun) -> None:
                     run.report.not_found += 1
                     continue
                 what = f"{loudness:.1f} LUFS, peak {peak:.3f}"
-                run.write(path, what, partial(write_gain, path, loudness, peak))
+                run.write(path, what, partial(write_gain, loudness=loudness, peak=peak))
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
 

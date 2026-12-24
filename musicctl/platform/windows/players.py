@@ -8,6 +8,7 @@ inherited handle, so the name is there exactly as long as any of them lives.
 from __future__ import annotations
 
 import ctypes
+import errno
 import hashlib
 import msvcrt
 import os
@@ -67,7 +68,7 @@ def start(
     program, *arguments = command
     found = (output and find_program(f"{program}.exe")) or find_program(program)
     if not found:
-        raise FileNotFoundError(f"{program} is not installed.")
+        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), program)
     job = kernel.CreateJobObjectW(None, _name(folder))
     if not job:
         raise ctypes.WinError(ctypes.get_last_error())

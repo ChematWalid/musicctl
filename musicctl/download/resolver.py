@@ -8,9 +8,10 @@ from collections.abc import Collection
 from pathlib import Path
 
 from ..core.config import MusicConfig
-from ..core.fsutil import link_or_copy
+from ..core.fsutil import leads_to, link_or_copy, on_another_computer
 from ..core.merged import merged_files
 from ..core.models import TrackResult
+from ..core.naming import AUDIO_EXTENSIONS
 from ..core.same_song import Recording
 from ..errors import UsageError
 from .local import find_existing_in_tracks
@@ -32,8 +33,10 @@ def into_library(cfg: MusicConfig, src: Path, dry_run: bool = False) -> Path:
     `src`'s place in `Tracks/`, linking or copying it there when it lives elsewhere.
 
     Raises:
-        UsageError: If `Tracks/` already has a different file with that name.
+        UsageError: If it is no audio file, or `Tracks/` already has a different file with that name.
     """
+    if src.suffix.lower() not in AUDIO_EXTENSIONS or leads_to(src, AUDIO_EXTENSIONS) is None:
+        raise UsageError(f"{src} is not an audio file ({', '.join(sorted(AUDIO_EXTENSIONS))}).")
     target = cfg.tracks_dir / src.name
     if src == target or dry_run:
         return target
@@ -91,6 +94,16 @@ def _search(
     return download_same_song(cfg, song, wanted, names, refused, on_progress)
 
 
+def written_by_others(query: str) -> str:
+    """`query` from a file that may be from somebody else. Raises `UsageError` for a path on another computer."""
+    if on_another_computer(Path(query)):
+        raise UsageError(
+            f"{query} is on another computer, so it was not opened. If you know that one, add its songs yourself.",
+            action="add_songs",
+        )
+    return query
+
+
 def resolve_and_download(
     cfg: MusicConfig,
     query: str = "",
@@ -113,7 +126,7 @@ def resolve_and_download(
     -1 when they do not know the length.
 
     Raises:
-        UsageError: If nothing to search for was given.
+        UsageError: If nothing to search for was given, or a file that is no song.
         NoSameSongError: If the search found only other songs.
         YouTubeRefusesError: If YouTube refuses this computer.
     """
