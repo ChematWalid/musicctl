@@ -16,6 +16,8 @@ pub const READABLE: f32 = 4.5;
 pub const READABLE_LARGE: f32 = 3.0;
 /// How strongly the accent tints a selected row; CPUI's tables have the same.
 const SELECTED: f32 = 0.14;
+/// How strongly CPUI tints a badge with the colour of its text.
+const TINTED: f32 = 0.14;
 /// The accent when nothing plays and for grey covers: a petrol blue.
 const HOUSE: Color = Color::hex(0x17657d);
 
@@ -129,7 +131,22 @@ fn accented(theme: Theme, tint: Tint) -> Theme {
     let accent = fitted(&theme, tint.accent, &plain);
     let selected = plain[..2].iter().map(|back| back.mix(accent, SELECTED));
     let backs: Vec<_> = plain.into_iter().chain(selected).collect();
-    with_accent(theme, fitted(&theme, tint.accent, &backs))
+    let theme = with_accent(theme, fitted(&theme, tint.accent, &backs));
+    with_danger(theme, &plain)
+}
+
+/// Makes the colour of errors readable on `plain`, and on the badges that it tints itself: those change with it, so
+/// that it is fitted a few times.
+fn with_danger(theme: Theme, plain: &[Color]) -> Theme {
+    let dark = theme.is_dark();
+    let red = Lab::of(theme.danger);
+    let danger = (0..3).fold(theme.danger, |danger, _| {
+        let backs: Vec<_> = plain.iter().flat_map(|&back| [back, back.mix(danger, TINTED)]).collect();
+        readable(red, &backs, READABLE + 0.1, dark)
+    });
+    let lab = Lab::of(danger);
+    let step = |by: f32| Lab { l: lab.l + if dark { by } else { -by }, ..lab }.color();
+    Theme { danger, danger_hover: step(0.04), danger_active: step(0.08), ..theme }
 }
 
 /// `accent` at a lightness where it looks like a colour, then readable on all of `backs`.
@@ -156,7 +173,7 @@ fn with_accent(theme: Theme, accent: Color) -> Theme {
         accent_hover: step(0.04),
         accent_active: step(0.08),
         accent_foreground: on,
-        ring: accent.alpha(0.6),
+        ring: accent,
         selection: accent.alpha(theme.selection.a),
         ..theme
     }
@@ -494,6 +511,14 @@ mod tests {
                 assert_readable("accent", t.accent, back, tint);
                 assert_readable("text", t.foreground, back, tint);
                 assert_readable("quiet text", t.muted_foreground, back, tint);
+                assert!(contrast(t.ring, back) >= READABLE_LARGE && t.ring.a == 1.0, "focus ring, {tint:?}");
+            }
+            for back in [t.background, t.surface, t.muted, shelf(t)] {
+                assert_readable("an error", t.danger, back, tint);
+                assert_readable("a badge", t.danger, back.mix(t.danger, TINTED), tint);
+            }
+            for danger in [t.danger, t.danger_hover, t.danger_active] {
+                assert_readable("text on a red button", t.danger_foreground, danger, tint);
             }
             let stage = stage(theme, tint);
             for t in [t, &stage.theme] {
