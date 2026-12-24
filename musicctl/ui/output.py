@@ -118,10 +118,9 @@ class Output:
         logging.getLogger("musicctl").removeHandler(self._collector)
         failure = None
         if exit_code != 0:
-            message = str(error) if error else (self._collector.errors[-1] if self._collector.errors else "")
             failure = {
                 "type": type(error).__name__ if error else "ExitCode",
-                "message": message,
+                "message": str(error) if error else self.problem()[0],
                 "exit_code": exit_code,
                 "action": error.action if isinstance(error, MusicctlError) else self._collector.error_action,
             }
