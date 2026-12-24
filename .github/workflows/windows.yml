@@ -77,12 +77,23 @@ jobs:
         working-directory: .
         env:
           PYTHONUTF8: "1"
-      - name: Click through the real GUI, and no server is left after a kill
+      - name: A player without sound
+        shell: powershell
+        run: |
+          gh release download v0.42.0 -R mpv-player/mpv -p mpv-v0.42.0-x86_64-pc-windows-msvc.zip -O mpv.zip
+          if ((Get-FileHash mpv.zip).Hash -ne "8dd69cbab079086765fa5d873c09513b2834b85d146c1301718a757e8c0595ef") { throw "another file" }
+          Expand-Archive mpv.zip $env:RUNNER_TEMP\mpv
+          (Get-ChildItem $env:RUNNER_TEMP\mpv -Recurse -Filter mpv.exe).DirectoryName | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          [void](New-Item -ItemType Directory -Force "$env:APPDATA\mpv")
+          Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Click through the real GUI, and no server is left
         shell: powershell
         working-directory: .
         run: |
           $env:MUSICCTL = "$PWD/.venv/Scripts/musicctl.exe"
-          gui/click-through/run.ps1 -Program gui/target/release/musicctl-gui.exe -Config $env:RUNNER_TEMP/library/config.toml -Pictures pictures
+          gui/click-through/run.ps1 -Program gui/target/release/musicctl-gui.exe -Config $env:RUNNER_TEMP/library/config.toml -Pictures pictures -Plays
       - uses: actions/upload-artifact@v4
         if: always()
         with:

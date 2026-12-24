@@ -31,9 +31,9 @@ jobs:
         working-directory: gui
       - run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick tesseract-ocr procps fonts-noto-core
+          sudo apt-get install -y --no-install-recommends xvfb xauth openbox xdotool imagemagick tesseract-ocr mpv libxkbcommon-x11-0 fonts-noto-core
       - run: uv run python gui/click-through/library.py "$RUNNER_TEMP/library"
-      - name: A new user, somebody with a library, and no server left after a kill
+      - name: A new user, somebody with a library, and no server is left
         run: >
           MUSICCTL="$PWD/.venv/bin/musicctl" xvfb-run -s "-screen 0 1280x900x24"
           .venv/bin/python gui/click-through/linux.py

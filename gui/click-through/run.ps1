@@ -1,6 +1,6 @@
 # Clicks through the real window on Windows with real mouse events, and keeps a picture of each page.
-# It finds what it clicks on by its name, as a screen reader does. At the end it kills the window: no server
-# may be left. Usage: run.ps1 -Program musicctl-gui.exe -Config config.toml -Pictures FOLDER [-Plays]
+# It finds what it clicks on by its name, as a screen reader does. At the end it kills the GUI, then opens it
+# again and closes it: no server may be left after either. Usage: run.ps1 -Program musicctl-gui.exe -Config config.toml -Pictures FOLDER [-Plays]
 param(
     [Parameter(Mandatory)] [string]$Program,
     [Parameter(Mandatory)] [string]$Config,
@@ -66,9 +66,25 @@ function Get-Servers {
     Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*serve*--with-stdin*" }
 }
 
+function Assert-Server {
+    if (-not (Get-Servers)) { throw "The GUI has no server of its own: the end cannot be tested" }
+}
+
+function Wait-ForNoServer {
+    $end = (Get-Date).AddSeconds($Patience)
+    while ($left = Get-Servers) {
+        if ((Get-Date) -gt $end) { throw "The server is still there: $($left.CommandLine)" }
+        Start-Sleep -Milliseconds 200
+    }
+}
+
+function Start-Gui {
+    Start-Process $Program -ArgumentList "--config", "`"$Config`"" -PassThru
+}
+
 [void](New-Item -ItemType Directory -Force $Pictures)
 $Pictures = (Resolve-Path $Pictures).Path
-$window = Start-Process $Program -ArgumentList "--config", "`"$Config`"" -PassThru
+$window = Start-Gui
 try {
     [void](Wait-For "the playlist in the sidebar" { Find-Element "Evening" })
     $window.Refresh()
@@ -93,13 +109,21 @@ try {
     Invoke-Click "Settings"
     [void](Wait-For "the settings" { Find-Element "When the GUI closes" })
     Save-Picture "6-settings"
-    if (-not (Get-Servers)) { throw "The window has no server of its own: the end cannot be tested" }
+    Assert-Server
 } finally {
     if (-not $window.HasExited) { $window.Kill() }
 }
-$end = (Get-Date).AddSeconds($Patience)
-while (Get-Servers) {
-    if ((Get-Date) -gt $end) { throw "The server is still there: $((Get-Servers).CommandLine)" }
-    Start-Sleep -Milliseconds 200
+Wait-ForNoServer
+
+$window = Start-Gui
+try {
+    [void](Wait-For "the GUI again" { Find-Element "Evening" })
+    Assert-Server
+    $window.Refresh()
+    if (-not $window.CloseMainWindow()) { throw "The GUI cannot be closed" }
+    if (-not $window.WaitForExit($Patience * 1000)) { Save-Picture "failed"; throw "The GUI does not close" }
+} finally {
+    if (-not $window.HasExited) { $window.Kill() }
 }
+Wait-ForNoServer
 "Clicked through; no server is left."
