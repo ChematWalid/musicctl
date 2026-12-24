@@ -74,10 +74,14 @@ fn many_songs_are_as_quick_as_few() {
     tell("20 000 songs sorted by title", sorted);
     assert_eq!(many.app.browse.shown()[1].title, "Song 1");
 
-    many.app.browse.select(std::array::from_fn::<usize, MANY, _>(|row| row));
+    let (chosen, ()) = timed(|| {
+        many.shortcut(cpui::Shortcut::command('a'));
+        many.settle();
+    });
+    tell("20 000 songs selected with the keyboard", chosen);
     let selected = usual_frame(&mut many);
     tell("a frame with 20 000 songs selected", selected);
     assert_eq!(many.app.browse.selected().len(), MANY);
-    assert!(read < TO_READ && sorted < TO_SORT, "{read:?} to read, {sorted:?} to sort");
+    assert!(read < TO_READ && sorted < TO_SORT && chosen < TO_SORT, "{read:?}, {sorted:?}, {chosen:?}");
     assert!(drawn < TO_DRAW && selected < TO_DRAW, "{drawn:?} for a frame, {selected:?} with all selected");
 }
