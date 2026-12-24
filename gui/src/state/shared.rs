@@ -20,6 +20,7 @@ use super::lyrics::SongLyrics;
 use super::model::Model;
 use super::notice::Notice;
 use super::options::Options;
+use super::patience::Patience;
 use super::preview::Preview;
 use super::problem::Problem;
 use super::push::Push;
@@ -61,6 +62,7 @@ pub struct Shared {
     pub without_timers: bool,
     /// A playlist is being changed.
     pub editing: bool,
+    pub patience: Patience,
     /// What Undo restores.
     pub undo: Option<Undo>,
     /// The playlist that the last message offers to open.
@@ -107,6 +109,7 @@ impl Shared {
             offline: None,
             without_timers: false,
             editing: false,
+            patience: Patience::default(),
             undo: None,
             offered: None,
             renamed: Vec::new(),

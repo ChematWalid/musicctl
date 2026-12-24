@@ -50,7 +50,7 @@ impl Model {
         }
     }
 
-    /// Songs, tags or playlists are others: what shows them is read again.
+    /// Songs, tags, playlists or the config file are others, by whoever: what shows them is read again.
     pub fn library_changed(&mut self) {
         self.search.reload();
         self.shared.stale = true;
@@ -62,6 +62,11 @@ impl Model {
         self.daily.days.reload();
         self.home.reload();
         self.setup.reload();
+        self.smart.reload();
+        self.stats.reload();
+        self.sinks.reload();
+        self.words.reload();
+        self.config_changed();
     }
 
     /// musicctl tells by itself what plays. While a command is on its way, that may be how it was before.

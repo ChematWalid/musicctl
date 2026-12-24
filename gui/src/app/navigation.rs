@@ -86,7 +86,8 @@ impl Gui {
         let Model { shared, browse, page, player, window, overview, .. } = &mut self.model;
         let state = &window.state;
         let badge = Badge { running: shared.running(), failed: shared.failed_since(state.failures_seen) };
-        let Shared { playlists, covers, editing, dragged, offline, jobs, .. } = shared;
+        let Shared { playlists, covers, editing, patience, dragged, offline, jobs, .. } = shared;
+        let slow = patience.is_over(ui, *editing);
         let known = playlists.value.as_deref().unwrap_or_default();
         let plays = player.source();
         let playing = match &plays {
@@ -103,7 +104,7 @@ impl Gui {
             playing,
             error: playlists.error.as_deref(),
             badge,
-            now: Now::new(offline.as_deref(), jobs.all()),
+            now: Now::new(offline.as_deref(), jobs.all(), slow),
             open: &state.sidebar.open,
             locked: *editing,
             order: overview.look.order,

@@ -65,14 +65,15 @@ impl Playing {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, music: Music<'_>, tint: Tint) {
         music.queue.read(ui, shared);
         let now = &music.player.now;
-        if self.file != now.file {
+        let another = self.file != now.file;
+        if another {
             self.file.clone_from(&now.file);
             self.lyrics = Lyrics::default();
             music.words.clear();
-            if let Some(file) = now.file.clone() {
-                let show = move |client: &dyn Client| library::show(client, &file);
-                shared.load(ui, music.words, |model| &mut model.words, show);
-            }
+        }
+        if let Some(file) = now.file.clone().filter(|_| another || music.words.is_new()) {
+            let show = move |client: &dyn Client| library::show(client, &file);
+            shared.load(ui, music.words, |model| &mut model.words, show);
         }
         if !now.has_song() {
             let hint = "Play something from the library. Its cover and lyrics appear here.";
