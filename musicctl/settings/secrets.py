@@ -14,7 +14,7 @@ from ..core.config import MARK, MusicConfig
 from ..core.lock import library_lock
 from ..core.secrets import SECRETS, env_name, saved_secret
 from ..core.toml import set_key
-from ..errors import MusicctlError, UsageError
+from ..errors import DamagedSecretsError, MusicctlError, UnusableFileError, UsageError
 from ..platform.files import read_bytes
 from ..platform.writing import atomic_write_bytes
 
@@ -143,7 +143,9 @@ def _changed(path: Path, key: str, value: str | None) -> bytes:
     if old is not None:
         with suppress(ValueError):
             return set_key(old, tuple(key.split(".")), value).encode()
-    raise UsageError(f"{path} is damaged, or written in a way that musicctl cannot change. It is as it was.")
+    raise DamagedSecretsError(
+        f"{path} is damaged, or written in a way that musicctl cannot change. It is as it was.", path.parent
+    )
 
 
 def _write(path: Path, data: bytes) -> None:
@@ -153,4 +155,4 @@ def _write(path: Path, data: bytes) -> None:
         reason = exc.strerror or type(exc).__name__
     else:
         return
-    raise MusicctlError(f"{path} cannot be written: {reason}.")
+    raise UnusableFileError(f"{path} cannot be written: {reason}.", path.parent)

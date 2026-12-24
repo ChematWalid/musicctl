@@ -59,7 +59,8 @@ def spotdl_python() -> str:
     py_bin = resolve_spotdl_python(spotdl_bin)
     if py_bin is None:
         raise MusicctlError(
-            f"Cannot find the Python interpreter of {spotdl_bin} (needed for helper scripts)."
+            f"Cannot find the Python interpreter of {spotdl_bin} (needed for helper scripts).",
+            action="install_programs",
         )
     return py_bin
 

@@ -74,8 +74,9 @@ def always(values: Iterable[str]) -> Callable[[MusicConfig], list[Choice]]:
 
 def _player(name: str) -> Choice:
     here, installed = name not in NOT_HERE, find_program(PLAYERS[name][0]) is not None
-    why = "" if installed else f"{name} is not installed" if here else f"there is no {name} for this system"
-    return Choice(name, LABELS.get(name, name), here and installed, here, why)
+    label = LABELS.get(name, name)
+    why = "" if installed else f"{label} is not installed" if here else f"there is no {label} for this system"
+    return Choice(name, label, here and installed, here, why)
 
 
 def players(cfg: MusicConfig) -> list[Choice]:

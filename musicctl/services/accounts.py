@@ -11,7 +11,7 @@ from typing import Any, Literal
 from ..actions import Action, login
 from ..core.config import MusicConfig
 from ..core.secrets import SECRETS, get_secret
-from ..errors import MusicctlError, UnreadableError
+from ..errors import MusicctlError, UnreadableError, UnusableFileError
 from ..history import lastfm
 from ..platform.files import remove
 from ..platform.reading import read_text
@@ -101,7 +101,7 @@ def log_out(cfg: MusicConfig, service: str) -> AccountStatus:
     try:
         remove(path, missing_ok=True)
     except OSError as exc:
-        raise MusicctlError(f"Cannot delete the login {path}: {exc.strerror}") from exc
+        raise UnusableFileError(f"Cannot delete the login {path}: {exc.strerror}", path.parent) from exc
     return account_status(cfg, service)
 
 

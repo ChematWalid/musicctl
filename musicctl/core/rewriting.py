@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
-from ..errors import MusicctlError
+from ..errors import MusicctlError, UnusableFileError
 from ..platform.files import remove, replace, settle
 from .copying import PART, link
 
@@ -58,8 +58,8 @@ def link_again(song: Path, links: list[Path]) -> None:
         try:
             link(song.resolve(), old, again=True)
         except OSError as exc:
-            raise MusicctlError(
-                f"The tags are written, but {old} is still the file from before: {exc}"
+            raise UnusableFileError(
+                f"The tags are written, but {old} is still the file from before: {exc}", old.parent
             ) from exc
 
 
@@ -82,5 +82,5 @@ def rewriting(song: Path, playlists: Path) -> Iterator[Path]:
     except OSError as exc:
         if isinstance(exc, MusicctlError):
             raise
-        raise MusicctlError(f"Cannot write tags to {song.name}: {exc}") from exc
+        raise UnusableFileError(f"Cannot write tags to {song.name}: {exc}", song.parent) from exc
     link_again(song, links)

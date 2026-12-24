@@ -751,6 +751,8 @@ stays, and is named. "Date added" and the links between playlists and songs stay
   the library has moved all the same, and the same command deletes the file later.
 - FAT and exFAT have no links: there the playlists work, but their folders are empty (`sync.link_mode` becomes
   `m3u`). A drive that does not take some of the names is refused before anything is copied.
+- On drives without hard links (FAT, exFAT, some network drives), a finished download can replace a file of the
+  same name that somebody puts there at the very same moment. A file that was there before is never replaced.
 - Music that musicctl plays is stopped; `musicctl play --resume` goes on. Players that you started yourself, and
   the `music_directory` of MPD, you have to tell yourself.
 
@@ -876,6 +878,9 @@ the same. In a terminal its command is on the line after the text; a program has
 
 - `error.action` is what the error leads to, or `""`.
 - `error.detail` is only there when the config file cannot be read: the words of the parser.
+- `error.setting` is only there when a value in the config file is wrong: its key, such as `phone.port`.
+- `error.folder` is only there when a file is damaged, or cannot be read or written: where it is. Only the user can
+  change that.
 - `meta.actions` are what the `warnings` lead to, each once, in their order.
 - `meta.needs` is the name of a program that is missing, or `""`: `setup --install NAME` installs it, and then the same
   command can run again as it is, and does nothing twice.
@@ -906,6 +911,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `restore_config` | the config file cannot be read: go back to the last one that could; the broken file is kept beside it |
 | `set_aside` | a file with your choices is damaged: go on without it; it is kept, and `-n` says what is lost |
 | `set_secret` | the keys and passwords of services: which are missing, and set one |
+| `edit_rules` | a rule names a playlist that is gone: the rules, to change it there |
 | `smart_starters` | smart playlists to begin with |
 | `count_plays` | count what is played, all the time |
 | `earlier_days` | let the daily playlists that are there now go with their songs, like new ones |

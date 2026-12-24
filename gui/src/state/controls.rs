@@ -7,13 +7,14 @@ use cpui::Ui;
 use super::client::Playback;
 use super::message::message;
 use super::model::Model;
+use super::problem::{Lead, Problem};
 use super::shared::Shared;
 use crate::args;
 
 /// The key of its messages, of which one shows at a time.
 pub const PLAYER: &str = "player";
 
-type Done = Box<dyn FnOnce(Option<Result<Playback, String>>) + Send>;
+type Done = Box<dyn FnOnce(Option<Result<Playback, Problem>>) + Send>;
 
 /// Actions that say where to go. When two of a group follow each other, only the last one counts.
 const GROUPS: [&[&str]; 4] = [&["pause", "resume"], &["seek"], &["volume"], &["status"]];
@@ -61,7 +62,9 @@ impl Shared {
             let (worker, inbox) = channel();
             let client = client.clone();
             std::thread::spawn(move || {
-                carry_out(&inbox, |action| client.command(&[args!["player"], action].concat())?.data());
+                carry_out(&inbox, |action| {
+                    client.command(&[args!["player"], action].concat())?.data_or_problem()
+                });
             });
             worker
         });
@@ -69,11 +72,20 @@ impl Shared {
     }
 }
 
+impl Shared {
+    /// Says why the player did not do it, with a button for what helps.
+    pub fn player_failed(&mut self, ui: &mut Ui<'_>, why: Problem) {
+        let toast = message(ui, &why.text).danger().key(PLAYER);
+        self.offer(toast, &why, Lead::Player);
+        self.controls.error = why.text;
+    }
+}
+
 impl Model {
     fn controlled(
         &mut self,
         ui: &mut Ui<'_>,
-        result: Option<Result<Playback, String>>,
+        result: Option<Result<Playback, Problem>>,
         heard: u64,
         asks: bool,
     ) {
@@ -83,8 +95,7 @@ impl Model {
             Some(Ok(_)) if newest && self.shared.heard != heard => self.shared.control(ui, args!["status"]),
             Some(Ok(playback)) if newest => self.playback(ui, playback),
             Some(Err(error)) => {
-                message(ui, &error).danger().key(PLAYER);
-                self.shared.controls.error = error;
+                self.shared.player_failed(ui, error);
                 if !asks {
                     self.shared.control(ui, args!["status"]);
                 }
@@ -94,7 +105,7 @@ impl Model {
     }
 }
 
-fn carry_out(inbox: &Receiver<Asked>, command: impl Fn(Vec<String>) -> Result<Playback, String>) {
+fn carry_out(inbox: &Receiver<Asked>, command: impl Fn(Vec<String>) -> Result<Playback, Problem>) {
     let mut next = None;
     while let Some(Asked { action, done }) = next.take().or_else(|| inbox.recv().ok()) {
         let asked = Asked { action, done };

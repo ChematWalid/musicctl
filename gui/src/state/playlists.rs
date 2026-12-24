@@ -8,6 +8,7 @@ use serde_json::Value;
 use super::client::Client;
 use super::library::Source;
 use super::model::Model;
+use super::problem::Problem;
 use super::shared::Shared;
 use crate::args;
 
@@ -82,8 +83,8 @@ pub fn rename<'a>(names: impl IntoIterator<Item = &'a mut String>, old: &str, ne
 }
 
 /// The name that a playlist called `name` gets: musicctl changes one that no file can have.
-pub fn stored_name(client: &dyn Client, name: &str) -> Result<String, String> {
-    let found = client.command(&args!["undo", "--list", "--", name])?.data::<Value>()?;
+pub fn stored_name(client: &dyn Client, name: &str) -> Result<String, Problem> {
+    let found = client.command(&args!["undo", "--list", "--", name])?.data_or_problem::<Value>()?;
     Ok(found["playlist"].as_str().unwrap_or(name).to_owned())
 }
 

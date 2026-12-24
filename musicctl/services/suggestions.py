@@ -25,6 +25,7 @@ from ..core.lock import library_lock
 from ..core.naming import normalize_key
 from ..download.local import TrackIndex
 from ..download.providers import video_url
+from ..errors import SettingError
 from ..platform.files import remove
 from ..platform.reading import read_json_if_there, read_text
 from ..smart.context import Candidate
@@ -172,7 +173,7 @@ def allowed(cfg: MusicConfig) -> bool | None:
     """
     value = cfg.section("recommend").get("suggestions")
     if value is not None and not isinstance(value, bool):
-        raise ValueError(f"Config key recommend.suggestions must be true or false, not {value!r}")
+        raise SettingError("recommend.suggestions", f"must be true or false, not {value!r}")
     return value
 
 

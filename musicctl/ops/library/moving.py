@@ -20,7 +20,7 @@ from ...core.config import MusicConfig, expand_path
 from ...core.copying import PART, Stamp, copy, link, place, same_content, stamp, stands_for
 from ...core.progress import StepProgress, no_progress
 from ...core.store import PlaylistStore
-from ...errors import MusicctlError, UnreadableError, UsageError
+from ...errors import MusicctlError, UnreadableError, UnusableFileError, UsageError
 from ...platform.drives import remove_probes, takes_hard_link
 from ...platform.files import remove, settle, settle_all
 from ...ui.plural import count
@@ -154,7 +154,7 @@ class _Mover:
                 settle(file.fileno())
             os.utime(part, ns=(old.stat().st_atime_ns, old.stat().st_mtime_ns))
             if self.store.codec.read(part) != entries:
-                raise MusicctlError(f"The playlist {old} cannot be written to {new}.")
+                raise UnusableFileError(f"The playlist {old} cannot be written to {new}.", new.parent)
             place(part, new, again=True)
         self.store.link(old.stem, entries)
         return mark
@@ -188,7 +188,9 @@ def move(
             plan.save(cfg.state_dir)
         return _go(cfg, plan, progress)
     except (OSError, UnreadableError) as exc:
-        raise MusicctlError(f"The move broke off: {str(exc).rstrip('.')}. {GOES_ON}.") from exc
+        raise MusicctlError(
+            f"The move broke off: {str(exc).rstrip('.')}. {GOES_ON}.", action="show_library"
+        ) from exc
     except KeyboardInterrupt:
         log.warning("The move was stopped. %s.", GOES_ON)
         raise
@@ -197,11 +199,16 @@ def move(
 def _go(cfg: MusicConfig, plan: Plan, progress: StepProgress) -> Moved:
     """The steps that are still to do. The new config is on its drive before anything is deleted."""
     if not (plan.tracks.is_dir() and plan.playlists.is_dir()):
-        raise MusicctlError(f"{plan.tracks.parent} is not there any more: is its disk connected?")
+        raise MusicctlError(
+            f"{plan.tracks.parent} is not there any more. Connect its disk, then go on.",
+            action="show_library",
+        )
     used = (cfg.tracks_dir, cfg.playlists_dir)
     if used == (plan.old_tracks, plan.old_playlists):
         if not plan.old_tracks.is_dir():
-            raise MusicctlError(f"The folder of the songs is not there: {plan.old_tracks}.")
+            raise MusicctlError(
+                f"The folder of the songs is not there: {plan.old_tracks}.", action="connect_disk"
+            )
         files = files_in(plan.old_tracks, SONG_FILES)
         _Mover(cfg, plan, Meter(files, progress, reads_back=not plan.linked)).run()
         settle_all()

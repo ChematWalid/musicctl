@@ -50,6 +50,7 @@ mod sidebar;
 mod sorting;
 
 mod broken_settings;
+mod leads_to;
 mod menus;
 mod missing_disk;
 mod set_aside;

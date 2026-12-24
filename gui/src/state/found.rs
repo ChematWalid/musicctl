@@ -8,6 +8,7 @@ use super::client::Client;
 use super::library::{Source, Track};
 use super::pipeline::pick;
 use super::playlists::stored_name;
+use super::problem::Problem;
 use super::shared::Shared;
 use crate::args;
 
@@ -53,7 +54,7 @@ impl Shared {
                         model.shared.close_prompt(ui);
                         model.shared.save_as(ui, file, name);
                     }
-                    Err(error) => model.shared.error = Some(error.into()),
+                    Err(error) => model.shared.error = Some(error),
                 }
             });
         });
@@ -86,8 +87,8 @@ impl Shared {
 
 /// Whether `query` only picks tracks, and picks the same ones again.
 fn repeats(client: &dyn Client, query: &str) -> bool {
-    let tree = client.command(&args!["query", "--explain", "--", query]).and_then(|e| e.data::<Value>());
-    let Ok(tree) = tree else { return false };
+    let answer = client.command(&args!["query", "--explain", "--", query]).map_err(Problem::from);
+    let Ok(tree) = answer.and_then(|e| e.data_or_problem::<Value>()) else { return false };
     let [statement] = tree["statements"].as_array().map_or(&[][..], Vec::as_slice) else { return false };
     let mut stages = statement["stages"].as_array().into_iter().flatten().peekable();
     stages.peek().is_some()

@@ -32,7 +32,12 @@ def tell_players(app: App, plan: Plan) -> list[str]:
                 sink.export(app.cfg, name, app.store.load(name), False)
             sink.refresh(app.cfg, names, False)
         except (MusicctlError, OSError) as exc:
-            log.warning("%s still knows the old place of the songs: %s", sink.name, exc)
+            log.warning(
+                "%s still knows the old place of the songs: %s",
+                sink.name,
+                exc,
+                extra={"action": "refresh_players"},
+            )
     if app.cfg.mpd_playlists_dir is not None:
         notes.append(f"MPD needs the new folder too: music_directory in mpd.conf is {plan.tracks} now.")
     return notes

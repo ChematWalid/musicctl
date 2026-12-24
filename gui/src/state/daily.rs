@@ -9,7 +9,7 @@ use serde::Deserialize;
 use super::activity::{Entry, RunState};
 use super::job_report::report;
 use super::loaded::Loaded;
-use super::problem::Action;
+use super::problem::{Action, Problem};
 use super::shared::Shared;
 use crate::args;
 
@@ -257,19 +257,16 @@ impl Daily {
             ui,
             move |client| {
                 for args in commands {
-                    let envelope = client.command(&args)?;
-                    if !envelope.ok {
-                        return Err(envelope.message());
-                    }
+                    client.command(&args)?.worked()?;
                 }
                 Ok(())
             },
-            |model, _, result: Result<(), String>| {
+            |model, _, result: Result<(), Problem>| {
                 model.daily.switching = false;
                 model.daily.reload();
                 model.config_changed();
                 if let Err(error) = result {
-                    model.shared.error = Some(error.into());
+                    model.shared.error = Some(error);
                 }
             },
         );

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from ..core.config import MusicConfig
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
-from ..errors import MusicctlError, PlaylistNotFoundError
+from ..errors import MusicctlError, PlaylistNotFoundError, UsageError
 from ..ui.plural import count
 from .context import EvalContext
 from .engine import evaluate, to_entries
@@ -31,8 +31,14 @@ def refreshes_after_sync(cfg: MusicConfig) -> bool:
 
 
 def configured_rules(cfg: MusicConfig) -> list[SmartRule]:
-    """Rules from `[smart."<name>"]` tables."""
-    return rules_from_config(cfg.section("smart"))
+    """Rules from `[smart."<name>"]` tables. One that cannot be understood is left out, with a warning."""
+    rules = []
+    for name, table in cfg.section("smart").items():
+        try:
+            rules += rules_from_config({name: table})
+        except UsageError as exc:
+            log.warning("%s. This rule is left out.", exc)
+    return rules
 
 
 def _all_used(name: str, uses: dict[str, set[str]]) -> set[str]:
@@ -71,7 +77,10 @@ def refresh_rules(
         MusicctlError: If Tracks/ is missing (an unmounted drive would empty every playlist).
     """
     if rules and not dry_run and not cfg.tracks_dir.is_dir():
-        raise MusicctlError(f"Songs folder is missing: {cfg.tracks_dir}; smart playlists were not rebuilt.")
+        raise MusicctlError(
+            f"Songs folder is missing: {cfg.tracks_dir}; smart playlists were not rebuilt.",
+            action="connect_disk",
+        )
     ctx = EvalContext(cfg, store, progress=progress)
     songs: dict[str, int] = {}
     for rule in in_order(rules):

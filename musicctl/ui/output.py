@@ -3,7 +3,8 @@ Command output: text for humans, one JSON envelope for machines, nothing when qu
 
 JSON mode prints exactly one object per invocation (after the command finishes):
 `{"ok", "command", "data", "error", "meta"}` where `ok` is true when the exit code is 0,
-`data` is the command's result, `error` is `{"type", "message", "exit_code", "action"}` or null, and
+`data` is the command's result, `error` is `{"type", "message", "exit_code", "action"}` or null, with the
+`setting` or the `folder` that it is about, and
 `meta` carries the version, dry-run flag, any warnings logged during the run and what these lead to.
 """
 
@@ -20,7 +21,7 @@ from .. import __version__
 from ..actions import Action
 from ..core.jobs import current_job
 from ..core.messages import action_of
-from ..errors import BrokenConfigError, MusicctlError
+from ..errors import BrokenConfigError, MusicctlError, SettingError, UnreadableError, UnusableFileError
 from .planned import Planned, describe
 
 
@@ -128,6 +129,10 @@ class Output:
             }
             if isinstance(error, BrokenConfigError):
                 failure |= {"message": error.sentence, "detail": error.detail}
+            if isinstance(error, SettingError):
+                failure |= {"setting": error.setting}
+            if isinstance(error, UnreadableError | UnusableFileError):
+                failure |= {"folder": error.folder}
         return {
             "ok": exit_code == 0,
             "command": self.command,

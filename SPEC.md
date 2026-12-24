@@ -164,7 +164,7 @@ During `spotify-sync`:
 - `-q, --quiet` — Errors only
 - `--lock-timeout SECONDS` — Wait this long for another change of the library, or for other downloads, to end (default `10`)
 - `--json` — Machine-readable output: exactly one JSON object per run,
-  `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code", "action"} | null, "meta": {"version", "dry_run", "warnings", "actions"}}` (actions: [docs/GUIDE.md](docs/GUIDE.md#what-a-message-leads-to-for-programs)); some commands add to `meta`, see there;
+  `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code", "action", and "setting" or "folder" when it is about one} | null, "meta": {"version", "dry_run", "warnings", "actions"}}` (actions: [docs/GUIDE.md](docs/GUIDE.md#what-a-message-leads-to-for-programs)); some commands add to `meta`, see there;
   a dry run of `sync`, `pull`, `push`, `doctor --fix` and `duplicates --merge` adds `would`, what it would change: `[{"what" (follows "would"), "items": [name], "deletes" (something would be gone afterwards, here or on the service)}]`, `[]` for nothing (`ui/planned.py`);
   `ok` is true when the exit code is 0 (progress bars are hidden); without an error of its own, `error.message` is the last of the `warnings`;
   wrong arguments give such an object too, with `command` `""` if there is none of that name
@@ -181,6 +181,8 @@ During `spotify-sync`:
 Mutating commands hold an exclusive `flock` on `<state_dir>/sync.lock`, the same lock `spotify-sync` uses (which now waits up to 1 h instead of failing). Read-only commands (`list`, `diff`, `stats`) and `--dry-run` skip it.
 
 Commands that download (`add`, `batch`, `import`, `pull`, `sync`, `recommend`, the stage `add`) hold it only while they write, so likes, playlists and tags can be changed meanwhile. They look again at what others may have changed: a song that was merged leads to the one that stayed, one that was deleted is left out with a warning, and songs for a playlist that was renamed or deleted go into a new one of that name, with a warning. From the first download until the songs are in their playlists they hold `<state_dir>/downloads.lock`, a sync from its start: only one of them downloads at a time, and the others say "Waiting for the downloads...". It is always taken before `sync.lock`. `library use`, `library move` and `restore` wait for it too.
+
+`tag`, the stage `tag`, `lyrics fix`, and the genres and lyrics of a sync ask their services without the lock and take it for each file. A file that got its genre or lyrics meanwhile keeps them; `tag clean`, `cover` and `gain` leave a file that was changed meanwhile as it is and name it.
 
 Songs that are not finished are in a hidden folder `.musicctl-download-…` in `Tracks/`. A finished one never replaces a file there. What a run that was killed left behind goes at the next download.
 
@@ -556,6 +558,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - `save` refuses a name that a playlist without a rule has (`NameTakenError`), unless `--overwrite` is given.
 - `delete NAME [--playlist]` removes the rule, and with the flag its playlist too (`undo NAME` restores the playlist, not the rule): `{"deleted": name, "playlist": name | null}`.
 - `--no-refresh` skips reloading players.
+- A rule in the config file that cannot be understood is left out with a warning, by a sync too: the others are listed and filled, and its playlist stays as it is.
 - `starters`: rules to begin with, `[{"name", "about", "rule"}]`; `rule` can be given to `--rule` (registry `smart/starters.py`).
 
 Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `where` (a filter expression), `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). What was read is saved every 3 seconds and when the scan is interrupted, so the next one reads only the rest; programs that read at the same time add to the file under `tags_cache.lock`. After an update that keeps more of the tags, all files are read once more. Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).

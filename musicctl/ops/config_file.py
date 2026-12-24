@@ -14,7 +14,7 @@ from ..core.config import MARK, MusicConfig, config_from_dict, kept_copy, load_c
 from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..core.stamps import new_stamp
-from ..errors import BrokenConfigError, MusicctlError, UsageError
+from ..errors import BrokenConfigError, MusicctlError, UnusableFileError, UsageError
 from ..platform.files import read_bytes
 from ..platform.writing import atomic_write_bytes
 
@@ -51,7 +51,7 @@ def rewrite(
                 mode = target.stat().st_mode & 0o7777 if target.is_file() else None
                 atomic_write_text(target, mark + new, mode, lasting=True)
             except OSError as exc:
-                raise MusicctlError(f"Cannot write {target}: {exc}") from exc
+                raise UnusableFileError(f"Cannot write {target}: {exc}", target.parent) from exc
     return replace(changed, path=path)
 
 
@@ -109,5 +109,5 @@ def restore(path: Path, dry_run: bool = False) -> Path:
             atomic_write_bytes(aside, read_bytes(target), _mode(target), lasting=True)
             atomic_write_bytes(target, read_bytes(copy), _mode(target), lasting=True)
         except OSError as exc:
-            raise MusicctlError(f"Cannot write {target}: {exc}") from exc
+            raise UnusableFileError(f"Cannot write {target}: {exc}", target.parent) from exc
     return aside

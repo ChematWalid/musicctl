@@ -21,7 +21,7 @@ pub struct Draft {
     begun: Rule,
     pub is_new: bool,
     /// Why it could not be saved.
-    pub error: Option<String>,
+    pub error: Option<Problem>,
     /// A name that was typed, and what musicctl makes of it.
     pub stored: Option<(String, String)>,
     pub preview: Loaded<Preview>,
@@ -136,7 +136,8 @@ impl Draft {
         }
         let (genres, artists) = (self.genres.begin(), self.artists.begin());
         let read = |client: &dyn Client| {
-            let stats = client.command(&args!["stats", "all"]).and_then(|e| e.data::<Value>());
+            let stats = client.command(&args!["stats", "all"]).map_err(Problem::from);
+            let stats = stats.and_then(|e| e.data_or_problem::<Value>());
             let rows = |stats: &Value| stats["genres"].as_array().cloned().unwrap_or_default();
             let names = stats.map(|stats| {
                 let names =

@@ -177,8 +177,10 @@ ops/playlists.py rename 2
 ops/trash.py _carry 1
 ops/trash.py _read 1
 platform/windows/links.py symlink 1
+services/player.py _players_dir 1
 services/ytm_push.py _finish 1
 services/ytm_push.py _send 1
+tagging/edit.py undo_edit 1
 
 # Message only: a search or filter is written wrongly: the message shows the place in it
 language/expr.py _term 6
@@ -328,25 +330,32 @@ sync/downloads.py _record_missing 1
 # Message only: without a file with choices of the user: nothing is deleted, and only the user goes on without it
 history/scrobble.py load_cursors 1
 ops/day_facts.py _known 1
+ops/library/plan.py load 1
 services/daily_from.py _there 1
 services/daily_runs.py change 1
 sync/engine.py _prune_orphans 1
 
-# Message only: somebody renamed or deleted it during the downloads: the message says where the songs are
+# Message only: somebody changed the library meanwhile: the message says what became of the songs
 ops/edit.py add_track 1
 ops/playlists.py look 1
+ops/tracks.py _with_details 1
 ops/tracks.py still_there 1
+tagging/fill.py write 1
 
 # Message only: there is nothing that could be done
 commands/play.py _resume 1
 commands/pull.py run 1
 commands/recommend.py run 1
 commands/recommend_daily.py _find_songs 1
+ops/config_file.py restore 2
+ops/library/moving.py give_up 1
+services/watch.py watch 1
 
 # Message only: the user stopped it
 cli.py dispatch 1
 cli.py main 1
 commands/setup.py _ask 1
+ops/library/moving.py move 1
 ui/prompt.py ask_duplicate_policy 1
 ui/prompt.py confirm 1
 
@@ -380,13 +389,16 @@ backup/config.py scrub_config 1
 backup/create.py _playlists 1
 backup/restore.py _config_after 1
 backup/state.py parse_state 3
+core/config.py _table 2
 core/copying.py place 1
 core/jobs.py check 1
 core/positions.py parse_range 1
 core/positions.py resolve_insert_index 1
+core/tag_writing.py _editing 1
 core/toml.py set_key 1
 history/imported.py _texts 2
 history/journal.py _play 1
+lyrics/files.py write 1
 ops/trash.py _read 1
 phone/login.py __init__ 1
 platform/drives.py _refused 1
@@ -421,122 +433,71 @@ services/mpris_server/player.py set_loop_status 1
 settings/base.py _known 1
 sinks/http.py _send 1
 smart/rules.py _convert 2
+transcode.py parse_profile 1
 
-# No button yet: a program is missing that musicctl cannot install
+# Message only: a program that is no part of the list of programs: the message says which one, or where to get it
 commands/browse.py run 1
-download/spotdl_env.py spotdl_python 1
 lyrics/plugin.py require_cliamp 1
-lyrics/transcribe.py from_config 2
-lyrics/transcribe.py transcribe 2
-ops/audio_duplicates.py _of 1
 platform/posix/media.py bus_players 1
 services/mpv_setup.py _socket_option 1
-services/ytmusic.py clipboard_text 1
-sources/spotify/spotdl_cli.py spotdl_command 1
 
-# No button yet: a download failed for a reason that is not known
+# Message only: another program failed for a reason that is not known: a button would lead to the same error
 download/same_song.py download_same_song 1
 download/spotdl.py download_via_spotdl 2
 download/ytdlp.py _printed 1
 download/ytdlp.py _run 1
 download/ytdlp.py download_via_ytdlp 1
+lyrics/transcribe.py transcribe 1
+ops/audio_duplicates.py _of 1
 sources/spotify/download.py _download_batch 1
-
-# No button yet: a step of a login failed: the page of the logins has it
-services/accounts.py log_out 1
-services/ytmusic.py clipboard_text 1
-services/ytmusic.py finish_auth 1
-sources/spotify/auth.py _helper 1
-sources/spotify/auth.py finish_auth 1
-sources/spotify/auth.py run_auth 1
 sources/spotify/fetch.py fetch_with_spotdl_save 2
 
-# No button yet: a key cannot be read or written
-core/secrets.py _load_file 2
-settings/secrets.py _changed 1
-settings/secrets.py _write 1
+# Message only: a step of a login: the dialog of the login says it where it goes on
+services/ytmusic.py clipboard_text 2
+services/ytmusic.py finish_auth 1
+sources/spotify/auth.py finish_auth 1
+sources/spotify/auth.py run_auth 1
 
-# No button yet: the disk is gone while the library is changed or moved
-ops/library/checking.py check 2
-ops/library/folders.py use 1
-ops/library/moving.py _go 2
-smart/refresh.py refresh_rules 1
+# Message only: others can read the file of the keys: rights are never changed
+core/secrets.py _load_file 1
 
-# No button yet: too little space where the library is to go: another folder has to be chosen
-ops/library/checking.py enough_space 1
+# Message only: there is no such drive: only the user knows the right folder
+ops/library/checking.py check 1
 
-# No button yet: a file cannot be read or written: rights are never changed
-core/rewriting.py rewriting 1
-core/tag_writing.py _editing 1
+# Message only: something beside the point was not saved: what was asked for is done
 download/ytdlp.py _name 1
 history/cliamp.py _keep 1
-history/imported.py import_files 1
-lyrics/files.py write 1
-ops/config_file.py restore 1
-ops/config_file.py rewrite 1
-ops/library/checking.py _writable 1
 ops/library/emptying.py clear 1
-ops/library/folders.py use 2
-ops/library/moving.py _list 1
 ops/trash.py discard 1
 phone/running.py __call__ 1
-platform/posix/files.py read_bytes 1
-platform/reading.py read_part 1
-platform/windows/files.py read_bytes 1
 recording.py _end 1
 recording.py recorded 1
 server/serving.py _forget_state 1
 services/last_played.py save 1
-services/player.py _players_dir 1
 services/player_settings.py update 1
 services/watch.py _keep 1
-tagging/edit.py _change 1
 
-# No button yet: a move of the library: its page has the ways
+# Message only: the chosen folder does not fit: only the user can choose another one, on the page where it is said
 ops/library/checking.py check 3
 ops/library/checking.py prepare 1
 ops/library/moving.py _found 1
-ops/library/moving.py give_up 1
-ops/library/moving.py move 2
-ops/library/plan.py load 1
 
-# No button yet: a value in the settings file is wrong: the message names the key
-commands/sync.py selected_sources 1
-core/config.py _table 2
+# Message only: the settings of a plugin, of another program, or a rule written by hand: only who wrote it can correct it
 core/config.py plugins_enabled 1
-history/scrobble.py _scrobble 1
-ops/config_file.py restore 2
 phone/running.py _newer 1
-phone/running.py _server 1
 plugins.py _enabled 1
 plugins.py log_problems 1
 registry.py load_plugins 1
-services/daily.py _basis 2
-services/daily.py _number 1
-services/daily.py _one 1
-services/daily.py _some 1
-services/listening.py watched_players 1
-services/phone.py settings 3
-services/suggestions.py allowed 1
-services/taste.py _names 1
-services/watch.py watch 1
-sinks/device.py refresh 1
-sinks/jellyfin.py _client 1
-sinks/subsonic.py _client 1
 sinks/termusic.py music_dirs 1
 sinks/termusic.py refresh 1
 smart/rules.py parse_rule 6
-transcode.py parse_profile 1
 
-# No button yet: a rule names a playlist that is gone
+# Message only: tells another error with its action, or a rule written by hand that is left out
 commands/smart.py _labels 1
-commands/smart.py _refresh 1
-smart/engine.py evaluate 1
+smart/refresh.py configured_rules 1
 smart/refresh.py refresh_rules 1
 
-# No button yet: one step is left to do
-core/rewriting.py link_again 1
-ops/library/afterwards.py tell_players 1
+# Message only: a player or another program refuses: the button would do the same again
 phone/refreshing.py _refresh 1
 platform/posix/file_manager.py reveal 1
 platform/windows/file_manager.py reveal 1
@@ -544,4 +505,3 @@ sinks/audacious.py refresh 1
 sinks/cliamp.py refresh 1
 sinks/cliamp.py remove 1
 sinks/mpd.py refresh 1
-tagging/edit.py undo_edit 1

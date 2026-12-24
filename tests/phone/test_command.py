@@ -287,7 +287,7 @@ def test_a_port_that_is_taken_is_said(here: MusicConfig) -> None:
     with socket.socket() as other:
         other.bind(("127.0.0.1", phone.settings(here).port))
         other.listen()
-        with pytest.raises(MusicctlError, match="Another one can be set"), running._server(here):
+        with pytest.raises(MusicctlError, match="choose another one"), running._server(here):
             pass
 
 

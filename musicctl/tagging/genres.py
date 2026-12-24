@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 import logging
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
+from ..core.lock import Changing, LibraryBusyError
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..core.rewriting import rewriting
@@ -161,18 +163,27 @@ class _Lookups:
         return genres
 
 
-def _tag(cfg: MusicConfig, path: Path, genres: list[str], report: GenreReport, dry_run: bool) -> None:
-    if len(report.examples) < 10:
-        report.examples.append(f"{path.stem}: {', '.join(genres)}")
-    if not dry_run:
+def _tag(
+    cfg: MusicConfig, path: Path, old: str, genres: list[str], report: GenreReport, changing: Changing | None
+) -> None:
+    """Write `genres` (without `changing`, only count), unless the genre is not the `old` one any more."""
+    if changing:
         try:
-            with rewriting(path, cfg.playlists_dir) as copy:
-                write_fields(copy, {"genre": genres})
+            with changing():
+                if read_tags(path).genre != old:
+                    report.already_tagged += 1
+                    return
+                with rewriting(path, cfg.playlists_dir) as copy:
+                    write_fields(copy, {"genre": genres})
+        except LibraryBusyError:
+            raise
         except MusicctlError as exc:
             log.warning("%s", exc)
             report.failed += 1
             return
     report.tagged += 1
+    if len(report.examples) < 10:
+        report.examples.append(f"{path.stem}: {', '.join(genres)}")
 
 
 def genres_per_song(cfg: MusicConfig) -> int:
@@ -188,8 +199,16 @@ def tag_genres(
     dry_run: bool = False,
     files: list[Path] | None = None,
     progress: StepProgress = no_progress,
+    changing: Changing = nullcontext,
 ) -> GenreReport:
-    """Fill missing (or all, with `overwrite`) genre tags; returns counts and a few examples."""
+    """
+    Fill missing (or all, with `overwrite`) genre tags; returns counts and a few examples.
+
+    `changing` locks the library for the writing alone; without it, the caller holds the lock.
+
+    Raises:
+        LibraryBusyError: If somebody else holds the library too long. What was written before stays.
+    """
     lookups = _Lookups(cfg, _providers(cfg, sources or []), GenreCache(cfg.state_dir))
     report = GenreReport()
     targets = files if files is not None else files_in(cfg.tracks_dir, AUDIO_EXTENSIONS)
@@ -197,7 +216,8 @@ def tag_genres(
         for idx, path in enumerate(targets, start=1):
             progress(idx, len(targets), path.name)
             report.files_considered += 1
-            if read_tags(path).genre and not overwrite:
+            old = read_tags(path).genre
+            if old and not overwrite:
                 report.already_tagged += 1
                 continue
             genres = lookups.genres(primary_artist(path))
@@ -206,7 +226,8 @@ def tag_genres(
             elif not genres:
                 report.no_genre_found += 1
             else:
-                _tag(cfg, path, [g.title() for g in genres[:max_genres]], report, dry_run)
+                names = [g.title() for g in genres[:max_genres]]
+                _tag(cfg, path, old, names, report, None if dry_run else changing)
     finally:
         report.lookups = lookups.count
         lookups.cache.save()

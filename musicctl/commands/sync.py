@@ -111,7 +111,10 @@ def selected_sources(ctx: Context, cfg: MusicConfig) -> list[str]:
             extra={"action": "edit_settings"},
         )
     if not names:
-        raise UsageError("No source configured. Add [spotify] queries to config.toml or name a source.")
+        raise UsageError(
+            "No source configured. Add [spotify] queries to config.toml or name a source.",
+            action="edit_settings",
+        )
     return names
 
 
@@ -181,20 +184,19 @@ def _fill_in(ctx: Context, cfg: MusicConfig, reports: list[SyncReport]) -> None:
     """Give the new songs genres and lyrics, as far as the config wants it."""
     if cfg.section("tagging").get("auto_genres") and not ctx.dry_run and any(r.downloaded for r in reports):
         bar = ctx.steps()
-        tag_genres(cfg, max_genres=genres_per_song(cfg), progress=bar)
+        tag_genres(cfg, max_genres=genres_per_song(cfg), progress=bar, changing=ctx.changing)
         bar.finish("Genres done")
     new_files = [cfg.tracks_dir / name for r in reports for name in r.new_files]
     if lyrics_after_sync(cfg) and new_files and not ctx.dry_run:
         bar = ctx.steps()
-        lyrics_fix(cfg, new_files, FixOptions.from_config(cfg), progress=bar)
+        lyrics_fix(cfg, new_files, FixOptions.from_config(cfg), progress=bar, changing=ctx.changing)
         bar.finish("Lyrics done")
 
 
 def _sync(ctx: Context, cfg: MusicConfig) -> int:
     app = open_app(cfg)
     reports, plan, code = _sync_sources(ctx, cfg, app)
-    with ctx.changing():
-        _fill_in(ctx, cfg, reports)
+    _fill_in(ctx, cfg, reports)
     synced = [p for r in reports for p in r.playlists]
     rules = configured_rules(cfg)
     with ctx.changing():
@@ -234,7 +236,7 @@ COMMAND = register(
         "Mirror remote playlists (Spotify...) into the library",
         configure,
         run,
-        downloads=True,
+        locks_itself=True,
         title=title,
         kind="task",
     )

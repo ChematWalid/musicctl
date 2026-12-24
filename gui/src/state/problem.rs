@@ -1,5 +1,7 @@
 //! What went wrong, and what musicctl says that it leads to.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ops::Deref;
 
 use serde::Deserialize;
@@ -31,6 +33,7 @@ pub enum Action {
     SetAside,
     SetSecret,
     SmartStarters,
+    EditRules,
     CountPlays,
     ImportHistory,
     NextSong,
@@ -58,8 +61,43 @@ pub struct Problem {
     /// The same in the words of a program, for who knows them.
     pub detail: String,
     pub action: Action,
+    /// The key of the setting that is wrong.
+    pub setting: String,
+    /// Where the file is that cannot be read or written.
+    pub folder: String,
     /// It is normal at the start, and nothing went wrong.
     pub is_hint: bool,
+}
+
+cpui::actions! {
+    /// Buttons that lead to what their own problem is about. An action carries nothing, so each place has one:
+    /// it shows one message at a time.
+    pub enum Lead {
+        /// The message about what failed last.
+        Error = "error",
+        /// The message of the player.
+        Player = "player",
+        /// The message about a job that found nothing to do.
+        Job = "job",
+        /// The button on a page that was pressed.
+        Page = "page",
+    }
+}
+
+thread_local! {
+    /// The problem of each. Here, as whoever draws a problem on a page has only the [`cpui::Ui`].
+    static ABOUT: RefCell<HashMap<Lead, Problem>> = RefCell::default();
+}
+
+impl Lead {
+    /// Its button is about `why` from now on.
+    pub fn set(self, why: &Problem) {
+        ABOUT.with_borrow_mut(|about| about.insert(self, why.clone()));
+    }
+
+    pub fn problem(self) -> Problem {
+        ABOUT.with_borrow(|about| about.get(&self).cloned()).unwrap_or_default()
+    }
 }
 
 impl Deref for Problem {

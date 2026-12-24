@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 from collections import Counter
 from collections.abc import Iterator
+from inspect import get_annotations
 from pathlib import Path
 
 import musicctl.commands  # noqa: F401
@@ -18,12 +19,13 @@ type Place = tuple[str, str]
 
 
 def _with_action(kind: type[MusicctlError] = MusicctlError) -> set[str]:
-    own = {kind.__name__} if kind.action else set()
+    has_folder = any("folder" in get_annotations(it) for it in kind.__mro__)
+    own = {kind.__name__} if kind.action or has_folder else set()
     return own.union(*(_with_action(it) for it in kind.__subclasses__()))
 
 
 LEADS_ON = _with_action()
-"""Errors that always have the same action, or get it where they are made."""
+"""Errors that always have the same action, or name the folder of the file that they are about."""
 
 
 def _told(node: ast.AST) -> ast.Call | None:

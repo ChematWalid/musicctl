@@ -12,14 +12,17 @@ import os
 import re
 from collections.abc import Callable
 from concurrent.futures import Future
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
 from ..core.cleaning import clean_song
 from ..core.config import MusicConfig
+from ..core.copying import Stamp, stamp
 from ..core.jobs import JobThreads
 from ..core.jobs import run as run_process
+from ..core.lock import Changing, LibraryBusyError
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..core.rewriting import rewriting
@@ -63,23 +66,48 @@ class TagReport:
         return "\n".join([counts, *(f"  {e}" for e in self.examples)])
 
 
+def _stamp(path: Path) -> Stamp | None:
+    return stamp(path) if path.is_file() else None
+
+
 @dataclass
 class TagRun:
-    """Files to work on, switches, and the report being filled."""
+    """
+    Files to work on, switches, and the report being filled.
+
+    `changing` locks the library for the writing alone; without it, the caller holds the lock.
+    """
 
     cfg: MusicConfig
     files: list[Path]
     overwrite: bool = False
     dry_run: bool = False
     progress: StepProgress = no_progress
+    changing: Changing = nullcontext
     report: TagReport = field(default_factory=TagReport)
+    _seen: dict[Path, Stamp | None] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Note how the files are before anything is read or measured."""
+        self._seen = {path: _stamp(path) for path in self.files}
 
     def write(self, path: Path, what: str, write: Callable[[Path], None]) -> None:
-        """Run `write` with a copy of `path` that then takes its place (not in dry runs), and count the result."""
+        """Run `write` with a copy of `path` that then takes its place (not in dry runs), and count the result.
+
+        A file that somebody changed since this run began stays as it is.
+
+        Raises:
+            LibraryBusyError: If somebody else holds the library too long. What was written before stays.
+        """
         if not self.dry_run:
             try:
-                with rewriting(path, self.cfg.playlists_dir) as copy:
-                    write(copy)
+                with self.changing():
+                    if _stamp(path) != self._seen.get(path):
+                        raise MusicctlError("it was changed or deleted meanwhile. Run this again for it.")
+                    with rewriting(path, self.cfg.playlists_dir) as copy:
+                        write(copy)
+            except LibraryBusyError:
+                raise
             except MusicctlError as exc:
                 self.fail(path, exc)
                 return

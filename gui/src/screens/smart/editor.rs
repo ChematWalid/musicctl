@@ -3,7 +3,7 @@
 use cpui::{IconName, Ui};
 
 use crate::components::menus::known::Known;
-use crate::components::problem::problem;
+use crate::components::problem::problem_with_help;
 use crate::components::smart_rule_form::{Choices, rule_preview, smart_rule_form};
 use crate::screens::stats::on_stats;
 use crate::state::loaded::Loaded;
@@ -29,7 +29,7 @@ pub fn editor(
     let taken = draft.taken(shared.known_playlists(), rules);
     let event = head(ui, draft, taken.is_empty() && !shared.editing);
     if let Some(error) = &draft.error {
-        problem(ui, error);
+        problem_with_help(ui, error);
     }
     ui.text(draft.rule.describe()).muted().w_fill();
     let options = |names: &Loaded<Vec<String>>| {

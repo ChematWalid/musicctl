@@ -5,6 +5,7 @@ use serde::Deserialize;
 use crate::state::browse::Browse;
 use crate::state::client::Client;
 use crate::state::library::{Source, Track, search_args};
+use crate::state::problem::Problem;
 
 /// What is searched.
 #[derive(Clone, Debug, PartialEq)]
@@ -64,7 +65,7 @@ pub struct Named {
 }
 
 /// Asks musicctl what `question` finds.
-pub fn find(client: &dyn Client, question: &Question) -> Result<Found, String> {
+pub fn find(client: &dyn Client, question: &Question) -> Result<Found, Problem> {
     #[derive(Deserialize)]
     struct Row {
         kind: Kind,
@@ -90,7 +91,8 @@ pub fn find(client: &dyn Client, question: &Question) -> Result<Found, String> {
         };
         Ok(Group { kind: row.kind, total: row.total, items })
     };
-    let groups = envelope.data::<Vec<Row>>()?.into_iter().map(group).collect::<Result<_, String>>()?;
+    let groups =
+        envelope.data_or_problem::<Vec<Row>>()?.into_iter().map(group).collect::<Result<_, String>>()?;
     Ok(Found { words, corrected, groups })
 }
 
