@@ -13,6 +13,10 @@ fn what_changed_without_a_run_is_read_again_where_it_is_shown() {
     for (page, read) in [(Page::Smart, "smart list"), (Page::Services, "players"), (Page::Stats, "stats")] {
         let (client, mut harness) = start();
         harness.app.page = page;
+        if page == Page::Services {
+            harness.settle();
+            harness.click(Role::Tab, "Players");
+        }
         until_called(&client, &mut harness, read);
         client.say(json!({"type": "library", "playlists": null}));
         until_called(&client, &mut harness, read);
