@@ -92,6 +92,7 @@ fn from_a_login_to_its_playlists() {
     picture(&harness, "login-confirmed");
     harness.click(Role::Button, "Sync your playlists");
     until(&mut harness, "Only YouTube Music");
+    assert!(shows(&harness, "takes all playlists of your account"), "it says so before the click");
 }
 
 #[test]

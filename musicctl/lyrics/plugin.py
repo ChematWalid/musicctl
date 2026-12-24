@@ -26,13 +26,14 @@ def cliamp_config_dir() -> Path:
 
 
 def _run_cliamp(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["cliamp", *args], capture_output=True, encoding="utf-8", check=False)
+    return subprocess.run([require_cliamp(), *args], capture_output=True, encoding="utf-8", check=False)
 
 
-def require_cliamp() -> None:
-    """Raises `MusicctlError` when it is missing. The setup does not offer it, as only some systems have it."""
-    if find_program("cliamp") is None:
-        raise MusicctlError("cliamp is not installed. How to get it: https://github.com/bjarneo/cliamp")
+def require_cliamp() -> str:
+    """Path of cliamp. Raises `MusicctlError` when it is missing. The setup does not offer it, as only some systems have it."""
+    if found := find_program("cliamp"):
+        return found
+    raise MusicctlError("cliamp is not installed. How to get it: https://github.com/bjarneo/cliamp")
 
 
 def install_plugin() -> Path:

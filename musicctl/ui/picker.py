@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.own import own_command
+from ..download.tools import find_bin
 from ..platform.programs import command_line, find_program
 
 if TYPE_CHECKING:
@@ -23,7 +24,9 @@ def pick(options: list[str], prompt: str, multi: bool = False) -> list[str]:
     """Let the user choose with fzf; returns [] if cancelled or unavailable."""
     if not options or not can_pick():
         return []
-    cmd = ["fzf", f"--prompt={prompt}> ", "--height=40%", "--reverse"] + (["--multi"] if multi else [])
+    cmd = [find_bin("fzf"), f"--prompt={prompt}> ", "--height=40%", "--reverse"] + (
+        ["--multi"] if multi else []
+    )
     proc = subprocess.run(cmd, input="\n".join(options), capture_output=True, encoding="utf-8", check=False)
     return [line for line in proc.stdout.splitlines() if line] if proc.returncode == 0 else []
 
@@ -40,6 +43,13 @@ def pick_tracks(tracks: list[Candidate], config: Path | None) -> list[Candidate]
     lines = [f"{i}\t{t.filename}\t{' '.join(t.label.split())}" for i, t in enumerate(tracks)]
     musicctl = [*own_command(), *(["-c", str(config)] if config else [])]
     preview = f"{command_line(musicctl)} show -- {{2}}"
-    cmd = ["fzf", "--multi", "--reverse", "--delimiter=\t", "--with-nth=3..", f"--preview={preview}"]
+    cmd = [
+        find_bin("fzf"),
+        "--multi",
+        "--reverse",
+        "--delimiter=\t",
+        "--with-nth=3..",
+        f"--preview={preview}",
+    ]
     proc = subprocess.run(cmd, input="\n".join(lines), stdout=subprocess.PIPE, encoding="utf-8", check=False)
     return [tracks[int(line.split("\t", 1)[0])] for line in proc.stdout.splitlines() if line]
