@@ -42,6 +42,8 @@ pub struct Numbers {
 
 struct Changed {
     value: i64,
+    /// Nobody goes on typing it, though the keyboard may still be on the buttons beside the field.
+    ready: bool,
     /// It is being saved. It is shown until the settings are read again.
     sent: bool,
 }
@@ -51,8 +53,14 @@ impl Numbers {
         self.changed.get(key).map(|number| number.value)
     }
 
-    pub fn change(&mut self, key: &str, value: i64) {
-        self.changed.insert(key.to_owned(), Changed { value, sent: false });
+    /// `ready`: it was not typed, but chosen with a button.
+    pub fn change(&mut self, key: &str, value: i64, ready: bool) {
+        self.changed.insert(key.to_owned(), Changed { value, ready, sent: false });
+    }
+
+    /// Whoever typed `key` pressed Enter or Tab.
+    pub fn finish(&mut self, key: &str) {
+        self.changed.entry(key.to_owned()).and_modify(|number| number.ready = true);
     }
 
     /// `key` has the keyboard in this frame.
@@ -71,7 +79,9 @@ impl Numbers {
     /// One to save now. For the end of every frame.
     pub fn send_next(&mut self, busy: bool) -> Option<(String, i64)> {
         let typing = self.typing.take();
-        let waits = |(key, number): &(&String, &mut Changed)| !number.sent && Some(*key) != typing.as_ref();
+        let waits = |(key, number): &(&String, &mut Changed)| {
+            !number.sent && (number.ready || Some(*key) != typing.as_ref())
+        };
         let (key, number) = self.changed.iter_mut().find(waits).filter(|_| !busy)?;
         number.sent = true;
         Some((key.clone(), number.value))

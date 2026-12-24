@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use cpui::{Field, IconName, Ui};
+use cpui::{Field, IconName, Key, Ui};
 use serde_json::Value;
 
 use crate::state::config::{Drafts, Numbers};
@@ -115,9 +115,12 @@ fn number(ui: &mut Ui<'_>, setting: &Setting, numbers: &mut Numbers) -> Option<S
             let input = ui.number_input(&mut number, range).aria_label(&setting.label);
             let input = input.w(size::INPUT_NUMBER).response();
             if input.changed() {
-                numbers.change(&setting.key, number);
+                let by_button = ui.input().text.is_empty() && ui.input().keys.is_empty();
+                numbers.change(&setting.key, number, by_button);
             }
-            if input.focused() && !input.submitted() {
+            if input.submitted() || (input.focused() && ui.input().keys.contains(&Key::Tab)) {
+                numbers.finish(&setting.key);
+            } else if input.focused() {
                 numbers.is_typed(&setting.key);
             }
         }
