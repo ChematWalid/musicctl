@@ -14,7 +14,7 @@ pub use self::details::on_lyrics;
 use self::list_order::order_problem;
 use crate::components::artist_overview::artist_overview;
 use crate::components::drop_target::is_over;
-use crate::components::empty::{empty, empty_with};
+use crate::components::empty::empty_with;
 use crate::components::empty_playlist::{Filling, empty_playlist};
 use crate::components::filter_notice::{FilterNotice, filter_notice};
 use crate::components::library_tabs::library_tabs;
