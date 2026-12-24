@@ -25,15 +25,19 @@ if ASKED not in os.environ:
     pytest.skip("it installs programs for all of the computer", allow_module_level=True)
 
 
-def ask(state: Path, *args: str) -> Any:
+def envelope(state: Path, *args: str) -> Any:
     """What the running server answers to a command line."""
     info = json.loads(state.read_text(encoding="utf-8"))
     host, _, port = info["url"].removeprefix("http://").rstrip("/").partition(":")
-    connection = http.client.HTTPConnection(host, int(port), timeout=120)
+    connection = http.client.HTTPConnection(host, int(port), timeout=600)
     body = {"jsonrpc": "2.0", "id": 1, "method": "command", "params": {"args": args}}
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {info['token']}"}
     connection.request("POST", "/", json.dumps(body), headers)
-    answer = json.loads(connection.getresponse().read())["result"]
+    return json.loads(connection.getresponse().read())["result"]
+
+
+def ask(state: Path, *args: str) -> Any:
+    answer = envelope(state, *args)
     assert answer["ok"], answer
     return answer["data"]
 
@@ -70,5 +74,9 @@ def test_what_winget_installs_is_found_without_a_restart(
             ask(state, "play", "Mix", "--background")
             assert ask(state, "player", "status")["state"] == "playing"
             ask(state, "player", "stop")
+            missing = envelope(state, "auth", "ytmusic", "--start")
+            assert missing["meta"]["needs"] == "spotdl"
+            assert ask(state, "setup", "--install", "spotdl") == [{"name": "spotdl", "problem": ""}]
+            assert "music.youtube.com" in ask(state, "auth", "ytmusic", "--start")["instructions"]
         finally:
             server.kill()

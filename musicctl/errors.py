@@ -33,6 +33,28 @@ class UsageError(MusicctlError):
     exit_code = EXIT_USAGE
 
 
+class ProgramMissingError(MusicctlError):
+    """
+    A program that musicctl uses is not installed.
+
+    Args:
+        program: Its name among those of the setup. When it is there, the same command can run again as it is; ""
+            says that this one cannot.
+    """
+
+    action: Action = "install_programs"
+
+    def __init__(self, *args: object, program: str = "", action: Action = "") -> None:
+        super().__init__(*args, action=action)
+        self.program = program
+
+
+class NoPlayerError(ProgramMissingError, UsageError):
+    """Nothing is installed that can play."""
+
+    exit_code = EXIT_USAGE
+
+
 class BrokenConfigError(UsageError, ValueError):
     """
     The config file is there, but it is no TOML, or a table in it is none.
@@ -51,10 +73,18 @@ class UnknownNameError(UsageError, LookupError):
     """A name in the config or on the command line matches no registered implementation."""
 
 
+class NameTakenError(UsageError):
+    """Something else has the name that was given, and would be lost."""
+
+
 class PlaylistNotFoundError(MusicctlError, FileNotFoundError):
     """A playlist that must already exist was not found."""
 
     exit_code = EXIT_USAGE
+
+
+class DownloadError(MusicctlError):
+    """A song could not be downloaded, or a search for it failed."""
 
 
 class FileInUseError(MusicctlError, PermissionError):

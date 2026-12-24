@@ -1,6 +1,6 @@
 //! Names that lead to their page: quiet text, underlined under the pointer.
 
-use cpui::{Color, Element, Font, FontWeight, Response, RichText, Ui};
+use cpui::{Color, Element, Font, FontWeight, Response, RichText, Theme, Ui};
 
 use super::cut_text::is_cut;
 use super::own_keys::pass_press;
@@ -75,10 +75,30 @@ pub fn album_words(album: &str, album_artist: &str) -> Vec<Words> {
     vec![Words { text: album.to_owned(), to: Some(to) }]
 }
 
+/// How large words are. The text size of the system is on top of all three.
+#[derive(Clone, Copy)]
+pub enum Letters {
+    Small,
+    Body,
+    /// So many pixels at the usual text size.
+    Large(f32),
+}
+
+impl Letters {
+    /// In pixels, as they are drawn.
+    fn drawn(self, theme: &Theme) -> f32 {
+        match self {
+            Letters::Small => theme.font_size_sm,
+            Letters::Body => theme.font_size,
+            Letters::Large(size) => theme.text_size(size),
+        }
+    }
+}
+
 /// How the words look, and how the keyboard gets to them.
 #[derive(Clone, Copy)]
 pub struct Look {
-    pub size: f32,
+    pub size: Letters,
     pub color: Color,
     pub weight: FontWeight,
     /// Whether Tab stops at each link.
@@ -89,7 +109,7 @@ impl Look {
     /// For what is less important than the text around it.
     pub fn quiet(ui: &Ui<'_>) -> Look {
         let t = ui.theme();
-        Look { size: t.font_size, color: t.muted_foreground, weight: FontWeight::NORMAL, tab_stop: true }
+        Look { size: Letters::Body, color: t.muted_foreground, weight: FontWeight::NORMAL, tab_stop: true }
     }
 
     /// For the name of a thing in a row that has a button for its page too, where Tab stops.
@@ -100,7 +120,7 @@ impl Look {
 
     /// The same in small letters.
     pub fn small(ui: &Ui<'_>) -> Look {
-        Look { size: ui.theme().font_size_sm, ..Look::quiet(ui) }
+        Look { size: Letters::Small, ..Look::quiet(ui) }
     }
 
     /// For the row of a table, which is one stop for Tab: its menu or Enter lead to the same pages.
@@ -113,7 +133,7 @@ impl Look {
 /// area.
 pub fn link_text(ui: &mut Ui<'_>, words: &[Words], look: Look) -> (Option<Source>, Response) {
     let whole: String = words.iter().map(|words| words.text.as_str()).collect();
-    let cut = is_cut(ui, &whole, Font::ui(look.size).weight(look.weight));
+    let cut = is_cut(ui, &whole, Font::ui(look.size.drawn(&ui.theme())).weight(look.weight));
     let (clicked, area) = line(ui, words, look).truncate().tab_stop(look.tab_stop).key_with_response();
     pass_press(ui, &area);
     if cut {
@@ -138,7 +158,11 @@ fn line<'u, 'a>(ui: &'u mut Ui<'a>, words: &[Words], look: Look) -> Element<'u, 
             run.text_color(look.color).font_weight(look.weight);
         }
     });
-    line.text_size(look.size)
+    match look.size {
+        Letters::Small => line.text_sm(),
+        Letters::Body => line,
+        Letters::Large(size) => line.text_size(size),
+    }
 }
 
 #[cfg(test)]

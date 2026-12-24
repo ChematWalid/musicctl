@@ -18,6 +18,7 @@ from ...download.patience import YouTubeRefusesError, patient
 from ...download.same_song import last_line
 from ...download.spotdl_env import run_json_helper
 from ...download.ytdlp import download_via_ytdlp
+from ...errors import DownloadError
 from ...helpers import HELPERS_DIR
 from ...services.ytmusic import auth_file
 from ..base import SOURCES, FetchRequest, RemoteTrack
@@ -75,7 +76,7 @@ class YouTubeMusicSource:
                 except YouTubeRefusesError:
                     track.trouble.later = True
                     continue
-                except RuntimeError as exc:
+                except DownloadError as exc:
                     track.trouble.why = last_line(exc)
                     log.debug("yt-dlp failed for %s: %s", track.expected_stem, exc)
                     continue

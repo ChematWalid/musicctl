@@ -59,8 +59,9 @@ fn the_page_of_a_day_saves_it_and_follows_its_new_name() {
     picture(&harness, "day-page");
     harness.click(Role::Button, "Save");
     harness.settle();
-    let dialog = harness.app.shared.questions.prompt.take().unwrap();
-    harness.app.shared.send(Box::new(|model, ui| (dialog.run)(model, ui, "Calm".into())));
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("Calm");
+    harness.key(cpui::Key::Enter);
     draw_until(&mut harness, "the saved one", |harness| {
         harness.app.browse.source == Source::Playlist("Calm".into())
     });

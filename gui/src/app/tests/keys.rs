@@ -92,7 +92,7 @@ fn a_space_that_is_typed_or_belongs_to_a_dialog_or_menu_pauses_nothing() {
     assert_eq!(harness.app.search.typed, "");
     wait(&mut harness, idle);
 
-    choose(&mut harness, 1, "Remove…");
+    choose_move(&mut harness, 1, "Move to position…");
     rest(&client, &mut harness);
     press(&mut harness, "space");
     assert_eq!(toggles(&client, &mut harness), 0, "a dialog");
@@ -230,8 +230,6 @@ fn lists_have_keys_for_their_songs() {
     press(&mut harness, "mod-space");
     assert!(harness.app.browse.selection.iter().eq([&1]));
     press(&mut harness, "delete");
-    assert!(calls(&client).is_empty(), "it asks first");
-    harness.click(Role::Button, "Remove");
     until_called(&client, &mut harness, "playlist drop -- Mix 2");
     wait(&mut harness, idle);
     press(&mut harness, "f2");

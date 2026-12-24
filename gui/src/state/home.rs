@@ -135,6 +135,8 @@ pub struct Home {
     played: bool,
     /// The answer to whether songs may be recommended is being saved.
     pub answering: bool,
+    /// The user has just allowed them, and waits for the first.
+    just_allowed: bool,
 }
 
 impl Home {
@@ -160,7 +162,10 @@ impl Home {
         let ready = !self.page.loading && shared.offline.is_none() && !shared.jobs.runs(FIND);
         if ready && self.tried != Some(today) && self.is_old() {
             self.tried = Some(today);
-            Self::find(ui, shared, suggestions);
+            let job = Self::find(ui, shared, suggestions);
+            if !std::mem::take(&mut self.just_allowed) {
+                shared.jobs.began_by_itself(job);
+            }
         }
     }
 
@@ -228,13 +233,13 @@ impl Home {
     }
 
     /// Looks for other songs than the last ones.
-    pub fn find(ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions) {
-        suggestions.find(ui, shared, args!["--refresh-cache"]);
+    pub fn find(ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions) -> u64 {
+        suggestions.find(ui, shared, args!["--refresh-cache"])
     }
 
     /// Saves whether musicctl may ask YouTube Music for songs.
     pub fn allow(&mut self, ui: &Ui<'_>, shared: &Shared, allowed: bool) {
-        self.answering = true;
+        (self.answering, self.just_allowed) = (true, allowed);
         let args = args!["config", "set", "--", "recommend.suggestions", allowed.to_string()];
         shared.call(
             ui,

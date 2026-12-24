@@ -55,6 +55,8 @@ pub struct Refused {
     title: String,
     /// A sync did not try it this time: it failed often, or the service has no link for it.
     pub skipped: bool,
+    /// Nothing is wrong with it: YouTube refuses this computer for now.
+    pub later: bool,
 }
 
 impl Refused {
@@ -161,7 +163,15 @@ fn target(args: &[String]) -> &str {
     args.iter().find_map(|arg| arg.strip_prefix("--playlist=")).unwrap_or_default()
 }
 
-/// The songs that `add`, `batch` or an import with these `args` did not download, by its answer.
+/// How many songs a list or an import has left for later, by its answer.
+pub fn left(data: &Value) -> usize {
+    let imports = data["imports"].as_array().into_iter().flatten();
+    let later = imports.flat_map(|file| read(&file["failed"], "")).filter(|song| song.later).count();
+    data["left"].as_array().map_or(0, Vec::len) + later
+}
+
+/// The songs that `add`, `batch` or an import with these `args` did not download, by its answer. Those that are
+/// left for later need no other result.
 fn refused_by(args: &[String], data: &Value) -> Vec<Refused> {
     let mut songs = read(&data["failed"], target(args));
     if args.first().is_some_and(|name| name == "add") {
@@ -170,6 +180,7 @@ fn refused_by(args: &[String], data: &Value) -> Vec<Refused> {
     for file in data["imports"].as_array().into_iter().flatten() {
         songs.extend(read(&file["failed"], file["playlist"].as_str().unwrap_or_default()));
     }
+    songs.retain(|song| !song.later);
     songs
 }
 
@@ -250,7 +261,7 @@ impl Shared {
     /// Runs a sync. Songs that it could not download now are in the list of problems from then on.
     ///
     /// The other messages do not say that a service gave nothing at all.
-    pub fn sync(&mut self, ui: &Ui<'_>, title: &str, args: Vec<String>) {
+    pub fn sync(&mut self, ui: &Ui<'_>, title: &str, args: Vec<String>) -> u64 {
         let title = title.to_owned();
         self.start(ui, title.clone(), args, move |model, ui, result| {
             let reports = result.as_ref().ok().and_then(|it| it.data["reports"].as_array());
@@ -261,7 +272,7 @@ impl Shared {
                 report(model, ui, &title, result);
             }
             tell_missing(ui, &title, &songs);
-        });
+        })
     }
 
     /// Adds `choice` in place of `song`: a link is taken as it is.

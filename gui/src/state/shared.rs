@@ -27,7 +27,9 @@ use super::push::Push;
 use super::questions::Questions;
 use super::reading::Reading;
 use super::refused::Refusals;
+use super::smart::Unsaved;
 use super::trail::Scrolled;
+use super::waiting::Waiting;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
@@ -42,6 +44,7 @@ pub enum Undo {
     Queue,
     /// The suggestion with this address was dismissed.
     Dismissed(String),
+    Rule(Box<Unsaved>),
 }
 
 pub struct Shared {
@@ -63,6 +66,8 @@ pub struct Shared {
     /// A playlist is being changed.
     pub editing: bool,
     pub patience: Patience,
+    /// The music that was asked for and does not play yet.
+    pub starting: Option<Vec<String>>,
     /// What Undo restores.
     pub undo: Option<Undo>,
     /// The playlist that the last message offers to open.
@@ -72,6 +77,8 @@ pub struct Shared {
     /// Playlists or tracks may have changed since they were read.
     pub stale: bool,
     pub questions: Questions,
+    /// What waits until a program is installed.
+    pub waiting: Waiting,
     /// What a button would do, before it is pressed.
     pub preview: Preview,
     pub push: Push,
@@ -110,11 +117,13 @@ impl Shared {
             without_timers: false,
             editing: false,
             patience: Patience::default(),
+            starting: None,
             undo: None,
             offered: None,
             renamed: Vec::new(),
             stale: false,
             questions: Questions::default(),
+            waiting: Waiting::default(),
             preview: Preview::default(),
             push: Push::default(),
             options: Loaded::default(),
