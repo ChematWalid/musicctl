@@ -182,7 +182,7 @@ def test_a_file_from_somebody_else_logs_in_to_no_other_computer(
     really = Path.is_file
 
     def is_file(path: Path) -> bool:
-        if "host.invalid" in str(path):
+        if str(path).replace("\\", "/").startswith("//"):
             asked.append(str(path))
             return False
         return really(path)
