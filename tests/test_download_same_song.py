@@ -17,6 +17,7 @@ from musicctl.core.progress import StepProgress, no_progress
 from musicctl.core.store import PlaylistStore
 from musicctl.download import NoSameSongError, resolve_and_download
 from musicctl.download.spotdl_env import find_spotdl
+from musicctl.errors import DownloadError
 from musicctl.ops.tracks import localize
 from musicctl.platform.programs import command_line
 from musicctl.services import suggestions
@@ -159,7 +160,7 @@ def test_nothing_found(cfg: MusicConfig, found: Downloaders, capsys: pytest.Capt
 
 def test_a_failing_search_is_no_empty_one(cfg: MusicConfig, found: Downloaders) -> None:
     found.set(broken=("yt-dlp",))
-    with pytest.raises(RuntimeError, match="no network"):
+    with pytest.raises(DownloadError, match="no network"):
         resolve_and_download(cfg, "Juno Reed - Tide", searches=("youtube",))
 
 
@@ -304,7 +305,7 @@ def test_the_next_video_when_one_is_gone(cfg: MusicConfig, found: Downloaders) -
     (cfg.tracks_dir / "Juno Reed - Tide.mp3").unlink()
     found.set(youtube=videos)
     before = files(cfg)
-    with pytest.raises(RuntimeError, match="Video unavailable") as error:
+    with pytest.raises(DownloadError, match="Video unavailable") as error:
         resolve_and_download(cfg, "Juno Reed - Tide", searches=("youtube",))
     assert len(found.downloaded()) == 3 + 3 and files(cfg) == before
     assert videos[2]["id"] in str(error.value) and videos[3]["id"] not in str(error.value)

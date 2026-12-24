@@ -100,6 +100,79 @@ fn a_list_that_failed_is_done_again_and_one_that_worked_leaves_nothing_behind() 
     assert!(!std::path::Path::new(line.rsplit(' ').next().unwrap()).exists());
 }
 
+/// What `batch` answers when YouTube refused the song `Second`, and with what is wrong with `failed`.
+fn refuses(client: &Fake, failed: Value) {
+    let row = json!({"query": "https://x/Second", "artist": "New", "title": "Second", "playlists": ["Mix"],
+        "position": "end"});
+    let why = "1 song left. YouTube refuses downloads from this computer for now.";
+    let answer = json!({"ok": false, "data": {"processed": 1, "failed": failed, "left": [row]},
+        "error": {"type": "ExitCode", "message": "", "exit_code": 1},
+        "meta": {"warnings": [why], "actions": ["edit_settings"]}});
+    client.answers.lock().unwrap().insert(0, ("batch".into(), answer));
+}
+
+/// From “Add all to…” to the last song, though YouTube refused one: nothing is chosen or typed twice.
+#[test]
+fn from_a_refused_download_to_the_rest() {
+    let (client, mut harness) = suggestions::discover();
+    harness.resize(1200, 1600);
+    refuses(&client, json!([]));
+    harness.click(Role::Button, "Add all to…");
+    harness.click(Role::MenuItem, "Mix");
+    let line = until_called(&client, &mut harness, "batch").remove(0);
+    until(&mut harness, "1 song left.");
+    harness.settle();
+    picture(&harness, "refused-for-now");
+    assert!(!shows(&harness, "Not found"), "nothing is wrong with the song");
+    logged(&client, &mut harness, &line, &line.split(' ').collect::<Vec<_>>(), "1 song left.".into());
+
+    harness.click(Role::Button, "Details");
+    harness.settle();
+    assert_eq!(harness.app.page, Page::Activity);
+    picture(&harness, "refused-for-now-activity");
+    harness.click(Role::Button, "Open Settings");
+    harness.settle();
+    assert_eq!(harness.app.page, Page::Settings, "where a login for YouTube is chosen");
+    open_tool(&mut harness, "Activity");
+    harness.settle();
+
+    let file = std::path::PathBuf::from(line.rsplit(' ').next().unwrap());
+    let rest = std::fs::read_to_string(&file).unwrap();
+    assert!(rest.contains("Second") && !rest.contains("First"), "{rest}");
+    answer(&client, "batch", json!({"processed": 1, "failed": [], "left": []}));
+    harness.click(Role::Button, "Try again: Download songs into Mix");
+    assert_eq!(until_called(&client, &mut harness, "batch"), [line]);
+    assert!(!file.exists() && harness.find(Role::Button, "Try again: Download songs into Mix").is_none());
+}
+
+#[test]
+fn a_song_without_a_result_does_not_hide_those_that_are_left() {
+    let (client, mut harness) = suggestions::discover();
+    refuses(
+        &client,
+        json!([{"song": "New - First", "why": "No result is it.", "choices": [], "later": false}]),
+    );
+    harness.click(Role::Button, "Add all to…");
+    harness.click(Role::MenuItem, "Mix");
+    until(&mut harness, "Not found: New - First");
+    until(&mut harness, "YouTube refuses for now: 1 song left");
+}
+
+/// An import has them among those that failed.
+#[test]
+fn an_import_does_not_call_a_refused_song_not_found() {
+    let (client, mut harness) = start();
+    let song = json!({"song": "New - First", "why": "YouTube refuses.", "choices": [], "later": true});
+    let answer = json!({"ok": false, "data": {"imports": [{"playlist": "Mix", "failed": [song]}]},
+        "error": {"type": "ExitCode", "message": "", "exit_code": 1},
+        "meta": {"warnings": ["1 song left."], "actions": ["edit_settings"]}});
+    client.answers.lock().unwrap().insert(0, ("import".into(), answer));
+    let args = vec!["import".into(), "--".into(), "/x/Mix.m3u".into()];
+    harness.app.shared.send(Box::new(|model, ui| model.shared.run(ui, "Import playlists", args)));
+    until(&mut harness, "1 song left.");
+    assert!(!shows(&harness, "Not found") && harness.app.shared.refusals.list.is_empty());
+}
+
 #[test]
 fn what_is_normal_at_the_start_is_a_hint_with_a_way_on_and_no_failure() {
     let (client, mut harness) = start();
