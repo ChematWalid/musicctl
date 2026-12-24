@@ -2,10 +2,12 @@
 
 use cpui::{Key, Shortcut};
 
+use super::clickable::tab_to;
 use super::features::{answer, until_called};
 use super::player::report;
 use super::*;
 use crate::nav::{NAV, Page};
+use crate::theme::space;
 
 /// `count` playlists of which the last was played last, `pinned` is pinned and nothing else was played.
 fn lists(count: usize, pinned: &str) -> Value {
@@ -157,13 +159,11 @@ fn ten_playlists_are_all_there_and_of_eleven_the_page_has_the_rest() {
     let shown = rows(&harness);
     assert_eq!(shown[..3], ["List 04", "List 10", "List 00"]);
     assert_eq!(shown.len(), 11);
-    let all = harness.get(Role::Link, "All playlists (11)").rect().y;
-    let fit = harness
-        .all(Role::Link)
-        .into_iter()
-        .filter(|row| row.name().is_some_and(|name| name.starts_with("List")) && row.rect().bottom() <= all);
-    assert!(fit.count() >= 7, "in the window as it is at first");
-    harness.click(Role::Link, "All playlists (11)");
+    let faded = harness.get(Role::Button, "Tools").rect().y - space::LARGE - 2.0 * space::SNUG;
+    let whole = |row: &str| harness.get(Role::Link, row).rect().bottom() <= faded;
+    assert!(shown[..8].iter().all(|row| whole(row)), "eight are whole in the window as it is at first");
+    tab_to(&mut harness, "All playlists (11)");
+    harness.key(Key::Enter);
     wait(&mut harness, |gui| gui.page == Page::Playlists);
 }
 

@@ -6,14 +6,20 @@ use super::Menu;
 use super::targets::target_menu;
 use crate::components::activity::ItemEvent;
 use crate::components::smart_rule_card::RuleEvent;
+use crate::components::stats::StatsEvent;
 use crate::components::suggestion_row::SuggestionEvent;
 use crate::state::activity::{Group, RunState};
-use crate::state::library::Playlist;
+use crate::state::library::{Playlist, Source};
 use crate::state::smart::Rule;
 use crate::state::suggestions::Progress;
 
-/// The menu of a song that is not in the library, with how it is with it.
-pub fn suggestion_menu(progress: &Progress, playlists: &[Playlist]) -> Menu<SuggestionEvent> {
+/// The menu of a song that is not in the library, with how it is with it. `artist` is its artist if the
+/// library knows them.
+pub fn suggestion_menu(
+    progress: &Progress,
+    playlists: &[Playlist],
+    artist: Option<&str>,
+) -> Menu<SuggestionEvent> {
     let mut menu = Menu::default();
     let (text, icon, event) = match progress {
         Progress::Loading { .. } => ("Cancel the preview", IconName::Close, SuggestionEvent::Cancel),
@@ -26,6 +32,10 @@ pub fn suggestion_menu(progress: &Progress, playlists: &[Playlist]) -> Menu<Sugg
     let targets = target_menu(playlists).map(&SuggestionEvent::Add);
     menu.more("Download and add to", targets).icon(IconName::Download).when(free);
     menu.line();
+    if let Some(artist) = artist {
+        let page = StatsEvent::Open(Source::Artist(artist.to_owned()));
+        menu.item("Go to artist", SuggestionEvent::Library(page));
+    }
     menu.item("More like this", SuggestionEvent::MoreLikeThis).icon(IconName::Sparkle);
     menu.item("Not interested", SuggestionEvent::Dismiss).icon(IconName::Close).when(free);
     menu.line();

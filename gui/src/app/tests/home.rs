@@ -18,11 +18,11 @@ fn suggestion(i: usize) -> Value {
            "seed": "A - One"})
 }
 
-fn section(id: &str, kind: &str, items: &Value) -> Value {
+pub fn section(id: &str, kind: &str, items: &Value) -> Value {
     json!({"id": id, "title": id, "kind": kind, "items": items, "reason": "", "made": null, "asks": false})
 }
 
-fn songs(id: &str, count: usize) -> Value {
+pub fn songs(id: &str, count: usize) -> Value {
     section(id, "songs", &(0..count).map(|i| song(&format!("{id} {i}"))).collect())
 }
 
@@ -32,7 +32,7 @@ fn found(count: usize, age: f64) -> Value {
     section
 }
 
-fn page(sections: &[Value]) -> Value {
+pub fn page(sections: &[Value]) -> Value {
     json!({"greeting": "Good evening", "songs": 40, "plays": 9, "sections": sections})
 }
 

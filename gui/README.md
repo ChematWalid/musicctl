@@ -38,8 +38,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Sidebar**: Ctrl+B or the button at its top makes it a rail of icons and covers, with the names as tooltips, and
   wide again. Drag its right edge to make it wider or narrower (far to the left it becomes the rail; a double click
   gives it its usual width). In a window narrower than 1000 px it is a rail, and opens over the page. It has the pages, and below them up to ten playlists: those you pinned (right-click, “Pin to the top”, or
-  `musicctl playlist pin Gym`), then those played last, then by name. “All playlists” opens the page with the
-  rest. What is not needed every day is in **Tools**, which opens and closes with a click or the arrow keys, and
+  `musicctl playlist pin Gym`), then those played last, then by name. “All playlists” at their end opens the
+  page with the rest, where the liked songs always come first. What is not needed every day is in **Tools**, which opens and closes with a click or the arrow keys, and
   shows the number of running jobs and a red dot when something failed since you last looked under Activity → Failed.
 - **Home**: the page that the window opens on. It shows the list to go on with, at the song and second where it
   stopped; the playlists made for you; songs you do not have; what you play often, what you have not heard for half a
