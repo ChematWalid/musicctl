@@ -412,6 +412,18 @@ def test_ytmusic_downloads_the_exact_video_and_pushes_it_back(
     assert service.tracks == ["v1", "v2", "vNew"]
 
 
+def test_a_pull_that_got_none_of_several_songs_has_failed(
+    library: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = YTMusic(tmp_path, monkeypatch)
+    assert push(library, service)
+    service.songs = {**service.songs, "vFAIL": "Zeta - Six", "vFAIL2": "Eta - Seven"}
+    service.tracks = [*service.tracks, "vFAIL", "vFAIL2"]
+    assert pulled(library, service) == 1
+    [entry, *_] = ActivityLog(library.state_dir).entries()
+    assert (entry.state, entry.missing, entry.action) == ("failed", 2, "update_programs")
+
+
 def test_ytmusic_dead_video_is_not_a_removal(
     library: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
