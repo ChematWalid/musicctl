@@ -203,7 +203,6 @@ one, and leaves that running.
 - Players that need a terminal: use mpv, VLC or Audacious, not cliamp.
 - `musicctl browse` (fzf), shell completion, and the lyrics view of the terminal: use a terminal.
 - Cancelling work that another place started: cancel it there.
-- Tokens and passwords of ListenBrainz, Subsonic and Jellyfin: write them in `secrets.toml`.
 - Playing a selection of thousands of songs: the command line gets too long and an error says so.
   Playing a whole playlist or the unfiltered library has no limit.
 - A mirrored layout for right-to-left languages. The text itself is shaped and ordered correctly.
@@ -214,6 +213,10 @@ one, and leaves that running.
 ```sh
 cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```
+
+The tests need no screen. In the CI the real GUI is also clicked through on Linux and Windows
+([click-through](click-through)): from the first start to a playing song, each page, closing and killing it. The
+pictures are kept with each run (`linux-gui-pictures`, `windows-gui-pictures`).
 
 | Where | Holds |
 |-------|-------|
