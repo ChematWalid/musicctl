@@ -3,14 +3,21 @@
 
 use cpui::{Sizing, Ui};
 
-use super::dialogs::dialog_buttons;
+use super::dialogs::{dialog_buttons, staying_buttons};
+use super::problem::problem;
 use crate::components::own_keys::take_keys;
 use crate::components::playlist_field::playlist_sources;
 use crate::state::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slice};
 use crate::theme::{size, space};
 
 /// Adds some of `playlists` to `target`.
-pub fn merge_form(ui: &mut Ui<'_>, target: &str, playlists: &[String], form: &mut Merge) -> bool {
+pub fn merge_form(
+    ui: &mut Ui<'_>,
+    target: &str,
+    playlists: &[String],
+    form: &mut Merge,
+    (busy, refused): (bool, Option<&str>),
+) -> bool {
     let mut confirmed = false;
     ui.dialog(MERGE).title(format_args!("Add playlists to {target}")).children(|ui| {
         take_keys();
@@ -21,13 +28,22 @@ pub fn merge_form(ui: &mut Ui<'_>, target: &str, playlists: &[String], form: &mu
             playlist_sources(ui, "Playlists", none, &mut form.playlists, playlists, Sizing::FILL);
         });
         ui.checkbox(&mut form.keep_duplicates, "Also add songs that are there already");
-        confirmed = dialog_buttons(ui, MERGE, "Add", !form.playlists.is_empty());
+        if let Some(why) = refused {
+            problem(ui, why);
+        }
+        confirmed = staying_buttons(ui, MERGE, "Add", !form.playlists.is_empty() && !busy);
     });
     confirmed
 }
 
 /// Makes a playlist of a part of `source`; `others` are the playlists to leave out tracks of.
-pub fn slice_form(ui: &mut Ui<'_>, source: &str, others: &[String], exists: bool, form: &mut Slice) -> bool {
+pub fn slice_form(
+    ui: &mut Ui<'_>,
+    source: &str,
+    (others, exists): (&[String], bool),
+    form: &mut Slice,
+    (busy, refused): (bool, Option<&str>),
+) -> bool {
     let mut confirmed = false;
     ui.dialog(SLICE).title(format_args!("New playlist from {source}")).children(|ui| {
         take_keys();
@@ -48,12 +64,12 @@ pub fn slice_form(ui: &mut Ui<'_>, source: &str, others: &[String], exists: bool
         });
         how_many(ui, form);
         in_which_order(ui, form);
-        let ready = !form.name.trim().is_empty() && form.name.trim() != source;
-        confirmed = dialog_buttons(ui, SLICE, "Create", ready) || (enter && ready);
+        if let Some(why) = refused {
+            problem(ui, why);
+        }
+        let ready = !form.name.trim().is_empty() && form.name.trim() != source && !busy;
+        confirmed = staying_buttons(ui, SLICE, "Create", ready) || (enter && ready);
     });
-    if confirmed {
-        ui.close_dialog(SLICE);
-    }
     confirmed
 }
 

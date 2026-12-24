@@ -20,7 +20,8 @@ impl Shared {
         mut files: Vec<String>,
         from: Option<String>,
     ) {
-        self.play_with(ui, move |client| {
+        let asked = [query.iter().chain(&from).cloned().collect(), files.clone()].concat();
+        self.play_with(ui, asked, move |client| {
             let again = query.filter(|query| repeats(client, query));
             let tracks = match &again {
                 Some(query) => query.trim().trim_end_matches(';').to_owned(),
@@ -48,6 +49,8 @@ impl Shared {
             }
             let text = "A playlist of this name is there already. Its songs are replaced. \
                         Its “More” menu can undo it.";
+            let file = file.clone();
+            shared.close_prompt(ui);
             shared.ask(ui, format!("Replace {name}?"), text, "Replace", move |model, ui| {
                 model.shared.import_tracks(ui, &file, &name);
             });

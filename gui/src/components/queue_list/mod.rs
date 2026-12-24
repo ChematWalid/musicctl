@@ -12,7 +12,7 @@ use self::rows::{NOW_ROWS, Row, rows, song_at};
 use super::bare_table::{bare, row_place};
 use super::cover::cover_with;
 use super::cover_button::play_button;
-use super::drag_rows::{Rows, drag_started, drop_cell};
+use super::drag_rows::{drag_started, drop_cell};
 use super::link_text::{Look, queue_artists};
 use super::menus::known::Known;
 use super::menus::rows::hold_cursor;
@@ -62,8 +62,8 @@ struct Pass {
     dragging: bool,
     /// The row whose button is under the pointer.
     on_button: Option<usize>,
-    /// The positions that were dragged, from 1, and the gap they were dropped into.
-    dropped: Option<(Vec<usize>, usize)>,
+    /// The id of the song that was dragged, and the gap it was dropped into.
+    dropped: Option<(String, usize)>,
     event: Option<QueueEvent>,
 }
 
@@ -83,11 +83,14 @@ impl Pass {
     ) {
         if !self.dragging {
             content(ui, self);
-        } else if let Some((Rows(positions), gap)) = drop_cell(ui, i, |ui| content(ui, self)) {
-            self.dropped = Some((positions, if plays { i + 1 } else { gap }));
+        } else if let Some((Carried(id), gap)) = drop_cell(ui, i, |ui| content(ui, self)) {
+            self.dropped = Some((id, if plays { i + 1 } else { gap }));
         }
     }
 }
+
+/// The id of the song that is dragged by its handle: its place changes while others change the queue.
+struct Carried(String);
 
 impl QueueList<'_> {
     /// `art` tells the cover of a file; it is asked only for rows on screen, or near it.
@@ -163,8 +166,8 @@ impl QueueList<'_> {
         }
         let id = |i: usize| self.tracks[i].id.clone();
         let mut event = dragged.map(QueueEvent::Dragged).or(pass.event);
-        if let Some((positions, gap)) = pass.dropped {
-            event = positions.first().map(|first| QueueEvent::Move(id(first - 1), gap));
+        if let Some((id, gap)) = pass.dropped {
+            event = Some(QueueEvent::Move(id, gap));
         }
         let area = table.response();
         let in_menu = hold_cursor(ui, &area, rows.len(), (&mut selected, pass.chosen));
@@ -199,7 +202,7 @@ impl QueueList<'_> {
         let shown = pass.is_shown(at);
         row.cell(|ui| {
             if !track.current {
-                pass.droppable(ui, i, false, |ui, _| grip(ui, track, i, shown));
+                pass.droppable(ui, i, false, |ui, _| grip(ui, track, shown));
             }
         });
         row.cell(|ui| {
@@ -244,14 +247,10 @@ impl QueueList<'_> {
 
     /// The window shows songs of the library that are dragged; this is for the others.
     fn drag_preview(&self, ui: &mut Ui<'_>) {
-        let first = ui.drag_payload::<Rows>().and_then(|Rows(positions)| positions.first().copied());
-        if first.is_some_and(|first| self.tracks[first - 1].file.is_some()) {
-            return;
-        }
-        ui.drag_preview(|ui| {
-            let title = first.map_or("", |first| self.tracks[first - 1].title.as_str());
-            ui.text(format_args!("Move “{title}”"));
-        });
+        let carried = ui.drag_payload::<Carried>();
+        let song = carried.and_then(|Carried(id)| self.tracks.iter().find(|track| track.id == *id));
+        let Some(song) = song.filter(|song| song.file.is_none()) else { return };
+        ui.drag_preview(|ui| drop(ui.text(format_args!("Move “{}”", song.title))));
     }
 }
 

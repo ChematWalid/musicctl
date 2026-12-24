@@ -33,6 +33,7 @@ impl Daily {
         let (day, new) = (day.name.clone(), format!("Recommendations {}", day.made_on));
         shared.prompt(ui, "Save this playlist and its songs", "Name", new, "Save", move |model, ui, new| {
             let args = args!["recommend", "keep", format!("--as={new}"), "--", day.as_str()];
+            let day = day.clone();
             model.shared.edit_then(ui, &new, args, format!("Saved as {new}"), move |model, ui, new| {
                 model.daily.days.reload();
                 if model.browse.source == Source::Playlist(day) {

@@ -5,17 +5,20 @@ use cpui::{IconName, Ui};
 use crate::args;
 use crate::components::section::section;
 use crate::screens::previews;
+use crate::state::activity::RunState;
 use crate::state::shared::Shared;
 use crate::theme::space;
 
 #[derive(Default)]
 pub struct Download {
     links: String,
+    running: Option<u64>,
 }
 
 impl Download {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
         update(ui, shared);
+        self.clear_what_is_done(shared);
         section(ui, "Download playlists by link", "", |ui| {
             let links = ui.textarea(&mut self.links).multiline(2).placeholder("One Spotify link per line");
             links.aria_label("Playlist links").w_fill();
@@ -25,13 +28,22 @@ impl Download {
             let args = [args!["sync", "spotify", "--playlist"], urls].concat();
             ui.row().gap(space::TIGHT).children(|ui| {
                 if ui.button("Download").icon(IconName::Download).primary().disabled(off).clicked() {
-                    shared.sync(ui, "Download playlists", args.clone());
-                    self.links.clear();
+                    self.running = Some(shared.sync(ui, "Download playlists", args.clone()));
                 }
                 previews::offer(ui, shared, "Download", &args, off);
             });
             previews::show(ui, shared, &args);
         });
+    }
+
+    fn clear_what_is_done(&mut self, shared: &Shared) {
+        if self.running.is_some_and(|job| shared.jobs.is_running(job)) {
+            return;
+        }
+        let done = self.running.take().and_then(|job| shared.jobs.get(job));
+        if done.is_some_and(|job| job.state() == RunState::Done) {
+            self.links.clear();
+        }
     }
 }
 

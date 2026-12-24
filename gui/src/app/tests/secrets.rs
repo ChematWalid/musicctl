@@ -81,7 +81,7 @@ fn a_value_is_sent_once_and_is_nowhere_else() {
     assert!(harness.app.shared.questions.secret.is_none() && !is_shown(&harness));
     assert!(calls(&client).iter().all(|line| !line.contains(VALUE)));
     assert!(harness.app.shared.jobs.all().is_empty(), "no job");
-    assert!(harness.app.model.settings.drafts.is_empty());
+    assert!(harness.app.model.settings.drafts.texts.is_empty());
     assert!(!serde_json::to_string(&harness.app.window.state).unwrap().contains(VALUE));
     picture(&harness, "secrets");
 }

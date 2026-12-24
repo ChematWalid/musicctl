@@ -1,9 +1,11 @@
 //! A setting with its label, a fitting widget and what belongs to it.
 
+use std::collections::HashMap;
+
 use cpui::{Field, IconName, Ui};
 use serde_json::Value;
 
-use crate::state::config::Drafts;
+use crate::state::config::{Drafts, Numbers};
 use crate::state::options::{Kind, PathKind, Setting, pairs};
 use crate::state::problem::Action;
 use crate::state::remedy::remedy;
@@ -22,9 +24,9 @@ pub fn setting_field(ui: &mut Ui<'_>, setting: &Setting, drafts: &mut Drafts) ->
     let event = match setting.kind {
         Kind::Switch => switch(ui, setting),
         Kind::Choice => choice(ui, setting),
-        Kind::Number => number(ui, setting),
+        Kind::Number => number(ui, setting, &mut drafts.numbers),
         Kind::Lines if !setting.choices.is_empty() => several(ui, setting),
-        Kind::Text | Kind::Lines => typed(ui, setting, drafts),
+        Kind::Text | Kind::Lines => typed(ui, setting, &mut drafts.texts),
         Kind::Unknown => shown(ui, setting),
     };
     let button = match setting.action {
@@ -97,19 +99,26 @@ fn unusable(setting: &Setting) -> Vec<String> {
     setting.choices.iter().filter(|it| !it.usable).map(|it| it.value.clone()).collect()
 }
 
-fn number(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
+/// It is kept in `numbers`, which are saved once nobody types there any more.
+fn number(ui: &mut Ui<'_>, setting: &Setting, numbers: &mut Numbers) -> Option<SettingEvent> {
     let least = setting.min.unwrap_or(0);
     let range = least..=setting.max.unwrap_or(i64::from(i32::MAX));
     let mut event = None;
     labelled(ui, setting).children(|ui| {
         let mut own = !setting.value.is_null();
         if setting.can_be_empty() && ui.checkbox(&mut own, "Choose it yourself").changed() {
+            numbers.forget(&setting.key);
             event = Some(SettingEvent::Set(if own { least.into() } else { Value::Null }));
         }
-        if let Some(mut number) = setting.value.as_i64() {
+        if let Some(saved) = setting.value.as_i64() {
+            let mut number = numbers.get(&setting.key).unwrap_or(saved);
             let input = ui.number_input(&mut number, range).aria_label(&setting.label);
-            if input.w(size::INPUT_NUMBER).changed() {
-                event = Some(SettingEvent::Set(number.into()));
+            let input = input.w(size::INPUT_NUMBER).response();
+            if input.changed() {
+                numbers.change(&setting.key, number);
+            }
+            if input.focused() && !input.submitted() {
+                numbers.is_typed(&setting.key);
             }
         }
     });
@@ -117,7 +126,7 @@ fn number(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
 }
 
 /// Text in one line, or a list with one text in each line. It is kept in `drafts` until it is saved.
-fn typed(ui: &mut Ui<'_>, setting: &Setting, drafts: &mut Drafts) -> Option<SettingEvent> {
+fn typed(ui: &mut Ui<'_>, setting: &Setting, drafts: &mut HashMap<String, String>) -> Option<SettingEvent> {
     let (label, lines) = (&setting.label, setting.kind == Kind::Lines);
     let saved = match &setting.value {
         Value::Array(_) => texts(&setting.value).join("\n"),

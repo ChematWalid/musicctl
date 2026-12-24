@@ -18,6 +18,7 @@ const PAUSE: Duration = Duration::from_millis(400);
 
 pub struct Draft {
     pub rule: Rule,
+    begun: Rule,
     pub is_new: bool,
     /// Why it could not be saved.
     pub error: Option<String>,
@@ -32,9 +33,32 @@ pub struct Draft {
     pub artists: Loaded<Vec<String>>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Unsaved {
+    rule: Rule,
+    begun: Rule,
+    is_new: bool,
+}
+
+impl Unsaved {
+    pub fn name(&self) -> &str {
+        if self.is_new { "the new smart playlist" } else { &self.rule.name }
+    }
+
+    pub fn draft(self) -> Draft {
+        Draft { begun: self.begun, ..Draft::new(self.rule, self.is_new) }
+    }
+}
+
 impl Draft {
+    pub fn unsaved(self) -> Option<Unsaved> {
+        let Draft { rule, begun, is_new, .. } = self;
+        (rule != begun).then_some(Unsaved { rule, begun, is_new })
+    }
+
     pub fn new(rule: Rule, is_new: bool) -> Draft {
         Draft {
+            begun: rule.clone(),
             rule,
             is_new,
             error: None,
@@ -65,7 +89,7 @@ impl Draft {
             return;
         }
         self.previewed = rule;
-        let request = self.preview.begin();
+        let (request, asked) = (self.preview.begin(), self.previewed.clone());
         let args = args!["smart", "preview", format!("--rule={}", self.previewed)];
         shared.call(
             ui,
@@ -74,7 +98,7 @@ impl Draft {
                 let first = |error: Problem| error.lines().next().map(str::to_owned);
                 let error = found.error.take().and_then(first);
                 found.error = error.map(|e| e.trim_start_matches("Smart playlist '': ").into());
-                if let Some(draft) = &mut model.smart.draft {
+                if let Some(draft) = model.smart.draft.as_mut().filter(|draft| draft.previewed == asked) {
                     draft.preview.finish(request, found);
                 }
             },

@@ -89,6 +89,7 @@ impl Shared {
         let old = name.to_owned();
         self.prompt(ui, format!("Rename {name}"), "New name", name, "Rename", move |model, ui, new| {
             let args = args!["playlist", "rename", "--", old.as_str(), new.as_str()];
+            let old = old.clone();
             model.shared.edit_then(
                 ui,
                 &new,
@@ -134,10 +135,10 @@ impl Shared {
         self.edit(ui, name, args!["dedupe", "--", name], format!("Removed duplicates from {name}"));
     }
 
-    pub fn merge_playlists(&mut self, ui: &Ui<'_>, target: &str, merge: Merge) {
+    pub fn merge_playlists(&mut self, ui: &Ui<'_>, target: &str, merge: &Merge) {
         let how = if merge.keep_duplicates { "--force" } else { "--no-dupes" };
         let mut args = args!["merge", format!("--playlist={target}"), how, "--"];
-        args.extend(merge.playlists);
+        args.extend(merge.playlists.iter().cloned());
         self.edit(ui, target, args, format!("Added playlists to {target}"));
     }
 
