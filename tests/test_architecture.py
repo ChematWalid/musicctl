@@ -62,6 +62,21 @@ def python_imports_upwards(sources: Sources) -> set[str]:
     return found
 
 
+PHONE = "musicctl/phone/"
+OUT_OF_REACH = {"server", "commands", "query", "cli", "entrypoints", "plugins"}
+
+
+def the_phone_reaches_no_command(sources: Sources) -> set[str]:
+    """`musicctl/phone/` is what others in a network can reach: it knows nothing that runs a command."""
+    return {
+        f"{path} -> {module}"
+        for path, text in _python(sources)
+        if path.startswith(PHONE)
+        for module, _name in _imports(path, text)
+        if module.split(".")[0] in OUT_OF_REACH
+    }
+
+
 def python_imports_private(sources: Sources) -> set[str]:
     """What begins with `_` belongs to its module, also among plugins and commands."""
     return {
@@ -363,6 +378,7 @@ RULES: tuple[Rule, ...] = (
     long_files,
     long_functions,
     python_imports_upwards,
+    the_phone_reaches_no_command,
     python_imports_private,
     python_asks_the_system,
     python_text_without_encoding,
@@ -476,6 +492,13 @@ def rust_function(lines: int) -> str:
             "from ..services.b import c",
             "from ..commands import c",
         ),
+        (
+            the_phone_reaches_no_command,
+            "musicctl/phone/a.py",
+            "from ..ops import likes",
+            "from ..server import rpc",
+        ),
+        (the_phone_reaches_no_command, "musicctl/phone/a.py", "from .. import app", "from .. import cli"),
         (python_imports_upwards, "musicctl/core/a.py", "from .b import c", "from ..services.b import c"),
         (
             python_imports_upwards,
