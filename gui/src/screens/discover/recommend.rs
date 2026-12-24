@@ -31,7 +31,7 @@ pub struct Recommend {
     /// Another button of this view stands out: "Find more" does not.
     pub quiet: bool,
     by: Seed,
-    playlists: Vec<String>,
+    pub(super) playlists: Vec<String>,
     text: String,
     size: Size,
     include_known: bool,

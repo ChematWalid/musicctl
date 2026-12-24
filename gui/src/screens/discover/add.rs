@@ -12,7 +12,7 @@ use crate::theme::{size, space};
 #[derive(Default)]
 pub struct Add {
     pub(super) song: String,
-    target: String,
+    pub(super) target: String,
 }
 
 impl Add {

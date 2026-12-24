@@ -122,7 +122,7 @@ impl Refusals {
     }
 
     /// Those for the playlist `old` go to `new`: else a choice would make the old one again.
-    pub(super) fn rename(&mut self, old: &str, new: &str) {
+    pub fn rename(&mut self, old: &str, new: &str) {
         let songs = self.list.iter_mut().chain(&mut self.settled).chain(self.missed.values_mut().flatten());
         songs.filter(|song| song.playlist == old).for_each(|song| new.clone_into(&mut song.playlist));
     }
@@ -184,14 +184,19 @@ impl Shared {
         self.run(ui, format!("Add {song}"), args!["add", format!("--playlist={playlist}"), "--", song]);
     }
 
-    /// Says which playlist has the song of an `add` now, and offers to open it. Returns whether that went well.
+    /// Says which playlist has the song of an `add` now, and offers to open it: it may be called otherwise than it
+    /// was asked for. Returns whether that went well.
     pub(super) fn tell_added(&mut self, ui: &mut Ui<'_>, args: &[String], answer: &Envelope) -> bool {
         let landed = &answer.data["results"][0];
         let (Some(song), Some(playlist)) = (args.last(), landed["playlist"].as_str()) else { return false };
         if !answer.ok {
             return false;
         }
-        self.refusals.list.retain(|it| it.song != *song || it.playlist != target(args));
+        let asked = target(args);
+        self.refusals.list.retain(|it| it.song != *song || it.playlist != asked);
+        if playlist != asked {
+            self.renamed.push((asked.to_owned(), playlist.to_owned()));
+        }
         let text = match landed["status"] == "skipped" {
             true => format!("{song} is in {playlist} already"),
             false => format!("Added {song} to {playlist}"),

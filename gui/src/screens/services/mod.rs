@@ -33,6 +33,11 @@ enum Tab {
 }
 
 impl Services {
+    /// A playlist that may be chosen here is called `new` now.
+    pub fn rename(&mut self, old: &str, new: &str) {
+        self.exchange.rename(old, new);
+    }
+
     pub fn show(
         &mut self,
         ui: &mut Ui<'_>,
