@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import fields
 from datetime import datetime
 from functools import lru_cache
@@ -27,7 +27,8 @@ COUNTED = "plays.jsonl"
 DETAILS = "plays-details.jsonl"
 CLIAMP = "plays-cliamp.jsonl"
 IMPORTED = "plays-imported.jsonl"
-FILENAMES = (COUNTED, DETAILS, CLIAMP, IMPORTED)
+PHONE = "plays-phone.jsonl"
+FILENAMES = (COUNTED, DETAILS, CLIAMP, IMPORTED, PHONE)
 
 LOCK_FILENAME = "plays.lock"
 KEPT_PLAYS = 1 << 17
@@ -120,3 +121,16 @@ def add(path: Path, plays: Sequence[Play]) -> int:
         if new:
             append(path, map(row_of, new))
     return len(new)
+
+
+def add_new(path: Path, play: Play, is_same: Callable[[Play], bool]) -> bool:
+    """
+    Append `play`, unless the file has one that `is_same`. Returns whether it was added.
+
+    Raises like `add`.
+    """
+    with brief_lock(path.with_name(LOCK_FILENAME)):
+        if any(map(is_same, read(path))):
+            return False
+        append(path, [row_of(play)])
+    return True

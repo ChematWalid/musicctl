@@ -30,7 +30,12 @@ from .base import Choice
 LABELS = {
     **{"vlc": "VLC", "audacious": "Audacious"},
     **{"mp3": "MP3", "opus": "Opus", "flac": "FLAC", "m4a": "M4A", "ogg": "Ogg", "wav": "WAV"},
-    **{"all": "All on this computer", "mpris": "Counted by musicctl", "imported": "Imported from Spotify"},
+    **{
+        "all": "All on this computer",
+        "mpris": "Counted by musicctl",
+        "phone": "Heard on the phone",
+        "imported": "Imported from Spotify",
+    },
     **{"listenbrainz": "ListenBrainz", "lastfm": NAMES["lastfm"]},
     **{"ask": "Ask in the GUI", "auto": "Make it", "off": "Do nothing"},
     **{
