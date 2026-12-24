@@ -32,7 +32,9 @@ fn a_run_with_odd_words_is_one_entry_on_both_systems_and_is_done_again() {
     ] {
         let (client, mut harness) = start();
         refuse(&client, "add", "RuntimeError", "Video unavailable", "");
-        harness.app.shared.send(Box::new(|model, ui| drop(model.shared.add_song(ui, ODD, "Mix"))));
+        harness.app.shared.send(Box::new(|model, ui| {
+            model.shared.add_song(ui, ODD, "Mix");
+        }));
         until_called(&client, &mut harness, "add");
         assert_eq!(client.titles.lock().unwrap().as_slice(), [format!("Add {ODD}")], "the log gets it too");
         logged(
