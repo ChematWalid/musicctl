@@ -4,7 +4,7 @@ use cpui::Ui;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use super::jobs::report;
+use super::job_report::report;
 use super::loaded::Loaded;
 use super::refused::Refused;
 use super::shared::Shared;

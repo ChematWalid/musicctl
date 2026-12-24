@@ -157,7 +157,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   (a service of systemd that notes what players play, also while the window is closed; in a terminal:
   `musicctl timer enable watch`), every other setting of musicctl (what is rarely needed is
   under More), and the accounts: whether each login still works, whose it is, log in and log out.
-- **Activity**: what musicctl did and does now, from this window, terminals and timers, with the cover
+- **Activity** (songs that a run could not download are one line that leads to them; only what failed is red):
+  what musicctl did and does now, from the GUI, terminals and timers, with the cover
   of the playlist or song it was about. Work of this
   window also has its progress, results and log; the sidebar shows what runs, and cancels it.
 

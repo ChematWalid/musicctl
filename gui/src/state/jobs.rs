@@ -6,11 +6,12 @@ use serde_json::Value;
 use super::activity::{RunState, command_line};
 use super::client::JobId;
 use super::envelope::Envelope;
+use super::job_report::report;
 use super::loaded::{Answer, answer};
 use super::message::message;
+use super::missing::{Missing, asked, without_rows};
 use super::model::Model;
 use super::shared::Shared;
-use crate::nav::{Command, Page};
 use crate::text::now;
 
 /// Jobs kept in the list after they ended.
@@ -46,6 +47,8 @@ pub struct Job {
     pub log: Vec<String>,
     pub cancelled: bool,
     pub result: Option<Answer<Value>>,
+    /// Songs that it could not download; its `result` does not repeat them.
+    pub missing: Option<Missing>,
     then: Option<Done>,
 }
 
@@ -65,6 +68,7 @@ impl Job {
             log: Vec::new(),
             cancelled: false,
             result: None,
+            missing: None,
             then: Some(then),
         }
     }
@@ -195,41 +199,13 @@ impl Shared {
     }
 }
 
-/// Says how a job ended.
-pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<Envelope, String>) {
-    if model.page == Page::Activity || result.as_ref().is_err_and(|e| e == CANCELLED) {
-        return;
+/// `answer` without what is said about `missing` songs in one line.
+fn without_missing(mut answer: Answer<Value>, missing: Option<&Missing>) -> Answer<Value> {
+    if let Some(missing) = missing {
+        answer.warnings.retain(|warning| !missing.names(warning));
+        answer.value.iter_mut().for_each(without_rows);
     }
-    let partly = result.as_ref().is_ok_and(|envelope| !envelope.ok);
-    let Answer { value, error, warnings } = answer::<Value>(result);
-    if value.is_some_and(|v| !v.is_null()) && error.is_none() && warnings.is_empty() {
-        let text = if partly { "Finished with problems" } else { "Finished" };
-        let toast = message(ui, format_args!("{text}: {title}")).action("Details", Command::Activity);
-        if partly {
-            toast.warning()
-        } else {
-            toast.success()
-        };
-        return;
-    }
-    let why = error.unwrap_or_else(|| warnings.join("\n").into());
-    if why.is_empty() {
-        message(ui, format_args!("Finished: {title}")).success();
-        return;
-    }
-    let key = model.shared.problem.next(ui, model.page);
-    message(ui, format_args!("Problems: {title}"))
-        .warning()
-        .description(gist(&why))
-        .action("Details", Command::Activity)
-        .key(key)
-        .persistent();
-}
-
-/// The first line of `why`, with the next one if that only announces it ("yt-dlp failed:").
-fn gist(why: &str) -> String {
-    let count = why.lines().take_while(|line| line.trim_end().ends_with(':')).count() + 1;
-    why.lines().take(count).collect::<Vec<_>>().join("\n")
+    answer
 }
 
 impl Model {
@@ -255,9 +231,13 @@ impl Model {
         let cancelled = job.cancelled && !result.as_ref().is_ok_and(|e| e.ok);
         job.cancelled = cancelled;
         job.ended = Some(now());
-        job.result = Some(answer(result.clone()));
+        let data = result.as_ref().map_or(&Value::Null, |envelope| &envelope.data);
+        let asked = asked(data);
+        job.missing = Missing::of(data);
+        job.result = Some(without_missing(answer(result.clone()), job.missing.as_ref()));
         let then = job.then.take();
         let title = job.title.clone();
+        asked.into_iter().rev().for_each(|song| self.shared.refusals.note(song));
         if cancelled {
             message(ui, format_args!("Cancelled: {title}"));
         }
@@ -293,17 +273,5 @@ impl Model {
             let lost = "musicctl stopped while this ran. Part of it may have been done.";
             self.end(ui, number, Err(lost.into()));
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::gist;
-
-    #[test]
-    fn a_heading_alone_is_no_reason() {
-        assert_eq!(gist("yt-dlp failed:\nNo network\nRetrying"), "yt-dlp failed:\nNo network");
-        assert_eq!(gist("No network\nRetrying"), "No network");
-        assert_eq!(gist("failed:"), "failed:");
     }
 }

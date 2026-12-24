@@ -20,6 +20,7 @@ mod gaps;
 mod home;
 mod keys;
 mod likes;
+mod missing_songs;
 mod page_stays;
 mod player;
 mod playing_now;

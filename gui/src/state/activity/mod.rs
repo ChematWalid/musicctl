@@ -51,6 +51,26 @@ pub struct Entry {
 pub struct Removed {
     pub playlist: String,
     pub songs: Vec<String>,
+    /// Its name in the trash.
+    #[serde(default)]
+    pub batch: String,
+    #[serde(default)]
+    pub state: Whereabouts,
+}
+
+/// Where songs that went are now.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Whereabouts {
+    /// They can come back.
+    Trash,
+    /// In the library again.
+    Back,
+    /// Deleted for good.
+    Gone,
+    #[default]
+    #[serde(other)]
+    Unknown,
 }
 
 /// What sort of run it is, see `Entry` in `musicctl/core/activity.py`.
@@ -142,13 +162,15 @@ impl Run<'_> {
         }
     }
 
-    /// Whether it did only a part, or warned.
+    /// Whether it did only a part. Songs that could not be downloaded are no such problem.
     pub fn has_problems(&self) -> bool {
         let result = self.job.and_then(|job| job.result.as_ref());
+        let missing = self.job.and_then(|job| job.missing.as_ref());
+        let only_missing = missing.is_some_and(|missing| missing.is_all);
         self.state() == RunState::Done
-            && (result.is_some_and(|it| it.error.is_some() || !it.warnings.is_empty())
+            && (result.is_some_and(|it| it.error.is_some())
                 // It returned data, and an exit code that says not all of it went well.
-                || self.entry.is_some_and(|entry| entry.state == RunState::Failed))
+                || self.entry.is_some_and(|entry| entry.state == RunState::Failed && !only_missing))
     }
 
     /// Problems count as failures.

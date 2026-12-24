@@ -3,7 +3,7 @@
 use cpui::Ui;
 use serde::Deserialize;
 
-use super::jobs::report;
+use super::job_report::report;
 use super::shared::Shared;
 use crate::args;
 
@@ -33,6 +33,7 @@ impl Shared {
                 if !failed.is_empty() {
                     let why = format!("Not updated: {}. Not installed, or not set up.", failed.join(", "));
                     envelope.meta.warnings.push(why);
+                    envelope.ok = false;
                 }
             }
             report(model, ui, &title, result);
