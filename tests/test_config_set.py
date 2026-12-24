@@ -18,7 +18,7 @@ from musicctl.history import lastfm
 from musicctl.server import Service
 from musicctl.services import ytmusic
 from musicctl.sources.spotify import auth as spotify
-from musicctl.sources.spotify.spotdl_cli import common_args
+from musicctl.sources.spotify.spotdl_cli import credentials
 from tests.conftest import private
 from tests.test_ytmusic import configure
 
@@ -167,7 +167,7 @@ def test_config_show_hides_secrets_everywhere(sandbox: Path, capsys: pytest.Capt
 def test_spotify_secret_may_be_in_the_secrets_file(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = configure(sandbox, '\n[spotify]\nclient_id = "id"\n')
     monkeypatch.setenv("MUSICCTL_SPOTIFY_CLIENT_SECRET", "s")
-    assert common_args(cfg)[:4] == ["--client-id", "id", "--client-secret", "s"]
+    assert credentials(cfg) == ("id", "s")
 
 
 def test_logins_without_a_terminal(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:

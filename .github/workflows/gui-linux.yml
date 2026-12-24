@@ -5,13 +5,16 @@ on:
     paths: ["gui/**", "musicctl/**", "pyproject.toml", "uv.lock", "README.md", ".github/workflows/gui-linux.yml"]
   pull_request:
     paths: ["gui/**", "musicctl/**", "pyproject.toml", "uv.lock", "README.md", ".github/workflows/gui-linux.yml"]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 jobs:
   real:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: rustup toolchain install $(cat gui/rust-version) --profile minimal && rustup default $(cat gui/rust-version)
       - run: cargo build --release --locked
         working-directory: gui
       - name: What the GUI needs on X11, and a player
@@ -28,15 +31,22 @@ jobs:
           mkdir -p "$RUNNER_TEMP/home/Music" "$RUNNER_TEMP/home/.config/mpv"
           echo ao=null > "$RUNNER_TEMP/home/.config/mpv/mpv.conf"
           cp gui/target/release/musicctl-gui gui/
-          HOME="$RUNNER_TEMP/home" gui/install.sh
+          gh release download v0.1.0 -p "musicctl-gui-*-linux.tar.gz" -O released.tar.gz
+          echo "281cc23ec0221851d9aa9b154b3c28f0b165731eb10cdefc55d4823b1b4d3c75  released.tar.gz" | sha256sum --check
+          mkdir released && tar -xzf released.tar.gz -C released --strip-components 1
+          HOME="$RUNNER_TEMP/home" released/install.sh
+          HOME="$RUNNER_TEMP/home" gui/install.sh | tee installed.txt
+          grep "^Updated musicctl-gui 0.1.0 to\|^Installed musicctl-gui 0.1.0 again" installed.txt
           uv run python gui/click-through/library.py "$RUNNER_TEMP/library"
           cp -r "$RUNNER_TEMP/library/Tracks" "$RUNNER_TEMP/home/Music/Old songs"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: A new user, somebody with a library, and no server is left
         run: >
           dbus-run-session xvfb-run -s "-screen 0 1280x900x24"
           /usr/bin/python3 -u gui/click-through/linux.py
           "$RUNNER_TEMP/home/.local/bin/musicctl-gui" "$RUNNER_TEMP/home" "$RUNNER_TEMP/library/config.toml" pictures
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: linux-gui-pictures

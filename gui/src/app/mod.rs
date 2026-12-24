@@ -150,6 +150,7 @@ impl App for Gui {
             self.started = true;
             ui.set_keymap(keymap());
             self.shared.listen(ui);
+            self.model.tell_news(ui);
         }
         while let Ok(task) = self.inbox.try_recv() {
             task(&mut self.model, ui);
