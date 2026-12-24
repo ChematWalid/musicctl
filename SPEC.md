@@ -139,7 +139,7 @@ During `spotify-sync`:
 
 1. **Local reuse:** Checks `Tracks/` using Unicode-safe normalization (`normalize_key`, preserving Arabic/Japanese/Cyrillic letters & digits) requiring the primary artist to be one of the credited artists and the whole title to match (ignoring noise such as `(Official Audio)`, `(2011 Remaster)` or `(feat. X)`, and a leading "The"). `sync` uses the same rule. Local files outside `Tracks/` are hardlinked or copied into it.
 2. **YouTube URLs (`youtube.com`, `youtu.be`, `music.youtube.com`):** Runs `yt-dlp -x --audio-format <format> --audio-quality 0 --embed-thumbnail --add-metadata --newline --progress` and parses `[download] XX.X%` into the progress bar (`10%–90%`, plus `92%–100%` for conversion/tagging).
-3. **Spotify URLs & `Artist - Title`:** Runs `spotdl` inside its `uv` Python environment with a runtime hook on `SongTracker.yt_dlp_progress_hook` and `SongTracker.update` to stream real byte-level `downloaded_bytes / total_bytes` progress (`20%–80%`) while preserving Spotify cover art, ID3 tags, and `.lrc` lyrics. The tags of the file are compared with what was asked for (`download/same_song.py`): another song or version is not kept (a file that was in the library before stays), and the search goes on as if `spotdl` had failed.
+3. **Spotify URLs & `Artist - Title`:** Runs `spotdl` inside its `uv` Python environment with a runtime hook on `SongTracker.yt_dlp_progress_hook` and `SongTracker.update` to stream real byte-level `downloaded_bytes / total_bytes` progress (`20%–80%`) while preserving Spotify cover art, ID3 tags, and `.lrc` lyrics. The tags of the file are compared with what was asked for (`download/same_song.py`): another song or version is not kept (a file that was in the library before stays), and the search goes on as if `spotdl` had failed. A name that `spotdl` would take for more than words to search, such as a file, an option, a link or a whole library, is searched on YouTube only (`download/plain_words.py`).
    - Then `yt-dlp` searches YouTube (10 results, only the page of results). The surest result that is the same song is downloaded: title and artist, no other version (live, cover, remix, an hour of it...), and at most 30 seconds longer or shorter if the length is known. `download/video_titles.py` reads titles and channels: a channel "Artist - Topic" is the surest, then the artist's own, then any other. Without a known length, a video above 15 minutes is taken from a "Topic" channel only.
    - A video that is gone or blocked: the next one that fits is tried, at most three.
    - YouTube refuses this computer ("confirm you're not a bot", 429, a limit of requests): that says nothing about the song (`download/patience.py`). One song ends with a short error and the action `edit_settings`. A list waits 30, 120 and 300 seconds, each time asks again, and pauses 5 seconds before each song from then on. Then it asks no more: songs of the library are still added, and what is left has `later: true` in `failed` or `not_downloaded` and is counted as `left`, not as `failed`. `batch` returns `left` as rows for another batch. `sync` does not note these songs as failures, so the next one tries them. spotDL keeps YouTube's answer for itself, so yt-dlp asks for the video that spotDL names.
@@ -196,7 +196,8 @@ Batch download and add from a `.csv` or `.json` file.
 - `-p, --playlist, --into NAME [...]` — Default target playlist(s)
 - `--at POS` — Default insert position
 - `--no-dupes` / `--force` / `--move`, `--yt`, `--no-pin`, `--no-refresh`
-- `data.failed` lists the rows that were not downloaded: `[{"row", "song", "why", "choices"}]`, with `choices` as in `add`
+- A row with a wrong position fails like one that is not found; the others are added
+- `data.failed` lists the rows that were not added: `[{"row", "song", "why", "choices"}]`, with `choices` as in `add`
 
 **CSV schema** (case-insensitive headers; `playlist` and `position` override CLI defaults per row):
 ```csv
@@ -292,8 +293,8 @@ Create a sub-playlist from an existing playlist.
 - `--random N` — Random sample of `N` tracks
 - `--artist TEXT` — Filter by artist substring
 - `--match TEXT` — Filter by title/filename substring
-- `--exclude PL [PL ...]` — Set-difference (exclude tracks in other playlists)
-- `--sort artist|title|duration`, `--reverse`
+- `--exclude PL [PL ...]` — Set-difference (exclude tracks in other playlists, which must exist)
+- `--sort artist|title|duration`, `--reverse`: the order of `playlist sort`
 - `--no-pin`, `--no-refresh`
 
 #### `musicctl shuffle`
@@ -392,9 +393,10 @@ Scrobble live, until SIGTERM or Ctrl+C. Needs `busctl` (systemd) and the session
 - `--smart` rebuilds smart playlists after every play. With `--dry-run` it only logs. A second watcher exits with `3`; with `--wait` it takes over when the first one ends. `musicctl timer enable watch` runs it as a service.
 
 #### `musicctl remove` (alias: `rm`)
-Remove a track by 1-based index or substring match.
+Remove a track by 1-based index or substring match. A number above the length of the playlist is a text, such as the title `1979`; `0` matches nothing.
 - Supports `musicctl remove "<target>" -p <pl1> <pl2>...` or `musicctl remove <playlist> <target>`.
 - `... | musicctl remove -p <pl>` removes the tracks read from stdin.
+- When one of the playlists does not exist, nothing is removed (exit `2`).
 - `-p, --playlist NAME [...]`, `--no-refresh`
 
 #### `musicctl list` (alias: `ls`)
@@ -561,7 +563,7 @@ Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index
 - The whole archive is checked first (names, links, sizes, checksums, every JSON/playlist/TOML file, free space); on any problem nothing changes. `--dry-run` stops after the checks.
 - Then the current state is saved to `<state_dir>/backups/before-restore-<time>.zip` (restore that file to go back) and an old config that gets replaced to `backups/config-<time>.toml`.
 - Restored playlists and their pins replace the current ones (`undo` works); playlists, state entries and audio files that exist only here, or already exist here (audio), stay. Scrobble positions never move back, so no play is sent twice. A damaged local state file is kept as `<name>.unreadable`.
-- What says where files are, where keys are sent and which programs run keeps this machine's values unless `--with-paths` is given: `[paths]`, `sync.mpd_playlists_dir`, `ytmusic.auth_file`, `dir`/`config`/`url` of sinks, `listenbrainz.api_url`, the addresses in `[tagging]`, `lyrics.whisper_cli`, `lyrics.whisper_model`, `download.extra_args`, and every other value that begins with `-`, except in `[smart]`. The others are listed (`paths_not_used`). This machine's secrets always stay. Comments in config.toml are lost when the two configs have to be merged.
+- What says where files are, where keys are sent and which programs run keeps this machine's values unless `--with-paths` is given: `[paths]`, `sync.mpd_playlists_dir`, `ytmusic.auth_file`, `dir`/`config`/`url` of sinks, `listenbrainz.api_url`, the addresses in `[tagging]`, `lyrics.whisper_cli`, `lyrics.whisper_model`, `download.extra_args`, and every other value that begins with `-` or is a path on another computer (`\\host\share`), except in `[smart]`. So does `phone.reach` when the backup or this machine has `home`: a backup changes nothing about who reaches this machine. The others are listed (`paths_not_used`). Of `spotify.queries` only links of Spotify, words such as `saved`, and entries that are here already come along, since spotDL opens a file that a query names; the others are listed (`queries_not_used`). This machine's secrets always stay. Comments in config.toml are lost when the two configs have to be merged.
 - Players are not refreshed; run `musicctl players sync`. Use `--with-paths` only with your own backups: musicctl starts the programs that the config names.
 
 #### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--start N] [--shuffle[=MODE]] [--next|--queue] [--source KIND:NAME] [--background]`, `musicctl play --resume [--background]`
@@ -652,7 +654,7 @@ Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). A cop
 Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`; with `-p, --playlist NAME [...]` only these.
 
 #### `musicctl like [FILE...] [--toggle]`, `unlike [FILE...]`, `liked`
-Liked songs are a normal playlist: `like` adds files of `Tracks/` to its end and pins them as `add` does, so a sync keeps them; `unlike` takes every copy out. Without a file: the song that plays (exit `1` if nothing plays, or it is not in the library). `--toggle` turns each around, `--no-refresh` skips reloading players.
+Liked songs are a normal playlist: `like` adds files of `Tracks/` to its end and pins them as `add` does, so a sync keeps them; `unlike` takes every copy out, also of a song whose file is gone. Without a file: the song that plays (exit `1` if nothing plays, or it is not in the library). `--toggle` turns each around, `--no-refresh` skips reloading players.
 - The playlist is `[library] liked`, else the first of `Liked`, `Liked Songs` and `Favourites` that exists, else a new `Liked`. The first like into another one than `Liked` writes the setting, so that a later `Liked` does not take its place. `playlist rename` changes the setting too; a deleted one is made again by the next like. `undo` works.
 - `--json`: `{"playlist", "liked": [files], "unliked": [files]}` with what changed. `liked` returns `{"playlist", "files"}`. `liked` is also a key of songs in `list`, `query`, `show`, `artist` and `album`, of the status of the player, and the filter field `liked:yes`.
 - An unliked song that a synced service still has comes back with the next sync: a warning says so.

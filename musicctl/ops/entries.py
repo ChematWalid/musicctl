@@ -108,6 +108,22 @@ def move(
     return files
 
 
+def in_order(
+    app: App, name: str, entries: list[PlaylistEntry], key: str, reverse: bool = False
+) -> list[PlaylistEntry]:
+    """`entries` of the playlist `name` in the order of a `SORTERS` key; files that are gone go last."""
+    context = app.context()
+    found = {c.filename: c for c in candidates(SmartRule("", source=(name,)), context)}
+    if key in NEEDS_PLAYS:
+        context.fill_plays(list(found.values()))
+    context.save()
+    copies = [(replace(found[e.filename]), e) for e in entries if e.filename in found]
+    entry_of = {id(c): e for c, e in copies}
+    order = [c for c, _e in copies]
+    sort_tracks(order, key, reverse)
+    return [entry_of[id(c)] for c in order] + [e for e in entries if e.filename not in found]
+
+
 def sort(app: App, playlist: str, key: str, reverse: bool = False, dry_run: bool = False) -> list[str]:
     """
     Put the entries of `playlist` in the order of a `SORTERS` key for good; files that are gone go last.
@@ -120,18 +136,9 @@ def sort(app: App, playlist: str, key: str, reverse: bool = False, dry_run: bool
     """
     if key not in SORTERS:
         raise UsageError(f"Playlists cannot be sorted by {key!r} (known: {', '.join(sorted(SORTERS))}).")
-    store, context = app.store, app.context()
+    store = app.store
     name = store.resolve(playlist)
-    entries = store.load_required(name)
-    found = {c.filename: c for c in candidates(SmartRule("", source=(name,)), context)}
-    if key in NEEDS_PLAYS:
-        context.fill_plays(list(found.values()))
-    context.save()
-    copies = [(replace(found[e.filename]), e) for e in entries if e.filename in found]
-    entry_of = {id(c): e for c, e in copies}
-    order = [c for c, _e in copies]
-    sort_tracks(order, key, reverse)
-    result = [entry_of[id(c)] for c in order] + [e for e in entries if e.filename not in found]
+    result = in_order(app, name, store.load_required(name), key, reverse)
     files = [e.filename for e in result]
     _warn_unpinned(store, name, files, "puts its own songs back in the order they have there")
     store.save(name, result, dry_run=dry_run)
