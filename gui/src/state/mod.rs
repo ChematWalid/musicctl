@@ -35,6 +35,7 @@ pub mod news;
 pub mod notice;
 pub mod options;
 pub mod overview;
+pub mod patience;
 pub mod phone;
 pub mod picked;
 pub mod picture;
