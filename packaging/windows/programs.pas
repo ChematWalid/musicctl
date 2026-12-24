@@ -27,6 +27,11 @@ begin
   end;
 end;
 
+function TitleOf(Index: Integer): String;
+begin
+  Result := Copy(Offers[Index].Text, 1, Pos(',', Offers[Index].Text) - 1);
+end;
+
 function IsMissing(Index: Integer): Boolean;
 begin
   Result := Offers[Index].State <> 'installed';
@@ -127,7 +132,7 @@ var
 begin
   if AskMusicctl('--install ' + Offers[Index].Name, Lines) then begin
     Offers[Index].State := 'installed';
-    Offers[Index].Text := Offers[Index].Name + ': installed.';
+    Offers[Index].Text := TitleOf(Index) + ', installed.';
     ShowOffer(Index, True, '');
   end else if GetArrayLength(Lines) > 0 then
     ShowOffer(Index, False, #13#10 + 'Not installed. ' + Lines[GetArrayLength(Lines) - 1])
@@ -150,7 +155,7 @@ begin
         ShowOffer(I, False, '')
       else begin
         Number := Number + 1;
-        ProgramsPage.SubCaptionLabel.Caption := 'Installing ' + Offers[I].Name + ' (' + IntToStr(Number) + ' of ' +
+        ProgramsPage.SubCaptionLabel.Caption := 'Installing ' + TitleOf(I) + ' (' + IntToStr(Number) + ' of ' +
           IntToStr(Count) + '). This can take some minutes.';
         InstallOffer(I);
       end;

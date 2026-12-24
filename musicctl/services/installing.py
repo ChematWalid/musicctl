@@ -52,7 +52,7 @@ def offers() -> list[Offer]:
 
 
 def _offer(name: str, program: Program) -> Offer:
-    text = f"{name}, for {program.purpose}."
+    text = f"{program.title or name}, for {program.purpose}."
     if is_there(program):
         return Offer(name, "installed", f"{text} Already installed.")
     steps = install_steps(program.packages)
