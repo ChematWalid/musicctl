@@ -13,7 +13,15 @@ from ..core.fsutil import leads_to, on_another_computer
 from ..core.merged import merged_files
 from ..core.models import TrackResult
 from ..core.naming import AUDIO_EXTENSIONS
-from ..download import SPOTDL, YOUTUBE, ProgressCallback, refusal, resolve_and_download, way_out
+from ..download import (
+    SPOTDL,
+    YOUTUBE,
+    ProgressCallback,
+    YouTubeRefusesError,
+    refusal,
+    resolve_and_download,
+    way_out,
+)
 from ..download.local import find_existing_in_tracks
 from ..download.probe import probe_audio
 from ..download.providers import provider_for
@@ -114,7 +122,8 @@ def _download(
             seconds=ref.duration,
         )
     except Exception as exc:  # noqa: BLE001
-        log.warning("Could not download '%s': %s", ref.label, exc, extra=way_out(exc, options.playlist))
+        if not isinstance(exc, YouTubeRefusesError):
+            log.warning("Could not download '%s': %s", ref.label, exc, extra=way_out(exc, options.playlist))
         report.failed.append(refusal(ref.label, exc))
         if isinstance(exc, ProgramMissingError):
             report.needs = exc.program

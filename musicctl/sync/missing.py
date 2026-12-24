@@ -33,16 +33,21 @@ class SyncReport:
     fetched_nothing: bool = False
     new_files: list[str] = field(default_factory=list)
     not_downloaded: list[dict[str, Any]] = field(default_factory=list)
-    """The missing songs: `Failure.told()`, and `skipped` (not tried)."""
+    """The missing songs: `Failure.told()`, `skipped` (not tried), and `later` (YouTube refused this computer)."""
 
     @property
     def lost(self) -> int:
         """How many of the `tried` songs could not be downloaded."""
-        return sum(not song["skipped"] for song in self.not_downloaded)
+        return sum(not song["skipped"] and not song["later"] for song in self.not_downloaded)
 
-    def add_missing(self, failure: Failure, skipped: bool) -> None:
+    @property
+    def left(self) -> int:
+        """How many songs the next sync tries again, since YouTube refused this computer."""
+        return sum(song["later"] for song in self.not_downloaded)
+
+    def add_missing(self, failure: Failure, skipped: bool, later: bool = False) -> None:
         """List a song that could not be downloaded, now or before."""
-        self.not_downloaded.append({**failure.told(), "skipped": skipped})
+        self.not_downloaded.append({**failure.told(), "skipped": skipped, "later": later})
 
 
 def name_unlisted(track: RemoteTrack, source: str, report: SyncReport, skipped: bool) -> None:

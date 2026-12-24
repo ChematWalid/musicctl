@@ -27,7 +27,7 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def run(ctx: Context) -> int:
-    """Execute `batch`. Returns 1 when any row failed."""
+    """Execute `batch`. Returns 1 when any row failed or is left."""
     args = ctx.args
     batch_path = args.file.expanduser().resolve()
     if not batch_path.is_file():
@@ -49,8 +49,10 @@ def run(ctx: Context) -> int:
     )
     tracker = ctx.progress(len(items))
     report = add_batch(ctx.store, items, options, tracker.update)
-    done, errors, ctx.out.needs = len(report.items), report.errors, report.needs
-    tracker.finish(detail=f"{done} succeeded, {errors} failed")
+    done, errors, left = len(report.items), report.errors, len(report.left)
+    ctx.out.needs = report.needs
+    outcome = f"{done} succeeded, {errors} failed{f', {left} left' if left else ''}"
+    tracker.finish(detail=outcome)
     refreshed = ctx.refresh(report.changed)
     ctx.out.emit(
         {
@@ -58,11 +60,12 @@ def run(ctx: Context) -> int:
             "errors": errors,
             "items": report.items,
             "failed": report.failed,
+            "left": report.left,
             "refreshed": refreshed,
         },
-        f"Batch complete: {done} succeeded, {errors} failed.",
+        f"Batch complete: {outcome}.",
     )
-    return EXIT_PARTIAL if errors else 0
+    return EXIT_PARTIAL if errors or left else 0
 
 
 COMMAND = register(

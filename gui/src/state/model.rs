@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
+use std::time::Instant;
 
 use cpui::Ui;
 use serde_json::Value;
@@ -82,6 +83,8 @@ pub struct Model {
     pub settings: Settings,
     /// The dialogs about playlists.
     pub forms: Forms,
+    /// When the disk of the library was looked for last while it is not there.
+    pub missing_disk: Option<Instant>,
     /// New music to look for, until the page for it takes it.
     pub wish: Option<Wish>,
 }
@@ -126,6 +129,7 @@ impl Model {
             upkeep: Upkeep::default(),
             settings: Settings::default(),
             forms: Forms::default(),
+            missing_disk: None,
             wish: None,
         };
         (model, inbox)

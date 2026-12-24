@@ -69,6 +69,11 @@ impl Waiting {
         self.list.first().map(|held| held.title.as_str())
     }
 
+    /// Whether what the user calls `title` goes on once its program is there.
+    pub fn holds(&self, title: &str) -> bool {
+        self.list.iter().any(|held| held.title == title)
+    }
+
     /// What follows `command` in the one that the user did not go on with, once.
     pub fn given_back(&mut self, command: &[String]) -> Option<Vec<String>> {
         let args = self.given_back.take_if(|args| args.starts_with(command))?;

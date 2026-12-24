@@ -17,6 +17,7 @@ use crate::screens::discover::Found;
 use crate::screens::home;
 use crate::screens::playing::{Beside, Music};
 use crate::screens::playlists::dialogs;
+use crate::screens::refused::Listening;
 use crate::screens::settings;
 use crate::screens::setup;
 use crate::screens::tracks::Songs;
@@ -118,7 +119,10 @@ impl Gui {
             Page::Smart => self.smart.show(ui, shared, &mut model.smart),
             Page::Stats => self.stats.show(ui, shared, &mut model.stats),
             Page::Year => self.year_page.show(ui, shared, &mut model.year),
-            Page::Upkeep => self.upkeep.show(ui, shared, &mut model.upkeep),
+            Page::Upkeep => {
+                let Model { suggestions, player, upkeep, .. } = model;
+                self.upkeep.show(ui, shared, upkeep, &mut Listening { suggestions, now: &player.now });
+            }
             Page::Settings | Page::Setup | Page::Activity => self.page_of_musicctl(ui),
         }
     }
@@ -134,7 +138,11 @@ impl Gui {
                 self.settings.show(ui, shared, settings, around);
             }
             Page::Setup => setup::show(ui, shared, &mut model.setup, &mut model.settings.accounts),
-            Page::Activity => self.activity.show(ui, shared, &mut model.window.state.failures_seen),
+            Page::Activity => {
+                let Model { suggestions, player, window, .. } = model;
+                let mut listening = Listening { suggestions, now: &player.now };
+                self.activity.show(ui, shared, &mut listening, &mut window.state.failures_seen);
+            }
             _ => {}
         }
     }

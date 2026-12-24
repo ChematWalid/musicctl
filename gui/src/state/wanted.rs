@@ -18,7 +18,7 @@ pub struct Wanted {
 pub enum Music {
     /// What this command line plays.
     Library(Vec<String>),
-    /// The suggestion with this address.
+    /// The song with this address: a suggestion, or a result to choose from.
     Preview(String),
 }
 

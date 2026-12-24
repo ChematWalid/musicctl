@@ -116,7 +116,7 @@ fn names(
 /// The one button for what can be heard now.
 ///
 /// The button is the same in all states, so that it keeps the focus.
-fn listen(ui: &mut Ui<'_>, label: &str, progress: &Progress) -> Option<SuggestionEvent> {
+pub(super) fn listen(ui: &mut Ui<'_>, label: &str, progress: &Progress) -> Option<SuggestionEvent> {
     let (icon, name, tip, event) = match progress {
         Progress::Loading { .. } => (IconName::Close, "Cancel", "Cancel", SuggestionEvent::Cancel),
         Progress::Previewed { .. } => (IconName::Stop, "Stop", "Stop the preview", SuggestionEvent::Stop),

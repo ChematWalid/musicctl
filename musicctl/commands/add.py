@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import argparse
 import logging
-from dataclasses import asdict
 from typing import Any
 
 from ..core.models import TrackResult
-from ..download import SPOTDL, YOUTUBE, NoSameSongError, resolve_and_download, way_out
+from ..download import SPOTDL, YOUTUBE, NoSameSongError, refusal, resolve_and_download, way_out
 from ..errors import EXIT_PARTIAL
 from ..ops.duplicates import DuplicatePolicy
 from ..ops.edit import add_track
-from ..ops.tracks import localize
+from ..ops.tracks import counted, localize
 from ..ops.transform import insert_entries
 from ..query.text import read_tracks
+from ..services.song_address import video_id_of
+from ..services.suggestions import choice_pictures
 from ..ui.prompt import ask_duplicate_policy
 from .args import add_dup_flags, add_no_pin, add_no_refresh, add_position, add_target_playlists, dup_mode
 from .base import CommandSpec, Context, register
@@ -72,8 +73,7 @@ def add_piped(ctx: Context) -> int:
     ctx.out.emit(
         {
             "results": results,
-            "failed": len(refused),
-            "not_downloaded": refused,
+            **counted(refused),
             "refreshed": refreshed,
         },
         "\n".join(f"{n}: added {r['added']}, skipped {r['skipped']}" for n, r in results.items()),
@@ -106,15 +106,31 @@ def _add_to_targets(
     return results, changed
 
 
-def _show_choices(ctx: Context, error: NoSameSongError) -> int:
+def _add_covers(ctx: Context, choices: list[dict[str, Any]]) -> None:
+    """Give each choice the picture of its video, for programs that show them."""
+    idents = {choice["url"]: video_id_of(choice["url"]) for choice in choices}
+    pictures = choice_pictures(ctx.cfg.state_dir, [ident for ident in idents.values() if ident])
+    for choice in choices:
+        choice["cover"] = pictures.get(idents[choice["url"]])
+
+
+def _show_choices(ctx: Context, song: str, error: NoSameSongError) -> int:
     """Nothing is the song: the closest results, each with the link that adds it all the same."""
     log.error("%s", error, extra=way_out(error, ctx.args.playlist[0]))
-    lines = [f"  {c.title} - {c.channel} ({c.why})\n    {c.url}" for c in error.choices]
+    lines = [f"  {c.title} - {c.channel}{f' ({c.why})' if c.why else ''}\n    {c.url}" for c in error.choices]
+    row = {**refusal(song, error), "playlist": ctx.args.playlist[0]}
+    if ctx.out.json_mode and not ctx.dry_run:
+        _add_covers(ctx, row["choices"])
+    ctx.out.missing = 1
     ctx.out.emit(
-        {"track": None, "choices": [asdict(choice) for choice in error.choices]},
-        "\n".join(["Nothing was downloaded. To take one of these, add it by its link:", *lines])
-        if lines
-        else "Nothing was downloaded.",
+        {"track": None, "choices": row["choices"], "not_downloaded": [row]},
+        "\n".join(
+            [
+                "Nothing was downloaded.",
+                *(["  Each of these can be added by its link:"] if lines else []),
+                *lines,
+            ]
+        ),
     )
     return EXIT_PARTIAL
 
@@ -141,7 +157,7 @@ def run(ctx: Context) -> int:
             on_progress=tracker.update,
         )
     except NoSameSongError as exc:
-        return _show_choices(ctx, exc)
+        return _show_choices(ctx, args.query or f"{args.artist} - {args.title}".strip(" -"), exc)
     tracker.finish(detail=track.path.name)
 
     results, changed = _add_to_targets(ctx, track, policy)

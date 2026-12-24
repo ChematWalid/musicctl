@@ -99,7 +99,7 @@ fn a_link_is_downloaded_after_a_second_try_and_nothing_is_typed_twice() {
     let add = format!("add --playlist=Mix -- {link}");
     let ran = until_called(&client, &mut harness, &add);
     assert_eq!(ran.iter().filter(|line| [INSTALL, &add].contains(&line.as_str())).count(), 2);
-    assert_eq!(song(&harness), "");
+    draw_until(&mut harness, "an empty field for the next song", |harness| song(harness).is_empty());
 }
 
 #[test]

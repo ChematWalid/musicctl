@@ -222,7 +222,7 @@ def spawn(
         command = player_command(player, str(file), place.position, background)
         environment = dict(os.environ)
         if preview:
-            command += preview_setup(folder, settings, background)
+            command += preview_setup(cfg, folder, settings, background)
         elif player == "mpv":
             options, more = mpv_setup(cfg, folder, place, settings, background)
             command += options

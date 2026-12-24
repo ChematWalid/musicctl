@@ -16,6 +16,7 @@ from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
 from musicctl.core.models import TrackResult
 from musicctl.core.store import PlaylistStore
+from musicctl.download import YouTubeRefusesError
 from musicctl.download.spotdl_env import find_spotdl
 from musicctl.services import installing, setup
 from tests.conftest import REAL_PATH, executable, on_linux
@@ -320,6 +321,26 @@ def test_a_list_that_may_have_songs_twice_is_not_run_again(
     assert main(line) == 1
     assert not (computer / "asked").exists()
     assert len(PlaylistStore(cfg).load("Mix")) == 1
+
+
+def test_a_list_says_what_youtube_refused_and_which_program_it_needs(
+    computer: Path,
+    cfg: MusicConfig,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def download(_: MusicConfig, query: str = "", **__: object) -> TrackResult:
+        if query:
+            find_spotdl()
+        raise YouTubeRefusesError
+
+    monkeypatch.setattr("musicctl.ops.batch.resolve_and_download", download)
+    assert main(["-c", str(cfg.path), "--json", "batch", str(lists(tmp_path)["batch"]), "-p", "Mix"]) == 1
+    answer = json.loads(capsys.readouterr().out)
+    assert [row["title"] for row in answer["data"]["left"]] == ["Bahr"]
+    assert [row["row"] for row in answer["data"]["failed"]] == [2]
+    assert answer["meta"]["needs"] == "spotdl"
 
 
 def test_a_program_of_several_steps_is_not_run_again(

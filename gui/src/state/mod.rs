@@ -29,6 +29,7 @@ pub mod loaded;
 pub mod lyrics;
 pub mod message;
 pub mod missing;
+pub mod missing_disk;
 pub mod model;
 pub mod news;
 pub mod notice;

@@ -4,14 +4,24 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 from typing import Any
 
 from ..core.models import TrackResult
 from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
-from ..download import SPOTDL, YOUTUBE, refusal, resolve_and_download, way_out, written_by_others
+from ..download import (
+    SPOTDL,
+    YOUTUBE,
+    YouTubeRefusesError,
+    patient,
+    refusal,
+    resolve_and_download,
+    tell_left,
+    way_out,
+    written_by_others,
+)
 from ..errors import ProgramMissingError
 from ..inputs.batch import BatchItem
 from .duplicates import DuplicatePolicy
@@ -45,12 +55,14 @@ class BatchReport:
     """
     Outcome by row; `changed` names the playlists that got a track.
 
-    `failed` has the rows that were not added: why, and other results to choose from.
+    `failed` has the rows that were not added: why, and other results to choose from. `left` has those that YouTube
+    refused, as rows for another batch.
     """
 
     items: list[dict[str, Any]] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
     failed: list[dict[str, Any]] = field(default_factory=list)
+    left: list[dict[str, Any]] = field(default_factory=list)
     errors: int = 0
     needs: str = ""
     """A program without which rows failed. A second run then adds only those."""
@@ -67,35 +79,51 @@ def add_batch(
     """
     resolve_insert_index(options.position, 0)
     report = BatchReport()
-    for idx, item in enumerate(items, start=1):
-        targets = [store.resolve(name) for name in item.playlists or options.playlists]
-        if not targets:
-            log.error("Row %d skipped: no playlist specified in row or --playlist.", idx)
-            report.errors += 1
-            continue
-        hint = item.query or f"{item.artist} - {item.title}".strip(" -")
-        position = item.position or options.position
-        try:
-            resolve_insert_index(position, 0)
-            track = resolve_and_download(
-                store.cfg,
-                query=written_by_others(item.query),
-                artist=item.artist,
-                title=item.title,
-                searches=(YOUTUBE,) if options.force_yt else (SPOTDL, YOUTUBE),
-                dry_run=options.dry_run,
-                on_progress=partial(_row_progress, progress, idx, len(items), hint),
-            )
-        except Exception as exc:  # noqa: BLE001
-            log.error("Row %d failed (%s): %s", idx, hint, exc, extra=way_out(exc, targets[0]))
-            report.failed.append({"row": idx, **refusal(hint, exc)})
-            report.errors += 1
-            if isinstance(exc, ProgramMissingError) and options.on_duplicate == "skip":
-                report.needs = exc.program
-            continue
-        results = _add_to(store, targets, track, position, options, report.changed)
-        report.items.append({"row": idx, "track": track.path.name, "results": results})
+    with patient():
+        for idx, item in enumerate(items, start=1):
+            _add_row(store, item, options, partial(_row_progress, progress, idx, len(items)), idx, report)
+    tell_left(len(report.left))
     return report
+
+
+def _add_row(
+    store: PlaylistStore,
+    item: BatchItem,
+    options: BatchOptions,
+    progress: Callable[[str, float, str], None],
+    row: int,
+    report: BatchReport,
+) -> None:
+    targets = [store.resolve(name) for name in item.playlists or options.playlists]
+    position = item.position or options.position
+    if not targets:
+        log.error("Row %d skipped: no playlist specified in row or --playlist.", row)
+        report.errors += 1
+        return
+    hint = item.query or f"{item.artist} - {item.title}".strip(" -")
+    try:
+        resolve_insert_index(position, 0)
+        track = resolve_and_download(
+            store.cfg,
+            query=written_by_others(item.query),
+            artist=item.artist,
+            title=item.title,
+            searches=(YOUTUBE,) if options.force_yt else (SPOTDL, YOUTUBE),
+            dry_run=options.dry_run,
+            on_progress=partial(progress, hint),
+        )
+    except YouTubeRefusesError:
+        report.left.append(asdict(replace(item, playlists=tuple(targets), position=position)))
+        return
+    except Exception as exc:  # noqa: BLE001
+        log.error("Row %d failed (%s): %s", row, hint, exc, extra=way_out(exc, targets[0]))
+        report.failed.append({"row": row, **refusal(hint, exc)})
+        report.errors += 1
+        if isinstance(exc, ProgramMissingError) and options.on_duplicate == "skip":
+            report.needs = exc.program
+        return
+    results = _add_to(store, targets, track, position, options, report.changed)
+    report.items.append({"row": row, "track": track.path.name, "results": results})
 
 
 def _row_progress(progress: RowProgress, row: int, rows: int, hint: str, percent: float, stage: str) -> None:
