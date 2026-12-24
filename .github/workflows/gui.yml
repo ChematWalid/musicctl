@@ -23,8 +23,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo build --release --locked
         working-directory: gui
@@ -38,7 +36,7 @@ jobs:
           dbus libglib2.0-bin at-spi2-core python3-gi gir1.2-atspi-2.0 fonts-noto-core
       - name: Installed as the README says, for a user with songs and a player without sound
         run: |
-          uv tool install --managed-python --python 3.12 .
+          uv tool install -e . --force
           mkdir -p "$RUNNER_TEMP/home/Music" "$RUNNER_TEMP/home/.config/mpv"
           echo ao=null > "$RUNNER_TEMP/home/.config/mpv/mpv.conf"
           cp gui/target/release/musicctl-gui gui/
