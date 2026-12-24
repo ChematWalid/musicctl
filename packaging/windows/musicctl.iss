@@ -25,6 +25,11 @@ OutputBaseFilename=musicctl-{#Version}-windows-setup
 SolidCompression=yes
 WizardStyle=modern
 
+#ifdef LargeText
+[LangOptions]
+DialogFontSize=13
+
+#endif
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
 
@@ -47,6 +52,7 @@ Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile
 const
   Environment = 'Environment';
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#Id}}_is1';
+  UntickedValue = 'musicctl: programs that were unticked';
   SecondsForUnfinishedWork = '40';
   EndAndCountGuis =
     '$own = { Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue | Where-Object Path -like ''%1\*'' }; ' +
@@ -59,6 +65,7 @@ const
 var
   VersionBefore: String;
   GuisBefore: Integer;
+  Unticked: String;
 
 function ReplacesAVersion: Boolean;
 begin
@@ -81,6 +88,7 @@ end;
 function InitializeSetup: Boolean;
 begin
   RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', VersionBefore);
+  RegQueryStringValue(HKCU, UninstallKey, UntickedValue, Unticked);
   Result := not IsOlderThanBefore or (SuppressibleMsgBox('musicctl ' + VersionBefore +
     ' is installed, and this one is older: {#Version}. Go back to it?' + #13#10#13#10 +
     'It may not understand everything that the newer one saved, so a backup of your playlists and settings is put ' +
@@ -125,6 +133,8 @@ begin
     EndWhatRuns;
 end;
 
+#include "programs.pas"
+
 procedure SayWhatIsReplaced;
 begin
   WizardForm.PageDescriptionLabel.Caption := 'Your music, playlists, settings and logins stay as they are.';
@@ -144,6 +154,10 @@ procedure CurPageChanged(Page: Integer);
 begin
   if ReplacesAVersion and (Page = wpReady) then
     SayWhatIsReplaced;
+  if Page = ProgramsPage.ID then begin
+    WizardForm.CancelButton.Visible := False;
+    NameNextButton(nil);
+  end;
   if Page = wpFinished then
     WizardForm.FinishedHeadingLabel.Caption := 'musicctl {#Version} is installed';
 end;
@@ -172,8 +186,12 @@ var
   Folder: String;
 begin
   Folder := ExpandConstant('{app}');
-  if Step = ssPostInstall then
+  if Step = ssPostInstall then begin
     RegWriteExpandStringValue(HKCU, Environment, 'Path', PathWithout(Folder) + Folder);
+    SaveUnticked;
+    if WizardSilent and (ExpandConstant('{param:PROGRAMS}') <> '') then
+      InstallNamed(ExpandConstant('{param:PROGRAMS}'));
+  end;
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
