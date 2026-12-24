@@ -30,7 +30,8 @@ jobs:
           uv venv /tmp/try
           uv pip install --python /tmp/try dist/*.whl
           /tmp/try/bin/musicctl --version
-          # every file of the package is in it: the example config and the cliamp plugin too
+      - name: Every file of the package is in the wheel, the example config and the cliamp plugin too
+        run: |
           diff <(git ls-files musicctl | sort) <(unzip -Z1 dist/*.whl 'musicctl/*' | sort)
       - name: Build the GUI for glibc 2.28 and later
         run: docker run --rm -v "$PWD:/src" almalinux:8 /src/gui/package.sh

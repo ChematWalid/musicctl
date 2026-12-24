@@ -31,6 +31,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # the committed module must be what the source builds
-      - run: python3 musicctl/lyrics/wasm/build.py && git diff --exit-code --stat
+      - name: The committed module is what the source builds
+        run: python3 musicctl/lyrics/wasm/build.py && git diff --exit-code --stat
       - run: cd musicctl/lyrics/wasm && test -z "$(gofmt -l .)" && GOOS=wasip1 GOARCH=wasm go vet .

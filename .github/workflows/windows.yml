@@ -46,9 +46,10 @@ jobs:
           if (-not (Test-Path S:\)) { throw "no second drive" }
           "MUSICCTL_TEST_DRIVE=S:\" >> $env:GITHUB_ENV
       - run: uv run mypy musicctl --exclude 'platform/posix|mpris_server'
-      - run: uv run pytest -q
+      - name: The tests, whose own files are in UTF-8; musicctl itself names its encoding
+        run: uv run pytest -q
         env:
-          PYTHONUTF8: "1" # for the files that the tests write; musicctl itself names its encoding
+          PYTHONUTF8: "1"
   window:
     runs-on: windows-latest
     defaults:
