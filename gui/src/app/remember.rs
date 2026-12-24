@@ -1,6 +1,6 @@
 //! What the window keeps until the next start, and what happens to the music when it closes.
 
-use cpui::Ui;
+use cpui::{Rect, Ui};
 
 use super::Gui;
 use crate::components::close_dialog::{CLOSE, close_dialog};
@@ -8,6 +8,7 @@ use crate::screens::setup::LAST;
 use crate::state::model::Model;
 use crate::state::playlists::rename;
 use crate::state::window::WhenClosed;
+use crate::theme::size;
 
 impl Gui {
     /// Notes how the window is now. For every frame.
@@ -32,18 +33,24 @@ impl Gui {
         window.keep(ui);
     }
 
-    /// Makes a window that was larger than this screen fit on it.
+    /// Puts a window that reached past the edges of this screen on it.
     ///
-    /// On Wayland the screen is known only after the first frames.
+    /// On Wayland the screen is known only after the first frames, and a window has no position.
     fn fit(&mut self, ui: &mut Ui<'_>) {
-        if self.fits {
+        if self.fits || ui.window_maximized() {
             return;
         }
         let Some(monitor) = ui.window_monitor() else { return };
         self.fits = true;
-        let ((width, height), room) = (ui.window_size(), monitor.work_area);
-        if !ui.window_maximized() && (width > room.w || height > room.h) {
-            ui.set_window_size(width.min(room.w), height.min(room.h));
+        let (room, (w, h)) = (monitor.work_area, ui.window_size());
+        let (x, y) = ui.window_position().unwrap_or((room.x, room.y));
+        let window = Rect::new(x, y, w, h);
+        let on_screen = placed(window, room);
+        if (on_screen.w, on_screen.h) != (w, h) {
+            ui.set_window_size(on_screen.w, on_screen.h);
+        }
+        if (on_screen.x, on_screen.y) != (x, y) {
+            ui.set_window_position(on_screen.x, on_screen.y);
         }
     }
 
@@ -107,6 +114,48 @@ impl Gui {
                 let rule = &mut draft.rule;
                 rename(rule.in_playlist.iter_mut().chain(&mut rule.not_in_playlist), &old, &new);
             }
+        }
+    }
+}
+
+/// Where a `window` is with all of its edges in `room`. Its size is that of the content, without the frame.
+fn placed(window: Rect, room: Rect) -> Rect {
+    let along = |at: f32, long: f32, from: f32, all: f32, frame: f32, least: f32| {
+        let long = long.min(all - frame).max(least);
+        (at.min(from + all - frame - long).max(from), long)
+    };
+    let (frame, least) = (size::WINDOW_FRAME, size::WINDOW_MIN);
+    let (x, w) = along(window.x, window.w, room.x, room.w, frame.0, least.0);
+    let (y, h) = along(window.y, window.h, room.y, room.h, frame.1, least.1);
+    Rect::new(x, y, w, h)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_has_all_of_its_edges_on_the_screen() {
+        let small = Rect::new(0.0, 0.0, 1024.0, 728.0);
+        let large = Rect::new(0.0, 0.0, 1920.0, 1040.0);
+        let left = Rect::new(-1920.0, -200.0, 1920.0, 1040.0);
+        for (what, room, (x, y, w, h), expected) in [
+            ("larger", small, (138.0, 130.0, 1200.0, 760.0), (0.0, 0.0, 1008.0, 688.0)),
+            ("too wide", small, (30.0, 20.0, 1200.0, 500.0), (0.0, 20.0, 1008.0, 500.0)),
+            ("partly outside", large, (1500.0, 900.0, 1000.0, 600.0), (904.0, 400.0, 1000.0, 600.0)),
+            ("above the screen", large, (100.0, -50.0, 1000.0, 600.0), (100.0, 0.0, 1000.0, 600.0)),
+            ("it fits", large, (300.0, 200.0, 1200.0, 760.0), (300.0, 200.0, 1200.0, 760.0)),
+            ("on the left screen", left, (-1800.0, -100.0, 1200.0, 760.0), (-1800.0, -100.0, 1200.0, 760.0)),
+            ("past its edge", left, (-900.0, 500.0, 1200.0, 760.0), (-1216.0, 40.0, 1200.0, 760.0)),
+            (
+                "no room",
+                Rect::new(0.0, 0.0, 800.0, 440.0),
+                (50.0, 50.0, 1200.0, 760.0),
+                (0.0, 0.0, 900.0, 480.0),
+            ),
+        ] {
+            let on_screen = placed(Rect::new(x, y, w, h), room);
+            assert_eq!((on_screen.x, on_screen.y, on_screen.w, on_screen.h), expected, "{what}");
         }
     }
 }
