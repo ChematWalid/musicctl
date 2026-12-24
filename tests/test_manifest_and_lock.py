@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from musicctl.core.damaged import DamagedFileError
 from musicctl.core.lock import LibraryBusyError, library_lock
-from musicctl.core.manifest import ManifestError, load_manifest, pin_track, unpin_track
+from musicctl.core.manifest import load_manifest, pin_track, unpin_track
 from musicctl.platform.locks import take
 
 
@@ -20,7 +21,7 @@ def test_pin_unpin_roundtrip(tmp_path: Path) -> None:
 
 def test_corrupt_manifest_raises_instead_of_being_wiped(tmp_path: Path) -> None:
     (tmp_path / "local_additions.json").write_text("{not json", encoding="utf-8")
-    with pytest.raises(ManifestError):
+    with pytest.raises(DamagedFileError):
         pin_track(tmp_path, "Liked", "a.mp3", "A", 10)
     assert (tmp_path / "local_additions.json").read_text(encoding="utf-8") == "{not json"
 

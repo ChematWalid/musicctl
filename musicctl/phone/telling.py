@@ -16,6 +16,8 @@ from .asked import Asked
 from .refusal import MISSING, NOT_ALLOWED, Refusal
 from .shapes import songs_shape
 
+BUSY_SECONDS = 10.0
+"""How long an app waits for another change to end before it is told so."""
 OTHER_KINDS = ("albumId", "artistId")
 FIRST_YEAR = datetime(2000, 1, 1, tzinfo=UTC)
 """No phone played a song before; a time like that is none."""
@@ -36,7 +38,7 @@ def _wish(asked: Asked, wish: Wish) -> Data:
     files = [song.filename for song in _songs(asked)]
     app = asked.library.app
     refuse_missing(app.cfg)
-    with library_lock(app.cfg.state_dir):
+    with library_lock(app.cfg.state_dir, timeout=BUSY_SECONDS):
         done = change(app, files, wish)
     if done.liked or done.unliked:
         asked.library.players.tell(done.playlist)

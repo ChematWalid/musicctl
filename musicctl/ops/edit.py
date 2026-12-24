@@ -8,6 +8,7 @@ from ..core.manifest import pin_track, unpin_track
 from ..core.models import PlaylistEntry, TrackResult
 from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
+from ..errors import MusicctlError
 from .duplicates import DuplicatePolicy
 
 AddStatus = Literal["added", "moved", "skipped"]
@@ -25,6 +26,9 @@ def add_track(
     """
     Insert `track` into `playlist` at `position` (created if missing).
 
+    Raises:
+        MusicctlError: If its file was deleted since it was found.
+
     Args:
         on_duplicate: `skip` leaves an existing entry alone, `move` repositions it,
             anything else inserts another copy.
@@ -33,6 +37,8 @@ def add_track(
     Returns:
         `(status, 1-based position)`.
     """
+    if not (dry_run or track.path.is_file()):
+        raise MusicctlError(f"“{track.label}” was not added: its file was deleted meanwhile.")
     name = store.resolve(playlist)
     entries = store.load(name)
     existing_idx = next((i for i, e in enumerate(entries) if e.filename == track.path.name), None)

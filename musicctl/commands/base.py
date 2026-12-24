@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from ..app import App
 from ..core.activity import Kind
 from ..core.config import MusicConfig
+from ..core.downloading import may_download
 from ..core.lock import library_lock
 from ..core.store import PlaylistStore
 from ..ops.library.folders import refuse_missing
@@ -41,6 +43,16 @@ class Context:
         """`--dry-run` was given."""
         return bool(self.args.dry_run)
 
+    @contextmanager
+    def changing(self) -> Iterator[None]:
+        """Hold the library lock while something is changed (not in a dry run). It cannot be held twice."""
+        if self.dry_run:
+            yield
+            return
+        with library_lock(self.cfg.state_dir, timeout=self.args.lock_timeout):
+            yield
+            remember(self.cfg)
+
     def progress(self, total: int = 1) -> ProgressTracker:
         """Progress bar, disabled in JSON/quiet/dry-run modes."""
         return ProgressTracker(total=total, enabled=self.out.shows_progress and not self.dry_run)
@@ -68,6 +80,8 @@ class CommandSpec:
         aliases: Alternative names.
         mutates: Whether it changes the library (then it runs under the library lock). False also for commands
             that take the lock themselves, for as long as they change something.
+        downloads: Whether it takes the turn to download, or waits for it: then it is `changing` the library itself,
+            only around what it writes.
         interactive: Values of its `action` argument that need a terminal or run until stopped
             (`("*",)`: always); `musicctl serve` refuses them, unless the command has a
             `--background` option and it is given.
@@ -92,6 +106,7 @@ class CommandSpec:
     run: Callable[[Context], int]
     aliases: tuple[str, ...] = ()
     mutates: bool = True
+    downloads: bool = False
     interactive: tuple[str, ...] = ()
     needs_config: bool = True
     without_settings: tuple[str, ...] = ()
@@ -138,12 +153,11 @@ def run_command(spec: CommandSpec, ctx: Context) -> int:
     """
     if spec.needs_library(ctx.args):
         refuse_missing(ctx.cfg)
-    if not spec.mutates or ctx.dry_run:
-        return spec.run(ctx)
-    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
-        code = spec.run(ctx)
-    remember(ctx.cfg)
-    return code
+    with may_download(ctx.cfg.state_dir, ctx.args.lock_timeout):
+        if not spec.mutates or spec.downloads:
+            return spec.run(ctx)
+        with ctx.changing():
+            return spec.run(ctx)
 
 
 COMMANDS: Registry[CommandSpec] = Registry("command", "musicctl.commands")

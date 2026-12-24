@@ -5,6 +5,7 @@ use cpui::Ui;
 use serde::Deserialize;
 
 use super::client::{Client, Playback, Repeat};
+use super::controls::PLAYER;
 use super::loaded::Loaded;
 use super::message::message;
 use super::model::Model;
@@ -195,7 +196,7 @@ impl Queue {
                     }
                     Err(error) => {
                         model.queue.tracks.reload();
-                        message(ui, error).warning().key("player");
+                        message(ui, error).warning().key(PLAYER);
                     }
                 }
             },

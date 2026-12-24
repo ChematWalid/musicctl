@@ -32,7 +32,7 @@ impl Notice {
         }
     }
 
-    fn close(&mut self, ui: &mut Ui<'_>) {
+    pub fn close(&mut self, ui: &mut Ui<'_>) {
         if self.on.take().is_some() {
             ui.close_toast((self.name, self.shown));
         }

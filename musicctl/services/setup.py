@@ -174,6 +174,7 @@ def programs() -> list[dict[str, Any]]:
         found.append(
             {
                 "name": name,
+                "title": program.title or name,
                 "found": bool(path),
                 "purpose": program.purpose,
                 "steps": [] if path else install_steps(program.packages),

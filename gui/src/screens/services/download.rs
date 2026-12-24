@@ -12,26 +12,29 @@ use crate::theme::space;
 #[derive(Default)]
 pub struct Download {
     links: String,
-    running: Option<u64>,
+    /// The number of the job, and the links that it downloads.
+    running: Option<(u64, Vec<String>)>,
 }
 
 impl Download {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
         update(ui, shared);
         self.clear_what_is_done(shared);
-        if let Some(links) = shared.waiting.given_back(&args!["sync", "spotify", "--playlist"]) {
+        if let Some(links) = shared.waiting.given_back(&args!["sync", "spotify", "--playlist"])
+            && self.links.trim().is_empty()
+        {
             self.links = links.join("\n");
         }
         section(ui, "Download playlists by link", "", |ui| {
             let links = ui.textarea(&mut self.links).multiline(2).placeholder("One Spotify link per line");
             links.aria_label("Playlist links").w_fill();
             let urls: Vec<_> = self.links.split_whitespace().map(str::to_owned).collect();
-            let busy = shared.jobs.runs("Download playlists");
+            let busy = self.running.is_some() || shared.jobs.runs("Download playlists");
             let off = urls.is_empty() || busy;
-            let args = [args!["sync", "spotify", "--playlist"], urls].concat();
+            let args = [args!["sync", "spotify", "--playlist"], urls.clone()].concat();
             ui.row().gap(space::TIGHT).children(|ui| {
                 if ui.button("Download").icon(IconName::Download).primary().disabled(off).clicked() {
-                    self.running = Some(shared.sync(ui, "Download playlists", args.clone()));
+                    self.running = Some((shared.sync(ui, "Download playlists", args.clone()), urls));
                 }
                 previews::offer(ui, shared, "Download", &args, off);
             });
@@ -39,13 +42,12 @@ impl Download {
         });
     }
 
+    /// Takes the links out that are downloaded. Others may have been typed meanwhile.
     fn clear_what_is_done(&mut self, shared: &Shared) {
-        if self.running.is_some_and(|job| shared.goes_on(job)) {
-            return;
-        }
-        let done = self.running.take().and_then(|job| shared.jobs.get(job));
-        if done.is_some_and(|job| job.state() == RunState::Done) {
-            self.links.clear();
+        let Some((job, sent)) = self.running.take_if(|(job, _)| !shared.goes_on(*job)) else { return };
+        if shared.jobs.get(job).is_some_and(|job| job.state() == RunState::Done) {
+            let left = self.links.split_whitespace().filter(|link| !sent.iter().any(|it| it == link));
+            self.links = left.collect::<Vec<_>>().join("\n");
         }
     }
 }

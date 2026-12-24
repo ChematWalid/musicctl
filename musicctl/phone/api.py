@@ -6,6 +6,7 @@ import logging
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
+from ..core.lock import LibraryBusyError
 from ..errors import MusicctlError
 from .answers import DEFAULT_FORMAT, Answer, Data, answer, refused
 from .asked import Asked, Endpoint
@@ -55,6 +56,8 @@ class Api:
             return found if isinstance(found, Attachment) else answer(form, found)
         except Refusal as exc:
             return refused(form, exc)
+        except LibraryBusyError:
+            return refused(form, Refusal(FAILED, "The library is being changed. Try again in a moment."))
         except (MusicctlError, OSError) as exc:
             log.warning("phone: a request failed: %s", type(exc).__name__)
             return refused(form, Refusal(FAILED, "musicctl could not answer this."))

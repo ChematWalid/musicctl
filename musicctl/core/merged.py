@@ -8,38 +8,41 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from ..errors import MusicctlError
 from ..platform.reading import read_json_if_there
 from .config import MusicConfig
+from .damaged import DamagedFileError
 from .fsutil import atomic_write_text
 from .models import PlaylistEntry
 
 FILENAME = "merged_files.json"
 
 
-def _load(state_dir: Path) -> dict[str, str]:
+HOLDS = "which songs were merged because they were there twice"
+LOST = "A sync can download the copies again."
+
+
+def load_merged(state_dir: Path) -> dict[str, str]:
+    """Old name -> kept name, as it is noted. Raises `DamagedFileError`."""
     path = state_dir / FILENAME
     try:
         data = read_json_if_there(path, {})
         return {str(old): str(kept) for old, kept in data.items()}
     except (ValueError, AttributeError) as exc:
-        raise MusicctlError(
-            f"Cannot read {path}: {exc}. Fix or move the file; without it, merged duplicates download again."
-        ) from exc
+        raise DamagedFileError(path, HOLDS, LOST, exc) from exc
 
 
 def merged_files(cfg: MusicConfig) -> dict[str, str]:
     """Old name -> kept name, without files that were put back or whose replacement is gone."""
     return {
         old: kept
-        for old, kept in _load(cfg.state_dir).items()
+        for old, kept in load_merged(cfg.state_dir).items()
         if not (cfg.tracks_dir / old).is_file() and (cfg.tracks_dir / kept).is_file()
     }
 
 
 def record_merged(state_dir: Path, new: Mapping[str, str]) -> None:
     """Remember merges; earlier merges into a file that is now replaced follow it."""
-    data = {old: new.get(kept, kept) for old, kept in _load(state_dir).items()} | dict(new)
+    data = {old: new.get(kept, kept) for old, kept in load_merged(state_dir).items()} | dict(new)
     for kept in new.values():
         data.pop(kept, None)
     atomic_write_text(state_dir / FILENAME, json.dumps(data, indent=2, ensure_ascii=False, sort_keys=True))

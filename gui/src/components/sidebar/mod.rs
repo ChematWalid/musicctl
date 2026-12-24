@@ -275,7 +275,7 @@ fn rows<'a>(
         }
     }
     if let Some(error) = props.error.filter(|_| props.form != SidebarForm::Rail) {
-        ui.text(error).muted().text_sm().w_fill();
+        ui.text("Not available").muted().text_sm().w_fill().tooltip(error);
     }
     if props.total > props.playlists.len() {
         event = all_playlists(ui, props).or(event);
