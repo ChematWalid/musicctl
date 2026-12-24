@@ -7,9 +7,11 @@ from pathlib import Path
 import pytest
 
 from musicctl.core.config import MusicConfig
-from musicctl.core.naming import sanitize_filename
+from musicctl.core.naming import file_stem, sanitize_filename
 from musicctl.core.store import PlaylistStore
+from musicctl.core.tag_writing import write_fields
 from musicctl.download.local import TrackIndex, find_existing_in_tracks
+from tests.conftest import silent
 from tests.fake_downloaders import Downloaders, video
 from tests.test_regressions import cli
 from tests.test_sync_engine import FakeSource, files, remote, run
@@ -34,6 +36,8 @@ OTHER = [
     ("One", "U2", "One"),
     ("Kesha - $$$", "Kesha", "!!!"),
     ("Kesha", "Kesha", "$$$"),
+    (file_stem("Kesha", LONG), "Kesha", f"{LONG} II"),
+    (f"Kesha - {LONG[:46]}", "Kesha", LONG),
 ]
 SAME = [
     ("Adele - Hello", "Adele", "Hello (Official Video)"),
@@ -56,7 +60,8 @@ SAME = [
     ("Beatles Help!", "The Beatles", "Help!"),
     ("Kesha - $$$", "Kesha", "$$$"),
     ("Kesha - ___", "Kesha", "???"),
-    (f"Kesha - {LONG[:36]}", "Kesha", LONG),
+    (file_stem("Kesha", LONG), "Kesha", LONG),
+    (file_stem(LONG, "One"), LONG, "One"),
     ("99 Luftballons", "", "99 Luftballons"),
 ]
 
@@ -134,5 +139,32 @@ def test_a_long_title_is_cut_and_found_again(
     assert find_existing_in_tracks(cfg.tracks_dir, LONG if names else "Juno Reed", LONG) is not None
 
 
-def test_a_name_is_cut_between_letters() -> None:
-    assert sanitize_filename(LONG).encode() == LONG.encode(), "a name that is not for a file stays"
+def test_long_titles_that_begin_alike_stay_apart(cfg: MusicConfig, web: Downloaders) -> None:
+    web.set(youtube=[video("one", f"{LONG} I", "Juno Reed"), video("two", f"{LONG} II", "Juno Reed")])
+    for link in (LINK, LINK.replace("one", "two")):
+        assert add(cfg, link, "-p", "Mix") == 0
+    entries = PlaylistStore(cfg).load("Mix")
+    assert [entry.label for entry in entries] == [f"Juno Reed - {LONG} I", f"Juno Reed - {LONG} II"]
+    assert len({entry.filename for entry in entries}) == 2
+
+
+def test_a_playlist_that_is_there_may_have_a_long_name(cfg: MusicConfig, web: Downloaders) -> None:
+    name = LONG[:70]
+    PlaylistStore(cfg).save(name, [])
+    assert add(cfg, LINK, "-p", name) == 0
+
+
+def test_the_library_keeps_titles_of_signs_apart(cfg: MusicConfig, tmp_path: Path) -> None:
+    folder = tmp_path / "new"
+    folder.mkdir()
+    for number, title in enumerate(("$$$", "!!!")):
+        silent(folder / f"{number}.mp3", 1 + number)
+        write_fields(folder / f"{number}.mp3", {"artist": ["Kesha"], "title": [title]})
+    assert cli(cfg, "library", "add", str(folder)) == 0
+    assert {path.name for path in cfg.tracks_dir.iterdir()} >= {"Kesha - $$$.mp3", "Kesha - !!!.mp3"}
+
+
+def test_a_name_that_fits_is_not_cut() -> None:
+    title = "x" * 140
+    assert file_stem("Juno Reed", title) == f"Juno Reed - {title}"
+    assert sanitize_filename(LONG) == LONG

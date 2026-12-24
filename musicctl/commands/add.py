@@ -12,6 +12,7 @@ from ..download import SPOTDL, YOUTUBE, NoSameSongError, resolve_and_download, w
 from ..errors import EXIT_PARTIAL
 from ..ops.duplicates import DuplicatePolicy
 from ..ops.edit import add_track
+from ..ops.playlists import check_targets
 from ..ops.tracks import counted, localize
 from ..ops.transform import insert_entries
 from ..query.text import read_tracks
@@ -122,6 +123,7 @@ def run(ctx: Context) -> int:
     """Execute `add`."""
     args = ctx.args
     policy = dup_mode(args, default="ask")
+    check_targets(ctx.store, args.playlist)
     if not (args.query or args.artist or args.title or args.from_playlist):
         return add_piped(ctx)
     if args.from_playlist:

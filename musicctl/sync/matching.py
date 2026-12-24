@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from ..core.naming import AUDIO_EXTENSIONS, normalize_key, sanitize_filename
+from ..core.naming import AUDIO_EXTENSIONS, name_key
 from ..download.local import TrackIndex, is_track
 from ..sources.base import RemoteTrack
 
@@ -33,24 +33,18 @@ class Disk:
 
     def find(self, track: RemoteTrack) -> Path | None:
         """The file with exactly this name, else one that `is_track`."""
-        if exact := self.by_name.get(_name_key(track.expected_stem)):
+        if exact := self.by_name.get(name_key(track.expected_stem)):
             return exact
         name = self.songs.find(track.primary_artist, track.title)
         return self.folder / name if name else None
-
-
-def _name_key(stem: str) -> str:
-    """For a title without letters ("!!!"), the name as it is written."""
-    title = stem.partition(" - ")[2] or stem
-    return normalize_key(stem) if normalize_key(title) else sanitize_filename(stem).casefold()
 
 
 def scan_tracks(tracks_dir: Path, merged: Mapping[str, str] = NONE_MERGED) -> Disk:
     """What is in `tracks_dir` now."""
     there = tracks_dir.iterdir() if tracks_dir.is_dir() else ()
     files = [path for path in there if path.is_file() and path.suffix.lower() in AUDIO_EXTENSIONS]
-    aliases = {_name_key(Path(old).stem): tracks_dir / kept for old, kept in merged.items()}
-    by_name = aliases | {_name_key(path.stem): path for path in files}
+    aliases = {name_key(Path(old).stem): tracks_dir / kept for old, kept in merged.items()}
+    by_name = aliases | {name_key(path.stem): path for path in files}
     return Disk(tracks_dir, by_name, TrackIndex([path.name for path in files], merged))
 
 

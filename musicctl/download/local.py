@@ -10,7 +10,8 @@ from pathlib import Path
 from ..core.naming import (
     AUDIO_EXTENSIONS,
     KEPT_KEYS,
-    file_part,
+    file_artist,
+    file_title,
     normalize_key,
     sanitize_filename,
     strip_noise,
@@ -40,7 +41,7 @@ def _title_key(title: str) -> str:
 
 def _title_keys(title: str) -> set[str]:
     """Those of the whole title, and of a long one as it was cut for the name of its file."""
-    return {_title_key(title), _title_key(file_part(title))}
+    return {_title_key(title), _title_key(file_title(title))}
 
 
 def _names_both(stem: str, artist: str, title: str) -> bool:
@@ -70,7 +71,7 @@ def is_track(stem: str, artist: str, title: str) -> bool:
         if key in keys:
             names = [*before, *_FEATURED.findall(stem)]
             credited = {key for n in names for key in (_artist_key(n), *_credits(n))}
-            asked = {_artist_key(artist), _artist_key(file_part(artist))}
+            asked = {_artist_key(artist), _artist_key(file_artist(artist))}
             return not artist or not asked.isdisjoint(credited) or _credits(artist) <= credited
     return False
 

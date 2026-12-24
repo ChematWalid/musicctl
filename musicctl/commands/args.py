@@ -5,10 +5,8 @@ from __future__ import annotations
 import argparse
 
 from ..core.positions import position
-from ..errors import UsageError
 from ..history import HISTORY
 from ..ops.duplicates import DuplicatePolicy
-from ..ops.playlists import usable_name
 from ..smart.context import default_history
 from .base import Context
 
@@ -47,15 +45,6 @@ def add_no_refresh(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--no-refresh", action="store_true", help="Skip refreshing players (cliamp, MPD...)")
 
 
-def _playlist(text: str) -> str:
-    """An argument type: `text` if a playlist can have this name."""
-    try:
-        usable_name(text)
-    except UsageError as exc:
-        raise argparse.ArgumentTypeError(str(exc)) from exc
-    return text
-
-
 def add_target_playlists(
     parser: argparse.ArgumentParser, required: bool, help_text: str, metavar: str = "NAME"
 ) -> None:
@@ -65,7 +54,6 @@ def add_target_playlists(
         "--playlist",
         "--into",
         nargs="+",
-        type=_playlist,
         required=required,
         default=[],
         metavar=metavar,

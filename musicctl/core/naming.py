@@ -5,12 +5,13 @@ from __future__ import annotations
 import re
 import unicodedata
 from functools import lru_cache
+from hashlib import sha256
 
 from ..platform.names import usable
 
 AUDIO_EXTENSIONS = frozenset({".mp3", ".opus", ".flac", ".m4a", ".ogg", ".wav"})
-PART_BYTES = 110
-"""Of the artist and the title in the name of a file. File systems allow 255 for both, the number and the endings."""
+ARTIST_BYTES, TITLE_BYTES = 80, 140
+"""The most in the name of a file. File systems allow 255 for all of it, with a number and the endings."""
 KEPT_KEYS = 1 << 15
 """How many texts the comparisons remember: `musicctl serve` compares the same library again and again."""
 _UNSAFE_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -86,8 +87,31 @@ def sanitize_filename(name: str, fallback: str = "Unknown") -> str:
     return usable(cleaned or fallback)
 
 
-def file_part(name: str) -> str:
-    """The artist or the title as it is in the name of a file: usable, and not longer than `PART_BYTES`."""
+def _cut(name: str, limit: int) -> str:
+    """`name` for a file, in at most `limit` bytes. A cut one ends with letters of its own, as others begin alike."""
     whole = sanitize_filename(name)
-    short = whole.encode()[:PART_BYTES].decode(errors="ignore")
-    return whole if short == whole else sanitize_filename(short)
+    if len(whole.encode()) <= limit:
+        return whole
+    own = f" {sha256(whole.encode()).hexdigest()[:6]}"
+    return whole.encode()[: limit - len(own)].decode(errors="ignore").rstrip(" .") + own
+
+
+def file_artist(artist: str) -> str:
+    """The artist as it is in the name of a file."""
+    return _cut(artist, ARTIST_BYTES)
+
+
+def file_title(title: str) -> str:
+    """The title as it is in the name of a file."""
+    return _cut(title, TITLE_BYTES)
+
+
+def file_stem(artist: str, title: str) -> str:
+    """The name of the file of a song, without its ending."""
+    return f"{file_artist(artist)} - {file_title(title)}"
+
+
+def name_key(stem: str) -> str:
+    """To compare names of files. With a title without letters ("!!!"), the name counts as it is written."""
+    title = stem.partition(" - ")[2] or stem
+    return normalize_key(stem) if normalize_key(title) else sanitize_filename(stem).casefold()
