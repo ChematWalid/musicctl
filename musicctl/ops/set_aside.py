@@ -20,6 +20,7 @@ from ..platform.files import read_bytes, replace
 from ..platform.reading import read_if_there
 from ..platform.writing import atomic_write_bytes
 from ..services import daily_runs
+from ..services.suggestions import load_unwanted
 from ..sync.orphans import orphans
 
 READERS: tuple[Callable[[Path], object], ...] = (
@@ -27,6 +28,7 @@ READERS: tuple[Callable[[Path], object], ...] = (
     load_favourites,
     load_merged,
     daily_runs.read,
+    load_unwanted,
 )
 """Each raises `DamagedFileError` for its file. That of the scrobbles is not here: without it all plays are sent again."""
 

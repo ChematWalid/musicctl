@@ -27,6 +27,7 @@ FILES = {
     "favourites.json": "which playlists you keep at the top",
     "merged_files.json": "which songs were merged",
     "daily.json": "how the daily playlists were made",
+    "dismissed.json": "which songs you do not want to be recommended",
 }
 
 
