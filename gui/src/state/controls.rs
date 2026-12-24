@@ -7,7 +7,7 @@ use cpui::Ui;
 use super::client::Playback;
 use super::message::message;
 use super::model::Model;
-use super::problem::Problem;
+use super::problem::{Lead, Problem};
 use super::shared::Shared;
 use crate::args;
 
@@ -74,11 +74,9 @@ impl Shared {
 
 impl Shared {
     /// Says why the player did not do it, with a button for what helps.
-    pub(super) fn player_failed(&mut self, ui: &mut Ui<'_>, why: Problem) {
+    pub fn player_failed(&mut self, ui: &mut Ui<'_>, why: Problem) {
         let toast = message(ui, &why.text).danger().key(PLAYER);
-        if let Some((name, command)) = self.way_out(&why) {
-            toast.action(name, command);
-        }
+        self.offer(toast, &why, Lead::Player);
         self.controls.error = why.text;
     }
 }

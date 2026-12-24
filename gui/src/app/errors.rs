@@ -6,6 +6,7 @@ use super::Gui;
 use crate::components::problem::take_told;
 use crate::state::controls::PLAYER;
 use crate::state::message::message;
+use crate::state::problem::Lead;
 
 impl Gui {
     /// Says why the last action failed: over the page where that was and only there, unless the page says the same.
@@ -22,9 +23,7 @@ impl Gui {
             let key = self.error.next(ui, self.page);
             let toast =
                 message(ui, "That did not work").danger().description(&error.text).key(key).persistent();
-            if let Some((name, command)) = self.shared.way_out(&error) {
-                toast.action(name, command);
-            }
+            self.shared.offer(toast, &error, Lead::Error);
             self.error_text = error.text;
         }
         self.error.keep_to(ui, self.page);

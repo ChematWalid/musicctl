@@ -1,6 +1,6 @@
 //! Where the buttons lead that `components/remedy.rs` has for a problem.
 
-use cpui::Ui;
+use cpui::{Action as _, Ui};
 
 use super::Gui;
 use crate::args;
@@ -9,7 +9,7 @@ use crate::screens::setup::{PROGRAMS, SONGS, TASTE};
 use crate::state::config::Wrong;
 use crate::state::model::Model;
 use crate::state::news;
-use crate::state::problem::Problem;
+use crate::state::problem::{Action, Lead};
 use crate::state::upkeep::orphans_command;
 
 impl Gui {
@@ -51,17 +51,23 @@ impl Gui {
         }
     }
 
-    /// Where the last problem lies: a setting, or the folder of a file.
+    /// Where the problem of a button lies: a setting, or the folder of a file.
     fn follow_problem(&mut self, ui: &mut Ui<'_>) {
-        if ui.action(Command::Setting) {
+        for &lead in Lead::all() {
+            if !ui.action(lead) {
+                continue;
+            }
+            let why = lead.problem();
+            if why.action != Action::EditSettings {
+                if !why.folder.is_empty() {
+                    self.shared.open_folder(ui, why.folder);
+                }
+                continue;
+            }
             self.page = Page::Settings;
-            let why = Problem::remembered();
             let options = self.model.shared.options.value.as_ref();
             self.settings.show_setting(options.and_then(|options| options.get(&why.setting)));
             self.model.settings.drafts.wrong = Some(Wrong { why, is_seen: false });
-        }
-        if ui.action(Command::OpenFolder) {
-            self.shared.open_folder(ui, Problem::remembered().folder);
         }
     }
 

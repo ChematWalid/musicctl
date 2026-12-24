@@ -1,6 +1,7 @@
 //! What went wrong, and what musicctl says that it leads to.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ops::Deref;
 
 use serde::Deserialize;
@@ -68,20 +69,34 @@ pub struct Problem {
     pub is_hint: bool,
 }
 
-thread_local! {
-    /// What the last button was about. Here, as a button only has the name of its command.
-    static ASKED: RefCell<Problem> = RefCell::default();
+cpui::actions! {
+    /// Buttons that lead to what their own problem is about. An action carries nothing, so each place has one:
+    /// it shows one message at a time.
+    pub enum Lead {
+        /// The message about what failed last.
+        Error = "error",
+        /// The message of the player.
+        Player = "player",
+        /// The message about a job that found nothing to do.
+        Job = "job",
+        /// The button on a page that was pressed.
+        Page = "page",
+    }
 }
 
-impl Problem {
-    /// Its button leads there, once it is pressed.
-    pub fn remember(&self) {
-        ASKED.set(self.clone());
+thread_local! {
+    /// The problem of each. Here, as whoever draws a problem on a page has only the [`cpui::Ui`].
+    static ABOUT: RefCell<HashMap<Lead, Problem>> = RefCell::default();
+}
+
+impl Lead {
+    /// Its button is about `why` from now on.
+    pub fn set(self, why: &Problem) {
+        ABOUT.with_borrow_mut(|about| about.insert(self, why.clone()));
     }
 
-    /// The one that was remembered last.
-    pub fn remembered() -> Problem {
-        ASKED.take()
+    pub fn problem(self) -> Problem {
+        ABOUT.with_borrow(|about| about.get(&self).cloned()).unwrap_or_default()
     }
 }
 

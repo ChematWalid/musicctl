@@ -1,6 +1,8 @@
 //! What the user can do about a problem.
 
-use super::problem::{Action, Problem};
+use cpui::Toast;
+
+use super::problem::{Action, Lead, Problem};
 use super::shared::Shared;
 use crate::nav::Command;
 
@@ -24,8 +26,7 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         Action::AddSongs => ("Add songs from a folder", Command::Folders),
         Action::AddSong => ("Add a song", Command::AddSong),
         Action::InstallPrograms | Action::UpdatePrograms => ("Show the programs", Command::Programs),
-        Action::EditSettings => ("Open Settings", Command::Setting),
-        Action::CreateConfig => ("Open Settings", Command::Settings),
+        Action::EditSettings | Action::CreateConfig => ("Open Settings", Command::Settings),
         Action::RestoreConfig => ("Use the last settings that worked", Command::RestoreSettings),
         Action::SetAside => ("Go on without it…", Command::SetAside),
         Action::SmartStarters => ("Choose a rule", Command::Rules),
@@ -42,16 +43,25 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
     })
 }
 
-/// The one for `why`, which knows its folder.
-pub fn way_out(why: &Problem) -> Option<(&'static str, Command)> {
-    remedy(why.action).or((!why.folder.is_empty()).then_some(("Open the folder", Command::OpenFolder)))
+/// The name of the button for what only `why` itself knows: which setting, or which folder.
+pub fn own_way(why: &Problem) -> Option<&'static str> {
+    if why.action == Action::EditSettings {
+        return Some("Open Settings");
+    }
+    (remedy(why.action).is_none() && !why.folder.is_empty()).then_some("Open the folder")
 }
 
 impl Shared {
-    /// The one for a message about `why`, which is remembered for its button.
-    pub fn way_out(&self, why: &Problem) -> Option<(&'static str, Command)> {
-        why.remember();
-        self.remedy(why.action).or_else(|| way_out(why))
+    /// `toast` about `why` with a button for what helps. `lead` is its place, which shows no other one meanwhile.
+    pub fn offer<'u, 'a>(&self, toast: Toast<'u, 'a>, why: &Problem, lead: Lead) -> Toast<'u, 'a> {
+        if let Some(name) = own_way(why) {
+            lead.set(why);
+            return toast.action(name, lead);
+        }
+        match self.remedy(why.action) {
+            Some((name, command)) => toast.action(name, command),
+            None => toast,
+        }
     }
 
     /// The one for a message that has room for one, and nothing that the system here cannot do.
