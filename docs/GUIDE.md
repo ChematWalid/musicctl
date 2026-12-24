@@ -22,6 +22,7 @@ musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
 # where is my config? create / edit it
 musicctl config path
 musicctl config edit            # $EDITOR
+musicctl config restore         # a broken file: back to the last one that could be read; the broken one is kept
 musicctl config options                      # every setting: what it is now, and what it can be
 musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
 musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
@@ -823,10 +824,12 @@ rpc '"method":"cancel","params":{"job":1}'
 ### The setup, for programs
 
 `musicctl setup --json` only looks. Each answer is an option, sent on its own or with others, and every call returns
-the whole state again:
+the whole state again, except for the first two:
 
 | Option | |
 | --- | --- |
+| `--programs` | which programs are there: a list with `name`, `state` (`installed`, `needed`, `impossible`) and `text` |
+| `--install PROGRAM...` | installs them, with progress; can be cancelled: a list with `name` and `problem` ("" when it is there now) |
 | `--folder FOLDER` | where the music goes; it is made if it is not there |
 | `--look FOLDER` | only counts the songs in it and inside it: `looked` |
 | `--add FOLDER [--how copy\|move\|link]` | adds them, with progress; can be cancelled: `added` |
@@ -869,6 +872,7 @@ the same. In a terminal its command is on the line after the text; a program has
 ```
 
 - `error.action` is what the error leads to, or `""`.
+- `error.detail` is only there when the config file cannot be read: the words of the parser.
 - `meta.actions` are what the `warnings` lead to, each once, in their order.
 - In `data`, `action` is beside the text that it belongs to: in each of the `findings` of `doctor` (`message`), in each
   login of `auth status` and of `setup` (`detail`), in `wrapped` (`note`), in each run
@@ -893,6 +897,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `update_programs` | how to bring the programs up to date that YouTube and Spotify often break |
 | `edit_settings` | the settings |
 | `create_config` | make the config file, from the example |
+| `restore_config` | the config file cannot be read: go back to the last one that could; the broken file is kept beside it |
 | `set_secret` | the keys and passwords of services: which are missing, and set one |
 | `smart_starters` | smart playlists to begin with |
 | `count_plays` | count what is played, all the time |

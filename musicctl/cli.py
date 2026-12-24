@@ -1,4 +1,4 @@
-"""Command-line entry point: global options, parser assembly, dispatch, error -> exit code."""
+"""Command-line entry point: parser assembly, dispatch, error -> exit code."""
 
 from __future__ import annotations
 
@@ -6,19 +6,26 @@ import argparse
 import logging
 import sys
 from collections.abc import Callable
-from pathlib import Path
 
 from . import __version__
 from .app import App, open_app
 from .commands import COMMANDS, Context
 from .commands.base import commands_by_name, run_command
 from .commands.config_secret import refuse_value
-from .core.config import load_config
+from .core.config import load_config, resolve_config_path
 from .core.jobs import JobCancelled
 from .core.messages import TerminalFormatter
-from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError, UsageError
+from .errors import (
+    EXIT_CANCELLED,
+    EXIT_PARTIAL,
+    EXIT_USAGE,
+    BrokenConfigError,
+    MusicctlError,
+    UsageError,
+)
+from .global_options import add_global_options
 from .language.expr import FIELDS
-from .platform import folders
+from .ops.config_file import last_good, remember
 from .platform.programs import complete_path
 from .platform.text import use_utf8
 from .plugins import Plugins, load_user_plugins
@@ -53,54 +60,6 @@ def configure_logging(verbose: bool, quiet: bool) -> None:
     logging.basicConfig(level=level, handlers=[handler], force=True)
 
 
-def add_global_options(parser: argparse.ArgumentParser, suppress_defaults: bool) -> None:
-    """
-    Register options accepted both before and after the subcommand.
-
-    The subcommand copies use `argparse.SUPPRESS` defaults so they only set a value when
-    the flag is actually given; otherwise they would overwrite what was parsed before
-    the subcommand (e.g. `musicctl -c other.toml add ...` silently using the default config).
-    """
-
-    def default(value: object) -> object:
-        return argparse.SUPPRESS if suppress_defaults else value
-
-    parser.add_argument(
-        "-c",
-        "--config",
-        type=Path,
-        default=default(None),
-        help=f"Config file (default: {folders.CONFIG}/config.toml, else {folders.OLD_CONFIG}/config.toml)",
-    )
-    parser.add_argument(
-        "-n",
-        "--dry-run",
-        action="store_true",
-        default=default(False),
-        help="Preview changes without modifying files",
-    )
-    parser.add_argument(
-        "-v", "--verbose", action="store_true", default=default(False), help="Enable debug logging"
-    )
-    parser.add_argument(
-        "-q", "--quiet", action="store_true", default=default(False), help="Suppress non-error output"
-    )
-    parser.add_argument(
-        "--lock-timeout",
-        type=float,
-        default=default(10.0),
-        metavar="SECONDS",
-        help="Wait this long for a running sync to release the library lock (default: 10)",
-    )
-    parser.add_argument(
-        "--json",
-        dest="json_out",
-        action="store_true",
-        default=default(False),
-        help="Emit machine-readable JSON output",
-    )
-
-
 def build_parser(
     parser_class: type[argparse.ArgumentParser] = argparse.ArgumentParser,
 ) -> argparse.ArgumentParser:
@@ -125,6 +84,19 @@ def build_parser(
     return parser
 
 
+def _open(args: argparse.Namespace, open_library: Callable[[], App]) -> App:
+    """The library. Settings that can be read are kept, for commands that must work when they no longer can."""
+    try:
+        app = open_library()
+    except BrokenConfigError:
+        if args.spec.needs_settings(args):
+            raise
+        return open_app(last_good(resolve_config_path(args.config)))
+    if not args.dry_run:
+        remember(app.cfg)
+    return app
+
+
 def dispatch(
     args: argparse.Namespace, argv: list[str], out: Output, open_library: Callable[[], App]
 ) -> tuple[int, BaseException | None]:
@@ -134,7 +106,7 @@ def dispatch(
     Returns its exit code and the expected error that ended it, if any.
     """
     try:
-        app = open_library()
+        app = _open(args, open_library)
         with recorded(app.cfg, args, argv, out) as outcome:
             outcome.code = run_command(args.spec, Context(app=app, args=args, out=out))
         return outcome.code, None
@@ -144,6 +116,11 @@ def dispatch(
     except (FileNotFoundError, ValueError) as exc:
         log.error("%s", exc)
         return EXIT_USAGE, exc
+    except BrokenPipeError:
+        raise
+    except OSError as exc:
+        log.error("%s", exc)
+        return EXIT_PARTIAL, exc
     except JobCancelled as exc:
         return EXIT_CANCELLED, exc
     except KeyboardInterrupt as exc:

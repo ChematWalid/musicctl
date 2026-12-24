@@ -19,12 +19,14 @@ pub struct Missing {
 }
 
 impl Missing {
-    /// What `data`, the answer of a command, says; `None` if no song is missing.
+    /// What `data`, the answer of a command, says; `None` if no song is missing. An import tells itself which it has
+    /// left for later: for these, there is nothing to choose.
     pub fn of(data: &Value) -> Option<Missing> {
         let reports = each(&data["reports"]);
         let synced: Vec<_> = reports.iter().flat_map(|report| read(&report[ROWS], "")).collect();
         let of_sync = !synced.is_empty();
         let imports = each(&data["imports"]).iter().flat_map(|file| read(&file["failed"], ""));
+        let imports = imports.filter(|song| !song.later);
         let others = asked(data).into_iter().chain(read(&data["failed"], "")).chain(imports);
         let songs: Vec<_> = synced.into_iter().chain(others).collect();
         let is_all = !reports.iter().any(|report| report["fetched_nothing"] == true);

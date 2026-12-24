@@ -11,10 +11,10 @@ from pathlib import Path
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.rewriting import copy_of, link_again, links_to, to_drive
+from ..core.tag_writing import open_tags, write_fields
 from ..errors import FileInUseError, MusicctlError, UsageError
 from ..platform.files import replace
 from ..platform.reading import read_json_if_there
-from .write import open_tags, write_fields
 
 type Values = dict[str, list[str]]
 """What tags say, by the name in `FIELDS`; an empty list: there is no such tag."""

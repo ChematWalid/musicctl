@@ -23,6 +23,7 @@ from ..core.jobs import run as run_process
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..core.rewriting import rewriting
+from ..core.tag_writing import has_gain, open_tags, write_cover, write_fields, write_gain
 from ..download.tools import find_bin
 from ..errors import MusicctlError
 from ..lyrics.cache import MissCache
@@ -30,7 +31,6 @@ from ..sinks.http import get_bytes
 from ..smart.tags import Tags, read_tags
 from .musicbrainz import USER_AGENT
 from .releases import Releases, Song
-from .write import has_gain, open_tags, write_cover, write_fields, write_gain
 
 log = logging.getLogger("musicctl")
 
@@ -105,7 +105,8 @@ def _cleaned(path: Path) -> dict[str, list[str]]:
     artists, titles = (list(tags.get(name) or []) for name in ("artist", "title"))
     if not titles:
         return {}
-    first, title = clean_song(artists[0] if artists else "", titles[0])
+    named, separator, _title = path.stem.partition(" - ")
+    first, title = clean_song(artists[0] if artists else "", titles[0], named if separator else "")
     new = {"artist": [first, *artists[1:]] if artists else [], "title": [title, *titles[1:]]}
     return {
         name: values for name, values in new.items() if values != {"artist": artists, "title": titles}[name]

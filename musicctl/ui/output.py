@@ -20,7 +20,7 @@ from .. import __version__
 from ..actions import Action
 from ..core.jobs import current_job
 from ..core.messages import action_of
-from ..errors import MusicctlError
+from ..errors import BrokenConfigError, MusicctlError
 from .planned import Planned, describe
 
 
@@ -124,6 +124,8 @@ class Output:
                 "exit_code": exit_code,
                 "action": error.action if isinstance(error, MusicctlError) else self._collector.error_action,
             }
+            if isinstance(error, BrokenConfigError):
+                failure |= {"message": error.sentence, "detail": error.detail}
         return {
             "ok": exit_code == 0,
             "command": self.command,

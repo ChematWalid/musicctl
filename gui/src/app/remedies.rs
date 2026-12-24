@@ -38,6 +38,9 @@ impl Gui {
         if ui.action(Command::UpdatePlayers) {
             shared.update_sinks(ui, "Update players".into(), args!["players", "sync"]);
         }
+        if ui.action(Command::RestoreSettings) {
+            shared.act(ui, args!["config", "restore"], "The last settings that worked are back");
+        }
         if ui.action(Command::Orphans) {
             shared.preview(ui, "Songs in no playlist", orphans_command());
             self.page = Page::Upkeep;

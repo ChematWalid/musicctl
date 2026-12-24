@@ -71,7 +71,7 @@ fn one(
             }
         });
         let choices = song.choices();
-        if choices.is_empty() && !song.skipped {
+        if choices.is_empty() && !song.skipped && !song.later {
             ui.text("Nothing close to it was found.").muted().text_sm();
         }
         for (i, choice) in choices.iter().enumerate() {

@@ -40,6 +40,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_settings=("*",),
         without_library=("*",),
         interactive=("*",),
     )

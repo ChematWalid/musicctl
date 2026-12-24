@@ -12,7 +12,7 @@ from typing import Any
 from ..core.config import MusicConfig
 from ..core.models import TrackResult
 from ..core.same_song import Recording
-from ..errors import MusicctlError
+from ..errors import DownloadError, MusicctlError
 from ..platform.files import remove
 from ..platform.programs import command_line
 from ..services.song_address import read_video_id
@@ -152,7 +152,7 @@ def _search(cfg: MusicConfig, song: str) -> list[Video]:
     """What YouTube finds. Raises `MusicctlError` when it cannot be reached."""
     try:
         return search_videos(song, cfg)
-    except RuntimeError as exc:
+    except DownloadError as exc:
         if OFFLINE.search(str(exc)):
             raise MusicctlError(NO_NETWORK) from exc
         raise
@@ -177,7 +177,7 @@ def download_same_song(
 
     Raises:
         NoSameSongError: If no result is that song. Nothing is downloaded then.
-        RuntimeError: If none that is could be downloaded.
+        DownloadError: If none that is could be downloaded.
         YouTubeRefusesError: If YouTube refuses this computer.
     """
     if on_progress:
@@ -192,10 +192,10 @@ def download_same_song(
         log.debug("Taking %s (%s) for %s", video.url, video.title, song)
         try:
             return download_via_ytdlp(video.url, cfg, *names, on_progress=on_progress)
-        except RuntimeError as exc:
+        except DownloadError as exc:
             log.info("%s cannot be downloaded: %s", video.url, last_line(exc))
             problems.append(f"{video.url}: {last_line(exc)}")
-    raise RuntimeError("No video of the song could be downloaded. " + "; ".join(problems))
+    raise DownloadError("No video of the song could be downloaded. " + "; ".join(problems))
 
 
 def last_line(error: Exception) -> str:
