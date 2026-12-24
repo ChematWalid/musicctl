@@ -148,7 +148,7 @@ fn day_line(ui: &mut Ui<'_>, day: &Day, art: &Art, (title, about): (&str, &str))
 }
 
 /// `picture` is a cover, the playlist that it is of, and whether that is to be opened; without one there is a
-/// sign in its place.
+/// sign in its place, and `about` is a hint that is shown whole.
 fn line(
     ui: &mut Ui<'_>,
     picture: Option<(&Art, &str, &mut bool)>,
@@ -158,7 +158,7 @@ fn line(
 ) -> Option<DailyEvent> {
     let height = track_row(&ui.theme());
     ui.row().w_fill().min_h(height).gap(space::MEDIUM).items_center().children(|ui| {
-        let mut page = None;
+        let (mut page, is_day) = (None, picture.is_some());
         match picture {
             Some((art, of, opened)) => {
                 let label = format!("Show {title}");
@@ -171,7 +171,6 @@ fn line(
                 place.children(|ui| drop(ui.icon(IconName::Sparkle)));
             }
         }
-        let t = ui.theme();
         ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
             let (to, opened) = page.unzip();
             let look = Look::name(ui);
@@ -179,12 +178,23 @@ fn line(
             if let Some(opened) = opened {
                 *opened |= used;
             }
-            if !about.is_empty() {
-                cut_text(ui, about, Font::ui(t.font_size_sm), |text| text.muted().text_sm());
-            }
+            tell(ui, about, is_day);
         });
-        buttons(ui)
+        if is_day {
+            return buttons(ui);
+        }
+        ui.flow().gap(space::MEDIUM).justify_end().items_center().children(buttons)
     })
+}
+
+/// What a day is based on, cut on one line as in any list; a hint is shown whole.
+fn tell(ui: &mut Ui<'_>, about: &str, is_day: bool) {
+    if is_day {
+        let small = Font::ui(ui.theme().font_size_sm);
+        cut_text(ui, about, small, |text| text.muted().text_sm());
+    } else if !about.is_empty() {
+        ui.text(about).muted().text_sm().w_fill();
+    }
 }
 
 /// `title` is what the playlist is called here.

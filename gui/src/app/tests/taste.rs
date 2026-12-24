@@ -1,8 +1,12 @@
 //! What the user likes: from the guide to music, without a song or a play.
 
+use cpui::Appearance;
+
 use super::features::{answer, until, until_called};
 use super::setup::{next, start_empty, state};
 use super::*;
+use crate::colour::contrast;
+use crate::theme::Tint;
 
 /// What `musicctl setup` says for a new library when the user likes these.
 fn likes(genres: &[&str], artists: &[&str]) -> Value {
@@ -167,4 +171,28 @@ fn home_goes_without_songs() {
     picture(&harness, "taste-home");
     assert!(harness.find(Role::Button, "Allow recommended songs").is_some());
     assert!(harness.find(Role::Button, "Add songs from a folder").is_some());
+}
+
+#[test]
+fn what_is_chosen_stands_out_and_moves_nothing() {
+    for appearance in [Appearance::Light, Appearance::Dark] {
+        let (client, mut harness) = start_empty(state(0));
+        let tint = Tint::default();
+        harness.ctx.set_themes(crate::theme::light(tint), crate::theme::dark(tint));
+        harness.ctx.set_appearance(appearance);
+        next(&mut harness, 5);
+        let before = harness.get(Role::Button, "Jazz").rect();
+        answer(&client, "setup --genres", likes(&["Jazz"], &[]));
+        harness.click(Role::Button, "Jazz");
+        until_called(&client, &mut harness, "setup --genres=Jazz");
+        harness.advance(Duration::from_secs(1));
+        assert!(is_pressed(&harness, "Jazz") && !is_pressed(&harness, "Pop"));
+        assert_eq!(harness.get(Role::Button, "Jazz").rect(), before);
+        let fill = |name| {
+            let (chip, picture) = (harness.get(Role::Button, name).rect(), harness.snapshot());
+            let row = (chip.y + chip.h / 2.0) as usize * picture.width as usize;
+            cpui::Color::hex(picture.pixels[row + chip.x as usize + 5] & 0xff_ffff)
+        };
+        assert!(contrast(fill("Jazz"), fill("Pop")) >= 3.0);
+    }
 }

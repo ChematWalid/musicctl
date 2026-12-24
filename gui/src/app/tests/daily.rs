@@ -182,3 +182,18 @@ fn the_time_can_be_chosen_whoever_made_the_timer() {
     until(&mut harness, "Without one, soon after midnight.");
     assert!(harness.find(Role::Switch, "Make a new playlist each day").is_some());
 }
+
+#[test]
+fn a_hint_is_shown_whole_with_large_text() {
+    let nothing = "There is nothing to start from yet. Say what you like, or play some music.";
+    let mut last = run("done");
+    (last["error"], last["summary"], last["action"]) = (Value::Null, nothing.into(), "choose_taste".into());
+    let (_, mut harness) = discover(days(old(), "auto", last));
+    let height = |harness: &Harness<Gui>| harness.get(Role::Label, nothing).rect().h;
+    let line = height(&harness);
+    harness.ctx.set_system_text_scale(2.0);
+    harness.settle();
+    assert!(height(&harness) >= 4.0 * line, "it goes on in a second line");
+    let button = harness.get(Role::Button, "Make today's playlist").rect();
+    assert!(button.right() <= 1200.0, "{button:?}");
+}
