@@ -14,7 +14,7 @@ pub use self::details::on_lyrics;
 use self::list_order::order_problem;
 use crate::components::artist_overview::artist_overview;
 use crate::components::drop_target::is_over;
-use crate::components::empty::empty;
+use crate::components::empty::{empty, empty_with};
 use crate::components::filter_notice::{FilterNotice, filter_notice};
 use crate::components::library_tabs::library_tabs;
 use crate::components::loaded::loaded;
@@ -24,7 +24,7 @@ use crate::components::reading::waiting;
 use crate::components::selection_bar::selection_bar;
 use crate::components::track_actions::TrackAction;
 use crate::components::track_table::{TrackTable, TrackTableEvents};
-use crate::nav::Page;
+use crate::nav::{Command, Page};
 use crate::screens::stats::on_stats;
 use crate::state::browse::Browse;
 use crate::state::daily::Daily;
@@ -271,6 +271,12 @@ fn nothing(ui: &mut Ui<'_>, browse: &Browse, reading: &Reading) {
         let about = "Select songs in the library, then “Add to…”.";
         empty(ui, IconName::Music, "This playlist is empty", about);
     } else {
-        empty(ui, IconName::Music, "No songs", "");
+        empty_with(ui, IconName::Music, "No songs yet", "", |ui| {
+            ui.row().w_fill().justify_center().children(|ui| {
+                if ui.button("Add songs from a folder").icon(IconName::Folder).primary().clicked() {
+                    ui.trigger(Command::Songs);
+                }
+            });
+        });
     }
 }

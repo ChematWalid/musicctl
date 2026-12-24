@@ -235,6 +235,8 @@ cpui::actions! {
         Folders = "folders",
         /// Shows the page of the guide about programs.
         Programs = "programs",
+        /// Shows the page of the guide that adds songs.
+        Songs = "songs",
         /// Shows the page of the guide about what the user likes.
         Taste = "taste",
         /// Shows the smart playlists and rules to begin with.
