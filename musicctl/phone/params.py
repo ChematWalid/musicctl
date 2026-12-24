@@ -7,6 +7,8 @@ from urllib.parse import parse_qs
 from .refusal import MISSING, Refusal
 
 MAX_FIELDS = 100
+FURTHEST = 10_000_000
+"""No library has so many songs."""
 
 
 class Params:
@@ -41,3 +43,7 @@ class Params:
         if not (value.isascii() and value.isdigit()) or len(value) > len(str(most)) + 1:
             return default
         return min(int(value), most)
+
+    def page(self, size: str, offset: str, default: int, most: int) -> tuple[int, int]:
+        """How many were asked for by the name `size`, and how many come before them."""
+        return self.number(size, default, most), self.number(offset, 0, FURTHEST)

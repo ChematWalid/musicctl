@@ -6,7 +6,8 @@ commands: nothing in here imports `server`, `commands`, `query` or `cli`.
 """
 
 from .api import Api
+from .library import Library
 from .login import Login
 from .transport import PhoneServer
 
-__all__ = ["Api", "Login", "PhoneServer"]
+__all__ = ["Api", "Library", "Login", "PhoneServer"]

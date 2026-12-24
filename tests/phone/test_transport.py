@@ -11,15 +11,16 @@ from collections.abc import Iterator
 
 import pytest
 
-from musicctl.phone import Api, PhoneServer, endpoints, patience, transport
-from musicctl.phone.limits import Connections, Limit
+from musicctl.core.config import MusicConfig
+from musicctl.phone import PhoneServer, asked, endpoints, patience, transport
+from musicctl.phone.limits import TRIES, Connections, Limit
 from tests.conftest import wait_for
-from tests.phone.asking import LOGIN, get, proof, running, target
+from tests.phone.asking import api_of, get, proof, running, target
 
 
 @pytest.fixture
-def server() -> Iterator[PhoneServer]:
-    with running(Api(LOGIN)) as server:
+def server(cfg: MusicConfig) -> Iterator[PhoneServer]:
+    with running(api_of(cfg)) as server:
         yield server
 
 
@@ -53,6 +54,14 @@ def test_there_is_only_get(server: PhoneServer, method: str) -> None:
     assert response.status == 501
 
 
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+def test_a_web_page_cannot_use_up_the_tries(server: PhoneServer, site: str) -> None:
+    for _ in range(TRIES.each + 1):
+        assert get(server, target("ping", proof(password="wrong")), Sec_Fetch_Site=site)[0].status == 403
+    assert b'"ok"' in get(server, target("ping", f="json"))[1]
+    assert get(server, target("ping"), Sec_Fetch_Site="none")[0].status == 200, "somebody typed it"
+
+
 def test_one_connection_answers_several_requests(server: PhoneServer) -> None:
     connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
     connection.connect()
@@ -67,10 +76,10 @@ def test_one_connection_answers_several_requests(server: PhoneServer) -> None:
 def test_an_unexpected_fault_ends_one_connection_and_says_where_it_was(
     server: PhoneServer, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    def broken(asked: endpoints.Asked) -> dict[str, object]:
-        raise RuntimeError(asked.params.get("s"))
+    def broken(request: asked.Asked) -> dict[str, object]:
+        raise RuntimeError(request.params.get("s"))
 
-    monkeypatch.setitem(endpoints.ENDPOINTS, "getUser", endpoints.Endpoint(broken))
+    monkeypatch.setitem(endpoints.ENDPOINTS, "getUser", asked.Endpoint(broken))
     with pytest.raises((http.client.HTTPException, ConnectionError)):
         get(server, target("getUser", proof(salt="overheard")))
     wait_for(lambda: "RuntimeError in" in caplog.text)

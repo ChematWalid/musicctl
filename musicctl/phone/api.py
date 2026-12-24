@@ -7,7 +7,9 @@ from urllib.parse import urlsplit
 
 from ..errors import MusicctlError
 from .answers import DEFAULT_FORMAT, Answer, Data, answer, refused
-from .endpoints import ENDPOINTS, Asked, Endpoint
+from .asked import Asked, Endpoint
+from .endpoints import ENDPOINTS
+from .library import Library
 from .limits import Tries
 from .login import Login
 from .params import Params
@@ -23,8 +25,9 @@ SUFFIX = ".view"
 class Api:
     """Answers the requests of the phone."""
 
-    def __init__(self, login: Login, tries: Tries | None = None) -> None:
+    def __init__(self, login: Login, library: Library, tries: Tries | None = None) -> None:
         self._login = login
+        self._library = library
         self._tries = tries or Tries()
 
     def answer(self, target: str, address: str) -> Answer:
@@ -52,7 +55,7 @@ class Api:
             self._tries.check(address, lambda: self._login.check(params))
         if endpoint is None:
             raise Refusal(NOT_FOUND, "musicctl does not have this.")
-        return endpoint.answer(Asked(params, self._login.user))
+        return endpoint.answer(Asked(params, self._login.user, self._library))
 
 
 def _split(target: str) -> tuple[str, str]:
