@@ -125,13 +125,14 @@ impl Home {
 }
 
 /// What there is to do without any song: find the library, make one, or fill it.
+///
+/// While it is not known, nothing is shown: it would be gone again in a moment.
 fn begin(ui: &mut Ui<'_>, shared: &Shared, setup: &mut Setup) -> Option<Asked> {
     setup.read(ui, shared);
     let found = setup.now.value.as_ref();
     match found.map(|found| (&found.library.songs.problem, found.needed)) {
         Some((problem, _)) if !problem.is_empty() => missing_library(ui, problem).map(Asked::Missing),
         Some((_, true)) if !setup.without_guide => Some(Asked::SetUp(0)),
-        // Not yet known: it would be gone again in a moment.
         None if setup.now.error.is_none() => None,
         _ => first_steps(ui).map(Asked::First),
     }

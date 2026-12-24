@@ -44,6 +44,7 @@ fn about(harness: &Harness<Gui>, role: Role, name: &str) -> String {
     harness.get(role, name).node.description().unwrap_or_default().to_owned()
 }
 
+/// Home has no title: it greets.
 #[test]
 fn every_page_is_reached_in_two_clicks() {
     let (_, mut harness) = open(&lists(3, ""));
@@ -92,7 +93,6 @@ fn every_page_is_reached_in_two_clicks() {
             (page, None) => panic!("nothing leads to {page:?}"),
         }
         wait(&mut harness, |gui| gui.page == page);
-        // Home greets instead.
         let title = item(page).map(|item| item.name).filter(|_| ![Page::Tracks, Page::Home].contains(&page));
         if let Some(name) = title {
             assert!(harness.find(Role::Heading, name).is_some(), "the page is called {name} too");
@@ -100,13 +100,14 @@ fn every_page_is_reached_in_two_clicks() {
     }
 }
 
+/// The page is opened as a message does it.
 #[test]
 fn a_group_opens_for_its_page_and_with_the_keyboard() {
     let (_, mut harness) = open(&lists(3, ""));
     assert_eq!(about(&harness, Role::Button, "Tools"), "Closed");
     let links = harness.all(Role::Link).len();
     assert_eq!(links, 6 + 3, "six pages and the playlists");
-    harness.app.page = Page::Upkeep; // as a message does
+    harness.app.page = Page::Upkeep;
     harness.settle();
     assert_eq!(about(&harness, Role::Button, "Tools"), "Open");
     assert_eq!(about(&harness, Role::Link, "Maintenance"), "Open now");
@@ -218,6 +219,7 @@ fn width_of(harness: &Harness<Gui>) -> f32 {
     harness.get(Role::Splitter, "Width of the sidebar").rect().right()
 }
 
+/// All that was there is there, with its name.
 #[test]
 fn the_sidebar_becomes_a_rail_with_a_key_and_with_its_button() {
     let (_, mut harness) = open(&lists(3, ""));
@@ -225,7 +227,6 @@ fn the_sidebar_becomes_a_rail_with_a_key_and_with_its_button() {
     harness.shortcut(Shortcut::command('b'));
     harness.settle();
     assert_eq!(width_of(&harness), size::RAIL);
-    // All that was there is there, with its name.
     for name in ["Library", "Playlists", "Discover", "Statistics", "Settings", "List 00", "List 02"] {
         let rect = harness.get(Role::Link, name).rect();
         assert!(rect.w >= size::HIT && rect.h >= size::HIT, "{name} is easy to hit: {rect:?}");
@@ -300,6 +301,7 @@ fn the_edge_is_dragged_and_far_to_the_left_it_snaps() {
     }
 }
 
+/// The group opens in place, and leaves the rest there.
 #[test]
 fn a_narrow_window_has_a_rail_and_opens_the_rest_over_the_page() {
     let (_, mut harness) = open(&lists(3, ""));
@@ -309,7 +311,7 @@ fn a_narrow_window_has_a_rail_and_opens_the_rest_over_the_page() {
     assert!(!harness.app.window.state.sidebar.collapsed, "that was not the user's wish");
     harness.shortcut(Shortcut::command('b'));
     harness.settle();
-    harness.click(Role::Button, "Tools"); // opens in place, and leaves the rest there
+    harness.click(Role::Button, "Tools");
     harness.settle();
     harness.click(Role::Link, "Query");
     wait(&mut harness, |gui| gui.page == Page::Query);

@@ -40,6 +40,7 @@ pub fn now_playing(list: Value) -> (Arc<Fake>, Harness<Gui>) {
     (client, harness)
 }
 
+/// Shuffled, the one that comes is not the one below.
 #[test]
 fn next_on_now_playing_plays_that_song_now() {
     let twice = || queue(&["One", "Two", "One"], 1);
@@ -56,7 +57,6 @@ fn next_on_now_playing_plays_that_song_now() {
     harness.key(Key::Enter);
     assert_eq!(asked(&client, &mut harness, "player queue jump"), "player queue jump 7-3");
 
-    // Shuffled: the one that comes is not the one below.
     let mut list = queue(&["One", "Two", "Three", "Four"], 1);
     for (row, turn) in [(0, 2), (2, 3), (3, 1)] {
         list[row]["turn"] = turn.into();

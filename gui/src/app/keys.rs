@@ -48,19 +48,21 @@ pub struct Keys {
 
 impl Gui {
     /// Does what the keys ask for. Before anything is drawn: widgets no longer see what is taken here.
+    ///
+    /// Keys do nothing while somebody types, or a menu or a dialog is open. Space is also pressed in a menu
+    /// that the mouse opened, where nothing has the keyboard yet. In the review of the year there is nothing
+    /// to play or pause, so Space opens the next chapter. How `?` is typed depends on the layout, so the text
+    /// counts too.
     pub(super) fn keys(&mut self, ui: &mut Ui<'_>) {
-        // Somebody types, or a menu or a dialog is open.
         let kept = begin_frame();
         let first = !kept && self.page.is_about_music();
         for command in OVER_WIDGETS {
             let pressed = (first && take(ui, command)) || ui.action(command);
-            // Space, which is also in a menu that the mouse opened, where nothing has the keyboard yet.
             let space = pressed && command == Command::PlayPause && ui.input().text.contains(' ');
             if !pressed || (space && (kept || self.is_held(ui))) {
                 continue;
             }
             if space && self.page == Page::Year && !self.player.now.has_song() {
-                // There is nothing to play or pause: the next chapter.
                 self.model.year.step(false);
             } else {
                 self.on_player_key(ui, command);
@@ -71,7 +73,6 @@ impl Gui {
                 self.on_player_key(ui, command);
             }
         }
-        // How `?` is typed depends on the layout.
         if ui.action(Command::Help) || (first && ui.input().text == "?") {
             ui.open_dialog(SHORTCUTS);
         }
@@ -97,7 +98,7 @@ impl Gui {
         }
     }
 
-    /// The keys for the songs of a list.
+    /// The keys for the songs of a list. Nothing happens while the list is not seen.
     fn list_keys(&mut self, ui: &mut Ui<'_>) {
         if self.page != Page::Tracks {
             return;
@@ -107,7 +108,7 @@ impl Gui {
             self.tracks.step_back(ui, shared, browse, search);
         }
         if search.is_on(browse) {
-            return; // the list is not seen
+            return;
         }
         if ui.action(Command::SelectAll) {
             self.tracks.select_all(browse);
@@ -122,8 +123,9 @@ impl Gui {
         }
     }
 
+    /// The arrows are taken as they were pressed: what has the focus, such as an entry of the sidebar, may
+    /// take them for itself.
     fn commands(&mut self, ui: &mut Ui<'_>) {
-        // As pressed: what has the focus, such as an entry of the sidebar, may take the arrow for itself.
         let pressed = &ui.input().shortcuts;
         let pressed = keymap().keys(Command::Back).any(|key| pressed.contains(&key));
         if pressed || ui.action(Command::Back) || ui.back_pressed() {
@@ -149,12 +151,13 @@ impl Gui {
 }
 
 /// Whether a key of `command` was pressed. Takes it from the widgets.
+///
+/// In a text, the key with an arrow is another one to CPUI.
 fn take(ui: &mut Ui<'_>, command: Command) -> bool {
     let map = keymap();
     let Some(key) = map.keys(command).find(|key| ui.input().shortcuts.contains(key)) else { return false };
     let KeyCode::Named(named) = key.key else { return false };
     ui.take_key(named);
-    // What it is in a text, which is another key to CPUI.
     if key == Shortcut::command(Key::Right) || key == Shortcut::command(Key::Left) {
         ui.take_key(if named == Key::Right { Key::WordRight } else { Key::WordLeft });
     }

@@ -32,13 +32,14 @@ use crate::state::trail::Place;
 use crate::theme::{Tint, size, space};
 
 impl Gui {
+    /// Pages with colours of their own have them up to their edges. While somebody searches, the song that is
+    /// selected in the list is not seen.
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
         self.name_back();
         ui.set_toast_insets(Edges { bottom: size::PLAYER_BAR, ..Edges::default() });
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
                 let width = ui.window_size().0 - self.sidebar(ui);
-                // These have colours of their own up to their edges.
                 let padding = if matches!(self.page, Page::Playing | Page::Year) { 0.0 } else { space::PAGE };
                 ui.column().fill().p(padding).gap(space::MEDIUM).children(|ui| {
                     self.error(ui);
@@ -47,7 +48,6 @@ impl Gui {
                     say_why_fixed(ui, &self.model.browse, &mut self.tracks.drag_refused);
                 });
                 self.follow_wish(ui);
-                // While somebody searches, the song that is selected in the list is not seen.
                 if self.page == Page::Tracks && !self.model.search.is_on(&self.model.browse) {
                     self.tracks.details_pane(ui, &mut self.model.shared, &self.model.browse);
                 }
@@ -148,6 +148,7 @@ impl Gui {
         self.model.shared.problem.keep_to(ui, self.model.page);
     }
 
+    /// A deleted playlist goes on playing, but there is nothing to open.
     fn player_bar(&mut self, ui: &mut Ui<'_>) {
         let Model { shared, player, suggestions, .. } = &mut self.model;
         let position = player.position(ui);
@@ -158,7 +159,6 @@ impl Gui {
             (None, Some(path)) => shared.covers.at(ui, path, size::COVER_PLAYER),
             (None, None) => Art::None,
         };
-        // A deleted playlist goes on playing, but there is nothing to open.
         let from = player.source().filter(|source| shared.has(source));
         let bar = PlayerBar {
             now,

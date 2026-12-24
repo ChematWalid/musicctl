@@ -92,6 +92,9 @@ impl Shared {
     }
 
     /// Passes on the files that were chosen.
+    ///
+    /// Without a file dialog on this desktop, the path is typed. A path that is not full is refused: the
+    /// server would look for it in the folder where it was started.
     pub fn chosen(&mut self, ui: &mut Ui<'_>) {
         let files = match ui.file_dialog_outcome(FILES) {
             None => return,
@@ -103,14 +106,12 @@ impl Shared {
             (Some(run), Some(files)) if !files.is_empty() => {
                 self.later(ui, move |model, ui| run(model, ui, files));
             }
-            // This desktop has no file dialog.
             (Some(run), None) => {
                 self.prompt(ui, "Choose a file or folder", "Full path", "", "OK", move |model, ui, path| {
                     let path = PathBuf::from(path);
                     if path.is_absolute() {
                         run(model, ui, vec![path]);
                     } else {
-                        // The server would look for it in the folder where it was started.
                         model.shared.error = Some(format!("Not a full path: {}", path.display()).into());
                     }
                 });

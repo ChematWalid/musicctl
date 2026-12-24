@@ -88,8 +88,9 @@ pub struct Suggestions {
 
 impl Suggestions {
     /// Reads the last ones again after a change. For every frame that shows them.
+    ///
+    /// Not while others are looked for: their answer would be dropped.
     pub fn read(&mut self, ui: &Ui<'_>, shared: &Shared) {
-        // Not while others are looked for: their answer would be dropped.
         if self.found.is_new() && !self.found.loading {
             let args = args!["recommend", "last"];
             shared.read(ui, &mut self.found, |model| &mut model.suggestions.found, args);
@@ -111,6 +112,8 @@ impl Suggestions {
     }
 
     /// Looks for others with these options of `recommend`.
+    ///
+    /// When that fails, the old ones are better than none.
     pub fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, options: Vec<String>) {
         let request = self.found.begin();
         let args = [args!["recommend"], options].concat();
@@ -118,13 +121,14 @@ impl Suggestions {
             let found = &mut model.suggestions.found;
             let mut answer = answer(result);
             if answer.value.is_none() {
-                answer.value = found.value.take(); // better the old ones than none
+                answer.value = found.value.take();
             }
             found.finish(request, answer);
             model.home.found();
         });
     }
 
+    /// Of several songs, the job tells only how far it is with all of them.
     pub fn progress(&self, song: &Suggestion, shared: &Shared, now: &Playback) -> Progress {
         if let Some((_, number)) = self.loading.as_ref().filter(|(url, _)| *url == song.url) {
             let job = shared.jobs.get(*number);
@@ -137,7 +141,6 @@ impl Suggestions {
             return Progress::InLibrary;
         }
         if let Some((number, songs)) = self.downloads.iter().find(|(_, songs)| songs.contains(&song.url)) {
-            // Of several songs, the job tells only how far it is with all of them.
             let job = shared.jobs.get(*number).filter(|_| songs.len() == 1);
             return Progress::Downloading(job.and_then(|job| job.fraction()));
         }
@@ -205,6 +208,8 @@ impl Suggestions {
     }
 
     /// Downloads the songs with these addresses into `playlist`.
+    ///
+    /// Downloads that still run are kept, without the one that called this.
     pub fn add(&mut self, ui: &Ui<'_>, shared: &mut Shared, urls: Vec<String>, playlist: &str) {
         let songs: Vec<&Suggestion> = urls.iter().filter_map(|url| self.get(url)).collect();
         let title = match songs.as_slice() {
@@ -218,7 +223,6 @@ impl Suggestions {
             .collect();
         let started = shared.download_songs(ui, &list.into(), playlist, title, |model| {
             let shared = &model.shared;
-            // Those that still run, without the one that called this.
             model.suggestions.downloads.retain(|(number, _)| shared.jobs.is_running(*number));
             model.suggestions.reload();
         });
@@ -263,10 +267,9 @@ impl Suggestions {
 }
 
 impl Model {
-    /// The preview of `url` plays, or could not begin.
+    /// The preview of `url` plays, or could not begin. Another one may have been asked for since.
     fn previewed(&mut self, ui: &mut Ui<'_>, url: &str, result: Result<Envelope, String>) {
         let suggestions = &mut self.suggestions;
-        // Another one may have been asked for since.
         if suggestions.loading.as_ref().is_some_and(|(loading, _)| loading == url) {
             suggestions.loading = None;
         }

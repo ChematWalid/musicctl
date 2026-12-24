@@ -31,8 +31,9 @@ impl Gui {
     }
 
     /// Makes a window that was larger than this screen fit on it.
+    ///
+    /// On Wayland the screen is known only after the first frames.
     fn fit(&mut self, ui: &mut Ui<'_>) {
-        // On Wayland the screen is known only after the first frames.
         if self.fits {
             return;
         }
@@ -82,9 +83,11 @@ impl Gui {
 
     /// The last thing before the window closes. What it still owns then ends with it; music that is
     /// paused does too, as nobody would find it again.
+    ///
+    /// The preview has ended, and what plays now may belong to somebody else.
     fn leave(&mut self, choice: WhenClosed) {
         if !self.player.now.preview {
-            self.shared.own_preview(None); // it has ended, and what plays now may belong to somebody else
+            self.shared.own_preview(None);
         }
         let left = self.own_music().filter(|_| choice == WhenClosed::Keep);
         if left.is_some() {

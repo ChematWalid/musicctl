@@ -79,11 +79,10 @@ impl Model {
         });
     }
 
-    /// Something asked of the playlist `name`.
+    /// Something asked of the playlist `name`. It is played as a playlist: a pipeline has no song twice.
     pub fn on_playlist(&mut self, ui: &mut Ui<'_>, name: &str, action: PlaylistAction) {
         let (shared, forms) = (&mut self.shared, &mut self.forms);
         match action {
-            // As it is: a pipeline has no song twice.
             PlaylistAction::Songs(SongAction::Play) => shared.play_playlist(ui, name, &[]),
             PlaylistAction::Songs(SongAction::Shuffle) => {
                 shared.play_playlist(ui, name, &args!["--shuffle=on"]);

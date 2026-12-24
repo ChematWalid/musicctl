@@ -166,13 +166,14 @@ impl Model {
     }
 
     /// Gives `options` to the setup, which then tells how everything is.
+    ///
+    /// What was refused changes nothing: the rest stays shown.
     pub fn set_up(&mut self, ui: &Ui<'_>, options: &[String]) {
         let request = self.setup.now.begin();
         let args = [&args!["setup"], options].concat();
         self.shared.start(ui, SETUP, args, move |model, _, result| {
             let slot = &mut model.setup.now;
             let given = answer::<Found>(result);
-            // What was refused changes nothing: the rest stays shown.
             let value = given.value.or_else(|| slot.value.clone());
             slot.finish(request, Answer { value, ..given });
             model.library_is_another();
@@ -190,7 +191,7 @@ impl Model {
         });
     }
 
-    /// Adds the songs that were looked at.
+    /// Adds the songs that were looked at. The library is read again after one that was cancelled, too.
     pub fn add_looked(&mut self, ui: &Ui<'_>) {
         let Adding { looked: Some(looked), how, .. } = &self.setup.adding else { return };
         let how = match how {
@@ -204,7 +205,6 @@ impl Model {
                 Some(added) => (model.setup.adding.added, model.setup.adding.looked) = (Some(added), None),
                 None => report(model, ui, ADD, result),
             }
-            // Also after one that was cancelled.
             model.library_is_another();
         });
     }

@@ -97,13 +97,14 @@ fn a_missing_one_is_made_after_a_click() {
     until(&mut harness, "Today's playlist · 20 songs");
 }
 
+/// The short sleep is for the number of the job.
 #[test]
 fn it_says_how_far_it_is() {
     let (client, mut harness) = discover(days(old(), "ask", Value::Null));
     client.ended.lock().unwrap().push((json!(0), json!({"ok": true, "meta": {"warnings": []}})));
     harness.click(Role::Button, "Make today's playlist");
     until(&mut harness, "Making today's playlist");
-    std::thread::sleep(Duration::from_millis(100)); // the number of the job
+    std::thread::sleep(Duration::from_millis(100));
     client.say(json!({"type": "progress", "job": 1, "done": 12.0, "total": 20.0, "message": ""}));
     until(&mut harness, "12 of 20");
 }
@@ -142,10 +143,11 @@ fn todays_plays_and_older_ones_have_a_date() {
     wait(&mut harness, |gui| gui.page == Page::Tracks);
 }
 
+/// The window is high enough for all options at once.
 #[test]
 fn it_is_turned_on_and_off_in_the_settings() {
     let (client, mut harness) = start();
-    harness.resize(1200, 1600); // all options at once
+    harness.resize(1200, 1600);
     let timer = json!({"name": "daily", "enabled": true, "own": false, "at": "07:30"});
     answer(&client, "timer status", timer);
     say(&client, &mut harness, days(old(), "ask", Value::Null));

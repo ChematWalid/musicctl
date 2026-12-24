@@ -27,6 +27,9 @@ pub struct Activity {
 
 impl Activity {
     /// `seen` is when the failures were last looked at, in seconds since 1970.
+    ///
+    /// The covers are taken apart, as the runs are borrowed from the rest. The results of the newest job are
+    /// open at first. A running duration counts in seconds.
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, seen: &mut f64) {
         header(ui, "Activity", "What musicctl did, from this app, the terminal and the timers.");
         if self.filter == Filter::Failed {
@@ -34,10 +37,8 @@ impl Activity {
         }
         self.filters(ui, shared, *seen);
         loaded(ui, &shared.activity, |_, _| {});
-        // Apart, as the runs are borrowed from the rest.
         let mut covers = std::mem::take(&mut shared.covers);
         let runs = shared.runs();
-        // The results of the newest job are open at first.
         let newest = runs.iter().find_map(|run| run.job).map(|job| job.number);
         let mut used = None;
         ui.key(self.filter as u8, |ui| {
@@ -61,10 +62,10 @@ impl Activity {
             Some(Used::Run(event, job, entry)) => on_item(ui, shared, event, (job, entry)),
             None => {}
         }
-        // A running duration counts in seconds.
         ui.request_repaint_after(if shared.running() > 0 { Duration::from_secs(1) } else { TICK });
     }
 
+    /// An element is drawn when it is dropped.
     fn filters(&mut self, ui: &mut Ui<'_>, shared: &Shared, seen: f64) {
         let ended = |run: &Run<'_>| run.started() + duration(run);
         let runs = shared.runs();
@@ -73,7 +74,6 @@ impl Activity {
             group.item(Filter::All, "All");
             group.item(Filter::Running, "Running");
             let failed = group.item(Filter::Failed, "Failed");
-            // An element is drawn when it is dropped.
             drop(if news > 0 { failed.badge(news) } else { failed });
             group.item(Filter::Timers, "From timers");
         });
@@ -125,6 +125,8 @@ fn on_item(
 }
 
 /// A run with its cover; the results of the job `newest` are open.
+///
+/// A job keeps its key when the log begins to know it.
 fn card(
     ui: &mut Ui<'_>,
     group: &Group<'_>,
@@ -134,7 +136,6 @@ fn card(
 ) -> Option<Used> {
     let run = group.run;
     let open = run.job.is_some_and(|job| Some(job.number) == newest);
-    // A job keeps its key when the log begins to know it.
     let key = (run.job.map(|job| job.number), run.entry.filter(|_| run.job.is_none()).map(|e| &e.id));
     let (cover, about) = run.subject(playlists).map(|it| about(ui, it, playlists, covers)).unzip();
     match ui.key(key, |ui| activity_item(ui, group, cover.as_ref(), open))? {
@@ -166,9 +167,9 @@ fn about(
     }
 }
 
+/// Playback is no job: it ends with the window.
 fn again(ui: &Ui<'_>, shared: &mut Shared, entry: &Entry) {
     match (entry.again(), entry.kind) {
-        // Not a job: it ends with the window.
         (Some(args), Kind::Playback) => shared.play(ui, args),
         (Some(args), _) => shared.run(ui, entry.title.clone(), args),
         (None, _) => {}

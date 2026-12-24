@@ -204,6 +204,8 @@ impl Model {
 impl Shared {
     /// Says that nobody has the lyrics of `song`, and offers to write them down if that is set up: a dry run
     /// tells.
+    ///
+    /// It may have been asked for again by the time of the answer.
     fn offer_to_write(&self, ui: &Ui<'_>, song: Named, here: bool) {
         let args = args!["--dry-run", "lyrics", "--no-fetch", "transcribe", "--", song.file.as_str()];
         let can_write = |data: &Value| data["would_transcribe"].as_array().is_some_and(|it| !it.is_empty());
@@ -214,7 +216,6 @@ impl Shared {
             },
             move |model, ui, can_write| {
                 let lyrics = &mut model.shared.lyrics;
-                // It may have been asked for again.
                 if let Some(Step::NotFound { can_write: known }) = lyrics.steps.get_mut(&song.file) {
                     *known = can_write;
                 }

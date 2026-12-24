@@ -90,7 +90,7 @@ fn clock(ui: &mut Ui<'_>, hours: &[u64], weekdays: &[u64]) {
     ui.key("weekdays", |ui| bar_chart(ui, "Weekdays", &days.collect::<Vec<_>>()));
 }
 
-/// The plays of each month, and its song.
+/// The plays of each month, and its song. They go down the first column, then the second.
 fn by_month(
     ui: &mut Ui<'_>,
     (covers, known): (&mut Covers, Known<'_>),
@@ -104,7 +104,6 @@ fn by_month(
     };
     bar_chart(ui, "Months", &months.iter().map(bar).collect::<Vec<_>>());
     let mut event = None;
-    // Down the first column, then the second.
     beside(ui, |ui| {
         for half in months.chunks(months.len().div_ceil(2).max(1)) {
             ui.column().w_fill().children(|ui| {

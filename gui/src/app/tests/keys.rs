@@ -48,6 +48,7 @@ fn toggles(client: &Fake, harness: &mut Harness<Gui>) -> usize {
     calls(client).iter().filter(|line| ["player pause", "player resume"].contains(&line.as_str())).count()
 }
 
+/// Enter still uses it.
 #[test]
 fn space_pauses_wherever_the_keyboard_is() {
     let (client, mut harness) = start_playing();
@@ -72,7 +73,6 @@ fn space_pauses_wherever_the_keyboard_is() {
         assert_eq!(toggles(&client, &mut harness), 1, "{role:?} {name}");
         assert!(harness.app.page == Page::Tracks, "it was not used");
     }
-    // Enter still uses it.
     press(&mut harness, "enter");
     until_called(&client, &mut harness, "player shuffle on");
 }
@@ -178,11 +178,11 @@ fn on_a_form_space_is_for_the_box_that_has_the_keyboard() {
     assert!(!harness.all(Role::MenuItem).is_empty(), "the button was used");
 }
 
+/// That is so with a row, too, which would take the arrows.
 #[test]
 fn every_key_of_the_player_asks_for_its_command_once() {
     let (client, mut harness) = start_playing();
     ready(&mut harness);
-    // Also with a row that would take the arrows.
     harness.click_at(harness.all(Role::Row)[1].center());
     for (key, command) in [
         ("mod-right", "player next"),
@@ -205,12 +205,13 @@ fn every_key_of_the_player_asks_for_its_command_once() {
     assert!(harness.app.browse.selection.iter().eq([&1]), "the row stayed");
 }
 
+/// Escape first closes the menu of the filter.
 #[test]
 fn escape_goes_back_one_step_at_a_time() {
     let (_, mut harness) = start();
     filter_by(&mut harness, "artist~a");
     wait(&mut harness, |gui| idle(gui) && !gui.browse.applied_filter.is_empty());
-    press(&mut harness, "escape"); // closes the menu of the filter
+    press(&mut harness, "escape");
     harness.click_at(harness.all(Role::Row)[1].center());
     press(&mut harness, "mod-a");
     assert_eq!(harness.app.browse.selection.len(), 3);

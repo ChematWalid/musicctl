@@ -101,10 +101,10 @@ impl Fake {
 }
 
 impl Client for Fake {
+    /// All have the same cover, except these.
     fn command(&self, args: &[String]) -> Result<Envelope, String> {
         let line = args.join(" ");
         if args[0] == "cover" {
-            // All have the same one, except these.
             let icon = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png");
             let files = &args[2..];
             let has = |file: &str| !["Two.mp3", "Song.mp3"].contains(&file);
@@ -145,6 +145,7 @@ impl Client for Fake {
         }
         Ok(serde_json::from_value(self.result(&line)).unwrap())
     }
+    /// The event overtakes the answer.
     fn start(&self, args: &[String]) -> Result<JobId, String> {
         let line = args.join(" ");
         self.calls.lock().unwrap().push(line.clone());
@@ -156,7 +157,7 @@ impl Client for Fake {
         if self.ended.lock().unwrap().is_empty() {
             self.say(json!({"type": "finished", "job": job, "envelope": self.result(&line)}));
         }
-        std::thread::sleep(Duration::from_millis(30)); // the event overtakes the answer
+        std::thread::sleep(Duration::from_millis(30));
         Ok(json!(job))
     }
     fn secret(&self, key: &str, value: Option<&str>) -> Result<Value, String> {
@@ -188,9 +189,9 @@ impl Client for Fake {
     fn own_preview(&self, player: Option<&str>) {
         *self.previews.lock().unwrap() = player.map(str::to_owned);
     }
+    /// It waits longer than any test takes, also on a busy machine.
     fn listen(&self, report: &dyn Fn(Event)) {
         report(Event::Connected);
-        // Longer than any test, also on a busy machine.
         for _ in 0..20_000 {
             for event in self.events.lock().unwrap().drain(..) {
                 report(serde_json::from_value(event).unwrap());
@@ -238,12 +239,13 @@ pub fn start() -> (Arc<Fake>, Harness<Gui>) {
     start_with(Setup::new())
 }
 
+/// The day is fixed, as Home is another one around the end of a year.
 fn start_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
     let client = Arc::new(Fake::default());
     let mut window = Window::default();
     window.state.page = Page::Tracks;
     let mut gui = Gui::new(client.clone(), window);
-    gui.home.today = || cpui::Date::new(2026, 7, 1).unwrap(); // Home is another one around the end of a year
+    gui.home.today = || cpui::Date::new(2026, 7, 1).unwrap();
     let mut harness = Harness::with(setup, gui);
     harness.resize(1200, 760);
     wait(&mut harness, idle);
@@ -291,12 +293,11 @@ fn filter_by(harness: &mut Harness<Gui>, text: &str) {
     harness.key(cpui::Key::Enter);
 }
 
-/// Whether some widget says `text`.
+/// Whether some widget says `text`. An alert with a title has its text as the value.
 fn shows(harness: &Harness<Gui>, text: &str) -> bool {
     [Role::Label, Role::Alert, Role::Status, Role::Button, Role::Heading]
         .into_iter()
         .flat_map(|role| harness.all(role))
-        // An alert with a title has its text as the value.
         .any(|it| [it.name(), it.node.value()].into_iter().flatten().any(|words| words.contains(text)))
 }
 
@@ -373,6 +374,7 @@ fn moving_keeps_the_selection_on_the_moved_tracks() {
     assert_eq!(calls(&client), ["playlist move --to=3 -- Mix 2"]);
 }
 
+/// The answer belongs to this page.
 #[test]
 fn errors_are_shown_and_playlists_read_again() {
     let (client, mut harness) = start();
@@ -386,7 +388,6 @@ fn errors_are_shown_and_playlists_read_again() {
     assert!(harness.app.shared.undo.is_none());
     assert!(shows(&harness, "A sync is running"));
     assert_eq!(harness.get(Role::Button, "More").rect(), before, "it pushes nothing away");
-    // It belongs to this page.
     open_tool(&mut harness, "Query");
     harness.settle();
     assert!(!shows(&harness, "A sync is running"));
@@ -403,6 +404,7 @@ fn a_job_may_finish_before_it_has_a_number() {
     assert!(harness.app.shared.error.is_none());
 }
 
+/// Not with `wait`: the spinner of a running job never settles.
 #[test]
 fn a_missed_result_is_asked_for() {
     let (client, mut harness) = start();
@@ -410,7 +412,6 @@ fn a_missed_result_is_asked_for() {
     harness.app.page = Page::Services;
     harness.frame();
     harness.click(Role::Button, "Sync everything");
-    // Not `wait`: the spinner of a running job never settles.
     for _ in 0..10 {
         harness.frame();
         std::thread::sleep(Duration::from_millis(10));
@@ -575,6 +576,7 @@ fn lyrics_move_smoothly() {
     assert_in_middle(&harness, 51);
 }
 
+/// Another library may have other covers.
 #[test]
 fn covers_are_asked_for_once_and_only_near_the_screen() {
     let (client, mut harness) = start();
@@ -607,11 +609,11 @@ fn covers_are_asked_for_once_and_only_near_the_screen() {
     }
     assert!(client.covers.lock().unwrap().is_empty(), "nothing new is on screen");
 
-    // Another library may have other covers.
     client.say(json!({"type": "library"}));
     wait(&mut harness, |_| client.covers.lock().unwrap().concat().contains(&"5.mp3".to_owned()));
 }
 
+/// It went away and came back with every frame.
 #[test]
 fn the_play_button_on_a_cover_stays_under_the_pointer() {
     let (client, mut harness) = start();
@@ -621,7 +623,6 @@ fn the_play_button_on_a_cover_stays_under_the_pointer() {
     harness.settle();
     let button = harness.get(Role::Button, "Play One").center();
     harness.move_to(button);
-    // It went away and came back with every frame.
     for _ in 0..4 {
         harness.frame();
         assert!(harness.find(Role::Button, "Play One").is_some());

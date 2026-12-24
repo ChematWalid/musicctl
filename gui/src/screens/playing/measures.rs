@@ -17,15 +17,16 @@ pub struct Measures {
 
 impl Measures {
     /// `width` is that of the page, and `height` that of the window.
+    ///
+    /// Below the cover are the names, and what comes next. In a low window, what would be below the cover is
+    /// beside it when no lyrics are there.
     pub fn of((width, height): (f32, f32), wordless: bool, has_next: bool) -> Measures {
         let height = height - size::PLAYER_BAR;
-        // Below the cover: the names, and what comes next.
         let (names, after) = (
             if height < size::ROOMY_FROM { size::STAGE_NAMES_LOW } else { size::STAGE_NAMES },
             size::STAGE_NEXT,
         );
         let room = height - 2.0 * space::WIDE - names - if has_next { after } else { 0.0 };
-        // In a low window, what would be below the cover is beside it when no lyrics are there.
         let beside = wordless && height < size::ROOMY_FROM;
         let room = if beside { height - 2.0 * space::WIDE } else { room };
         let side = room.min(width * size::STAGE_SHARE).clamp(size::COVER_STAGE_MIN, size::COVER_STAGE);

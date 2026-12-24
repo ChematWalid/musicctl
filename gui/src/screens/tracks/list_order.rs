@@ -8,7 +8,6 @@ use crate::state::browse::Browse;
 use crate::state::library::Source;
 use crate::state::sorting::{Key, Order, SortKey};
 
-/// The menu with all orders.
 pub fn order_menu(ui: &mut Ui<'_>, browse: &mut Browse) {
     let order = browse.order();
     let is_playlist = matches!(browse.source, Source::Playlist(_));

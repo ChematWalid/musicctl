@@ -169,6 +169,7 @@ impl Queue {
         });
     }
 
+    /// The song may be gone since the list was read.
     fn run(
         &mut self,
         ui: &Ui<'_>,
@@ -192,7 +193,6 @@ impl Queue {
                         }
                         then(ui);
                     }
-                    // The song may be gone since the list was read.
                     Err(error) => {
                         model.queue.tracks.reload();
                         message(ui, error).warning().key("player");
@@ -208,8 +208,8 @@ fn changed(model: &mut Model, ui: &mut Ui<'_>, done: &str) {
     offer_undo(ui, done);
 }
 
+/// It has the key of every change: an older toast would undo the newer change.
 fn offer_undo(ui: &mut Ui<'_>, done: &str) {
-    // The key of every change: an older toast would undo the newer change.
     message(ui, done).success().action("Undo", Command::Undo).key("edit");
 }
 

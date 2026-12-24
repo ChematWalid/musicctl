@@ -117,14 +117,15 @@ impl Entry {
 
     /// The command line that does it again; `None` if that cannot be done, or might do something
     /// else than it did then: the positions in a playlist may be others by now.
+    ///
+    /// Nor one with a config of its own, as the server has another. Playback without `--background` belongs
+    /// in the terminal.
     pub fn again(&self) -> Option<Vec<String>> {
         let args = words(&self.command)?;
-        // The server has a configuration of its own.
         let elsewhere = args.iter().any(|arg| arg == "-c" || arg.starts_with("--config"));
         let can = match self.kind {
             Kind::Change => false,
             Kind::Task => true,
-            // Without it, it belongs in the terminal.
             Kind::Playback => self.command.contains("--background"),
         };
         (can && !elsewhere && self.state == RunState::Failed).then_some(args)
@@ -169,14 +170,17 @@ impl Run<'_> {
 
     /// Whether it did only a part. Songs that could not be downloaded are no such problem, unless the log has counted
     /// them and calls it a failure all the same: then none of them came.
+    ///
+    /// One that failed may have returned data, and an exit code that says not all of it went well.
     pub fn has_problems(&self) -> bool {
         let result = self.job.and_then(|job| job.result.as_ref());
         let missing = self.job.and_then(|job| job.missing.as_ref());
         let only_missing = missing.is_some_and(|missing| missing.is_all);
         self.state() == RunState::Done
             && (result.is_some_and(|it| it.error.is_some())
-                // It returned data, and an exit code that says not all of it went well.
-                || self.entry.is_some_and(|entry| entry.state == RunState::Failed && (!only_missing || entry.missing > 0)))
+                || self.entry.is_some_and(|entry| {
+                    entry.state == RunState::Failed && (!only_missing || entry.missing > 0)
+                }))
     }
 
     /// Problems count as failures.
@@ -234,11 +238,12 @@ pub struct Group<'a> {
 }
 
 /// `runs`, newest first, under the names of their days in the time zone of the user.
+///
+/// The time zone of a job that is not in the log yet is that of its neighbour.
 pub fn by_day<'a>(runs: impl Iterator<Item = Run<'a>>, now: f64) -> Vec<(String, Vec<Group<'a>>)> {
     let mut days: Vec<(String, Vec<Group<'a>>)> = Vec::new();
     let mut offset = 0.0;
     for run in runs {
-        // Of a job that is not in the log yet, the time zone is that of its neighbour.
         offset = run.entry.and_then(Entry::offset).unwrap_or(offset);
         let day = |time: f64| ((time + offset) / 86_400.0).floor();
         let date = run.entry.and_then(|entry| entry.at.get(..10));
@@ -279,10 +284,10 @@ mod tests {
         Entry { state, ..serde_json::from_value(entry).unwrap() }
     }
 
+    /// The day changes at midnight where the user is, not at that of UTC.
     #[test]
     fn runs_are_under_their_day_and_repeated_ones_are_one() {
         use RunState::{Done, Failed, Running};
-        // The day changes at midnight where the user is, not at that of UTC.
         let entries = [
             entry("2026-03-02T11:00:00+02:00", "sync", Running),
             entry("2026-03-02T10:00:00+02:00", "sync", Done),

@@ -110,6 +110,7 @@ fn it_says_when_the_statistics_leave_out_what_is_counted() {
     until(&mut harness, "The statistics use other plays now.");
 }
 
+/// It looks again by itself.
 #[test]
 fn it_says_how_it_is_with_the_counting() {
     let (client, mut harness) = start();
@@ -124,7 +125,6 @@ fn it_says_how_it_is_with_the_counting() {
         harness.app.counting.service.reload();
         until(&mut harness, words);
     }
-    // It looks again by itself.
     answer(&client, "timer status watch", service(true, true, false, true.into()));
     until(&mut harness, "Counting now.");
 }

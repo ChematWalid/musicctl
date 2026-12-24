@@ -6,7 +6,6 @@ use cpui::{Rect, Sizing, Ui};
 use crate::text::count_plays;
 use crate::theme::{size, space};
 
-/// One bar.
 pub struct Bar {
     /// What is written below it; may be empty where the others tell enough.
     pub label: String,
