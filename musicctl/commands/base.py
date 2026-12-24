@@ -80,8 +80,7 @@ class CommandSpec:
         aliases: Alternative names.
         mutates: Whether it changes the library (then it runs under the library lock). False also for commands
             that take the lock themselves, for as long as they change something.
-        downloads: Whether it takes the turn to download, or waits for it: then it is `changing` the library itself,
-            only around what it writes.
+        locks_itself: Whether it is `changing` the library itself, only around what it writes, since it takes long.
         interactive: Values of its `action` argument that need a terminal or run until stopped
             (`("*",)`: always); `musicctl serve` refuses them, unless the command has a
             `--background` option and it is given.
@@ -106,7 +105,7 @@ class CommandSpec:
     run: Callable[[Context], int]
     aliases: tuple[str, ...] = ()
     mutates: bool = True
-    downloads: bool = False
+    locks_itself: bool = False
     interactive: tuple[str, ...] = ()
     needs_config: bool = True
     without_settings: tuple[str, ...] = ()
@@ -154,7 +153,7 @@ def run_command(spec: CommandSpec, ctx: Context) -> int:
     if spec.needs_library(ctx.args):
         refuse_missing(ctx.cfg)
     with may_download(ctx.cfg.state_dir, ctx.args.lock_timeout):
-        if not spec.mutates or spec.downloads:
+        if not spec.mutates or spec.locks_itself:
             return spec.run(ctx)
         with ctx.changing():
             return spec.run(ctx)

@@ -18,7 +18,7 @@ def download(
 ) -> tuple[list[PlaylistEntry], list[dict[str, Any]]]:
     """The songs of `recs`, and those that were not downloaded; the message about these names `playlist`."""
     tracks = [r.wanted() for r in recs]
-    return localize(ctx.store, tracks, ctx.dry_run, ctx.progress(len(recs)), playlist=playlist)
+    return localize(ctx.store, tracks, ctx.dry_run, ctx.progress(len(recs)), ctx.changing, playlist=playlist)
 
 
 def save(ctx: Context, entries: list[PlaylistEntry], name: str, replace: bool) -> list[PlaylistEntry]:

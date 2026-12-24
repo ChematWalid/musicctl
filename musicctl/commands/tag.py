@@ -60,7 +60,8 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
 
 def _edit(ctx: Context) -> int:
     file, values = ctx.args.file, _values(ctx.args)
-    before = edit(ctx.cfg, file, values, ctx.dry_run)
+    with ctx.changing():
+        before = edit(ctx.cfg, file, values, ctx.dry_run)
     now = {name: texts for name, texts in checked(values).items() if name in before}
     lines = [f"  {name}: {_text(before[name])} -> {_text(now[name])}" for name in now]
     head = f"{file}: {'would change' if ctx.dry_run else 'changed'}" if now else f"{file}: nothing to change"
@@ -81,13 +82,15 @@ def run(ctx: Context) -> int:
     if what != "genres":
         bar = ctx.steps()
         files = library_files(ctx.cfg)
-        result = fill(what, TagRun(ctx.cfg, files, args.overwrite, ctx.dry_run, progress=bar))
+        result = fill(what, TagRun(ctx.cfg, files, args.overwrite, ctx.dry_run, bar, ctx.changing))
         bar.finish("Tags done")
         ctx.out.emit(asdict(result), result.summary(ctx.dry_run))
         return EXIT_PARTIAL if result.failed else 0
     max_genres = args.max or genres_per_song(ctx.cfg)
     bar = ctx.steps()
-    report = tag_genres(ctx.cfg, args.source, args.overwrite, max_genres, ctx.dry_run, progress=bar)
+    report = tag_genres(
+        ctx.cfg, args.source, args.overwrite, max_genres, ctx.dry_run, progress=bar, changing=ctx.changing
+    )
     bar.finish("Genres done")
     verb = "would tag" if ctx.dry_run else "tagged"
     lines = [
@@ -115,6 +118,7 @@ COMMAND = register(
         "Fill audio tags: genres, clean names, album/year, covers, ReplayGain",
         configure,
         run,
+        locks_itself=True,
         title=lambda args: TITLES[args.what],
         kind=lambda args: "change" if args.what == EDIT else "task",
         check=check,

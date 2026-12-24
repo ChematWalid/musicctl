@@ -14,12 +14,12 @@ from __future__ import annotations
 import logging
 from collections import Counter
 from collections.abc import Callable
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..core.config import MusicConfig
-from ..core.lock import LibraryBusyError
+from ..core.lock import Changing, LibraryBusyError
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
 from ..errors import MusicctlError
@@ -129,10 +129,6 @@ def _ask(sources: list[LyricSource], query: TrackQuery, want_words: bool) -> Fet
     if unreachable:
         raise MusicctlError(f"{', '.join(unreachable)} unavailable; will retry next run")
     return FetchedLyrics()
-
-
-type Changing = Callable[[], AbstractContextManager[object]]
-"""Gives what is held while the files of one song are written."""
 
 
 class Pipeline:
