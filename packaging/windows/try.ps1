@@ -210,6 +210,7 @@ Assert-Kept "the way back"
 $config = Get-Content -Raw "$settings\config.toml"
 musicctl player stop
 
+$cutOff = "is-CUTOFF.tmp"
 [void](Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
 [void](Wait-For "the tasks to be off" { -not (Test-TasksAreOn) })
 Get-Process "musicctl-*-setup*" | Stop-Process -Force
@@ -223,12 +224,17 @@ Remove-Item "$app\LICENSE.txt" -Force -ErrorAction SilentlyContinue
 Assert ((Get-SetupCode $Setup "failed.log") -ne 0) "a file that cannot be written ends the setup"
 Assert-Tasks "a failed setup"
 Remove-Item "$app\LICENSE.txt" -Recurse -Force
+Set-Content "$app\$cutOff" "A setup that was ended while it copied leaves this."
 Invoke-Setup $Setup "after-failure.log"
+Assert (-not (Test-Path "$app\$cutOff")) "the next setup clears up after one that was ended"
 Open-Window "$app\musicctl-gui.exe"
 Wait-Shown "When the GUI closes"
 
+Set-Content "$app\$cutOff" "The same."
+Set-Content "$app\_internal\$cutOff" "The same."
 $run = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$PWD\uninstall.log`"" -PassThru -Wait
 Assert ($run.ExitCode -eq 0) "it is uninstalled"
+Get-ChildItem $app -Recurse -Name -ErrorAction SilentlyContinue | ForEach-Object { "still there: $_" }
 [void](Wait-For "the end of the program" { -not (Test-Path $app) })
 Assert $window.HasExited "the window was closed"
 Assert (@(Get-Own).Count -eq 0) "nothing of it runs"
