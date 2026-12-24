@@ -8,6 +8,22 @@
 --   truecolor = true  # Catppuccin hex colours instead of the 256-colour palette
 --   rtl = "kitty"     # Arabic handling: "visual" (Alacritty), "kitty", or false (Konsole/WezTerm bidi);
 --                     # auto-detected from $TERM when unset
+--
+-- Lines are kept only once fully parsed: if cliamp cuts a slow frame short (10 ms budget, e.g. a cold
+-- disk read), the next frame simply retries instead of keeping nothing. Lua 5.1 has no utf8 library, so
+-- the few functions that are needed are here. p._test is for tests/lua/harness.lua; cliamp does not use it.
+--
+-- How the terminal treats Arabic decides how much is done here (`rtl_mode`):
+--   "visual" (Alacritty...): neither joins letters nor lays text out right to left -> each word is shaped
+--             into presentation forms, reversed and its brackets mirrored, and the words are reordered.
+--   "kitty":  joins and flips the Arabic letters of each word, with the Arabic comma, question mark and
+--             digits, nothing else -> the words are ordered here, with the punctuation and digits on them.
+--   "off":    full bidi (Konsole, WezTerm with bidi) -> text passes through.
+-- FORMS has { isolated, final, initial, medial } of a letter; without the last two it joins only to the
+-- right, and a hamza never joins. LAM_ALEF has { isolated, final }. The Arabic comma and number separators
+-- count as punctuation; punctuation and digits continue the run they are in. Vowel marks are dropped, as
+-- musicctl's Python side does: in a reversed line they would attach to the wrong letter. As in
+-- arabic_reshaper, "الله" at the end of a word becomes one ligature.
 
 local p = plugin.register({
     name = "lyrics",
@@ -29,7 +45,6 @@ local LAST_LINE_MS, MAX_LINE_MS = 4000, 10000
 
 local state = { path = nil, lines = {}, estimated = false }
 
--- ── colours ──────────────────────────────────────────────────────────────────
 local function color(name)
     if p:config("truecolor") == true or p:config("truecolor") == "true" then
         local c = PALETTE_RGB[name]
@@ -38,7 +53,6 @@ local function color(name)
     return string.format("%s[38;5;%dm", ESC, PALETTE_256[name])
 end
 
--- ── UTF-8 helpers (Lua 5.1 has no utf8 library) ─────────────────────────────
 local function ulen(s)
     local _, count = s:gsub("[^\128-\191]", "")
     return count
@@ -59,7 +73,6 @@ local function fit(s, width)
     return usub(s, 1, math.max(1, width - 1)) .. "…"
 end
 
--- ── parsing ─────────────────────────────────────────────────────────────────
 local function to_ms(min, sec)
     return math.floor((tonumber(min) * 60 + tonumber(sec)) * 1000 + 0.5)
 end
@@ -110,7 +123,6 @@ local function parse_lrc(text)
     return lines
 end
 
--- Split each line's time across its words by syllable count.
 local function estimate(lines)
     for i, line in ipairs(lines) do
         local nxt = lines[i + 1]
@@ -138,8 +150,6 @@ local function read(path)
     return nil
 end
 
--- Results are stored only once fully parsed: if cliamp cuts a slow frame short (10 ms
--- budget, e.g. a cold disk read), the next frame simply retries instead of keeping nothing.
 local function load(path)
     local lines, estimated = {}, false
     if path and path ~= "" then
@@ -158,12 +168,6 @@ local function load(path)
 end
 
 
--- ── Arabic shaping & right-to-left layout ───────────────────────────────────
--- Terminals like Alacritty neither join Arabic letters nor lay text out right to left,
--- so words are shaped into presentation forms and lines are ordered visually here.
--- Mode (visual / kitty / off) follows the terminal: see rtl_mode().
-
--- base letter -> { isolated, final, initial, medial } (no initial/medial: joins only to the right)
 local FORMS = {
     [0x0621] = { 0xFE80 }, [0x0622] = { 0xFE81, 0xFE82 }, [0x0623] = { 0xFE83, 0xFE84 },
     [0x0624] = { 0xFE85, 0xFE86 }, [0x0625] = { 0xFE87, 0xFE88 }, [0x0626] = { 0xFE89, 0xFE8A, 0xFE8B, 0xFE8C },
@@ -186,11 +190,10 @@ local FORMS = {
     [0x06A4] = { 0xFB6A, 0xFB6B, 0xFB6C, 0xFB6D }, [0x06AD] = { 0xFBD3, 0xFBD4, 0xFBD5, 0xFBD6 },
     [0x0640] = { 0x0640, 0x0640, 0x0640, 0x0640 },
 }
--- lam + alef variant -> { isolated, final }
 local LAM_ALEF = { [0x0622] = { 0xFEF5, 0xFEF6 }, [0x0623] = { 0xFEF7, 0xFEF8 },
                    [0x0625] = { 0xFEF9, 0xFEFA }, [0x0627] = { 0xFEFB, 0xFEFC } }
+local ALLAH_LIGATURE = 0xFDF2
 
--- Bidi mirroring: paired punctuation flips when a right-to-left run is drawn reversed.
 local MIRROR = { [0x28] = 0x29, [0x29] = 0x28, [0x5B] = 0x5D, [0x5D] = 0x5B, [0x7B] = 0x7D, [0x7D] = 0x7B,
                  [0x3C] = 0x3E, [0x3E] = 0x3C, [0xAB] = 0xBB, [0xBB] = 0xAB, [0x2039] = 0x203A, [0x203A] = 0x2039 }
 local function mirror(cp) return MIRROR[cp] or cp end
@@ -198,7 +201,6 @@ local function mirror(cp) return MIRROR[cp] or cp end
 local function is_mark(cp) return (cp >= 0x064B and cp <= 0x065F) or cp == 0x0670 end
 local function is_digit_cp(cp) return (cp >= 0x30 and cp <= 0x39) or (cp >= 0x0660 and cp <= 0x0669) or (cp >= 0x06F0 and cp <= 0x06F9) end
 local function is_rtl_cp(cp)
-    -- Arabic comma and number separators are punctuation, not right-to-left letters
     return ((cp >= 0x0590 and cp <= 0x08FF) or (cp >= 0xFB1D and cp <= 0xFEFC)) and not is_digit_cp(cp)
         and cp ~= 0x060C and cp ~= 0x066B and cp ~= 0x066C
 end
@@ -227,8 +229,6 @@ local function encode(cp)
         0x80 + math.floor(cp / 0x40) % 0x40, 0x80 + cp % 0x40)
 end
 
--- Vowel marks are dropped (as musicctl's Python side does): once a line is reversed for a
--- terminal without bidi, combining marks would attach to the wrong letter.
 local function strip_marks(cps)
     local out = {}
     for _, cp in ipairs(cps) do if not is_mark(cp) then out[#out + 1] = cp end end
@@ -241,7 +241,6 @@ local function neighbour(cps, i, step)
     return cps[j]
 end
 
--- Contextual forms and lam-alef ligatures for one word (logical order in, logical order out).
 local function shape(cps)
     local out, i = {}, 1
     while i <= #cps do
@@ -250,7 +249,7 @@ local function shape(cps)
         local after_join = prev ~= nil and joins_next(prev)
         if cp == 0x0627 and cps[i + 1] == 0x0644 and cps[i + 2] == 0x0644 and cps[i + 3] == 0x0647
             and FORMS[cps[i + 4] or 0] == nil and not after_join then
-            out[#out + 1] = 0xFDF2  -- word-final "الله" as its ligature, like arabic_reshaper
+            out[#out + 1] = ALLAH_LIGATURE
             i = i + 4
         elseif cp == 0x0644 and nxt and LAM_ALEF[nxt] then
             out[#out + 1] = LAM_ALEF[nxt][after_join and 2 or 1]
@@ -260,7 +259,6 @@ local function shape(cps)
         else
             local f = FORMS[cp]
             if f then
-                -- joins forward only if the next letter accepts a join from the right (hamza never does)
                 local before_join = nxt ~= nil and FORMS[nxt] ~= nil and FORMS[nxt][2] ~= nil and joins_next(cp)
                 local form = (after_join and before_join and f[4]) or (after_join and f[2]) or (before_join and f[3]) or f[1]
                 out[#out + 1] = form
@@ -281,7 +279,6 @@ local function direction(s)
     return nil
 end
 
--- One word in drawing order: shaped, Arabic reversed, digit/Latin runs kept left-to-right.
 local function has_rtl(s)
     for _, cp in ipairs(decode(s)) do
         if is_rtl_cp(cp) and not is_mark(cp) then return true end
@@ -309,15 +306,12 @@ local function visual_word(word)
     return table.concat(out)
 end
 
--- A punctuation-only token inside a right-to-left run: reversed and mirrored.
 local function mirrored_neutral(word)
     local cps, out = decode(word), {}
     for k = #cps, 1, -1 do out[#out + 1] = encode(mirror(cps[k])) end
     return table.concat(out)
 end
 
--- One word of a right-to-left run for kitty: its parts in drawing order, Arabic letters in
--- reading order (kitty flips them, with the Arabic comma, question mark and digits).
 local function kitty_word(word)
     local runs = {}
     for _, cp in ipairs(strip_marks(decode(word))) do
@@ -339,12 +333,6 @@ local function kitty_word(word)
     return table.concat(out)
 end
 
--- How the terminal treats Arabic decides how much we do ourselves:
---   "visual" (Alacritty...): no shaping/bidi at all -> shape, reverse and reorder everything here.
---   "kitty":  joins and flips the Arabic letters of each word, nothing else -> we order the
---             words, and the punctuation and digits attached to them.
---   "off":    full bidi (Konsole, WezTerm with bidi) -> pass text through.
--- Auto-detected from $TERM; override with [plugins.lyrics] rtl = "visual" | "kitty" | false.
 local function rtl_mode()
     local v = p:config("rtl")
     if v == false or v == "false" or v == "off" then return "off" end
@@ -354,13 +342,12 @@ local function rtl_mode()
     return "visual"
 end
 
--- Words of a line in drawing order for `mode`: { index, text, rtl } (rtl = fill from the right).
 local function visual_order(words, mode)
     local base = direction(table.concat(words, " ")) or "ltr"
     local runs = {}
     for idx, word in ipairs(words) do
         local last = runs[#runs]
-        local dir = direction(word) or (last and last.dir) or base  -- digits/punctuation continue their run
+        local dir = direction(word) or (last and last.dir) or base
         if last and last.dir == dir then last[#last + 1] = idx else runs[#runs + 1] = { dir = dir, idx } end
     end
     local order, out = {}, {}
@@ -392,7 +379,6 @@ local function display(text)
     return table.concat(parts, " ")
 end
 
--- ── rendering ───────────────────────────────────────────────────────────────
 local function current_index(lines, ms)
     local idx = 0
     for i, line in ipairs(lines) do
@@ -483,7 +469,6 @@ function p:render(bands, frame, rows, cols)
     return table.concat(out, "\n")
 end
 
--- Internals exposed for musicctl's tests (tests/lua/harness.lua); unused by cliamp.
 p._test = { load = load, state = state, display = display }
 
 return p
