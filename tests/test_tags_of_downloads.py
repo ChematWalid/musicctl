@@ -8,6 +8,8 @@ import os
 import subprocess
 import sys
 import urllib.request
+from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -15,6 +17,7 @@ from mutagen.id3 import APIC, ID3
 
 from musicctl.core.cleaning import clean_song
 from musicctl.core.config import MusicConfig
+from musicctl.core.lock import library_lock
 from musicctl.core.store import PlaylistStore
 from musicctl.core.tag_writing import write_cover, write_fields
 from musicctl.download import resolve_and_download
@@ -51,7 +54,7 @@ def test_a_suggestion_keeps_its_names_and_gets_its_cover(
         "Ed Case, Mia Lane", "Better Late Than Never", "x", link("fan"), "", 200, "Late", SMALL
     )
     progress = ProgressTracker(1, enabled=False)
-    [entry], refused = localize(PlaylistStore(cfg), [song.wanted()], False, progress)
+    [entry], refused = localize(PlaylistStore(cfg), [song.wanted()], False, progress, nullcontext)
     path = cfg.tracks_dir / entry.filename
     tags = read_tags(path)
     assert (tags.artist, tags.title, tags.album) == ("Ed Case, Mia Lane", "Better Late Than Never", "Late")
@@ -83,7 +86,9 @@ def test_without_a_picture_the_song_is_there_all_the_same(
 
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
     song = Recommendation("Ed Case", "Better", "x", link("fan"), "", None, "Late", picture)
-    [entry], refused = localize(PlaylistStore(cfg), [song.wanted()], False, ProgressTracker(1, enabled=False))
+    [entry], refused = localize(
+        PlaylistStore(cfg), [song.wanted()], False, ProgressTracker(1, enabled=False), nullcontext
+    )
     tags = read_tags(cfg.tracks_dir / entry.filename)
     assert (entry.label, tags.album, refused) == ("Ed Case - Better", "Late", [])
     assert len(asked) == is_asked, "once, and only YouTube"
@@ -147,3 +152,15 @@ def test_rather_the_song_than_its_video(tmp_path: Path) -> None:
         check=True,
     )
     assert [item["video_id"] for item in json.loads(done.stdout)] == ["song", "song", "clip"]
+
+
+def test_a_library_that_stays_locked_costs_the_album_and_says_so(
+    cfg: MusicConfig, web: Downloaders, caplog: pytest.LogCaptureFixture
+) -> None:
+    song = Recommendation("Ed Case", "Better", "x", link("fan"), "", None, "Late", None)
+    changing = partial(library_lock, cfg.state_dir, timeout=0)
+    with library_lock(cfg.state_dir):
+        tracker = ProgressTracker(1, enabled=False)
+        [entry], refused = localize(PlaylistStore(cfg), [song.wanted()], False, tracker, changing)
+    assert (cfg.tracks_dir / entry.filename).is_file() and not refused
+    assert "has no album or cover: The library is locked" in caplog.text

@@ -213,11 +213,11 @@ impl Run<'_> {
         Some((not_downloaded(entry.missing), entry.has("sync").then_some(Command::Problems)))
     }
 
-    /// What the failure leads to.
+    /// What the failure leads to, as the log knows it. The error of a job of this app has its own button.
     pub fn action(&self) -> Action {
         let result = self.job.and_then(|job| job.result.as_ref());
-        let own = result.and_then(|result| result.error.as_ref()).map(|error| error.action);
-        own.or(self.entry.map(|entry| entry.action)).unwrap_or_default()
+        let is_told = result.is_some_and(|result| result.error.is_some());
+        self.entry.filter(|_| !is_told).map(|entry| entry.action).unwrap_or_default()
     }
 
     /// Whether `other` is the same task that went the same way.

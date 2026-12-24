@@ -751,6 +751,8 @@ stays, and is named. "Date added" and the links between playlists and songs stay
   the library has moved all the same, and the same command deletes the file later.
 - FAT and exFAT have no links: there the playlists work, but their folders are empty (`sync.link_mode` becomes
   `m3u`). A drive that does not take some of the names is refused before anything is copied.
+- On drives without hard links (FAT, exFAT, some network drives), a finished download can replace a file of the
+  same name that somebody puts there at the very same moment. A file that was there before is never replaced.
 - Music that musicctl plays is stopped; `musicctl play --resume` goes on. Players that you started yourself, and
   the `music_directory` of MPD, you have to tell yourself.
 

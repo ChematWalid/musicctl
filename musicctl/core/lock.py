@@ -5,8 +5,8 @@ from __future__ import annotations
 import logging
 import os
 import time
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
 from ..errors import EXIT_BUSY, MusicctlError
@@ -18,6 +18,8 @@ log = logging.getLogger("musicctl")
 LOCK_FILENAME = "sync.lock"
 DOWNLOADS_FILENAME = "downloads.lock"
 BRIEF_SECONDS = 2.0
+type Changing = Callable[[], AbstractContextManager[object]]
+"""Gives what is held while the library is changed: only for the writing, not while something is looked for."""
 BUSY = {
     LOCK_FILENAME: "The library is locked: something else is changing it ({}). Try again in a moment.",
     DOWNLOADS_FILENAME: "Other songs are being downloaded ({}). Try again when that is done.",
