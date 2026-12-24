@@ -45,7 +45,7 @@ fn log(client: &Fake, harness: &mut Harness<Gui>, state: &str, summary: Value) {
 }
 
 fn times(harness: &Harness<Gui>, text: &str) -> usize {
-    [Role::Label, Role::Alert, Role::Status]
+    [Role::Label, Role::Alert, Role::Status, Role::Button]
         .into_iter()
         .flat_map(|role| harness.all(role))
         .filter(|it| it.name().is_some_and(|name| name.contains(text)))
