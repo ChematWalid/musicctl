@@ -183,7 +183,7 @@ def test_nothing_takes_the_unfinished_copy_for_a_song(
     def listed() -> list[set[str]]:
         return [
             set(TagCache(cfg.state_dir).scan(cfg.tracks_dir)),
-            {path.name for path in scan_tracks(cfg.tracks_dir, {}).values()},
+            {path.name for path in scan_tracks(cfg.tracks_dir, {}).by_name.values()},
             {found.filename for found in read_catalogue(app, app.context()).songs.values()},
         ]
 
