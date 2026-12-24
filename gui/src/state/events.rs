@@ -3,7 +3,7 @@
 use cpui::Ui;
 
 use super::activity::{Entry, RunState};
-use super::client::{Event, Playback};
+use super::client::{Event, Playback, State};
 use super::library;
 use super::model::Model;
 use super::reading::Progress;
@@ -76,10 +76,10 @@ impl Model {
 
     /// The player says that `now` is true.
     ///
-    /// Music that the last window left playing belongs to this one. The song before it may count as played
-    /// now.
+    /// Music that the last window left playing belongs to this one, and is noted for the next: this one may be
+    /// ended at any time. The song before it may count as played now.
     pub fn playback(&mut self, ui: &Ui<'_>, now: Playback) {
-        let left = self.window.state.left_playing.take();
+        let left = self.left_playing.take();
         if left.is_some() && left == now.player {
             self.shared.own_player(left.as_deref());
         }
@@ -94,6 +94,14 @@ impl Model {
         }
         self.queue.follow(&now);
         self.player.update(ui, &self.shared, now);
+        self.window.state.left_playing = self.own_music();
+    }
+
+    /// The player that this window started, if it plays now. A preview is not music to keep.
+    pub fn own_music(&self) -> Option<String> {
+        let now = &self.player.now;
+        let playing = now.player.as_ref().filter(|_| now.state == State::Playing && !now.preview);
+        self.shared.owned_player().filter(|own| Some(own) == playing)
     }
 
     /// `entry` ended, here or elsewhere: what it may have changed is read again when it is shown.

@@ -10,7 +10,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: packaging/windows/build.ps1 -Older
+      - run: packaging/windows/build.ps1 -Next
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
@@ -28,7 +28,16 @@ jobs:
           (Get-ChildItem $env:RUNNER_TEMP\mpv -Recurse -Filter mpv.exe).DirectoryName >> $env:GITHUB_PATH
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: packaging/windows/try.ps1 -Older build/older/setup.exe -Setup (Get-Item dist/*-windows-setup.exe).FullName
+      - name: The first release, as people have it
+        run: |
+          New-Item -ItemType Directory build/released
+          gh release download v0.1.0 -p musicctl-0.1.0-windows-setup.exe -O build/released/setup.exe
+          if ((Get-FileHash build/released/setup.exe).Hash -ne "1cf243fbce73073a767895c8f7bceb0da613e495d75301323e0f39e8046c3ac3") { throw "another file" }
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: >
+          packaging/windows/try.ps1 -Released build/released/setup.exe -Next build/next/setup.exe
+          -Setup (Get-Item dist/*-windows-setup.exe).FullName
         shell: powershell
       - uses: actions/upload-artifact@v4
         if: always()

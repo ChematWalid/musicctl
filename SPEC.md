@@ -56,7 +56,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `plugins.py` | Loads the user's plugin directory into the registries (trust checks, rollback) |
 | `errors.py` | Typed exceptions carrying exit codes |
 | `commands/` | One module per subcommand, each registering a `CommandSpec` |
-| `packaging/windows/` | The installer for Windows: `build.ps1` packs the window and the command (PyInstaller, one folder) and makes the setup file (Inno Setup, one user, no administrator); `try.ps1` goes the way of a new user on a clean machine. See [docs/WINDOWS.md](docs/WINDOWS.md) |
+| `packaging/windows/` | The installer for Windows: `build.ps1` packs the window and the command (PyInstaller, one folder) and makes the setup file (Inno Setup, one user, no administrator); `try.ps1` installs the first release on a clean machine, updates it, repairs it and goes back. See [docs/WINDOWS.md](docs/WINDOWS.md) |
 | `platform/` | What depends on the operating system: one module per job (`locks`, `files`, `links`, `names`, `folders`, `processes`, `programs`, `text`, `players`, `ipc`, `media`, `timers`, `file_manager`), which takes the same functions from `posix/` or `windows/`. It is below `core/`, and nothing else may ask which system it is |
 | `core/` | `config`, `models` (`PlaylistEntry`, `TrackResult`), `naming`, `positions`, `fsutil` (atomic writes, links), `store` (canonical playlists), `lock`, `manifest` (pins) |
 | `formats/` | Playlist formats (`PlaylistFormat` over `TrackRef`): `m3u` (M3U/M3U8, also the store's canonical format), `pls`, `xspf`, `jspf`, `csv` (Exportify/TuneMyMusic/Soundiiz/generic) |
