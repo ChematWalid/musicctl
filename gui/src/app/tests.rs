@@ -29,6 +29,7 @@ mod one_run;
 mod page_stays;
 mod phone;
 mod pick;
+mod plain_ways;
 mod player;
 mod playing_now;
 mod push;
@@ -341,15 +342,9 @@ fn calls(client: &Fake) -> Vec<String> {
 }
 
 #[test]
-fn removing_asks_first_and_drops_one_of_two_equal_entries() {
+fn removing_drops_one_of_two_equal_entries_and_undo_brings_it_back() {
     let (client, mut harness) = start();
-    choose(&mut harness, 2, "Remove…");
-    harness.click(Role::Button, "Cancel");
-    harness.settle();
-    assert!(calls(&client).is_empty());
-
-    choose(&mut harness, 2, "Remove…");
-    harness.click(Role::Button, "Remove");
+    choose(&mut harness, 2, "Remove");
     harness.frame();
     wait(&mut harness, |gui| idle(gui) && gui.shared.undo.is_some());
     assert_eq!(calls(&client), ["playlist drop -- Mix 3"]);
@@ -371,7 +366,6 @@ fn keys_in_the_menu_of_tracks_keep_the_selection() {
     harness.key(cpui::Key::Up);
     harness.key(cpui::Key::Enter);
     harness.settle();
-    harness.click(Role::Button, "Remove");
     harness.frame();
     wait(&mut harness, idle);
     let calls = calls(&client);
@@ -407,8 +401,7 @@ fn errors_are_shown_and_playlists_read_again() {
     let error = json!({"ok": false, "data": null, "meta": {"warnings": []},
         "error": {"type": "LockTimeout", "message": "A sync is running", "exit_code": 4}});
     client.answers.lock().unwrap().push(("playlist drop".into(), error));
-    choose(&mut harness, 0, "Remove…");
-    harness.click(Role::Button, "Remove");
+    choose(&mut harness, 0, "Remove");
     let before = harness.get(Role::Button, "More").rect();
     wait(&mut harness, |gui| idle(gui) && gui.error.is_shown());
     assert!(harness.app.shared.undo.is_none());

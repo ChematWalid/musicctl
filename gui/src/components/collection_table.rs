@@ -33,21 +33,21 @@ pub enum CollectionEvent {
     Songs(Source, SongAction),
 }
 
-fn columns<'a>() -> [TableColumn<'a>; 4] {
+fn columns<'a>(more: &'a str) -> [TableColumn<'a>; 4] {
     let number = |title| TableColumn::new(title).w(size::COLUMN_ADDED).align(Align::End);
-    [TableColumn::new("Name").w_fill(), number("More"), number("Songs"), number("Plays")]
+    [TableColumn::new("Name").w_fill(), number(more), number("Songs"), number("Plays")]
 }
 
-/// `entry` and `art` are asked for rows on screen only. `cursor` is the row of the keyboard. Returns the area
-/// too, for its scroll position.
+/// `more` is the name of the column with [`Entry::more`]. `entry` and `art` are asked for rows on screen only.
+/// `cursor` is the row of the keyboard. Returns the area too, for its scroll position.
 pub fn collection_table(
     ui: &mut Ui<'_>,
-    count: usize,
+    (count, more): (usize, &str),
     (cursor, playlists): (&mut Option<usize>, &[Playlist]),
     entry: impl Fn(usize) -> Entry,
     mut art: impl FnMut(&Ui<'_>, &str) -> Art,
 ) -> (Option<CollectionEvent>, Response) {
-    let (columns, before, mut event) = (columns(), *cursor, None);
+    let (columns, before, mut event) = (columns(more), *cursor, None);
     let table = bare(ui, |ui| {
         let table = ui.table(&columns, count).row_height(size::TRACK_ROW).selected(cursor).h_fill();
         table.show(|row, i| {

@@ -106,18 +106,9 @@ impl Shared {
         });
     }
 
-    pub fn delete_playlist(&mut self, ui: &mut Ui<'_>, name: &str) {
-        let playlist = name.to_owned();
-        self.ask(
-            ui,
-            format!("Delete {name}?"),
-            "Only the playlist goes, not its audio files. You can undo this.",
-            "Delete",
-            move |model, ui| {
-                let args = args!["playlist", "delete", "--", playlist.as_str()];
-                model.shared.edit(ui, &playlist, args, format!("Deleted {playlist}"));
-            },
-        );
+    /// Only the playlist goes, not its songs; that can be undone.
+    pub fn delete_playlist(&mut self, ui: &Ui<'_>, name: &str) {
+        self.edit(ui, name, args!["playlist", "delete", "--", name], format!("Deleted {name}"));
     }
 
     /// Keeps the playlist `name` at the top of the sidebar, or no longer.

@@ -47,7 +47,7 @@ DONE = {
         "Transcribe": "Transcribed",
         "Turn": "Turned",
     },
-    **{"Undo": "Undid", "Unpin": "Unpinned"},
+    **{"Undo": "Undid", "Unpin": "Unpinned", "Update": "Updated"},
 }
 """The first words of titles, and what they become when the run has ended well."""
 SHARED = 6

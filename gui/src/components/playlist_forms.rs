@@ -49,8 +49,11 @@ pub fn slice_form(
         take_keys();
         ui.text("Takes the songs that match everything you fill in.").muted().w_fill();
         let mut enter = false;
-        let name = ui.field("Name").required();
-        name.when(exists, |f| f.error("This playlist exists: its songs will be replaced."))
+        let is_source = form.name.trim() == source;
+        let taken = about_the_name(is_source, exists);
+        ui.field("Name")
+            .required()
+            .when(!taken.is_empty(), |f| f.error(taken))
             .children(|ui| enter |= ui.text_input(&mut form.name).w_fill().submitted());
         ui.row().w_fill().gap(space::MEDIUM).children(|ui| {
             ui.field("Artist contains")
@@ -67,10 +70,18 @@ pub fn slice_form(
         if let Some(why) = refused {
             problem(ui, why);
         }
-        let ready = !form.name.trim().is_empty() && form.name.trim() != source && !busy;
+        let ready = !form.name.trim().is_empty() && !is_source && !busy;
         confirmed = staying_buttons(ui, SLICE, "Create", ready) || (enter && ready);
     });
     confirmed
+}
+
+fn about_the_name(is_source: bool, exists: bool) -> &'static str {
+    match (is_source, exists) {
+        (true, _) => "Choose another name: the songs come from this playlist.",
+        (false, true) => "This playlist exists: its songs will be replaced.",
+        (false, false) => "",
+    }
 }
 
 fn how_many(ui: &mut Ui<'_>, form: &mut Slice) {
@@ -118,16 +129,20 @@ pub fn import_form(ui: &mut Ui<'_>, exists: bool, form: &mut Import) -> bool {
         for file in &form.files {
             ui.text(file.display()).muted().text_sm().truncate().w_fill();
         }
-        let single = form.files.len() == 1;
+        let (single, mut enter) = (form.files.len() == 1, false);
         if single {
-            ui.field("Playlist").children(|ui| drop(ui.text_input(&mut form.name).w_fill()));
+            ui.field("Playlist").children(|ui| enter = ui.text_input(&mut form.name).w_fill().submitted());
             if exists {
                 ui.text("This playlist exists: the songs are added to it.").muted().text_sm();
             }
         }
         ui.checkbox(&mut form.replace, "Replace what is in the playlist now");
         ui.checkbox(&mut form.local_only, "Do not download songs that are missing here");
-        confirmed = dialog_buttons(ui, IMPORT, "Import", !single || !form.name.trim().is_empty());
+        let ready = !single || !form.name.trim().is_empty();
+        confirmed = dialog_buttons(ui, IMPORT, "Import", ready) || (enter && ready);
+        if confirmed {
+            ui.close_dialog(IMPORT);
+        }
     });
     confirmed
 }

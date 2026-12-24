@@ -208,7 +208,7 @@ def title(args: argparse.Namespace) -> str:
     texts = {
         "save": f"Save the smart playlist {names}",
         "delete": f"Delete the smart playlist {names}",
-        "refresh": f"Rebuild {names or 'the smart playlists'}",
+        "refresh": f"Update {names or 'the smart playlists'}",
     }
     return texts.get(args.action, "")
 

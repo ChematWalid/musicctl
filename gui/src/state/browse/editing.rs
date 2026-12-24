@@ -18,41 +18,22 @@ impl Browse {
         (first, last)
     }
 
-    /// Asks, then takes the selected entries out of the playlist.
-    ///
-    /// The question starts with an English word, so that an Arabic title does not turn it right to left. A
-    /// sync may have moved other songs to these positions while the question was open.
-    pub fn remove(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
+    /// Takes the selected entries out of the playlist; that can be undone.
+    pub fn remove(&self, ui: &Ui<'_>, shared: &mut Shared) {
         let Source::Playlist(name) = &self.source else { return };
+        if shared.editing || shared.stale || self.tracks.loading {
+            return;
+        }
         let tracks = self.selected();
         let what = match tracks.as_slice() {
             [] => return,
             [track] => format!("“{}”", track.label),
             tracks => count_tracks(tracks.len()),
         };
-        let done = format!("Removed {what} from {name}");
         let mut args = args!["playlist", "drop", "--", name.as_str()];
         args.extend(tracks.iter().map(|t| t.index.to_string()));
-        let asked: Vec<_> = tracks.iter().map(|t| (t.index, t.file.clone())).collect();
-        let playlist = name.clone();
-        shared.ask(
-            ui,
-            format!("Remove from {name}?"),
-            format!("Takes {what} out of this playlist. The audio files stay in the library."),
-            "Remove",
-            move |model, ui| {
-                let shown = model.browse.shown();
-                let there = |(index, file): &(usize, String)| {
-                    shown.iter().any(|t| t.index == *index && t.file == *file)
-                };
-                if !asked.iter().all(there) {
-                    model.shared.error = Some(format!("{playlist} has changed. Nothing was removed.").into());
-                    return;
-                }
-                model.browse.selection.clear();
-                model.shared.edit(ui, &playlist, args, done);
-            },
-        );
+        let done = format!("Removed {what} from {name}");
+        shared.edit_then(ui, name, args, done, |model, _, _| model.browse.selection.clear());
     }
 
     /// Moves the selected entries before the row `gap`.
@@ -102,7 +83,7 @@ impl Browse {
     pub fn unpin(&self, ui: &Ui<'_>, shared: &mut Shared) {
         let Source::Playlist(name) = &self.source else { return };
         for track in self.selected().iter().filter(|t| t.pinned) {
-            let done = format!("Unpinned “{}”", track.label);
+            let done = format!("A sync may remove “{}” now", track.label);
             shared.act(ui, args!["unpin", "--", name.as_str(), track.file.as_str()], done);
         }
     }

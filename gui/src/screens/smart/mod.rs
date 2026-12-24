@@ -28,7 +28,7 @@ impl Smart {
             let rules = data.rules.value.as_deref().unwrap_or_default();
             match ui.key("editor", |ui| editor(ui, shared, draft, rules)) {
                 Some(EditorEvent::Close) => data.put_aside(),
-                Some(EditorEvent::Save) => save(ui, shared, &draft.rule, draft.is_new),
+                Some(EditorEvent::Save) => shared.save_smart(ui, &draft.rule),
                 None => {}
             }
             return;
@@ -90,7 +90,7 @@ fn toolbar(
     ui.flow().w_fill().gap(space::SMALL).children(|ui| {
         let new = ui.button("New smart playlist").icon(IconName::Plus).primary().response();
         begin = new_smart_menu(ui, &new, starters.value.as_deref().unwrap_or_default(), rules);
-        let all = ui.button("Rebuild all").icon(IconName::Refresh).outline();
+        let all = ui.button("Update all").icon(IconName::Refresh).outline();
         if all.disabled(shared.jobs.runs(REBUILD_ALL)).clicked() {
             shared.rebuild_all_smart(ui);
         }
@@ -141,20 +141,4 @@ fn starter_card(ui: &mut Ui<'_>, name: &str, about: &str) -> bool {
         clicked = button.aria_label(format_args!("Use {name}")).clicked();
     });
     clicked
-}
-
-/// Saves `rule`. A new one would replace the tracks of a playlist with its name: asks first.
-fn save(ui: &mut Ui<'_>, shared: &mut Shared, rule: &Rule, is_new: bool) {
-    let name = rule.name.trim();
-    let same = |playlist: &str| playlist.to_lowercase() == name.to_lowercase();
-    if !is_new || !shared.known_playlists().iter().any(|playlist| same(&playlist.name)) {
-        shared.save_smart(ui, rule);
-        return;
-    }
-    let rule = rule.clone();
-    let text = "A playlist of this name is there already. Its songs are replaced by what the rule finds, \
-                now and each time it is rebuilt. The playlist's “More” menu can undo it.";
-    shared.ask(ui, format!("Replace {name}?"), text, "Replace", move |model, ui| {
-        model.shared.save_smart(ui, &rule);
-    });
 }

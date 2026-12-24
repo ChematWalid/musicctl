@@ -13,10 +13,10 @@ use crate::text::count_tracks;
 
 /// Title of the job that fills the playlist `name`.
 pub fn rebuild_title(name: &str) -> String {
-    format!("Rebuild {name}")
+    format!("Update {name}")
 }
 
-pub const REBUILD_ALL: &str = "Rebuild smart playlists";
+pub const REBUILD_ALL: &str = "Update smart playlists";
 
 impl Smart {
     pub fn read(&mut self, ui: &Ui<'_>, shared: &Shared) {
@@ -140,7 +140,7 @@ impl Shared {
     pub fn rebuild_all_smart(&mut self, ui: &mut Ui<'_>) {
         let text = "Their songs are replaced by what the rules find now. \
                     Each playlist's “More” menu can undo it.";
-        self.ask(ui, "Rebuild all smart playlists?", text, "Rebuild", |model, ui| {
+        self.ask(ui, "Update all smart playlists?", text, "Update", |model, ui| {
             model.shared.run(ui, REBUILD_ALL, args!["smart", "refresh"]);
         });
     }

@@ -159,7 +159,7 @@ fn several_chosen_songs_have_a_bar_and_play_alone() {
     harness.resize(900, 480);
     harness.settle();
     let edge = 900.0 - size::DETAILS_NARROW;
-    for name in ["Play 2 songs", "Add to…", "Remove…", "Clear the selection"] {
+    for name in ["Play 2 songs", "Add to…", "Remove", "Clear the selection"] {
         assert!(harness.get(Role::Button, name).rect().right() <= edge, "{name} is cut off");
     }
     harness.resize(1200, 760);

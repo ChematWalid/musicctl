@@ -150,6 +150,6 @@ fn a_song_that_was_added_by_hand_is_unpinned() {
         idle(gui) && gui.browse.tracks.value.as_ref().is_some_and(|tracks| tracks.len() == 2)
     });
     calls(&client);
-    choose(&mut harness, 1, "Unpin");
+    choose(&mut harness, 1, "Let a sync remove it");
     assert_eq!(until_called(&client, &mut harness, "unpin"), ["unpin -- Mix Two.mp3"]);
 }
