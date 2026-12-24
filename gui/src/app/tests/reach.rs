@@ -187,11 +187,6 @@ fn menu_has(harness: &mut Harness<Gui>, place: &str, item: &str) -> bool {
     }
     harness.shortcut(Shortcut::parse("shift-f10").unwrap());
     harness.settle();
-    println!(
-        "ZZ {place}: {:?} {:?}",
-        focused(harness),
-        harness.all(Role::MenuItem).iter().map(|it| it.name().map(str::to_owned)).collect::<Vec<_>>()
-    );
     let found = harness.find(Role::MenuItem, item).is_some();
     harness.key(Key::Escape);
     harness.settle();
