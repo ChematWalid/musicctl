@@ -191,7 +191,7 @@ fn another_link_meanwhile(envelope: &Value) -> Harness<Gui> {
     harness.click(Role::MultilineTextInput, "Playlist links");
     harness.key(Key::End);
     harness.type_text(" spotify:playlist:def");
-    harness.settle();
+    draw_until(&mut harness, "both links", |harness| links(harness).ends_with("def"));
     client.say(json!({"type": "finished", "job": 1, "envelope": envelope}));
     wait(&mut harness, |gui| gui.shared.jobs.running() == 0);
     harness.settle();
