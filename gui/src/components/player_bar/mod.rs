@@ -75,6 +75,8 @@ pub struct PlayerBar<'a> {
     pub lyrics: bool,
     /// Songs that can be dropped on what plays next.
     pub dragged: Option<&'a Dragged>,
+    /// Other music was asked for and does not play yet.
+    pub starting: bool,
 }
 
 impl PlayerBar<'_> {
@@ -97,7 +99,7 @@ impl PlayerBar<'_> {
                     row.gap(space::SMALL).items_center().children(|ui| {
                         event = seek::seek(ui, now, position).map(PlayerEvent::Seek).or(event.take());
                     });
-                    event = transport::transport(ui, &self.menu()).or(event.take());
+                    event = transport::transport(ui, &self.menu(), self.starting).or(event.take());
                 });
             });
             event = self.side(ui, side, narrow).or(event.take());

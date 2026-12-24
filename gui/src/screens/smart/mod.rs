@@ -23,10 +23,11 @@ pub struct Smart;
 impl Smart {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, data: &mut smart::Smart) {
         data.read(ui, shared);
+        data.offer_what_was_put_aside(ui, shared);
         if let Some(draft) = &mut data.draft {
             let rules = data.rules.value.as_deref().unwrap_or_default();
             match ui.key("editor", |ui| editor(ui, shared, draft, rules)) {
-                Some(EditorEvent::Close) => data.draft = None,
+                Some(EditorEvent::Close) => data.put_aside(),
                 Some(EditorEvent::Save) => save(ui, shared, &draft.rule, draft.is_new),
                 None => {}
             }

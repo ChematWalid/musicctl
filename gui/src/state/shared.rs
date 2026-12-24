@@ -26,6 +26,7 @@ use super::push::Push;
 use super::questions::Questions;
 use super::reading::Reading;
 use super::refused::Refusals;
+use super::smart::Unsaved;
 use super::trail::Scrolled;
 
 /// Runs on the UI thread in a later frame.
@@ -41,6 +42,7 @@ pub enum Undo {
     Queue,
     /// The suggestion with this address was dismissed.
     Dismissed(String),
+    Rule(Box<Unsaved>),
 }
 
 pub struct Shared {
@@ -61,6 +63,8 @@ pub struct Shared {
     pub without_timers: bool,
     /// A playlist is being changed.
     pub editing: bool,
+    /// The music that was asked for and does not play yet.
+    pub starting: Option<Vec<String>>,
     /// What Undo restores.
     pub undo: Option<Undo>,
     /// The playlist that the last message offers to open.
@@ -107,6 +111,7 @@ impl Shared {
             offline: None,
             without_timers: false,
             editing: false,
+            starting: None,
             undo: None,
             offered: None,
             renamed: Vec::new(),

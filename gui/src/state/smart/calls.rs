@@ -2,12 +2,13 @@
 
 use cpui::Ui;
 
-use super::{DELETE, Doomed, Draft, Rule, Smart};
+use super::{DELETE, Doomed, Draft, Rule, Smart, Unsaved};
 use crate::args;
-use crate::nav::Page;
+use crate::nav::{Command, Page};
 use crate::state::job_report::report;
 use crate::state::library::{Playlist, Source};
-use crate::state::shared::Shared;
+use crate::state::message::message;
+use crate::state::shared::{Shared, Undo};
 use crate::text::count_tracks;
 
 /// Title of the job that fills the playlist `name`.
@@ -39,7 +40,24 @@ impl Smart {
 
     /// Begins to write `rule`.
     pub fn write(&mut self, rule: Rule, is_new: bool) {
+        self.put_aside();
         self.draft = Some(Draft::new(rule, is_new));
+    }
+
+    pub fn put_aside(&mut self) {
+        self.aside = self.draft.take().and_then(Draft::unsaved);
+    }
+
+    pub fn restore(&mut self, unsaved: Unsaved) {
+        self.put_aside();
+        self.draft = Some(unsaved.draft());
+    }
+
+    pub fn offer_what_was_put_aside(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        let Some(unsaved) = self.aside.take() else { return };
+        let done = format!("Left {} without saving", unsaved.name());
+        shared.undo = Some(Undo::Rule(Box::new(unsaved)));
+        message(ui, done).action("Undo", Command::Undo).key("edit");
     }
 
     /// Asks whether to delete the rule `name`, which has filled a playlist if it is `built`.

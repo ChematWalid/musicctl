@@ -178,7 +178,7 @@ impl AccountCard<'_> {
                 }
                 let ready = !self.needs_code || !login.code.trim().is_empty();
                 if ui.button("Finish").primary().disabled(!ready || busy).clicked() {
-                    event = Some(AccountEvent::Finish(std::mem::take(&mut login.code)));
+                    event = Some(AccountEvent::Finish(login.code.clone()));
                 }
             }
             if ui.button("Cancel").ghost().aria_label("Cancel the login").disabled(busy).clicked() {

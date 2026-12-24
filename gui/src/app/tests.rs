@@ -25,6 +25,7 @@ mod many_songs;
 mod missing_songs;
 mod new_playlist;
 mod no_timers;
+mod nothing_lost;
 mod one_run;
 mod page_stays;
 mod phone;
