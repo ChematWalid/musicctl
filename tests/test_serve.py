@@ -253,9 +253,7 @@ def test_concurrent_writes_and_reads_lose_nothing(server: RpcServer) -> None:
         t.join()
     assert len(replies) == 27
     failed = [r["error"]["message"] for r in replies if not r["ok"]]
-    assert sorted(m.replace("\\", "/").rsplit("/", 1)[1] for m in failed) == [
-        f"missing{i}.m3u8" for i in range(9)
-    ]
+    assert sorted(failed) == [f"There is no playlist 'missing{i}'." for i in range(9)]
     for i in range(3):
         assert labels(call(server, "query", pipeline=f"list New{i}")) == ["Alpha - One", "Beta - Two"]
 
