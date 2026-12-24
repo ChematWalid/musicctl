@@ -123,7 +123,7 @@ def sort(app: App, playlist: str, key: str, reverse: bool = False, dry_run: bool
     store, context = app.store, app.context()
     name = store.resolve(playlist)
     entries = store.load_required(name)
-    found = {c.filename: c for c in candidates(SmartRule("", source=(name,)), context, with_tags=True)}
+    found = {c.filename: c for c in candidates(SmartRule("", source=(name,)), context)}
     if key in NEEDS_PLAYS:
         context.fill_plays(list(found.values()))
     context.save()
