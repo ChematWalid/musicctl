@@ -9,8 +9,8 @@ jobs:
   real:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo build --release --locked
         working-directory: gui
@@ -36,7 +36,7 @@ jobs:
           dbus-run-session xvfb-run -s "-screen 0 1280x900x24"
           /usr/bin/python3 -u gui/click-through/linux.py
           "$RUNNER_TEMP/home/.local/bin/musicctl-gui" "$RUNNER_TEMP/home" "$RUNNER_TEMP/library/config.toml" pictures
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: linux-gui-pictures
