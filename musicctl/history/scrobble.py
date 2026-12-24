@@ -204,6 +204,11 @@ def _scrobble(cfg: MusicConfig, names: list[str], source: str, dry_run: bool) ->
                     result.submitted += accepted
             except MusicctlError as exc:
                 result.error = str(exc)
-                log.warning("Scrobbling to %s failed (will retry next run): %s", target.name, exc)
+                log.warning(
+                    "Scrobbling to %s failed (will retry next run): %s",
+                    target.name,
+                    exc,
+                    extra={"action": exc.action},
+                )
         results.append(result)
     return results

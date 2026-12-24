@@ -8,7 +8,9 @@ Config: `[listenbrainz] user = "name"`; token from secret `listenbrainz.token`
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from http import HTTPStatus
 from typing import Any
+from urllib.error import HTTPError
 
 from ..core.config import MusicConfig
 from ..core.secrets import get_secret, require_secret
@@ -24,6 +26,18 @@ SUBMIT_BATCH = 100
 def api_base(cfg: MusicConfig) -> str:
     """`[listenbrainz] api_url` (for self-hosted instances), default the public API."""
     return str(cfg.section("listenbrainz").get("api_url", API))
+
+
+def _ask(method: str, url: str, headers: dict[str, str], body: Any = None) -> Any:
+    """`request_json`, which says it when the token is refused."""
+    try:
+        return request_json(method, url, headers, body)
+    except MusicctlError as exc:
+        if isinstance(exc.__cause__, HTTPError) and exc.__cause__.code == HTTPStatus.UNAUTHORIZED:
+            raise MusicctlError(
+                f"ListenBrainz does not accept your token. {exc}", action="set_secret"
+            ) from exc
+        raise
 
 
 class ListenBrainz:
@@ -51,9 +65,7 @@ class ListenBrainz:
             params = [("count", str(PAGE))] + ([("max_ts", str(max_ts))] if max_ts else [])
             if since is not None:
                 params.append(("min_ts", str(int(since.timestamp()))))
-            data = request_json(
-                "GET", build_url(api_base(cfg), f"/1/user/{user}/listens", params), self._headers()
-            )
+            data = _ask("GET", build_url(api_base(cfg), f"/1/user/{user}/listens", params), self._headers())
             listens = (data or {}).get("payload", {}).get("listens", [])
             plays += [self._to_play(item) for item in listens]
             if len(listens) < PAGE:
@@ -86,7 +98,7 @@ class ListenBrainz:
     def _post(self, cfg: MusicConfig, listen_type: str, payload: list[dict[str, Any]]) -> None:
         headers = {"Authorization": f"Token {require_secret('listenbrainz.token')}"}
         url = build_url(api_base(cfg), "/1/submit-listens")
-        request_json("POST", url, headers, {"listen_type": listen_type, "payload": payload})
+        _ask("POST", url, headers, {"listen_type": listen_type, "payload": payload})
 
     def now_playing(self, cfg: MusicConfig, play: Play) -> None:
         """Show `play` as the current track (it is not stored as a listen)."""

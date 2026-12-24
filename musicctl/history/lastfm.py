@@ -32,7 +32,8 @@ PAGE = 200
 SCROBBLE_BATCH = 50
 
 
-REFUSED = (4, 9, 14, 15)
+ENDED = 9
+REFUSED = (4, ENDED, 14, 15)
 """API errors that a new login solves."""
 
 
@@ -40,8 +41,12 @@ class LastFMError(MusicctlError):
     """An error the API answered with; `code` is Last.fm's own number."""
 
     def __init__(self, method: str | None, answer: dict[str, Any]) -> None:
-        super().__init__(f"Last.fm {method} failed: {answer.get('message')}")
         self.code = answer["error"]
+        ended = "Your login at Last.fm has ended. " if self.code == ENDED else ""
+        super().__init__(
+            f"{ended}Last.fm {method} failed: {answer.get('message')}",
+            action="login_lastfm" if self.code in REFUSED else "",
+        )
 
 
 def sign(params: dict[str, str], secret: str) -> str:
