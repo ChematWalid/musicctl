@@ -15,7 +15,7 @@ from .core.activity import ActivityLog, Origin, State
 from .core.config import MusicConfig
 from .core.jobs import current_job
 from .core.secrets import HIDDEN, redact
-from .errors import EXIT_CANCELLED, MusicctlError, UnreadableError
+from .errors import EXIT_CANCELLED, EXIT_PARTIAL, MusicctlError, UnreadableError
 from .platform import programs
 from .platform.timers import started_by_timer
 from .ui.output import Output
@@ -150,7 +150,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
     why: tuple[str | None, Action] = None, ""
     try:
         yield outcome
-        if outcome.code == 0:
+        if outcome.code == 0 or (outcome.code == EXIT_PARTIAL and out.only_missing):
             state = "done"
             entry = replace(entry, title=done(entry.title, out.result))
         else:
@@ -163,7 +163,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         why = _raised(exc)
         raise
     finally:
-        entry = replace(entry, removed=out.removed, action=why[1])
+        entry = replace(entry, removed=out.removed, action=why[1], missing=out.missing)
         hidden = args.spec.secrets_of(args)
         error = why[0] and _without(_clean(why[0]), hidden)
         summary = None if hidden else _summary(out.message)

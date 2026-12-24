@@ -28,11 +28,14 @@ from musicctl.query import playing
 from musicctl.server import RpcServer, Service
 from musicctl.services import ytmusic
 from musicctl.services.control import Status
+from musicctl.sources import SOURCES
+from musicctl.sources.base import RemoteTrack
 from musicctl.sources.spotify import auth as spotify
 from musicctl.ui.plural import count
 from tests.conftest import executable, private, wait_for
 from tests.test_serve import post
 from tests.test_serve_jobs import Listener, command, rpc  # noqa: F401
+from tests.test_sync_engine import FakeSource, remote
 
 SECRET = "AQDsecretsecret"
 
@@ -150,6 +153,54 @@ def test_a_sync_says_what_it_brought(cfg: MusicConfig) -> None:
     assert [count(n, "song") for n in (0, 1, 2)] == ["0 songs", "1 song", "2 songs"]
 
 
+class OneGone(FakeSource):
+    """Downloads every song but `Gone`."""
+
+    def download(
+        self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: Any = None
+    ) -> list[Path]:
+        return super().download(cfg, [t for t in tracks if t.title != "Gone"], workdir, progress)
+
+
+@pytest.mark.parametrize(
+    ("titles", "line", "state", "missing"),
+    [
+        (["New", "Gone"], ["sync", "spotify"], "done", 1),
+        (["New"], ["sync", "spotify"], "done", 0),
+        ([], ["sync", "spotify"], "failed", 0),
+        (["New", "Gone"], ["playlist create Other ; sync spotify"], "done", 1),
+        (["New", "Gone"], ["sync spotify ; playlist create Other"], "failed", 1),
+    ],
+)
+def test_a_sync_that_only_misses_songs_is_done(
+    sandbox: Path,
+    cfg: MusicConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    titles: list[str],
+    line: list[str],
+    state: str,
+    missing: int,
+) -> None:
+    songs = [remote(title, "Nobody", "Mix", number) for number, title in enumerate(titles)]
+    monkeypatch.setitem(SOURCES._items, "spotify", OneGone(songs))
+    code = musicctl(sandbox, *line)
+    [entry] = log_of(cfg)
+    assert (code, entry["state"], entry["missing"]) == (int(state == "failed" or missing > 0), state, missing)
+    assert bool(entry["error"]) is (state == "failed")
+    capsys.readouterr()
+    assert musicctl(sandbox, "activity") == 0
+    assert ("1 song missing" in capsys.readouterr().out) is bool(missing)
+
+
+def test_a_song_that_is_still_missing_is_counted_each_time(
+    sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(SOURCES._items, "spotify", OneGone([remote("Gone", "Nobody", "Mix", 1)]))
+    assert [musicctl(sandbox, "sync", "spotify") for _ in range(4)] == [1, 0, 0, 0]
+    assert [(e["state"], e["missing"]) for e in log_of(cfg)] == [("done", 1)] * 4
+
+
 def test_logs_of_older_versions(cfg: MusicConfig) -> None:
     row = {"at": "2026-01-02T03:04:05+00:00", "origin": "gui", "command": "x", "seconds": 1, "summary": None}
     old = [
@@ -164,6 +215,7 @@ def test_logs_of_older_versions(cfg: MusicConfig) -> None:
     ]
     cfg.state_dir.mkdir(exist_ok=True)
     (cfg.state_dir / "activity.jsonl").write_text("\n".join(lines) + "\n")
+    assert {e["missing"] for e in log_of(cfg)} == {0}
     kinds = [(e["title"], e["kind"]) for e in log_of(cfg)]
     assert kinds == [("Create the playlist Play", "change"), ("Play Mix", "playback")]
 

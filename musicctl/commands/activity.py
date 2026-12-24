@@ -10,6 +10,7 @@ from ..core.activity import ActivityLog, Entry
 from ..errors import UsageError
 from ..ops.bring_batch import with_states
 from ..platform.programs import command_line
+from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
 STATES = {"back": "They are in the library again.", "gone": "They are deleted for good."}
@@ -25,7 +26,8 @@ def describe(entry: Entry) -> str:
     """One line for people, and more for songs that went, see `with_states`."""
     more = entry.error or entry.summary
     when = entry.at[:16].replace("T", " ")
-    line = f"{when}  {entry.state:<9} {entry.origin:<8} {entry.title} ({entry.seconds:.0f} s)"
+    missing = f", {count(entry.missing, 'song')} missing" if entry.missing else ""
+    line = f"{when}  {entry.state:<9} {entry.origin:<8} {entry.title} ({entry.seconds:.0f} s{missing})"
     lines = [with_command(f"{line}: {more}" if more else line, entry.action)]
     for gone in entry.removed:
         lines.append(f"    Went with {gone['playlist']}: {', '.join(gone['songs'])}")

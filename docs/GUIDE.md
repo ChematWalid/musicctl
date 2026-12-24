@@ -696,6 +696,7 @@ each time. Protocol: `musicctl serve` in SPEC.md.
 
 ```sh
 musicctl activity                  # what musicctl did, from the app, the terminal and timers
+                                   # a sync or pull that only misses songs is "done": it says how many are missing
 musicctl cover -- 'Artist - Title.mp3'   # its album art as an image file
 musicctl serve &                   # JSON-RPC on 127.0.0.1:8765
 S=~/.local/state/musicctl/serve.json
