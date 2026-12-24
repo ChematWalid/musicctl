@@ -126,9 +126,15 @@ def _raised(exc: BaseException) -> tuple[str, Action]:
     return str(exc) or type(exc).__name__, exc.action if isinstance(exc, MusicctlError) else ""
 
 
-def _texts(why: str | None, out: Output, hidden: list[str]) -> tuple[str | None, str | None]:
-    """The error and the summary for the log."""
-    return why and _without(_clean(why), hidden), None if hidden else _summary(out.message)
+def _end(journal: ActivityLog, entry: Entry, why: str | None, out: Output, hidden: list[str]) -> None:
+    """Record how a run ended, without the `hidden` values."""
+    entry = replace(entry, removed=out.removed, missing=out.missing)
+    error = why and _without(_clean(why), hidden)
+    summary = None if hidden else _summary(out.message)
+    try:
+        journal.finish(entry, entry.state, entry.seconds, error, summary)
+    except (OSError, UnreadableError) as exc:
+        log.warning("The end of this run is not recorded: %s", exc)
 
 
 def _begun(journal: ActivityLog, line: str, title: str, kind: Kind) -> Entry:
@@ -161,9 +167,8 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
     hidden = args.spec.secrets_of(args)
     journal, began = ActivityLog(cfg.state_dir), time.monotonic()
     try:
-        words = _without(_clean(title), hidden)
         line = command_line(argv, hidden)
-        entry = _begun(journal, line, words, args.spec.kind_of(args))
+        entry = _begun(journal, line, _without(_clean(title), hidden), args.spec.kind_of(args))
     except (OSError, UnreadableError) as exc:
         log.warning("This run is not recorded: %s", exc)
         yield outcome
@@ -188,9 +193,5 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
     finally:
         if out.needs:
             _HELD[journal.path, line] = entry
-        entry = replace(entry, removed=out.removed, action=why[1], missing=out.missing)
-        hidden = args.spec.secrets_of(args)
-        try:
-            journal.finish(entry, state, time.monotonic() - began, *_texts(why[0], out, hidden))
-        except (OSError, UnreadableError) as exc:
-            log.warning("The end of this run is not recorded: %s", exc)
+        entry = replace(entry, state=state, seconds=time.monotonic() - began, action=why[1])
+        _end(journal, entry, why[0], out, args.spec.secrets_of(args))
