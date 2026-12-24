@@ -62,7 +62,7 @@ fn the_words_of_a_query_are_there_after_a_result() {
     harness.click(Role::Button, "All words");
     until(&mut harness, "Write steps with");
     assert!(harness.app.model.query.result.value.is_none());
-    assert_eq!(harness.get(Role::MultilineTextInput, "Query").node.value().as_deref(), Some("library"));
+    assert_eq!(harness.get(Role::MultilineTextInput, "Query").node.value(), Some("library"));
     assert!(harness.find(Role::Button, "All words").is_none());
 }
 
