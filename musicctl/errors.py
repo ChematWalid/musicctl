@@ -57,6 +57,10 @@ class PlaylistNotFoundError(MusicctlError, FileNotFoundError):
     exit_code = EXIT_USAGE
 
 
+class DownloadError(MusicctlError):
+    """A song could not be downloaded, or a search for it failed."""
+
+
 class FileInUseError(MusicctlError, PermissionError):
     """A file cannot be replaced or deleted because another program has it open."""
 

@@ -20,6 +20,8 @@ INSTALLERS = {
     "pipx": "pipx install {}",
 }
 """How each package manager installs something; those of the system come first."""
+UNATTENDED: dict[str, tuple[str, ...]] = {"brew": (), "uv": (), "pipx": ()}
+"""Those of `INSTALLERS` that ask for no password: musicctl can start them itself."""
 UPDATERS = {
     "brew": ("/Cellar/", "brew upgrade {}"),
     "pacman": ("/usr/bin/", "sudo pacman -Syu {}"),
