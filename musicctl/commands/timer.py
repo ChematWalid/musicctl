@@ -11,6 +11,7 @@ from ..errors import NoTimersError, UsageError
 from ..services.timers import TIMERS, TimerStatus, disable, enable, status, where_to_look
 from .base import CommandSpec, Context, register
 
+ALL = "all"
 STEADY = [name for name, timer in TIMERS.items() if timer.lock]
 
 
@@ -21,17 +22,19 @@ def configure(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument(
         "name",
-        choices=tuple(TIMERS),
+        choices=(*TIMERS, ALL),
         help="daily: make the recommendation playlist of the day; watch: count what players play, all the time; "
-        "phone: the same as `phone on`",
+        "phone: the same as `phone on`; all: each of them, for disable",
     )
     p.add_argument("--at", metavar="HH:MM", help="enable: time of day (default: soon after midnight)")
 
 
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
-    """Raises `UsageError` for `--at` without `enable`."""
+    """Raises `UsageError` for `--at` without `enable`, and for `all` without `disable`."""
     if args.at is not None and args.action != "enable":
         raise UsageError("--at goes with `timer enable`.")
+    if args.name == ALL and args.action != "disable":
+        raise UsageError("all goes with `timer disable`.")
 
 
 def _steady(cfg: MusicConfig, now: TimerStatus) -> str:
@@ -63,6 +66,8 @@ def run(ctx: Context) -> int:
     """Execute `timer`."""
     args = ctx.args
     check(args)
+    if args.name == ALL:
+        return _disable_all(ctx)
     if args.action == "status" or ctx.dry_run:
         try:
             now = status(ctx.cfg, args.name)
@@ -77,10 +82,17 @@ def run(ctx: Context) -> int:
     return 0
 
 
+def _disable_all(ctx: Context) -> int:
+    change = status if ctx.dry_run else disable
+    found = [change(ctx.cfg, name) for name in TIMERS]
+    ctx.out.emit([asdict(now) for now in found], "\n".join(describe(ctx.cfg, now) for now in found))
+    return 0
+
+
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" for `status`)."""
     names = {"enable": "Turn on", "disable": "Turn off"}
-    whats = {"watch": "the counting of what is played", "phone": "the music for the phone"}
+    whats = {"watch": "the counting of what is played", "phone": "the music for the phone", ALL: "all timers"}
     what = whats.get(args.name, f"the {args.name} timer")
     return f"{names[args.action]} {what}" if args.action in names else ""
 

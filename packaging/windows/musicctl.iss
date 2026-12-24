@@ -1,9 +1,10 @@
 #ifndef Version
   #error Give the version: iscc /DVersion=1.2.3
 #endif
+#define Id "02BF0DEA-22D2-46E1-A098-4E45B859AF69"
 
 [Setup]
-AppId={{02BF0DEA-22D2-46E1-A098-4E45B859AF69}
+AppId={{{#Id}}
 AppName=musicctl
 AppVersion={#Version}
 AppPublisher=musicctl
@@ -35,15 +36,117 @@ Name: "{autoprograms}\musicctl"; Filename: "{app}\musicctl-gui.exe"
 
 [Run]
 Filename: "{app}\musicctl-gui.exe"; Description: "Open musicctl"; Flags: nowait postinstall skipifsilent
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion
+Filename: "{app}\musicctl-gui.exe"; Flags: nowait skipifnotsilent; Check: GuiWasOpen
 
 [UninstallRun]
-Filename: "{app}\musicctl.exe"; Parameters: "-q timer disable watch"; Flags: runhidden; RunOnceId: "watch"
-Filename: "{app}\musicctl.exe"; Parameters: "-q timer disable daily"; Flags: runhidden; RunOnceId: "daily"
+Filename: "{app}\musicctl.exe"; Parameters: "-q timer disable all"; Flags: runhidden; RunOnceId: "timers"
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue | Where-Object Path -like '{app}\*' | Stop-Process -Force; Start-Sleep 1"""; Flags: runhidden; RunOnceId: "running"
 
 [Code]
 const
   Environment = 'Environment';
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#Id}}_is1';
+  SecondsForUnfinishedWork = '40';
+  EndAndCountGuis =
+    '$own = { Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue | Where-Object Path -like ''%1\*'' }; ' +
+    '$guis = @(& $own | Where-Object Name -eq musicctl-gui); $guis | Stop-Process -Force; ' +
+    'if ($guis) { Get-CimInstance Win32_Process -Filter ''Name = ''''musicctl.exe'''''' | ' +
+    'Where-Object CommandLine -like ''*--with-stdin*'' | ' +
+    'ForEach-Object { Wait-Process $_.ProcessId -Timeout %2 -ErrorAction SilentlyContinue } }; ' +
+    '& $own | Stop-Process -Force; Start-Sleep 1; exit $guis.Count';
+
+var
+  VersionBefore: String;
+  GuisBefore: Integer;
+
+function ReplacesAVersion: Boolean;
+begin
+  Result := VersionBefore <> '';
+end;
+
+function GuiWasOpen: Boolean;
+begin
+  Result := GuisBefore > 0;
+end;
+
+function IsOlderThanBefore: Boolean;
+var
+  This, Before: Int64;
+begin
+  Result := StrToVersion('{#Version}', This) and StrToVersion(VersionBefore, Before) and
+    (ComparePackedVersion(This, Before) < 0);
+end;
+
+function InitializeSetup: Boolean;
+begin
+  RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', VersionBefore);
+  Result := not IsOlderThanBefore or (SuppressibleMsgBox('musicctl ' + VersionBefore +
+    ' is installed, and this one is older: {#Version}. Go back to it?' + #13#10#13#10 +
+    'It may not understand everything that the newer one saved, so a backup of your playlists and settings is put ' +
+    'into your documents first.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES);
+end;
+
+procedure EndWhatRuns;
+var
+  Folder: String;
+begin
+  Folder := ExpandConstant('{app}');
+  StringChangeEx(Folder, '''', '''''', True);
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -Command "' + FmtMessage(EndAndCountGuis, [Folder, SecondsForUnfinishedWork]) + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, GuisBefore) then
+    GuisBefore := 0;
+end;
+
+function BackupProblem: String;
+var
+  Backup: String;
+  Code: Integer;
+begin
+  Result := '';
+  Backup := ExpandConstant('{userdocs}\musicctl-backup-') + VersionBefore +
+    GetDateTimeString('-yyyymmdd-hhnnss', '-', ':') + '.zip';
+  Exec(ExpandConstant('{app}\musicctl.exe'), '-q backup -o "' + Backup + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if not FileExists(Backup) then
+    Result := 'The backup could not be written, so nothing was changed: ' + Backup + #13#10#13#10 +
+      '"musicctl backup" in a terminal says why. To go back without a backup, uninstall musicctl first: your ' +
+      'music and your settings stay.';
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not ReplacesAVersion then
+    exit;
+  if IsOlderThanBefore then
+    Result := BackupProblem;
+  if Result = '' then
+    EndWhatRuns;
+end;
+
+procedure SayWhatIsReplaced;
+begin
+  WizardForm.PageDescriptionLabel.Caption := 'Your music, playlists, settings and logins stay as they are.';
+  WizardForm.ReadyLabel.Caption := 'musicctl closes for a moment. Music that plays goes on.';
+  if IsOlderThanBefore then
+    WizardForm.PageNameLabel.Caption := 'Go back from musicctl ' + VersionBefore + ' to {#Version}'
+  else if VersionBefore = '{#Version}' then begin
+    WizardForm.PageNameLabel.Caption := 'Repair musicctl {#Version}';
+    WizardForm.NextButton.Caption := '&Repair';
+  end else begin
+    WizardForm.PageNameLabel.Caption := 'Update musicctl ' + VersionBefore + ' to {#Version}';
+    WizardForm.NextButton.Caption := '&Update';
+  end;
+end;
+
+procedure CurPageChanged(Page: Integer);
+begin
+  if ReplacesAVersion and (Page = wpReady) then
+    SayWhatIsReplaced;
+  if Page = wpFinished then
+    WizardForm.FinishedHeadingLabel.Caption := 'musicctl {#Version} is installed';
+end;
 
 function PathWithout(Folder: String): String;
 var

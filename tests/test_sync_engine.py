@@ -15,6 +15,7 @@ from musicctl.core.models import TrackResult
 from musicctl.errors import MusicctlError
 from musicctl.ops.edit import add_track
 from musicctl.sources.base import FetchRequest, RemoteTrack
+from musicctl.sync import grouping
 from musicctl.sync.engine import SyncEngine, SyncOptions
 from musicctl.sync.grouping import group_playlists
 
@@ -59,9 +60,10 @@ class FakeSource:
         return paths
 
 
-def run(cfg: MusicConfig, source: FakeSource, **opts: bool) -> object:
+def run(cfg: MusicConfig, source: FakeSource, request: FetchRequest | None = None, **opts: bool) -> object:
     app = open_app(cfg)
-    return SyncEngine(cfg, app.store, app.sinks, source).run(FetchRequest(), SyncOptions(**opts))
+    engine = SyncEngine(cfg, app.store, app.sinks, source)
+    return engine.run(request or FetchRequest(), SyncOptions(**opts))
 
 
 def files(cfg: MusicConfig, name: str) -> list[str]:
@@ -181,3 +183,65 @@ def test_the_first_sync_makes_the_folder_of_the_playlists(cfg: MusicConfig) -> N
     cfg.playlists_dir.rmdir()
     run(cfg, FakeSource([remote("One", "Alpha", "Mix", 1)]))
     assert files(cfg, "Mix") == ["Alpha - One.mp3"]
+
+
+A, B = remote("One", "Alpha", "Mix", 1, url="a"), remote("Two", "Beta", "Mix", 1, url="b")
+ONE, TWO = ["Alpha - One.mp3"], ["Beta - Two.mp3"]
+
+
+def lists(cfg: MusicConfig) -> dict[str, list[str]]:
+    return {name: files(cfg, name) for name in open_app(cfg).store.names()}
+
+
+@pytest.mark.parametrize("fetched", [[B], [B, A]], ids=["one of them", "another order"])
+def test_two_playlists_with_one_name_stay_apart(cfg: MusicConfig, fetched: list[RemoteTrack]) -> None:
+    run(cfg, FakeSource([A, B]))
+    assert lists(cfg) == {"Mix": ONE, "Mix (2)": TWO}
+    partial = FetchRequest(queries=("b",) if len(fetched) == 1 else ())
+    run(cfg, FakeSource(fetched), partial)
+    assert lists(cfg) == {"Mix": ONE, "Mix (2)": TWO}
+
+
+def test_a_number_is_not_one_that_a_playlist_is_called_by_itself(cfg: MusicConfig) -> None:
+    run(cfg, FakeSource([A, B, remote("Three", "Gamma", "Mix (2)", 1, url="c")]))
+    assert lists(cfg) == {"Mix": ONE, "Mix (2)": ["Gamma - Three.mp3"], "Mix (3)": TWO}
+
+
+def test_a_playlist_that_was_made_anew_on_the_service_keeps_its_name(cfg: MusicConfig) -> None:
+    run(cfg, FakeSource([A]))
+    run(cfg, FakeSource([B]))
+    assert lists(cfg) == {"Mix": TWO}
+
+
+def test_a_playlist_that_was_renamed_on_the_service_gets_the_new_name(cfg: MusicConfig) -> None:
+    run(cfg, FakeSource([A, B]))
+    party = remote("Two", "Beta", "Party", 1, url="b")
+    run(cfg, FakeSource([A, party]), remove_deleted_playlists=True)
+    assert lists(cfg) == {"Mix": ONE, "Party": TWO}
+
+
+def test_an_empty_playlist_keeps_its_name_from_one_that_is_called_the_same(cfg: MusicConfig) -> None:
+    run(cfg, FakeSource([A, B]))
+    run(cfg, FakeSource([B]), FetchRequest(empty=["Mix"]))
+    assert lists(cfg) == {"Mix": ONE, "Mix (2)": TWO}
+
+
+def test_a_dry_run_remembers_no_names(cfg: MusicConfig) -> None:
+    run(cfg, FakeSource([B, A]), dry_run=True)
+    run(cfg, FakeSource([A, B]))
+    assert lists(cfg) == {"Mix": ONE, "Mix (2)": TWO}
+
+
+def test_names_that_are_one_file_are_not_given_twice(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On Windows "Chill" and "chill" are."""
+    monkeypatch.setattr(grouping, "same_file", str.casefold)
+    playlists, _ = group_playlists(
+        [remote("One", "Alpha", "Chill", 1, url="a"), remote("Two", "Beta", "chill", 1, url="b")]
+    )
+    assert sorted(playlists) == ["Chill", "chill (2)"]
+
+
+def test_two_addresses_never_share_a_name_even_if_both_had_it() -> None:
+    """A restored backup can bring that."""
+    playlists, _ = group_playlists([A, B], {"a": "Mix", "b": "Mix"})
+    assert sorted(playlists) == ["Mix", "Mix (2)"]
