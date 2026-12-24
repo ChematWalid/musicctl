@@ -16,7 +16,7 @@ use crate::state::covers::Art;
 use crate::state::library::{Playlist, Source};
 use crate::state::search::{Group, Items, Kind, Named};
 use crate::text::count_tracks;
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 pub enum ResultsEvent {
     /// Show all of a kind.
@@ -58,7 +58,7 @@ pub fn search_results(
                 results.event = heading(ui, kind, (shown, total), only.is_some()).or(results.event.take());
                 match &mut group.items {
                     Items::Songs(hits) => {
-                        let height = size::TRACK_ROW * shown as f32 + size::TABLE_FRAME;
+                        let height = track_row(&ui.theme()) * shown as f32 + size::TABLE_FRAME;
                         let table = ui.column().w_fill().h(height).children(|ui| songs(ui, hits));
                         results.first.get_or_insert(table);
                     }
@@ -110,18 +110,13 @@ fn row(
     let separator = if words.is_empty() { "" } else { " · " };
     words.push(Words::plain(format!("{separator}{}", more.join(" · "))));
     let about: String = words.iter().map(|words| words.text.as_str()).collect();
-    let link = Pressable {
-        role: Role::Link,
-        name: &named.name,
-        about: &about,
-        height: size::TRACK_ROW,
-        chosen: false,
-    };
+    let height = track_row(&ui.theme());
+    let link = Pressable { role: Role::Link, name: &named.name, about: &about, height, chosen: false };
     ui.key((&named.name, &named.artist), |ui| {
-        widened(ui, Some(size::TRACK_ROW), |ui| {
+        widened(ui, Some(height), |ui| {
             let mut opened = None;
             let pressed = link.show(ui, |ui| {
-                let row = ui.row().w_fill().h(size::TRACK_ROW).px(space::MEDIUM).gap(space::MEDIUM);
+                let row = ui.row().w_fill().h(height).px(space::MEDIUM).gap(space::MEDIUM);
                 row.items_center().children(|ui| {
                     cover(ui, art, &named.name, size::COVER_ROW);
                     let look = Look::small(ui).in_row();

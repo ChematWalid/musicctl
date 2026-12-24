@@ -74,7 +74,7 @@ impl Asked {
             Asked::Daily(event) => daily::carry_out(ui, shared, around.daily, Some(event)),
             Asked::Playlist(name, event) => on_card(ui, shared, name, event),
             Asked::Suggestion(song, event) => on_suggestion(ui, shared, around.suggestions, song, event),
-            Asked::Refresh => Home::find(ui, shared, around.suggestions),
+            Asked::Refresh => drop(Home::find(ui, shared, around.suggestions)),
             Asked::Allow(allowed) => around.home.allow(ui, shared, allowed),
             Asked::Song { section, place, song, action } => {
                 on_song(ui, shared, (&section, place), &song, action);

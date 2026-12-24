@@ -6,6 +6,7 @@ use super::Gui;
 use crate::args;
 use crate::components::dialogs::{confirm, prompt};
 use crate::components::player_bar::{PlayerBar, PlayerEvent};
+use crate::components::program_dialog::{ProgramOffer, program_dialog};
 use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::secret_rows::secret_dialog;
 use crate::components::shortcut_list::shortcut_list;
@@ -25,10 +26,12 @@ use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::message::message;
 use crate::state::model::Model;
+use crate::state::picked::copy;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::secrets::SECRET;
 use crate::state::sidebar::SidebarState;
 use crate::state::trail::Place;
+use crate::state::waiting::{Came, PROGRAM};
 use crate::theme::{Tint, size, space};
 
 impl Gui {
@@ -38,6 +41,7 @@ impl Gui {
     /// selected in the list is not seen.
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
         self.name_back();
+        self.model.shared.follow_dialog(ui);
         ui.set_toast_insets(Edges { bottom: size::PLAYER_BAR, ..Edges::default() });
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
@@ -179,6 +183,7 @@ impl Gui {
             liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
             lyrics: now.file.as_deref().is_some_and(|file| shared.lyrics.wanted(file)),
             dragged: shared.dragged.as_ref(),
+            starting: shared.starting.is_some(),
         };
         if let Some(event) = bar.show(ui) {
             self.on_player(ui, event);
@@ -228,14 +233,28 @@ impl Gui {
             shared.later(ui, question.run);
         }
         self.ask_for_secret(ui);
+        self.offer_program(ui);
         let shared = &mut self.shared;
-        let questions = &mut shared.questions;
-        if let Some(asked) = &mut questions.prompt
-            && prompt(ui, PROMPT, &asked.title, &asked.label, &mut asked.value, &asked.confirm)
-            && let Some(asked) = questions.prompt.take()
+        let refused = shared.questions.refused(PROMPT).map(str::to_owned);
+        if let Some(asked) = &mut shared.questions.prompt
+            && prompt(ui, asked, (shared.editing, refused.as_deref()))
         {
-            let value = asked.value.trim().to_owned();
-            shared.later(ui, move |model, ui| (asked.run)(model, ui, value));
+            shared.answer_prompt(ui);
+        }
+    }
+
+    fn offer_program(&mut self, ui: &mut Ui<'_>) {
+        if !self.shared.waiting.asks() {
+            return;
+        }
+        match program_dialog(ui, &self.shared.waiting) {
+            Some(ProgramOffer::Install) => self.model.install_program(ui),
+            Some(ProgramOffer::NotNow) => {
+                ui.close_dialog(PROGRAM);
+                self.model.program_came(ui, Came::NotNow);
+            }
+            Some(ProgramOffer::Copy(command)) => copy(ui, &command, "Copied the command"),
+            None => {}
         }
     }
 

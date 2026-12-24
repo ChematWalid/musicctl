@@ -47,7 +47,7 @@ impl Shared {
         let (Some(args), title) = (entry.again(), entry.title.as_str()) else { return };
         match entry.kind {
             Kind::Playback => self.play(ui, args.to_vec()),
-            _ if args[0] == "sync" => self.sync(ui, title, args.to_vec()),
+            _ if args[0] == "sync" => _ = self.sync(ui, title, args.to_vec()),
             _ => self.run(ui, title, args.to_vec()),
         }
     }

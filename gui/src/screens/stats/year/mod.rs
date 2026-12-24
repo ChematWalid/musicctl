@@ -18,7 +18,7 @@ use crate::components::stats::{StatsEvent, thing_menu};
 use crate::state::covers::Covers;
 use crate::state::shared::Shared;
 use crate::state::year::{Chapter, Review, Year, save_title};
-use crate::theme::{self, DISPLAY, Tint, motion, size, space, text};
+use crate::theme::{self, DISPLAY, Tint, grown, motion, size, space, text};
 
 /// What the last chapter is called, which tells where earlier years come from.
 const EARLIER: &str = "Earlier years";
@@ -112,14 +112,15 @@ fn head(
     colours: [Color; 2],
 ) -> Option<i32> {
     let mut year = review.year;
-    let narrow = ui.window_size().0 < size::YEAR_WIDE_FROM;
+    let narrow = ui.window_size().0 / ui.theme().text_scale < size::YEAR_WIDE_FROM;
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         ui.title("Your year").font(DISPLAY).font_bold();
         let mut years: Vec<_> = review.years.iter().rev().map(|&year| (year, year.to_string())).collect();
         if !review.years.contains(&review.year) {
             years.insert(0, (review.year, review.year.to_string()));
         }
-        let choice = ui.select(&mut year, &years).aria_label("Year").w(size::INPUT_COUNT).response();
+        let width = grown(&ui.theme(), size::INPUT_COUNT);
+        let choice = ui.select(&mut year, &years).aria_label("Year").w(width).response();
         keep_keys(&choice);
         ui.spacer();
         let songs = review.top_songs();

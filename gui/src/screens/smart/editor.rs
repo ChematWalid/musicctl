@@ -26,7 +26,7 @@ pub fn editor(
 ) -> Option<EditorEvent> {
     draft.read_choices(ui, shared);
     draft.look(ui, shared);
-    let taken = taken(shared, draft, rules);
+    let taken = draft.taken(shared.known_playlists(), rules);
     let event = head(ui, draft, taken.is_empty() && !shared.editing);
     if let Some(error) = &draft.error {
         problem(ui, error);
@@ -44,7 +44,7 @@ pub fn editor(
     };
     ui.row().fill().gap(space::LARGE).children(|ui| {
         ui.scroll().fill().pr(space::LARGE).gap(space::MEDIUM).children(|ui| {
-            smart_rule_form(ui, &mut draft.rule, draft.is_new.then_some(taken), &choices);
+            smart_rule_form(ui, &mut draft.rule, draft.is_new.then_some(&taken), &choices);
         });
         ui.vertical_separator();
         let narrow = ui.window_size().0 < size::DETAILS_FROM;
@@ -65,19 +65,6 @@ fn preview(ui: &mut Ui<'_>, shared: &mut Shared, draft: &Draft) {
     });
     if let Some(event) = asked {
         on_stats(ui, shared, event);
-    }
-}
-
-/// Why a new rule cannot have its name; empty if it can.
-fn taken(shared: &Shared, draft: &Draft, rules: &[Rule]) -> &'static str {
-    let name = draft.rule.name.trim();
-    let same = |other: &str| draft.is_new && other.to_lowercase() == name.to_lowercase();
-    if rules.iter().any(|rule| same(&rule.name)) {
-        "There is a smart playlist of this name."
-    } else if shared.known_playlists().iter().any(|list| same(&list.name)) {
-        "There is a playlist of this name. The rule would replace its songs."
-    } else {
-        ""
     }
 }
 

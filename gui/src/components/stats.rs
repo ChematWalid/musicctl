@@ -145,7 +145,9 @@ fn row(ui: &mut Ui<'_>, rank: &Rank, (share, first): (f32, bool), known: Known<'
             }
         }
         ui.column().w_fill().gap(space::TIGHT).children(|ui| {
-            ui.row().w_fill().gap(space::SMALL).items_baseline().children(|ui| {
+            let tight = ui.window_size().0 / ui.theme().text_scale < size::WINDOW_MIN.0;
+            let line = if tight { ui.column() } else { ui.row().gap(space::SMALL).items_baseline() };
+            line.w_fill().children(|ui| {
                 event = names(ui, rank).or(event.take());
                 ui.text(&rank.shown).muted().text_sm().tabular_nums(true);
             });

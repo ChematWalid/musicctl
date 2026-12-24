@@ -134,7 +134,7 @@ impl Player {
 impl Shared {
     /// Plays music in the background until it ends or the window closes.
     pub fn play(&mut self, ui: &Ui<'_>, args: Vec<String>) {
-        self.play_with(ui, |_| args);
+        self.play_with(ui, args.clone(), |_| args);
     }
 
     pub fn play_library(&mut self, ui: &Ui<'_>) {
@@ -156,32 +156,47 @@ impl Shared {
     /// [Plays](Self::play) with the command line that `args` finds.
     ///
     /// After a failure it is not known whether the old music still plays, so that is asked.
-    pub fn play_with(&mut self, ui: &Ui<'_>, args: impl FnOnce(&dyn Client) -> Vec<String> + Send + 'static) {
+    /// While `asked` starts, asking for the same again does nothing.
+    pub fn play_with(
+        &mut self,
+        ui: &Ui<'_>,
+        asked: Vec<String>,
+        args: impl FnOnce(&dyn Client) -> Vec<String> + Send + 'static,
+    ) {
+        if self.starting.as_ref() == Some(&asked) {
+            return;
+        }
+        self.starting = Some(asked.clone());
         self.call(
             ui,
             move |client| {
                 let args = args(client);
                 let envelope = match client.command(&args) {
                     Ok(envelope) => envelope,
-                    Err(error) => return Err((error.into(), args)),
+                    Err(error) => return Err((error.into(), None, args)),
                 };
                 if let Some(player) = envelope.started_player() {
                     client.own_player(Some(player));
                 }
-                if envelope.ok { Ok(envelope.meta.warnings) } else { Err((envelope.problem(), args)) }
+                if envelope.ok {
+                    Ok(envelope.meta.warnings)
+                } else {
+                    Err((envelope.problem(), envelope.missing_program(), args))
+                }
             },
-            |model, ui, result: Result<_, (Problem, _)>| match result {
-                Ok(warnings) => {
-                    model.setup.wanted = None;
-                    for warning in warnings {
-                        message(ui, warning).warning();
+            move |model, ui, result: Result<_, (Problem, _, _)>| {
+                model.shared.starting.take_if(|starting| *starting == asked);
+                match result {
+                    Ok(warnings) => {
+                        model.setup.wanted = None;
+                        model.setup.tried.clear();
+                        for warning in warnings {
+                            message(ui, warning).warning();
+                        }
                     }
-                    model.shared.control(ui, args!["status"]);
+                    Err((why, program, args)) => model.cannot_play(ui, why, program, Music::Library(args)),
                 }
-                Err((why, args)) => {
-                    model.cannot_play(why, Music::Library(args));
-                    model.shared.control(ui, args!["status"]);
-                }
+                model.shared.control(ui, args!["status"]);
             },
         );
     }

@@ -2,6 +2,8 @@
 
 use serde_json::Value;
 
+use super::loaded::Answer;
+use super::problem::Action;
 use super::refused::{Refused, read};
 use crate::nav::Command;
 use crate::text::count_tracks;
@@ -57,6 +59,17 @@ pub fn not_downloaded(songs: usize) -> String {
 pub fn asked(data: &Value) -> Vec<Refused> {
     let parts = std::iter::once(data).chain(each(data));
     parts.flat_map(|part| read(&part[ROWS], "")).collect()
+}
+
+/// `answer` without what is said about `missing` songs in one line, or in a list with their results.
+pub fn without_missing(mut answer: Answer<Value>, missing: Option<&Missing>) -> Answer<Value> {
+    if let Some(missing) = missing {
+        answer.warnings.retain(|warning| !missing.names(warning));
+        answer.error.take_if(|error| missing.names(error));
+        answer.actions.retain(|action| *action != Action::AddSong);
+        answer.value.iter_mut().for_each(without_rows);
+    }
+    answer
 }
 
 /// Takes the rows about them, and how many they are, out of `data`, for a place that has a line about them.

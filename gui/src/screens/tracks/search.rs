@@ -25,7 +25,7 @@ use crate::state::player::Player;
 use crate::state::reading::Progress;
 use crate::state::search::{Found, Kind};
 use crate::state::shared::Shared;
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 impl Tracks {
     /// The field, and the filter beside it. Returns whether the results take the place of the list.
@@ -236,9 +236,9 @@ fn follow_focus(ui: &mut Ui<'_>, hits: &mut Browse, focused: bool, menu: bool) {
             hits.selection.insert(row);
         }
         let (t, out) = (ui.theme(), -space::MEDIUM);
-        let ring =
-            ui.stack().absolute().top(size::TRACK_ROW * row as f32 + size::TABLE_FRAME).left(out).right(out);
-        let ring = ring.h(size::TRACK_ROW).rounded(t.radius).border(space::HAIR, t.ring);
+        let height = track_row(&t);
+        let ring = ui.stack().absolute().top(height * row as f32 + size::TABLE_FRAME).left(out).right(out);
+        let ring = ring.h(height).rounded(t.radius).border(space::HAIR, t.ring);
         ring.children(|_| {});
     } else if !menu {
         (hits.cursor, hits.selection) = (None, BTreeSet::new());

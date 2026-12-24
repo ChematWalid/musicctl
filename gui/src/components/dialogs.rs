@@ -2,7 +2,9 @@
 
 use cpui::Ui;
 
+use super::problem::problem;
 use crate::components::own_keys::take_keys;
+use crate::state::questions::{PROMPT, Prompt};
 use crate::theme::space;
 
 /// Asks before something is destroyed or replaced; returns whether the user agreed.
@@ -13,27 +15,21 @@ pub fn confirm(ui: &mut Ui<'_>, id: &str, title: &str, text: &str, confirm: &str
     ui.alert_dialog(id, title).description(text).confirm(confirm).danger().confirmed()
 }
 
-/// Asks for a line of text; returns whether `value` is the answer.
-pub fn prompt(
-    ui: &mut Ui<'_>,
-    id: &str,
-    title: &str,
-    label: &str,
-    value: &mut String,
-    confirm: &str,
-) -> bool {
+/// Asks for a line of text; returns whether it is to be used. It stays open until that is done.
+pub fn prompt(ui: &mut Ui<'_>, asked: &mut Prompt, (busy, refused): (bool, Option<&str>)) -> bool {
     let mut answered = false;
-    ui.dialog(id).title(title).children(|ui| {
+    ui.dialog(PROMPT).title(&asked.title).children(|ui| {
         take_keys();
-        let typed = ui
-            .field(label)
-            .children(|ui| ui.text_input(value).aria_label(label).autofocus().w_fill().submitted());
-        let ready = !value.trim().is_empty();
-        answered = dialog_buttons(ui, id, confirm, ready) || (typed && ready);
+        let typed = ui.field(&asked.label).children(|ui| {
+            let input = ui.text_input(&mut asked.value).aria_label(&asked.label);
+            input.autofocus().w_fill().submitted()
+        });
+        if let Some(why) = refused {
+            problem(ui, why);
+        }
+        let ready = !asked.value.trim().is_empty() && !busy;
+        answered = staying_buttons(ui, PROMPT, &asked.confirm, ready) || (typed && ready);
     });
-    if answered {
-        ui.close_dialog(id);
-    }
     answered
 }
 

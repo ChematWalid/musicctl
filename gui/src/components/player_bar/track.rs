@@ -43,7 +43,7 @@ pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>) -> Option<Playe
                     ui.badge("Preview")
                         .primary()
                         .tooltip("Not in your library. Stop goes back to your music.");
-                } else if let Some(from) = from {
+                } else if let Some(from) = from.filter(|_| has_third_line(ui)) {
                     event = list_link(ui, from).or(event.take());
                 }
             });
@@ -53,6 +53,11 @@ pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>) -> Option<Playe
     ui.tooltip(&pressed.whole, "Cover and lyrics");
     let asked = menu_on(ui, Spot::with_keys(&pressed.whole, &pressed.keys), || menu.menu()).event;
     asked.or(event).or(pressed.used.then_some(PlayerEvent::Lyrics))
+}
+
+/// With large text there is only room for the title and the artists; the menu leads to the list too.
+fn has_third_line(ui: &Ui<'_>) -> bool {
+    size::TWO_LINES * ui.theme().text_scale + size::LINE <= size::PLAYER_TRACK + space::SMALL
 }
 
 /// "from Gym", which opens it.

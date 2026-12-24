@@ -2,20 +2,23 @@
 
 use cpui::Ui;
 
-use super::{DELETE, Doomed, Draft, Rule, Smart};
+use super::{DELETE, Doomed, Draft, Rule, Smart, Unsaved};
 use crate::args;
-use crate::nav::Page;
+use crate::nav::{Command, Page};
+use crate::state::client::Client;
 use crate::state::job_report::report;
 use crate::state::library::{Playlist, Source};
-use crate::state::shared::Shared;
+use crate::state::message::message;
+use crate::state::playlists::stored_name;
+use crate::state::shared::{Shared, Undo};
 use crate::text::count_tracks;
 
 /// Title of the job that fills the playlist `name`.
 pub fn rebuild_title(name: &str) -> String {
-    format!("Rebuild {name}")
+    format!("Update {name}")
 }
 
-pub const REBUILD_ALL: &str = "Rebuild smart playlists";
+pub const REBUILD_ALL: &str = "Update smart playlists";
 
 impl Smart {
     pub fn read(&mut self, ui: &Ui<'_>, shared: &Shared) {
@@ -39,7 +42,24 @@ impl Smart {
 
     /// Begins to write `rule`.
     pub fn write(&mut self, rule: Rule, is_new: bool) {
+        self.put_aside();
         self.draft = Some(Draft::new(rule, is_new));
+    }
+
+    pub fn put_aside(&mut self) {
+        self.aside = self.draft.take().and_then(Draft::unsaved);
+    }
+
+    pub fn restore(&mut self, unsaved: Unsaved) {
+        self.put_aside();
+        self.draft = Some(unsaved.draft());
+    }
+
+    pub fn offer_what_was_put_aside(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
+        let Some(unsaved) = self.aside.take() else { return };
+        let done = format!("Left {} without saving", unsaved.name());
+        shared.undo = Some(Undo::Rule(Box::new(unsaved)));
+        message(ui, done).action("Undo", Command::Undo).key("edit");
     }
 
     /// Asks whether to delete the rule `name`, which has filled a playlist if it is `built`.
@@ -122,15 +142,42 @@ impl Shared {
     pub fn rebuild_all_smart(&mut self, ui: &mut Ui<'_>) {
         let text = "Their songs are replaced by what the rules find now. \
                     Each playlist's “More” menu can undo it.";
-        self.ask(ui, "Rebuild all smart playlists?", text, "Rebuild", |model, ui| {
+        self.ask(ui, "Update all smart playlists?", text, "Update", |model, ui| {
             model.shared.run(ui, REBUILD_ALL, args!["smart", "refresh"]);
         });
     }
 
-    /// Saves `rule` and fills its playlist. What is wrong with it goes to the editor.
+    /// Saves the rule and fills its playlist. What is wrong with it goes to the editor.
     ///
+    /// A new one is not saved over a playlist that has the name that musicctl makes of the typed one.
+    pub fn save_smart(&mut self, ui: &Ui<'_>, draft: &Draft) {
+        let (rule, typed) = (draft.rule.clone(), draft.rule.name.trim().to_owned());
+        if !draft.is_new {
+            self.write_smart(ui, &rule);
+            return;
+        }
+        self.editing = true;
+        let name = typed.clone();
+        let ask = move |client: &dyn Client| stored_name(client, &name);
+        self.call(ui, ask, move |model, ui, stored| {
+            model.shared.editing = false;
+            let Smart { draft: Some(draft), rules, .. } = &mut model.smart else { return };
+            match stored {
+                Ok(stored) => draft.stored = Some((typed, stored)),
+                Err(error) => {
+                    draft.error = Some(error);
+                    return;
+                }
+            }
+            let rules = rules.value.as_deref().unwrap_or_default();
+            if draft.taken(model.shared.known_playlists(), rules).is_empty() {
+                model.shared.write_smart(ui, &rule);
+            }
+        });
+    }
+
     /// The rule may be spelled as an older one that only differs in case.
-    pub fn save_smart(&mut self, ui: &Ui<'_>, rule: &Rule) {
+    fn write_smart(&mut self, ui: &Ui<'_>, rule: &Rule) {
         self.editing = true;
         let args = args!["smart", "save", format!("--rule={}", rule.json()), "--", rule.name.trim()];
         let name = rule.name.trim().to_owned();

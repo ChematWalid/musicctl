@@ -7,7 +7,7 @@ import logging
 from typing import Any
 
 from ..core.activity import Kind
-from ..errors import UsageError
+from ..errors import ProgramMissingError, UsageError
 from ..language.expr import FIELDS
 from ..language.syntax import Source
 from ..ops.library.folders import refuse_missing
@@ -95,6 +95,13 @@ def run(ctx: Context) -> int:
         statements = as_data(plans)
         ctx.out.emit({"statements": statements}, as_text(statements))
         return 0
+    try:
+        return _run_all(ctx, plans)
+    except ProgramMissingError as exc:
+        raise _only_once(plans, exc) from None
+
+
+def _run_all(ctx: Context, plans: list[Plan]) -> int:
     if len(plans) == 1 and not isinstance(plans[0], CommandPlan):
         return run_statement(ctx, plans[0])
     done: list[dict[str, Any]] = []
@@ -115,6 +122,13 @@ def run(ctx: Context) -> int:
     finally:
         ctx.out.data = {"statements": done}
     return 0
+
+
+def _only_once(plans: list[Plan], missing: ProgramMissingError) -> ProgramMissingError:
+    """`missing` for a program that may have done a part of its work: it is not to run again as it is."""
+    if sum(bool(title) for plan in plans for title in _titles(plan)) > 1:
+        missing.program = ""
+    return missing
 
 
 def _acts(step: Step) -> bool:

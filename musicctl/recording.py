@@ -9,13 +9,21 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from pathlib import Path
 
 from .actions import Action
 from .core.activity import ActivityLog, Entry, Origin, State
 from .core.config import MusicConfig
 from .core.jobs import current_job
 from .core.secrets import HIDDEN, redact
-from .errors import EXIT_CANCELLED, EXIT_PARTIAL, MusicctlError, NothingYetError, UnreadableError
+from .errors import (
+    EXIT_CANCELLED,
+    EXIT_PARTIAL,
+    MusicctlError,
+    NothingYetError,
+    ProgramMissingError,
+    UnreadableError,
+)
 from .platform import programs
 from .platform.timers import started_by_timer
 from .ui.output import Output
@@ -47,9 +55,11 @@ DONE = {
         "Transcribe": "Transcribed",
         "Turn": "Turned",
     },
-    **{"Undo": "Undid", "Unpin": "Unpinned"},
+    **{"Undo": "Undid", "Unpin": "Unpinned", "Update": "Updated"},
 }
 """The first words of titles, and what they become when the run has ended well."""
+_LACKED_A_PROGRAM: dict[tuple[Path, str], Entry] = {}
+"""Runs of this process that did. The same command, run again, takes their place in the log."""
 SHARED = 6
 """An error message may quote only a part of a secret."""
 
@@ -127,7 +137,8 @@ def _begin(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], title: s
     """The entry of a run that begins. Without its secrets it would do something else: then it has no arguments."""
     job, hidden = current_job(), args.spec.secrets_of(args)
     words = _words(argv, hidden)
-    return ActivityLog(cfg.state_dir).start(
+    journal = ActivityLog(cfg.state_dir)
+    entry = journal.start(
         origin(),
         _without(programs.command_line(words), hidden),
         _without(_clean((job and job.title) or title), hidden),
@@ -135,6 +146,9 @@ def _begin(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], title: s
         argv if words == argv else (),
         job.entry if job else "",
     )
+    if before := _LACKED_A_PROGRAM.pop((journal.path, entry.command), None):
+        journal.forget(before)
+    return entry
 
 
 def _words_at_the_end(
@@ -145,6 +159,16 @@ def _words_at_the_end(
     if state == "done" and error:
         return None, error
     return error, None if hidden else _summary(message)
+
+
+def _end(journal: ActivityLog, entry: Entry, why: str | None, out: Output, hidden: list[str]) -> None:
+    """Record how a run ended, without the `hidden` values."""
+    entry = replace(entry, removed=out.removed, missing=out.missing)
+    error, summary = _words_at_the_end(entry.state, why, out.message, hidden)
+    try:
+        journal.finish(entry, entry.state, entry.seconds, error, summary)
+    except (OSError, UnreadableError) as exc:
+        log.warning("The end of this run is not recorded: %s", exc)
 
 
 class Outcome:
@@ -191,11 +215,10 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         raise
     except BaseException as exc:
         why = _raised(exc)
+        out.needs = exc.program if isinstance(exc, ProgramMissingError) else ""
         raise
     finally:
-        entry = replace(entry, removed=out.removed, action=why[1], missing=out.missing)
-        error, summary = _words_at_the_end(state, why[0], out.message, args.spec.secrets_of(args))
-        try:
-            journal.finish(entry, state, time.monotonic() - began, error, summary)
-        except (OSError, UnreadableError) as exc:
-            log.warning("The end of this run is not recorded: %s", exc)
+        if out.needs:
+            _LACKED_A_PROGRAM[journal.path, entry.command] = entry
+        entry = replace(entry, state=state, seconds=time.monotonic() - began, action=why[1])
+        _end(journal, entry, why[0], out, args.spec.secrets_of(args))

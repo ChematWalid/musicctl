@@ -13,6 +13,7 @@ use crate::state::asked::PlaylistAction;
 use crate::state::library::Source;
 use crate::state::model::Model;
 use crate::state::player::Player;
+use crate::state::shared::Undo;
 use crate::state::sorting::Order;
 
 /// What Shift with an arrow skips, in seconds, and Ctrl with an arrow changes the volume by.
@@ -135,8 +136,13 @@ impl Gui {
             self.like_playing(ui);
         }
         if ui.action(Command::Undo) {
-            let Model { shared, queue, suggestions, .. } = &mut self.model;
-            shared.undo(ui, queue, suggestions);
+            let Model { shared, queue, suggestions, smart, page, .. } = &mut self.model;
+            if let Some(Undo::Rule(unsaved)) = shared.undo.take_if(|undo| matches!(undo, Undo::Rule(_))) {
+                smart.restore(*unsaved);
+                *page = Page::Smart;
+            } else {
+                shared.undo(ui, queue, suggestions);
+            }
         }
         if ui.action(Command::Details) && self.page == Page::Tracks {
             self.tracks.toggle_details(ui, &self.model.shared, &mut self.model.browse);

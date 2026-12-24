@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::{Preview, Rule};
 use crate::args;
 use crate::state::client::Client;
-use crate::state::library::{Source, tracks};
+use crate::state::library::{Playlist, Source, tracks};
 use crate::state::loaded::{Answer, Loaded, answer};
 use crate::state::problem::Problem;
 use crate::state::shared::Shared;
@@ -18,9 +18,12 @@ const PAUSE: Duration = Duration::from_millis(400);
 
 pub struct Draft {
     pub rule: Rule,
+    begun: Rule,
     pub is_new: bool,
     /// Why it could not be saved.
     pub error: Option<String>,
+    /// A name that was typed, and what musicctl makes of it.
+    pub stored: Option<(String, String)>,
     pub preview: Loaded<Preview>,
     /// The rule of the last frame and the one previewed, as JSON.
     written: String,
@@ -32,12 +35,41 @@ pub struct Draft {
     pub artists: Loaded<Vec<String>>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Unsaved {
+    rule: Rule,
+    begun: Rule,
+    is_new: bool,
+}
+
+impl Unsaved {
+    pub fn name(&self) -> &str {
+        if self.is_new { "the new smart playlist" } else { &self.rule.name }
+    }
+
+    pub fn draft(self) -> Draft {
+        Draft { begun: self.begun, ..Draft::new(self.rule, self.is_new) }
+    }
+}
+
 impl Draft {
+    /// The name of the rule before anything was changed: each has an editor of its own.
+    pub fn began_as(&self) -> &str {
+        &self.begun.name
+    }
+
+    pub fn unsaved(self) -> Option<Unsaved> {
+        let Draft { rule, begun, is_new, .. } = self;
+        (rule != begun).then_some(Unsaved { rule, begun, is_new })
+    }
+
     pub fn new(rule: Rule, is_new: bool) -> Draft {
         Draft {
+            begun: rule.clone(),
             rule,
             is_new,
             error: None,
+            stored: None,
             preview: Loaded::default(),
             written: String::new(),
             previewed: String::new(),
@@ -45,6 +77,22 @@ impl Draft {
             genres: Loaded::default(),
             artists: Loaded::default(),
         }
+    }
+
+    /// Why a new rule cannot have its name; empty if it can.
+    pub fn taken(&self, playlists: &[Playlist], rules: &[Rule]) -> String {
+        let typed = self.rule.name.trim();
+        let stored = self.stored.as_ref().filter(|(of, stored)| of == typed && stored != typed);
+        let name = stored.map_or(typed, |(_, stored)| stored);
+        let same = |other: &str| self.is_new && other.to_lowercase() == name.to_lowercase();
+        let why = if rules.iter().any(|rule| same(&rule.name)) {
+            "There is a smart playlist of this name."
+        } else if playlists.iter().any(|list| same(&list.name)) {
+            "There is a playlist of this name. The rule would replace its songs."
+        } else {
+            return String::new();
+        };
+        if stored.is_some() { format!("It is saved as “{name}”. {why}") } else { why.into() }
     }
 
     /// Looks up the tracks when the rule has not changed for a moment.
@@ -65,7 +113,7 @@ impl Draft {
             return;
         }
         self.previewed = rule;
-        let request = self.preview.begin();
+        let (request, asked) = (self.preview.begin(), self.previewed.clone());
         let args = args!["smart", "preview", format!("--rule={}", self.previewed)];
         shared.call(
             ui,
@@ -74,7 +122,7 @@ impl Draft {
                 let first = |error: Problem| error.lines().next().map(str::to_owned);
                 let error = found.error.take().and_then(first);
                 found.error = error.map(|e| e.trim_start_matches("Smart playlist '': ").into());
-                if let Some(draft) = &mut model.smart.draft {
+                if let Some(draft) = model.smart.draft.as_mut().filter(|draft| draft.previewed == asked) {
                     draft.preview.finish(request, found);
                 }
             },
