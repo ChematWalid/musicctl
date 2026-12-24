@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import browsing, files, playlists, searching, words
+from . import browsing, files, playlists, searching, telling, words
 from .answers import Data
 from .asked import Asked, Endpoint
 
@@ -65,6 +65,10 @@ ENDPOINTS: dict[str, Endpoint] = {
     "getCoverArt": Endpoint(files.cover),
     "getLyrics": Endpoint(words.by_name),
     "getLyricsBySongId": Endpoint(words.by_id),
+    "star": Endpoint(telling.star),
+    "unstar": Endpoint(telling.unstar),
+    "getStarred2": Endpoint(telling.starred),
+    "scrobble": Endpoint(telling.scrobble),
     "createPlaylist": Endpoint(playlists.change),
     "updatePlaylist": Endpoint(playlists.change),
     "deletePlaylist": Endpoint(playlists.change),

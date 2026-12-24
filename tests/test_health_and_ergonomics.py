@@ -186,7 +186,7 @@ def test_completion_completes_live_values(sandbox: Path, capsys: pytest.CaptureF
     script = capsys.readouterr().out
     assert ":First playlist:_musicctl_playlists" in script
     assert "_musicctl_sinks() {" in script and "termusic" in script
-    assert "(cliamp all imported lastfm listenbrainz mpris)" in script
+    assert "(cliamp all imported lastfm listenbrainz mpris phone)" in script
     assert run(sandbox, "list", "--names") == 0
     assert capsys.readouterr().out.splitlines() == ["Road Trip"]
 
