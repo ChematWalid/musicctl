@@ -109,14 +109,14 @@ class PlaylistStore:
         return relative_path(path, self.root)
 
     def write(self, name: str, entries: list[PlaylistEntry], dry_run: bool = False) -> None:
-        """Write the index file (snapshotting the old contents for undo) and notify exporters."""
+        """Write the index file if it changes (snapshotting the old contents for undo) and notify exporters."""
         if not dry_run:
             path = self.index_path(name)
             new_text = self.codec.dumps(entries)
             old_text = self._text(name)
             if old_text != new_text:
                 self._snapshot(name, old_text)
-            atomic_write_text(path, new_text)
+                atomic_write_text(path, new_text)
         self.export(name, entries, dry_run)
 
     def export(self, name: str, entries: list[PlaylistEntry], dry_run: bool = False) -> None:
