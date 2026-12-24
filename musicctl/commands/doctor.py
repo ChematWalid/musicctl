@@ -10,6 +10,7 @@ from ..actions import with_command
 from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL
 from ..health import CHECKS, Finding
+from ..ops.library.folders import refuse_missing
 from ..ui.planned import planned
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
@@ -63,6 +64,8 @@ def run(ctx: Context) -> int:
             "\n".join(f"{n:<18} {c.description}" for n, c in CHECKS.items()),
         )
         return 0
+    if ctx.args.fix:
+        refuse_missing(ctx.cfg)
     findings = _look(ctx)
     fixed = _repair(ctx, findings) if ctx.args.fix and not ctx.dry_run else {}
     fixable = [f.message for f in findings if f.fixable]
@@ -91,6 +94,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         title=lambda args: "Repair the library" if args.fix and not args.list else "",
         kind="task",
     )
