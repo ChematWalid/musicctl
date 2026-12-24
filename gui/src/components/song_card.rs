@@ -105,6 +105,7 @@ impl<M> Face for SongCard<'_, M> {
         (chosen.map(SongCardEvent::Menu).or(play.then_some(SongCardEvent::Play)), used)
     }
 
+    /// The names tell themselves when they are cut.
     fn words(&self, ui: &mut Ui<'_>) -> (bool, Option<Self::Event>) {
         let t = ui.theme();
         let words = ui.column().w_fill().gap(space::HAIR).items_start();
@@ -117,7 +118,6 @@ impl<M> Face for SongCard<'_, M> {
             if !self.note.is_empty() {
                 self.note(ui);
             }
-            // The names tell themselves when they are cut.
             (false, page.or(artist).map(SongCardEvent::Page))
         })
     }

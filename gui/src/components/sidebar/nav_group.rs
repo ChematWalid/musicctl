@@ -44,8 +44,9 @@ pub fn nav_group(
 }
 
 /// Returns whether to open or close the group.
+///
+/// shortcut: a canvas of CPUI cannot say `aria-expanded`, so that it is in words. Use that once it can.
 fn heading(ui: &mut Ui<'_>, title: &str, open: bool, chosen: bool, badge: Badge) -> bool {
-    // shortcut: a canvas of CPUI cannot say `aria-expanded`, so that it is in words. Use that once it can.
     let state = if open { "Open" } else { "Closed" };
     let badge = if open { Badge::default() } else { badge };
     let line = Line {

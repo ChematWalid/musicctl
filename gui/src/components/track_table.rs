@@ -91,6 +91,7 @@ struct Rowing<'a> {
 impl TrackTable<'_> {
     /// `current` is the file that is in the player, and whether it plays now. `art` tells the cover
     /// of a file; it is asked only for rows on screen, or near it.
+    /// All that are selected are dragged, or the one under the pointer.
     pub fn show(
         &self,
         ui: &mut Ui<'_>,
@@ -112,7 +113,6 @@ impl TrackTable<'_> {
         let (sorted, table) = ui.column().fill().children(|ui| (self.names(ui, &shown), bare(ui, &mut rows)));
         rowing.hover.keep(ui, &table);
         let started = drag_started(ui, rowing.hover.now(&table)).filter(|_| !self.menu_open);
-        // All that are selected, or the one under the pointer.
         let dragged = started.map(|row| if before.contains(&row) { before.clone() } else { [row].into() });
         let Rowing { dropped, played, opened, liked, .. } = rowing;
         let moved = dropped.map(|(Rows(positions), gap)| (positions, gap));
@@ -267,11 +267,12 @@ impl<'a> Rowing<'a> {
     }
 
     /// The play button, or the mark of the song in the player, which is `playing` or paused.
+    ///
+    /// For the keyboard, a row also has its button when it is the only one selected: the arrows select one.
+    /// The button is the same before and after its cover is loaded.
     fn on_cover(&mut self, ui: &mut Ui<'_>, i: usize, playing: Option<bool>) {
-        // For the keyboard, where the arrows select one row.
         let only = playing.is_none() && self.selection.iter().eq([&i]);
         if (self.hover.is_on(i) || only) && !self.droppable {
-            // The same button before and after its cover is loaded.
             let play = ui.key("play", |ui| play_button(ui, &self.tracks[i].title));
             self.played = play.clicked().then_some(i).or(self.played);
             self.hover.note_button(i, &play);

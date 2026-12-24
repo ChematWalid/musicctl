@@ -61,14 +61,13 @@ pub(super) fn panel<E>(ui: &mut Ui<'_>, spot: &Spot<'_>, menu: impl FnOnce() -> 
     Shown { open, event }
 }
 
-/// Where it is to open, if that is asked for now.
+/// Where it is to open, if that is asked for now. The press may also be on a link or a button in it.
 fn asked(ui: &Ui<'_>, spot: &Spot<'_>) -> Option<Opened> {
     let opened = Opened { at: spot.place, more: None, focus: None, rest: None };
     if spot.keys.focused() && ui.action(Command::Menu) {
         return Some(Opened { focus: Some(0), ..opened });
     }
     let (x, y) = ui.input().pointer.filter(|_| ui.input().secondary)?;
-    // Also on a link or a button in it.
     let on = spot.target.secondary_clicked() || (spot.target.rect().contains(x, y) && take_press());
     on.then_some(Opened { at: Rect::new(x, y, 0.0, 0.0), ..opened })
 }
@@ -151,10 +150,10 @@ struct Drawn<E> {
     more: Option<(Rect, Menu<E>)>,
 }
 
+/// Only the last panel that is open takes the keyboard.
 fn items<E>(ui: &mut Ui<'_>, mut menu: Menu<E>, opened: Opened) -> Drawn<E> {
     let mut drawn = Drawn { chosen: None, step: None, more: None };
     let searchable = menu.search(ui);
-    // Only the last panel that is open takes the keyboard.
     let mut focus = opened.focus.filter(|_| opened.more.is_none() && !searchable);
     let right = ui.input().keys.contains(&Key::Right);
     for (place, entry) in menu.entries.into_iter().enumerate() {

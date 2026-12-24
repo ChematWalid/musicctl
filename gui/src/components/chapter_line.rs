@@ -27,6 +27,7 @@ pub fn chapter_line(ui: &mut Ui<'_>, names: &[&str], open: usize) -> Option<usiz
     chosen
 }
 
+/// The open one is longer too: not only another colour.
 fn dot(ui: &mut Ui<'_>, name: &str, (i, count): (usize, usize), open: bool) -> Option<usize> {
     let about = format!("{} of {count}{}", i + 1, if open { ", shown now" } else { "" });
     let dot = Pressable { role: Role::Button, name, about: &about, height: size::HIT, chosen: false };
@@ -35,7 +36,6 @@ fn dot(ui: &mut Ui<'_>, name: &str, (i, count): (usize, usize), open: bool) -> O
             ui.canvas(size::CHAPTER_HIT, size::HIT).pointer_events_none().paint(|p| {
                 let (w, h) = p.size();
                 let t = *p.theme();
-                // The open one is longer too: not only another colour.
                 let long = if open { size::CHAPTER_DOT * 2.5 } else { size::CHAPTER_DOT };
                 let place =
                     Rect::new((w - long) / 2.0, (h - size::CHAPTER_DOT) / 2.0, long, size::CHAPTER_DOT);

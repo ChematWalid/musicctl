@@ -23,10 +23,11 @@ const HOUSE: Color = Color::hex(0x17657d);
 pub const DISPLAY: FontKind = FontKind::Custom(0);
 
 /// Archivo for Latin letters (`assets/fonts`), the desktop's own fonts for all others.
+///
+/// Without a font for Arabic, the first one with such letters would be taken, whatever it looks like.
 pub fn fonts() -> FontSet {
     let mut fonts = FontSet::default();
     let text = FontSpec::Bytes(include_bytes!("../assets/fonts/Text.ttf"));
-    // Else the first font with Arabic letters is taken, whatever it looks like.
     fonts.ui = vec![text, FontSpec::Name("Noto Sans Arabic".into())];
     let display = FontSpec::Bytes(include_bytes!("../assets/fonts/Display.ttf"));
     fonts.add(FontStack::proportional(vec![display]));
@@ -121,30 +122,34 @@ pub fn shelf(theme: &Theme) -> Color {
 
 /// `theme` with the accent of `tint`, as vivid as it can be while text in it, and on it, is
 /// readable on every background of the window.
+///
+/// A selected row is tinted by the accent itself.
 fn accented(theme: Theme, tint: Tint) -> Theme {
     let plain = [theme.background, theme.surface, theme.muted, shelf(&theme)];
     let accent = fitted(&theme, tint.accent, &plain);
-    // A selected row is tinted by the accent itself.
     let selected = plain[..2].iter().map(|back| back.mix(accent, SELECTED));
     let backs: Vec<_> = plain.into_iter().chain(selected).collect();
     with_accent(theme, fitted(&theme, tint.accent, &backs))
 }
 
 /// `accent` at a lightness where it looks like a colour, then readable on all of `backs`.
+///
+/// The accent is a little more readable than it must be, as a lighter one also lightens the rows that it
+/// tints.
 fn fitted(theme: &Theme, accent: Lab, backs: &[Color]) -> Color {
     let dark = theme.is_dark();
     let (low, high) = if dark { (0.7, 0.86) } else { (0.45, 0.6) };
     let lab = Lab::lch(accent.l.clamp(low, high), (accent.chroma() * 1.25).clamp(0.11, 0.2), accent.hue());
-    // A little more, as a lighter accent also lightens the rows that it tints.
     readable(lab, backs, READABLE + 0.1, dark)
 }
 
 /// Sets `accent`, its states, and the text on it.
+///
+/// It steps away from the text on it, so that this stays readable.
 fn with_accent(theme: Theme, accent: Color) -> Theme {
     let dark = theme.is_dark();
     let on = if dark { Color::hex(0x101010) } else { Color::hex(0xffffff) };
     let lab = Lab::of(accent);
-    // Away from the text on it, so that this stays readable.
     let step = |by: f32| Lab { l: lab.l + if dark { by } else { -by }, ..lab }.color();
     Theme {
         accent,
@@ -508,7 +513,6 @@ mod tests {
     fn every_cover_gives_readable_colours() {
         let tints = tints();
         tints.iter().for_each(|&tint| check(tint));
-        // And on the way from one to the next.
         for (i, &from) in tints.iter().enumerate().step_by(7) {
             let to = tints[(i * 31 + 200) % tints.len()];
             [0.2, 0.5, 0.8].iter().for_each(|&t| check(from.mix(to, t)));

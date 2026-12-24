@@ -204,6 +204,8 @@ fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>, signs: bool) -> Option<Sid
 }
 
 /// Where it is `roomy` they scroll by themselves, above the way to all of them.
+///
+/// The menu of the library is for a press beside the playlists: one on them goes to the playlist.
 fn playlists(
     ui: &mut Ui<'_>,
     props: &SidebarProps<'_>,
@@ -217,7 +219,6 @@ fn playlists(
             list.children(|ui| (event, under) = rows(ui, props, art));
             fade_edge(ui, Edge::Bottom, props.back);
         });
-        // Beside the playlists: a press on one of them goes to that.
         let asked = menu_on(ui, Spot::of(&around), library_menu).event;
         event = asked.map(SidebarEvent::Playlists).or(event.take());
         under = under.filter(|_| is_over(ui, props.dragged, around.rect()));

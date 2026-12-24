@@ -49,8 +49,8 @@ struct Columns {
 
 impl Columns {
     /// As many as fit into a page `width` wide; the gaps take what is left.
+    /// The space in the first and the last card lies outside of what the covers are in line with.
     fn new(width: f32) -> Columns {
-        // The space in the first and the last card lies outside of what the covers are in line with.
         let room = width - 2.0 * space::PAGE;
         let count = ((room / size::CARD) as usize).max(1);
         Columns { count, gap: (room - count as f32 * size::CARD) / count.saturating_sub(1).max(1) as f32 }
@@ -92,6 +92,7 @@ struct Done {
 impl PlaylistGrid<'_> {
     /// `art` tells the covers of a playlist and `playing` whether it plays; both are asked only for those
     /// on screen, or near it. `scrolled` keeps their place. Returns what was done to which one.
+    /// `wanted` gets the keyboard once it is drawn. A drop counts only where a card is not scrolled away.
     pub fn show(
         &self,
         ui: &mut Ui<'_>,
@@ -101,7 +102,6 @@ impl PlaylistGrid<'_> {
     ) -> Option<GridEvent> {
         let columns = Columns::new(self.width);
         let lines = self.lines(columns.count);
-        // The card that gets the keyboard once it is drawn.
         let wanted = ui.local("wanted", || None::<usize>);
         let mut done = Done::default();
         let (mut asked, mut under) = (None, None);
@@ -123,7 +123,6 @@ impl PlaylistGrid<'_> {
         });
         scrolled.keep(ui, &list);
         go_to(ui, &list, &lines, done.next, wanted.filter(|_| !done.arrived));
-        // Not on the part of a card that is scrolled away.
         let under = under.filter(|_| is_over(ui, self.dragged, list.rect()));
         under.and_then(|under| self.drop_on(ui, under)).or(asked.map(GridEvent::Daily)).or(done.event)
     }
@@ -162,7 +161,6 @@ impl PlaylistGrid<'_> {
     fn lines(&self, columns: usize) -> Vec<Line> {
         let mut lines = lines(self.daily.len(), self.has_today(), self.others.len(), columns);
         if self.offer.is_some() {
-            // Below the title of the daily ones, which there may be none of.
             if self.daily.is_empty() {
                 lines.insert(0, Line::Title(MADE));
                 if !self.others.is_empty() {
@@ -185,6 +183,7 @@ impl PlaylistGrid<'_> {
 
 /// The lines in view: `offer` draws what is said about today, and `card` one card, which may have the room of
 /// two. Returns the list.
+/// It reaches further left, so that the covers, not the cards or their rings, are in line with what is above.
 fn draw(
     ui: &mut Ui<'_>,
     lines: &[Line],
@@ -193,7 +192,6 @@ fn draw(
     mut card: impl FnMut(&mut Ui<'_>, usize, bool),
 ) -> Response {
     ui.stack().fill().children(|ui| {
-        // Further left, so that the covers and not the cards or their focus rings are in line with what is above.
         let around = ui.stack().absolute().top(0).bottom(0).left(-space::SMALL - size::RING).right(0);
         around.children(|ui| {
             let list = ui.list(lines.len()).estimated_row_height(size::CARD_LINE).fill();
@@ -270,8 +268,9 @@ fn step(ui: &Ui<'_>, area: &Response, lines: &[Line], i: usize) -> Option<usize>
     Some(target(lines, i, key))
 }
 
+/// The card to which `key` leads from card `i`. A row is its first card, the number of its cards, and by how many
+/// columns the cards after the first are shifted.
 fn target(lines: &[Line], i: usize, key: Key) -> usize {
-    // First card, number of cards, and by how many columns the cards after the first are shifted.
     let rows: Vec<(usize, usize, usize)> = lines
         .iter()
         .filter_map(|line| match *line {
@@ -319,9 +318,9 @@ mod tests {
         assert!(lines(0, false, 0, 4).is_empty());
     }
 
+    /// The cards are in the rows `[0 0 1 2] [3 4]` and `[5 6 7 8] [9]`.
     #[test]
     fn arrows_go_to_what_is_beside_below_and_above() {
-        // [0 0 1 2] [3 4] / [5 6 7 8] [9]
         let lines = lines(5, true, 5, 4);
         let go = |from, key| target(&lines, from, key);
         assert_eq!([go(0, Key::Right), go(0, Key::Left), go(9, Key::Right)], [1, 0, 9]);

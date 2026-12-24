@@ -51,6 +51,8 @@ pub fn shelves<R>(ui: &mut Ui<'_>, gap: f32, content: impl FnOnce(&mut Ui<'_>) -
 impl Shelf<'_> {
     /// `tools` are drawn beside the title and `above` over the cards. `card` draws one card, at which Tab
     /// stops or not, and returns what has the keyboard there. For something in [`shelves`].
+    ///
+    /// The row itself cannot be moved, only what it is in.
     pub fn show(
         &self,
         ui: &mut Ui<'_>,
@@ -68,7 +70,6 @@ impl Shelf<'_> {
             }
             let current = ui.local("current", || 0).min(count - 1);
             let wanted = ui.local("wanted", || None::<usize>).or(self.enter.then_some(current));
-            // The row itself cannot be moved, only what it is in.
             let moved = ui.column().w_fill().translate(-INSET, 0);
             let (row, now, went) = moved.children(|ui| cards(ui, count, current, wanted, &mut card));
             let mut next = None;
@@ -88,6 +89,8 @@ impl Shelf<'_> {
     }
 
     /// Returns whether the rest was asked for, and the way that the row is to be scrolled.
+    ///
+    /// The buttons are no stop for Tab, since the arrow keys do the same.
     fn head(&self, ui: &mut Ui<'_>, tools: impl FnOnce(&mut Ui<'_>)) -> (bool, f32) {
         let room = ui.local("room", Room::default);
         ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
@@ -109,7 +112,6 @@ impl Shelf<'_> {
                     (IconName::ChevronLeft, "Previous", room.left, -PAGE),
                     (IconName::ChevronRight, "Next", room.right, PAGE),
                 ] {
-                    // The arrow keys do the same.
                     let button = ui.button(format_args!("{way}: {title}")).icon(icon).icon_only();
                     if button.ghost().large().tooltip(way).tab_stop(false).disabled(!open).clicked() {
                         turn = by;
@@ -123,6 +125,8 @@ impl Shelf<'_> {
 
 /// The cards, of which Tab stops at `current` and `wanted` gets the keyboard. Returns the area that scrolls,
 /// the card that has or had the keyboard, and where an arrow went.
+///
+/// It has no scroll bar, which would lie over the words of the cards.
 fn cards(
     ui: &mut Ui<'_>,
     count: usize,
@@ -131,7 +135,6 @@ fn cards(
     card: &mut dyn FnMut(&mut Ui<'_>, usize, bool) -> Response,
 ) -> (Response, usize, Option<Step>) {
     let (mut now, mut went) = (current, None);
-    // Its bar would lie over the words of the cards.
     let row = ui.scroll().flex_row().w_fill().p(size::RING).items_start().scrollbar(Scrollbar::Never);
     let ((), row) = row.children_with_response(|ui| {
         for i in 0..count {

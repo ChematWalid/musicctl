@@ -115,6 +115,8 @@ fn names(
 }
 
 /// The one button for what can be heard now.
+///
+/// The button is the same in all states, so that it keeps the focus.
 fn listen(ui: &mut Ui<'_>, label: &str, progress: &Progress) -> Option<SuggestionEvent> {
     let (icon, name, tip, event) = match progress {
         Progress::Loading { .. } => (IconName::Close, "Cancel", "Cancel", SuggestionEvent::Cancel),
@@ -126,7 +128,6 @@ fn listen(ui: &mut Ui<'_>, label: &str, progress: &Progress) -> Option<Suggestio
         Progress::Blocked(_) => (IconName::Play, "Try again", "Try again", SuggestionEvent::Preview),
     };
     let ready = !matches!(progress, Progress::Loading { can_cancel: false });
-    // The same button in all states, so that it keeps the focus.
     ui.key("listen", |ui| button(ui, icon, format_args!("{name}: {label}"), tip, ready)).then_some(event)
 }
 

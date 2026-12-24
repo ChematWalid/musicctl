@@ -20,6 +20,8 @@ pub struct DetailsUsed {
 }
 
 /// `art` is its cover, `side` wide. `step` is how far the search for its lyrics is.
+///
+/// There is one text per line: each is aligned by its own direction.
 pub fn track_details(
     ui: &mut Ui<'_>,
     track: &Details,
@@ -40,7 +42,6 @@ pub fn track_details(
     let opened = tags(ui, track).or(opened);
     ui.separator();
     let lyrics = if track.lyrics.is_empty() { lyrics_gap(ui, "No lyrics", step) } else { None };
-    // One text per line: each is aligned by its own direction.
     ui.column().w_fill().gap(space::TIGHT).children(|ui| {
         for line in track.lyrics.lines() {
             ui.text(line).w_fill().selectable();

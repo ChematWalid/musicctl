@@ -78,6 +78,7 @@ pub struct PlayerBar<'a> {
 }
 
 impl PlayerBar<'_> {
+    /// The seek bar is drawn first, so that the buttons are above the part of it that reaches under them.
     pub fn show(&self, ui: &mut Ui<'_>) -> Option<PlayerEvent> {
         let PlayerBar { now, position, .. } = *self;
         let narrow = ui.window_size().0 < size::PLAYER_BAR_FROM;
@@ -92,7 +93,6 @@ impl PlayerBar<'_> {
                 let controls =
                     ui.column().w_fill().max_w(size::SEEK).h(size::HIT + size::SEEK_ROW).items_center();
                 controls.children(|ui| {
-                    // First, so that the buttons are above the part of it that reaches under them.
                     let row = ui.row().absolute().left(0).right(0).bottom(0).h(size::SEEK_ROW);
                     row.gap(space::SMALL).items_center().children(|ui| {
                         event = seek::seek(ui, now, position).map(PlayerEvent::Seek).or(event.take());
@@ -148,16 +148,17 @@ fn add_menu(ui: &mut Ui<'_>, playlists: &[Playlist]) -> Option<Target> {
     menu_button(ui, &add, || target_menu(playlists)).event
 }
 
+/// It keeps its place for the keyboard when it is off: one can find out why it does nothing.
 fn button(ui: &mut Ui<'_>, icon: IconName, name: &str, tip: &str, enabled: bool) -> bool {
     let button = ui.button(name).icon(icon).icon_only().large().ghost().disabled(!enabled);
-    // With the keyboard too, one can find out why it does nothing.
     button.focusable_when_disabled(true).tooltip(tip).clicked()
 }
 
 /// Keeps under `key` where a slider is dragged to; returns that value when it is let go.
+///
+/// With the keyboard the value changes without a press.
 fn released(ui: &mut Ui<'_>, key: &str, dragged: Option<f64>, shown: f64, slider: &Response) -> Option<f64> {
     let value = if slider.changed() { Some(shown) } else { dragged };
-    // With the keyboard the value changes without a press.
     let done = value.is_some() && !slider.pressed();
     ui.local_mut(key, || None, |kept| *kept = value.filter(|_| !done));
     value.filter(|_| done).map(|_| shown)

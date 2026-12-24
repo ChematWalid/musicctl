@@ -23,10 +23,11 @@ const SONG: f32 = size::COVER_SIDEBAR + space::TIGHT;
 const CARDS: f32 = size::COVER_HEADER_LOW + space::MEDIUM;
 
 /// The height that the window has for the songs or albums, below their titles.
+///
+/// Beside the rows, the height has the search, the names of the columns, and the gaps between all parts.
 fn room(ui: &Ui<'_>) -> f32 {
     let height = ui.window_size().1;
     let cover = if height < size::ROOMY_FROM { size::COVER_HEADER_LOW } else { size::COVER_HEADER };
-    // The search, the names of the columns, and the gaps between all parts.
     let gaps = 3.0 * space::MEDIUM + space::TIGHT;
     let around = size::PLAYER_BAR + 2.0 * space::PAGE + ui.theme().control_height + cover + size::HIT + gaps;
     height - around - SONGS * size::TRACK_ROW - size::HEADING - space::SMALL

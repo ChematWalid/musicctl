@@ -90,13 +90,13 @@ fn more_conditions(ui: &mut Ui<'_>, rule: &mut Rule, choices: &Choices) {
     });
 }
 
+/// Plays are counted from 1 here: 0 stands for no limit, like in the other fields.
 fn plays(ui: &mut Ui<'_>, rule: &mut Rule) {
     ui.checkbox(&mut rule.never_played, "Only songs that were not played");
     if !rule.never_played {
         ui.row().w_fill().gap(space::MEDIUM).items_start().children(|ui| {
             number(ui, "Played at least", "times; 0: any", &mut rule.played_min, 1_000_000);
             let mut most = u32::try_from(rule.played_max).map_or(0, |most| most + 1);
-            // Counted from 1 here: 0 stands for no limit, like in the other fields.
             number(ui, "Played fewer than", "times; 0: any", &mut most, 1_000_000);
             rule.played_max = i32::try_from(most).map_or(-1, |most| most - 1);
         });
@@ -127,6 +127,8 @@ fn number(ui: &mut Ui<'_>, label: &str, about: &str, value: &mut u32, most: u32)
 }
 
 /// Several of `known`, or with `creatable` others that are typed.
+///
+/// A value without an option would not be shown, so it gets one.
 fn names(
     ui: &mut Ui<'_>,
     label: &str,
@@ -135,7 +137,6 @@ fn names(
     known: &[(String, String)],
     creatable: bool,
 ) {
-    // A value without an option would not be shown.
     let others = values.iter().filter(|value| known.iter().all(|(it, _)| it != *value));
     let others: Vec<_> = others.map(|value| (value.clone(), value.clone())).collect();
     let options = [known, &others].concat();

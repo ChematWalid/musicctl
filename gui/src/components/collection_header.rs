@@ -23,6 +23,8 @@ pub struct CollectionHeader<'a> {
 
 impl CollectionHeader<'_> {
     /// Draws `controls` below the name. Returns the page of the name that was clicked.
+    ///
+    /// What is said about it gets only the room that the name leaves.
     pub fn show(&self, ui: &mut Ui<'_>, controls: impl FnOnce(&mut Ui<'_>)) -> Option<Source> {
         let look = Look::quiet(ui);
         let (side, title) = match self.low {
@@ -35,7 +37,6 @@ impl CollectionHeader<'_> {
                 let opened = if self.low {
                     ui.row().w_fill().gap(space::MEDIUM).items_baseline().children(|ui| {
                         name(ui, self.title, title);
-                        // Only the room that the name leaves.
                         ui.column().w_fill().children(|ui| link_text(ui, self.about, look).0)
                     })
                 } else {

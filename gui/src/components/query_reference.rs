@@ -24,13 +24,12 @@ pub fn query_reference(ui: &mut Ui<'_>, language: &Language) {
     section(ui, "Fields", about, language.fields.iter().map(|(name, field)| (name.clone(), field)));
 }
 
-/// How to write a step; `None` if it needs a terminal.
+/// How to write a step; `None` if it needs a terminal. One that can run in the background needs none there.
 fn usage(stage: &Value) -> Option<String> {
     let usage = stage["usage"].as_str()?;
     if stage["refused"] != true {
         return Some(usage.to_owned());
     }
-    // In the background it needs none.
     usage.contains("[--background]").then(|| usage.replace("[--background]", "--background"))
 }
 

@@ -112,6 +112,8 @@ pub fn now() -> f64 {
 }
 
 /// Seconds since 1970 of an ISO 8601 time with offset, as Python writes it.
+///
+/// Days count from 1970-01-01, with years that begin in March, so that a leap day is their last.
 pub fn unix_time(iso: &str) -> Option<f64> {
     let (date, time) = iso.split_once('T')?;
     let at = time.find(['+', '-', 'Z'])?;
@@ -127,7 +129,6 @@ pub fn unix_time(iso: &str) -> Option<f64> {
     };
     let mut date = date.split('-').map(|part| part.parse::<i64>().ok());
     let (year, month, day) = (date.next()??, date.next()??, date.next()??);
-    // Days since 1970-01-01, with years that begin in March, so that a leap day is their last.
     let (year, month) = if month > 2 { (year, month - 3) } else { (year - 1, month + 9) };
     let days = year * 365 + year / 4 - year / 100 + year / 400 + (month * 153 + 2) / 5 + day - 719_469;
     Some(days as f64 * 86_400.0 + seconds(time)? - offset)
@@ -150,11 +151,12 @@ pub fn ago(seconds: f64) -> Option<String> {
 
 /// The date of a time in seconds since 1970.
 /// shortcut: in UTC, so near midnight it is the day before or after; needs a time zone library.
+///
+/// Years begin in March, so that a leap day is their last.
 pub fn date(time: f64) -> String {
     let days = (time / 86_400.0).floor() as i64 + 719_468;
     let era = days.div_euclid(146_097);
     let day = days.rem_euclid(146_097);
-    // Years that begin in March, so that a leap day is their last.
     let year = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
     let day = day - (365 * year + year / 4 - year / 100);
     let month = (5 * day + 2) / 153;
@@ -196,11 +198,13 @@ pub fn scalar(value: &Value) -> Option<String> {
 }
 
 /// `failed_downloads` as "Failed downloads", and tracks as songs. Names of playlists and files stay as they are.
+///
+/// `unique_tracks` counts each file once.
 pub fn words(key: &str) -> String {
     match key {
         "total_mib" => return "Size in MiB".into(),
         "tracks_dir" => return "Folder".into(),
-        "unique_tracks" => return "Songs".into(), // each file once
+        "unique_tracks" => return "Songs".into(),
         "history_source" => return "Plays recorded by".into(),
         "current" => return "Days in a row, now".into(),
         "longest" => return "Most days in a row".into(),

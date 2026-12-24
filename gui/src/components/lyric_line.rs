@@ -7,6 +7,8 @@ use crate::state::library::Line;
 /// `sung` is the position in the track when the line is sung now. The response tells about clicks.
 /// `unsung` is the colour of the others.
 /// All lines have one size and weight, so that none moves when its turn comes.
+///
+/// It has runs, not one text per word: only a whole line can be laid out right to left.
 pub fn lyric_line(ui: &mut Ui<'_>, line: &Line, sung: Option<f64>, (size, unsung): (f32, Color)) -> Response {
     let theme = ui.theme();
     let words = if line.text.is_empty() { "♪" } else { &line.text };
@@ -20,7 +22,6 @@ pub fn lyric_line(ui: &mut Ui<'_>, line: &Line, sung: Option<f64>, (size, unsung
                 rich.link(words, ()).text_color(theme.accent).font_weight(FontWeight::SEMIBOLD);
                 return;
             }
-            // Runs, not one text per word: only a whole line can be laid out right to left.
             let split = line.words.partition_point(|word| word.start <= at);
             for (words, color) in
                 [(&line.words[..split], theme.accent), (&line.words[split..], theme.foreground)]

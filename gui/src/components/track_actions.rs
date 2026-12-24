@@ -24,6 +24,8 @@ pub enum TrackAction {
 
 /// Buttons for the whole list, whatever is selected in it.
 /// `playing` tells whether it plays now or is paused; `None` if it is not in the player.
+///
+/// Play and pause are one button, so that it keeps the keyboard.
 pub fn list_buttons(ui: &mut Ui<'_>, empty: bool, playing: Option<bool>) -> Option<TrackAction> {
     let mut action = None;
     let (name, icon, chosen) = match playing {
@@ -31,7 +33,6 @@ pub fn list_buttons(ui: &mut Ui<'_>, empty: bool, playing: Option<bool>) -> Opti
         Some(true) => ("Pause", IconName::Pause, TrackAction::Toggle),
         Some(false) => ("Resume", IconName::Play, TrackAction::Toggle),
     };
-    // The same button, so that it keeps the keyboard.
     if ui.button(name).icon(icon).primary().disabled(empty && playing.is_none()).clicked() {
         action = Some(chosen);
     }

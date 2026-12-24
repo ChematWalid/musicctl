@@ -96,6 +96,8 @@ fn heading(ui: &mut Ui<'_>, kind: Kind, (shown, total): (usize, usize), alone: b
 
 /// An artist, an album or a playlist. Returns the page that was asked for, and its part that takes the
 /// keyboard: one stop for Tab.
+///
+/// Its light reaches as far as that of a song.
 fn row(
     ui: &mut Ui<'_>,
     (kind, named): (Kind, &Named),
@@ -116,7 +118,6 @@ fn row(
         chosen: false,
     };
     ui.key((&named.name, &named.artist), |ui| {
-        // Its light reaches as far as that of a song.
         widened(ui, Some(size::TRACK_ROW), |ui| {
             let mut opened = None;
             let pressed = link.show(ui, |ui| {

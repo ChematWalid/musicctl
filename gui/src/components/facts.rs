@@ -49,9 +49,9 @@ fn object(ui: &mut Ui<'_>, map: &Map<String, Value>) {
     }
 }
 
+/// Songs are named by their label.
 fn list(ui: &mut Ui<'_>, items: &[Value]) {
     for (i, item) in items.iter().take(LIST_LIMIT).enumerate() {
-        // Tracks are named by their label.
         ui.key(i, |ui| match scalar(item).or_else(|| scalar(&item["label"])) {
             Some(text) => drop(ui.text(text).w_fill().selectable()),
             None if item.is_null() => {}

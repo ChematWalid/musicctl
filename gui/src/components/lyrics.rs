@@ -28,6 +28,8 @@ pub struct Lyrics {
 }
 
 /// One of `lines` with its menu. Returns what was asked of it, and where it is.
+///
+/// The column is there for its place: a paragraph of links does not tell its own.
 fn asked(
     ui: &mut Ui<'_>,
     lines: &[Line],
@@ -35,7 +37,6 @@ fn asked(
     (position, size, unsung): (Option<f64>, f32, Color),
     can_seek: bool,
 ) -> (Option<LineAction>, Response) {
-    // The column is there for its place: a paragraph of links does not tell its own.
     let (shown, place) =
         ui.column().w_fill().children_with_response(|ui| lyric_line(ui, line, position, (size, unsung)));
     let start = can_seek.then_some(line.start);
@@ -95,6 +96,8 @@ impl Lyrics {
 
     /// Moves the sung line towards the middle of `area`, unless the user scrolled. `sung` is the
     /// first line of all and the sung one.
+    ///
+    /// Places count from the first line, as those in the window are from before the last scroll.
     fn scroll(
         &mut self,
         ui: &mut Ui<'_>,
@@ -117,7 +120,6 @@ impl Lyrics {
         if self.is_reading(now, playing) {
             return;
         }
-        // From the first line, as places in the window are those before the last scroll.
         let middle = sung.map_or(0.0, |(first, line)| {
             let (first, line) = (first.rect(), line.rect());
             line.y - first.y + (line.h - metrics.viewport) / 2.0

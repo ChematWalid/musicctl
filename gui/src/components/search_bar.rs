@@ -25,6 +25,8 @@ pub enum SearchEvent {
     Leave,
 }
 
+/// The field gives up the keyboard on Escape before it can be asked, so `focused` is that of the last frame.
+/// The key Down only moves the cursor in longer texts, so it can be used here.
 pub fn search_bar(ui: &mut Ui<'_>, bar: SearchBar<'_>) -> Option<SearchEvent> {
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         let field = ui
@@ -48,7 +50,6 @@ pub fn search_bar(ui: &mut Ui<'_>, bar: SearchBar<'_>) -> Option<SearchEvent> {
             });
             event = moved.then_some(SearchEvent::Typed).or(event);
         }
-        // The field gives up the keyboard on Escape before it can be asked.
         let had_keyboard = ui.local_mut("focused", || false, |had| std::mem::replace(had, field.focused()));
         if had_keyboard && ui.key_pressed(Key::Escape) {
             if bar.typed.is_empty() {
@@ -61,7 +62,7 @@ pub fn search_bar(ui: &mut Ui<'_>, bar: SearchBar<'_>) -> Option<SearchEvent> {
         if field.submitted() {
             return Some(SearchEvent::Play);
         }
-        let down = ui.key_pressed_on(&field, Key::Down); // which only moves the cursor in longer texts
+        let down = ui.key_pressed_on(&field, Key::Down);
         down.then_some(SearchEvent::Enter).or(event)
     })
 }
