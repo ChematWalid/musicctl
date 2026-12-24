@@ -64,6 +64,8 @@ pub struct Shared {
     pub undo: Option<Undo>,
     /// The playlist that the last message offers to open.
     pub offered: Option<String>,
+    /// Playlists that have another name now, or got another one than was asked for: what was, and what is.
+    pub renamed: Vec<(String, String)>,
     /// Playlists or tracks may have changed since they were read.
     pub stale: bool,
     pub questions: Questions,
@@ -104,6 +106,7 @@ impl Shared {
             editing: false,
             undo: None,
             offered: None,
+            renamed: Vec::new(),
             stale: false,
             questions: Questions::default(),
             preview: Preview::default(),

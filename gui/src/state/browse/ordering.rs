@@ -80,11 +80,17 @@ impl Browse {
         args.extend(reversed.then(|| "--reverse".into()));
         args.extend(args!["--", name.as_str(), id]);
         let source = self.source.clone();
-        shared.edit_then(ui, name, args, format!("Saved this order in {name}"), move |model, _, _| {
-            if model.browse.source == source {
-                model.browse.set_order(Order::default());
-            }
-        });
+        shared.edit_then(
+            ui,
+            name,
+            args,
+            |name| format!("Saved this order in {name}"),
+            move |model, _, _| {
+                if model.browse.source == source {
+                    model.browse.set_order(Order::default());
+                }
+            },
+        );
     }
 }
 
