@@ -145,6 +145,8 @@ def test_questions_in_the_terminal(home: Path, monkeypatch: pytest.MonkeyPatch, 
             "x",
             str(home / "Music"),
             "c",
+            "Jazz, Folk",
+            "",
             "y",
             "",
         )
@@ -156,8 +158,9 @@ def test_questions_in_the_terminal(home: Path, monkeypatch: pytest.MonkeyPatch, 
     assert (
         cfg.tracks_dir == home / "Music" / "musicctl" / "Tracks" and len(list(cfg.tracks_dir.iterdir())) == 1
     )
-    assert cfg.section("recommend") == {"daily": "auto", "suggestions": False}
-    assert answer(monkeypatch, "", "", "", "") == 0
+    liked = {"genres": ["Jazz", "Folk"]}
+    assert cfg.section("recommend") == liked | {"daily": "auto", "suggestions": False}
+    assert answer(monkeypatch, *[""] * 6) == 0
     assert load_config().raw == cfg.raw
 
 

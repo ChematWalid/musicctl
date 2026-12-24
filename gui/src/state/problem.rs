@@ -31,6 +31,8 @@ pub enum Action {
     NextSong,
     RefreshPlayers,
     EarlierDays,
+    /// Nothing is wrong: the user has not begun yet.
+    ChooseTaste,
     /// None, or one that the GUI does not know.
     #[default]
     #[serde(other)]
