@@ -8,6 +8,7 @@ use serde::Deserialize;
 use super::client::Client;
 use super::collections::{self, About};
 use super::filter::Facets;
+use super::problem::Problem;
 pub use super::source::Source;
 use crate::args;
 
@@ -196,7 +197,7 @@ impl Amount {
 }
 
 /// The songs of `source` that pass `filter`, which may be empty.
-pub fn listing(client: &dyn Client, source: &Source, filter: &str) -> Result<Listing, String> {
+pub fn listing(client: &dyn Client, source: &Source, filter: &str) -> Result<Listing, Problem> {
     if let Some((about, songs)) = collections::page(client, source)? {
         let (whole, facets) = (Amount::of(&songs), Facets::of(&songs));
         let tracks = if filter.is_empty() { songs } else { passing(client, songs, filter)? };
@@ -210,7 +211,7 @@ pub fn listing(client: &dyn Client, source: &Source, filter: &str) -> Result<Lis
 }
 
 /// Those of `songs` that pass `filter`.
-fn passing(client: &dyn Client, songs: Vec<Track>, filter: &str) -> Result<Vec<Track>, String> {
+fn passing(client: &dyn Client, songs: Vec<Track>, filter: &str) -> Result<Vec<Track>, Problem> {
     let passed: HashSet<_> =
         tracks(client, &Source::Library, filter)?.into_iter().map(|track| track.file).collect();
     Ok(songs.into_iter().filter(|song| passed.contains(&song.file)).collect())
@@ -236,16 +237,16 @@ pub fn plays(client: &dyn Client) -> Result<Plays, String> {
 ///
 /// A blank (not empty) filter matches everything, and makes `list` without a name mean the library instead of
 /// the playlists. Only the plain list has the pins, and the entries whose file is gone.
-pub fn tracks(client: &dyn Client, source: &Source, filter: &str) -> Result<Vec<Track>, String> {
+pub fn tracks(client: &dyn Client, source: &Source, filter: &str) -> Result<Vec<Track>, Problem> {
     if let Some(words) = source.words() {
         let found = client.command(&search_args(words, source.playlist(), filter, SEARCH_LIMIT, &[]))?;
-        return if found.is_empty_result() { Ok(Vec::new()) } else { found.data() };
+        return if found.is_empty_result() { Ok(Vec::new()) } else { found.data_or_problem() };
     }
     let mut args = args!["list", format!("--where={filter} ")];
     if let Source::Playlist(name) = source {
         args.extend(args!["--", name.as_str()]);
     }
-    let listed: Vec<Track> = client.command(&args)?.data()?;
+    let listed: Vec<Track> = client.command(&args)?.data_or_problem()?;
     match source {
         Source::Playlist(name) => {
             let entries = client.command(&args!["list", "--", name.as_str()])?.data()?;
