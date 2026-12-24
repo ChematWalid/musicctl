@@ -652,6 +652,7 @@ stays, and is named. "Date added" and the links between playlists and songs stay
 (`.lrc`) along. With `--move` the files in the old folder are deleted
 at the end, together. A file that was left out stays where it is, unless it is the very same file.
 If you delete or move files that you added with `--link` from another drive, they are missing in the library.
+`musicctl doctor` names them.
 
 ### Backup, restore, moving to another computer
 
