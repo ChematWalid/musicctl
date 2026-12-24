@@ -8,8 +8,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from ..core.config import MusicConfig
 from ..core.manifest import unpin_track
 from ..core.models import PlaylistEntry, TrackResult
+from ..core.rewriting import rewriting
 from ..core.store import PlaylistStore
 from ..core.tag_writing import write_cover, write_fields
 from ..download import (
@@ -20,6 +22,7 @@ from ..download import (
     resolve_and_download,
     tell_left,
     way_out,
+    written_by_others,
 )
 from ..download.probe import probe_audio
 from ..errors import MusicctlError
@@ -35,23 +38,25 @@ def _download(
 ) -> TrackResult:
     found = resolve_and_download(
         store.cfg,
-        query=track.url or track.label,
+        query=written_by_others(track.url or track.label),
         artist=track.artist.split(",")[0].strip(),
         title=track.title,
         dry_run=dry_run,
         on_progress=on_progress,
         seconds=track.duration,
     )
-    return found if found.reused or dry_run or not track.url else _with_details(found, track)
+    return found if found.reused or dry_run or not track.url else _with_details(store.cfg, found, track)
 
 
-def _with_details(found: TrackResult, track: Candidate) -> TrackResult:
+def _with_details(cfg: MusicConfig, found: TrackResult, track: Candidate) -> TrackResult:
     """The new file with all artists, the album and its cover, as far as `track` has them."""
     known = {"artist": track.artist, "title": track.title, "album": track.tags.album}
     try:
-        write_fields(found.path, {name: [value] for name, value in known.items() if value})
+        with rewriting(found.path, cfg.playlists_dir) as copy:
+            write_fields(copy, {name: [value] for name, value in known.items() if value})
         if track.picture and (image := cover(track.picture)):
-            write_cover(found.path, image)
+            with rewriting(found.path, cfg.playlists_dir) as copy:
+                write_cover(copy, image)
     except MusicctlError as exc:
         log.debug("%s: %s", found.path.name, exc)
     return replace(found, label=probe_audio(found.path)[0])

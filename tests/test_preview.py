@@ -31,7 +31,7 @@ from musicctl.services.listening import Playback
 from musicctl.services.place import Place, Source
 from musicctl.services.player import Started, started_players
 from musicctl.services.suggestions import Recommendation
-from tests.conftest import executable, silent
+from tests.conftest import executable, silent, wait_for
 from tests.test_real_mpv import run, until
 
 URL = "https://music.youtube.com/watch?v="
@@ -78,7 +78,9 @@ def stream(mix: Path, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path
 
 
 def files(folder: Path) -> set[Path]:
-    return {path for path in folder.rglob("*") if path.is_file() and path.suffix != ".lock"}
+    """Those that stay: no locks, and not the one that mpv is writing at the moment."""
+    passing = (".lock", last_played.UNFINISHED)
+    return {path for path in folder.rglob("*") if path.is_file() and not path.name.endswith(passing)}
 
 
 def saved_place(cfg: MusicConfig) -> Place:
@@ -102,6 +104,7 @@ def test_a_preview_plays_beside_the_list_which_waits(stream: Path, cfg: MusicCon
     act(cfg, "pause")
     act(cfg, "resume")
     suggestions.keep(cfg.state_dir, [song(ONE, "Alif, Ba - Song - Live")])
+    wait_for((cfg.state_dir / last_played.FILENAME).is_file)
     before = files(stream)
     [list_player] = started_players(cfg)
 

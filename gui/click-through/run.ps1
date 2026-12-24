@@ -5,7 +5,7 @@ Clicks through the real GUI on Windows with real mouse events, and keeps a pictu
 It finds what it clicks on by its name, as a screen reader does. At the end it kills the GUI, then opens it again and
 closes it: no server may be left after either.
 .PARAMETER Plays
-There is a player: also start a song.
+There is a player: also start a song. It goes on when the GUI is killed, and the next GUI asks about it when it closes.
 .EXAMPLE
 run.ps1 -Program musicctl-gui.exe -Config config.toml -Pictures pictures -Plays
 #>
@@ -129,7 +129,9 @@ try {
     [void](Wait-For "the GUI again" { Find-Element "Evening" })
     Assert-Server
     $window.Refresh()
+    if ($Plays) { [void](Wait-For "the song still plays" { Find-Element "Pause" }) }
     if (-not $window.CloseMainWindow()) { throw "The GUI cannot be closed" }
+    if ($Plays) { Invoke-Click "Stop the music" }
     if (-not $window.WaitForExit($PatienceSeconds * 1000)) { Save-Picture "failed"; throw "The GUI does not close" }
 } finally {
     if (-not $window.HasExited) { $window.Kill() }

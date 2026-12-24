@@ -7,6 +7,7 @@ use crate::args;
 use crate::nav::{Command, Page};
 use crate::screens::setup::PROGRAMS;
 use crate::state::model::Model;
+use crate::state::news;
 use crate::state::upkeep::orphans_command;
 
 impl Gui {
@@ -19,6 +20,9 @@ impl Gui {
             self.model.setup.step = PROGRAMS;
             self.model.setup.now.reload();
             self.page = Page::Setup;
+        }
+        if ui.action(Command::News) {
+            self.shared.open_url(ui, news::page());
         }
         if ui.action(Command::Rules) {
             self.page = Page::Smart;

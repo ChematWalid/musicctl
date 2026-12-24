@@ -19,6 +19,7 @@ from ..download import (
     resolve_and_download,
     tell_left,
     way_out,
+    written_by_others,
 )
 from ..inputs.batch import BatchItem
 from .duplicates import DuplicatePolicy
@@ -93,7 +94,7 @@ def _add_row(
     try:
         track = resolve_and_download(
             store.cfg,
-            query=item.query,
+            query=written_by_others(item.query),
             artist=item.artist,
             title=item.title,
             searches=(YOUTUBE,) if options.force_yt else (SPOTDL, YOUTUBE),
