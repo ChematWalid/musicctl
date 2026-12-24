@@ -76,8 +76,8 @@ PROGRAMS = {
         {"uv": "spotdl", "pipx": "spotdl"},
         find_spotdl,
         ages=True,
-        only_for="Only for Spotify: needed to log in and to download playlists from there. Not ticked, as you may not "
-        "use Spotify. musicctl offers it again when you do.",
+        only_for="For Spotify, for playlists and the login of YouTube Music, and for recommendations. Not ticked, as "
+        "you may not use them. musicctl offers it again when you do.",
     ),
     "ffmpeg": Program(
         "converting new songs, and reading their length",

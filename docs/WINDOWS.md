@@ -19,7 +19,7 @@ Get-FileHash musicctl-*-windows-setup.exe
 ## The programs that musicctl uses
 
 The page “Programs” of the installer offers those that are missing: mpv, yt-dlp and FFmpeg are ticked, spotDL is not, as
-only Spotify needs it. winget, the package manager of Microsoft, gets them, and each has a licence of its own. “Cancel”
+it is for Spotify, YouTube Music and recommendations, which not everybody uses. winget, the package manager of Microsoft, gets them, and each has a licence of its own. “Cancel”
 stops after the present one. When one cannot be installed, the page says why, and musicctl itself is installed all the
 same. What you unticked is not ticked again by a later installer. Removing musicctl leaves the programs.
 
@@ -41,7 +41,7 @@ winget install --id yt-dlp.yt-dlp     # new songs from YouTube
 winget install --id Gyan.FFmpeg       # converts new songs, and reads their length
 ```
 
-spotDL, for new songs and playlists from Spotify, comes with [uv](https://docs.astral.sh/uv/):
+spotDL, for Spotify, YouTube Music and recommendations, comes with [uv](https://docs.astral.sh/uv/):
 
 ```powershell
 winget install --id astral-sh.uv
