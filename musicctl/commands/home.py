@@ -83,7 +83,7 @@ def run(ctx: Context) -> int:
     plays = len(home.ctx.history(home.history))
     text = [_text(section, rows) for section, rows in found]
     if not home.songs:
-        text = ["There is no music yet. Add some: `musicctl add FILE|URL`, or `musicctl sync`."]
+        text = ["There is no music yet. Add some: `musicctl library add FOLDER`, or `musicctl setup`."]
     elif not plays:
         text.append("No plays are recorded yet: `musicctl watch` notes what you listen to.")
     hello = greeting(home.ctx.now.astimezone())

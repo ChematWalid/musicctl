@@ -14,8 +14,9 @@ from datetime import timedelta
 from pathlib import Path
 
 from ..core.models import PlaylistEntry
-from ..core.naming import AUDIO_EXTENSIONS
+from ..core.naming import fold
 from ..core.store import PlaylistStore
+from ..errors import PlaylistNotFoundError
 from ..history.stats import FilePlays
 from .context import Candidate, EvalContext, default_history
 from .rules import SmartRule
@@ -35,20 +36,21 @@ def smart_filter(fn: SmartFilter) -> SmartFilter:
 @smart_filter
 def match_artist(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
     """Any of `artist` appears in the track's artist (or label)."""
-    haystack = f"{c.artist} {c.label}".casefold()
-    return not rule.artist or any(a.casefold() in haystack for a in rule.artist)
+    haystack = fold(f"{c.artist} {c.label}")
+    return not rule.artist or any(fold(a) in haystack for a in rule.artist)
 
 
 @smart_filter
 def match_title(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
-    """`title` regex matches the title."""
-    return not rule.title or re.search(rule.title, c.title, re.IGNORECASE) is not None
+    """`title` regex matches the title, in the tags or in the label."""
+    titles = (c.title, c.label.partition(" - ")[2] or c.label)
+    return not rule.title or any(re.search(rule.title, title, re.IGNORECASE) for title in titles)
 
 
 @smart_filter
 def match_genre(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
     """Any of `genre` appears in the genre tag."""
-    return not rule.genre or any(g.casefold() in c.tags.genre.casefold() for g in rule.genre)
+    return not rule.genre or any(fold(g) in fold(c.tags.genre) for g in rule.genre)
 
 
 @smart_filter
@@ -100,42 +102,37 @@ def match_where(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
     return rule.filter(c, ctx)
 
 
-def _pool(rule: SmartRule, ctx: EvalContext, known: dict[str, Tags]) -> list[tuple[str, str, int]]:
-    """`(filename, label, duration)` for the rule's source playlists, or every file in Tracks/."""
+def _pool(rule: SmartRule, ctx: EvalContext) -> list[tuple[str, str, int]]:
+    """`(filename, label, duration)` for the rule's source playlists, or every song in Tracks/."""
     if rule.source:
         seen: dict[str, tuple[str, str, int]] = {}
         for playlist in rule.source:
             for e in ctx.store.load(ctx.store.resolve(playlist)):
                 seen.setdefault(e.filename, (e.filename, e.label, e.duration))
         return list(seen.values())
-    tracks = ctx.cfg.tracks_dir
-    files = known or (
-        [p.name for p in tracks.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS] if tracks.is_dir() else []
-    )
-    return [(name, os.path.splitext(name)[0], 0) for name in sorted(files)]
+    return [(name, os.path.splitext(name)[0], 0) for name in sorted(ctx.tags)]
 
 
-def candidates(rule: SmartRule, ctx: EvalContext, with_tags: bool = False) -> list[Candidate]:
-    """Build candidates with exactly the data the rule needs (tags always, if `with_tags`)."""
+def candidates(rule: SmartRule, ctx: EvalContext) -> list[Candidate]:
+    """The songs that `rule` chooses from, with their tags, and with their plays if it needs them."""
     provider = rule.history or default_history(ctx.cfg)
     plays = ctx.file_plays(provider, rule.played_within_days) if rule.needs_history else {}
-    known = ctx.tags if with_tags or rule.needs_tags else {}
-    return _candidates(_pool(rule, ctx, known), ctx, known, plays)
+    return _candidates(_pool(rule, ctx), ctx, plays)
 
 
 def songs(filenames: Iterable[str], ctx: EvalContext) -> list[Candidate]:
     """The songs with these file names, as `candidates` gives them for the library, in their order."""
     pool = [(name, os.path.splitext(name)[0], 0) for name in filenames if name in ctx.tags]
-    return _candidates(pool, ctx, ctx.tags, {})
+    return _candidates(pool, ctx, {})
 
 
 def _candidates(
     pool: list[tuple[str, str, int]],
     ctx: EvalContext,
-    known: Mapping[str, Tags],
     plays: Mapping[str, FilePlays],
 ) -> list[Candidate]:
     out: list[Candidate] = []
+    known = ctx.tags
     for filename, label, duration in pool:
         if filename not in known and not (ctx.cfg.tracks_dir / filename).is_file():
             continue
@@ -159,8 +156,17 @@ def _candidates(
 
 
 def evaluate(rule: SmartRule, ctx: EvalContext) -> list[Candidate]:
-    """Candidates passing every filter, sorted and limited per the rule."""
-    selected = [c for c in candidates(rule, ctx) if all(f(rule, c, ctx) for f in FILTERS)]
+    """
+    Candidates passing every filter, sorted and limited per the rule.
+
+    Raises:
+        PlaylistNotFoundError: If the rule names a playlist that is gone. Taken for an empty one, it would let in
+            the songs that the rule keeps out.
+    """
+    if gone := [name for name in rule.playlists if ctx.is_gone(name)]:
+        raise PlaylistNotFoundError(f"Playlist not found: {', '.join(gone)}")
+    with ctx.counting(rule.history):
+        selected = [c for c in candidates(rule, ctx) if all(f(rule, c, ctx) for f in FILTERS)]
     sort_tracks(selected, rule.sort, rule.reverse)
     return selected[: rule.limit] if rule.limit > 0 else selected
 

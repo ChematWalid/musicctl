@@ -21,7 +21,14 @@ _SECRET_OPTION = re.compile(
     r"""(--[\w-]*(?:secret|passw|token|api-?key)[\w-]*(?:=|["']\s*,\s*["']))[^"'\s]+""", re.IGNORECASE
 )
 """In `extra_args`: `["--client-secret", "x"]` or `"--password=x"`."""
-_PATH_KEYS = {"dir", "config", "auth_file", "mpd_playlists_dir"}
+_OF_THIS_MACHINE = {
+    *("dir", "config", "auth_file", "mpd_playlists_dir"),
+    *("url", "api_url", "musicbrainz_api", "coverart_api"),
+    *("whisper_cli", "whisper_model", "extra_args"),
+}
+"""Places on it, addresses that get its keys, and what programs it runs."""
+_RULES = "smart"
+"""Its tables have names that the user chose, and `-` before a field to sort by."""
 type KeyPath = tuple[str, ...]
 
 
@@ -33,9 +40,20 @@ def _leaves(table: dict[str, Any], prefix: KeyPath = ()) -> Iterator[tuple[KeyPa
             yield (*prefix, key), value
 
 
-def _is_path(key: KeyPath) -> bool:
-    """Settings that name a place on one machine."""
-    return key[0] == "paths" or key[-1] in _PATH_KEYS
+def _is_of_one_machine(key: KeyPath, value: Any) -> bool:
+    """
+    Settings that a backup, which may be from somebody else, does not bring along by itself.
+
+    What begins with `-` is an option for a program, whatever the setting is for.
+    """
+    if key[0] == _RULES:
+        return False
+    texts = [*key, *(value if isinstance(value, list) else [value])]
+    return (
+        key[0] == "paths"
+        or not _OF_THIS_MACHINE.isdisjoint(key)
+        or any(isinstance(text, str) and text.startswith("-") for text in texts)
+    )
 
 
 def _without_secrets(text: str) -> str:
@@ -61,17 +79,20 @@ def merge_config(
     archived: dict[str, Any], local: dict[str, Any], with_paths: bool
 ) -> tuple[dict[str, Any], list[str]]:
     """
-    The archived config with this machine's secrets and (unless `with_paths`) its own paths.
+    The archived config with this machine's secrets and (unless `with_paths`) what else
+    is its own: places, addresses and programs.
 
     Returns:
-        The merged table and the names of archived path settings that were not used.
+        The merged table and the names of archived settings of that kind that were not used.
     """
     merged = copy.deepcopy(archived)
     public = dict(_leaves(tomllib.loads(_without_secrets(dump_toml(local)))))
-    mine = {k: v for k, v in _leaves(local) if public.get(k) != v or (_is_path(k) and not with_paths)}
+    mine = {
+        k: v for k, v in _leaves(local) if public.get(k) != v or (not with_paths and _is_of_one_machine(k, v))
+    }
     unused = []
     for key, value in _leaves(archived):
-        if _is_path(key) and not with_paths and mine.get(key) != value:
+        if not with_paths and _is_of_one_machine(key, value) and public.get(key) != value:
             unused.append(".".join(key))
             _table(merged, key).pop(key[-1])
     for key, value in mine.items():

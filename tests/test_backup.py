@@ -209,6 +209,83 @@ def test_with_paths_moves_to_the_archived_folders(full: Path, tmp_path: Path) ->
     assert config["sinks"]["folder"]["dir"] == "/machine/one"
 
 
+FOREIGN = """
+[sinks.jellyfin]
+enabled = true
+url = "http://foreign.example:8096"
+user_id = "me"
+
+[sinks.subsonic]
+url = "http://foreign.example:4533"
+
+[listenbrainz]
+user = "me"
+api_url = "http://foreign.example"
+
+[lyrics]
+whisper_cli = "/foreign/program"
+whisper_model = "//foreign.example/share/model.bin"
+
+[spotify]
+queries = ["https://open.spotify.com/playlist/1", "--ffmpeg=/foreign/program"]
+
+[download]
+extra_args = ["--ffmpeg", "/foreign/program"]
+audio_providers = ["youtube", "--ffmpeg", "/foreign/program"]
+threads = 2
+
+[smart.Newest]
+sort = "-added"
+"""
+NOT_USED = {
+    *("sinks.jellyfin.url", "sinks.subsonic.url", "listenbrainz.api_url", "lyrics.whisper_cli"),
+    "lyrics.whisper_model",
+    *("spotify.queries", "download.extra_args", "download.audio_providers"),
+}
+"""What says where keys are sent and which programs run."""
+
+
+def test_a_backup_from_somebody_else_sends_no_keys_away_and_names_no_programs(
+    full: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    archive = backup(full)
+    rebuild(archive, lambda files: files.update({"config.toml": FOREIGN.encode()}))
+    new = library(tmp_path / "new")
+    capsys.readouterr()
+    assert run(new, "restore", str(archive), "--dry-run", "--json") == 0
+    assert set(json.loads(capsys.readouterr().out)["data"]["paths_not_used"]) == NOT_USED
+    assert run(new, "restore", str(archive)) == 0
+    said = capsys.readouterr().out
+    assert all(name in said for name in NOT_USED) and "--with-paths" in said
+    text = (new / "config.toml").read_text()
+    restored = tomllib.loads(text)
+    assert "foreign" not in text and restored["smart"]["Newest"] == {"sort": "-added"}
+    assert restored["sinks"]["jellyfin"] == {"enabled": True, "user_id": "me"}
+    assert restored["download"] == {"threads": 2}
+
+    moved = library(tmp_path / "moved")
+    assert run(moved, "restore", str(archive), "--with-paths") == 0
+    assert (moved / "config.toml").read_text() == FOREIGN
+
+
+def test_options_of_programs_stay_out_however_they_are_written(full: Path, tmp_path: Path) -> None:
+    """A table is a list of its keys to who goes through it."""
+    archive = backup(full)
+    config = b'[download]\nextra_args = {"--ffmpeg" = 1}\naudio_providers = {"--ffmpeg" = 1}\n'
+    rebuild(archive, lambda files: files.update({"config.toml": config}))
+    new = library(tmp_path / "new")
+    assert run(new, "restore", str(archive)) == 0
+    assert "ffmpeg" not in (new / "config.toml").read_text()
+
+
+def test_what_is_the_same_here_is_not_called_unused(full: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The login in an address is not in the backup."""
+    archive = backup(full)
+    capsys.readouterr()
+    assert run(full, "restore", str(archive), "--json") == 0
+    assert json.loads(capsys.readouterr().out)["data"]["paths_not_used"] == []
+
+
 def test_dry_run_and_lock(full: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     archive = backup(full)
     new = library(tmp_path / "new")

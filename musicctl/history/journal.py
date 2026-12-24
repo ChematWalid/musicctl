@@ -11,9 +11,8 @@ import json
 import logging
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import fields, replace
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime, timedelta
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -31,8 +30,6 @@ PHONE = "plays-phone.jsonl"
 FILENAMES = (COUNTED, DETAILS, CLIAMP, IMPORTED, PHONE)
 
 LOCK_FILENAME = "plays.lock"
-KEPT_PLAYS = 1 << 17
-"""Lines that `musicctl serve` need not parse again: the files only grow at their end."""
 
 _FIELDS = frozenset(f.name for f in fields(Play))
 _TIMES = ("played_at", "logged_at")
@@ -40,7 +37,35 @@ _decode = json.JSONDecoder().raw_decode
 """There is less around it than around `json.loads`, for tens of thousands of lines."""
 
 
-@lru_cache(maxsize=KEPT_PLAYS)
+type _Stamp = tuple[int, int, int]
+
+
+@dataclass(frozen=True)
+class _Kept:
+    """
+    What a file had when it was last read.
+
+    Attributes:
+        stamp: Its inode, size and time (None: a line was unreadable, which has to be said each time).
+        lines: The play of each line. When the file has grown, only its new lines are parsed.
+    """
+
+    stamp: _Stamp | None
+    lines: dict[str, Play]
+    plays: list[Play]
+
+
+_kept: dict[Path, _Kept] = {}
+
+
+def _stamp(path: Path) -> _Stamp | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return st.st_ino, st.st_size, st.st_mtime_ns
+
+
 def _play(line: str) -> Play:
     """A newer musicctl may have written more fields."""
     row, end = _decode(line)
@@ -60,19 +85,26 @@ def read(path: Path) -> list[Play]:
 
     Not with `splitlines`, which also splits inside of some titles.
     """
+    stamp, kept = _stamp(path), _kept.get(path)
+    if kept and stamp and kept.stamp == stamp:
+        return list(kept.plays)
     try:
         text = read_text(path, "replace")
     except FileNotFoundError:
         return []
+    known = kept.lines if kept else {}
+    lines: dict[str, Play] = {}
     plays = []
-    for line in text.split("\n"):
-        if not line:
-            continue
+    for line in filter(None, text.split("\n")):
         try:
-            plays.append(_play(line))
+            lines[line] = play = known.get(line) or _play(line)
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             log.warning("Skipping an unreadable line in %s: %s", path, exc)
-    return plays
+            stamp = None
+            continue
+        plays.append(play)
+    _kept[path] = _Kept(stamp, lines, plays)
+    return list(plays)
 
 
 def append(path: Path, rows: Iterable[dict[str, Any]]) -> None:

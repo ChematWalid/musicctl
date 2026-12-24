@@ -62,6 +62,25 @@ def test_a_web_page_cannot_use_up_the_tries(server: PhoneServer, site: str) -> N
     assert get(server, target("ping"), Sec_Fetch_Site="none")[0].status == 200, "somebody typed it"
 
 
+@pytest.mark.parametrize("host", ["evil.example", "evil.example:8766", "ts.net.evil.example", "[", ""])
+def test_a_page_whose_name_leads_here_cannot_use_up_the_tries(server: PhoneServer, host: str) -> None:
+    """Browsers say where a request comes from only to https and to this computer by its own name."""
+    for _ in range(TRIES.each + 1):
+        assert get(server, target("ping", proof(password="wrong")), Host=host)[0].status == 403
+    assert b'"ok"' in get(server, target("ping", f="json"))[1]
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        *("127.0.0.1:8766", "192.168.1.5:8766", "[::1]:8766", "localhost", "pc:8766", "PC.local.", "pc.lan"),
+        *("pc.fritz.box", "pc.home.arpa", "my-pc.my-tailnet.ts.net"),
+    ],
+)
+def test_the_app_may_call_this_computer_by_its_address_or_its_name(server: PhoneServer, host: str) -> None:
+    assert get(server, target("ping"), Host=host)[0].status == 200
+
+
 def test_the_internet_gets_nothing_through_tailscale_funnel(server: PhoneServer) -> None:
     """Not even with the right password, and it cannot use up the tries either."""
     for password in (PASSWORD, *["wrong"] * (TRIES.each + 1)):

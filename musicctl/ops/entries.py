@@ -113,7 +113,7 @@ def in_order(
 ) -> list[PlaylistEntry]:
     """`entries` of the playlist `name` in the order of a `SORTERS` key; files that are gone go last."""
     context = app.context()
-    found = {c.filename: c for c in candidates(SmartRule("", source=(name,)), context, with_tags=True)}
+    found = {c.filename: c for c in candidates(SmartRule("", source=(name,)), context)}
     if key in NEEDS_PLAYS:
         context.fill_plays(list(found.values()))
     context.save()

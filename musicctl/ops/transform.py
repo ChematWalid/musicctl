@@ -78,7 +78,7 @@ def merge(
     """Insert every track of `sources` (in order) into `dest`; see `insert_entries`."""
     incoming: list[PlaylistEntry] = []
     for src in sources:
-        incoming.extend(store.load_required(store.resolve(src), what="Source playlist"))
+        incoming.extend(store.load_required(store.resolve(src)))
     return insert_entries(store, dest, incoming, position, dup_mode, pin, dry_run, resolver)
 
 
@@ -148,7 +148,7 @@ def slice_into(
 ) -> dict[str, int]:
     """Create/overwrite `dest` with the tracks of `source` selected by `spec`."""
     store, name = app.store, app.store.resolve(source)
-    selected = select(app, name, store.load_required(name, what="Source playlist"), spec)
+    selected = select(app, name, store.load_required(name), spec)
     dest_name = store.resolve(dest)
     store.save(dest_name, selected, dry_run=dry_run)
     if pin and not dry_run:

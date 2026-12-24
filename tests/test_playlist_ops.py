@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
 from musicctl.app import open_app
+from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.models import PlaylistEntry, TrackResult
 from musicctl.core.positions import resolve_insert_index
@@ -91,3 +94,102 @@ def test_slice_into_existing_playlist_keeps_its_casing(cfg: MusicConfig, store: 
     slice_into(open_app(cfg), "Liked", "chill", SliceSpec(), pin=False)
     assert store.names() == ["Chill", "Liked"]
     assert os.listdir(store.folder("Chill")) == ["Beta - Two.mp3"]
+
+
+OWN = "My recording.mp3"
+
+
+@pytest.fixture
+def gym(cfg: MusicConfig, store: PlaylistStore) -> Path:
+    """The folder of a playlist with all four songs, into which the user put a recording and notes."""
+    for stem in ("Alpha - One", "Beta - Two", "Gamma - Three", "Delta - Four"):
+        add_track(store, "Gym", _track(cfg, stem), pin=False)
+    folder = store.folder("Gym")
+    (folder / OWN).write_bytes(b"mine")
+    (folder / "notes.txt").write_text("mine")
+    return folder
+
+
+def _names(folder: Path) -> list[str]:
+    return sorted(file.name for file in folder.iterdir())
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        ("remove", "Gym", "Beta - Two.mp3"),
+        ("playlist", "sort", "Gym", "title"),
+        ("playlist", "delete", "Gym"),
+        ("doctor", "--fix", "--only", "playlist-links"),
+    ],
+    ids=" ".join,
+)
+def test_the_users_own_files_in_the_folder_of_a_playlist_stay(
+    cfg: MusicConfig, gym: Path, change: tuple[str, ...]
+) -> None:
+    assert main(["-c", str(cfg.path), *change]) == 0
+    assert (gym / OWN).read_bytes() == b"mine" and (gym / "notes.txt").is_file()
+    assert "Beta - Two.mp3" not in _names(gym) or change[0] != "remove"
+
+
+@pytest.mark.parametrize("change", [("sort", "Gym", "artist"), ("delete", "Gym")], ids=" ".join)
+def test_the_last_copy_of_a_song_stays(cfg: MusicConfig, gym: Path, change: tuple[str, ...]) -> None:
+    """Its file in Tracks/ was deleted by hand."""
+    (cfg.tracks_dir / "Gamma - Three.mp3").unlink()
+    assert main(["-c", str(cfg.path), "playlist", *change]) == 0
+    assert (gym / "Gamma - Three.mp3").read_bytes() == b"ID3fake-Gamma - Three"
+
+
+def test_what_stays_of_a_deleted_playlist_is_told(
+    cfg: MusicConfig, gym: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["-c", str(cfg.path), "playlist", "delete", "Gym"]) == 0
+    assert _names(gym) == [OWN, "notes.txt"]
+    told = capsys.readouterr().err
+    assert str(gym) in told and f"{OWN}, notes.txt" in told
+    assert main(["-c", str(cfg.path), "undo", "Gym"]) == 0
+    assert len(_names(gym)) == 6
+
+
+def test_the_folder_of_a_playlist_goes_with_it(store: PlaylistStore, cfg: MusicConfig) -> None:
+    add_track(store, "Gym", _track(cfg, "Alpha - One"), pin=False)
+    store.delete("Gym")
+    assert not store.folder("Gym").exists()
+
+
+def _older_copy(link: Path) -> None:
+    """As a tag edit leaves it whose links could not be made again."""
+    link.unlink()
+    link.write_bytes(b"with the tags from before")
+
+
+def _dead_link(link: Path) -> None:
+    link.unlink()
+    try:
+        link.symlink_to("../../Tracks/Gone.mp3")
+    except OSError:
+        pytest.skip("this account may not make links")
+
+
+def _numbered(link: Path) -> None:
+    link.rename(link.with_name(f"002 - {link.name}"))
+    _older_copy(link.with_name(f"002 - {link.name}"))
+
+
+@pytest.mark.parametrize("make", [_older_copy, _dead_link, _numbered])
+def test_links_of_older_versions_are_still_removed(
+    cfg: MusicConfig, store: PlaylistStore, make: Callable[[Path], None]
+) -> None:
+    for stem in ("Alpha - One", "Beta - Two"):
+        add_track(store, "Gym", _track(cfg, stem), pin=False)
+    make(store.folder("Gym") / "Beta - Two.mp3")
+    store.save("Gym", store.load("Gym")[:1])
+    assert _names(store.folder("Gym")) == ["Alpha - One.mp3"]
+
+
+def test_an_older_copy_of_a_song_is_made_a_link_again(cfg: MusicConfig, store: PlaylistStore) -> None:
+    add_track(store, "Gym", _track(cfg, "Alpha - One"), pin=False)
+    link = store.folder("Gym") / "Alpha - One.mp3"
+    _older_copy(link)
+    store.save("Gym", store.load("Gym"))
+    assert link.samefile(cfg.tracks_dir / "Alpha - One.mp3")
