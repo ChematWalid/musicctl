@@ -8,7 +8,7 @@ again. `services/daily_cleanup.py` decides for each song. Whatever cannot be kno
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -17,6 +17,7 @@ from ..app import App
 from ..core.config import MusicConfig
 from ..core.store import PlaylistStore
 from ..errors import MusicctlError
+from ..platform.reading import read_if_there
 from ..services import daily, daily_runs
 from ..services.daily import DailySettings
 from ..services.daily_cleanup import DELETE, is_spared, is_undecided, why_it_stays
@@ -39,11 +40,13 @@ class Gone:
     Attributes:
         songs: The files that went with it.
         stays: The files that it had downloaded and that stay, each with the reason.
+        batch: The id of the songs in the trash ("": none went).
     """
 
     playlist: str
     songs: list[str] = field(default_factory=list)
     stays: dict[str, str] = field(default_factory=dict)
+    batch: str = ""
 
 
 @dataclass(frozen=True)
@@ -60,18 +63,23 @@ class Before:
 
     Attributes:
         files: The names of all files in the library.
-        listed: Whether the playlist of this weekday was there.
+        text: The playlist of this weekday, as its file was ("": there was none).
     """
 
     files: frozenset[str]
-    listed: bool
+    text: str
 
 
 def look(store: PlaylistStore, name: str) -> Before:
     """How it is now, before the playlist `name` is made."""
     tracks = store.cfg.tracks_dir
     files = frozenset(path.name for path in tracks.iterdir()) if tracks.is_dir() else frozenset()
-    return Before(files, store.exists(name))
+    return Before(files, _text(store, name))
+
+
+def _text(store: PlaylistStore, name: str) -> str:
+    text = read_if_there(store.index_path(name))
+    return "" if text is None else text or store.codec.dumps([])
 
 
 def close(
@@ -87,7 +95,7 @@ def close(
     made = replace(made, files=tuple(f for f in files if f not in before.files), after=chosen.daily_after)
     surplus = daily.too_many(store, chosen.daily_keep, made.name)
     runs = daily_runs.load(state_dir)
-    last = runs.newest(made.name) if before.listed else None
+    last = runs.newest(made.name) if before.text else None
     replaced = [last] if last and last.made_on < made.made_on else []
     leaving = [*replaced, *(run for name in surplus if (run := runs.newest(name)))]
     facts = Facts(store, {made.name: set(files), **{name: set() for name in surplus}})
@@ -95,8 +103,10 @@ def close(
     if dry_run:
         return [it.gone for it in decided]
     noted = daily_runs.change(state_dir, lambda now: _noted(daily.with_run(now, made), decided))
+    texts = {made.name: before.text} | {name: _text(store, name) for name in surplus}
+    went_now = {(run.name, run.made_on): texts[run.name] for run in leaving}
     delete(app, surplus)
-    return [_remove(app.cfg, it.gone) for it in decided] if noted else []
+    return [_remove(app.cfg, it, went_now) for it in decided] if noted else []
 
 
 def _noted(runs: Runs, decided: Sequence[_Decided]) -> Runs:
@@ -136,12 +146,16 @@ def _decide(facts: Facts, day: Leaving, saved: bool, spare: Collection[str]) -> 
     return _Decided(gone, replace(day, files=undecided), frozenset(noted.difference(undecided)))
 
 
-def _remove(cfg: MusicConfig, gone: Gone) -> Gone:
-    """Move the songs of `gone` to the trash; one that cannot be moved stays."""
+def _remove(cfg: MusicConfig, decided: _Decided, texts: Mapping[tuple[str, date], str]) -> Gone:
+    """Move the songs of a day to the trash; one that cannot be moved stays. `texts` are the playlists that went."""
+    gone, day, batch = decided.gone, decided.undecided, None
     if not gone.songs:
         return gone
+    text = texts.get((day.name, day.made_on), "")
     try:
-        _batch, failed = discard(cfg.state_dir, cfg.tracks_dir, gone.songs, REASON, gone.playlist)
+        batch, failed = discard(
+            cfg.state_dir, cfg.tracks_dir, gone.songs, REASON, gone.playlist, day.made_on.isoformat(), text
+        )
     except OSError as exc:
         log.warning("The songs of %s stay: %s", gone.playlist, exc)
         failed = gone.songs
@@ -149,7 +163,8 @@ def _remove(cfg: MusicConfig, gone: Gone) -> Gone:
         daily_runs.change(cfg.state_dir, lambda runs: runs.with_spared(failed))
     went = [file for file in gone.songs if file not in failed]
     log.info("Songs that went with %s: %s", gone.playlist, ", ".join(went))
-    return Gone(gone.playlist, went, gone.stays | dict.fromkeys(failed, "it could not be moved"))
+    stays = gone.stays | dict.fromkeys(failed, "it could not be moved")
+    return Gone(gone.playlist, went, stays, batch.id if batch and went else "")
 
 
 def empty_old(cfg: MusicConfig, chosen: DailySettings, dry_run: bool) -> list[str]:

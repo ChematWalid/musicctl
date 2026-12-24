@@ -57,7 +57,8 @@ class Entry:
         seconds: Duration; so far, while it runs.
         kind: `task`: long work that can be done again as it is (a sync, a download). `playback`: only
             recorded when it failed; what was played is in the history.
-        removed: Songs that went with a playlist, as `{"playlist", "songs"}`; `undo` of it brings them back.
+        removed: Songs that went with a playlist, as `{"playlist", "songs", "batch"}`; `undo --batch` brings them
+            back. Rows of an older musicctl have no batch.
         action: What helps when it failed.
     """
 
