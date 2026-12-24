@@ -25,8 +25,8 @@ use super::push::Push;
 use super::questions::Questions;
 use super::reading::Reading;
 use super::refused::Refusals;
-use super::spotdl::Spotdl;
 use super::trail::Scrolled;
+use super::waiting::Waiting;
 use crate::text::shortened;
 
 /// Runs on the UI thread in a later frame.
@@ -69,8 +69,8 @@ pub struct Shared {
     /// Playlists or tracks may have changed since they were read.
     pub stale: bool,
     pub questions: Questions,
-    /// What waits until spotDL is installed.
-    pub spotdl: Spotdl,
+    /// What waits until a program is installed.
+    pub waiting: Waiting,
     /// What a button would do, before it is pressed.
     pub preview: Preview,
     pub push: Push,
@@ -110,7 +110,7 @@ impl Shared {
             restored: None,
             stale: false,
             questions: Questions::default(),
-            spotdl: Spotdl::default(),
+            waiting: Waiting::default(),
             preview: Preview::default(),
             push: Push::default(),
             options: Loaded::default(),

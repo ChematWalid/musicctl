@@ -810,7 +810,7 @@ the whole state again, except for the first two:
 
 | Option | |
 | --- | --- |
-| `--programs` | which programs are there: a list with `name`, `state` (`installed`, `needed`, `optional`, `impossible`) and `text` |
+| `--programs` | which programs are there: a list with `name`, `state` (`installed`, `needed`, `impossible`) and `text` |
 | `--install PROGRAM...` | installs them, with progress; can be cancelled: a list with `name` and `problem` ("" when it is there now) |
 | `--folder FOLDER` | where the music goes; it is made if it is not there |
 | `--look FOLDER` | only counts the songs in it and inside it: `looked` |
@@ -850,11 +850,13 @@ the same. In a terminal its command is on the line after the text; a program has
 {"ok": false, "command": "push", "data": null,
  "error": {"type": "MusicctlError", "message": "You are not logged in to YouTube Music.", "exit_code": 1,
            "action": "login_ytmusic"},
- "meta": {"version": "0.1.0", "dry_run": false, "warnings": [], "actions": []}}
+ "meta": {"version": "0.1.0", "dry_run": false, "warnings": [], "actions": [], "needs": ""}}
 ```
 
 - `error.action` is what the error leads to, or `""`.
 - `meta.actions` are what the `warnings` lead to, each once, in their order.
+- `meta.needs` is the name of a program that is missing, or `""`: `setup --install NAME` installs it, and then the same
+  command can run again as it is, and does nothing twice.
 - In `data`, `action` is beside the text that it belongs to: in each of the `findings` of `doctor` (`message`), in each
   login of `auth status` and of `setup` (`detail`), in `wrapped` (`note`), in each run
   of `activity` and of its events (`error`), and in the settings below (`help`, `danger`).
@@ -872,7 +874,6 @@ the same. In a terminal its command is on the line after the text; a program has
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |
 | `accounts` | the logins: which there are, and which work |
 | `install_programs` | which programs are missing, and how to get them |
-| `install_spotdl` | spotDL is missing: offer `setup --install spotdl`, then run the same command again |
 | `choose_taste` | there is nothing to start recommendations from: lets the user say what they like. It is no fault |
 | `update_programs` | how to bring the programs up to date that YouTube and Spotify often break |
 | `edit_settings` | the settings |

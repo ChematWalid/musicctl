@@ -14,8 +14,9 @@ from ..core.jobs import Popen
 from ..core.jobs import run as run_process
 from ..core.progress import StepProgress
 from ..errors import MusicctlError, UnreadableError
-from ..platform.programs import find_program, interpreter
+from ..platform.programs import interpreter
 from ..platform.reading import read_text
+from .tools import find_bin
 
 log = logging.getLogger("musicctl")
 
@@ -47,14 +48,8 @@ def read_m3u_paths(m3u_file: Path, folder: Path) -> list[Path]:
 
 
 def find_spotdl() -> str:
-    """
-    Path of the spotdl executable. Whatever needs spotDL asks here.
-
-    The action of its error lets the terminal and the GUI offer to install it, and then go on.
-    """
-    if found := find_program("spotdl"):
-        return found
-    raise MusicctlError("spotDL is not installed.", action="install_spotdl")
+    """Path of the spotdl executable."""
+    return find_bin("spotdl")
 
 
 def spotdl_python() -> str:

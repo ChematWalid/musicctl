@@ -6,6 +6,7 @@ use super::envelope::Envelope;
 use super::model::Model;
 use super::problem::{Action, Problem};
 use super::setup::Setup;
+use super::waiting::{Came, missing_program};
 use crate::nav::Page;
 
 /// Music that somebody chose on `page`.
@@ -34,8 +35,21 @@ impl Setup {
 }
 
 impl Model {
-    /// Says why `music` does not play, and keeps it if a program is missing.
-    pub fn cannot_play(&mut self, why: Problem, music: Music) {
+    /// Offers the `program` that `music` lacks, and then plays it. Where that is not possible, says why.
+    pub fn cannot_play(&mut self, ui: &mut Ui<'_>, why: Problem, program: Option<String>, music: Music) {
+        let Some(program) = program else {
+            self.keep(why, music);
+            return;
+        };
+        self.wait_for_program(ui, program, "Play music".into(), move |model, ui, came| match came {
+            Came::Installed => model.play(ui, music),
+            Came::NotNow => {}
+            Came::Impossible => model.keep(why, music),
+        });
+    }
+
+    /// Says `why` nothing plays, and keeps the music if the user can install what it needs.
+    fn keep(&mut self, why: Problem, music: Music) {
         if why.action == Action::InstallPrograms {
             self.setup.wanted = Some(Wanted { page: self.page, music });
         }
@@ -43,10 +57,10 @@ impl Model {
     }
 
     /// Whether the preview of `url` failed for a missing program, which says nothing about the song.
-    pub fn preview_waits(&mut self, url: &str, result: &Result<Envelope, String>) -> bool {
+    pub fn preview_waits(&mut self, ui: &mut Ui<'_>, url: &str, result: &Result<Envelope, String>) -> bool {
         let problem = result.as_ref().ok().filter(|envelope| !envelope.ok).map(Envelope::problem);
         let Some(why) = problem.filter(|why| why.action == Action::InstallPrograms) else { return false };
-        self.cannot_play(why, Music::Preview(url.to_owned()));
+        self.cannot_play(ui, why, missing_program(result), Music::Preview(url.to_owned()));
         true
     }
 
@@ -54,6 +68,10 @@ impl Model {
     pub fn play_wanted(&mut self, ui: &Ui<'_>) {
         let Some(Wanted { page, music }) = self.setup.wanted.take() else { return };
         self.page = page;
+        self.play(ui, music);
+    }
+
+    fn play(&mut self, ui: &Ui<'_>, music: Music) {
         match music {
             Music::Library(args) => self.shared.play(ui, args),
             Music::Preview(url) => self.suggestions.preview(ui, &mut self.shared, &url),

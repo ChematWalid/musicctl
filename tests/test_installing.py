@@ -6,14 +6,17 @@ import io
 import json
 import sys
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
 import pytest
 
 from musicctl.cli import main
+from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
+from musicctl.core.models import TrackResult
+from musicctl.core.store import PlaylistStore
+from musicctl.download.spotdl_env import find_spotdl
 from musicctl.services import installing, setup
 from tests.conftest import REAL_PATH, executable, on_linux
 
@@ -74,7 +77,7 @@ def test_all_that_is_missing_is_installed_and_found_at_once(
     computer: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
     before = states(cfg, capsys)
-    assert before == {"mpv": "needed", "yt-dlp": "needed", "spotdl": "optional", "ffmpeg": "needed"}
+    assert before == {"mpv": "needed", "yt-dlp": "needed", "spotdl": "needed", "ffmpeg": "needed"}
     code, lines = ask(cfg, capsys, "--install", *before)
     assert (code, lines) == (0, [f"{name}: installed." for name in before])
     assert set(states(cfg, capsys).values()) == {"installed"}
@@ -84,19 +87,22 @@ def test_all_that_is_missing_is_installed_and_found_at_once(
     assert (computer / "asked").read_text() == asked, "what is there is not installed again"
 
 
-def test_the_line_of_spotdl_says_why_it_is_not_ticked(computer: Path) -> None:
+def test_the_line_of_a_program_says_what_it_is_for_and_what_comes_with_it(computer: Path) -> None:
     line = next(it.text for it in installing.offers() if it.name == "spotdl")
     assert line.startswith("spotdl, for Spotify, playlists and the login of YouTube Music")
-    assert "It brings uv, which it needs." in line and line.endswith(installing.NOT_TICKED)
+    assert line.endswith("It brings uv, which it needs.")
 
 
-def test_one_that_is_ticked_does_not_say_that_it_is_not(
-    computer: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_guide_still_opens_after_the_installer(
+    computer: Path, sandbox: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    ticked = replace(setup.PROGRAMS["spotdl"], ticked=True)
-    monkeypatch.setitem(setup.PROGRAMS, "spotdl", ticked)
-    offer = next(it for it in installing.offers() if it.name == "spotdl")
-    assert offer.state == "needed" and installing.NOT_TICKED not in offer.text
+    """The installer runs before the first start, and leaves an activity log."""
+    assert main(["setup", "--install", *setup.PROGRAMS]) == 0
+    capsys.readouterr()
+    assert main(["--json", "setup"]) == 0
+    found = json.loads(capsys.readouterr().out)["data"]
+    assert found["needed"]
+    assert all(it["found"] for it in found["programs"])
 
 
 def test_one_that_fails_says_why_and_the_others_come(
@@ -182,8 +188,9 @@ def test_whatever_needs_spotdl_says_so_in_the_same_way(
     assert main(["-c", str(cfg.path), "playlist", "create", "Mix"]) == 0
     capsys.readouterr()
     assert main(["-c", str(cfg.path), "--json", *args]) == 1
-    error = json.loads(capsys.readouterr().out)["error"]
-    assert (error["message"], error["action"]) == ("spotDL is not installed.", "install_spotdl")
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["meta"]["needs"] == "spotdl"
+    assert answer["error"]["action"] == "install_programs"
     assert not (computer / "asked").exists()
 
 
@@ -193,6 +200,7 @@ def test_in_a_terminal_it_is_installed_and_the_command_goes_on(
     at_terminal("y\n")
     assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 0
     assert "music.youtube.com" in capsys.readouterr().out
+    assert "It brings uv, which it needs." in cast(Terminal, sys.stderr).getvalue()
     assert (computer / "asked").read_text() == "install --id astral-sh.uv --silent\n"
 
 
@@ -222,3 +230,113 @@ def test_a_timer_is_never_asked(
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
     assert main(["-c", str(cfg.path), "sync", "spotify"]) == 1
     assert not (computer / "asked").exists()
+
+
+def test_the_end_of_the_input_is_a_no(
+    computer: Path, cfg: MusicConfig, at_terminal: Callable[[str], None]
+) -> None:
+    at_terminal("")
+    assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 1
+    assert not (computer / "asked").exists()
+
+
+@pytest.mark.parametrize("where", ["builtins.input", "musicctl.services.installing.install"])
+def test_ctrl_c_cancels_the_command(
+    computer: Path,
+    cfg: MusicConfig,
+    at_terminal: Callable[[str], None],
+    monkeypatch: pytest.MonkeyPatch,
+    where: str,
+) -> None:
+    def interrupted(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    at_terminal("y\n")
+    monkeypatch.setattr(where, interrupted)
+    assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 130
+    assert "Interrupted." in cast(Terminal, sys.stderr).getvalue()
+
+
+LINK = "https://open.spotify.com/track/1"
+
+
+@pytest.fixture
+def two_songs(monkeypatch: pytest.MonkeyPatch, cfg: MusicConfig) -> list[str]:
+    """One is found by its name, the other is a link to Spotify. Returns what was downloaded."""
+    downloaded: list[str] = []
+
+    def download(_: MusicConfig, query: str = "", title: str = "", **__: object) -> TrackResult:
+        if query:
+            find_spotdl()
+        name = "Linked" if query else title
+        downloaded.append(name)
+        path = cfg.tracks_dir / f"Mira - {name}.mp3"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+        return TrackResult(path=path, label=f"Mira - {name}", duration=60, reused=False)
+
+    monkeypatch.setattr("musicctl.ops.batch.resolve_and_download", download)
+    monkeypatch.setattr("musicctl.ops.importing.resolve_and_download", download)
+    return downloaded
+
+
+def lists(folder: Path) -> dict[str, Path]:
+    rows = [{"artist": "Mira", "title": "Bahr"}, {"url": LINK}]
+    (folder / "songs.json").write_text(json.dumps(rows))
+    (folder / "Mix.m3u").write_text(
+        f"#EXTM3U\n#EXTINF:60,Mira - Bahr\nBahr.mp3\n#EXTINF:60,Mira - Linked\n{LINK}\n"
+    )
+    return {"batch": folder / "songs.json", "import": folder / "Mix.m3u"}
+
+
+@pytest.mark.parametrize("command", ["batch", "import"])
+def test_a_list_goes_on_and_has_nothing_twice(
+    computer: Path,
+    cfg: MusicConfig,
+    tmp_path: Path,
+    two_songs: list[str],
+    at_terminal: Callable[[str], None],
+    command: str,
+) -> None:
+    at_terminal("y\n")
+    line = ["-c", str(cfg.path), command, str(lists(tmp_path)[command]), "-p", "Mix"]
+    assert main(line) == 0
+    assert "Linked" in two_songs
+    names = [entry.filename for entry in PlaylistStore(cfg).load("Mix")]
+    assert sorted(names) == ["Mira - Bahr.mp3", "Mira - Linked.mp3"]
+
+
+@pytest.mark.parametrize("command", ["batch", "import"])
+def test_a_list_that_may_have_songs_twice_is_not_run_again(
+    computer: Path,
+    cfg: MusicConfig,
+    tmp_path: Path,
+    two_songs: list[str],
+    at_terminal: Callable[[str], None],
+    command: str,
+) -> None:
+    at_terminal("y\n")
+    line = ["-c", str(cfg.path), command, str(lists(tmp_path)[command]), "-p", "Mix", "--force"]
+    assert main(line) == 1
+    assert not (computer / "asked").exists()
+    assert len(PlaylistStore(cfg).load("Mix")) == 1
+
+
+def test_a_program_of_several_steps_is_not_run_again(
+    computer: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def needs(text: str) -> str:
+        assert main(["-c", str(cfg.path), "--json", "query", text]) == 2
+        return str(json.loads(capsys.readouterr().out)["meta"]["needs"])
+
+    assert needs("library | play --background") == "mpv"
+    assert needs("library | add Mix; library | play --background") == ""
+
+
+def test_the_activity_has_one_run_that_went_well(
+    computer: Path, cfg: MusicConfig, tmp_path: Path, two_songs: list[str], at_terminal: Callable[[str], None]
+) -> None:
+    at_terminal("y\n")
+    assert main(["-c", str(cfg.path), "batch", str(lists(tmp_path)["batch"]), "-p", "Mix"]) == 0
+    [entry] = ActivityLog(cfg.state_dir).entries()
+    assert (entry.state, entry.error, entry.action, entry.missing) == ("done", None, "", 0)

@@ -20,7 +20,7 @@ from typing import IO
 from ..actions import Action
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
-from ..errors import MusicctlError, UsageError
+from ..errors import MusicctlError, NoPlayerError, UsageError
 from ..platform.files import make_private_folder, remove_tree
 from ..platform.ipc import address
 from ..platform.players import alive, end, folders, owns, start
@@ -58,7 +58,7 @@ instance of its own (-9): without it, the files would go to the one the user has
 def require_installed(player: str) -> None:
     """Raises `UsageError` when the program of `player` is missing."""
     if find_program(PLAYERS[player][0]) is None:
-        raise UsageError(f"{player} is not installed.", action="install_programs")
+        raise NoPlayerError(f"{player} is not installed.", program=player)
 
 
 def installed_players() -> list[str]:
@@ -75,7 +75,7 @@ def choose_player(cfg: MusicConfig, requested: str = "") -> str:
         return str(wanted)
     if installed := installed_players():
         return installed[0]
-    raise UsageError("No player is installed. Install mpv to play music here.", action="install_programs")
+    raise NoPlayerError("No player is installed. Install mpv to play music here.", program="mpv")
 
 
 def way_to_mpv() -> Action:

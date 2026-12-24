@@ -13,7 +13,7 @@ use super::missing::{Missing, asked, without_rows};
 use super::model::Model;
 use super::problem::Action;
 use super::shared::Shared;
-use super::spotdl::is_missing;
+use super::waiting::missing_program;
 use crate::text::now;
 
 /// Jobs kept in the list after they ended.
@@ -259,8 +259,8 @@ impl Model {
         let Some(then) = then else { return };
         if cancelled {
             then(self, ui, Err(CANCELLED.into()));
-        } else if is_missing(&result) && !by_itself {
-            self.run_with_spotdl(ui, Job::new(number, title, &args, then), result);
+        } else if let Some(program) = missing_program(&result).filter(|_| !by_itself) {
+            self.run_with_program(ui, program, Job::new(number, title, &args, then), result);
         } else {
             then(self, ui, result);
         }

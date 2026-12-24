@@ -64,9 +64,19 @@ function Set-FailingWinget([int]$Seconds) {
     $env:PATH = "$env:RUNNER_TEMP\no-internet;$realPath"
 }
 
+function Open-Guide {
+    <# .SYNOPSIS
+    The first start after the installer, which has run musicctl already. #>
+    Open-Window "$app\musicctl-gui.exe"
+    Wait-Shown "Welcome to musicctl"
+}
+function Stop-Musicctl {
+    Get-Process "musicctl*" | Where-Object Path -like "$app\*" | Stop-Process -Force
+    [void](Wait-For "the end of musicctl" { -not (Get-Process "musicctl*" | Where-Object Path -like "$app\*") })
+}
+
 function Install-All {
     Invoke-Click "yt-dlp"
-    Invoke-Click "spotdl"
     Save-Picture "programs-6-all"
     Send-Key "%i"
     Start-Sleep 5
@@ -78,6 +88,15 @@ function Install-All {
     Close-Setup
     $states = Get-States
     foreach ($name in $programs) { Assert ($states[$name] -eq "installed") "$name is found" }
+    Open-Guide
+    foreach ($button in "Set up", "Use this folder") { Invoke-Click $button }
+    Wait-Shown "Your songs are in*"
+    Invoke-Click "Next"
+    Wait-Shown "Do you have songs already?"
+    Invoke-Click "Next"
+    Wait-Shown "What musicctl needs"
+    Save-Picture "programs-9-guide"
+    Stop-Musicctl
 
     [void](New-Item -ItemType Directory -Force "$env:APPDATA\mpv")
     Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
@@ -110,7 +129,7 @@ Open-ProgramsPage $LargeText
 Save-Picture "programs-1-large-text"
 Assert (Test-Ticked "mpv") "mpv is ticked"
 Assert (Test-Ticked "ffmpeg") "ffmpeg is ticked"
-Assert (-not (Test-Ticked "spotdl")) "spotdl is not"
+Assert (Test-Ticked "spotdl") "spotdl is ticked"
 Send-Key "{ENTER}"
 [void](Wait-For "the end" { Get-Line "Not everything was installed" })
 Save-Picture "programs-2-failed-large-text"
@@ -118,6 +137,8 @@ Assert ((Get-Line "mpv").Current.Name -like "*There is no internet.*") "the page
 Send-Key "{ENTER}"
 Close-Setup
 Assert ((Get-States)["mpv"] -eq "needed") "musicctl is installed and says that mpv is missing"
+Open-Guide
+Stop-Musicctl
 
 $isRepair = $true
 Set-FailingWinget 8
@@ -142,7 +163,7 @@ Save-Picture "programs-5-again"
 if ($Winget) {
     Install-All
 } else {
-    foreach ($name in "mpv", "ffmpeg") { Invoke-Click $name }
+    foreach ($name in "mpv", "spotdl", "ffmpeg") { Invoke-Click $name }
     Send-Key "{ENTER}"
     Close-Setup
 }
@@ -151,6 +172,7 @@ $run = Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/
 [void]$run.Handle
 $run.WaitForExit()
 Assert ($run.ExitCode -eq 0) "a program that nobody knows does not make a silent installation fail"
+Assert ([bool](Select-String "invalid choice: 'no-such-program'" "$PWD\programs-silent.log")) "the log says why"
 $run = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
 Assert ($run.ExitCode -eq 0) "it is uninstalled"
 if ($Winget) { Assert ([bool](Get-Command mpv, yt-dlp -ErrorAction SilentlyContinue)) "the programs stay when musicctl goes" }

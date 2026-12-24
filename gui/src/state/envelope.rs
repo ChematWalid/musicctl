@@ -36,6 +36,8 @@ pub struct Meta {
     /// What the warnings lead to.
     pub actions: Vec<Action>,
     pub dry_run: bool,
+    /// A program that is missing. Once it is there, the same command can run again.
+    pub needs: String,
     /// What a search looked for instead, as nothing has the given words.
     pub corrected: Option<String>,
     /// What a dry run would change.
@@ -76,6 +78,10 @@ impl Envelope {
         self.error.as_ref().is_some_and(|e| {
             e.kind == "ExitCode" && (e.message.is_empty() || self.meta.warnings.contains(&e.message))
         })
+    }
+
+    pub fn missing_program(&self) -> Option<String> {
+        (!self.ok && !self.meta.needs.is_empty()).then(|| self.meta.needs.clone())
     }
 
     /// Why the command failed, and what that leads to.

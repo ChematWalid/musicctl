@@ -39,7 +39,6 @@ mod settings;
 mod setup;
 mod sidebar;
 mod sorting;
-mod spotdl;
 
 mod menus;
 mod suggestions;
@@ -47,6 +46,7 @@ mod tag_dialog;
 mod taste;
 mod tools;
 mod updated;
+mod waiting;
 mod year;
 
 use super::*;

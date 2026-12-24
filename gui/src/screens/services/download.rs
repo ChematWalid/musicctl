@@ -16,7 +16,7 @@ pub struct Download {
 impl Download {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
         update(ui, shared);
-        if let Some(links) = shared.spotdl.given_back(&args!["sync", "spotify", "--playlist"]) {
+        if let Some(links) = shared.waiting.given_back(&args!["sync", "spotify", "--playlist"]) {
             self.links = links.join("\n");
         }
         section(ui, "Download playlists by link", "", |ui| {

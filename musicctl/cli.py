@@ -13,11 +13,11 @@ from .app import App, open_app
 from .commands import COMMANDS, Context
 from .commands.base import commands_by_name, run_command
 from .commands.config_secret import refuse_value
-from .commands.offering import installs_spotdl
+from .commands.offering import installs_what_it_needs
 from .core.config import load_config
 from .core.jobs import JobCancelled
 from .core.messages import TerminalFormatter
-from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError, UsageError
+from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError, ProgramMissingError, UsageError
 from .language.expr import FIELDS
 from .platform import folders
 from .platform.programs import complete_path
@@ -141,6 +141,7 @@ def dispatch(
         return outcome.code, None
     except MusicctlError as exc:
         log.error("%s", exc)
+        out.needs = exc.program if isinstance(exc, ProgramMissingError) else ""
         return exc.exit_code, exc
     except (FileNotFoundError, ValueError) as exc:
         log.error("%s", exc)
@@ -249,6 +250,10 @@ def _command_in(argv: list[str]) -> str:
     return next((known[word].name for word in argv if word in known), "")
 
 
+def _output(args: argparse.Namespace) -> Output:
+    return Output(json_mode=args.json_out, quiet=args.quiet, command=args.spec.name, dry_run=args.dry_run)
+
+
 def main(argv: list[str] | None = None) -> int:
     """
     CLI entry point. Returns the process exit code.
@@ -274,14 +279,21 @@ def main(argv: list[str] | None = None) -> int:
             plugins.log_problems()
         raise
     configure_logging(args.verbose, args.quiet)
-    out = Output(json_mode=args.json_out, quiet=args.quiet, command=args.spec.name, dry_run=args.dry_run)
+    out = _output(args)
     plugins.log_problems()
 
     def app() -> App:
         return open_app(load_config(args.config, must_exist=args.spec.needs_config))
 
     code, error = dispatch(args, argv, out, app)
-    if installs_spotdl(args, out, error):
+    try:
+        goes_on = installs_what_it_needs(args, out)
+    except KeyboardInterrupt as exc:
+        log.error("Interrupted.")
+        code, error, goes_on = EXIT_CANCELLED, exc, False
+    if goes_on:
+        out.finish(code, error)
+        out = _output(args)
         code, error = dispatch(args, argv, out, app)
     out.finish(code, error)
     return code

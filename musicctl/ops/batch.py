@@ -12,6 +12,7 @@ from ..core.models import TrackResult
 from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
 from ..download import SPOTDL, YOUTUBE, refusal, resolve_and_download, way_out, written_by_others
+from ..errors import ProgramMissingError
 from ..inputs.batch import BatchItem
 from .duplicates import DuplicatePolicy
 from .edit import add_track
@@ -51,6 +52,8 @@ class BatchReport:
     changed: list[str] = field(default_factory=list)
     failed: list[dict[str, Any]] = field(default_factory=list)
     errors: int = 0
+    needs: str = ""
+    """A program without which rows failed. A second run then adds only those."""
 
 
 def add_batch(
@@ -87,6 +90,8 @@ def add_batch(
             log.error("Row %d failed (%s): %s", idx, hint, exc, extra=way_out(exc, targets[0]))
             report.failed.append({"row": idx, **refusal(hint, exc)})
             report.errors += 1
+            if isinstance(exc, ProgramMissingError) and options.on_duplicate == "skip":
+                report.needs = exc.program
             continue
         results = _add_to(store, targets, track, position, options, report.changed)
         report.items.append({"row": idx, "track": track.path.name, "results": results})

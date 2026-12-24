@@ -9,13 +9,14 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from pathlib import Path
 
 from .actions import Action
-from .core.activity import ActivityLog, Origin, State
+from .core.activity import ActivityLog, Entry, Kind, Origin, State
 from .core.config import MusicConfig
 from .core.jobs import current_job
 from .core.secrets import HIDDEN, redact
-from .errors import EXIT_CANCELLED, EXIT_PARTIAL, MusicctlError, UnreadableError
+from .errors import EXIT_CANCELLED, EXIT_PARTIAL, MusicctlError, ProgramMissingError, UnreadableError
 from .platform import programs
 from .platform.timers import started_by_timer
 from .ui.output import Output
@@ -50,6 +51,8 @@ DONE = {
     **{"Undo": "Undid", "Unpin": "Unpinned"},
 }
 """The first words of titles, and what they become when the run has ended well."""
+_HELD: dict[tuple[Path, str], Entry] = {}
+"""Runs of this process that lacked a program. The same command, run again, goes on in the entry of the first."""
 SHARED = 6
 """An error message may quote only a part of a secret."""
 
@@ -123,6 +126,14 @@ def _raised(exc: BaseException) -> tuple[str, Action]:
     return str(exc) or type(exc).__name__, exc.action if isinstance(exc, MusicctlError) else ""
 
 
+def _begun(journal: ActivityLog, line: str, title: str, kind: Kind) -> Entry:
+    """The entry of a run that begins, or goes on."""
+    held = _HELD.pop((journal.path, line), None)
+    if held:
+        return journal.resume(replace(held, title=title))
+    return journal.start(origin(), line, title, kind)
+
+
 class Outcome:
     """Receives the exit code of a recorded run."""
 
@@ -146,7 +157,8 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
     journal, began = ActivityLog(cfg.state_dir), time.monotonic()
     try:
         words = _without(_clean(title), hidden)
-        entry = journal.start(origin(), command_line(argv, hidden), words, args.spec.kind_of(args))
+        line = command_line(argv, hidden)
+        entry = _begun(journal, line, words, args.spec.kind_of(args))
     except (OSError, UnreadableError) as exc:
         log.warning("This run is not recorded: %s", exc)
         yield outcome
@@ -166,8 +178,11 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
         raise
     except BaseException as exc:
         why = _raised(exc)
+        out.needs = exc.program if isinstance(exc, ProgramMissingError) else ""
         raise
     finally:
+        if out.needs:
+            _HELD[journal.path, line] = entry
         entry = replace(entry, removed=out.removed, action=why[1], missing=out.missing)
         hidden = args.spec.secrets_of(args)
         error = why[0] and _without(_clean(why[0]), hidden)

@@ -104,6 +104,11 @@ class ActivityLog:
             self._append(entry)
         return entry
 
+    def resume(self, entry: Entry) -> Entry:
+        """Record that a run that had stopped goes on. Raises `OSError` when the log cannot be written."""
+        self._append(entry)
+        return entry
+
     def finish(
         self, entry: Entry, state: State, seconds: float, error: str | None, summary: str | None
     ) -> None:

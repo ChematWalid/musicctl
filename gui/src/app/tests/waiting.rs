@@ -1,4 +1,4 @@
-//! What needs spotDL offers to install it, and then goes on by itself.
+//! What lacks a program offers to install it, and then goes on by itself.
 
 use super::features::{answer, until, until_called};
 use super::*;
@@ -7,16 +7,16 @@ const INSTALL: &str = "setup --install spotdl";
 
 /// musicctl answers to `line` that spotDL is missing, which it can install.
 fn without_spotdl(client: &Fake, line: &str) {
-    let missing = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": "spotDL is not installed.", "exit_code": 1,
-                  "action": "install_spotdl"}});
+    let missing = json!({"ok": false, "data": null, "meta": {"warnings": [], "needs": "spotdl"},
+        "error": {"type": "ProgramMissingError", "message": "spotDL is not installed.", "exit_code": 1,
+                  "action": "install_programs"}});
     client.answers.lock().unwrap().insert(0, (line.into(), missing));
     let steps = ["winget install --id astral-sh.uv", "uv tool install spotdl"];
     answer(
         client,
         "setup --programs",
         json!([{"name": "mpv", "state": "installed"},
-        {"name": "spotdl", "state": "optional", "steps": steps, "brings": "uv"}]),
+        {"name": "spotdl", "state": "needed", "steps": steps, "brings": "uv"}]),
     );
 }
 
@@ -151,25 +151,70 @@ fn the_question_fits_in_every_window() {
     for (name, theme) in themes {
         for (size, (w, h), text) in [("small", (900, 480), 1.0), ("large-text", (1200, 760), 1.5)] {
             let (client, mut harness) = start();
-            harness.ctx.set_theme(theme(Default::default()));
+            harness.ctx.set_theme(cpui::Theme { motion: 0.0, ..theme(Default::default()) });
             harness.ctx.set_system_text_scale(text);
+            harness.resize(w, h);
             without_spotdl(&client, "add ");
             installs(&client, "winget: There is no internet.");
             add_a_link(&mut harness, "https://open.spotify.com/track/1");
             draw_until(&mut harness, "the question", asks);
-            harness.resize(w, h);
             harness.settle();
-            picture(&harness, &format!("spotdl-1-{name}-{size}"));
+            picture(&harness, &format!("program-1-{name}-{size}"));
             harness.click(Role::Button, "Install spotDL");
             until(&mut harness, "winget: There is no internet.");
             harness.settle();
-            picture(&harness, &format!("spotdl-2-{name}-{size}"));
+            picture(&harness, &format!("program-2-{name}-{size}"));
             let again = harness.get(Role::Button, "Try again").rect();
             assert!(again.y + again.h <= h as f32 && again.x + again.w <= w as f32, "{size}: {again:?}");
             harness.click(Role::Button, "Not now");
             harness.settle();
-            picture(&harness, &format!("spotdl-3-{name}-{size}"));
+            picture(&harness, &format!("program-3-{name}-{size}"));
             assert_eq!(song(&harness), "https://open.spotify.com/track/1");
         }
     }
+}
+
+#[test]
+fn a_song_plays_when_mpv_is_installed() {
+    let (client, mut harness) = start();
+    let missing = json!({"ok": false, "data": null, "meta": {"warnings": [], "needs": "mpv"},
+        "error": {"type": "NoPlayerError", "message": "No player is installed.", "exit_code": 2,
+                  "action": "install_programs"}});
+    client.answers.lock().unwrap().insert(0, ("play ".into(), missing));
+    let steps = ["winget install --id shinchiro.mpv"];
+    answer(&client, "setup --programs", json!([{"name": "mpv", "state": "needed", "steps": steps}]));
+    calls(&client);
+    harness.click(Role::Button, "Play");
+    until(&mut harness, "“Play music” needs mpv, and goes on by itself when it is installed.");
+    harness.settle();
+    let first = calls(&client)[0].clone();
+    client.answers.lock().unwrap().retain(|(start, _)| start != "play ");
+    answer(&client, "setup --install mpv", json!([{"name": "mpv", "problem": ""}]));
+    harness.click(Role::Button, "Install mpv");
+    let ran = until_called(&client, &mut harness, &first);
+    assert_eq!(ran.iter().filter(|line| ["setup --install mpv", &first].contains(&line.as_str())).count(), 2);
+    assert_eq!(harness.app.page, Page::Tracks);
+}
+
+/// A list of songs of which one needed spotDL: the others are there already, and that is told.
+#[test]
+fn not_now_still_tells_what_was_done() {
+    let (client, mut harness) = start();
+    let row = json!({"row": 2, "song": "https://open.spotify.com/track/1", "why": "spotdl is not installed.",
+        "artist": "", "title": "", "choices": []});
+    let partly = json!({"ok": false, "data": {"processed": 1, "errors": 1, "items": [], "failed": [row]},
+        "meta": {"warnings": [], "needs": "spotdl"},
+        "error": {"type": "ExitCode", "message": "", "exit_code": 1, "action": ""}});
+    without_spotdl(&client, "batch");
+    client.answers.lock().unwrap().insert(0, ("batch".into(), partly));
+    let songs = json!([{"title": "One"}, {"url": "https://open.spotify.com/track/1"}]);
+    harness.app.shared.send(Box::new(move |model, ui| {
+        model.shared.download_songs(ui, &songs, "Mix", "Download songs into Mix".into(), |_| {});
+    }));
+    draw_until(&mut harness, "the question", asks);
+    harness.settle();
+    harness.click(Role::Button, "Not now");
+    draw_until(&mut harness, "the song that is missing", |harness| {
+        !harness.app.shared.refusals.list.is_empty()
+    });
 }

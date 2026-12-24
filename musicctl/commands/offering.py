@@ -1,35 +1,42 @@
-"""spotDL is offered where a command turns out to need it."""
+"""A program that a command lacks is offered in the terminal."""
 
 from __future__ import annotations
 
 import argparse
 import sys
 
-from ..errors import MusicctlError
 from ..services import installing
 from ..ui.output import Output
 
 
-def installs_spotdl(args: argparse.Namespace, out: Output, error: BaseException | None) -> bool:
+def installs_what_it_needs(args: argparse.Namespace, out: Output) -> bool:
     """
-    Whether spotDL is there now, so that the command that ended with `error` can run again.
+    Whether the program that the command lacked is there now, so that it can run again.
 
     Only somebody at a terminal is asked: never a timer, a pipe, or a program that reads JSON.
     """
-    if not isinstance(error, MusicctlError) or error.action != "install_spotdl":
-        return False
     if out.json_mode or args.dry_run or not (sys.stdin.isatty() and sys.stderr.isatty()):
         return False
-    offer = next(it for it in installing.offers() if it.name == "spotdl")
-    if offer.state == "impossible":
+    offer = next((it for it in installing.offers() if it.name == out.needs), None)
+    if offer is None or offer.state == "impossible":
         return False
     what = args.spec.title_of(args) or f"musicctl {args.spec.name}"
     brings = f" It brings {offer.brings}, which it needs." if offer.brings else ""
-    print(f"{what}: this needs spotDL.{brings}", file=sys.stderr)
-    if not input("Install it now? [y/N] ").strip().lower().startswith("y"):
+    print(f"{what}: this needs {offer.name}.{brings}", file=sys.stderr)
+    if not _agrees():
         return False
-    print("Installing spotDL. This can take some minutes.", file=sys.stderr)
-    problem = installing.install("spotdl").problem
+    print(f"Installing {offer.name}. This can take some minutes.", file=sys.stderr)
+    problem = installing.install(offer.name).problem
     if problem:
-        print(f"spotDL is not installed. {problem}\nBy hand: {', then '.join(offer.steps)}", file=sys.stderr)
+        by_hand = ", then ".join(offer.steps)
+        print(f"{offer.name} is not installed. {problem}\nBy hand: {by_hand}", file=sys.stderr)
     return not problem
+
+
+def _agrees() -> bool:
+    """The end of the input (Ctrl+D) is a no."""
+    try:
+        return input("Install it now? [y/N] ").strip().lower().startswith("y")
+    except EOFError:
+        print(file=sys.stderr)
+        return False

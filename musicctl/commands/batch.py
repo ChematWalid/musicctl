@@ -49,7 +49,7 @@ def run(ctx: Context) -> int:
     )
     tracker = ctx.progress(len(items))
     report = add_batch(ctx.store, items, options, tracker.update)
-    done, errors = len(report.items), report.errors
+    done, errors, ctx.out.needs = len(report.items), report.errors, report.needs
     tracker.finish(detail=f"{done} succeeded, {errors} failed")
     refreshed = ctx.refresh(report.changed)
     ctx.out.emit(

@@ -75,7 +75,7 @@ def test_what_winget_installs_is_found_without_a_restart(
             assert ask(state, "player", "status")["state"] == "playing"
             ask(state, "player", "stop")
             missing = envelope(state, "auth", "ytmusic", "--start")
-            assert missing["error"]["action"] == "install_spotdl"
+            assert missing["meta"]["needs"] == "spotdl"
             assert ask(state, "setup", "--install", "spotdl") == [{"name": "spotdl", "problem": ""}]
             assert "music.youtube.com" in ask(state, "auth", "ytmusic", "--start")["instructions"]
         finally:
