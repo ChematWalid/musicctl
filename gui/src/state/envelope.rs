@@ -48,10 +48,15 @@ pub struct Meta {
 impl Envelope {
     /// The data of a command that succeeded.
     pub fn data<T: DeserializeOwned>(self) -> Result<T, String> {
+        self.data_or_problem().map_err(|problem| problem.text)
+    }
+
+    /// The same, or why it failed with what helps.
+    pub fn data_or_problem<T: DeserializeOwned>(self) -> Result<T, Problem> {
         if !self.ok {
-            return Err(self.message());
+            return Err(self.problem());
         }
-        read(self.data)
+        Ok(read(self.data)?)
     }
 
     /// The player that the command started.

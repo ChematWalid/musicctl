@@ -46,6 +46,11 @@ SPOTDL_PROGRAMS = "~/AppData/Roaming/uv/tools/spotdl/Scripts"
 """Where uv has the programs that came with spotDL."""
 SEARCH = {"NoDefaultCurrentDirectoryInExePath": "1"}
 """What the environment has to say so that programs are only looked for on the PATH, and not in the current folder first."""
+UNREADABLE_BROWSERS = ("chrome", "chromium", "brave", "edge", "opera", "vivaldi")
+"""
+Browsers whose logins yt-dlp cannot read here: they lock the file while they run, and encrypt it for themselves
+(yt-dlp #7271 and #10927).
+"""
 FOLDERS = (
     "%LOCALAPPDATA%/Microsoft/WinGet/Links",
     "%ProgramFiles%/WinGet/Links",

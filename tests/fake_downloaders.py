@@ -30,9 +30,15 @@ def song(path, artist, title, seconds, video, album=""):
     tags.add(COMM(encoding=3, lang="eng", desc="", text=["https://www.youtube.com/watch?v=" + video]))
     tags.save(path)
 
+refusals = here / "refusals.txt"
+if name == "yt-dlp" and refusals.exists() and (left := int(refusals.read_text(encoding="utf-8"))):
+    refusals.write_text(str(left - 1), encoding="utf-8")
+    sys.exit("ERROR: [youtube] xyz: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies")
 if name in found["broken"]:
-    sys.exit("no network")
-if name == "spotdl":
+    sys.exit(found["why"])
+if name == "spotdl" and found["swallowed"]:
+    print("AudioProviderError: YT-DLP download error - https://music.youtube.com/watch?v=xyz")
+elif name == "spotdl":
     folder, m3u = pathlib.Path.cwd(), pathlib.Path(args[args.index("--m3u") + 1])
     lines = []
     for it in found["spotdl"]:
@@ -79,10 +85,26 @@ class Downloaders:
         youtube: list[dict[str, Any]] | None = None,
         spotdl: list[dict[str, Any]] | None = None,
         broken: tuple[str, ...] = (),
+        swallowed: bool = False,
+        why: str = "no network",
     ) -> None:
-        """The results of a search on YouTube, the songs that spotDL writes, and the programs that fail."""
-        found = {"youtube": youtube or [], "spotdl": spotdl or [], "broken": broken}
+        """
+        The results of a search on YouTube, the songs that spotDL writes, and the programs that fail and why.
+
+        `swallowed`: spotDL gets no video and, as it does, keeps the reason for itself.
+        """
+        found = {
+            "youtube": youtube or [],
+            "spotdl": spotdl or [],
+            "broken": broken,
+            "swallowed": swallowed,
+            "why": why,
+        }
         (self._folder / "found.json").write_text(json.dumps(found), encoding="utf-8")
+
+    def refuse(self, times: int) -> None:
+        """YouTube takes this computer for a robot the next `times`."""
+        (self._folder / "refusals.txt").write_text(str(times), encoding="utf-8")
 
     def calls(self) -> list[list[str]]:
         """Every call: the program and its arguments."""

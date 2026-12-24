@@ -14,6 +14,8 @@ pub enum Action {
     PruneOrphans,
     MoveLibrary,
     ShowLibrary,
+    ConnectDisk,
+    KeepLibrary,
     AddSongs,
     AddSong,
     LoginSpotify,
@@ -39,6 +41,13 @@ pub enum Action {
     Nothing,
 }
 
+impl Action {
+    /// The library may be back the next time it is looked for.
+    pub fn is_missing_disk(self) -> bool {
+        matches!(self, Action::ConnectDisk | Action::KeepLibrary)
+    }
+}
+
 /// It can be used as its text.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Problem {
@@ -59,6 +68,12 @@ impl Deref for Problem {
 impl From<String> for Problem {
     fn from(text: String) -> Problem {
         Problem { text, ..Problem::default() }
+    }
+}
+
+impl From<Problem> for String {
+    fn from(problem: Problem) -> String {
+        problem.text
     }
 }
 
