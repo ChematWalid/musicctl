@@ -242,21 +242,24 @@ fn the_setup_can_run_again() {
     assert!(harness.find(Role::Button, "Use this folder").is_none(), "nobody loses a library here");
 }
 
+/// With the space, it is not `player status`.
+const PLAY: &str = "play ";
+
 /// What `play` says without mpv, and then the setup without it.
-fn no_player(client: &Fake, command: &str) {
+fn no_player(client: &Fake) {
     let refused = json!({"ok": false, "data": null, "meta": {"warnings": []}, "error": {"type": "UsageError",
         "message": "No player is installed.", "exit_code": 2, "action": "install_programs"}});
-    client.answers.lock().unwrap().insert(0, (command.into(), refused));
+    client.answers.lock().unwrap().insert(0, (PLAY.into(), refused));
     let mut without = state(3);
     without["programs"][0] = program("mpv", false, &["sudo pacman -S mpv"]);
     answer(client, "setup", without);
 }
 
 /// To the terminal and back.
-fn install_elsewhere(client: &Fake, harness: &mut Harness<Gui>, command: &str) {
+fn install_elsewhere(client: &Fake, harness: &mut Harness<Gui>) {
     harness.ctx.set_window_focused(false);
     harness.settle();
-    client.answers.lock().unwrap().retain(|(start, _)| start != command);
+    client.answers.lock().unwrap().retain(|(start, _)| start != PLAY);
     answer(client, "setup", state(3));
     harness.ctx.set_window_focused(true);
     until(harness, "mpv: found");
@@ -266,7 +269,7 @@ fn install_elsewhere(client: &Fake, harness: &mut Harness<Gui>, command: &str) {
 #[test]
 fn from_a_song_without_a_player_to_the_song_that_plays() {
     let (client, mut harness) = start();
-    no_player(&client, "play");
+    no_player(&client);
     calls(&client);
     harness.click(Role::Button, "Play");
     until(&mut harness, "No player is installed.");
@@ -281,10 +284,10 @@ fn from_a_song_without_a_player_to_the_song_that_plays() {
     harness.click(Role::Button, "Check again");
     until(&mut harness, "Still missing: mpv, ffmpeg, yt-dlp, spotdl");
 
-    install_elsewhere(&client, &mut harness, "play");
+    install_elsewhere(&client, &mut harness);
     picture(&harness, "a-player");
     harness.click(Role::Button, "Play what you chose");
-    assert_eq!(until_called(&client, &mut harness, "play"), [chosen.clone()]);
+    assert_eq!(until_called(&client, &mut harness, "play"), std::slice::from_ref(chosen));
     assert_eq!(harness.app.page, Page::Tracks, "where the song was chosen");
     assert!(harness.app.model.setup.wanted.is_none());
 }
@@ -293,14 +296,14 @@ fn from_a_song_without_a_player_to_the_song_that_plays() {
 #[test]
 fn from_a_preview_without_a_player_to_the_preview() {
     let (client, mut harness) = suggestions::discover();
-    no_player(&client, "play");
+    no_player(&client);
     harness.click(Role::Button, "Preview: New - First");
     until(&mut harness, "No player is installed.");
     harness.settle();
     assert!(!shows(&harness, "No preview of this song"));
     harness.click(Role::Button, "Show the programs");
     until(&mut harness, "mpv: missing");
-    install_elsewhere(&client, &mut harness, "play");
+    install_elsewhere(&client, &mut harness);
     assert!(harness.find(Role::Button, "Play what you chose").is_none(), "yt-dlp is still missing");
     let mut all = state(3);
     all["programs"][2] = program("yt-dlp", true, &[]);

@@ -80,7 +80,8 @@ fn from_a_login_to_its_playlists() {
     harness.click(Role::Button, "Finish");
     until(&mut harness, "Saved, not confirmed");
     assert!(shows(&harness, "YouTube does not answer."));
-    assert!(harness.find(Role::Button, "Sync your playlists").is_none());
+    assert!(shows(&harness, "Your login to YouTube Music is saved"));
+    assert!(harness.find(Role::Button, "Sync your playlists from YouTube Music").is_none());
     harness.settle();
     picture(&harness, "login-not-confirmed");
 
@@ -90,7 +91,7 @@ fn from_a_login_to_its_playlists() {
     until(&mut harness, "Connected as Mira");
     harness.settle();
     picture(&harness, "login-confirmed");
-    harness.click(Role::Button, "Sync your playlists");
+    harness.click(Role::Button, "Sync your playlists from YouTube Music");
     until(&mut harness, "Only YouTube Music");
     assert!(shows(&harness, "takes all playlists of your account"), "it says so before the click");
 }
