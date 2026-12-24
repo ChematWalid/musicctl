@@ -10,6 +10,7 @@ from typing import Any
 from ...core import jobs
 from ...core.config import MusicConfig
 from ...core.secrets import env_name, get_secret
+from ...download.cookies import for_spotdl
 from ...download.spotdl_env import loggable, resolve_spotdl_python
 from ...errors import MusicctlError
 from ...helpers import HELPERS_DIR
@@ -28,25 +29,33 @@ def credentials(cfg: MusicConfig) -> tuple[str, str]:
     )
 
 
-def run_spotdl(
-    spotdl_bin: str, cfg: MusicConfig, args: list[str], **options: Any
-) -> subprocess.CompletedProcess[str]:
+def spotdl_command(
+    spotdl_bin: str, cfg: MusicConfig, args: list[str]
+) -> tuple[list[str], dict[str, str] | None]:
     """
-    `jobs.run` for spotDL with `args`.
+    The command for spotDL with `args`, and its environment (None: this one).
 
     The secret goes through the environment: other users can read command lines. Raises `MusicctlError` if there is
     one and spotDL is installed in a way that has no Python to take it.
     """
-    cmd, secret = [spotdl_bin, *args], credentials(cfg)[1]
+    cmd, env, secret = [spotdl_bin, *args], None, credentials(cfg)[1]
     if secret:
         if (python := resolve_spotdl_python(spotdl_bin)) is None:
             raise MusicctlError(
                 f"{spotdl_bin} cannot get the secret of your Spotify app: install it with uv."
             )
         cmd = [python, str(HELPERS_DIR / "spotdl_secret.py"), *args]
-        options["env"] = os.environ | {SECRET_VARIABLE: secret}
+        env = os.environ | {SECRET_VARIABLE: secret}
     log.debug("Running: %s", loggable(cmd))
-    return jobs.run(cmd, **options)
+    return cmd, env
+
+
+def run_spotdl(
+    spotdl_bin: str, cfg: MusicConfig, args: list[str], **options: Any
+) -> subprocess.CompletedProcess[str]:
+    """`jobs.run` for spotDL with `args`. Raises like `spotdl_command`."""
+    cmd, env = spotdl_command(spotdl_bin, cfg, args)
+    return jobs.run(cmd, env=env, **options)
 
 
 def common_args(cfg: MusicConfig) -> list[str]:
@@ -70,5 +79,6 @@ def common_args(cfg: MusicConfig) -> list[str]:
         args += ["--audio", *(str(p) for p in dl["audio_providers"])]
     if dl.get("lyrics_providers"):
         args += ["--lyrics", *(str(p) for p in dl["lyrics_providers"])]
+    args += for_spotdl(cfg)
     args += [str(extra) for extra in dl.get("extra_args", [])]
     return args

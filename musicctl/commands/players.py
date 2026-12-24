@@ -70,6 +70,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("list",),
         title=lambda args: "Push every playlist to the players" if args.action == "sync" else "",
         kind="task",
     )

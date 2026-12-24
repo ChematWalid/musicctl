@@ -51,7 +51,10 @@ def seconds(track):
 
 
 def to_item(track, seed):
-    """The fields musicctl needs, or None for unavailable tracks."""
+    """The fields musicctl needs, or None for unavailable tracks. Rather the song than a video of it."""
+    other = track.get("counterpart") or {}
+    if other.get("videoType") == "MUSIC_VIDEO_TYPE_ATV":
+        track = other
     video_id = track.get("videoId")
     title = track.get("title") or ""
     artists = ", ".join(a.get("name", "") for a in (track.get("artists") or []) if a.get("name"))

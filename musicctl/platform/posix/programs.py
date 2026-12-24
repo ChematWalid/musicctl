@@ -33,6 +33,8 @@ SPOTDL_PROGRAMS = "~/.local/share/uv/tools/spotdl/bin"
 """Where uv has the programs that came with spotDL."""
 SEARCH: dict[str, str] = {}
 """What the environment has to say so that programs are only looked for on the PATH: nothing here."""
+UNREADABLE_BROWSERS: tuple[str, ...] = ()
+"""Browsers whose logins yt-dlp cannot read here."""
 FOLDERS = ("~/.local/bin",)
 """Where uv and pipx put programs. What the desktop started often does not know it. Those of the system are on the PATH."""
 

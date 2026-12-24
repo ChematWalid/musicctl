@@ -212,6 +212,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         check=check,
         kind="playback",
         title=lambda args: TITLES.get(args.action, ""),

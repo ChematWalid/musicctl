@@ -6,6 +6,7 @@ use crate::components::account_card::{AccountCard, AccountEvent};
 use crate::components::loaded::loaded;
 use crate::components::secret_rows::{SecretEvent, secret_rows};
 use crate::components::section::section;
+use crate::nav::Command;
 use crate::state::accounts::{Accounts, Login};
 use crate::state::shared::Shared;
 
@@ -23,6 +24,7 @@ const ACCOUNTS: [(&str, AccountCard<'static>); 3] = [
                 "Come back and choose “Use the clipboard”.",
             ],
             needs_code: true,
+            has_playlists: true,
         },
     ),
     (
@@ -40,6 +42,7 @@ const ACCOUNTS: [(&str, AccountCard<'static>); 3] = [
                 "Come back and choose “Use the clipboard”.",
             ],
             needs_code: true,
+            has_playlists: true,
         },
     ),
     (
@@ -50,12 +53,14 @@ const ACCOUNTS: [(&str, AccountCard<'static>); 3] = [
             page: "",
             steps: &["Open the page in the browser and allow access.", "Come back and choose “Finish”."],
             needs_code: false,
+            has_playlists: false,
         },
     ),
 ];
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts) {
-    cards(ui, shared, accounts, &ACCOUNTS.map(|(service, _)| service));
+    let services = ACCOUNTS.map(|(service, _)| service);
+    cards(ui, shared, accounts, &services, true);
     let secrets = shared.options.value.as_ref().map(|options| options.secrets.clone()).unwrap_or_default();
     if secrets.is_empty() {
         return;
@@ -69,11 +74,11 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts) {
     });
 }
 
-/// The logins to these services.
+/// The logins to these services; `onward` leads to the playlists of one that works.
 ///
 /// When it opens, the logins are asked for again, as one may have ended since. What is saved is read also
 /// while a check is under way, which can take long and asks about the logins of before.
-pub fn cards(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts, services: &[&str]) {
+pub fn cards(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts, services: &[&str], onward: bool) {
     if ui.local_mut("opened", || true, std::mem::take) {
         accounts.status.reload();
     }
@@ -81,16 +86,20 @@ pub fn cards(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts, serv
         shared.read_accounts(ui, &mut accounts.status);
     }
     loaded(ui, &accounts.status, |_, _| {});
+    let checking = accounts.status.loading;
     for (service, card) in ACCOUNTS.into_iter().filter(|(service, _)| services.contains(service)) {
         let known = accounts.status.value.iter().flatten().find(|account| account.service == service);
         let login = accounts.logins.get_mut(service);
-        match ui.key(service, |ui| card.show(ui, known, login, shared.editing)) {
+        let card = AccountCard { has_playlists: card.has_playlists && onward, ..card };
+        match ui.key(service, |ui| card.show(ui, known, login, shared.editing, checking)) {
             Some(AccountEvent::LogIn) => {
                 let login = accounts.logins.entry(service).or_default();
                 *login = Login::default();
                 shared.start_login(ui, service, &mut login.started);
             }
             Some(AccountEvent::LogOut) => shared.log_out(ui, service, card.name),
+            Some(AccountEvent::Check) => accounts.status.reload(),
+            Some(AccountEvent::Sync) => ui.trigger(Command::Services),
             Some(AccountEvent::OpenPage(url)) => shared.open_url(ui, url),
             Some(AccountEvent::Finish(code)) => shared.finish_login(ui, service, card.name, &code),
             Some(AccountEvent::Cancel) => drop(accounts.logins.remove(service)),

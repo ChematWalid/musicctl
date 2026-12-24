@@ -17,6 +17,7 @@ from ..platform.files import remove
 from ..platform.programs import command_line
 from ..services.song_address import read_video_id
 from ..smart.tags import read_tags
+from .patience import YouTubeRefusesError
 from .progress import ProgressCallback
 from .providers import NO_NETWORK, OFFLINE
 from .video_titles import NAMES_IN_OTHER_LETTERS, OTHER_LETTERS, Video, difference_of, is_sure, pick
@@ -96,12 +97,17 @@ def refusal(song: str, error: Exception) -> dict[str, Any]:
     """
     For `--json`: a `song` that was not downloaded, why, and other results to choose from.
 
-    `artist` and `title` are what the file has to be called to be found again, as in `add_command`.
+    `artist` and `title` are what the file has to be called to be found again, as in `add_command`. `later`: there is
+    nothing wrong with the song, YouTube refuses this computer.
     """
     (artist, title), choices = ("", ""), []
     if isinstance(error, NoSameSongError):
         (artist, title), choices = error.names, [asdict(choice) for choice in error.choices]
-    return {"song": song, "why": str(error), "artist": artist, "title": title, "choices": choices}
+    later = isinstance(error, YouTubeRefusesError)
+    return {
+        **{"song": song, "why": str(error), "artist": artist, "title": title, "choices": choices},
+        "later": later,
+    }
 
 
 def way_out(error: Exception, playlist: str) -> dict[str, str]:
@@ -142,10 +148,10 @@ def drop_new(path: Path, before: Collection[str]) -> None:
             remove(file, missing_ok=True)
 
 
-def _search(song: str) -> list[Video]:
+def _search(cfg: MusicConfig, song: str) -> list[Video]:
     """What YouTube finds. Raises `MusicctlError` when it cannot be reached."""
     try:
-        return search_videos(song)
+        return search_videos(song, cfg)
     except RuntimeError as exc:
         if OFFLINE.search(str(exc)):
             raise MusicctlError(NO_NETWORK) from exc
@@ -172,10 +178,11 @@ def download_same_song(
     Raises:
         NoSameSongError: If no result is that song. Nothing is downloaded then.
         RuntimeError: If none that is could be downloaded.
+        YouTubeRefusesError: If YouTube refuses this computer.
     """
     if on_progress:
         on_progress(2.0, "Searching YouTube")
-    videos = _search(song)
+    videos = _search(cfg, song)
     fitting, reasons = pick(wanted, videos)
     if not fitting:
         found = [_choice(video, why) for video, why in zip(videos, reasons, strict=True)]

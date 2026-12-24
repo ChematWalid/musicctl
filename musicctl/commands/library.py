@@ -12,7 +12,9 @@ from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL, UsageError
 from ..ops.library import adding, folders, moving, plan
 from ..ops.library.folders import FolderState
+from ..ops.library.identity import remember
 from ..ui.plural import count
+from ..ui.prompt import confirm
 from .base import CommandSpec, Context, register
 
 SHOWN = 10
@@ -27,7 +29,8 @@ def configure(p: argparse.ArgumentParser) -> None:
         choices=list(ACTIONS),
         default="show",
         help="show: both folders (default); use: another library or an empty folder; move: take songs and "
-        "playlists to another folder; add: songs from any folder and those inside it",
+        "playlists to another folder; add: songs from any folder and those inside it; "
+        "keep: go on with an empty folder that was taken for the place of a missing disk",
     )
     p.add_argument("folder", nargs="?", metavar="FOLDER")
     how = p.add_mutually_exclusive_group()
@@ -51,10 +54,10 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
         raise UsageError("--copy, --move and --link go with `library add FOLDER`.")
     if args.give_up and (args.action != "move" or args.folder):
         raise UsageError("--give-up goes with `library move`, without a folder.")
-    if args.action != "show" and not args.folder and not args.give_up:
+    if args.action not in ("show", "keep") and not args.folder and not args.give_up:
         raise UsageError(f"`library {args.action}` needs a folder.")
-    if args.action == "show" and args.folder:
-        raise UsageError("`library show` takes no folder.")
+    if args.action in ("show", "keep") and args.folder:
+        raise UsageError(f"`library {args.action}` takes no folder.")
 
 
 def _locked(ctx: Context) -> AbstractContextManager[object]:
@@ -121,6 +124,18 @@ def _use(ctx: Context) -> int:
     return 0
 
 
+def _keep(ctx: Context) -> int:
+    """Go on with the folders as they are."""
+    if folders.begins_anew(ctx.cfg) and not (ctx.out.json_mode or ctx.dry_run):
+        confirm(
+            "The library begins empty in this folder, and the next sync downloads the songs again. "
+            "Nothing is changed on the disk that is not connected."
+        )
+    folders.keep(ctx.cfg, ctx.dry_run)
+    ctx.out.emit(state(ctx), f"The library stays in {ctx.cfg.tracks_dir}, as it is now.")
+    return 0
+
+
 def _give_up(ctx: Context) -> int:
     with _locked(ctx):
         used, other = moving.give_up(ctx.cfg, ctx.dry_run)
@@ -160,6 +175,8 @@ def _add(ctx: Context) -> int:
     how: adding.How = ctx.args.how or "copy"
     with _locked(ctx):
         done = adding.add(ctx.cfg, ctx.args.folder, how, ctx.dry_run, bar)
+    if not ctx.dry_run:
+        remember(ctx.cfg)
     bar.finish("Songs added")
     verb = "would be added" if ctx.dry_run else "added"
     text = (
@@ -170,7 +187,13 @@ def _add(ctx: Context) -> int:
     return EXIT_PARTIAL if done.failed else 0
 
 
-ACTIONS: dict[str, Callable[[Context], int]] = {"show": _show, "use": _use, "move": _move, "add": _add}
+ACTIONS: dict[str, Callable[[Context], int]] = {
+    "show": _show,
+    "use": _use,
+    "move": _move,
+    "add": _add,
+    "keep": _keep,
+}
 
 
 def run(ctx: Context) -> int:
@@ -181,6 +204,8 @@ def run(ctx: Context) -> int:
 
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" when it only prints)."""
+    if args.action == "keep":
+        return "Go on with the folders of the library as they are"
     if args.give_up:
         return "Change the library back to one place"
     titles = {"use": "Change the library to", "move": "Move the library to", "add": "Add the songs in"}
@@ -194,6 +219,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         title=title,
         kind="task",
         check=check,

@@ -81,6 +81,6 @@ mod tests {
     fn a_decade_is_a_filter() {
         assert_eq!(of_decade("1990s").as_deref(), Some("year>=1990 year<2000"));
         assert_eq!(of_decade(""), None);
-        assert_eq!(of_genre("Hip \"Hop\""), r#"genre="Hip \"Hop\"""#);
+        assert_eq!(of_genre("Hip \"Hop\""), "genre='Hip \"Hop\"'");
     }
 }
