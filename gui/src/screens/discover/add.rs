@@ -18,6 +18,8 @@ pub struct Add {
     target: String,
     /// The number of the job that adds the song in the field, or a result in its place, and that song.
     adding: Option<(u64, String)>,
+    /// The results are to come into view: in a small window they are below it.
+    pub(super) reveal: bool,
 }
 
 impl Add {
@@ -49,7 +51,7 @@ impl Add {
                 }
             }
         });
-        not_downloaded(ui, shared, listening);
+        not_downloaded(ui, shared, listening, std::mem::take(&mut self.reveal));
     }
 
     /// Empties the field once its song is there. One that did not come stays: it may only need another spelling.
@@ -57,9 +59,12 @@ impl Add {
         let done = self.adding.take_if(|(number, _)| !shared.jobs.is_running(*number));
         if let Some((number, song)) = done
             && song == self.song.trim()
-            && shared.jobs.get(number).is_some_and(Job::went_well)
         {
-            self.song.clear();
+            if shared.jobs.get(number).is_some_and(Job::went_well) {
+                self.song.clear();
+            } else {
+                self.reveal = true;
+            }
         }
         if self.adding.is_none() {
             let name = adding(self.song.trim());
@@ -83,14 +88,18 @@ fn progress(ui: &mut Ui<'_>, shared: &mut Shared, number: u64) {
     }
 }
 
-/// The songs that were asked for and are not surely found, if there are any.
-fn not_downloaded(ui: &mut Ui<'_>, shared: &mut Shared, listening: &mut Listening<'_>) {
+/// The songs that were asked for and are not surely found, if there are any. `reveal` scrolls to the last one.
+fn not_downloaded(ui: &mut Ui<'_>, shared: &mut Shared, listening: &mut Listening<'_>, reveal: bool) {
     let songs = shared.refusals.list.clone();
-    if songs.is_empty() {
-        return;
-    }
+    let [last, others @ ..] = &songs[..] else { return };
     let about = "Why, and the closest results of the search. Nothing is downloaded until you choose it.";
     section(ui, "Not downloaded", about, |ui| {
-        refused::show(ui, shared, listening, &songs.iter().collect::<Vec<_>>(), true);
+        let place = ui.column().w_fill();
+        let ((), place) =
+            place.children_with_response(|ui| refused::show(ui, shared, listening, &[last], true));
+        if reveal {
+            ui.scroll_into_view(&place);
+        }
+        refused::show(ui, shared, listening, &others.iter().collect::<Vec<_>>(), true);
     });
 }

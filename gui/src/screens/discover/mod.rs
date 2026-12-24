@@ -47,7 +47,9 @@ impl Discover {
     pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
         if let Wish::Song(words) = wish {
             self.tab = Tab::Add;
-            if !words.is_empty() {
+            if words.is_empty() {
+                self.add.reveal = true;
+            } else {
                 self.add.song = words;
             }
             return;

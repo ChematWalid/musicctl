@@ -90,7 +90,9 @@ fn the_same_list_is_in_the_activity() {
     let (client, mut harness) = start();
     client.answers.lock().unwrap().insert(0, ("add".into(), unsure()));
     harness.app.page = Page::Activity;
-    harness.app.shared.send(Box::new(|model, ui| drop(model.shared.add_song(ui, WORDS, "Mix"))));
+    harness.app.shared.send(Box::new(|model, ui| {
+        model.shared.add_song(ui, WORDS, "Mix");
+    }));
     until(&mut harness, "Mira · 3:51");
     harness.settle();
     picture(&harness, "pick-activity");
