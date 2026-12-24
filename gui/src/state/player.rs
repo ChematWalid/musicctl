@@ -7,6 +7,7 @@ use cpui::Ui;
 use super::client::{Client, Playback, Repeat, Shuffle, State};
 use super::library::Source;
 use super::message::message;
+use super::model::Model;
 use super::pipeline::{pick, pick_each};
 use super::problem::Problem;
 use super::shared::Shared;
@@ -184,18 +185,9 @@ impl Shared {
                     Err((envelope.problem(), envelope.missing_program(), args))
                 }
             },
-            move |model, ui, result: Result<_, (Problem, _, _)>| {
+            move |model, ui, result| {
                 model.shared.starting.take_if(|starting| *starting == asked);
-                match result {
-                    Ok(warnings) => {
-                        model.setup.wanted = None;
-                        model.setup.tried.clear();
-                        for warning in warnings {
-                            message(ui, warning).warning();
-                        }
-                    }
-                    Err((why, program, args)) => model.cannot_play(ui, why, program, Music::Library(args)),
-                }
+                model.play_answered(ui, result);
                 model.shared.control(ui, args!["status"]);
             },
         );
@@ -214,6 +206,24 @@ impl Shared {
     /// See [`Client::own_preview`](super::client::Client::own_preview).
     pub fn own_preview(&self, player: Option<&str>) {
         self.client.own_preview(player);
+    }
+}
+
+/// The warnings, or why nothing plays, the program that is missing, and what was asked for.
+type Started = Result<Vec<String>, (Problem, Option<String>, Vec<String>)>;
+
+impl Model {
+    fn play_answered(&mut self, ui: &mut Ui<'_>, result: Started) {
+        match result {
+            Ok(warnings) => {
+                self.setup.wanted = None;
+                self.setup.tried.clear();
+                for warning in warnings {
+                    message(ui, warning).warning();
+                }
+            }
+            Err((why, program, args)) => self.cannot_play(ui, why, program, Music::Library(args)),
+        }
     }
 }
 

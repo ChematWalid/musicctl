@@ -103,7 +103,7 @@ def test_check_asks_the_services(
     }  # fmt: skip
     assert states(ready, "--check")["lastfm"][0::2] == (
         "expired",
-        "Last.fm user.getInfo failed: Invalid session key",
+        "Your login at Last.fm has ended. Last.fm user.getInfo failed: Invalid session key",
     )
 
     def offline(*args: object, **options: object) -> None:

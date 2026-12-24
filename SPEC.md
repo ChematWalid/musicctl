@@ -543,6 +543,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - `list`: `[{"name", "built", "tracks", ...}]` with every setting of the rule, also those at their default. `built` tells whether the playlist exists, `tracks` how many it has (else `null`).
 - `preview [NAME...]`: `{name: [label]}`; `preview --rule JSON` does it for a rule that is not saved, under the name `""`.
 - `save NAME --rule JSON` creates or replaces a rule and returns it as `list` does. JSON is an object with the settings below (not `name`, `built` or `tracks`); a missing one gets its default. The rule is checked completely first (exit `2`). Only the settings that differ are written, as in `config set`; comments and other tables stay. The name is stored as a playlist name (`AC/DC` becomes `AC_DC`); case does not matter for an existing rule. The playlist is built by `refresh`. A warning tells when an ordinary playlist of that name exists.
+- `save` refuses a name that a playlist without a rule has (`NameTakenError`), unless `--overwrite` is given.
 - `delete NAME [--playlist]` removes the rule, and with the flag its playlist too (`undo NAME` restores the playlist, not the rule): `{"deleted": name, "playlist": name | null}`.
 - `--no-refresh` skips reloading players.
 - `starters`: rules to begin with, `[{"name", "about", "rule"}]`; `rule` can be given to `--rule` (registry `smart/starters.py`).
