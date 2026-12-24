@@ -27,7 +27,7 @@ impl Add {
         self.follow(shared);
         shared.refusals.in_sight = true;
         ui.column().w_fill().max_w(size::FORM_SHORT).gap(space::MEDIUM).children(|ui| {
-            let song = "“Artist - Title”, or a YouTube or Spotify link";
+            let song = "“Artist - Title”, some words to search for, or a YouTube or Spotify link";
             let typed = ui
                 .field("Song")
                 .description(song)

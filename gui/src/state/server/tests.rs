@@ -134,10 +134,11 @@ fn a_dead_server_is_replaced() {
     fake.answer(|request| match request {
         r if r.contains("capabilities") => reply(CAPABLE),
         r if r.contains("Bearer old") => None,
-        _ => reply(r#"{"job": 7}"#),
+        _ => reply(r#"{"job": 7, "entry": "a1"}"#),
     });
     let server = fake.server();
-    assert_eq!(server.start(&args!["sync"]).unwrap(), json!(7));
+    let started = server.start(&args!["sync"], "Sync").unwrap();
+    assert_eq!((started.job, started.entry.as_str()), (json!(7), "a1"));
     server.close().unwrap();
 }
 

@@ -31,11 +31,12 @@ fn job(harness: &Harness<Gui>) -> Value {
 
 #[test]
 fn some_words_become_a_song_in_the_playlist() {
-    for (setup, look) in [
-        (Setup::new().size(1200, 760), "light"),
-        (Setup::new().size(900, 480).theme(theme::dark(Tint::default())), "dark"),
+    for (setup, (width, height), look) in [
+        (Setup::new(), (1200, 760), "light"),
+        (Setup::new().theme(theme::dark(Tint::default())), (900, 480), "dark"),
     ] {
         let (client, mut harness) = start_with(setup);
+        harness.resize(width, height);
         client.ended.lock().unwrap().push((json!(0), json!({"ok": true, "meta": {"warnings": []}})));
         harness.click(Role::Link, "Discover");
         harness.click(Role::Tab, "Add a song");
@@ -54,7 +55,10 @@ fn some_words_become_a_song_in_the_playlist() {
         client.say(json!({"type": "progress", "job": number, "done": 2, "total": 100, "message": "Searching YouTube"}));
         draw_until(&mut harness, "what it does", |harness| shows(harness, "Searching YouTube"));
         picture(&harness, &format!("pick-searching-{look}"));
-        assert!(harness.find(Role::Button, &format!("Cancel Add {WORDS}")).is_some());
+        let cancel = format!("Cancel Add {WORDS}");
+        let buttons = harness.all(Role::Button);
+        let there = buttons.iter().filter(|it| it.name().is_some_and(|name| name == cancel)).count();
+        assert!(there >= 1, "beside what it does, and in the sidebar if there is room");
 
         client.say(json!({"type": "finished", "job": number, "envelope": unsure()}));
         until(&mut harness, "Mira · 3:51");
