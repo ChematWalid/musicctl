@@ -7,8 +7,8 @@ jobs:
   python:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: "3.12"
       - run: uv sync --group dev
@@ -56,7 +56,7 @@ jobs:
       run:
         working-directory: gui
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
@@ -69,7 +69,7 @@ jobs:
           $bytes = [IO.File]::ReadAllBytes($program)
           $header = [BitConverter]::ToInt32($bytes, 0x3C)
           if ([BitConverter]::ToInt16($bytes, $header + 0x5C) -ne 2) { throw "it is a program for the terminal" }
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: "3.12"
       - run: uv sync
@@ -95,7 +95,7 @@ jobs:
         run: |
           $env:MUSICCTL = "$PWD/.venv/Scripts/musicctl.exe"
           gui/click-through/run.ps1 -Program gui/target/release/musicctl-gui.exe -Config $env:RUNNER_TEMP/library/config.toml -Pictures pictures -Plays
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: windows-gui-pictures
