@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -77,6 +78,62 @@ def test_device_copies_audio_and_prunes_unreferenced(sandbox: Path) -> None:
     sink.export(cfg, "Mix", entries(cfg)[:1], dry_run=False)
     assert sink.refresh(cfg, ["Mix"], dry_run=False)
     assert [p.name for p in (device / "Tracks").iterdir()] == ["Alpha - One.mp3"]
+
+
+def with_device(sandbox: Path) -> tuple[MusicConfig, Path]:
+    device = sandbox / "phone"
+    text = f'\n[sinks.device]\nenabled = true\ndir = "{device.as_posix()}"\n'
+    return config_with(sandbox, text), device / "Tracks"
+
+
+def on_device(tracks: Path) -> list[str]:
+    return sorted(file.name for file in tracks.iterdir())
+
+
+def test_songs_that_were_on_the_device_before_stay(sandbox: Path) -> None:
+    """A stick with a library of its own, or a folder that the phone puts songs into."""
+    cfg, tracks = with_device(sandbox)
+    tracks.mkdir(parents=True)
+    (tracks / "Only here.mp3").write_bytes(b"mine")
+    (tracks / "Gamma - Three.mp3").write_bytes(b"another recording of a song in the library")
+    sink = SINKS.get("device")
+    sink.export(cfg, "Mix", entries(cfg), dry_run=False)
+    assert sink.refresh(cfg, ["Mix"], dry_run=False)
+    sink.export(cfg, "Mix", [], dry_run=False)
+    assert sink.refresh(cfg, ["Mix"], dry_run=False)
+    assert on_device(tracks) == ["Gamma - Three.mp3", "Only here.mp3"]
+
+
+def test_a_device_folder_of_an_older_musicctl_is_still_tidied(sandbox: Path) -> None:
+    """It did not write down what it put there: that is what the library has too."""
+    cfg, tracks = with_device(sandbox)
+    tracks.mkdir(parents=True)
+    shutil.copy(cfg.tracks_dir / "Gamma - Three.mp3", tracks)
+    sink = SINKS.get("device")
+    sink.export(cfg, "Mix", entries(cfg), dry_run=False)
+    assert sink.refresh(cfg, ["Mix"], dry_run=False)
+    assert on_device(tracks) == ["Alpha - One.mp3", "Beta - Two.mp3"]
+
+
+def test_a_song_that_left_the_library_leaves_the_device_too(sandbox: Path) -> None:
+    cfg, tracks = with_device(sandbox)
+    sink = SINKS.get("device")
+    sink.export(cfg, "Mix", entries(cfg), dry_run=False)
+    (cfg.tracks_dir / "Beta - Two.mp3").unlink()
+    sink.export(cfg, "Mix", entries(cfg)[:1], dry_run=False)
+    assert sink.refresh(cfg, ["Mix"], dry_run=False)
+    assert on_device(tracks) == ["Alpha - One.mp3"]
+
+
+def test_a_file_that_took_the_place_of_ours_on_the_device_stays(sandbox: Path) -> None:
+    cfg, tracks = with_device(sandbox)
+    sink = SINKS.get("device")
+    sink.export(cfg, "Mix", entries(cfg), dry_run=False)
+    (tracks / "Beta - Two.mp3").unlink()
+    (tracks / "Beta - Two.mp3").write_bytes(b"a better recording, from the phone")
+    sink.export(cfg, "Mix", entries(cfg)[:1], dry_run=False)
+    assert sink.refresh(cfg, ["Mix"], dry_run=False)
+    assert on_device(tracks) == ["Alpha - One.mp3", "Beta - Two.mp3"]
 
 
 def test_termusic_reports_whether_library_is_visible(sandbox: Path) -> None:

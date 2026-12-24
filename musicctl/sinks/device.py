@@ -7,7 +7,8 @@ Layout: `<dir>/Tracks/<audio>` (original files, hardlinked when possible) and
 
 With `transcode = "opus 128k"` the device gets converted files instead. `export` only writes the
 playlist, so edits stay fast; `refresh` (once per command) converts what is new or changed. What
-each converted file was made from is remembered in `<state_dir>/device/converted.json`.
+each converted file was made from is remembered in `<state_dir>/device/converted.json`, and which
+original files are musicctl's own in `copied.json`: a stick or phone may have had songs before.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import logging
 import os
 import shutil
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import as_completed
 from pathlib import Path
 
@@ -70,6 +71,24 @@ class ConvertedFiles:
 
     def save(self) -> None:
         """Persist."""
+        atomic_write_text(self.path, json.dumps(self.items, ensure_ascii=False, indent=0))
+
+
+class CopiedFiles:
+    """`copied.json`: the original files that musicctl put on the device -> their size."""
+
+    def __init__(self, state_dir: Path) -> None:
+        self.path = state_dir / "device" / "copied.json"
+        self.items: dict[str, int] = {}
+        try:
+            self.items = dict(read_json_if_there(self.path, {}))
+        except ValueError as exc:
+            log.warning("Songs that left the library stay on the device, unreadable %s: %s", self.path, exc)
+
+    def add(self, files: Iterable[Path]) -> None:
+        """Remember `files`, and forget those that are gone."""
+        there = {name: size for name, size in self.items.items() if os.path.lexists(name)}
+        self.items = there | {str(file): file.stat().st_size for file in files}
         atomic_write_text(self.path, json.dumps(self.items, ensure_ascii=False, indent=0))
 
 
@@ -139,6 +158,7 @@ class DeviceSink:
         """A copy that is left from when `transcode` was set is forgotten."""
         converted = ConvertedFiles(cfg.state_dir)
         replaced = False
+        added = []
         for e in entries:
             src, dest = cfg.tracks_dir / e.filename, tracks / e.filename
             if not src.is_file():
@@ -148,6 +168,9 @@ class DeviceSink:
                 replaced = True
             if not dest.exists():
                 link_or_copy(src, dest)
+                added.append(dest)
+        if added:
+            CopiedFiles(cfg.state_dir).add(added)
         if replaced:
             converted.save()
 
@@ -163,7 +186,7 @@ class DeviceSink:
         try:
             with library_lock(cfg.state_dir / "device", timeout=0):
                 failed = self._convert(cfg, root, playlists, profile) if profile else []
-                self._prune(root, keep_stems={src.stem for src in failed})
+                self._prune(cfg, root, keep_stems={src.stem for src in failed})
         except LibraryBusyError:
             log.warning(
                 "Another musicctl is updating the device folder: refresh it later.",
@@ -228,15 +251,29 @@ class DeviceSink:
             converted.save()
         return failed
 
-    def _prune(self, root: Path, keep_stems: set[str]) -> None:
-        """Delete audio no device playlist references, except older versions of `keep_stems`."""
+    def _prune(self, cfg: MusicConfig, root: Path, keep_stems: set[str]) -> None:
+        """Delete our own audio that no device playlist references, except older versions of `keep_stems`."""
+        converted, copied = ConvertedFiles(cfg.state_dir).items, CopiedFiles(cfg.state_dir).items
         referenced = {e.filename for pl in root.glob("*.m3u8") for e in M3U.read(pl)}
         tracks = root / "Tracks"
         for path in tracks.iterdir() if tracks.is_dir() else []:
             unused = path.name not in referenced and path.stem not in keep_stems
-            if path.suffix.lower() in AUDIO_EXTENSIONS and unused:
+            if path.suffix.lower() not in AUDIO_EXTENSIONS or not unused:
+                continue
+            made = {copied.get(str(path)), *converted.get(str(path), [])[-1:]}
+            if self._is_ours(cfg, path, made):
                 log.info("Removing %s from device folder (no longer in any playlist)", path.name)
                 remove(path)
+
+    @staticmethod
+    def _is_ours(cfg: MusicConfig, path: Path, made: set[int | str | None]) -> bool:
+        """
+        Whether `path` still has one of the sizes that it was `made` with, or is a song that the library has too.
+
+        An older musicctl did not note its copies, and a hard link changes with the tags in the library.
+        """
+        size, song = path.stat().st_size, cfg.tracks_dir / path.name
+        return size in made or (song.is_file() and song.stat().st_size == size)
 
     def remove(self, cfg: MusicConfig, playlist: str, dry_run: bool) -> None:
         """Delete the device playlist (its audio is pruned on the next refresh)."""

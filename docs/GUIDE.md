@@ -425,6 +425,8 @@ takes a while (about 3 s per song and CPU core) and can be stopped and continued
 convert new or changed songs. Your library files are not touched. Edits with `--no-refresh` leave
 the conversion for the next `musicctl refresh`.
 
+The folder may have songs of its own, such as a stick that you used before: musicctl deletes only what it put there.
+
 ### Your songs on the phone
 
 Your songs, playlists, covers and lyrics in a music app on the phone, straight from this computer. What you like or
