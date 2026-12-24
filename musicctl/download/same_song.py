@@ -152,7 +152,7 @@ def _search(cfg: MusicConfig, song: str) -> list[Video]:
     """What YouTube finds. Raises `MusicctlError` when it cannot be reached."""
     try:
         return search_videos(song, cfg)
-    except RuntimeError as exc:
+    except DownloadError as exc:
         if OFFLINE.search(str(exc)):
             raise MusicctlError(NO_NETWORK) from exc
         raise
