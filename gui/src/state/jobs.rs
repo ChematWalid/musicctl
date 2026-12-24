@@ -77,6 +77,13 @@ impl Job {
         (self.total > 0.0).then(|| self.done / self.total)
     }
 
+    /// Whether it did all that it was asked for.
+    pub fn went_well(&self) -> bool {
+        self.state() == RunState::Done
+            && self.missing.is_none()
+            && self.result.as_ref().is_some_and(|it| it.error.is_none())
+    }
+
     pub fn state(&self) -> RunState {
         match &self.result {
             None => RunState::Running,
@@ -180,8 +187,13 @@ impl Shared {
 
     /// Starts a job whose result is only told, not shown on a screen.
     pub fn run(&mut self, ui: &Ui<'_>, title: impl Into<String>, args: Vec<String>) {
-        let (title, told) = (title.into(), args.clone());
-        self.start(ui, title.clone(), args, move |model, ui, result| model.tell(ui, &title, &told, result));
+        self.start_and_tell(ui, title.into(), args);
+    }
+
+    /// The same, and returns its number.
+    pub(super) fn start_and_tell(&mut self, ui: &Ui<'_>, title: String, args: Vec<String>) -> u64 {
+        let (name, told) = (title.clone(), args.clone());
+        self.start(ui, title, args, move |model, ui, result| model.tell(ui, &name, &told, result))
     }
 
     pub fn cancel(&mut self, ui: &Ui<'_>, number: u64) {
@@ -200,10 +212,11 @@ impl Shared {
     }
 }
 
-/// `answer` without what is said about `missing` songs in one line.
+/// `answer` without what is said about `missing` songs in one line, or in a list with their results.
 fn without_missing(mut answer: Answer<Value>, missing: Option<&Missing>) -> Answer<Value> {
     if let Some(missing) = missing {
         answer.warnings.retain(|warning| !missing.names(warning));
+        answer.error.take_if(|error| missing.names(error));
         answer.actions.retain(|action| *action != Action::AddSong);
         answer.value.iter_mut().for_each(without_rows);
     }

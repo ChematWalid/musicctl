@@ -31,7 +31,7 @@ def song(path, artist, title, seconds, video, album=""):
     tags.save(path)
 
 if name in found["broken"]:
-    sys.exit("no network")
+    sys.exit(found["why"])
 if name == "spotdl":
     folder, m3u = pathlib.Path.cwd(), pathlib.Path(args[args.index("--m3u") + 1])
     lines = []
@@ -79,9 +79,10 @@ class Downloaders:
         youtube: list[dict[str, Any]] | None = None,
         spotdl: list[dict[str, Any]] | None = None,
         broken: tuple[str, ...] = (),
+        why: str = "no network",
     ) -> None:
-        """The results of a search on YouTube, the songs that spotDL writes, and the programs that fail."""
-        found = {"youtube": youtube or [], "spotdl": spotdl or [], "broken": broken}
+        """The results of a search on YouTube, the songs that spotDL writes, and the programs that fail and why."""
+        found = {"youtube": youtube or [], "spotdl": spotdl or [], "broken": broken, "why": why}
         (self._folder / "found.json").write_text(json.dumps(found), encoding="utf-8")
 
     def calls(self) -> list[list[str]]:

@@ -9,11 +9,14 @@ use crate::components::empty::empty;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::play_cover::CoverUse;
+use crate::components::refused_songs::RefusedEvent;
 use crate::components::run_details::{DETAILS, RunDetails, run_details};
+use crate::screens::refused::{self, Listening};
 use crate::state::activity::{Entry, Filter, Group, Run, Subject, by_day, duration};
 use crate::state::covers::{Art, Covers};
 use crate::state::library::{Playlist, Source};
 use crate::state::picked::copy;
+use crate::state::refused::Refused;
 use crate::state::shared::Shared;
 use crate::text::now;
 use crate::theme::{size, space};
@@ -32,7 +35,14 @@ impl Activity {
     ///
     /// The covers are taken apart, as the runs are borrowed from the rest. The results of the newest job are
     /// open at first. A running duration counts in seconds.
-    pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, seen: &mut f64) {
+    pub fn show(
+        &mut self,
+        ui: &mut Ui<'_>,
+        shared: &mut Shared,
+        listening: &mut Listening<'_>,
+        seen: &mut f64,
+    ) {
+        shared.refusals.in_sight = true;
         header(ui, "Activity", "What musicctl did, from this app, the terminal and the timers.");
         if self.filter == Filter::Failed {
             *seen = now();
@@ -52,24 +62,29 @@ impl Activity {
                 for (day, groups) in days {
                     ui.heading(&day);
                     for group in groups {
-                        used =
-                            card(ui, &group, shared.known_playlists(), &mut covers, newest).or(used.take());
+                        used = card(ui, &group, shared, &mut covers, listening, newest).or(used.take());
                     }
                 }
             });
         });
         shared.covers = covers;
-        match used {
-            Some(Used::Cover(about)) => about.show(ui, shared),
-            Some(Used::Details(details)) => {
-                self.details = details;
-                ui.open_dialog(DETAILS);
-            }
-            Some(Used::Run(event, job, entry)) => on_item(ui, shared, event, (job, entry)),
-            None => {}
+        if let Some(used) = used {
+            self.follow(ui, shared, listening, used);
         }
         run_details(ui, &self.details);
         ui.request_repaint_after(if shared.running() > 0 { Duration::from_secs(1) } else { TICK });
+    }
+
+    fn follow(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, listening: &mut Listening<'_>, used: Used) {
+        match used {
+            Used::Cover(about) => about.show(ui, shared),
+            Used::Details(details) => {
+                self.details = details;
+                ui.open_dialog(DETAILS);
+            }
+            Used::Run(event, job, entry) => on_item(ui, shared, event, (job, entry)),
+            Used::Song(event) => refused::follow(ui, shared, listening, event),
+        }
     }
 
     /// An element is drawn when it is dropped.
@@ -91,6 +106,8 @@ impl Activity {
 enum Used {
     Cover(About),
     Details(RunDetails),
+    /// One that it could not download.
+    Song(RefusedEvent),
     /// The number of its job, and its entry in the log.
     Run(ItemEvent, Option<u64>, Option<Box<Entry>>),
 }
@@ -138,15 +155,28 @@ fn on_item(
 fn card(
     ui: &mut Ui<'_>,
     group: &Group<'_>,
-    playlists: &[Playlist],
+    shared: &Shared,
     covers: &mut Covers,
+    listening: &Listening<'_>,
     newest: Option<u64>,
 ) -> Option<Used> {
-    let run = group.run;
+    let (run, playlists) = (group.run, shared.known_playlists());
     let open = run.job.is_some_and(|job| Some(job.number) == newest);
     let key = (run.job.map(|job| job.number), run.entry.filter(|_| run.job.is_none()).map(|e| &e.id));
     let (cover, about) = run.subject(playlists).map(|it| about(ui, it, playlists, covers)).unzip();
-    match ui.key(key, |ui| activity_item(ui, group, cover.as_ref(), open))? {
+    let mut song = None;
+    let choose = |ui: &mut Ui<'_>, songs: &[Refused]| {
+        let left: Vec<_> = songs.iter().filter(|song| !shared.refusals.is_settled(song)).collect();
+        if left.is_empty() {
+            ui.text("Another result was added for each of them.").muted();
+        }
+        song = refused::draw(ui, shared, covers, listening, &left, false);
+    };
+    let used = ui.key(key, |ui| activity_item(ui, group, cover.as_ref(), open, choose));
+    if let Some(event) = song {
+        return Some(Used::Song(event));
+    }
+    match used? {
         ItemEvent::Cover => about.flatten().map(Used::Cover),
         ItemEvent::Details => Some(Used::Details(RunDetails::of(&run))),
         event => Some(Used::Run(event, run.job.map(|job| job.number), run.entry.cloned().map(Box::new))),

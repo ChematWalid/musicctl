@@ -25,8 +25,10 @@ fn partly(client: &Fake, line: &str, data: Value) {
 /// "Add a song", after a search for "Mira - Bahr" that found nothing that is surely it.
 fn refused() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
-    partly(&client, "add --playlist=Mix -- Mira", json!({"track": null, "choices": choices()}));
-    harness.app.shared.send(Box::new(|model, ui| model.shared.add_song(ui, "Mira - Bahr", "Mix")));
+    let row = json!({"song": "Mira - Bahr", "why": "No search result is it.", "playlist": "Mix", "choices": choices()});
+    let data = json!({"track": null, "choices": choices(), "not_downloaded": [row]});
+    partly(&client, "add --playlist=Mix -- Mira", data);
+    harness.app.shared.send(Box::new(|model, ui| drop(model.shared.add_song(ui, "Mira - Bahr", "Mix"))));
     until(&mut harness, "Not downloaded: Mira - Bahr");
     harness.settle();
     calls(&client);

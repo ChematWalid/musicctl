@@ -1,6 +1,6 @@
 //! A run that made what was asked for, except for some songs.
 
-use super::features::{answer, recent, until};
+use super::features::{answer, recent, until, until_called};
 use super::*;
 
 const SONGS: [&str; 4] = ["Mira - Bahr", "Juno Reed - Harbour", "Nell Quist - Low Tide", "Arvo Hale - Ember"];
@@ -59,7 +59,7 @@ fn songs_that_are_missing_are_one_line_with_a_way_to_them() {
     log(&client, &mut harness, "failed", Value::Null);
     picture(&harness, "missing-run");
     assert_eq!(times(&harness, "4 songs could not be downloaded"), 1);
-    assert_eq!(times(&harness, "Video unavailable"), 0, "the list says it");
+    assert_eq!(times(&harness, "Failed to download"), 0, "the list says it");
     assert!(shows(&harness, "Finished") && !shows(&harness, "with problems"));
     harness.click(Role::RadioButton, "Failed");
     harness.settle();
@@ -67,10 +67,10 @@ fn songs_that_are_missing_are_one_line_with_a_way_to_them() {
     harness.click(Role::RadioButton, "All");
     harness.settle();
     calls(&client);
-    harness.click(Role::Button, "Show the songs: Make today's playlist");
-    until(&mut harness, "Nell Quist - Low Tide");
-    assert_eq!(harness.app.shared.refusals.list.len(), 4);
-    harness.get(Role::Button, "Add Mira - Bahr (Live)");
+    harness.get(Role::Button, "Add Nell Quist - Low Tide (Live)");
+    harness.click(Role::Button, "Add Mira - Bahr (Live)");
+    let asked = until_called(&client, &mut harness, "add");
+    assert_eq!(asked, ["add --playlist=Monday Recommendation -- https://youtu.be/aaaaaaaaaaa"]);
 }
 
 #[test]
@@ -98,7 +98,7 @@ fn the_summary_of_the_log_is_the_line_when_it_says_how_many() {
     until(&mut harness, said);
     harness.settle();
     assert_eq!(times(&harness, "could not be downloaded"), 1);
-    harness.get(Role::Button, "Show the songs: Make today's playlist");
+    harness.get(Role::Button, "Add Mira - Bahr (Live)");
 }
 
 #[test]

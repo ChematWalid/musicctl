@@ -11,6 +11,7 @@ use self::add::Add;
 pub use self::asked::on_suggestion;
 use self::recommend::Recommend;
 use crate::components::header::header;
+use crate::screens::refused::Listening;
 use crate::state::asked::Wish;
 use crate::state::client::Playback;
 use crate::state::daily::Daily;
@@ -46,7 +47,9 @@ impl Discover {
     pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
         if let Wish::Song(words) = wish {
             self.tab = Tab::Add;
-            self.add.song = words;
+            if !words.is_empty() {
+                self.add.song = words;
+            }
             return;
         }
         self.tab = Tab::Recommend;
@@ -64,7 +67,8 @@ impl Discover {
             }
             Tab::Daily => daily::show(ui, shared, found.daily),
             Tab::Add => {
-                ui.scroll().fill().gap(space::PAGE).children(|ui| self.add.show(ui, shared));
+                let mut listening = Listening { suggestions: found.suggestions, now: found.now };
+                ui.scroll().fill().gap(space::PAGE).children(|ui| self.add.show(ui, shared, &mut listening));
             }
         }
     }
