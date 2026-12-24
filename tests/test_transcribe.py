@@ -209,7 +209,7 @@ def test_missing_program_or_model_is_explained(
     for file in (lib / "bin").glob("whisper-cli*"):
         file.unlink()
     code, out = run(lib, capsys, "transcribe", "alpha")
-    assert code == 2 and "'whisper-cli' not found" in out["error"]["message"]
+    assert code == 2 and "'whisper-cli', which is not found" in out["error"]["message"]
 
 
 def test_language_problems_are_reported(lib: Path, capsys: pytest.CaptureFixture[str]) -> None:

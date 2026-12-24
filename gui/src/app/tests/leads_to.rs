@@ -50,8 +50,8 @@ fn a_wrong_setting_is_opened_with_the_reason_beside_it() {
         let (_, harness) = led_to(setting);
         picture(&harness, &format!("wrong-{tab}"));
         assert!(selected(&harness, tab), "{setting}");
-        let reason = harness.get(Role::Label, WRONG).rect();
-        assert!(reason.y > 0.0 && reason.y < 760.0, "{setting} is out of sight: {reason:?}");
+        let reasons: Vec<_> = harness.all(Role::Alert).iter().map(|it| it.rect().y).collect();
+        assert!(reasons.iter().any(|y| (0.0..660.0).contains(y)), "{setting} is out of sight: {reasons:?}");
     }
 }
 
