@@ -16,6 +16,7 @@ from ..core.same_song import Recording
 from ..errors import UsageError
 from .local import find_existing_in_tracks
 from .patience import YouTubeRefusesError
+from .plain_words import plain_words
 from .probe import probe_audio
 from .progress import ProgressCallback
 from .providers import provider_for
@@ -64,7 +65,7 @@ def _spotdl_song(
 ) -> TrackResult:
     """What spotDL finds for `song`. Raises `NoSameSongError` when that is another one, whose file is not kept."""
     before = {path.name for path in cfg.tracks_dir.iterdir()} if cfg.tracks_dir.is_dir() else set()
-    track = download_via_spotdl(song, cfg, on_progress=on_progress)
+    track = download_via_spotdl(plain_words(song), cfg, on_progress=on_progress)
     if other := check_file(track.path, wanted):
         drop_new(track.path, before)
         raise NoSameSongError(song, names, [other])
