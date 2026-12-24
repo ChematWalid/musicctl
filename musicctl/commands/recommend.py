@@ -190,7 +190,11 @@ def _show(ctx: Context, songs: list[Recommendation], more: dict[str, Any]) -> in
 def _act(ctx: Context) -> int:
     state_dir, urls = ctx.cfg.state_dir, ctx.args.urls
     if ctx.args.action == "last":
-        return _show(ctx, suggestions.last(state_dir), {})
+        songs = suggestions.last(state_dir)
+        if not songs:
+            why = "Nothing was recommended yet. Recommendations start from what you play and like."
+            log.info(why, extra={"action": "choose_taste"})
+        return _show(ctx, songs, {})
     if ctx.args.action == "days":
         return include_earlier(ctx) if ctx.args.include_earlier else show_days(ctx)
     if ctx.args.action == "keep":

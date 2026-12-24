@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 from dataclasses import asdict, replace
 from datetime import datetime
 
@@ -24,6 +25,8 @@ from ..query.text import track_table
 from ..smart.sorting import NEEDS_PLAYS, SORTERS, sort_tracks
 from ..ui.plural import count, long_time
 from .base import CommandSpec, Context, register
+
+log = logging.getLogger("musicctl")
 
 
 def configure(p: argparse.ArgumentParser) -> None:
@@ -119,6 +122,8 @@ def _playlists(ctx: Context) -> int:
         sort_playlists(found, args.sort, args.reverse)
     elif args.reverse:
         found.reverse()
+    if not found and not args.kind:
+        log.info("There are no playlists yet.", extra={"action": "add_song"})
     ctx.out.emit([asdict(p) for p in found], "\n".join(map(_in_words, found)))
     return 0
 
@@ -160,6 +165,8 @@ def run(ctx: Context) -> int:
         }
         for i, e in enumerate(entries, start=1)
     ]
+    if not rows:
+        log.info("%s is empty.", name, extra={"action": "add_song"})
     text = "\n".join(f"{r['index']:4d}. {r['label']}" + (" [pinned]" if r["pinned"] else "") for r in rows)
     ctx.out.emit(rows, text)
     return 0

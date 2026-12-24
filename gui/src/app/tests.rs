@@ -43,6 +43,7 @@ mod remedies;
 mod same_menus;
 mod search;
 mod secrets;
+mod seen_at_once;
 mod settings;
 mod setup;
 mod sidebar;

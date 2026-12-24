@@ -34,7 +34,7 @@ impl Model {
                 self.shared.jobs.log(&job, text);
             }
             Event::Finished { job, envelope } => self.finish(ui, &job, Ok(envelope)),
-            Event::Library => self.library_changed(),
+            Event::Library => self.library_is_another(),
             Event::Reading { done, total } => {
                 self.shared.reading.hear(ui.elapsed(), Progress { done, total });
             }
@@ -62,6 +62,10 @@ impl Model {
         self.daily.days.reload();
         self.home.reload();
         self.setup.reload();
+        self.smart.reload();
+        self.stats.reload();
+        self.sinks.reload();
+        self.words.reload();
     }
 
     /// musicctl tells by itself what plays. While a command is on its way, that may be how it was before.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict
 from typing import Any
@@ -15,6 +16,8 @@ from ..services.collections import ALBUM_ORDERS, ORDERS, Album, Artist, Numbers
 from ..smart.context import Candidate
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
+
+log = logging.getLogger("musicctl")
 
 
 def _length(seconds: int) -> str:
@@ -55,6 +58,8 @@ def _configure_list(orders: Sequence[str]) -> Callable[[argparse.ArgumentParser]
 
 
 def _show_list(ctx: Context, found: Sequence[Artist] | Sequence[Album]) -> int:
+    if not found:
+        log.info("There is no music yet.", extra={"action": "add_songs"})
     rows = collections.sort_by(list(found), ctx.args.sort, ctx.args.reverse)
     ctx.out.emit([asdict(it) for it in rows], "\n".join(map(_line, rows)))
     return 0
