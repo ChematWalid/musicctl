@@ -23,8 +23,10 @@ Keeps = Callable[[Candidate], bool]
 Kind = Literal["artists", "songs", "playlists", "albums", "lyrics"]
 KINDS: tuple[Kind, ...] = get_args(Kind)
 """Of two that fit equally well, the earlier one is better; what is only in the lyrics always comes last."""
-TITLE_HAS_WORDS = 2  # see `_fit`
-LOOKED_AT = 200  # songs among which one that is called exactly so is put first
+TITLE_HAS_WORDS = 2
+"""See `_fit`."""
+LOOKED_AT = 200
+"""Songs among which one that is called exactly so is put first."""
 
 
 @dataclass(frozen=True)
@@ -155,14 +157,17 @@ def _named(kind: Kind, names: Sequence[Named], query: str, limit: int) -> tuple[
 
 
 def _songs(ctx: EvalContext, query: str, keeps: Keeps | None, limit: int, sung: int) -> Songs:
-    """The best `limit` songs; at least the best `sung` of those found by their lyrics are among them."""
+    """
+    The best `limit` songs; at least the best `sung` of those found by their lyrics are among them.
+
+    The index knows how much the words weigh, but not that a title is nothing else.
+    """
     found, wanted, words = ctx.index.find(query), _plain(query), re.findall(r"\w+", fold(query))
     tagged, others = found.tagged, found.sung
     if keeps:
         tagged = [song.filename for song in songs(tagged, ctx) if keeps(song)]
         others = [song.filename for song in songs(others, ctx) if keeps(song)]
     looked_at = songs(tagged[: max(limit, LOOKED_AT)], ctx)
-    # The index knows how much the words weigh, but not that a title is nothing else.
     fits = [_title_fit(song, wanted) for song in looked_at]
     order = sorted(range(len(looked_at)), key=lambda i: (fits[i], i))[:limit]
     chosen = [(looked_at[i], False) for i in order]

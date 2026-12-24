@@ -1,4 +1,8 @@
-"""What a player does, and what every kind of player can be asked."""
+"""
+What a player does, and what every kind of player can be asked.
+
+Players are asked for their status often.
+"""
 
 from __future__ import annotations
 
@@ -123,20 +127,24 @@ class Control(Protocol):
         ...
 
 
-@lru_cache(maxsize=8)  # players are asked for their status often
+@lru_cache(maxsize=8)
 def _tags(path: Path, mtime: float) -> Tags:
     return read_tags(path)
 
 
 def _known(cfg: MusicConfig, path: str) -> tuple[str | None, Tags]:
-    """The name and tags of a file in the library (None and nothing for any other)."""
+    """
+    The name and tags of a file in the library (None and nothing for any other).
+
+    A stream has no file, and one may be gone.
+    """
     name = Path(path).name
     file = cfg.tracks_dir / name
     try:
         if name and file.samefile(path):
             return name, _tags(file, file.stat().st_mtime)
     except OSError:
-        pass  # it is a stream, or gone
+        pass
     return None, Tags()
 
 

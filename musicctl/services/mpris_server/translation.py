@@ -12,12 +12,17 @@ from ..control import Status
 from ..control.mpris import LOOPS
 
 NO_TRACK = "/org/mpris/MediaPlayer2/TrackList/NoTrack"
-SECOND = 1_000_000  # MPRIS counts microseconds
+SECOND = 1_000_000
+"""MPRIS counts microseconds."""
 STATES = {"playing": "Playing", "paused": "Paused", "stopped": "Stopped"}
 
 
 def to_mpris(now: Status, tracks_dir: Path, art: Path | None = None) -> dict[str, Any]:
-    """The properties of `org.mpris.MediaPlayer2.Player` that change, except the position."""
+    """
+    The properties of `org.mpris.MediaPlayer2.Player` that change, except the position.
+
+    On the first song, `Previous` leads to the beginning of that song.
+    """
     song = now.state != "stopped"
     return {
         "PlaybackStatus": STATES[now.state],
@@ -26,7 +31,6 @@ def to_mpris(now: Status, tracks_dir: Path, art: Path | None = None) -> dict[str
         "Volume": 1.0 if now.volume is None else now.volume / 100,
         "Metadata": _metadata(now, tracks_dir, art),
         "CanGoNext": song and now.has_next is not False,
-        # On the first song it leads to the beginning of that song.
         "CanGoPrevious": song and (now.has_previous is not False or now.can_seek),
         "CanPlay": song,
         "CanPause": song,

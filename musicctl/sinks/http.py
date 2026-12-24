@@ -36,7 +36,11 @@ def _retry_delay(exc: urllib.error.HTTPError, attempt: int) -> float:
 
 
 def _send(req: urllib.request.Request, method: str, safe_url: str) -> bytes:
-    """Perform the request, retrying rate limits, unavailable servers and timeouts."""
+    """
+    Perform the request, retrying rate limits, unavailable servers and timeouts.
+
+    A connection may also be lost in the middle of an answer.
+    """
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as resp:
@@ -45,7 +49,7 @@ def _send(req: urllib.request.Request, method: str, safe_url: str) -> bytes:
             if exc.code not in RETRY_STATUSES or attempt == MAX_ATTEMPTS:
                 raise MusicctlError(f"{method} {safe_url} failed: HTTP {exc.code} {exc.reason}") from exc
             delay = _retry_delay(exc, attempt)
-        except (OSError, http.client.HTTPException) as exc:  # also a connection lost mid-answer
+        except (OSError, http.client.HTTPException) as exc:
             if attempt == MAX_ATTEMPTS:
                 raise MusicctlError(f"{method} {safe_url} failed: {exc}") from exc
             delay = BACKOFF_SECONDS * 2 ** (attempt - 1)

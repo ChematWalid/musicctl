@@ -38,13 +38,17 @@ log = logging.getLogger("musicctl")
 
 LOCK_FILENAME = "player.lock"
 START_SECONDS = 10.0
-BRIDGE = "musicctl.services.mpris_server"  # it imports this package
-BRIDGE_LOG = "media-keys.log"  # next to the folders of the players
+BRIDGE = "musicctl.services.mpris_server"
+"""It imports this package."""
+BRIDGE_LOG = "media-keys.log"
+"""Next to the folders of the players."""
 
 
 def play(cfg: MusicConfig, player: str, place: Place, preview: bool = False) -> int:
     """
     Play `place` in this terminal, with every other player paused. Its shuffle mode is the one from now on.
+
+    When `player stop` or another list ended it, that is no failure; 4 is what mpv says then.
 
     Args:
         preview: The songs are links (see `preview.py`).
@@ -64,7 +68,6 @@ def play(cfg: MusicConfig, player: str, place: Place, preview: bool = False) -> 
             last_played.save(cfg.state_dir, place)
             threading.Thread(target=_tune_in, args=(cfg, started, place, settings), daemon=True).start()
         code = proc.wait()
-        # `player stop` or another list ended it: no failure (4 is what mpv says then).
         return 0 if code == STOPPED or (player == "mpv" and code == 4) else code
     except BaseException:
         started.kill()
@@ -100,6 +103,9 @@ def play_in_background(cfg: MusicConfig, player: str, place: Place) -> None:
     """
     Play like `play`, but without waiting for the end, instead of what musicctl played before.
 
+    Without the bus nobody could control it, so that is found out first. What was set in the newest player
+    counts.
+
     Raises:
         UsageError: If the player is not installed, or cannot be reached in the background.
         MusicctlError: If it plays nothing within `START_SECONDS`.
@@ -108,14 +114,14 @@ def play_in_background(cfg: MusicConfig, player: str, place: Place) -> None:
     if player != "mpv":
         if ONLY_MPV:
             raise UsageError(f"{player} cannot play in the background here: use mpv, or play without that.")
-        bus_players([])  # without the bus nobody could control it
+        bus_players([])
     with (
         library_lock(cfg.state_dir, timeout=3 * START_SECONDS, filename=LOCK_FILENAME),
         tempfile.TemporaryFile() as output,
     ):
         replaced = started_players(cfg)
         pause_others(cfg, {p.pid for p in replaced})
-        for old in reversed(replaced):  # what was set in the newest counts
+        for old in reversed(replaced):
             _keep_settings(cfg, old)
             old.terminate()
         player_settings.update(cfg.state_dir, shuffle=place.shuffle)
@@ -133,21 +139,29 @@ def play_in_background(cfg: MusicConfig, player: str, place: Place) -> None:
 
 
 def _keep_settings(cfg: MusicConfig, old: Started) -> None:
-    """Save the volume and so on of a player that is about to end: the player itself may have changed them."""
+    """
+    Save the volume and so on of a player that is about to end: the player itself may have changed them.
+
+    VLC says that the volume is 0 when it plays nothing.
+    """
     try:
         control = control_of(cfg, old)
         now = control.status() if control else Status()
     except MusicctlError as exc:
-        log.info("%s", exc)  # it has just quit
+        log.info("%s", exc)
         return
-    if now.state == "stopped":  # VLC says that the volume is 0 when it plays nothing
+    if now.state == "stopped":
         return
     found = {"volume": now.volume, "muted": now.muted, "repeat": now.repeat}
     player_settings.update(cfg.state_dir, **{k: v for k, v in found.items() if v is not None})
 
 
 def _tune(cfg: MusicConfig, started: Started, place: Place, settings: PlayerSettings) -> None:
-    """Set in a player that plays what only mpv takes when it starts."""
+    """
+    Set in a player that plays what only mpv takes when it starts.
+
+    The list itself is in random order in any case.
+    """
     control = control_of(cfg, started)
     if control is None:
         return
@@ -158,7 +172,7 @@ def _tune(cfg: MusicConfig, started: Started, place: Place, settings: PlayerSett
         steps.append(partial(control.send, "seek", place.seconds))
     if settings.repeat is not None:
         steps.append(partial(control.set_mode, "repeat", settings.repeat))
-    if settings.shuffle != "off":  # in any case the list itself is in random order
+    if settings.shuffle != "off":
         steps.append(partial(control.set_mode, "shuffle", "on"))
     for step in steps:
         try:
@@ -188,17 +202,20 @@ def wait_until_playing(
     ready: Callable[[Status], bool] = _plays,
     seconds: float = START_SECONDS,
 ) -> None:
-    """Raises `MusicctlError` with the player's own words if it is not `ready` within `seconds`."""
+    """
+    Raises `MusicctlError` with the player's own words if it is not `ready` within `seconds`.
+
+    mpv may be at the end already; the others always return 0. Without audio output, VLC goes on in silence.
+    """
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         check_cancelled()
         code = proc.poll()
         if code is not None:
-            if started.player == "mpv" and code == 0:  # already at the end; the others always return 0
+            if started.player == "mpv" and code == 0:
                 return
             break
         if ready(_now(cfg, started)):
-            # VLC goes on in silence.
             if b"failed to create audio output" not in read_output(output):
                 return
             break
@@ -212,5 +229,5 @@ def _now(cfg: MusicConfig, started: Started) -> Status:
     try:
         control = control_of(cfg, started)
         return control.status() if control else Status()
-    except MusicctlError:  # still starting
+    except MusicctlError:
         return Status()

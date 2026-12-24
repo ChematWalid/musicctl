@@ -22,14 +22,14 @@ class BusTrack:
 
 
 def read_track(props: dict[str, Any]) -> BusTrack:
-    """The track MPRIS player properties describe."""
+    """The track MPRIS player properties describe. cliamp sends a plain path."""
     meta = {k: v.get("data") for k, v in props.get("Metadata", {}).get("data", {}).items()}
     artist = meta.get("xesam:artist") or ""
     if isinstance(artist, list):
         artist = ", ".join(a for a in artist if a)
     address = str(meta.get("xesam:url") or "")
     path = from_uri(address) if address.startswith("file:") else ""
-    if address.startswith("/"):  # cliamp sends a plain path
+    if address.startswith("/"):
         path = address
     return BusTrack(
         str(artist),

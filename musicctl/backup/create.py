@@ -130,6 +130,8 @@ def create_backup(
     """
     Write a backup of the library to `target` (mode 0600; appears only once complete).
 
+    Audio is compressed already.
+
     Raises:
         UsageError: If `target` exists.
     """
@@ -156,7 +158,7 @@ def create_backup(
                 listing[name] = {"size": zf.getinfo(name).file_size}
             for done, (name, path) in enumerate(files.items(), start=1):
                 mtime = path.stat().st_mtime
-                stored = path.suffix.lower() in AUDIO_EXTENSIONS  # already compressed
+                stored = path.suffix.lower() in AUDIO_EXTENSIONS
                 zf.write(path, name, zipfile.ZIP_STORED if stored else None)
                 listing[name] = {"size": zf.getinfo(name).file_size, "mtime": mtime}
                 progress(done, len(files), path.name)

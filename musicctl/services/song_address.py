@@ -49,7 +49,11 @@ def video_id_of(text: str) -> str:
 
 
 def _texts(tags: Any, field: str) -> Iterator[str]:
-    """All that the tags of a file have in `field`, whatever its format."""
+    """
+    All that the tags of a file have in `field`, whatever its format.
+
+    Not every format can have every key.
+    """
     if isinstance(tags, ID3):
         frames = tags.getall("TXXX")  # type: ignore[no-untyped-call]
         found = [frame for frame in frames if frame.desc.casefold() == field]
@@ -60,15 +64,18 @@ def _texts(tags: Any, field: str) -> Iterator[str]:
     for key in (field, *ALSO[field]):
         try:
             values = tags.get(key) or []
-        except (KeyError, ValueError):  # not a key that this format can have
+        except (KeyError, ValueError):
             continue
         yield from (v.decode(errors="replace") if isinstance(v, bytes) else str(v) for v in values)
 
 
 def read_video_id(path: Path) -> str:
-    """The id of the video that `path` was downloaded from ("" when its tags do not say)."""
+    """
+    The id of the video that `path` was downloaded from ("" when its tags do not say).
+
+    Only the tags are read: finding out the length of an MP3 takes more.
+    """
     try:
-        # Only the tags: finding out the length of an MP3 takes more reading.
         is_mp3 = path.suffix.lower() == ".mp3"
         tags: Any = ID3(path) if is_mp3 else getattr(mutagen.File(path), "tags", None)  # type: ignore[no-untyped-call]
     except (MutagenError, OSError) as exc:

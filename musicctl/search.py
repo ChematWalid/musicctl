@@ -26,7 +26,8 @@ log = logging.getLogger("musicctl")
 
 DB_FILENAME = "search.db"
 BATCH = 200
-_VERSION = 2  # raise it when the tables change: an index of another version is rebuilt
+_VERSION = 2
+"""Raise it when the tables change: an index of another version is rebuilt."""
 _SCHEMA = f"""
 BEGIN IMMEDIATE;
 DROP TABLE IF EXISTS files;
@@ -39,7 +40,8 @@ PRAGMA user_version = {_VERSION};
 COMMIT;
 """
 
-_RANK = "bm25(fts, 10, 8, 4, 2, 1), files.name"  # title and artist weigh more than lyrics
+_RANK = "bm25(fts, 10, 8, 4, 2, 1), files.name"
+"""Title and artist weigh more than lyrics."""
 
 
 @dataclass(frozen=True)
@@ -83,11 +85,12 @@ class SearchIndex:
     """Opens (creating if needed) the index of one library."""
 
     def __init__(self, state_dir: Path) -> None:
+        """One that is locked or not accessible says nothing about its content."""
         state_dir.mkdir(parents=True, exist_ok=True)
         self.path = state_dir / DB_FILENAME
         try:
             self._prepare()
-        except sqlite3.OperationalError:  # locked or not accessible: says nothing about the content
+        except sqlite3.OperationalError:
             raise
         except sqlite3.DatabaseError as exc:
             log.warning("Rebuilding damaged %s: %s", self.path, exc)
@@ -107,9 +110,14 @@ class SearchIndex:
         return sqlite3.connect(self.path, timeout=30)
 
     def update(self, tracks_dir: Path, tags: dict[str, Tags], progress: StepProgress = no_progress) -> None:
-        """Bring the index in line with `tags` (filename -> tags of every library file)."""
+        """
+        Bring the index in line with `tags` (filename -> tags of every library file).
+
+        Rows that an older musicctl added have no `synced`, so those files are read again. It commits in
+        batches, so that an interrupted first run is not lost. Another musicctl may be updating the index too,
+        so it waits for its turn.
+        """
         with closing(self._connect()) as db:
-            # Rows an older musicctl added to this index have no `synced`: read those files again.
             known = dict(db.execute("SELECT name, iif(synced IS NULL, '', stamp) FROM files"))
             stamps = _stamps(tracks_dir, tags)
             stale = [n for n in known if n not in stamps]
@@ -119,8 +127,8 @@ class SearchIndex:
                 for name in stale:
                     self._forget(db, name)
             for start in range(0, len(changed), BATCH):
-                with db:  # commit in batches so an interrupted first run is not lost
-                    db.execute("BEGIN IMMEDIATE")  # another musicctl may be updating the index too
+                with db:
+                    db.execute("BEGIN IMMEDIATE")
                     for offset, name in enumerate(changed[start : start + BATCH], start=1):
                         self._forget(db, name)
                         self._add(db, tracks_dir / name, stamps[name], tags[name])

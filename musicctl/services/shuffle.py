@@ -12,7 +12,8 @@ from datetime import datetime, timedelta
 from ..smart.context import Candidate, EvalContext, default_history
 from .place import Draw, Shuffle, Song
 
-APART = 3  # songs between two of one artist
+APART = 3
+"""Songs between two of one artist."""
 
 
 def plain(count: int, rng: random.Random) -> list[int]:
@@ -34,8 +35,11 @@ def weight(track: Candidate, now: datetime) -> float:
 
 
 def smart(tracks: Sequence[Candidate], now: datetime, rng: random.Random) -> list[int]:
-    """The indexes of `tracks` in a weighted random order, with the songs of an artist and an album apart."""
-    # Each draw takes a track with the chance of its weight (Efraimidis and Spirakis).
+    """
+    The indexes of `tracks` in a weighted random order, with the songs of an artist and an album apart.
+
+    Each draw takes a track with the chance of its weight (Efraimidis and Spirakis).
+    """
     keys = [math.log(1 - rng.random()) / weight(track, now) for track in tracks]
     return _spread(tracks, sorted(range(len(tracks)), key=keys.__getitem__, reverse=True))
 
@@ -44,15 +48,18 @@ def _spread(tracks: Sequence[Candidate], order: Sequence[int]) -> list[int]:
     """
     `order`, changed as little as needed to keep the songs of an artist `APART`, and two of an album from
     following each other; with too many of one artist, as well as it goes.
+
+    A song without an artist counts as one of its own. When the artists with the most songs left only just
+    fit, one of them goes first.
     """
-    left: dict[str, deque[int]] = {}  # places in `order`, by artist
+    left: dict[str, deque[int]] = {}
     for place, i in enumerate(order):
-        left.setdefault(tracks[i].artist.casefold() or f"\n{i}", deque()).append(place)  # unknown: one each
+        left.setdefault(tracks[i].artist.casefold() or f"\n{i}", deque()).append(place)
     sizes = Counter(map(len, left.values()))
     most = max(sizes, default=0)
     ready = [(places[0], artist) for artist, places in left.items()]
     heapq.heapify(ready)
-    resting: deque[str] = deque()  # those who were just heard
+    resting: deque[str] = deque()
     result: list[int] = []
 
     def album(place: int) -> str:
@@ -66,7 +73,6 @@ def _spread(tracks: Sequence[Candidate], order: Sequence[int]) -> list[int]:
                 heapq.heappush(ready, (places[0], artist))
         choice = ready
         if (most - 1) * (APART + 1) + sizes[most] >= len(order) - len(result):
-            # The artists with the most songs left only just fit: one of them goes first.
             choice = [entry for entry in ready if len(left[entry[1]]) == most] or ready
         last = tracks[result[-1]].tags.album.casefold() if result else ""
         chosen = ready[0] if choice is ready else min(choice)

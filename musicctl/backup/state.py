@@ -65,14 +65,19 @@ def parse_plays(text: str) -> dict[str, Any]:
 def merge_state(
     name: str, local: dict[str, Any], archived: dict[str, Any], playlists: dict[str, Any]
 ) -> dict[str, Any]:
-    """Archived values win; entries only this machine has are kept."""
-    if name == SCROBBLES:  # an older position would send the same plays twice
+    """
+    Archived values win; entries only this machine has are kept.
+
+    Of the cursors the later position counts: an older one would send the same plays twice. Pins of a restored
+    playlist belong to it, also when it had none.
+    """
+    if name == SCROBBLES:
         newest = {
             k: max(local[k], archived[k], key=lambda s: datetime.fromisoformat(str(s)))
             for k in local.keys() & archived.keys()
         }
         return {**local, **archived, **newest}
-    if name == PINS:  # pins of a restored playlist belong to it, also when it had none
+    if name == PINS:
         return {**{k: v for k, v in local.items() if k not in playlists}, **archived}
     return _deep_merge(local, archived)
 

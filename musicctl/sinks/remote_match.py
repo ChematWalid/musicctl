@@ -15,7 +15,8 @@ from ..platform.reading import read_json_if_there
 
 log = logging.getLogger("musicctl")
 
-IDS_PER_REQUEST = 100  # ids travel in the URL; servers reject request lines over 8 KB
+IDS_PER_REQUEST = 100
+"""They travel in the URL; servers reject request lines over 8 KB."""
 
 
 @dataclass(frozen=True)

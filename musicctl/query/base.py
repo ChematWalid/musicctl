@@ -124,8 +124,9 @@ class RaisingParser(argparse.ArgumentParser):
     """Raises `UsageError` instead of ending the process."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Without colour: Python 3.14 would put escape codes into the message."""
         super().__init__(*args, **kwargs)
-        self.color = False  # Python 3.14 would put escape codes into the message
+        self.color = False
 
     def error(self, message: str) -> NoReturn:
         """Report a bad argument."""

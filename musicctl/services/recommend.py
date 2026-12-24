@@ -68,10 +68,13 @@ def next_available_playlist_name(store: PlaylistStore, base_name: str, overwrite
 def most_played(
     store: PlaylistStore, count: int, history_source: str, avoid: Collection[str] = ()
 ) -> list[str]:
-    """Some of the songs that are played most; those in `avoid` only when there are no others."""
+    """
+    Some of the songs that are played most; those in `avoid` only when there are no others.
+
+    The most played ones, and a little chance for variety.
+    """
     hist = analyze(HISTORY.get(history_source).plays(store.cfg), top_n=count * 3)
     top = _others([t for t, _ in hist.top_tracks], avoid)
-    # Mix top played + slight randomness for daily variety
     head = top[: max(2, count // 2)]
     rest = top[len(head) :]
     random.shuffle(rest)
@@ -91,7 +94,11 @@ def pick_seeds(
     history_source: str = DEFAULT,
     avoid: Collection[str] = (),
 ) -> list[str]:
-    """Select seed track labels from explicit args, playlists, or the history, rather not from `avoid`."""
+    """
+    Select seed track labels from explicit args, playlists, or the history, rather not from `avoid`.
+
+    Without plays: the liked songs, else any of the playlists.
+    """
     if explicit_seeds:
         return explicit_seeds[:max_seeds]
 
@@ -109,7 +116,6 @@ def pick_seeds(
     ):
         return played
 
-    # Fallback: the liked songs, else any of the playlists
     for name in [liked_name(store)] if liked_files(store) else store.names():
         if "Recommendation" in name:
             continue

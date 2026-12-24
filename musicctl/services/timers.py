@@ -105,7 +105,11 @@ def disable(cfg: MusicConfig, name: str) -> TimerStatus:
 
 
 def status(cfg: MusicConfig, name: str) -> TimerStatus:
-    """How the timer is doing. Raises `MusicctlError` when the system does not say it."""
+    """
+    How the timer is doing. Raises `MusicctlError` when the system does not say it.
+
+    Windows only knows that a run ended, so the log says whether it failed.
+    """
     timer = TIMERS[name]
     now = system.state(_task(cfg, timer))
     holder = lock_holder(cfg.state_dir, timer.lock) if timer.lock else None
@@ -118,7 +122,7 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
         now.at,
         now.next,
         now.last,
-        now.ok and not failed,  # Windows only knows that it ended
+        now.ok and not failed,
         running=holder is not None,
         elsewhere=holder is not None and holder != now.pid,
     )

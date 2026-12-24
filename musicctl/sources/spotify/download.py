@@ -21,6 +21,7 @@ BATCH_SIZE = 25
 
 
 def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_file: Path) -> int:
+    """What it prints goes to stderr: stdout is for `--json`."""
     cmd = [
         spotdl_bin,
         "download",
@@ -35,7 +36,6 @@ def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_fil
         *common_args(cfg),
     ]
     log.debug("Running: %s", loggable(cmd))
-    # stdout goes to stderr: stdout is for --json
     return jobs.run(cmd, writes_to=cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=2).returncode
 
 

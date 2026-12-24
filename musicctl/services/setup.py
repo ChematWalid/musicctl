@@ -74,7 +74,7 @@ PROGRAMS = {
         "new songs from YouTube",
         "https://github.com/yt-dlp/yt-dlp/wiki/Installation",
         {"winget": "yt-dlp.yt-dlp"} | dict.fromkeys(("pacman", "dnf", "brew", "uv", "pipx"), "yt-dlp"),
-        find_ytdlp,  # that of apt is often too old for YouTube
+        find_ytdlp,
         ages=True,
     ),
     "spotdl": Program(
@@ -92,6 +92,7 @@ PROGRAMS = {
         _on_path("ffmpeg"),
     ),
 }
+"""The yt-dlp of apt is left out: it is often too old for YouTube."""
 
 
 @dataclass(frozen=True)

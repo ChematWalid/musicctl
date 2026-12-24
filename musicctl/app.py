@@ -3,16 +3,18 @@ Composition root: builds the objects commands work with from a loaded config.
 
 This is the only place that wires layers together (store <- sinks), so commands and
 operations depend on interfaces, not on concrete players.
+
+Importing the packages of formats, histories, sources and genres registers what is built in.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import formats as _formats  # noqa: F401  (registers built-in codecs)
-from . import history as _history  # noqa: F401  (registers history providers)
-from . import sources as _sources  # noqa: F401  (registers built-in sources)
-from . import tagging as _tagging  # noqa: F401  (registers genre providers)
+from . import formats as _formats  # noqa: F401
+from . import history as _history  # noqa: F401
+from . import sources as _sources  # noqa: F401
+from . import tagging as _tagging  # noqa: F401
 from .core.config import MusicConfig
 from .core.models import PlaylistEntry
 from .core.progress import StepProgress, no_progress

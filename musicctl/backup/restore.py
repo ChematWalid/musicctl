@@ -41,7 +41,12 @@ log = logging.getLogger("musicctl")
 
 @dataclass
 class RestoreReport:
-    """What a restore changed."""
+    """
+    What a restore changed.
+
+    Attributes:
+        config: "restored", "unchanged" or "none".
+    """
 
     playlists: list[str]
     state: list[str]
@@ -49,7 +54,7 @@ class RestoreReport:
     audio_added: int
     audio_kept: int
     missing_audio: int
-    config: str  # "restored", "unchanged" or "none"
+    config: str
     paths_not_used: list[str]
     playlists_dir: str
     safety_backup: str = ""
@@ -121,7 +126,11 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
 def apply_restore(
     cfg: MusicConfig, zf: zipfile.ZipFile, plan: Plan, progress: StepProgress = no_progress
 ) -> RestoreReport:
-    """Save the current state as a backup, then write the planned files (the caller holds the lock)."""
+    """
+    Save the current state as a backup, then write the planned files (the caller holds the lock).
+
+    A config that is a symlink stays one.
+    """
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     folder = cfg.state_dir / "backups"
     safety = create_backup(cfg, folder / f"before-restore-{stamp}.zip")
@@ -144,7 +153,7 @@ def apply_restore(
             ]
             store.save(name, local)
     if plan.new_config is not None and cfg.path is not None:
-        target = cfg.path.resolve()  # a symlinked config stays a symlink
+        target = cfg.path.resolve()
         if target.is_file():
             _write_private(folder / f"config-{stamp}.toml", read_bytes(target))
         _write_private(target, plan.new_config.encode())
@@ -164,7 +173,11 @@ def _write_private(path: Path, data: bytes) -> None:
 def _write_tracks(
     tracks_dir: Path, zf: zipfile.ZipFile, tracks: dict[str, float], progress: StepProgress
 ) -> None:
-    """Add lyrics files and audio; audio that is already there stays as it is."""
+    """
+    Add lyrics files and audio; audio that is already there stays as it is.
+
+    The file time is kept, which is the "date added".
+    """
     tracks_dir.mkdir(parents=True, exist_ok=True)
     tmp = tracks_dir / ".musicctl-restore.tmp"
     for done, (name, mtime) in enumerate(tracks.items(), start=1):
@@ -175,7 +188,7 @@ def _write_tracks(
         try:
             with zf.open(f"tracks/{name}") as src, tmp.open("xb") as dst:
                 shutil.copyfileobj(src, dst)
-            os.utime(tmp, (mtime, mtime))  # "date added" comes from the file time
+            os.utime(tmp, (mtime, mtime))
             replace(tmp, target)
         finally:
             remove(tmp, missing_ok=True)

@@ -61,8 +61,8 @@ def check_auth(cfg: MusicConfig) -> dict[str, Any]:
 
 
 def _helper(cfg: MusicConfig, **request: Any) -> Any:
+    """The secrets go to stdin: other users can read command lines."""
     client_id, client_secret = credentials(cfg)
-    # On stdin: other users can read command lines.
     given = {"client_id": client_id, "client_secret": client_secret, **request}
     cmd = [spotdl_python(), str(HELPERS_DIR / "spotify_auth.py")]
     proc = jobs.run(cmd, input=json.dumps(given), capture_output=True)

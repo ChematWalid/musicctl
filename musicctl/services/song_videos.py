@@ -118,12 +118,16 @@ def _recordings(cfg: MusicConfig, entries: Sequence[PlaylistEntry]) -> list[Reco
 
 
 def _search(songs: Sequence[Recording], progress: StepProgress | None) -> list[list[dict[str, Any]]]:
-    """The results of YouTube Music for each of `songs`, without a login."""
+    """
+    The results of YouTube Music for each of `songs`, without a login.
+
+    The searches are in a file, since a command-line argument is limited to 128 KB.
+    """
     if not songs:
         return []
     texts = [f"{', '.join(song.artists)} {song.title}".strip() for song in songs]
     with tempfile.TemporaryDirectory(prefix="musicctl-search-") as tmp:
-        file = Path(tmp) / "searches.json"  # a command-line argument is limited to 128 KB
+        file = Path(tmp) / "searches.json"
         file.write_text(json.dumps(texts), encoding="utf-8")
         answer: list[list[dict[str, Any]]] = run_json_helper(
             HELPERS_DIR / "ytm_search.py",

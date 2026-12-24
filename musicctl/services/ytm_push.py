@@ -122,7 +122,11 @@ def _without(
     dead: list[int],
     progress: StepProgress | None,
 ) -> tuple[list[SongVideo], bool]:
-    """`songs` with other videos for the `dead` ones, and whether there is any."""
+    """
+    `songs` with other videos for the `dead` ones, and whether there is any.
+
+    A song whose video is gone was not wrong before.
+    """
     for i in dead:
         state.gone.miss(str(songs[i].video_id))
     state.gone.save()
@@ -130,7 +134,7 @@ def _without(
     better = list(songs)
     for i, song in zip(dead, found, strict=True):
         problem = f"{REFUSED}, and {song.problem}" if song.problem else ""
-        better[i] = replace(song, was=songs[i].was, problem=problem)  # the video that is gone was not wrong
+        better[i] = replace(song, was=songs[i].was, problem=problem)
     _remember(state, [better[i] for i in dead])
     return better, any(song.video_id for song in found)
 
@@ -144,18 +148,22 @@ def _send(
     video_ids: list[str],
     progress: StepProgress | None,
 ) -> dict[str, Any]:
-    """Make the playlist there have `video_ids`; returns what `ytm_push.py` prints."""
+    """
+    Make the playlist there have `video_ids`; returns what `ytm_push.py` prints.
+
+    A playlist that was only pulled so far is updated too, not made twice. The songs are in a file, since a
+    command-line argument is limited to 128 KB.
+    """
     base = load_base(cfg.state_dir, "ytmusic", name)
     payload = {
         "name": name,
-        # A playlist that was only pulled so far is updated too, not duplicated.
         "playlist_id": state.playlists.get(name) or base.id or None,
         "privacy": privacy,
         "video_ids": video_ids,
     }
     push_started(cfg.state_dir, "ytmusic", name)
     with tempfile.TemporaryDirectory(prefix="musicctl-push-") as tmp:
-        payload_file = Path(tmp) / "payload.json"  # a command-line argument is limited to 128 KB
+        payload_file = Path(tmp) / "payload.json"
         payload_file.write_text(json.dumps(payload), encoding="utf-8")
         result: dict[str, Any] = run_json_helper(
             HELPERS_DIR / "ytm_push.py",
@@ -166,7 +174,7 @@ def _send(
         )
     if "too_many" in result:
         if base.id:
-            save_base(cfg.state_dir, "ytmusic", name, base)  # nothing was changed
+            save_base(cfg.state_dir, "ytmusic", name, base)
         raise MusicctlError(_too_many(name, result["too_many"], len(video_ids)))
     state.playlists[name] = str(result["playlist_id"])
     state.save()
@@ -242,8 +250,12 @@ def _finish(
     places: list[int | None],
     remote: dict[str, Any] | None,
 ) -> Pushed:
-    """Record what is there now, under the ids that YouTube shows: `pull` compares with them."""
-    if not remote:  # a base from half of it would make `pull` see removals
+    """
+    Record what is there now, under the ids that YouTube shows: `pull` compares with them.
+
+    A base from half of the playlist would make `pull` see removals.
+    """
+    if not remote:
         log.warning(
             "YouTube Music does not show all songs of '%s' yet, so they could not be checked. "
             "The next push or pull looks again.",
