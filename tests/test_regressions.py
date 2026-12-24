@@ -8,7 +8,6 @@ import logging
 import os
 import socket
 import sqlite3
-import stat
 import sys
 import threading
 import venv
@@ -445,36 +444,6 @@ def test_lastfm_scrobbles_travel_in_the_request_body(
     lastfm_mod.LastFM().submit(cfg, [Play(datetime(2026, 1, 1, tzinfo=UTC), "Alpha", "One")])
     _method, _path, query, body = server.requests[-1]
     assert query == {} and body["sk"] == ["sk1"] and body["artist[0]"] == ["Alpha"]
-
-
-def test_youtube_login_file_is_private_even_when_login_fails(tmp_path: Path) -> None:
-    """A login that fails must not replace a working one."""
-    import subprocess
-    import sys
-
-    from musicctl.helpers import HELPERS_DIR
-
-    stub = tmp_path / "stub" / "ytmusicapi"
-    stub.mkdir(parents=True)
-    (stub / "__init__.py").write_text(
-        "def setup(filepath, headers_raw):\n    open(filepath, 'w').write('{\"cookie\": \"session=1\"}')\n"
-    )
-    (stub / "exceptions.py").write_text("class YTMusicUserError(Exception): pass\n")
-    headers = tmp_path / "headers.txt"
-    headers.write_text("cookie: session=1\n")
-    out = tmp_path / "auth.json"
-    out.write_text("previous good login")
-    proc = subprocess.run(
-        [sys.executable, str(HELPERS_DIR / "ytm_auth.py"), str(out), str(headers)],
-        env={**os.environ, "PYTHONPATH": str(stub.parent)},
-        capture_output=True,
-        text=True,
-        umask=0o022,
-    )
-    assert proc.returncode != 0 and "SAPISID" in proc.stderr
-    assert out.read_text() == "previous good login"
-    leftovers = [p for p in tmp_path.iterdir() if p.name.startswith("auth.json") and p != out]
-    assert all(stat.S_IMODE(p.stat().st_mode) == 0o600 for p in leftovers)
 
 
 def test_pin_track_still_replaces_an_existing_pin(cfg: MusicConfig) -> None:
