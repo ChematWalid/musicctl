@@ -269,6 +269,7 @@ impl Suggestions {
 impl Model {
     /// The preview of `url` plays, or could not begin. Another one may have been asked for since.
     fn previewed(&mut self, ui: &mut Ui<'_>, url: &str, result: Result<Envelope, String>) {
+        let waits = self.preview_waits(url, &result);
         let suggestions = &mut self.suggestions;
         if suggestions.loading.as_ref().is_some_and(|(loading, _)| loading == url) {
             suggestions.loading = None;
@@ -279,6 +280,7 @@ impl Model {
                 self.shared.own_preview(envelope.started_player());
                 None
             }
+            _ if waits => None,
             Ok(envelope) => Some(envelope.message()),
             Err(error) if error == CANCELLED => None,
             Err(error) => Some(error),

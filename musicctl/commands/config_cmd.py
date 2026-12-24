@@ -22,10 +22,10 @@ from ..core.config import (
 )
 from ..core.secrets import SECRET_KEY, redact
 from ..core.toml import dotted, set_key
-from ..errors import UsageError
+from ..errors import MusicctlError, UsageError
 from ..ops.config_file import rewrite
 from ..platform import folders
-from ..platform.programs import EDITOR
+from ..platform.programs import EDITOR, find_program
 from ..platform.reading import read_text
 from ..settings.change import danger_of, parse_value
 from ..settings.describe import as_text, options
@@ -186,7 +186,9 @@ def run(ctx: Context) -> int:
         )
     elif action == "edit":
         editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or EDITOR
-        return subprocess.run([editor, str(path)], check=False).returncode
+        if not (program := find_program(editor)):
+            raise MusicctlError(f"The editor {editor} is not there. Name another one in the variable EDITOR.")
+        return subprocess.run([program, str(path)], check=False).returncode
     else:
         _migrate(ctx)
     return 0

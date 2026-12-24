@@ -492,7 +492,9 @@ def install_on_windows(interpreter: Path, target: Path) -> None:
     home = interpreter.with_name("spotdl-env")
     venv.create(home)
     python = home / "Scripts" / "python.exe"
-    (home / "Lib/site-packages/sitecustomize.py").write_text(
+    packages = home / "Lib/site-packages"
+    (packages / "begin.pth").write_text("import begin_with_the_script\n")
+    (packages / "begin_with_the_script.py").write_text(
         f"import os, runpy, sys\n"
         f"sys.argv = [{str(interpreter)!r}, *sys.orig_argv[1:]]\n"
         f"try:\n    runpy.run_path({str(interpreter)!r}, run_name='__main__')\n"

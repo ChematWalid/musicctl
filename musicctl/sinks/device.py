@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import logging
 import os
-import shutil
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import as_completed
@@ -32,6 +31,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
 from ..platform.files import remove
+from ..platform.programs import find_program
 from ..transcode import TMP_PREFIX, Profile, convert, parse_profile
 from ..ui.plural import count
 from .base import SINKS, options
@@ -178,8 +178,11 @@ class DeviceSink:
                 src, dest = cfg.tracks_dir / e.filename, tracks / rename(e.filename)
                 if src.is_file() and not converted.is_current(src, dest, profile):
                     stale[dest] = src
-        if stale and shutil.which("ffmpeg") is None:
-            log.error("[sinks.device] transcode needs ffmpeg, which is not installed.")
+        if stale and find_program("ffmpeg") is None:
+            log.error(
+                "Converting songs for the device needs ffmpeg, which is not installed.",
+                extra={"action": "install_programs"},
+            )
             return list(stale.values())
         return self._run(stale, profile, converted) if stale else []
 

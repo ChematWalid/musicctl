@@ -58,6 +58,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, accounts: &
     let step = setup.step.min(LAST);
     let (title, draw) = STEPS[step];
     let mut alone = false;
+    let quiet = step == PROGRAMS && setup.can_play_wanted();
     ui.row().fill().justify_center().children(|ui| {
         ui.column().fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
             ui.text(format_args!("Step {} of {}", step + 1, STEPS.len())).muted().text_sm();
@@ -69,7 +70,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, accounts: &
                     draw(ui, shared, &mut Around { setup: &mut *setup, accounts }, &found);
                 });
             });
-            alone = steps(ui, &mut setup.step, step);
+            alone = steps(ui, &mut setup.step, step, quiet);
         });
     });
     if alone {
@@ -80,12 +81,15 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, accounts: &
 }
 
 /// Next and back; on the first page, also the way out: returns whether the user does without the guide. At the left: messages come up at the right.
-fn steps(ui: &mut Ui<'_>, place: &mut usize, step: usize) -> bool {
+///
+/// With `quiet`, the page itself has the button to go on with.
+fn steps(ui: &mut Ui<'_>, place: &mut usize, step: usize, quiet: bool) -> bool {
     let mut alone = false;
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         if step + 1 < STEPS.len() {
             let name = if step == 0 { "Set up" } else { "Next" };
-            if ui.button(name).primary().large().clicked() {
+            let next = ui.button(name).large();
+            if (if quiet { next.outline() } else { next.primary() }).clicked() {
                 *place = step + 1;
             }
         }
@@ -166,10 +170,16 @@ fn needs(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &
          check again. All the rest works without them."
     };
     ui.text(about).w_fill();
+    around.setup.follow_programs(ui);
+    if around.setup.can_play_wanted()
+        && ui.button("Play what you chose").icon(IconName::Play).primary().large().clicked()
+    {
+        shared.later(ui, |model, ui| model.play_wanted(ui));
+    }
     match programs(ui, &found.programs, around.setup.now.loading) {
         Some(ProgramEvent::Copy(command)) => copy(ui, &command, "Copied the command"),
         Some(ProgramEvent::OpenPage(page)) => shared.open_url(ui, page),
-        Some(ProgramEvent::CheckAgain) => around.setup.now.reload(),
+        Some(ProgramEvent::CheckAgain) => shared.later(ui, |model, ui| model.check_programs(ui)),
         None => {}
     }
 }

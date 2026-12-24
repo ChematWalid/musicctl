@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -21,7 +20,7 @@ from ..helpers import HELPERS_DIR
 from ..lyrics.cache import MissCache
 from ..platform import folders
 from ..platform.files import remove
-from ..platform.programs import CLIPBOARD
+from ..platform.programs import CLIPBOARD, find_program
 from ..platform.reading import read_json_if_there
 from ..remotes import RemoteItem, RemotePlaylist
 from ..sync.index import load_index
@@ -51,13 +50,14 @@ def require_auth(cfg: MusicConfig) -> Path:
 
 def clipboard_text() -> str:
     """Current clipboard contents."""
-    for cmd in CLIPBOARD:
-        if shutil.which(cmd[0]):
-            proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
-            if proc.returncode == 0 and proc.stdout.strip():
-                return proc.stdout
-    tools = "/".join(cmd[0] for cmd in CLIPBOARD)
-    raise MusicctlError(f"Clipboard is empty or no clipboard tool ({tools}) is installed.")
+    readers = [[found, *cmd[1:]] for cmd in CLIPBOARD if (found := find_program(cmd[0]))]
+    for cmd in readers:
+        proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
+        if proc.returncode == 0 and proc.stdout.strip():
+            return proc.stdout
+    if readers:
+        raise MusicctlError("The clipboard is empty.")
+    raise MusicctlError(f"Reading the clipboard needs {' or '.join(cmd[0] for cmd in CLIPBOARD)}.")
 
 
 def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard: bool = False) -> int:

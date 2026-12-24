@@ -68,5 +68,6 @@ pub mod taste;
 pub mod trail;
 pub mod upkeep;
 pub mod versions;
+pub mod wanted;
 pub mod window;
 pub mod year;

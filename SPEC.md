@@ -1,7 +1,7 @@
 # `musicctl` & `spotify-sync` — Technical Specification
 
 **Version:** `0.1.0`  
-**Language:** Python 3.12.7 or newer, without 3.13.0 (stdlib + `spotdl`/`yt-dlp`/`ytmusicapi`/`ffprobe` CLI/venv integrations)  
+**Language:** Python 3.12.7 or newer, without 3.13.0 (stdlib + `spotdl`/`yt-dlp`/`ytmusicapi`/`ffmpeg` CLI/venv integrations)  
 **Entry points:**
 - `~/.local/bin/musicctl`
 - `~/.local/bin/spotify-sync`
@@ -57,7 +57,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `errors.py` | Typed exceptions carrying exit codes |
 | `commands/` | One module per subcommand, each registering a `CommandSpec` |
 | `packaging/windows/` | The installer for Windows: `build.ps1` packs the window and the command (PyInstaller, one folder) and makes the setup file (Inno Setup, one user, no administrator); `try.ps1` installs the first release on a clean machine, updates it, repairs it and goes back. See [docs/WINDOWS.md](docs/WINDOWS.md) |
-| `platform/` | What depends on the operating system: one module per job (`locks`, `files`, `links`, `names`, `folders`, `processes`, `programs`, `text`, `players`, `ipc`, `media`, `timers`, `file_manager`), which takes the same functions from `posix/` or `windows/`. It is below `core/`, and nothing else may ask which system it is |
+| `platform/` | What depends on the operating system: one module per job (`locks`, `files`, `links`, `names`, `folders`, `processes`, `programs`, `text`, `players`, `ipc`, `media`, `timers`, `file_manager`), which takes the same functions from `posix/` or `windows/`. `programs.find_program` is the only way to look for a program: it first adds to the PATH what was installed since musicctl started (on Windows the PATH in the registry and the folders of mpv and VLC, elsewhere `~/.local/bin` and the folders of Homebrew). It is below `core/`, and nothing else may ask which system it is |
 | `core/` | `config`, `models` (`PlaylistEntry`, `TrackResult`), `naming`, `positions`, `fsutil` (atomic writes, links), `store` (canonical playlists), `lock`, `manifest` (pins) |
 | `formats/` | Playlist formats (`PlaylistFormat` over `TrackRef`): `m3u` (M3U/M3U8, also the store's canonical format), `pls`, `xspf`, `jspf`, `csv` (Exportify/TuneMyMusic/Soundiiz/generic) |
 | `sinks/` | Player/app/server mirrors (`Sink`): `mpd`, `cliamp`, `cmus`, `termusic`, `audacious`, `folder` (any format, for VLC/mpv/Strawberry/Nuclear), `device` (Syncthing folder), `subsonic` (Navidrome API), `jellyfin` (REST); shared `http`, `device_files` (what musicctl put on the device), `remote_match` (id cache) |
@@ -145,7 +145,7 @@ During `spotify-sync`:
    - A title in other letters than the one asked for (Arabic for Latin, or the reverse) cannot be compared. If artist and length fit, it is the first of the choices ("its title is in other letters"). It is taken by itself only from the channel of the artist, with a known length at most 5 seconds off, when no other result is as sure. If the artist is in other letters too ("its names are in other letters"), it comes next among the choices and is never taken by itself. Nothing is transliterated, and spellings are not guessed.
    - None fits: nothing is downloaded, and the closest results are named with their addresses. Where nobody can choose (`sync`, `import`, suggestions, daily playlists, `batch`), the message has the command that adds the closest one: `musicctl add LINK --artist=... --title=... -p PLAYLIST`. With these names the file is found again by what asked for it. A link is always taken as it is.
    - `sync` from Spotify compares the files that `spotdl` wrote in the same way, with the length; one that is another song is deleted and counts as a failed download.
-4. **Metadata probing:** Calls `ffprobe` on the resulting file to extract exact `Artist - Title` label and `duration` in seconds.
+4. **Label and length:** `Artist - Title` and `duration` in seconds are read from the tags of the resulting file with mutagen; no other program is needed.
 
 ---
 
@@ -541,7 +541,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `where` (a filter expression), `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). What was read is saved every 3 seconds and when the scan is interrupted, so the next one reads only the rest; programs that read at the same time add to the file under `tags_cache.lock`. After an update that keeps more of the tags, all files are read once more. Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
 
 #### `musicctl doctor [--fix] [--only CHECK...] [--list]`
-Health checks (one module each in `health/`): missing external programs, playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
+Health checks (one module each in `health/`): missing external programs (those that `setup` lists; another player is as good as mpv), playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
 
 #### `musicctl plugins`
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
