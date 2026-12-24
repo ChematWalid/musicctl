@@ -3,13 +3,14 @@
 use cpui::{IconName, Ui};
 
 use crate::args;
+use crate::components::remedy::remedies;
 use crate::components::section::section;
+use crate::state::problem::Action;
 use crate::state::shared::Shared;
 use crate::theme::space;
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared) {
-    let about = "Submits the songs you played since the last time to ListenBrainz and Last.fm. \
-                 Set up the accounts in Settings.";
+    let about = "Submits the songs you played since the last time to ListenBrainz and Last.fm.";
     section(ui, "Send plays to your profile", about, |ui| {
         ui.flow().gap(space::SMALL).children(|ui| {
             let all = shared.jobs.runs("Send plays");
@@ -23,8 +24,9 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared) {
                     shared.run(ui, title, args!["scrobble", "--", target]);
                 }
             }
+            remedies(ui, &[Action::Accounts]);
         });
     });
-    let about = "Turn on “Count what I listen to” in Settings: your plays are then sent while you listen.";
-    section(ui, "Send plays as you listen", about, |_| {});
+    let about = "Once it is counted what you listen to, your plays are sent while you listen.";
+    section(ui, "Send plays as you listen", about, |ui| remedies(ui, &[Action::CountPlays]));
 }

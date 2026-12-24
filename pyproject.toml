@@ -1,3 +1,6 @@
+# Why some checks leave files out: musicctl/helpers/ runs in spotDL's interpreter, not in musicctl's environment;
+# the ID3 frame classes of mutagen are untyped; Arabic lyrics in tests look like confusable characters.
+
 [build-system]
 requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
@@ -40,7 +43,6 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP", "BLE", "SIM", "RUF", "C90", "PLR0912", "PLR0913", "PLR0915"]
 ignore = ["E501", "SIM102"]
 
-# Keep functions small: fail CI when one grows too complex or too long.
 [tool.ruff.lint.mccabe]
 max-complexity = 12
 
@@ -51,7 +53,6 @@ max-args = 8
 
 [tool.mypy]
 python_version = "3.12"
-# Helper scripts run in spotDL's interpreter, not in musicctl's environment.
 exclude = ["musicctl/helpers/"]
 warn_unused_ignores = true
 warn_redundant_casts = true
@@ -70,10 +71,8 @@ testpaths = ["tests"]
 addopts = "-ra"
 
 [[tool.mypy.overrides]]
-# mutagen's ID3 frame classes are untyped
 module = ["musicctl.lyrics.files", "musicctl.tagging.write", "musicctl.transcode"]
 disallow_untyped_calls = false
 
 [tool.ruff.lint.per-file-ignores]
-# Arabic lyric fixtures trip the confusable-character check
 "tests/*" = ["RUF001"]

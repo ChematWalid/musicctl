@@ -1,0 +1,91 @@
+//! What helps, as a button beside a message.
+
+use super::features::{answer, until, until_called};
+use super::*;
+use crate::state::problem::{Action, Problem};
+use crate::state::remedy::remedy;
+
+/// The app after the button for `action` in the message of an error was used.
+fn used(action: Action) -> (Arc<Fake>, Harness<Gui>) {
+    let (client, mut harness) = start();
+    answer(&client, "auth status", json!([]));
+    answer(&client, "doctor", json!({"findings": []}));
+    calls(&client);
+    harness.app.shared.error = Some(Problem { text: "It is not so.".into(), action });
+    until(&mut harness, "It is not so.");
+    harness.settle();
+    harness.frame();
+    harness.click(Role::Button, remedy(action).unwrap().0);
+    harness.settle();
+    (client, harness)
+}
+
+fn tab(harness: &Harness<Gui>, name: &str) -> bool {
+    harness.get(Role::Tab, name).node.is_selected() == Some(true)
+}
+
+#[test]
+fn an_action_leads_to_its_page() {
+    for (action, page) in [
+        (Action::EditSettings, Page::Settings),
+        (Action::CreateConfig, Page::Settings),
+        (Action::SmartStarters, Page::Smart),
+        (Action::InstallPrograms, Page::Setup),
+        (Action::UpdatePrograms, Page::Setup),
+        (Action::AddSong, Page::Discover),
+    ] {
+        let (_, mut harness) = used(action);
+        draw_until(&mut harness, "the page", |harness| harness.app.page == page);
+    }
+    for (action, name) in [
+        (Action::SetSecret, "Accounts"),
+        (Action::LoginLastfm, "Accounts"),
+        (Action::ShowLibrary, "Library"),
+        (Action::AddSongs, "Library"),
+    ] {
+        assert!(tab(&used(action).1, name), "{action:?}");
+    }
+}
+
+#[test]
+fn an_action_that_is_a_command_runs_it() {
+    for (action, line) in [
+        (Action::CountPlays, "timer enable watch"),
+        (Action::RefreshPlayers, "players sync"),
+        (Action::PruneOrphans, "--dry-run sync --prune-orphans"),
+    ] {
+        let (client, mut harness) = used(action);
+        assert_eq!(until_called(&client, &mut harness, line)[0], line);
+    }
+}
+
+#[test]
+fn a_problem_of_the_library_has_its_button() {
+    let (client, mut harness) = start();
+    let finding = |message: &str, action: &str| json!({"severity": "error", "message": message, "fixable": false, "song": null, "action": action});
+    let findings =
+        [finding("mpv is missing", "install_programs"), finding("Odd", ""), finding("New", "dance")];
+    answer(&client, "doctor", json!({"findings": findings}));
+    open_tool(&mut harness, "Maintenance");
+    harness.click(Role::Tab, "Problems");
+    harness.settle();
+    harness.click(Role::Button, "Check");
+    until(&mut harness, "mpv is missing");
+    harness.settle();
+    harness.click(Role::Button, "Show the programs");
+    draw_until(&mut harness, "the guide", |harness| harness.app.page == Page::Setup);
+}
+
+#[test]
+fn a_warning_of_a_change_has_its_button() {
+    let (client, mut harness) = start();
+    let envelope = json!({"ok": true, "data": {},
+        "meta": {"warnings": ["The device was not there."], "actions": ["", "refresh_players"]}});
+    client.answers.lock().unwrap().insert(0, ("rename".into(), envelope));
+    harness.app.shared.send(Box::new(|model, ui| model.shared.act(ui, vec!["rename".into()], "Renamed")));
+    until(&mut harness, "The device was not there.");
+    harness.settle();
+    harness.frame();
+    harness.click(Role::Button, "Update the players");
+    until_called(&client, &mut harness, "players sync");
+}

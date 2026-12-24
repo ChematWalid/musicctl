@@ -696,6 +696,7 @@ each time. Protocol: `musicctl serve` in SPEC.md.
 
 ```sh
 musicctl activity                  # what musicctl did, from the app, the terminal and timers
+                                   # a sync or pull that only misses songs is "done": it says how many are missing
 musicctl cover -- 'Artist - Title.mp3'   # its album art as an image file
 musicctl serve &                   # JSON-RPC on 127.0.0.1:8765
 S=~/.local/state/musicctl/serve.json
@@ -850,6 +851,7 @@ password that musicctl can use:
 - `page` is where to get it, or `""`. `action` is what comes next once it is set, or `""`.
 - `origin` is what counts now: `environment` (the variable `variable`), `file` (`secrets.toml`), `config` (only
   `spotify.client_secret` can be in `config.toml`), or `""` when there is none. `set` is whether there is one at all.
+  It is `null` when `secrets.toml` is damaged or cannot be read: `note` says so then.
 - `in_file` is whether `secrets.toml` has one: only then is there something to clear.
 - `note` is a sentence to show when what is saved here is not what counts, or `""`.
 

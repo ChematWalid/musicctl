@@ -1,20 +1,21 @@
-//! What the user can do about a problem.
+//! Buttons for what the user can do about a problem.
 
-use crate::nav::Command;
+use cpui::Ui;
+
 use crate::state::problem::Action;
+use crate::state::remedy::remedy;
 
-/// The name of a button for `action`, and what it asks for.
-pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
-    match action {
-        Action::LoginSpotify | Action::LoginYtmusic | Action::LoginLastfm | Action::Accounts => {
-            Some(("Open Accounts", Command::Accounts))
+/// A button for each of `actions` that leads somewhere, once.
+pub fn remedies(ui: &mut Ui<'_>, actions: &[Action]) {
+    let mut found: Vec<_> = Vec::new();
+    for way in actions.iter().filter_map(|action| remedy(*action)) {
+        if !found.contains(&way) {
+            found.push(way);
         }
-        Action::Undo
-        | Action::PreviewSync
-        | Action::PruneOrphans
-        | Action::MoveLibrary
-        | Action::CountPlays
-        | Action::EarlierDays
-        | Action::Nothing => None,
+    }
+    for (name, command) in found {
+        if ui.button(name).outline().small().clicked() {
+            ui.trigger(command);
+        }
     }
 }

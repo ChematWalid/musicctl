@@ -33,15 +33,17 @@ log = logging.getLogger("musicctl")
 
 
 STOP_SECONDS = 30
-JOBS_KEPT = 20  # finished ones
+JOBS_KEPT = 20
+"""Those that have ended."""
 
 
 class Service:
     """The methods clients can call."""
 
     def __init__(self, config: Path | None = None, dry_run: bool = False) -> None:
+        """`given` is only a file that was named: the default one may be missing."""
         self.config = resolve_config_path(config)
-        self.given = self.config if config else None  # without `-c` the file may be missing
+        self.given = self.config if config else None
         self.dry_run = dry_run
         self.parser = build_parser(RaisingParser)
         self.methods: dict[str, Callable[..., Any]] = {
@@ -65,10 +67,13 @@ class Service:
         self._config_mtime: int | None = None
 
     def app(self) -> App:
-        """The library with warm data, opened again when the config file changed."""
+        """
+        The library with warm data, opened again when the config file changed.
+
+        Without its file the config would fall back to the default library, so the open one is kept.
+        """
         with self._lock:
             mtime = self.config.stat().st_mtime_ns if self.config.is_file() else None
-            # Without its file the config would fall back to the default library: keep the open one.
             if self._app is None or (mtime is not None and mtime != self._config_mtime):
                 opened = open_app(load_config(self.given))
                 self._app = replace(opened, warm=WarmContext(), interactive=False)
@@ -204,6 +209,10 @@ class Service:
             return self._envelope(args)
 
     def _envelope(self, args: list[str]) -> dict[str, Any]:
+        """
+        `config` reports the path as it was given. `--help` and `--version` raise `SystemExit`, also
+        inside of a pipeline. One request must not take the server down.
+        """
         out = Output(json_mode=True, command="")
         try:
             refuse_secret_value(args)
@@ -213,16 +222,16 @@ class Service:
             out.dry_run = parsed.dry_run = parsed.dry_run or self.dry_run
             if parsed.config is not None:
                 raise UsageError("The config file is chosen when the server starts.")
-            parsed.config = self.given  # `config` reports it
+            parsed.config = self.given
             if parsed.spec.is_interactive(parsed):
                 raise UsageError(f"{parsed.spec.name} needs a terminal; it is not available here.")
             code, error = dispatch(parsed, args, out, self.app)
             return out.envelope(code, error)
         except MusicctlError as exc:
             return out.envelope(exc.exit_code, exc)
-        except SystemExit:  # --help and --version, also inside a pipeline
+        except SystemExit:
             return out.envelope(2, UsageError("Help is not available here; call `capabilities`."))
-        except Exception as exc:  # one request must not take the server down
+        except Exception as exc:
             log.exception("Request failed")
             return out.envelope(EXIT_PARTIAL, exc)
 
@@ -246,6 +255,7 @@ class Service:
         return [r for r in map(self._answer_one, request) if r is not None] or None
 
     def _answer_one(self, request: Any) -> dict[str, Any] | None:
+        """A `UsageError` here is one of the request; commands put theirs in the envelope."""
         if not isinstance(request, dict) or request.get("jsonrpc") != "2.0":
             return failure(None, INVALID_REQUEST, 'Expected an object with "jsonrpc": "2.0"')
         ident, name, params = request.get("id"), request.get("method"), request.get("params", {})
@@ -259,7 +269,7 @@ class Service:
         else:
             try:
                 response = {"jsonrpc": "2.0", "id": ident, "result": method(**params)}
-            except UsageError as exc:  # commands put theirs in the envelope
+            except UsageError as exc:
                 response = failure(ident, INVALID_PARAMS, str(exc))
         return response if "id" in request else None
 

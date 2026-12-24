@@ -35,7 +35,11 @@ TAKE_URLS = ("dismiss", "restore")
 
 
 def configure(p: argparse.ArgumentParser) -> None:
-    """Arguments for `recommend`."""
+    """
+    Arguments for `recommend`.
+
+    Without a default for `size`, `--daily` can tell whether it was given, and has one of its own.
+    """
     p.add_argument(
         "action",
         nargs="?",
@@ -50,7 +54,7 @@ def configure(p: argparse.ArgumentParser) -> None:
         help="For dismiss and restore: addresses of songs; for keep: a weekday (default: the newest)",
     )
     add_seed_options(p)
-    p.set_defaults(size=None)  # to know whether it was given: --daily has a default of its own
+    p.set_defaults(size=None)
     _add_targets(p)
     _add_days(p)
 
@@ -130,7 +134,11 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
 
 
 def run(ctx: Context) -> int:
-    """Execute `recommend`: print, save to a new playlist, and/or add to playlists."""
+    """
+    Execute `recommend`: print, save to a new playlist, and/or add to playlists.
+
+    What it is based on goes to stderr: stdout may feed `musicctl add`.
+    """
     args = ctx.args
     check(args)
     if args.action:
@@ -149,7 +157,7 @@ def run(ctx: Context) -> int:
     if not save_name and not args.playlist:
         if not ctx.dry_run:
             suggestions.keep(ctx.cfg.state_dir, recs)
-        log.info("Seeds: %s", ", ".join(s["text"] for s in seeds))  # stderr: stdout may feed `musicctl add`
+        log.info("Seeds: %s", ", ".join(s["text"] for s in seeds))
         return _show(ctx, recs, {"seeds": [s["text"] for s in seeds]})
 
     with nullcontext() if ctx.dry_run else library_lock(ctx.cfg.state_dir, timeout=args.lock_timeout):
@@ -215,7 +223,7 @@ COMMAND = register(
         run,
         aliases=("rec",),
         mutates=False,
-        title=title,  # takes the lock itself, only while saving
+        title=title,
         kind="task",
         check=check,
     )

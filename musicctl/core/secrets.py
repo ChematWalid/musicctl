@@ -27,6 +27,8 @@ SECRETS_PATH = Path(folders.CONFIG, "secrets.toml")
 SECRET_KEY = re.compile(r"secret|passw|token|api[_-]?key", re.IGNORECASE)
 URL_LOGIN = re.compile(r"""(?<=://)[^/\s"'@]*:[^/\s"'@]*@""")
 HIDDEN = "***"
+NO_TOML = "="
+"""Stands for a file that is not even text, so that it counts as damaged."""
 LASTFM_PAGE = "https://www.last.fm/api/account/create"
 
 
@@ -71,16 +73,20 @@ SECRETS = {
 
 
 def redact(value: Any, key: str = "") -> Any:
-    """A setting (or table, or list of program options) with every secret in it replaced by `HIDDEN`."""
+    """
+    A setting (or table, or list of program options) with every secret in it replaced by `HIDDEN`.
+
+    In a list, `--client-secret` hides what follows; in a text, `--password=X` hides X.
+    """
     if isinstance(value, dict):
         return {k: redact(v, k) for k, v in value.items()}
     if SECRET_KEY.search(key) and value:
         return HIDDEN
-    if isinstance(value, list):  # --client-secret X
+    if isinstance(value, list):
         options = [v if isinstance(v, str) and v.startswith("--") and "=" not in v else "" for v in value]
         return [redact(v, option) for option, v in zip(["", *options], value, strict=False)]
     if isinstance(value, str):
-        option, equals, _rest = value.partition("=")  # --password=X
+        option, equals, _rest = value.partition("=")
         if equals and option.startswith("--") and SECRET_KEY.search(option):
             return f"{option}={HIDDEN}"
         return URL_LOGIN.sub(f"{HIDDEN}@", value)
@@ -93,7 +99,11 @@ def env_name(name: str) -> str:
 
 
 def _load_file(path: Path) -> dict[str, Any]:
-    if (text := read_if_there(path)) is None:
+    try:
+        text = read_if_there(path)
+    except UnicodeDecodeError:
+        text = NO_TOML
+    if text is None:
         return {}
     if others_can_read(path):
         log.warning("%s is readable by other users; run: chmod 600 %s", path, path)

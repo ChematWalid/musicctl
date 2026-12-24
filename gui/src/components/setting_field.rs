@@ -6,6 +6,7 @@ use serde_json::Value;
 use crate::state::config::Drafts;
 use crate::state::options::{Kind, PathKind, Setting, pairs};
 use crate::state::problem::Action;
+use crate::state::remedy::remedy;
 use crate::theme::{size, space};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,12 +31,11 @@ pub fn setting_field(ui: &mut Ui<'_>, setting: &Setting, drafts: &mut Drafts) ->
         Action::Undo => "Undo the last change of a playlist",
         Action::PreviewSync | Action::PruneOrphans => "Show what a sync would change",
         Action::MoveLibrary => "Move the library…",
-        Action::LoginSpotify | Action::LoginYtmusic | Action::LoginLastfm | Action::Accounts => {
-            "Open Accounts"
-        }
-        Action::CountPlays => "Count what I play",
         Action::EarlierDays if setting.value == "delete" => "Include the days that are there",
-        Action::EarlierDays | Action::Nothing => return event,
+        other => match remedy(other) {
+            Some((name, _)) => name,
+            None => return event,
+        },
     };
     let named = format!("{button}: {}", setting.label);
     let clicked = ui.button(button).outline().small().aria_label(named).clicked();

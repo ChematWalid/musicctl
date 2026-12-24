@@ -3,7 +3,7 @@
 use cpui::Ui;
 use serde::Deserialize;
 
-use super::jobs::report;
+use super::job_report::report;
 use super::loaded::{Answer, Loaded, answer};
 use super::message::message;
 use super::model::Model;

@@ -98,11 +98,12 @@ def run(ctx: Context) -> int:
     done: list[dict[str, Any]] = []
     try:
         for number, plan in enumerate(plans, start=1):
-            ctx.out.data = None
+            ctx.out.data, ctx.out.only_missing = None, False
             code = run_statement(ctx, plan)
             done.append({"statement": plan.text, "exit_code": code, "data": ctx.out.data})
             if code:
                 if number < len(plans):
+                    ctx.out.only_missing = False
                     log.warning(
                         "Stopped after '%s': %s not run.",
                         plan.text,

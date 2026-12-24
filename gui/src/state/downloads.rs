@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use cpui::Ui;
 use serde_json::Value;
 
-use super::jobs::report;
+use super::job_report::report;
 use super::model::Model;
 use super::shared::Shared;
 use crate::args;

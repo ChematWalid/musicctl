@@ -21,9 +21,10 @@ def atomic_write_bytes(path: Path, data: bytes, mode: int | None = None) -> None
 
     `mode` sets the permissions; nobody else can read the file before they are set.
     When it fails, nothing of `data` is left behind.
+
+    Each writer has a name of its own: `musicctl serve` may write the same cache from two threads.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    # One name per writer: `musicctl serve` may write the same cache from two threads.
     tmp = path.with_name(f".{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     remove(tmp, missing_ok=True)
     try:

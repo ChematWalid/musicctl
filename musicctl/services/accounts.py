@@ -123,13 +123,15 @@ def _needs_lastfm_keys() -> str:
 
 
 def _read_spotify(saved: dict[str, Any]) -> tuple[State, str | None, str | None]:
-    if saved.get("refresh_token"):  # the access token is renewed when it is used
+    """The access token of Spotify is renewed when it is used."""
+    if saved.get("refresh_token"):
         return "connected", None, None
     return "expired", None, "The saved login cannot be renewed."
 
 
 def _read_ytmusic(saved: dict[str, Any]) -> tuple[State, str | None, str | None]:
-    return "connected", None, None  # browser cookies do not tell when they end
+    """The cookies of a browser do not tell when they end."""
+    return "connected", None, None
 
 
 def _read_lastfm(saved: dict[str, Any]) -> tuple[State, str | None, str | None]:

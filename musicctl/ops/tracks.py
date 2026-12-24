@@ -54,7 +54,7 @@ def localize(
                 on_progress=on_progress,
                 seconds=track.duration,
             )
-        except Exception as exc:  # noqa: BLE001 - one failed download must not abort the rest; logged + counted
+        except Exception as exc:  # noqa: BLE001
             log.warning("Failed to download '%s': %s", track.label, exc, extra=way_out(exc, playlist))
             refused.append({**refusal(track.label, exc), "playlist": playlist})
             continue
@@ -68,13 +68,17 @@ def localize(
 def remove_files(
     store: PlaylistStore, playlist: str, filenames: Iterable[str], dry_run: bool = False
 ) -> list[str]:
-    """Remove every entry of `playlist` whose file is in `filenames`, and unpin them. Returns the files removed."""
+    """
+    Remove every entry of `playlist` whose file is in `filenames`, and unpin them. Returns the files removed.
+
+    The playlist is saved before unpinning: its snapshot keeps the pins.
+    """
     name = store.resolve(playlist)
     entries = store.load_required(name)
     wanted = set(filenames)
     removed = [e.filename for e in entries if e.filename in wanted]
     if removed and not dry_run:
-        store.save(name, [e for e in entries if e.filename not in wanted])  # its snapshot keeps the pins
+        store.save(name, [e for e in entries if e.filename not in wanted])
         for filename in dict.fromkeys(removed):
             unpin_track(store.cfg.state_dir, name, filename)
     return removed

@@ -36,6 +36,9 @@ const STEPS: [(&str, Draw); 7] = [
     ("Your music is ready", done),
 ];
 
+/// The page about programs.
+pub const PROGRAMS: usize = 3;
+
 /// The page that adds songs.
 pub const SONGS: usize = 2;
 

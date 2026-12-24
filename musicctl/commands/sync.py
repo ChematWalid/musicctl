@@ -192,6 +192,8 @@ def _sync(ctx: Context, cfg: MusicConfig) -> int:
         plan += planned(f"fill {count(len(filled), 'smart playlist')} again", [r.name for r in filled])
     refreshed = ctx.refresh(synced) if synced else app.no_refresh_result()
     ctx.out.result = count(sum(r.downloaded for r in reports), "new song")
+    ctx.out.missing += sum(len(r.not_downloaded) for r in reports)
+    ctx.out.only_missing = not any(r.fetched_nothing for r in reports)
     payload = {"reports": [asdict(r) for r in reports], "refreshed": refreshed}
     if ctx.dry_run:
         ctx.out.emit_plan(payload, plan)

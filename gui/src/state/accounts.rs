@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::loaded::{Answer, Loaded, answer};
 use super::message::message;
+use super::problem::Action;
 use super::shared::Shared;
 use crate::args;
 use crate::platform::browser;
@@ -23,6 +24,9 @@ pub struct Account {
     /// Why it does not work, or what could not be checked.
     #[serde(default)]
     pub detail: Option<String>,
+    /// What helps.
+    #[serde(default)]
+    pub action: Action,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]

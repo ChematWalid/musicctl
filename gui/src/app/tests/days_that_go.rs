@@ -79,18 +79,69 @@ fn a_day_without_a_playlist_is_not_called_missing() {
     assert!(calls(&client).is_empty(), "nothing is downloaded");
 }
 
-#[test]
-fn songs_that_went_can_come_back_from_the_activity() {
+const BATCH: &str = "20261221T070000000000Z";
+
+/// The page Activity, with a run whose songs are in this `state`.
+fn went(state: &str) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
-    let at = format!("{}T00:05:00+00:00", cpui::Date::today());
-    let run = json!([{"id": "1", "at": at, "origin": "timer", "command": "recommend --daily", "state": "done",
-        "title": "Make the daily recommendations", "removed": [{"playlist": MONDAY, "songs": ["a.mp3", "b.mp3"]}]}]);
-    answer(&client, "activity", run);
+    tell(&client, state);
     harness.app.shared.activity.reload();
     harness.app.page = Page::Activity;
     until(&mut harness, "2 songs went with Monday Recommendation");
     harness.settle();
+    (client, harness)
+}
+
+fn tell(client: &Fake, state: &str) {
+    let at = format!("{}T00:05:00+00:00", cpui::Date::today());
+    let removed = json!([{"playlist": MONDAY, "songs": ["a.mp3", "b.mp3"], "batch": BATCH, "state": state}]);
+    let run = json!([{"id": "1", "at": at, "origin": "timer", "command": "recommend --daily", "state": "done",
+                      "title": "Make the daily recommendations", "removed": removed}]);
+    answer(client, "activity", run);
+}
+
+const BACK: &str = "Bring back the songs of Monday Recommendation";
+
+#[test]
+fn bring_back_asks_for_exactly_these_songs_and_only_once() {
+    let (client, mut harness) = went("trash");
     picture(&harness, "songs-went");
-    harness.click(Role::Button, "Bring back the songs of Monday Recommendation");
-    assert_eq!(until_called(&client, &mut harness, "undo")[0], "undo -- Monday Recommendation");
+    answer(&client, "list", json!([{"name": "Recommendations 2026-12-21", "tracks": 2}]));
+    let done = json!({"playlist": "Recommendations 2026-12-21", "tracks": 2, "songs_back": ["a.mp3"], "taken": ["b.mp3"]});
+    answer(&client, "undo --batch", done);
+    tell(&client, "back");
+    harness.click(Role::Button, BACK);
+    until(&mut harness, "The songs are back: Recommendations 2026-12-21");
+    assert!(shows(&harness, "1 song stayed away"));
+    until(&mut harness, "back in the library");
+    assert!(harness.find(Role::Button, BACK).is_none(), "it cannot be pressed twice");
+    assert_eq!(calls(&client), [format!("undo --batch={BATCH}")]);
+    harness.settle();
+    harness.click(Role::Button, "Open");
+    draw_until(&mut harness, "the playlist", |harness| {
+        harness.app.browse.source == Source::Playlist("Recommendations 2026-12-21".into())
+    });
+}
+
+#[test]
+fn songs_that_cannot_come_back_have_words_and_no_button() {
+    for (state, words) in
+        [("back", Some("back in the library")), ("gone", Some("deleted for good")), ("", None)]
+    {
+        let (_client, harness) = went(state);
+        assert!(harness.find(Role::Button, BACK).is_none(), "{state}");
+        assert!(words.is_none_or(|words| shows(&harness, words)), "{state}");
+    }
+}
+
+#[test]
+fn what_musicctl_refuses_to_bring_back_is_said() {
+    let (client, mut harness) = went("trash");
+    let why = "These songs were deleted from the trash for good.";
+    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": "UsageError", "message": why, "exit_code": 2}});
+    client.answers.lock().unwrap().insert(0, ("undo --batch".into(), refused));
+    harness.click(Role::Button, BACK);
+    until(&mut harness, why);
+    assert!(harness.app.shared.restored.is_none());
 }

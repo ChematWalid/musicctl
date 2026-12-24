@@ -1,0 +1,72 @@
+//! What is said when a job has ended.
+
+use cpui::Ui;
+use serde_json::Value;
+
+use super::envelope::Envelope;
+use super::jobs::CANCELLED;
+use super::loaded::{Answer, answer};
+use super::message::message;
+use super::missing::Missing;
+use super::model::Model;
+use crate::nav::{Command, Page};
+
+/// Says how a job ended.
+pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<Envelope, String>) {
+    if model.page == Page::Activity || result.as_ref().is_err_and(|e| e == CANCELLED) {
+        return;
+    }
+    let missing = result.as_ref().ok().and_then(|it| Missing::of(&it.data)).filter(|missing| missing.is_all);
+    let partly = result.as_ref().is_ok_and(|envelope| !envelope.ok) && missing.is_none();
+    let Answer { value, error, warnings, .. } = answer::<Value>(result);
+    let has_data = value.is_some_and(|v| !v.is_null());
+    if error.is_none() && !partly {
+        report_done(ui, title, missing.as_ref(), &warnings, has_data);
+        return;
+    }
+    if has_data && error.is_none() && warnings.is_empty() {
+        let toast = message(ui, format_args!("Finished with problems: {title}"));
+        toast.action("Details", Command::Activity).warning();
+        return;
+    }
+    let why = error.unwrap_or_else(|| warnings.join("\n").into());
+    let key = model.shared.problem.next(ui, model.page);
+    message(ui, format_args!("Problems: {title}"))
+        .warning()
+        .description(gist(&why))
+        .action("Details", Command::Activity)
+        .key(key)
+        .persistent();
+}
+
+/// Says that a job did what it was asked for, and what is worth a look.
+fn report_done(ui: &mut Ui<'_>, title: &str, missing: Option<&Missing>, warnings: &[String], details: bool) {
+    let toast = message(ui, format_args!("Finished: {title}"));
+    if let Some(missing) = missing {
+        toast.warning().description(missing.in_words()).action("Show", missing.list()).persistent();
+        return;
+    }
+    let toast = toast.success();
+    let toast = if details { toast.action("Details", Command::Activity) } else { toast };
+    if let Some(first) = warnings.first() {
+        toast.description(gist(first));
+    }
+}
+
+/// The first line of `why`, with the next one if that only announces it ("yt-dlp failed:").
+fn gist(why: &str) -> String {
+    let count = why.lines().take_while(|line| line.trim_end().ends_with(':')).count() + 1;
+    why.lines().take(count).collect::<Vec<_>>().join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::gist;
+
+    #[test]
+    fn a_heading_alone_is_no_reason() {
+        assert_eq!(gist("yt-dlp failed:\nNo network\nRetrying"), "yt-dlp failed:\nNo network");
+        assert_eq!(gist("No network\nRetrying"), "No network");
+        assert_eq!(gist("failed:"), "failed:");
+    }
+}

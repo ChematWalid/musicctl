@@ -5,7 +5,7 @@ use cpui::Ui;
 use super::{Draft, Rule, Smart};
 use crate::args;
 use crate::nav::Page;
-use crate::state::jobs::report;
+use crate::state::job_report::report;
 use crate::state::library::Source;
 use crate::state::shared::Shared;
 use crate::text::count_tracks;

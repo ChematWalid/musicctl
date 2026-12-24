@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use cpui::{FileDialog, Ui};
 
-use super::jobs::report;
+use super::job_report::report;
 use super::library::Source;
 use super::model::Model;
 use super::shared::Shared;

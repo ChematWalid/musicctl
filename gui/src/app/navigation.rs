@@ -174,6 +174,7 @@ impl Gui {
 
     /// Goes where the buttons of messages lead.
     fn follow_messages(&mut self, ui: &mut Ui<'_>) {
+        self.follow_remedies(ui);
         if ui.action(Command::Accounts) {
             self.page = Page::Settings;
             self.settings.show_accounts();
@@ -189,6 +190,11 @@ impl Gui {
             self.upkeep.show_problems();
             let Model { shared, upkeep, .. } = &mut self.model;
             shared.check_health(ui, &mut upkeep.health);
+        }
+        if ui.action(Command::OpenRestored)
+            && let Some(name) = self.model.shared.restored.take()
+        {
+            self.model.open(ui, Source::Playlist(name));
         }
         if ui.action(Command::QueryWords) {
             self.page = Page::Query;

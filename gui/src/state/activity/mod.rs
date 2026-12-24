@@ -13,7 +13,9 @@ use self::subject::subject;
 use super::jobs::Job;
 use super::library::Playlist;
 use super::loaded::Loaded;
+use super::missing::not_downloaded;
 use super::problem::Action;
+use crate::nav::Command;
 use crate::text::{now, unix_time};
 
 pub type Activity = Loaded<Vec<Entry>>;
@@ -45,12 +47,35 @@ pub struct Entry {
     /// Songs that went, by the playlist that they went with.
     #[serde(default)]
     pub removed: Vec<Removed>,
+    /// How many songs it could not download.
+    #[serde(default)]
+    pub missing: usize,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Removed {
     pub playlist: String,
     pub songs: Vec<String>,
+    /// Its name in the trash.
+    #[serde(default)]
+    pub batch: String,
+    #[serde(default)]
+    pub state: Whereabouts,
+}
+
+/// Where songs that went are now.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Whereabouts {
+    /// They can come back.
+    Trash,
+    /// In the library again.
+    Back,
+    /// Deleted for good.
+    Gone,
+    #[default]
+    #[serde(other)]
+    Unknown,
 }
 
 /// What sort of run it is, see `Entry` in `musicctl/core/activity.py`.
@@ -142,13 +167,15 @@ impl Run<'_> {
         }
     }
 
-    /// Whether it did only a part, or warned.
+    /// Whether it did only a part. Songs that could not be downloaded are no such problem.
     pub fn has_problems(&self) -> bool {
         let result = self.job.and_then(|job| job.result.as_ref());
+        let missing = self.job.and_then(|job| job.missing.as_ref());
+        let only_missing = missing.is_some_and(|missing| missing.is_all);
         self.state() == RunState::Done
-            && (result.is_some_and(|it| it.error.is_some() || !it.warnings.is_empty())
+            && (result.is_some_and(|it| it.error.is_some())
                 // It returned data, and an exit code that says not all of it went well.
-                || self.entry.is_some_and(|entry| entry.state == RunState::Failed))
+                || self.entry.is_some_and(|entry| entry.state == RunState::Failed && !only_missing))
     }
 
     /// Problems count as failures.
@@ -165,6 +192,16 @@ impl Run<'_> {
     pub fn error(&self) -> Option<&str> {
         let own = self.job.and_then(|job| job.result.as_ref()).and_then(|result| result.error.as_deref());
         own.or(self.entry.and_then(|entry| entry.error.as_deref()))
+    }
+
+    /// What it says about songs that it could not download, and where they are listed. The log only counts them:
+    /// of those of a sync, the problems of the library know which they are.
+    pub fn missing(&self) -> Option<(String, Option<Command>)> {
+        if let Some(missing) = self.job.and_then(|job| job.missing.as_ref()) {
+            return Some((missing.in_words(), Some(missing.list())));
+        }
+        let entry = self.entry.filter(|entry| entry.missing > 0)?;
+        Some((not_downloaded(entry.missing), entry.has("sync").then_some(Command::Problems)))
     }
 
     /// What the failure leads to.

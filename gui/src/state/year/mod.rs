@@ -7,12 +7,13 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use self::parts::{Part, parts_of};
-use super::jobs::report;
+use super::job_report::report;
 use super::library::Source;
 use super::loaded::{Loaded, answer};
 use super::message::message;
 use super::model::Model;
 use super::pipeline::pick;
+use super::problem::Action;
 use super::shared::Shared;
 use crate::args;
 use crate::nav::Page;
@@ -27,6 +28,8 @@ pub struct Review {
     pub years: Vec<i32>,
     /// Since when plays are known, or why there is nothing.
     pub note: String,
+    /// What helps when there is nothing.
+    pub action: Action,
     pub chapters: Vec<Chapter>,
 }
 

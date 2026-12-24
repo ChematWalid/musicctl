@@ -4,11 +4,12 @@ use cpui::{IconName, Ui};
 
 use crate::components::empty::empty;
 use crate::components::loaded::loaded;
+use crate::components::remedy::remedies;
 use crate::components::section::section;
 use crate::screens::{previews, refused};
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
-use crate::state::upkeep::{Finding, Health, fix_command};
+use crate::state::upkeep::{Finding, Health, fix_command, orphans_command};
 use crate::theme::space;
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>) {
@@ -27,6 +28,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, slot: &mut Loaded<Health>) {
         }
     });
     previews::show(ui, shared, &fix_command());
+    previews::show(ui, shared, &orphans_command());
     loaded(ui, slot, |ui, health| {
         let known = health.findings.iter().filter_map(|finding| finding.song.clone());
         let songs = shared.refusals.missing(known);
@@ -53,7 +55,6 @@ fn alert(ui: &mut Ui<'_>, finding: &Finding) {
         "warning" => alert.warning(),
         _ => alert,
     };
-    if finding.fixable {
-        alert.title("Can be fixed here");
-    }
+    drop(if finding.fixable { alert.title("Can be fixed here") } else { alert });
+    remedies(ui, &[finding.action]);
 }

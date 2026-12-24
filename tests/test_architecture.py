@@ -1,5 +1,5 @@
 """
-The rules of CONTRIBUTING.md that a machine can check, for `musicctl/` and `gui/src/`.
+The rules of CONTRIBUTING.md that a machine can check, for `musicctl/` and `gui/src/`; comments also elsewhere.
 
 A rule is a plain function from the sources (path -> text) to the places that break it. `EXCEPTIONS` is
 the only way around one, and must lose an entry as soon as it is not needed any more.
@@ -8,7 +8,9 @@ the only way around one, and must lose an entry as soon as it is not needed any 
 from __future__ import annotations
 
 import ast
+import io
 import re
+import tokenize
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -184,7 +186,24 @@ def _offered(tree: ast.AST, owner: str = "") -> Iterator[str]:
 
 
 def _python(sources: Sources) -> Iterator[tuple[str, str]]:
-    return ((path, text) for path, text in sources.items() if path.endswith(".py"))
+    """The files of musicctl itself; the tests and scripts only have to follow `python_comments`."""
+    return ((p, text) for p, text in sources.items() if p.startswith("musicctl/") and p.endswith(".py"))
+
+
+_TOOL = r"# (type: ignore(\[[\w, -]+\])?|noqa(: [A-Z]+\d+(, ?[A-Z]+\d+)*)?|pragma: no cover|(fmt|isort): \w+)"
+FOR_TOOLS = re.compile(rf"#!.*|# -\*-.*|{_TOOL}(\s+{_TOOL})*")
+"""Comments that a tool reads, without any prose behind them."""
+
+
+def python_comments(sources: Sources) -> set[str]:
+    """Names, docstrings and test names say it, not comments; only what a tool reads is one."""
+    return {
+        f"{path}: {token.string}"
+        for path, text in sources.items()
+        if path.endswith(".py")
+        for token in tokenize.generate_tokens(io.StringIO(text).readline)
+        if token.type == tokenize.COMMENT and not FOR_TOOLS.fullmatch(token.string)
+    }
 
 
 def _python_functions(text: str) -> Iterator[tuple[str, int]]:
@@ -329,6 +348,7 @@ RULES: tuple[Rule, ...] = (
     python_asks_the_system,
     python_text_without_encoding,
     python_reads_directly,
+    python_comments,
     the_systems_differ,
     rust_imports_upwards,
     rust_colours,
@@ -379,8 +399,13 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
 """What may break a rule, and why."""
 
 
+PYTHON = ("musicctl", "tests", "gui/click-through", "packaging")
+"""Where there is Python; other folders have what is built or installed."""
+
+
 def the_sources() -> Sources:
-    files = [*ROOT.glob("musicctl/**/*.py"), *ROOT.glob("gui/src/**/*.rs")]
+    python = [file for folder in PYTHON for file in ROOT.glob(f"{folder}/**/*.py")]
+    files = [*python, *ROOT.glob("gui/src/**/*.rs")]
     return {file.relative_to(ROOT).as_posix(): file.read_text(encoding="utf-8") for file in files}
 
 
@@ -456,6 +481,9 @@ def rust_function(lines: int) -> str:
         (python_reads_directly, "musicctl/a.py", "read_text(a)", "a.read_text()"),
         (python_reads_directly, "musicctl/a.py", 'open(a, "xb")', "open(a)"),
         (python_reads_directly, "musicctl/a.py", 'a.open("a")', 'a.open("rb")'),
+        (python_comments, "tests/a.py", 'x = "# a"  # noqa: BLE001', "x = 1  # noqa: BLE001 - it may fail"),
+        (python_comments, "musicctl/a.py", "x = y  # type: ignore[a-b]  # noqa: F401", "# why\nx = 1"),
+        (python_comments, "packaging/a.py", '#!/usr/bin/env python3\n"""# A."""', "x = 1  # isort of"),
         (the_systems_differ, "musicctl/platform/posix/a.py", "def _f(): ...", "def f(): ..."),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::theme::size;", "use crate::app::Page;"),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::state::client::State;", RUST_CLIENT),

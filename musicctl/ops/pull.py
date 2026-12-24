@@ -113,6 +113,8 @@ def compare(store: PlaylistStore, remote: str, playlist: str) -> Comparison:
     """
     Compare `playlist` with its copy on `remote`. Changes nothing.
 
+    When the playlist was deleted here or made anew there, the old state proves nothing.
+
     Raises:
         MusicctlError: If the remote playlist does not exist or cannot be read completely.
     """
@@ -122,7 +124,7 @@ def compare(store: PlaylistStore, remote: str, playlist: str) -> Comparison:
     base = load_base(store.cfg.state_dir, remote, name)
     fetched = service.fetch(store.cfg, name if exists else playlist, base.id)
     if not exists or base.id != fetched.id:
-        base = Base()  # a deleted local or re-created remote playlist: the old state proves nothing
+        base = Base()
     merged = merged_files(store.cfg)
     base = replace(base, tracks={merged.get(f, f): item_id for f, item_id in base.tracks.items()})
     result = Comparison(remote, name, fetched, base, hidden=fetched.hidden)
@@ -168,6 +170,9 @@ def apply(
     Merge `changes` into the local playlist: new tracks are downloaded, pinned and appended;
     tracks removed remotely are dropped only if `remove` is set and the removal is proven.
 
+    The playlist is written once, so that one `undo` takes back the pull. What is still pending (failed
+    downloads, removals that were not applied, local removals) is found again the next time.
+
     Returns:
         `{"added", "removed", "failed", "not_downloaded"}` (filenames, filenames, how many, and which).
     """
@@ -180,14 +185,13 @@ def apply(
     present = {e.filename for e in kept}
     added: dict[str, PlaylistEntry] = {e.filename: e for e in entries if e.filename not in present}
     if added or gone:
-        store.save(name, [*kept, *added.values()])  # one write, so one `undo` reverts the pull
+        store.save(name, [*kept, *added.values()])
         for filename in gone:
             unpin_track(state_dir, name, filename)
         pin_tracks(state_dir, name, [(e, "end") for e in added.values()])
 
     ids = {t.filename: item_id for item_id, t in changes.added if t.filename}
     REMOTES.get(changes.remote).remember(store.cfg, {f: i for f, i in ids.items() if f in added})
-    # What is still pending (failed downloads, removals not applied, local removals) is found again next time.
     known = present | set(changes.removed_locally)
     shared = {f: i or base.tracks.get(f, "") for f, i in changes.shared.items()}
     seen = {f: i for f, i in base.tracks.items() if f in known} | shared | ids

@@ -200,13 +200,18 @@ def expand_pipeline(argv: list[str]) -> list[str]:
 
 
 def load_plugins(argv: list[str]) -> Plugins:
-    """Load the user's plugins. Runs before the full parser is built, so plugins can add commands."""
+    """
+    Load the user's plugins. Runs before the full parser is built, so plugins can add commands.
+
+    When `--config` has no value, the plugins of the default config are loaded; the full parser reports the
+    error.
+    """
     early = argparse.ArgumentParser(add_help=False, exit_on_error=False)
     add_global_options(early, suppress_defaults=False)
     try:
         config = early.parse_known_args(argv)[0].config
     except argparse.ArgumentError:
-        config = None  # the full parser reports it
+        config = None
     return load_user_plugins(config, check=lambda: (build_parser().format_help(), clauses()))
 
 
@@ -231,18 +236,23 @@ def _refused(argv: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry point. Returns the process exit code."""
+    """
+    CLI entry point. Returns the process exit code.
+
+    Plugins come first: they can add stages and commands. An unknown command or option may be one that a
+    broken plugin was meant to add.
+    """
     use_utf8()
     complete_path()
     argv = sys.argv[1:] if argv is None else argv
     if code := _refused(argv):
         return code
-    plugins = load_plugins(argv)  # first: they can add stages and commands
+    plugins = load_plugins(argv)
     argv = expand_pipeline(argv)
     try:
         args = build_parser().parse_args(argv)
     except SystemExit as exc:
-        if exc.code:  # an unknown command or option may be one that a broken plugin was meant to add
+        if exc.code:
             configure_logging(verbose=False, quiet=False)
             plugins.log_problems()
         raise

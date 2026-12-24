@@ -106,7 +106,7 @@ def _download(
             on_progress=on_progress,
             seconds=ref.duration,
         )
-    except Exception as exc:  # noqa: BLE001 - one failed download must not abort the import; reported
+    except Exception as exc:  # noqa: BLE001
         log.warning("Could not download '%s': %s", ref.label, exc, extra=way_out(exc, options.playlist))
         report.failed.append(refusal(ref.label, exc))
         return None
@@ -123,6 +123,8 @@ def resolve_ref(
     """
     Resolve one track: already in the library, a local file outside it (copied in),
     or a download (URL provider or artist/title search). Updates `report`.
+
+    A local file stays unresolved when another song has its name.
     """
     found = find_in_library(cfg, ref, base_dir)
     if found is not None:
@@ -133,7 +135,7 @@ def resolve_ref(
     if local is not None:
         try:
             target = into_library(cfg, local, options.dry_run)
-        except UsageError as exc:  # another song has that file name
+        except UsageError as exc:
             log.warning("%s", exc)
             report.unresolved.append(ref.label or ref.location)
             return None
