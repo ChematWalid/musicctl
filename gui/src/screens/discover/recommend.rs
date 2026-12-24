@@ -59,7 +59,7 @@ struct SeedKind {
 }
 
 const SEEDS: [SeedKind; 6] = [
-    SeedKind { seed: Seed::History, name: "What I play most", hint: "", missing: "" },
+    SeedKind { seed: Seed::History, name: "What I play and like", hint: "", missing: "" },
     SeedKind { seed: Seed::Playlist, name: "Playlists", hint: "", missing: "Choose a playlist first." },
     SeedKind {
         seed: Seed::Typed("artist"),
@@ -132,6 +132,7 @@ impl Recommend {
     /// Begins with what `wish` names, unless the last search is still running.
     pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
         match wish {
+            Wish::New => self.by = Seed::History,
             Wish::Song(song) | Wish::Like(song) => (self.by, self.text) = (Seed::Typed("seed"), song),
             Wish::For(playlist) => (self.by, self.playlists) = (Seed::Playlist, vec![playlist]),
         }

@@ -4,13 +4,10 @@ from __future__ import annotations
 
 import json
 import logging
-import random
 from collections.abc import Collection
-from dataclasses import dataclass, field
 from typing import Any
 
 from ..core.config import MusicConfig
-from ..core.liked import liked_files, liked_name
 from ..core.merged import merged_files
 from ..core.naming import normalize_key, sanitize_filename
 from ..core.store import PlaylistStore
@@ -19,39 +16,11 @@ from ..download.providers import NO_NETWORK, OFFLINE, VIDEO_ID, video_url
 from ..download.spotdl_env import run_json_helper
 from ..errors import MusicctlError, UsageError
 from ..helpers import HELPERS_DIR
-from ..history import DEFAULT, HISTORY
-from ..history.stats import analyze
+from .seeds import NOTHING
 from .suggestions import Recommendation as Recommendation
 from .suggestions import dismissed
 
 log = logging.getLogger("musicctl")
-
-
-@dataclass(frozen=True)
-class SeedSpec:
-    """What recommendations are based on; without any of these, the listening history.
-
-    Attributes:
-        artists: Artist radios (the artist and similar ones).
-        genres / tags: Tracks of YouTube Music playlists found for the genre, mood or theme.
-    """
-
-    playlists: list[str] = field(default_factory=list)
-    songs: list[str] = field(default_factory=list)
-    history: bool = False
-    artists: list[str] = field(default_factory=list)
-    genres: list[str] = field(default_factory=list)
-    tags: list[str] = field(default_factory=list)
-
-
-def resolve_seeds(store: PlaylistStore, spec: SeedSpec, history_source: str) -> list[dict[str, str]]:
-    """`{"kind": "song" | "artist" | "theme", "text"}` seeds for the YouTube Music helper."""
-    seeds = [{"kind": "artist", "text": a} for a in spec.artists]
-    seeds += [{"kind": "theme", "text": t} for t in (*spec.genres, *spec.tags)]
-    if not seeds or spec.songs or spec.playlists or spec.history:
-        songs = pick_seeds(store, spec.playlists, spec.songs, spec.history, history_source=history_source)
-        seeds += [{"kind": "song", "text": s} for s in songs]
-    return seeds
 
 
 def next_available_playlist_name(store: PlaylistStore, base_name: str, overwrite: bool = False) -> str:
@@ -63,67 +32,6 @@ def next_available_playlist_name(store: PlaylistStore, base_name: str, overwrite
     while store.exists(f"{safe_base} ({n})"):
         n += 1
     return f"{safe_base} ({n})"
-
-
-def most_played(
-    store: PlaylistStore, count: int, history_source: str, avoid: Collection[str] = ()
-) -> list[str]:
-    """
-    Some of the songs that are played most; those in `avoid` only when there are no others.
-
-    The most played ones, and a little chance for variety.
-    """
-    hist = analyze(HISTORY.get(history_source).plays(store.cfg), top_n=count * 3)
-    top = _others([t for t, _ in hist.top_tracks], avoid)
-    head = top[: max(2, count // 2)]
-    rest = top[len(head) :]
-    random.shuffle(rest)
-    return (head + rest)[:count]
-
-
-def _others(songs: list[str], avoid: Collection[str]) -> list[str]:
-    return [song for song in songs if song not in avoid] or songs
-
-
-def pick_seeds(
-    store: PlaylistStore,
-    from_playlists: list[str],
-    explicit_seeds: list[str],
-    from_history: bool,
-    max_seeds: int = 5,
-    history_source: str = DEFAULT,
-    avoid: Collection[str] = (),
-) -> list[str]:
-    """
-    Select seed track labels from explicit args, playlists, or the history, rather not from `avoid`.
-
-    Without plays: the liked songs, else any of the playlists.
-    """
-    if explicit_seeds:
-        return explicit_seeds[:max_seeds]
-
-    candidates: list[str] = []
-    if from_playlists:
-        for pl in from_playlists:
-            entries = store.load(store.resolve(pl))
-            candidates.extend(e.label for e in entries if e.label)
-        if candidates:
-            random.shuffle(candidates)
-            return list(dict.fromkeys(candidates))[:max_seeds]
-
-    if (from_history or not from_playlists) and (
-        played := most_played(store, max_seeds, history_source, avoid)
-    ):
-        return played
-
-    for name in [liked_name(store)] if liked_files(store) else store.names():
-        if "Recommendation" in name:
-            continue
-        entries = store.load(name)
-        candidates.extend(e.label for e in entries if e.label)
-    candidates = _others(list(dict.fromkeys(candidates)), avoid)
-    random.shuffle(candidates)
-    return candidates[:max_seeds]
 
 
 def fetch_recommendations(
@@ -140,9 +48,7 @@ def fetch_recommendations(
         skip: `Artist - Title` of songs to leave out, besides those the user has dismissed.
     """
     if not seeds:
-        raise ValueError(
-            "No seed songs found. Play some songs first or pass --from, --seed, --artist, --genre or --tag."
-        )
+        raise MusicctlError(NOTHING, action="choose_taste")
 
     raw_items = _ask(seeds)
     seed_keys = {normalize_key(s["text"]) for s in seeds if s["kind"] == "song"}

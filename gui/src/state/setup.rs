@@ -8,6 +8,7 @@ use super::loaded::{Answer, Loaded, answer};
 use super::message::message;
 use super::model::Model;
 use super::shared::Shared;
+use super::taste::{Liking, Taste};
 use super::wanted::Wanted;
 use crate::args;
 use crate::platform::browser;
@@ -103,6 +104,9 @@ pub struct Found {
     pub programs: Vec<Program>,
     pub choices: Vec<Choice>,
     pub looked: Option<Look>,
+    pub taste: Taste,
+    /// Those that YouTube Music has for a name, when it was asked.
+    pub found_artists: Option<Vec<String>>,
 }
 
 /// What happens to the files of songs that are added.
@@ -127,6 +131,7 @@ pub struct Setup {
     pub now: Loaded<Found>,
     pub folders: Loaded<Folders>,
     pub adding: Adding,
+    pub liking: Liking,
     /// The user does without the guide. The window remembers it.
     pub without_guide: bool,
     /// The open page of the guide.
@@ -141,6 +146,13 @@ pub struct Setup {
 pub const SETUP: &str = "Set up the library";
 pub const LOOK: &str = "Look for songs";
 pub const ADD: &str = "Add songs to the library";
+
+impl Found {
+    /// The library is there, or the user does without the guide to it.
+    pub fn is_there(&self, without_guide: bool) -> bool {
+        self.library.songs.problem.is_empty() && (!self.needed || without_guide)
+    }
+}
 
 impl Setup {
     /// Reads what the guide shows when it is not there. For every frame that shows it.

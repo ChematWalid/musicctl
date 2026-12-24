@@ -65,7 +65,7 @@ fn the_guide_says_why_and_keeps_its_other_choices() {
     answer(&client, "setup", state(5));
     leave_out_timers(&client, &mut harness);
     harness.app.page = Page::Setup;
-    harness.app.model.setup.step = 5;
+    harness.app.model.setup.step = crate::screens::setup::TASTE + 1;
     until(&mut harness, "All of this is off until you turn it on.");
     harness.settle();
     only_says_why(&harness);
@@ -101,7 +101,7 @@ fn settings_leave_the_playlist_of_each_day_to_the_gui() {
     harness.app.shared.options.reload();
     harness.resize(1200, 4000);
     harness.click(Role::Link, "Settings");
-    until(&mut harness, "based on what you play, while the GUI is open.");
+    until(&mut harness, "based on what you play and like, while the GUI is open.");
     until(&mut harness, WHY);
     harness.settle();
     only_says_why(&harness);
