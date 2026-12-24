@@ -1,0 +1,38 @@
+name: A real app on Android
+on:
+  workflow_dispatch:
+env:
+  APK: https://github.com/eddyizm/tempus/releases/download/v4.35.0/app-degoogled-release.apk
+  APK_SHA256: fbf4f24e9407cbf9e185f9ddc1b3b9dd0635bbfb78c8fc435a41e4f1f001579d
+  APK_SIGNED_BY: b78501b934d04e0aca8d94afd6726a4d1dce65797f1d41710f643c2900eb1d1d
+jobs:
+  tempus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --group dev
+      - name: Tempus, as its developer published and signed it
+        run: |
+          curl --fail --location --silent --show-error --output "$RUNNER_TEMP/tempus.apk" "$APK"
+          echo "$APK_SHA256  $RUNNER_TEMP/tempus.apk" | sha256sum --check
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$RUNNER_TEMP/tempus.apk" \
+            | tee "$RUNNER_TEMP/certs"
+          grep --ignore-case "SHA-256 digest: $APK_SIGNED_BY" "$RUNNER_TEMP/certs"
+      - name: The emulator may use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: uv run python -m tests.phone.trial.tempus "$RUNNER_TEMP/tempus.apk" pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tempus-pictures
+          path: pictures
