@@ -6,6 +6,8 @@ import json
 import logging
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -117,6 +119,31 @@ def _whose(login: Path) -> dict[str, Any]:
     return answer
 
 
+def _refusal(cfg: MusicConfig) -> str:
+    """Why YouTube Music does not accept the saved login ("": it does, or does not say)."""
+    try:
+        return str(check_auth(cfg).get("refused", ""))
+    except MusicctlError as exc:
+        log.debug("The login could not be checked: %s", exc)
+        return ""
+
+
+@contextmanager
+def login_in_use(cfg: MusicConfig) -> Iterator[None]:
+    """
+    When what is done with the saved login fails, YouTube Music is asked whether the login has ended.
+
+    Raises:
+        MusicctlError: That it has, with the login as the way out. Without a sure answer, the error as it was.
+    """
+    try:
+        yield
+    except MusicctlError as exc:
+        if not exc.action and auth_file(cfg).is_file() and (refused := _refusal(cfg)):
+            raise MusicctlError(refused, action="login_ytmusic") from exc
+        raise
+
+
 PARTS = ("playlists", "videos", "origins")
 
 
@@ -219,11 +246,12 @@ def read_playlist(cfg: MusicConfig, name: str, playlist_id: str = "") -> RemoteP
         MusicctlError: If it does not exist, or YouTube did not send all of it.
     """
     auth = auth_file(cfg) if playlist_id and not auth_file(cfg).is_file() else require_auth(cfg)
-    data = run_json_helper(
-        HELPERS_DIR / "ytm_read.py",
-        str(auth) if auth.is_file() else "",
-        playlist_id,
-        name,
-        what=f"Reading '{name}' from YouTube Music",
-    )
+    with login_in_use(cfg):
+        data = run_json_helper(
+            HELPERS_DIR / "ytm_read.py",
+            str(auth) if auth.is_file() else "",
+            playlist_id,
+            name,
+            what=f"Reading '{name}' from YouTube Music",
+        )
     return remote_playlist(data)

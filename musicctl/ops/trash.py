@@ -201,6 +201,17 @@ def empty(batch: Batch) -> None:
     _drop_if_empty(batch.folder)
 
 
+def songs_in(batch: Batch) -> list[str]:
+    """Those of its songs that are still in the trash."""
+    return [song for song in batch.songs if (batch.folder / song).is_file()]
+
+
+def size_of(batch: Batch) -> int:
+    """The bytes that `empty` frees."""
+    files = (batch.folder / name for name in batch.files)
+    return sum(file.stat().st_size for file in files if file.is_file())
+
+
 def _drop_if_empty(folder: Path) -> None:
     if not any(folder.iterdir()):
         folder.rmdir()

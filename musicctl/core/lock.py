@@ -16,7 +16,16 @@ from .jobs import check_cancelled, current_job
 log = logging.getLogger("musicctl")
 
 LOCK_FILENAME = "sync.lock"
+DOWNLOADS_FILENAME = "downloads.lock"
 BRIEF_SECONDS = 2.0
+BUSY = {
+    LOCK_FILENAME: "The library is locked: something else is changing it ({}). Try again in a moment.",
+    DOWNLOADS_FILENAME: "Other songs are being downloaded ({}). Try again when that is done.",
+}
+WAITING = {
+    LOCK_FILENAME: "Waiting for another job to finish with the library...",
+    DOWNLOADS_FILENAME: "Waiting for the downloads...",
+}
 
 _held: set[Path] = set()
 """Lock files that this process holds."""
@@ -40,7 +49,7 @@ def library_lock(
     """
     Hold an exclusive lock on `<state_dir>/sync.lock` for the duration of the block.
 
-    Waits up to `timeout` seconds for a running sync to finish, then raises
+    Waits up to `timeout` seconds for another change to finish, then raises
     `LibraryBusyError`. Uses the same lock file as `spotify-sync`, so playlist edits
     never interleave with a daily sync. A job of `musicctl serve` does not count the time
     another job of the same server holds the lock.
@@ -66,20 +75,15 @@ def library_lock(
                 break
             except BlockingIOError as exc:
                 job = current_job()
-                if job is not None and job.waits and lock_path in _held:
+                waits = job is not None and job.waits and lock_path in _held
+                if waits:
                     deadline = time.monotonic() + timeout
-                    if not announced:
-                        log.info("Waiting for another job to finish with the library...")
+                if not announced and (waits or (filename == DOWNLOADS_FILENAME and timeout > 0)):
+                    log.info(WAITING.get(filename, WAITING[LOCK_FILENAME]))
                     announced = True
-                elif time.monotonic() >= deadline:
-                    what, why = (
-                        ("Library", "a spotify-sync run is probably in progress. Try again later.")
-                        if filename == LOCK_FILENAME
-                        else (filename.removesuffix(".lock"), "it is already running.")
-                    )
-                    raise LibraryBusyError(
-                        f"{what} is locked by another process ({lock_path}); {why}"
-                    ) from exc
+                if not waits and time.monotonic() >= deadline:
+                    other = f"{filename.removesuffix('.lock')} is already running ({{}})."
+                    raise LibraryBusyError(BUSY.get(filename, other).format(lock_path)) from exc
                 time.sleep(poll)
         handle.seek(0)
         handle.truncate()

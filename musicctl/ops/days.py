@@ -24,7 +24,7 @@ from ..services.daily_cleanup import DELETE, is_spared, is_undecided, why_it_sta
 from ..services.daily_runs import Leaving, Made, Runs
 from .day_facts import Facts
 from .playlists import delete
-from .trash import Batch, batches, discard, empty, put_back
+from .trash import Batch, batches, discard, empty, put_back, songs_in
 
 log = logging.getLogger("musicctl")
 
@@ -175,7 +175,7 @@ def empty_old(cfg: MusicConfig, chosen: DailySettings, dry_run: bool) -> list[st
     for batch in _of_days(cfg):
         if batch.at >= until:
             continue
-        there = _in_trash(batch)
+        there = songs_in(batch)
         try:
             if not dry_run:
                 empty(batch)
@@ -188,10 +188,6 @@ def empty_old(cfg: MusicConfig, chosen: DailySettings, dry_run: bool) -> list[st
 
 def _of_days(cfg: MusicConfig) -> list[Batch]:
     return [batch for batch in batches(cfg.state_dir) if batch.reason == REASON]
-
-
-def _in_trash(batch: Batch) -> list[str]:
-    return [file for file in batch.songs if (batch.folder / file).is_file()]
 
 
 def bring_back(cfg: MusicConfig, playlist: str, files: Iterable[str], dry_run: bool) -> list[str]:
@@ -208,7 +204,7 @@ def bring_back(cfg: MusicConfig, playlist: str, files: Iterable[str], dry_run: b
     for batch in _of_days(cfg):
         if batch.playlist != playlist or wanted.isdisjoint(batch.songs):
             continue
-        there = _in_trash(batch)
+        there = songs_in(batch)
         if not dry_run:
             daily_runs.give_to_library(cfg.state_dir, batch.songs)
             taken = put_back(batch, cfg.tracks_dir).taken

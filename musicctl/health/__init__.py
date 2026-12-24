@@ -10,6 +10,7 @@ from . import pins as pins
 from . import playlist_entries as playlist_entries
 from . import playlist_links as playlist_links
 from . import secrets_perms as secrets_perms
+from . import state_files as state_files
 from .base import CHECKS as CHECKS
 from .base import Check as Check
 from .base import Finding as Finding
