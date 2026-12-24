@@ -126,6 +126,11 @@ def _raised(exc: BaseException) -> tuple[str, Action]:
     return str(exc) or type(exc).__name__, exc.action if isinstance(exc, MusicctlError) else ""
 
 
+def _texts(why: str | None, out: Output, hidden: list[str]) -> tuple[str | None, str | None]:
+    """The error and the summary for the log."""
+    return why and _without(_clean(why), hidden), None if hidden else _summary(out.message)
+
+
 def _begun(journal: ActivityLog, line: str, title: str, kind: Kind) -> Entry:
     """The entry of a run that begins, or goes on."""
     held = _HELD.pop((journal.path, line), None)
@@ -185,9 +190,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
             _HELD[journal.path, line] = entry
         entry = replace(entry, removed=out.removed, action=why[1], missing=out.missing)
         hidden = args.spec.secrets_of(args)
-        error = why[0] and _without(_clean(why[0]), hidden)
-        summary = None if hidden else _summary(out.message)
         try:
-            journal.finish(entry, state, time.monotonic() - began, error, summary)
+            journal.finish(entry, state, time.monotonic() - began, *_texts(why[0], out, hidden))
         except (OSError, UnreadableError) as exc:
             log.warning("The end of this run is not recorded: %s", exc)
