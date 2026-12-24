@@ -44,7 +44,7 @@ fn a_new_user_comes_from_genres_and_artists_to_music() {
     answer(&client, "setup --genres", likes(&["Jazz"], &["Mira Vale"]));
     harness.click(Role::Button, "Mira Vale");
     until_called(&client, &mut harness, "setup --genres=Jazz --artists=Mira Vale");
-    wait(&mut harness, |gui| gui.home.page.value.is_some());
+    wait(&mut harness, |gui| gui.model.home.page.value.is_some());
     picture(&harness, "taste");
 
     next(&mut harness, 1);
