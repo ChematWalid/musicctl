@@ -52,7 +52,12 @@ function Assert-Kept([string]$After) {
 function Start-TasksAllTheTime {
     <# .SYNOPSIS
     As if it were always the minute at which Windows starts them again. #>
-    Start-Job { param($names) while ($true) { $names | ForEach-Object { schtasks /Run /TN $_ }; Start-Sleep -Milliseconds 200 } } -ArgumentList (, $steady)
+    Start-Job { param($names) while ($true) { $names | ForEach-Object { schtasks /Run /TN $_ 2>&1 | Out-Null; if ($LASTEXITCODE) { "refused" } else { "started" } }; Start-Sleep -Milliseconds 200 } } -ArgumentList (, $steady)
+}
+function Stop-StartingTasks {
+    $came = Receive-Job $starts -ErrorAction SilentlyContinue
+    Remove-Job $starts -Force
+    Assert ($came -contains "started" -and $came -contains "refused") "Windows started the tasks, but not while the files were replaced"
 }
 function Test-TasksAreOn { -not ($steady | Where-Object { (Get-ScheduledTask $_).State -eq "Disabled" }) }
 function Assert-Tasks([string]$After) {
@@ -150,7 +155,7 @@ Invoke-Click "yt-dlp"
 Save-Picture "7-update-programs"
 Send-Key "{ENTER}"
 Wait-Shown "musicctl 99.0.0 is installed"
-Remove-Job $starts -Force
+Stop-StartingTasks
 Save-Picture "8-updated"
 Assert-Tasks "the update"
 Assert $first.HasExited "the GUI was closed for the new version"
@@ -171,7 +176,7 @@ Assert-Kept "the update"
 $first = $window
 $starts = Start-TasksAllTheTime
 Invoke-Setup $Next "repair.log"
-Remove-Job $starts -Force
+Stop-StartingTasks
 Assert-Tasks "the repair"
 Assert $first.HasExited "the GUI was closed for the repair"
 Join-Window "musicctl-gui"
@@ -194,7 +199,7 @@ Send-Key "{ENTER}"
 Wait-Shown "yt-dlp, for"
 Send-Key "{ENTER}"
 Wait-Shown "musicctl $version is installed"
-Remove-Job $starts -Force
+Stop-StartingTasks
 Assert-Tasks "the way back"
 Assert ((Get-Version) -eq $version) "Windows lists the older version"
 Assert (@(Get-ChildItem "$documents\musicctl-backup-99.0.0-*.zip").Count -eq 1) "a backup was made first"

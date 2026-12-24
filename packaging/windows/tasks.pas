@@ -6,7 +6,7 @@ const
   TurnOnTasks =
     '$held = Get-ScheduledTask ''%1'' -ErrorAction SilentlyContinue; if ($held) { ' +
     '$held.Description.Split([char]124) | ForEach-Object { Enable-ScheduledTask $_ -ErrorAction SilentlyContinue }; ' +
-    'Unregister-ScheduledTask ''%1'' -Confirm:$false }';
+    'Unregister-ScheduledTask ''%1'' -Confirm:$false } else { exit 0 }';
   TurnOffTasks =
     '$ErrorActionPreference = ''Stop''; ' +
     '$own = @(Get-ScheduledTask -TaskPath ''\'' | Where-Object { $_.State -ne ''Disabled'' -and ' +
