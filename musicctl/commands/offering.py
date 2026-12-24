@@ -22,14 +22,14 @@ def installs_what_it_needs(args: argparse.Namespace, out: Output) -> bool:
         return False
     what = args.spec.title_of(args) or f"musicctl {args.spec.name}"
     brings = f" It brings {offer.brings}, which it needs." if offer.brings else ""
-    print(f"{what}: this needs {offer.name}.{brings}", file=sys.stderr)
+    print(f"{what}: this needs {offer.title}.{brings}", file=sys.stderr)
     if not _agrees():
         return False
-    print(f"Installing {offer.name}. This can take some minutes.", file=sys.stderr)
+    print(f"Installing {offer.title}. This can take some minutes.", file=sys.stderr)
     problem = installing.install(offer.name).problem
     if problem:
         by_hand = ", then ".join(offer.steps)
-        print(f"{offer.name} is not installed. {problem}\nBy hand: {by_hand}", file=sys.stderr)
+        print(f"{offer.title} is not installed. {problem}\nBy hand: {by_hand}", file=sys.stderr)
     return not problem
 
 

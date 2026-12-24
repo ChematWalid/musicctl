@@ -810,7 +810,7 @@ the whole state again, except for the first two:
 
 | Option | |
 | --- | --- |
-| `--programs` | which programs are there: a list with `name`, `state` (`installed`, `needed`, `impossible`) and `text` |
+| `--programs` | which programs are there: a list with `name`, `title` (as people write it), `state` (`installed`, `needed`, `impossible`), `text`, `steps` (the commands) and `brings` (what comes with it) |
 | `--install PROGRAM...` | installs them, with progress; can be cancelled: a list with `name` and `problem` ("" when it is there now) |
 | `--folder FOLDER` | where the music goes; it is made if it is not there |
 | `--look FOLDER` | only counts the songs in it and inside it: `looked` |

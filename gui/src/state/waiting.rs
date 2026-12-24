@@ -30,22 +30,13 @@ type GoOn = Box<dyn FnOnce(&mut Model, &mut Ui<'_>, Came) + Send>;
 #[serde(default)]
 pub struct Offer {
     name: String,
+    /// How its makers write it.
+    pub title: String,
     state: String,
     /// The commands, one after the other.
     pub steps: Vec<String>,
     /// What comes with it; may be empty.
     pub brings: String,
-}
-
-impl Offer {
-    /// How its makers write it.
-    pub fn title(&self) -> &str {
-        match self.name.as_str() {
-            "spotdl" => "spotDL",
-            "ffmpeg" => "FFmpeg",
-            name => name,
-        }
-    }
 }
 
 #[derive(Default, Deserialize)]
@@ -210,7 +201,7 @@ impl Model {
         let Some(offer) = &waiting.offer else { return };
         waiting.installs = true;
         let (title, args) =
-            (format!("Install {}", offer.title()), args!["setup", "--install", offer.name.clone()]);
+            (format!("Install {}", offer.title), args!["setup", "--install", offer.name.clone()]);
         ui.close_dialog(PROGRAM);
         self.shared.start(ui, title, args, |model, ui, result| {
             if result.is_err() {

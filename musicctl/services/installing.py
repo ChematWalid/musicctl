@@ -21,6 +21,7 @@ class Offer:
     One line of a page that offers to install programs.
 
     Attributes:
+        title: How its makers write its name.
         state: `installed`, `needed`, or `impossible`: only the user can install it here.
         text: What to say about it.
         steps: The commands that install it, for a terminal.
@@ -28,6 +29,7 @@ class Offer:
     """
 
     name: str
+    title: str
     state: str
     text: str
     steps: list[str] = field(default_factory=list)
@@ -56,15 +58,16 @@ def offers() -> list[Offer]:
 
 
 def _offer(name: str, program: Program) -> Offer:
-    text = f"{program.title or name}, for {program.purpose}."
+    title = program.title or name
+    text = f"{title}, for {program.purpose}."
     if is_there(program):
-        return Offer(name, "installed", f"{text} Already installed.")
+        return Offer(name, title, "installed", f"{text} Already installed.")
     steps = install_steps(program.packages)
     if by_hand := _by_hand(steps, program.page):
-        return Offer(name, "impossible", f"{text} {by_hand}", steps)
+        return Offer(name, title, "impossible", f"{text} {by_hand}", steps)
     brings = next((tool for tool in TOOLS if len(steps) > 1 and tool in program.packages), "")
     also = f" It brings {brings}, which it needs." if brings else ""
-    return Offer(name, "needed", text + also, steps, brings)
+    return Offer(name, title, "needed", text + also, steps, brings)
 
 
 def _by_hand(steps: list[str], page: str) -> str:

@@ -16,7 +16,7 @@ fn without_spotdl(client: &Fake, line: &str) {
         client,
         "setup --programs",
         json!([{"name": "mpv", "state": "installed"},
-        {"name": "spotdl", "state": "needed", "steps": steps, "brings": "uv"}]),
+        {"name": "spotdl", "title": "spotDL", "state": "needed", "steps": steps, "brings": "uv"}]),
     );
 }
 
@@ -182,7 +182,11 @@ fn a_song_plays_when_mpv_is_installed() {
                   "action": "install_programs"}});
     client.answers.lock().unwrap().insert(0, ("play ".into(), missing));
     let steps = ["winget install --id shinchiro.mpv"];
-    answer(&client, "setup --programs", json!([{"name": "mpv", "state": "needed", "steps": steps}]));
+    answer(
+        &client,
+        "setup --programs",
+        json!([{"name": "mpv", "title": "mpv", "state": "needed", "steps": steps}]),
+    );
     calls(&client);
     harness.click(Role::Button, "Play");
     until(&mut harness, "“Play music” needs mpv, and goes on by itself when it is installed.");

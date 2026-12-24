@@ -20,7 +20,7 @@ pub fn program_dialog(ui: &mut Ui<'_>, waiting: &Waiting) -> Option<ProgramOffer
     if !ui.is_dialog_open(PROGRAM) {
         return Some(ProgramOffer::NotNow);
     }
-    let name = offer.title();
+    let name = &offer.title;
     let failed = !waiting.problem.is_empty();
     let mut event = None;
     ui.dialog(PROGRAM).title(format!("Install {name}?")).children(|ui| {
