@@ -51,6 +51,22 @@ function Find-Place([string]$Begins, [string]$Role) {
     $all | ForEach-Object { Get-Place $_ $Begins $Role } | Sort-Object Y | Select-Object -First 1
 }
 
+function Show-Kinds([string]$Begins) {
+    <# .SYNOPSIS
+    Everything in the window whose name begins like this, with its kind, for the log of a failure. #>
+    $of = [Windows.Automation.AutomationElement]
+    $own = New-Object Windows.Automation.PropertyCondition($of::ProcessIdProperty, $script:window.Id)
+    $everything = [Windows.Automation.TreeScope]::Descendants
+    foreach ($top in $of::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $own)) {
+        foreach ($it in $top.FindAll($everything, [Windows.Automation.Condition]::TrueCondition)) {
+            $now = $it.Current
+            if ($now.Name -like "$([WildcardPattern]::Escape($Begins.TrimEnd('*')))*") {
+                Write-Host "There is: $($now.Name) | $($now.ControlType.ProgrammaticName) | enabled $($now.IsEnabled) | offscreen $($now.IsOffscreen)"
+            }
+        }
+    }
+}
+
 function Wait-Shown([string]$Begins) { [void](Wait-For $Begins { Find-Place $Begins }); "shown: $Begins" }
 
 function Wait-UntilNoJobRuns {
@@ -61,7 +77,7 @@ function Wait-UntilNoJobRuns {
 
 function Invoke-Click([string]$Begins, [string]$Role) {
     Wait-UntilNoJobRuns
-    $place = Wait-For $Begins { Find-Place $Begins $Role }
+    try { $place = Wait-For $Begins { Find-Place $Begins $Role } } catch { Show-Kinds $Begins; throw }
     [void][Native.User]::SetCursorPos($place.X + $place.Width / 2, $place.Y + $place.Height / 2)
     Start-Sleep -Milliseconds 300
     [Native.User]::mouse_event($LeftDown, 0, 0, 0, [UIntPtr]::Zero)

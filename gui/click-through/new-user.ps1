@@ -13,11 +13,13 @@ Set-StrictMode -Version Latest
 $Keys = @{ enter = "{ENTER}" }
 if (Test-Path "$env:APPDATA\musicctl") { throw "Somebody has used musicctl here" }
 
-foreach ($part in Get-Content -Raw -Encoding UTF8 $PSScriptRoot/new_user.json | ConvertFrom-Json) {
+$parts = Get-Content -Raw -Encoding UTF8 $PSScriptRoot/new_user.json | ConvertFrom-Json
+if ($parts.Count -lt 2) { throw "The parts were not read one by one" }
+foreach ($part in $parts) {
     "Part: $($part.part)"
     Open-Window $Program
     foreach ($step in $part.steps) {
-        $what, $name, $role = @($step) + $null
+        $what, $name, $role, $null = $step
         switch ($what) {
             "click" { Invoke-Click $name $role }
             "shows" { Wait-Shown $name }
