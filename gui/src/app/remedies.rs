@@ -16,7 +16,9 @@ impl Gui {
             self.page = Page::Settings;
             self.settings.show_library();
         }
-        for (command, step) in [(Command::Songs, SONGS), (Command::Programs, PROGRAMS), (Command::Taste, TASTE)] {
+        for (command, step) in
+            [(Command::Songs, SONGS), (Command::Programs, PROGRAMS), (Command::Taste, TASTE)]
+        {
             if ui.action(command) {
                 self.model.setup.step = step;
                 self.model.setup.now.reload();

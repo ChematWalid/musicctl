@@ -168,3 +168,16 @@ fn home_goes_without_songs() {
     assert!(harness.find(Role::Button, "Allow recommended songs").is_some());
     assert!(harness.find(Role::Button, "Add songs from a folder").is_some());
 }
+
+/// The library says what to do as long as it is empty.
+#[test]
+fn an_empty_library_leads_to_the_songs_of_a_folder() {
+    let (client, mut harness) = start_empty(likes(&[], &[]));
+    answer(&client, "list", json!([]));
+    harness.click(Role::Link, "Library");
+    until(&mut harness, "No songs yet");
+    harness.settle();
+    picture(&harness, "library-empty");
+    harness.click(Role::Button, "Add songs from a folder");
+    until(&mut harness, "Do you have songs already?");
+}
