@@ -27,6 +27,8 @@ from gi.repository import Atspi, GLib  # type: ignore[import-not-found]  # noqa:
 
 PATIENCE = 60
 """Seconds until something has to be there."""
+SETTLE = 2
+"""Seconds for covers and movements."""
 SERVER = "serve --port 0 --with-stdin"
 ACCESSIBLE = (
     "gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus "
@@ -105,8 +107,8 @@ class Gui:
         print("clicked:", name)
 
     def keep(self, name: str) -> None:
-        """Saves a picture, after covers and movements."""
-        time.sleep(2)
+        """Saves a picture once nothing moves."""
+        time.sleep(SETTLE)
         run("import", "-window", "root", str(self.pictures / f"{name}.png"))
 
 

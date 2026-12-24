@@ -1,11 +1,19 @@
-# Clicks through the real window on Windows with real mouse events, and keeps a picture of each page.
-# It finds what it clicks on by its name, as a screen reader does. At the end it kills the GUI, then opens it
-# again and closes it: no server may be left after either. Usage: run.ps1 -Program musicctl-gui.exe -Config config.toml -Pictures FOLDER [-Plays]
+<#
+.SYNOPSIS
+Clicks through the real GUI on Windows with real mouse events, and keeps a picture of each page.
+.DESCRIPTION
+It finds what it clicks on by its name, as a screen reader does. At the end it kills the GUI, then opens it again and
+closes it: no server may be left after either.
+.PARAMETER Plays
+There is a player: also start a song.
+.EXAMPLE
+run.ps1 -Program musicctl-gui.exe -Config config.toml -Pictures pictures -Plays
+#>
 param(
     [Parameter(Mandatory)] [string]$Program,
     [Parameter(Mandatory)] [string]$Config,
     [Parameter(Mandatory)] [string]$Pictures,
-    [switch]$Plays # there is a player: also start a song
+    [switch]$Plays
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -19,10 +27,11 @@ Add-Type -Namespace Native -Name User -MemberDefinition @"
 [void][Native.User]::SetProcessDPIAware()
 $LeftDown, $LeftUp = 2, 4
 $Maximised = 3
-$Patience = 60 # seconds: the machines of the CI are slow
+$PatienceSeconds = 60
+$SecondsUntilNothingMoves = 2
 
 function Wait-For([string]$What, [scriptblock]$Look) {
-    $end = (Get-Date).AddSeconds($Patience)
+    $end = (Get-Date).AddSeconds($PatienceSeconds)
     while ((Get-Date) -lt $end) {
         if ($window.HasExited) { throw "The window ended with $($window.ExitCode) before: $What" }
         $found = & $Look
@@ -30,7 +39,7 @@ function Wait-For([string]$What, [scriptblock]$Look) {
         Start-Sleep -Milliseconds 200
     }
     Save-Picture "failed"
-    throw "Not there after $Patience s: $What"
+    throw "Not there after $PatienceSeconds s: $What"
 }
 
 function Find-Element([string]$Name) {
@@ -53,7 +62,7 @@ function Invoke-Click([string]$Name, [int]$Times = 1) {
 }
 
 function Save-Picture([string]$Name) {
-    Start-Sleep -Seconds 2 # covers and movements
+    Start-Sleep -Seconds $SecondsUntilNothingMoves
     $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $picture = New-Object Drawing.Bitmap($screen.Width, $screen.Height)
     $canvas = [Drawing.Graphics]::FromImage($picture)
@@ -71,7 +80,7 @@ function Assert-Server {
 }
 
 function Wait-ForNoServer {
-    $end = (Get-Date).AddSeconds($Patience)
+    $end = (Get-Date).AddSeconds($PatienceSeconds)
     while ($left = Get-Servers) {
         if ((Get-Date) -gt $end) { throw "The server is still there: $($left.CommandLine)" }
         Start-Sleep -Milliseconds 200
@@ -88,7 +97,7 @@ $window = Start-Gui
 try {
     [void](Wait-For "the playlist in the sidebar" { Find-Element "Evening" })
     $window.Refresh()
-    [void][Native.User]::ShowWindow($window.MainWindowHandle, $Maximised) # the screen of the CI is small
+    [void][Native.User]::ShowWindow($window.MainWindowHandle, $Maximised)
     Save-Picture "1-home"
     Invoke-Click "Library"
     [void](Wait-For "a song" { Find-Element "Seven Windows" })
@@ -121,7 +130,7 @@ try {
     Assert-Server
     $window.Refresh()
     if (-not $window.CloseMainWindow()) { throw "The GUI cannot be closed" }
-    if (-not $window.WaitForExit($Patience * 1000)) { Save-Picture "failed"; throw "The GUI does not close" }
+    if (-not $window.WaitForExit($PatienceSeconds * 1000)) { Save-Picture "failed"; throw "The GUI does not close" }
 } finally {
     if (-not $window.HasExited) { $window.Kill() }
 }
