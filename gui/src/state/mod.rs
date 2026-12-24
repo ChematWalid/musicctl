@@ -30,6 +30,7 @@ pub mod lyrics;
 pub mod message;
 pub mod missing;
 pub mod model;
+pub mod news;
 pub mod notice;
 pub mod options;
 pub mod overview;

@@ -1,10 +1,11 @@
-"""`gui/install.sh`: what it installs, and what it says when a library of X11 is missing."""
+"""`gui/install.sh`: what it installs over what, and what it says of the system."""
 
 from __future__ import annotations
 
 import os
 import shutil
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -12,9 +13,56 @@ import pytest
 from tests.conftest import REAL_PATH, executable, on_linux
 
 GUI = Path(__file__).parent.parent / "gui"
+pytestmark = on_linux("Windows has an installer")
 
 
-@on_linux("Windows has an installer")
+def script(path: Path, text: str) -> None:
+    """A program that does `text`."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"#!/bin/sh\n{text}\n")
+    executable(path)
+
+
+@dataclass
+class Computer:
+    """A user with a release of the GUI, unpacked, and with the programs in `programs`."""
+
+    release: Path
+    programs: Path
+    home: Path
+
+    @property
+    def gui(self) -> Path:
+        return self.home / ".local/bin/musicctl-gui"
+
+    def install(self, version: str, *options: str) -> subprocess.CompletedProcess[str]:
+        """What the script of the release `version` says."""
+        return self.install_program(f"echo musicctl-gui {version}", *options)
+
+    def install_program(self, does: str, *options: str) -> subprocess.CompletedProcess[str]:
+        """The same for a program that `does` this."""
+        script(self.release / "musicctl-gui", does)
+        env = {"HOME": str(self.home), "PATH": f"{self.programs}{os.pathsep}{REAL_PATH}"}
+        command = ["sh", str(self.release / "install.sh"), *options]
+        return subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+
+    def version(self) -> str:
+        """That of the installed GUI."""
+        return subprocess.run([self.gui, "--version"], capture_output=True, text=True, check=True).stdout
+
+
+@pytest.fixture
+def computer(tmp_path: Path) -> Computer:
+    """Nothing is missing, and no GUI is open."""
+    made = Computer(tmp_path / "release", tmp_path / "bin", tmp_path / "home")
+    shutil.copytree(GUI / "assets", made.release / "assets")
+    shutil.copy(GUI / "install.sh", made.release)
+    script(made.programs / "ldconfig", "echo 'libxkbcommon-x11.so.0 => /usr/lib/libxkbcommon-x11.so.0'")
+    script(made.programs / "pgrep", "exit 1")
+    script(made.programs / "musicctl", "echo musicctl 0.2.0")
+    return made
+
+
 @pytest.mark.parametrize(
     ("ldconfig", "warned"),
     [
@@ -25,20 +73,72 @@ GUI = Path(__file__).parent.parent / "gui"
     ids=["there", "missing", "not known"],
 )
 def test_a_missing_library_is_named_and_the_gui_is_installed(
-    tmp_path: Path, ldconfig: str, warned: bool
+    computer: Computer, ldconfig: str, warned: bool
 ) -> None:
-    release, programs, home = tmp_path / "release", tmp_path / "bin", tmp_path / "home"
-    shutil.copytree(GUI / "assets", release / "assets")
-    shutil.copy(GUI / "install.sh", release)
-    (release / "musicctl-gui").write_text("the program")
-    programs.mkdir()
-    (programs / "ldconfig").write_text(f"#!/bin/sh\n{ldconfig}\n")
-    executable(programs / "ldconfig")
-    env = {"HOME": str(home), "PATH": f"{programs}{os.pathsep}{REAL_PATH}"}
-    done = subprocess.run(
-        ["sh", str(release / "install.sh")], env=env, capture_output=True, text=True, check=True
-    )
-    assert (home / ".local/bin/musicctl-gui").read_text() == "the program"
-    assert "Installed musicctl-gui" in done.stdout
+    script(computer.programs / "ldconfig", ldconfig)
+    done = computer.install("0.2.0")
+    assert (done.returncode, computer.version()) == (0, "musicctl-gui 0.2.0\n")
+    assert "Installed musicctl-gui 0.2.0." in done.stdout
     assert ("libxkbcommon-x11 is not installed" in done.stderr) is warned
     assert ("libxkbcommon-x11-0 on Debian" in done.stderr) is warned
+
+
+@pytest.mark.parametrize(
+    ("before", "said"),
+    [
+        ("echo musicctl-gui 0.1.9", "Updated musicctl-gui 0.1.9 to 0.1.10."),
+        ("echo Usage >&2; exit 2", "Updated musicctl-gui 0.1.0 to 0.1.10."),
+        ("echo musicctl-gui 0.1.10", "Installed musicctl-gui 0.1.10 again."),
+    ],
+    ids=["older", "the first release, which does not say its version", "the same"],
+)
+def test_it_says_which_version_it_replaces(computer: Computer, before: str, said: str) -> None:
+    script(computer.gui, before)
+    done = computer.install("0.1.10")
+    assert said in done.stdout
+    assert computer.version() == "musicctl-gui 0.1.10\n"
+
+
+def test_an_older_version_is_installed_only_when_asked_for(computer: Computer) -> None:
+    computer.install("0.2.0")
+    refused = computer.install("0.1.9")
+    assert refused.returncode == 1
+    assert "musicctl-gui 0.2.0 is installed, and this one is older: 0.1.9." in refused.stderr
+    assert "./install.sh --older" in refused.stderr
+    assert computer.version() == "musicctl-gui 0.2.0\n"
+    assert computer.install("0.1.9", "--older").returncode == 0
+    assert computer.version() == "musicctl-gui 0.1.9\n"
+
+
+def test_a_program_that_does_not_run_here_replaces_nothing(computer: Computer) -> None:
+    computer.install("0.1.9")
+    done = computer.install_program("echo no such glibc >&2; exit 1")
+    assert done.returncode == 1 and "no such glibc" in done.stderr and "does not run" in done.stderr
+    assert computer.version() == "musicctl-gui 0.1.9\n"
+
+
+def test_a_gui_that_is_open_goes_on_and_the_user_is_told(computer: Computer) -> None:
+    """A program that is written to while it runs crashes, so the new one is another file."""
+    computer.install("0.1.9")
+    script(computer.programs / "pgrep", "echo 1234")
+    with computer.gui.open() as running:
+        done = computer.install("0.2.0")
+        assert "0.1.9" in running.read()
+    assert "still the version before" in done.stdout
+    assert [file.name for file in computer.gui.parent.iterdir()] == ["musicctl-gui"]
+
+
+@pytest.mark.parametrize(
+    ("musicctl", "said"),
+    [
+        ("echo musicctl 0.2.0", ""),
+        ("echo musicctl 0.1.0", "is 0.1.0, and this GUI is 0.2.0"),
+        ("exit 127", "does not run"),
+    ],
+)
+def test_a_musicctl_of_another_version_is_named(computer: Computer, musicctl: str, said: str) -> None:
+    script(computer.programs / "musicctl", musicctl)
+    done = computer.install("0.2.0")
+    assert done.returncode == 0
+    assert said in done.stderr
+    assert ("uv tool install --force ./musicctl-0.2.0-py3-none-any.whl" in done.stderr) is bool(said)
