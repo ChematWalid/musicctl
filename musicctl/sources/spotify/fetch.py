@@ -8,15 +8,14 @@ import re
 from pathlib import Path
 from typing import Any
 
-from ...core import jobs
 from ...core.config import MusicConfig
-from ...download.spotdl_env import loggable, run_json_helper
+from ...download.spotdl_env import run_json_helper
 from ...errors import MusicctlError
 from ...helpers import HELPERS_DIR
 from ...platform.reading import read_text
 from ...ui.plural import count
 from ..base import FetchRequest, RemoteTrack
-from .spotdl_cli import common_args
+from .spotdl_cli import common_args, run_spotdl
 
 log = logging.getLogger("musicctl")
 
@@ -97,10 +96,9 @@ def fetch_with_spotdl_save(
     spotdl_bin: str, cfg: MusicConfig, query: str, save_path: Path
 ) -> list[dict[str, Any]] | None:
     """Metadata for a non-public query (`saved`, `all-user-playlists`, albums...) via `spotdl save`; None on failure."""
-    cmd = [spotdl_bin, "save", query, "--save-file", str(save_path), "--lyrics", *common_args(cfg)]
+    args = ["save", query, "--save-file", str(save_path), "--lyrics", *common_args(cfg)]
     log.info("Fetching playlist metadata for query: %s", query)
-    log.debug("Running: %s", loggable(cmd))
-    proc = jobs.run(cmd, capture_output=True)
+    proc = run_spotdl(spotdl_bin, cfg, args, capture_output=True)
     if proc.returncode != 0:
         log.error("spotdl save failed for '%s': %s", query, proc.stderr.strip() or proc.stdout.strip())
         return None

@@ -11,6 +11,7 @@ from typing import Any
 
 from ..platform.files import remove, replace
 from ..platform.reading import read_json_if_there
+from ..platform.writing import atomic_write_text
 from .stamps import after, moment, new_stamp
 
 log = logging.getLogger("musicctl")
@@ -41,9 +42,9 @@ class Snapshots:
         folder = self._dir(playlist)
         folder.mkdir(parents=True, exist_ok=True)
         stamp = new_stamp(path.stem for path in self.list(playlist))
-        (folder / f"{stamp}.pins.json").write_text(json.dumps(pins, ensure_ascii=False), encoding="utf-8")
+        atomic_write_text(folder / f"{stamp}.pins.json", json.dumps(pins, ensure_ascii=False))
         snapshot = folder / f"{stamp}.m3u8"
-        snapshot.write_text(previous, encoding="utf-8")
+        atomic_write_text(snapshot, previous)
         for old in self.list(playlist)[:-KEEP_PER_PLAYLIST]:
             self.drop(old)
         return snapshot
@@ -69,7 +70,7 @@ class Snapshots:
             if not any(source.iterdir()):
                 source.rmdir()
         marker = self.take(new, text, pins).with_suffix(".renamed.json")
-        marker.write_text(json.dumps({"from": old, "before": before}, ensure_ascii=False), encoding="utf-8")
+        atomic_write_text(marker, json.dumps({"from": old, "before": before}, ensure_ascii=False))
 
     def _move(self, source: Path, target: Path, leave: Collection[str]) -> None:
         """Move snapshots, in their order; one that has the time of another one in `target` gets the next."""
