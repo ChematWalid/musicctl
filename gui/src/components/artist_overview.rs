@@ -12,15 +12,13 @@ use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
 use crate::state::picked::Named;
 use crate::text::{count_plays, count_tracks};
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 /// The songs played most that are shown at most, and the songs of the list that stay in view below them.
 const MOST: usize = 5;
 const SONGS: f32 = 3.0;
 /// One of the songs played most, with the gap below it.
 const SONG: f32 = size::COVER_SIDEBAR + space::TIGHT;
-/// A line of albums, with the gap below it.
-const CARDS: f32 = size::COVER_HEADER_LOW + space::MEDIUM;
 
 /// The height that the window has for the songs or albums, below their titles.
 ///
@@ -30,7 +28,12 @@ fn room(ui: &Ui<'_>) -> f32 {
     let cover = if height < size::ROOMY_FROM { size::COVER_HEADER_LOW } else { size::COVER_HEADER };
     let gaps = 3.0 * space::MEDIUM + space::TIGHT;
     let around = size::PLAYER_BAR + 2.0 * space::PAGE + ui.theme().control_height + cover + size::HIT + gaps;
-    height - around - SONGS * size::TRACK_ROW - size::HEADING - space::SMALL
+    height - around - SONGS * track_row(&ui.theme()) - size::HEADING - space::SMALL
+}
+
+/// The height of a line of albums, with the gap below it.
+fn card_line(ui: &Ui<'_>) -> f32 {
+    size::COVER_HEADER_LOW.max(track_row(&ui.theme())) + space::MEDIUM
 }
 
 /// How many of `height` with their gap, which the last one does not need, fit into `room`.
@@ -40,7 +43,7 @@ fn fitting(room: f32, height: f32, gap: f32) -> usize {
 
 /// In a window that is too low for their covers: a button with all albums. Returns the one that was chosen.
 pub fn albums_menu(ui: &mut Ui<'_>, albums: &[Album]) -> Option<Source> {
-    if albums.is_empty() || fitting(room(ui), CARDS, space::MEDIUM) > 0 {
+    if albums.is_empty() || fitting(room(ui), card_line(ui), space::MEDIUM) > 0 {
         return None;
     }
     let button = ui.button("Albums").icon_end(IconName::ChevronDown).outline().response();
@@ -67,7 +70,7 @@ pub fn artist_overview(
     mut art: impl FnMut(&Ui<'_>, &str, f32) -> Art,
 ) -> Option<StatsEvent> {
     let room = room(ui);
-    let lines = fitting(room, CARDS, space::MEDIUM);
+    let lines = fitting(room, card_line(ui), space::MEDIUM);
     let songs =
         &about.most_played[..about.most_played.len().min(MOST).min(fitting(room, SONG, space::TIGHT))];
     if lines == 0 || (songs.is_empty() && about.albums.is_empty()) {
@@ -116,12 +119,14 @@ fn cards(
     mut art: impl FnMut(&Ui<'_>, &str) -> Art,
 ) -> Option<StatsEvent> {
     let shown = albums.len().div_ceil(columns).min(lines);
-    let area = ui.scroll().w_fill().h(shown as f32 * CARDS - space::MEDIUM).gap(space::MEDIUM).snap_start();
+    let line_height = card_line(ui);
+    let area =
+        ui.scroll().w_fill().h(shown as f32 * line_height - space::MEDIUM).gap(space::MEDIUM).snap_start();
     area.children(|ui| {
         let mut event = None;
         for (i, line) in albums.chunks(columns).enumerate() {
             ui.key(i, |ui| {
-                ui.row().h(size::COVER_HEADER_LOW).gap(space::MEDIUM).children(|ui| {
+                ui.row().h(line_height - space::MEDIUM).gap(space::MEDIUM).children(|ui| {
                     for album in line {
                         let art = art(ui, &album.file);
                         let used =
@@ -156,7 +161,7 @@ fn album_card(ui: &mut Ui<'_>, album: &Album, art: &Art, known: Known<'_>) -> Op
             let look = Look { color: ui.theme().foreground, weight: FontWeight::MEDIUM, ..Look::quiet(ui) };
             let (open, _) = link_text(ui, &album_words(&album.name, &album.artist), look);
             let year = album.year.map_or(String::new(), |year| format!("{year} · "));
-            ui.text(format_args!("{year}{}", count_tracks(album.tracks))).muted().text_sm();
+            ui.text(format_args!("{year}{}", count_tracks(album.tracks))).muted().text_sm().truncate();
             open
         });
         (open.map(StatsEvent::Open), play)

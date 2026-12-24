@@ -161,9 +161,16 @@ impl Suggestions {
         match target {
             Target::Existing(name) => self.add(ui, shared, urls, &name),
             Target::New => {
-                shared.prompt(ui, "New playlist", "Name", "Recommendations", "Create", |model, ui, name| {
-                    model.suggestions.add(ui, &mut model.shared, urls, &name);
-                });
+                shared.prompt(
+                    ui,
+                    "New playlist",
+                    "Name",
+                    "Recommendations",
+                    "Create",
+                    move |model, ui, name| {
+                        model.suggestions.add(ui, &mut model.shared, urls.clone(), &name);
+                    },
+                );
             }
         }
     }

@@ -57,13 +57,13 @@ impl Settings {
         settings: &mut config::Settings,
         Around { window, daily, counting, setup, phone }: Around<'_>,
     ) {
-        header(ui, "Settings", "Changes are saved in musicctl's config file at once.");
+        header(ui, "Settings", "Changes are saved at once. What has a button “Save” waits for it.");
         let tabs = [
             (Tab::Options, "Options"),
             (Tab::Library, "Library"),
             (Tab::Accounts, "Accounts"),
             (Tab::Phone, "Phone"),
-            (Tab::More, "More"),
+            (Tab::More, "Advanced"),
         ];
         ui.tabs(&mut self.tab, &tabs).line();
         if settings.config.is_new() {

@@ -56,8 +56,7 @@ impl Add {
 
     /// Empties the field once its song is there. One that did not come stays: it may only need another spelling.
     fn follow(&mut self, shared: &Shared) {
-        let goes_on = |job: &Job| job.result.is_none() || shared.waiting.holds(&job.title);
-        let done = self.adding.take_if(|(number, _)| !shared.jobs.get(*number).is_some_and(goes_on));
+        let done = self.adding.take_if(|(number, _)| !shared.goes_on(*number));
         if let Some((number, song)) = done
             && song == self.song.trim()
         {

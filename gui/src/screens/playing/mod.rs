@@ -103,7 +103,8 @@ impl Playing {
         let now = &music.player.now;
         let next = music.queue.next(now.repeat).cloned();
         let wordless = self.beside == Beside::Lyrics && is_wordless(music.words, now);
-        let measures = Measures::of((music.width, ui.window_size().1), wordless, next.is_some());
+        let measures =
+            Measures::of((music.width, ui.window_size().1), ui.theme().text_scale, wordless, next.is_some());
         let art = art_of(ui, shared, now.file.as_deref(), measures.side);
         let next_art = next.as_ref().map(|next| art_of(ui, shared, next.file.as_deref(), size::COVER_ROW));
         let after = next.as_ref().zip(next_art.as_ref());

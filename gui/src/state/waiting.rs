@@ -94,6 +94,12 @@ impl Jobs {
 }
 
 impl Shared {
+    /// Whether the job with this `number` runs, or will again when the program that it lacks is there.
+    pub fn goes_on(&self, number: u64) -> bool {
+        let unfinished = |job: &Job| job.result.is_none() || self.waiting.holds(&job.title);
+        self.jobs.get(number).is_some_and(unfinished)
+    }
+
     /// Runs a short command for what the user calls `title`; `then` gets its result, once the program that it
     /// needs is there.
     pub fn ask_musicctl(

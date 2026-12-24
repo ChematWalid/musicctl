@@ -4,7 +4,7 @@ use cpui::{Font, IconName, Response, Ui};
 
 use super::cover::cover;
 use super::cut_text::cut_text;
-use super::link_text::{Look, Words, link_text};
+use super::link_text::{Letters, Look, Words, link_text};
 use super::play_cover::{CoverUse, cover_button};
 use crate::state::covers::Art;
 use crate::state::library::Source;
@@ -37,7 +37,7 @@ impl ResumeRow<'_> {
             let mut opened = self.cover(ui);
             ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
                 let name = Words { text: self.title.to_owned(), to: self.page.cloned() };
-                let look = Look { size: text::SUBTITLE, ..Look::name(ui) };
+                let look = Look { size: Letters::Large(text::SUBTITLE), ..Look::name(ui) };
                 opened |= link_text(ui, &[name], look).0.is_some();
                 let small = Font::ui(ui.theme().font_size);
                 cut_text(ui, self.about, small, |line| line.muted().tabular_nums(true));

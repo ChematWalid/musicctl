@@ -26,6 +26,7 @@ from ..errors import ProgramMissingError
 from ..inputs.batch import BatchItem
 from .duplicates import DuplicatePolicy
 from .edit import add_track
+from .playlists import check_targets
 
 log = logging.getLogger("musicctl")
 
@@ -103,6 +104,7 @@ def _add_row(
     hint = item.query or f"{item.artist} - {item.title}".strip(" -")
     try:
         resolve_insert_index(position, 0)
+        check_targets(store, targets)
         track = resolve_and_download(
             store.cfg,
             query=written_by_others(item.query),

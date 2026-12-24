@@ -185,9 +185,9 @@ impl InPlaylist {
             menu.more("Move", self.moves().map(to)).when(!locked);
         }
         if self.pinned {
-            menu.item("Unpin", to(EntryAction::Unpin)).icon(IconName::PinOff);
+            menu.item("Let a sync remove it", to(EntryAction::Unpin)).icon(IconName::PinOff);
         }
-        menu.item("Remove…", to(EntryAction::Remove))
+        menu.item("Remove", to(EntryAction::Remove))
             .icon(IconName::Trash)
             .danger()
             .when(!locked)
@@ -255,6 +255,6 @@ mod tests {
         let mut menu = Menu::default();
         entry.add_to(&mut menu, false, &|action| action);
         let moves = "(Move to the start), (Move up), Move down, Move to the end, Move to position…";
-        assert_eq!(menu.outline(), format!("Move > [{moves}], Unpin, Remove…"));
+        assert_eq!(menu.outline(), format!("Move > [{moves}], Let a sync remove it, Remove"));
     }
 }

@@ -41,6 +41,7 @@ impl Gui {
     /// selected in the list is not seen.
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
         self.name_back();
+        self.model.shared.follow_dialog(ui);
         ui.set_toast_insets(Edges { bottom: size::PLAYER_BAR, ..Edges::default() });
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
@@ -182,6 +183,7 @@ impl Gui {
             liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
             lyrics: now.file.as_deref().is_some_and(|file| shared.lyrics.wanted(file)),
             dragged: shared.dragged.as_ref(),
+            starting: shared.starting.is_some(),
         };
         if let Some(event) = bar.show(ui) {
             self.on_player(ui, event);
@@ -233,13 +235,11 @@ impl Gui {
         self.ask_for_secret(ui);
         self.offer_program(ui);
         let shared = &mut self.shared;
-        let questions = &mut shared.questions;
-        if let Some(asked) = &mut questions.prompt
-            && prompt(ui, PROMPT, &asked.title, &asked.label, &mut asked.value, &asked.confirm)
-            && let Some(asked) = questions.prompt.take()
+        let refused = shared.questions.refused(PROMPT).map(str::to_owned);
+        if let Some(asked) = &mut shared.questions.prompt
+            && prompt(ui, asked, (shared.editing, refused.as_deref()))
         {
-            let value = asked.value.trim().to_owned();
-            shared.later(ui, move |model, ui| (asked.run)(model, ui, value));
+            shared.answer_prompt(ui);
         }
     }
 

@@ -11,6 +11,7 @@ pub mod bare_table;
 pub mod card;
 pub mod change_summary;
 pub mod chapter_line;
+pub mod chip;
 pub mod close_dialog;
 pub mod collection_header;
 pub mod collection_table;

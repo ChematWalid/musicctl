@@ -3,7 +3,9 @@
 use std::path::PathBuf;
 
 use cpui::{FileDialog, Ui};
+use serde_json::Value;
 
+use super::client::Client;
 use super::library::Source;
 use super::model::Model;
 use super::shared::Shared;
@@ -79,6 +81,12 @@ pub fn rename<'a>(names: impl IntoIterator<Item = &'a mut String>, old: &str, ne
     names.into_iter().filter(|name| name.trim() == old).for_each(|name| new.clone_into(name));
 }
 
+/// The name that a playlist called `name` gets: musicctl changes one that no file can have.
+pub fn stored_name(client: &dyn Client, name: &str) -> Result<String, String> {
+    let found = client.command(&args!["undo", "--list", "--", name])?.data::<Value>()?;
+    Ok(found["playlist"].as_str().unwrap_or(name).to_owned())
+}
+
 impl Shared {
     pub fn create_playlist(&mut self, ui: &mut Ui<'_>) {
         self.prompt(ui, "New playlist", "Name", "", "Create", |model, ui, name| {
@@ -100,7 +108,7 @@ impl Shared {
         let old = name.to_owned();
         self.prompt(ui, format!("Rename {name}"), "New name", name, "Rename", move |model, ui, new| {
             let args = args!["playlist", "rename", "--", old.as_str(), new.as_str()];
-            let before = old.clone();
+            let (old, before) = (old.clone(), old.clone());
             model.shared.edit_then(
                 ui,
                 &new,
@@ -117,18 +125,9 @@ impl Shared {
         });
     }
 
-    pub fn delete_playlist(&mut self, ui: &mut Ui<'_>, name: &str) {
-        let playlist = name.to_owned();
-        self.ask(
-            ui,
-            format!("Delete {name}?"),
-            "Only the playlist goes, not its audio files. You can undo this.",
-            "Delete",
-            move |model, ui| {
-                let args = args!["playlist", "delete", "--", playlist.as_str()];
-                model.shared.edit(ui, &playlist, args, format!("Deleted {playlist}"));
-            },
-        );
+    /// Only the playlist goes, not its songs; that can be undone.
+    pub fn delete_playlist(&mut self, ui: &Ui<'_>, name: &str) {
+        self.edit(ui, name, args!["playlist", "delete", "--", name], format!("Deleted {name}"));
     }
 
     /// Keeps the playlist `name` at the top of the sidebar, or no longer.
@@ -146,10 +145,10 @@ impl Shared {
         self.edit(ui, name, args!["dedupe", "--", name], format!("Removed duplicates from {name}"));
     }
 
-    pub fn merge_playlists(&mut self, ui: &Ui<'_>, target: &str, merge: Merge) {
+    pub fn merge_playlists(&mut self, ui: &Ui<'_>, target: &str, merge: &Merge) {
         let how = if merge.keep_duplicates { "--force" } else { "--no-dupes" };
         let mut args = args!["merge", format!("--playlist={target}"), how, "--"];
-        args.extend(merge.playlists);
+        args.extend(merge.playlists.iter().cloned());
         self.edit(ui, target, args, format!("Added playlists to {target}"));
     }
 
