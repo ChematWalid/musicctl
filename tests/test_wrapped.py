@@ -46,7 +46,11 @@ def play(when: datetime, song: tuple[str, str] = JUNO, heard: int = 100, **more:
 
 
 def review(cfg: MusicConfig, plays: list[Play], year: int | None = None, **tags: Tags) -> dict[str, Any]:
-    """The review, its chapters by id. `tags` are of the songs named by their title."""
+    """
+    The review, its chapters by id. `tags` are of the songs named by their title.
+
+    The GUI gets it as JSON.
+    """
     journal.append(cfg.state_dir / journal.IMPORTED, map(journal.row_of, plays))
     ctx = EvalContext(cfg, open_app(cfg).store, now=NOW)
     ctx.tags = {}
@@ -55,15 +59,12 @@ def review(cfg: MusicConfig, plays: list[Play], year: int | None = None, **tags:
         (cfg.tracks_dir / name).write_bytes(b"")
         ctx.tags[name] = known
     made = wrapped(ctx, year)
-    json.dumps(made)  # the window gets it as JSON
+    json.dumps(made)
     return made | {"chapters": {it["id"]: it for it in made["chapters"]}}
 
 
 def names(rows: list[dict[str, Any]]) -> list[tuple[str, int]]:
     return [(row.get("name") or row["title"], row["plays"]) for row in rows]
-
-
-# ---- The year -------------------------------------------------------------------------
 
 
 def test_a_year_begins_and_ends_in_local_time(cfg: MusicConfig) -> None:
@@ -100,10 +101,8 @@ def test_a_play_from_the_future_is_not_counted(cfg: MusicConfig) -> None:
     assert made["years"] == [2026] and made["chapters"]["time"]["data"]["plays"] == 1
 
 
-# ---- Chapters -------------------------------------------------------------------------
-
-
 def test_time_is_compared_with_the_same_part_of_the_year_before(cfg: MusicConfig) -> None:
+    """It is 2:00 on 20 December here."""
     before = [
         play(at(2025, 1, 1)),
         play(at(2025, 12, 20, 1)),
@@ -117,7 +116,7 @@ def test_time_is_compared_with_the_same_part_of_the_year_before(cfg: MusicConfig
         "plays": 2,
         "seconds": 3600,
         "days": 1,
-        "before": {"year": 2025, "plays": 2, "seconds": 200, "days": 2},  # it is 2:00 on 20 December here
+        "before": {"year": 2025, "plays": 2, "seconds": 200, "days": 2},
     }
     assert chapter["headline"] == "You listened for 1 h: 2 plays on 1 day."
     assert chapter["note"] == ""
@@ -139,12 +138,13 @@ def test_it_says_since_when_there_are_plays_and_what_is_estimated(cfg: MusicConf
 
 
 def test_songs_rank_by_plays_then_time_and_know_their_file(cfg: MusicConfig) -> None:
+    """The play names only one of its artists."""
     plays = [play(at(2026, 1, 1), JUNO, 100), play(at(2026, 1, 2), MIRA, 200), play(at(2026, 1, 3), ADA, 50)]
     plays += [play(at(2026, 1, 4), ADA, 50)]
     tides = Tags(artist="Juno Reed, Mira Vale", title="Tides", artists=("Juno Reed", "Mira Vale"))
     made = review(cfg, plays, Tides=tides)["chapters"]
     assert names(made["songs"]["data"]["top"]) == [("Lanterns", 2), ("Tides", 1), ("Harbour", 1)]
-    file = "Juno Reed, Mira Vale - Tides.mp3"  # the play names only one of its artists
+    file = "Juno Reed, Mira Vale - Tides.mp3"
     assert [row["file"] for row in made["songs"]["data"]["top"]] == [None, file, None]
     assert made["songs"]["files"] == [file]
     assert names(made["artists"]["data"]["top"]) == [("Juno Reed", 2), ("Ada Finch", 2), ("Mira Vale", 1)]
@@ -211,8 +211,9 @@ def test_friends_stay_or_come_back(cfg: MusicConfig) -> None:
 
 
 def test_a_gap_in_the_record_is_no_silence(cfg: MusicConfig) -> None:
+    """The artist is there in both years."""
     plays = [play(at(2024, 6, 1)), play(at(2024, 6, 1, 13), MIRA), play(at(2026, 12, 8))]
-    assert "loyal" in review(cfg, plays)["chapters"]  # in both years
+    assert "loyal" in review(cfg, plays)["chapters"]
     assert review(cfg, [])["chapters"]["loyal"]["data"]["comebacks"] == []
 
 
@@ -235,9 +236,10 @@ def test_repeats_claim_no_more_than_the_players_tell(cfg: MusicConfig, player: s
 
 
 def test_the_clock_is_local(cfg: MusicConfig) -> None:
+    """30 May 2026 is a Saturday."""
     plays = [play(at(2026, 5, 1 + i, 23)) for i in range(19)]
     assert "clock" not in review(cfg, plays)["chapters"]
-    data = review(cfg, [play(at(2026, 5, 30, 6))])["chapters"]["clock"]["data"]  # a Saturday
+    data = review(cfg, [play(at(2026, 5, 30, 6))])["chapters"]["clock"]["data"]
     assert (data["hours"][23], data["hours"][6], sum(data["hours"])) == (19, 1, 20)
     assert (data["hour"], data["habit"]) == (23, "a night owl")
     assert data["weekdays"] == [3, 3, 2, 2, 3, 4, 3] and data["weekday"] == 5
@@ -273,9 +275,6 @@ def test_decades_and_the_listening_age(cfg: MusicConfig) -> None:
     assert [(r["decade"], r["plays"]) for r in data["decades"]] == [(1990, 20), (2020, 1)]
     assert (data["from"], data["to"], data["age"]) == (1994, 1998, 2026 - 1996 + 18)
     assert "1 of 22 plays" in chapter["note"]
-
-
-# ---- The command ----------------------------------------------------------------------
 
 
 def run(sandbox: Path, *args: str) -> int:
@@ -351,6 +350,7 @@ def test_every_chapter_is_described_in_the_guide() -> None:
 
 
 def test_50000_plays_do_not_take_long(cfg: MusicConfig) -> None:
+    """It is less than one second, but not on a computer that is busy with other tests."""
     start = at(2024, 1, 1)
     plays = [
         play(start + timedelta(minutes=30 * i), (f"Artist {i % 300}", f"Song {i % 2000}"))
@@ -364,4 +364,4 @@ def test_50000_plays_do_not_take_long(cfg: MusicConfig) -> None:
         began = time.process_time()
         assert len(wrapped(ctx, 2025)["chapters"]) > 8
         took.append(time.process_time() - began)
-    assert min(took) < 2  # it is less than one, but not on a computer that is busy with other tests
+    assert min(took) < 2

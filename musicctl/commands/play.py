@@ -39,8 +39,12 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def check(args: argparse.Namespace, interactive: bool = True) -> None:
-    """Raises `UsageError` for options that contradict each other."""
-    if args.shuffle not in (None, *SHUFFLES) and not args.playlist:  # `play --shuffle Liked`
+    """
+    Raises `UsageError` for options that contradict each other.
+
+    In `play --shuffle Liked`, the word after the option is the playlist.
+    """
+    if args.shuffle not in (None, *SHUFFLES) and not args.playlist:
         args.playlist, args.shuffle = args.shuffle, "on"
     playing.check_options(args)
     others = args.playlist or args.shuffle or args.start is not None or args.next or args.queue or args.source

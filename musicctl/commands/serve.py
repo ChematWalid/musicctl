@@ -21,8 +21,12 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def run(ctx: Context) -> int:
-    """Execute `serve` (until SIGTERM, Ctrl+C or the end of the input)."""
-    from ..server import serve  # it needs the CLI parser, which needs this module
+    """
+    Execute `serve` (until SIGTERM, Ctrl+C or the end of the input).
+
+    `server` is imported here, since it needs the parser, which needs this module.
+    """
+    from ..server import serve
 
     args = ctx.args
     serve(ctx.cfg, args.host, args.port, dry_run=ctx.dry_run, with_stdin=args.with_stdin)

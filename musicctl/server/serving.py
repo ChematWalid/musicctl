@@ -38,10 +38,11 @@ def write_state(path: Path, server: RpcServer) -> None:
 
 
 def _keep_plays(cfg: MusicConfig, stopped: threading.Event) -> None:
+    """A config that cannot be read now may be readable the next time."""
     while True:
         try:
             CLIAMP.keep(cfg)
-        except UnreadableError as exc:  # the next time it may be readable
+        except UnreadableError as exc:
             log.warning("%s", exc)
         if stopped.wait(KEEP_SECONDS):
             return
@@ -56,6 +57,9 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_st
     """
     Answer requests until SIGTERM or Ctrl+C, or `with_stdin` until the input closes.
 
+    No request may wait for the terminal that the server was started from. A wrong config ends it here, before
+    it listens.
+
     Raises:
         MusicctlError: If the address cannot be used.
     """
@@ -68,13 +72,13 @@ def serve(cfg: MusicConfig, host: str, port: int, dry_run: bool = False, with_st
         log.warning("Listening on %s: requests and the token cross the network unencrypted.", host)
     starter = os.dup(0) if with_stdin else None
     devnull = os.open(os.devnull, os.O_RDONLY)
-    os.dup2(devnull, 0)  # no request may wait for the terminal the server was started from
+    os.dup2(devnull, 0)
     path = cfg.state_dir / STATE_FILENAME
     stopped = threading.Event()
     with server, on_stop(lambda: threading.Thread(target=server.shutdown).start()):
         if starter is not None:
             threading.Thread(target=_stop_with, args=(starter, server), daemon=True).start()
-        service.app()  # a wrong config ends it here
+        service.app()
         write_state(path, server)
         service.load()
         if not dry_run:

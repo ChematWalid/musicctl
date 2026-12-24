@@ -39,14 +39,18 @@ class Version:
 
 
 def versions(app: App, snaps: Snapshots, name: str) -> list[Version]:
-    """The versions of the playlist `name` that are kept, the newest first."""
+    """
+    The versions of the playlist `name` that are kept, the newest first.
+
+    The time before there was a playlist is none to go back to.
+    """
     kept = snaps.list(name)
     texts = [read_text(path) for path in kept]
     states = [app.store.codec.loads(text) if text else None for text in texts]
     states.append(app.store.load(name) if app.store.exists(name) else None)
     found = []
     for path, (before, after) in zip(kept, pairwise(states), strict=True):
-        if before is None:  # it did not exist yet: that is none to go back to
+        if before is None:
             continue
         renamed = snaps.renamed(path)
         change = f"renamed, was {renamed[0]}" if renamed else _change(before, after)

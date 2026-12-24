@@ -29,6 +29,8 @@ def insert_entries(
     """
     Insert `incoming` (in order) into `dest` at `position`, applying the duplicate policy.
 
+    Sync inserts pins one by one, so a block at a fixed index needs consecutive positions.
+
     Returns:
         `{"added", "skipped", "total"}` counts.
     """
@@ -52,7 +54,6 @@ def insert_entries(
         placed.add(e.filename)
 
     idx = resolve_insert_index(position, len(dest_entries))
-    # Sync re-inserts pins one by one, so a block at a fixed index needs consecutive positions.
     fixed = resolve_insert_index(position, len(dest_entries) + 1) == idx
     dest_entries[idx:idx] = to_insert
     store.save(dest_name, dest_entries, dry_run=dry_run)

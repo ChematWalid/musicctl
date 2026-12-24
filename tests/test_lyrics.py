@@ -49,23 +49,25 @@ def test_spotdl_sylt_encoding_is_repaired() -> None:
 
 
 def test_read_priority_and_write(tmp_path: Path) -> None:
+    """The times are only in SYLT. An `.lrc` beats SYLT. USLT has the LRC then, which is what cliamp reads."""
     path = mp3(tmp_path)
     tags = ID3(path)
     tags.add(USLT(encoding=3, lang="XXX", desc="", text="One\nChorus"))
     tags.add(SYLT(encoding=3, lang="XXX", format=2, type=1, desc="", text=[("One", 1000), ("Chorus", 3050)]))
     tags.save(path)
-    assert read(path).kind == "synced" and not read(path).uslt_synced  # timed only in SYLT
+    assert read(path).kind == "synced" and not read(path).uslt_synced
     path.with_suffix(".lrc").write_text("[00:02.00]From lrc\n")
-    assert read(path).lines == [LyricLine(2000, "From lrc")]  # .lrc beats SYLT
+    assert read(path).lines == [LyricLine(2000, "From lrc")]
     write(path, parse(LRC))
     again = read(path)
-    assert again.uslt_synced and again.lines == parse(LRC)  # USLT now carries the LRC (what cliamp reads)
+    assert again.uslt_synced and again.lines == parse(LRC)
     assert parse(path.with_suffix(".lrc").read_text()) == parse(LRC)
 
 
 def test_fix_embeds_existing_and_fetches_missing(
     tmp_path: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The second source of lines is tried."""
     fixable, missing, unknown = (
         mp3(tmp_path),
         mp3(tmp_path, "Beta - Two.mp3"),
@@ -90,12 +92,13 @@ def test_fix_embeds_existing_and_fetches_missing(
         ("Beta", "Two"),
         ("Nobody", "Nothing"),
         ("Nobody", "Nothing"),
-    ]  # second line source tried
+    ]
     assert read(missing).uslt_synced and read(fixable).uslt_synced
     assert fix_mod.state_of(fixable) == "ready"
 
 
 def test_playback_clock_and_cliamp_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    """While it is paused, the time stands still."""
     clock = [100.0]
     monkeypatch.setattr("musicctl.lyrics.player.time.monotonic", lambda: clock[0])
     state = _from_state(
@@ -103,7 +106,7 @@ def test_playback_clock_and_cliamp_state(monkeypatch: pytest.MonkeyPatch) -> Non
     )
     clock[0] = 102.5
     assert state.now() == pytest.approx(12.5)
-    assert Playback(position=10.0, playing=False, stamp=0).now() == 10.0  # paused: frozen
+    assert Playback(position=10.0, playing=False, stamp=0).now() == 10.0
 
 
 class FakeWin:
@@ -124,6 +127,7 @@ class FakeWin:
 
 
 def test_renderer_highlights_word_by_word() -> None:
+    """At 4.5 seconds, "Second" is sung, and half of "line"."""
     curses = pytest.importorskip("curses", reason="Python has no curses on Windows", exc_type=ImportError)
     from musicctl.lyrics import live
 
@@ -134,7 +138,7 @@ def test_renderer_highlights_word_by_word() -> None:
         WordLine(3000, 7000, (Word(3000, "Second "), Word(4000, "line "), Word(5000, "here"))),
         WordLine(7000, 9000, (Word(7000, "Third"),)),
     ]
-    live.draw_lines(win, lines, 4500, colors)  # "Second" sung, halfway through "line"
+    live.draw_lines(win, lines, 4500, colors)
     middle = 4 + (20 - 6) // 2
     accent, todo = colors["accent"] | curses.A_BOLD, colors["text"] | curses.A_BOLD
     assert win.cells[middle] == [
@@ -142,7 +146,7 @@ def test_renderer_highlights_word_by_word() -> None:
         ("li", accent),
         ("ne", todo),
         ("here", todo),
-    ]  # half of "line"
+    ]
     assert win.text(middle - 1).strip() == "First line" and win.text(middle + 1).strip() == "Third"
 
 
@@ -155,15 +159,17 @@ def test_offsets_persist(tmp_path: Path) -> None:
 
 
 def test_enhanced_lrc_roundtrip_and_estimate() -> None:
+    """Three syllables take longer than one."""
     words = parse_enhanced("[00:01.00]<00:01.00>Hello <00:01.50>world\n[00:03.00]<00:03.00>Bye\n")
     assert [(w.ms, w.text) for w in words[0].words] == [(1000, "Hello "), (1500, "world")]
     assert words[0].end == 3000 and parse_enhanced(render_enhanced(words))[0].words == words[0].words
     est = estimate([LyricLine(0, "beautiful day"), LyricLine(4000, "x")])
-    assert est[0].estimated and [w.ms for w in est[0].words] == [0, 3000]  # 3 syllables vs 1
+    assert est[0].estimated and [w.ms for w in est[0].words] == [0, 3000]
     assert syllables("beautiful") == 3 and syllables("x") == 1
 
 
 def test_netease_yrc_and_song_matching() -> None:
+    """The length does not fit."""
     yrc = '{"t":0,"c":[{"tx":"credits"}]}\n[16500,3960](16500,600,0)But(17100,150,0), (17250,240,0)I\'ve'
     [line] = parse_yrc(yrc)
     assert (line.ms, line.end, line.text) == (16500, 20460, "But, I've")
@@ -172,12 +178,13 @@ def test_netease_yrc_and_song_matching() -> None:
         {"id": 2, "name": "Swim", "artists": [{"name": "Chase Atlantic"}], "duration": 222000},
     ]
     assert best_song(songs, TrackQuery("Chase Atlantic", "Swim", 221))["id"] == 2
-    assert best_song(songs, TrackQuery("Chase Atlantic", "Swim", 100)) is None  # duration mismatch
+    assert best_song(songs, TrackQuery("Chase Atlantic", "Swim", 100)) is None
 
 
 def test_words_step_writes_sidecar_and_caches_misses(
     tmp_path: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Nothing is asked again for a song with lyrics, or one that is known to have none."""
     hit, miss = mp3(tmp_path), mp3(tmp_path, "Nobody - Nothing.mp3")
     asked: list[str] = []
 
@@ -196,7 +203,7 @@ def test_words_step_writes_sidecar_and_caches_misses(
     assert fix_mod.fix(cfg, [hit, miss], options).words == 1
     assert hit.with_name("Alpha - One.words.lrc").read_text().startswith("[00:00.00]<00:00.00>Hi ")
     fix_mod.fix(cfg, [hit, miss], options)
-    assert asked == ["Alpha", "Nobody"]  # sidecar exists / miss cached: nothing asked again
+    assert asked == ["Alpha", "Nobody"]
 
 
 def test_lyrics_fix_and_check_through_the_cli(

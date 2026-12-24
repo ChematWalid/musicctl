@@ -69,14 +69,18 @@ def gigabytes(size: int) -> str:
 
 
 def state(ctx: Context) -> dict[str, Any]:
-    """Both folders, and a move that has not ended."""
+    """
+    Both folders, and a move that has not ended.
+
+    With `in_use`, only the old files are still to be deleted.
+    """
     songs, playlists = folders.look(ctx.cfg)
     going = plan.load(ctx.cfg.state_dir)
     unfinished = None
     if going:
         unfinished = {
             "folder": str(going.tracks.parent),
-            "in_use": ctx.cfg.tracks_dir == going.tracks,  # then only the old files are to be deleted
+            "in_use": ctx.cfg.tracks_dir == going.tracks,
         }
     return {"songs": asdict(songs), "playlists": asdict(playlists), "unfinished_move": unfinished}
 
@@ -189,7 +193,7 @@ COMMAND = register(
         "Show the folders of the library, use or move them, add songs from a folder",
         configure,
         run,
-        mutates=False,  # what changes something takes the lock itself
+        mutates=False,
         title=title,
         kind="task",
         check=check,

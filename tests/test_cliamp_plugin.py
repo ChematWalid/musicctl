@@ -18,7 +18,8 @@ HARNESS = Path(__file__).parent / "lua" / "harness.lua"
 LUA = shutil.which("luajit") or shutil.which("lua5.1")
 pytestmark = pytest.mark.skipif(LUA is None, reason="needs luajit or lua5.1")
 ACCENT, TEXT = "\x1b[38;5;183m", "\x1b[38;5;189m"
-VISUAL_ENV = {**os.environ, "TERM": "xterm-256color"}  # a terminal without bidi (Alacritty-like)
+VISUAL_ENV = {**os.environ, "TERM": "xterm-256color"}
+"""A terminal without bidi, like Alacritty."""
 KITTY_ENV = {**os.environ, "TERM": "xterm-kitty"}
 
 
@@ -69,10 +70,11 @@ def test_no_lyrics_message(tmp_path: Path) -> None:
 def test_plugin_install_copies_and_trusts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str, source: Path
 ) -> None:
+    """Updating must work too."""
     monkeypatch.setenv("CLIAMP_CONFIG_DIR", str(tmp_path / "cliamp"))
     target = tmp_path / "cliamp" / "plugins" / f"lyrics{source.suffix}"
     target.parent.mkdir(parents=True)
-    target.write_text("an older version")  # updating must work too
+    target.write_text("an older version")
     calls: list[list[str]] = []
     monkeypatch.setattr(plugin_mod.shutil, "which", lambda name: "/usr/bin/cliamp")
     monkeypatch.setattr(
@@ -104,13 +106,14 @@ def test_plugin_install_tells_kitty_users_what_to_set(
 
 
 def test_arabic_is_shaped_right_to_left_and_filled_from_the_right(tmp_path: Path) -> None:
+    """The glyphs are those of `musicctl.ui.rtl`. "معاك" fills from its right edge."""
     (tmp_path / "Ar.words.lrc").write_text(
         "[00:01.00]<00:01.00>تملي <00:02.00>معاك\n[00:04.00]<00:04.00>حبيبي <00:05.00>love <00:05.50>you\n"
     )
     frame = render(tmp_path, "Ar.mp3", 2.5)
-    assert visible(frame) == ["ﻙﺎﻌﻣ ﻲﻠﻤﺗ", "love you ﻲﺒﻴﺒﺣ"]  # same glyphs as musicctl.ui.rtl
+    assert visible(frame) == ["ﻙﺎﻌﻣ ﻲﻠﻤﺗ", "love you ﻲﺒﻴﺒﺣ"]
     current = next(line for line in frame.splitlines() if "ﻲﻠﻤﺗ" in line)
-    assert f"{TEXT}ﻙﺎﻌ{ACCENT}ﻣ {ACCENT}ﻲﻠﻤﺗ" in current  # "معاك" fills from its right edge
+    assert f"{TEXT}ﻙﺎﻌ{ACCENT}ﻣ {ACCENT}ﻲﻠﻤﺗ" in current
 
 
 def test_plugin_mirrors_parentheses_like_python(tmp_path: Path) -> None:
@@ -120,23 +123,29 @@ def test_plugin_mirrors_parentheses_like_python(tmp_path: Path) -> None:
 
 
 DUMP = Path(__file__).parent / "lua" / "dump.lua"
-# Real lyric lines that once rendered differently in the plugin and in the Alt+y view.
 PARITY_LINES = [
-    "مهما يطول النوى لا أنسى ذِكراها",  # vowel marks
-    "فا بيلوموني وأنا البريء",  # hamza never joins
+    "مهما يطول النوى لا أنسى ذِكراها",
+    "فا بيلوموني وأنا البريء",
     "أكتر شيء مخيف هو الخوف ذاته",
-    "المارڤ يتشوكا كلامي",  # Maghrebi letters
+    "المارڤ يتشوكا كلامي",
     "10 Juillet شفتك مشيتي بلا ما نڭول",
-    "Sombre est ma vie دالليل ١٢ قبل",  # Arabic-Indic digits
-    "بعدك عم بتصدقي حالك لما تقولي آخر shot؟",  # mixed word
+    "Sombre est ma vie دالليل ١٢ قبل",
+    "بعدك عم بتصدقي حالك لما تقولي آخر shot؟",
     "تحب تكاتف OG يدور فالحومةshit COC",
-    "back-pack و ماريجوانا ma plume، و mes amis، رزقي،",  # Arabic comma
-    "رضيت بالله ربا وبالإسلام دينا",  # no ligature after a joining letter
-    "والله، يحرم النوم على عيني",  # ligature before punctuation
-    "لحالي مش ب-cliqua",  # Latin after a hyphen
-    "(حبيبي) تملي",  # mirrored brackets
-    "(حبيبي معاك! يا-حبيبي 2024حبيبي مرحبا، حُبِّي؟ ...",  # punctuation and digits stuck to words
+    "back-pack و ماريجوانا ma plume، و mes amis، رزقي،",
+    "رضيت بالله ربا وبالإسلام دينا",
+    "والله، يحرم النوم على عيني",
+    "لحالي مش ب-cliqua",
+    "(حبيبي) تملي",
+    "(حبيبي معاك! يا-حبيبي 2024حبيبي مرحبا، حُبِّي؟ ...",
 ]
+"""
+Real lyric lines that once rendered differently in the plugin and in the Alt+y view.
+
+They have vowel marks, a hamza (which never joins), Maghrebi letters, Arabic-Indic digits, a mixed word, an Arabic
+comma, no ligature after a joining letter, a ligature before punctuation, Latin after a hyphen, mirrored brackets,
+and punctuation and digits stuck to words.
+"""
 
 
 @pytest.mark.parametrize("text", PARITY_LINES)

@@ -28,7 +28,7 @@ from musicctl.smart.context import Candidate, EvalContext
 from musicctl.smart.engine import evaluate
 from musicctl.smart.rules import parse_rule
 from tests.test_smart import NOW
-from tests.test_smart import library as library  # fixture
+from tests.test_smart import library as library
 
 
 def program(text: str) -> tuple[Pipeline, ...]:
@@ -292,8 +292,9 @@ def radio(monkeypatch: pytest.MonkeyPatch) -> list[list[dict[str, str]]]:
 def test_recommend_by_artist_genre_and_tag(
     lib: MusicConfig, sandbox: Path, radio: list[list[dict[str, str]]], capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Only printing must not wait for the lock: `recommend | add` holds it."""
     cli = ["-c", str(sandbox / "config.toml")]
-    with library_lock(lib.state_dir):  # only printing must not wait for the lock: `recommend | add` holds it
+    with library_lock(lib.state_dir):
         assert (
             main(
                 [

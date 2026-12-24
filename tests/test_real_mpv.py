@@ -45,16 +45,17 @@ def test_the_volume_stays_with_the_next_list(mix: Path, cfg: MusicConfig) -> Non
 
 
 def test_previous_goes_to_the_start_of_the_song_first(mix: Path, cfg: MusicConfig) -> None:
+    """On the first song, `previous` leads to its beginning; the second press goes back a song."""
     assert run(mix, "-q", "play", "Mix", "--background") == 0
     act(cfg, "seek", 60)
-    now = act(cfg, "previous")  # on the first song
+    now = act(cfg, "previous")
     assert now.title == "One" and (now.position or 0) < 3
     assert act(cfg, "previous").title == "One"
     act(cfg, "next")
     act(cfg, "seek", 60)
     now = act(cfg, "previous")
     assert now.title == "Two" and (now.position or 0) < 3
-    assert act(cfg, "previous").title == "One"  # the second press
+    assert act(cfg, "previous").title == "One"
 
 
 def test_who_follows_hears_of_every_restart_however_quick(mix: Path, cfg: MusicConfig) -> None:
@@ -106,18 +107,20 @@ def test_previous_and_next_when_the_list_repeats(mix: Path, cfg: MusicConfig) ->
 
 @pytest.mark.parametrize("text", ["{", "[]", '{"volume": "loud"}', '{"volume": 1e999}'])
 def test_a_broken_settings_file_does_not_stop_the_music(mix: Path, cfg: MusicConfig, text: str) -> None:
+    """Without a setting, the volume is mpv's own."""
     (cfg.state_dir / player_settings.FILENAME).write_text(text)
     assert run(mix, "-q", "play", "Mix", "--background") == 0
-    assert status(cfg).volume == 100  # mpv's own
+    assert status(cfg).volume == 100
     act(cfg, "volume", 0)
     assert run(mix, "-q", "play", "Mix", "--background") == 0
     assert status(cfg).volume == 0
 
 
 def test_the_volume_of_mpv_itself_is_kept(mix: Path, cfg: MusicConfig) -> None:
+    """The volume is changed as the keys of mpv do it."""
     assert run(mix, "-q", "play", "Mix", "--background") == 0
     [started] = started_players(cfg)
-    control.MpvControl(cfg, started).send("volume", 130)  # as its keys do
+    control.MpvControl(cfg, started).send("volume", 130)
     assert run(mix, "-q", "play", "Mix", "--background") == 0
     assert status(cfg).volume == 100
 
@@ -148,6 +151,7 @@ def test_a_song_that_is_there_twice_begins_by_its_place(mix: Path, cfg: MusicCon
 def test_resume_goes_on_at_the_same_song_and_second(
     mix: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Only the first song begins later."""
     assert last(cfg) is None
     assert run(mix, "play", "--resume", "--background") == 1
     assert "nothing to go on with" in capsys.readouterr().err
@@ -191,7 +195,7 @@ def test_resume_goes_on_at_the_same_song_and_second(
     assert Service(mix / "config.toml").command(["play", "--resume", "--background"])["ok"]
     now = status(cfg)
     assert now.title == "Two" and 38 < (now.position or 0) < 45
-    assert act(cfg, "next").position == pytest.approx(0, abs=2)  # only the first song begins later
+    assert act(cfg, "next").position == pytest.approx(0, abs=2)
     act(cfg, "previous")
     assert act(cfg, "previous").title == "One"
     for more in (["Mix"], ["--start", "1"], ["--shuffle"]):
@@ -199,6 +203,8 @@ def test_resume_goes_on_at_the_same_song_and_second(
 
 
 def test_mpv_keeps_its_place_without_musicctl(mix: Path, cfg: MusicConfig) -> None:
+    """It ends as at a logout, and mpv seeks to a frame, not to a time. In the end it has played all."""
+
     def place() -> tuple[str | None, float]:
         now = last(cfg) or Status()
         return now.title, now.position or 0
@@ -212,13 +218,13 @@ def test_mpv_keeps_its_place_without_musicctl(mix: Path, cfg: MusicConfig) -> No
     mpv.send("pause", 0)
     until(cfg, lambda _: 48 < place()[1] < 52)
     mpv.send("seek", 70)
-    started.terminate()  # as at a logout
-    assert place()[0] == "Two" and place()[1] > 68  # mpv seeks to a frame, not to a time
+    started.terminate()
+    assert place()[0] == "Two" and place()[1] > 68
 
     assert run(mix, "-q", "play", "Mix", "--background", "--start", "3") == 0
     [started] = started_players(cfg)
     control.MpvControl(cfg, started).send("seek", SONG_SECONDS - 0.3)
-    until(cfg, lambda now: now.player is None and place() == ("One", 0))  # it has played all
+    until(cfg, lambda now: now.player is None and place() == ("One", 0))
 
 
 SLOW_END = """
@@ -242,8 +248,9 @@ def test_an_mpv_that_ends_slowly_keeps_the_second(mix: Path, cfg: MusicConfig) -
 
 
 def test_a_killed_mpv_keeps_the_place_of_the_last_seek(mix: Path, cfg: MusicConfig) -> None:
+    """The first place may be saved because the list has just begun."""
     assert run(mix, "-q", "play", "Mix", "--background", "--start", "2") == 0
-    for second in (40, 70):  # the first may be saved because the list has just begun
+    for second in (40, 70):
         act(cfg, "seek", second)
         until(cfg, lambda _, at=second: at - 2 < ((last(cfg) or Status()).position or 0) < at + 5)
     [started] = started_players(cfg)
@@ -309,6 +316,7 @@ def test_shuffle_goes_on_and_off_without_a_break(mix: Path, cfg: MusicConfig) ->
 
 
 def test_modes_stay_for_the_next_list_and_after_a_restart(mix: Path, cfg: MusicConfig) -> None:
+    """The original order was kept too. The same song does not come again."""
     assert run(mix, "-q", "play", "Mix", "--background", "--shuffle=smart", "--start", "3") == 0
     for words in (["repeat", "all"], ["mute"]):
         assert run(mix, "-q", "player", *words) == 0
@@ -322,12 +330,12 @@ def test_modes_stay_for_the_next_list_and_after_a_restart(mix: Path, cfg: MusicC
     assert shown(cfg) == order
     now = status(cfg)
     assert (now.shuffle, now.repeat, now.muted) == ("smart", "all", True)
-    assert run(mix, "-q", "player", "shuffle", "off") == 0  # the original order was kept too
+    assert run(mix, "-q", "player", "shuffle", "off") == 0
     assert shown(cfg) == "One Two [Three]"
     assert run(mix, "-q", "play", "Mix", "--background") == 0
     assert (status(cfg).shuffle, status(cfg).repeat) == ("off", "all")
     assert run(mix, "-q", "player", "repeat", "one") == 0
-    assert act(cfg, "next").title == "Two"  # not the same one again
+    assert act(cfg, "next").title == "Two"
 
 
 def test_shuffle_changed_while_nothing_plays(mix: Path, cfg: MusicConfig) -> None:
@@ -341,6 +349,10 @@ def test_shuffle_changed_while_nothing_plays(mix: Path, cfg: MusicConfig) -> Non
 def test_the_queue_is_changed_while_music_plays(
     mix: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """
+    What comes is another list now. Refused are the song that plays, one that is gone, and one of another
+    player.
+    """
     for name in ("Four", "Five"):
         silent(mix / "Tracks" / f"Delta - {name}.mp3", 5)
 
@@ -383,7 +395,7 @@ def test_the_queue_is_changed_while_music_plays(
     before = status(cfg).queue_version
     assert run(mix, "-q", "player", "repeat", "all") == 0
     deadline = time.monotonic() + 5
-    while status(cfg).queue_version == before:  # what comes is another list now
+    while status(cfg).queue_version == before:
         assert time.monotonic() < deadline
         time.sleep(0.05)
     capsys.readouterr()
@@ -391,11 +403,11 @@ def test_the_queue_is_changed_while_music_plays(
     assert [r["turn"] for r in json.loads(capsys.readouterr().out)["data"]] == [5, 0, 1, 2, 3, 4]
     assert run(mix, "-q", "player", "repeat", "off") == 0
     assert [r["position"] for r in rows if r["current"]] == [2]
-    assert run(mix, "player", "queue", "remove", "2") == 2  # it plays
+    assert run(mix, "player", "queue", "remove", "2") == 2
     assert run(mix, "player", "queue", "jump", "9") == 2
     assert run(mix, "-q", "player", "queue", "remove", rows[2]["id"]) == 0
-    assert run(mix, "player", "queue", "jump", rows[2]["id"]) == 2  # it is gone
-    assert run(mix, "player", "queue", "jump", "1-1") == 2  # of another player
+    assert run(mix, "player", "queue", "jump", rows[2]["id"]) == 2
+    assert run(mix, "player", "queue", "jump", "1-1") == 2
     now = status(cfg)
     assert now.title == "Two" and 38 < (now.position or 0) < 60 and started_players(cfg) == [started]
 
@@ -413,6 +425,7 @@ def test_the_queue_is_changed_while_music_plays(
 def test_music_of_musicctl_is_counted_once_with_or_without_the_plugin(
     mix: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The name on the bus is as the plugin mpv-mpris has it."""
     on_the_bus: dict[int, Playback] = {}
     monkeypatch.setattr(watch, "read_players", lambda *_: dict(on_the_bus))
     assert run(mix, "-q", "play", "Mix", "--background") == 0
@@ -420,7 +433,7 @@ def test_music_of_musicctl_is_counted_once_with_or_without_the_plugin(
     assert (heard.player, heard.artist, heard.title, heard.playing) == ("mpv", "Alpha", "One", True)
     assert heard.duration == SONG_SECONDS and heard.path == str(cfg.tracks_dir / "Alpha - One.mp3")
     assert watch._heard(cfg, ["vlc"]) == {}
-    on_the_bus[pid] = heard  # as the plugin mpv-mpris has it
+    on_the_bus[pid] = heard
     assert watch._heard(cfg, ["mpv"]) == {pid: heard}
 
 
@@ -487,11 +500,12 @@ def test_the_status_says_what_was_played(
 
 
 def test_a_renamed_playlist_still_plays(mix: Path, cfg: MusicConfig) -> None:
+    """The undo is from before the new name."""
     assert run(mix, "-q", "play", "Mix", "--background") == 0
     assert run(mix, "-q", "play", "Mix", "--background", "--next") == 0
     assert run(mix, "-q", "playlist", "rename", "Mix", "Gym") == 0
     assert status(cfg).source == Source("playlist", "Gym")
-    assert run(mix, "-q", "player", "queue", "undo") == 0  # from before the new name
+    assert run(mix, "-q", "player", "queue", "undo") == 0
     assert status(cfg).source == Source("playlist", "Gym")
     act(cfg, "stop")
     assert run(mix, "-q", "playlist", "rename", "Gym", "Run") == 0

@@ -148,11 +148,15 @@ def script(path: Path, text: str) -> None:
 
 @pytest.fixture
 def players(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """Directory with a fake `mpv` in PATH; playlist Mix holds Alpha and Beta."""
+    """
+    Directory with a fake `mpv` in PATH; playlist Mix holds Alpha and Beta.
+
+    The paths of sockets must be short.
+    """
     bindir = sandbox / "bin"
     bindir.mkdir()
     script(bindir / "mpv", MPV.format(python=sys.executable))
-    runtime = tempfile.mkdtemp(prefix="mc")  # socket paths must be short
+    runtime = tempfile.mkdtemp(prefix="mc")
     monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
     monkeypatch.setenv("PATH", str(bindir))
     for name in ("Alpha - One", "Beta - Two"):
@@ -215,11 +219,12 @@ def wait_for(condition: Any) -> None:
 def test_background_mpv_is_controlled_through_its_socket(
     players: Path, sandbox: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """It survives its parent. A seek stops before the end, where the next song starts."""
     assert run(sandbox, "--json", "play", "Mix", "--background") == 0
     assert json.loads(capsys.readouterr().out)["data"] == {"player": "mpv"}
     [started] = started_players(cfg)
     if sys.platform != "win32":
-        assert os.getsid(started.pid) == started.pid != os.getsid(0)  # survives its parent
+        assert os.getsid(started.pid) == started.pid != os.getsid(0)
     assert started.owns(started.pid) and not started.owns(os.getpid()) and private(started.folder)
     assert run(sandbox, "--json", "player") == 0
     assert json.loads(capsys.readouterr().out)["data"] == {
@@ -253,7 +258,7 @@ def test_background_mpv_is_controlled_through_its_socket(
     assert act(cfg, "seek", 50).position == 50
     assert act(cfg, "seek", -2, relative=True).position == 48
     assert act(cfg, "seek", -500, relative=True).position == 0
-    assert act(cfg, "seek", 500).position == 199  # not the end, where the next track starts
+    assert act(cfg, "seek", 500).position == 199
     assert act(cfg, "volume", 30).volume == 30
     assert act(cfg, "next").title == "Two"
     with pytest.raises(LastTrackError) as end:
@@ -268,15 +273,19 @@ def test_background_mpv_is_controlled_through_its_socket(
 def test_temporary_playlist_lives_as_long_as_the_player(
     players: Path, sandbox: Path, cfg: MusicConfig
 ) -> None:
+    """
+    The second one replaces the first. Nobody waits for its end: who looks cleans up, also after a kill
+    that leaves nobody else to do it.
+    """
     assert run(sandbox, "-q", "list Mix | play --background") == 0
     [first] = started_players(cfg)
     assert "Beta - Two.mp3" in (first.folder / "Selection.m3u8").read_text()
     assert run(sandbox, "-q", "list Mix | limit 1 | play --background") == 0
     [second] = started_players(cfg)
-    assert second != first and not first.folder.exists()  # replaced
+    assert second != first and not first.folder.exists()
     if sys.platform == "win32":
         second.kill()
-        wait_for(lambda: started_players(cfg) == [])  # nobody waits there for its end: who looks cleans up
+        wait_for(lambda: started_players(cfg) == [])
         assert not second.folder.exists()
         return
     mpv = int(Path(f"/proc/{second.pid}/task/{second.pid}/children").read_text())
@@ -284,7 +293,7 @@ def test_temporary_playlist_lives_as_long_as_the_player(
     wait_for(lambda: not second.folder.exists())
     play_in_background(cfg, "mpv", (sandbox / "Playlists" / "Mix.m3u8").read_text())
     [third] = started_players(cfg)
-    os.killpg(third.pid, signal.SIGKILL)  # nobody is left to clean up
+    os.killpg(third.pid, signal.SIGKILL)
     wait_for(lambda: not third.alive)
     assert started_players(cfg) == [] and not third.folder.exists()
 
@@ -311,6 +320,7 @@ def test_a_player_has_time_to_save_its_place(
 def test_a_player_that_does_not_start_is_an_error(
     players: Path, sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Without the bus nobody could control it."""
     with pytest.raises(MusicctlError, match=r"^mpv did not start playing: Could not open audio device$"):
         play_in_background(cfg, "mpv", "/Broken.mp3\n")
     script(
@@ -325,11 +335,12 @@ def test_a_player_that_does_not_start_is_an_error(
         file.unlink()
     assert run(sandbox, "play", "Mix", "--background", "--player", "mpv") == 2
     script(players / "vlc", "#!/bin/sh\nexit 0\n")
-    with pytest.raises(MusicctlError, match=r"busctl|in the background here"):  # nobody could control it
+    with pytest.raises(MusicctlError, match=r"busctl|in the background here"):
         play_in_background(cfg, "vlc", "/a.mp3\n")
 
 
 def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Path, cfg: MusicConfig) -> None:
+    """Our player is preferred to another one that plays."""
     calls = bus(players, audacious="Paused", vlc="Playing", radio="Playing")
     assert status(cfg) == Status(
         *("vlc", "playing", "Älpha", "Öne 2"),
@@ -358,7 +369,7 @@ def test_foreign_players_are_controlled_over_mpris_and_never_killed(players: Pat
         act(cfg, "pause", name="cliamp")
     assert act(cfg, "stop", name="vlc").state == "stopped"
     assert [(c[0], c[1]) for c in calls()] == [(":1.2", m) for m in ("Pause", "SetPosition", "Set", "Stop")]
-    play_in_background(cfg, "mpv", "/x/Other.mp3\n")  # preferred to a foreign one that plays
+    play_in_background(cfg, "mpv", "/x/Other.mp3\n")
     ours = status(cfg)
     assert (ours.player, ours.title, ours.file) == ("mpv", "Other.mp3", None)
 
@@ -382,6 +393,7 @@ def test_players_without_options_for_it_begin_and_go_on_like_mpv(players: Path, 
 
 
 def test_modes_of_foreign_players(players: Path, cfg: MusicConfig) -> None:
+    """The settings of a player that is not ours are not kept."""
     bus(players, vlc="Playing", radio="Paused")
     draw = drawer(lambda: pytest.fail("not asked"))
     assert [set_mode(cfg, "repeat", "", draw).repeat for _ in range(3)] == ["all", "one", "off"]
@@ -394,7 +406,7 @@ def test_modes_of_foreign_players(players: Path, cfg: MusicConfig) -> None:
     ]:
         with pytest.raises(MusicctlError, match=why):
             set_mode(cfg, mode, value, draw, name)
-    assert player_settings.load(cfg.state_dir).repeat is None  # it is not our player
+    assert player_settings.load(cfg.state_dir).repeat is None
     with pytest.raises(MusicctlError, match="The queue needs mpv"):
         queue.read(cfg)
 
@@ -410,10 +422,14 @@ def test_modes_are_kept_for_later_when_nothing_plays(cfg: MusicConfig) -> None:
 def test_starting_playback_pauses_every_other_player(
     players: Path, sandbox: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """
+    Neither the paused one nor the browser is asked. One that is not installed is refused; the other plays
+    in the foreground.
+    """
     calls = bus(players, vlc="Playing", audacious="Paused", cliamp="Playing", firefox="Playing")
     assert run(sandbox, "--json", "play", "Mix", "--background") == 0
     assert json.loads(capsys.readouterr().out)["meta"]["warnings"] == []
-    assert calls() == [[":1.1", "Pause"], [":1.3", "Pause"]]  # neither the paused one nor the browser
+    assert calls() == [[":1.1", "Pause"], [":1.3", "Pause"]]
     assert status(cfg).player == "mpv" and status(cfg, "vlc").state == "paused"
     calls = bus(players, vlc="Playing")
     assert run(sandbox, "-q", "list Mix | play --background") == 0
@@ -421,8 +437,8 @@ def test_starting_playback_pauses_every_other_player(
     calls = bus(players, vlc="Playing")
     script(players / "mpv", "#!/bin/sh\nexit 7\n")
     assert run(sandbox, "-n", "play", "Mix") == 0 and calls() == []
-    assert run(sandbox, "play", "Mix", "--player", "audacious") == 2 and calls() == []  # not installed
-    assert run(sandbox, "play", "Mix") == 7  # in the foreground
+    assert run(sandbox, "play", "Mix", "--player", "audacious") == 2 and calls() == []
+    assert run(sandbox, "play", "Mix") == 7
     assert calls() == [[":1.1", "Pause"]]
 
 
@@ -477,10 +493,11 @@ def test_a_player_that_refuses_to_pause_is_reported(
 def test_a_player_that_ignores_a_command_is_an_error(
     players: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The stand-in does not know `PlayPause`."""
     bus(players, vlc="Playing")
     monkeypatch.setattr(control.actions, "REACT_SECONDS", 0.1)
     with pytest.raises(MusicctlError, match="vlc did not react to toggle"):
-        act(cfg, "toggle")  # the fake does not know PlayPause
+        act(cfg, "toggle")
 
 
 @pytest.mark.parametrize(
@@ -512,10 +529,11 @@ def test_nothing_running_is_a_status(sandbox: Path, capsys: pytest.CaptureFixtur
 
 
 def test_serve_plays_only_in_the_background(players: Path, sandbox: Path, cfg: MusicConfig) -> None:
+    """Nobody can pick there."""
     service = Service(sandbox / "config.toml")
     for reply in (service.command(["play", "Mix"]), service.query("list Mix | play")):
         assert "needs a terminal" in reply["error"]["message"]
-    assert service.command(["play", "--background"])["error"]["exit_code"] == 2  # nobody can pick
+    assert service.command(["play", "--background"])["error"]["exit_code"] == 2
     assert service.command(["play", "Mix", "--background"])["data"] == {"player": "mpv"}
     reply = service.query("list Mix | limit 1 | play --background")
     assert reply["data"]["actions"] == [{"action": "play", "player": "mpv", "tracks": 1}]

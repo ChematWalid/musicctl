@@ -34,6 +34,7 @@ def ok(**body: Any) -> dict[str, Any]:
 def test_subsonic_creates_playlist_with_matched_songs(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The login has a token, never the password."""
     server, url = fake
     monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
     cfg = setup_playlist(sandbox, f'\n[sinks.subsonic]\nurl = "{url}"\nuser = "me"\n')
@@ -50,7 +51,7 @@ def test_subsonic_creates_playlist_with_matched_songs(
     assert SINKS.get("subsonic").refresh(cfg, ["Mix"], dry_run=False) is True
     create = next(r for r in server.requests if r[1] == "/rest/createPlaylist")
     assert create[2]["name"] == ["Mix"] and create[2]["songId"] == ["s1", "s2"]
-    assert create[2]["u"] == ["me"] and "p" not in create[2]  # token auth, never the password
+    assert create[2]["u"] == ["me"] and "p" not in create[2]
     assert json.loads((cfg.state_dir / "subsonic_ids.json").read_text()) == {
         "Alpha - One.mp3": "s1",
         "Beta - Two.mp3": "s2",
@@ -60,6 +61,7 @@ def test_subsonic_creates_playlist_with_matched_songs(
 def test_subsonic_updates_existing_playlist_and_reports_missing(
     sandbox: Path, fake: tuple[FakeServer, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Beta is missing on the server."""
     server, url = fake
     monkeypatch.setenv("MUSICCTL_SUBSONIC_PASSWORD", "pw")
     cfg = setup_playlist(sandbox, f'\n[sinks.subsonic]\nurl = "{url}"\nuser = "me"\n')
@@ -68,9 +70,7 @@ def test_subsonic_updates_existing_playlist_and_reports_missing(
         searchResult3={"song": [{"id": "s1", "title": "One", "artist": "Alpha"}]}
     )
     server.routes[("GET", "/rest/createPlaylist")] = ok()
-    assert (
-        SINKS.get("subsonic").refresh(cfg, ["Mix"], dry_run=False) is False
-    )  # Beta is missing on the server
+    assert SINKS.get("subsonic").refresh(cfg, ["Mix"], dry_run=False) is False
     create = next(r for r in server.requests if r[1] == "/rest/createPlaylist")
     assert create[2]["playlistId"] == ["p9"] and create[2]["songId"] == ["s1"]
 

@@ -64,7 +64,8 @@ class CommandSpec:
         configure: Adds the command's own arguments to its parser.
         run: Executes the command and returns an exit code.
         aliases: Alternative names.
-        mutates: Whether it changes the library (then it runs under the library lock).
+        mutates: Whether it changes the library (then it runs under the library lock). False also for commands
+            that take the lock themselves, for as long as they change something.
         interactive: Values of its `action` argument that need a terminal or run until stopped
             (`("*",)`: always); `musicctl serve` refuses them, unless the command has a
             `--background` option and it is given.

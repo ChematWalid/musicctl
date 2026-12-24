@@ -99,12 +99,12 @@ def test_config_set_follows_a_symlink_and_keeps_the_mode(sandbox: Path) -> None:
 @pytest.mark.parametrize(
     ("key", "value", "stored"),
     [
-        ("download.bitrate", "192", "192"),  # text in the example config
+        ("download.bitrate", "192", "192"),
         ("sync.sync_delete", "false", False),
         ("ytmusic.playlists", '["PL1"]', ["PL1"]),
-        ("sinks.ytmusic.playlists", "Liked", None),  # a list, commented out in the example
+        ("sinks.ytmusic.playlists", "Liked", None),
         ("sync.sync_delete", "yes", None),
-        ("sync.generate_m3u", "no", None),  # any text would count as true
+        ("sync.generate_m3u", "no", None),
         ("plugin.mode", '"no"', "no"),
         ("plugin.day", "1979-01-01", None),
         ("plugin.x", "1\ny = 2", "1\ny = 2"),
@@ -161,7 +161,7 @@ def test_config_show_hides_secrets_everywhere(sandbox: Path, capsys: pytest.Capt
     assert data["download"]["extra_args"] == ["--client-secret", "***", "--password=***", "--x", "y"]
     assert data["sinks"]["subsonic"]["url"] == "http://***@host/"
     assert data["smart"] == {"Secret Songs": {"limit": 5}}
-    assert redact({"token": ""}) == {"token": ""}  # not set
+    assert redact({"token": ""}) == {"token": ""}
 
 
 def test_spotify_secret_may_be_in_the_secrets_file(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -49,14 +49,14 @@ def song(path: Path, artist: str = "", title: str = "", sound: bytes = b"sound")
 
 @pytest.fixture
 def folder(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Songs as other programs keep them: Artist/Album/Song."""
+    """Songs as other programs keep them: Artist/Album/Song. The library has one of them already."""
     root = tmp_path_factory.mktemp("mine")
     album = root / "Juno Reed" / "Harbour"
     song(album / "01.mp3", "Juno Reed", "Tide")
     (album / "01.lrc").write_text("[00:01.00]water")
     song(album / "02.mp3", "\u0645\u064a\u0631\u0627", "\u0628\u062d\u0631")
     song(root / "again" / "copy.mp3", "Juno Reed", "Tide", b"another recording")
-    song(root / "Alpha.mp3", "Alpha", "One")  # the library has it
+    song(root / "Alpha.mp3", "Alpha", "One")
     song(root / "a" / "Track 1.flac", sound=b"first")
     song(root / "b" / "Track 1.flac", sound=b"second")
     (root / "cover.jpg").write_text("picture")
@@ -84,6 +84,7 @@ NEW = {
 def test_add_leaves_the_folder_as_it_is(
     run: Run, cfg: MusicConfig, folder: Path, how: tuple[str, ...]
 ) -> None:
+    """A second time adds nothing."""
     before, had = content(folder), set(os.listdir(cfg.tracks_dir))
     code, data = run("-n", "library", "add", str(folder), *how)
     assert (code, data["found"], data["added"], len(data["doubles"])) == (0, 6, 4, 2)
@@ -93,14 +94,14 @@ def test_add_leaves_the_folder_as_it_is(
     assert set(os.listdir(cfg.tracks_dir)) - had == NEW
     assert content(folder) == before
     assert (cfg.tracks_dir / "Juno Reed - Tide.mp3").stat().st_mtime_ns == 1_600_000_000_000_000_000
-    assert run("library", "add", str(folder), *how)[1]["added"] == 0  # a second time adds nothing
+    assert run("library", "add", str(folder), *how)[1]["added"] == 0
 
 
 def test_add_and_move(run: Run, cfg: MusicConfig, folder: Path) -> None:
+    """What the library has in another recording is not the same file: it stays."""
     code, data = run("library", "add", str(folder), "--move")
     assert (code, data["added"]) == (0, 4)
     assert set(os.listdir(cfg.tracks_dir)) >= NEW
-    # What the library has in another recording is not the same file: it stays.
     assert set(content(folder)) == {"cover.jpg", "Alpha.mp3", "again/copy.mp3"}
 
 
@@ -152,6 +153,7 @@ def test_add_refuses(run: Run, cfg: MusicConfig, sandbox: Path) -> None:
 
 
 def test_show(run: Run, cfg: MusicConfig, sandbox: Path) -> None:
+    """Links take no space."""
     assert run("add", str(cfg.tracks_dir / "Alpha - One.mp3"), "-p", "Mix")[0] == 0
     code, data = run("library")
     assert code == 0 and data["unfinished_move"] is None
@@ -159,12 +161,13 @@ def test_show(run: Run, cfg: MusicConfig, sandbox: Path) -> None:
     assert (songs["items"], songs["path"], songs["problem"]) == (4, str(cfg.tracks_dir), "")
     assert songs["size"] == sum(p.stat().st_size for p in cfg.tracks_dir.iterdir()) and songs["free"] > 0
     assert playlists["items"] == 1
-    assert playlists["size"] == (cfg.playlists_dir / "Mix.m3u8").stat().st_size  # links take nothing
+    assert playlists["size"] == (cfg.playlists_dir / "Mix.m3u8").stat().st_size
     cfg.tracks_dir.rename(sandbox / "unplugged")
     assert "disk" in run("library")[1]["songs"]["problem"]
 
 
 def test_use(run: Run, cfg: MusicConfig, sandbox: Path) -> None:
+    """What was used before is not touched."""
     config, empty, other = sandbox / "config.toml", sandbox / "empty", sandbox / "other"
     empty.mkdir()
     song(other / "Tracks" / "Juno Reed - Tide.mp3")
@@ -177,7 +180,7 @@ def test_use(run: Run, cfg: MusicConfig, sandbox: Path) -> None:
     assert (code, data["songs"]["items"]) == (0, 1)
     assert load_config(config).playlists_dir == other / "Playlists"
     assert run("library", "use", str(empty))[1]["songs"]["items"] == 0
-    assert len(list(cfg.tracks_dir.iterdir())) == 4  # what was used before is not touched
+    assert len(list(cfg.tracks_dir.iterdir())) == 4
 
 
 def test_use_does_not_begin_anew_where_a_disk_is_missing(run: Run, cfg: MusicConfig, sandbox: Path) -> None:

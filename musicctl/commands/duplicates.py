@@ -44,7 +44,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
-        title=lambda args: "Merge duplicate files" if args.merge else "",  # the merge takes the lock itself
+        title=lambda args: "Merge duplicate files" if args.merge else "",
         kind="task",
     )
 )

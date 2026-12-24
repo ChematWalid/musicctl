@@ -20,20 +20,24 @@ def stored(sandbox: Path, name: str) -> list[str]:
 
 
 def test_import_m3u_from_another_library_resolves_every_way(sandbox: Path, tmp_path: Path) -> None:
+    """
+    The rows: a full path in the library; a name that is in Tracks/; one found by artist and title; a file
+    outside, which is copied; and one that nothing finds.
+    """
     other = tmp_path / "phone"
     other.mkdir()
     (other / "Outside - Song.mp3").write_bytes(b"external")
     (other / "mix.m3u").write_text(
         "#EXTM3U\n"
-        f"{sandbox / 'Tracks' / 'Alpha - One.mp3'}\n"  # absolute path inside the library
-        "/old/library/Beta - Two.mp3\n"  # same filename exists in Tracks/
-        "#EXTINF:12,Gamma - Three\nnowhere/renamed.mp3\n"  # matched by artist + title
-        "Outside - Song.mp3\n"  # local file outside the library -> copied in
-        "#EXTINF:5,Nobody - Missing\nmissing.mp3\n",  # unresolved (no download)
+        f"{sandbox / 'Tracks' / 'Alpha - One.mp3'}\n"
+        "/old/library/Beta - Two.mp3\n"
+        "#EXTINF:12,Gamma - Three\nnowhere/renamed.mp3\n"
+        "Outside - Song.mp3\n"
+        "#EXTINF:5,Nobody - Missing\nmissing.mp3\n",
         encoding="utf-8",
     )
     code = run(sandbox, "import", str(other / "mix.m3u"), "--no-download", "--no-refresh")
-    assert code == 1  # one unresolved track
+    assert code == 1
     assert stored(sandbox, "mix") == [
         "Alpha - One.mp3",
         "Beta - Two.mp3",

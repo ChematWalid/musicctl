@@ -82,6 +82,7 @@ def files(folder: Path) -> set[Path]:
 
 
 def test_a_preview_plays_beside_the_list_which_waits(stream: Path, cfg: MusicConfig) -> None:
+    """The place is that of the list that waits. Nobody has recommended the video."""
     assert run(stream, "-q", "play", "Mix", "--background", "--start", "2") == 0
     act(cfg, "seek", 50)
     act(cfg, "pause")
@@ -97,10 +98,10 @@ def test_a_preview_plays_beside_the_list_which_waits(stream: Path, cfg: MusicCon
     assert (now.shuffle, now.shuffle_modes, now.repeat, now.queue_version) == (None, (), None, None)
     assert (now.has_previous, now.has_next) == (False, True)
     listing = queue.read(cfg)
-    assert listing and listing.place.source == Source("playlist", "Mix")  # that of the list that waits
+    assert listing and listing.place.source == Source("playlist", "Mix")
 
     assert act(cfg, "next").url == TWO
-    until(cfg, lambda now: now.title == "Some video")  # nobody has recommended it
+    until(cfg, lambda now: now.title == "Some video")
     assert read_text(cfg.state_dir / last_played.FILENAME) == saved
     now = act(cfg, "stop")
     assert (now.preview, now.title, now.state) == (False, "Two", "paused")
@@ -201,9 +202,6 @@ def test_an_old_ytdlp_leads_to_the_way_to_update_it() -> None:
     assert "([youtube] x: Requested format is not available)" in str(error)
 
 
-# ---- The last suggestions -------------------------------------------------------------
-
-
 def test_the_last_suggestions_have_pictures_of_known_hosts_only(
     cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -238,10 +236,11 @@ def test_the_last_suggestions_have_pictures_of_known_hosts_only(
 
 
 def test_a_dismissed_song_does_not_come_back(sandbox: Path, cfg: MusicConfig) -> None:
+    """Another video of a dismissed song is dismissed too."""
     suggestions.keep(cfg.state_dir, [song(ONE, "A - One"), song(TWO, "B - Two")])
     assert run(sandbox, "-q", "recommend", "dismiss", "https://youtu.be/aaaaaaaaaaa") == 0
     assert [s.label for s in suggestions.last(cfg.state_dir)] == ["B - Two"]
-    assert suggestions.dismissed(cfg.state_dir).has(song(GONE, "a - ONE"))  # another video of it
+    assert suggestions.dismissed(cfg.state_dir).has(song(GONE, "a - ONE"))
     assert run(sandbox, "-q", "recommend", "restore", ONE) == 0
     assert len(suggestions.last(cfg.state_dir)) == 2
     assert run(sandbox, "recommend", "dismiss") == run(sandbox, "recommend", "last", ONE) == 2
@@ -306,7 +305,7 @@ UNRESOLVED = "Failed to resolve 'music.youtube.com' ([Errno -2] Name or service 
     [
         (UNRESOLVED, 9, "YouTube does not answer. Is there a network?"),
         ("HTTP 429", 9, "YouTube Music does not answer: HTTP 429"),
-        (UNRESOLVED, 1, None),  # the second seed was answered: there are no songs
+        (UNRESOLVED, 1, None),
     ],
 )
 @pytest.mark.parametrize("command", [["recommend"], ["recommend", "--daily"]])

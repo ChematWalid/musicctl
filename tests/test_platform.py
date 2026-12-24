@@ -112,8 +112,9 @@ def test_a_cancelled_program_ends_with_what_it_started_and_leaves_no_half_file(t
         child = Popen([sys.executable, "-c", STARTS_ANOTHER, str(tmp_path)], tmp_path, stdout=subprocess.PIPE)
 
     def read() -> None:
+        """Reading ends when nobody can write any more."""
         assert child.stdout
-        output.extend(child.stdout)  # ends when nobody can write any more
+        output.extend(child.stdout)
 
     reader = threading.Thread(target=read, daemon=True)
     reader.start()

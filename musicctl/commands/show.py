@@ -21,13 +21,16 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def _timed(path: Path) -> list[dict[str, Any]]:
-    """The lyric lines with their times in seconds."""
+    """
+    The lyric lines with their times in seconds.
+
+    Only measured times are told: a guess for each word would look like a fact.
+    """
     return [
         {
             "start": line.ms / 1000,
             "end": line.end / 1000,
             "text": line.text,
-            # Only measured times: a guess for each word would look like a fact.
             "words": [] if line.estimated else [{"start": w.ms / 1000, "text": w.text} for w in line.words],
         }
         for line in read_words(path)

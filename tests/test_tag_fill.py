@@ -30,10 +30,12 @@ from musicctl.tagging.musicbrainz import MusicBrainzGenres
 from musicctl.tagging.releases import Song, choose_release
 from tests.fakes import FakeServer
 
-FFMPEG = shutil.which("ffmpeg")  # looked up before the fixture hides PATH
+FFMPEG = shutil.which("ffmpeg")
+"""Looked up before the fixture hides the PATH."""
 CODECS = {"mp3": "libmp3lame", "flac": "flac", "opus": "libopus", "ogg": "libvorbis", "m4a": "aac"}
 JPEG = b"\xff\xd8\xff\xe0" + b"fake jpeg" * 20
-OLD = 1_600_000_000_000_000_000  # an "added" time long ago, in ns
+OLD = 1_600_000_000_000_000_000
+"""A time of adding long ago, in ns."""
 
 needs_ffmpeg = pytest.mark.skipif(FFMPEG is None, reason="ffmpeg is not installed")
 every_format = pytest.mark.parametrize("ext", CODECS)
@@ -164,6 +166,7 @@ def test_keep_added_time(tmp_path: Path) -> None:
 @needs_ffmpeg
 @every_format
 def test_clean_fixes_names_and_fills_album_and_year(online: Any, ext: str) -> None:
+    """The cache notices the change, although the file is not newly added."""
     cfg, server = online
     path = tone(cfg.tracks_dir / f"Alpha - Song.{ext}")
     cache = TagCache(cfg.state_dir)
@@ -174,7 +177,7 @@ def test_clean_fixes_names_and_fills_album_and_year(online: Any, ext: str) -> No
     assert path.stat().st_mtime_ns == OLD
 
     assert run(cfg, "clean", path).tagged == 1
-    tags = cache.get(path)  # the cache notices the change although the file is not newly added
+    tags = cache.get(path)
     assert (tags.artist, tags.title, tags.album, tags.year) == ("Alpha", "Song", "Album", 2016)
     assert path.stat().st_mtime_ns == OLD + 1_000_000
     assert link.samefile(path) and path.name == f"Alpha - Song.{ext}"
@@ -209,6 +212,7 @@ def test_cover_is_embedded_once(online: Any, ext: str) -> None:
 
 
 def test_mp3_lyrics_and_other_frames_survive(online: Any) -> None:
+    """The old tag is replaced, not doubled."""
     cfg, _server = online
     path = cfg.tracks_dir / "Alpha - Song.mp3"
     path.write_bytes(b"")
@@ -226,13 +230,14 @@ def test_mp3_lyrics_and_other_frames_survive(online: Any) -> None:
     assert after.getall("USLT")[0].text == "[00:01.00]كلمات"
     assert after.getall("SYLT")[0].text == [("la", 1000)]
     assert after["TXXX:replaygain_album_gain"].text == ["-1 dB"]
-    assert "TXXX:replaygain_track_gain" not in after  # replaced, not doubled
+    assert "TXXX:replaygain_track_gain" not in after
     assert after["TXXX:REPLAYGAIN_TRACK_GAIN"].text == ["-10.00 dB"]
     assert after["TXXX:REPLAYGAIN_TRACK_PEAK"].text == ["0.500000"]
 
 
 @pytest.mark.parametrize("what", ["clean", "cover"])
 def test_unknown_songs_are_cached_but_failures_are_not(online: Any, what: str) -> None:
+    """After a failure it is asked again. What is known to be unknown is not asked again."""
     cfg, server = online
     path = cfg.tracks_dir / "Alpha - Song.mp3"
     path.write_bytes(b"")
@@ -240,10 +245,10 @@ def test_unknown_songs_are_cached_but_failures_are_not(online: Any, what: str) -
     server.routes[("GET", "/recording")] = lambda _q: {"__status__": 503}
     assert run(cfg, what, path).failed == 1
     server.routes[("GET", "/recording")] = lambda _q: {"recordings": []}
-    assert run(cfg, what, path).not_found == 1  # asked again after the failure
+    assert run(cfg, what, path).not_found == 1
     asked = len(server.requests)
     assert run(cfg, what, path).not_found == 1
-    assert len(server.requests) == asked  # known to be unknown
+    assert len(server.requests) == asked
 
 
 def test_missing_art_is_a_miss_and_a_broken_archive_is_not(online: Any) -> None:

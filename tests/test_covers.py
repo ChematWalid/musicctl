@@ -34,20 +34,22 @@ def embed(path: Path, *pictures: tuple[int, bytes]) -> None:
 @needs_ffmpeg
 @every_format
 def test_the_picture_of_every_format_comes_out_as_it_is(cfg: MusicConfig, ext: str) -> None:
+    """FLAC has padding, so its size stays the same, and the time must tell."""
     path = tone(cfg.tracks_dir / f"Alpha - Song.{ext}", seconds=1)
     assert covers(cfg, [path.name]) == [None]
     for image, suffix in ((JPEG, ".jpg"), (PNG, ".png")):
         path.unlink()
         write_cover(tone(path, seconds=1), image)
-        os.utime(path, ns=(0, len(image) * 1000))  # FLAC has padding: its size stays the same
+        os.utime(path, ns=(0, len(image) * 1000))
         [found] = covers(cfg, [path.name])
         assert found is not None and found.is_absolute()
         assert found.read_bytes() == image and found.suffix == suffix
 
 
 def test_one_private_file_per_picture_in_the_order_asked_for(sandbox: Path, cfg: MusicConfig) -> None:
+    """The back cover comes first in the file. The index is one of the files."""
     one, two, three = (cfg.tracks_dir / f"{n}.mp3" for n in ("Alpha - One", "Beta - Two", "Gamma - Three"))
-    embed(one, (4, PNG), (3, JPEG))  # the back cover comes first
+    embed(one, (4, PNG), (3, JPEG))
     embed(two, (3, JPEG))
     embed(three, (0, WEBP))
     names = [three.name, "missing.mp3", two.name, one.name, "Delta - Four.mp3", two.name]
@@ -57,11 +59,12 @@ def test_one_private_file_per_picture_in_the_order_asked_for(sandbox: Path, cfg:
     assert found[1] is found[4] is None and found[2] == found[3] == found[5]
     assert Path(found[2]).read_bytes() == JPEG and Path(found[0]).read_bytes() == WEBP
     folder = Path(found[0]).parent
-    assert len(list(folder.iterdir())) == 3  # with the index
+    assert len(list(folder.iterdir())) == 3
     assert private(folder) and all(map(private, folder.iterdir()))
 
 
 def test_files_are_read_again_only_after_a_change(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pictures that nothing uses any more go. Somebody may empty the cache."""
     read: list[str] = []
     real = module.read_cover
     monkeypatch.setattr(module, "read_cover", lambda path: read.append(path.name) or real(path))
@@ -75,8 +78,8 @@ def test_files_are_read_again_only_after_a_change(cfg: MusicConfig, monkeypatch:
     embed(one, (3, PNG))
     os.utime(one, ns=(0, 5))
     [second] = covers(cfg, [one.name])
-    assert second is not None and second.read_bytes() == PNG and not first.exists()  # nothing uses it now
-    second.unlink()  # somebody emptied the cache
+    assert second is not None and second.read_bytes() == PNG and not first.exists()
+    second.unlink()
     assert covers(cfg, names) == [second, None] and second.exists()
     (cfg.state_dir / "covers/index.json").write_text("{damaged")
     assert covers(cfg, names) == [second, None]
