@@ -55,7 +55,7 @@ class BatchReport:
     """
     Outcome by row; `changed` names the playlists that got a track.
 
-    `failed` has the rows that were not downloaded: why, and other results to choose from. `left` has those that YouTube
+    `failed` has the rows that were not added: why, and other results to choose from. `left` has those that YouTube
     refused, as rows for another batch.
     """
 
@@ -69,7 +69,13 @@ class BatchReport:
 def add_batch(
     store: PlaylistStore, items: Sequence[BatchItem], options: BatchOptions, progress: RowProgress
 ) -> BatchReport:
-    """Download and add every row; one that fails is logged and counted."""
+    """
+    Download and add every row; one that fails is logged and counted.
+
+    Raises:
+        ValueError: If the position for all rows is none. Then nothing is downloaded.
+    """
+    resolve_insert_index(options.position, 0)
     report = BatchReport()
     with patient():
         for idx, item in enumerate(items, start=1):
