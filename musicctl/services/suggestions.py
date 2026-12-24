@@ -129,7 +129,9 @@ def keep(state_dir: Path, songs: Collection[Recommendation]) -> None:
                 remove(path)
         missing = [s for s in songs if s.thumbnail and picture(state_dir, s.video_id) is None]
         with ThreadPoolExecutor(PICTURE_THREADS) as pool:
-            for song, data in zip(missing, pool.map(_download, missing), strict=True):
+            for song, data in zip(
+                missing, pool.map(_download, [song.thumbnail or "" for song in missing]), strict=True
+            ):
                 if data:
                     atomic_write_bytes(folder / f"{song.video_id}{image_suffix(data)}", data, 0o600)
 
@@ -169,18 +171,23 @@ def picture(state_dir: Path, video_id: str) -> Path | None:
     return next((p for p in (state_dir / PICTURES).glob(f"{video_id}.*") if p.is_file()), None)
 
 
-def _download(song: Recommendation) -> bytes | None:
-    """The picture of `song`; without one, the song is shown without."""
-    address = urlsplit(song.thumbnail or "")
+def cover(address: str) -> bytes | None:
+    """The picture at `address` for the file of a song (None: it does not come, or not from YouTube)."""
+    return _download(address)
+
+
+def _download(thumbnail: str) -> bytes | None:
+    """The picture at the address `thumbnail`; without one, the song is shown without."""
+    address = urlsplit(thumbnail)
     host = address.hostname or ""
     if address.scheme != "https" or not host.endswith(tuple(f".{name}" for name in PICTURE_HOSTS)):
-        log.debug("No picture from %r", song.thumbnail)
+        log.debug("No picture from %r", thumbnail)
         return None
     try:
         with urllib.request.urlopen(address.geturl(), timeout=PICTURE_SECONDS) as reply:
             data: bytes = reply.read(MAX_PICTURE_BYTES + 1)
     except (OSError, ValueError) as exc:
-        log.info("No picture for %s: %s", song.label, exc)
+        log.info("No picture from %s: %s", thumbnail, exc)
         return None
     return data if len(data) <= MAX_PICTURE_BYTES and image_suffix(data) else None
 
