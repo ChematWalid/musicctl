@@ -9,6 +9,7 @@ from functools import partial
 from typing import Any
 
 from ..core.models import TrackResult
+from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
 from ..download import SPOTDL, YOUTUBE, refusal, resolve_and_download, way_out, written_by_others
 from ..inputs.batch import BatchItem
@@ -43,7 +44,7 @@ class BatchReport:
     """
     Outcome by row; `changed` names the playlists that got a track.
 
-    `failed` has the rows that were not downloaded: why, and other results to choose from.
+    `failed` has the rows that were not added: why, and other results to choose from.
     """
 
     items: list[dict[str, Any]] = field(default_factory=list)
@@ -55,7 +56,13 @@ class BatchReport:
 def add_batch(
     store: PlaylistStore, items: Sequence[BatchItem], options: BatchOptions, progress: RowProgress
 ) -> BatchReport:
-    """Download and add every row; one that fails is logged and counted."""
+    """
+    Download and add every row; one that fails is logged and counted.
+
+    Raises:
+        ValueError: If the position for all rows is none. Then nothing is downloaded.
+    """
+    resolve_insert_index(options.position, 0)
     report = BatchReport()
     for idx, item in enumerate(items, start=1):
         targets = [store.resolve(name) for name in item.playlists or options.playlists]
@@ -64,7 +71,9 @@ def add_batch(
             report.errors += 1
             continue
         hint = item.query or f"{item.artist} - {item.title}".strip(" -")
+        position = item.position or options.position
         try:
+            resolve_insert_index(position, 0)
             track = resolve_and_download(
                 store.cfg,
                 query=written_by_others(item.query),
@@ -79,7 +88,7 @@ def add_batch(
             report.failed.append({"row": idx, **refusal(hint, exc)})
             report.errors += 1
             continue
-        results = _add_to(store, targets, track, item.position or options.position, options, report.changed)
+        results = _add_to(store, targets, track, position, options, report.changed)
         report.items.append({"row": idx, "track": track.path.name, "results": results})
     return report
 

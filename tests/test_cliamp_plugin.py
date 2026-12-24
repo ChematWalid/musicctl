@@ -86,7 +86,10 @@ def test_plugin_install_copies_and_trusts(
     )
     assert main(["lyrics", "plugin"]) == 0
     assert target.read_bytes() == source.read_bytes()
-    assert calls == [["cliamp", "--version"], ["cliamp", "plugins", "trust", "lyrics", "--yes"]]
+    assert calls == [
+        ["/usr/bin/cliamp", "--version"],
+        ["/usr/bin/cliamp", "plugins", "trust", "lyrics", "--yes"],
+    ]
 
 
 def test_plugin_install_needs_cliamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

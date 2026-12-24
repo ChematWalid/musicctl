@@ -1,7 +1,7 @@
 # `musicctl` & `spotify-sync` — Technical Specification
 
 **Version:** `0.1.0`  
-**Language:** Python 3.12.7 or newer, without 3.13.0 (stdlib + `spotdl`/`yt-dlp`/`ytmusicapi`/`ffprobe` CLI/venv integrations)  
+**Language:** Python 3.12.7 or newer, without 3.13.0 (stdlib + `spotdl`/`yt-dlp`/`ytmusicapi`/`ffmpeg` CLI/venv integrations)  
 **Entry points:**
 - `~/.local/bin/musicctl`
 - `~/.local/bin/spotify-sync`
@@ -57,7 +57,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `errors.py` | Typed exceptions carrying exit codes |
 | `commands/` | One module per subcommand, each registering a `CommandSpec` |
 | `packaging/windows/` | The installer for Windows: `build.ps1` packs the window and the command (PyInstaller, one folder) and makes the setup file (Inno Setup, one user, no administrator); `try.ps1` installs the first release on a clean machine, updates it, repairs it and goes back. See [docs/WINDOWS.md](docs/WINDOWS.md) |
-| `platform/` | What depends on the operating system: one module per job (`locks`, `files`, `links`, `names`, `folders`, `processes`, `programs`, `text`, `players`, `ipc`, `media`, `timers`, `file_manager`), which takes the same functions from `posix/` or `windows/`. It is below `core/`, and nothing else may ask which system it is |
+| `platform/` | What depends on the operating system: one module per job (`locks`, `files`, `links`, `names`, `folders`, `processes`, `programs`, `text`, `players`, `ipc`, `media`, `timers`, `file_manager`), which takes the same functions from `posix/` or `windows/`. `programs.find_program` is the only way to look for a program: it first adds to the PATH what was installed since musicctl started (on Windows the PATH in the registry and the folders of mpv and VLC, elsewhere `~/.local/bin` and the folders of Homebrew). It is below `core/`, and nothing else may ask which system it is |
 | `core/` | `config`, `models` (`PlaylistEntry`, `TrackResult`), `naming`, `positions`, `fsutil` (atomic writes, links), `store` (canonical playlists), `lock`, `manifest` (pins) |
 | `formats/` | Playlist formats (`PlaylistFormat` over `TrackRef`): `m3u` (M3U/M3U8, also the store's canonical format), `pls`, `xspf`, `jspf`, `csv` (Exportify/TuneMyMusic/Soundiiz/generic) |
 | `sinks/` | Player/app/server mirrors (`Sink`): `mpd`, `cliamp`, `cmus`, `termusic`, `audacious`, `folder` (any format, for VLC/mpv/Strawberry/Nuclear), `device` (Syncthing folder), `subsonic` (Navidrome API), `jellyfin` (REST); shared `http`, `device_files` (what musicctl put on the device), `remote_match` (id cache) |
@@ -139,13 +139,13 @@ During `spotify-sync`:
 
 1. **Local reuse:** Checks `Tracks/` using Unicode-safe normalization (`normalize_key`, preserving Arabic/Japanese/Cyrillic letters & digits) requiring the primary artist to be one of the credited artists and the whole title to match (ignoring noise such as `(Official Audio)`, `(2011 Remaster)` or `(feat. X)`, and a leading "The"). `sync` uses the same rule. Local files outside `Tracks/` are hardlinked or copied into it.
 2. **YouTube URLs (`youtube.com`, `youtu.be`, `music.youtube.com`):** Runs `yt-dlp -x --audio-format <format> --audio-quality 0 --embed-thumbnail --add-metadata --newline --progress` and parses `[download] XX.X%` into the progress bar (`10%–90%`, plus `92%–100%` for conversion/tagging).
-3. **Spotify URLs & `Artist - Title`:** Runs `spotdl` inside its `uv` Python environment with a runtime hook on `SongTracker.yt_dlp_progress_hook` and `SongTracker.update` to stream real byte-level `downloaded_bytes / total_bytes` progress (`20%–80%`) while preserving Spotify cover art, ID3 tags, and `.lrc` lyrics. The tags of the file are compared with what was asked for (`download/same_song.py`): another song or version is not kept (a file that was in the library before stays), and the search goes on as if `spotdl` had failed.
+3. **Spotify URLs & `Artist - Title`:** Runs `spotdl` inside its `uv` Python environment with a runtime hook on `SongTracker.yt_dlp_progress_hook` and `SongTracker.update` to stream real byte-level `downloaded_bytes / total_bytes` progress (`20%–80%`) while preserving Spotify cover art, ID3 tags, and `.lrc` lyrics. The tags of the file are compared with what was asked for (`download/same_song.py`): another song or version is not kept (a file that was in the library before stays), and the search goes on as if `spotdl` had failed. A name that `spotdl` would take for more than words to search, such as a file, an option, a link or a whole library, is searched on YouTube only (`download/plain_words.py`).
    - Then `yt-dlp` searches YouTube (10 results, only the page of results). The surest result that is the same song is downloaded: title and artist, no other version (live, cover, remix, an hour of it...), and at most 30 seconds longer or shorter if the length is known. `download/video_titles.py` reads titles and channels: a channel "Artist - Topic" is the surest, then the artist's own, then any other. Without a known length, a video above 15 minutes is taken from a "Topic" channel only.
    - A video that is gone or blocked: the next one that fits is tried, at most three.
    - A title in other letters than the one asked for (Arabic for Latin, or the reverse) cannot be compared. If artist and length fit, it is the first of the choices ("its title is in other letters"). It is taken by itself only from the channel of the artist, with a known length at most 5 seconds off, when no other result is as sure. If the artist is in other letters too ("its names are in other letters"), it comes next among the choices and is never taken by itself. Nothing is transliterated, and spellings are not guessed.
    - None fits: nothing is downloaded, and the closest results are named with their addresses. Where nobody can choose (`sync`, `import`, suggestions, daily playlists, `batch`), the message has the command that adds the closest one: `musicctl add LINK --artist=... --title=... -p PLAYLIST`. With these names the file is found again by what asked for it. A link is always taken as it is.
    - `sync` from Spotify compares the files that `spotdl` wrote in the same way, with the length; one that is another song is deleted and counts as a failed download.
-4. **Metadata probing:** Calls `ffprobe` on the resulting file to extract exact `Artist - Title` label and `duration` in seconds.
+4. **Label and length:** `Artist - Title` and `duration` in seconds are read from the tags of the resulting file with mutagen; no other program is needed.
 
 ---
 
@@ -160,7 +160,8 @@ During `spotify-sync`:
 - `--json` — Machine-readable output: exactly one JSON object per run,
   `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code", "action"} | null, "meta": {"version", "dry_run", "warnings", "actions"}}` (actions: [docs/GUIDE.md](docs/GUIDE.md#what-a-message-leads-to-for-programs)); some commands add to `meta`, see there;
   a dry run of `sync`, `pull`, `push`, `doctor --fix` and `duplicates --merge` adds `would`, what it would change: `[{"what" (follows "would"), "items": [name], "deletes" (something would be gone afterwards, here or on the service)}]`, `[]` for nothing (`ui/planned.py`);
-  `ok` is true when the exit code is 0 (progress bars are hidden)
+  `ok` is true when the exit code is 0 (progress bars are hidden); without an error of its own, `error.message` is the last of the `warnings`;
+  wrong arguments give such an object too, with `command` `""` if there is none of that name
 - `-V, --version` — Print version and exit
 
 ### Exit Codes
@@ -194,7 +195,8 @@ Batch download and add from a `.csv` or `.json` file.
 - `-p, --playlist, --into NAME [...]` — Default target playlist(s)
 - `--at POS` — Default insert position
 - `--no-dupes` / `--force` / `--move`, `--yt`, `--no-pin`, `--no-refresh`
-- `data.failed` lists the rows that were not downloaded: `[{"row", "song", "why", "choices"}]`, with `choices` as in `add`
+- A row with a wrong position fails like one that is not found; the others are added
+- `data.failed` lists the rows that were not added: `[{"row", "song", "why", "choices"}]`, with `choices` as in `add`
 
 **CSV schema** (case-insensitive headers; `playlist` and `position` override CLI defaults per row):
 ```csv
@@ -290,8 +292,8 @@ Create a sub-playlist from an existing playlist.
 - `--random N` — Random sample of `N` tracks
 - `--artist TEXT` — Filter by artist substring
 - `--match TEXT` — Filter by title/filename substring
-- `--exclude PL [PL ...]` — Set-difference (exclude tracks in other playlists)
-- `--sort artist|title|duration`, `--reverse`
+- `--exclude PL [PL ...]` — Set-difference (exclude tracks in other playlists, which must exist)
+- `--sort artist|title|duration`, `--reverse`: the order of `playlist sort`
 - `--no-pin`, `--no-refresh`
 
 #### `musicctl shuffle`
@@ -390,9 +392,10 @@ Scrobble live, until SIGTERM or Ctrl+C. Needs `busctl` (systemd) and the session
 - `--smart` rebuilds smart playlists after every play. With `--dry-run` it only logs. A second watcher exits with `3`; with `--wait` it takes over when the first one ends. `musicctl timer enable watch` runs it as a service.
 
 #### `musicctl remove` (alias: `rm`)
-Remove a track by 1-based index or substring match.
+Remove a track by 1-based index or substring match. A number above the length of the playlist is a text, such as the title `1979`; `0` matches nothing.
 - Supports `musicctl remove "<target>" -p <pl1> <pl2>...` or `musicctl remove <playlist> <target>`.
 - `... | musicctl remove -p <pl>` removes the tracks read from stdin.
+- When one of the playlists does not exist, nothing is removed (exit `2`).
 - `-p, --playlist NAME [...]`, `--no-refresh`
 
 #### `musicctl list` (alias: `ls`)
@@ -540,7 +543,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 Rule-based playlists defined as `[smart."Name"]` tables (see `musicctl/config.example.toml`): `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`, `in_playlist`, `not_in_playlist`, `played_min/max` within `played_within_days`, `never_played`, `added_within_days`, `where` (a filter expression), `sort`, `reverse`, `limit`, `history`. Unknown keys are rejected. Tags come from mutagen and are cached in `tags_cache.json` by file mtime (first scan shows a progress bar with ETA). What was read is saved every 3 seconds and when the scan is interrupted, so the next one reads only the rest; programs that read at the same time add to the file under `tags_cache.lock`. After an update that keeps more of the tags, all files are read once more. Smart playlists are rebuilt automatically after `sync` (unless `[sync] refresh_smart = false`) and after `scrobble` (skipped while a sync holds the library; the sync rebuilds them).
 
 #### `musicctl doctor [--fix] [--only CHECK...] [--list]`
-Health checks (one module each in `health/`): missing external programs, playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
+Health checks (one module each in `health/`): missing external programs (those that `setup` lists; another player is as good as mpv), playlist entries pointing to missing files (fix: drop them), playlist folders out of sync (fix: relink/prune), orphan tracks (report), probable duplicates (report), stale pins (fix: unpin), a held library lock (report), credential files readable by others (fix: chmod 600). Playlist fixes are snapshotted, so `undo` reverts them. Exit `1` while errors remain.
 
 #### `musicctl plugins`
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
@@ -560,7 +563,7 @@ Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index
 - The whole archive is checked first (names, links, sizes, checksums, every JSON/playlist/TOML file, free space); on any problem nothing changes. `--dry-run` stops after the checks.
 - Then the current state is saved to `<state_dir>/backups/before-restore-<time>.zip` (restore that file to go back) and an old config that gets replaced to `backups/config-<time>.toml`.
 - Restored playlists and their pins replace the current ones (`undo` works); playlists, state entries and audio files that exist only here, or already exist here (audio), stay. Scrobble positions never move back, so no play is sent twice. A damaged local state file is kept as `<name>.unreadable`.
-- What says where files are, where keys are sent and which programs run keeps this machine's values unless `--with-paths` is given: `[paths]`, `sync.mpd_playlists_dir`, `ytmusic.auth_file`, `dir`/`config`/`url` of sinks, `listenbrainz.api_url`, the addresses in `[tagging]`, `lyrics.whisper_cli`, `lyrics.whisper_model`, `download.extra_args`, and every other value that begins with `-`, except in `[smart]`. The others are listed (`paths_not_used`). This machine's secrets always stay. Comments in config.toml are lost when the two configs have to be merged.
+- What says where files are, where keys are sent and which programs run keeps this machine's values unless `--with-paths` is given: `[paths]`, `sync.mpd_playlists_dir`, `ytmusic.auth_file`, `dir`/`config`/`url` of sinks, `listenbrainz.api_url`, the addresses in `[tagging]`, `lyrics.whisper_cli`, `lyrics.whisper_model`, `download.extra_args`, and every other value that begins with `-` or is a path on another computer (`\\host\share`), except in `[smart]`. So does `phone.reach` when the backup or this machine has `home`: a backup changes nothing about who reaches this machine. The others are listed (`paths_not_used`). Of `spotify.queries` only links of Spotify, words such as `saved`, and entries that are here already come along, since spotDL opens a file that a query names; the others are listed (`queries_not_used`). This machine's secrets always stay. Comments in config.toml are lost when the two configs have to be merged.
 - Players are not refreshed; run `musicctl players sync`. Use `--with-paths` only with your own backups: musicctl starts the programs that the config names.
 
 #### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--start N] [--shuffle[=MODE]] [--next|--queue] [--source KIND:NAME] [--background]`, `musicctl play --resume [--background]`
@@ -651,7 +654,7 @@ Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). A cop
 Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`; with `-p, --playlist NAME [...]` only these.
 
 #### `musicctl like [FILE...] [--toggle]`, `unlike [FILE...]`, `liked`
-Liked songs are a normal playlist: `like` adds files of `Tracks/` to its end and pins them as `add` does, so a sync keeps them; `unlike` takes every copy out. Without a file: the song that plays (exit `1` if nothing plays, or it is not in the library). `--toggle` turns each around, `--no-refresh` skips reloading players.
+Liked songs are a normal playlist: `like` adds files of `Tracks/` to its end and pins them as `add` does, so a sync keeps them; `unlike` takes every copy out, also of a song whose file is gone. Without a file: the song that plays (exit `1` if nothing plays, or it is not in the library). `--toggle` turns each around, `--no-refresh` skips reloading players.
 - The playlist is `[library] liked`, else the first of `Liked`, `Liked Songs` and `Favourites` that exists, else a new `Liked`. The first like into another one than `Liked` writes the setting, so that a later `Liked` does not take its place. `playlist rename` changes the setting too; a deleted one is made again by the next like. `undo` works.
 - `--json`: `{"playlist", "liked": [files], "unliked": [files]}` with what changed. `liked` returns `{"playlist", "files"}`. `liked` is also a key of songs in `list`, `query`, `show`, `artist` and `album`, of the status of the player, and the filter field `liked:yes`.
 - An unliked song that a synced service still has comes back with the next sync: a warning says so.

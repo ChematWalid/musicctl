@@ -54,6 +54,8 @@ def run(ctx: Context) -> int:
     names = ctx.store.names() if ctx.args.all else [ctx.store.resolve(n) for n in ctx.args.playlists]
     if not names:
         raise UsageError("Name the playlists to push, or pass --all.")
+    for name in names:
+        ctx.store.load_required(name)
     if ctx.dry_run:
         return _preview(ctx, names)
     pushed: dict[str, Pushed] = {}

@@ -131,7 +131,7 @@ def test_values_and_where_they_come_from() -> None:
 
 def test_choices_say_what_can_work(monkeypatch: pytest.MonkeyPatch) -> None:
     """A player that is set is in the list, also when it cannot be used."""
-    monkeypatch.setattr(choices.shutil, "which", lambda name: "/bin/mpv" if name == "mpv" else None)
+    monkeypatch.setattr("shutil.which", lambda name: "/bin/mpv" if name == "mpv" else None)
     monkeypatch.setattr(choices, "NOT_HERE", ("cliamp",))
     monkeypatch.setattr(choices, "no_symlinks", lambda: "not allowed")
     settings = now('[play]\nplayer = "winamp"\n[lastfm]\nuser = "me"\n')
@@ -253,3 +253,9 @@ def test_ogg_has_another_name_in_ytdlp() -> None:
     from musicctl.download.ytdlp import AUDIO_FORMATS
 
     assert AUDIO_FORMATS["ogg"] == "vorbis" and {f".{name}" for name in AUDIO_FORMATS} == AUDIO_EXTENSIONS
+
+
+def test_every_setting_is_in_a_document() -> None:
+    texts = [(ROOT / name).read_text(encoding="utf-8") for name in ("SPEC.md", "docs/GUIDE.md", "README.md")]
+    words = set(re.findall(r"\w+", "\n".join([*texts, example_text()])))
+    assert [setting.key for setting in ALL if setting.key.rpartition(".")[2] not in words] == []

@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import shutil
 import subprocess
 import tempfile
 import time
@@ -18,12 +17,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
+from ..actions import Action
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..errors import MusicctlError, UsageError
 from ..platform.files import make_private_folder, remove_tree
 from ..platform.ipc import address
 from ..platform.players import alive, end, folders, owns, start
+from ..platform.programs import find_program
 from ..platform.reading import read_text
 from .mpv_setup import mpv_setup, preview_setup
 from .place import Place
@@ -56,8 +57,13 @@ instance of its own (-9): without it, the files would go to the one the user has
 
 def require_installed(player: str) -> None:
     """Raises `UsageError` when the program of `player` is missing."""
-    if shutil.which(PLAYERS[player][0]) is None:
+    if find_program(PLAYERS[player][0]) is None:
         raise UsageError(f"{player} is not installed.", action="install_programs")
+
+
+def installed_players() -> list[str]:
+    """Those of `PLAYERS` that are there, the one to choose first."""
+    return [name for name, command in PLAYERS.items() if find_program(command[0])]
 
 
 def choose_player(cfg: MusicConfig, requested: str = "") -> str:
@@ -67,10 +73,14 @@ def choose_player(cfg: MusicConfig, requested: str = "") -> str:
         if wanted not in PLAYERS:
             raise UsageError(f"Unknown player {wanted!r} (known: {', '.join(PLAYERS)})")
         return str(wanted)
-    for name, command in PLAYERS.items():
-        if shutil.which(command[0]):
-            return name
-    raise UsageError(f"No supported player installed ({', '.join(PLAYERS)}).")
+    if installed := installed_players():
+        return installed[0]
+    raise UsageError("No player is installed. Install mpv to play music here.", action="install_programs")
+
+
+def way_to_mpv() -> Action:
+    """What leads to mpv, for a message about what only mpv can do: another player may be chosen."""
+    return "edit_settings" if find_program("mpv") else "install_programs"
 
 
 def player_command(player: str, file: str, position: int = 1, background: bool = False) -> list[str]:
