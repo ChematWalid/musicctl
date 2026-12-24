@@ -1,6 +1,6 @@
 //! The recommendation playlists of each day: a line about today's, and a row for each older one.
 
-use cpui::{Button, Element, Font, IconName, Ui};
+use cpui::{Button, Element, Font, FontWeight, IconName, Ui};
 
 use super::cut_text::cut_text;
 use super::daily_settings::when;
@@ -171,14 +171,15 @@ fn line(
                 place.children(|ui| drop(ui.icon(IconName::Sparkle)));
             }
         }
-        ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
-            let (to, opened) = page.unzip();
-            let look = Look::name(ui);
-            let used = link_text(ui, &[Words { text: title.to_owned(), to }], look).0.is_some();
-            if let Some(opened) = opened {
-                *opened |= used;
+        let t = ui.theme();
+        ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| match page {
+            Some((to, opened)) => {
+                let words = Words { text: title.to_owned(), to: Some(to) };
+                let look = Look::name(ui);
+                *opened |= link_text(ui, &[words], look).0.is_some();
+                cut_text(ui, about, Font::ui(t.font_size_sm), |text| text.muted().text_sm());
             }
-            tell(ui, about, is_day);
+            None => hint(ui, title, about),
         });
         if is_day {
             return buttons(ui);
@@ -187,12 +188,10 @@ fn line(
     })
 }
 
-/// What a day is based on, cut on one line as in any list; a hint is shown whole.
-fn tell(ui: &mut Ui<'_>, about: &str, is_day: bool) {
-    if is_day {
-        let small = Font::ui(ui.theme().font_size_sm);
-        cut_text(ui, about, small, |text| text.muted().text_sm());
-    } else if !about.is_empty() {
+/// Words that are no row of a list: shown whole, on as many lines as they need.
+fn hint(ui: &mut Ui<'_>, title: &str, about: &str) {
+    ui.text(title).weight(FontWeight::MEDIUM).w_fill();
+    if !about.is_empty() {
         ui.text(about).muted().text_sm().w_fill();
     }
 }

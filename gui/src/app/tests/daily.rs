@@ -189,11 +189,13 @@ fn a_hint_is_shown_whole_with_large_text() {
     let mut last = run("done");
     (last["error"], last["summary"], last["action"]) = (Value::Null, nothing.into(), "choose_taste".into());
     let (_, mut harness) = discover(days(old(), "auto", last));
-    let height = |harness: &Harness<Gui>| harness.get(Role::Label, nothing).rect().h;
-    let line = height(&harness);
+    let title = "Today's playlist is not made yet";
+    let height = |harness: &Harness<Gui>, words| harness.get(Role::Label, words).rect().h;
+    let (line, title_line) = (height(&harness, nothing), height(&harness, title));
     harness.ctx.set_system_text_scale(2.0);
     harness.settle();
-    assert!(height(&harness) >= 4.0 * line, "it goes on in a second line");
+    assert!(height(&harness, nothing) >= 4.0 * line, "it goes on in a second line");
+    assert!(height(&harness, title) >= 4.0 * title_line, "and so does its title");
     let button = harness.get(Role::Button, "Make today's playlist").rect();
     assert!(button.right() <= 1200.0, "{button:?}");
 }
