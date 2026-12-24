@@ -251,6 +251,23 @@ def test_a_new_password_counts_at_once(here: MusicConfig, monkeypatch: pytest.Mo
         assert pinged(here, old) == "Wrong username or password."
 
 
+def test_a_new_password_counts_for_a_phone_that_is_connected_too(
+    here: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It may be the lost one."""
+    asked = "/rest/ping?" + urlencode(proof("musicctl", phone.password(here)) | {"f": "json"})
+    with serving(here, monkeypatch) as begun:
+        connection = http.client.HTTPConnection("127.0.0.1", phone.settings(here).port, timeout=5)
+        connection.request("GET", asked)
+        assert b'"ok"' in connection.getresponse().read()
+        phone.new_password(here)
+        until(lambda: len(begun) == 2)
+        with pytest.raises(ConnectionError):
+            connection.request("GET", asked)
+            connection.getresponse()
+        connection.close()
+
+
 def test_a_config_that_breaks_leaves_the_old_one_in_use(
     here: MusicConfig, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
