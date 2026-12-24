@@ -21,6 +21,7 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         Action::SmartStarters => ("Choose a rule", Command::Rules),
         Action::CountPlays => ("Count what I listen to", Command::CountPlays),
         Action::ImportHistory => ("Choose the file from Spotify", Command::ImportPlays),
+        Action::ChooseTaste => ("Choose what you like", Command::Taste),
         Action::NextSong => ("Next song", Command::Next),
         Action::RefreshPlayers => ("Update the players", Command::UpdatePlayers),
         Action::PreviewSync | Action::PruneOrphans => ("Show what a sync would delete", Command::Orphans),

@@ -14,7 +14,7 @@ from ..smart.context import Candidate
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
-ALLOW = "Songs you do not have yet, found by telling YouTube Music what you play: "
+ALLOW = "Songs you do not have yet, found by telling YouTube Music what you play and like: "
 ALLOW += "`musicctl config set recommend.suggestions true` allows it, `false` hides this."
 FIND = "`musicctl recommend --refresh-cache` finds some."
 MAKE = "Today's is not made yet: `musicctl recommend --daily` downloads it."
