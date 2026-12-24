@@ -124,6 +124,7 @@ fn a_card_with_the_keyboard_has_a_ring_and_one_under_the_pointer_has_none() {
     assert_ne!(edge(&harness, "List 001"), plain);
 }
 
+/// Another file has another cover, whose colour changes the themes over some time.
 #[test]
 fn the_glow_breathes_only_while_music_plays_and_motion_is_wanted() {
     for (motion, state, breathes) in
@@ -132,11 +133,11 @@ fn the_glow_breathes_only_while_music_plays_and_motion_is_wanted() {
         let (client, mut harness) = start_with(Setup::new().motion(motion));
         let mut more = from("playlist", "Mix");
         more["state"] = state.into();
-        more["file"] = "One.mp3".into(); // the colour of its cover changes the themes
+        more["file"] = "One.mp3".into();
         report(&client, &mut harness, more);
         draw_until(&mut harness, "the covers", |harness| !harness.app.shared.covers.is_loading());
         for _ in 0..50 {
-            harness.advance(Duration::from_millis(50)); // the colours change over some time
+            harness.advance(Duration::from_millis(50));
         }
         let mut seen = std::collections::BTreeSet::new();
         for _ in 0..12 {

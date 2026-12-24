@@ -73,6 +73,7 @@ fn the_selected_songs_go_together() {
     assert!(lines[0].contains("One") && lines[0].contains("Two"), "{lines:?}");
 }
 
+/// A hand that shakes a little clicks.
 #[test]
 fn escape_the_own_playlist_and_a_place_that_takes_nothing_change_nothing() {
     let (client, mut harness) = start();
@@ -89,7 +90,6 @@ fn escape_the_own_playlist_and_a_place_that_takes_nothing_change_nothing() {
         nothing_happens(&client, &mut harness);
     }
     assert!(harness.app.browse.source == Source::Playlist("Mix".into()), "no click either");
-    // A hand that shakes a little clicks.
     harness.press_at(from);
     harness.release_at((from.0 + 2.0, from.1 + 1.0));
     harness.settle();

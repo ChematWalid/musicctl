@@ -44,10 +44,10 @@ fn start_empty(found: Value) -> (Arc<Fake>, Harness<Gui>) {
     (client, harness)
 }
 
+/// The player bar has a button of that name too, so it is the other one.
 fn next(harness: &mut Harness<Gui>, times: usize) {
     for _ in 0..times {
         let name = if harness.app.model.setup.step == 0 { "Set up" } else { "Next" };
-        // The player bar has one too.
         let all = harness.all(Role::Button).into_iter().filter(|it| it.name() == Some(name));
         let first = all.min_by(|a, b| a.rect().y.total_cmp(&b.rect().y)).unwrap().center();
         harness.click_at(first);
@@ -55,6 +55,7 @@ fn next(harness: &mut Harness<Gui>, times: usize) {
     }
 }
 
+/// The button is off until then.
 #[test]
 fn a_new_user_is_led_to_a_library() {
     let (client, mut harness) = start_empty(state(0));
@@ -100,7 +101,7 @@ fn a_new_user_is_led_to_a_library() {
     installed["programs"][1]["update"] = "uv tool upgrade yt-dlp".into();
     installed["programs"][2]["update"] = "".into();
     answer(&client, "setup", installed);
-    wait(&mut harness, |gui| !gui.model.setup.now.loading); // it is off until then
+    wait(&mut harness, |gui| !gui.model.setup.now.loading);
     harness.click(Role::Button, "Check again");
     until(&mut harness, "All programs that musicctl uses are here.");
     picture(&harness, "setup-3-found");

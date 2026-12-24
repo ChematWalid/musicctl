@@ -46,6 +46,7 @@ fn on_stage(album: Value) -> (Arc<Fake>, Harness<Gui>) {
     (client, harness)
 }
 
+/// The title of the song is the largest of those with this name.
 #[test]
 fn the_large_cover_and_the_title_open_the_album_or_else_the_list() {
     let album = Source::Album { album: "Red".into(), artist: "A".into() };
@@ -68,7 +69,6 @@ fn the_large_cover_and_the_title_open_the_album_or_else_the_list() {
 
     for (page, wanted) in [(json!("Red"), album), (Value::Null, mix())] {
         let (_, mut harness) = on_stage(page);
-        // The title of the song, the largest of those with this name.
         let titles = harness.all(Role::Label).into_iter().filter(|it| it.name() == Some("Two"));
         let title = titles.max_by(|a, b| a.rect().h.total_cmp(&b.rect().h)).unwrap().center();
         harness.click_at(title);
@@ -148,6 +148,7 @@ fn continue_opens_its_list() {
     assert!(!has(&harness, Role::Button, "Open the list of The list"));
 }
 
+/// The sidebar has it too.
 #[test]
 fn a_smart_playlist_opens_by_its_cover_and_name() {
     for role in [Role::Button, Role::Link] {
@@ -157,7 +158,6 @@ fn a_smart_playlist_opens_by_its_cover_and_name() {
         wait(&mut harness, |gui| gui.shared.known_playlists().iter().any(|list| list.name == "Built"));
         let name = if role == Role::Button { "Show Built" } else { "Built" };
         assert!(!has(&harness, role, &name.replace("Built", "New")), "it was not built");
-        // The sidebar has it too.
         let named = harness.all(role).into_iter().filter(|it| it.name() == Some(name));
         let place = named.max_by(|a, b| a.center().0.total_cmp(&b.center().0)).unwrap().center();
         harness.click_at(place);

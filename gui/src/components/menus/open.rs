@@ -41,7 +41,6 @@ pub fn menu_on<E>(ui: &mut Ui<'_>, spot: Spot<'_>, menu: impl FnOnce() -> Menu<E
     ui.key(("menu", spot.target.id()), |ui| panel(ui, &spot, menu))
 }
 
-/// The menu of a `button`.
 pub fn menu_button<E>(ui: &mut Ui<'_>, button: &Response, menu: impl FnOnce() -> Menu<E>) -> Shown<E> {
     let event = ui.dropdown_menu(button).children(|ui| {
         take_keys();

@@ -80,6 +80,7 @@ fn names_lead_to_their_pages_and_back_restores_the_place() {
     assert_eq!(harness.app.shared.scrolled, place);
 }
 
+/// Songs have answers of their own, so these come in turn. The mouse has a button to go back.
 #[test]
 fn back_leads_through_all_pages_and_past_a_deleted_playlist() {
     let (client, mut harness) = start_linked();
@@ -88,10 +89,10 @@ fn back_leads_through_all_pages_and_past_a_deleted_playlist() {
     }
     wait(&mut harness, idle);
     answer(&client, "list", json!([]));
-    client.answers.lock().unwrap().rotate_left(1); // songs have answers of their own
+    client.answers.lock().unwrap().rotate_left(1);
     harness.app.shared.stale = true;
     wait(&mut harness, |gui| idle(gui) && gui.shared.known_playlists().is_empty());
-    harness.ctx.input.back = true; // the button of the mouse
+    harness.ctx.input.back = true;
     harness.frame();
     assert_eq!(harness.app.page, Page::Stats);
     harness.settle();
@@ -121,6 +122,7 @@ fn links_and_covers_work_with_the_keyboard() {
     assert_eq!(source(&harness), harbour());
 }
 
+/// The lyrics move the names, so they are waited for. The link is the one in the bar below.
 #[test]
 fn the_song_that_plays_leads_to_its_artists() {
     let (client, mut harness) = start_linked();
@@ -129,12 +131,11 @@ fn the_song_that_plays_leads_to_its_artists() {
                          "file": "First.mp3"});
     harness.click(Role::Button, "Now playing");
     client.say(now.clone());
-    // The lyrics move the names.
     wait(&mut harness, |gui| gui.player.now.has_song() && !gui.words.is_new() && !gui.words.loading);
     follow(&mut harness, "Harbour \"live\"");
     assert_eq!((harness.app.page, source(&harness)), (Page::Tracks, harbour()));
     harness.click(Role::Link, "Statistics");
-    follow(&mut harness, "Juno"); // in the bar below
+    follow(&mut harness, "Juno");
     assert_eq!((harness.app.page, source(&harness)), (Page::Tracks, juno()));
     harness.click(Role::Link, "Statistics");
     now["file"] = Value::Null;
@@ -285,10 +286,11 @@ fn a_low_window_has_the_albums_in_a_menu_and_the_whole_name() {
     assert_eq!(source(&harness), Source::Album { artist: "Juno".into(), album: "Album 2".into() });
 }
 
+/// It has one album, and one song played most.
 #[test]
 fn the_overview_is_as_tall_as_what_is_in_it() {
     let (_, mut few) = start_linked();
-    follow(&mut few, "Juno"); // one album, and one song played most
+    follow(&mut few, "Juno");
     let (_, mut many) = start_juno(12);
     many.settle();
     let first = |harness: &Harness<Gui>| harness.all(Role::Row)[0].rect().y;
@@ -330,13 +332,13 @@ fn a_row_is_one_stop_for_tab_and_its_menu_leads_to_the_pages() {
     assert_eq!(source(&harness), harbour());
 }
 
+/// An artist is as somebody typed it in a terminal.
 #[test]
 fn an_artist_or_album_that_plays_is_paused_and_found_again() {
     let (client, mut harness) = start_linked();
     let mut now = json!({"type": "player", "player": "mpv", "state": "playing", "title": "First", "artist": "Juno, Milo",
                          "artists": ["Juno", "Milo"], "album": "Harbour \"live\"", "album_artist": null,
                          "file": "First.mp3"});
-    // An artist is as somebody typed it in a terminal.
     for (kind, name, link, page) in [
         ("artist", "juno", "Open juno", Source::Artist("juno".into())),
         ("album", "Harbour \"live\"", "Open Harbour \"live\"", harbour()),

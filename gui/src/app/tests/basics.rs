@@ -49,12 +49,12 @@ fn a_filter_ends_with_the_list_it_was_typed_for() {
     assert_eq!((browse.filter.count(), browse.applied_filter.as_str()), (0, ""));
 }
 
+/// Something changes elsewhere.
 #[test]
 fn an_active_filter_is_named_and_cleared_with_one_click() {
     let (client, mut harness) = start_filtered();
     assert!(shows(&harness, "Showing 1 of 3 songs · genre:jazz"));
     assert!(shows(&harness, "3 songs, 3 min"), "the header is about the whole list");
-    // Something changed elsewhere.
     client.say(json!({"type": "library"}));
     wait(&mut harness, |gui| gui.shared.stale || gui.browse.tracks.loading);
     wait(&mut harness, idle);
@@ -83,6 +83,7 @@ fn a_mistake_in_the_filter_keeps_the_list() {
     assert!(!shows(&harness, "Unknown field: gnre"));
 }
 
+/// This song is there twice: it is the second one.
 #[test]
 fn one_chosen_song_plays_on_through_the_list() {
     let (client, mut harness) = start();
@@ -94,7 +95,6 @@ fn one_chosen_song_plays_on_through_the_list() {
     harness.key(cpui::Key::Enter);
     assert_eq!(played(&client, &mut harness), FROM_TWO, "Enter does the same");
 
-    // This song is there twice: it is the second one.
     choose(&mut harness, 2, "Play");
     assert_eq!(played(&client, &mut harness), FROM_TWO.replace('2', "3"));
     choose(&mut harness, 1, "Play only this");
@@ -102,10 +102,10 @@ fn one_chosen_song_plays_on_through_the_list() {
     assert!(line.contains("Two") && line.ends_with("| play --background"), "{line}");
 }
 
+/// The list with names has only songs whose file is there.
 #[test]
 fn a_song_whose_file_is_gone_counts_but_does_not_play() {
     let (client, mut harness) = start();
-    // The list with names has only songs whose file is there.
     let rows = [(2, "Two"), (3, "One")].map(|(index, title)| {
         json!({"index": index, "label": title, "artist": "A", "title": title, "file": format!("{title}.mp3")})
     });
@@ -183,6 +183,8 @@ fn last_song() -> Value {
            "position": 42.0, "duration": 200.0})
 }
 
+/// The answer says what the event says too: the order of the two does not matter. The second press comes
+/// while it starts, or pauses it.
 #[test]
 fn the_last_song_waits_in_the_player_bar() {
     let (client, mut harness) = start();
@@ -198,14 +200,12 @@ fn the_last_song_waits_in_the_player_bar() {
     assert!(shows(&harness, "0:42"), "it does not play");
     assert!(calls(&client).is_empty(), "nothing plays by itself");
 
-    // What the event below says too: the order of the two does not matter.
     let now =
         json!({"player": "mpv", "state": "playing", "title": "Last", "file": "Last.mp3", "position": 43.0});
     answer(&client, "player status", now);
     harness.click(Role::Button, "Resume");
     harness.shortcut(cpui::Shortcut::command('p'));
     let mut lines = until_called(&client, &mut harness, "own");
-    // The second press comes while it starts, or pauses it.
     lines.retain(|line| line != "player pause");
     assert_eq!(lines, ["play --resume --background", "own mpv"], "once");
     wait(&mut harness, |gui| !gui.shared.controls.is_waiting());
@@ -346,6 +346,7 @@ fn a_song_of_a_query_plays_on_through_its_result() {
     assert_eq!(played(&client, &mut harness), "query -- library | sort title | play --background --start 2");
 }
 
+/// The picture is read in the frame between.
 #[test]
 fn a_playlist_in_the_sidebar_opens_by_its_cover_too() {
     let (client, mut harness) = start();
@@ -356,7 +357,7 @@ fn a_playlist_in_the_sidebar_opens_by_its_cover_too() {
     harness.app.shared.stale = true;
     wait(&mut harness, |gui| idle(gui) && gui.shared.known_playlists().len() == 1);
     for _ in 0..50 {
-        harness.frame(); // the picture is read
+        harness.frame();
         std::thread::sleep(Duration::from_millis(5));
     }
     let row = harness.get(Role::Link, "Mix").rect();
@@ -373,11 +374,11 @@ fn a_lost_connection_is_said_once() {
     assert_eq!(alerts.iter().filter(|it| it.name() == Some("No connection to musicctl")).count(), 1);
 }
 
+/// `sides` are the pixels of its colour at the sides of the first and the last row.
 #[test]
 fn the_ring_around_the_songs_is_whole_and_only_for_the_keyboard() {
     let (_, mut harness) = start();
     let ring = harness.ctx.theme().accent;
-    // Pixels of its colour at the sides of the first and the last row.
     let sides = |harness: &Harness<Gui>| {
         let shot = harness.snapshot();
         let scale = shot.width as f32 / 1200.0;

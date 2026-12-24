@@ -101,7 +101,6 @@ const COLUMNS: [Column; 9] = [
     },
 ];
 
-/// The columns of `table`.
 pub fn columns(table: &TrackTable<'_>) -> Vec<&'static Column> {
     COLUMNS.iter().filter(|column| (column.is_shown)(table)).collect()
 }
