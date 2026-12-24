@@ -8,6 +8,7 @@ from collections.abc import Collection
 from pathlib import Path
 
 from ..core.config import MusicConfig
+from ..core.downloading import take_turn
 from ..core.fsutil import leads_to, link_or_copy, on_another_computer
 from ..core.merged import merged_files
 from ..core.models import TrackResult
@@ -20,7 +21,7 @@ from .plain_words import plain_words
 from .probe import probe_audio
 from .progress import ProgressCallback
 from .providers import provider_for
-from .same_song import Choice, NoSameSongError, check_file, download_same_song, drop_new
+from .same_song import Choice, NoSameSongError, check_file, download_same_song
 from .spotdl import download_via_spotdl
 
 log = logging.getLogger("musicctl")
@@ -64,12 +65,12 @@ def _spotdl_song(
     on_progress: ProgressCallback | None,
 ) -> TrackResult:
     """What spotDL finds for `song`. Raises `NoSameSongError` when that is another one, whose file is not kept."""
-    before = {path.name for path in cfg.tracks_dir.iterdir()} if cfg.tracks_dir.is_dir() else set()
-    track = download_via_spotdl(plain_words(song), cfg, on_progress=on_progress)
-    if other := check_file(track.path, wanted):
-        drop_new(track.path, before)
-        raise NoSameSongError(song, names, [other])
-    return track
+
+    def check(path: Path) -> None:
+        if other := check_file(path, wanted):
+            raise NoSameSongError(song, names, [other])
+
+    return download_via_spotdl(plain_words(song), cfg, on_progress=on_progress, check=check)
 
 
 def _search(
@@ -131,6 +132,7 @@ def resolve_and_download(
         UsageError: If nothing to search for was given, or a file that is no song.
         NoSameSongError: If the search found only other songs.
         YouTubeRefusesError: If YouTube refuses this computer.
+        LibraryBusyError: If others download for too long.
     """
     if query and Path(query).expanduser().is_file():
         src = Path(query).expanduser().resolve()
@@ -144,6 +146,8 @@ def resolve_and_download(
     if existing is not None:
         return _reused(existing, existing, "Already in Tracks/", on_progress)
 
+    if not dry_run:
+        take_turn()
     if provider is not None:
         return provider.download(query, cfg, artist, title, dry_run, on_progress)
 

@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 from typing import Any
 
+from ..core.lock import LibraryBusyError
 from ..core.models import TrackResult
 from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
 from ..download import (
     SPOTDL,
     YOUTUBE,
+    ProgressCallback,
     YouTubeRefusesError,
     patient,
     refusal,
@@ -31,6 +34,8 @@ log = logging.getLogger("musicctl")
 
 type RowProgress = Callable[[float, str, int], None]
 """Called as `progress(percent of all rows, detail, row)`."""
+type Changing = Callable[[], AbstractContextManager[object]]
+"""Gives what is held while the library is changed."""
 
 
 @dataclass(frozen=True)
@@ -67,19 +72,26 @@ class BatchReport:
 
 
 def add_batch(
-    store: PlaylistStore, items: Sequence[BatchItem], options: BatchOptions, progress: RowProgress
+    store: PlaylistStore,
+    items: Sequence[BatchItem],
+    options: BatchOptions,
+    progress: RowProgress,
+    changing: Changing,
 ) -> BatchReport:
     """
-    Download and add every row; one that fails is logged and counted.
+    Download and add every row; one that fails is logged and counted. One `undo` takes back all rows of a playlist.
 
     Raises:
         ValueError: If the position for all rows is none. Then nothing is downloaded.
+        LibraryBusyError: If somebody else holds the library too long. The rows before that are added.
     """
+    store = store.for_one_undo()
     resolve_insert_index(options.position, 0)
     report = BatchReport()
     with patient():
         for idx, item in enumerate(items, start=1):
-            _add_row(store, item, options, partial(_row_progress, progress, idx, len(items)), idx, report)
+            tell = partial(_row_progress, progress, idx, len(items))
+            _add_row(store, item, options, tell, idx, report, changing)
     tell_left(len(report.left))
     return report
 
@@ -91,6 +103,7 @@ def _add_row(
     progress: Callable[[str, float, str], None],
     row: int,
     report: BatchReport,
+    changing: Changing,
 ) -> None:
     targets = [store.resolve(name) for name in item.playlists or options.playlists]
     position = item.position or options.position
@@ -102,15 +115,11 @@ def _add_row(
     try:
         resolve_insert_index(position, 0)
         check_targets(store, targets)
-        track = resolve_and_download(
-            store.cfg,
-            query=written_by_others(item.query),
-            artist=item.artist,
-            title=item.title,
-            searches=(YOUTUBE,) if options.force_yt else (SPOTDL, YOUTUBE),
-            dry_run=options.dry_run,
-            on_progress=partial(progress, hint),
-        )
+        track = _get(store, item, options, partial(progress, hint))
+        with changing():
+            results = _add_to(store, targets, track, position, options, report.changed)
+    except LibraryBusyError:
+        raise
     except YouTubeRefusesError:
         report.left.append(asdict(replace(item, playlists=tuple(targets), position=position)))
         return
@@ -119,8 +128,21 @@ def _add_row(
         report.failed.append({"row": row, **refusal(hint, exc)})
         report.errors += 1
         return
-    results = _add_to(store, targets, track, position, options, report.changed)
     report.items.append({"row": row, "track": track.path.name, "results": results})
+
+
+def _get(
+    store: PlaylistStore, item: BatchItem, options: BatchOptions, on_progress: ProgressCallback
+) -> TrackResult:
+    return resolve_and_download(
+        store.cfg,
+        query=written_by_others(item.query),
+        artist=item.artist,
+        title=item.title,
+        searches=(YOUTUBE,) if options.force_yt else (SPOTDL, YOUTUBE),
+        dry_run=options.dry_run,
+        on_progress=on_progress,
+    )
 
 
 def _row_progress(progress: RowProgress, row: int, rows: int, hint: str, percent: float, stage: str) -> None:

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path, PurePath
@@ -18,7 +20,7 @@ from ..smart.context import Candidate
 from ..ui.planned import Planned, planned
 from ..ui.plural import count
 from ..ui.progress import ProgressTracker
-from .tracks import counted, localize
+from .tracks import counted, localize, still_there
 
 
 class Matcher:
@@ -164,7 +166,11 @@ def remote_tracks(store: PlaylistStore, remote: str, playlist: str) -> list[Cand
 
 
 def apply(
-    store: PlaylistStore, changes: Comparison, remove: bool, tracker: ProgressTracker
+    store: PlaylistStore,
+    changes: Comparison,
+    remove: bool,
+    tracker: ProgressTracker,
+    changing: Callable[[], AbstractContextManager[object]],
 ) -> dict[str, Any]:
     """
     Merge `changes` into the local playlist: new tracks are downloaded, pinned and appended;
@@ -176,9 +182,17 @@ def apply(
     Returns:
         `{"added", "removed", "failed", "not_downloaded"}` (filenames, filenames, how many, and which).
     """
-    state_dir, name, base = store.cfg.state_dir, changes.playlist, changes.base
-    tracks = [t for _id, t in changes.added]
+    name, tracks = changes.playlist, [t for _id, t in changes.added]
     entries, refused = localize(store, tracks, False, tracker, playlist=name) if tracks else ([], [])
+    with changing():
+        return _merge(store, changes, remove, still_there(store, entries)) | counted(refused)
+
+
+def _merge(
+    store: PlaylistStore, changes: Comparison, remove: bool, entries: list[PlaylistEntry]
+) -> dict[str, Any]:
+    """The part of `apply` that changes something, with the playlist as it is now."""
+    state_dir, name, base = store.cfg.state_dir, changes.playlist, changes.base
     gone = set(changes.dropped(remove))
     old = store.load(name)
     kept = [e for e in old if e.filename not in gone]
@@ -200,5 +214,4 @@ def apply(
     return {
         "added": list(added),
         "removed": [e.filename for e in old if e.filename in gone],
-        **counted(refused),
     }

@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import argparse
 import logging
-from contextlib import nullcontext
 from typing import Any
 
-from ..core.lock import library_lock
 from ..core.merged import merged_files
 from ..download.local import TrackIndex
 from ..errors import EXIT_PARTIAL, UsageError
@@ -20,7 +18,7 @@ from ..ui.plural import count
 from .args import add_dup_flags, add_no_pin, add_no_refresh
 from .base import CommandSpec, Context, register
 from .recommend_daily import include_earlier, keep, make_daily, show_days
-from .recommend_save import save
+from .recommend_save import download, save
 
 log = logging.getLogger("musicctl")
 
@@ -152,24 +150,24 @@ def run(ctx: Context) -> int:
     if not recs:
         log.warning("No new recommendations found.")
         return EXIT_PARTIAL
-    save_name = (
-        next_available_playlist_name(ctx.store, args.save, overwrite=args.overwrite) if args.save else ""
-    )
-    if not save_name and not args.playlist:
+    if not args.save and not args.playlist:
         if not ctx.dry_run:
             suggestions.keep(ctx.cfg.state_dir, recs)
         log.info("Seeds: %s", ", ".join(s["text"] for s in seeds))
         return _show(ctx, recs, {"seeds": [s["text"] for s in seeds]})
 
-    with nullcontext() if ctx.dry_run else library_lock(ctx.cfg.state_dir, timeout=args.lock_timeout):
-        entries, refused = save(ctx, recs, save_name, replace=args.overwrite)
-    targets = [*filter(None, [save_name]), *args.playlist]
+    entries, refused = download(ctx, recs, args.save or args.playlist[0])
+    with ctx.changing():
+        name = next_available_playlist_name(ctx.store, args.save, args.overwrite) if args.save else ""
+        entries = save(ctx, entries, name, replace=args.overwrite)
+        targets = [*filter(None, [name]), *args.playlist]
+        refreshed = ctx.refresh(targets)
     ctx.out.emit(
         {
             "playlists": targets,
             "downloaded": len(entries),
             **counted(refused),
-            "refreshed": ctx.refresh(targets),
+            "refreshed": refreshed,
         },
         f"Recommendations saved to {', '.join(targets)} ({count(len(entries), 'song')}, {counted(refused)['failed']} failed).",
     )

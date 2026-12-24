@@ -12,7 +12,7 @@ from ..errors import EXIT_PARTIAL
 from ..ops.duplicates import DuplicatePolicy
 from ..ops.edit import add_track
 from ..ops.playlists import check_targets
-from ..ops.tracks import counted, localize
+from ..ops.tracks import counted, localize, still_there
 from ..ops.transform import insert_entries
 from ..query.text import read_tracks
 from ..services.song_address import video_id_of
@@ -58,19 +58,21 @@ def add_piped(ctx: Context) -> int:
     entries, refused = localize(
         ctx.store, tracks, ctx.dry_run, ctx.progress(len(tracks)), playlist=args.playlist[0]
     )
-    results = {
-        name: insert_entries(
-            ctx.store,
-            name,
-            entries,
-            position=args.at,
-            dup_mode=dup_mode(args, default="skip"),
-            pin=not args.no_pin,
-            dry_run=ctx.dry_run,
-        )
-        for name in args.playlist
-    }
-    refreshed = ctx.refresh(args.playlist)
+    with ctx.changing():
+        entries = entries if ctx.dry_run else still_there(ctx.store, entries)
+        results = {
+            name: insert_entries(
+                ctx.store,
+                name,
+                entries,
+                position=args.at,
+                dup_mode=dup_mode(args, default="skip"),
+                pin=not args.no_pin,
+                dry_run=ctx.dry_run,
+            )
+            for name in args.playlist
+        }
+        refreshed = ctx.refresh(args.playlist)
     ctx.out.emit(
         {
             "results": results,
@@ -144,7 +146,8 @@ def run(ctx: Context) -> int:
     if not (args.query or args.artist or args.title or args.from_playlist):
         return add_piped(ctx)
     if args.from_playlist:
-        return run_merge(ctx, args.from_playlist, args.playlist, policy)
+        with ctx.changing():
+            return run_merge(ctx, args.from_playlist, args.playlist, policy)
 
     tracker = ctx.progress()
     spotdl_only = args.no_fallback_yt and not args.yt
@@ -162,8 +165,9 @@ def run(ctx: Context) -> int:
         return _show_choices(ctx, args.query or f"{args.artist} - {args.title}".strip(" -"), exc)
     tracker.finish(detail=track.path.name)
 
-    results, changed = _add_to_targets(ctx, track, policy)
-    refreshed = ctx.refresh(changed)
+    with ctx.changing():
+        results, changed = _add_to_targets(ctx, track, policy)
+        refreshed = ctx.refresh(changed)
     lines = [f"Song: {track.path.name} ({'reused' if track.reused else 'downloaded'})"]
     lines += [f"  - {r['playlist']}: {r['status']} at #{r['position']}" for r in results]
     if changed and not args.no_refresh and not ctx.dry_run:
@@ -183,6 +187,7 @@ COMMAND = register(
         "Download/reuse a song (or --from-playlist) and add it to playlists",
         configure,
         run,
+        downloads=True,
         title=lambda args: (
             f"Add {args.query or ' - '.join(filter(None, (args.artist, args.title))) or ', '.join(args.from_playlist) or 'songs'} to {', '.join(args.playlist)}"
         ),

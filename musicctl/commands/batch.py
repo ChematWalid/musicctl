@@ -48,11 +48,12 @@ def run(ctx: Context) -> int:
         dry_run=ctx.dry_run,
     )
     tracker = ctx.progress(len(items))
-    report = add_batch(ctx.store, items, options, tracker.update)
+    report = add_batch(ctx.store, items, options, tracker.update, ctx.changing)
     done, errors, left = len(report.items), report.errors, len(report.left)
     outcome = f"{done} succeeded, {errors} failed{f', {left} left' if left else ''}"
     tracker.finish(detail=outcome)
-    refreshed = ctx.refresh(report.changed)
+    with ctx.changing():
+        refreshed = ctx.refresh(report.changed)
     ctx.out.emit(
         {
             "processed": done,
@@ -73,6 +74,7 @@ COMMAND = register(
         "Batch download and add songs from a .csv or .json request list",
         configure,
         run,
+        downloads=True,
         title=lambda args: f"Add the songs listed in {args.file.name}",
         kind="task",
     )

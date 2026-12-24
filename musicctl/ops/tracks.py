@@ -9,7 +9,9 @@ from pathlib import Path
 from typing import Any
 
 from ..core.config import MusicConfig
+from ..core.lock import LibraryBusyError
 from ..core.manifest import unpin_track
+from ..core.merged import merged_files
 from ..core.models import PlaylistEntry, TrackResult
 from ..core.rewriting import rewriting
 from ..core.store import PlaylistStore
@@ -92,6 +94,8 @@ def localize(
                 continue
             try:
                 found = _download(store, track, dry_run, on_progress)
+            except LibraryBusyError:
+                raise
             except Exception as exc:  # noqa: BLE001
                 if not isinstance(exc, YouTubeRefusesError):
                     log.warning("Failed to download '%s': %s", track.label, exc, extra=way_out(exc, playlist))
@@ -104,6 +108,25 @@ def localize(
     tell_left(counts["left"])
     tracker.finish(detail=f"{len(entries)} ready, {counts['failed']} failed")
     return entries, refused
+
+
+def still_there(store: PlaylistStore, entries: Iterable[PlaylistEntry]) -> list[PlaylistEntry]:
+    """
+    `entries` as they are now, for who has just locked the library: others could change it during the downloads.
+
+    One whose file was merged into another leads to that one; one that was deleted is left out, with a warning.
+    """
+    tracks_dir, merged = store.cfg.tracks_dir, merged_files(store.cfg)
+    found = []
+    for entry in entries:
+        path = tracks_dir / merged.get(entry.filename, entry.filename)
+        if (tracks_dir / entry.filename).is_file():
+            found.append(entry)
+        elif path.is_file():
+            found.append(replace(entry, path_str=store.entry_for_path(path)))
+        else:
+            log.warning("“%s” is left out: its file was deleted meanwhile.", entry.label)
+    return found
 
 
 def counted(refused: list[dict[str, Any]]) -> dict[str, Any]:

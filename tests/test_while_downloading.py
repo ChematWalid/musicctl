@@ -16,10 +16,20 @@ from mutagen.id3 import ID3
 
 from musicctl.app import open_app
 from musicctl.core.config import MusicConfig
-from musicctl.server import Service
+from musicctl.core.downloading import bring_in
+from musicctl.core.models import TrackResult
+from musicctl.core.snapshots import Snapshots
+from musicctl.core.store import PlaylistStore
+from musicctl.formats.m3u import M3U
+from musicctl.ops.edit import add_track
+from musicctl.ops.tracks import still_there
+from musicctl.server import RpcServer, Service
 from musicctl.smart.warm import stamp
 from tests.conftest import wait_for
 from tests.fake_downloaders import Downloaders, spotify, video
+from tests.test_serve import call
+from tests.test_serve_jobs import Listener
+from tests.test_serve_jobs import rpc as rpc
 
 HOLD = """
 import time
@@ -118,7 +128,7 @@ def test_the_library_can_be_changed_while_a_song_is_downloaded(
     with running(lambda: ask(*ways_to_add(tmp_path)[way])) as answers, slow.held():
         slow.wait()
         for change in (
-            ["like", "Alpha - One"],
+            ["like", "Alpha - One.mp3"],
             ["playlist", "create", "Gym"],
             ["add", "Beta - Two", "-p", "Mix"],
             ["tag", "edit", "Alpha - One.mp3", "--genre", "Rock"],
@@ -193,3 +203,70 @@ def test_nobody_sees_what_is_not_finished(
     looked = ask("--dry-run", "library", "add", "--copy", str(other))
     assert looked["ok"] and "Half" not in json.dumps(looked), looked
     assert looked["data"]["found"] == 4
+
+
+def test_a_second_job_waits_and_says_so(cfg: MusicConfig, tmp_path: Path, slow: Slow, rpc: RpcServer) -> None:
+    client = Listener(rpc)
+    slow.set(youtube=[TIDE, video("harbour", "Juno Reed - Harbour")], broken=("spotdl",))
+    with slow.held():
+        first = call(rpc, "start", args=ways_to_add(tmp_path)["batch"])["job"]
+        slow.wait()
+        second = call(rpc, "start", args=["--lock-timeout", "0", "add", "Juno Reed - Harbour", "-p", "Mix"])[
+            "job"
+        ]
+        client.until(lambda e: e["type"] == "log" and e["message"] == "Waiting for the downloads...")
+    wait_for(lambda: len(files(cfg, "Mix")) == 2)
+    assert first != second
+
+
+def test_one_undo_takes_back_a_whole_list(
+    cfg: MusicConfig, tmp_path: Path, ask: Callable[..., dict[str, Any]]
+) -> None:
+    for number in range(25):
+        (cfg.tracks_dir / f"Juno Reed - Song {number}.mp3").write_bytes(b"")
+    rows = tmp_path / "songs.json"
+    rows.write_text(json.dumps([{"query": f"Juno Reed - Song {n}"} for n in range(25)]), encoding="utf-8")
+    assert ask("add", "Alpha - One", "-p", "Mix")["ok"]
+    assert ask("batch", str(rows), "-p", "Mix")["ok"]
+    assert len(files(cfg, "Mix")) == 26
+    assert ask("undo", "Mix")["ok"]
+    assert files(cfg, "Mix") == ["Alpha - One.mp3"]
+
+
+def test_an_edit_in_the_middle_of_a_list_can_be_taken_back_by_itself(cfg: MusicConfig) -> None:
+    def add(store: PlaylistStore, stem: str) -> None:
+        add_track(store, "Mix", TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1))
+
+    user = open_app(cfg).store
+    run = user.for_one_undo()
+    add(run, "Alpha - One")
+    add(run, "Beta - Two")
+    add(user, "Gamma - Three")
+    add(run, "Delta - Four")
+    kept = [len(M3U.read(path)) for path in Snapshots(cfg.state_dir).list("Mix")]
+    assert kept == [0, 2, 3]
+
+
+def test_a_song_that_was_merged_meanwhile_leads_to_the_one_that_stayed(
+    cfg: MusicConfig, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = open_app(cfg).store
+    stems = ("Alpha - One", "Beta - Two", "Gamma - Three")
+    entries = [store.entry_for(TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1)) for stem in stems]
+    (cfg.tracks_dir / "Alpha - One.mp3").unlink()
+    (cfg.tracks_dir / "Beta - Two.mp3").unlink()
+    cfg.state_dir.mkdir(exist_ok=True)
+    merged = json.dumps({"Alpha - One.mp3": "Delta - Four.mp3"})
+    (cfg.state_dir / "merged_files.json").write_text(merged, encoding="utf-8")
+    assert [e.filename for e in still_there(store, entries)] == ["Delta - Four.mp3", "Gamma - Three.mp3"]
+    assert "Beta - Two" in caplog.text
+
+
+def test_a_song_never_takes_the_place_of_another(cfg: MusicConfig, tmp_path: Path) -> None:
+    new = tmp_path / "Alpha - One.mp3"
+    new.write_bytes(b"new")
+    new.with_suffix(".lrc").write_text("new", encoding="utf-8")
+    before = (cfg.tracks_dir / new.name).read_bytes()
+    assert bring_in(new, cfg.tracks_dir) == cfg.tracks_dir / new.name
+    assert (cfg.tracks_dir / new.name).read_bytes() == before
+    assert not (cfg.tracks_dir / "Alpha - One.lrc").exists()

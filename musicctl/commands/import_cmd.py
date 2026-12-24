@@ -14,6 +14,7 @@ from ..download import patient, tell_left
 from ..errors import EXIT_PARTIAL, UsageError
 from ..formats import FORMATS, TrackRef, format_for_path
 from ..ops.importing import ImportOptions, ImportReport, resolve_ref
+from ..ops.tracks import still_there
 from ..ops.transform import insert_entries
 from ..platform.reading import read_text
 from ..services import daily_runs
@@ -78,13 +79,22 @@ def _write(
                 entries.append(ctx.store.entry_for(track))
     tell_left(sum(song["later"] for song in report.failed))
     tracker.finish(detail=f"{len(entries)}/{len(refs)} resolved")
+    with ctx.changing():
+        found = entries if ctx.dry_run else still_there(ctx.store, entries)
+        name, counts = _put(ctx, playlist, found, wanted=len(refs))
+    return name, counts, report
 
+
+def _put(
+    ctx: Context, playlist: str, entries: list[PlaylistEntry], wanted: int
+) -> tuple[str, dict[str, Any]]:
+    """Write `entries` into `playlist`, see `_write`. The library is locked."""
     if not playlist:
         if not ctx.dry_run:
             daily_runs.chosen_by_user(ctx.cfg.state_dir, (entry.filename for entry in entries))
-        return "", {}, report
+        return "", {}
     name = ctx.store.resolve(playlist)
-    if refs and not entries:
+    if wanted and not entries:
         counts = {"added": 0, "skipped": 0, "total": len(ctx.store.load(name))}
     elif ctx.args.replace:
         ctx.store.save(name, entries, dry_run=ctx.dry_run)
@@ -100,7 +110,7 @@ def _write(
             dry_run=ctx.dry_run,
             resolver=ask_duplicate_policy,
         )
-    return name, counts, report
+    return name, counts
 
 
 def _import_songs(
@@ -150,7 +160,8 @@ def run(ctx: Context) -> int:
         )
         lines += [f"  ? {label}" for label in report.unresolved]
     done = [*results, songs] if songs else results
-    ctx.refresh([r["playlist"] for r in done if r["playlist"]])
+    with ctx.changing():
+        ctx.refresh([r["playlist"] for r in done if r["playlist"]])
     ctx.out.emit({"imports": results, "songs": songs}, "\n".join(lines))
     return EXIT_PARTIAL if any(r["unresolved"] for r in done) else 0
 
@@ -161,6 +172,7 @@ COMMAND = register(
         "Import playlist files (M3U, PLS, XSPF, JSPF, CSV), or copy audio files into the library",
         configure,
         run,
+        downloads=True,
         title=lambda args: f"Import {', '.join(f.name for f in args.files)}",
         kind="task",
     )

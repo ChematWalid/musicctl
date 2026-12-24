@@ -10,6 +10,7 @@ from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.fsutil import leads_to, on_another_computer
+from ..core.lock import LibraryBusyError
 from ..core.merged import merged_files
 from ..core.models import TrackResult
 from ..core.naming import AUDIO_EXTENSIONS
@@ -120,6 +121,8 @@ def _download(
             on_progress=on_progress,
             seconds=ref.duration,
         )
+    except LibraryBusyError:
+        raise
     except Exception as exc:  # noqa: BLE001
         if not isinstance(exc, YouTubeRefusesError):
             log.warning("Could not download '%s': %s", ref.label, exc, extra=way_out(exc, options.playlist))
