@@ -18,6 +18,7 @@ from ..platform.programs import command_line
 from ..services.song_address import read_video_id
 from ..smart.tags import read_tags
 from .progress import ProgressCallback
+from .providers import NO_NETWORK, OFFLINE
 from .video_titles import NAMES_IN_OTHER_LETTERS, OTHER_LETTERS, Video, difference_of, is_sure, pick
 from .ytdlp import download_via_ytdlp, search_videos
 
@@ -25,6 +26,8 @@ log = logging.getLogger("musicctl")
 
 SHOWN = 5
 """How many results there are to choose from."""
+NO_REASON = "another title or artist"
+"""Of a search by some words it says nothing: they are no name to compare with."""
 NOT_COMPARED = (OTHER_LETTERS, NAMES_IN_OTHER_LETTERS)
 """Reasons that do not say that it is another song, the better one first."""
 TRIES = 3
@@ -41,7 +44,7 @@ class Choice:
 
     Attributes:
         url: To add it all the same.
-        why: What is different, for people.
+        why: What is different, for people ("" when only some words were searched).
     """
 
     title: str
@@ -70,6 +73,8 @@ class NoSameSongError(MusicctlError):
     def __init__(self, song: str, names: tuple[str, str], choices: Iterable[Choice]) -> None:
         self.names = names
         self.choices = sorted(choices, key=_distance)[:SHOWN]
+        if not any(names):
+            return super().__init__(f"No result is surely “{song}”." + " Choose one." * bool(self.choices))
         text = f"No search result is “{song}”."
         if self.choices:
             best = self.choices[0]
@@ -108,6 +113,7 @@ def way_out(error: Exception, playlist: str) -> dict[str, str]:
 
 
 def _choice(video: Video, why: str) -> Choice:
+    why = "" if why == NO_REASON else why
     return Choice(video.title, video.channel, round(video.seconds), video.url if video.id else "", why)
 
 
@@ -136,6 +142,16 @@ def drop_new(path: Path, before: Collection[str]) -> None:
             remove(file, missing_ok=True)
 
 
+def _search(song: str) -> list[Video]:
+    """What YouTube finds. Raises `MusicctlError` when it cannot be reached."""
+    try:
+        return search_videos(song)
+    except RuntimeError as exc:
+        if OFFLINE.search(str(exc)):
+            raise MusicctlError(NO_NETWORK) from exc
+        raise
+
+
 def download_same_song(
     cfg: MusicConfig,
     song: str,
@@ -159,7 +175,7 @@ def download_same_song(
     """
     if on_progress:
         on_progress(2.0, "Searching YouTube")
-    videos = search_videos(song)
+    videos = _search(song)
     fitting, reasons = pick(wanted, videos)
     if not fitting:
         found = [_choice(video, why) for video, why in zip(videos, reasons, strict=True)]

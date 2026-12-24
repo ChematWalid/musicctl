@@ -293,7 +293,23 @@ fn from_a_song_without_a_player_to_the_song_that_plays() {
     assert!(harness.app.model.setup.wanted.is_none());
 }
 
-/// It also needs yt-dlp, and a program that is missing says nothing about the song.
+/// From the message to the player and yt-dlp, which a preview also needs, and back to what was chosen.
+fn install_for_a_preview(client: &Fake, harness: &mut Harness<Gui>) {
+    harness.click(Role::Button, "Show the programs");
+    until(harness, "mpv: missing");
+    install_elsewhere(client, harness);
+    assert!(harness.find(Role::Button, "Play what you chose").is_none(), "yt-dlp is still missing");
+    let mut all = state(3);
+    all["programs"][2] = program("yt-dlp", true, &[]);
+    answer(client, "setup", all);
+    harness.click(Role::Button, "Check again");
+    until(harness, "yt-dlp: found");
+    harness.settle();
+    calls(client);
+    harness.click(Role::Button, "Play what you chose");
+}
+
+/// A program that is missing says nothing about the song.
 #[test]
 fn from_a_preview_without_a_player_to_the_preview() {
     let (client, mut harness) = suggestions::discover();
@@ -302,19 +318,23 @@ fn from_a_preview_without_a_player_to_the_preview() {
     until(&mut harness, "No player is installed.");
     harness.settle();
     assert!(!shows(&harness, "No preview of this song"));
-    harness.click(Role::Button, "Show the programs");
-    until(&mut harness, "mpv: missing");
-    install_elsewhere(&client, &mut harness);
-    assert!(harness.find(Role::Button, "Play what you chose").is_none(), "yt-dlp is still missing");
-    let mut all = state(3);
-    all["programs"][2] = program("yt-dlp", true, &[]);
-    answer(&client, "setup", all);
-    harness.click(Role::Button, "Check again");
-    until(&mut harness, "yt-dlp: found");
-    harness.settle();
-    calls(&client);
-    harness.click(Role::Button, "Play what you chose");
+    install_for_a_preview(&client, &mut harness);
     let asked = until_called(&client, &mut harness, "play");
     assert!(asked[0].starts_with("play --background --start=1 --url"), "{asked:?}");
     assert_eq!(harness.app.page, Page::Discover);
+}
+
+/// A result of a search is no suggestion.
+#[test]
+fn from_a_result_without_a_player_to_the_result() {
+    let (client, mut harness) = suggestions::discover();
+    no_player(&client);
+    harness.app.shared.send(Box::new(|model, ui| {
+        model.suggestions.listen(ui, &mut model.shared, "https://youtu.be/zzzzzzzzzzz", "Bahr");
+    }));
+    until(&mut harness, "No player is installed.");
+    harness.settle();
+    install_for_a_preview(&client, &mut harness);
+    let asked = until_called(&client, &mut harness, "play");
+    assert_eq!(asked, ["play --background --start=1 --url https://youtu.be/zzzzzzzzzzz"]);
 }

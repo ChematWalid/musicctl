@@ -97,7 +97,8 @@ A search takes only the song you asked for: same title and artist, about the sam
 known, and no live version, cover or remix unless you name it (`"Juno Reed - Harbour (Live)"`). If
 there is none, nothing is downloaded, and you see the closest results. Add one of them by its link: a
 link is always taken as it is. A title in other letters (Arabic for a Latin one, or the reverse) cannot
-be compared, so it comes first among them.
+be compared, so it comes first among them. Some words without " - ", such as `musicctl add "juno reed harbour"`,
+are looked for on YouTube alone and show the results in a few seconds.
 
 For programs, `--json` has these results too, with exit code 1:
 
@@ -105,17 +106,19 @@ For programs, `--json` has these results too, with exit code 1:
 {"ok": false, "command": "add",
  "data": {"track": null, "choices": [
    {"title": "Juno Reed - Harbour (Live)", "channel": "Juno Reed", "seconds": 231,
-    "url": "https://www.youtube.com/watch?v=...", "why": "it is \u201clive\u201d"}]},
+    "url": "https://www.youtube.com/watch?v=...", "why": "it is \u201clive\u201d",
+    "cover": "/home/me/.local/state/musicctl/choices/....jpg"}], "not_downloaded": [...]},
  "error": {"type": "ExitCode", "message": "No search result is \u201cJuno Reed - Harbour\u201d. ...", "exit_code": 1}}
 ```
 
 `choices` has at most five, the closest first, and none when the search found nothing. `seconds` is 0
-and `url` is empty when they are not known. `batch` has the same list for each row in `data.failed`,
+and `url` is empty when they are not known. `why` is empty after a search for some words; `cover` is a picture on
+this computer or `null`, and only `add` has it. `batch` has the same list for each row in `data.failed`,
 and `import` for each song in `data.imports[].failed`. Both have `song`, `why`, `artist`, `title` and
 `choices`: with `--artist` and `--title`, another video gets the name by which the same file finds it the
 next time. The two are empty when only a search text was given, or when the song failed for another reason.
 
-`recommend` (also `--daily`), `pull` and `add` of piped songs have the same rows in `data.not_downloaded`, with the
+`recommend` (also `--daily`), `pull` and `add` (also of piped songs) have the same rows in `data.not_downloaded`, with the
 `playlist` that the song was for; `data.failed` is how many. A song that comes with a link, as each recommendation
 does, is downloaded from that link and not searched for. The texts in `meta.warnings` name no command: a terminal
 prints the one that adds another result on the line after the text.
