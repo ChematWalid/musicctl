@@ -47,8 +47,12 @@ class App:
         return EvalContext(self.cfg, self.store, progress=progress)
 
     def refresh(self, playlists: list[str], dry_run: bool = False, skip: str = "") -> dict[str, bool]:
-        """Ask each enabled sink (except `skip`) to reload `playlists` (resolved, de-duplicated)."""
-        names = list(dict.fromkeys(self.store.resolve(p) for p in playlists))
+        """
+        Ask each enabled sink (except `skip`) to reload `playlists` (resolved, de-duplicated).
+
+        One that is not there is left out: it would empty the playlist of that name on a service.
+        """
+        names = [n for n in dict.fromkeys(map(self.store.resolve, playlists)) if self.store.exists(n)]
         return {sink.name: sink.refresh(self.cfg, names, dry_run) for sink in self.sinks if sink.name != skip}
 
     def remove_from_players(self, playlist: str, dry_run: bool = False) -> None:

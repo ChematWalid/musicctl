@@ -17,7 +17,9 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 def run(ctx: Context) -> int:
     """Execute `refresh`."""
-    names = ctx.args.playlist or ctx.store.names()
+    names = [ctx.store.resolve(name) for name in ctx.args.playlist] or ctx.store.names()
+    for name in names:
+        ctx.store.load_required(name)
     res = ctx.app.refresh(names, dry_run=ctx.dry_run)
     status = ", ".join(f"{k}={v}" for k, v in res.items())
     ctx.out.emit(
