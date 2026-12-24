@@ -58,7 +58,8 @@ def describe(cfg: MusicConfig, now: TimerStatus) -> str:
 
     lines = [f"{now.name}: on, next {when(now.next)}"]
     if now.last:
-        lines.append(f"last {when(now.last)}: " + {True: "done", False: "failed", None: "running"}[now.ok])
+        went = now.nothing_yet or {True: "done", False: "failed", None: "running"}[now.ok]
+        lines.append(f"last {when(now.last)}: {went}")
     return "\n".join(lines)
 
 

@@ -70,7 +70,10 @@ def test_a_daily_task_is_made_keeps_its_time_and_is_removed(
 
 
 def test_a_run_that_failed_is_told(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Nothing was played yet, so there is nothing to recommend from. The console does not pass that on."""
+    """A playlist of no songs cannot be made. The console does not pass that on."""
+    assert cfg.path is not None
+    with cfg.path.open("a", encoding="utf-8") as file:
+        file.write("\n[recommend]\ndaily_size = 0\n")
     broken = replace(timers.TIMERS["daily"], command=("recommend", "--daily"))
     monkeypatch.setitem(timers.TIMERS, "daily", broken)
     timers.enable(cfg, "daily", "07:30")

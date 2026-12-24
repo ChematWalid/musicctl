@@ -60,6 +60,10 @@ class UnreadableError(MusicctlError):
         super().__init__(f"{path} cannot be read: {self.reason}.")
 
 
+class NothingYetError(MusicctlError):
+    """What a new user meets: there is nothing yet that the command could use. The activity log has it as no failure."""
+
+
 class NoTimersError(MusicctlError):
     """Nothing on this computer can run musicctl by itself: that is no fault, and trying again does not help."""
 

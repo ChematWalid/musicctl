@@ -105,7 +105,7 @@ def test_without_anything_it_says_what_to_do(
         capsys.readouterr()
         assert main(["-c", str(sandbox / "config.toml"), "--json", *command]) == 1
         error = json.loads(capsys.readouterr().out)["error"]
-        assert error["action"] == "choose_taste"
+        assert (error["type"], error["action"]) == ("NothingYetError", "choose_taste")
         assert (
             error["message"] == "There is nothing to start from yet. Say what you like, or play some music."
         )

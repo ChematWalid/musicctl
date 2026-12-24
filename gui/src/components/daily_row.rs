@@ -62,10 +62,8 @@ pub fn today_card(
                 used(make, quiet).then_some(DailyEvent::Make)
             })
         }
-        Today::Failed(why, action) => line(ui, None, "Today's playlist could not be made", why, |ui| {
-            if *action == Action::ChooseTaste {
-                remedies(ui, &[*action]);
-            }
+        Today::NothingYet(why, action) => nothing_yet(ui, why, *action, quiet),
+        Today::Failed(why) => line(ui, None, "Today's playlist could not be made", why, |ui| {
             let again = ui.button("Try again").large().aria_label("Try again to make today's playlist");
             used(again, quiet).then_some(DailyEvent::Make)
         }),
@@ -73,6 +71,15 @@ pub fn today_card(
         Today::Saved => line(ui, None, "Today's playlist is saved", "It is among your playlists.", |_| None),
         Today::NotChosen => not_today(ui),
     }
+}
+
+/// Leads to what helps, and lets the user try again after that.
+fn nothing_yet(ui: &mut Ui<'_>, why: &str, helps: Action, quiet: bool) -> Option<DailyEvent> {
+    line(ui, None, "Today's playlist is not made yet", why, |ui| {
+        remedies(ui, &[helps]);
+        let make = ui.button("Make today's playlist").icon(IconName::Download).large();
+        used(make, quiet).then_some(DailyEvent::Make)
+    })
 }
 
 /// Today is no chosen day: leads to where they are chosen.
