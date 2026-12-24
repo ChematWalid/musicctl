@@ -512,15 +512,19 @@ fn start_song(setup: Setup, lines: Value, position: f64) -> (Arc<Fake>, Harness<
     (client, harness)
 }
 
-/// The player says that it plays `file` from `position`.
+/// The player says that it plays `file` from `position`, which may be where it was already.
 fn play(client: &Fake, harness: &mut Harness<Gui>, file: &str, position: f64) {
+    let before = harness.app.shared.heard;
     client.say(json!({"type": "player", "player": "mpv", "state": "playing", "title": "Song",
         "file": file, "position": position, "duration": 200.0, "can_seek": true}));
-    let now = |gui: &Gui| {
+    let is_heard = |gui: &Gui| {
         let now = &gui.player.now;
-        now.state == State::Playing && now.file.as_deref() == Some(file) && now.position == Some(position)
+        gui.shared.heard > before
+            && now.state == State::Playing
+            && now.file.as_deref() == Some(file)
+            && now.position == Some(position)
     };
-    wait(harness, now);
+    wait(harness, is_heard);
 }
 
 /// Asserts that the line is near the middle of the lyrics, which are as high as what is between the choice above them and the player bar.
