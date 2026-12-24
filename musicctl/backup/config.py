@@ -30,6 +30,7 @@ _OF_THIS_MACHINE = {
     *("whisper_cli", "whisper_model", "extra_args"),
 }
 """Places on it, addresses that get its keys, and what programs it runs."""
+PHONE_REACH = ("phone", "reach")
 _RULES = "smart"
 """Its tables have names that the user chose, and `-` before a field to sort by."""
 type KeyPath = tuple[str, ...]
@@ -48,7 +49,7 @@ def _is_of_one_machine(key: KeyPath, value: Any) -> bool:
     Settings that a backup, which may be from somebody else, does not bring along by itself.
 
     What begins with `-` is an option for a program, whatever the setting is for, and Windows offers the login of
-    the user to another computer that a path is on.
+    the user to another computer that a path is on. Who can reach the server for the phone is decided here too.
     """
     if key[0] == _RULES:
         return False
@@ -57,6 +58,7 @@ def _is_of_one_machine(key: KeyPath, value: Any) -> bool:
     ]
     return (
         key[0] == "paths"
+        or (key == PHONE_REACH and value == "home")
         or not _OF_THIS_MACHINE.isdisjoint(key)
         or any(text.startswith("-") or on_another_computer(PureWindowsPath(text)) for text in texts)
     )

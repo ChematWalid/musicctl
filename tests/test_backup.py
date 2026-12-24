@@ -314,6 +314,41 @@ def test_a_backup_brings_only_links_to_follow_and_names_the_others(
     assert (own / "config.toml").read_text() == config
 
 
+HOW = "musicctl config set phone.reach home"
+
+
+@pytest.mark.parametrize(
+    ("theirs", "here", "options", "after"),
+    [
+        *(("home", "", [], None), ("home", "tailscale", [], None), ("home", "home", [], "home")),
+        *(("tailscale", "home", [], "home"), ("home", "", ["--with-paths"], "home")),
+    ],
+)
+def test_how_the_phone_gets_here_is_decided_here(
+    full: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    theirs: str,
+    here: str,
+    options: list[str],
+    after: str | None,
+) -> None:
+    """Without a word about it, only Tailscale reaches the server."""
+    archive = backup(full)
+    config = f'[phone]\nreach = "{theirs}"\nport = 9000\n'
+    rebuild(archive, lambda files: files.update({"config.toml": config.encode()}))
+    new = library(tmp_path / "new")
+    if here:
+        with (new / "config.toml").open("a") as file:
+            file.write(f'\n[phone]\nreach = "{here}"\n')
+    capsys.readouterr()
+    assert run(new, "restore", str(archive), *options) == 0
+    said = capsys.readouterr().out
+    phone = tomllib.loads((new / "config.toml").read_text())["phone"]
+    assert phone["port"] == 9000 and phone.get("reach") == after
+    assert (HOW in said and "How the phone gets here" in said) is (after is None)
+
+
 def test_queries_that_are_a_table_are_a_list_of_its_keys(full: Path, tmp_path: Path) -> None:
     archive = backup(full)
     config = b'[spotify]\nqueries = {"songs.spotdl" = 1, saved = 1}\n'
