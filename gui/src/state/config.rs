@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::accounts::Accounts;
 use super::activity::{Entry, RunState};
-use super::client::Envelope;
+use super::envelope::Envelope;
 use super::loaded::Loaded;
 use super::model::Model;
 use super::shared::Shared;
