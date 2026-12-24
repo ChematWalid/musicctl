@@ -119,9 +119,10 @@ begin
   Result := '';
   if not ReplacesAVersion then
     exit;
-  EndWhatRuns;
   if IsOlderThanBefore then
     Result := BackupProblem;
+  if Result = '' then
+    EndWhatRuns;
 end;
 
 procedure SayWhatIsReplaced;
