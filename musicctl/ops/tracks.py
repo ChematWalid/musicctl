@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from ..core.config import MusicConfig
 from ..core.manifest import unpin_track
 from ..core.models import PlaylistEntry, TrackResult
+from ..core.rewriting import rewriting
 from ..core.store import PlaylistStore
+from ..core.tag_writing import write_cover, write_fields
 from ..download import (
     ProgressCallback,
     YouTubeRefusesError,
@@ -20,6 +24,9 @@ from ..download import (
     way_out,
     written_by_others,
 )
+from ..download.probe import probe_audio
+from ..errors import MusicctlError
+from ..services.suggestions import cover
 from ..smart.context import Candidate
 from ..ui.progress import ProgressTracker
 
@@ -29,7 +36,7 @@ log = logging.getLogger("musicctl")
 def _download(
     store: PlaylistStore, track: Candidate, dry_run: bool, on_progress: ProgressCallback
 ) -> TrackResult:
-    return resolve_and_download(
+    found = resolve_and_download(
         store.cfg,
         query=written_by_others(track.url or track.label),
         artist=track.artist.split(",")[0].strip(),
@@ -38,6 +45,21 @@ def _download(
         on_progress=on_progress,
         seconds=track.duration,
     )
+    return found if found.reused or dry_run or not track.url else _with_details(store.cfg, found, track)
+
+
+def _with_details(cfg: MusicConfig, found: TrackResult, track: Candidate) -> TrackResult:
+    """The new file with all artists, the album and its cover, as far as `track` has them."""
+    known = {"artist": track.artist, "title": track.title, "album": track.tags.album}
+    try:
+        with rewriting(found.path, cfg.playlists_dir) as copy:
+            write_fields(copy, {name: [value] for name, value in known.items() if value})
+        if track.picture and (image := cover(track.picture)):
+            with rewriting(found.path, cfg.playlists_dir) as copy:
+                write_cover(copy, image)
+    except MusicctlError as exc:
+        log.debug("%s: %s", found.path.name, exc)
+    return replace(found, label=probe_audio(found.path)[0])
 
 
 def localize(

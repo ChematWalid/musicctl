@@ -22,6 +22,7 @@ musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
 # where is my config? create / edit it
 musicctl config path
 musicctl config edit            # $EDITOR
+musicctl config restore         # a broken file: back to the last one that could be read; the broken one is kept
 musicctl config options                      # every setting: what it is now, and what it can be
 musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
 musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
@@ -871,6 +872,7 @@ the same. In a terminal its command is on the line after the text; a program has
 ```
 
 - `error.action` is what the error leads to, or `""`.
+- `error.detail` is only there when the config file cannot be read: the words of the parser.
 - `meta.actions` are what the `warnings` lead to, each once, in their order.
 - `meta.needs` is the name of a program that is missing, or `""`: `setup --install NAME` installs it, and then the same
   command can run again as it is, and does nothing twice.
@@ -897,6 +899,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `update_programs` | how to bring the programs up to date that YouTube and Spotify often break |
 | `edit_settings` | the settings |
 | `create_config` | make the config file, from the example |
+| `restore_config` | the config file cannot be read: go back to the last one that could; the broken file is kept beside it |
 | `set_secret` | the keys and passwords of services: which are missing, and set one |
 | `smart_starters` | smart playlists to begin with |
 | `count_plays` | count what is played, all the time |

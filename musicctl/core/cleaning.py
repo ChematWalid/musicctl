@@ -17,6 +17,7 @@ _CORE = r"official|audio|video|videoclip|lyrics?|visuali[sz]er|hd|hq|4k|uhd|720p
 _FILLER = r"music|with|full|clip|in|hi-?res"
 _DOWNLOAD_NOISE = re.compile(
     rf"\s*[\(\[](?:(?:{_FILLER})\s+)*(?:{_CORE})(?:\s+(?:{_CORE}|{_FILLER}))*[\)\]]"
+    r"|\.(?:wmv|avi|flv|mov|mkv|mp4|mpe?g)$"
     rf"|\s*[|\-–—]\s*(?:official|lyrics?)(?:\s+(?:{_CORE}|{_FILLER}))+\s*$",  # noqa: RUF001
     re.IGNORECASE,
 )
@@ -41,10 +42,15 @@ def strip_download_noise(text: str) -> str:
     return _DOWNLOAD_NOISE.sub("", text).strip() or text
 
 
-def clean_song(artist: str, title: str) -> tuple[str, str]:
-    """Artist and title tags without download noise, nor the artist repeated in front of the title."""
+def clean_song(artist: str, title: str, known: str = "") -> tuple[str, str]:
+    """
+    Artist and title tags without download noise, nor the artist repeated in front of the title.
+
+    `known` is the artist by another source: the tag may only name who uploaded a video.
+    """
     artist, title = strip_download_noise(clean_artist(artist)), strip_download_noise(title)
     prefix, sep, rest = title.partition(" - ")
-    if sep and rest.strip() and artist and normalize_key(prefix) == normalize_key(artist):
+    names = {normalize_key(name) for name in (artist, known) if name}
+    if sep and rest.strip() and normalize_key(prefix) in names:
         return prefix.strip(), rest.strip()
     return artist, title

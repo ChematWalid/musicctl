@@ -55,6 +55,20 @@ class NoPlayerError(ProgramMissingError, UsageError):
     exit_code = EXIT_USAGE
 
 
+class BrokenConfigError(UsageError, ValueError):
+    """
+    The config file is there, but it is no TOML, or a table in it is none.
+
+    Args:
+        sentence: What is wrong, for everybody, with the file.
+        detail: The words of the parser, for who knows them.
+    """
+
+    def __init__(self, sentence: str, detail: str, action: Action = "") -> None:
+        super().__init__(f"{sentence} ({detail})", action=action)
+        self.sentence, self.detail = sentence, detail
+
+
 class UnknownNameError(UsageError, LookupError):
     """A name in the config or on the command line matches no registered implementation."""
 
@@ -63,6 +77,10 @@ class PlaylistNotFoundError(MusicctlError, FileNotFoundError):
     """A playlist that must already exist was not found."""
 
     exit_code = EXIT_USAGE
+
+
+class DownloadError(MusicctlError):
+    """A song could not be downloaded, or a search for it failed."""
 
 
 class FileInUseError(MusicctlError, PermissionError):

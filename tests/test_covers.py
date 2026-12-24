@@ -11,10 +11,10 @@ import pytest
 from mutagen.id3 import APIC, ID3
 
 from musicctl.core.config import MusicConfig
+from musicctl.core.tag_writing import write_cover
 from musicctl.server import Service
 from musicctl.services import covers as module
 from musicctl.services.covers import covers, image_suffix
-from musicctl.tagging.write import write_cover
 from tests.conftest import private
 from tests.test_tag_fill import JPEG, every_format, needs_ffmpeg, tone
 

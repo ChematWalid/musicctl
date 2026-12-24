@@ -186,7 +186,7 @@ def _history(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> lis
 @stage("recommend", "source", "Songs you do not have yet, from YouTube Music", add_seed_options)
 def _recommend(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
     _seeds, recs = recommend(run.cfg, run.store, args)
-    return [Candidate("", r.label, r.artist, r.title, 0, 0, url=r.url) for r in recs]
+    return [r.wanted() for r in recs]
 
 
 def _remote_options(p: argparse.ArgumentParser) -> None:

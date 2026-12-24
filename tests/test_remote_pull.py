@@ -406,7 +406,7 @@ def test_ytmusic_downloads_the_exact_video_and_pushes_it_back(
     assert (entry.state, entry.missing) == ("done", 1)
     assert mix(library) == [*NAMES[:2], "Epsilon - Five"]
     url = "https://music.youtube.com/watch?v=vNew"
-    assert (library.tracks_dir / "Epsilon - Five.mp3").read_text() == url
+    assert (library.tracks_dir / "Epsilon - Five.mp3").read_bytes().endswith(url.encode())
     assert load_base(library.state_dir, "ytmusic", "Mix").tracks["Epsilon - Five.mp3"] == "vNew"
     assert push(library, service)
     assert service.tracks == ["v1", "v2", "vNew"]

@@ -73,7 +73,7 @@ testpaths = ["tests"]
 addopts = "-ra"
 
 [[tool.mypy.overrides]]
-module = ["musicctl.lyrics.files", "musicctl.tagging.write", "musicctl.transcode"]
+module = ["musicctl.lyrics.files", "musicctl.core.tag_writing", "musicctl.transcode"]
 disallow_untyped_calls = false
 
 [tool.ruff.lint.per-file-ignores]
