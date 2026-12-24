@@ -150,14 +150,15 @@ fn a_chapter_that_the_window_does_not_know_shows_its_headline() {
 
 #[test]
 fn a_year_without_plays_says_how_to_count_and_where_to_get_them() {
-    let nothing = json!({"year": 2026, "years": [], "note": "There are no plays.", "chapters": []});
-    let (_, mut harness) = year_with(Setup::new(), nothing);
+    let nothing = json!({"year": 2026, "years": [], "note": "There are no plays.", "chapters": [],
+        "action": "count_plays"});
+    let (client, mut harness) = year_with(Setup::new(), nothing);
     picture(&harness, "nothing");
     assert!(shows(&harness, "There are too few plays of 2026."));
     assert!(harness.find(Role::Button, "Choose the file…").is_some());
-    harness.click(Role::Button, "Open Settings");
-    harness.settle();
-    assert_eq!(harness.app.page, Page::Settings);
+    harness.click(Role::Button, "Count what I listen to");
+    let lines = until_called(&client, &mut harness, "timer enable");
+    assert!(lines.contains(&"timer enable watch".to_owned()), "{lines:?}");
 }
 
 #[test]

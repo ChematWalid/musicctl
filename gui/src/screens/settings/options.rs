@@ -6,7 +6,6 @@ use crate::args;
 use crate::components::counting_settings::{ALL, counting_settings};
 use crate::components::daily_settings::{DailyChange, daily_settings};
 use crate::components::loaded::loaded;
-use crate::components::remedy::remedy;
 use crate::components::setting_field::{SettingEvent, setting_field};
 use crate::screens::previews;
 use crate::state::config::Drafts;
@@ -14,7 +13,9 @@ use crate::state::counting::Counting;
 use crate::state::daily::Daily;
 use crate::state::options::{Options, PathKind, Setting};
 use crate::state::problem::Action;
+use crate::state::remedy::remedy;
 use crate::state::shared::Shared;
+use crate::state::upkeep::orphans_command;
 use crate::state::window::WhenClosed;
 use crate::theme::{size, space};
 
@@ -126,9 +127,6 @@ fn follow(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting, event: Settin
         SettingEvent::Set(value) => shared.save_setting(ui, setting, &value),
         SettingEvent::Choose => choose(ui, shared, setting),
         SettingEvent::Act(Action::MoveLibrary) => return true,
-        SettingEvent::Act(Action::CountPlays) => {
-            shared.later(ui, |model, ui| model.counting.switch(ui, &mut model.shared, true));
-        }
         SettingEvent::Act(Action::EarlierDays) => {
             shared.later(ui, |model, ui| model.daily.offer_earlier(ui, &mut model.shared));
         }
@@ -159,7 +157,7 @@ fn choose(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting) {
 fn sync_for(action: Action) -> Option<Vec<String>> {
     match action {
         Action::PreviewSync => Some(args!["sync"]),
-        Action::PruneOrphans => Some(args!["sync", "--prune-orphans"]),
+        Action::PruneOrphans => Some(orphans_command()),
         _ => None,
     }
 }

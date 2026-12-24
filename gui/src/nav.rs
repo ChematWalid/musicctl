@@ -231,6 +231,20 @@ cpui::actions! {
         Sidebar = "sidebar",
         /// Shows the logins.
         Accounts = "accounts",
+        /// Shows the folders of the library, and where songs are added from another one.
+        Folders = "folders",
+        /// Shows the page of the guide about programs.
+        Programs = "programs",
+        /// Shows the smart playlists and rules to begin with.
+        Rules = "rules",
+        /// Counts what is played from now on.
+        CountPlays = "count-plays",
+        /// Lets the user choose the file with the plays of earlier years.
+        ImportPlays = "import-plays",
+        /// Copies the playlists to the players again.
+        UpdatePlayers = "update-players",
+        /// Shows what a sync would delete because no playlist has it.
+        Orphans = "orphans",
         /// Shows where a song is added by its link.
         AddSong = "add-song",
         /// Shows what came of the last push to YouTube Music.

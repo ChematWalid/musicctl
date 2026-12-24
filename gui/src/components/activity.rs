@@ -8,13 +8,14 @@ use super::menus::thing::run_menu;
 use super::more_button::{more_button, row_menu};
 use super::play_cover::{CoverUse, cover_button};
 use super::problem::problem;
-use super::remedy::remedy;
+use super::remedy::remedies;
 use crate::nav::Command;
 use crate::state::activity::{Filter, Group, Removed, Run, RunState, Whereabouts, duration};
 use crate::state::covers::Art;
 use crate::state::jobs::Job;
 use crate::state::loaded::Answer;
 use crate::state::missing::NOT_DOWNLOADED;
+use crate::state::remedy::remedy;
 use crate::text::{ago, count_tracks, now, took};
 use crate::theme::{size, space};
 
@@ -93,12 +94,16 @@ pub fn activity_item(
 /// it did.
 fn told(ui: &mut Ui<'_>, run: &Run<'_>, title: &str, open: bool) -> Option<ItemEvent> {
     let summary = run.entry.and_then(|entry| entry.summary.as_deref());
-    let missing = run.job.and_then(|job| job.missing.as_ref());
+    let missing = run.missing();
     let about_them = summary.filter(|text| missing.is_some() && text.contains(NOT_DOWNLOADED));
     let summary = summary.filter(|_| about_them.is_none());
-    let used = missing.is_some_and(|missing| {
-        let line = about_them.map_or_else(|| missing.in_words(), str::to_owned);
-        with_button(ui, &line, ("Show the songs", format!("Show the songs: {title}")))
+    let list = missing.and_then(|(words, list)| {
+        let line = about_them.map_or(words, str::to_owned);
+        let Some(list) = list else {
+            ui.text(line).muted().w_fill().selectable();
+            return None;
+        };
+        with_button(ui, &line, ("Show the songs", format!("Show the songs: {title}"))).then_some(list)
     });
     if let Some(job) = run.job {
         own(ui, job, open);
@@ -110,7 +115,7 @@ fn told(ui: &mut Ui<'_>, run: &Run<'_>, title: &str, open: bool) -> Option<ItemE
     if let Some(summary) = summary {
         ui.text(summary).muted().w_fill().selectable();
     }
-    missing.filter(|_| used).map(|missing| ItemEvent::Remedy(missing.list()))
+    list.map(ItemEvent::Remedy)
 }
 
 /// A quiet line, and what can be done about it: the text of the button, and its whole name.
@@ -209,12 +214,13 @@ fn own(ui: &mut Ui<'_>, job: &Job, open: bool) {
                 ui.text(&job.message).muted().text_sm().w_fill();
             }
         }
-        Some(Answer { value, error, warnings }) => {
+        Some(Answer { value, error, warnings, actions }) => {
             // Of a cancelled job the error says only that.
             if let Some(error) = error.as_deref().filter(|_| !job.cancelled) {
                 problem(ui, error);
             }
             quiet(ui, warnings);
+            remedies(ui, actions);
             if let Some(value) = value.as_ref().filter(|value| !value.is_null()) {
                 ui.collapsible("Results").default_open(open).children(|ui| facts(ui, value));
             }

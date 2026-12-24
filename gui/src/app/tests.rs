@@ -27,6 +27,7 @@ mod playing_now;
 mod push;
 mod reading;
 mod refused;
+mod remedies;
 mod search;
 mod settings;
 mod setup;

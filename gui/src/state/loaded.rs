@@ -3,13 +3,15 @@
 use serde::de::DeserializeOwned;
 
 use super::envelope::{Envelope, read};
-use super::problem::Problem;
+use super::problem::{Action, Problem};
 
 /// Something read from musicctl.
 pub struct Loaded<T> {
     pub value: Option<T>,
     pub error: Option<Problem>,
     pub warnings: Vec<String>,
+    /// What the warnings lead to.
+    pub actions: Vec<Action>,
     pub loading: bool,
     /// Number of the latest request; answers to earlier ones are dropped.
     request: u64,
@@ -18,7 +20,15 @@ pub struct Loaded<T> {
 
 impl<T> Default for Loaded<T> {
     fn default() -> Self {
-        Loaded { value: None, error: None, warnings: Vec::new(), loading: false, request: 0, outdated: false }
+        Loaded {
+            value: None,
+            error: None,
+            warnings: Vec::new(),
+            actions: Vec::new(),
+            loading: false,
+            request: 0,
+            outdated: false,
+        }
     }
 }
 
@@ -38,8 +48,9 @@ impl<T> Loaded<T> {
     /// Takes the answer to `request`, unless a later one was made.
     pub fn finish(&mut self, request: u64, answer: Answer<T>) {
         if self.is_latest(request) {
-            let Answer { value, error, warnings } = answer;
-            *self = Loaded { value, error, warnings, loading: false, request, outdated: self.outdated };
+            let Answer { value, error, warnings, actions } = answer;
+            *self =
+                Loaded { value, error, warnings, actions, loading: false, request, outdated: self.outdated };
         }
     }
 
@@ -63,6 +74,8 @@ pub struct Answer<T> {
     pub value: Option<T>,
     pub error: Option<Problem>,
     pub warnings: Vec<String>,
+    /// What the warnings lead to.
+    pub actions: Vec<Action>,
 }
 
 impl<T> From<Result<T, String>> for Answer<T> {
@@ -71,7 +84,7 @@ impl<T> From<Result<T, String>> for Answer<T> {
             Ok(value) => (Some(value), None),
             Err(error) => (None, Some(error.into())),
         };
-        Answer { value, error, warnings: Vec::new() }
+        Answer { value, error, warnings: Vec::new(), actions: Vec::new() }
     }
 }
 
@@ -87,10 +100,13 @@ pub fn answer<T: DeserializeOwned>(result: Result<Envelope, String>) -> Answer<T
         _ => None,
     };
     let warnings = if nothing && error.is_some() { Vec::new() } else { envelope.meta.warnings };
+    let actions = envelope.meta.actions;
     match read(envelope.data) {
-        _ if nothing && error.is_some() => Answer { value: None, error, warnings },
-        Ok(value) => Answer { value: Some(value), error, warnings },
-        Err(unreadable) => Answer { value: None, error: error.or(Some(unreadable.into())), warnings },
+        _ if nothing && error.is_some() => Answer { value: None, error, warnings, actions },
+        Ok(value) => Answer { value: Some(value), error, warnings, actions },
+        Err(unreadable) => {
+            Answer { value: None, error: error.or(Some(unreadable.into())), warnings, actions }
+        }
     }
 }
 

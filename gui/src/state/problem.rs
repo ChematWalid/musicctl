@@ -9,16 +9,29 @@ use serde::Deserialize;
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     Undo,
+    Versions,
     PreviewSync,
     PruneOrphans,
     MoveLibrary,
+    ShowLibrary,
+    AddSongs,
+    AddSong,
     LoginSpotify,
     LoginYtmusic,
     LoginLastfm,
     Accounts,
+    InstallPrograms,
+    UpdatePrograms,
+    EditSettings,
+    CreateConfig,
+    SetSecret,
+    SmartStarters,
     CountPlays,
+    ImportHistory,
+    NextSong,
+    RefreshPlayers,
     EarlierDays,
-    /// None, or one that this window does not know.
+    /// None, or one that the GUI does not know.
     #[default]
     #[serde(other)]
     Nothing,

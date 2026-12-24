@@ -10,6 +10,7 @@ use super::message::message;
 use super::model::Model;
 use super::problem::Problem;
 use super::queue::Queue;
+use super::remedy::remedy;
 use super::shared::{Shared, Undo};
 use super::suggestions::Suggestions;
 use crate::args;
@@ -40,6 +41,11 @@ impl Shared {
                 match result {
                     Ok(e) if e.ok => {
                         let toast = message(ui, done).success();
+                        let way = e.meta.actions.iter().find_map(|action| remedy(*action));
+                        let toast = match way {
+                            Some((name, command)) => toast.action(name, command),
+                            None => toast,
+                        };
                         drop(match e.meta.warnings.as_slice() {
                             [] => toast,
                             warnings => toast.description(warnings.join("\n")).persistent(),

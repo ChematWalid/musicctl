@@ -3,7 +3,7 @@
 use cpui::{IconName, Ui};
 
 use super::{headline, room, words};
-use crate::nav::Command;
+use crate::components::remedy::remedies;
 use crate::state::shared::Shared;
 use crate::state::year::{IMPORT, Review};
 use crate::theme::space;
@@ -18,12 +18,8 @@ pub fn earlier(ui: &mut Ui<'_>, shared: &mut Shared, review: &Review) {
         let title = if empty { "Nothing to tell yet" } else { "Did you listen on Spotify before?" };
         headline(ui, title);
         if empty {
-            let hint = "“Count what I listen to” in Settings notes from now on what you play, also in other \
-                        players.";
-            ui.text(format_args!("There are too few plays of {}. {hint}", review.year)).w_fill();
-            if ui.button("Open Settings").icon(IconName::Settings).outline().clicked() {
-                ui.trigger(Command::Settings);
-            }
+            ui.text(format_args!("There are too few plays of {}.", review.year)).w_fill();
+            remedies(ui, &[review.action]);
         }
         let how = "Your plays from there can be added, for this year and those before. Ask Spotify for your \
                    “Extended streaming history” on its privacy page. It comes by mail, often after some \

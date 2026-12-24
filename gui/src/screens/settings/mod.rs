@@ -99,6 +99,10 @@ impl Settings {
         }
     }
 
+    pub fn show_library(&mut self) {
+        self.tab = Tab::Library;
+    }
+
     pub fn show_accounts(&mut self) {
         self.tab = Tab::Accounts;
     }

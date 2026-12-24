@@ -112,3 +112,22 @@ fn a_run_that_failed_is_red_as_before() {
     assert_eq!(harness.all(Role::Alert).len(), 1, "a red box");
     assert!(shows(&harness, "Failed"));
 }
+
+#[test]
+fn what_a_timer_missed_is_a_quiet_line_too() {
+    let (client, mut harness) = start();
+    let mut sync = recent("1", 1.0, "sync", "Sync everything", Value::Null);
+    sync["missing"] = 3.into();
+    let mut pull = recent("2", 2.0, "pull ytmusic", "Merge edits", Value::Null);
+    pull["missing"] = 1.into();
+    answer(&client, "activity", json!([sync, pull]));
+    answer(&client, "doctor", json!({"findings": []}));
+    harness.app.shared.activity.reload();
+    harness.app.page = Page::Activity;
+    until(&mut harness, "3 songs could not be downloaded");
+    harness.settle();
+    assert!(shows(&harness, "1 song could not be downloaded") && !shows(&harness, "with problems"));
+    assert!(harness.find(Role::Button, "Show the songs: Merge edits").is_none(), "nobody knows which");
+    harness.click(Role::Button, "Show the songs: Sync everything");
+    draw_until(&mut harness, "the problems", |harness| harness.app.page == Page::Upkeep);
+}

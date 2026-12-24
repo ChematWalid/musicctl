@@ -4,6 +4,7 @@ use cpui::Ui;
 
 use super::problem::{problem, problem_with_help};
 use super::reading::waiting;
+use super::remedy::remedies;
 use crate::state::loaded::Loaded;
 use crate::state::reading::Progress;
 
@@ -25,6 +26,7 @@ pub fn loaded_from_library<T>(
     for text in &slot.warnings {
         problem(ui, text);
     }
+    remedies(ui, &slot.actions);
     // What was read before stays while it is read again: nothing moves.
     if slot.loading && slot.value.is_none() {
         waiting(ui, reading);

@@ -109,11 +109,18 @@ mod tests {
     use super::*;
 
     /// What only the buttons of messages ask for.
-    const BY_BUTTON: [Command; 10] = [
+    const BY_BUTTON: [Command; 17] = [
         Command::OwnOrder,
         Command::NextPreview,
         Command::Activity,
         Command::Accounts,
+        Command::Folders,
+        Command::Programs,
+        Command::Rules,
+        Command::CountPlays,
+        Command::ImportPlays,
+        Command::UpdatePlayers,
+        Command::Orphans,
         Command::AddSong,
         Command::Pushed,
         Command::Problems,

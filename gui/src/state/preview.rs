@@ -62,7 +62,10 @@ fn changes(result: Result<Envelope, String>) -> Answer<Vec<Change>> {
     let message = envelope.message();
     // One that found problems may still say what it would do about them.
     match envelope.meta.would {
-        Some(changes) => Answer { value: Some(changes), error: None, warnings: envelope.meta.warnings },
+        Some(changes) => {
+            let (warnings, actions) = (envelope.meta.warnings, envelope.meta.actions);
+            Answer { value: Some(changes), error: None, warnings, actions }
+        }
         None if envelope.ok => Err("This musicctl does not say what it would change.".to_owned()).into(),
         None => Err(message).into(),
     }

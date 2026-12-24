@@ -408,6 +408,6 @@ fn counting_is_turned_on_beside_the_setting_that_needs_it() {
             .find(Role::Button, "Include the days that are there: Songs of a day when its playlist goes")
             .is_some()
     );
-    harness.click(Role::Button, "Count what I play: Never delete");
+    harness.click(Role::Button, "Count what I listen to: Never delete");
     assert_eq!(until_called(&client, &mut harness, "timer enable")[0], "timer enable watch");
 }
