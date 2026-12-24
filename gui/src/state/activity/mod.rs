@@ -167,7 +167,8 @@ impl Run<'_> {
         }
     }
 
-    /// Whether it did only a part. Songs that could not be downloaded are no such problem.
+    /// Whether it did only a part. Songs that could not be downloaded are no such problem, unless the log has counted
+    /// them and calls it a failure all the same: then none of them came.
     pub fn has_problems(&self) -> bool {
         let result = self.job.and_then(|job| job.result.as_ref());
         let missing = self.job.and_then(|job| job.missing.as_ref());
@@ -175,7 +176,7 @@ impl Run<'_> {
         self.state() == RunState::Done
             && (result.is_some_and(|it| it.error.is_some())
                 // It returned data, and an exit code that says not all of it went well.
-                || self.entry.is_some_and(|entry| entry.state == RunState::Failed && !only_missing))
+                || self.entry.is_some_and(|entry| entry.state == RunState::Failed && (!only_missing || entry.missing > 0)))
     }
 
     /// Problems count as failures.

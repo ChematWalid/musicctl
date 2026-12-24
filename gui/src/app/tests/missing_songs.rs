@@ -74,6 +74,22 @@ fn songs_that_are_missing_are_one_line_with_a_way_to_them() {
 }
 
 #[test]
+fn a_run_that_got_none_of_its_songs_has_failed() {
+    let data = json!({"downloaded": 0, "failed": 4, "not_downloaded": rows(&SONGS)});
+    let (client, mut harness) = ran(1, data, &warnings(&SONGS));
+    let mut entry = recent("1", 0.0, "recommend --daily", "Make today's playlist", Value::Null);
+    (entry["origin"], entry["state"], entry["missing"]) = ("gui".into(), "failed".into(), 4.into());
+    answer(&client, "activity", json!([entry]));
+    harness.app.shared.activity.reload();
+    draw_until(&mut harness, "both in one", |harness| harness.app.shared.jobs.all()[0].entry.is_some());
+    harness.settle();
+    assert!(shows(&harness, "Finished with problems"));
+    harness.click(Role::RadioButton, "Failed");
+    harness.settle();
+    assert!(shows(&harness, "Make today's playlist"));
+}
+
+#[test]
 fn the_summary_of_the_log_is_the_line_when_it_says_how_many() {
     let data = json!({"downloaded": 17, "failed": 3, "not_downloaded": rows(&SONGS[..3])});
     let (client, mut harness) = ran(0, data, &warnings(&SONGS[..3]));
