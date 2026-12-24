@@ -15,6 +15,7 @@ use super::collections::Collections;
 use super::config::Settings;
 use super::counting::Counting;
 use super::daily::Daily;
+use super::downloads::Lists;
 use super::filter::Filter;
 use super::home::Home;
 use super::library::{Details, Source};
@@ -91,7 +92,7 @@ fn first_page(last: Page) -> Page {
 impl Model {
     /// Shows what `window` remembers. The tasks are what finished calls do, in the window's thread.
     pub fn new(client: Arc<dyn Client>, window: Window) -> (Model, Receiver<Task>) {
-        let (shared, inbox) = Shared::new(client);
+        let (shared, inbox) = Shared::new(client, Lists::new(window.folder().join("lists")));
         let state = &window.state;
         let without_guide = state.without_guide;
         let model = Model {

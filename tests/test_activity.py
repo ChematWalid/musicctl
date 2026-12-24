@@ -12,6 +12,7 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import asdict
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,8 @@ from musicctl.commands import COMMANDS, CommandSpec, Context, player
 from musicctl.core import activity
 from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
-from musicctl.errors import MusicctlError
+from musicctl.errors import MusicctlError, NothingYetError
+from musicctl.platform import programs
 from musicctl.query import playing
 from musicctl.server import RpcServer, Service
 from musicctl.services import ytmusic
@@ -33,7 +35,7 @@ from musicctl.sources.base import RemoteTrack
 from musicctl.sources.spotify import auth as spotify
 from musicctl.ui.plural import count
 from tests.conftest import executable, private, wait_for
-from tests.test_serve import post
+from tests.test_serve import call, post
 from tests.test_serve_jobs import Listener, command, rpc  # noqa: F401
 from tests.test_sync_engine import FakeSource, remote
 
@@ -272,6 +274,65 @@ def test_secrets_are_never_recorded(
     text = (cfg.state_dir / "activity.jsonl").read_text()
     assert len(log_of(cfg)) == 1
     assert "secretsecret" not in text and "***" in text
+    if SECRET in "".join(args):
+        assert not log_of(cfg)[0]["args"], "without the secret it would do something else"
+
+
+ODD_WORDS = ["playlist", "create", "--", 'It\'s a "mix" %PATH% C:\\new مرحبا']
+
+
+@pytest.mark.parametrize("system", ["posix", "windows"])
+def test_a_job_knows_its_entry_whatever_a_command_line_looks_like(
+    rpc: RpcServer,  # noqa: F811
+    cfg: MusicConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    system: str,
+) -> None:
+    """The client gets the id with the job, and the entry has the arguments as they were."""
+    monkeypatch.setattr(
+        programs, "command_line", import_module(f"musicctl.platform.{system}.programs").command_line
+    )
+    listener = Listener(rpc)
+    started = call(rpc, "start", args=ODD_WORDS, title="Make “It's a mix”")
+    listener.finished(started["job"])
+    [entry] = log_of(cfg)
+    assert entry["id"] == started["entry"]
+    assert entry["args"] == ODD_WORDS
+    assert entry["title"] == "Made “It's a mix”"
+
+
+def test_a_job_without_a_title_has_that_of_its_command(rpc: RpcServer, cfg: MusicConfig) -> None:  # noqa: F811
+    listener = Listener(rpc)
+    listener.finished(call(rpc, "start", args=["playlist", "create", "Mix"])["job"])
+    assert [entry["title"] for entry in log_of(cfg)] == ["Created the playlist Mix"]
+
+
+def test_what_only_reads_is_not_recorded_whatever_its_title(rpc: RpcServer, cfg: MusicConfig) -> None:  # noqa: F811
+    listener = Listener(rpc)
+    listener.finished(call(rpc, "start", args=["list"], title="Look")["job"])
+    assert log_of(cfg) == []
+
+
+def test_arguments_are_left_out_when_they_are_very_long(sandbox: Path, cfg: MusicConfig) -> None:
+    """Half a command does something else."""
+    assert musicctl(sandbox, "playlist", "delete", *["x" * 100] * 50) != 0
+    [entry] = log_of(cfg)
+    assert entry["args"] == () or entry["args"] == []
+
+
+def test_a_start_without_anything_is_no_failure(
+    command: Any,  # noqa: F811
+    sandbox: Path,
+    cfg: MusicConfig,
+) -> None:
+    def run(ctx: Context) -> int:
+        raise NothingYetError("There is nothing to start from yet.", action="add_songs")
+
+    command("begin", run, mutates=True)
+    assert musicctl(sandbox, "begin") == 1
+    [entry] = log_of(cfg)
+    assert (entry["state"], entry["error"]) == ("done", None)
+    assert (entry["summary"], entry["action"]) == ("There is nothing to start from yet.", "add_songs")
 
 
 def test_the_login_address_is_not_recorded(

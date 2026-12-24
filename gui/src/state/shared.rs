@@ -10,6 +10,7 @@ use super::activity::Activity;
 use super::client::Client;
 use super::controls::Controls;
 use super::covers::{Art, Covers};
+use super::downloads::Lists;
 use super::dragging::Dragged;
 use super::jobs::Jobs;
 use super::library::{Playlist, Source};
@@ -72,6 +73,8 @@ pub struct Shared {
     pub push: Push,
     /// The settings, and choices that musicctl knows.
     pub options: Loaded<Options>,
+    /// What musicctl is given to read.
+    pub lists_of_songs: Lists,
     /// Songs that were not downloaded.
     pub refusals: Refusals,
     pub covers: Covers,
@@ -88,7 +91,7 @@ pub struct Shared {
 }
 
 impl Shared {
-    pub fn new(client: Arc<dyn Client>) -> (Shared, Receiver<Task>) {
+    pub fn new(client: Arc<dyn Client>, lists_of_songs: Lists) -> (Shared, Receiver<Task>) {
         let (sender, inbox) = channel();
         let shared = Shared {
             client,
@@ -109,6 +112,7 @@ impl Shared {
             preview: Preview::default(),
             push: Push::default(),
             options: Loaded::default(),
+            lists_of_songs,
             refusals: Refusals::default(),
             covers: Covers::default(),
             likes: Likes::default(),

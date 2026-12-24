@@ -10,7 +10,7 @@ use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::play_cover::CoverUse;
 use crate::components::run_details::{DETAILS, RunDetails, run_details};
-use crate::state::activity::{Entry, Filter, Group, Kind, Run, Subject, by_day, duration};
+use crate::state::activity::{Entry, Filter, Group, Run, Subject, by_day, duration};
 use crate::state::covers::{Art, Covers};
 use crate::state::library::{Playlist, Source};
 use crate::state::picked::copy;
@@ -124,7 +124,7 @@ fn on_item(
 ) {
     match (event, job, entry) {
         (ItemEvent::Cancel, Some(number), _) => shared.cancel(ui, number),
-        (ItemEvent::Again, _, Some(entry)) => again(ui, shared, &entry),
+        (ItemEvent::Again, _, Some(entry)) => shared.again(ui, &entry),
         (ItemEvent::Copy(text), ..) => copy(ui, &text, "Copied"),
         (ItemEvent::BringBack(batch), ..) => shared.bring_back(ui, &batch),
         (ItemEvent::Remedy(command), ..) => ui.trigger(command),
@@ -173,15 +173,6 @@ fn about(
             let does = file.as_ref().map(|_| (CoverUse::Play, format!("Play {label}")));
             (RunCover { art, does }, file.map(About::Song))
         }
-    }
-}
-
-/// Playback is no job: it ends with the window.
-fn again(ui: &Ui<'_>, shared: &mut Shared, entry: &Entry) {
-    match (entry.again(), entry.kind) {
-        (Some(args), Kind::Playback) => shared.play(ui, args),
-        (Some(args), _) => shared.run(ui, entry.title.clone(), args),
-        (None, _) => {}
     }
 }
 

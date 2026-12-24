@@ -77,7 +77,8 @@ fn the_guide_says_why_and_keeps_its_other_choices() {
 fn a_message_has_no_button_for_it() {
     let (client, mut harness) = start();
     leave_out_timers(&client, &mut harness);
-    harness.app.shared.error = Some(Problem { text: "No plays yet.".into(), action: Action::CountPlays });
+    harness.app.shared.error =
+        Some(Problem { text: "No plays yet.".into(), action: Action::CountPlays, is_hint: false });
     until(&mut harness, "No plays yet.");
     harness.settle();
     assert!(harness.find(Role::Button, COUNT).is_none());

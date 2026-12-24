@@ -166,7 +166,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   what to type into the app, makes a password (shown once), and says which app was here last.
 - **Activity** (songs that a run could not download are one line that leads to them; only what failed is red):
   what musicctl did and does now, from the GUI, terminals and timers, with the cover
-  of the playlist or song it was about. Work of this
+  of the playlist or song it was about. “Try again” does the same once more, also for a list of songs. Work of this
   window also has its progress, results and log; the sidebar shows what runs, and cancels it.
 
 What went wrong is said on the page where it happened, until you close the message or leave the page.
@@ -252,7 +252,8 @@ is where the events of musicctl go.
 `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one over `musicctl
 serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read,
 `reading.rs` how far musicctl is with the files of the library, `changes.rs` runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
-the log of every place (by day, repeated runs as one, what can be done again), `questions.rs` the
+the log of every place (by day, repeated runs as one, what can be done again; a job knows its entry by the id that
+`start` returns), `questions.rs` the
 dialogs, `notice.rs` messages that stay, `suggestions.rs` songs to try and what is done with each, `daily.rs`
 the playlist of each day and its timer, `home.rs` the rows of Home: how one looks depends on its `kind`, not on its
 name, so a new row in `musicctl/services/home.py` needs no change here. `browse/` is the list on the screen: what is selected, playing

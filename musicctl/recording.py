@@ -11,11 +11,11 @@ from contextlib import contextmanager
 from dataclasses import replace
 
 from .actions import Action
-from .core.activity import ActivityLog, Origin, State
+from .core.activity import ActivityLog, Entry, Origin, State
 from .core.config import MusicConfig
 from .core.jobs import current_job
 from .core.secrets import HIDDEN, redact
-from .errors import EXIT_CANCELLED, EXIT_PARTIAL, MusicctlError, UnreadableError
+from .errors import EXIT_CANCELLED, EXIT_PARTIAL, MusicctlError, NothingYetError, UnreadableError
 from .platform import programs
 from .platform.timers import started_by_timer
 from .ui.output import Output
@@ -66,15 +66,15 @@ def _clean(text: str) -> str:
     return _URL_SECRET.sub(rf"\1{HIDDEN}", str(redact(text)))
 
 
-def command_line(argv: list[str], hidden: list[str]) -> str:
-    """`argv` as one line for the log; `hidden` are argument values that must not be in it."""
+def _words(argv: list[str], hidden: list[str]) -> list[str]:
+    """`argv` without secrets; `hidden` are argument values that must not be in the log."""
     words = []
     for word in redact(argv):
         for value in hidden:
             if word == value or word.endswith(f"={value}"):
                 word = word.removesuffix(value) + HIDDEN
-        words.append(_clean(word))
-    return _without(programs.command_line(words), hidden)
+        words.append(_without(_clean(word), hidden))
+    return words
 
 
 def _without(text: str, hidden: list[str]) -> str:
@@ -123,6 +123,30 @@ def _raised(exc: BaseException) -> tuple[str, Action]:
     return str(exc) or type(exc).__name__, exc.action if isinstance(exc, MusicctlError) else ""
 
 
+def _begin(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], title: str) -> Entry:
+    """The entry of a run that begins. Without its secrets it would do something else: then it has no arguments."""
+    job, hidden = current_job(), args.spec.secrets_of(args)
+    words = _words(argv, hidden)
+    return ActivityLog(cfg.state_dir).start(
+        origin(),
+        _without(programs.command_line(words), hidden),
+        _without(_clean((job and job.title) or title), hidden),
+        args.spec.kind_of(args),
+        argv if words == argv else (),
+        job.entry if job else "",
+    )
+
+
+def _words_at_the_end(
+    state: State, why: str | None, message: str, hidden: list[str]
+) -> tuple[str | None, str | None]:
+    """The error and the summary. What `why` says of a run that is `done` is no error."""
+    error = why and _without(_clean(why), hidden)
+    if state == "done" and error:
+        return None, error
+    return error, None if hidden else _summary(message)
+
+
 class Outcome:
     """Receives the exit code of a recorded run."""
 
@@ -142,11 +166,9 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
     if not title:
         yield outcome
         return
-    hidden = args.spec.secrets_of(args)
     journal, began = ActivityLog(cfg.state_dir), time.monotonic()
     try:
-        words = _without(_clean(title), hidden)
-        entry = journal.start(origin(), command_line(argv, hidden), words, args.spec.kind_of(args))
+        entry = _begin(cfg, args, argv, title)
     except (OSError, UnreadableError) as exc:
         log.warning("This run is not recorded: %s", exc)
         yield outcome
@@ -164,14 +186,15 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
     except KeyboardInterrupt:
         state = "cancelled"
         raise
+    except NothingYetError as exc:
+        state, why = "done", _raised(exc)
+        raise
     except BaseException as exc:
         why = _raised(exc)
         raise
     finally:
         entry = replace(entry, removed=out.removed, action=why[1], missing=out.missing)
-        hidden = args.spec.secrets_of(args)
-        error = why[0] and _without(_clean(why[0]), hidden)
-        summary = None if hidden else _summary(out.message)
+        error, summary = _words_at_the_end(state, why[0], out.message, args.spec.secrets_of(args))
         try:
             journal.finish(entry, state, time.monotonic() - began, error, summary)
         except (OSError, UnreadableError) as exc:

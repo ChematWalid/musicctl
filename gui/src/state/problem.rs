@@ -42,6 +42,8 @@ pub enum Action {
 pub struct Problem {
     pub text: String,
     pub action: Action,
+    /// It is normal at the start, and nothing went wrong.
+    pub is_hint: bool,
 }
 
 impl Deref for Problem {
@@ -54,7 +56,7 @@ impl Deref for Problem {
 
 impl From<String> for Problem {
     fn from(text: String) -> Problem {
-        Problem { text, action: Action::Nothing }
+        Problem { text, ..Problem::default() }
     }
 }
 

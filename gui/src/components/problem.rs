@@ -24,9 +24,18 @@ pub fn problem(ui: &mut Ui<'_>, text: &str) {
 }
 
 /// The same, with a button for what helps.
-pub fn problem_with_help(ui: &mut Ui<'_>, Problem { text, action }: &Problem) {
-    problem(ui, text);
-    remedies(ui, &[*action]);
+pub fn problem_with_help(ui: &mut Ui<'_>, why: &Problem) {
+    explained(ui, why);
+    remedies(ui, &[why.action]);
+}
+
+/// Without the button. A hint is no error, so it is not red.
+pub fn explained(ui: &mut Ui<'_>, why: &Problem) {
+    if why.is_hint {
+        ui.text(&why.text).muted().w_fill().selectable();
+    } else {
+        problem(ui, &why.text);
+    }
 }
 
 /// Says `why` musicctl does not answer.

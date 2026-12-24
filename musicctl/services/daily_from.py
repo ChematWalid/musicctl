@@ -7,7 +7,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from ..core.store import PlaylistStore
-from ..errors import MusicctlError
+from ..errors import NothingYetError
 from .recommend import SeedSpec, most_played, pick_seeds, resolve_seeds
 
 log = logging.getLogger("musicctl")
@@ -69,7 +69,7 @@ def choose(
     Where to start today, rather not from the songs in `avoid`.
 
     Raises:
-        MusicctlError: If nothing was played yet and there is no playlist either.
+        NothingYetError: If nothing was played yet and there is no playlist either.
     """
     spec = parse(lines)
     playlists = _there(store, spec.playlists)
@@ -90,7 +90,10 @@ def _from_plays(store: PlaylistStore, history_source: str, avoid: Collection[str
     if songs := pick_seeds(store, [], [], False, SEEDS, history_source, avoid):
         reason = f"Based on {names_of_artists(songs)} in your playlists"
         return Basis(_as_seeds(songs), tuple(songs), reason)
-    raise MusicctlError("There is nothing to start from yet: play some music first.")
+    raise NothingYetError(
+        "There is nothing to start from yet: play some songs, or put some into a playlist.",
+        action="add_songs",
+    )
 
 
 def _as_seeds(songs: Sequence[str]) -> list[dict[str, str]]:

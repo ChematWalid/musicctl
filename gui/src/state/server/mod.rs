@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 use self::http::{Address, Lost, serves};
 use self::process::{read_state, stop};
-use super::client::{Client, Event, JobId};
+use super::client::{Client, Event, JobId, Started};
 use super::envelope::{Envelope, read};
 
 const RETRY: Duration = Duration::from_secs(5);
@@ -176,8 +176,8 @@ impl Client for Server {
         read(self.call("command", &json!({"args": args}))?)
     }
 
-    fn start(&self, args: &[String]) -> Result<JobId, String> {
-        Ok(self.call("start", &json!({"args": args}))?["job"].take())
+    fn start(&self, args: &[String], title: &str) -> Result<Started, String> {
+        read(self.call("start", &json!({"args": args, "title": title}))?)
     }
 
     fn cancel(&self, job: &JobId) -> Result<(), String> {
