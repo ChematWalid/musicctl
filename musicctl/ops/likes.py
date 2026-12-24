@@ -71,16 +71,17 @@ def change(app: App, files: Sequence[str], wish: Wish, dry_run: bool = False) ->
     The playlist is remembered, so that a new one called "Liked" does not take its place.
 
     Raises:
-        UsageError: If one is not in the library. Then nothing is changed.
+        UsageError: If one is not in the library. Then nothing is changed. To unlike a song, it only has to
+            be liked: its file may be gone.
     """
     store = app.store
     files = list(dict.fromkeys(files))
-    for file in files:
-        if Path(file).name != file or not (store.cfg.tracks_dir / file).is_file():
-            raise UsageError(f"The library has no file {file!r}.")
     name, before = liked_name(store), liked_files(store)
     liked = [file for file in files if file not in before] if wish != "unlike" else []
     unliked = [file for file in files if file in before] if wish != "like" else []
+    for file in files:
+        if file not in unliked and (Path(file).name != file or not (store.cfg.tracks_dir / file).is_file()):
+            raise UsageError(f"The library has no file {file!r}.")
     if not dry_run:
         if unliked:
             _warn_synced(store, name, unliked)
