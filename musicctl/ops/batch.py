@@ -22,6 +22,7 @@ from ..download import (
     way_out,
     written_by_others,
 )
+from ..errors import ProgramMissingError
 from ..inputs.batch import BatchItem
 from .duplicates import DuplicatePolicy
 from .edit import add_track
@@ -64,6 +65,8 @@ class BatchReport:
     failed: list[dict[str, Any]] = field(default_factory=list)
     left: list[dict[str, Any]] = field(default_factory=list)
     errors: int = 0
+    needs: str = ""
+    """A program without which rows failed. A second run then adds only those."""
 
 
 def add_batch(
@@ -118,6 +121,8 @@ def _add_row(
         log.error("Row %d failed (%s): %s", row, hint, exc, extra=way_out(exc, targets[0]))
         report.failed.append({"row": row, **refusal(hint, exc)})
         report.errors += 1
+        if isinstance(exc, ProgramMissingError) and options.on_duplicate == "skip":
+            report.needs = exc.program
         return
     results = _add_to(store, targets, track, position, options, report.changed)
     report.items.append({"row": row, "track": track.path.name, "results": results})

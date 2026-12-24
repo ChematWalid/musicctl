@@ -133,6 +133,10 @@ class ActivityLog:
             self._append(entry)
         return entry
 
+    def forget(self, entry: Entry) -> None:
+        """Leave out a run that ended. Raises `OSError` when the log cannot be written."""
+        self._append(replace(entry, kind="playback", state="done"))
+
     def finish(
         self, entry: Entry, state: State, seconds: float, error: str | None, summary: str | None
     ) -> None:

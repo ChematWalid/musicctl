@@ -1,6 +1,6 @@
 //! Playlists in rows, to compare them.
 
-use cpui::{Align, IconName, Response, TableResponse, Ui};
+use cpui::{Align, IconName, Response, Sizing, TableResponse, Ui};
 
 use super::bare_table::{bare, row_at, row_place};
 use super::column_names::{ColumnName, column_names};
@@ -21,7 +21,7 @@ use crate::state::playlist_order::{PlaylistKey, when};
 use crate::state::sorting::Order;
 use crate::state::trail::Scrolled;
 use crate::text::{count_tracks, long_day};
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 pub struct PlaylistTable<'a> {
     pub playlists: &'a [&'a Playlist],
@@ -54,7 +54,12 @@ struct Column {
 /// A new column is an entry here. The first is the one with the covers.
 const COLUMNS: [Column; 8] = [
     Column {
-        name: ColumnName { title: "Name", sort: Some(PlaylistKey::Name), width: None, align: Align::Start },
+        name: ColumnName {
+            title: "Name",
+            sort: Some(PlaylistKey::Name),
+            width: Sizing::FILL,
+            align: Align::Start,
+        },
         text: None,
         from: 0.0,
     },
@@ -83,7 +88,7 @@ const fn number(
     from: f32,
     text: fn(&Playlist) -> String,
 ) -> Column {
-    let name = ColumnName { title, sort: Some(key), width: Some(width), align: Align::End };
+    let name = ColumnName { title, sort: Some(key), width: Sizing::Fixed(width), align: Align::End };
     Column { name, text: Some(text), from }
 }
 
@@ -107,14 +112,15 @@ impl PlaylistTable<'_> {
         mut art: impl FnMut(&Ui<'_>, &Playlist) -> Art,
         playing: impl Fn(&Playlist) -> Option<bool>,
     ) -> Option<TableEvent> {
-        let width = size::window(self.width);
+        let width = size::window(self.width) / ui.theme().text_scale;
         let shown: Vec<_> = COLUMNS.iter().filter(|column| width >= column.from).collect();
-        let declared: Vec<_> = shown.iter().map(|column| column.name.declare()).collect();
+        let declared: Vec<_> = shown.iter().map(|column| column.name.declare(&ui.theme())).collect();
+        let height = track_row(&ui.theme());
         let name: Option<String> = ui.local("chosen", || None);
         let chosen = self.playlists.iter().position(|playlist| Some(&playlist.name) == name.as_ref());
         let (mut cursor, mut rowing) = (chosen, Rowing { hover: RowHover::new(ui), chosen, played: None });
         let mut rows = |ui: &mut Ui<'_>| {
-            let table = ui.table(&declared, self.playlists.len()).row_height(size::TRACK_ROW).h_fill();
+            let table = ui.table(&declared, self.playlists.len()).row_height(height).h_fill();
             table.selected(&mut cursor).show(|row, i| {
                 let playlist = self.playlists[i];
                 row.cell(|ui| rowing.name(ui, i, playlist, &art(ui, playlist), playing(playlist)));

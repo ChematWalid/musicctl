@@ -38,7 +38,7 @@ fn a_smart_playlist_has_one_menu_with_what_its_rule_does() {
     harness.click(Role::Button, "More about Built");
     harness.settle();
     let on_rules = items(&harness);
-    for item in ["Play", "Update now", "Edit rule…", "Rename…", "Delete rule…", "Delete…"] {
+    for item in ["Play", "Update now", "Edit rule…", "Rename…", "Delete rule…", "Delete"] {
         assert!(on_rules.contains(&item.to_owned()), "{item} in {on_rules:?}");
     }
     close_menu(&mut harness);

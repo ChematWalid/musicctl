@@ -1,6 +1,6 @@
 //! The columns of a list of songs. A new one is an entry in [`COLUMNS`].
 
-use cpui::{Align, IconName, RichTextUi, Ui};
+use cpui::{Align, IconName, RichTextUi, Sizing, Ui};
 
 use super::column_names::ColumnName;
 use super::track_table::TrackTable;
@@ -38,32 +38,52 @@ pub enum Cell {
 /// playlist that a rule filled does not know the lengths.
 const COLUMNS: [Column; 9] = [
     Column {
-        name: ColumnName { title: "", sort: None, width: Some(size::COLUMN_GRIP), align: Align::Start },
+        name: ColumnName {
+            title: "",
+            sort: None,
+            width: Sizing::Fixed(size::COLUMN_GRIP),
+            align: Align::Start,
+        },
         cell: Cell::Grip,
         is_shown: |table| table.numbered,
     },
     Column {
-        name: ColumnName { title: "#", sort: None, width: Some(size::COLUMN_INDEX), align: Align::End },
+        name: ColumnName {
+            title: "#",
+            sort: None,
+            width: Sizing::Fixed(size::COLUMN_INDEX),
+            align: Align::End,
+        },
         cell: Cell::Plain(position),
         is_shown: |table| table.numbered,
     },
     Column {
-        name: ColumnName { title: "Title", sort: Some(SortKey::Title), width: None, align: Align::Start },
+        name: ColumnName {
+            title: "Title",
+            sort: Some(SortKey::Title),
+            width: Sizing::Grow(1.5),
+            align: Align::Start,
+        },
         cell: Cell::Song,
         is_shown: |_| true,
     },
     Column {
-        name: ColumnName { title: "Lyrics", sort: None, width: None, align: Align::Start },
+        name: ColumnName { title: "Lyrics", sort: None, width: Sizing::FILL, align: Align::Start },
         cell: Cell::Plain(lyrics),
         is_shown: |table| table.lyrics,
     },
     Column {
-        name: ColumnName { title: "Album", sort: Some(SortKey::Album), width: None, align: Align::Start },
+        name: ColumnName {
+            title: "Album",
+            sort: Some(SortKey::Album),
+            width: Sizing::FILL,
+            align: Align::Start,
+        },
         cell: Cell::Album,
         is_shown: |table| table.has_room(size::ALBUM_FROM),
     },
     Column {
-        name: ColumnName { title: "", sort: None, width: Some(size::HIT), align: Align::Center },
+        name: ColumnName { title: "", sort: None, width: Sizing::Fixed(size::HIT), align: Align::Center },
         cell: Cell::Like,
         is_shown: |table| table.likes.is_some(),
     },
@@ -71,7 +91,7 @@ const COLUMNS: [Column; 9] = [
         name: ColumnName {
             title: "Added",
             sort: Some(SortKey::Added),
-            width: Some(size::COLUMN_ADDED),
+            width: Sizing::Fixed(size::COLUMN_ADDED),
             align: Align::End,
         },
         cell: Cell::Plain(added),
@@ -81,7 +101,7 @@ const COLUMNS: [Column; 9] = [
         name: ColumnName {
             title: "Plays",
             sort: Some(SortKey::Plays),
-            width: Some(size::COLUMN_PLAYS),
+            width: Sizing::Fixed(size::COLUMN_PLAYS),
             align: Align::End,
         },
         cell: Cell::Plain(|ui, track| number(ui, track.plays.map(|plays| plays.to_string()))),
@@ -91,7 +111,7 @@ const COLUMNS: [Column; 9] = [
         name: ColumnName {
             title: "Length",
             sort: Some(SortKey::Length),
-            width: Some(size::COLUMN_LENGTH),
+            width: Sizing::Fixed(size::COLUMN_LENGTH),
             align: Align::End,
         },
         cell: Cell::Plain(|ui, track| {

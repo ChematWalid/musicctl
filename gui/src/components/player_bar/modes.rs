@@ -148,7 +148,8 @@ fn button<M: Copy + PartialEq>(
         Some(_) => with_key(&format!("{state}. Click {}", next.click), look.command),
         None => look.refusal.clone(),
     };
-    let button = ui.stack().size(size::HIT, size::HIT).children(|ui| {
+    let side = ui.theme().control_height_lg;
+    let button = ui.stack().size(side, side).children(|ui| {
         let t = ui.theme();
         let shown = Theme { foreground: if look.on { t.accent } else { t.foreground }, ..t };
         let button = ui.with_theme(shown, |ui| {
@@ -186,7 +187,7 @@ fn menu<M: Copy + PartialEq>(
 
 /// A dot below the icon, as colour alone does not tell everyone that it is on, and `mark` beside it.
 fn sign(ui: &mut Ui<'_>, mark: &str) {
-    let side = size::HIT;
+    let side = ui.theme().control_height_lg;
     ui.canvas(side, side).pointer_events_none().paint(|p| {
         let accent = p.theme().accent;
         let dot = size::MODE_DOT;

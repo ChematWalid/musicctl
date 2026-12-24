@@ -198,3 +198,45 @@ def test_history_and_stats_commands(
 def test_scrobble_without_targets_is_an_error(fake_cliamp: Path, sandbox: Path) -> None:
     assert main(["-c", str(sandbox / "config.toml"), "scrobble"]) == 1
     assert main(["-c", str(sandbox / "config.toml"), "scrobble", "myspace"]) == 2
+
+
+@pytest.mark.parametrize(
+    ("target", "answer", "said", "action"),
+    [
+        (
+            "lastfm",
+            {"__status__": 403, "error": 9, "message": "Invalid session key"},
+            "Your login at Last.fm has ended",
+            "login_lastfm",
+        ),
+        ("lastfm", {"__status__": 403, "error": 26, "message": "Suspended API key"}, "Suspended", ""),
+        ("listenbrainz", {"__status__": 401}, "does not accept your token", "set_secret"),
+        ("listenbrainz", {"__status__": 400}, "HTTP 400", ""),
+    ],
+)
+@pytest.mark.usefixtures("fake_cliamp")
+def test_only_a_sure_word_says_that_a_login_has_ended(
+    sandbox: Path,
+    fake: tuple[FakeServer, str],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    target: str,
+    answer: dict[str, Any],
+    said: str,
+    action: str,
+) -> None:
+    """The plays wait for the login."""
+    server, url = fake
+    for name in ("LASTFM_API_KEY", "LASTFM_API_SECRET", "LISTENBRAINZ_TOKEN"):
+        monkeypatch.setenv(f"MUSICCTL_{name}", "k")
+    monkeypatch.setattr(lastfm_mod, "API", url + "/2.0/")
+    cfg = configure(sandbox, f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n[lastfm]\nuser = "me"\n')
+    lastfm_mod.session_path(cfg).parent.mkdir(exist_ok=True)
+    lastfm_mod.session_path(cfg).write_text(json.dumps({"key": "sk", "name": "me"}))
+    server.routes[("POST", "/2.0/")] = server.routes[("POST", "/1/submit-listens")] = answer
+    capsys.readouterr()
+    assert main(["-c", str(cfg.path), "--json", "scrobble", target]) == 1
+    result = json.loads(capsys.readouterr().out)
+    assert said in result["data"]["results"][0]["error"]
+    assert result["meta"]["actions"] == ([action] if action else [])
+    assert load_cursors(cfg) == {}

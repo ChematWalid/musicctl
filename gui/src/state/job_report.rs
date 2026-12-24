@@ -66,11 +66,13 @@ pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<En
         }
         return;
     }
+    let programs = model.shared.remedy(why.action).filter(|(_, command)| *command == Command::Programs);
+    let (name, command) = programs.unwrap_or(("Details", Command::Activity));
     let key = model.shared.problem.next(ui, model.page);
     message(ui, format_args!("Problems: {title}"))
         .warning()
         .description(gist(&why))
-        .action("Details", Command::Activity)
+        .action(name, command)
         .key(key)
         .persistent();
 }

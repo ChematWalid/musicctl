@@ -7,6 +7,7 @@ use super::changes::report_saved;
 use super::client::Client;
 use super::library::{Source, Track};
 use super::pipeline::pick;
+use super::playlists::stored_name;
 use super::shared::Shared;
 use crate::args;
 
@@ -20,7 +21,8 @@ impl Shared {
         mut files: Vec<String>,
         from: Option<String>,
     ) {
-        self.play_with(ui, move |client| {
+        let asked = [query.iter().chain(&from).cloned().collect(), files.clone()].concat();
+        self.play_with(ui, asked, move |client| {
             let again = query.filter(|query| repeats(client, query));
             let tracks = match &again {
                 Some(query) => query.trim().trim_end_matches(';').to_owned(),
@@ -40,14 +42,19 @@ impl Shared {
     pub fn save_found(&mut self, ui: &mut Ui<'_>, tracks: &[Track]) {
         let file = playlist_file(tracks);
         self.prompt(ui, "Save as playlist", "Name", "", "Save", move |model, ui, name| {
-            let args = args!["undo", "--list", "--", name.as_str()];
-            let read = move |client: &dyn Client| client.command(&args)?.data::<Value>();
-            model.shared.call(ui, read, move |model, ui, result| match result {
-                Ok(found) => {
-                    let name = found["playlist"].as_str().map_or(name, str::to_owned);
-                    model.shared.save_as(ui, file, name);
+            let typed = name.clone();
+            let read = move |client: &dyn Client| stored_name(client, &typed);
+            let file = file.clone();
+            model.shared.editing = true;
+            model.shared.call(ui, read, move |model, ui, result| {
+                model.shared.editing = false;
+                match result {
+                    Ok(name) => {
+                        model.shared.close_prompt(ui);
+                        model.shared.save_as(ui, file, name);
+                    }
+                    Err(error) => model.shared.error = Some(error.into()),
                 }
-                Err(error) => model.shared.error = Some(error.into()),
             });
         });
     }

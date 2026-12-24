@@ -149,6 +149,8 @@ pub struct Setup {
     pub step: usize,
     /// What was to play when a program was missing.
     pub wanted: Option<Wanted>,
+    /// The programs with which the music that is to play began again.
+    pub tried: Vec<String>,
     /// Another window had the keyboard, such as the terminal in which programs are installed.
     pub(super) away: bool,
 }

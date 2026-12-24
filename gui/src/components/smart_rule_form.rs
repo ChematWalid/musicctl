@@ -12,7 +12,7 @@ use crate::state::covers::Art;
 use crate::state::loaded::Loaded;
 use crate::state::smart::{DELETE, Doomed, ORDERS, Preview, Rule};
 use crate::text::{capital, count_tracks};
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space, track_row};
 
 /// What the fields offer; where it is a pair, as value and text.
 #[derive(Default)]
@@ -89,7 +89,8 @@ fn more_conditions(ui: &mut Ui<'_>, rule: &mut Rule, choices: &Choices) {
     let mut histories = vec![(String::new(), "As in Settings".to_owned())];
     histories.extend_from_slice(&choices.histories);
     ui.field("Where plays are counted").children(|ui| {
-        ui.select(&mut rule.history, &histories).aria_label("Where plays are counted").w(size::INPUT_CHOICE);
+        let width = grown(&ui.theme(), size::INPUT_CHOICE);
+        ui.select(&mut rule.history, &histories).aria_label("Where plays are counted").w(width);
     });
 }
 
@@ -161,7 +162,8 @@ pub fn rule_preview(
     loaded(ui, preview, |ui, found| {
         let labels = found.values().next().map_or(&[][..], Vec::as_slice);
         ui.text(count_tracks(labels.len())).muted();
-        ui.list(labels.len()).row_height(size::TRACK_ROW).fill().show(|ui, i| {
+        let height = track_row(&ui.theme());
+        ui.list(labels.len()).row_height(height).fill().show(|ui, i| {
             let label = &labels[i];
             let (artist, title) = label.split_once(" - ").unwrap_or(("", label));
             let (art, file) = find(ui, label);

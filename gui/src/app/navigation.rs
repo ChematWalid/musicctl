@@ -203,6 +203,7 @@ impl Gui {
         }
         if ui.action(Command::QueryWords) {
             self.page = Page::Query;
+            self.model.query.result.clear();
         }
         if ui.action(Command::WriteLyrics) {
             self.model.write_offered_lyrics(ui);
