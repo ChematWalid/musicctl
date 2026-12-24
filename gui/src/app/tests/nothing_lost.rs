@@ -1,6 +1,6 @@
 //! What was typed or chosen is still there after a detour, an error or a second click.
 
-use cpui::{App, Key, Shortcut, WindowId};
+use cpui::{App, Key, Shortcut, Window as WindowId};
 
 use super::features::{answer, start_smart, until, until_called};
 use super::player::{queue, report};
@@ -188,19 +188,19 @@ fn of(genre: &str) -> Rule {
 #[test]
 fn a_rule_that_was_left_comes_back_with_undo() {
     let (_client, mut harness) = start_smart();
-    harness.app.smart.write(of("Rap"), false);
+    harness.app.model.smart.write(of("Rap"), false);
     harness.settle();
     harness.click(Role::Button, "Back");
     harness.settle();
     assert!(!shows(&harness, "without saving"), "nothing was changed");
-    harness.app.smart.write(of("Rap"), false);
-    harness.app.smart.draft.as_mut().unwrap().rule.limit = 7;
+    harness.app.model.smart.write(of("Rap"), false);
+    harness.app.model.smart.draft.as_mut().unwrap().rule.limit = 7;
     harness.settle();
     harness.click(Role::Button, "Back");
     until(&mut harness, "Left Rap without saving");
     harness.click(Role::Button, "Undo");
     harness.settle();
-    assert_eq!(harness.app.smart.draft.as_ref().unwrap().rule.limit, 7);
+    assert_eq!(harness.app.model.smart.draft.as_ref().unwrap().rule.limit, 7);
     harness.click(Role::Button, "Back");
     until(&mut harness, "Left Rap without saving");
 }
@@ -214,9 +214,9 @@ fn a_late_preview_does_not_show_in_another_rule() {
         client.answers.lock().unwrap().insert(0, (line(genre), preview));
     }
     *client.held.lock().unwrap() = Some(line("Slow"));
-    harness.app.smart.write(of("Slow"), false);
+    harness.app.model.smart.write(of("Slow"), false);
     draw_until(&mut harness, "the first is asked for", |_| *client.waits.lock().unwrap() == 1);
-    harness.app.smart.write(of("Fast"), false);
+    harness.app.model.smart.write(of("Fast"), false);
     until(&mut harness, "Right");
     *client.held.lock().unwrap() = None;
     std::thread::sleep(Duration::from_millis(60));
