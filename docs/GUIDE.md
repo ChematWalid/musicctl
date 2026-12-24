@@ -803,14 +803,14 @@ curl -s "$(jq -r .url $S)" -H "Authorization: Bearer $(jq -r .token $S)" -H 'Con
   -d '{"jsonrpc":"2.0","id":1,"method":"query","params":{"pipeline":"search harbour | limit 5"}}' | jq .result.data.tracks
 ```
 
-Long work runs as a job: `start` returns its number at once, and the event stream shows progress,
+Long work runs as a job: `start` returns its number and its id in `activity` at once, and the event stream shows progress,
 messages, the result, and every change of your playlists, whoever makes it.
 
 ```sh
 T="Authorization: Bearer $(jq -r .token $S)"; U=$(jq -r .url $S)
 curl -N -H "$T" "${U}events" &     # data: {"type": "progress", "job": 1, "done": 3, "total": 12, "message": "..."}
 rpc() { curl -s "$U" -H "$T" -H 'Content-Type: application/json' -d "{\"jsonrpc\":\"2.0\",\"id\":1,$1}"; }
-rpc '"method":"start","params":{"args":["tag","gain"]}'     # {"job": 1}
+rpc '"method":"start","params":{"args":["tag","gain"]}'     # {"job": 1, "entry": "5f0c…"}
 rpc '"method":"cancel","params":{"job":1}'
 ```
 

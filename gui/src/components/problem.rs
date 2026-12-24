@@ -3,7 +3,7 @@
 use cpui::{IconName, Ui};
 
 use super::remedy::remedies;
-use crate::state::problem::{Action, Problem};
+use crate::state::problem::Problem;
 use crate::theme::{size, space};
 
 /// An error or warning of musicctl. One with several lines may point at a column with a caret.
@@ -23,14 +23,19 @@ pub fn problem(ui: &mut Ui<'_>, text: &str) {
     });
 }
 
-/// The same, with a button for what helps. Where the user only has to begin, it is no error.
-pub fn problem_with_help(ui: &mut Ui<'_>, Problem { text, action }: &Problem) {
-    if *action == Action::ChooseTaste {
-        ui.text(text).muted().w_fill();
+/// The same, with a button for what helps.
+pub fn problem_with_help(ui: &mut Ui<'_>, why: &Problem) {
+    explained(ui, why);
+    remedies(ui, &[why.action]);
+}
+
+/// Without the button. A hint is no error, so it is not red.
+pub fn explained(ui: &mut Ui<'_>, why: &Problem) {
+    if why.is_hint {
+        ui.text(&why.text).muted().w_fill().selectable();
     } else {
-        problem(ui, text);
+        problem(ui, &why.text);
     }
-    remedies(ui, &[*action]);
 }
 
 /// Says `why` musicctl does not answer.

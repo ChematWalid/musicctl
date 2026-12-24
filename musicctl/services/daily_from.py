@@ -41,7 +41,7 @@ def choose(
     Where to start today, rather not from the songs in `avoid`.
 
     Raises:
-        MusicctlError: If there is nothing at all, see `seeds.start`.
+        NothingYetError: If there is nothing at all, see `seeds.start`.
     """
     spec = parse(lines)
     playlists = _there(store, spec.playlists)
