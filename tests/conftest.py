@@ -135,10 +135,12 @@ def isolate_from_real_library(
 
 @pytest.fixture(autouse=True)
 def log_level() -> Iterator[None]:
-    """A command that a test runs with `-q` must not hide the warnings from the tests after it."""
-    before = logging.getLogger().level
+    """What a command logs in one test (`-q`, a sync) must not change what the tests after it see."""
+    loggers = logging.getLogger(), logging.getLogger("musicctl")
+    before = [logger.level for logger in loggers]
     yield
-    logging.getLogger().setLevel(before)
+    for logger, level in zip(loggers, before, strict=True):
+        logger.setLevel(level)
 
 
 @pytest.fixture
