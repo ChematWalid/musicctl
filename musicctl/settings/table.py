@@ -190,11 +190,28 @@ DAILY = [
 ]
 HOME = [
     Setting(
+        "recommend.genres",
+        "lines",
+        "Genres that you like",
+        [],
+        "Recommendations start from them, and from the artists, until you have played enough songs.",
+        choices=choices.genres,
+        others=True,
+    ),
+    Setting(
+        "recommend.artists",
+        "lines",
+        "Artists that you like",
+        [],
+        "One per line. Both are sent to YouTube Music only when it is asked for recommendations.",
+    ),
+    Setting(
         "recommend.suggestions",
         "switch",
         "Show songs that you do not have yet",
         None,
-        "To find them, the names of songs that you play are sent to YouTube Music, about once a day. "
+        "To find them, the names of songs that you play, and the genres and artists that you like, are sent to "
+        "YouTube Music, about once a day. "
         "Not set: the GUI asks.",
     ),
 ]
