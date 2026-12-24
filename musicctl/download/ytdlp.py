@@ -14,10 +14,11 @@ from ..core.cleaning import clean_song
 from ..core.config import MusicConfig
 from ..core.jobs import Popen, run
 from ..core.models import TrackResult
-from ..core.naming import sanitize_filename
+from ..core.naming import ARTIST_BYTES, TITLE_BYTES, file_stem
 from ..core.rewriting import rewriting
 from ..core.tag_writing import write_fields
 from ..errors import DownloadError, MusicctlError
+from ..platform.files import replace
 from ..smart.tags import read_tags
 from . import cookies
 from .patience import look_for_refusal, patiently
@@ -143,21 +144,34 @@ def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCal
     return lines
 
 
-def _name(cfg: MusicConfig, path: Path, artist: str, title: str, is_known: bool) -> None:
+def _name(cfg: MusicConfig, path: Path, artist: str, title: str, is_known: bool) -> Path:
     """
     Tag the new file with the names that were asked for, else with those of its video without the noise.
 
+    Returns where it is: yt-dlp cuts long names, and then other songs could have the same.
+
     Unless the artist `is_known`, the tag names who uploaded the video, and "Artist - Title" says it better.
     """
+    is_cut = False
     try:
         if not (artist and title):
             tags = read_tags(path)
+            is_cut = len(tags.artist.encode()) > ARTIST_BYTES or len(tags.title.encode()) > TITLE_BYTES
             by_title = "" if is_known else tags.title.partition(" - ")[0]
             artist, title = clean_song(tags.artist, tags.title, by_title)
         with rewriting(path, cfg.playlists_dir) as copy:
             write_fields(copy, {"artist": [artist] if artist else [], "title": [title] if title else []})
     except MusicctlError as exc:
         log.debug("%s keeps the tags of its video: %s", path.name, exc)
+    own = path.with_name(f"{file_stem(artist, title)}{path.suffix}")
+    if not is_cut or own.exists():
+        return path
+    try:
+        replace(path, own)
+    except OSError as exc:
+        log.warning("%s keeps its short name: %s", path.name, exc)
+        return path
+    return own
 
 
 def download_via_ytdlp(
@@ -170,9 +184,9 @@ def download_via_ytdlp(
 ) -> TrackResult:
     """Download a YouTube URL using yt-dlp. Raises `DownloadError` when it fails, or `YouTubeRefusesError`."""
     if artist and title:
-        out_tpl = f"{sanitize_filename(artist)} - {sanitize_filename(title)}.%(ext)s"
+        out_tpl = f"{file_stem(artist, title)}.%(ext)s"
     else:
-        out_tpl = "%(artist,uploader)s - %(title)s.%(ext)s"
+        out_tpl = f"%(artist,uploader).{ARTIST_BYTES}B - %(title).{TITLE_BYTES}B.%(ext)s"
 
     cmd = _command(cfg, out_tpl)
     cfg.tracks_dir.mkdir(parents=True, exist_ok=True)
@@ -192,6 +206,6 @@ def download_via_ytdlp(
 
     if on_progress:
         on_progress(100.0, "Done")
-    _name(cfg, out_path, artist, title, is_known=ARTIST.strip() not in lines)
+    out_path = _name(cfg, out_path, artist, title, is_known=ARTIST.strip() not in lines)
     label, dur = probe_audio(out_path)
     return TrackResult(path=out_path, label=label, duration=dur, reused=False)

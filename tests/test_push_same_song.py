@@ -176,7 +176,7 @@ def test_a_right_match_of_the_old_search_stays(cfg: MusicConfig, account: YTMusi
 @pytest.mark.parametrize(
     ("name", "facts", "why"),
     [
-        ("Alpha - One (Live)", {}, "another title"),
+        ("Alpha - One (Live)", {}, "“live”"),
         ("Alpha - One (Official Live Video)", {}, "“live”"),
         ("Cover Band - One", {}, "another artist"),
         ("Alpha - One", {"seconds": 60}, "59 seconds longer"),

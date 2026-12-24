@@ -38,6 +38,14 @@ def usable_name(raw: str) -> str:
     return name
 
 
+def check_targets(store: PlaylistStore, names: Iterable[str]) -> None:
+    """Raises `UsageError` if one of the playlists is not there and cannot be made."""
+    there = store.names()
+    for name in names:
+        if store.resolve(name) not in there:
+            usable_name(name)
+
+
 def _free_name(store: PlaylistStore, raw: str, renaming: str = "") -> str:
     """`raw` as a playlist name that nothing uses yet, except the playlist `renaming` itself."""
     name = usable_name(raw)
