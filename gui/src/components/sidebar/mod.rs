@@ -110,9 +110,14 @@ pub fn sidebar(
         SidebarForm::Rail => size::RAIL,
     };
     let roomy = ui.window_size().1 >= size::ROOMY_FROM;
-    let around = if roomy { ui.column() } else { ui.scroll() };
-    around.w(width).h_fill().p(space::SMALL).gap(space::HAIR).bg(props.back).children(|ui| {
-        event = entries(ui, props, roomy, &mut art);
+    ui.column().w(width).h_fill().bg(props.back).children(|ui| {
+        let around = if roomy { ui.column() } else { ui.scroll() };
+        around.fill().p(space::SMALL).gap(space::HAIR).children(|ui| {
+            event = entries(ui, props, roomy, &mut art);
+        });
+        if !roomy && props.form == SidebarForm::Rail {
+            ui.column().w_fill().px(space::SMALL).children(|ui| event = now(ui, props).or(event.take()));
+        }
     });
     event
 }
@@ -127,9 +132,6 @@ fn entries(
     let (first, others) = NAV.split_at(1);
     let signs = !roomy && props.form != SidebarForm::Rail;
     let mut event = top(ui, first, props);
-    if !roomy && !signs {
-        event = now(ui, props).or(event);
-    }
     event = heading(ui, props, signs).or(event);
     event = playlists(ui, props, roomy, art).or(event);
     if roomy {

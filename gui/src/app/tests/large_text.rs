@@ -14,9 +14,9 @@ fn width(harness: &Harness<Gui>, role: Role, name: &str) -> f32 {
 #[test]
 fn a_name_that_leads_on_grows_as_much_as_other_text() {
     let (_, mut harness) = start();
-    let usual = width(&harness, Role::Link, "Red");
+    let usual = width(&harness, Role::Link, "A");
     enlarged(&mut harness, 1.5);
-    let large = width(&harness, Role::Link, "Red");
+    let large = width(&harness, Role::Link, "A");
     assert!((large / usual - 1.5).abs() < 0.1, "{usual} became {large}");
 }
 

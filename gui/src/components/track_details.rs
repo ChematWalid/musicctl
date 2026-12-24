@@ -36,7 +36,7 @@ pub fn track_details(
     let cover = cover_button(ui, (art, &track.file, side), CoverUse::Play, &label, true);
     ui.column().w_fill().gap(space::HAIR).children(|ui| {
         ui.row().w_fill().gap(space::SMALL).items_start().children(|ui| {
-            ui.column().w_fill().min_w(0).children(|ui| {
+            ui.row().w_fill().overflow_hidden().children(|ui| {
                 ui.title(&track.title).font(DISPLAY).w_fill().selectable();
             });
             used = LikeButton { liked, adds: false, key: None, tab_stop: true }.show(ui);

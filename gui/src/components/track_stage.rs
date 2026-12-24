@@ -76,7 +76,7 @@ impl TrackStage<'_> {
     fn words(&self, ui: &mut Ui<'_>, lines: u32) -> Option<Source> {
         let now = self.now;
         let small = self.side < 300.0;
-        ui.column().w_fill().min_w(0).gap(space::HAIR).children(|ui| {
+        ui.column().w_fill().gap(space::HAIR).children(|ui| {
             let size = if small { text::DISPLAY_SMALL } else { text::DISPLAY };
             let opened = self.title(ui, size, lines);
             let color = ui.theme().foreground;
@@ -91,15 +91,16 @@ impl TrackStage<'_> {
         })
     }
 
-    /// The title, which leads to the same page as the cover.
+    /// The title, which leads to the same page as the cover. A long word in it does not make it wider.
     fn title(&self, ui: &mut Ui<'_>, size: f32, lines: u32) -> Option<Source> {
         let page = self.page();
         let lit = page.is_some() && ui.local("lit", || false);
-        let ((), area) = ui.column().w_fill().children_with_response(|ui| {
+        let ((), area) = ui.row().w_fill().overflow_hidden().children_with_response(|ui| {
             let accent = ui.theme().accent;
             let name = ui.text(self.now.title.as_deref().unwrap_or(UNKNOWN)).font(DISPLAY).font_bold();
             let name = name.text_size(size).line_height(size * 1.1).letter_spacing(-0.3);
-            name.when(lit, |name| name.text_color(accent)).line_clamp(lines).w_fill();
+            let name = name.when(lit, |name| name.text_color(accent));
+            if lines == 1 { name.truncate() } else { name.line_clamp(lines) }.w_fill();
         });
         if area.hovered() != lit && page.is_some() {
             ui.local_mut("lit", || false, |kept| *kept = !lit);
