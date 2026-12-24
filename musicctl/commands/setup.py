@@ -10,6 +10,7 @@ from typing import Any
 
 from ..app import open_app
 from ..core.config import MusicConfig, load_config
+from ..core.downloading import take_turn
 from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL, CancelledError, MusicctlError, UsageError
 from ..ops.library import adding, folders
@@ -107,6 +108,7 @@ def _with(ctx: Context, cfg: MusicConfig) -> Context:
 def _use(ctx: Context, folder: str) -> MusicConfig:
     if ctx.dry_run:
         return folders.use(ctx.cfg, folder, create=True, dry_run=True)
+    take_turn()
     with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
         return folders.use(ctx.cfg, folder, create=True)
 
