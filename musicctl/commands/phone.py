@@ -11,7 +11,7 @@ from ..phone.running import serve
 from ..services import phone
 from .base import CommandSpec, Context, register
 
-ANYWHERE = "`tailscale serve {port}` brings it to your phone, encrypted, wherever you are."
+ANYWHERE = "`tailscale serve --bg {port}` brings it to your phone, encrypted, wherever you are, and says the address to type there."
 AT_HOME = (
     "Only in a network that is yours: this way is not encrypted, so in any other one somebody can overhear the "
     "login and use it again."
