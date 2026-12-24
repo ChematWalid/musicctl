@@ -94,11 +94,8 @@ pub fn activity_item(
 fn told(ui: &mut Ui<'_>, run: &Run<'_>, title: &str, open: bool) -> Option<ItemEvent> {
     let summary = run.entry.and_then(|entry| entry.summary.as_deref());
     let missing = run.job.and_then(|job| job.missing.as_ref());
-    // The summary can say how many are missing, too: then it is the line about them.
-    let (about_them, summary) = match missing {
-        Some(_) if summary.is_some_and(|text| text.contains(NOT_DOWNLOADED)) => (summary, None),
-        _ => (None, summary),
-    };
+    let about_them = summary.filter(|text| missing.is_some() && text.contains(NOT_DOWNLOADED));
+    let summary = summary.filter(|_| about_them.is_none());
     let used = missing.is_some_and(|missing| {
         let line = about_them.map_or_else(|| missing.in_words(), str::to_owned);
         with_button(ui, &line, ("Show the songs", format!("Show the songs: {title}")))
