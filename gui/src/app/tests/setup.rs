@@ -28,12 +28,13 @@ pub fn state(songs: usize) -> Value {
                      program("spotdl", false, &[])],
         "logins": [],
         "choices": [choice("count_plays", None, ""), choice("daily", Some(true), "no timers here")],
-        "looked": null, "added": null,
+        "looked": null, "added": null, "found_artists": null,
+        "taste": {"genres": [], "artists": [], "known_genres": ["Jazz", "Pop", "Rock"], "known_artists": []},
     })
 }
 
 /// Home without any song, when the setup says `found`.
-fn start_empty(found: Value) -> (Arc<Fake>, Harness<Gui>) {
+pub fn start_empty(found: Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     answer(&client, "home", json!({"greeting": "Good evening", "songs": 0, "plays": 0, "sections": []}));
     answer(&client, "setup", found);
@@ -45,7 +46,7 @@ fn start_empty(found: Value) -> (Arc<Fake>, Harness<Gui>) {
 }
 
 /// The player bar has a button of that name too, so it is the other one.
-fn next(harness: &mut Harness<Gui>, times: usize) {
+pub fn next(harness: &mut Harness<Gui>, times: usize) {
     for _ in 0..times {
         let name = if harness.app.model.setup.step == 0 { "Set up" } else { "Next" };
         let all = harness.all(Role::Button).into_iter().filter(|it| it.name() == Some(name));
@@ -116,7 +117,7 @@ fn a_new_user_is_led_to_a_library() {
     assert!(
         harness.find(Role::Heading, "Spotify").is_some() && harness.find(Role::Heading, "Last.fm").is_none()
     );
-    next(&mut harness, 1);
+    next(&mut harness, 2);
     picture(&harness, "setup-5");
     assert!(shows(&harness, "Not possible here: no timers here"));
     wait(&mut harness, |gui| !gui.model.setup.now.loading);

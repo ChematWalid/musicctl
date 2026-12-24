@@ -25,6 +25,7 @@ from ..services.daily import MODES
 from ..services.daily_cleanup import DELETE, KEEP, SPARE
 from ..services.daily_from import MOST_PLAYED
 from ..services.player import PLAYERS
+from ..services.taste import GENRES
 from ..services.ytmusic import PRIVACY_CHOICES
 from .base import Choice
 
@@ -156,6 +157,7 @@ lyrics_providers = always(LYRICS_PROVIDERS)
 daily_modes = always(MODES)
 weekdays = always(WEEKDAYS)
 spared = always(SPARE)
+genres = always(GENRES)
 daily_bases = always((MOST_PLAYED,))
 privacy = always(PRIVACY_CHOICES)
 

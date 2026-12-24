@@ -41,7 +41,7 @@ pub struct Entry {
     pub error: Option<String>,
     /// What the error leads to.
     #[serde(default)]
-    action: Action,
+    pub action: Action,
     #[serde(default)]
     pub summary: Option<String>,
     #[serde(default)]

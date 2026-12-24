@@ -9,6 +9,7 @@ use serde::Deserialize;
 use super::activity::{Entry, RunState};
 use super::job_report::report;
 use super::loaded::Loaded;
+use super::problem::Action;
 use super::shared::Shared;
 use crate::args;
 
@@ -86,6 +87,8 @@ pub enum Today<'a> {
     Making(Option<(f64, f64)>),
     /// It would have this many songs.
     Missing(usize),
+    /// There is nothing yet that it could start from, and what helps.
+    NothingYet(&'a str, Action),
     /// Why it could not be made.
     Failed(&'a str),
     /// Nobody asked for such playlists yet.
@@ -104,7 +107,7 @@ pub enum Today<'a> {
 impl Today<'_> {
     /// Whether the user can do something about it.
     pub fn is_open(&self) -> bool {
-        matches!(self, Today::Missing(_) | Today::Failed(_) | Today::Off { .. })
+        matches!(self, Today::Missing(_) | Today::NothingYet(..) | Today::Failed(_) | Today::Off { .. })
     }
 }
 
@@ -181,8 +184,13 @@ impl Daily {
             return Some(Today::Making(None));
         }
         let today = Date::today().to_string();
-        if let Some(run) = run.filter(|run| run.state == RunState::Failed && run.at.starts_with(&today)) {
-            return Some(Today::Failed(run.error.as_deref().unwrap_or("It could not be made.")));
+        if let Some(run) = run.filter(|run| run.at.starts_with(&today)) {
+            if run.state == RunState::Failed {
+                return Some(Today::Failed(run.error.as_deref().unwrap_or("It could not be made.")));
+            }
+            if run.action == Action::ChooseTaste {
+                return Some(Today::NothingYet(run.summary.as_deref().unwrap_or_default(), run.action));
+            }
         }
         if known.saved {
             return Some(Today::Saved);

@@ -10,17 +10,20 @@ from typing import Any
 
 from ..core.config import MusicConfig, expand_path, resolve_config_path
 from ..core.toml import set_key
-from ..download.spotdl_env import find_spotdl
+from ..download.spotdl_env import find_spotdl, run_json_helper
 from ..download.tools import find_ytdlp
 from ..errors import MusicctlError, UsageError
+from ..helpers import HELPERS_DIR
 from ..ops.config_file import rewrite
 from ..ops.library import folders
 from ..ops.library.adding import songs_in
 from ..platform import folders as places
 from ..platform.drives import free_space
 from ..platform.programs import INSTALLERS
+from ..smart.context import EvalContext
 from . import daily, suggestions, timers
 from .accounts import account_status
+from .taste import offered
 from .updating import update_command
 
 FOLDER = "musicctl"
@@ -119,6 +122,9 @@ def _setting(key: tuple[str, ...], on: Any, off: Any) -> Callable[[MusicConfig, 
     return write
 
 
+_TELLS = (
+    "YouTube Music is told the names of a few songs that you play, and the genres and artists that you like."
+)
 CHOICES = {
     "count_plays": Choice(
         "Count what you play, all the time?",
@@ -128,13 +134,13 @@ CHOICES = {
     ),
     "daily": Choice(
         "Make a playlist with recommendations for each day?",
-        "YouTube Music is told the names of a few songs that you play.",
+        _TELLS,
         lambda cfg: {"auto": True, "off": False}.get(daily.settings(cfg).daily),
         _setting(("recommend", "daily"), "auto", "off"),
     ),
     "recommendations": Choice(
         "Show songs on Home that you do not have yet?",
-        "YouTube Music is told the names of a few songs that you play.",
+        _TELLS,
         suggestions.allowed,
         _setting(("recommend", "suggestions"), True, False),
     ),
@@ -214,8 +220,15 @@ def look_for_songs(cfg: MusicConfig, raw: str | Path) -> dict[str, Any]:
     return {"folder": str(folder), "songs": len(sizes), "size": sum(sizes)}
 
 
-def state(cfg: MusicConfig) -> dict[str, Any]:
+def find_artists(name: str) -> list[str]:
+    """The artists that YouTube Music, which is told `name`, has for it."""
+    found: list[str] = run_json_helper(HELPERS_DIR / "ytm_artists.py", name, what="YouTube Music")
+    return found
+
+
+def state(ctx: EvalContext) -> dict[str, Any]:
     """Everything that the pages of the setup show."""
+    cfg = ctx.cfg
     songs, playlists = folders.look(cfg)
     music = places.music()
     suggested = music / FOLDER
@@ -227,4 +240,5 @@ def state(cfg: MusicConfig) -> dict[str, Any]:
         "programs": programs(),
         "logins": [asdict(account_status(cfg, service)) for service in SERVICES],
         "choices": choices(cfg),
+        "taste": offered(ctx),
     }
