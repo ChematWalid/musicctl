@@ -77,9 +77,11 @@ impl Playing {
         if !now.has_song() {
             let hint = "Play something from the library. Its cover and lyrics appear here.";
             let mut open = false;
-            empty_with(ui, IconName::Music, "Nothing is playing", hint, |ui| {
-                ui.row().w_fill().justify_center().children(|ui| {
-                    open = ui.button("Open the library").icon(IconName::Music).primary().clicked();
+            ui.column().fill().justify_center().children(|ui| {
+                empty_with(ui, IconName::Music, "Nothing is playing", hint, |ui| {
+                    ui.row().w_fill().justify_center().children(|ui| {
+                        open = ui.button("Open the library").icon(IconName::Music).primary().clicked();
+                    });
                 });
             });
             if open {
