@@ -3,6 +3,7 @@
 use cpui::{IconName, Ui};
 
 use crate::args;
+use crate::components::offer_counting::offer_counting;
 use crate::components::remedy::remedies;
 use crate::components::section::section;
 use crate::state::problem::Action;
@@ -28,5 +29,5 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared) {
         });
     });
     let about = "Once it is counted what you listen to, your plays are sent while you listen.";
-    section(ui, "Send plays as you listen", about, |ui| remedies(ui, &[Action::CountPlays]));
+    section(ui, "Send plays as you listen", about, |ui| offer_counting(ui, shared.without_timers));
 }

@@ -1,6 +1,7 @@
 //! What the user can do about a problem.
 
 use super::problem::Action;
+use super::shared::Shared;
 use crate::nav::Command;
 
 /// The name of a button for `action`, and what it asks for. `None` where only the place of the message knows what
@@ -25,6 +26,13 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         Action::PreviewSync | Action::PruneOrphans => ("Show what a sync would delete", Command::Orphans),
         Action::Undo | Action::Versions | Action::EarlierDays | Action::Nothing => return None,
     })
+}
+
+impl Shared {
+    /// The same, but nothing that the system here cannot do.
+    pub fn remedy(&self, action: Action) -> Option<(&'static str, Command)> {
+        remedy(action).filter(|(_, command)| *command != Command::CountPlays || !self.without_timers)
+    }
 }
 
 #[cfg(test)]

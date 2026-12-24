@@ -3,7 +3,9 @@
 use cpui::{IconName, Ui};
 
 use super::{headline, room, words};
+use crate::components::offer_counting::offer_counting;
 use crate::components::remedy::remedies;
+use crate::state::problem::Action;
 use crate::state::shared::Shared;
 use crate::state::year::{IMPORT, Review};
 use crate::theme::space;
@@ -19,7 +21,10 @@ pub fn earlier(ui: &mut Ui<'_>, shared: &mut Shared, review: &Review) {
         headline(ui, title);
         if empty {
             ui.text(format_args!("There are too few plays of {}.", review.year)).w_fill();
-            remedies(ui, &[review.action]);
+            match review.action {
+                Action::CountPlays => offer_counting(ui, shared.without_timers),
+                action => remedies(ui, &[action]),
+            }
         }
         let how = "Your plays from there can be added, for this year and those before. Ask Spotify for your \
                    “Extended streaming history” on its privacy page. It comes by mail, often after some \

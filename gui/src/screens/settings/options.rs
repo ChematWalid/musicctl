@@ -6,6 +6,7 @@ use crate::args;
 use crate::components::counting_settings::{ALL, counting_settings};
 use crate::components::daily_settings::{DailyChange, daily_settings};
 use crate::components::loaded::loaded;
+use crate::components::offer_counting::no_counting;
 use crate::components::setting_field::{SettingEvent, setting_field};
 use crate::screens::previews;
 use crate::state::config::Drafts;
@@ -115,7 +116,12 @@ fn head(
     if has(DAILY_SIZE).is_some() {
         return daily_settings(ui, daily, time).map(Changed::Daily);
     }
-    let source = has(HISTORY_SOURCE)?.value.as_str().unwrap_or(ALL);
+    let source = has(HISTORY_SOURCE)?;
+    if daily.without_timer() {
+        no_counting(ui);
+        return None;
+    }
+    let source = source.value.as_str().unwrap_or(ALL);
     let players = options.get(COUNTED_PLAYERS).map(Setting::offered).unwrap_or_default();
     let players: Vec<_> = players.into_iter().map(|player| player.label.as_str()).collect();
     counting_settings(ui, &counting.service, &players, source, busy).map(Changed::Counting)

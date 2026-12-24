@@ -15,13 +15,12 @@ use crate::components::first_steps::first_steps;
 use crate::components::header::header;
 use crate::components::loaded::loaded_from_library;
 use crate::components::missing_library::missing_library;
-use crate::components::remedy::remedies;
+use crate::components::offer_counting::offer_counting;
 use crate::components::shelf::{ShelfEvent, shelves, waiting_shelf};
 use crate::components::year_card::year_card;
 use crate::state::daily::Daily;
 use crate::state::home::{Home as Known, Items, Page, Section};
 use crate::state::player::Player;
-use crate::state::problem::Action;
 use crate::state::setup::Setup;
 use crate::state::shared::Shared;
 use crate::state::suggestions::Suggestions;
@@ -113,7 +112,7 @@ impl Home {
                 ui.text("No plays are known yet. What you play most appears here once it is counted.")
                     .muted()
                     .w_fill();
-                remedies(ui, &[Action::CountPlays]);
+                offer_counting(ui, drawer.shared.without_timers);
             }
         });
         if self.enter.is_some() {

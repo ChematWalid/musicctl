@@ -9,7 +9,7 @@ use crate::state::covers::{Art, Covers};
 use crate::theme::{Tint, dark};
 
 /// The page "Your year" with made-up plays.
-fn year_with(setup: Setup, review: Value) -> (Arc<Fake>, Harness<Gui>) {
+pub fn year_with(setup: Setup, review: Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start_with(setup);
     answer(&client, "wrapped", review);
     harness.app.model.open_year(None);
