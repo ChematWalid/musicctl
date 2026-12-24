@@ -7,7 +7,7 @@ use crate::components::menus::player::PlayingMenu;
 use crate::components::menus::{Spot, menu_on};
 use crate::nav::{Command, with_key};
 use crate::state::client::State;
-use crate::theme::{size, space};
+use crate::theme::space;
 
 /// The song that plays has this `menu`.
 ///

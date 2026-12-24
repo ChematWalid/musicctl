@@ -58,7 +58,7 @@ fn the_end_of_a_menu_that_is_higher_than_the_window_can_be_reached() {
     harness.settle();
     let first = harness.all(Role::MenuItem)[0].rect();
     assert!(first.y >= 0.0, "{first:?}");
-    harness.scroll_at(first.center(), 0.0, 5000.0);
+    harness.scroll_at((first.x + 20.0, first.y + 20.0), 0.0, 5000.0);
     harness.settle();
     let last = harness.all(Role::MenuItem).pop().unwrap().rect();
     assert!(last.bottom() <= size::WINDOW_MIN.1, "{last:?}");
