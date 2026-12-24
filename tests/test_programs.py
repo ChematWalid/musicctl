@@ -19,14 +19,15 @@ from pathlib import Path
 import pytest
 
 from musicctl.app import open_app
+from musicctl.core import jobs
 from musicctl.core.config import MusicConfig
 from musicctl.download.probe import probe_audio
 from musicctl.download.spotdl_env import find_spotdl, spotdl_python
-from musicctl.download.tools import find_ytdlp
+from musicctl.download.tools import find_bin, find_ytdlp
 from musicctl.download.ytdlp import download_via_ytdlp
 from musicctl.errors import MusicctlError, UsageError
 from musicctl.health.binaries import BinariesCheck
-from musicctl.platform import programs
+from musicctl.platform import players, programs
 from musicctl.platform.programs import SPOTDL_PROGRAMS, find_program
 from musicctl.platform.windows import programs as windows_programs
 from musicctl.services import setup
@@ -287,3 +288,24 @@ def test_a_real_ytdlp_tells_where_it_put_a_song(
     assert found.path.stem.startswith("Björk - 雪 “Live”") and found.duration == 1
     assert seen[-1] == 100.0
     assert not list(cfg.tracks_dir.glob(".musicctl-*"))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="elsewhere the current folder is not searched")
+@pytest.mark.parametrize("name", ["ffmpeg", "mpv"], ids=["through jobs.run", "through players.start"])
+def test_windows_starts_the_program_of_the_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """With another one of its name in the current folder. `whoami` prints `computer\\user`, `hostname` has no `\\`."""
+    system = Path(os.environ["SYSTEMROOT"], "System32")
+    for folder, program in (("path", "whoami.exe"), ("Downloads", "hostname.exe")):
+        (tmp_path / folder).mkdir()
+        shutil.copy(system / program, tmp_path / folder / f"{name}.exe")
+    monkeypatch.setenv("PATH", str(tmp_path / "path"))
+    monkeypatch.chdir(tmp_path / "Downloads")
+    if name == "ffmpeg":
+        said = jobs.run([find_bin(name)], capture_output=True, errors="replace").stdout
+    else:
+        with (tmp_path / "said.txt").open("wb") as output:
+            assert players.start([name], dict(os.environ), tmp_path, output).wait(60) == 0
+        said = (tmp_path / "said.txt").read_text(encoding="utf-8", errors="replace")
+    assert "\\" in said
