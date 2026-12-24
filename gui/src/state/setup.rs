@@ -184,7 +184,7 @@ impl Setup {
 }
 
 impl Model {
-    /// The library is another one, or has other songs.
+    /// The library is another one, or has other songs or another config file, by whoever.
     pub fn library_is_another(&mut self) {
         self.config_changed();
         self.library_changed();

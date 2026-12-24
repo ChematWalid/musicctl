@@ -34,7 +34,7 @@ impl Model {
                 self.shared.jobs.log(&job, text);
             }
             Event::Finished { job, envelope } => self.finish(ui, &job, Ok(envelope)),
-            Event::Library => self.library_changed(),
+            Event::Library => self.library_is_another(),
             Event::Reading { done, total } => {
                 self.shared.reading.hear(ui.elapsed(), Progress { done, total });
             }
@@ -50,7 +50,7 @@ impl Model {
         }
     }
 
-    /// Songs, tags, playlists or the config file are others, by whoever: what shows them is read again.
+    /// Songs, tags or playlists are others: what shows them is read again.
     pub fn library_changed(&mut self) {
         self.search.reload();
         self.shared.stale = true;
@@ -66,7 +66,6 @@ impl Model {
         self.stats.reload();
         self.sinks.reload();
         self.words.reload();
-        self.config_changed();
     }
 
     /// musicctl tells by itself what plays. While a command is on its way, that may be how it was before.

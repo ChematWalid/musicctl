@@ -19,18 +19,21 @@ fn what_changed_without_a_run_is_read_again_where_it_is_shown() {
     }
 }
 
+fn is_off(setting: &crate::state::options::Setting) -> bool {
+    setting.key == "sync.sync_delete" && setting.value == json!(false)
+}
+
 #[test]
 fn a_setting_that_was_edited_in_the_file_is_shown() {
     let (client, mut harness) = start();
     harness.app.page = Page::Settings;
     wait(&mut harness, |gui| gui.shared.options.value.is_some() && !gui.shared.options.loading);
-    let changed = settings::options(&[("sync.sync_delete", json!(true))]);
+    let off = |gui: &Gui| gui.shared.options.value.as_ref().unwrap().settings.iter().any(is_off);
+    assert!(!off(&harness.app));
+    let changed = settings::options(&[("sync.sync_delete", json!(false))]);
     answer(&client, "config options", changed);
     client.say(json!({"type": "library", "playlists": null}));
-    wait(&mut harness, |gui| {
-        let options = gui.shared.options.value.as_ref().unwrap();
-        options.settings.iter().any(|it| it.key == "sync.sync_delete" && it.value == json!(true))
-    });
+    wait(&mut harness, off);
 }
 
 #[test]
