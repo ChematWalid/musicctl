@@ -41,7 +41,7 @@ played_min = 3
 """
 
 
-UNCHANGED = ["activity.jsonl", "activity.lock", "config.toml", "st", "sync.lock"]
+UNCHANGED = ["activity.jsonl", "activity.lock", "config.toml", "st"]
 
 
 def run(root: Path, *args: str) -> int:
