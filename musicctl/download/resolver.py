@@ -13,7 +13,7 @@ from ..core.merged import merged_files
 from ..core.models import TrackResult
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.same_song import Recording
-from ..errors import UsageError
+from ..errors import FullDiskError, UsageError
 from .local import find_existing_in_tracks
 from .patience import YouTubeRefusesError
 from .plain_words import plain_words
@@ -85,7 +85,7 @@ def _search(
     if SPOTDL in searches:
         try:
             return _spotdl_song(cfg, song, wanted, names, on_progress)
-        except YouTubeRefusesError:
+        except (YouTubeRefusesError, FullDiskError):
             raise
         except Exception as exc:
             if YOUTUBE not in searches:

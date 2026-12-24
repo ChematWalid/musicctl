@@ -61,6 +61,20 @@ class DownloadError(MusicctlError):
     """A song could not be downloaded, or a search for it failed."""
 
 
+class FullDiskError(MusicctlError):
+    """
+    There is no space left. It is no `DownloadError`: another song or video would not help.
+
+    Args:
+        path: What could not be written (None: not known).
+    """
+
+    action = "full_disk"
+
+    def __init__(self, path: object = None) -> None:
+        super().__init__(f"The disk is full: {path} cannot be written." if path else "The disk is full.")
+
+
 class FileInUseError(MusicctlError, PermissionError):
     """A file cannot be replaced or deleted because another program has it open."""
 

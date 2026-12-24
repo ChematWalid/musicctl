@@ -17,7 +17,7 @@ from . import cookies
 from .patience import YouTubeRefusesError, look_for_refusal
 from .probe import probe_audio
 from .progress import ProgressCallback
-from .reasons import reason
+from .reasons import look_for_full_disk, reason
 from .spotdl_env import OUTPUT_TEMPLATE, find_spotdl, loggable, read_m3u_paths, resolve_spotdl_python
 from .ytdlp import ask_for
 
@@ -59,10 +59,11 @@ def spotdl_download_args(query: str, cfg: MusicConfig, m3u_path: Path) -> list[s
 
 def find_refusal(printed: str, cfg: MusicConfig) -> None:
     """
-    Raise `YouTubeRefusesError` when that is why spotDL, which `printed` this, did not get a song.
+    Raise `YouTubeRefusesError` when that is why spotDL, which `printed` this, did not get a song, or `FullDiskError`.
 
     It names only the video that it could not download, so YouTube is asked for that one.
     """
+    look_for_full_disk(printed)
     look_for_refusal(printed)
     if failed := _FAILED_VIDEO.search(printed):
         try:

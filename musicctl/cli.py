@@ -13,6 +13,7 @@ from .commands import COMMANDS, Context
 from .commands.base import commands_by_name, run_command
 from .commands.config_secret import refuse_value
 from .core.config import load_config, resolve_config_path
+from .core.full_disk import full_disk_told
 from .core.jobs import JobCancelled
 from .core.messages import TerminalFormatter
 from .errors import (
@@ -107,7 +108,7 @@ def dispatch(
     """
     try:
         app = _open(args, open_library)
-        with recorded(app.cfg, args, argv, out) as outcome:
+        with recorded(app.cfg, args, argv, out) as outcome, full_disk_told():
             outcome.code = run_command(args.spec, Context(app=app, args=args, out=out))
         return outcome.code, None
     except MusicctlError as exc:
