@@ -113,6 +113,10 @@ def test_config_set_follows_a_symlink_and_keeps_the_mode(sandbox: Path) -> None:
         ('smart."On Repeat".limit', "5", 5),
         ("smart.X.nope", "5", None),
         ("paths", "x", None),
+        ("recommend.dailysize", "5", None),
+        ("recomend.daily_size", "5", None),
+        ("foo", "1", None),
+        ("sinks.mine.enabled", "true", True),
     ],
 )
 def test_config_set_checks_the_value(sandbox: Path, key: str, value: str, stored: Any) -> None:
@@ -126,6 +130,14 @@ def test_config_set_checks_the_value(sandbox: Path, key: str, value: str, stored
     for part in key.replace('"', "").split("."):
         node = node[part]
     assert node == stored and type(node) is type(stored)
+
+
+@pytest.mark.parametrize("key", ["recommend.dailysize", "recomend.daily_size"])
+def test_a_misspelled_setting_names_the_right_one(
+    sandbox: Path, key: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert config_run(sandbox, "set", key, "5") == 2
+    assert "did you mean 'recommend.daily_size'?" in capsys.readouterr().err
 
 
 def test_config_set_refuses_secrets_without_printing_them(

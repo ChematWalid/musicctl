@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import contextlib
 import curses
+import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..errors import UsageError
 from ..ui.rtl import VisualToken, has_rtl, terminal_mode, visual_line, visual_order
 from .files import FileLyrics, read, read_words
 from .lrc import LyricLine, current_index
@@ -203,6 +206,8 @@ def run_live(follower: PlayerFollower, state_dir: Path) -> None:
                 break
 
     try:
+        if not (sys.stdin.isatty() and sys.stdout.isatty() and os.environ.get("TERM")):
+            raise UsageError("lyrics live needs a terminal.")
         curses.wrapper(loop)
     finally:
         follower.stop()

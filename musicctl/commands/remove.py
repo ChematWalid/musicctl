@@ -21,10 +21,15 @@ def configure(p: argparse.ArgumentParser) -> None:
         "first",
         nargs="?",
         default="",
-        help="Song index/substring (with -p), or playlist name (positional); omit with -p to read songs from stdin",
+        metavar="PLAYLIST",
+        help="The playlist; with -p, the song instead (left out: songs from stdin)",
     )
     p.add_argument(
-        "second", nargs="?", default="", help="Song index/substring when playlist is passed positionally"
+        "second",
+        nargs="?",
+        default="",
+        metavar="SONG",
+        help="The song: its position in the playlist, or a part of its name",
     )
     p.add_argument("-p", "--playlist", nargs="+", default=[], metavar="NAME", help="Target playlists")
     add_no_refresh(p)
