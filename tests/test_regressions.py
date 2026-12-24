@@ -25,6 +25,7 @@ from mutagen.id3 import ID3
 
 from musicctl.app import open_app
 from musicctl.cli import main
+from musicctl.core import jobs
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.fsutil import atomic_write_text
 from musicctl.core.manifest import load_manifest, pin_track
@@ -58,8 +59,11 @@ from musicctl.smart.engine import evaluate
 from musicctl.smart.rules import parse_rule
 from musicctl.smart.tags import Tags
 from musicctl.sources.base import SOURCES, FetchRequest, RemoteTrack
+from musicctl.sources.spotify import auth as spotify_auth
 from musicctl.sources.spotify import download as spotify_download
 from musicctl.sources.spotify import fetch as spotify_fetch
+from musicctl.sources.spotify import spotdl_cli
+from musicctl.sources.spotify.spotdl_cli import SECRET_VARIABLE
 from musicctl.sync.engine import SyncEngine, SyncOptions
 from musicctl.tagging import GENRE_PROVIDERS
 from musicctl.tagging import genres as genres_mod
@@ -354,20 +358,30 @@ def test_config_init_example_ships_inside_the_package() -> None:
     assert EXAMPLE.is_relative_to(Path(musicctl.__file__).parent)
 
 
-def test_client_secret_is_never_logged(
+def test_client_secret_is_never_logged_nor_in_the_list_of_processes(
     sandbox: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """Every user of the computer can read the arguments of a program, but not its environment."""
     cfg = extend(sandbox, '\n[spotify]\nclient_id = "id"\nclient_secret = "hunter2"\n')
 
     class Done:
         returncode, stdout, stderr = 0, "", ""
 
-    for module in (spotify_download, spotify_fetch):
-        monkeypatch.setattr(module.jobs, "run", lambda *a, **k: Done())
+    started: list[tuple[list[str], str]] = []
+
+    def start(cmd: list[str], env: dict[str, str] | None = None, **_: object) -> Done:
+        started.append((cmd, (env or {})[SECRET_VARIABLE]))
+        return Done()
+
+    monkeypatch.setattr(spotdl_cli, "resolve_spotdl_python", lambda _: "python-of-spotdl")
+    monkeypatch.setattr(jobs, "run", start)
     with caplog.at_level(logging.DEBUG, "musicctl"):
         spotify_download._spotdl_download("spotdl", cfg, ["u"], sandbox / "x")
         spotify_fetch.fetch_with_spotdl_save("spotdl", cfg, "saved", sandbox / "y")
-    assert "--client-secret" in caplog.text and "hunter2" not in caplog.text
+        spotify_auth.run_auth("spotdl", cfg)
+    assert "hunter2" not in caplog.text
+    assert [given for _cmd, given in started] == ["hunter2"] * 3
+    assert all(cmd[0] == "python-of-spotdl" and "hunter2" not in " ".join(cmd) for cmd, _given in started)
 
 
 def test_spotdl_gets_no_folder_whose_dots_it_would_remove(
@@ -384,7 +398,7 @@ def test_spotdl_gets_no_folder_whose_dots_it_would_remove(
         Path(cmd[cmd.index("--m3u") + 1]).write_text("#EXTM3U\nA - B.mp3\n")
         return Done()
 
-    monkeypatch.setattr(spotify_download.jobs, "run", run)
+    monkeypatch.setattr(jobs, "run", run)
     track = RemoteTrack("1", "u", "B", ("A",), 1, "P", "p", 1)
     assert spotify_download.download_tracks("spotdl", cfg, [track], sandbox) == [cfg.tracks_dir / "A - B.mp3"]
     cmd, options = calls[0]
@@ -478,7 +492,9 @@ def install_on_windows(interpreter: Path, target: Path) -> None:
     home = interpreter.with_name("spotdl-env")
     venv.create(home)
     python = home / "Scripts" / "python.exe"
-    (home / "Lib/site-packages/sitecustomize.py").write_text(
+    packages = home / "Lib/site-packages"
+    (packages / "begin.pth").write_text("import begin_with_the_script\n")
+    (packages / "begin_with_the_script.py").write_text(
         f"import os, runpy, sys\n"
         f"sys.argv = [{str(interpreter)!r}, *sys.orig_argv[1:]]\n"
         f"try:\n    runpy.run_path({str(interpreter)!r}, run_name='__main__')\n"

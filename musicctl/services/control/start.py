@@ -114,7 +114,9 @@ def play_in_background(cfg: MusicConfig, player: str, place: Place) -> None:
     require_installed(player)
     if player != "mpv":
         if ONLY_MPV:
-            raise UsageError("Playing in the background needs mpv.", action=way_to_mpv())
+            raise UsageError(
+                f"{player} cannot play in the background here, only mpv can.", action=way_to_mpv()
+            )
         bus_players([])
     with (
         library_lock(cfg.state_dir, timeout=3 * START_SECONDS, filename=LOCK_FILENAME),

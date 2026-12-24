@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..core.merged import merged_files
 from ..errors import UsageError
-from ..history import HISTORY
+from ..history import DEFAULT, HISTORY
 from ..history.imported import import_files
 from ..history.stats import played_files
 from ..ui.plural import count
@@ -71,9 +71,8 @@ def run(ctx: Context) -> int:
         }
         for p, file in zip(plays, files, strict=True)
     ]
-    text = (
-        "\n".join(f"{p.played_at.astimezone():%Y-%m-%d %H:%M}  {p.label}" for p in plays)
-        or f"No plays from {source}."
+    text = "\n".join(f"{p.played_at.astimezone():%Y-%m-%d %H:%M}  {p.label}" for p in plays) or (
+        "No plays are recorded yet." if source == DEFAULT else f"No plays from {source}."
     )
     ctx.out.emit({"source": source, "plays": rows}, text)
     return 0

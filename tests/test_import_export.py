@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+import sys
+from pathlib import Path, PureWindowsPath
+from urllib.parse import quote
 
 import pytest
 
 from musicctl.cli import main
+from musicctl.core.fsutil import on_another_computer
+from musicctl.download import resolver
+from musicctl.ops import importing
 
 
 def run(sandbox: Path, *args: str) -> int:
@@ -114,3 +119,92 @@ def test_audio_files_are_copied_into_the_library_and_into_a_playlist_if_one_is_n
     assert run(sandbox, "import", str(new), "-p", "Party", "--no-refresh") == 0
     assert stored(sandbox, "Party") == [new.name]
     assert run(sandbox, "import", str(tmp_path / "gone.mp3"), "--no-refresh") != 0
+
+
+def names(sandbox: Path) -> set[str]:
+    return {file.name for file in (sandbox / "Tracks").iterdir()}
+
+
+def test_a_playlist_brings_only_songs_into_the_library(sandbox: Path, tmp_path: Path) -> None:
+    """It may be from somebody else, and `Tracks/` is copied to the phone and is where downloads run."""
+    before = names(sandbox)
+    for name in ("id_rsa", "ffmpeg.exe"):
+        (tmp_path / name).write_text("private")
+    (tmp_path / "party.m3u8").write_text(f"{(tmp_path / 'id_rsa').as_posix()}\nid_rsa\nffmpeg.exe\n")
+    assert run(sandbox, "import", str(tmp_path / "party.m3u8"), "--no-download", "--no-refresh") == 1
+    assert names(sandbox) == before
+
+
+def test_a_song_of_a_playlist_that_leads_to_something_else_stays_out(sandbox: Path, tmp_path: Path) -> None:
+    before = names(sandbox)
+    (tmp_path / "id_rsa").write_text("private")
+    try:
+        (tmp_path / "song.mp3").symlink_to(tmp_path / "id_rsa")
+    except OSError:
+        pytest.skip("this account may not make links")
+    (tmp_path / "party.m3u8").write_text("song.mp3\n")
+    assert run(sandbox, "import", str(tmp_path / "party.m3u8"), "--no-download", "--no-refresh") == 1
+    assert run(sandbox, "import", str(tmp_path / "song.mp3"), "--no-refresh") == 1
+    assert names(sandbox) == before
+
+
+@pytest.mark.parametrize("name", ["id_rsa", "ffmpeg.exe"])
+def test_a_row_of_a_batch_file_brings_only_songs_too(sandbox: Path, tmp_path: Path, name: str) -> None:
+    before = names(sandbox)
+    (tmp_path / name).write_text("private")
+    rows = [{"query": str(tmp_path / name), "playlist": "Party"}]
+    (tmp_path / "party.json").write_text(json.dumps(rows), encoding="utf-8")
+    assert run(sandbox, "batch", str(tmp_path / "party.json"), "--no-refresh") == 1
+    assert names(sandbox) == before
+
+
+SHARE = r"\\host.invalid\share\x.mp3"
+
+
+@pytest.mark.parametrize(
+    ("path", "elsewhere"),
+    [
+        *((SHARE, True), (SHARE.replace("\\", "/"), True), (r"\\?\UNC\host.invalid\share\x.mp3", True)),
+        *((r"C:\Music\x.mp3", False), (r"Music\x.mp3", False), ("/Music/x.mp3", False)),
+    ],
+)
+def test_what_windows_would_log_in_to_another_computer_for(path: str, elsewhere: bool) -> None:
+    assert on_another_computer(PureWindowsPath(path)) is elsewhere
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="elsewhere such a name is one of this computer")
+@pytest.mark.parametrize("line", [SHARE, SHARE.replace("\\", "/"), quote(SHARE)])
+def test_a_file_from_somebody_else_logs_in_to_no_other_computer(
+    sandbox: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, line: str
+) -> None:
+    """Windows offers the login of the user to a computer as soon as anything asks for a file there."""
+    asked: list[str] = []
+    really = Path.is_file
+
+    def is_file(path: Path) -> bool:
+        if str(path).replace("\\", "/").startswith("//"):
+            asked.append(str(path))
+            return False
+        return really(path)
+
+    monkeypatch.setattr(Path, "is_file", is_file)
+    (tmp_path / "party.m3u8").write_text(line + "\n")
+    rows = [{"query": line, "playlist": "Party"}]
+    (tmp_path / "party.json").write_text(json.dumps(rows), encoding="utf-8")
+    assert run(sandbox, "import", str(tmp_path / "party.m3u8"), "--no-download", "--no-refresh") == 1
+    assert run(sandbox, "-n", "batch", str(tmp_path / "party.json"), "--no-refresh") in (0, 1)
+    assert asked == []
+
+
+def test_a_file_that_the_user_names_may_be_on_another_computer(
+    sandbox: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for module in (resolver, importing):
+        monkeypatch.setattr(module, "on_another_computer", lambda path: True)
+    song = tmp_path / "New.mp3"
+    song.write_bytes(b"new")
+    assert run(sandbox, "import", str(song), "--no-refresh") == 0
+    song = song.rename(tmp_path / "Other.mp3")
+    song.write_bytes(b"other")
+    assert run(sandbox, "add", str(song), "-p", "Party", "--no-refresh") == 0
+    assert {"New.mp3", "Other.mp3"} <= names(sandbox)
