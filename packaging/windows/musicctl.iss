@@ -32,6 +32,11 @@ DialogFontSize=13
 #endif
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
+Type: files; Name: "{app}\is-*.tmp"
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\_internal"
+Type: files; Name: "{app}\is-*.tmp"
 
 [Files]
 Source: "build\windows\musicctl\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
