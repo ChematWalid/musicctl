@@ -84,3 +84,20 @@ function Open-Window([string]$Program) {
     [void](Wait-For "the window" { $script:window.Refresh(); $script:window.MainWindowHandle -ne 0 })
     [void][Native.User]::ShowWindow($script:window.MainWindowHandle, $Maximised)
 }
+
+function Join-Window([string]$Process) {
+    <# .SYNOPSIS
+    Goes on in a window that another program opened. #>
+    $script:window = Wait-For "the window of $Process" {
+        Get-Process $Process -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+    }
+    [void]$script:window.Handle
+}
+
+function Send-Key([string]$Key) {
+    <# .SYNOPSIS
+    Presses a key in the window, as `SendKeys` names it. #>
+    [Windows.Forms.SendKeys]::SendWait($Key)
+    Start-Sleep -Milliseconds 700
+    "pressed: $Key"
+}
