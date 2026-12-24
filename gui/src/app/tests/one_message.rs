@@ -39,6 +39,7 @@ fn the_page_says_it_once_and_the_sidebar_only_that_there_is_nothing() {
         harness.ctx.set_system_text_scale(text);
         harness.settle();
         let before = times(&harness, WHY);
+        assert!(shows(&harness, "Show the folders"));
         picture(&harness, &format!("once-{size}"));
         harness.app.shared.error = Some(WHY.into());
         harness.settle();

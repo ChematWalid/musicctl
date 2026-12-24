@@ -64,7 +64,8 @@ fn a_disk_that_is_back_is_found_by_the_button_and_without_it() {
         if by_button {
             harness.click(Role::Button, "Look again");
         } else {
-            harness.app.model.missing_disk = Instant::now().checked_sub(Duration::from_secs(6));
+            let began = harness.app.model.missing_disk.expect("the GUI looks for the disk");
+            harness.app.model.missing_disk = began.checked_sub(Duration::from_secs(6));
         }
         until(&mut harness, "Good evening");
         wait(&mut harness, idle);
