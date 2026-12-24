@@ -13,7 +13,7 @@ import pytest
 
 from musicctl.cli import main
 from musicctl.core import config as config_module
-from musicctl.core.config import load_config
+from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.toml import set_key
 from musicctl.platform.folders import music
 from musicctl.platform.posix.programs import INSTALLERS as POSIX
@@ -90,12 +90,22 @@ def test_counting_plays_is_the_timer(
     assert ask(capsys, "--count-plays", "off")["choices"][0]["on"] is False
 
 
+def test_programs_are_written_as_their_makers_do(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("shutil.which", lambda *_, **__: None)
+    assert main(["-c", str(cfg.path), "setup"]) == 0
+    said = capsys.readouterr().out
+    assert "spotDL: missing, for" in said and "FFmpeg: missing, for" in said
+
+
 def test_programs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     there: set[str] = {"mpv", "apt", "uv"}
     monkeypatch.setattr("shutil.which", lambda name, path=None: f"/bin/{name}" if name in there else None)
     monkeypatch.setattr(setup, "INSTALLERS", POSIX)
     found = {it["name"]: it for it in setup.programs()}
     assert found["mpv"]["found"] and found["mpv"]["steps"] == []
+    assert [it["title"] for it in setup.programs()] == ["mpv", "yt-dlp", "spotDL", "FFmpeg"]
     assert all(it["update"] is None for it in found.values()), "nothing that ages is there"
     assert found["ffmpeg"]["steps"] == ["sudo apt install ffmpeg"]
     assert found["yt-dlp"]["steps"] == ["uv tool install yt-dlp"]
