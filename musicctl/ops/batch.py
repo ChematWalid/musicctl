@@ -44,7 +44,7 @@ class BatchReport:
     """
     Outcome by row; `changed` names the playlists that got a track.
 
-    `failed` has the rows that were not downloaded: why, and other results to choose from.
+    `failed` has the rows that were not added: why, and other results to choose from.
     """
 
     items: list[dict[str, Any]] = field(default_factory=list)
