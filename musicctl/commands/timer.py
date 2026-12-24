@@ -7,7 +7,7 @@ from dataclasses import asdict
 from datetime import datetime
 
 from ..core.config import MusicConfig
-from ..errors import UsageError
+from ..errors import NoTimersError, UsageError
 from ..services.timers import TIMERS, TimerStatus, disable, enable, status, where_to_look
 from .base import CommandSpec, Context, register
 
@@ -63,7 +63,11 @@ def run(ctx: Context) -> int:
     args = ctx.args
     check(args)
     if args.action == "status" or ctx.dry_run:
-        now = status(ctx.cfg, args.name)
+        try:
+            now = status(ctx.cfg, args.name)
+        except NoTimersError:
+            ctx.out.data = asdict(TimerStatus(args.name, enabled=False, possible=False))
+            raise
     elif args.action == "enable":
         now = enable(ctx.cfg, args.name, args.at)
     else:

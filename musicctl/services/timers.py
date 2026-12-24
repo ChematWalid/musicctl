@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import re
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from ..core.config import DEFAULT_CONFIG_PATH, MusicConfig
 from ..core.lock import lock_holder
 from ..core.own import own_command
-from ..errors import UsageError
+from ..errors import NoTimersError, UsageError
 from ..platform import timers as system
 from ..platform.task import Task
 from . import daily
@@ -24,12 +26,14 @@ class Timer:
         unit: Its name for the system.
         command: What it runs, after `musicctl`.
         delay: How much later than planned it may start, so that not all timers start at once.
+        instead: What to do where the system cannot run it.
         lock: Of a command that runs all the time: the file it locks, so that it runs only once.
     """
 
     unit: str
     description: str
     command: tuple[str, ...]
+    instead: str
     delay: str = "20m"
     lock: str = ""
 
@@ -39,8 +43,15 @@ TIMERS = {
         "musicctl-daily-recommend",
         "Daily music recommendation playlist",
         ("--lock-timeout", "3600", "recommend", "--daily", "--if-due"),
+        "`musicctl recommend --daily` makes the playlist of today.",
     ),
-    "watch": Timer("musicctl-watch", "Count what players play", ("watch", "--wait"), lock=WATCH_LOCK),
+    "watch": Timer(
+        "musicctl-watch",
+        "Count what players play",
+        ("watch", "--wait"),
+        "`musicctl watch` counts as long as it runs.",
+        lock=WATCH_LOCK,
+    ),
 }
 
 
@@ -56,6 +67,7 @@ class TimerStatus:
         ok: Whether that worked; of one that runs all the time, whether the system has it running.
         running: Of one that runs all the time: it does its work now, whoever started it.
         elsewhere: It was not the system that started what is `running`.
+        possible: Whether this computer can run it by itself at all.
     """
 
     name: str
@@ -67,6 +79,7 @@ class TimerStatus:
     ok: bool | None = None
     running: bool = False
     elsewhere: bool = False
+    possible: bool = True
 
 
 def _task(cfg: MusicConfig, timer: Timer) -> Task:
@@ -75,6 +88,15 @@ def _task(cfg: MusicConfig, timer: Timer) -> Task:
     if cfg.path is not None and cfg.path != DEFAULT_CONFIG_PATH:
         words += ["-c", str(cfg.path)]
     return Task(timer.unit, timer.description, tuple(words), timer.command, timer.delay, bool(timer.lock))
+
+
+@contextmanager
+def _or_instead(timer: Timer) -> Iterator[None]:
+    """Where the system cannot run it, the error also says what to do."""
+    try:
+        yield
+    except NoTimersError as exc:
+        raise NoTimersError(f"{exc} {timer.instead}") from exc
 
 
 def enable(cfg: MusicConfig, name: str, at: str | None = None) -> TimerStatus:
@@ -94,24 +116,29 @@ def enable(cfg: MusicConfig, name: str, at: str | None = None) -> TimerStatus:
         raise UsageError(f"--at is a time like 07:30, not {at!r}.")
     if at is not None and timer.lock:
         raise UsageError(f"{name} runs all the time, so it takes no --at.")
-    system.enable(_task(cfg, timer), at)
+    with _or_instead(timer):
+        system.enable(_task(cfg, timer), at)
     return status(cfg, name)
 
 
 def disable(cfg: MusicConfig, name: str) -> TimerStatus:
     """Turn a timer off, and remove it if musicctl made it. Raises `MusicctlError` if the system refuses."""
-    system.disable(_task(cfg, TIMERS[name]))
+    with _or_instead(TIMERS[name]):
+        system.disable(_task(cfg, TIMERS[name]))
     return status(cfg, name)
 
 
 def status(cfg: MusicConfig, name: str) -> TimerStatus:
     """
-    How the timer is doing. Raises `MusicctlError` when the system does not say it.
+    How the timer is doing.
+
+    Raises `NoTimersError` where the system has no timers, `MusicctlError` when it does not say it.
 
     Windows only knows that a run ended, so the log says whether it failed.
     """
     timer = TIMERS[name]
-    now = system.state(_task(cfg, timer))
+    with _or_instead(timer):
+        now = system.state(_task(cfg, timer))
     holder = lock_holder(cfg.state_dir, timer.lock) if timer.lock else None
     run = None if timer.lock else daily.last_run(cfg.state_dir)
     failed = run is not None and run.origin == "timer" and run.state == "failed"
