@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -283,7 +284,9 @@ def test_the_helper_passes_on_length_album_and_picture(tmp_path: Path) -> None:
     helper = Path(suggestions.__file__).parent.parent / "helpers" / "ytm_radio.py"
     seeds = json.dumps([{"kind": "song", "text": "A - T"}])
     done = subprocess.run(
-        [sys.executable, str(helper), seeds], capture_output=True, env={"PYTHONPATH": str(tmp_path)}
+        [sys.executable, str(helper), seeds],
+        capture_output=True,
+        env=os.environ | {"PYTHONPATH": str(tmp_path)},
     )
     full, bare = json.loads(done.stdout)
     assert (full["duration"], full["album"], full["thumbnail"]) == (3723, "L", "b")
@@ -308,7 +311,9 @@ class NoAnswer:
 
     def run(self, script: Path, *args: str, **_: object) -> subprocess.CompletedProcess[str]:
         command = [sys.executable, str(script), *args]
-        return subprocess.run(command, capture_output=True, text=True, env={"PYTHONPATH": str(self.folder)})
+        return subprocess.run(
+            command, capture_output=True, text=True, env=os.environ | {"PYTHONPATH": str(self.folder)}
+        )
 
 
 UNRESOLVED = "Failed to resolve 'music.youtube.com' ([Errno -2] Name or service not known)"

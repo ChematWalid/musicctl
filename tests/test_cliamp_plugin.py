@@ -18,9 +18,9 @@ HARNESS = Path(__file__).parent / "lua" / "harness.lua"
 LUA = shutil.which("luajit") or shutil.which("lua5.1")
 pytestmark = pytest.mark.skipif(LUA is None, reason="needs luajit or lua5.1")
 ACCENT, TEXT = "\x1b[38;5;183m", "\x1b[38;5;189m"
-VISUAL_ENV = {**os.environ, "TERM": "xterm-256color"}
+VISUAL = {"TERM": "xterm-256color"}
 """A terminal without bidi, like Alacritty."""
-KITTY_ENV = {**os.environ, "TERM": "xterm-kitty"}
+KITTY = {"TERM": "xterm-kitty"}
 
 
 def render(tmp_path: Path, track: str, position: float) -> str:
@@ -29,7 +29,7 @@ def render(tmp_path: Path, track: str, position: float) -> str:
         capture_output=True,
         text=True,
         check=True,
-        env=VISUAL_ENV,
+        env=os.environ | VISUAL,
     ).stdout
     return out
 
@@ -153,12 +153,12 @@ def test_plugin_matches_live_view_glyph_for_glyph(tmp_path: Path, text: str) -> 
     from musicctl.ui.rtl import visual_line
 
     (tmp_path / "S.lrc").write_text(f"[00:01.00]{text}\n", encoding="utf-8")
-    for env, mode in ((VISUAL_ENV, "visual"), (KITTY_ENV, "kitty")):
+    for terminal, mode in ((VISUAL, "visual"), (KITTY, "kitty")):
         out = subprocess.run(
             [LUA, str(DUMP), str(plugin_mod.LUA_SOURCE), str(tmp_path / "S.mp3")],
             capture_output=True,
             text=True,
             check=True,
-            env=env,
+            env=os.environ | terminal,
         ).stdout
         assert out.split("\t", 1)[1].rstrip("\n") == visual_line(text, mode), mode
