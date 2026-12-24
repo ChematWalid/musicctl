@@ -19,12 +19,14 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         Action::MoveLibrary | Action::ShowLibrary | Action::ConnectDisk => {
             ("Show the folders", Command::Folders)
         }
+        Action::FullDisk => ("Show what takes the space", Command::Folders),
         Action::KeepLibrary => ("Use the empty folder…", Command::KeepLibrary),
         Action::AddSongs => ("Add songs from a folder", Command::Folders),
         Action::AddSong => ("Add a song", Command::AddSong),
         Action::InstallPrograms | Action::UpdatePrograms => ("Show the programs", Command::Programs),
         Action::EditSettings | Action::CreateConfig => ("Open Settings", Command::Settings),
         Action::RestoreConfig => ("Use the last settings that worked", Command::RestoreSettings),
+        Action::SetAside => ("Go on without it…", Command::SetAside),
         Action::SmartStarters => ("Choose a rule", Command::Rules),
         Action::CountPlays => ("Count what I listen to", Command::CountPlays),
         Action::ImportHistory => ("Choose the file from Spotify", Command::ImportPlays),

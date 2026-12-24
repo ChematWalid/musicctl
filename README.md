@@ -217,14 +217,14 @@ gives the album art of a song as an image file.
 | 0 | Success |
 | 1 | Partial failure, no matches, or an unreadable state file |
 | 2 | Invalid arguments or missing input/playlist |
-| 3 | Library locked by a running sync (`--lock-timeout` to wait longer) |
+| 3 | Something else changes the library or downloads (`--lock-timeout` to wait longer) |
 | 130 | Interrupted, or a cancelled job of `serve` |
 
 `sync` returns 1 when a source returned nothing or a song failed to download for the first time. Songs that keep failing (3 times) are only retried weekly (`download_failures.json`); every sync still names them, `musicctl doctor` lists them, and both say why and how to add another video.
 
 ## Concurrency
 
-Every command that changes the library holds an exclusive lock on `<state_dir>/sync.lock`. `spotify-sync` uses the same lock, so edits never interleave with the daily sync. Commands that only read the library (`list`, `diff`, `stats`, `history`, `export`, `players`, `push`, `smart preview`, `doctor` without `--fix`...) and `--dry-run` skip the lock.
+Every command that changes the library holds an exclusive lock on `<state_dir>/sync.lock`. `spotify-sync` uses the same lock, so edits never interleave with the daily sync. While songs are downloaded it is free: only the writing holds it, and downloads wait for each other. Commands that only read the library (`list`, `diff`, `stats`, `history`, `export`, `players`, `push`, `smart preview`, `doctor` without `--fix`...) and `--dry-run` skip the lock.
 
 ## systemd
 

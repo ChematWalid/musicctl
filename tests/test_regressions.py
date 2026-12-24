@@ -377,7 +377,7 @@ def test_client_secret_is_never_logged_nor_in_the_list_of_processes(
     monkeypatch.setattr(jobs, "run", start)
     monkeypatch.setattr(jobs, "Popen", start)
     with caplog.at_level(logging.DEBUG, "musicctl"):
-        spotify_download._spotdl_download("spotdl", cfg, ["u"], sandbox / "x")
+        spotify_download._spotdl_download("spotdl", cfg, ["u"], sandbox / "x", sandbox)
         spotify_fetch.fetch_with_spotdl_save("spotdl", cfg, "saved", sandbox / "y")
         spotify_auth.run_auth("spotdl", cfg)
     assert "hunter2" not in caplog.text
@@ -398,13 +398,14 @@ def test_spotdl_gets_no_folder_whose_dots_it_would_remove(
     def run(cmd: list[str], *_: object, **options: object) -> Done:
         calls.append((cmd, options))
         Path(cmd[cmd.index("--m3u") + 1]).write_text("#EXTM3U\nA - B.mp3\n")
+        Path(str(options["cwd"]), "A - B.mp3").write_bytes(b"")
         return Done()
 
     monkeypatch.setattr(jobs, "Popen", run)
     track = RemoteTrack("1", "u", "B", ("A",), 1, "P", "p", 1)
     assert spotify_download.download_tracks("spotdl", cfg, [track], sandbox) == [cfg.tracks_dir / "A - B.mp3"]
     cmd, options = calls[0]
-    assert "/" not in cmd[cmd.index("--output") + 1] and options["cwd"] == cfg.tracks_dir
+    assert "/" not in cmd[cmd.index("--output") + 1] and Path(str(options["cwd"])).parent == cfg.tracks_dir
 
 
 def test_large_youtube_push_does_not_use_the_command_line(

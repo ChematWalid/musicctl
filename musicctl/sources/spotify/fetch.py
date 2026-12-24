@@ -16,6 +16,7 @@ from ...helpers import HELPERS_DIR
 from ...platform.reading import read_text
 from ...ui.plural import count
 from ..base import FetchRequest, RemoteTrack
+from .auth import check_auth, token_file
 from .spotdl_cli import common_args, run_spotdl
 
 log = logging.getLogger("musicctl")
@@ -24,6 +25,8 @@ USER_URL = re.compile(r"https?://open\.spotify\.com/user/([^/?#\s]+)")
 PLAYLIST_URL = re.compile(r"https?://open\.spotify\.com/playlist/[A-Za-z0-9]+")
 DEFAULT_QUERIES = ("all-user-playlists",)
 """What is mirrored when nothing is set: all playlists of the account that is logged in."""
+OF_THE_ACCOUNT = ("saved", "all-")
+"""How the queries begin that need a login."""
 PLAYLIST_ID = re.compile(r"playlist/([A-Za-z0-9]+)")
 IGNORE_ENTRY = re.compile(r"playlist/([A-Za-z0-9]+)|^([A-Za-z0-9]+)$")
 
@@ -115,6 +118,19 @@ def fetch_with_spotdl_save(
     return songs
 
 
+def tell_ended_login(cfg: MusicConfig, failed: list[str]) -> None:
+    """When `failed` has what only a login gets: say so if Spotify answers that the saved one has ended."""
+    if not token_file().is_file() or not any(query.startswith(OF_THE_ACCOUNT) for query in failed):
+        return
+    try:
+        refused = check_auth(cfg).get("refused")
+    except MusicctlError as exc:
+        log.debug("The login could not be checked: %s", exc)
+        return
+    if refused:
+        log.error("%s", refused, extra={"action": "login_spotify"})
+
+
 def fetch_all(spotdl_bin: str, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:
     """
     Resolve queries and return every track occurrence across the requested playlists.
@@ -140,4 +156,5 @@ def fetch_all(spotdl_bin: str, cfg: MusicConfig, request: FetchRequest, workdir:
             request.failed.append(query)
         else:
             songs += saved
+    tell_ended_login(cfg, request.failed)
     return request.tracks(songs)

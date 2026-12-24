@@ -217,19 +217,20 @@ fn passing(client: &dyn Client, songs: Vec<Track>, filter: &str) -> Result<Vec<T
     Ok(songs.into_iter().filter(|song| passed.contains(&song.file)).collect())
 }
 
-pub fn playlists(client: &dyn Client) -> Result<Vec<Playlist>, String> {
-    client.command(&args!["list"])?.data()
+pub fn playlists(client: &dyn Client) -> Result<Vec<Playlist>, Problem> {
+    client.command(&args!["list"])?.data_or_problem()
 }
 
 /// The plays of every playlist.
-pub fn playlist_plays(client: &dyn Client) -> Result<Plays, String> {
-    let playlists: Vec<Playlist> = client.command(&args!["list", "--playlists", "--with=plays"])?.data()?;
+pub fn playlist_plays(client: &dyn Client) -> Result<Plays, Problem> {
+    let playlists: Vec<Playlist> =
+        client.command(&args!["list", "--playlists", "--with=plays"])?.data_or_problem()?;
     Ok(playlists.into_iter().filter_map(|p| Some((p.name, (p.plays?, p.last_played)))).collect())
 }
 
 /// The plays of every song in the library. Read apart from the songs, as a long history takes a while.
-pub fn plays(client: &dyn Client) -> Result<Plays, String> {
-    let tracks: Vec<Track> = client.command(&args!["list", "--with=plays"])?.data()?;
+pub fn plays(client: &dyn Client) -> Result<Plays, Problem> {
+    let tracks: Vec<Track> = client.command(&args!["list", "--with=plays"])?.data_or_problem()?;
     Ok(tracks.into_iter().filter_map(|t| Some((t.file, (t.plays?, t.last_played)))).collect())
 }
 
@@ -249,7 +250,7 @@ pub fn tracks(client: &dyn Client, source: &Source, filter: &str) -> Result<Vec<
     let listed: Vec<Track> = client.command(&args)?.data_or_problem()?;
     match source {
         Source::Playlist(name) => {
-            let entries = client.command(&args!["list", "--", name.as_str()])?.data()?;
+            let entries = client.command(&args!["list", "--", name.as_str()])?.data_or_problem()?;
             Ok(merge_entries(entries, listed, !filter.trim().is_empty()))
         }
         _ => Ok(listed),
@@ -272,8 +273,8 @@ pub fn search_args(
     args
 }
 
-pub fn show(client: &dyn Client, file: &str) -> Result<Details, String> {
-    client.command(&args!["show", "--", file])?.data()
+pub fn show(client: &dyn Client, file: &str) -> Result<Details, Problem> {
+    client.command(&args!["show", "--", file])?.data_or_problem()
 }
 
 /// The playlist's `entries` with what is known of them in `listed`, which has the files that pass the filter.
