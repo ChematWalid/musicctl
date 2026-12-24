@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from ...core.config import MusicConfig
@@ -16,6 +15,7 @@ from ...platform.drives import (
     takes_hard_link,
     takes_links,
 )
+from ...platform.files import can_change
 from .folders import INDEX, PLAYLISTS, SONG_FILES, TRACKS, files_in, refuse_inside
 from .plan import Plan
 
@@ -38,7 +38,7 @@ def _is_used(folder: Path) -> bool:
 
 
 def _writable(folder: Path) -> None:
-    if not os.access(folder, os.W_OK | os.X_OK):
+    if not can_change(folder):
         raise MusicctlError(f"Cannot write in {folder}: you have no right to.")
 
 

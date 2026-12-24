@@ -12,6 +12,7 @@ from ...core.naming import AUDIO_EXTENSIONS
 from ...core.toml import set_key
 from ...errors import MusicctlError, UsageError
 from ...platform.drives import free_space
+from ...platform.files import can_change
 from ..config_file import rewrite
 from .plan import load
 
@@ -73,7 +74,7 @@ def _problem(cfg: MusicConfig, path: Path, what: str) -> str:
         return ""
     if not path.is_dir():
         return f"The folder of the {what} is not there: {path}. Is its disk connected?"
-    if not os.access(path, os.W_OK | os.X_OK):
+    if not can_change(path):
         return f"The folder of the {what} cannot be changed: {path}."
     return ""
 
@@ -157,6 +158,6 @@ def use(cfg: MusicConfig, raw: str | Path, create: bool = False, dry_run: bool =
                 path.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise MusicctlError(f"Cannot write in {folder}: {exc.strerror}.") from exc
-        if not os.access(tracks, os.W_OK | os.X_OK) or not os.access(playlists, os.W_OK | os.X_OK):
+        if not can_change(tracks) or not can_change(playlists):
             raise MusicctlError(f"Cannot write in {folder}.")
     return point_to(cfg, tracks, playlists, dry_run=dry_run)

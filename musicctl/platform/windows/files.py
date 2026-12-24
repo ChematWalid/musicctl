@@ -33,6 +33,21 @@ _move_file = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
 _move_file.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD]
 _move_file.restype = wintypes.BOOL
 
+ADD_FILE, ADD_FOLDER = 0x2, 0x4
+SHARED = 0x7
+OPEN_EXISTING, OPEN_FOLDER = 3, 0x02000000
+INVALID_HANDLE = wintypes.HANDLE(-1).value
+
+_open = ctypes.WinDLL("kernel32", use_last_error=True).CreateFileW
+_open.argtypes = [
+    wintypes.LPCWSTR,
+    *(wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID),
+    *(wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE),
+]
+_open.restype = wintypes.HANDLE
+_close = ctypes.WinDLL("kernel32", use_last_error=True).CloseHandle
+_close.argtypes = [wintypes.HANDLE]
+
 
 def _patiently(action: Callable[[], None], path: Path) -> None:
     """Do it again as long as another program has `path` open, for up to `WAIT_SECONDS`."""
@@ -107,6 +122,19 @@ def move(source: Path, target: Path) -> None:
 
 def set_mode(descriptor: int, mode: int) -> None:
     """Windows has no such permissions."""
+
+
+def can_change(folder: Path) -> bool:
+    """
+    Whether this user may add files and folders in `folder`; nothing is written to find out.
+
+    `os.access` only looks at the read-only mark of a file. Opening the folder asks for the rights themselves.
+    """
+    handle = _open(str(folder), ADD_FILE | ADD_FOLDER, SHARED, None, OPEN_EXISTING, OPEN_FOLDER, None)
+    if handle == INVALID_HANDLE:
+        return False
+    _close(handle)
+    return True
 
 
 def others_can_read(path: Path) -> bool:
