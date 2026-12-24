@@ -33,6 +33,7 @@ pub mod model;
 pub mod notice;
 pub mod options;
 pub mod overview;
+pub mod phone;
 pub mod picked;
 pub mod picture;
 pub mod pipeline;

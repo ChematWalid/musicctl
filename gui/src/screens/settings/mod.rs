@@ -3,6 +3,7 @@
 pub mod accounts;
 pub mod library;
 mod options;
+mod phone;
 
 use cpui::{Time, Ui};
 use serde_json::Value;
@@ -15,6 +16,7 @@ use crate::state::config::{self, flatten};
 use crate::state::counting::Counting;
 use crate::state::daily::Daily;
 use crate::state::loaded::Loaded;
+use crate::state::phone::Phone;
 use crate::state::setup::Setup;
 use crate::state::shared::Shared;
 use crate::state::window::Window;
@@ -33,6 +35,7 @@ enum Tab {
     Options,
     Library,
     Accounts,
+    Phone,
     More,
 }
 
@@ -43,6 +46,7 @@ pub struct Around<'a> {
     pub daily: &'a mut Daily,
     pub counting: &'a mut Counting,
     pub setup: &'a mut Setup,
+    pub phone: &'a mut Phone,
 }
 
 impl Settings {
@@ -51,13 +55,14 @@ impl Settings {
         ui: &mut Ui<'_>,
         shared: &mut Shared,
         settings: &mut config::Settings,
-        Around { window, daily, counting, setup }: Around<'_>,
+        Around { window, daily, counting, setup, phone }: Around<'_>,
     ) {
         header(ui, "Settings", "Changes are saved in musicctl's config file at once.");
         let tabs = [
             (Tab::Options, "Options"),
             (Tab::Library, "Library"),
             (Tab::Accounts, "Accounts"),
+            (Tab::Phone, "Phone"),
             (Tab::More, "More"),
         ];
         ui.tabs(&mut self.tab, &tabs).line();
@@ -81,6 +86,7 @@ impl Settings {
                 }
                 Tab::Library => library::show(ui, shared, setup),
                 Tab::Accounts => accounts::show(ui, shared, &mut settings.accounts),
+                Tab::Phone => phone::show(ui, shared, phone, &mut settings.drafts),
             });
         });
     }

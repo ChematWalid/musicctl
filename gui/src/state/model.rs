@@ -20,6 +20,7 @@ use super::home::Home;
 use super::library::{Details, Source};
 use super::loaded::Loaded;
 use super::overview::Overview;
+use super::phone::Phone;
 use super::player::Player;
 use super::playlist_actions::Forms;
 use super::query::Query;
@@ -64,6 +65,7 @@ pub struct Model {
     pub daily: Daily,
     /// The service that counts what is played.
     pub counting: Counting,
+    pub phone: Phone,
     /// How a playlist was before.
     pub versions: Loaded<Versions>,
     /// Between a playlist here and on a service.
@@ -109,6 +111,7 @@ impl Model {
             suggestions: Suggestions::default(),
             daily: Daily::default(),
             counting: Counting::default(),
+            phone: Phone::default(),
             versions: Loaded::default(),
             difference: Loaded::default(),
             sinks: Loaded::default(),

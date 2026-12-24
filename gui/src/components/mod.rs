@@ -47,6 +47,7 @@ pub mod notice_line;
 pub mod offer_counting;
 pub mod option_row;
 pub mod own_keys;
+pub mod phone_settings;
 pub mod play_cover;
 pub mod player_bar;
 pub mod playing_glow;

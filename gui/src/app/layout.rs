@@ -126,8 +126,9 @@ impl Gui {
         let shared = &mut model.shared;
         match model.page {
             Page::Settings => {
-                let Model { window, settings, daily, counting, setup, .. } = model;
-                self.settings.show(ui, shared, settings, settings::Around { window, daily, counting, setup });
+                let Model { window, settings, daily, counting, setup, phone, .. } = model;
+                let around = settings::Around { window, daily, counting, setup, phone };
+                self.settings.show(ui, shared, settings, around);
             }
             Page::Setup => setup::show(ui, shared, &mut model.setup, &mut model.settings.accounts),
             Page::Activity => self.activity.show(ui, shared, &mut model.window.state.failures_seen),
