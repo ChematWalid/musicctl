@@ -36,6 +36,15 @@ impl Taste {
     }
 }
 
+/// Puts an artist in, spelled as one of the `known` if it is one. One that is in already stays.
+pub fn add_artist(taste: &mut Taste, name: &str, known: &[String]) {
+    let same = |it: &&String| it.to_lowercase() == name.to_lowercase();
+    if !taste.artists.iter().any(|it| same(&it)) {
+        let known = taste.known_artists.iter().chain(known).find(same);
+        taste.artists.push(known.map_or_else(|| name.to_owned(), String::clone));
+    }
+}
+
 /// Takes `name` out of `names`, or puts it in.
 pub fn toggle(names: &mut Vec<String>, name: String) {
     match names.iter().position(|it| *it == name) {

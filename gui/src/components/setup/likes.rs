@@ -9,6 +9,8 @@ pub enum LikeEvent {
     /// The user likes it, or no longer.
     Genre(String),
     Artist(String),
+    /// The user typed this artist.
+    Add(String),
     /// Ask YouTube Music for the artists with the typed name.
     Find,
 }
@@ -58,7 +60,7 @@ fn add_artist(ui: &mut Ui<'_>, liking: &mut Liking, looking: bool) -> Option<Lik
         let empty = liking.typed.trim().is_empty();
         let add = ui.button("Add").outline().disabled(empty).aria_label("Add the artist").clicked();
         if (entered || add) && !empty {
-            event = Some(LikeEvent::Artist(std::mem::take(&mut liking.typed).trim().to_owned()));
+            event = Some(LikeEvent::Add(std::mem::take(&mut liking.typed).trim().to_owned()));
         }
         let look = ui.button("Look on YouTube Music").icon(IconName::Search).ghost();
         if look.disabled(empty || looking).clicked() {

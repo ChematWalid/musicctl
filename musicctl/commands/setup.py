@@ -118,7 +118,7 @@ def _choose(ctx: Context, name: str, on: bool) -> Context:
 
 
 def _like(ctx: Context, kind: str, names: list[str]) -> Context:
-    return ctx if ctx.dry_run else _with(ctx, change_taste(ctx.cfg, kind, names))
+    return ctx if ctx.dry_run else _with(ctx, change_taste(ctx.app.context(), kind, names))
 
 
 def _answer(ctx: Context) -> int:

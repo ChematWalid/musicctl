@@ -48,13 +48,14 @@ def taste(cfg: MusicConfig) -> Taste:
     return Taste(_names(cfg, "genres"), _names(cfg, "artists"))
 
 
-def change(cfg: MusicConfig, key: str, names: Iterable[str]) -> MusicConfig:
-    """Replace the `genres` or the `artists`."""
-    return rewrite(
-        cfg,
-        cfg.path or resolve_config_path(),
-        lambda text: set_key(text, ("recommend", key), list(dict.fromkeys(names))),
-    )
+def change(ctx: EvalContext, key: str, names: Iterable[str]) -> MusicConfig:
+    """Replace the `genres` or the `artists`. A name counts once, as it is offered, else as it is written first."""
+    known = {name.casefold(): name for name in offered(ctx)[f"known_{key}"]}
+    once: dict[str, str] = {}
+    for name in names:
+        once.setdefault(name.casefold(), known.get(name.casefold(), name))
+    path = ctx.cfg.path or resolve_config_path()
+    return rewrite(ctx.cfg, path, lambda text: set_key(text, ("recommend", key), list(once.values())))
 
 
 def offered(ctx: EvalContext) -> dict[str, Any]:

@@ -16,7 +16,7 @@ use crate::state::asked::Wish;
 use crate::state::picked::copy;
 use crate::state::setup::{ADD, Found, LOOK, Setup};
 use crate::state::shared::Shared;
-use crate::state::taste::{FIND_ARTIST, toggle};
+use crate::state::taste::{FIND_ARTIST, add_artist, toggle};
 use crate::text::{bytes, count_tracks};
 use crate::theme::{DISPLAY, size, space, text};
 
@@ -193,6 +193,10 @@ fn tastes(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: 
         }
         Some(LikeEvent::Artist(name)) => {
             shared.later(ui, |model, ui| model.like(ui, |taste| toggle(&mut taste.artists, name)));
+        }
+        Some(LikeEvent::Add(name)) => {
+            let found = around.setup.liking.found.clone().unwrap_or_default();
+            shared.later(ui, move |model, ui| model.like(ui, |taste| add_artist(taste, &name, &found)));
         }
         Some(LikeEvent::Find) => shared.later(ui, |model, ui| model.find_artist(ui)),
         None => {}

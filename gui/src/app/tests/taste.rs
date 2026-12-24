@@ -88,6 +88,28 @@ fn an_artist_is_typed_and_taken_back() {
     assert!(harness.find(Role::Button, "-M-").is_none());
 }
 
+/// Typing only adds, also in another spelling: a click takes away.
+#[test]
+fn a_name_that_is_typed_twice_stays() {
+    let (client, mut harness) = start_empty(likes(&[], &["Mira Vale"]));
+    harness.app.model.setup.step = crate::screens::setup::TASTE;
+    harness.app.page = Page::Setup;
+    harness.app.model.setup.now.value.as_mut().unwrap().taste.known_artists = vec!["Juno Reed".into()];
+    harness.settle();
+    calls(&client);
+    answer(&client, "setup --genres", likes(&[], &["Mira Vale", "Juno Reed"]));
+    for name in ["Mira Vale", "mira vale", "juno reed"] {
+        harness.click(Role::TextInput, "Name of an artist");
+        harness.type_text(name);
+        harness.key(cpui::Key::Enter);
+        harness.settle();
+        assert!(is_pressed(&harness, "Mira Vale"), "{name}");
+    }
+    let asked = until_called(&client, &mut harness, "setup --genres --artists=Mira Vale --artists=Juno Reed");
+    assert!(asked.iter().all(|line| line.contains("--artists=Mira Vale")), "{asked:?}");
+    assert!(is_pressed(&harness, "Juno Reed"));
+}
+
 /// The server answers the first click after the second: what is shown and saved in the end is the second.
 #[test]
 fn quick_clicks_all_count() {

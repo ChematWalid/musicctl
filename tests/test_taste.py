@@ -121,6 +121,12 @@ def test_it_can_be_changed_and_taken_back(ask: Any, cfg: MusicConfig) -> None:
     assert (empty["genres"], empty["artists"]) == ([], [])
 
 
+def test_a_name_counts_once_in_its_known_spelling(ask: Any, cfg: MusicConfig) -> None:
+    told = ask("setup", "--genres", "jazz", "Jazz", "zeuhl", "Zeuhl", "--artists", "mira vale", "Mira Vale")
+    assert told["taste"]["genres"] == ["Jazz", "zeuhl"]
+    assert told["taste"]["artists"] == ["mira vale"]
+
+
 def test_what_the_library_has_is_offered_first(ask: Any, cfg: MusicConfig) -> None:
     for title, genre in (("One", "Shoegaze"), ("Two", "Shoegaze"), ("Three", "Jazz")):
         song = cfg.tracks_dir / f"Ada - {title}.mp3"
