@@ -5,6 +5,7 @@ use cpui::{App, Key, Shortcut, Window as WindowId};
 use super::features::{answer, start_smart, until, until_called};
 use super::player::{queue, report};
 use super::settings::options;
+use super::suggestions::{hold, job};
 use super::*;
 use crate::state::smart::Rule;
 
@@ -161,9 +162,6 @@ fn links_stay_until_they_are_downloaded() {
     harness.click(Role::MultilineTextInput, "Playlist links");
     harness.type_text("https://open.spotify.com/playlist/abc");
     harness.settle();
-    let links = |harness: &Harness<Gui>| {
-        harness.get(Role::MultilineTextInput, "Playlist links").node.value().unwrap_or_default().to_string()
-    };
     let download = |harness: &mut Harness<Gui>| {
         harness.click(Role::Button, "Download");
         until_called(&client, harness, "sync spotify");
@@ -176,6 +174,52 @@ fn links_stay_until_they_are_downloaded() {
     client.answers.lock().unwrap().remove(0);
     download(&mut harness);
     assert_eq!(links(&harness), "");
+}
+
+/// The job that downloads a playlist by link ends with `envelope`, and meanwhile another link was typed.
+fn another_link_meanwhile(envelope: &Value) -> Harness<Gui> {
+    let (client, mut harness) = start();
+    answer(&client, "setup --programs", json!([{"name": "spotdl", "title": "spotDL", "state": "needed"}]));
+    open_tool(&mut harness, "Sync and services");
+    harness.settle();
+    harness.click(Role::MultilineTextInput, "Playlist links");
+    harness.type_text("spotify:playlist:abc");
+    harness.settle();
+    hold(&client);
+    harness.click(Role::Button, "Download");
+    job(&mut harness, |job| job.result.is_none());
+    harness.click(Role::MultilineTextInput, "Playlist links");
+    harness.key(Key::End);
+    harness.type_text(" spotify:playlist:def");
+    harness.settle();
+    client.say(json!({"type": "finished", "job": 1, "envelope": envelope}));
+    wait(&mut harness, |gui| gui.shared.jobs.running() == 0);
+    harness.settle();
+    harness
+}
+
+fn links(harness: &Harness<Gui>) -> String {
+    harness.get(Role::MultilineTextInput, "Playlist links").node.value().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn a_link_that_is_typed_during_a_download_stays() {
+    let done = json!({"ok": true, "data": {}, "meta": {"warnings": []}});
+    let harness = another_link_meanwhile(&done);
+    assert_eq!(links(&harness), "spotify:playlist:def");
+}
+
+#[test]
+fn a_link_that_is_typed_before_the_offer_of_a_program_stays() {
+    let missing = json!({"ok": false, "data": null, "meta": {"warnings": [], "needs": "spotdl"},
+        "error": {"type": "ProgramMissingError", "message": "spotDL is not installed.", "exit_code": 1}});
+    let mut harness = another_link_meanwhile(&missing);
+    draw_until(&mut harness, "the offer", |h| h.find(Role::Button, "Not now").is_some());
+    harness.settle();
+    harness.click(Role::Button, "Not now");
+    draw_until(&mut harness, "no offer", |h| h.find(Role::Button, "Not now").is_none());
+    harness.settle();
+    assert_eq!(links(&harness), "spotify:playlist:abc spotify:playlist:def");
 }
 
 #[test]
