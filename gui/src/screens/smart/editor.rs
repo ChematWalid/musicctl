@@ -44,7 +44,7 @@ pub fn editor(
     };
     ui.row().fill().gap(space::LARGE).children(|ui| {
         ui.scroll().fill().pr(space::LARGE).gap(space::MEDIUM).children(|ui| {
-            smart_rule_form(ui, &mut draft.rule, draft.is_new.then_some(&taken), &choices);
+            smart_rule_form(ui, &mut draft.rule, draft.is_new.then_some(taken), &choices);
         });
         ui.vertical_separator();
         let narrow = ui.window_size().0 < size::DETAILS_FROM;
@@ -69,16 +69,15 @@ fn preview(ui: &mut Ui<'_>, shared: &mut Shared, draft: &Draft) {
 }
 
 /// Why a new rule cannot have its name; empty if it can.
-fn taken(shared: &Shared, draft: &Draft, rules: &[Rule]) -> String {
+fn taken(shared: &Shared, draft: &Draft, rules: &[Rule]) -> &'static str {
     let name = draft.rule.name.trim();
     let same = |other: &str| draft.is_new && other.to_lowercase() == name.to_lowercase();
     if rules.iter().any(|rule| same(&rule.name)) {
-        "There is a smart playlist of this name.".into()
+        "There is a smart playlist of this name."
     } else if shared.known_playlists().iter().any(|list| same(&list.name)) {
-        "There is a playlist of this name. The rule would replace its songs.".into()
+        "There is a playlist of this name. The rule would replace its songs."
     } else {
-        let refused = draft.refused.as_ref().filter(|(refused, _)| refused == name);
-        refused.map(|(_, why)| why.clone()).unwrap_or_default()
+        ""
     }
 }
 

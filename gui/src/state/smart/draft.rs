@@ -22,8 +22,6 @@ pub struct Draft {
     pub is_new: bool,
     /// Why it could not be saved.
     pub error: Option<String>,
-    /// A name that musicctl refused, and why.
-    pub refused: Option<(String, String)>,
     pub preview: Loaded<Preview>,
     /// The rule of the last frame and the one previewed, as JSON.
     written: String,
@@ -64,7 +62,6 @@ impl Draft {
             rule,
             is_new,
             error: None,
-            refused: None,
             preview: Loaded::default(),
             written: String::new(),
             previewed: String::new(),
