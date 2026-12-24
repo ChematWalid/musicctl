@@ -20,7 +20,7 @@ from ...download.spotdl_env import run_json_helper
 from ...download.ytdlp import download_via_ytdlp
 from ...errors import DownloadError
 from ...helpers import HELPERS_DIR
-from ...services.ytmusic import auth_file
+from ...services.ytmusic import auth_file, login_in_use
 from ..base import SOURCES, FetchRequest, RemoteTrack
 
 log = logging.getLogger("musicctl")
@@ -53,12 +53,13 @@ class YouTubeMusicSource:
             request.failed.append("library")
         if not selectors:
             return []
-        songs: list[dict[str, Any]] = run_json_helper(
-            HELPERS_DIR / "ytm_playlists.py",
-            str(auth) if auth.is_file() else "",
-            json.dumps(selectors),
-            what="Fetching YouTube Music playlists",
-        )
+        with login_in_use(cfg):
+            songs: list[dict[str, Any]] = run_json_helper(
+                HELPERS_DIR / "ytm_playlists.py",
+                str(auth) if auth.is_file() else "",
+                json.dumps(selectors),
+                what="Fetching YouTube Music playlists",
+            )
         return request.tracks(songs)
 
     def download(
