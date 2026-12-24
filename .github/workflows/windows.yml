@@ -105,6 +105,12 @@ jobs:
           Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: The ways of a new user, without songs, plays, logins and programs
+        shell: powershell
+        working-directory: .
+        run: |
+          $env:MUSICCTL = "$PWD/.venv/Scripts/musicctl.exe"
+          gui/click-through/new-user.ps1 -Program (Resolve-Path gui/target/release/musicctl-gui.exe)
       - name: Click through the real GUI, and no server is left
         shell: powershell
         working-directory: .

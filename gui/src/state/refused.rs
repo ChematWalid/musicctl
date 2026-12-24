@@ -121,6 +121,12 @@ impl Refusals {
         self.list.retain(|it| !it.is_same(song));
     }
 
+    /// Those for the playlist `old` go to `new`: else a choice would make the old one again.
+    pub fn rename(&mut self, old: &str, new: &str) {
+        let songs = self.list.iter_mut().chain(&mut self.settled).chain(self.missed.values_mut().flatten());
+        songs.filter(|song| song.playlist == old).for_each(|song| new.clone_into(&mut song.playlist));
+    }
+
     fn settle(&mut self, song: Refused) {
         self.forget(&song);
         self.settled.push(song);
@@ -132,6 +138,26 @@ pub(super) fn read(rows: &Value, playlist: &str) -> Vec<Refused> {
     let mut songs: Vec<Refused> = serde_json::from_value(rows.clone()).unwrap_or_default();
     for song in songs.iter_mut().filter(|song| song.playlist.is_empty()) {
         playlist.clone_into(&mut song.playlist);
+    }
+    songs
+}
+
+/// The playlist that a command with these `args` fills.
+fn target(args: &[String]) -> &str {
+    args.iter().find_map(|arg| arg.strip_prefix("--playlist=")).unwrap_or_default()
+}
+
+/// The songs that `add`, `batch` or an import with these `args` did not download, by its answer.
+fn refused_by(args: &[String], data: &Value) -> Vec<Refused> {
+    let choices: Vec<Choice> = serde_json::from_value(data["choices"].clone()).unwrap_or_default();
+    let mut songs = read(&data["failed"], target(args));
+    for file in data["imports"].as_array().into_iter().flatten() {
+        songs.extend(read(&file["failed"], file["playlist"].as_str().unwrap_or_default()));
+    }
+    if let Some(song) = args.last().filter(|_| !choices.is_empty()) {
+        let (song, playlist) = (song.clone(), target(args).to_owned());
+        let why = "No result is surely this song.".to_owned();
+        songs.push(Refused { song, why, playlist, choices, ..Refused::default() });
     }
     songs
 }
@@ -155,24 +181,37 @@ fn tell_missing(ui: &mut Ui<'_>, title: &str, songs: &[Refused]) {
 impl Shared {
     /// Downloads `song`, a name or a link, into `playlist`.
     pub fn add_song(&mut self, ui: &Ui<'_>, song: &str, playlist: &str) {
-        let title = format!("Add {song}");
-        let args = args!["add", format!("--playlist={playlist}"), "--", song];
-        let (song, playlist) = (song.to_owned(), playlist.to_owned());
-        self.start(ui, title.clone(), args, move |model, ui, result| {
-            let choices = result.as_ref().ok().map(|it| it.data["choices"].clone());
-            let choices = choices.and_then(|it| serde_json::from_value::<Vec<Choice>>(it).ok());
-            let Some(choices) = choices.filter(|choices| !choices.is_empty()) else {
-                report(model, ui, &title, result);
-                return;
-            };
-            let why = "No result is surely this song.".to_owned();
-            let refused = Refused { song, why, playlist, choices, ..Refused::default() };
-            model.shared.tell_refused(ui, vec![refused]);
-        });
+        self.run(ui, format!("Add {song}"), args!["add", format!("--playlist={playlist}"), "--", song]);
     }
 
-    /// Notes these songs, and says where they are. Returns whether there are any.
-    fn tell_refused(&mut self, ui: &mut Ui<'_>, songs: Vec<Refused>) -> bool {
+    /// Says which playlist has the song of an `add` now, and offers to open it: it may be called otherwise than it
+    /// was asked for. Returns whether that went well.
+    pub(super) fn tell_added(&mut self, ui: &mut Ui<'_>, args: &[String], answer: &Envelope) -> bool {
+        let landed = &answer.data["results"][0];
+        let (Some(song), Some(playlist)) = (args.last(), landed["playlist"].as_str()) else { return false };
+        if !answer.ok {
+            return false;
+        }
+        let asked = target(args);
+        self.refusals.list.retain(|it| it.song != *song || it.playlist != asked);
+        if playlist != asked {
+            self.renamed.push((asked.to_owned(), playlist.to_owned()));
+        }
+        let text = match landed["status"] == "skipped" {
+            true => format!("{song} is in {playlist} already"),
+            false => format!("Added {song} to {playlist}"),
+        };
+        let toast = self.offer_playlist(ui, playlist, text);
+        if !answer.meta.warnings.is_empty() {
+            toast.description(answer.meta.warnings.join("\n"));
+        }
+        true
+    }
+
+    /// Notes the songs that a command with these `args` did not download, and says where they are. Returns whether
+    /// there are any.
+    pub(super) fn tell_refused(&mut self, ui: &mut Ui<'_>, args: &[String], answer: &Envelope) -> bool {
+        let songs = refused_by(args, &answer.data);
         let toast = match &songs[..] {
             [] => return false,
             [one] => message(ui, format_args!("Not downloaded: {}", one.song)),
@@ -184,19 +223,6 @@ impl Shared {
             .action("Show", Command::AddSong);
         songs.into_iter().rev().for_each(|song| self.refusals.note(song));
         true
-    }
-
-    /// The same for the rows of `batch`, all for `playlist`, in what it answered.
-    pub fn tell_failed_rows(&mut self, ui: &mut Ui<'_>, answer: &Envelope, playlist: &str) -> bool {
-        self.tell_refused(ui, read(&answer.data["failed"], playlist))
-    }
-
-    /// The same for an import of playlists.
-    pub fn tell_failed_imports(&mut self, ui: &mut Ui<'_>, answer: &Envelope) -> bool {
-        let files = answer.data["imports"].as_array().into_iter().flatten();
-        let songs =
-            files.flat_map(|file| read(&file["failed"], file["playlist"].as_str().unwrap_or_default()));
-        self.tell_refused(ui, songs.collect())
     }
 
     /// Runs a sync. Songs that it could not download now are in the list of problems from then on.

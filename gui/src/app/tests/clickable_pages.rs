@@ -254,12 +254,14 @@ fn the_cover_of_a_recommendation_lets_hear_it() {
 fn activity() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     let run = |id, minutes, command, title| recent(id, minutes, command, title, Value::Null);
-    let runs = json!([
+    let mut runs = json!([
         run("1", 0.1, "playlist drop -- Mix 1", "Removed from Mix"),
         run("2", 0.2, "add --playlist=Mix -- 'A - One'", "Added one"),
         run("3", 0.3, "playlist drop -- Gone 1", "Removed from Gone"),
         run("4", 0.4, "add --playlist=Mix -- 'Gone - Away'", "Added another"),
     ]);
+    runs[1]["args"] = json!(["add", "--playlist=Mix", "--", "A - One"]);
+    runs[3]["args"] = json!(["add", "--playlist=Mix", "--", "Gone - Away"]);
     answer(&client, "activity", runs);
     harness.app.shared.activity.reload();
     harness.app.browse.source = Source::Library;

@@ -253,6 +253,15 @@ fn show_dangerous(client: &Fake, harness: &mut Harness<Gui>, kind: &str, value: 
     show(client, harness, all);
 }
 
+/// The page with one more setting, which takes other values than its choices too.
+pub fn show_choice(client: &Fake, harness: &mut Harness<Gui>) {
+    let mut all = options(&[]);
+    all["settings"].as_array_mut().unwrap().push(json!({
+        "key": "made.up", "type": "choice", "group": "Made up", "label": "Old songs", "value": "keep",
+        "others": true, "choices": [{"value": "keep", "label": "KEEP", "usable": true, "here": true}]}));
+    show(client, harness, all);
+}
+
 fn sets(client: &Fake) -> Vec<String> {
     calls(client).into_iter().filter(|line| line.starts_with("config set")).collect()
 }

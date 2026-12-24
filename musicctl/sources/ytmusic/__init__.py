@@ -34,9 +34,14 @@ class YouTubeMusicSource:
         return bool(cfg.section("ytmusic").get("playlists"))
 
     def fetch(self, cfg: MusicConfig, request: FetchRequest, workdir: Path) -> list[RemoteTrack]:
-        """Tracks of the requested (or configured) playlists; `library` requires authentication."""
-        selectors = list(request.queries) or [str(p) for p in cfg.section("ytmusic").get("playlists", [])]
+        """
+        Tracks of the requested (or configured) playlists; `library` requires authentication.
+
+        Without any, it is the library of who is logged in, as with Spotify.
+        """
         auth = auth_file(cfg)
+        followed = [str(p) for p in cfg.section("ytmusic").get("playlists", [])]
+        selectors = list(request.queries) or followed or ["library"]
         if "library" in selectors and not auth.is_file():
             log.error(
                 "Your YouTube Music library is left out: you are not logged in.",
