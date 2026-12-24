@@ -53,6 +53,14 @@ class Catalogue:
         """Each one who is named for a song."""
         return {artist_id(artist.name): artist for artist in artists(self.songs.values())}
 
+    @cached_property
+    def on_album(self) -> dict[str | None, list[Candidate]]:
+        """The songs of each album in the order of the record: apps ask for every album, one by one."""
+        found: dict[str | None, list[Candidate]] = {}
+        for song in sorted(self.songs.values(), key=by_record):
+            found.setdefault(album_of(song), []).append(song)
+        return found
+
     def song(self, ident: str) -> Candidate:
         """Raises `Refusal` if there is none with this id, as the others do."""
         return _known(self.songs, ident)
@@ -62,15 +70,17 @@ class Catalogue:
 
     def album(self, ident: str) -> tuple[Album, list[Candidate]]:
         """An album, with its songs in the order of the record."""
-        album = _known(self.albums, ident)
-        return album, sorted((s for s in self.songs.values() if album_of(s) == ident), key=by_record)
+        return _known(self.albums, ident), self.on_album[ident]
 
     def artist(self, ident: str) -> tuple[Artist, dict[str, Album]]:
         """An artist, with the albums that they are on."""
         artist = _known(self.artists, ident)
-        own = [s for s in self.songs.values() if same(artist.name) in map(same, artists_of(s))]
-        found = {album_of(song) for song in own}
-        return artist, {key: album for key, album in self.albums.items() if key in found}
+        name = same(artist.name)
+        return artist, {
+            key: album
+            for key, album in self.albums.items()
+            if any(name in map(same, artists_of(song)) for song in self.on_album[key])
+        }
 
     def of_files(self, names: Iterable[str]) -> list[Candidate]:
         """The songs with these file names that are there, in their order."""

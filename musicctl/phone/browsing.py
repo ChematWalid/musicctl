@@ -11,7 +11,6 @@ from ..smart.context import Candidate
 from .answers import Data
 from .asked import Asked
 from .catalogue import Catalogue
-from .ids import album_of
 from .params import Params
 from .refusal import MISSING, Refusal
 from .shapes import album_shape, artist_shape, song_shape, songs_shape
@@ -107,8 +106,12 @@ def _by_year(catalogue: Catalogue, params: Params) -> list[Album]:
 
 def _of_genre(catalogue: Catalogue, params: Params) -> list[Album]:
     wanted = same(params.need("genre"))
-    on = {album_of(song) for song in catalogue.songs.values() if same(song.tags.genre) == wanted}
-    return sort_by([album for key, album in catalogue.albums.items() if key in on], "name")
+    found = [
+        album
+        for key, album in catalogue.albums.items()
+        if any(same(song.tags.genre) == wanted for song in catalogue.on_album[key])
+    ]
+    return sort_by(found, "name")
 
 
 ORDERS: dict[str, Callable[[Catalogue, Params], list[Album]]] = {

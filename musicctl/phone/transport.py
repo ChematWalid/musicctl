@@ -23,6 +23,13 @@ from .patience import PatientReader
 log = logging.getLogger("musicctl")
 
 THIS_COMPUTER = "127.0.0.1"
+FROM_A_PAGE = "Sec-Fetch-Site"
+"""
+Browsers say with it where a request comes from, and no page can change it. Apps do not send it.
+
+Without this, any web page that is open on this computer could use up the tries for the password.
+"""
+OF_NO_PAGE = "none"
 SEND_SECONDS = 60.0
 """How long the phone may take for one part of an answer."""
 
@@ -93,6 +100,9 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         """Answer one request. A body, which `GET` does not need, is not read, so the connection ends."""
+        if self.headers.get(FROM_A_PAGE, OF_NO_PAGE) not in (OF_NO_PAGE, "same-origin"):
+            self.send_error(HTTPStatus.FORBIDDEN)
+            return
         if "Content-Length" in self.headers or "Transfer-Encoding" in self.headers:
             self.close_connection = True
         self._send(self.server.api.answer(self.path, str(self.client_address[0])))

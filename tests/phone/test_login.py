@@ -9,16 +9,17 @@ from collections.abc import Callable
 
 import pytest
 
-from musicctl.phone import Api, Login, endpoints
+from musicctl.core.config import MusicConfig
+from musicctl.phone import Api, Login, asked, endpoints
 from musicctl.phone.limits import TRIES, TRIES_SECONDS, Connections, Limit, Tries
 from musicctl.phone.login import _same
 from musicctl.phone.refusal import WRONG_LOGIN, Refusal
-from tests.phone.asking import LOGIN, PASSWORD, USER, XML, ask, ask_xml, proof, target
+from tests.phone.asking import PASSWORD, USER, XML, api_of, ask, ask_xml, proof, target
 
 
 @pytest.fixture
-def api() -> Api:
-    return Api(LOGIN)
+def api(cfg: MusicConfig) -> Api:
+    return api_of(cfg)
 
 
 def code(answer: dict[str, object]) -> object:
@@ -158,10 +159,10 @@ def test_connections_are_counted_for_each_address_and_in_all() -> None:
 def test_a_fault_says_nothing_of_the_request(
     api: Api, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    def broken(asked: endpoints.Asked) -> dict[str, object]:
-        raise OSError(asked.params.get("s"))
+    def broken(request: asked.Asked) -> dict[str, object]:
+        raise OSError(request.params.get("s"))
 
-    monkeypatch.setitem(endpoints.ENDPOINTS, "ping", endpoints.Endpoint(broken))
+    monkeypatch.setitem(endpoints.ENDPOINTS, "ping", asked.Endpoint(broken))
     with caplog.at_level(logging.DEBUG, "musicctl"):
         answer = ask(api, "ping", proof(salt="overheard"))
     assert code(answer) == 0
