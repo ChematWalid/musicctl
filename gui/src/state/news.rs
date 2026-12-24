@@ -8,7 +8,8 @@ use crate::nav::Command;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The version that has the news, and the news in one line.
-pub const NEWS: (&str, &str) = ("0.1.0", "A new version now takes the place of the old one, and all stays as it was.");
+pub const NEWS: (&str, &str) =
+    ("0.1.0", "A new version now takes the place of the old one, and all stays as it was.");
 
 /// The page of the release.
 pub fn page() -> String {
