@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import logging
 import socket
@@ -102,11 +103,14 @@ def test_somebody_who_says_nothing_has_to_go(server: PhoneServer, monkeypatch: p
         assert is_closed(connection)
 
 
-def test_a_request_that_is_too_long_is_not_read_to_its_end(server: PhoneServer) -> None:
-    with connect(server) as connection, pytest.raises(ConnectionError):
-        for _ in range(1000):
-            connection.sendall(b"X-Long: " + b"x" * 8192 + b"\r\n")
-        raise ConnectionError("it was not even closed") if not is_closed(connection) else ConnectionError
+def test_a_request_that_is_too_long_gets_no_answer(server: PhoneServer) -> None:
+    """Python itself would take these headers: there are few of them, and none is long."""
+    headers = b"".join(b"X-%d: %s\r\n" % (number, b"x" * 1000) for number in range(50))
+    assert len(headers) > patience.MAX_REQUEST_BYTES
+    with connect(server) as connection:
+        with contextlib.suppress(ConnectionError):
+            connection.sendall(f"GET {target('ping')} HTTP/1.1\r\n".encode() + headers + b"\r\n")
+        assert is_closed(connection)
     assert get(server, target("ping"))[0].status == 200
 
 
