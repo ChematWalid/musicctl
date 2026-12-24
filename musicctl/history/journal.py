@@ -10,9 +10,9 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
-from collections.abc import Iterable, Sequence
-from dataclasses import fields
-from datetime import datetime
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import fields, replace
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -27,7 +27,8 @@ COUNTED = "plays.jsonl"
 DETAILS = "plays-details.jsonl"
 CLIAMP = "plays-cliamp.jsonl"
 IMPORTED = "plays-imported.jsonl"
-FILENAMES = (COUNTED, DETAILS, CLIAMP, IMPORTED)
+PHONE = "plays-phone.jsonl"
+FILENAMES = (COUNTED, DETAILS, CLIAMP, IMPORTED, PHONE)
 
 LOCK_FILENAME = "plays.lock"
 KEPT_PLAYS = 1 << 17
@@ -120,3 +121,19 @@ def add(path: Path, plays: Sequence[Play]) -> int:
         if new:
             append(path, map(row_of, new))
     return len(new)
+
+
+def add_new(path: Path, play: Play, is_same: Callable[[Play], bool]) -> bool:
+    """
+    Append `play`, unless the file has one that `is_same`. Returns whether it was added.
+
+    It is noted as later than every other one, even if the clock was set back. Raises like `add`.
+    """
+    with brief_lock(path.with_name(LOCK_FILENAME)):
+        known = read(path)
+        if any(map(is_same, known)):
+            return False
+        now = datetime.now(UTC)
+        noted = max([now, *(p.cursor + timedelta(microseconds=1) for p in known)])
+        append(path, [row_of(replace(play, logged_at=noted))])
+    return True
