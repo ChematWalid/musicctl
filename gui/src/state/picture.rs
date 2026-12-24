@@ -96,10 +96,10 @@ fn webp_size(bytes: &[u8]) -> Option<(u32, u32)> {
     }
 }
 
+/// Segments start with 0xff, which may be repeated, and their kind.
 fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
     let mut at = 2;
     loop {
-        // Segments start with 0xff, which may be repeated, and their kind.
         while bytes.get(at)? == &0xff && bytes.get(at + 1)? == &0xff {
             at += 1;
         }
@@ -115,11 +115,13 @@ fn jpeg_size(bytes: &[u8]) -> Option<(u32, u32)> {
 }
 
 /// The middle square of `rgba`, `side` pixels wide and high: each is the mean of those it covers.
+///
+/// `spans` tells for each pixel where it starts and ends in the source, in 1/256 of a pixel, and what it has
+/// of each. It goes along the rows first, then along the columns.
 fn scale(rgba: &[u8], (width, height): (u32, u32), side: u32) -> Vec<u8> {
     let square = width.min(height);
     let (left, top) = ((width - square) / 2, (height - square) / 2);
     let step = f64::from(square) / f64::from(side);
-    // Where pixel `i` starts and ends in the source, in 1/256 of a pixel, and what it has of each.
     let spans: Vec<Vec<(u32, u32)>> = (0..side)
         .map(|i| {
             let (from, to) = ((f64::from(i) * step * 256.0) as u32, (f64::from(i + 1) * step * 256.0) as u32);
@@ -129,7 +131,6 @@ fn scale(rgba: &[u8], (width, height): (u32, u32), side: u32) -> Vec<u8> {
                 .collect()
         })
         .collect();
-    // Along the rows first, then along the columns.
     let mut rows = vec![[0_u16; 4]; (side * square) as usize];
     for y in 0..square {
         let line = &rgba[((top + y) * width + left) as usize * 4..][..square as usize * 4];
@@ -164,11 +165,11 @@ fn mean(span: &[(u32, u32)], at: impl Fn(u32) -> [u16; 4]) -> [u16; 4] {
 mod tests {
     use super::*;
 
+    /// The JPEG has an APP0 segment, a table, padding, then the frame: 300 high, 200 wide.
     #[test]
     fn sizes_are_read_from_headers() {
         let icon = include_bytes!("../../assets/icon.png");
         assert_eq!(header(icon), Some((Kind::Png, 128, 128)));
-        // An APP0 segment, a table, padding, then the frame: 300 high, 200 wide.
         let jpeg = b"\xff\xd8\xff\xe0\0\x04ab\xff\xc4\0\x03x\xff\xff\xc2\0\x0b\x08\x01\x2c\0\xc8\x03";
         assert_eq!(header(jpeg), Some((Kind::Jpeg, 200, 300)));
         let webp = |rest: &[u8]| header(&[b"RIFF\0\0\0\0WEBP", rest].concat());
@@ -190,14 +191,14 @@ mod tests {
         assert!(decode(b"<svg/>").is_err());
     }
 
+    /// The columns are red, black, white and green; the middle two make the square. Then it is made larger
+    /// than the source.
     #[test]
     fn the_middle_is_kept_and_averaged() {
-        // Columns: red, black, white, green; the middle two make the square.
         let row = [[255, 0, 0, 255], [0, 0, 0, 255], [255, 255, 255, 255], [0, 255, 0, 255]];
         let rgba: Vec<u8> = [row, row].concat().concat();
         assert_eq!(scale(&rgba, (4, 2), 1), [127, 127, 127, 255]);
         assert_eq!(scale(&rgba, (4, 2), 2), [row[1], row[2], row[1], row[2]].concat());
-        // Larger than the source.
         let large = scale(&rgba, (4, 2), 4);
         assert_eq!((&large[..4], &large[12..16]), (&row[1][..], &row[2][..]));
     }

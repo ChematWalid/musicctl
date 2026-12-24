@@ -70,12 +70,13 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts) {
 }
 
 /// The logins to these services.
+///
+/// When it opens, the logins are asked for again, as one may have ended since. What is saved is read also
+/// while a check is under way, which can take long and asks about the logins of before.
 pub fn cards(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts, services: &[&str]) {
-    // A login may have ended since this was shown last.
     if ui.local_mut("opened", || true, std::mem::take) {
         accounts.status.reload();
     }
-    // Also while a check is under way: that can take long and asks about the logins of before.
     if accounts.status.is_new() {
         shared.read_accounts(ui, &mut accounts.status);
     }

@@ -51,9 +51,11 @@ impl Search {
     }
 
     /// Another list is opened: what was typed for the last one is over.
+    ///
+    /// An answer that is still to come is not taken then.
     pub fn follow(&mut self, source: &Source) {
         let mut found = std::mem::take(&mut self.found);
-        found.clear(); // and does not take an answer that is still to come
+        found.clear();
         *self = Search { found, ..Search::new(source) };
     }
 
@@ -96,10 +98,9 @@ impl Search {
         (self.wanted, self.only, self.play) = (None, None, false);
     }
 
-    /// Asks once nothing was typed for a moment.
+    /// Asks once nothing was typed for a moment. Only typing takes several steps.
     pub fn look(&mut self, ui: &mut Ui<'_>, shared: &Shared, browse: &Browse) {
         let words = self.typed.trim();
-        // Only typing takes several steps.
         let typing = self.asked.as_ref().is_none_or(|asked| asked.words != words);
         if typing && self.asked.is_some() {
             self.only = None;

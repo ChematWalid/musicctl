@@ -52,9 +52,10 @@ impl Envelope {
     }
 
     /// The player that the command started.
+    ///
+    /// The `play` command says it at the top, a pipeline in the report of its stage, a program in that of one
+    /// of its statements.
     pub fn started_player(&self) -> Option<&str> {
-        // The `play` command says it at the top, a pipeline in the report of its stage, a program in
-        // that of one of its statements.
         fn find(data: &Value) -> Option<&str> {
             let parts = ["actions", "statements"].iter().filter_map(|list| data[list].as_array());
             let mut parts = parts.flatten().rev();

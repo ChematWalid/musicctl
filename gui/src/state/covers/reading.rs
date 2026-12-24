@@ -35,6 +35,8 @@ pub fn ask(client: &dyn Client, files: Vec<String>) -> Result<Vec<Row>, String> 
 impl Covers {
     /// Reads all that the last frame missed, and waits for it: for a picture that is drawn once, off the
     /// window's thread. Returns whether there was anything.
+    ///
+    /// What was found stays there, as a frame asks for the same one several times.
     pub fn read_missing(&mut self, client: &dyn Client) -> Result<bool, String> {
         self.frame += 1;
         let (files, keys) =
@@ -46,7 +48,6 @@ impl Covers {
             ask(client, files.clone())?.into_iter().map(|row| (row.file, row.cover)).collect()
         };
         for file in files {
-            // Not `remove`: a frame asks for the same one several times.
             let value = found.get(&file).cloned().flatten().map(Arc::from);
             self.files.insert(file, Answer { value, library: self.library });
         }
@@ -66,6 +67,8 @@ impl Shared {
     }
 
     /// Asks where the covers of songs are.
+    ///
+    /// When they cannot be read it is as if there were none, until the library changes or musicctl is back.
     fn ask_for_files(&mut self, ui: &Ui<'_>) {
         let covers = &mut self.covers;
         let library = covers.library;
@@ -87,7 +90,6 @@ impl Shared {
                 let mut found: HashMap<_, _> = match answer {
                     Ok(rows) => rows.into_iter().map(|row| (row.file, row.cover)).collect(),
                     Err(why) => {
-                        // As if there were none, until the library changes or musicctl is back.
                         eprintln!("musicctl-gui: no covers: {why}");
                         HashMap::new()
                     }
@@ -117,16 +119,16 @@ impl Shared {
         });
     }
 
+    /// The top rows come first. The same one may be on screen twice.
     fn read_pictures(&mut self, ui: &Ui<'_>) {
         let mut pictures = std::mem::take(&mut self.covers.wanted_pictures);
         pictures.retain(|key| !self.covers.reading.contains(key));
-        pictures.reverse(); // the top rows first
+        pictures.reverse();
         while self.covers.readers < READERS && !pictures.is_empty() {
             let mut batch = Vec::new();
             while batch.len() < READS
                 && let Some(key) = pictures.pop()
             {
-                // The same one may be on screen twice.
                 if self.covers.reading.insert(key.clone()) {
                     batch.push(key);
                 }

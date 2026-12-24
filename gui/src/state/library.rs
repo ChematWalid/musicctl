@@ -233,13 +233,14 @@ pub fn plays(client: &dyn Client) -> Result<Plays, String> {
 }
 
 /// Tracks of `source` that pass `filter` (musicctl's filter language; may be empty).
+///
+/// A blank (not empty) filter matches everything, and makes `list` without a name mean the library instead of
+/// the playlists. Only the plain list has the pins, and the entries whose file is gone.
 pub fn tracks(client: &dyn Client, source: &Source, filter: &str) -> Result<Vec<Track>, String> {
     if let Some(words) = source.words() {
         let found = client.command(&search_args(words, source.playlist(), filter, SEARCH_LIMIT, &[]))?;
         return if found.is_empty_result() { Ok(Vec::new()) } else { found.data() };
     }
-    // A blank (not empty) filter matches everything, and makes `list` without a name mean the
-    // library instead of the playlists.
     let mut args = args!["list", format!("--where={filter} ")];
     if let Source::Playlist(name) = source {
         args.extend(args!["--", name.as_str()]);
@@ -247,7 +248,6 @@ pub fn tracks(client: &dyn Client, source: &Source, filter: &str) -> Result<Vec<
     let listed: Vec<Track> = client.command(&args)?.data()?;
     match source {
         Source::Playlist(name) => {
-            // Only the plain list has the pins, and the entries whose file is gone.
             let entries = client.command(&args!["list", "--", name.as_str()])?.data()?;
             Ok(merge_entries(entries, listed, !filter.trim().is_empty()))
         }

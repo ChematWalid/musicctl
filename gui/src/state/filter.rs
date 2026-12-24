@@ -49,6 +49,8 @@ impl Filter {
     }
 
     /// All of it in the filter language; empty when everything passes.
+    ///
+    /// The text is in brackets: it may have an `OR`, which is only about itself.
     pub fn expression(&self) -> String {
         let text = self.text.trim();
         let mut parts: Vec<String> = Vec::new();
@@ -59,7 +61,6 @@ impl Filter {
         if parts.is_empty() {
             return text.to_owned();
         }
-        // It may have an `OR`, which is only about itself.
         parts.extend((!text.is_empty()).then(|| format!("({text})")));
         parts.join(" ")
     }
@@ -105,11 +106,11 @@ pub struct Facets {
 }
 
 impl Facets {
+    /// Genres are kept by how musicctl compares them, so that "Pop" and "pop" are one. One with a quote is
+    /// left out, as the filter language has no way to write it.
     pub fn of(tracks: &[Track]) -> Facets {
-        // By how musicctl compares them, so that "Pop" and "pop" are one.
         let mut genres = BTreeMap::new();
         for genre in tracks.iter().map(|track| &track.genre) {
-            // The filter language has no way to write a quote.
             if !genre.is_empty() && !genre.contains('"') {
                 genres.entry(genre.to_lowercase()).or_insert_with(|| genre.clone());
             }

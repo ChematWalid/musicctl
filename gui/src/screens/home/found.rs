@@ -20,6 +20,8 @@ const WAITING: usize = 8;
 
 impl Drawer<'_> {
     /// `made` is when `songs` were found.
+    ///
+    /// After a search, the songs of this section are the old ones until it is read again.
     pub fn found(
         &mut self,
         ui: &mut Ui<'_>,
@@ -27,7 +29,6 @@ impl Drawer<'_> {
         songs: &[Suggestion],
         made: Option<f64>,
     ) -> Done {
-        // After a search, the songs of this section are the old ones until it is read again.
         let replaced = self.reading && !songs.is_empty();
         let songs = still_wanted(self.suggestions, songs);
         let searching = self.shared.jobs.runs(FIND) || self.suggestions.found.loading;

@@ -154,6 +154,8 @@ fn patiently(mut read: impl FnMut() -> io::Result<Vec<u8>>, pause: Duration) -> 
 }
 
 /// The state in `text`, which `path` has.
+///
+/// It is read field by field: one that a newer version writes differently does not cost the others.
 fn read(path: &Path, text: &[u8]) -> WindowState {
     let log = |what: &str| eprintln!("musicctl-gui: {}: {what}", path.display());
     let fields: Map<String, Value> = match serde_json::from_slice(text) {
@@ -163,7 +165,6 @@ fn read(path: &Path, text: &[u8]) -> WindowState {
             return WindowState::default();
         }
     };
-    // Field by field: one that a newer version writes differently does not cost the others.
     let mut state = WindowState::default();
     let mut good = Map::new();
     for (name, value) in fields {
@@ -182,11 +183,11 @@ fn read(path: &Path, text: &[u8]) -> WindowState {
     state
 }
 
+/// The unfinished file is of this process: a second window writes its own.
 fn write(path: &Path, state: &WindowState) -> io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    // Of this process: a second window writes its own.
     let new = path.with_extension(format!("{}.tmp", std::process::id()));
     let written = std::fs::write(&new, serde_json::to_vec_pretty(state)?);
     written.and_then(|()| std::fs::rename(&new, path)).inspect_err(|_| {
@@ -278,10 +279,11 @@ mod tests {
         assert!(patiently(|| Err(io::Error::other("never")), Duration::ZERO).is_err());
     }
 
+    /// A folder is no file to read, for any user. A file that is broken has nothing to lose.
     #[test]
     fn what_cannot_be_read_is_not_saved_over() {
         let path = file("unreadable");
-        std::fs::create_dir(&path).unwrap(); // a folder is no file to read, for any user
+        std::fs::create_dir(&path).unwrap();
         let mut window = Window::load(Some(path.clone()));
         assert_eq!((&window.state, &window.path), (&WindowState::default(), &None));
         window.state.maximised = true;
@@ -289,7 +291,6 @@ mod tests {
         let folder = path.parent().unwrap();
         assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1, "nothing was written");
         std::fs::remove_dir_all(folder).unwrap();
-        // One that is broken has nothing to lose.
         let path = file("broken-saved");
         std::fs::write(&path, "{").unwrap();
         assert_eq!(Window::load(Some(path.clone())).path, Some(path.clone()));

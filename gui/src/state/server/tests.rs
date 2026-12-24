@@ -141,6 +141,7 @@ fn a_dead_server_is_replaced() {
     server.close().unwrap();
 }
 
+/// The end is not reported when the window closes; here the test may notice it first.
 #[test]
 fn events_are_reported_until_the_end() {
     let fake = Fake::new("events");
@@ -161,7 +162,6 @@ fn events_are_reported_until_the_end() {
         seen.lock().unwrap().push(format!("{event:?}"));
     });
     let seen = seen.into_inner().unwrap();
-    // The end is not reported when the window closes; here the test noticed it first.
     assert!(
         matches!(&seen[..], [a, b, c] if a == "Connected" && b == "Library" && c.starts_with("Lost")),
         "{seen:?}"

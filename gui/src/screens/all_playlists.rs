@@ -46,10 +46,10 @@ pub struct Around<'a> {
     pub width: f32,
 }
 
+/// One button stands out: that of today's playlist, if there is one.
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, around: Around<'_>) {
     let Around { overview, daily, smart, player, width } = around;
     let known = shared.playlists.value.as_ref().map(Vec::len);
-    // One button stands out: that of today's playlist, if there is one.
     let quiet = offer(overview, daily, shared).is_some_and(|today| today.is_open());
     if let Some(event) = top(ui, shared, smart, known.is_some_and(|count| count > 0), quiet) {
         shared.later(ui, |model, ui| model.on_library(ui, event));
@@ -167,6 +167,8 @@ fn toolbar(ui: &mut Ui<'_>, overview: &mut Overview) {
 }
 
 /// The playlists that pass the filters. Returns what was done to which one.
+///
+/// The plays of these are read for the sidebar already.
 fn playlists(
     ui: &mut Ui<'_>,
     shared: &mut Shared,
@@ -178,7 +180,6 @@ fn playlists(
     let offer = offer(overview, daily, shared);
     let Shared { playlists, covers, editing, scrolled, dragged, .. } = shared;
     let dragged = dragged.as_ref();
-    // Their plays are read for the sidebar.
     let shown = overview.shown(playlists.value.as_deref().unwrap_or_default());
     if shown.is_empty() && offer.is_none() {
         nothing(ui, overview);

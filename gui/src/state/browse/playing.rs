@@ -42,15 +42,17 @@ impl Browse {
         self.pick(&self.selection)
     }
 
-    /// The same for these rows.
+    /// The same for these rows. `None` without songs, which would mean all.
     pub fn pick(&self, rows: &BTreeSet<usize>) -> Option<Picked> {
         let songs: Vec<Named> = rows.iter().filter_map(|&i| self.shown().get(i)).map(Named::from).collect();
         let order = self.order().stage();
-        // No songs would mean all.
         (!songs.is_empty()).then(|| Picked { source: self.source.clone(), order, songs })
     }
 
     /// Plays all that is shown, beginning at `row`.
+    ///
+    /// Of a whole playlist, `play` counts every line; a pipeline has only songs that are there. The file is
+    /// told too: plays may have changed the order since it was read.
     pub fn play_from(&self, ui: &Ui<'_>, shared: &mut Shared, row: usize) {
         match self.shown().get(row) {
             Some(track) if track.missing => {
@@ -58,12 +60,10 @@ impl Browse {
                 shared.error = Some(why.into());
             }
             Some(track) => {
-                // Of a whole playlist, `play` counts every line; a pipeline has only songs that are there.
                 if self.sortable().is_some() {
                     return self.play_list(ui, shared, &args!["--start", (row + 1).to_string()]);
                 }
                 let start = self.shown()[..=row].iter().filter(|t| !t.missing).count();
-                // The file too: plays may have changed the order since it was read.
                 let options = args!["--start", start.to_string(), "--song", quote(&track.file)];
                 self.play_list(ui, shared, &options);
             }

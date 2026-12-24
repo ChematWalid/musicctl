@@ -76,13 +76,12 @@ impl Query {
         }
     }
 
-    /// Runs `text`.
+    /// Runs `text`. It is a job, since a step may download.
     pub fn run(&mut self, ui: &Ui<'_>, shared: &mut Shared, text: &str) {
         self.result.value = None;
         let text = text.trim().to_owned();
         self.asked.clone_from(&text);
         let request = self.result.begin();
-        // A job: a step may download.
         let title = format!("Query: {}", text.lines().next().unwrap_or_default());
         shared.start(ui, title, args!["query", "--", text], move |model, ui, result| {
             if let Some(player) = result.as_ref().ok().and_then(|e| e.started_player()) {

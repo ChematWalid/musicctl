@@ -54,6 +54,9 @@ impl Gui {
     }
 
     /// The sidebar over the page, `wide` as it was. Returns what was chosen in it.
+    ///
+    /// What only opens a group leaves the sidebar there. When its button to close it was used, it is closed
+    /// by now, so that is not passed on.
     fn sidebar_over(&mut self, ui: &mut Ui<'_>, wide: f32) -> Option<SidebarEvent> {
         let over = ui.sheet(OVER).title("Go to").side(Side::Left).size(wide + 2.0 * space::PAGE);
         let chosen = over
@@ -62,11 +65,9 @@ impl Gui {
                 self.draw_sidebar(ui, SidebarForm::Full(wide), ui.theme().surface)
             })
             .flatten();
-        // What only opens a group leaves it there.
         if chosen.as_ref().is_some_and(|event| !matches!(event, SidebarEvent::Nav(NavEvent::Toggle(_)))) {
             ui.close_dialog(OVER);
         }
-        // Its button there has closed it by now.
         chosen.filter(|event| !matches!(event, SidebarEvent::Collapse))
     }
 
