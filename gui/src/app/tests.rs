@@ -42,7 +42,7 @@ mod year;
 
 use super::*;
 use crate::nav::Page;
-use crate::state::client::{Client, Event, JobId};
+use crate::state::client::{Client, Event, JobId, State};
 use crate::state::envelope::Envelope;
 use crate::state::library::Source;
 
@@ -507,7 +507,7 @@ fn play(client: &Fake, harness: &mut Harness<Gui>, file: &str, position: f64) {
         "file": file, "position": position, "duration": 200.0, "can_seek": true}));
     let now = |gui: &Gui| {
         let now = &gui.player.now;
-        now.file.as_deref() == Some(file) && now.position == Some(position)
+        now.state == State::Playing && now.file.as_deref() == Some(file) && now.position == Some(position)
     };
     wait(harness, now);
 }
