@@ -48,11 +48,8 @@ def read_m3u_paths(m3u_file: Path, folder: Path) -> list[Path]:
 
 
 def find_spotdl() -> str:
-    """Path of the spotdl executable (PATH or ~/.local/bin)."""
-    try:
-        return find_bin("spotdl", "~/.local/bin")
-    except FileNotFoundError as exc:
-        raise MusicctlError("spotDL is not installed.", action="install_programs") from exc
+    """Path of the spotdl executable."""
+    return find_bin("spotdl")
 
 
 def spotdl_python() -> str:

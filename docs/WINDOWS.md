@@ -18,8 +18,8 @@ Get-FileHash musicctl-*-windows-setup.exe
 
 ## The programs that musicctl uses
 
-They are not in the installer. The window tells which are missing and copies the commands for each. In a terminal, a new
-one for each command, so that it finds what the one before installed:
+They are not in the installer. The GUI tells which are missing, copies the commands for each, and finds what you
+installed without a restart. In a terminal, a new one for each command, so that it finds what the one before installed:
 
 ```powershell
 winget install --id shinchiro.mpv     # plays
@@ -64,7 +64,8 @@ sound, no keyboard and no accounts. Before a release, somebody with a Windows co
 
 1. Install it. Does the warning look as described above? Does a virus scanner say anything?
 2. Open musicctl in the Start menu and follow the guide with a folder of a few songs. Is the text sharp?
-3. Install mpv with the copied command, click “Check again”, and play a song. Is there sound?
+3. Play a song before mpv is there, and follow the button. Install mpv with the copied command and come back: is it
+   found by itself? Does the song play, with sound?
 4. Press Play/Pause and Next on the keyboard, with another window in front. Do they work? Does Windows show the
    song and its cover next to the volume?
 5. Close the window. Does the music go on? Open it again: does it show the song that plays?

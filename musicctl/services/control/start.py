@@ -27,6 +27,7 @@ from ..player import (
     require_installed,
     spawn,
     started_players,
+    way_to_mpv,
 )
 from ..player_settings import PlayerSettings
 from .actions import POLL_SECONDS, pause_others
@@ -113,7 +114,7 @@ def play_in_background(cfg: MusicConfig, player: str, place: Place) -> None:
     require_installed(player)
     if player != "mpv":
         if ONLY_MPV:
-            raise UsageError(f"{player} cannot play in the background here: use mpv, or play without that.")
+            raise UsageError("Playing in the background needs mpv.", action=way_to_mpv())
         bus_players([])
     with (
         library_lock(cfg.state_dir, timeout=3 * START_SECONDS, filename=LOCK_FILENAME),

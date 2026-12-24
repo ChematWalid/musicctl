@@ -55,6 +55,35 @@ def test_no_error_sends_people_to_a_terminal() -> None:
     assert found == set(), "Give the error an `action` (musicctl/actions.py) instead."
 
 
+MISSING = re.compile(r"\b(not|is) installed\b|not found \(needed|\bneeds (mpv|ffmpeg)\b")
+
+
+def without_a_way(source: str) -> Iterator[str]:
+    """The told texts about a program that is missing, with neither an action nor the page of the program."""
+    for call in ast.walk(ast.parse(source)):
+        if not isinstance(call, ast.Call) or not re.search(
+            r"(Error|Finding|log\.\w+)$", ast.unparse(call.func)
+        ):
+            continue
+        text = " ".join(ast.unparse(argument) for argument in call.args)
+        way = "https://" in text or any(
+            "action" in ast.unparse(k) or k.arg == "action" for k in call.keywords
+        )
+        if MISSING.search(text) and not way:
+            yield text
+
+
+def test_a_missing_program_is_no_dead_end() -> None:
+    found = {
+        f"{path.relative_to(PACKAGE)}: {text}"
+        for path in PACKAGE.rglob("*.py")
+        for text in without_a_way(path.read_text(encoding="utf-8"))
+    }
+    assert found == set(), "Give it an `action`, or the page of the program."
+    assert list(without_a_way("raise UsageError(f'{x} is not installed.')"))
+    assert not list(without_a_way("raise UsageError('It needs mpv.', action='install_programs')"))
+
+
 def commands_of_others(source: str) -> Iterator[str]:
     """Texts with a command that installs or updates a program: that depends on the computer."""
     tree = ast.parse(source)

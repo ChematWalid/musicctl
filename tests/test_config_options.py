@@ -131,7 +131,7 @@ def test_values_and_where_they_come_from() -> None:
 
 def test_choices_say_what_can_work(monkeypatch: pytest.MonkeyPatch) -> None:
     """A player that is set is in the list, also when it cannot be used."""
-    monkeypatch.setattr(choices.shutil, "which", lambda name: "/bin/mpv" if name == "mpv" else None)
+    monkeypatch.setattr("shutil.which", lambda name: "/bin/mpv" if name == "mpv" else None)
     monkeypatch.setattr(choices, "NOT_HERE", ("cliamp",))
     monkeypatch.setattr(choices, "no_symlinks", lambda: "not allowed")
     settings = now('[play]\nplayer = "winamp"\n[lastfm]\nuser = "me"\n')

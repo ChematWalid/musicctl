@@ -2,23 +2,23 @@
 
 from __future__ import annotations
 
-import shutil
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from ..core.config import MusicConfig, expand_path, resolve_config_path
 from ..core.toml import set_key
 from ..download.spotdl_env import find_spotdl
-from ..download.tools import find_ytdlp
+from ..download.tools import find_bin, find_ffmpeg, find_ytdlp
 from ..errors import MusicctlError, UsageError
 from ..ops.config_file import rewrite
 from ..ops.library import folders
 from ..ops.library.adding import songs_in
 from ..platform import folders as places
 from ..platform.drives import free_space
-from ..platform.programs import INSTALLERS
+from ..platform.programs import INSTALLERS, find_program
 from . import daily, suggestions, timers
 from .accounts import account_status
 from .updating import update_command
@@ -47,15 +47,6 @@ class Program:
     ages: bool = False
 
 
-def _on_path(name: str) -> Callable[[], str]:
-    def find() -> str:
-        if path := shutil.which(name):
-            return path
-        raise MusicctlError(f"{name} is not installed.")
-
-    return find
-
-
 _SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
 TOOLS = {
     "uv": {"winget": "astral-sh.uv"} | dict.fromkeys(("pacman", "dnf", "brew"), "uv"),
@@ -68,7 +59,7 @@ PROGRAMS = {
         "playing",
         "https://mpv.io/installation/",
         {"winget": "shinchiro.mpv"} | dict.fromkeys(_SYSTEMS, "mpv"),
-        _on_path("mpv"),
+        partial(find_bin, "mpv"),
     ),
     "yt-dlp": Program(
         "new songs from YouTube",
@@ -89,7 +80,7 @@ PROGRAMS = {
         "https://ffmpeg.org/download.html",
         {"winget": "Gyan.FFmpeg", "dnf": "ffmpeg-free"}
         | dict.fromkeys(("pacman", "apt", "zypper", "brew"), "ffmpeg"),
-        _on_path("ffmpeg"),
+        find_ffmpeg,
     ),
 }
 """The yt-dlp of apt is left out: it is often too old for YouTube."""
@@ -157,7 +148,7 @@ def install_steps(packages: dict[str, str]) -> list[str]:
 
 def _install_command(packages: dict[str, str]) -> str:
     for installer, command in INSTALLERS.items():
-        if installer in packages and shutil.which(installer):
+        if installer in packages and find_program(installer):
             return command.format(packages[installer])
     return ""
 

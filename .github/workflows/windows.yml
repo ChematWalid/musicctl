@@ -50,6 +50,19 @@ jobs:
         run: uv run pytest -q
         env:
           PYTHONUTF8: "1"
+  winget:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --group dev
+      - name: Programs that are installed while musicctl runs
+        run: uv run pytest -q tests/test_winget.py
+        env:
+          PYTHONUTF8: "1"
+          MUSICCTL_TEST_WINGET: "1"
   window:
     runs-on: windows-latest
     defaults:

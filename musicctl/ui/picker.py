@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.own import own_command
-from ..platform.programs import command_line
+from ..platform.programs import command_line, find_program
 
 if TYPE_CHECKING:
     from ..smart.context import Candidate
@@ -17,7 +16,7 @@ if TYPE_CHECKING:
 
 def can_pick() -> bool:
     """True when both stdin and stdout are terminals and fzf is installed."""
-    return sys.stdin.isatty() and sys.stdout.isatty() and shutil.which("fzf") is not None
+    return sys.stdin.isatty() and sys.stdout.isatty() and find_program("fzf") is not None
 
 
 def pick(options: list[str], prompt: str, multi: bool = False) -> list[str]:
@@ -31,7 +30,7 @@ def pick(options: list[str], prompt: str, multi: bool = False) -> list[str]:
 
 def can_pick_tracks() -> bool:
     """True when fzf can draw: it uses the terminal directly, so stdout may be a pipe."""
-    return sys.stderr.isatty() and shutil.which("fzf") is not None
+    return sys.stderr.isatty() and find_program("fzf") is not None
 
 
 def pick_tracks(tracks: list[Candidate], config: Path | None) -> list[Candidate]:

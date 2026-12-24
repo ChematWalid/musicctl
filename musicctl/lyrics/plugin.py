@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 from ..errors import MusicctlError
+from ..platform.programs import find_program
 
 WASM_SOURCE = Path(__file__).parent / "wasm" / "lyrics.wasm"
 LUA_SOURCE = Path(__file__).with_name("cliamp_lyrics.lua")
@@ -28,6 +29,12 @@ def _run_cliamp(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["cliamp", *args], capture_output=True, encoding="utf-8", check=False)
 
 
+def require_cliamp() -> None:
+    """Raises `MusicctlError` when it is missing. The setup does not offer it, as only some systems have it."""
+    if find_program("cliamp") is None:
+        raise MusicctlError("cliamp is not installed. How to get it: https://github.com/bjarneo/cliamp")
+
+
 def install_plugin() -> Path:
     """
     Copy the plugin into cliamp's plugin folder and trust this exact version (explicit request = consent).
@@ -35,8 +42,7 @@ def install_plugin() -> Path:
     A development build reports no such version, and is taken for a current one. Not with
     `cliamp plugins install`, which refuses to replace a plugin: nobody could ever update.
     """
-    if shutil.which("cliamp") is None:
-        raise MusicctlError("cliamp is not installed.")
+    require_cliamp()
     old = re.search(r"version v?[12]\.", _run_cliamp("--version").stdout)
     source = LUA_SOURCE if old else WASM_SOURCE
     target = cliamp_config_dir() / "plugins" / f"{PLUGIN_NAME}{source.suffix}"

@@ -8,7 +8,9 @@ use super::client::{Client, Playback, Repeat, Shuffle, State};
 use super::library::Source;
 use super::message::message;
 use super::pipeline::{pick, pick_each};
+use super::problem::Problem;
 use super::shared::Shared;
+use super::wanted::Music;
 use crate::args;
 
 #[derive(Default)]
@@ -158,21 +160,26 @@ impl Shared {
         self.call(
             ui,
             move |client| {
-                let envelope = client.command(&args(client))?;
+                let args = args(client);
+                let envelope = match client.command(&args) {
+                    Ok(envelope) => envelope,
+                    Err(error) => return Err((error.into(), args)),
+                };
                 if let Some(player) = envelope.started_player() {
                     client.own_player(Some(player));
                 }
-                if envelope.ok { Ok(envelope.meta.warnings) } else { Err(envelope.message()) }
+                if envelope.ok { Ok(envelope.meta.warnings) } else { Err((envelope.problem(), args)) }
             },
-            |model, ui, result| match result {
+            |model, ui, result: Result<_, (Problem, _)>| match result {
                 Ok(warnings) => {
+                    model.setup.wanted = None;
                     for warning in warnings {
                         message(ui, warning).warning();
                     }
                     model.shared.control(ui, args!["status"]);
                 }
-                Err(error) => {
-                    model.shared.error = Some(error.into());
+                Err((why, args)) => {
+                    model.cannot_play(why, Music::Library(args));
                     model.shared.control(ui, args!["status"]);
                 }
             },

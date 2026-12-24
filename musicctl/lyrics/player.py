@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import json
 import logging
-import shutil
 import subprocess
 import threading
 import time
 from dataclasses import dataclass
 from typing import Protocol
 
-from ..errors import MusicctlError
+from .plugin import require_cliamp
 
 log = logging.getLogger("musicctl")
 
@@ -125,8 +124,7 @@ class CliampFollower:
 
     def start(self) -> None:
         """Start the event and re-sync threads."""
-        if shutil.which("cliamp") is None:
-            raise MusicctlError("cliamp is not installed; `lyrics live` follows what it plays.")
+        require_cliamp()
         try:
             self._poll()
         except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:

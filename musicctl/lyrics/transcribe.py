@@ -11,7 +11,6 @@ import json
 import logging
 import os
 import re
-import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -26,6 +25,7 @@ from ..download.tools import find_bin
 from ..errors import MusicctlError, UsageError
 from ..platform.files import read_bytes
 from ..platform.processes import low_priority
+from ..platform.programs import find_program
 from ..platform.reading import read_if_there
 from .files import MACHINE_TAG, sidecar, words_path
 from .fix import state_of
@@ -71,7 +71,7 @@ class Whisper:
         """
         section = cfg.section("lyrics")
         name = str(section.get("whisper_cli", WHISPER_CLI))
-        cli = shutil.which(os.path.expanduser(name))
+        cli = find_program(os.path.expanduser(name))
         if cli is None:
             raise UsageError(
                 f"'{name}' not found. Install whisper.cpp (https://github.com/ggml-org/whisper.cpp) "

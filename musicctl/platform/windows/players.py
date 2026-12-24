@@ -11,7 +11,6 @@ import ctypes
 import hashlib
 import msvcrt
 import os
-import shutil
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -22,6 +21,7 @@ from typing import IO
 
 from ..folders import STATE
 from ..ipc import address, connect
+from ..programs import find_program
 from . import processes
 
 assert sys.platform == "win32"
@@ -65,7 +65,7 @@ def start(
     Of mpv, `.com` is the one for the terminal; nobody needs it in the background.
     """
     program, *arguments = command
-    found = (output and shutil.which(f"{program}.exe")) or shutil.which(program) or program
+    found = (output and find_program(f"{program}.exe")) or find_program(program) or program
     job = kernel.CreateJobObjectW(None, _name(folder))
     if not job:
         raise ctypes.WinError(ctypes.get_last_error())

@@ -121,6 +121,16 @@ TEXT_METHODS = {"read_text": 0, "write_text": 1}
 STARTS = {"run", "Popen", "check_output"}
 
 
+def python_looks_for_programs(sources: Sources) -> set[str]:
+    """Only `platform.programs.find_program` does: it also finds what was installed after musicctl started."""
+    return {
+        path
+        for path, text in _python(sources)
+        if path != "musicctl/platform/programs.py"
+        and re.search(r"\bshutil\.which\b|\bfrom shutil import .*\bwhich\b", text)
+    }
+
+
 def python_text_without_encoding(sources: Sources) -> set[str]:
     """Every file and program is read and written in UTF-8, which is not what Windows does by itself."""
     return {
@@ -390,6 +400,7 @@ RULES: tuple[Rule, ...] = (
     the_phone_reaches_no_command,
     python_imports_private,
     python_asks_the_system,
+    python_looks_for_programs,
     python_text_without_encoding,
     what_ends_the_isolation,
     python_reads_directly,
@@ -526,6 +537,8 @@ def rust_function(lines: int) -> str:
         (python_asks_the_system, "musicctl/core/a.py", "import socket", "import fcntl"),
         (python_asks_the_system, "musicctl/core/a.py", '"""Asks busctl."""', 'x = ["busctl", "list"]'),
         (what_ends_the_isolation, "tests/a.py", "with monkeypatch.context():", "monkeypatch" + ".undo()"),
+        (python_looks_for_programs, "musicctl/a.py", "shutil.move(a, b)", "shutil.which('mpv')"),
+        (python_looks_for_programs, "musicctl/a.py", "x = 'which'", "from shutil import move, which"),
         (python_asks_the_system, "musicctl/core/a.py", "x = os.environ", "x = sys.platform == 'linux'"),
         (python_text_without_encoding, "musicctl/a.py", 'a.open("rb")', 'a.open("w")'),
         (

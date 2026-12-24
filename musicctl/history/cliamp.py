@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import json
 import logging
-import shutil
 import subprocess
 from dataclasses import replace
 from datetime import datetime
 
 from ..core.config import MusicConfig
 from ..errors import MusicctlError, UnreadableError
+from ..platform.programs import find_program
 from . import journal
 from .base import HISTORY, Play
 
@@ -38,7 +38,7 @@ class CliampHistory:
 
     def configured(self, cfg: MusicConfig) -> bool:
         """True when cliamp is installed, or was."""
-        return shutil.which("cliamp") is not None or (cfg.state_dir / journal.CLIAMP).is_file()
+        return find_program("cliamp") is not None or (cfg.state_dir / journal.CLIAMP).is_file()
 
     def plays(self, cfg: MusicConfig, since: datetime | None = None) -> list[Play]:
         """All plays after `since`, also those that cliamp has dropped, oldest first."""
@@ -75,7 +75,7 @@ class CliampHistory:
 
     def listed(self) -> list[Play]:
         """What cliamp itself still has. Raises `MusicctlError` when it does not tell."""
-        cliamp_bin = shutil.which("cliamp")
+        cliamp_bin = find_program("cliamp")
         if not cliamp_bin:
             return []
         try:
