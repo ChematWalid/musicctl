@@ -1,5 +1,7 @@
 //! Files of musicctl with choices of the user that are damaged: the user can go on without them.
 
+use std::path::PathBuf;
+
 use cpui::Ui;
 use serde::Deserialize;
 
@@ -15,6 +17,7 @@ struct Found {
 
 #[derive(Deserialize)]
 struct Damaged {
+    path: PathBuf,
     /// `which playlists you keep at the top`
     holds: String,
     /// What happens without it.
@@ -22,9 +25,25 @@ struct Damaged {
 }
 
 impl Found {
+    fn title(&self) -> &'static str {
+        match self.damaged.len() {
+            1 => "Go on without the damaged file?",
+            _ => "Go on without the damaged files?",
+        }
+    }
+
     fn question(&self) -> String {
-        let each = self.damaged.iter().map(|it| format!("musicctl cannot read {}. {}", it.holds, it.lost));
-        each.chain(["What cannot be read is kept beside the new file.".into()]).collect::<Vec<_>>().join(" ")
+        let each = self.damaged.iter().map(Damaged::told);
+        each.chain(["What cannot be read is kept beside the new file.".into()])
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+}
+
+impl Damaged {
+    fn told(&self) -> String {
+        let name = self.path.file_name().unwrap_or_default().to_string_lossy();
+        format!("musicctl cannot read {} ({name}). {}", self.holds, self.lost)
     }
 }
 
@@ -38,8 +57,7 @@ impl Shared {
         self.call(ui, look, |model, ui, found| match found {
             Ok(found) if found.damaged.is_empty() => model.library_changed(),
             Ok(found) => {
-                let title = "Go on without the damaged file?";
-                model.shared.ask(ui, title, found.question(), "Go on without it", |model, ui| {
+                model.shared.ask(ui, found.title(), found.question(), "Go on without it", |model, ui| {
                     let args = args!["doctor", "--set-aside"];
                     model.shared.act_then(ui, args, "musicctl goes on without it", |model, _| {
                         model.library_changed();

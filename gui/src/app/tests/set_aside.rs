@@ -5,8 +5,8 @@ use super::*;
 
 const MESSAGE: &str = "musicctl cannot read which songs you added to playlists yourself: \
     /home/mira/.local/state/musicctl/local_additions.json is damaged (Expecting value: line 1 column 1).";
-const LOST: &str = "They are taken from the last snapshot of each playlist. A song that you added after that can go \
-    from a synced playlist with the next sync; its file stays.";
+const LOST: &str = "Some songs that a sync brought may stay in the playlist until you unpin them.";
+const LOST_TOP: &str = "No playlist is at the top then, until you pin them again.";
 
 fn with_damaged_file() -> (Arc<Fake>, Harness<Gui>) {
     let client = Arc::new(Fake::default());
@@ -16,8 +16,12 @@ fn with_damaged_file() -> (Arc<Fake>, Harness<Gui>) {
     answer(
         &client,
         "--dry-run doctor --set-aside",
-        json!({"damaged": [{"path": "local_additions.json",
-        "holds": "which songs you added to playlists yourself", "lost": LOST}], "aside": []}),
+        json!({"damaged": [
+            {"path": "/home/mira/.local/state/musicctl/local_additions.json",
+             "holds": "which songs you added to playlists yourself", "lost": LOST},
+            {"path": "/home/mira/.local/state/musicctl/favourites.json",
+             "holds": "which playlists you keep at the top", "lost": LOST_TOP},
+        ], "aside": []}),
     );
     let mut harness = Harness::with(Setup::new(), Gui::new(client.clone(), Window::default()));
     harness.resize(1200, 760);
@@ -37,7 +41,9 @@ fn it_is_said_what_is_lost_before_it_is_set_aside() {
         harness.click(Role::Button, "Go on without it…");
         draw_until(&mut harness, "the question", |harness| harness.app.shared.questions.question.is_some());
         harness.settle();
-        assert!(shows(&harness, LOST));
+        for said in [LOST, LOST_TOP, "local_additions.json)", "favourites.json)"] {
+            assert!(shows(&harness, said), "{said}");
+        }
         picture(&harness, &format!("damaged-question-{size}"));
         assert!(!calls(&client).iter().any(|line| line == "doctor --set-aside"));
         harness.click(Role::Button, "Go on without it");

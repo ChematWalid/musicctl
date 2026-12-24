@@ -13,10 +13,7 @@ from .damaged import DamagedFileError
 from .models import PlaylistEntry
 
 HOLDS = "which songs you added to playlists yourself"
-LOST = (
-    "They are taken from the last snapshot of each playlist. A song that you added after that can go "
-    "from a synced playlist with the next sync; its file stays."
-)
+LOST = "Some songs that a sync brought may stay in the playlist until you unpin them."
 
 
 def manifest_path(state_dir: Path) -> Path:
@@ -53,21 +50,23 @@ def pin_track(
     pin_tracks(state_dir, playlist, [(PlaylistEntry(duration, title, filename), position)])
 
 
+def pin_row(entry: PlaylistEntry, position: str | int) -> dict[str, Any]:
+    """The pin of `entry`, made now."""
+    return {
+        "file": entry.filename,
+        "title": entry.label,
+        "duration": entry.duration,
+        "position": position,
+        "added_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+
+
 def pin_tracks(state_dir: Path, playlist: str, pins: list[tuple[PlaylistEntry, str | int]]) -> None:
     """Record several `(entry, position)` pins with one write; a file pinned again is replaced."""
     if not pins:
         return
     data = load_manifest(state_dir)
-    new = {
-        entry.filename: {
-            "file": entry.filename,
-            "title": entry.label,
-            "duration": entry.duration,
-            "position": position,
-            "added_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        }
-        for entry, position in pins
-    }
+    new = {entry.filename: pin_row(entry, position) for entry, position in pins}
     data[playlist] = [e for e in data.get(playlist, []) if e.get("file") not in new] + list(new.values())
     save_manifest(state_dir, data)
 

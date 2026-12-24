@@ -26,8 +26,7 @@ log = logging.getLogger("musicctl")
 FILENAME = "daily.json"
 HOLDS = "how the daily playlists were made"
 LOST = (
-    "musicctl no longer knows from what they were made, and which of their songs are to stay: a sync that "
-    "deletes the songs in no playlist deletes these too."
+    "musicctl no longer knows from what they were made. Their songs are kept, and those in no playlist too."
 )
 
 
@@ -134,17 +133,20 @@ def load(state_dir: Path) -> Runs:
         return Runs()
 
 
+def write(state_dir: Path, runs: Runs) -> None:
+    """Note `runs` instead of what the file has."""
+    found = {
+        "runs": list(map(asdict, runs.made)),
+        "spared": sorted(runs.spared),
+        "undecided": list(map(asdict, runs.undecided)),
+    }
+    atomic_write_text(state_dir / FILENAME, json.dumps(found, ensure_ascii=False, default=date.isoformat))
+
+
 def change(state_dir: Path, work: Callable[[Runs], Runs]) -> bool:
     """Replace what is noted by what `work` makes of it. Returns False, with a warning, when that fails."""
     try:
-        runs = work(read(state_dir))
-        found = {
-            "runs": list(map(asdict, runs.made)),
-            "spared": sorted(runs.spared),
-            "undecided": list(map(asdict, runs.undecided)),
-        }
-        text = json.dumps(found, ensure_ascii=False, default=date.isoformat)
-        atomic_write_text(state_dir / FILENAME, text)
+        write(state_dir, work(read(state_dir)))
     except (MusicctlError, OSError) as exc:
         log.warning("What is known about the daily playlists stays as it was: %s", exc)
         return False
