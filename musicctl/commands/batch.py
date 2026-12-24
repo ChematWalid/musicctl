@@ -50,6 +50,7 @@ def run(ctx: Context) -> int:
     tracker = ctx.progress(len(items))
     report = add_batch(ctx.store, items, options, tracker.update, ctx.changing)
     done, errors, left = len(report.items), report.errors, len(report.left)
+    ctx.out.needs = report.needs
     outcome = f"{done} succeeded, {errors} failed{f', {left} left' if left else ''}"
     tracker.finish(detail=outcome)
     with ctx.changing():

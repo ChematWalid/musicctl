@@ -11,7 +11,7 @@ import os
 import shutil
 import tempfile
 from collections.abc import Iterator
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, suppress
 from contextvars import ContextVar
 from pathlib import Path
 
@@ -81,7 +81,13 @@ def unfinished(tracks_dir: Path) -> Iterator[Path]:
 
 
 def _move(file: Path, target: Path) -> None:
-    """Raises `FileExistsError` for a file that is there, also for one that came just now."""
+    """
+    Raises `FileExistsError` for a file that is there, also for one that came just now or that a player has open.
+
+    shortcut: on a drive without hard links, a file that comes in the same moment is replaced, when that is seen to happen.
+
+    A new file that another program looks at, such as a virus scanner, may stay in its folder, which goes anyway.
+    """
     try:
         os.link(file, target)
     except FileExistsError:
@@ -89,7 +95,8 @@ def _move(file: Path, target: Path) -> None:
     except OSError:
         place(file, target)
     else:
-        remove(file)
+        with suppress(OSError):
+            remove(file)
 
 
 def bring_in(song: Path, tracks_dir: Path) -> Path:

@@ -9,6 +9,7 @@ from typing import Any
 from ..core.merged import merged_files
 from ..download.local import TrackIndex
 from ..errors import EXIT_PARTIAL, UsageError
+from ..ops.playlists import Wanted
 from ..ops.tracks import counted
 from ..query.sources import add_seed_options, recommend
 from ..services import suggestions
@@ -156,8 +157,10 @@ def run(ctx: Context) -> int:
         log.info("Seeds: %s", ", ".join(s["text"] for s in seeds))
         return _show(ctx, recs, {"seeds": [s["text"] for s in seeds]})
 
+    wanted = Wanted(ctx.store, args.playlist)
     entries, refused = download(ctx, recs, args.save or args.playlist[0])
     with ctx.changing():
+        wanted.look()
         name = next_available_playlist_name(ctx.store, args.save, args.overwrite) if args.save else ""
         entries = save(ctx, entries, name, replace=args.overwrite)
         targets = [*filter(None, [name]), *args.playlist]

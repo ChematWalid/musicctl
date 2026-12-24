@@ -23,6 +23,7 @@ from musicctl.core.store import PlaylistStore
 from musicctl.formats.m3u import M3U
 from musicctl.ops.edit import add_track
 from musicctl.ops.tracks import still_there
+from musicctl.phone import Library
 from musicctl.server import RpcServer, Service
 from musicctl.smart.warm import stamp
 from tests.conftest import wait_for
@@ -198,11 +199,38 @@ def test_nobody_sees_what_is_not_finished(
 
     assert not any(LEFT in path or "Half" in path for path, *_ in stamp(cfg.tracks_dir))
     assert "Half" not in seen() and LEFT not in seen()
+    phone = Library(open_app(cfg)).now()
+    assert not any("Half" in song.filename for song in phone.songs.values()) and len(phone.songs) == 4
     other = tmp_path / "other"
     shutil.copytree(cfg.tracks_dir, other)
     looked = ask("--dry-run", "library", "add", "--copy", str(other))
     assert looked["ok"] and "Half" not in json.dumps(looked), looked
     assert looked["data"]["found"] == 4
+
+
+def test_songs_for_a_playlist_that_is_renamed_meanwhile_are_not_lost(
+    cfg: MusicConfig, tmp_path: Path, slow: Slow, ask: Callable[..., dict[str, Any]]
+) -> None:
+    assert ask("add", "Alpha - One", "-p", "Mix")["ok"]
+    with running(lambda: ask(*ways_to_add(tmp_path)["batch"])) as answers, slow.held():
+        slow.wait()
+        assert ask("playlist", "rename", "Mix", "Gym")["ok"]
+    assert answers[0]["ok"], answers[0]["error"]
+    assert files(cfg, "Gym") == ["Alpha - One.mp3"] and files(cfg, "Mix") == ["Juno Reed - Tide.mp3"]
+    [warning] = answers[0]["meta"]["warnings"]
+    assert "'Mix' was renamed or deleted meanwhile" in warning
+
+
+def test_cancel_ends_the_wait_for_other_downloads(tmp_path: Path, slow: Slow, rpc: RpcServer) -> None:
+    client = Listener(rpc)
+    with slow.held():
+        call(rpc, "start", args=ways_to_add(tmp_path)["batch"])
+        slow.wait()
+        second = call(rpc, "start", args=["add", "Juno Reed - Harbour", "-p", "Mix"])["job"]
+        client.until(lambda e: e["type"] == "log" and e["message"] == "Waiting for the downloads...")
+        call(rpc, "cancel", job=second)
+        ended = client.finished(second)[-1]["envelope"]
+        assert ended["error"]["type"] == "JobCancelled"
 
 
 def test_a_second_job_waits_and_says_so(cfg: MusicConfig, tmp_path: Path, slow: Slow, rpc: RpcServer) -> None:
@@ -270,3 +298,16 @@ def test_a_song_never_takes_the_place_of_another(cfg: MusicConfig, tmp_path: Pat
     assert bring_in(new, cfg.tracks_dir) == cfg.tracks_dir / new.name
     assert (cfg.tracks_dir / new.name).read_bytes() == before
     assert not (cfg.tracks_dir / "Alpha - One.lrc").exists()
+
+
+def test_what_changes_the_place_of_the_library_waits_for_the_downloads(
+    tmp_path: Path, slow: Slow, ask: Callable[..., dict[str, Any]]
+) -> None:
+    backup = str(tmp_path / "backup.zip")
+    assert ask("backup", "-o", backup)["ok"]
+    with running(lambda: ask(*ways_to_add(tmp_path)["batch"])), slow.held():
+        slow.wait()
+        for args in (["restore", backup], ["library", "use", str(tmp_path / "other")]):
+            answer = ask("--lock-timeout", "0", *args)
+            assert answer["error"]["exit_code"] == 3, args
+            assert "being downloaded" in answer["error"]["message"]

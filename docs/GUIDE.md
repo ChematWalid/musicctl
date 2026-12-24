@@ -61,7 +61,7 @@ or a part of it, and it cannot be given as an argument: that would stay in the h
 | `--json` | one JSON envelope `{ok, command, data, error, meta}` (for scripts) |
 | `-q` / `-v` | quiet / debug logging |
 | `-c FILE` | use another config file (must exist) |
-| `--lock-timeout S` | wait S seconds if a sync is running (default 10) |
+| `--lock-timeout S` | wait S seconds if something else changes the library or downloads (default 10) |
 
 Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist · `3` library busy.
 
@@ -87,7 +87,7 @@ musicctl rm Liked 3                 # remove song #3
 musicctl rm Liked "harbour"         # remove every song matching text
 musicctl rm "harbour" -p Liked Party  # same, in several playlists
 musicctl undo                       # revert the last playlist change (again = redo)
-musicctl undo Liked --list          # how it was before each of its last 20 changes
+musicctl undo Liked --list          # how it was before each of its last 20 changes; a list of songs is one
 musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
 
@@ -549,6 +549,7 @@ musicctl smart preview "On Repeat" # show without writing
 musicctl smart refresh             # write them (also automatic after sync/scrobble)
 musicctl smart starters            # ready-made rules, with the command that saves each
 musicctl smart save "Rap Mix" --rule '{"genre": ["rap"], "sort": "plays", "limit": 50}'
+                                   # --overwrite: may replace a playlist without a rule
 musicctl smart delete "Rap Mix" --playlist   # the rule and its playlist
 ```
 
@@ -828,7 +829,7 @@ the whole state again, except for the first two:
 
 | Option | |
 | --- | --- |
-| `--programs` | which programs are there: a list with `name`, `state` (`installed`, `needed`, `impossible`) and `text` |
+| `--programs` | which programs are there: a list with `name`, `title` (as people write it), `state` (`installed`, `needed`, `impossible`), `text`, `steps` (the commands) and `brings` (what comes with it) |
 | `--install PROGRAM...` | installs them, with progress; can be cancelled: a list with `name` and `problem` ("" when it is there now) |
 | `--folder FOLDER` | where the music goes; it is made if it is not there |
 | `--look FOLDER` | only counts the songs in it and inside it: `looked` |
@@ -868,12 +869,14 @@ the same. In a terminal its command is on the line after the text; a program has
 {"ok": false, "command": "push", "data": null,
  "error": {"type": "MusicctlError", "message": "You are not logged in to YouTube Music.", "exit_code": 1,
            "action": "login_ytmusic"},
- "meta": {"version": "0.1.0", "dry_run": false, "warnings": [], "actions": []}}
+ "meta": {"version": "0.1.0", "dry_run": false, "warnings": [], "actions": [], "needs": ""}}
 ```
 
 - `error.action` is what the error leads to, or `""`.
 - `error.detail` is only there when the config file cannot be read: the words of the parser.
 - `meta.actions` are what the `warnings` lead to, each once, in their order.
+- `meta.needs` is the name of a program that is missing, or `""`: `setup --install NAME` installs it, and then the same
+  command can run again as it is, and does nothing twice.
 - In `data`, `action` is beside the text that it belongs to: in each of the `findings` of `doctor` (`message`), in each
   login of `auth status` and of `setup` (`detail`), in `wrapped` (`note`), in each run
   of `activity` and of its events (`error`), and in the settings below (`help`, `danger`).

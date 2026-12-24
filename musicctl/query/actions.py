@@ -15,6 +15,7 @@ from ..core.positions import position
 from ..errors import EXIT_PARTIAL
 from ..formats import FORMATS, format_for_path
 from ..formats.base import TrackRef
+from ..ops.playlists import Wanted
 from ..ops.tracks import absolute_entries, counted, localize, remove_files, still_there
 from ..ops.transform import insert_entries
 from ..services.player import PLAYERS, choose_player
@@ -67,11 +68,13 @@ def _add(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Ca
         return _nothing("add", tracks, run)
     tracker = ProgressTracker(total=len(tracks), enabled=run.show_progress and not run.dry_run)
     names = [run.store.resolve(name) for name in targets(args.playlists, "into", "to")]
+    wanted = Wanted(run.store, names)
     policy: Literal["allow", "skip"] = "allow" if args.force else "skip"
     with may_download(run.cfg.state_dir, run.lock_timeout):
         entries, refused = localize(run.store, tracks, run.dry_run, tracker, playlist=names[0])
         missing = counted(refused)
         with run.writing():
+            wanted.look()
             entries = entries if run.dry_run else still_there(run.store, entries)
             for name in names:
                 result = insert_entries(

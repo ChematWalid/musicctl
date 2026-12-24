@@ -59,7 +59,7 @@ MISSING = re.compile(r"\b(not|is) installed\b|not found \(needed|\bneeds (mpv|ff
 
 
 def without_a_way(source: str) -> Iterator[str]:
-    """The told texts about a program that is missing, with neither an action nor the page of the program."""
+    """The told texts about a program that is missing, with no action, page or name to install it by."""
     for call in ast.walk(ast.parse(source)):
         if not isinstance(call, ast.Call) or not re.search(
             r"(Error|Finding|log\.\w+)$", ast.unparse(call.func)
@@ -67,7 +67,7 @@ def without_a_way(source: str) -> Iterator[str]:
             continue
         text = " ".join(ast.unparse(argument) for argument in call.args)
         way = "https://" in text or any(
-            "action" in ast.unparse(k) or k.arg == "action" for k in call.keywords
+            "action" in ast.unparse(k) or k.arg in {"action", "program"} for k in call.keywords
         )
         if MISSING.search(text) and not way:
             yield text

@@ -166,6 +166,7 @@ impl App for Gui {
         self.keys(ui);
         self.take_colour(ui);
         self.layout(ui);
+        self.model.save_numbers(ui);
         self.take_files(ui);
         self.end_dragging(ui);
         self.follow_trail();

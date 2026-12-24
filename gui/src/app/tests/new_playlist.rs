@@ -269,3 +269,23 @@ fn a_saved_result_asks_before_it_replaces_a_playlist_that_is_written_otherwise()
     let asked = until_called(&client, &mut harness, "import");
     assert!(asked[0].starts_with("import --replace --playlist=Road_trip -- "), "{asked:?}");
 }
+
+#[test]
+fn a_new_smart_playlist_is_not_saved_over_a_playlist_that_is_written_otherwise() {
+    let (client, mut harness) = super::features::start_smart();
+    playlists(&client, &["Mix", "Road_trip"]);
+    client.say(json!({"type": "library"}));
+    wait(&mut harness, |gui| idle(gui) && gui.shared.has(&Source::Playlist("Road_trip".into())));
+    answer(&client, "undo --list", json!({"playlist": "Road_trip", "versions": []}));
+    harness.click(Role::Button, "New smart playlist");
+    harness.click(Role::MenuItem, "Forgotten");
+    harness.settle();
+    harness.click(Role::TextInput, "Name");
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("Road/trip");
+    harness.settle();
+    harness.click(Role::Button, "Save and build");
+    until(&mut harness, "It is saved as “Road_trip”. There is a playlist of this name.");
+    assert!(harness.get(Role::Button, "Save and build").node.is_disabled());
+    assert!(!calls(&client).iter().any(|line| line.starts_with("smart save")));
+}

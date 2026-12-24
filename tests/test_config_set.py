@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from musicctl.cli import main
+from musicctl.commands import auth as auth_command
 from musicctl.core.secrets import redact
 from musicctl.core.toml import set_key
 from musicctl.history import lastfm
@@ -197,6 +198,7 @@ def test_logins_without_a_terminal(sandbox: Path, monkeypatch: pytest.MonkeyPatc
     asked: list[str] = []
     monkeypatch.setattr(ytmusic, "run_json_helper", lambda _, *args, **__: asked.extend(args) or {})
     monkeypatch.setattr(spotify, "spotdl_python", lambda: "python")
+    monkeypatch.setattr(auth_command, "find_spotdl", lambda: "spotdl")
     monkeypatch.setattr(spotify.jobs, "run", fake_run)
     monkeypatch.setattr(lastfm, "start_auth", lambda cfg: "https://last.fm")
     monkeypatch.setattr(lastfm, "finish_auth", lambda cfg: "me")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import json
 import logging
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -24,7 +25,14 @@ def build_url(base: str, path: str, params: list[tuple[str, str]] | None = None)
     return f"{url}?{urllib.parse.urlencode(params)}" if params else url
 
 
-RETRY_STATUSES = frozenset({429, 502, 503, 504})
+class UnknownOutcomeError(MusicctlError):
+    """The answer never came, so what was asked for may have been done."""
+
+
+NOT_DONE = frozenset({429, 503})
+"""With these the server says that it has not done it."""
+RETRY_STATUSES = NOT_DONE | {502, 504}
+HARMLESS_TWICE = frozenset({"GET", "PUT", "DELETE"})
 MAX_ATTEMPTS = 3
 BACKOFF_SECONDS = 2.0
 
@@ -35,21 +43,33 @@ def _retry_delay(exc: urllib.error.HTTPError, attempt: int) -> float:
     return min(60.0, float(header)) if header.isdigit() else BACKOFF_SECONDS * 2 ** (attempt - 1)
 
 
-def _send(req: urllib.request.Request, method: str, safe_url: str) -> bytes:
+def _reached_nobody(exc: Exception) -> bool:
+    reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+    return isinstance(reason, ConnectionRefusedError | socket.gaierror)
+
+
+def _send(req: urllib.request.Request, method: str, safe_url: str, once: bool = False) -> bytes:
     """
     Perform the request, retrying rate limits, unavailable servers and timeouts.
 
-    A connection may also be lost in the middle of an answer.
+    A connection may also be lost in the middle of an answer. What may be done only `once` is only sent again
+    when it is certain that nothing was done; else `UnknownOutcomeError` is raised.
     """
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as resp:
                 return bytes(resp.read())
         except urllib.error.HTTPError as exc:
+            if once and exc.code >= 500 and exc.code not in NOT_DONE:
+                raise UnknownOutcomeError(
+                    f"{method} {safe_url} failed: HTTP {exc.code} {exc.reason}"
+                ) from exc
             if exc.code not in RETRY_STATUSES or attempt == MAX_ATTEMPTS:
                 raise MusicctlError(f"{method} {safe_url} failed: HTTP {exc.code} {exc.reason}") from exc
             delay = _retry_delay(exc, attempt)
         except (OSError, http.client.HTTPException) as exc:
+            if once and not _reached_nobody(exc):
+                raise UnknownOutcomeError(f"{method} {safe_url} failed: {exc}") from exc
             if attempt == MAX_ATTEMPTS:
                 raise MusicctlError(f"{method} {safe_url} failed: {exc}") from exc
             delay = BACKOFF_SECONDS * 2 ** (attempt - 1)
@@ -81,11 +101,16 @@ def request_json(
     headers: dict[str, str] | None = None,
     body: Any = None,
     form: dict[str, str] | None = None,
+    once: bool | None = None,
 ) -> Any:
     """
     Send a request (with a JSON `body` or URL-encoded `form`) and decode a JSON response (None for empty bodies).
 
+    Args:
+        once: Doing it twice does harm (default: unless the `method` says that it does not).
+
     Raises:
+        UnknownOutcomeError: If it may be done only once, and it is not known whether it was.
         MusicctlError: On connection errors, HTTP errors or invalid JSON.
     """
     data = json.dumps(body).encode() if body is not None else None
@@ -98,7 +123,7 @@ def request_json(
         kind = "application/json" if form is None else "application/x-www-form-urlencoded"
         req.add_header("Content-Type", kind)
     safe_url = url.split("?", 1)[0]
-    raw = _send(req, method, safe_url)
+    raw = _send(req, method, safe_url, method not in HARMLESS_TWICE if once is None else once)
     if not raw:
         return None
     try:

@@ -80,8 +80,8 @@ class CommandSpec:
         aliases: Alternative names.
         mutates: Whether it changes the library (then it runs under the library lock). False also for commands
             that take the lock themselves, for as long as they change something.
-        downloads: Whether it may download songs, which takes long: then it is `changing` the library itself, only
-            around what it writes.
+        downloads: Whether it takes the turn to download, or waits for it: then it is `changing` the library itself,
+            only around what it writes.
         interactive: Values of its `action` argument that need a terminal or run until stopped
             (`("*",)`: always); `musicctl serve` refuses them, unless the command has a
             `--background` option and it is given.

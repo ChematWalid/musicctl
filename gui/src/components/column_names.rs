@@ -2,11 +2,11 @@
 //! high as a row.
 
 use cpui::accesskit::Role;
-use cpui::{Align, IconName, TableColumn, Ui};
+use cpui::{Align, IconName, Sizing, TableColumn, Theme, Ui};
 
 use super::pressable::Pressable;
 use crate::state::sorting::{Key, Order};
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 /// The room before the first column of [`bare`](super::bare_table::bare) tables, and between columns.
 const GAP: f32 = 12.0;
@@ -19,18 +19,22 @@ pub struct ColumnName<K> {
     pub title: &'static str,
     /// What a click on it sorts by.
     pub sort: Option<K>,
-    /// `None` shares the room that the others leave.
-    pub width: Option<f32>,
+    /// Fixed at the usual text size, or a share of the room that the others leave.
+    pub width: Sizing,
     pub align: Align,
 }
 
 impl<K> ColumnName<K> {
     /// The column as CPUI takes it.
-    pub fn declare(&self) -> TableColumn<'static> {
-        let column = TableColumn::new(self.title).align(self.align);
+    pub fn declare(&self, theme: &Theme) -> TableColumn<'static> {
+        TableColumn::new(self.title).align(self.align).w(self.drawn(theme))
+    }
+
+    /// Its width with the text size of the system. One without a name has icons, which stay as they are.
+    fn drawn(&self, theme: &Theme) -> Sizing {
         match self.width {
-            Some(width) => column.w(width),
-            None => column.w_fill(),
+            Sizing::Fixed(width) if !self.title.is_empty() => Sizing::Fixed(grown(theme, width)),
+            share => share,
         }
     }
 }
@@ -63,11 +67,8 @@ pub fn column_names<K: Key>(
 
 /// Returns what `column` sorts by if it was chosen.
 fn cell<K: Key>(ui: &mut Ui<'_>, column: &ColumnName<K>, order: Order<K>) -> Option<K> {
-    let cell = ui.stack().h(size::HIT);
-    let cell = match column.width {
-        Some(width) => cell.w(width),
-        None => cell.w_fill(),
-    };
+    let width = column.drawn(&ui.theme());
+    let cell = ui.stack().h(size::HIT).w(width);
     cell.children(|ui| match column.sort {
         Some(key) => name(ui, column, key, order).then_some(key),
         None => {

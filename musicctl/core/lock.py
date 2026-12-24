@@ -75,12 +75,13 @@ def library_lock(
                 break
             except BlockingIOError as exc:
                 job = current_job()
-                if job is not None and job.waits and lock_path in _held:
+                waits = job is not None and job.waits and lock_path in _held
+                if waits:
                     deadline = time.monotonic() + timeout
-                    if not announced:
-                        log.info(WAITING.get(filename, WAITING[LOCK_FILENAME]))
+                if not announced and (waits or (filename == DOWNLOADS_FILENAME and timeout > 0)):
+                    log.info(WAITING.get(filename, WAITING[LOCK_FILENAME]))
                     announced = True
-                elif time.monotonic() >= deadline:
+                if not waits and time.monotonic() >= deadline:
                     other = f"{filename.removesuffix('.lock')} is already running ({{}})."
                     raise LibraryBusyError(BUSY.get(filename, other).format(lock_path)) from exc
                 time.sleep(poll)

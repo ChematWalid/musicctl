@@ -11,7 +11,7 @@ from ..download import SPOTDL, YOUTUBE, NoSameSongError, refusal, resolve_and_do
 from ..errors import EXIT_PARTIAL
 from ..ops.duplicates import DuplicatePolicy
 from ..ops.edit import add_track
-from ..ops.playlists import check_targets
+from ..ops.playlists import Wanted, check_targets
 from ..ops.tracks import counted, localize, still_there
 from ..ops.transform import insert_entries
 from ..query.text import read_tracks
@@ -54,11 +54,12 @@ def configure(p: argparse.ArgumentParser) -> None:
 def add_piped(ctx: Context) -> int:
     """`PRODUCER | musicctl add -p NAME`: add every track read from stdin, in order."""
     args = ctx.args
-    tracks = read_tracks(ctx.store)
+    tracks, wanted = read_tracks(ctx.store), Wanted(ctx.store, args.playlist)
     entries, refused = localize(
         ctx.store, tracks, ctx.dry_run, ctx.progress(len(tracks)), playlist=args.playlist[0]
     )
     with ctx.changing():
+        wanted.look()
         entries = entries if ctx.dry_run else still_there(ctx.store, entries)
         results = {
             name: insert_entries(
@@ -138,6 +139,23 @@ def _show_choices(ctx: Context, song: str, error: NoSameSongError) -> int:
     return EXIT_PARTIAL
 
 
+def _get(ctx: Context) -> TrackResult:
+    """The one song that the arguments name, from the library or downloaded."""
+    args, tracker = ctx.args, ctx.progress()
+    spotdl_only = args.no_fallback_yt and not args.yt
+    track = resolve_and_download(
+        ctx.cfg,
+        query=args.query,
+        artist=args.artist,
+        title=args.title,
+        searches=(YOUTUBE,) if args.yt else (SPOTDL,) if spotdl_only else (SPOTDL, YOUTUBE),
+        dry_run=ctx.dry_run,
+        on_progress=tracker.update,
+    )
+    tracker.finish(detail=track.path.name)
+    return track
+
+
 def run(ctx: Context) -> int:
     """Execute `add`."""
     args = ctx.args
@@ -149,23 +167,14 @@ def run(ctx: Context) -> int:
         with ctx.changing():
             return run_merge(ctx, args.from_playlist, args.playlist, policy)
 
-    tracker = ctx.progress()
-    spotdl_only = args.no_fallback_yt and not args.yt
+    wanted = Wanted(ctx.store, args.playlist)
     try:
-        track = resolve_and_download(
-            ctx.cfg,
-            query=args.query,
-            artist=args.artist,
-            title=args.title,
-            searches=(YOUTUBE,) if args.yt else (SPOTDL,) if spotdl_only else (SPOTDL, YOUTUBE),
-            dry_run=ctx.dry_run,
-            on_progress=tracker.update,
-        )
+        track = _get(ctx)
     except NoSameSongError as exc:
         return _show_choices(ctx, args.query or f"{args.artist} - {args.title}".strip(" -"), exc)
-    tracker.finish(detail=track.path.name)
 
     with ctx.changing():
+        wanted.look()
         results, changed = _add_to_targets(ctx, track, policy)
         refreshed = ctx.refresh(changed)
     lines = [f"Song: {track.path.name} ({'reused' if track.reused else 'downloaded'})"]

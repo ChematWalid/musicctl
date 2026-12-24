@@ -14,6 +14,7 @@ from ..download import patient, tell_left
 from ..errors import EXIT_PARTIAL, UsageError
 from ..formats import FORMATS, TrackRef, format_for_path
 from ..ops.importing import ImportOptions, ImportReport, resolve_ref
+from ..ops.playlists import Wanted
 from ..ops.tracks import still_there
 from ..ops.transform import insert_entries
 from ..platform.reading import read_text
@@ -71,6 +72,7 @@ def _write(
     options = replace(options, playlist=playlist)
     tracker = ctx.progress(len(refs))
     entries: list[PlaylistEntry] = []
+    wanted = Wanted(ctx.store, [playlist] if playlist else [])
     with patient():
         for idx, ref in enumerate(refs, start=1):
             tracker.update(idx / max(1, len(refs)) * 100.0, detail=ref.label, completed=idx)
@@ -80,6 +82,7 @@ def _write(
     tell_left(sum(song["later"] for song in report.failed))
     tracker.finish(detail=f"{len(entries)}/{len(refs)} resolved")
     with ctx.changing():
+        wanted.look()
         found = entries if ctx.dry_run else still_there(ctx.store, entries)
         name, counts = _put(ctx, playlist, found, wanted=len(refs))
     return name, counts, report
@@ -160,6 +163,8 @@ def run(ctx: Context) -> int:
         )
         lines += [f"  ? {label}" for label in report.unresolved]
     done = [*results, songs] if songs else results
+    if ctx.args.replace or dup_mode(ctx.args, default="skip") == "skip":
+        ctx.out.needs = next((r["needs"] for r in done if r["needs"]), "")
     with ctx.changing():
         ctx.refresh([r["playlist"] for r in done if r["playlist"]])
     ctx.out.emit({"imports": results, "songs": songs}, "\n".join(lines))

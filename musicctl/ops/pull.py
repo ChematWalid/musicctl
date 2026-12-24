@@ -20,6 +20,7 @@ from ..smart.context import Candidate
 from ..ui.planned import Planned, planned
 from ..ui.plural import count
 from ..ui.progress import ProgressTracker
+from .playlists import Wanted
 from .tracks import counted, localize, still_there
 
 
@@ -183,8 +184,10 @@ def apply(
         `{"added", "removed", "failed", "not_downloaded"}` (filenames, filenames, how many, and which).
     """
     name, tracks = changes.playlist, [t for _id, t in changes.added]
+    wanted = Wanted(store, [name])
     entries, refused = localize(store, tracks, False, tracker, playlist=name) if tracks else ([], [])
     with changing():
+        wanted.look()
         return _merge(store, changes, remove, still_there(store, entries)) | counted(refused)
 
 

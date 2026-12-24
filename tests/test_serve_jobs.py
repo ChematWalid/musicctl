@@ -288,7 +288,7 @@ def test_library_events_tell_of_pins_and_rules_from_a_terminal(rpc: RpcServer, s
     for argv in (
         ["playlist", "pin", "Gym"],
         ["playlist", "unpin", "Gym"],
-        ["smart", "save", "Gym", "--rule", '{"where": "genre:rap"}'],
+        ["smart", "save", "Gym", "--overwrite", "--rule", '{"where": "genre:rap"}'],
         ["smart", "delete", "Gym"],
     ):
         run(*argv)

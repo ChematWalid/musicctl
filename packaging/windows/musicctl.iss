@@ -41,7 +41,7 @@ Name: "{autoprograms}\musicctl"; Filename: "{app}\musicctl-gui.exe"
 
 [Run]
 Filename: "{app}\musicctl-gui.exe"; Description: "Open musicctl"; Flags: nowait postinstall skipifsilent
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion; BeforeInstall: ReleaseTasks
 Filename: "{app}\musicctl-gui.exe"; Flags: nowait skipifnotsilent; Check: GuiWasOpen
 
 [UninstallRun]
@@ -122,6 +122,8 @@ begin
       'music and your settings stay.';
 end;
 
+#include "tasks.pas"
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
@@ -129,8 +131,10 @@ begin
     exit;
   if IsOlderThanBefore then
     Result := BackupProblem;
-  if Result = '' then
+  if Result = '' then begin
+    HoldTasks;
     EndWhatRuns;
+  end;
 end;
 
 #include "programs.pas"

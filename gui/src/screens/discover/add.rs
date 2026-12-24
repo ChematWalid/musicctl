@@ -56,7 +56,7 @@ impl Add {
 
     /// Empties the field once its song is there. One that did not come stays: it may only need another spelling.
     fn follow(&mut self, shared: &Shared) {
-        let done = self.adding.take_if(|(number, _)| !shared.jobs.is_running(*number));
+        let done = self.adding.take_if(|(number, _)| !shared.goes_on(*number));
         if let Some((number, song)) = done
             && song == self.song.trim()
         {
@@ -77,6 +77,10 @@ impl Add {
 /// What the job `number` does now, and a way to stop it.
 fn progress(ui: &mut Ui<'_>, shared: &mut Shared, number: u64) {
     let Some(job) = shared.jobs.get(number) else { return };
+    if job.result.is_some() {
+        ui.text("It is added once the program that it needs is there.").muted().text_sm();
+        return;
+    }
     let does = if job.message.is_empty() { "Searching…" } else { &job.message };
     let cancelled = ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         ui.spinner();

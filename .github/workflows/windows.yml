@@ -111,6 +111,9 @@ jobs:
         run: |
           $env:MUSICCTL = "$PWD/.venv/Scripts/musicctl.exe"
           gui/click-through/new-user.ps1 -Program (Resolve-Path gui/target/release/musicctl-gui.exe)
+      - name: Forget the page and the maximised window of the new user
+        shell: powershell
+        run: Remove-Item "$env:LOCALAPPDATA\musicctl-gui\window.json"
       - name: Click through the real GUI, and no server is left
         shell: powershell
         working-directory: .

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Sequence
-from contextlib import AbstractContextManager
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 from typing import Any
@@ -25,10 +25,11 @@ from ..download import (
     way_out,
     written_by_others,
 )
+from ..errors import ProgramMissingError
 from ..inputs.batch import BatchItem
 from .duplicates import DuplicatePolicy
 from .edit import add_track
-from .playlists import check_targets
+from .playlists import Wanted, check_targets
 
 log = logging.getLogger("musicctl")
 
@@ -69,6 +70,8 @@ class BatchReport:
     failed: list[dict[str, Any]] = field(default_factory=list)
     left: list[dict[str, Any]] = field(default_factory=list)
     errors: int = 0
+    needs: str = ""
+    """A program without which rows failed. A second run then adds only those."""
 
 
 def add_batch(
@@ -88,10 +91,18 @@ def add_batch(
     store = store.for_one_undo()
     resolve_insert_index(options.position, 0)
     report = BatchReport()
+    wanted = Wanted(store, {name for item in items for name in item.playlists or options.playlists})
+
+    @contextmanager
+    def adding() -> Iterator[None]:
+        with changing():
+            wanted.look()
+            yield
+
     with patient():
         for idx, item in enumerate(items, start=1):
             tell = partial(_row_progress, progress, idx, len(items))
-            _add_row(store, item, options, tell, idx, report, changing)
+            _add_row(store, item, options, tell, idx, report, adding)
     tell_left(len(report.left))
     return report
 
@@ -127,6 +138,8 @@ def _add_row(
         log.error("Row %d failed (%s): %s", row, hint, exc, extra=way_out(exc, targets[0]))
         report.failed.append({"row": row, **refusal(hint, exc)})
         report.errors += 1
+        if isinstance(exc, ProgramMissingError) and options.on_duplicate == "skip":
+            report.needs = exc.program
         return
     report.items.append({"row": row, "track": track.path.name, "results": results})
 
