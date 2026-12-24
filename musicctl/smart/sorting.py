@@ -29,8 +29,12 @@ def sort_texts(c: Candidate) -> dict[str, Any]:
 
 
 def added(c: Candidate) -> float:
-    """When `c` came into the library, in seconds since 1970; 0 when that is not known."""
-    return round(c.added, 3)  # so that it is the same number after its way through JSON
+    """
+    When `c` came into the library, in seconds since 1970; 0 when that is not known.
+
+    Rounded, so that it is the same number after its way through JSON.
+    """
+    return round(c.added, 3)
 
 
 def _album(c: Candidate) -> tuple[str, int, int]:
@@ -41,7 +45,6 @@ def _artist(c: Candidate) -> tuple[str, str, str]:
     return sort_text(c.artist), sort_text(c.tags.album), sort_text(c.title)
 
 
-# What to compare, and whether a song has no such value: those come last in both directions.
 SORTERS: dict[str, tuple[Callable[[Candidate], Any], Callable[[Candidate], bool]]] = {
     "plays": (lambda c: c.plays, lambda c: False),
     "last_played": (lambda c: c.last_played, lambda c: c.last_played is None),
@@ -53,7 +56,9 @@ SORTERS: dict[str, tuple[Callable[[Candidate], Any], Callable[[Candidate], bool]
     "duration": (lambda c: c.duration, lambda c: not c.duration),
     "year": (lambda c: c.tags.year, lambda c: not c.tags.year),
 }
-DESCENDING_BY_DEFAULT = {"plays", "last_played", "added", "tracks"}  # `tracks`: of artists and albums
+"""What to compare, and whether a song has no such value: those come last in both directions."""
+DESCENDING_BY_DEFAULT = {"plays", "last_played", "added", "tracks"}
+"""`tracks` is of artists and albums."""
 NEEDS_PLAYS = {"plays", "last_played"}
 
 

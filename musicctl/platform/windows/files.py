@@ -24,7 +24,8 @@ assert sys.platform == "win32"
 
 WAIT_SECONDS = 2.0
 POLL_SECONDS = 0.02
-IN_USE = (5, 32)  # access denied, sharing violation
+IN_USE = (5, 32)
+"""Access denied, sharing violation."""
 OTHER_DRIVE = 17
 REPLACE_EXISTING, WRITE_THROUGH = 0x1, 0x8
 
@@ -50,14 +51,18 @@ def _patiently(action: Callable[[], None], path: Path) -> None:
 
 
 def read_bytes(path: Path) -> bytes:
-    """What is in a file. Raises `FileNotFoundError`, or `UnreadableError` for any other reason."""
+    """
+    What is in a file. Raises `FileNotFoundError`, or `UnreadableError` for any other reason.
+
+    `open` does not tell the number that Windows has for an error, so any refusal is tried again.
+    """
     deadline = time.monotonic() + WAIT_SECONDS
     while True:
         try:
             return path.read_bytes()
         except FileNotFoundError:
             raise
-        except OSError as exc:  # `open` does not tell Windows' own number
+        except OSError as exc:
             if not isinstance(exc, PermissionError) or time.monotonic() >= deadline:
                 raise UnreadableError(path, exc) from exc
         time.sleep(POLL_SECONDS)
@@ -148,8 +153,9 @@ def settle_all(*files: Path) -> None:
     """
     Write `files` to their drives, with their names.
 
-    Only an administrator may write out a whole drive. What `settle` and `settle_rename` were used for is there.
+    Only an administrator may write out a whole drive. What `settle` and `settle_rename` were used for is
+    there. `FlushFileBuffers` needs the right to write.
     """
     for file in files:
-        with file.open("r+b") as opened:  # FlushFileBuffers needs the right to write
+        with file.open("r+b") as opened:
             os.fsync(opened.fileno())

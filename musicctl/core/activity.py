@@ -156,7 +156,7 @@ class ActivityLog:
             with os.fdopen(os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600), "r+b") as f:
                 set_mode(f.fileno(), 0o600)
                 size = f.seek(0, os.SEEK_END)
-                if size and _last_byte(f, size) != b"\n":  # a write was cut short
+                if size and _last_byte(f, size) != b"\n":
                     line = "\n" + line
                 f.write(line.encode())
             if size > MAX_BYTES:
@@ -185,10 +185,14 @@ def _line(entry: Entry, process: str) -> str:
 
 
 def _current(entry: Entry, process: str) -> Entry:
-    """`entry` as it is now: its process may have ended without a word."""
+    """
+    `entry` as it is now: its process may have ended without a word.
+
+    An empty text stands for a process without an identity.
+    """
     if entry.state != "running":
         return entry
-    words = process.split()  # empty where a process has no identity
+    words = process.split()
     if len(words) > 1 and process != identity(int(words[1])):
         return replace(entry, state="failed", error="It was ended before it could finish.")
     running = time.time() - datetime.fromisoformat(entry.at).timestamp()

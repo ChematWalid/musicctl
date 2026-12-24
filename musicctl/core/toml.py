@@ -68,6 +68,8 @@ def set_key(text: str, key: tuple[str, ...], value: Any) -> str:
     Every place that could be the right one is tried until the result means exactly what was asked
     for, so an unusual layout can only lead to an error, never to a wrong file.
 
+    Without a value, the tables around it go too when nothing else is in them.
+
     Raises:
         ValueError: If `text` has no simple place for the setting.
     """
@@ -82,7 +84,7 @@ def set_key(text: str, key: tuple[str, ...], value: Any) -> str:
     else:
         table[key[-1]] = value
     accepted = {_meaning(wanted)}
-    if value is None:  # the tables around it may go too, when nothing else is in them
+    if value is None:
         for depth in range(len(key) - 1, 0, -1):
             parent = wanted
             for part in key[: depth - 1]:
@@ -117,7 +119,12 @@ def _nested(key: tuple[str, ...], value: Any) -> dict[str, Any]:
 
 
 def _edits(text: str, key: tuple[str, ...], value: Any) -> Iterator[str]:
-    """Candidates for `set_key`: the old setting replaced, else the new one added to its table."""
+    """
+    Candidates for `set_key`: the old setting replaced, else the new one added to its table.
+
+    The old value may span lines. What looks like the next header may be a line of a nested list, so each
+    place is tried.
+    """
     newline = "\r\n" if "\r\n" in text else "\n"
     if text and not text.endswith("\n"):
         text += newline
@@ -132,7 +139,7 @@ def _edits(text: str, key: tuple[str, ...], value: Any) -> Iterator[str]:
             continue
         for end in range(start + 1, len(lines) + 1):
             old = "".join(lines[start:end])
-            if _meaning(old):  # the whole value, which may span lines
+            if _meaning(old):
                 new = "" if value is None else head[0] + _inline(value) + _comment(old)
                 yield _spliced(lines, start, end, new)
                 break
@@ -144,7 +151,7 @@ def _edits(text: str, key: tuple[str, ...], value: Any) -> Iterator[str]:
     for start, following in pairwise([*headers, len(lines)]):
         end = _content_end(lines, start, following)
         yield _spliced(lines, end, end, setting)
-        yield _spliced(lines, start + 1, start + 1, setting)  # `end` may be a line of a nested list
+        yield _spliced(lines, start + 1, start + 1, setting)
     if len(key) > 1:
         gap = newline if text else ""
         yield f"{text}{gap}[{dotted(key[:-1])}]{newline}{setting}"
@@ -153,11 +160,11 @@ def _edits(text: str, key: tuple[str, ...], value: Any) -> Iterator[str]:
 
 
 def _without_table(lines: list[str], headers: list[int], key: tuple[str, ...]) -> Iterator[str]:
-    """Candidates for removing the table `[key]`."""
+    """Candidates for removing the table `[key]`. What looks like a header may be a line of a nested list."""
     wanted = _meaning(_nested(key, {}))
     for i, start in enumerate(headers):
         if _meaning(lines[start]) == wanted:
-            for following in [*headers[i + 1 :], len(lines)]:  # some are lines of a nested list
+            for following in [*headers[i + 1 :], len(lines)]:
                 yield _spliced(lines, start, _content_end(lines, start, following), "")
 
 

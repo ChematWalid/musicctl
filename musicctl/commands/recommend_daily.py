@@ -41,7 +41,7 @@ def make_daily(ctx: Context) -> int:
         if args.if_due and not daily.is_due(store, now):
             return _is_there(ctx, now)
         before = days.look(store, name)
-        entries, failed = save(ctx, recs, name, replace=True)
+        entries, refused = save(ctx, recs, name, replace=True)
         if not entries:
             raise MusicctlError(f"None of the {count(len(recs), 'song')} could be downloaded.")
         made = Made(name, now.date(), basis.songs, basis.reason, tuple(rec.label for rec in recs))
@@ -51,13 +51,14 @@ def make_daily(ctx: Context) -> int:
     payload = {
         "playlists": [name, *args.playlist],
         "downloaded": len(entries),
-        "failed": failed,
+        "failed": len(refused),
+        "not_downloaded": refused,
         "refreshed": ctx.refresh([name, *args.playlist]),
         "daily": _row(_today(ctx, now), now),
         "removed": [asdict(it) for it in gone if it.songs or it.stays],
         "emptied": emptied,
     }
-    message = f"{name}: {count(len(entries), 'song')}, {failed} failed. {basis.reason}."
+    message = f"{name}: {count(len(entries), 'song')}{_missed(len(refused))}. {basis.reason}."
     _tell(ctx, payload, message, gone, emptied)
     return 0
 
@@ -96,6 +97,10 @@ def _tell(ctx: Context, payload: dict[str, Any], message: str, gone: list[Gone],
     ctx.out.emit(payload, "\n".join([message, *lines]))
 
 
+def _missed(songs: int) -> str:
+    return f", {songs} could not be downloaded" if songs else ""
+
+
 def _to_trash(gone: Gone) -> str:
     return f"move {count(len(gone.songs), 'song')} of {gone.playlist} to the trash"
 
@@ -112,6 +117,7 @@ def _is_there(ctx: Context, now: datetime) -> int:
             "playlists": [],
             "downloaded": 0,
             "failed": 0,
+            "not_downloaded": [],
             "refreshed": {},
             "daily": _row(today, now),
             "removed": [],

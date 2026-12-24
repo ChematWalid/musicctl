@@ -153,18 +153,19 @@ def run(ctx: Context) -> int:
         return _show(ctx, recs, {"seeds": [s["text"] for s in seeds]})
 
     with nullcontext() if ctx.dry_run else library_lock(ctx.cfg.state_dir, timeout=args.lock_timeout):
-        entries, failed = save(ctx, recs, save_name, replace=args.overwrite)
+        entries, refused = save(ctx, recs, save_name, replace=args.overwrite)
     targets = [*filter(None, [save_name]), *args.playlist]
     ctx.out.emit(
         {
             "playlists": targets,
             "downloaded": len(entries),
-            "failed": failed,
+            "failed": len(refused),
+            "not_downloaded": refused,
             "refreshed": ctx.refresh(targets),
         },
-        f"Recommendations saved to {', '.join(targets)} ({count(len(entries), 'song')}, {failed} failed).",
+        f"Recommendations saved to {', '.join(targets)} ({count(len(entries), 'song')}, {len(refused)} failed).",
     )
-    return EXIT_PARTIAL if failed and not entries else 0
+    return EXIT_PARTIAL if refused and not entries else 0
 
 
 def _show(ctx: Context, songs: list[Recommendation], more: dict[str, Any]) -> int:

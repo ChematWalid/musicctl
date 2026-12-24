@@ -106,7 +106,7 @@ def announce(cfg: MusicConfig, names: list[str], play: Play) -> None:
 
 
 def _cursor_key(source: str, target: str) -> str:
-    # The other sources have always shared one cursor; a new key would send their history again.
+    """The other sources have always shared one cursor; a new key would send their history again."""
     return f"{source}:{target}" if source == mpris.NAME else target
 
 
@@ -133,6 +133,7 @@ def _new_plays(cfg: MusicConfig, source: str, since: datetime | None) -> list[Pl
 
 
 def _scrobble(cfg: MusicConfig, names: list[str], source: str, dry_run: bool) -> list[ScrobbleResult]:
+    """The cursor is saved after each batch, so that a later failure does not send it again."""
     cursors = load_cursors(cfg)
     chosen = targets(cfg, names)
     if not chosen:
@@ -153,7 +154,7 @@ def _scrobble(cfg: MusicConfig, names: list[str], source: str, dry_run: bool) ->
                 for batch in batched(pending, BATCH):
                     result.submitted += target.submit(cfg, list(batch))
                     cursors[key] = batch[-1].cursor
-                    save_cursors(cfg, cursors)  # a later failure must not send this batch again
+                    save_cursors(cfg, cursors)
             except MusicctlError as exc:
                 result.error = str(exc)
                 log.warning("Scrobbling to %s failed (will retry next run): %s", target.name, exc)

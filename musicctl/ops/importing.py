@@ -107,7 +107,7 @@ def _download(
             seconds=ref.duration,
         )
     except Exception as exc:  # noqa: BLE001 - one failed download must not abort the import; reported
-        log.warning("Could not download '%s': %s%s", ref.label, exc, way_out(exc, options.playlist))
+        log.warning("Could not download '%s': %s", ref.label, exc, extra=way_out(exc, options.playlist))
         report.failed.append(refusal(ref.label, exc))
         return None
 

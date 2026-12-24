@@ -35,7 +35,12 @@ def _table(raw: dict[str, Any], *keys: str) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class MusicConfig:
-    """Resolved paths and audio/sync settings."""
+    """
+    Resolved paths and audio/sync settings.
+
+    Attributes:
+        path: The file it was loaded from.
+    """
 
     tracks_dir: Path
     playlists_dir: Path
@@ -47,7 +52,7 @@ class MusicConfig:
     generate_m3u: bool
     playlist_numbering: bool
     raw: dict[str, Any]
-    path: Path | None = None  # the file it was loaded from
+    path: Path | None = None
 
     def section(self, *keys: str) -> dict[str, Any]:
         """

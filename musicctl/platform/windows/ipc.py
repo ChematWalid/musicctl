@@ -28,16 +28,20 @@ def problem(address: Path) -> str:
 
 
 def waits(address: Path) -> bool:
-    """Whether a program waits at `address`."""
+    """Whether a program waits at `address`. Any other error means that it is busy."""
     try:
         _winapi.WaitNamedPipe(str(address), 1)
     except OSError as exc:
-        return exc.winerror != NOT_THERE  # it may be busy
+        return exc.winerror != NOT_THERE
     return True
 
 
 def connect(address: Path, timeout: float | None = None) -> Connection:
-    """A connection to the program that waits at `address`. Raises `OSError` when none does."""
+    """
+    A connection to the program that waits at `address`. Raises `OSError` when none does.
+
+    The program opens the next pipe as soon as somebody has taken the last.
+    """
     access = _winapi.GENERIC_READ | _winapi.GENERIC_WRITE
     deadline = time.monotonic() + (BUSY_SECONDS if timeout is None else timeout)
     while True:
@@ -50,7 +54,7 @@ def connect(address: Path, timeout: float | None = None) -> Connection:
         except OSError as exc:
             if exc.winerror != BUSY or time.monotonic() > deadline:
                 raise
-        with suppress(OSError):  # the program opens the next one as soon as somebody has taken the last
+        with suppress(OSError):
             _winapi.WaitNamedPipe(str(address), 100)
 
 

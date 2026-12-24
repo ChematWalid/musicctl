@@ -103,12 +103,16 @@ def has_gain(path: Path) -> bool:
 
 
 def write_gain(path: Path, loudness: float, peak: float) -> None:
-    """Store the ReplayGain 2 track gain and peak for `loudness` (LUFS) and `peak` (1.0 = full scale)."""
+    """
+    Store the ReplayGain 2 track gain and peak for `loudness` (LUFS) and `peak` (1.0 = full scale).
+
+    Opus has it in 1/256 dB relative to -23 LUFS, and no peak (RFC 7845).
+    """
     gain = f"{REPLAYGAIN_LUFS - loudness:.2f} dB"
     with _editing(path) as tags:
         for key in _gain_keys(tags):
             del tags[key]
-        if isinstance(tags, OggOpus):  # RFC 7845: 1/256 dB relative to -23 LUFS, and no peak
+        if isinstance(tags, OggOpus):
             tags[OPUS_GAIN] = str(max(-32768, min(32767, round((OPUS_LUFS - loudness) * 256))))
             return
         for name, value in ((GAIN, gain), (PEAK, f"{peak:.6f}")):

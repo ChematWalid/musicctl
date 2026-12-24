@@ -154,7 +154,7 @@ def _owners(channel: str) -> list[str]:
 
 
 def _readings(wanted: Recording, video: Video) -> Iterator[Recording]:
-    """The songs that the video may be."""
+    """The songs that the video may be. Without a known artist, the words of any other song would fit too."""
     clean = _without_noise(video.title)
     guests = tuple(_GUEST.findall(video.title))
     ours = _in_script_of(wanted, clean)
@@ -167,11 +167,11 @@ def _readings(wanted: Recording, video: Video) -> Iterator[Recording]:
         for i in range(1, len(parts)):
             one, other = " - ".join(parts[:i]), " - ".join(parts[i:])
             yield Recording(other, (one, *guests), video.seconds)
-            if wanted.artists:  # else the words of any other song fit too
+            if wanted.artists:
                 yield Recording(one, (other, *guests), video.seconds)
         title = key(strip_noise(wanted.title))
         if any(key(strip_noise(text)) in (name + title, title + name) for name in names(wanted.artists)):
-            yield Recording(wanted.title, wanted.artists, video.seconds)  # both, with nothing between them
+            yield Recording(wanted.title, wanted.artists, video.seconds)
 
 
 def _others(text: str) -> set[str]:
@@ -196,6 +196,8 @@ def difference_of(wanted: Recording, video: Video, leeway: float = LEEWAY) -> st
     """
     Why `video` is not the song `wanted`, for people ("" when it is).
 
+    The reading that fits best says most: only the length is wrong, or only the artist.
+
     Args:
         wanted: Without an artist, its title is what somebody typed: the names in any order.
         leeway: How many seconds the lengths may differ.
@@ -211,7 +213,6 @@ def difference_of(wanted: Recording, video: Video, leeway: float = LEEWAY) -> st
         if not why:
             return ""
         reasons.append(why)
-    # The reading that fits best says most: only the length is wrong, or only the artist.
     return min(
         reasons,
         key=lambda why: (why == "another title", why == "another artist", why == NAMES_IN_OTHER_LETTERS),

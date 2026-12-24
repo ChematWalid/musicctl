@@ -115,6 +115,11 @@ and `import` for each song in `data.imports[].failed`. Both have `song`, `why`, 
 `choices`: with `--artist` and `--title`, another video gets the name by which the same file finds it the
 next time. The two are empty when only a search text was given, or when the song failed for another reason.
 
+`recommend` (also `--daily`), `pull` and `add` of piped songs have the same rows in `data.not_downloaded`, with the
+`playlist` that the song was for; `data.failed` is how many. A song that comes with a link, as each recommendation
+does, is downloaded from that link and not searched for. The texts in `meta.warnings` name no command: a terminal
+prints the one that adds another result on the line after the text.
+
 Batch from a CSV/JSON request list (`url,artist,title,playlist,position`):
 
 ```sh

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import http.client
 import json
+import logging
 import os
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -26,6 +28,7 @@ from musicctl.smart.context import EvalContext
 from tests.conftest import on_linux, private, wait_for
 
 JSON = {"Content-Type": "application/json"}
+MARKER = "hunter2"
 
 
 @pytest.fixture
@@ -98,6 +101,21 @@ def test_other_http_methods_do_nothing(server: RpcServer) -> None:
         response = connection.getresponse()
         assert response.status == status and "Access-Control-Allow-Origin" not in response.headers
         connection.close()
+
+
+def test_what_is_no_request_is_not_repeated(server: RpcServer, caplog: pytest.LogCaptureFixture) -> None:
+    """The rest of a body that is longer than its Content-Length is taken for the next request."""
+    caplog.set_level(logging.DEBUG)
+    for rest in (MARKER, f"{MARKER} / HTTP/1.1", f"GET /{MARKER} HTTP/9.9", f"GET /{MARKER} HTTP/1.1\r\n"):
+        head = f"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {server.token}\r\n"
+        head += "Content-Type: application/json\r\nContent-Length: 1\r\n\r\n"
+        with socket.create_connection(("127.0.0.1", server.server_port), timeout=20) as connection:
+            connection.sendall(f"{head}{{{rest}\r\n\r\n".encode())
+            connection.shutdown(socket.SHUT_WR)
+            answer = connection.makefile("rb").read().decode()
+        assert "Invalid JSON" in answer and answer.count("HTTP/1.1") + answer.count("Error") > 1, answer
+        assert MARKER not in answer
+    assert "serve: 400" in caplog.text and MARKER not in caplog.text
 
 
 def test_json_rpc_errors_batches_and_notifications(server: RpcServer) -> None:

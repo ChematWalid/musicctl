@@ -3,6 +3,12 @@ YouTube Music browser authentication.
 
 Usage: ytm_auth.py OUTPUT_FILE [HEADERS_FILE]
 Without HEADERS_FILE the headers are read interactively from stdin.
+
+The new login only replaces a working one once it is complete. Its file holds session cookies, and is never
+readable by others, not even briefly.
+
+Some requests, such as GET /establish_zw, have no header with the slot of the account. Then it is slot 0, the
+first account that is signed in: right unless there are several.
 """
 
 import hashlib
@@ -16,8 +22,8 @@ from ytmusicapi import setup
 from ytmusicapi.exceptions import YTMusicUserError
 
 output = sys.argv[1]
-pending = f"{output}.new"  # only replaces a working login once this one is complete
-os.umask(0o077)  # the file holds session cookies: never readable by others, not even briefly
+pending = f"{output}.new"
+os.umask(0o077)
 headers_raw = None
 if len(sys.argv) > 2:
     with open(sys.argv[2], encoding="utf-8") as f:
@@ -31,8 +37,6 @@ if (
     and "x-goog-authuser" not in headers_raw.lower()
     and "cookie:" in headers_raw.lower()
 ):
-    # The account slot header is absent from some requests (e.g. GET /establish_zw); slot 0 is the
-    # first signed-in Google account, which is right unless several accounts are signed in.
     print(
         "Note: no X-Goog-AuthUser header found; assuming account 0 (the first signed-in account).",
         file=sys.stderr,
@@ -59,11 +63,12 @@ def ensure_browser_authorization(path):
     Add `authorization: SAPISIDHASH ...` derived from the SAPISID cookie when the copied request
     had none (e.g. a plain GET). ytmusicapi uses this header to recognise browser credentials and
     recomputes it from the cookie for every request.
+
+    Of the copied text, the request line and the transport headers go: the "br, zstd" of a browser makes
+    YouTube send bodies that the HTTP client cannot decode.
     """
     with open(path, encoding="utf-8") as f:
         headers = json.load(f)
-    # Drop the copied request line and transport headers: a browser's "br, zstd" accept-encoding
-    # makes YouTube send bodies the HTTP client cannot decode.
     for key in [k for k in headers if " " in k or k.lower() in DROP_HEADERS]:
         del headers[key]
     lower = {k.lower(): k for k in headers}

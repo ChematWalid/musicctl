@@ -1,4 +1,9 @@
-"""Print every track of public Spotify playlists as spotDL-style JSON. Usage: spotify_playlist_tracks.py '["url", ...]'"""
+"""
+Print every track of public Spotify playlists as spotDL-style JSON. Usage: spotify_playlist_tracks.py '["url", ...]'
+
+A file of the user is `spotify:local:ARTIST:ALBUM:TITLE:SECONDS`, and passed on without a link. A row with
+only `list_name` marks a playlist without songs to mirror.
+"""
 
 import json
 import re
@@ -21,7 +26,6 @@ for url in json.loads(sys.argv[1]):
         for item in page.get("items", []):
             data = (item.get("itemV2") or {}).get("data") or {}
             uri = data.get("uri") or ""
-            # A file of the user: spotify:local:ARTIST:ALBUM:TITLE:SECONDS. It is passed on without a link.
             own = (
                 [unquote_plus(part) for part in uri.split(":")[2:]]
                 if uri.startswith("spotify:local:")
@@ -52,5 +56,5 @@ for url in json.loads(sys.argv[1]):
                 }
             )
     if not linked:
-        out.append({"list_name": name})  # marks a playlist without songs to mirror
+        out.append({"list_name": name})
 print(json.dumps(out, ensure_ascii=False))
