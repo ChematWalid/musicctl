@@ -12,6 +12,7 @@ from ..smart.context import Candidate
 from .catalogue import Catalogue, Playlist
 from .ids import album_id, album_of, artist_id, artist_of, playlist_id, song_id
 
+PICTURES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 KINDS = {
     ".mp3": "audio/mpeg",
     ".opus": "audio/ogg",
@@ -30,7 +31,7 @@ def when(seconds: float) -> str:
 
 def kind_of(filename: str) -> str:
     """What the file is, for the app and for HTTP."""
-    return KINDS.get(PurePath(filename).suffix.lower(), "application/octet-stream")
+    return (KINDS | PICTURES).get(PurePath(filename).suffix.lower(), "application/octet-stream")
 
 
 def song_shape(song: Candidate, catalogue: Catalogue) -> dict[str, Any]:

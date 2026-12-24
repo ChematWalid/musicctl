@@ -85,7 +85,9 @@ def test_what_there_is_not_gets_the_answer_that_apps_do_not_show(api: Api) -> No
 
 
 def test_the_extensions_are_told_without_a_login(api: Api) -> None:
-    assert ask(api, "getOpenSubsonicExtensions", {})["openSubsonicExtensions"] == []
+    assert ask(api, "getOpenSubsonicExtensions", {})["openSubsonicExtensions"] == [
+        {"name": "songLyrics", "versions": [1]}
+    ]
 
 
 def test_the_user_may_listen_and_nothing_else(api: Api) -> None:

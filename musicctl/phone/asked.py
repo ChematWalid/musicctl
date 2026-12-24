@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from .answers import Data
+from .attachment import Attachment
 from .library import Library
 from .params import Params
 
@@ -28,5 +29,5 @@ class Endpoint:
         public: It is answered without a login, as OpenSubsonic wants it.
     """
 
-    answer: Callable[[Asked], Data]
+    answer: Callable[[Asked], Data | Attachment]
     public: bool = False
