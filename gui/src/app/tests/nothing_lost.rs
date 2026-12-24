@@ -45,21 +45,29 @@ fn saved(client: &Fake) -> Vec<String> {
 
 const SAVED: &str = "config set -- recommend.daily_size 150";
 
+fn is_saved_once(leave: impl FnOnce(&mut Harness<Gui>)) {
+    let (client, mut harness) = number_typed();
+    assert!(saved(&client).is_empty(), "nothing is saved while it is typed");
+    leave(&mut harness);
+    assert_eq!(until_called(&client, &mut harness, "config set")[0], SAVED);
+    wait(&mut harness, idle);
+    harness.settle();
+    assert!(saved(&client).is_empty(), "once is enough");
+}
+
 #[test]
-fn a_number_is_saved_once_when_its_field_is_left() {
-    for leave in [
-        |harness: &mut Harness<Gui>| harness.key(Key::Enter),
-        |harness: &mut Harness<Gui>| harness.key(Key::Tab),
-        |harness: &mut Harness<Gui>| harness.click(Role::Link, "Home"),
-    ] {
-        let (client, mut harness) = number_typed();
-        assert!(saved(&client).is_empty(), "nothing is saved while it is typed");
-        leave(&mut harness);
-        assert_eq!(until_called(&client, &mut harness, "config set")[0], SAVED);
-        wait(&mut harness, idle);
-        harness.settle();
-        assert!(saved(&client).is_empty(), "once is enough");
-    }
+fn enter_saves_a_number_once() {
+    is_saved_once(|harness| drop(harness.key(Key::Enter)));
+}
+
+#[test]
+fn leaving_the_field_saves_a_number_once() {
+    is_saved_once(|harness| drop(harness.key(Key::Tab)));
+}
+
+#[test]
+fn leaving_the_page_saves_a_number_once() {
+    is_saved_once(|harness| drop(harness.click(Role::Link, "Home")));
 }
 
 #[test]
@@ -237,7 +245,7 @@ fn a_second_click_while_music_starts_does_nothing() {
     assert!(harness.find(Role::Button, "Starting…").is_some());
     picture(&harness, "play-starting");
     harness.click(Role::Button, "Play");
-    harness.settle();
+    harness.advance(Duration::from_millis(100));
     *client.held.lock().unwrap() = None;
     wait(&mut harness, |gui| gui.shared.starting.is_none());
     assert_eq!(calls(&client).iter().filter(|asked| **asked == line).count(), 1);
