@@ -18,6 +18,7 @@ from ..services.taste import change as change_taste
 from ..services.taste import taste
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
+from .setup_programs import tell_or_install
 
 HOW: dict[str, adding.How] = {"c": "copy", "m": "move", "l": "link"}
 LIKED = {"genres": "Genres", "artists": "Artists"}
@@ -36,6 +37,16 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument("--add", metavar="FOLDER", help="Add the songs in it, as `library add` does")
     p.add_argument(
         "--how", choices=tuple(HOW.values()), help="What --add does with the files (default: copy)"
+    )
+    p.add_argument(
+        "--programs", action="store_true", help="Only tell which programs are there: name, state and text"
+    )
+    p.add_argument(
+        "--install",
+        nargs="+",
+        choices=tuple(setup.PROGRAMS),
+        metavar="PROGRAM",
+        help=f"Install programs that are missing: {', '.join(setup.PROGRAMS)}",
     )
     for kind, what in LIKED.items():
         p.add_argument(
@@ -242,6 +253,8 @@ def run(ctx: Context) -> int:
     """Execute `setup`."""
     args = ctx.args
     check(args)
+    if args.programs or args.install:
+        return tell_or_install(ctx)
     answers = [
         args.folder,
         args.look,
@@ -257,6 +270,8 @@ def run(ctx: Context) -> int:
 
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" when it only looks)."""
+    if args.install:
+        return f"Install {', '.join(args.install)}"
     if args.add:
         return f"Add the songs in {args.add}"
     if args.folder:

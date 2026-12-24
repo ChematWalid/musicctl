@@ -10,10 +10,16 @@ from functools import partial
 from pathlib import Path
 from subprocess import PIPE, STDOUT
 
+from ..core.cleaning import clean_song
 from ..core.config import MusicConfig
 from ..core.jobs import Popen, run
 from ..core.models import TrackResult
-from ..core.naming import sanitize_filename
+from ..core.naming import ARTIST_BYTES, TITLE_BYTES, file_stem
+from ..core.rewriting import rewriting
+from ..core.tag_writing import write_fields
+from ..errors import DownloadError, MusicctlError
+from ..platform.files import replace
+from ..smart.tags import read_tags
 from . import cookies
 from .patience import look_for_refusal, patiently
 from .probe import probe_audio
@@ -36,6 +42,8 @@ RESULTS = 10
 """How many results of a search are looked at."""
 ENCODING = ("--encoding", "utf-8")
 """Of what yt-dlp prints; its .exe takes that of the country."""
+ARTIST = "artist of the video: "
+"""Before what yt-dlp prints of it; nothing follows when YouTube knows only who uploaded the video."""
 _PERCENT = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%")
 
 
@@ -46,7 +54,7 @@ def search_videos(text: str, cfg: MusicConfig) -> list[Video]:
     shortcut: 10 results; ask for more if the right song is often further down.
 
     Raises:
-        RuntimeError: If yt-dlp fails.
+        DownloadError: If yt-dlp fails.
         YouTubeRefusesError: If YouTube refuses this computer.
     """
     options = [*ENCODING, *cookies.for_ytdlp(cfg), "--flat-playlist", "--dump-json", "--no-warnings"]
@@ -69,7 +77,7 @@ def ask_for(url: str, cfg: MusicConfig) -> None:
     Ask YouTube for the video `url` without downloading it, as spotDL does not say why it failed.
 
     Raises:
-        RuntimeError: If there is something wrong with the video.
+        DownloadError: If there is something wrong with the video.
         YouTubeRefusesError: If YouTube refuses this computer.
     """
     options = [*ENCODING, *cookies.for_ytdlp(cfg), "--no-playlist", "--simulate"]
@@ -80,7 +88,7 @@ def _printed(options: list[str], otherwise: str) -> str:
     done = run([find_ytdlp(), *options], capture_output=True)
     if done.returncode != 0:
         look_for_refusal(done.stderr)
-        raise RuntimeError(f"{otherwise}: {reason(done.stderr)}")
+        raise DownloadError(f"{otherwise}: {reason(done.stderr)}")
     return done.stdout
 
 
@@ -90,7 +98,8 @@ def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
         *("--audio-format", AUDIO_FORMATS.get(cfg.audio_format, cfg.audio_format), "--audio-quality", "0"),
         *("--embed-thumbnail", "--add-metadata"),
         *("--paths", f"home:{cfg.tracks_dir}", "-o", out_tpl),
-        *("--print", "after_move:filepath", "--newline", "--progress"),
+        *("--print", f"after_move:{ARTIST}%(artist|)s", "--print", "after_move:filepath"),
+        *("--newline", "--progress"),
         *ENCODING,
         *cookies.for_ytdlp(cfg),
     ]
@@ -113,7 +122,7 @@ def _report(line: str, on_progress: ProgressCallback) -> None:
 
 def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCallback | None) -> list[str]:
     """
-    The lines that yt-dlp prints. Raises `RuntimeError` when it fails, or `YouTubeRefusesError`.
+    The lines that yt-dlp prints. Raises `DownloadError` when it fails, or `YouTubeRefusesError`.
 
     Unfinished files stay in a folder of their own, on the same disk, until yt-dlp moves the result.
     """
@@ -130,8 +139,38 @@ def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCal
     if ret != 0:
         printed = "\n".join(lines)
         look_for_refusal(printed)
-        raise RuntimeError(f"yt-dlp cannot download it: {reason(printed)}")
+        raise DownloadError(f"yt-dlp cannot download it: {reason(printed)}")
     return lines
+
+
+def _name(cfg: MusicConfig, path: Path, artist: str, title: str, is_known: bool) -> Path:
+    """
+    Tag the new file with the names that were asked for, else with those of its video without the noise.
+
+    Returns where it is: yt-dlp cuts long names, and then other songs could have the same.
+
+    Unless the artist `is_known`, the tag names who uploaded the video, and "Artist - Title" says it better.
+    """
+    is_cut = False
+    try:
+        if not (artist and title):
+            tags = read_tags(path)
+            is_cut = len(tags.artist.encode()) > ARTIST_BYTES or len(tags.title.encode()) > TITLE_BYTES
+            by_title = "" if is_known else tags.title.partition(" - ")[0]
+            artist, title = clean_song(tags.artist, tags.title, by_title)
+        with rewriting(path, cfg.playlists_dir) as copy:
+            write_fields(copy, {"artist": [artist] if artist else [], "title": [title] if title else []})
+    except MusicctlError as exc:
+        log.debug("%s keeps the tags of its video: %s", path.name, exc)
+    own = path.with_name(f"{file_stem(artist, title)}{path.suffix}")
+    if not is_cut or own.exists():
+        return path
+    try:
+        replace(path, own)
+    except OSError as exc:
+        log.warning("%s keeps its short name: %s", path.name, exc)
+        return path
+    return own
 
 
 def download_via_ytdlp(
@@ -142,11 +181,11 @@ def download_via_ytdlp(
     dry_run: bool = False,
     on_progress: ProgressCallback | None = None,
 ) -> TrackResult:
-    """Download a YouTube URL using yt-dlp. Raises `RuntimeError` when it fails, or `YouTubeRefusesError`."""
+    """Download a YouTube URL using yt-dlp. Raises `DownloadError` when it fails, or `YouTubeRefusesError`."""
     if artist and title:
-        out_tpl = f"{sanitize_filename(artist)} - {sanitize_filename(title)}.%(ext)s"
+        out_tpl = f"{file_stem(artist, title)}.%(ext)s"
     else:
-        out_tpl = "%(artist,uploader)s - %(title)s.%(ext)s"
+        out_tpl = f"%(artist,uploader).{ARTIST_BYTES}B - %(title).{TITLE_BYTES}B.%(ext)s"
 
     cmd = _command(cfg, out_tpl)
     cfg.tracks_dir.mkdir(parents=True, exist_ok=True)
@@ -161,10 +200,11 @@ def download_via_ytdlp(
     lines = patiently(lambda: _run(cmd, target, cfg.tracks_dir, on_progress), tell)
     file_candidates = [ln for ln in lines if Path(ln).is_relative_to(cfg.tracks_dir) and Path(ln).is_file()]
     if not file_candidates:
-        raise RuntimeError("yt-dlp completed but did not report output file path.")
+        raise DownloadError("yt-dlp completed but did not report output file path.")
     out_path = Path(file_candidates[-1])
 
     if on_progress:
         on_progress(100.0, "Done")
+    out_path = _name(cfg, out_path, artist, title, is_known=ARTIST.strip() not in lines)
     label, dur = probe_audio(out_path)
     return TrackResult(path=out_path, label=label, duration=dur, reused=False)

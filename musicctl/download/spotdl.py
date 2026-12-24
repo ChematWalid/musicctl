@@ -11,7 +11,7 @@ from subprocess import PIPE, STDOUT
 from ..core.config import MusicConfig
 from ..core.jobs import Popen
 from ..core.models import TrackResult
-from ..errors import MusicctlError
+from ..errors import DownloadError, MusicctlError
 from ..helpers import HELPERS_DIR
 from . import cookies
 from .patience import YouTubeRefusesError, look_for_refusal
@@ -69,7 +69,7 @@ def find_refusal(printed: str, cfg: MusicConfig) -> None:
             ask_for(failed[1], cfg)
         except YouTubeRefusesError:
             raise
-        except (RuntimeError, MusicctlError) as exc:
+        except MusicctlError as exc:
             log.debug("%s: %s", failed[1], exc)
 
 
@@ -105,7 +105,7 @@ def download_via_spotdl(
     With `on_progress`, spotDL runs under the progress-hook helper for byte-level progress.
 
     Raises:
-        RuntimeError: If spotDL fails or reports no output file.
+        DownloadError: If spotDL fails or reports no output file.
     """
     spotdl = find_spotdl()
     cfg.tracks_dir.mkdir(parents=True, exist_ok=True)
@@ -129,10 +129,10 @@ def download_via_spotdl(
         code = proc.wait()
         find_refusal("\n".join(output), cfg)
         if code != 0:
-            raise RuntimeError(f"spotDL cannot get “{query}”: {reason('\n'.join(output))}")
+            raise DownloadError(f"spotDL cannot get “{query}”: {reason('\n'.join(output))}")
         paths = read_m3u_paths(m3u_path, cfg.tracks_dir)
 
     if not paths or not paths[0].is_file():
-        raise RuntimeError(f"spotdl produced no output file for: {query}")
+        raise DownloadError(f"spotdl produced no output file for: {query}")
     label, dur = probe_audio(paths[0])
     return TrackResult(path=paths[0], label=label, duration=dur, reused=False)

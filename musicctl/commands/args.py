@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 
+from ..core.positions import position
 from ..history import HISTORY
 from ..ops.duplicates import DuplicatePolicy
 from ..smart.context import default_history
@@ -31,7 +32,7 @@ def dup_mode(args: argparse.Namespace, default: DuplicatePolicy = "ask") -> Dupl
 
 def add_position(parser: argparse.ArgumentParser, help_text: str) -> None:
     """`--at POS` (default `end`)."""
-    parser.add_argument("--at", default="end", metavar="POS", help=help_text)
+    parser.add_argument("--at", default="end", type=position, metavar="POS", help=help_text)
 
 
 def add_no_pin(parser: argparse.ArgumentParser) -> None:

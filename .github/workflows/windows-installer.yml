@@ -17,6 +17,11 @@ jobs:
           name: windows-installer
           path: dist/*-windows-setup.exe
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer-large-text
+          path: build/next/setup-large-text.exe
+          if-no-files-found: error
       - run: |
           C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-ffmpeg
           "C:\msys64\ucrt64\bin" >> $env:GITHUB_PATH
@@ -43,6 +48,28 @@ jobs:
         if: always()
         with:
           name: windows-installer-pictures
+          path: |
+            pictures
+            *.log
+  programs:
+    needs: installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: windows-installer*
+          path: setups
+          merge-multiple: true
+      - name: The page that installs programs, with a winget that fails
+        run: >
+          packaging/windows/try-programs.ps1 -Setup (Get-Item setups/*-windows-setup.exe).FullName
+          -LargeText (Resolve-Path setups/setup-large-text.exe).Path
+        shell: powershell
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-programs-pictures
           path: |
             pictures
             *.log
