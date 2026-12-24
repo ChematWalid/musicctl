@@ -11,8 +11,8 @@ import json
 import logging
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import fields
-from datetime import datetime
+from dataclasses import fields, replace
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -127,10 +127,13 @@ def add_new(path: Path, play: Play, is_same: Callable[[Play], bool]) -> bool:
     """
     Append `play`, unless the file has one that `is_same`. Returns whether it was added.
 
-    Raises like `add`.
+    It is noted as later than every other one, even if the clock was set back. Raises like `add`.
     """
     with brief_lock(path.with_name(LOCK_FILENAME)):
-        if any(map(is_same, read(path))):
+        known = read(path)
+        if any(map(is_same, known)):
             return False
-        append(path, [row_of(play)])
+        now = datetime.now(UTC)
+        noted = max([now, *(p.cursor + timedelta(microseconds=1) for p in known)])
+        append(path, [row_of(replace(play, logged_at=noted))])
     return True

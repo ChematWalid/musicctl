@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from ..core.config import MusicConfig
 from . import journal
@@ -46,7 +46,7 @@ class PhoneHistory:
 
     def record(self, cfg: MusicConfig, play: Play) -> bool:
         """Keep `play`, unless it is known. Returns whether it is new."""
-        told = replace(play, player=NAME, logged_at=datetime.now(UTC))
+        told = replace(play, player=NAME)
         return journal.add_new(cfg.state_dir / journal.PHONE, told, _same_listen(told))
 
 
