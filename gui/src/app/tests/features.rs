@@ -411,6 +411,23 @@ fn an_import_without_some_songs_is_not_called_finished() {
 }
 
 #[test]
+fn a_login_is_told_in_numbered_steps() {
+    let (client, mut harness) = start();
+    answer(&client, "auth status", json!([account("ytmusic", "disconnected", Value::Null, Value::Null)]));
+    answer(&client, "auth ytmusic --start", json!({"instructions": "for a terminal"}));
+    harness.click(Role::Link, "Settings");
+    harness.click(Role::Tab, "Accounts");
+    until(&mut harness, "Not connected");
+    harness.settle();
+    harness.click(Role::Button, "Log in to YouTube Music");
+    until(&mut harness, "1. Open the page");
+    harness.settle();
+    picture(&harness, "login-steps");
+    assert!(shows(&harness, "5. Come back") && !shows(&harness, "for a terminal"));
+    assert!(harness.find(Role::Button, "Open in the browser").is_some());
+}
+
+#[test]
 fn an_error_about_a_login_leads_to_the_accounts() {
     let (client, mut harness) = start();
     answer(&client, "auth status", json!([account("ytmusic", "disconnected", Value::Null, Value::Null)]));

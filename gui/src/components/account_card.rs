@@ -14,8 +14,10 @@ pub struct AccountCard<'a> {
     pub name: &'a str,
     /// What the login is for.
     pub about: &'a str,
-    /// What to do after the login has started.
-    pub steps: &'a str,
+    /// The page to log in at, when musicctl does not name one; may be empty.
+    pub page: &'a str,
+    /// What to do after the login has started, in this order.
+    pub steps: &'a [&'a str],
     /// Whether the user must copy something to finish the login.
     pub needs_code: bool,
 }
@@ -113,17 +115,24 @@ impl AccountCard<'_> {
         event
     }
 
+    /// What to do now, with a button for the page `url` (may be empty).
+    fn steps(&self, ui: &mut Ui<'_>, url: &str) -> Option<AccountEvent> {
+        for (number, step) in (1..).zip(self.steps) {
+            ui.text(format_args!("{number}. {step}")).w_fill().selectable();
+        }
+        if url.is_empty() {
+            return None;
+        }
+        ui.text(url).muted().text_sm().w_fill().selectable();
+        let open = ui.button("Open in the browser").icon(IconName::ExternalLink).primary().clicked();
+        open.then(|| AccountEvent::OpenPage(url.to_owned()))
+    }
+
     fn login(&self, ui: &mut Ui<'_>, login: &mut Login, busy: bool) -> Option<AccountEvent> {
         let mut event = None;
         loaded(ui, &login.started, |_, _| {});
         if let Some(started) = &login.started.value {
-            ui.text(self.steps).w_fill().selectable();
-            if let Some(url) = started["url"].as_str() {
-                ui.text(url).muted().text_sm().w_fill().selectable();
-                if ui.button("Open in the browser").icon(IconName::ExternalLink).primary().clicked() {
-                    event = Some(AccountEvent::OpenPage(url.to_owned()));
-                }
-            }
+            event = self.steps(ui, started["url"].as_str().unwrap_or(self.page));
         }
         if let Some(error) = &login.error {
             problem(ui, error);
