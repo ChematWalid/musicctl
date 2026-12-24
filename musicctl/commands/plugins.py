@@ -47,5 +47,12 @@ def run(ctx: Context) -> int:
 
 
 COMMAND = register(
-    CommandSpec("plugins", "Show the user plugins and what they add", configure, run, mutates=False)
+    CommandSpec(
+        "plugins",
+        "Show the user plugins and what they add",
+        configure,
+        run,
+        mutates=False,
+        without_library=("*",),
+    )
 )
