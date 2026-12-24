@@ -36,6 +36,11 @@ def _summary(report: RestoreReport, dry_run: bool) -> str:
             f"This machine's folders, addresses and programs are kept; not used: {', '.join(report.paths_not_used)} "
             "(--with-paths uses them: only for a backup of your own)."
         )
+    if report.queries_not_used:
+        lines.append(
+            f"Not followed, as they are no links of Spotify: {', '.join(report.queries_not_used)}. "
+            "If you typed them yourself, add them again to [spotify] queries in config.toml."
+        )
     if report.missing_audio:
         lines.append(
             f"In these playlists, {count(report.missing_audio, 'song')} without an audio file here. "

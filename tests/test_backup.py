@@ -234,13 +234,16 @@ extra_args = ["--ffmpeg", "/foreign/program"]
 audio_providers = ["youtube", "--ffmpeg", "/foreign/program"]
 threads = 2
 
+[plugin]
+folder = "//foreign.example/share"
+
 [smart.Newest]
 sort = "-added"
 """
 NOT_USED = {
     *("sinks.jellyfin.url", "sinks.subsonic.url", "listenbrainz.api_url", "lyrics.whisper_cli"),
     "lyrics.whisper_model",
-    *("spotify.queries", "download.extra_args", "download.audio_providers"),
+    *("download.extra_args", "download.audio_providers", "plugin.folder"),
 }
 """What says where keys are sent and which programs run."""
 
@@ -262,6 +265,7 @@ def test_a_backup_from_somebody_else_sends_no_keys_away_and_names_no_programs(
     assert "foreign" not in text and restored["smart"]["Newest"] == {"sort": "-added"}
     assert restored["sinks"]["jellyfin"] == {"enabled": True, "user_id": "me"}
     assert restored["download"] == {"threads": 2}
+    assert restored["spotify"] == {"queries": ["https://open.spotify.com/playlist/1"]}
 
     moved = library(tmp_path / "moved")
     assert run(moved, "restore", str(archive), "--with-paths") == 0
@@ -276,6 +280,47 @@ def test_options_of_programs_stay_out_however_they_are_written(full: Path, tmp_p
     new = library(tmp_path / "new")
     assert run(new, "restore", str(archive)) == 0
     assert "ffmpeg" not in (new / "config.toml").read_text()
+
+
+LINKS = ["https://open.spotify.com/user/me", "https://spotify.link/abc", "saved", "all-user-playlists"]
+SEARCHES = [r"\\foreign.example\share\x.spotdl", "songs.spotdl", "album:Harbour", "Juno Reed", "--user-auth"]
+
+
+def test_a_backup_brings_only_links_to_follow_and_names_the_others(
+    full: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """spotDL opens or runs with the others. One may be a search that the user typed, so it is told."""
+    archive = backup(full)
+    config = f"[spotify]\nqueries = {json.dumps([SEARCHES[0], *LINKS, *SEARCHES[1:]])}\n"
+    rebuild(archive, lambda files: files.update({"config.toml": config.encode()}))
+    new = library(tmp_path / "new")
+    capsys.readouterr()
+    assert run(new, "-n", "restore", str(archive), "--json") == 0
+    assert json.loads(capsys.readouterr().out)["data"]["queries_not_used"] == SEARCHES
+    assert run(new, "restore", str(archive)) == 0
+    said = capsys.readouterr().out
+    assert all(search in said for search in SEARCHES) and "[spotify] queries" in said
+    assert tomllib.loads((new / "config.toml").read_text())["spotify"]["queries"] == LINKS
+
+    typed = library(tmp_path / "typed")
+    (typed / "config.toml").open("a").write('\n[spotify]\nqueries = ["Juno Reed"]\n')
+    capsys.readouterr()
+    assert run(typed, "restore", str(archive), "--json") == 0
+    left = json.loads(capsys.readouterr().out)["data"]["queries_not_used"]
+    assert left == [search for search in SEARCHES if search != "Juno Reed"]
+
+    own = library(tmp_path / "own")
+    assert run(own, "restore", str(archive), "--with-paths") == 0
+    assert (own / "config.toml").read_text() == config
+
+
+def test_queries_that_are_a_table_are_a_list_of_its_keys(full: Path, tmp_path: Path) -> None:
+    archive = backup(full)
+    config = b'[spotify]\nqueries = {"songs.spotdl" = 1, saved = 1}\n'
+    rebuild(archive, lambda files: files.update({"config.toml": config}))
+    new = library(tmp_path / "new")
+    assert run(new, "restore", str(archive)) == 0
+    assert tomllib.loads((new / "config.toml").read_text())["spotify"]["queries"] == ["saved"]
 
 
 def test_what_is_the_same_here_is_not_called_unused(full: Path, capsys: pytest.CaptureFixture[str]) -> None:

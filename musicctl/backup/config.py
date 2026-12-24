@@ -6,10 +6,13 @@ import copy
 import re
 import tomllib
 from collections.abc import Iterator
+from pathlib import PureWindowsPath
 from typing import Any
 
+from ..core.fsutil import on_another_computer
 from ..core.secrets import SECRET_KEY, SECRETS_PATH, URL_LOGIN
 from ..core.toml import dump_toml
+from ..download.plain_words import can_be_followed
 
 _SECRET_ASSIGNMENT = re.compile(
     r"""((?:^|[{,.#])\s*(["']?)[\w -]*(?:secret|passw|token|api[_-]?key)[\w -]*\2\s*=\s*)"""
@@ -44,15 +47,18 @@ def _is_of_one_machine(key: KeyPath, value: Any) -> bool:
     """
     Settings that a backup, which may be from somebody else, does not bring along by itself.
 
-    What begins with `-` is an option for a program, whatever the setting is for.
+    What begins with `-` is an option for a program, whatever the setting is for, and Windows offers the login of
+    the user to another computer that a path is on.
     """
     if key[0] == _RULES:
         return False
-    texts = [*key, *(value if isinstance(value, list) else [value])]
+    texts = [
+        text for text in (*key, *(value if isinstance(value, list) else [value])) if isinstance(text, str)
+    ]
     return (
         key[0] == "paths"
         or not _OF_THIS_MACHINE.isdisjoint(key)
-        or any(isinstance(text, str) and text.startswith("-") for text in texts)
+        or any(text.startswith("-") or on_another_computer(PureWindowsPath(text)) for text in texts)
     )
 
 
@@ -73,6 +79,27 @@ def scrub_config(text: str) -> tuple[str, list[str]]:
     if left:
         raise ValueError(f"cannot remove the secret {', '.join(left)}; move it to {SECRETS_PATH}")
     return clean, [".".join(k) for k, v in _leaves(tomllib.loads(text)) if after.get(k) != v]
+
+
+def without_searches(archived: dict[str, Any], local: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """
+    The archived config with only those `spotify.queries` that are links, words for the account, or here already.
+
+    spotDL opens a file that a query names, and takes others for its options.
+
+    Returns:
+        The table and the queries that were left out.
+    """
+    table = archived.get("spotify")
+    queries = table.get("queries") if isinstance(table, dict) else None
+    if not isinstance(table, dict) or not isinstance(queries, list | dict):
+        return archived, []
+    here = local.get("spotify", {}).get("queries", [])
+    left_out = [str(query) for query in queries if not can_be_followed(str(query)) and query not in here]
+    if not left_out:
+        return archived, []
+    kept = [query for query in queries if str(query) not in left_out]
+    return archived | {"spotify": table | {"queries": kept}}, left_out
 
 
 def merge_config(
