@@ -5,6 +5,7 @@ use cpui::Ui;
 use super::{DELETE, Doomed, Draft, Rule, Smart, Unsaved};
 use crate::args;
 use crate::nav::{Command, Page};
+use crate::state::envelope::Envelope;
 use crate::state::job_report::report;
 use crate::state::library::{Playlist, Source};
 use crate::state::message::message;
@@ -17,6 +18,23 @@ pub fn rebuild_title(name: &str) -> String {
 }
 
 pub const REBUILD_ALL: &str = "Update smart playlists";
+
+/// Why a rule was not saved.
+enum Refusal {
+    /// It cannot have its name.
+    Name(String),
+    Other(String),
+}
+
+/// Only the first line about a name is told: the rest is for the command line.
+fn refusal(envelope: &Envelope) -> Refusal {
+    match &envelope.error {
+        Some(error) if error.kind == "NameTakenError" => {
+            Refusal::Name(error.message.lines().next().unwrap_or_default().to_owned())
+        }
+        _ => Refusal::Other(envelope.message()),
+    }
+}
 
 impl Smart {
     pub fn read(&mut self, ui: &Ui<'_>, shared: &Shared) {
@@ -78,9 +96,11 @@ impl Smart {
     }
 
     /// What was written cannot be saved.
-    fn refused(&mut self, error: String) {
-        if let Some(draft) = &mut self.draft {
-            draft.error = Some(error);
+    fn refused(&mut self, name: String, error: Refusal) {
+        let Some(draft) = &mut self.draft else { return };
+        match error {
+            Refusal::Name(why) => draft.refused = Some((name, why)),
+            Refusal::Other(why) => draft.error = Some(why),
         }
     }
 }
@@ -157,13 +177,14 @@ impl Shared {
             move |client| client.command(&args),
             move |model, ui, result| {
                 model.shared.editing = false;
-                match result.and_then(|e| if e.ok { Ok(e) } else { Err(e.message()) }) {
+                match result.map_err(Refusal::Other).and_then(|e| if e.ok { Ok(e) } else { Err(refusal(&e)) })
+                {
                     Ok(saved) => {
                         let name = saved.data["name"].as_str().unwrap_or(&name).to_owned();
                         model.smart.saved();
                         model.shared.rebuild_smart(ui, name);
                     }
-                    Err(error) => model.smart.refused(error),
+                    Err(error) => model.smart.refused(name, error),
                 }
             },
         );

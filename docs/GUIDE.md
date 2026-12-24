@@ -525,6 +525,7 @@ musicctl smart preview "On Repeat" # show without writing
 musicctl smart refresh             # write them (also automatic after sync/scrobble)
 musicctl smart starters            # ready-made rules, with the command that saves each
 musicctl smart save "Rap Mix" --rule '{"genre": ["rap"], "sort": "plays", "limit": 50}'
+                                   # --overwrite: may replace a playlist without a rule
 musicctl smart delete "Rap Mix" --playlist   # the rule and its playlist
 ```
 

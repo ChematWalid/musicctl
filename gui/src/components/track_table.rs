@@ -100,10 +100,9 @@ impl TrackTable<'_> {
         current: Option<(&str, bool)>,
         mut art: impl FnMut(&Ui<'_>, &str) -> Art,
     ) -> TrackTableEvents {
-        let before = selection.clone();
+        let (before, height) = (selection.clone(), track_row(&ui.theme()));
         let shown = columns(self);
         let declared: Vec<_> = shown.iter().map(|column| column.name.declare(&ui.theme())).collect();
-        let height = track_row(&ui.theme());
         let mut rowing = Rowing::new(ui, self, &before, current);
         let mut rows = |ui: &mut Ui<'_>| {
             let table = ui.table(&declared, self.tracks.len()).row_height(height);

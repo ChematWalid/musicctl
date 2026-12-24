@@ -165,17 +165,16 @@ impl Recommend {
     fn question(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions) {
         ui.flow().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
             ui.text("Based on");
-            let seeds = SEEDS.map(|kind| (kind.seed, kind.name));
             let width = grown(&ui.theme(), size::INPUT_KIND);
-            keep_keys(&ui.select(&mut self.by, &seeds).aria_label("Based on").w(width).response());
+            let by = SEEDS.map(|kind| (kind.seed, kind.name));
+            keep_keys(&ui.select(&mut self.by, &by).aria_label("Based on").w(width).response());
             let kind = SEEDS.iter().find(|kind| kind.seed == self.by).expect("each is in the table");
             let mut find = self.details(ui, shared, kind.hint);
             ui.text("Songs");
             let count = ui.number_input(&mut self.size.0, 1..=200).aria_label("Number of songs");
             keep_keys(&count.w(size::INPUT_COUNT).response());
             keep_keys(&ui.checkbox(&mut self.include_known, "Also songs I have").response());
-            let ready = self.seed().is_some();
-            let free = !shared.jobs.runs(FIND);
+            let (ready, free) = (self.seed().is_some(), !shared.jobs.runs(FIND));
             let button = ui.button("Find more").icon(IconName::Search).disabled(!ready || !free);
             find |= if self.quiet { button.outline() } else { button.primary() }.clicked();
             if !ready {
@@ -258,9 +257,8 @@ fn songs_table(
 ) -> Option<(usize, SuggestionEvent)> {
     let songs = suggestions.songs();
     let columns = suggestion_columns();
-    let (mut asked, before) = (None, selection.clone());
+    let (mut asked, before, height) = (None, selection.clone(), track_row(&ui.theme()));
     let table = bare(ui, |ui| {
-        let height = track_row(&ui.theme());
         let table = ui.table(&columns, songs.len()).row_height(height);
         table.selection(selection).h_fill().show(|row, i| {
             let song = &songs[i];

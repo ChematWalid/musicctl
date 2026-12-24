@@ -19,6 +19,7 @@ mod fetch_lyrics;
 mod gaps;
 mod home;
 mod keys;
+mod large_text;
 mod likes;
 mod lyric_words;
 mod missing_songs;

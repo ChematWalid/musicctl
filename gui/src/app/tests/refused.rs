@@ -163,3 +163,30 @@ fn a_service_that_gave_nothing_is_told_beside_a_missing_song() {
     until(&mut harness, "1 song could not be downloaded");
     until(&mut harness, "Problems: Sync");
 }
+
+#[test]
+fn a_name_that_musicctl_refuses_says_why_below_it_until_it_is_another() {
+    let (client, mut harness) = super::features::start_smart();
+    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []}, "error": {"type": "NameTakenError",
+        "message": "There is a playlist 'Road_trip'. The rule would replace its songs.\nUse --overwrite.", "exit_code": 2}});
+    client.answers.lock().unwrap().insert(0, ("smart save".into(), refused));
+    harness.click(Role::Button, "New smart playlist");
+    harness.click(Role::MenuItem, "Forgotten");
+    harness.settle();
+    harness.click(Role::TextInput, "Name");
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("Road/trip");
+    harness.settle();
+    harness.click(Role::Button, "Save and build");
+    let reason = |harness: &Harness<Gui>| harness.get(Role::TextInput, "Name").node.description();
+    draw_until(&mut harness, "the reason", |harness| {
+        reason(harness).as_deref()
+            == Some("There is a playlist 'Road_trip'. The rule would replace its songs.")
+    });
+    assert!(harness.get(Role::Button, "Save and build").node.is_disabled());
+    harness.click(Role::TextInput, "Name");
+    harness.type_text("s");
+    harness.settle();
+    assert_eq!(reason(&harness), None);
+    assert!(!harness.get(Role::Button, "Save and build").node.is_disabled());
+}
