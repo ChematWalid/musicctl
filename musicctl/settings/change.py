@@ -34,6 +34,8 @@ def parse_value(key: tuple[str, ...], text: str, old: Any, cfg: MusicConfig) -> 
     One that the table of settings does not have, as of a plugin, must have the type of its present value `old`.
     Rules of smart playlists are checked completely afterwards.
 
+    `bool` takes any text as true, so the words count. A number may stand for a text, as in `bitrate = 320`.
+
     Raises:
         UsageError: If it cannot be a value of this setting; the message says what can.
     """
@@ -46,10 +48,10 @@ def parse_value(key: tuple[str, ...], text: str, old: Any, cfg: MusicConfig) -> 
     value = _from_text(text)
     if redact(value) != value:
         raise UsageError(f"{name}: the value contains a secret, which does not belong in config.toml.")
-    if isinstance(value, str) and wanted is not str and text.lower() in WORDS:  # any text is true
+    if isinstance(value, str) and wanted is not str and text.lower() in WORDS:
         raise UsageError(f"{name}: write true or false, or '\"{value}\"' for the text")
     if wanted is str and not isinstance(value, str | bool):
-        value = text  # bitrate = 320
+        value = text
     items = value if isinstance(value, list) else [value]
     if not all(isinstance(item, str | bool | int | float) for item in items):
         raise UsageError(f"{name}: only text, numbers, true/false and lists of them can be set")

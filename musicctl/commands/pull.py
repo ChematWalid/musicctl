@@ -63,9 +63,14 @@ def _summary(changes: Comparison, done: dict[str, Any], remove: bool) -> str:
 
 
 def run(ctx: Context) -> int:
-    """Execute `pull`. Every playlist is read before any is changed."""
+    """
+    Execute `pull`. Every playlist is read before any is changed.
+
+    A wrong name is reported before anything else. It is not pushed back to the same service, which would undo
+    the removals that were not applied here.
+    """
     args = ctx.args
-    REMOTES.get(args.remote)  # a wrong name is reported before anything else
+    REMOTES.get(args.remote)
     names = args.playlists or [
         n for n in known_playlists(ctx.cfg.state_dir, args.remote) if ctx.store.exists(n)
     ]
@@ -79,7 +84,6 @@ def run(ctx: Context) -> int:
         return 0
     results = [(c, apply(ctx.store, c, args.remove, ctx.progress(len(c.added)))) for c in comparisons]
     changed = [c.playlist for c, done in results if done["added"] or done["removed"]]
-    # Pushing back to the same service would undo the removals that were not applied here.
     ctx.refresh(changed, skip=args.remote)
     ctx.out.emit(
         [{**c.payload(), **done} for c, done in results],

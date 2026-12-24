@@ -20,8 +20,12 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def run(ctx: Context) -> int:
-    """Execute `plugins`. Returns 1 when a plugin was refused or failed."""
-    from ..plugins import loaded_plugins  # imported here: it imports the registries of every package
+    """
+    Execute `plugins`. Returns 1 when a plugin was refused or failed.
+
+    `plugins` is imported here, since it imports the registries of every package.
+    """
+    from ..plugins import loaded_plugins
 
     found = loaded_plugins()
     lines = [f"{found.directory}{STATES[found.state]}"]

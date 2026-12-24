@@ -79,9 +79,14 @@ class _Sources:
         self._proofs.append((source, target, proof))
 
     def delete(self) -> Iterator[str]:
-        """Delete those that did not change since; yields why one could not be."""
+        """
+        Delete those that did not change since; yields why one could not be.
+
+        The folder is written to its drive first, else a power cut could leave the song without a name at both
+        places.
+        """
         if self._proofs:
-            settle_folder(self._folder)  # else a power cut could leave the song without a name at both places
+            settle_folder(self._folder)
         for source, target, proof in self._proofs:
             try:
                 if stamp(source) == proof and stands_for(target, proof[0]):
@@ -103,7 +108,11 @@ class _Library:
         self.known: set[str] = set()
 
     def place(self, song: Path) -> tuple[Path, Path | None]:
-        """Where `song` would go, and the file that is the same song (None: there is none)."""
+        """
+        Where `song` would go, and the file that is the same song (None: there is none).
+
+        "Track 1" of several albums each get a number.
+        """
         tags = read_tags(song)
         label = f"{tags.artist} - {tags.title}" if tags.artist and tags.title else song.stem
         stem, key = sanitize_filename(label), normalize_key(label)
@@ -113,7 +122,7 @@ class _Library:
             if twin:
                 return twin, twin
         target, number = self.folder / f"{stem}{song.suffix.lower()}", 2
-        while there := self._taken.get(target.name.casefold()):  # "Track 1" of several albums
+        while there := self._taken.get(target.name.casefold()):
             if there.is_file() and same_content(song, there):
                 return there, there
             target, number = self.folder / f"{stem} ({number}){song.suffix.lower()}", number + 1
@@ -126,7 +135,11 @@ class _Library:
 
 
 def _bring(source: Path, target: Path, how: How, meter: Meter, sources: _Sources) -> None:
-    """Put one file into the library; the source stays. Raises `OSError` or `MusicctlError`."""
+    """
+    Put one file into the library; the source stays. Raises `OSError` or `MusicctlError`.
+
+    Another drive, or one without links, needs a copy.
+    """
     if how == "link":
         ensure_link(source, target, "hardlink")
         return
@@ -137,7 +150,7 @@ def _bring(source: Path, target: Path, how: How, meter: Meter, sources: _Sources
             proof = link(source, target)
         except FileExistsError:
             raise
-        except OSError:  # on another drive, or one without links
+        except OSError:
             proof = copy(source, target, meter.tick)
     if how == "move":
         sources.add(source, target, proof)
@@ -152,12 +165,16 @@ def _bring_lyrics(song: Path, target: Path, how: How, meter: Meter, sources: _So
 
 
 def _drop_double(song: Path, twin: Path, sources: _Sources) -> None:
-    """A song that was to be moved is there already, perhaps from a run that broke off."""
+    """
+    A song that was to be moved is there already, perhaps from a run that broke off.
+
+    A file that the library itself uses stays.
+    """
     mark = stamp(song)
     if song.is_symlink() or not same_content(song, twin) or stamp(song) != mark:
         return
     if song.samefile(twin) and (twin.is_symlink() or song.parent.samefile(twin.parent)):
-        return  # the library uses this very file
+        return
     sources.add(song, twin, mark)
 
 

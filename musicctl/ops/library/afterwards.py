@@ -18,13 +18,14 @@ def tell_players(app: App, plan: Plan) -> list[str]:
     """
     Have every player use the songs in their new place; returns what the user should know.
 
-    Doing it twice changes nothing. A player that does not work is a warning: the library is in order.
+    Doing it twice changes nothing. A player that does not work is a warning: the library is in order. A
+    service has songs of its own.
     """
     notes = _stop_music(app)
     last_played.move_songs(app.cfg.state_dir, plan.old_tracks, plan.tracks)
     names = app.store.names()
     for sink in app.sinks:
-        if sink.name in REMOTES.names():  # a service has its own songs
+        if sink.name in REMOTES.names():
             continue
         try:
             for name in names:

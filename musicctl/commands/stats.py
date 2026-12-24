@@ -94,7 +94,12 @@ _RENDER: dict[str, Callable[[Any], list[str]]] = {
 
 
 def run(ctx: Context) -> int:
-    """Execute `stats`."""
+    """
+    Execute `stats`.
+
+    A server may have read the plays a minute ago, so they are read again. The overview does not need the
+    tags, which may still have to be read.
+    """
     wanted = list(dict.fromkeys(ctx.args.sections))
     unknown = [s for s in wanted if s not in (*SECTIONS, "all")]
     if unknown:
@@ -103,8 +108,8 @@ def run(ctx: Context) -> int:
     bar = ctx.steps()
     if sections:
         data = ctx.app.context(bar)
-        data.forget_plays()  # a server may have read them a minute ago
-    else:  # the overview does not need the tags, which may still have to be read
+        data.forget_plays()
+    else:
         data = EvalContext(ctx.cfg, ctx.store, progress=bar)
     st = gather_library_stats(data, ctx.args.top, history_source(ctx), sections)
     bar.finish("Library read")

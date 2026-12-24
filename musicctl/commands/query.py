@@ -160,10 +160,14 @@ def title(args: argparse.Namespace) -> str:
 
 
 def secrets(args: argparse.Namespace) -> list[str]:
-    """What the activity log must not contain: the secrets of every statement."""
+    """
+    What the activity log must not contain: the secrets of every statement.
+
+    The program may have written the secrets in another way, so its whole text counts too.
+    """
     plans = checked(args, interactive=True)
     found = [s for p in plans if isinstance(p, CommandPlan) for s in p.spec.secrets_of(p.args)]
-    return [*found, *args.text] if found else []  # the program may have written them in another way
+    return [*found, *args.text] if found else []
 
 
 COMMAND = register(
@@ -173,7 +177,7 @@ COMMAND = register(
         configure,
         run,
         aliases=("q",),
-        mutates=False,  # actions and statements take the lock themselves
+        mutates=False,
         check=checked,
         title=title,
         kind=kind,
