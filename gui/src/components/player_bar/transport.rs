@@ -7,7 +7,7 @@ use crate::components::menus::player::PlayingMenu;
 use crate::components::menus::{Spot, menu_on};
 use crate::nav::{Command, with_key};
 use crate::state::client::State;
-use crate::theme::{size, space};
+use crate::theme::space;
 
 /// The song that plays has this `menu`.
 ///
@@ -16,7 +16,7 @@ use crate::theme::{size, space};
 pub fn transport(ui: &mut Ui<'_>, menu: &PlayingMenu<'_>, starting: bool) -> Option<PlayerEvent> {
     let now = menu.now;
     let mut event = None;
-    let round = Theme { radius: size::HIT / 2.0, ..ui.theme() };
+    let round = Theme { radius: ui.theme().control_height_lg / 2.0, ..ui.theme() };
     let row = ui.row().gap(space::SMALL).disabled(now.player.is_none() && now.title.is_none() && !starting);
     row.children(|ui| {
         ui.with_theme(round, |ui| {

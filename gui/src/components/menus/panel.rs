@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use cpui::{Align, IconName, Key, Place, Rect, Response, Side, Ui};
+use cpui::{Align, IconName, Key, Place, Rect, Response, Scrollbar, Side, Ui};
 
 use super::{Entry, Menu, Shown, Spot};
 use crate::components::own_keys::{take_keys, take_press};
@@ -139,7 +139,9 @@ fn frame<R>(
     let panel = panel.min_w(size::MENU).p(space::TIGHT).bg_surface().rounded(t.radius);
     let panel = panel.border(1, t.border).shadow(size::MENU_SHADOW, space::TIGHT, t.shadow);
     let most = height - 2.0 * space::PAGE;
-    panel.children_with_response(|ui| ui.scroll().w_fill().max_h(most).children(content))
+    panel.children_with_response(|ui| {
+        ui.scroll().w_fill().max_h(most).scrollbar(Scrollbar::Auto).children(content)
+    })
 }
 
 /// What one of the panels had to say.

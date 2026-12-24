@@ -51,6 +51,10 @@ class UnknownNameError(UsageError, LookupError):
     """A name in the config or on the command line matches no registered implementation."""
 
 
+class NameTakenError(UsageError):
+    """Something else has the name that was given, and would be lost."""
+
+
 class PlaylistNotFoundError(MusicctlError, FileNotFoundError):
     """A playlist that must already exist was not found."""
 

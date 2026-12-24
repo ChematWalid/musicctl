@@ -8,7 +8,7 @@ use super::problem::problem;
 use crate::components::own_keys::take_keys;
 use crate::components::playlist_field::playlist_sources;
 use crate::state::playlists::{EXPORT, Export, IMPORT, Import, MERGE, Merge, SLICE, Slice};
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 /// Adds some of `playlists` to `target`.
 pub fn merge_form(
@@ -102,7 +102,8 @@ fn in_which_order(ui: &mut Ui<'_>, form: &mut Slice) {
     ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
         let orders =
             [("", "Same order"), ("artist", "By artist"), ("title", "By title"), ("duration", "By length")];
-        ui.select(&mut form.sort, &orders).aria_label("Order").w(size::INPUT_WORD);
+        let width = grown(&ui.theme(), size::INPUT_WORD);
+        ui.select(&mut form.sort, &orders).aria_label("Order").w(width);
         ui.checkbox(&mut form.reverse, "Reversed");
     });
 }

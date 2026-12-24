@@ -5,9 +5,11 @@ use cpui::Ui;
 use super::{DELETE, Doomed, Draft, Rule, Smart, Unsaved};
 use crate::args;
 use crate::nav::{Command, Page};
+use crate::state::client::Client;
 use crate::state::job_report::report;
 use crate::state::library::{Playlist, Source};
 use crate::state::message::message;
+use crate::state::playlists::stored_name;
 use crate::state::shared::{Shared, Undo};
 use crate::text::count_tracks;
 
@@ -145,10 +147,37 @@ impl Shared {
         });
     }
 
-    /// Saves `rule` and fills its playlist. What is wrong with it goes to the editor.
+    /// Saves the rule and fills its playlist. What is wrong with it goes to the editor.
     ///
+    /// A new one is not saved over a playlist that has the name that musicctl makes of the typed one.
+    pub fn save_smart(&mut self, ui: &Ui<'_>, draft: &Draft) {
+        let (rule, typed) = (draft.rule.clone(), draft.rule.name.trim().to_owned());
+        if !draft.is_new {
+            self.write_smart(ui, &rule);
+            return;
+        }
+        self.editing = true;
+        let name = typed.clone();
+        let ask = move |client: &dyn Client| stored_name(client, &name);
+        self.call(ui, ask, move |model, ui, stored| {
+            model.shared.editing = false;
+            let Smart { draft: Some(draft), rules, .. } = &mut model.smart else { return };
+            match stored {
+                Ok(stored) => draft.stored = Some((typed, stored)),
+                Err(error) => {
+                    draft.error = Some(error);
+                    return;
+                }
+            }
+            let rules = rules.value.as_deref().unwrap_or_default();
+            if draft.taken(model.shared.known_playlists(), rules).is_empty() {
+                model.shared.write_smart(ui, &rule);
+            }
+        });
+    }
+
     /// The rule may be spelled as an older one that only differs in case.
-    pub fn save_smart(&mut self, ui: &Ui<'_>, rule: &Rule) {
+    fn write_smart(&mut self, ui: &Ui<'_>, rule: &Rule) {
         self.editing = true;
         let args = args!["smart", "save", format!("--rule={}", rule.json()), "--", rule.name.trim()];
         let name = rule.name.trim().to_owned();

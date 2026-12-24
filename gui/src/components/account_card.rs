@@ -54,16 +54,12 @@ impl AccountCard<'_> {
         ui.column().w_fill().pb(space::PAGE).gap(space::MEDIUM).children(|ui| {
             ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
                 ui.column().w_fill().gap(space::TIGHT).children(|ui| {
-                    ui.row().gap(space::SMALL).items_center().children(|ui| {
-                        ui.heading(self.name);
-                        if let Some(account) = account {
-                            state(ui, account, checking);
-                        }
-                    });
-                    ui.text(self.about).muted().w_fill();
+                    self.heading(ui, account, checking);
                 });
                 if let Some(account) = account {
-                    event = self.buttons(ui, account, login.is_some(), busy, &mut asking);
+                    let buttons = ui.flow().gap(space::MEDIUM).justify_end();
+                    event =
+                        buttons.children(|ui| self.buttons(ui, account, login.is_some(), busy, &mut asking));
                 }
             });
             if let Some(account) = account {
@@ -79,6 +75,17 @@ impl AccountCard<'_> {
         });
         ui.local_mut("asking", || false, |kept| *kept = asking);
         event
+    }
+
+    /// Its name, whether it works, and what it is for.
+    fn heading(&self, ui: &mut Ui<'_>, account: Option<&Account>, checking: bool) {
+        ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
+            ui.heading(self.name);
+            if let Some(account) = account {
+                state(ui, account, checking);
+            }
+        });
+        ui.text(self.about).muted().w_fill();
     }
 
     /// To log in and out. Sets `asking` once the user wants to log out.

@@ -3,7 +3,9 @@
 use std::path::PathBuf;
 
 use cpui::{FileDialog, Ui};
+use serde_json::Value;
 
+use super::client::Client;
 use super::library::Source;
 use super::model::Model;
 use super::shared::Shared;
@@ -77,6 +79,12 @@ pub struct Merge {
 /// Those of `names` that are `old` become `new`.
 pub fn rename<'a>(names: impl IntoIterator<Item = &'a mut String>, old: &str, new: &str) {
     names.into_iter().filter(|name| name.trim() == old).for_each(|name| new.clone_into(name));
+}
+
+/// The name that a playlist called `name` gets: musicctl changes one that no file can have.
+pub fn stored_name(client: &dyn Client, name: &str) -> Result<String, String> {
+    let found = client.command(&args!["undo", "--list", "--", name])?.data::<Value>()?;
+    Ok(found["playlist"].as_str().unwrap_or(name).to_owned())
 }
 
 impl Shared {

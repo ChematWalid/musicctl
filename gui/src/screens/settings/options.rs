@@ -18,7 +18,7 @@ use crate::state::remedy::remedy;
 use crate::state::shared::Shared;
 use crate::state::upkeep::orphans_command;
 use crate::state::window::WhenClosed;
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 /// The group with this one begins with what [`counting_settings`] shows.
 const HISTORY_SOURCE: &str = "history.source";
@@ -38,7 +38,8 @@ pub fn window_options(ui: &mut Ui<'_>, when_closed: &mut Option<WhenClosed>) {
         let label = "When the GUI closes";
         let field = ui.field(label).description("About music that you started here.");
         field.children(|ui| {
-            ui.select(when_closed, &choices).aria_label(label).w(size::INPUT_CHOICE);
+            let width = grown(&ui.theme(), size::INPUT_CHOICE);
+            ui.select(when_closed, &choices).aria_label(label).w(width);
         });
     });
 }

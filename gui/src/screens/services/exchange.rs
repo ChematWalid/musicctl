@@ -14,7 +14,7 @@ use crate::state::options::pairs;
 use crate::state::playlists::rename;
 use crate::state::push::{AFTER, PRIVATE, PUSH, push_command};
 use crate::state::shared::Shared;
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 pub struct Exchange {
     push: Vec<String>,
@@ -56,7 +56,8 @@ impl Exchange {
                 self.remote = remotes.first().map(|(name, _)| name.clone()).unwrap_or_default();
             }
             ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-                ui.select(&mut self.remote, &remotes).aria_label("Service").w(size::INPUT_SERVICE);
+                let width = grown(&ui.theme(), size::INPUT_SERVICE);
+                ui.select(&mut self.remote, &remotes).aria_label("Service").w(width);
                 let (label, none) = ("Playlists to pull", "All linked playlists");
                 playlist_sources(ui, label, none, &mut self.pull, &names, size::INPUT_NAMES);
                 self.compare(ui, shared, difference);
@@ -83,9 +84,8 @@ impl Exchange {
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
             let (label, none) = ("Playlists to push", "Choose playlists");
             playlist_sources(ui, label, none, &mut self.push, names, size::INPUT_NAMES);
-            ui.select(&mut self.privacy, &privacy)
-                .aria_label("Who can see new playlists")
-                .w(size::INPUT_CHOICE);
+            let width = grown(&ui.theme(), size::INPUT_CHOICE);
+            ui.select(&mut self.privacy, &privacy).aria_label("Who can see new playlists").w(width);
             self.push_button(ui, shared, false);
             self.push_button(ui, shared, true);
         });

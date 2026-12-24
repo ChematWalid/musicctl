@@ -10,7 +10,7 @@ use super::song_names::title_and_artists;
 use super::stats::{StatsEvent, thing_menu};
 use crate::state::covers::Art;
 use crate::state::picked::Named;
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 /// A play, and when it was.
 pub struct Played {
@@ -31,7 +31,8 @@ pub fn play_history(
     mut play: impl FnMut(&Ui<'_>, usize) -> Played,
 ) -> (Option<StatsEvent>, Response) {
     let mut event = None;
-    let area = ui.list(count).row_height(size::TRACK_ROW).fill().show(|ui, i| {
+    let height = track_row(&ui.theme());
+    let area = ui.list(count).row_height(height).fill().show(|ui, i| {
         let Played { art, title, artist, file, when } = play(ui, i);
         let line = SongLine { art: &art, title: &title, artist: &artist, file: file.as_deref() };
         let asked = line.show(ui, known, |ui| {

@@ -19,19 +19,21 @@ impl Measures {
     /// `width` is that of the page, and `height` that of the window.
     ///
     /// Below the cover are the names, and what comes next. In a low window, what would be below the cover is
-    /// beside it when no lyrics are there.
-    pub fn of((width, height): (f32, f32), wordless: bool, has_next: bool) -> Measures {
+    /// beside it when no lyrics are there. `scale` is the text size of the system.
+    pub fn of((width, height): (f32, f32), scale: f32, wordless: bool, has_next: bool) -> Measures {
         let height = height - size::PLAYER_BAR;
         let (names, after) = (
             if height < size::ROOMY_FROM { size::STAGE_NAMES_LOW } else { size::STAGE_NAMES },
             size::STAGE_NEXT,
         );
-        let room = height - 2.0 * space::WIDE - names - if has_next { after } else { 0.0 };
+        let words = scale * (names + if has_next { after } else { 0.0 });
+        let room = height - 2.0 * space::WIDE - words;
         let beside = wordless && height < size::ROOMY_FROM;
         let room = if beside { height - 2.0 * space::WIDE } else { room };
         let side = room.min(width * size::STAGE_SHARE).clamp(size::COVER_STAGE_MIN, size::COVER_STAGE);
         let side = (side / size::COVER_STAGE_STEP).floor() * size::COVER_STAGE_STEP;
-        let names = if beside { width - side - 3.0 * space::WIDE } else { side };
+        let least = (size::STAGE_NAMES_WIDE * scale).min(width * size::STAGE_SHARE);
+        let names = if beside { width - side - 3.0 * space::WIDE } else { side.max(least) };
         Measures {
             beside,
             side,

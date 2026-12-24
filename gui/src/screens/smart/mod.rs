@@ -26,9 +26,10 @@ impl Smart {
         data.offer_what_was_put_aside(ui, shared);
         if let Some(draft) = &mut data.draft {
             let rules = data.rules.value.as_deref().unwrap_or_default();
-            match ui.key("editor", |ui| editor(ui, shared, draft, rules)) {
+            let key = ("editor", draft.began_as().to_owned());
+            match ui.key(key, |ui| editor(ui, shared, draft, rules)) {
                 Some(EditorEvent::Close) => data.put_aside(),
-                Some(EditorEvent::Save) => shared.save_smart(ui, &draft.rule),
+                Some(EditorEvent::Save) => shared.save_smart(ui, draft),
                 None => {}
             }
             return;
