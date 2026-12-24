@@ -13,6 +13,7 @@ from ..app import App, open_app
 from ..core.config import MusicConfig, with_overrides
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.service_names import NAMES
+from ..download import tell_left
 from ..download.spotdl_env import find_spotdl
 from ..errors import EXIT_PARTIAL, UsageError
 from ..lyrics.fix import FixOptions, lyrics_after_sync
@@ -167,10 +168,11 @@ def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncRe
                 extra={"action": login(name)},
             )
             code = EXIT_PARTIAL
-        elif report.new_failures:
+        elif report.new_failures or report.left:
             code = EXIT_PARTIAL
         log_report(report)
         tell_none_got(ctx.out, report.tried, report.lost)
+        tell_left(report.left)
         reports.append(report)
     return reports, plan, code
 

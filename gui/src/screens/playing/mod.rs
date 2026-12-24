@@ -12,7 +12,7 @@ use self::measures::Measures;
 use self::up_next::{on_next, up_next};
 use self::wordless::{Used, is_wordless, untimed, without_words};
 use crate::args;
-use crate::components::empty::empty;
+use crate::components::empty::empty_with;
 use crate::components::fade_edge::{Edge, fade_edge};
 use crate::components::like_button::SongEvent;
 use crate::components::loaded::loaded;
@@ -26,7 +26,7 @@ use crate::components::track_stage::TrackStage;
 use crate::screens::tracks::on_lyrics;
 use crate::state::client::{Client, State};
 use crate::state::covers::Art;
-use crate::state::library::{self, Details};
+use crate::state::library::{self, Details, Source};
 use crate::state::loaded::Loaded;
 use crate::state::model::Model;
 use crate::state::picked::{Named, copy};
@@ -76,7 +76,17 @@ impl Playing {
         }
         if !now.has_song() {
             let hint = "Play something from the library. Its cover and lyrics appear here.";
-            empty(ui, IconName::Music, "Nothing is playing", hint);
+            let mut open = false;
+            ui.column().fill().justify_center().children(|ui| {
+                empty_with(ui, IconName::Music, "Nothing is playing", hint, |ui| {
+                    ui.row().w_fill().justify_center().children(|ui| {
+                        open = ui.button("Open the library").icon(IconName::Music).primary().clicked();
+                    });
+                });
+            });
+            if open {
+                shared.later(ui, |model, ui| model.open(ui, Source::Library));
+            }
             return;
         }
         let colours = theme::stage(ui.theme(), tint);

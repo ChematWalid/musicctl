@@ -90,6 +90,19 @@ musicctl undo Liked --list          # how it was before each of its last 20 chan
 musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
 
+**When YouTube refuses.** After many downloads, YouTube can take your computer for a robot. A list then waits and goes
+on, more slowly. If that does not help, it stops and says how many songs are left. They are not lost: run the same
+command again later, and it adds only what is missing. If it happens again and again, you can lend yt-dlp your login:
+
+```sh
+musicctl config set download.cookies firefox          # the browser where you are logged in
+musicctl config set download.cookies ~/cookies.txt    # or a file with cookies
+musicctl config unset download.cookies
+```
+
+YouTube then sees your account and can block it for many downloads, so nothing is chosen until you do it. On Windows,
+only Firefox lets other programs read its logins.
+
 Playlist names are case-insensitive (`liked` = `Liked`). Songs added by hand are **pinned**:
 the daily Spotify sync keeps them (`musicctl unpin PLAYLIST FILE` to stop that).
 
@@ -715,6 +728,7 @@ tail -f ~/.local/state/musicctl/sync.log
 ```sh
 musicctl library                          # where songs and playlists are, how large, what is wrong
 musicctl library use /mnt/disk/Music      # another library, or an empty folder; the present one stays as it is
+musicctl library keep                      # an empty folder is taken for the place of a missing disk: it is the right one
 musicctl -n library move /mnt/big/Music   # what a move would do
 musicctl library move /mnt/big/Music      # songs and playlists go there
 musicctl library add ~/Albums             # songs from a folder and those inside it: copied
@@ -867,7 +881,9 @@ the same. In a terminal its command is on the line after the text; a program has
 | `preview_sync` | what a sync would change |
 | `prune_orphans` | what a sync would change that also deletes songs in no playlist |
 | `move_library` | move the folders with what is in them |
-| `show_library` | the folders of the library: one is missing, for example because its disk is not connected, or a move has not ended: go on with it, or give it up |
+| `show_library` | the folders of the library, and a move that has not ended: go on with it, or give it up |
+| `connect_disk` | a folder of the library is missing: connect its disk and look again, or see the folders |
+| `keep_library` | a folder of the library is empty and not the one from before, as when its disk is not connected: connect it and look again, or begin with the empty folder |
 | `add_songs` | add the songs of a folder |
 | `add_song` | add one song |
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |
@@ -923,8 +939,8 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
   name is set). With `here` false it never can on this system, so do not offer it. A value that is set stays in the
   list in any case.
 - `secrets` never have a value: see [below](#the-secrets-for-programs). `config set` refuses them.
-- `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first, and
-  `playlist_files` for `export --format`; `import` reads all of their `extensions`.
+- `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first,
+  `remotes` for `pull` and `diff --remote`, and `playlist_files` for `export --format`; `import` reads all of their `extensions`.
 
 Names, defaults, limits and choices are those that musicctl works with, those of plugins included. Smart playlists
 (`smart.*`) are not in the list: `musicctl smart` shows them.
