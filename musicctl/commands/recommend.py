@@ -11,6 +11,7 @@ from ..core.lock import library_lock
 from ..core.merged import merged_files
 from ..download.local import TrackIndex
 from ..errors import EXIT_PARTIAL, UsageError
+from ..ops.tracks import counted
 from ..query.sources import add_seed_options, recommend
 from ..services import suggestions
 from ..services.recommend import next_available_playlist_name
@@ -167,11 +168,10 @@ def run(ctx: Context) -> int:
         {
             "playlists": targets,
             "downloaded": len(entries),
-            "failed": len(refused),
-            "not_downloaded": refused,
+            **counted(refused),
             "refreshed": ctx.refresh(targets),
         },
-        f"Recommendations saved to {', '.join(targets)} ({count(len(entries), 'song')}, {len(refused)} failed).",
+        f"Recommendations saved to {', '.join(targets)} ({count(len(entries), 'song')}, {counted(refused)['failed']} failed).",
     )
     return EXIT_PARTIAL if refused and not entries else 0
 

@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import logging
+import sys
 from pathlib import Path
+from subprocess import PIPE, STDOUT
 
 from ...core import jobs
 from ...core.config import MusicConfig
 from ...core.progress import StepProgress, no_progress
 from ...core.same_song import Recording
 from ...download.local import is_track
+from ...download.patience import YouTubeRefusesError, patient, patiently
 from ...download.same_song import check_file, drop_new
+from ...download.spotdl import find_refusal
 from ...download.spotdl_env import OUTPUT_TEMPLATE, loggable, read_m3u_paths
 from ..base import RemoteTrack
 from .spotdl_cli import common_args
@@ -36,7 +40,27 @@ def _spotdl_download(spotdl_bin: str, cfg: MusicConfig, urls: list[str], m3u_fil
         *common_args(cfg),
     ]
     log.debug("Running: %s", loggable(cmd))
-    return jobs.run(cmd, writes_to=cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=2).returncode
+    output = jobs.Popen(
+        cmd, cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=PIPE, stderr=STDOUT, bufsize=1, errors="replace"
+    )
+    printed = []
+    assert output.stdout is not None
+    for line in output.stdout:
+        print(line, end="", file=sys.stderr, flush=True)
+        printed.append(line)
+    code = output.wait()
+    find_refusal("".join(printed), cfg)
+    return code
+
+
+def _download(spotdl_bin: str, cfg: MusicConfig, tracks: list[RemoteTrack], m3u_file: Path) -> int:
+    """The exit code of spotDL, 0 when YouTube refuses: then the `tracks` are left for later."""
+    try:
+        return patiently(lambda: _spotdl_download(spotdl_bin, cfg, [t.url for t in tracks], m3u_file))
+    except YouTubeRefusesError:
+        for track in tracks:
+            track.trouble.later = True
+        return 0
 
 
 def _without_others(paths: list[Path], tracks: list[RemoteTrack], before: set[str]) -> list[Path]:
@@ -67,7 +91,7 @@ def download_tracks(
 ) -> list[Path]:
     """
     Download `tracks` in batches of 25. A failing batch is retried track by track so one
-    bad track does not block the others.
+    bad track does not block the others. When YouTube refuses, what is left is marked in its `trouble`.
 
     A file that is another song by its tags or its length is not kept.
 
@@ -77,27 +101,25 @@ def download_tracks(
     cfg.tracks_dir.mkdir(parents=True, exist_ok=True)
     before = {path.name for path in cfg.tracks_dir.iterdir()}
     reported: list[Path] = []
-    for start in range(0, len(tracks), BATCH_SIZE):
-        urls = [t.url for t in tracks[start : start + BATCH_SIZE] if t.url]
-        if not urls:
-            continue
-        end = min(start + BATCH_SIZE, len(tracks))
-        log.info("Downloading batch %d-%d of %d...", start + 1, end, len(tracks))
-        m3u_file = workdir / f"downloaded_{start}.m3u8"
-        code = _spotdl_download(spotdl_bin, cfg, urls, m3u_file)
-        if code != 0 and len(urls) > 1:
-            log.warning(
-                "Batch %d-%d exited with code %d; retrying songs individually so one bad song doesn't block others...",
-                start + 1,
-                end,
-                code,
-            )
-            for idx, url in enumerate(urls):
-                single = workdir / f"downloaded_{start}_{idx}.m3u8"
-                _spotdl_download(spotdl_bin, cfg, [url], single)
-                reported += read_m3u_paths(single, cfg.tracks_dir)
-        elif code != 0:
-            log.warning("spotdl download exited with code %d.", code)
-        reported += read_m3u_paths(m3u_file, cfg.tracks_dir)
-        progress(end, len(tracks), f"Downloaded batch {start + 1}-{end}")
+    with patient():
+        for start in range(0, len(tracks), BATCH_SIZE):
+            batch = [t for t in tracks[start : start + BATCH_SIZE] if t.url]
+            if not batch:
+                continue
+            end = min(start + BATCH_SIZE, len(tracks))
+            log.info("Downloading batch %d-%d of %d...", start + 1, end, len(tracks))
+            files = [workdir / f"downloaded_{start}.m3u8"]
+            code = _download(spotdl_bin, cfg, batch, files[0])
+            if code != 0 and len(batch) > 1:
+                log.warning(
+                    "Batch %d-%d exited with code %d; retrying songs individually so one bad song doesn't block others...",
+                    *(start + 1, end, code),
+                )
+                for idx, track in enumerate(batch):
+                    files.append(workdir / f"downloaded_{start}_{idx}.m3u8")
+                    _download(spotdl_bin, cfg, [track], files[-1])
+            elif code != 0:
+                log.warning("spotdl download exited with code %d.", code)
+            reported += [path for file in files for path in read_m3u_paths(file, cfg.tracks_dir)]
+            progress(end, len(tracks), f"Downloaded batch {start + 1}-{end}")
     return _without_others(reported, tracks, before)

@@ -14,6 +14,7 @@ from ..history.cliamp import CLIAMP
 from ..ops import days
 from ..ops.days import Gone
 from ..ops.keep_day import find_day, keep_day
+from ..ops.tracks import counted
 from ..services import daily
 from ..services.daily import DailyPlaylist
 from ..services.daily_ahead import songs_go_on
@@ -52,14 +53,13 @@ def make_daily(ctx: Context) -> int:
     payload = {
         "playlists": [name, *args.playlist],
         "downloaded": len(entries),
-        "failed": len(refused),
-        "not_downloaded": refused,
+        **counted(refused),
         "refreshed": ctx.refresh([name, *args.playlist]),
         "daily": _row(_today(ctx, now), now),
         "removed": [asdict(it) for it in gone if it.songs or it.stays],
         "emptied": emptied,
     }
-    message = f"{name}: {count(len(entries), 'song')}{_missed(len(refused))}. {basis.reason}."
+    message = f"{name}: {count(len(entries), 'song')}{_missed(counted(refused)['failed'])}. {basis.reason}."
     _tell(ctx, payload, message, gone, emptied)
     return 0
 

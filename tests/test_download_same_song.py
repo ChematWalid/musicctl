@@ -387,7 +387,7 @@ def test_sync_loses_no_song_silently(
         assert sync(*options)[1]["not_downloaded"] == [missing | {"skipped": True}]
     assert len(found.calls()) == calls
     [finding] = doctor()
-    assert command in finding["message"] and finding["song"] | {"skipped": False} == missing
+    assert command in finding["message"] and finding["song"] | {"skipped": False, "later": False} == missing
 
     found.set(youtube=[RIGHT])
     assert cli(cfg, "add", URL + RIGHT["id"], *names) == 0

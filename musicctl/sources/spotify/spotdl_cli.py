@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ...core.config import MusicConfig
 from ...core.secrets import get_secret
+from ...download.cookies import for_spotdl
 
 
 def credentials(cfg: MusicConfig) -> tuple[str, str]:
@@ -38,5 +39,6 @@ def common_args(cfg: MusicConfig) -> list[str]:
         args += ["--audio", *(str(p) for p in dl["audio_providers"])]
     if dl.get("lyrics_providers"):
         args += ["--lyrics", *(str(p) for p in dl["lyrics_providers"])]
+    args += for_spotdl(cfg)
     args += [str(extra) for extra in dl.get("extra_args", [])]
     return args

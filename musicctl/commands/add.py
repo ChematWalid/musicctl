@@ -12,7 +12,7 @@ from ..download import SPOTDL, YOUTUBE, NoSameSongError, resolve_and_download, w
 from ..errors import EXIT_PARTIAL
 from ..ops.duplicates import DuplicatePolicy
 from ..ops.edit import add_track
-from ..ops.tracks import localize
+from ..ops.tracks import counted, localize
 from ..ops.transform import insert_entries
 from ..query.text import read_tracks
 from ..ui.prompt import ask_duplicate_policy
@@ -72,8 +72,7 @@ def add_piped(ctx: Context) -> int:
     ctx.out.emit(
         {
             "results": results,
-            "failed": len(refused),
-            "not_downloaded": refused,
+            **counted(refused),
             "refreshed": refreshed,
         },
         "\n".join(f"{n}: added {r['added']}, skipped {r['skipped']}" for n, r in results.items()),

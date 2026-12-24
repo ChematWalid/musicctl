@@ -18,6 +18,7 @@ bitrate = "320k"
 audio_providers = ["youtube-music", "youtube"]            # default: none (spotDL decides)
 lyrics_providers = ["synced", "musixmatch", "genius"]     # default: none (spotDL decides)
 extra_args = ["--generate-lrc"]                           # options for spotDL; default: none
+# cookies = "firefox"   # only when YouTube refuses downloads: a browser, or a file with cookies. It then sees your account
 
 [sync]
 link_mode = "hardlink"                   # hardlink | symlink | m3u

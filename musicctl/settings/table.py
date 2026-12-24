@@ -53,6 +53,10 @@ PLAYS = [
     Setting("lastfm.user", "text", "Last.fm user name", ""),
     Setting("listenbrainz.api_url", "text", "Address of ListenBrainz", LISTENBRAINZ, advanced=True),
 ]
+YOUTUBE_LOGIN = (
+    "Only when YouTube refuses downloads again and again. Choose a browser where you are logged in, or a file with "
+    "cookies. YouTube then sees your account, and can block it for many downloads."
+)
 DOWNLOADS = [
     Setting("download.format", "choice", "Audio format", NOTHING.audio_format, choices=choices.audio_formats),
     Setting(
@@ -64,6 +68,17 @@ DOWNLOADS = [
         choices=choices.bitrates,
         others=True,
         needs=Needs("download.format", tuple(name for name in AUDIO_FORMATS if name not in LOSSLESS)),
+    ),
+    Setting(
+        "download.cookies",
+        "choice",
+        "Login for YouTube",
+        "",
+        YOUTUBE_LOGIN,
+        example="~/cookies.txt",
+        path="file",
+        choices=choices.youtube_logins,
+        others=True,
     ),
     Setting(
         "download.audio_providers",

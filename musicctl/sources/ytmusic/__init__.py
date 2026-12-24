@@ -14,6 +14,7 @@ from typing import Any
 
 from ...core.config import MusicConfig
 from ...core.progress import StepProgress, no_progress
+from ...download.patience import YouTubeRefusesError, patient
 from ...download.same_song import last_line
 from ...download.spotdl_env import run_json_helper
 from ...download.ytdlp import download_via_ytdlp
@@ -64,17 +65,21 @@ class YouTubeMusicSource:
     ) -> list[Path]:
         """yt-dlp each track, named `Artists - Title` so later syncs match it."""
         paths: list[Path] = []
-        for idx, track in enumerate(tracks, start=1):
-            progress(idx - 1, len(tracks), f"Downloading {track.expected_stem}")
-            try:
-                result = download_via_ytdlp(
-                    track.url, cfg, artist=", ".join(track.artists), title=track.title
-                )
-            except RuntimeError as exc:
-                track.trouble.why = last_line(exc)
-                log.debug("yt-dlp failed for %s: %s", track.expected_stem, exc)
-                continue
-            paths.append(result.path)
+        with patient():
+            for idx, track in enumerate(tracks, start=1):
+                progress(idx - 1, len(tracks), f"Downloading {track.expected_stem}")
+                try:
+                    result = download_via_ytdlp(
+                        track.url, cfg, artist=", ".join(track.artists), title=track.title
+                    )
+                except YouTubeRefusesError:
+                    track.trouble.later = True
+                    continue
+                except RuntimeError as exc:
+                    track.trouble.why = last_line(exc)
+                    log.debug("yt-dlp failed for %s: %s", track.expected_stem, exc)
+                    continue
+                paths.append(result.path)
         progress(len(tracks), len(tracks), "Downloads finished")
         return paths
 

@@ -1,5 +1,8 @@
 """Resolving and downloading audio into `Tracks/`."""
 
+from .patience import YouTubeRefusesError as YouTubeRefusesError
+from .patience import patient as patient
+from .patience import tell_left as tell_left
 from .progress import ProgressCallback as ProgressCallback
 from .resolver import SPOTDL as SPOTDL
 from .resolver import YOUTUBE as YOUTUBE
