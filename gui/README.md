@@ -211,7 +211,7 @@ one, and leaves that running.
 - Playing a selection of thousands of songs: the command line gets too long and an error says so.
   Playing a whole playlist or the unfiltered library has no limit.
 - A mirrored layout for right-to-left languages. The text itself is shaped and ordered correctly.
-- Release binaries for anything but x86-64 Linux.
+- Release binaries for anything but x86-64 Linux and Windows.
 
 ## Development
 
