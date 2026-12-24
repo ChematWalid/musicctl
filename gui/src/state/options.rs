@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use super::model::Model;
 use super::problem::Action;
+use super::secrets::Secret;
 use super::shared::Shared;
 use crate::args;
 
@@ -13,6 +14,7 @@ use crate::args;
 #[serde(default)]
 pub struct Options {
     pub settings: Vec<Setting>,
+    pub secrets: Vec<Secret>,
     pub lists: Lists,
 }
 

@@ -7,6 +7,7 @@ use crate::args;
 use crate::components::dialogs::{confirm, prompt};
 use crate::components::player_bar::{PlayerBar, PlayerEvent};
 use crate::components::queue_list::{Direction, MoveKeys};
+use crate::components::secret_rows::secret_dialog;
 use crate::components::shortcut_list::shortcut_list;
 use crate::components::sidebar::SidebarForm;
 use crate::nav::{Command, Page};
@@ -25,6 +26,7 @@ use crate::state::message::message;
 use crate::state::model::Model;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::remedy::remedy;
+use crate::state::secrets::SECRET;
 use crate::state::sidebar::SidebarState;
 use crate::state::trail::Place;
 use crate::theme::{Tint, size, space};
@@ -215,6 +217,8 @@ impl Gui {
         {
             shared.later(ui, question.run);
         }
+        self.ask_for_secret(ui);
+        let shared = &mut self.shared;
         let questions = &mut shared.questions;
         if let Some(asked) = &mut questions.prompt
             && prompt(ui, PROMPT, &asked.title, &asked.label, &mut asked.value, &asked.confirm)
@@ -222,6 +226,18 @@ impl Gui {
         {
             let value = asked.value.trim().to_owned();
             shared.later(ui, move |model, ui| (asked.run)(model, ui, value));
+        }
+    }
+
+    /// The dialog for a key or password. What was typed goes with it when it closes.
+    fn ask_for_secret(&mut self, ui: &mut Ui<'_>) {
+        let shared = &mut self.shared;
+        let Some(asked) = &mut shared.questions.secret else { return };
+        let answered = secret_dialog(ui, asked);
+        let open = ui.is_dialog_open(SECRET);
+        let asked = shared.questions.secret.take_if(|_| answered || !open);
+        if let Some(asked) = asked.filter(|_| answered) {
+            shared.save_secret(ui, asked);
         }
     }
 }

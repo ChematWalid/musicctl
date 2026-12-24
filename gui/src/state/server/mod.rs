@@ -184,6 +184,14 @@ impl Client for Server {
         self.call("cancel", &json!({"job": job})).map(drop)
     }
 
+    fn secret(&self, key: &str, value: Option<&str>) -> Result<Value, String> {
+        let params = match value {
+            Some(value) => json!({"key": key, "value": value}),
+            None => json!({"key": key, "clear": true}),
+        };
+        self.call("secret", &params)
+    }
+
     fn capabilities(&self) -> Result<Value, String> {
         self.call("capabilities", &json!({}))
     }

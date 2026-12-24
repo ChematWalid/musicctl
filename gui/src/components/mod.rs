@@ -67,6 +67,7 @@ pub mod resume_row;
 pub mod row_hover;
 pub mod search_bar;
 pub mod search_results;
+pub mod secret_rows;
 pub mod section;
 pub mod selection_bar;
 pub mod setting_field;
