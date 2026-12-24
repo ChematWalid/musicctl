@@ -16,7 +16,7 @@ from ..core.jobs import Popen, run
 from ..core.models import TrackResult
 from ..core.naming import sanitize_filename
 from ..core.tag_writing import write_fields
-from ..errors import MusicctlError
+from ..errors import DownloadError, MusicctlError
 from ..smart.tags import read_tags
 from . import cookies
 from .patience import look_for_refusal, patiently
@@ -52,7 +52,7 @@ def search_videos(text: str, cfg: MusicConfig) -> list[Video]:
     shortcut: 10 results; ask for more if the right song is often further down.
 
     Raises:
-        RuntimeError: If yt-dlp fails.
+        DownloadError: If yt-dlp fails.
         YouTubeRefusesError: If YouTube refuses this computer.
     """
     options = [*ENCODING, *cookies.for_ytdlp(cfg), "--flat-playlist", "--dump-json", "--no-warnings"]
@@ -75,7 +75,7 @@ def ask_for(url: str, cfg: MusicConfig) -> None:
     Ask YouTube for the video `url` without downloading it, as spotDL does not say why it failed.
 
     Raises:
-        RuntimeError: If there is something wrong with the video.
+        DownloadError: If there is something wrong with the video.
         YouTubeRefusesError: If YouTube refuses this computer.
     """
     options = [*ENCODING, *cookies.for_ytdlp(cfg), "--no-playlist", "--simulate"]
@@ -86,7 +86,7 @@ def _printed(options: list[str], otherwise: str) -> str:
     done = run([find_ytdlp(), *options], capture_output=True)
     if done.returncode != 0:
         look_for_refusal(done.stderr)
-        raise RuntimeError(f"{otherwise}: {reason(done.stderr)}")
+        raise DownloadError(f"{otherwise}: {reason(done.stderr)}")
     return done.stdout
 
 
@@ -120,7 +120,7 @@ def _report(line: str, on_progress: ProgressCallback) -> None:
 
 def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCallback | None) -> list[str]:
     """
-    The lines that yt-dlp prints. Raises `RuntimeError` when it fails, or `YouTubeRefusesError`.
+    The lines that yt-dlp prints. Raises `DownloadError` when it fails, or `YouTubeRefusesError`.
 
     Unfinished files stay in a folder of their own, on the same disk, until yt-dlp moves the result.
     """
@@ -137,7 +137,7 @@ def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCal
     if ret != 0:
         printed = "\n".join(lines)
         look_for_refusal(printed)
-        raise RuntimeError(f"yt-dlp cannot download it: {reason(printed)}")
+        raise DownloadError(f"yt-dlp cannot download it: {reason(printed)}")
     return lines
 
 
@@ -165,7 +165,7 @@ def download_via_ytdlp(
     dry_run: bool = False,
     on_progress: ProgressCallback | None = None,
 ) -> TrackResult:
-    """Download a YouTube URL using yt-dlp. Raises `RuntimeError` when it fails, or `YouTubeRefusesError`."""
+    """Download a YouTube URL using yt-dlp. Raises `DownloadError` when it fails, or `YouTubeRefusesError`."""
     if artist and title:
         out_tpl = f"{sanitize_filename(artist)} - {sanitize_filename(title)}.%(ext)s"
     else:
@@ -184,7 +184,7 @@ def download_via_ytdlp(
     lines = patiently(lambda: _run(cmd, target, cfg.tracks_dir, on_progress), tell)
     file_candidates = [ln for ln in lines if Path(ln).is_relative_to(cfg.tracks_dir) and Path(ln).is_file()]
     if not file_candidates:
-        raise RuntimeError("yt-dlp completed but did not report output file path.")
+        raise DownloadError("yt-dlp completed but did not report output file path.")
     out_path = Path(file_candidates[-1])
 
     if on_progress:

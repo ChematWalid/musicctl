@@ -16,7 +16,7 @@ from .commands.config_secret import refuse_value
 from .core.config import load_config
 from .core.jobs import JobCancelled
 from .core.messages import TerminalFormatter
-from .errors import EXIT_CANCELLED, EXIT_USAGE, MusicctlError, UsageError
+from .errors import EXIT_CANCELLED, EXIT_PARTIAL, EXIT_USAGE, MusicctlError, UsageError
 from .language.expr import FIELDS
 from .platform import folders
 from .platform.programs import complete_path
@@ -144,6 +144,11 @@ def dispatch(
     except (FileNotFoundError, ValueError) as exc:
         log.error("%s", exc)
         return EXIT_USAGE, exc
+    except BrokenPipeError:
+        raise
+    except OSError as exc:
+        log.error("%s", exc)
+        return EXIT_PARTIAL, exc
     except JobCancelled as exc:
         return EXIT_CANCELLED, exc
     except KeyboardInterrupt as exc:
