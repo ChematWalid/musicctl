@@ -191,7 +191,8 @@ def _act(ctx: Context) -> int:
     if ctx.args.action == "last":
         songs = suggestions.last(state_dir)
         if not songs:
-            log.info("Nothing was recommended yet. `musicctl recommend` looks for songs.")
+            why = "Nothing was recommended yet. Recommendations start from what you play and like."
+            log.info(why, extra={"action": "choose_taste"})
         return _show(ctx, songs, {})
     if ctx.args.action == "days":
         return include_earlier(ctx) if ctx.args.include_earlier else show_days(ctx)
