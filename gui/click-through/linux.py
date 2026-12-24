@@ -50,6 +50,11 @@ def wait_for[T](what: str, look: Callable[[], T | None]) -> T:
     raise TimeoutError(f"Not there after {PATIENCE} s: {what}")
 
 
+def answers(*command: str) -> bool:
+    """Whether `command` succeeds."""
+    return subprocess.run(command, capture_output=True, check=False).returncode == 0
+
+
 def servers() -> str:
     """The servers that GUIs started."""
     return subprocess.run(["pgrep", "-af", "--", SERVER], capture_output=True, text=True, check=False).stdout
@@ -184,8 +189,10 @@ def main(program: str, home: Path, config: str, pictures: Path) -> None:
     """Both, one after the other."""
     pictures.mkdir(parents=True, exist_ok=True)
     run(*ACCESSIBLE.split())
+    wait_for("the screen", lambda: answers("xdotool", "getdisplaygeometry"))
     with subprocess.Popen(["openbox"]) as desktop:
         try:
+            wait_for("the desktop", lambda: answers("xdotool", "get_num_desktops"))
             with opened(pictures, home, program) as gui:
                 new_user(gui, home)
             with opened(pictures, home, program, "--config", config) as gui:
