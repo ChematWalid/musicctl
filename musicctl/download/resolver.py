@@ -95,7 +95,8 @@ def written_by_others(query: str) -> str:
     """`query` from a file that may be from somebody else. Raises `UsageError` for a path on another computer."""
     if on_another_computer(Path(query)):
         raise UsageError(
-            f"{query} is on another computer, so it was not opened. If you know that one: musicctl import FILE"
+            f"{query} is on another computer, so it was not opened. If you know that one, add its songs yourself.",
+            action="add_songs",
         )
     return query
 
