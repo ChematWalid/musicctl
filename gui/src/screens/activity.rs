@@ -83,7 +83,7 @@ impl Activity {
                 ui.open_dialog(DETAILS);
             }
             Used::Run(event, job, entry) => on_item(ui, shared, event, (job, entry)),
-            Used::Song(event) => refused::follow(ui, shared, listening, event),
+            Used::Song(event) => refused::follow(ui, shared, listening, *event),
         }
     }
 
@@ -107,7 +107,7 @@ enum Used {
     Cover(About),
     Details(RunDetails),
     /// One that it could not download.
-    Song(RefusedEvent),
+    Song(Box<RefusedEvent>),
     /// The number of its job, and its entry in the log.
     Run(ItemEvent, Option<u64>, Option<Box<Entry>>),
 }
@@ -174,7 +174,7 @@ fn card(
     };
     let used = ui.key(key, |ui| activity_item(ui, group, cover.as_ref(), open, choose));
     if let Some(event) = song {
-        return Some(Used::Song(event));
+        return Some(Used::Song(Box::new(event)));
     }
     match used? {
         ItemEvent::Cover => about.flatten().map(Used::Cover),
