@@ -20,6 +20,7 @@ use super::lyrics::SongLyrics;
 use super::model::Model;
 use super::notice::Notice;
 use super::options::Options;
+use super::patience::Patience;
 use super::preview::Preview;
 use super::problem::Problem;
 use super::push::Push;
@@ -64,6 +65,7 @@ pub struct Shared {
     pub without_timers: bool,
     /// A playlist is being changed.
     pub editing: bool,
+    pub patience: Patience,
     /// The music that was asked for and does not play yet.
     pub starting: Option<Vec<String>>,
     /// What Undo restores.
@@ -114,6 +116,7 @@ impl Shared {
             offline: None,
             without_timers: false,
             editing: false,
+            patience: Patience::default(),
             starting: None,
             undo: None,
             offered: None,

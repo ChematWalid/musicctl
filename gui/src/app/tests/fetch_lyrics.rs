@@ -23,7 +23,7 @@ fn says(client: &Fake, line: &str, envelope: Value) {
 }
 
 /// What `show` says of "Two", with lyrics or without.
-fn two(words: &[&str]) -> Value {
+pub fn two(words: &[&str]) -> Value {
     let timed: Vec<_> = words
         .iter()
         .enumerate()
@@ -40,7 +40,7 @@ fn listens(client: &Fake, can: bool) {
 }
 
 /// Now playing with "Two", which has no lyrics.
-fn wordless() -> (Arc<Fake>, Harness<Gui>) {
+pub fn wordless() -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     answer(&client, "show", two(&[]));
     report(&client, &mut harness, json!({}));

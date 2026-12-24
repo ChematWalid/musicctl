@@ -10,6 +10,7 @@ from typing import Any
 
 from ..app import open_app
 from ..core.config import MusicConfig, load_config
+from ..core.downloading import take_turn
 from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL, CancelledError, MusicctlError, UsageError
 from ..ops.library import adding, folders
@@ -95,8 +96,8 @@ def _describe(state: dict[str, Any]) -> str:
 def _program(it: dict[str, Any]) -> str:
     if it["found"]:
         update = "" if it["update"] is None else f"; to update it: {it['update'] or it['page']}"
-        return f"{it['name']}: found{update}"
-    return f"{it['name']}: missing, for {it['purpose']}. {', then '.join(it['steps']) or it['page']}"
+        return f"{it['title']}: found{update}"
+    return f"{it['title']}: missing, for {it['purpose']}. {', then '.join(it['steps']) or it['page']}"
 
 
 def _with(ctx: Context, cfg: MusicConfig) -> Context:
@@ -107,6 +108,7 @@ def _with(ctx: Context, cfg: MusicConfig) -> Context:
 def _use(ctx: Context, folder: str) -> MusicConfig:
     if ctx.dry_run:
         return folders.use(ctx.cfg, folder, create=True, dry_run=True)
+    take_turn()
     with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
         return folders.use(ctx.cfg, folder, create=True)
 

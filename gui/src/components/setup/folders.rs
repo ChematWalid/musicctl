@@ -2,7 +2,8 @@
 
 use cpui::{IconName, Ui};
 
-use crate::state::setup::{Folders, Place, Trash};
+use crate::state::setup::{Folders, Place};
+use crate::state::trash::Trash;
 use crate::text::{bytes, count_tracks};
 use crate::theme::space;
 

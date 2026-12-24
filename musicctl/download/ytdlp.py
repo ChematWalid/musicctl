@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 import logging
 import re
-import tempfile
 from functools import partial
 from pathlib import Path
 from subprocess import PIPE, STDOUT
 
 from ..core.cleaning import clean_song
 from ..core.config import MusicConfig
+from ..core.downloading import bring_in, unfinished
 from ..core.jobs import Popen, run
 from ..core.models import TrackResult
 from ..core.naming import ARTIST_BYTES, TITLE_BYTES, file_stem
@@ -92,12 +92,12 @@ def _printed(options: list[str], otherwise: str) -> str:
     return done.stdout
 
 
-def _command(cfg: MusicConfig, out_tpl: str) -> list[str]:
+def _command(cfg: MusicConfig, out_tpl: str, folder: Path) -> list[str]:
     return [
         *(find_ytdlp(), "--no-playlist", "-x"),
         *("--audio-format", AUDIO_FORMATS.get(cfg.audio_format, cfg.audio_format), "--audio-quality", "0"),
         *("--embed-thumbnail", "--add-metadata"),
-        *("--paths", f"home:{cfg.tracks_dir}", "-o", out_tpl),
+        *("--paths", f"home:{folder}", "--paths", f"temp:{folder}", "-o", out_tpl),
         *("--print", f"after_move:{ARTIST}%(artist|)s", "--print", "after_move:filepath"),
         *("--newline", "--progress"),
         *ENCODING,
@@ -120,23 +120,17 @@ def _report(line: str, on_progress: ProgressCallback) -> None:
         on_progress(97.0, "Embedding metadata")
 
 
-def _run(cmd: list[str], target: str, tracks_dir: Path, on_progress: ProgressCallback | None) -> list[str]:
-    """
-    The lines that yt-dlp prints. Raises `DownloadError` when it fails, or `YouTubeRefusesError`.
-
-    Unfinished files stay in a folder of their own, on the same disk, until yt-dlp moves the result.
-    """
+def _run(cmd: list[str], on_progress: ProgressCallback | None) -> list[str]:
+    """The lines that yt-dlp prints. Raises `DownloadError` when it fails, or `YouTubeRefusesError`."""
     lines: list[str] = []
-    with tempfile.TemporaryDirectory(prefix=".musicctl-", dir=tracks_dir) as tmp:
-        proc = Popen([*cmd, "--paths", f"temp:{tmp}", target], stdout=PIPE, stderr=STDOUT, bufsize=1)
-        assert proc.stdout is not None
-        for raw_line in proc.stdout:
-            if line := raw_line.strip():
-                lines.append(line)
-                if on_progress:
-                    _report(line, on_progress)
-        ret = proc.wait()
-    if ret != 0:
+    proc = Popen(cmd, stdout=PIPE, stderr=STDOUT, bufsize=1)
+    assert proc.stdout is not None
+    for raw_line in proc.stdout:
+        if line := raw_line.strip():
+            lines.append(line)
+            if on_progress:
+                _report(line, on_progress)
+    if proc.wait() != 0:
         printed = "\n".join(lines)
         look_for_full_disk(printed)
         look_for_refusal(printed)
@@ -164,7 +158,7 @@ def _name(cfg: MusicConfig, path: Path, artist: str, title: str, is_known: bool)
     except MusicctlError as exc:
         log.debug("%s keeps the tags of its video: %s", path.name, exc)
     own = path.with_name(f"{file_stem(artist, title)}{path.suffix}")
-    if not is_cut or own.exists():
+    if not is_cut or (cfg.tracks_dir / own.name).exists():
         return path
     try:
         replace(path, own)
@@ -188,24 +182,23 @@ def download_via_ytdlp(
     else:
         out_tpl = f"%(artist,uploader).{ARTIST_BYTES}B - %(title).{TITLE_BYTES}B.%(ext)s"
 
-    cmd = _command(cfg, out_tpl)
-    cfg.tracks_dir.mkdir(parents=True, exist_ok=True)
     if dry_run:
         label = f"{artist} - {title}" if artist and title else target
         return TrackResult(path=cfg.tracks_dir / f"{label}.{cfg.audio_format}", label=label, duration=0)
 
-    log.debug("Running yt-dlp: %s", " ".join([*cmd, target]))
     if on_progress:
         on_progress(5.0, "Fetching video info")
     tell = partial(on_progress, 5.0) if on_progress else log.info
-    lines = patiently(lambda: _run(cmd, target, cfg.tracks_dir, on_progress), tell)
-    file_candidates = [ln for ln in lines if Path(ln).is_relative_to(cfg.tracks_dir) and Path(ln).is_file()]
-    if not file_candidates:
-        raise DownloadError("yt-dlp completed but did not report output file path.")
-    out_path = Path(file_candidates[-1])
-
+    with unfinished(cfg.tracks_dir) as folder:
+        cmd = [*_command(cfg, out_tpl, folder), target]
+        log.debug("Running yt-dlp: %s", " ".join(cmd))
+        lines = patiently(lambda: _run(cmd, on_progress), tell)
+        written = [Path(ln) for ln in lines if Path(ln).is_relative_to(folder) and Path(ln).is_file()]
+        if not written:
+            raise DownloadError("yt-dlp completed but did not report output file path.")
+        named = _name(cfg, written[-1], artist, title, is_known=ARTIST.strip() not in lines)
+        out_path = bring_in(named, cfg.tracks_dir)
     if on_progress:
         on_progress(100.0, "Done")
-    out_path = _name(cfg, out_path, artist, title, is_known=ARTIST.strip() not in lines)
     label, dur = probe_audio(out_path)
     return TrackResult(path=out_path, label=label, duration=dur, reused=False)

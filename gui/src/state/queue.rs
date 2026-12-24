@@ -5,6 +5,7 @@ use cpui::Ui;
 use serde::Deserialize;
 
 use super::client::{Client, Playback, Repeat};
+use super::controls::PLAYER;
 use super::loaded::Loaded;
 use super::message::message;
 use super::model::Model;

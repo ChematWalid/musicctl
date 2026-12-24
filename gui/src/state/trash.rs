@@ -1,11 +1,21 @@
 //! The songs that went out of the library: only the user deletes them for good.
 
 use cpui::Ui;
+use serde::Deserialize;
 
-use super::setup::Trash;
 use super::shared::Shared;
 use crate::args;
 use crate::text::{bytes, count_tracks};
+
+/// Songs that went out of the library with a daily playlist, or as duplicates.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Trash {
+    pub songs: usize,
+    pub size: u64,
+    /// To empty it makes room for songs.
+    pub same_disk: bool,
+}
 
 impl Shared {
     /// Asks before all of `trash` is deleted.

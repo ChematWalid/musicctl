@@ -21,7 +21,7 @@ FFMPEG = """#!{python}
 import pathlib, sys
 source = pathlib.Path(sys.argv[sys.argv.index("-i") + 1])
 if "Delta" in source.name:
-    sys.exit("Invalid data found when processing input")
+    sys.exit("[in#0 @ 0x55d2848f0a80] Error opening input: Invalid data found when processing input")
 assert sys.argv[sys.argv.index("-ar") + 1] == "16000" and sys.argv[sys.argv.index("-ac") + 1] == "1"
 pathlib.Path(sys.argv[-1]).write_text(source.stem)
 """
@@ -113,7 +113,7 @@ def test_writes_marked_lrc_and_one_failure_does_not_stop_the_rest(
     failed = {song: why.replace(".CMD", "") for song, why in out["data"]["failed"].items()}
     assert failed == {
         "nope": "not in the library",
-        "Delta - Four.mp3": "ffmpeg failed (1): Invalid data found when processing input",
+        "Delta - Four.mp3": "ffmpeg failed (1): Error opening input: Invalid data found when processing input",
     }
     text = (lib / "Tracks" / "Alpha - One.lrc").read_text(encoding="utf-8")
     assert text == f"{MACHINE_TAG}\n[00:00.00]Hello darkness\n[00:01.50]يا حبيبي\n"

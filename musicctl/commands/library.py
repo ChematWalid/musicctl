@@ -8,6 +8,7 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict
 from typing import Any
 
+from ..core.downloading import take_turn
 from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL, UsageError
 from ..ops.library import adding, emptying, folders, moving, plan
@@ -70,6 +71,13 @@ def _locked(ctx: Context) -> AbstractContextManager[object]:
     return library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout)
 
 
+def _elsewhere(ctx: Context) -> AbstractContextManager[object]:
+    """For what changes where the library is: a running download would go on writing into the old folder."""
+    if not ctx.dry_run:
+        take_turn()
+    return _locked(ctx)
+
+
 def gigabytes(size: int) -> str:
     """`1.5 GB`."""
     return f"{size / GIGABYTE:.1f} GB"
@@ -127,7 +135,7 @@ def _show(ctx: Context) -> int:
 
 
 def _use(ctx: Context) -> int:
-    with _locked(ctx):
+    with _elsewhere(ctx):
         cfg = folders.use(ctx.cfg, ctx.args.folder, dry_run=ctx.dry_run)
     songs, playlists = folders.look(cfg)
     ctx.out.emit(
@@ -170,7 +178,7 @@ def _empty_trash(ctx: Context) -> int:
 
 
 def _give_up(ctx: Context) -> int:
-    with _locked(ctx):
+    with _elsewhere(ctx):
         used, other = moving.give_up(ctx.cfg, ctx.dry_run)
     ctx.out.emit(
         {"in_use": str(used), "not_needed": str(other)},
@@ -183,7 +191,7 @@ def _move(ctx: Context) -> int:
     if ctx.args.give_up:
         return _give_up(ctx)
     bar = ctx.steps()
-    with _locked(ctx):
+    with _elsewhere(ctx):
         done = moving.move(ctx.cfg, ctx.args.folder, ctx.dry_run, bar)
     bar.finish("Library moved")
     verb = "Would move" if ctx.dry_run else "Moved"

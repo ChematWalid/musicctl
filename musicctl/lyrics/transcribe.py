@@ -42,6 +42,8 @@ LOOP_REPEATS = 5
 
 _NON_SPEECH = re.compile(r"\[[^\]]*\]|^\W*(?:\([^)]*\)|\*[^*]*\*)\W*$")
 """Anywhere "[Music]", or a whole segment like "(upbeat music)" or "*applause*" is no speech."""
+_PART_OF_FFMPEG = re.compile(r"^\[[^\]]* @ [^\]]*\] ")
+"""Where in ffmpeg a message comes from, such as "[in#0 @ 0x55d2848f0a80] "."""
 _CREDITS = re.compile(
     r"amara\.org|\bsubtitles? by\b|\bsubtitled by\b|\bcaptions? by\b|\btranscri(?:bed|ption) by\b"
     r"|sous-titr(?:es|age)|untertitel|ترجمة نانسي|اشتركوا في القناة"
@@ -127,7 +129,8 @@ def _run_quietly(cmd: list[str]) -> str:
     errors = proc.stderr.strip()
     if proc.returncode != 0:
         lines = [line for line in errors.splitlines() if "error" in line.lower()] or errors.splitlines()[-1:]
-        raise MusicctlError(f"{Path(cmd[0]).name} failed ({proc.returncode}): {' '.join(lines[:1])}")
+        why = _PART_OF_FFMPEG.sub("", " ".join(lines[:1]))
+        raise MusicctlError(f"{Path(cmd[0]).name} failed ({proc.returncode}): {why}")
     return errors
 
 
