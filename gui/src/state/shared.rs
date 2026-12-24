@@ -77,7 +77,7 @@ pub struct Shared {
     pub likes: Likes,
     pub lyrics: SongLyrics,
     /// How often musicctl told by itself what plays.
-    pub(super) heard: u64,
+    pub heard: u64,
     /// How far musicctl is with the files of the library.
     pub reading: Reading,
     /// Songs that the pointer carries.
