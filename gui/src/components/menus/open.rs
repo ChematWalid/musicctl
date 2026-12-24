@@ -1,10 +1,11 @@
 //! How menus open: by a right click, by the key for it, and by a button.
 
-use cpui::{Rect, Response, Ui};
+use cpui::{Rect, Response, Scrollbar, Ui};
 
 use super::Menu;
 use super::panel::panel;
 use crate::components::own_keys::take_keys;
+use crate::theme::space;
 
 /// What a menu is about, and where that is.
 #[derive(Clone, Copy)]
@@ -42,9 +43,11 @@ pub fn menu_on<E>(ui: &mut Ui<'_>, spot: Spot<'_>, menu: impl FnOnce() -> Menu<E
 }
 
 pub fn menu_button<E>(ui: &mut Ui<'_>, button: &Response, menu: impl FnOnce() -> Menu<E>) -> Shown<E> {
+    let (at, height) = (button.rect(), ui.window_size().1);
+    let most = at.y.max(height - at.bottom()) - 2.0 * space::PAGE;
     let event = ui.dropdown_menu(button).children(|ui| {
         take_keys();
-        menu().draw(ui)
+        ui.scroll().w_fill().max_h(most).scrollbar(Scrollbar::Auto).children(|ui| menu().draw(ui))
     });
     Shown { open: event.is_some(), event: event.flatten() }
 }

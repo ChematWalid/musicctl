@@ -228,6 +228,16 @@ pub fn cover_edge(theme: &Theme) -> Color {
     if theme.is_dark() { Color::hex(0xffffff).alpha(0.1) } else { Color::hex(0).alpha(0.1) }
 }
 
+/// `width` of what has words in it, with the text size of the system.
+pub fn grown(theme: &Theme, width: f32) -> f32 {
+    width * theme.text_scale
+}
+
+/// The height of a row with a cover and two lines of words.
+pub fn track_row(theme: &Theme) -> f32 {
+    size::TRACK_ROW.max(size::TWO_LINES * theme.text_scale)
+}
+
 /// The radius of the corners of a cover `side` wide. Small, as card is cut: a sleeve is no button.
 pub fn cover_radius(side: f32) -> f32 {
     (side / 24.0).clamp(3.0, 8.0)
@@ -369,6 +379,8 @@ pub mod size {
     pub const CARD_WORDS: f32 = 62.0;
     pub const SIDEBAR_ROW: f32 = 40.0;
     pub const TRACK_ROW: f32 = 56.0;
+    /// A line of text and a small one below it.
+    pub const TWO_LINES: f32 = 38.0;
     /// What a table of CPUI needs besides its rows. With less it scrolls by itself, and takes the wheel.
     pub const TABLE_FRAME: f32 = 3.0;
     /// Least height and width of what is clicked, around controls that look smaller.
@@ -383,7 +395,7 @@ pub mod size {
     pub const PLAYER_BAR_FROM: f32 = 1000.0;
     /// What is on each side of the transport, which is therefore in the middle of the window.
     pub const PLAYER_SIDE: f32 = 320.0;
-    pub const PLAYER_SIDE_NARROW: f32 = 236.0;
+    pub const PLAYER_SIDES_NARROW: (f32, f32) = (296.0, 176.0);
     /// Longest seek bar.
     pub const SEEK: f32 = 560.0;
     pub const SEEK_ROW: f32 = 24.0;

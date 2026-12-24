@@ -24,7 +24,7 @@ use crate::state::covers::Art;
 use crate::state::picked::Named;
 use crate::state::queue::QueueTrack;
 use crate::text::clock;
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 /// What the user did. Songs are told by their `id`.
 #[derive(Clone, Debug, PartialEq)]
@@ -102,8 +102,9 @@ impl QueueList<'_> {
         let current = self.tracks.iter().position(|track| track.current)?;
         let rows = rows(self.tracks, current, self.repeat);
         let alone = rows.len() == NOW_ROWS;
+        let height = track_row(&ui.theme());
         let area = ui.column().w_fill();
-        let area = if alone { area.h(NOW_ROWS as f32 * size::TRACK_ROW) } else { area.fill() };
+        let area = if alone { area.h(NOW_ROWS as f32 * height) } else { area.fill() };
         let event = area.children(|ui| self.table(ui, &rows, current, &mut art));
         if alone { nothing_comes(ui).or(event) } else { event }
     }
@@ -136,7 +137,8 @@ impl QueueList<'_> {
         ];
         let mut selected = pass.chosen;
         let table = bare(ui, |ui| {
-            let table = ui.table(&columns, rows.len()).row_height(size::TRACK_ROW).selected(&mut selected);
+            let height = track_row(&ui.theme());
+            let table = ui.table(&columns, rows.len()).row_height(height).selected(&mut selected);
             table.h_fill().show(|row, at| match &rows[at] {
                 Row::Heading(text) => heading(row, text, at, rows.len(), &mut pass),
                 Row::Song(i) => self.song(row, *i, at, &mut pass, art),

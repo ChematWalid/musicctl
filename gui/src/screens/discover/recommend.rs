@@ -24,7 +24,7 @@ use crate::state::playlists::Target;
 use crate::state::shared::Shared;
 use crate::state::suggestions::{FIND, Suggestion, Suggestions};
 use crate::text::count_tracks;
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space, track_row};
 
 #[derive(Default)]
 pub struct Recommend {
@@ -166,7 +166,8 @@ impl Recommend {
         ui.flow().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
             ui.text("Based on");
             let seeds = SEEDS.map(|kind| (kind.seed, kind.name));
-            keep_keys(&ui.select(&mut self.by, &seeds).aria_label("Based on").w(size::INPUT_KIND).response());
+            let width = grown(&ui.theme(), size::INPUT_KIND);
+            keep_keys(&ui.select(&mut self.by, &seeds).aria_label("Based on").w(width).response());
             let kind = SEEDS.iter().find(|kind| kind.seed == self.by).expect("each is in the table");
             let mut find = self.details(ui, shared, kind.hint);
             ui.text("Songs");
@@ -259,7 +260,8 @@ fn songs_table(
     let columns = suggestion_columns();
     let (mut asked, before) = (None, selection.clone());
     let table = bare(ui, |ui| {
-        let table = ui.table(&columns, songs.len()).row_height(size::TRACK_ROW);
+        let height = track_row(&ui.theme());
+        let table = ui.table(&columns, songs.len()).row_height(height);
         table.selection(selection).h_fill().show(|row, i| {
             let song = &songs[i];
             let progress = suggestions.progress(song, shared, now);

@@ -151,7 +151,7 @@ impl Tracks {
             return;
         }
         let beside = if self.pane { details_width(ui) } else { 0.0 };
-        let width = size::window(width) - beside;
+        let width = (size::window(width) - beside) / ui.theme().text_scale;
         if width >= size::ALBUM_FROM || browse.order().key.needs_plays() {
             browse.read_plays(ui, shared);
         }

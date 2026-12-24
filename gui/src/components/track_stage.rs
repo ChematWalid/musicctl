@@ -76,7 +76,7 @@ impl TrackStage<'_> {
     fn words(&self, ui: &mut Ui<'_>, lines: u32) -> Option<Source> {
         let now = self.now;
         let small = self.side < 300.0;
-        ui.column().w_fill().gap(space::HAIR).children(|ui| {
+        ui.column().w_fill().min_w(0).gap(space::HAIR).children(|ui| {
             let size = if small { text::DISPLAY_SMALL } else { text::DISPLAY };
             let opened = self.title(ui, size, lines);
             let color = ui.theme().foreground;
@@ -131,7 +131,7 @@ impl TrackStage<'_> {
             role: Role::Button,
             name: &name,
             about: "Next",
-            height: size::STAGE_NEXT_ROW,
+            height: size::STAGE_NEXT_ROW.max(size::TWO_LINES * ui.theme().text_scale),
             chosen: false,
         };
         let mut opened = None;

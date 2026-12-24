@@ -22,7 +22,7 @@ use crate::state::covers::Art;
 use crate::state::library::{Source, Track};
 use crate::state::likes::Likes;
 use crate::state::sorting::{Order, SortKey};
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 pub struct TrackTable<'a> {
     pub tracks: &'a [Track],
@@ -102,10 +102,11 @@ impl TrackTable<'_> {
     ) -> TrackTableEvents {
         let before = selection.clone();
         let shown = columns(self);
-        let declared: Vec<_> = shown.iter().map(|column| column.name.declare()).collect();
+        let declared: Vec<_> = shown.iter().map(|column| column.name.declare(&ui.theme())).collect();
+        let height = track_row(&ui.theme());
         let mut rowing = Rowing::new(ui, self, &before, current);
         let mut rows = |ui: &mut Ui<'_>| {
-            let table = ui.table(&declared, self.tracks.len()).row_height(size::TRACK_ROW);
+            let table = ui.table(&declared, self.tracks.len()).row_height(height);
             table.selection(selection).selected(cursor).h_fill().show(|row, i| {
                 rowing.cells(row, i, &shown, (self.sortable, &mut art));
             })

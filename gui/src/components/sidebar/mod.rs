@@ -127,17 +127,16 @@ fn entries(
     let (first, others) = NAV.split_at(1);
     let signs = !roomy && props.form != SidebarForm::Rail;
     let mut event = top(ui, first, props);
+    if !roomy && !signs {
+        event = now(ui, props).or(event);
+    }
     event = heading(ui, props, signs).or(event);
     event = playlists(ui, props, roomy, art).or(event);
     if roomy {
         event = now(ui, props).or(event);
     }
     ui.column().w_fill().py(space::SNUG).children(|ui| ui.separator());
-    event = groups(ui, others, props).or(event);
-    if !roomy && !signs {
-        event = now(ui, props).or(event);
-    }
-    event
+    groups(ui, others, props).or(event)
 }
 
 fn now(ui: &mut Ui<'_>, props: &SidebarProps<'_>) -> Option<SidebarEvent> {

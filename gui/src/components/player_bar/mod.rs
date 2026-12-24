@@ -84,12 +84,13 @@ impl PlayerBar<'_> {
     pub fn show(&self, ui: &mut Ui<'_>) -> Option<PlayerEvent> {
         let PlayerBar { now, position, .. } = *self;
         let narrow = ui.window_size().0 < size::PLAYER_BAR_FROM;
-        let side = if narrow { size::PLAYER_SIDE_NARROW } else { size::PLAYER_SIDE };
+        let (song, side) =
+            if narrow { size::PLAYER_SIDES_NARROW } else { (size::PLAYER_SIDE, size::PLAYER_SIDE) };
         let shelf = theme::shelf(&ui.theme());
         let mut event = None;
         let bar = ui.row().w_fill().h(size::PLAYER_BAR).px(space::MEDIUM).gap(space::LARGE);
         let ((), area) = bar.items_center().bg(shelf).children_with_response(|ui| {
-            let row = ui.row().w(side).gap(space::MEDIUM).items_center();
+            let row = ui.row().w(song).gap(space::MEDIUM).items_center();
             event = row.children(|ui| self.song(ui));
             ui.column().w_fill().items_center().children(|ui| {
                 let controls =

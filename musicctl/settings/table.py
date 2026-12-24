@@ -44,7 +44,7 @@ PLAYS = [
         "lines",
         "Players whose plays are counted",
         lambda cfg: list(PLAYERS),
-        "Their names on MPRIS, one per line.",
+        "Their names on MPRIS.",
         advanced=True,
         choices=choices.players,
         others=True,

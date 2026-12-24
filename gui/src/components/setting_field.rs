@@ -9,7 +9,7 @@ use crate::state::config::{Drafts, Numbers};
 use crate::state::options::{Kind, PathKind, Setting, pairs};
 use crate::state::problem::Action;
 use crate::state::remedy::remedy;
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SettingEvent {
@@ -62,12 +62,13 @@ fn choice(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
     let off = unusable(setting);
     let mut created = None;
     labelled(ui, setting).children(|ui| {
+        let width = grown(&ui.theme(), size::INPUT_CHOICE);
         let changed = if setting.others {
             let field = ui.combobox(&mut chosen, &items).creatable(&mut created).disabled_options(&off);
-            field.aria_label(&setting.label).w(size::INPUT_CHOICE).changed()
+            field.aria_label(&setting.label).w(width).changed()
         } else {
             let field = ui.select(&mut chosen, &items).disabled_options(&off);
-            field.aria_label(&setting.label).w(size::INPUT_CHOICE).changed()
+            field.aria_label(&setting.label).w(width).changed()
         };
         let new = created.take().or_else(|| changed.then_some(chosen));
         new.map(|value| SettingEvent::Set(value.into()))

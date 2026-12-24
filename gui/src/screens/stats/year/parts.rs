@@ -13,7 +13,7 @@ use crate::state::covers::{Art, Covers};
 use crate::state::library::Source;
 use crate::state::year::parts::{Kind, Month, Part, Row};
 use crate::text::{count_plays, month_name, short_time};
-use crate::theme::{DISPLAY, size, space, text};
+use crate::theme::{DISPLAY, size, space, text, track_row};
 
 const WEEKDAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -128,9 +128,10 @@ fn song_line(
     let art = art_of(ui, covers, song);
     let file = song.file.as_deref();
     let line = SongLine { art: &art, title: &song.title, artist: &song.artist, file };
+    let height = track_row(&ui.theme());
     ui.column()
         .w_fill()
-        .h(size::TRACK_ROW)
+        .h(height)
         .children(|ui| line.show(ui, known, |ui| drop(ui.text(more).muted().text_sm())))
 }
 

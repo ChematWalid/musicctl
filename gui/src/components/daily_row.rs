@@ -14,7 +14,7 @@ use crate::state::covers::Art;
 use crate::state::daily::{Day, Today};
 use crate::state::library::{Playlist, Source};
 use crate::text::{count_tracks, day_title};
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 /// What the user asked of these playlists.
 #[derive(Clone, Debug, PartialEq)]
@@ -143,7 +143,8 @@ fn line(
     about: &str,
     buttons: impl FnOnce(&mut Ui<'_>) -> Option<DailyEvent>,
 ) -> Option<DailyEvent> {
-    ui.row().w_fill().min_h(size::TRACK_ROW).gap(space::MEDIUM).items_center().children(|ui| {
+    let height = track_row(&ui.theme());
+    ui.row().w_fill().min_h(height).gap(space::MEDIUM).items_center().children(|ui| {
         let mut page = None;
         match picture {
             Some((art, of, opened)) => {
