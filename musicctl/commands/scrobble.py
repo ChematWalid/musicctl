@@ -81,6 +81,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         title="Submit new plays",
         kind="task",
     )

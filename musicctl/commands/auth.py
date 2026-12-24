@@ -180,6 +180,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         interactive=("login",),
         title=title,
         secrets=lambda args: [args.value],
