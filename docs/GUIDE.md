@@ -509,9 +509,9 @@ scrobbling plugin first.
 ### Which plays count
 
 Statistics, recommendations, Home and smart playlists use every play on this computer: those of cliamp, those
-that `watch` counted, and imported ones. A listen that two of them know counts once, and a song of cliamp that
+that `watch` counted, those heard on the phone, and imported ones. A listen that two of them know counts once, and a song of cliamp that
 was skipped within 30 seconds does not count. For the plays of one player only, set `[history] source = "mpris"`
-(or `cliamp`, `imported`, `lastfm`, `listenbrainz`), or `history = "mpris"` in a smart playlist.
+(or `cliamp`, `phone`, `imported`, `lastfm`, `listenbrainz`), or `history = "mpris"` in a smart playlist.
 
 cliamp keeps each song only once, with the last time, and only 200 of them. musicctl copies what is new there
 whenever it reads it. Songs that you play again and again are only all counted while `watch` runs, so turn it on.
