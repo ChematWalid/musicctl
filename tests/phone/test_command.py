@@ -222,7 +222,9 @@ def test_settings_that_cannot_be_are_refused(cfg: MusicConfig, line: str) -> Non
         phone.settings(load_config(cfg.path))
 
 
-def test_it_answers_and_notes_who_was_here(here: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_it_answers_and_notes_who_was_here(
+    here: MusicConfig, system: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     password = phone.password(here)
     with serving(here, monkeypatch):
         assert pinged(here, "wrong") == "Wrong username or password."
@@ -268,7 +270,7 @@ def test_a_port_that_is_taken_is_said(here: MusicConfig) -> None:
             pass
 
 
-def test_what_an_app_calls_itself_is_cut(here: MusicConfig) -> None:
+def test_what_an_app_calls_itself_is_cut(here: MusicConfig, system: list[str]) -> None:
     running.Seen(here)("Evil\n\x1b[31m" + "x" * 500)
     assert phone.status(here)["last_seen"]["app"] == "Evil[31m" + "x" * 30
 
