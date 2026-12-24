@@ -26,6 +26,7 @@ from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.errors import MusicctlError, NoTimersError, UsageError
 from musicctl.phone import running, transport
+from musicctl.platform import timers as system_timers
 from musicctl.server.service import Service
 from musicctl.services import phone, timers
 from tests.conftest import on_linux
@@ -181,11 +182,13 @@ def test_a_dry_run_changes_nothing(run: Run, here: MusicConfig, system: list[str
     assert system == [] and secrets.saved_secret(phone.PASSWORD) is None
 
 
-def test_the_password_goes_to_the_one_client_that_asks(here: MusicConfig) -> None:
+def test_the_password_goes_to_the_one_client_that_asks(
+    here: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """`serve` tells all clients what a command said, so it refuses the command and has a method of its own."""
     service = Service(here.path)
     events: list[dict[str, Any]] = []
-    service.hub.publish = events.append  # type: ignore[method-assign]
+    monkeypatch.setattr(service.hub, "publish", events.append)
     made = service.phone_password()
     assert made["password"] == secrets.saved_secret(phone.PASSWORD)
     for action in ("password", "serve"):
@@ -202,8 +205,8 @@ def test_without_timers_it_says_why(run: Run, here: MusicConfig, monkeypatch: py
     def refuse(*_: object) -> None:
         raise NoTimersError("This needs systemd, which does not run here.")
 
-    monkeypatch.setattr(timers.system, "enable", refuse)
-    monkeypatch.setattr(timers.system, "state", refuse)
+    monkeypatch.setattr(system_timers, "enable", refuse)
+    monkeypatch.setattr(system_timers, "state", refuse)
     code, said = run("status")
     assert (code, said["data"]["possible"]) == (0, False)
     assert said["data"]["why"] == "This needs systemd, which does not run here."
