@@ -9,7 +9,7 @@ import socket
 from contextlib import suppress
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
@@ -57,27 +57,27 @@ class App:
     A music app whose requests musicctl knows.
 
     Attributes:
+        tried: With the app itself on a `phone` or in an `emulator`, or only its `requests`, taken from its source.
         hint: What to set there.
     """
 
     name: str
     system: str
     page: str
+    tried: Literal["requests", "emulator", "phone"] = "requests"
     hint: str = ""
 
 
 APPS = (
-    App("Tempus", "Android", "https://github.com/eddyizm/tempus"),
+    App("Tempus", "Android", "https://github.com/eddyizm/tempus", "emulator"),
     App(
         "Amperfy",
         "iPhone",
         "https://github.com/BLeeEZ/amperfy",
-        "Songs that are no MP3: set the format for streaming to Raw or Original in its settings.",
+        hint="Songs that are no MP3: set the format for streaming to Raw or Original in its settings.",
     ),
     App("Subtracks", "Android", "https://github.com/austinried/subtracks"),
 )
-TRIED_ON_PHONE = False
-"""Whether somebody has used it with a real phone yet."""
 
 
 def settings(cfg: MusicConfig) -> PhoneSettings:
@@ -160,7 +160,6 @@ def status(cfg: MusicConfig) -> dict[str, Any]:
         "has_password": saved_secret(PASSWORD) is not None,
         "last_seen": _last_seen(cfg),
         "apps": [asdict(app) for app in APPS],
-        "tried_on_phone": TRIED_ON_PHONE,
     }
 
 
