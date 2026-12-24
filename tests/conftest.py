@@ -147,8 +147,10 @@ def executable(script: Path) -> None:
 
 REAL_HOME = Path.home()
 HOME = "USERPROFILE" if sys.platform == "win32" else "HOME"
-OF_THE_TESTS = (Path(__file__).parents[1], Path(sys.prefix), Path(tempfile.gettempdir()))
-"""What may be written although it can be in the real home."""
+OF_THE_TESTS = tuple(
+    folder.resolve() for folder in (Path(__file__).parents[1], Path(sys.prefix), Path(tempfile.gettempdir()))
+)
+"""What may be written although it can be in the real home. Windows can give a folder by its short name."""
 CHANGES = ("open", "os.mkdir", "os.rename", "os.remove", "os.rmdir", "os.link", "os.symlink", "shutil.rmtree")
 
 
