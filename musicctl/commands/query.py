@@ -10,6 +10,7 @@ from ..core.activity import Kind
 from ..errors import ProgramMissingError, UsageError
 from ..language.expr import FIELDS
 from ..language.syntax import Source
+from ..ops.library.folders import refuse_missing
 from ..query.actions import targets
 from ..query.base import Run, clauses
 from ..query.checker import CommandPlan, Plan, Step, check
@@ -66,6 +67,7 @@ def run_statement(ctx: Context, plan: Plan) -> int:
         args = argparse.Namespace(**vars(ctx.args) | vars(plan.args))
         args.no_refresh = ctx.args.no_refresh or getattr(plan.args, "no_refresh", False)
         return run_command(plan.spec, Context(ctx.app, args, ctx.out))
+    refuse_missing(ctx.cfg)
     state = Run(
         ctx.app,
         dry_run=ctx.dry_run,
@@ -193,6 +195,7 @@ COMMAND = register(
         run,
         aliases=("q",),
         mutates=False,
+        without_library=("*",),
         check=checked,
         title=title,
         kind=kind,

@@ -41,6 +41,7 @@ class Program:
         packages: Its name for each of `platform.programs.INSTALLERS` that has it.
         find: Its path; raises `MusicctlError` without it.
         ages: An old one stops working, as the services change.
+        title: How its makers write it, if that is not its name.
     """
 
     purpose: str
@@ -48,6 +49,7 @@ class Program:
     packages: dict[str, str]
     find: Callable[[], str]
     ages: bool = False
+    title: str = ""
 
 
 _SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
@@ -77,6 +79,7 @@ PROGRAMS = {
         {"uv": "spotdl", "pipx": "spotdl"},
         find_spotdl,
         ages=True,
+        title="spotDL",
     ),
     "ffmpeg": Program(
         "converting new songs, and reading their length",
@@ -84,6 +87,7 @@ PROGRAMS = {
         {"winget": "Gyan.FFmpeg", "dnf": "ffmpeg-free"}
         | dict.fromkeys(("pacman", "apt", "zypper", "brew"), "ffmpeg"),
         find_ffmpeg,
+        title="FFmpeg",
     ),
 }
 """The yt-dlp of apt is left out: it is often too old for YouTube."""

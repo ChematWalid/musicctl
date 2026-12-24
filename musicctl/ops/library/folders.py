@@ -69,12 +69,20 @@ def is_set_up(cfg: MusicConfig) -> bool:
     return bool(cfg.section("paths").get("tracks_dir"))
 
 
+def _is_chosen(cfg: MusicConfig, what: str) -> bool:
+    """That of the playlists can also be chosen alone."""
+    return is_set_up(cfg) or (what == "playlists" and bool(cfg.section("paths").get("playlists_dir")))
+
+
 def _problem(cfg: MusicConfig, path: Path, what: str) -> str:
     """Why a folder cannot be used; one that is not there yet is made with the first song."""
-    if not path.is_dir() and not is_set_up(cfg):
+    if not path.is_dir() and not _is_chosen(cfg, what):
         return ""
     if not path.is_dir():
-        return f"The folder of the {what} is not there: {path}. Is its disk connected?"
+        return (
+            f"The folder of the {what} is not there: {path}. Is its disk connected? "
+            "If the folder is a new one, make it first."
+        )
     if not can_change(path):
         return f"The folder of the {what} cannot be changed: {path}."
     return ""
@@ -86,13 +94,11 @@ def refuse_missing(cfg: MusicConfig, needs_playlists: bool = False) -> None:
 
     That of the playlists may be missing until the first one is made, unless `needs_playlists`.
     """
-    had_playlists = needs_playlists or Snapshots(cfg.state_dir).latest_changed() is not None
-    for path, what, needed in (
-        (cfg.tracks_dir, "songs", True),
-        (cfg.playlists_dir, "playlists", had_playlists),
-    ):
-        if needed and not path.is_dir() and (problem := _problem(cfg, path, what)):
-            raise MusicctlError(problem)
+    for path, what in ((cfg.tracks_dir, "songs"), (cfg.playlists_dir, "playlists")):
+        if path.is_dir() or not (problem := _problem(cfg, path, what)):
+            continue
+        if what == "songs" or needs_playlists or Snapshots(cfg.state_dir).latest_changed() is not None:
+            raise MusicctlError(problem, action="show_library")
 
 
 def look(cfg: MusicConfig) -> tuple[FolderState, FolderState]:

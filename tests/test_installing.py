@@ -89,7 +89,7 @@ def test_all_that_is_missing_is_installed_and_found_at_once(
 
 def test_the_line_of_a_program_says_what_it_is_for_and_what_comes_with_it(computer: Path) -> None:
     line = next(it.text for it in installing.offers() if it.name == "spotdl")
-    assert line.startswith("spotdl, for Spotify, playlists and the login of YouTube Music")
+    assert line.startswith("spotDL, for Spotify, playlists and the login of YouTube Music")
     assert line.endswith("It brings uv, which it needs.")
 
 
