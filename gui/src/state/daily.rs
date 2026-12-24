@@ -7,7 +7,7 @@ use cpui::{Date, Ui};
 use serde::Deserialize;
 
 use super::activity::{Entry, RunState};
-use super::jobs::report;
+use super::job_report::report;
 use super::loaded::Loaded;
 use super::shared::Shared;
 use crate::args;

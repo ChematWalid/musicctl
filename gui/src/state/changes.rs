@@ -4,7 +4,7 @@ use cpui::Ui;
 use serde_json::Value;
 
 use super::envelope::Envelope;
-use super::jobs::report;
+use super::job_report::report;
 use super::library::Source;
 use super::message::message;
 use super::model::Model;

@@ -6,9 +6,11 @@ use serde_json::Value;
 use super::daily::{Daily, Day};
 use super::library::Source;
 use super::message::message;
+use super::problem::Problem;
 use super::shared::Shared;
 use crate::args;
-use crate::text::long_day;
+use crate::nav::Command;
+use crate::text::{count_tracks, long_day};
 
 const INCLUDE: &str = "Include the days that are there";
 
@@ -62,6 +64,46 @@ impl Daily {
                 },
             );
         });
+    }
+}
+
+impl Shared {
+    /// Brings back the songs of `batch`, which went with a day, as a playlist of their own.
+    pub fn bring_back(&mut self, ui: &Ui<'_>, batch: &str) {
+        if self.editing {
+            return;
+        }
+        self.editing = true;
+        let args = args!["undo", format!("--batch={batch}")];
+        self.call(
+            ui,
+            move |client| client.command(&args),
+            |model, ui, result| {
+                let shared = &mut model.shared;
+                (shared.editing, shared.stale) = (false, true);
+                shared.activity.reload();
+                match result
+                    .map_err(Problem::from)
+                    .and_then(|it| if it.ok { Ok(it) } else { Err(it.problem()) })
+                {
+                    Ok(done) => shared.tell_back(ui, &done.data),
+                    Err(error) => shared.error = Some(error),
+                }
+            },
+        );
+    }
+
+    fn tell_back(&mut self, ui: &mut Ui<'_>, done: &Value) {
+        let playlist = done["playlist"].as_str().unwrap_or_default();
+        self.restored = Some(playlist.to_owned());
+        let toast = message(ui, format!("The songs are back: {playlist}")).success();
+        let toast = toast.action("Open", Command::OpenRestored);
+        let taken = done["taken"].as_array().map_or(0, Vec::len);
+        if taken > 0 {
+            let why =
+                format!("{} stayed away: the library has other files with these names.", count_tracks(taken));
+            toast.description(why).persistent();
+        }
     }
 }
 

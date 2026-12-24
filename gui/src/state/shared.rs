@@ -59,6 +59,8 @@ pub struct Shared {
     pub editing: bool,
     /// What Undo restores.
     pub undo: Option<Undo>,
+    /// The playlist that came back last.
+    pub restored: Option<String>,
     /// Playlists or tracks may have changed since they were read.
     pub stale: bool,
     pub questions: Questions,
@@ -97,6 +99,7 @@ impl Shared {
             offline: None,
             editing: false,
             undo: None,
+            restored: None,
             stale: false,
             questions: Questions::default(),
             preview: Preview::default(),

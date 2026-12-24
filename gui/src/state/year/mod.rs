@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use self::parts::{Part, parts_of};
-use super::jobs::report;
+use super::job_report::report;
 use super::library::Source;
 use super::loaded::{Loaded, answer};
 use super::message::message;

@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::envelope::Envelope;
-use super::jobs::report;
+use super::job_report::report;
 use super::message::message;
 use super::shared::Shared;
 use crate::args;
@@ -110,7 +110,7 @@ impl Refusals {
         reports.iter().flat_map(|it| read(&it["not_downloaded"], "")).collect()
     }
 
-    fn note(&mut self, song: Refused) {
+    pub(super) fn note(&mut self, song: Refused) {
         self.forget(&song);
         self.list.insert(0, song);
     }
@@ -127,7 +127,7 @@ impl Refusals {
 }
 
 /// The songs in `rows`, which were to go to `playlist` unless they say it themselves.
-fn read(rows: &Value, playlist: &str) -> Vec<Refused> {
+pub(super) fn read(rows: &Value, playlist: &str) -> Vec<Refused> {
     let mut songs: Vec<Refused> = serde_json::from_value(rows.clone()).unwrap_or_default();
     for song in songs.iter_mut().filter(|song| song.playlist.is_empty()) {
         playlist.clone_into(&mut song.playlist);

@@ -7,7 +7,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::envelope::Envelope;
-use super::jobs::{CANCELLED, report};
+use super::job_report::report;
+use super::jobs::CANCELLED;
 use super::library::{self, Details};
 use super::loaded::answer;
 use super::message::message;

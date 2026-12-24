@@ -91,7 +91,7 @@ try {
     [void](Wait-For "what was found" { Find-Element "Glass Towers" })
     Save-Picture "5-search"
     Invoke-Click "Settings"
-    [void](Wait-For "the settings" { Find-Element "When the window closes" })
+    [void](Wait-For "the settings" { Find-Element "When the GUI closes" })
     Save-Picture "6-settings"
     if (-not (Get-Servers)) { throw "The window has no server of its own: the end cannot be tested" }
 } finally {

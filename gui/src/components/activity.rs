@@ -10,12 +10,16 @@ use super::play_cover::{CoverUse, cover_button};
 use super::problem::problem;
 use super::remedy::remedy;
 use crate::nav::Command;
-use crate::state::activity::{Filter, Group, Removed, Run, RunState, duration};
+use crate::state::activity::{Filter, Group, Removed, Run, RunState, Whereabouts, duration};
 use crate::state::covers::Art;
 use crate::state::jobs::Job;
 use crate::state::loaded::Answer;
+use crate::state::missing::NOT_DOWNLOADED;
 use crate::text::{ago, count_tracks, now, took};
 use crate::theme::{size, space};
+
+/// As many warnings are shown at once; more are folded.
+const FEW: usize = 2;
 
 pub fn cancel_button(ui: &mut Ui<'_>, job: &Job) -> bool {
     let text = if job.cancelled { "Cancelling…" } else { "Cancel" };
@@ -35,7 +39,7 @@ pub enum ItemEvent {
     Copy(String),
     /// Do what helps against its error.
     Remedy(Command),
-    /// The songs that went with this playlist.
+    /// This batch of the trash.
     BringBack(String),
     /// Its cover was clicked.
     Cover,
@@ -73,7 +77,7 @@ pub fn activity_item(
                     event = cancel_button(ui, job).then_some(ItemEvent::Cancel);
                 }
             });
-            told(ui, run, open);
+            event = told(ui, run, title, open).or(event.take());
             event = ways_out(ui, run, title).or(event.take());
             for removed in run.entry.iter().flat_map(|entry| &entry.removed) {
                 event = went(ui, removed).or(event.take());
@@ -85,8 +89,20 @@ pub fn activity_item(
     row_menu(ui, &row, &more, || run_menu(group)).event.or(event)
 }
 
-/// What the run says of itself: its progress or results, why it failed, and what it did.
-fn told(ui: &mut Ui<'_>, run: &Run<'_>, open: bool) {
+/// What the run says of itself: the songs it could not download, its progress or results, why it failed, and what
+/// it did.
+fn told(ui: &mut Ui<'_>, run: &Run<'_>, title: &str, open: bool) -> Option<ItemEvent> {
+    let summary = run.entry.and_then(|entry| entry.summary.as_deref());
+    let missing = run.job.and_then(|job| job.missing.as_ref());
+    // The summary can say how many are missing, too: then it is the line about them.
+    let (about_them, summary) = match missing {
+        Some(_) if summary.is_some_and(|text| text.contains(NOT_DOWNLOADED)) => (summary, None),
+        _ => (None, summary),
+    };
+    let used = missing.is_some_and(|missing| {
+        let line = about_them.map_or_else(|| missing.in_words(), str::to_owned);
+        with_button(ui, &line, ("Show the songs", format!("Show the songs: {title}")))
+    });
     if let Some(job) = run.job {
         own(ui, job, open);
     } else if let Some(error) = run.entry.and_then(|entry| entry.error.as_ref()) {
@@ -94,9 +110,18 @@ fn told(ui: &mut Ui<'_>, run: &Run<'_>, open: bool) {
         let red = ui.theme().danger;
         ui.text(error).text_color(red).w_fill().selectable();
     }
-    if let Some(summary) = run.entry.and_then(|entry| entry.summary.as_ref()) {
+    if let Some(summary) = summary {
         ui.text(summary).muted().w_fill().selectable();
     }
+    missing.filter(|_| used).map(|missing| ItemEvent::Remedy(missing.list()))
+}
+
+/// A quiet line, and what can be done about it: the text of the button, and its whole name.
+fn with_button(ui: &mut Ui<'_>, text: &str, (button, name): (&str, String)) -> bool {
+    ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
+        ui.text(text).muted().w_fill().selectable();
+        ui.button(button).outline().small().aria_label(name).clicked()
+    })
 }
 
 /// The cover, or a sign in its place.
@@ -139,15 +164,21 @@ fn ways_out(ui: &mut Ui<'_>, run: &Run<'_>, title: &str) -> Option<ItemEvent> {
     event
 }
 
-/// Songs that went with a playlist, which can come back.
-fn went(ui: &mut Ui<'_>, Removed { playlist, songs }: &Removed) -> Option<ItemEvent> {
-    ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
-        let text = format_args!("{} went with {playlist}", count_tracks(songs.len()));
-        ui.text(text).muted().w_fill().tooltip(songs.join("\n"));
-        let back = ui.button("Bring back").outline().small();
-        let back = back.aria_label(format_args!("Bring back the songs of {playlist}")).clicked();
-        back.then(|| ItemEvent::BringBack(playlist.clone()))
-    })
+/// Songs that went with a playlist: a way to get them back, or what became of them.
+fn went(ui: &mut Ui<'_>, removed: &Removed) -> Option<ItemEvent> {
+    let Removed { playlist, songs, batch, state } = removed;
+    let text = format!("{} went with {playlist}", count_tracks(songs.len()));
+    let text = match state {
+        Whereabouts::Trash => {
+            let used = with_button(ui, &text, ("Bring back", format!("Bring back the songs of {playlist}")));
+            return used.then(|| ItemEvent::BringBack(batch.clone()));
+        }
+        Whereabouts::Back => format!("{text}: back in the library"),
+        Whereabouts::Gone => format!("{text}: deleted for good"),
+        Whereabouts::Unknown => text,
+    };
+    ui.text(text).muted().w_fill().selectable();
+    None
 }
 
 /// Where, when and how long, or how often.
@@ -183,10 +214,10 @@ fn own(ui: &mut Ui<'_>, job: &Job, open: bool) {
         }
         Some(Answer { value, error, warnings }) => {
             // Of a cancelled job the error says only that.
-            let error = error.as_deref().filter(|_| !job.cancelled);
-            for text in error.into_iter().chain(warnings.iter().map(String::as_str)) {
-                problem(ui, text);
+            if let Some(error) = error.as_deref().filter(|_| !job.cancelled) {
+                problem(ui, error);
             }
+            quiet(ui, warnings);
             if let Some(value) = value.as_ref().filter(|value| !value.is_null()) {
                 ui.collapsible("Results").default_open(open).children(|ui| facts(ui, value));
             }
@@ -194,6 +225,20 @@ fn own(ui: &mut Ui<'_>, job: &Job, open: bool) {
     }
     if !job.log.is_empty() {
         log(ui, &job.log);
+    }
+}
+
+/// Warnings: no errors, so they do not stand out.
+fn quiet(ui: &mut Ui<'_>, warnings: &[String]) {
+    let lines = |ui: &mut Ui<'_>| {
+        for text in warnings {
+            ui.text(text).muted().w_fill().selectable();
+        }
+    };
+    if warnings.len() > FEW {
+        ui.collapsible(format!("Details ({})", warnings.len())).children(lines);
+    } else {
+        lines(ui);
     }
 }
 
