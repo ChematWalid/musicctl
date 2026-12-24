@@ -61,7 +61,7 @@ or a part of it, and it cannot be given as an argument: that would stay in the h
 | `--json` | one JSON envelope `{ok, command, data, error, meta}` (for scripts) |
 | `-q` / `-v` | quiet / debug logging |
 | `-c FILE` | use another config file (must exist) |
-| `--lock-timeout S` | wait S seconds if a sync is running (default 10) |
+| `--lock-timeout S` | wait S seconds if something else changes the library or downloads (default 10) |
 
 Exit codes: `0` ok · `1` partial failure · `2` bad input / missing playlist · `3` library busy.
 
@@ -87,7 +87,7 @@ musicctl rm Liked 3                 # remove song #3
 musicctl rm Liked "harbour"         # remove every song matching text
 musicctl rm "harbour" -p Liked Party  # same, in several playlists
 musicctl undo                       # revert the last playlist change (again = redo)
-musicctl undo Liked --list          # how it was before each of its last 20 changes
+musicctl undo Liked --list          # how it was before each of its last 20 changes; a list of songs is one
 musicctl undo Liked --to 20261221T140305123456Z   # go back to one of them (undo takes that back)
 ```
 

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ..backup import RestoreReport, apply_restore, plan_restore
 from ..backup.config import PHONE_REACH
+from ..core.downloading import take_turn
 from ..errors import UsageError
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
@@ -73,7 +74,9 @@ def run(ctx: Context) -> int:
         report = plan.report
         if not ctx.dry_run:
             bar = ctx.steps()
-            report = apply_restore(ctx.cfg, zf, plan, progress=bar)
+            take_turn()
+            with ctx.changing():
+                report = apply_restore(ctx.cfg, zf, plan, progress=bar)
             bar.finish("Restored")
     ctx.out.emit(asdict(report), _summary(report, ctx.dry_run))
     return 0
@@ -85,6 +88,7 @@ COMMAND = register(
         "Bring back a backup made with `backup`",
         configure,
         run,
+        downloads=True,
         without_library=("*",),
         title=lambda args: f"Restore the backup {args.file.name}",
     )

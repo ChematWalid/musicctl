@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from contextlib import nullcontext
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
 from ..core.daily_names import WEEKDAYS, daily_name
-from ..core.lock import library_lock
+from ..core.downloading import take_turn
 from ..errors import MusicctlError, UsageError
 from ..history.cliamp import CLIAMP
 from ..ops import days
@@ -28,11 +27,15 @@ from ..smart.context import default_history
 from ..ui.planned import planned
 from ..ui.plural import count
 from .base import Context
-from .recommend_save import save
+from .recommend_save import download, save
 
 
 def make_daily(ctx: Context) -> int:
-    """Download today's playlist. With `--if-due`, do nothing when it is there."""
+    """
+    Download today's playlist. With `--if-due`, do nothing when it is there.
+
+    It has the turn from the last look whether it is, so that two of them do not make the same day.
+    """
     args, store, now = ctx.args, ctx.store, datetime.now()
     if not ctx.dry_run:
         CLIAMP.keep(ctx.cfg)
@@ -40,22 +43,27 @@ def make_daily(ctx: Context) -> int:
         return _is_there(ctx, now)
     settings, name = daily.settings(ctx.cfg), daily_name(now.date())
     basis, recs = _find_songs(ctx, settings, now)
-    with nullcontext() if ctx.dry_run else library_lock(ctx.cfg.state_dir, timeout=args.lock_timeout):
-        if args.if_due and not daily.is_due(store, now):
-            return _is_there(ctx, now)
-        before = days.look(store, name)
-        entries, refused = save(ctx, recs, name, replace=True)
+    if not ctx.dry_run:
+        take_turn()
+    if args.if_due and not daily.is_due(store, now):
+        return _is_there(ctx, now)
+    there = days.look(store, name).files
+    entries, refused = download(ctx, recs, name)
+    with ctx.changing():
+        before = replace(days.look(store, name), files=there)
+        entries = save(ctx, entries, name, replace=True)
         if not entries:
             raise MusicctlError(f"None of the {count(len(recs), 'song')} could be downloaded.")
         made = Made(name, now.date(), basis.songs, basis.reason, tuple(rec.label for rec in recs))
         files = [entry.filename for entry in entries]
         gone = days.close(ctx.app, made, files, before, settings, ctx.dry_run)
         emptied = days.empty_old(ctx.cfg, settings, ctx.dry_run)
+        refreshed = ctx.refresh([name, *args.playlist])
     payload = {
         "playlists": [name, *args.playlist],
         "downloaded": len(entries),
         **counted(refused),
-        "refreshed": ctx.refresh([name, *args.playlist]),
+        "refreshed": refreshed,
         "daily": _row(_today(ctx, now), now),
         "removed": [asdict(it) for it in gone if it.songs or it.stays],
         "emptied": emptied,
@@ -146,7 +154,7 @@ def include_earlier(ctx: Context) -> int:
             "Songs only go with their day when the setting recommend.daily_after is delete.",
             action="edit_settings",
         )
-    with nullcontext() if ctx.dry_run else library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
+    with ctx.changing():
         names, unknown = days.let_earlier_go(ctx.cfg.state_dir, ctx.store.exists, ctx.dry_run)
     lines = [f"Go like new ones: {', '.join(names) or 'none'}"]
     if unknown:
@@ -157,7 +165,7 @@ def include_earlier(ctx: Context) -> int:
 
 def keep(ctx: Context) -> int:
     """`recommend keep [DAY] [--as NAME]`."""
-    with nullcontext() if ctx.dry_run else library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
+    with ctx.changing():
         day = find_day(ctx.app, next(iter(ctx.args.urls), ""))
         new = keep_day(ctx.app, day, ctx.args.keep_as, ctx.dry_run)
     ctx.refresh([new])

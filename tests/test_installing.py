@@ -368,3 +368,17 @@ def test_ffmpeg_without_its_ffprobe_is_offered(
 ) -> None:
     program(computer, "ffmpeg", "")
     assert states(cfg, capsys)["ffmpeg"] == "needed"
+
+
+@pytest.mark.parametrize("command", ["batch", "import"])
+def test_a_missing_program_in_the_middle_keeps_the_songs_before_and_after(
+    computer: Path, cfg: MusicConfig, tmp_path: Path, capsys: pytest.CaptureFixture[str], command: str
+) -> None:
+    names = ["Alpha - One", "Mira Vale - Bahr", "Beta - Two"]
+    rows = tmp_path / ("songs.json" if command == "batch" else "songs.m3u")
+    m3u = "\n".join(["#EXTM3U", *(f"#EXTINF:60,{name}\n{name}.mp3" for name in names)])
+    rows.write_text(json.dumps([{"query": name} for name in names]) if command == "batch" else m3u)
+    assert main(["-c", str(cfg.path), "--json", command, str(rows), "-p", "Mix"]) == 1
+    assert json.loads(capsys.readouterr().out)["meta"]["needs"]
+    kept = [entry.filename for entry in PlaylistStore(cfg).load("Mix")]
+    assert kept == ["Alpha - One.mp3", "Beta - Two.mp3"]

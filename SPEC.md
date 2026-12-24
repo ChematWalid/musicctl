@@ -36,7 +36,8 @@ Songs/                          # wherever `[paths]` says
 ├── activity.jsonl             # What musicctl did (`musicctl activity`), bounded, mode 600
 ├── covers/                    # Cache of embedded art (`musicctl cover`)
 ├── sync.log                    # Rotating log (5 MiB)
-└── sync.lock                   # flock() lockfile preventing concurrent syncs
+├── downloads.lock              # Who downloads songs; taken before sync.lock
+└── sync.lock                   # flock() lockfile of everything that changes the library
 ```
 
 ### Package Layout (`~/.local/share/musicctl/musicctl/`)
@@ -161,7 +162,7 @@ During `spotify-sync`:
 - `-n, --dry-run` — Preview without modifying files or calling `cliamp`/`rmpc`
 - `-v, --verbose` — Debug logging
 - `-q, --quiet` — Errors only
-- `--lock-timeout SECONDS` — Wait this long for a running sync to release `sync.lock` (default `10`)
+- `--lock-timeout SECONDS` — Wait this long for another change of the library, or for other downloads, to end (default `10`)
 - `--json` — Machine-readable output: exactly one JSON object per run,
   `{"ok": bool, "command": str, "data": <command result>, "error": {"type", "message", "exit_code", "action"} | null, "meta": {"version", "dry_run", "warnings", "actions"}}` (actions: [docs/GUIDE.md](docs/GUIDE.md#what-a-message-leads-to-for-programs)); some commands add to `meta`, see there;
   a dry run of `sync`, `pull`, `push`, `doctor --fix` and `duplicates --merge` adds `would`, what it would change: `[{"what" (follows "would"), "items": [name], "deletes" (something would be gone afterwards, here or on the service)}]`, `[]` for nothing (`ui/planned.py`);
@@ -173,11 +174,17 @@ During `spotify-sync`:
 - `0` — Success
 - `1` — Partial failure (e.g., some batch rows failed) or no matches found
 - `2` — Invalid CLI arguments or missing input/playlist file
-- `3` — Library locked by a running `spotify-sync`/`musicctl` (see `--lock-timeout`)
+- `3` — Library or downloads locked by another run (see `--lock-timeout`)
 - `130` — Interrupted with Ctrl+C, or a job of `serve` that was cancelled
 
 ### Concurrency
-Mutating commands hold an exclusive `flock` on `<state_dir>/sync.lock`, the same lock `spotify-sync` uses (which now waits up to 1 h instead of failing). Read-only commands (`list`, `diff`, `stats`) and `--dry-run` skip it. All `.m3u8`/`.m3u` writes are atomic (temp file + rename).
+Mutating commands hold an exclusive `flock` on `<state_dir>/sync.lock`, the same lock `spotify-sync` uses (which now waits up to 1 h instead of failing). Read-only commands (`list`, `diff`, `stats`) and `--dry-run` skip it.
+
+Commands that download (`add`, `batch`, `import`, `pull`, `sync`, `recommend`, the stage `add`) hold it only while they write, so likes, playlists and tags can be changed meanwhile. They look again at what others may have changed: a song that was merged leads to the one that stayed, one that was deleted is left out with a warning, and songs for a playlist that was renamed or deleted go into a new one of that name, with a warning. From the first download until the songs are in their playlists they hold `<state_dir>/downloads.lock`, a sync from its start: only one of them downloads at a time, and the others say "Waiting for the downloads...". It is always taken before `sync.lock`. `library use`, `library move` and `restore` wait for it too.
+
+Songs that are not finished are in a hidden folder `.musicctl-download-…` in `Tracks/`. A finished one never replaces a file there. What a run that was killed left behind goes at the next download.
+
+ All `.m3u8`/`.m3u` writes are atomic (temp file + rename).
 
 ### Subcommands
 
@@ -514,7 +521,7 @@ Mirror remote playlists into the library. `spotify-sync [flags]` still works and
 - Playlists that are called the same on the service become `Name`, `Name (2)` and so on. Which address has which name is kept in `synced_playlists.json`, so a sync of only one of them, or another order, changes nothing. A name is free again when a whole sync no longer finds its playlist.
 - `remove_deleted_playlists` only deletes playlists the source itself created earlier (tracked in `synced_playlists.json`); playlists made with musicctl are never removed. Nothing is removed after a partial fetch (`--playlist`, or a query that failed or found nothing), a playlist that exists but came back empty keeps its local copy, and `undo` restores a removed playlist.
 - `--dry-run` fetches the lists and changes nothing, not even `sync.log`. It counts what the sync itself would do: a song that leaves its last playlist is among those that `prune_orphans` would delete.
-- `prune_orphans` keeps any track referenced by any playlist (including musicctl-only playlists) or pinned in a deleted one, any that stayed when its daily playlist went (`daily.json`), and what a daily playlist that is still there downloaded. If `daily.json` cannot be read, it deletes nothing and says so.
+- `prune_orphans` leaves alone what came into `Tracks/` while the sync ran. It keeps any track referenced by any playlist (including musicctl-only playlists) or pinned in a deleted one, any that stayed when its daily playlist went (`daily.json`), and what a daily playlist that is still there downloaded. If `daily.json` cannot be read, it deletes nothing and says so.
 - Logs to `<state_dir>/sync.log` (rotated at 5 MiB).
 - A song that could not be downloaded is named with the reason and the command that adds another video as this song, also in the weeks when it is not tried (`<state_dir>/download_failures.json`; after three failures it is tried weekly). `reports[].not_downloaded` is `[{"song", "why", "url" (closest result, may be ""), "playlist", "command", "skipped" (not tried this time)}]`. `musicctl doctor --only missing-songs` lists them at any time. A song leaves the list when it is in the library, or when no playlist of that source has it any more. A song without a link there (a file of the user, or gone) is in `not_downloaded` too, but not in `doctor`: it has no id.
 
@@ -560,7 +567,7 @@ Health checks (one module each in `health/`): missing external programs (those t
 Shows the plugin directory and, per file, what it registered or why it was not loaded. Exit `1` when something was refused or failed.
 
 #### `musicctl undo [PLAYLIST] [--list | --to VERSION]`, `musicctl undo --batch ID`, `musicctl undo --tags FILE`
-Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. `--no-refresh` skips reloading players. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
+A list of songs (`batch`) counts as one change, unless something else changes the playlist in between. Every change to a playlist file first snapshots the previous contents and pins (`<state_dir>/snapshots/`, 20 per playlist). `undo` restores the latest snapshot of the named (or most recently changed) playlist, links and pins included; running it again redoes. `--no-refresh` skips reloading players. Undoing a rename gives the old name back. Undoing the creation of a playlist removes it here and from local players, never from a music service. Snapshots of older versions have no pins; undoing those leaves the pins alone.
 - `--list`: `{"playlist", "snapshots": [id], "versions": [{"id", "until" (when it was changed, ISO 8601), "tracks", "change" (what was done then, in words)}]}`, the newest version first; without the times when the playlist did not exist.
 - `--to VERSION` (an `id`) makes PLAYLIST what it was then, pins included, under its present name. The present songs become a version, so `undo` takes that back; the version stays in the list.
 - `--batch ID` brings back the songs that went with one day of `recommend --daily` (`batch` in the activity log), with their lyrics, however long ago and whatever happened to that playlist since. No playlist that is there changes: the day comes back as "Recommendations DATE", with " (2)" and so on if that is taken, and has all songs that it had when it went. What came back never goes again. Broken off, the same call does the rest, in the same playlist.
