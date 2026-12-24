@@ -33,6 +33,11 @@ Browsers say with it where a request comes from, and no page can change it. Apps
 Without this, any web page that is open on this computer could use up the tries for the password.
 """
 OF_NO_PAGE = "none"
+FROM_THE_INTERNET = "Tailscale-Funnel-Request"
+"""
+Tailscale puts it on what `tailscale funnel` lets in from the internet, and takes it off everything else
+(`ipn/ipnlocal/serve.go`). Such a request comes from this computer, so its address does not tell.
+"""
 SEND_SECONDS = 60.0
 """How long the phone may take for one part of an answer."""
 
@@ -115,9 +120,14 @@ class _Handler(BaseHTTPRequestHandler):
         self._reader.begin()
         super().handle_one_request()
 
+    def _is_from_outside(self) -> bool:
+        """From a web page or the internet: refused before it counts as a try."""
+        page = self.headers.get(FROM_A_PAGE, OF_NO_PAGE)
+        return page not in (OF_NO_PAGE, "same-origin") or FROM_THE_INTERNET in self.headers
+
     def do_GET(self) -> None:
         """Answer one request. A body, which `GET` does not need, is not read, so the connection ends."""
-        if self.headers.get(FROM_A_PAGE, OF_NO_PAGE) not in (OF_NO_PAGE, "same-origin"):
+        if self._is_from_outside():
             self.send_error(HTTPStatus.FORBIDDEN)
             return
         if "Content-Length" in self.headers or "Transfer-Encoding" in self.headers:

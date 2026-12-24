@@ -462,6 +462,9 @@ name of your computer stands in a [public list](https://tailscale.com/kb/1153/en
 something that nobody should know. Whoever you share this computer with in Tailscale can reach the server too, and
 needs the password.
 
+Use `tailscale serve`, never `tailscale funnel`: that opens the address to the whole internet. musicctl refuses what
+comes in that way, but cannot see it when Funnel is set to pass on plain TCP.
+
 **The way to the phone, in the network at home.** `musicctl config set phone.reach home`, and `musicctl phone status`
 shows the address. This way is not encrypted: choose it only at home. In a network that is not yours, somebody can
 overhear the login and use it again.
