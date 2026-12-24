@@ -13,7 +13,7 @@ from ..core.config import MusicConfig, load_config
 from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL, CancelledError, MusicctlError, UsageError
 from ..ops.library import adding, folders
-from ..services import setup
+from ..services import installing, setup
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
@@ -32,6 +32,16 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument("--add", metavar="FOLDER", help="Add the songs in it, as `library add` does")
     p.add_argument(
         "--how", choices=tuple(HOW.values()), help="What --add does with the files (default: copy)"
+    )
+    p.add_argument(
+        "--programs", action="store_true", help="Only tell which programs are there: name, state and text"
+    )
+    p.add_argument(
+        "--install",
+        nargs="+",
+        choices=tuple(setup.PROGRAMS),
+        metavar="PROGRAM",
+        help=f"Install programs that are missing: {', '.join(setup.PROGRAMS)}",
     )
     for name, choice in setup.CHOICES.items():
         p.add_argument(
@@ -119,6 +129,31 @@ def _answer(ctx: Context) -> int:
     return EXIT_PARTIAL if added and added.failed else 0
 
 
+def _programs(ctx: Context) -> int:
+    """
+    Tell which programs are there, or install some of them.
+
+    The installer for Windows reads the lines: three fields with tabs between them, or a name and what came of it.
+    """
+    names = ctx.args.install or []
+    if not names or ctx.dry_run:
+        offers = [it for it in installing.offers() if not names or it.name in names]
+        ctx.out.emit(
+            [asdict(it) for it in offers], "\n".join(f"{it.name}\t{it.state}\t{it.text}" for it in offers)
+        )
+        return 0
+    bar = ctx.steps()
+    done = []
+    for number, name in enumerate(names):
+        bar(number, len(names), f"Installing {name}")
+        done.append(installing.install(name))
+    bar.finish("Programs installed")
+    ctx.out.emit(
+        [asdict(it) for it in done], "\n".join(f"{it.name}: {it.problem or 'installed.'}" for it in done)
+    )
+    return EXIT_PARTIAL if any(it.problem for it in done) else 0
+
+
 def _ask(question: str, default: str = "") -> str:
     try:
         return input(f"{question}{f' [{default}]' if default else ''}: ").strip() or default
@@ -197,6 +232,8 @@ def run(ctx: Context) -> int:
     """Execute `setup`."""
     args = ctx.args
     check(args)
+    if args.programs or args.install:
+        return _programs(ctx)
     answers = [args.folder, args.look, args.add, *(getattr(args, name) for name in setup.CHOICES)]
     if any(answers) or ctx.out.json_mode or not sys.stdin.isatty():
         return _answer(ctx)
@@ -205,6 +242,8 @@ def run(ctx: Context) -> int:
 
 def title(args: argparse.Namespace) -> str:
     """What the activity log calls this run ("" when it only looks)."""
+    if args.install:
+        return f"Install {', '.join(args.install)}"
     if args.add:
         return f"Add the songs in {args.add}"
     if args.folder:

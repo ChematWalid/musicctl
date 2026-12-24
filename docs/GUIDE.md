@@ -796,10 +796,12 @@ rpc '"method":"cancel","params":{"job":1}'
 ### The setup, for programs
 
 `musicctl setup --json` only looks. Each answer is an option, sent on its own or with others, and every call returns
-the whole state again:
+the whole state again, except for the first two:
 
 | Option | |
 | --- | --- |
+| `--programs` | which programs are there: a list with `name`, `state` (`installed`, `needed`, `optional`, `impossible`) and `text` |
+| `--install PROGRAM...` | installs them, with progress; can be cancelled: a list with `name` and `problem` ("" when it is there now) |
 | `--folder FOLDER` | where the music goes; it is made if it is not there |
 | `--look FOLDER` | only counts the songs in it and inside it: `looked` |
 | `--add FOLDER [--how copy\|move\|link]` | adds them, with progress; can be cancelled: `added` |

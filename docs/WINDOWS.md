@@ -18,8 +18,22 @@ Get-FileHash musicctl-*-windows-setup.exe
 
 ## The programs that musicctl uses
 
-They are not in the installer. The GUI tells which are missing, copies the commands for each, and finds what you
-installed without a restart. In a terminal, a new one for each command, so that it finds what the one before installed:
+The page “Programs” of the installer offers those that are missing: mpv, yt-dlp and FFmpeg are ticked, spotDL is not, as
+only Spotify needs it. winget, the package manager of Microsoft, gets them, and each has a licence of its own. “Cancel”
+stops after the present one. When one cannot be installed, the page says why, and musicctl itself is installed all the
+same. What you unticked is not ticked again by a later installer. Removing musicctl leaves the programs.
+
+Later, or in a terminal:
+
+```powershell
+musicctl setup --programs                       # which are there
+musicctl setup --install mpv yt-dlp ffmpeg      # installs those that are missing
+```
+
+An installation without questions (`/VERYSILENT`) installs none of them, unless you name them:
+`/PROGRAMS=mpv,yt-dlp,ffmpeg`. The log (`/LOG=FILE`) says what came of it.
+
+By hand, in a new terminal for each command, so that it finds what the one before installed:
 
 ```powershell
 winget install --id shinchiro.mpv     # plays
@@ -37,7 +51,7 @@ uv tool install spotdl
 ## A new version
 
 Start the new installer; the old version need not be removed. It says “Update musicctl 0.1.0 to 0.2.0” and asks
-nothing else. It closes the GUI, and the end of the installer opens it again where it was. Music that plays goes on, and
+nothing else, except for programs that are missing. It closes the GUI, and the end of the installer opens it again where it was. Music that plays goes on, and
 counting is on again if it was. Songs, playlists, plays, settings and logins stay as they are.
 
 The installer of the version that you have repairs it: it puts all files of the program back.

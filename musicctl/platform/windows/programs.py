@@ -22,6 +22,15 @@ INSTALLERS = {
     "pipx": "pipx install {}",
 }
 """How each package manager installs something; those of the system come first."""
+UNATTENDED: dict[str, tuple[str, ...]] = {
+    "winget": (
+        *("--exact", "--source", "winget", "--silent", "--disable-interactivity"),
+        *("--accept-package-agreements", "--accept-source-agreements"),
+    ),
+    "uv": (),
+    "pipx": (),
+}
+"""Those of `INSTALLERS` that ask nothing with these options: musicctl can start them itself."""
 UPDATERS = {
     "winget": ("/WinGet/", "winget upgrade --id {}"),
 }

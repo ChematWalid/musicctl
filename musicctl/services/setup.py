@@ -38,6 +38,7 @@ class Program:
         packages: Its name for each of `platform.programs.INSTALLERS` that has it.
         find: Its path; raises `MusicctlError` without it.
         ages: An old one stops working, as the services change.
+        only_for: Why not everybody needs it ("": everybody does).
     """
 
     purpose: str
@@ -45,6 +46,7 @@ class Program:
     packages: dict[str, str]
     find: Callable[[], str]
     ages: bool = False
+    only_for: str = ""
 
 
 _SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
@@ -74,6 +76,8 @@ PROGRAMS = {
         {"uv": "spotdl", "pipx": "spotdl"},
         find_spotdl,
         ages=True,
+        only_for="Only for Spotify: needed to log in and to download playlists from there. Not ticked, as you may not "
+        "use Spotify. musicctl offers it again when you do.",
     ),
     "ffmpeg": Program(
         "converting new songs, and reading their length",

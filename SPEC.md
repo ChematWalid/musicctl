@@ -342,9 +342,10 @@ Recent plays from any provider (`--source`, `-l/--limit`). `played_at` in `--jso
 - **`phone`** has the plays that an app told the server for the phone, in `<state_dir>/plays-phone.jsonl`. A play of the same song that began less than half of its length away (at least 30 seconds) is the same one, told twice.
 - `history import FILE...` reads the "Extended streaming history" of Spotify (ZIP or JSON) into `<state_dir>/plays-imported.jsonl`: songs heard for at least 30 seconds, each once, also after a second import. Only time, title, artist and album are taken from the files. One file that cannot be read stops the import before anything is written. `--json`: `{"plays", "added", "first", "last"}`; `-n` writes nothing.
 
-#### `musicctl setup [--folder F] [--look F] [--add F [--how copy|move|link]] [--count-plays on|off] [--daily on|off] [--recommendations on|off]`
+#### `musicctl setup [--programs | --install PROGRAM...] [--folder F] [--look F] [--add F [--how copy|move|link]] [--count-plays on|off] [--daily on|off] [--recommendations on|off]`
 The first questions. In a terminal without options it asks them; with `--json` or options it does what they say and prints the state ([docs/GUIDE.md](docs/GUIDE.md#the-setup-for-programs)).
 - `PROGRAMS` and `CHOICES` (`services/setup.py`) are what it offers. The choices are the timer `watch`, `recommend.daily` (`auto` or `off`) and `recommend.suggestions`; none is on before the user says so.
+- `--programs` only tells which programs are there: a line each, with name, state and text, and tabs between them. The state is `installed`, `needed`, `optional` (only Spotify needs it) or `impossible` (only the user can install it here). `--install` installs those that are missing (`services/installing.py`), with the first package manager that is there and asks for no password (`UNATTENDED`: winget, brew, uv, pipx), and prints `NAME: installed.` or why not (exit `1`). A way with `sudo` is only named. The page of the Windows installer (`packaging/windows/programs.pas`) shows these lines and has no list of its own.
 - It writes the config file in use, also one in the old place. A library whose folder is missing is never made anew (exit `1`).
 
 #### `musicctl library [show]`, `use FOLDER`, `move FOLDER | --give-up`, `add FOLDER [--copy | --move | --link]`
