@@ -10,7 +10,7 @@ use super::play_cover::{CoverUse, cover_button};
 use super::problem::explained;
 use super::remedy::remedies;
 use crate::nav::Command;
-use crate::state::activity::{Filter, Group, Removed, Run, RunState, Whereabouts, duration};
+use crate::state::activity::{Group, Removed, Run, RunState, Whereabouts, duration};
 use crate::state::covers::Art;
 use crate::state::jobs::Job;
 use crate::state::loaded::Answer;
@@ -160,11 +160,10 @@ fn picture(ui: &mut Ui<'_>, picture: Option<&RunCover>, title: &str) -> Option<I
     None
 }
 
-/// What can be done about a run that failed.
+/// What can be done about a run that failed, also if it only missed some songs.
 fn ways_out(ui: &mut Ui<'_>, run: &Run<'_>, title: &str) -> Option<ItemEvent> {
-    let failed = run.matches(Filter::Failed);
     let remedy = remedy(run.action());
-    let again = failed && run.entry.is_some_and(|entry| entry.again().is_some());
+    let again = run.entry.is_some_and(|entry| entry.again().is_some());
     if remedy.is_none() && !again {
         return None;
     }
