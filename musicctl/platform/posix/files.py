@@ -48,6 +48,11 @@ def set_mode(descriptor: int, mode: int) -> None:
     os.fchmod(descriptor, mode)
 
 
+def can_change(folder: Path) -> bool:
+    """Whether this user may add and delete files in `folder`."""
+    return os.access(folder, os.W_OK | os.X_OK)
+
+
 def others_can_read(path: Path) -> bool:
     """Whether other users can read `path`."""
     return bool(path.stat().st_mode & (stat.S_IRGRP | stat.S_IROTH))

@@ -4,6 +4,7 @@ import sys
 
 if sys.platform == "win32":
     from .windows.files import (
+        can_change,
         make_private_folder,
         move,
         others_can_read,
@@ -21,6 +22,7 @@ if sys.platform == "win32":
     )
 else:
     from .posix.files import (
+        can_change,
         make_private_folder,
         move,
         others_can_read,
@@ -38,6 +40,7 @@ else:
     )
 
 __all__ = [
+    "can_change",
     "make_private_folder",
     "move",
     "others_can_read",

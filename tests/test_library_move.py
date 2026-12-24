@@ -10,7 +10,6 @@ import json
 import os
 import shutil
 import sys
-import tempfile
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -31,9 +30,8 @@ from musicctl.ops.library import afterwards, checking, clearing, meter, moving
 from musicctl.services import last_played
 from musicctl.services.control import following
 from musicctl.services.place import Place, Song
-from tests.conftest import on_linux
+from tests.conftest import closed, second_drive
 
-SHM = Path("/dev/shm")
 SONGS = {
     "Juno Reed - Harbour.mp3": b"harbour" * 400,
     "Mira Vale - #1.mp3": b"one" * 300,
@@ -113,11 +111,8 @@ def target(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Path]:
     if request.param == "same drive":
         yield tmp_path / "new" / "Music"
         return
-    if not SHM.is_dir() or SHM.stat().st_dev == tmp_path.stat().st_dev:
-        pytest.skip("needs a second drive")
-    folder = Path(tempfile.mkdtemp(dir=SHM, prefix="musicctl-test-"))
-    yield folder / "Music"
-    shutil.rmtree(folder)
+    with second_drive(tmp_path) as folder:
+        yield folder / "Music"
 
 
 def make(root: Path) -> Path:
@@ -359,15 +354,16 @@ def test_drive_full_in_the_middle(tmp_path: Path, target: Path, monkeypatch: pyt
     assert_moved(config, target)
 
 
-@on_linux("folders have no such rights there")
 def test_no_rights(tmp_path: Path) -> None:
-    """The old files could not be deleted."""
-    config, closed = make(tmp_path), tmp_path / "closed"
-    closed.mkdir(mode=0o500)
-    assert move(config, closed / "Music") == 1
-    (tmp_path / "old" / "Tracks").chmod(0o500)
-    assert move(config, tmp_path / "new") == 1
-    (tmp_path / "old" / "Tracks").chmod(0o700)
+    """Neither to write in the new place, nor to delete the old files afterwards."""
+    config, theirs = make(tmp_path), tmp_path / "theirs"
+    theirs.mkdir()
+    with closed(theirs):
+        assert move(config, theirs / "Music") == 1
+        assert not (theirs / "Music").exists()
+    with closed(tmp_path / "old" / "Tracks"):
+        assert move(config, tmp_path / "new") == 1
+        assert in_use(config) == tmp_path / "old"
     assert not (tmp_path / "new").exists()
     assert_complete(config)
 
