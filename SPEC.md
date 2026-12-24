@@ -194,7 +194,8 @@ Batch download and add from a `.csv` or `.json` file.
 - `-p, --playlist, --into NAME [...]` — Default target playlist(s)
 - `--at POS` — Default insert position
 - `--no-dupes` / `--force` / `--move`, `--yt`, `--no-pin`, `--no-refresh`
-- `data.failed` lists the rows that were not downloaded: `[{"row", "song", "why", "choices"}]`, with `choices` as in `add`
+- A row with a wrong position fails like one that is not found; the others are added
+- `data.failed` lists the rows that were not added: `[{"row", "song", "why", "choices"}]`, with `choices` as in `add`
 
 **CSV schema** (case-insensitive headers; `playlist` and `position` override CLI defaults per row):
 ```csv
@@ -290,8 +291,8 @@ Create a sub-playlist from an existing playlist.
 - `--random N` — Random sample of `N` tracks
 - `--artist TEXT` — Filter by artist substring
 - `--match TEXT` — Filter by title/filename substring
-- `--exclude PL [PL ...]` — Set-difference (exclude tracks in other playlists)
-- `--sort artist|title|duration`, `--reverse`
+- `--exclude PL [PL ...]` — Set-difference (exclude tracks in other playlists, which must exist)
+- `--sort artist|title|duration`, `--reverse`: the order of `playlist sort`
 - `--no-pin`, `--no-refresh`
 
 #### `musicctl shuffle`
@@ -390,9 +391,10 @@ Scrobble live, until SIGTERM or Ctrl+C. Needs `busctl` (systemd) and the session
 - `--smart` rebuilds smart playlists after every play. With `--dry-run` it only logs. A second watcher exits with `3`; with `--wait` it takes over when the first one ends. `musicctl timer enable watch` runs it as a service.
 
 #### `musicctl remove` (alias: `rm`)
-Remove a track by 1-based index or substring match.
+Remove a track by 1-based index or substring match. A number above the length of the playlist is a text, such as the title `1979`; `0` matches nothing.
 - Supports `musicctl remove "<target>" -p <pl1> <pl2>...` or `musicctl remove <playlist> <target>`.
 - `... | musicctl remove -p <pl>` removes the tracks read from stdin.
+- When one of the playlists does not exist, nothing is removed (exit `2`).
 - `-p, --playlist NAME [...]`, `--no-refresh`
 
 #### `musicctl list` (alias: `ls`)
@@ -650,7 +652,7 @@ Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). A cop
 Re-import `.m3u8` playlists into `cliamp` and run `rmpc update`; with `-p, --playlist NAME [...]` only these.
 
 #### `musicctl like [FILE...] [--toggle]`, `unlike [FILE...]`, `liked`
-Liked songs are a normal playlist: `like` adds files of `Tracks/` to its end and pins them as `add` does, so a sync keeps them; `unlike` takes every copy out. Without a file: the song that plays (exit `1` if nothing plays, or it is not in the library). `--toggle` turns each around, `--no-refresh` skips reloading players.
+Liked songs are a normal playlist: `like` adds files of `Tracks/` to its end and pins them as `add` does, so a sync keeps them; `unlike` takes every copy out, also of a song whose file is gone. Without a file: the song that plays (exit `1` if nothing plays, or it is not in the library). `--toggle` turns each around, `--no-refresh` skips reloading players.
 - The playlist is `[library] liked`, else the first of `Liked`, `Liked Songs` and `Favourites` that exists, else a new `Liked`. The first like into another one than `Liked` writes the setting, so that a later `Liked` does not take its place. `playlist rename` changes the setting too; a deleted one is made again by the next like. `undo` works.
 - `--json`: `{"playlist", "liked": [files], "unliked": [files]}` with what changed. `liked` returns `{"playlist", "files"}`. `liked` is also a key of songs in `list`, `query`, `show`, `artist` and `album`, of the status of the player, and the filter field `liked:yes`.
 - An unliked song that a synced service still has comes back with the next sync: a warning says so.
