@@ -19,7 +19,7 @@ def configure(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--with-paths",
         action="store_true",
-        help="Also take folder settings from the backup (default: keep this machine's)",
+        help="Also take folders, addresses and programs from the backup (default: keep this machine's)",
     )
 
 
@@ -33,8 +33,8 @@ def _summary(report: RestoreReport, dry_run: bool) -> str:
         lines.append(f"Already here, so kept as they are: {count(report.audio_kept, 'audio file')}.")
     if report.paths_not_used:
         lines.append(
-            f"This machine's folders are kept; not used: {', '.join(report.paths_not_used)} "
-            "(--with-paths uses them)."
+            f"This machine's folders, addresses and programs are kept; not used: {', '.join(report.paths_not_used)} "
+            "(--with-paths uses them: only for a backup of your own)."
         )
     if report.missing_audio:
         lines.append(
