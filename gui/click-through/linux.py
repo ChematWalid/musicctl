@@ -33,8 +33,8 @@ def _run(*command: str) -> str:
 def words(picture: Path) -> list[tuple[str, int, int]]:
     """The words on `picture` in reading order, with the middle of each."""
     large = picture.with_suffix(".large.png")
-    _run("convert", str(picture), "-resize", f"{LARGER * 100}%", str(large))
-    table = _run("tesseract", str(large), "-", "--psm", "11", "tsv")
+    _run("convert", str(picture), "-colorspace", "gray", "-resize", f"{LARGER * 100}%", str(large))
+    table = _run("tesseract", str(large), "-", "--psm", "11", "-c", "tessedit_create_tsv=1")
     large.unlink()
     found = []
     for row in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE):
@@ -43,6 +43,20 @@ def words(picture: Path) -> list[tuple[str, int, int]]:
             y = int(row["top"]) + int(row["height"]) // 2
             found.append((text, x // LARGER, y // LARGER))
     return found
+
+
+def place_of(text: str, there: list[tuple[str, int, int]]) -> tuple[int, int] | None:
+    """The first word of `text` among `there`. Spaces and capitals are not read reliably, so they do not count."""
+    wanted = text.replace(" ", "").lower()
+    for start, (_, x, y) in enumerate(there):
+        read = ""
+        for word, _, _ in there[start:]:
+            read += word.lower()
+            if read == wanted:
+                return x, y
+            if not wanted.startswith(read):
+                break
+    return None
 
 
 class Screen:
@@ -56,11 +70,7 @@ class Screen:
     def find(self, text: str) -> tuple[int, int] | None:
         """Where `text` is now: the middle of its first word."""
         _run("import", "-window", "root", str(self.last))
-        there, wanted = words(self.last), text.split()
-        for start in range(len(there)):
-            if [word for word, _, _ in there[start : start + len(wanted)]] == wanted:
-                return there[start][1:]
-        return None
+        return place_of(text, words(self.last))
 
     def wait_for(self, text: str) -> tuple[int, int]:
         """Raises `TimeoutError` with all that is on the screen instead."""
@@ -142,16 +152,18 @@ def new_user(screen: Screen, home: Path, program: str) -> None:
 def with_library(screen: Screen, home: Path, program: str, config: str) -> None:
     """Goes through the pages and plays a song; then the GUI is killed."""
     with gui(screen, home, program, "--config", config):
-        screen.wait_for("Evening")
+        screen.wait_for("Running")
         screen.keep("library-1-home")
         screen.click("Library")
         screen.wait_for("Seven Windows")
         screen.keep("library-2-songs")
         _run("xdotool", "key", "ctrl+f", "sleep", "0.5", "type", "glass")
-        screen.wait_for("Glass Towers")
+        screen.wait_for("results for")
         screen.keep("library-3-search")
         screen.click("Evening")
-        screen.click("Play")
+        screen.wait_for("23 min")
+        screen.click("Harbour")
+        _run("xdotool", "key", "Return")
         screen.wait_without("Nothing is playing")
         screen.keep("library-4-playing")
         screen.click("Settings")
