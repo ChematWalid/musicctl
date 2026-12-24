@@ -118,9 +118,12 @@ fn a_lost_request_is_not_sent_again() {
     let server = fake.server();
     let error = server.command(&args!["shuffle", "Mix"]).unwrap_err();
     assert!(error.contains("stopped before it answered"), "{error}");
-    let sent = sent.lock().unwrap();
-    assert!(sent.len() == 1, "{sent:?}");
-    drop(sent);
+    assert_eq!(sent.lock().unwrap().len(), 1);
+    let error = server.secret("lastfm.api_key", Some("made-up-value")).unwrap_err();
+    assert!(!error.contains("made-up-value"), "{error}");
+    let sent = std::mem::take(&mut *sent.lock().unwrap());
+    let [_, secret] = &sent[..] else { panic!("sent {} times", sent.len()) };
+    assert!(secret.contains(r#""method":"secret""#) && secret.contains(r#""value":"made-up-value""#));
     server.close().unwrap();
 }
 

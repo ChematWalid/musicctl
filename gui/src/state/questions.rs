@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use cpui::{FileDialog, FileDialogOutcome, Ui};
 
 use super::model::Model;
+use super::secrets::Asked;
 use super::shared::{Shared, Task};
 
 /// Ids of the dialogs.
@@ -37,6 +38,10 @@ pub struct Prompt {
 pub struct Questions {
     pub question: Option<Question>,
     pub prompt: Option<Prompt>,
+    /// A key or password.
+    pub secret: Option<Asked>,
+    /// How often one was asked for.
+    pub secrets_asked: u64,
     files: Option<UseFiles>,
 }
 

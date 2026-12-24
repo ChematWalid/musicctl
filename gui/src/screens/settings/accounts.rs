@@ -4,6 +4,8 @@ use cpui::Ui;
 
 use crate::components::account_card::{AccountCard, AccountEvent};
 use crate::components::loaded::loaded;
+use crate::components::secret_rows::{SecretEvent, secret_rows};
+use crate::components::section::section;
 use crate::state::accounts::{Accounts, Login};
 use crate::state::shared::Shared;
 
@@ -44,9 +46,17 @@ const ACCOUNTS: [(&str, AccountCard<'static>); 3] = [
 
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts) {
     cards(ui, shared, accounts, &ACCOUNTS.map(|(service, _)| service));
-    let about = "ListenBrainz, Subsonic and Jellyfin use a token or password. For safety it never passes \
-                 through this window: put it in secrets.toml next to the config file.";
-    ui.text(about).muted().w_fill();
+    let secrets = shared.options.value.as_ref().map(|options| options.secrets.clone()).unwrap_or_default();
+    if secrets.is_empty() {
+        return;
+    }
+    let about = "Some services want one of these. Only you can read what is saved.";
+    section(ui, "Keys and passwords", about, |ui| match secret_rows(ui, &secrets) {
+        Some(SecretEvent::Set(secret)) => shared.ask_secret(ui, secret),
+        Some(SecretEvent::Remove(secret)) => shared.remove_secret(ui, secret),
+        Some(SecretEvent::Open(page)) => shared.open_url(ui, page),
+        None => {}
+    });
 }
 
 /// The logins to these services.

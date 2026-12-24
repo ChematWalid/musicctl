@@ -26,7 +26,6 @@ TERMINAL_ONLY = {
     "lyrics live": "it is for terminals and status bars",
     "lyrics plugin": "it is for terminals",
     "config init": "the first setting that the window saves makes the file",
-    "config secret": "the window sends the value in a request of its own",
     "config edit": "it opens an editor in the terminal",
     "player toggle": "its button knows which of `pause` and `resume` it is",
     "config migrate": "it is for the files of an older program",
@@ -118,6 +117,9 @@ def test_the_window_is_tested_with_the_settings_that_there_are(
     elsewhere = _of_players(tested, not_here)
     assert {key: form for key, form in tested.items() if key not in elsewhere} == _form(now)
     assert data["lists"].keys() == now["lists"].keys()
+    assert [(row["key"], set(row)) for row in data["secrets"]] == [
+        (row["key"], set(row)) for row in now["secrets"]
+    ]
 
 
 def test_a_new_command_is_noticed() -> None:

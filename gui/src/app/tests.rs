@@ -29,6 +29,7 @@ mod reading;
 mod refused;
 mod remedies;
 mod search;
+mod secrets;
 mod settings;
 mod setup;
 mod sidebar;
@@ -60,6 +61,11 @@ pub struct Fake {
     pub ended: Mutex<Vec<(JobId, Value)>>,
     started: Mutex<u64>,
     pub owned: Mutex<Option<String>>,
+    /// The keys and passwords that it was given.
+    pub secrets: Mutex<Vec<(String, Option<String>)>>,
+    /// What it answers to one.
+    pub kept: Mutex<Value>,
+    pub refuses: Mutex<Option<String>>,
     /// The player of the preview.
     pub previews: Mutex<Option<String>>,
 }
@@ -152,6 +158,11 @@ impl Client for Fake {
         }
         std::thread::sleep(Duration::from_millis(30)); // the event overtakes the answer
         Ok(json!(job))
+    }
+    fn secret(&self, key: &str, value: Option<&str>) -> Result<Value, String> {
+        self.secrets.lock().unwrap().push((key.to_owned(), value.map(str::to_owned)));
+        let refused = self.refuses.lock().unwrap().clone();
+        refused.map_or_else(|| Ok(self.kept.lock().unwrap().clone()), Err)
     }
     fn cancel(&self, _: &JobId) -> Result<(), String> {
         Ok(())

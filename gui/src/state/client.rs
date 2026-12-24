@@ -25,6 +25,9 @@ pub trait Client: Send + Sync {
     /// Starts a command line that takes long; its progress and result arrive as events.
     fn start(&self, args: &[String]) -> Result<JobId, String>;
     fn cancel(&self, job: &JobId) -> Result<(), String>;
+    /// Saves the key or password `value` of a service, or removes it; returns how it is then, without the value. It is
+    /// no command: those are logged.
+    fn secret(&self, key: &str, value: Option<&str>) -> Result<Value, String>;
     /// What the server offers and refuses: methods, commands, pipeline stages and filter fields.
     fn capabilities(&self) -> Result<Value, String>;
     /// The results of the jobs that ended.
