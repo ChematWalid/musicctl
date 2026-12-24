@@ -119,6 +119,7 @@ mod tests {
         Command::Programs,
         Command::Services,
         Command::Taste,
+        Command::Songs,
         Command::Rules,
         Command::CountPlays,
         Command::ImportPlays,
@@ -128,7 +129,7 @@ mod tests {
         Command::AddSong,
         Command::Pushed,
         Command::Problems,
-        Command::OpenRestored,
+        Command::OpenOffered,
         Command::QueryWords,
         Command::WriteLyrics,
     ];

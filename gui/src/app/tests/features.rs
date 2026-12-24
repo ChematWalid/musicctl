@@ -375,7 +375,8 @@ fn a_query_that_changes_something_is_never_run_twice() {
     harness.type_text("Mine");
     harness.click(Role::Button, "Save");
     let lines = until_called(&client, &mut harness, "import");
-    assert!(lines[0].starts_with("import --replace --playlist=Mine -- "), "{lines:?}");
+    assert_eq!(lines[0], "undo --list -- Mine", "how it will be called");
+    assert!(lines[1].starts_with("import --replace --playlist=Mine -- "), "{lines:?}");
 }
 
 #[test]

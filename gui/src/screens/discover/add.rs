@@ -3,6 +3,7 @@
 use cpui::{IconName, Ui};
 
 use crate::components::own_keys::take_keys;
+use crate::components::playlist_field::{playlist_target, refusal};
 use crate::components::section::section;
 use crate::screens::refused;
 use crate::state::shared::Shared;
@@ -11,7 +12,7 @@ use crate::theme::{size, space};
 #[derive(Default)]
 pub struct Add {
     pub(super) song: String,
-    target: String,
+    pub(super) target: String,
 }
 
 impl Add {
@@ -24,22 +25,10 @@ impl Add {
                 .field("Song")
                 .description(song)
                 .children(|ui| ui.text_input(&mut self.song).aria_label("Song").w_fill().submitted());
-            let names = shared.playlist_options();
-            let mut created = None;
-            ui.field("Playlist").children(|ui| {
-                ui.combobox(&mut self.target, &names)
-                    .creatable(&mut created)
-                    .placeholder("Choose one, or type a new name")
-                    .aria_label("Playlist")
-                    .w_fill();
-            });
-            if let Some(name) = created {
-                self.target = name;
-            }
-            if !self.target.is_empty() && !names.iter().any(|(name, _)| *name == self.target) {
-                ui.text(format_args!("New playlist: {}", self.target)).muted().text_sm();
-            }
-            let ready = !self.song.trim().is_empty() && !self.target.trim().is_empty();
+            let playlists = shared.known_playlists();
+            let typed = playlist_target(ui, &mut self.target, playlists) || typed;
+            let usable = !self.target.trim().is_empty() && refusal(&self.target, playlists).is_none();
+            let ready = !self.song.trim().is_empty() && usable;
             let add = ui.button("Add").icon(IconName::Download).primary().disabled(!ready).clicked();
             if ready && (add || typed) {
                 let song = std::mem::take(&mut self.song);
