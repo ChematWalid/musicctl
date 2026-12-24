@@ -27,7 +27,7 @@ Songs/                          # wherever `[paths]` says
 ~/.local/state/musicctl/
 ├── tracks_index.json           # Spotify song_id -> filename in Tracks/
 ├── merged_files.json          # Merged duplicate -> file that replaced it
-├── trash/<time>/              # Files that `duplicates --merge` replaced (never emptied) or that went with a day (emptied after `daily_trash_days`), and `contents.json`, the list of them
+├── trash/<time>/              # Files that `duplicates --merge` replaced (emptied only by `library empty-trash`) or that went with a day (also after `daily_trash_days`), and `contents.json`, the list of them
 ├── daily.json                 # The daily playlists: when, from what, what each downloaded; and songs that stay
 ├── favourites.json             # Playlists at the top of the window's list
 ├── local_additions.json        # Locally added/pinned tracks preserved by spotify-sync
@@ -358,14 +358,17 @@ The first questions. In a terminal without options it asks them; with `--json` o
 - `--programs` only tells which programs are there: a line each, with name, state and text, and tabs between them. The state is `installed`, `needed` or `impossible` (only the user can install it here). `--install` installs those that are missing (`services/installing.py`), with the first package manager that is there and asks for no password (`UNATTENDED`: winget, brew, uv, pipx), and prints `NAME: installed.` or why not (exit `1`). A way with `sudo` is only named. The page of the Windows installer (`packaging/windows/programs.pas`) shows these lines and has no list of its own.
 - It writes the config file in use, also one in the old place. A library whose folder is missing is never made anew (exit `1`).
 
-#### `musicctl library [show]`, `use FOLDER`, `move FOLDER | --give-up`, `add FOLDER [--copy | --move | --link]`
-The folders of the library. A library folder has `Tracks/` and `Playlists/`. `library` followed by a clause, a filter or `|` is the stage of that name.
+#### `musicctl library [show]`, `use FOLDER`, `move FOLDER | --give-up`, `add FOLDER [--copy | --move | --link]`, `keep`, `empty-trash`
+The folders of the library, and what the trash takes: `"trash": {"folder", "songs", "size", "same_disk"}`. A library folder has `Tracks/` and `Playlists/`. `library` followed by a clause, a filter or `|` is the stage of that name.
 - `use` takes a folder that has `Tracks/`, or an empty one, outside of the songs, playlists and state folders (exit `2` otherwise). Nothing is moved.
 - `move`: `<state_dir>/library_move.json` (the plan) is written first, then each file gets its copy under a temporary name, is read back, compared, renamed, and noted in `library_move.jsonl` with size, time and inode of the original. On one drive a hard link takes the place of the copy. When a whole pass finds nothing new or changed, the config is replaced in one step; then playlists are exported to the players, the last list is changed, and the old files go.
 - Only files with a line in `library_move.jsonl` that still have the noted size, time and inode are deleted, and links in playlist folders that lead to them. `left` names the rest. A copy must be there and not be empty at that moment. A file that another program has open is named in `notes`; the plan stays, and the same command deletes it later.
 - Every step can be repeated: the same command goes on. Another target is refused until then; `--give-up` forgets the plan.
 - Refused before anything is written: too little space (100 MB must stay free), missing rights, a folder that has `Tracks/` or `Playlists/` already. Names that the new drive does not take are refused before the plan.
 - `add` searches the folders inside, without hidden ones. Names are `Artist - Title` from the tags, else the file name; a different file with the same name gets " (2)". Songs that the library has by artist and title, or byte for byte, are left out. `--move` deletes the files at the end, after the new names are on the drive, and only those whose copy was compared; exit `1` if a file failed.
+- `keep` goes on with an empty folder that was taken for the place of a missing disk.
+- `empty-trash` deletes for good what is in the trash, and only what its `contents.json` lists. It is never done by itself; a terminal asks first. `{"songs", "size", "failed": [folder]}`, exit `1` when a folder could not be emptied.
+- A full disk ends a command with `The disk is full: PATH cannot be written.` and the `action` `full_disk`, or only `The disk is full.` when yt-dlp or spotDL say so.
 
 #### `musicctl wrapped [YEAR]`
 Your year in music, from `[history] source`: the calendar year in local time, by default this one. Nothing is asked or sent; it works on any day.
