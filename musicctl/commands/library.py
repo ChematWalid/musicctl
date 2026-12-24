@@ -12,7 +12,9 @@ from ..core.lock import library_lock
 from ..errors import EXIT_PARTIAL, UsageError
 from ..ops.library import adding, folders, moving, plan
 from ..ops.library.folders import FolderState
+from ..ops.library.identity import remember
 from ..ui.plural import count
+from ..ui.prompt import confirm
 from .base import CommandSpec, Context, register
 
 SHOWN = 10
@@ -124,6 +126,11 @@ def _use(ctx: Context) -> int:
 
 def _keep(ctx: Context) -> int:
     """Go on with the folders as they are."""
+    if folders.begins_anew(ctx.cfg) and not (ctx.out.json_mode or ctx.dry_run):
+        confirm(
+            "The library begins empty in this folder, and the next sync downloads the songs again. "
+            "Nothing is changed on the disk that is not connected."
+        )
     folders.keep(ctx.cfg, ctx.dry_run)
     ctx.out.emit(state(ctx), f"The library stays in {ctx.cfg.tracks_dir}, as it is now.")
     return 0
@@ -168,6 +175,8 @@ def _add(ctx: Context) -> int:
     how: adding.How = ctx.args.how or "copy"
     with _locked(ctx):
         done = adding.add(ctx.cfg, ctx.args.folder, how, ctx.dry_run, bar)
+    if not ctx.dry_run:
+        remember(ctx.cfg)
     bar.finish("Songs added")
     verb = "would be added" if ctx.dry_run else "added"
     text = (

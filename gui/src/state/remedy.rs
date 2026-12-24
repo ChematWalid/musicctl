@@ -4,6 +4,9 @@ use super::problem::Action;
 use super::shared::Shared;
 use crate::nav::Command;
 
+/// The first button when the disk of the library is not there.
+pub const LOOK_AGAIN: (&str, Command) = ("Look again", Command::LookAgain);
+
 /// The name of a button for `action`, and what it asks for. `None` where only the place of the message knows what
 /// it is about, such as which playlist.
 pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
@@ -13,8 +16,10 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         | Action::LoginLastfm
         | Action::Accounts
         | Action::SetSecret => ("Open Accounts", Command::Accounts),
-        Action::MoveLibrary | Action::ShowLibrary => ("Show the folders", Command::Folders),
-        Action::KeepLibrary => ("Use the empty folder", Command::KeepLibrary),
+        Action::MoveLibrary | Action::ShowLibrary | Action::ConnectDisk => {
+            ("Show the folders", Command::Folders)
+        }
+        Action::KeepLibrary => ("Use the empty folder…", Command::KeepLibrary),
         Action::AddSongs => ("Add songs from a folder", Command::Folders),
         Action::AddSong => ("Add a song", Command::AddSong),
         Action::InstallPrograms | Action::UpdatePrograms => ("Show the programs", Command::Programs),
@@ -31,8 +36,11 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
 }
 
 impl Shared {
-    /// The same, but nothing that the system here cannot do.
+    /// The one for a message that has room for one, and nothing that the system here cannot do.
     pub fn remedy(&self, action: Action) -> Option<(&'static str, Command)> {
+        if action.is_missing_disk() {
+            return Some(LOOK_AGAIN);
+        }
         remedy(action).filter(|(_, command)| *command != Command::CountPlays || !self.without_timers)
     }
 }

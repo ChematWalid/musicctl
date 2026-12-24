@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
-from contextlib import nullcontext
 from dataclasses import dataclass
 
 from ..app import App
@@ -132,9 +131,9 @@ def run_command(spec: CommandSpec, ctx: Context) -> int:
     """
     if spec.needs_library(ctx.args):
         refuse_missing(ctx.cfg)
-    if ctx.dry_run:
+    if not spec.mutates or ctx.dry_run:
         return spec.run(ctx)
-    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout) if spec.mutates else nullcontext():
+    with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
         code = spec.run(ctx)
     remember(ctx.cfg)
     return code

@@ -53,14 +53,14 @@ def test_nothing_goes_on_with_the_empty_place_of_a_disk(
 ) -> None:
     unplug(used, folder)
     code, _, err = run(*words.split())
-    assert code == 1 and str(used / folder) in err and "Is its disk connected?" in err
+    assert code == 1 and str(used / folder) in err and "Connect its disk first." in err
     assert list((used / folder).iterdir()) == []
 
 
 def test_the_folders_are_shown_with_what_is_wrong(run: Run, used: Path) -> None:
     unplug(used, "Tracks")
     code, out, _ = run("--json", "library")
-    assert code == 0 and "disk connected" in json.loads(out)["data"]["songs"]["problem"]
+    assert code == 0 and "disk first" in json.loads(out)["data"]["songs"]["problem"]
 
 
 def test_everything_is_back_with_the_disk(run: Run, used: Path) -> None:
@@ -87,6 +87,32 @@ def test_who_made_the_folder_anew_says_so_once(run: Run, used: Path) -> None:
     assert run("list")[0] == 0 and run("list")[0] == 0
 
 
+@pytest.mark.parametrize(("said", "code"), [("n", 1), ("y", 0)])
+def test_a_terminal_asks_before_the_empty_folder_is_used(
+    run: Run, used: Path, monkeypatch: pytest.MonkeyPatch, said: str, code: int
+) -> None:
+    unplug(used, "Tracks")
+    asked: list[str] = []
+
+    def answer(text: str) -> str:
+        asked.append(text)
+        return said
+
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", answer)
+    assert run("library", "keep")[0] == code
+    assert "downloads the songs again" in asked[0] and "Nothing is changed on the disk" in asked[0]
+    assert run("list")[0] == int(said == "n")
+
+
+def test_nobody_is_asked_when_nothing_begins_anew(
+    run: Run, used: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda _: pytest.fail("asked"))
+    assert used and run("library", "keep")[0] == 0
+
+
 def test_a_missing_folder_cannot_be_kept(run: Run, used: Path) -> None:
     (used / "Tracks").rename(used / "away")
     assert run("library", "keep")[0] == 1
@@ -96,9 +122,17 @@ def test_a_missing_folder_cannot_be_kept(run: Run, used: Path) -> None:
 def test_another_disk_with_songs_is_the_library(run: Run, used: Path) -> None:
     unplug(used, "Tracks")
     (used / "Tracks" / "New - Song.mp3").write_bytes(b"ID3")
-    assert run("list")[0] == 0
+    assert run("like", "New - Song.mp3")[0] == 0
     empty(used / "Tracks")
     assert run("list")[0] == 0
+
+
+def test_songs_that_were_only_added_are_known_too(run: Run, sandbox: Path) -> None:
+    (sandbox / "from").mkdir()
+    (sandbox / "from" / "New - Song.mp3").write_bytes(b"ID3")
+    assert run("library", "add", str(sandbox / "from"))[0] == 0
+    unplug(sandbox, "Tracks")
+    assert run("list")[0] == 1
 
 
 def test_a_library_that_was_never_filled_is_no_missing_disk(run: Run, sandbox: Path) -> None:
@@ -112,5 +146,5 @@ def test_a_damaged_note_stops_nothing(run: Run, used: Path) -> None:
     note = load_config(used / "config.toml").state_dir / "library_folders.json"
     for text in ("{", "[]"):
         note.write_text(text)
-        assert run("list")[0] == 0
+        assert run("like", "Beta - Two.mp3")[0] == 0
     assert json.loads(note.read_text())
