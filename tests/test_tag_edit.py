@@ -17,11 +17,13 @@ from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.liked import liked_files
 from musicctl.core.models import TrackResult
-from musicctl.errors import MusicctlError
+from musicctl.errors import FileInUseError, MusicctlError, UsageError
 from musicctl.history.base import Play
 from musicctl.history.stats import plays_by_file
 from musicctl.ops.likes import change
-from musicctl.smart.tags import has_cover
+from musicctl.phone.catalogue import read_catalogue
+from musicctl.smart.tags import TagCache, has_cover
+from musicctl.sync.matching import scan_tracks
 from musicctl.tagging import edit as editing
 from musicctl.tagging.edit import KEEP_PER_SONG, TagEdits, edit, read_values, undo_edit
 from musicctl.tagging.write import open_tags, write_cover, write_gain
@@ -100,19 +102,101 @@ def test_what_cannot_be_is_refused_before_anything_changes(
     assert not TagEdits(cfg.state_dir).songs
 
 
-def test_a_failure_leaves_the_file_and_no_other(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
+FAILURES = {
+    "full": (OSError("No space left on device"), MusicctlError, "No space left"),
+    "in use": (FileInUseError("x cannot be changed"), FileInUseError, "is being played.*Stop it"),
+    "interrupted": (KeyboardInterrupt(), KeyboardInterrupt, ""),
+}
+
+
+@pytest.mark.parametrize("step", ["write_fields", "replace"])
+@pytest.mark.parametrize(("error", "raised", "words"), FAILURES.values(), ids=FAILURES)
+def test_a_failure_leaves_the_file_and_what_is_remembered(
+    cfg: MusicConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    step: str,
+    error: BaseException,
+    raised: type[BaseException],
+    words: str,
+) -> None:
     song = tone(cfg.tracks_dir / "Alpha - Song.mp3")
+    first = read_values(song)["title"]
+    edit(cfg, song.name, {"title": ["Mine"]})
     before, there = song.read_bytes(), sorted(cfg.tracks_dir.iterdir())
+    remembered = TagEdits(cfg.state_dir).songs
 
-    def full(*_: object) -> None:
-        raise OSError("No space left on device")
+    def fail(*_: object) -> None:
+        raise error
 
-    for name in ("write_fields", "replace"):
-        with monkeypatch.context() as broken, pytest.raises(MusicctlError, match="No space left"):
-            broken.setattr(editing, name, full)
-            edit(cfg, song.name, {"title": ["X"]})
+    for attempt in (lambda: edit(cfg, song.name, {"title": ["X"]}), lambda: undo_edit(cfg, song.name)):
+        with monkeypatch.context() as broken, pytest.raises(raised, match=words):
+            broken.setattr(editing, step, fail)
+            attempt()
         assert song.read_bytes() == before
         assert sorted(cfg.tracks_dir.iterdir()) == there
+        assert TagEdits(cfg.state_dir).songs == remembered
+    undo_edit(cfg, song.name)
+    assert read_values(song)["title"] == first, "the earlier edit can still be undone"
+
+
+def test_a_song_that_is_played_says_what_to_do(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    song = tone(cfg.tracks_dir / "Alpha - Song.mp3")
+
+    def in_use(_: Path, target: Path) -> None:
+        raise FileInUseError(f"{target} cannot be changed")
+
+    monkeypatch.setattr(editing, "replace", in_use)
+    code, said = run(cfg, capsys, "tag", "edit", song.name, "--title=X")
+    assert code == 1
+    assert said["error"]["message"] == (
+        "'Alpha - Song.mp3' is being played, or another program has it open. "
+        "Stop it or play another song, then try again. Nothing was changed."
+    )
+
+
+def test_an_edit_that_was_cut_off_before_the_file_changed_never_happened(cfg: MusicConfig) -> None:
+    song = tone(cfg.tracks_dir / "Alpha - Song.mp3")
+    first = read_values(song)["title"]
+    edits = TagEdits(cfg.state_dir)
+    edits.add(song.name, {"title": first}, {"title": ["Never"]})
+    edits.save()
+    with pytest.raises(UsageError, match="were not edited"):
+        undo_edit(cfg, song.name)
+    edit(cfg, song.name, {"title": ["Mine"]})
+    edits = TagEdits(cfg.state_dir)
+    edits.add(song.name, {"title": ["Mine"]}, {"title": first})
+    edits.save()
+    undo_edit(cfg, song.name)
+    assert read_values(song)["title"] == first
+
+
+@every_format
+def test_nothing_takes_the_unfinished_copy_for_a_song(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, ext: str
+) -> None:
+    song = tone(cfg.tracks_dir / f"Alpha - Song.{ext}")
+    app = open_app(cfg)
+    seen: list[bool] = []
+
+    def listed() -> list[set[str]]:
+        return [
+            set(TagCache(cfg.state_dir).scan(cfg.tracks_dir)),
+            {path.name for path in scan_tracks(cfg.tracks_dir, {}).values()},
+            {found.filename for found in read_catalogue(app, app.context()).songs.values()},
+        ]
+
+    before = listed()
+
+    def look(copy: Path, _: Path) -> None:
+        assert copy in cfg.tracks_dir.iterdir()
+        seen.append(listed() == before)
+
+    monkeypatch.setattr(editing, "replace", look)
+    edit(cfg, song.name, {"title": ["X"]})
+    assert seen == [True]
+    assert all(song.name in names for names in before)
 
 
 def test_undo_does_not_overwrite_what_somebody_else_changed(cfg: MusicConfig) -> None:
