@@ -8,11 +8,11 @@ from dataclasses import dataclass
 from ..core.config import MusicConfig
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
-from ..errors import MusicctlError
+from ..errors import MusicctlError, PlaylistNotFoundError
 from ..ui.plural import count
 from .context import EvalContext
 from .engine import evaluate, to_entries
-from .rules import SmartRule, rules_from_config
+from .rules import SmartRule, rules_from_config, same_name
 
 log = logging.getLogger("musicctl")
 
@@ -35,6 +35,26 @@ def configured_rules(cfg: MusicConfig) -> list[SmartRule]:
     return rules_from_config(cfg.section("smart"))
 
 
+def _all_used(name: str, uses: dict[str, set[str]]) -> set[str]:
+    """`name`, the playlists that its rule names, those that theirs name, and so on."""
+    found, todo = {name}, [name]
+    while todo:
+        new = uses.get(todo.pop(), set()) - found
+        found |= new
+        todo += new
+    return found
+
+
+def in_order(rules: list[SmartRule]) -> list[SmartRule]:
+    """
+    `rules` so that each comes after those whose playlists it uses. The others, and a circle, keep their order.
+
+    A rule uses more playlists than any that it uses itself, and in a circle all use the same.
+    """
+    uses = {same_name(r.name): set(map(same_name, r.playlists)) for r in rules}
+    return sorted(rules, key=lambda r: len(_all_used(same_name(r.name), uses)))
+
+
 def refresh_rules(
     cfg: MusicConfig,
     store: PlaylistStore,
@@ -43,7 +63,9 @@ def refresh_rules(
     progress: StepProgress = no_progress,
 ) -> list[RefreshResult]:
     """
-    Evaluate `rules` and overwrite their playlists.
+    Evaluate `rules` and overwrite their playlists, those that others use first.
+
+    A rule that names a playlist that is gone is left out, with a warning: its own playlist stays as it is.
 
     Raises:
         MusicctlError: If Tracks/ is missing (an unmounted drive would empty every playlist).
@@ -51,11 +73,16 @@ def refresh_rules(
     if rules and not dry_run and not cfg.tracks_dir.is_dir():
         raise MusicctlError(f"Songs folder is missing: {cfg.tracks_dir}; smart playlists were not rebuilt.")
     ctx = EvalContext(cfg, store, progress=progress)
-    results: list[RefreshResult] = []
-    for rule in rules:
-        entries = to_entries(store, evaluate(rule, ctx))
+    songs: dict[str, int] = {}
+    for rule in in_order(rules):
+        try:
+            entries = to_entries(store, evaluate(rule, ctx))
+        except PlaylistNotFoundError as exc:
+            log.warning("The smart playlist '%s' stays as it is. %s", rule.name, exc)
+            continue
         store.save(store.resolve(rule.name), entries, dry_run=dry_run)
+        ctx.filled(rule.name, {entry.filename for entry in entries})
         log.info("Smart playlist '%s': %s", rule.name, count(len(entries), "song"))
-        results.append(RefreshResult(rule.name, len(entries)))
+        songs[rule.name] = len(entries)
     ctx.save()
-    return results
+    return [RefreshResult(rule.name, songs[rule.name]) for rule in rules if rule.name in songs]

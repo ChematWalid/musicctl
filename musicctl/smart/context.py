@@ -5,13 +5,15 @@ from __future__ import annotations
 import copy
 import re
 from collections import Counter
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import cached_property
 from typing import TYPE_CHECKING
 
 from ..core.config import MusicConfig
-from ..core.liked import liked_files
+from ..core.liked import liked_files, liked_name
 from ..core.merged import merged_files
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
@@ -19,6 +21,7 @@ from ..history import DEFAULT, HISTORY
 from ..history.base import Play
 from ..history.stats import FilePlays, count_plays, played_files
 from ..search import SearchIndex
+from .rules import filled_by_rules, same_name
 from .tags import TagCache, Tags
 
 if TYPE_CHECKING:
@@ -60,6 +63,7 @@ class EvalContext:
         self.progress = progress
         self.store = store
         self.now = now or datetime.now(UTC)
+        self.provider = default_history(cfg)
         self._plays: dict[str, list[Play]] = {}
         self._files: dict[str, list[str | None]] = {}
         self._membership: dict[str, set[str]] = {}
@@ -81,8 +85,17 @@ class EvalContext:
         return self.tags.get(c.filename, c.tags) if c.filename else c.tags
 
     def plays_of(self, c: Candidate) -> FilePlays | None:
-        """All recorded plays of one track in the default history (None when never played)."""
-        return self.file_plays(default_history(self.cfg), 0).get(c.filename)
+        """All plays of one track in the history that counts now (None when never played)."""
+        return self.file_plays(self.provider, 0).get(c.filename)
+
+    @contextmanager
+    def counting(self, provider: str) -> Iterator[None]:
+        """Let the plays of the history `provider` count inside the block ("": no other one than before)."""
+        before, self.provider = self.provider, provider or self.provider
+        try:
+            yield
+        finally:
+            self.provider = before
 
     @cached_property
     def index(self) -> SearchIndex:
@@ -154,6 +167,17 @@ class EvalContext:
             self._membership[name] = {e.filename for e in self.store.load(name)}
         return self._membership[name]
 
+    def is_gone(self, playlist: str) -> bool:
+        """Whether there is no such playlist. The liked songs and those of a rule may only not be there yet."""
+        name = self.store.resolve(playlist)
+        later = {same_name(liked_name(self.store)), *filled_by_rules(self.cfg)}
+        return not (self.store.exists(name) or name in self._membership or same_name(name) in later)
+
+    def filled(self, playlist: str, filenames: Collection[str]) -> None:
+        """`playlist` has these songs now, or would have them after a dry run."""
+        self._membership[self.store.resolve(playlist)] = set(filenames)
+        self.__dict__.pop("playlists", None)
+
     def file_plays(self, provider: str, within_days: int) -> dict[str, FilePlays]:
         """Plays per library file from `provider`, limited to the last `within_days` (0 = all)."""
         key = (provider, within_days)
@@ -175,7 +199,7 @@ class EvalContext:
         return self._files[provider]
 
     def fill_plays(self, tracks: list[Candidate]) -> None:
-        """Set the plays of `tracks` from the default history."""
+        """Set the plays of `tracks`."""
         for t in tracks:
             played = self.plays_of(t)
             t.plays, t.last_played = (played.count, played.last_played) if played else (0, None)

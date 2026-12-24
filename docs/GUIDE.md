@@ -525,6 +525,10 @@ musicctl smart save "Rap Mix" --rule '{"genre": ["rap"], "sort": "plays", "limit
 musicctl smart delete "Rap Mix" --playlist   # the rule and its playlist
 ```
 
+`artist`, `title` and `genre` look into the tags, `artist` and `title` into the file name too; accents do not matter
+for `artist` and `genre`. A rule may use the playlist of another one: that one is filled first. A rule that names a
+playlist that is gone, such as one you renamed, is not filled again until you correct it; musicctl says so.
+
 Filters: `source`, `artist`, `title` (regex), `genre`, `year_min/max`, `duration_min/max`,
 `in_playlist`, `not_in_playlist`, `played_min/max`, `played_within_days`, `never_played`,
 `added_within_days`, `where` (see Filters in section 3). Sort: `plays`, `last_played`, `added`, `artist`, `title`, `duration`,
