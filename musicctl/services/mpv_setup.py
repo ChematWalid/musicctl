@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from ..core.config import MusicConfig
+from ..download.cookies import for_mpv
 from ..download.tools import find_ytdlp
 from ..errors import MusicctlError
 from ..platform.ipc import address, problem
@@ -48,11 +49,12 @@ def _socket_option(folder: Path, background: bool) -> list[str]:
     return [f"--input-ipc-server={socket}"]
 
 
-def preview_setup(folder: Path, settings: PlayerSettings, background: bool) -> list[str]:
+def preview_setup(cfg: MusicConfig, folder: Path, settings: PlayerSettings, background: bool) -> list[str]:
     """Options to stream links through yt-dlp and leave nothing behind, whatever mpv's own configuration says."""
     options = [
         *("--ytdl=yes", "--ytdl-format=bestaudio/best"),
         f"--script-opts-append=ytdl_hook-ytdl_path={find_ytdlp()}",
+        *for_mpv(cfg),
         *("--load-scripts=no", "--save-position-on-quit=no", "--shuffle=no"),
         *mpv_options(replace(settings, repeat="off")),
         *_socket_option(folder, background),
