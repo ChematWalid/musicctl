@@ -8,6 +8,7 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from typing import Any
 
+from ..core.activity import new_id
 from ..core.jobs import Job, current_job
 from ..events import Event
 
@@ -20,8 +21,9 @@ client_name: ContextVar[str] = ContextVar("musicctl_client", default="")
 class ServerJob(Job):
     """A command started with `start`; what happens in it is published as events."""
 
-    def __init__(self, ident: int, publish: Callable[[Event], None]) -> None:
+    def __init__(self, ident: int, publish: Callable[[Event], None], title: str = "") -> None:
         super().__init__(waits=True, on_progress=self._progress, client=client_name.get())
+        self.title, self.entry = title, new_id()
         self.ident = ident
         self.publish = publish
         self.thread: threading.Thread | None = None

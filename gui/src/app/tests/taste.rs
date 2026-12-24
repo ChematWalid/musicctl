@@ -137,7 +137,7 @@ fn without_anything_the_page_is_offered_and_nothing_is_red() {
     let (client, mut harness) = start_empty(likes(&[], &[]));
     let nothing = "There is nothing to start from yet. Say what you like, or play some music.";
     let refused = json!({"ok": false, "data": null, "meta": {"warnings": []},
-        "error": {"type": "MusicctlError", "message": nothing, "exit_code": 1, "action": "choose_taste"}});
+        "error": {"type": "NothingYetError", "message": nothing, "exit_code": 1, "action": "choose_taste"}});
     client.answers.lock().unwrap().insert(0, ("recommend --size".into(), refused));
     harness.app.page = Page::Discover;
     harness.settle();

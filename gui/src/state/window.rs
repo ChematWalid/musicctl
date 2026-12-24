@@ -127,6 +127,12 @@ impl Window {
         }
     }
 
+    /// Where it is kept, and what else belongs to the GUI.
+    pub fn folder(&self) -> PathBuf {
+        let folder = self.path.as_deref().and_then(Path::parent).map(Path::to_owned);
+        folder.unwrap_or_else(|| std::env::temp_dir().join("musicctl-gui"))
+    }
+
     /// Saves a change a moment after it was made. For every frame.
     pub fn keep(&mut self, ui: &mut Ui<'_>) {
         let now = ui.elapsed();
