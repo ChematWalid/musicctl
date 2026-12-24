@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +15,9 @@ import pytest
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
 from musicctl.core.lock import library_lock, lock_holder
+from musicctl.platform import timers as system
+from musicctl.platform.task import TaskState
+from musicctl.services import timers
 from musicctl.services import watch as watching
 from tests.conftest import TIMERS, executable
 
@@ -146,3 +150,18 @@ def test_a_waiting_watcher_takes_over_and_never_counts_beside_another(
     monkeypatch.setattr(watching, "_watch", lambda *_: begun.append(other.poll()) or 0)
     assert watching.watch(cfg, [], wait=True) == 0
     assert begun == [0]
+
+
+def test_all_are_turned_off_at_once(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The installer for Windows asks for this: a list of its own could forget one."""
+    off = []
+    monkeypatch.setattr(system, "disable", lambda task: off.append(task.name))
+    monkeypatch.setattr(system, "state", lambda task: TaskState(enabled=False, own=False))
+    assert main(["-c", str(cfg.path), "--json", "timer", "disable", "all"]) == 0
+    assert off == [known.unit for known in timers.TIMERS.values()]
+    assert [it["name"] for it in json.loads(capsys.readouterr().out)["data"]] == list(timers.TIMERS)
+    assert main(["-c", str(cfg.path), "timer", "enable", "all"]) == 2
+    installer = Path(__file__).parent.parent / "packaging" / "windows" / "musicctl.iss"
+    assert re.findall(r"timer disable (\w+)", installer.read_text(encoding="utf-8")) == ["all"]

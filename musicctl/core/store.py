@@ -115,7 +115,7 @@ class PlaylistStore:
             old_text = self._text(name)
             if old_text != new_text:
                 self._snapshot(name, old_text)
-            atomic_write_text(path, new_text)
+            atomic_write_text(path, new_text, lasting=old_text != new_text)
         self.export(name, entries, dry_run)
 
     def export(self, name: str, entries: list[PlaylistEntry], dry_run: bool = False) -> None:

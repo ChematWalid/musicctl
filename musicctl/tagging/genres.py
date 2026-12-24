@@ -13,6 +13,7 @@ from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.naming import AUDIO_EXTENSIONS
 from ..core.progress import StepProgress, no_progress
+from ..core.rewriting import rewriting
 from ..errors import MusicctlError
 from ..platform.reading import read_json_if_there
 from ..smart.tags import read_tags
@@ -159,12 +160,13 @@ class _Lookups:
         return genres
 
 
-def _tag(path: Path, genres: list[str], report: GenreReport, dry_run: bool) -> None:
+def _tag(cfg: MusicConfig, path: Path, genres: list[str], report: GenreReport, dry_run: bool) -> None:
     if len(report.examples) < 10:
         report.examples.append(f"{path.stem}: {', '.join(genres)}")
     if not dry_run:
         try:
-            write_fields(path, {"genre": genres})
+            with rewriting(path, cfg.playlists_dir) as copy:
+                write_fields(copy, {"genre": genres})
         except MusicctlError as exc:
             log.warning("%s", exc)
             report.failed += 1
@@ -207,7 +209,7 @@ def tag_genres(
             elif not genres:
                 report.no_genre_found += 1
             else:
-                _tag(path, [g.title() for g in genres[:max_genres]], report, dry_run)
+                _tag(cfg, path, [g.title() for g in genres[:max_genres]], report, dry_run)
     finally:
         report.lookups = lookups.count
         lookups.cache.save()
