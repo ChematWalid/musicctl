@@ -40,11 +40,13 @@ fn is_off(harness: &Harness<Gui>, button: &str) -> bool {
 
 #[test]
 fn a_new_name_is_chosen_with_enter_and_the_song_lands_there() {
-    for (setup, look) in [
-        (Setup::new().size(1200, 760), "light"),
-        (Setup::new().size(900, 480).theme(theme::dark(Tint::default())), "dark"),
+    for (setup, (width, height), look) in [
+        (Setup::new(), (1200, 760), "light"),
+        (Setup::new().theme(theme::dark(Tint::default())), (900, 480), "dark"),
     ] {
         let (client, mut harness) = form(setup);
+        harness.resize(width, height);
+        harness.settle();
         type_playlist(&mut harness, "Road/trip");
         assert!(harness.find(Role::ListBoxOption, "Create “Road/trip”").is_some());
         picture(&harness, &format!("new-playlist-typed-{look}"));
