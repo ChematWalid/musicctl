@@ -128,6 +128,7 @@ def _save(ctx: Context) -> None:
 
 
 def _delete(ctx: Context) -> None:
+    """The library is locked first: when the library is busy, the rule stays too."""
     [name] = ctx.args.names
     deleted = ""
 
@@ -141,7 +142,6 @@ def _delete(ctx: Context) -> None:
 
     with_playlist = ctx.args.playlist
     locked = with_playlist and not ctx.dry_run
-    # Locked first: when the library is busy, the rule stays too.
     with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout) if locked else nullcontext():
         app = replace(ctx.app, cfg=rewrite_config(ctx, edit))
         playlist = ctx.store.resolve(deleted)

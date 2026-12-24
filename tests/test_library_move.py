@@ -1,4 +1,8 @@
-"""Moving the library: at every moment one place is complete, and only what was compared is deleted."""
+"""
+Moving the library: at every moment one place is complete, and only what was compared is deleted.
+
+The hook cannot be removed again, so `on` turns it off.
+"""
 
 from __future__ import annotations
 
@@ -38,7 +42,8 @@ SONGS = {
     "#Mira - Low.opus": b"low" * 100,
 }
 LISTS = {"Mix": list(SONGS)[:3], "\u6d77": list(SONGS)[2:]}
-ADDED = 1_600_000_000_123_456_700  # NTFS keeps steps of 100 ns
+ADDED = 1_600_000_000_123_456_700
+"""NTFS keeps steps of 100 ns."""
 
 
 class Killed(BaseException):
@@ -73,8 +78,9 @@ class Disk:
 
     @staticmethod
     def _changes(event: str, args: tuple[Any, ...]) -> bool:
+        """`os.fdopen` changes nothing, and nobody would close the file."""
         if event == "open":
-            if isinstance(args[0], int):  # `os.fdopen`: that changes nothing, and nobody would close the file
+            if isinstance(args[0], int):
                 return False
             return bool((args[2] or 0) & (os.O_WRONLY | os.O_RDWR | os.O_CREAT))
         return event in (
@@ -89,12 +95,13 @@ class Disk:
 
 
 DISK = Disk()
-sys.addaudithook(lambda event, args: DISK(event, args))  # cannot be removed again: `on` turns it off
+sys.addaudithook(lambda event, args: DISK(event, args))
 
 
 @pytest.fixture(autouse=True)
 def disk(monkeypatch: pytest.MonkeyPatch) -> Iterator[Disk]:
-    monkeypatch.setattr(os, "sync", lambda: None, raising=False)  # would wait for the whole computer
+    """`sync` would wait for the whole computer."""
+    monkeypatch.setattr(os, "sync", lambda: None, raising=False)
     DISK.__init__()  # type: ignore[misc]
     yield DISK
     DISK.on = False
@@ -168,13 +175,12 @@ def assert_complete(config: Path) -> None:
 
 
 def assert_moved(config: Path, target: Path) -> None:
+    """Alone, the other file proves nothing."""
     assert in_use(config) == target
     assert_complete(config)
     assert not (config.parent / "old" / "Tracks").exists()
     assert not (config.parent / "old" / "Playlists").exists()
-    assert not (
-        config.parent / "state" / "library_move.json"
-    ).exists()  # alone, the other file proves nothing
+    assert not (config.parent / "state" / "library_move.json").exists()
     assert not list(target.rglob(".musicctl-*"))
     for number, name in enumerate(SONGS):
         assert (target / "Tracks" / name).stat().st_mtime_ns == ADDED + number * 100
@@ -193,7 +199,11 @@ def test_move(tmp_path: Path, target: Path) -> None:
 
 
 def test_killed_at_every_change(tmp_path: Path, target: Path, disk: Disk) -> None:
-    """Wherever it ends, the library in use is complete, and the same command goes on to the end."""
+    """
+    Wherever it ends, the library in use is complete, and the same command goes on to the end.
+
+    The code 2 says that it is there already. It did meet the copies, the config and the deletions.
+    """
     kill_at, done = 0, False
     while not done:
         kill_at += 1
@@ -209,11 +219,11 @@ def test_killed_at_every_change(tmp_path: Path, target: Path, disk: Disk) -> Non
         finally:
             disk.on = False
         assert_complete(config)
-        assert move(config, place) == (2 if done else 0) or in_use(config) == place  # 2: it is there already
+        assert move(config, place) == (2 if done else 0) or in_use(config) == place
         assert_moved(config, place)
         shutil.rmtree(root)
         shutil.rmtree(place.parent)
-    assert kill_at > 40  # it did meet the copies, the config and the deletions
+    assert kill_at > 40
 
 
 def test_nothing_is_deleted_before_its_copy_is_right(tmp_path: Path, target: Path, disk: Disk) -> None:
@@ -299,6 +309,7 @@ def test_a_file_that_changes_meanwhile(
 def test_other_files_stay_and_are_named(
     tmp_path: Path, target: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """What is in the folder of a playlist is only seen at the end."""
     config, old = make(tmp_path), tmp_path / "old"
     others = [
         old / "Tracks" / "cover.jpg",
@@ -314,7 +325,7 @@ def test_other_files_stay_and_are_named(
     assert main(["-c", str(config), "--json", "library", "move", str(target)]) == 0
     left = json.loads(capsys.readouterr().out)["data"]["left"]
     assert left == sorted(map(str, (others[0], others[1].parent, others[2].parent)))
-    assert set(would_stay) == set(left[1:])  # what is in the folder of a playlist is only seen at the end
+    assert set(would_stay) == set(left[1:])
     assert all(path.read_text() == "mine" for path in others)
     assert [path.name for path in (old / "Playlists" / "Mix").iterdir()] == ["a.txt"]
 
@@ -330,6 +341,7 @@ def test_too_little_space(tmp_path: Path, target: Path, monkeypatch: pytest.Monk
 
 
 def test_drive_full_in_the_middle(tmp_path: Path, target: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The lyrics count, and the two that were ready do not."""
     config, brought, calls = make(tmp_path), moving._Mover._song, []
 
     def full(self: Any, *args: Any) -> Any:
@@ -343,17 +355,18 @@ def test_drive_full_in_the_middle(tmp_path: Path, target: Path, monkeypatch: pyt
     assert in_use(config) == tmp_path / "old"
     assert_complete(config)
     assert move(config, target) == 0
-    assert len(calls) == 3 + len(SONGS) + 1 - 2  # with the lyrics, without the two that were ready
+    assert len(calls) == 3 + len(SONGS) + 1 - 2
     assert_moved(config, target)
 
 
 @on_linux("folders have no such rights there")
 def test_no_rights(tmp_path: Path) -> None:
+    """The old files could not be deleted."""
     config, closed = make(tmp_path), tmp_path / "closed"
     closed.mkdir(mode=0o500)
     assert move(config, closed / "Music") == 1
     (tmp_path / "old" / "Tracks").chmod(0o500)
-    assert move(config, tmp_path / "new") == 1  # the old files could not be deleted
+    assert move(config, tmp_path / "new") == 1
     (tmp_path / "old" / "Tracks").chmod(0o700)
     assert not (tmp_path / "new").exists()
     assert_complete(config)
@@ -371,13 +384,17 @@ def test_places_that_are_none(tmp_path: Path) -> None:
 
 
 def test_disk_pulled_out(tmp_path: Path, target: Path, disk: Disk) -> None:
-    """The new one before the config changed; the old one is still in use then."""
+    """
+    The new one before the config changed; the old one is still in use then.
+
+    It does not begin anew in the empty mount point.
+    """
     config = make(tmp_path)
     break_off(config, target, disk)
     assert in_use(config) == tmp_path / "old"
     away = target.with_name("away")
     target.rename(away)
-    assert move(config, target) == 1  # and it does not begin anew in the empty mount point
+    assert move(config, target) == 1
     assert not target.exists()
     away.rename(target)
     assert move(config, target) == 0
@@ -399,19 +416,21 @@ def test_new_disk_pulled_out_before_the_old_files_go(
 
 
 def test_another_target_while_one_has_not_ended(tmp_path: Path, target: Path, disk: Disk) -> None:
+    """The message says that one may delete the folder."""
     config = make(tmp_path)
     break_off(config, target, disk)
     assert move(config, tmp_path / "third") == 2
     assert main(["-c", str(config), "library", "use", str(target)]) == 2
     assert main(["-c", str(config), "library", "move", "--give-up"]) == 0
     assert_complete(config)
-    shutil.rmtree(target)  # as it says that one may
+    shutil.rmtree(target)
     assert_complete(config)
     assert move(config, tmp_path / "third") == 0
     assert_moved(config, tmp_path / "third")
 
 
 def test_an_unfinished_line_and_a_foreign_file(tmp_path: Path, target: Path, disk: Disk) -> None:
+    """A folder that is not ours is neither used nor overwritten."""
     config, name = make(tmp_path), "Juno Reed - Harbour.mp3"
     break_off(config, target, disk)
     journal = tmp_path / "state" / "library_move.jsonl"
@@ -420,7 +439,7 @@ def test_an_unfinished_line_and_a_foreign_file(tmp_path: Path, target: Path, dis
     journal.write_text('\n["/half', encoding="utf-8")
     (target / "Tracks" / name).unlink()
     (target / "Tracks" / name).write_text("something else")
-    assert move(config, target) == 1  # it is not ours, so it is neither used nor overwritten
+    assert move(config, target) == 1
     assert (target / "Tracks" / name).read_text() == "something else"
     assert_complete(config)
     (target / "Tracks" / name).unlink()
@@ -559,6 +578,7 @@ def test_player_events_know_the_new_place(tmp_path: Path, monkeypatch: pytest.Mo
 
 
 def test_progress_and_cancelling(tmp_path: Path, target: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The lyrics count too."""
     config, told, now = make(tmp_path), [], iter(range(10_000))
     monkeypatch.setattr(meter.time, "monotonic", lambda: float(next(now)))
     monkeypatch.setattr(meter, "MEGABYTE", 1)
@@ -575,7 +595,7 @@ def test_progress_and_cancelling(tmp_path: Path, target: Path, monkeypatch: pyte
     moving.move(load_config(config), target, progress=progress)
     assert_moved(config, target)
     done, total, detail = told[-1]
-    assert done == total and detail.startswith(f"{len(SONGS) + 1} files ready")  # with the lyrics
+    assert done == total and detail.startswith(f"{len(SONGS) + 1} files ready")
     assert [row[0] for row in told[4:]] == sorted(row[0] for row in told[4:])
     assert any("left" in row[2] for row in told)
 
@@ -583,7 +603,11 @@ def test_progress_and_cancelling(tmp_path: Path, target: Path, monkeypatch: pyte
 def test_an_old_file_that_is_open_elsewhere(
     tmp_path: Path, target: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Windows does not delete it then: the others go, and the same command deletes it later."""
+    """
+    Windows does not delete it then: the others go, and the same command deletes it later.
+
+    It has moved, and says what is left.
+    """
     config, name, real = make(tmp_path), "Juno Reed - Harbour.mp3", clearing.remove
     song = tmp_path / "old" / "Tracks" / name
 
@@ -593,9 +617,7 @@ def test_an_old_file_that_is_open_elsewhere(
         real(path)
 
     monkeypatch.setattr(clearing, "remove", refuse)
-    assert (
-        main(["-c", str(config), "library", "move", str(target)]) == 0
-    )  # it has moved, and says what is left
+    assert main(["-c", str(config), "library", "move", str(target)]) == 0
     assert "same command" in capsys.readouterr().out
     assert in_use(config) == target
     assert [path.name for path in song.parent.iterdir()] == [name]

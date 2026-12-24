@@ -50,7 +50,12 @@ def give(monkeypatch: pytest.MonkeyPatch, data: bytes) -> None:
 
 
 def run(sandbox: Path, *args: str) -> int:
-    return main(["-c", str(sandbox / "config.toml"), "config", "secret", *args])
+    """A program of its own begins with new input: what `give` gave is used up afterwards."""
+    try:
+        return main(["-c", str(sandbox / "config.toml"), "config", "secret", *args])
+    finally:
+        if isinstance(sys.stdin, io.TextIOWrapper):
+            sys.stdin = io.StringIO()
 
 
 @pytest.fixture

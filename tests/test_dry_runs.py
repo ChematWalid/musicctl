@@ -13,11 +13,11 @@ from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.manifest import pin_track
 from musicctl.sources import SOURCES
 from musicctl.sync.state import SyncedPlaylists
-from tests.test_audio_duplicates import KEPT, OLD, lib, save  # noqa: F401  # a fixture
+from tests.test_audio_duplicates import KEPT, OLD, lib, save  # noqa: F401
 from tests.test_remote_pull import NAMES, YTMusic, ids, mix, push
 from tests.test_sync_engine import FakeSource, remote
 
-CACHES = ("tags_cache.", "search.db", "video_addresses", "ytm_searches")  # with the lock of the first
+CACHES = ("tags_cache.", "search.db", "video_addresses", "ytm_searches")
 """What musicctl reads faster next time. All else in the folders of the user must stay as it is."""
 
 
@@ -53,6 +53,10 @@ def source(monkeypatch: pytest.MonkeyPatch, *tracks: Any) -> FakeSource:
 def test_a_sync(
     cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """
+    Gamma leaves its last playlist only with this very sync, and so does Delta. And that is what the sync
+    does.
+    """
     save(cfg, "Mix", "Alpha - One.mp3", "Gamma - Three.mp3")
     save(cfg, "Gone", "Delta - Four.mp3")
     SyncedPlaylists(cfg.state_dir).set("spotify", ["Mix", "Gone"])
@@ -75,11 +79,9 @@ def test_a_sync(
         ("remove 1 song from Mix", ["Gamma - Three"], True),
         ("create the playlist Other with 1 song", [], False),
         ("delete the playlist Gone, as on the service", [], True),
-        # Gamma leaves its last playlist only with this very sync, and so does Delta.
         ("delete 2 songs that no playlist uses, for good", ["Delta - Four.mp3", "Gamma - Three.mp3"], True),
     ]
     assert fake.downloaded == []
-    # And that is what the sync does.
     assert main(["-c", str(cfg.path), "-q", "sync", "spotify", "--no-refresh"]) == 0
     assert sorted(p.name for p in cfg.tracks_dir.iterdir()) == [
         "Alpha - One.mp3",

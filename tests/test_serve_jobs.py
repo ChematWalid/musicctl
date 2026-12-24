@@ -107,6 +107,7 @@ def group_exists(pid: int) -> bool:
 def test_events_of_jobs_do_not_mix_even_from_their_threads(
     command: Callable[..., None], request: pytest.FixtureRequest
 ) -> None:
+    """The warnings of worker threads count too."""
     both = threading.Barrier(2, timeout=10)
 
     def run(ctx: Context) -> int:
@@ -144,7 +145,7 @@ def test_events_of_jobs_do_not_mix_even_from_their_threads(
             (40, 100, name),
         ]
         assert own[-1]["envelope"]["data"] == {"name": name}
-        assert len(own[-1]["envelope"]["meta"]["warnings"]) == 4  # also those of worker threads
+        assert len(own[-1]["envelope"]["meta"]["warnings"]) == 4
     left = set(ids.values())
     assert clients[1].until(last) == seen
 
@@ -192,6 +193,7 @@ def test_cancel_passes_broad_handlers_and_is_a_distinct_error(
 def test_jobs_wait_for_each_other_but_not_for_other_programs(
     command: Callable[..., None], request: pytest.FixtureRequest
 ) -> None:
+    """A lock file that is opened elsewhere stands for another process."""
     go = threading.Event()
     order: list[str] = []
 
@@ -215,7 +217,6 @@ def test_jobs_wait_for_each_other_but_not_for_other_programs(
     go.set()
     assert client.finished(second)[-1]["envelope"]["ok"]
     assert order == ["slow", "quick"] and first < second
-    # A lock file opened elsewhere stands for another process.
     from musicctl.platform.locks import take
 
     with (rpc.service.app().cfg.state_dir / "sync.lock").open("a") as other:
@@ -375,7 +376,6 @@ def test_close_cancels_jobs_and_ends_streams(
     assert "stopping" in call(rpc, "start", args=["list"])["message"]
 
 
-# A spotDL that writes half a file through a program of its own and never ends.
 FAKE_SPOTDL = """#!{python}
 import os, subprocess, sys, time
 folder = os.getcwd()
@@ -384,12 +384,14 @@ code = "import sys, time; f = open(sys.argv[1], 'w'); f.write('x'); f.flush(); t
 subprocess.Popen([sys.executable, "-c", code, folder + "/Slow - Song.mp3"])
 time.sleep(60)
 """
+"""A spotDL that writes half a file through a program of its own and never ends."""
 
 
 @pytest.mark.skipif(not Path("/proc/self/stat").exists(), reason="needs /proc")
 def test_cancelled_download_ends_its_programs_and_leaves_no_partial_file(
     cfg: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A file that is not open may be somebody else's."""
     (tmp_path / "bin").mkdir()
     spotdl = tmp_path / "bin" / "spotdl"
     spotdl.write_text(FAKE_SPOTDL.format(python=sys.executable))
@@ -400,9 +402,10 @@ def test_cancelled_download_ends_its_programs_and_leaves_no_partial_file(
     outcome: list[BaseException] = []
 
     def work() -> None:
+        """It must not go on with yt-dlp."""
         with job.active():
             try:
-                resolve_and_download(cfg, query="Slow - Song")  # must not fall back to yt-dlp
+                resolve_and_download(cfg, query="Slow - Song")
             except BaseException as exc:  # noqa: BLE001
                 outcome.append(exc)
 
@@ -416,7 +419,7 @@ def test_cancelled_download_ends_its_programs_and_leaves_no_partial_file(
     thread.join(10)
     assert [type(e) for e in outcome] == [JobCancelled]
     assert not partial.exists()
-    assert (cfg.tracks_dir / "Copied - Meanwhile.mp3").exists()  # not open: maybe somebody else's
+    assert (cfg.tracks_dir / "Copied - Meanwhile.mp3").exists()
     wait_for(lambda: not group_exists(child.pid))
     assert survivor.poll() is None
     other.cancel()

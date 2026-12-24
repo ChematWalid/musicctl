@@ -40,12 +40,13 @@ log = logging.getLogger("musicctl")
 REASON = "duplicates"
 """Why the trash has these files."""
 MAX_SECONDS_APART = 3
-# Fingerprints hold 32 bits per ~0.124 s. Unrelated audio differs in about half of them.
 MAX_BIT_ERRORS = 0.2
-MAX_SHIFT = 30  # ~3.7 s of extra silence at the start
+"""Fingerprints hold 32 bits per ~0.124 s. Unrelated audio differs in about half of them."""
+MAX_SHIFT = 30
+"""About 3.7 s of extra silence at the start."""
 MIN_OVERLAP = 40
-# shortcut: rough quality per bit compared to MP3; cannot tell a re-encoded file from an original one.
 CODEC_WEIGHT = {".opus": 2.0, ".m4a": 1.4, ".ogg": 1.4}
+"""shortcut: rough quality per bit compared to MP3; cannot tell a re-encoded file from an original one."""
 
 
 @dataclass(frozen=True)
@@ -145,11 +146,15 @@ def _bit_errors(a: list[int], b: list[int]) -> float:
 def find_duplicates(
     tracks_dir: Path, tags: Mapping[str, Tags], progress: StepProgress = no_progress
 ) -> DuplicateReport:
-    """Groups of duplicates among the files in `tags`, compared by sound when `fpcalc` is installed."""
+    """
+    Groups of duplicates among the files in `tags`, compared by sound when `fpcalc` is installed.
+
+    Audio that cannot be read has no length, and cannot be compared.
+    """
     by_key: dict[tuple[str, str], list[str]] = {}
     keys, versions = {}, {}
     for name, tag in tags.items():
-        if tag.duration:  # unreadable audio cannot be compared
+        if tag.duration:
             stem = Path(name).stem
             keys[name] = _song_keys(stem, tag)
             versions[name] = version_words(f"{stem} {tag.title} {tag.album}")

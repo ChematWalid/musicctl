@@ -95,15 +95,19 @@ def test_a_unit_of_the_user_is_never_changed_but_runs_the_command_of_the_setting
 
 
 def test_who_counts_now(cfg: MusicConfig, systemctl: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    with library_lock(cfg.state_dir, filename=watching.LOCK_FILENAME):  # as a watcher in a terminal has it
+    """
+    A watcher in a terminal has this lock. When it ends, the file with the number stays, but nobody has it
+    locked.
+    """
+    with library_lock(cfg.state_dir, filename=watching.LOCK_FILENAME):
         now = timer(cfg, capsys, "enable")
         assert (now["enabled"], now["running"], now["elsewhere"]) == (True, True, True)
         main(["-c", str(cfg.path), "timer", "status", "watch"])
         assert "started yourself" in capsys.readouterr().out
         (systemctl / "pid").write_text(str(os.getpid()))
         assert not timer(cfg, capsys, "status")["elsewhere"]
-    now = timer(cfg, capsys, "status")  # the file with the number stays, but nobody has it locked
-    assert (now["running"], now["elsewhere"], now["ok"]) == (False, False, True)  # as while it starts
+    now = timer(cfg, capsys, "status")
+    assert (now["running"], now["elsewhere"], now["ok"]) == (False, False, True)
     (systemctl / "failed").touch()
     assert timer(cfg, capsys, "status")["ok"] is False
     main(["-c", str(cfg.path), "timer", "status", "watch"])
@@ -125,8 +129,12 @@ def test_a_waiting_watcher_takes_over_and_never_counts_beside_another(
     assert lock_holder(cfg.state_dir, watching.LOCK_FILENAME) == owner
     begun: list[int | None] = []
 
-    def sleep(seconds: float) -> None:  # it waits: now the other one ends
-        if seconds < 1:  # Windows: the lock may be looked at for a moment, not held
+    def sleep(seconds: float) -> None:
+        """
+        While it waits, the other one ends. On Windows, the lock may be looked at for a moment, not
+        held.
+        """
+        if seconds < 1:
             return
         assert begun == [] and seconds == watching.TAKE_OVER_SECONDS
         assert other.stdin

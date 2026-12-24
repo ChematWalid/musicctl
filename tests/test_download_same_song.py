@@ -148,17 +148,18 @@ def test_what_spotdl_found_is_a_choice(cfg: MusicConfig, found: Downloaders) -> 
 
 
 def test_known_length_and_a_mix_of_an_hour(cfg: MusicConfig, found: Downloaders) -> None:
+    """The nearest length comes first. A video may begin with a scene."""
     hour, intro = (
         video("hour", "Juno Reed - Tide", seconds=3600),
         video("intro", "Juno Reed - Tide", seconds=222),
     )
     found.set(youtube=[hour, intro, RIGHT])
     resolve_and_download(cfg, "", "Juno Reed", "Tide", searches=("youtube",), seconds=200)
-    assert found.downloaded() == [URL + RIGHT["id"]]  # the nearest length first
+    assert found.downloaded() == [URL + RIGHT["id"]]
     (cfg.tracks_dir / "Juno Reed - Tide.mp3").unlink()
     found.set(youtube=[hour, intro])
     resolve_and_download(cfg, "", "Juno Reed", "Tide", searches=("youtube",), seconds=200)
-    assert found.downloaded()[1:] == [URL + intro["id"]]  # a video may begin with a scene
+    assert found.downloaded()[1:] == [URL + intro["id"]]
     (cfg.tracks_dir / "Juno Reed - Tide.mp3").unlink()
     found.set(youtube=[hour])
     for seconds in (0, 200):
@@ -256,11 +257,12 @@ def test_the_next_video_when_one_is_gone(cfg: MusicConfig, found: Downloaders) -
 def test_a_title_in_other_letters(
     cfg: MusicConfig, found: Downloaders, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Its length is not known."""
     other = video("arabic", BAHR, "Mira Vale - Topic")
     names = video("names", BAHR, "\u0645\u064a\u0631\u0627 - Topic")
     live = video("live", "Mira Vale - Bahr (Live)")
     found.set(youtube=[video("harbour", "Mira Vale - Harbour"), live, names, other])
-    code, envelope = add(cfg, capsys, "Mira Vale - Bahr", "--yt")  # its length is not known
+    code, envelope = add(cfg, capsys, "Mira Vale - Bahr", "--yt")
     assert code == 1 and envelope["data"]["choices"][0]["url"] == URL + other["id"]
     assert [choice["why"] for choice in envelope["data"]["choices"]] == [
         "its title is in other letters",
@@ -287,6 +289,7 @@ def test_spotdl_found_a_title_in_other_letters(
 def test_import_names_the_way_out(
     cfg: MusicConfig, found: Downloaders, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Nothing is found at all."""
     playlist = tmp_path / "Party.m3u8"
     playlist.write_text("#EXTM3U\n#EXTINF:-1,Juno Reed - Tide\nJuno Reed - Tide.mp3\n", encoding="utf-8")
     found.set(youtube=[LIVE])
@@ -348,6 +351,10 @@ class Spotify:
 def test_sync_loses_no_song_silently(
     cfg: MusicConfig, found: Downloaders, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """
+    After three failures it is not tried, but named. With another video, as the command says, the sync
+    knows the file, and nothing is missing any more.
+    """
     tide = replace(remote("Tide", 200), artists=("Juno Reed", "Mira Vale"))
     source = Spotify(tide, remote("Harbour", 200))
     monkeypatch.setitem(SOURCES._items, "spotify", source)
@@ -376,13 +383,12 @@ def test_sync_loses_no_song_silently(
     assert any(command in warning for warning in warnings)
     assert sync()[1]["not_downloaded"] == sync()[1]["not_downloaded"] == [missing]
     calls = len(found.calls())
-    for options in ((), ("--dry-run",)):  # it failed three times: not tried, but named
+    for options in ((), ("--dry-run",)):
         assert sync(*options)[1]["not_downloaded"] == [missing | {"skipped": True}]
     assert len(found.calls()) == calls
     [finding] = doctor()
     assert command in finding["message"] and finding["song"] | {"skipped": False} == missing
 
-    # What the command says, with another video: the sync knows the file, and nothing is missing any more.
     found.set(youtube=[RIGHT])
     assert cli(cfg, "add", URL + RIGHT["id"], *names) == 0
     assert sync()[1]["not_downloaded"] == [] and doctor() == []
@@ -391,6 +397,7 @@ def test_sync_loses_no_song_silently(
 
 
 def test_a_missing_song_that_left_its_playlist(cfg: MusicConfig, found: Downloaders) -> None:
+    """The others were not read."""
     app = open_app(cfg)
 
     def sync(source: Spotify, *queries: str) -> list[str]:
@@ -399,20 +406,18 @@ def test_a_missing_song_that_left_its_playlist(cfg: MusicConfig, found: Download
 
     found.set(spotdl=[spotify("Harbour")])
     assert sync(Spotify(remote("Tide", 200), remote("Harbour", 200))) == ["Juno Reed - Tide"]
-    assert sync(Spotify(remote("Harbour", 200)), "one playlist") == [
-        "Juno Reed - Tide"
-    ]  # the others were not read
+    assert sync(Spotify(remote("Harbour", 200)), "one playlist") == ["Juno Reed - Tide"]
     assert sync(Spotify(remote("Harbour", 200))) == []
 
 
 def test_failures_of_older_versions_are_read(cfg: MusicConfig) -> None:
+    """They do not say which source asked for them: a complete fetch without the song drops them too."""
     cfg.state_dir.mkdir(parents=True, exist_ok=True)
     old = {"x": {"label": "Juno Reed - Tide", "count": 3, "last_attempt": "2026-12-01T00:00:00+00:00"}}
     (cfg.state_dir / "download_failures.json").write_text(json.dumps(old), encoding="utf-8")
     [failure] = FailureLog(cfg.state_dir).items.values()
     assert failure.describe() == "Juno Reed - Tide: it could not be downloaded."
 
-    # They do not say which source asked for them: a complete fetch without the song drops them too.
     app = open_app(cfg)
     source = Spotify(remote("Harbour", 200))
     (cfg.tracks_dir / "Juno Reed - Harbour.mp3").write_bytes(b"")
@@ -422,6 +427,7 @@ def test_failures_of_older_versions_are_read(cfg: MusicConfig) -> None:
 
 
 def test_songs_without_a_link_are_named(cfg: MusicConfig, found: Downloaders) -> None:
+    """A playlist with nothing else keeps its copy here. It is still there on Spotify."""
     app = open_app(cfg)
     own = replace(remote("Demo Tape", 200), source_id="", url="")
 
@@ -434,7 +440,6 @@ def test_songs_without_a_link_are_named(cfg: MusicConfig, found: Downloaders) ->
     assert missing["song"] == "Juno Reed - Demo Tape" and missing["skipped"]
     assert missing["why"] == "Spotify has no link for it, perhaps a file of your own"
     assert "LINK" in missing["command"] and not FailureLog(cfg.state_dir).items
-    # A playlist with nothing else keeps its copy here.
     before = app.store.load("Mix")
     assert len(sync(own)) == 1 and app.store.load("Mix") == before
     sync(remote("Harbour", 200))
@@ -442,7 +447,7 @@ def test_songs_without_a_link_are_named(cfg: MusicConfig, found: Downloaders) ->
         cfg, app.store, app.sinks, Spotify(own, replace(remote("Harbour", 200), playlist="Other"))
     )
     engine.run(FetchRequest(), SyncOptions(remove_deleted_playlists=True))
-    assert app.store.load("Mix") == before  # it is still there on Spotify
+    assert app.store.load("Mix") == before
     (cfg.tracks_dir / "Juno Reed - Demo Tape.mp3").write_bytes(b"")
     assert sync(remote("Harbour", 200), own) == []
     assert "Juno Reed - Demo Tape.mp3" in [entry.filename for entry in app.store.load("Mix")]

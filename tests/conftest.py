@@ -50,10 +50,12 @@ def wait_for[T](found: Callable[[], T], alive: Callable[[], bool] = lambda: True
 
     No test may expect a new process within some seconds: it reads its program from the disk first, and on
     a busy computer that took more than 20. `HUNG_SECONDS` is only for one that lives and never answers.
+
+    `alive` is asked first: it may do its work and end in between.
     """
     deadline = time.monotonic() + HUNG_SECONDS
     while True:
-        lives = alive()  # asked first: it may do its work and end in between
+        lives = alive()
         if result := found():
             return result
         assert lives, "it ended before"
@@ -72,9 +74,9 @@ def no_task_scheduler(*_: object) -> str:
 
 
 def read_time_zone() -> None:
-    """Make `TZ` count for this process, after a change of it."""
+    """Make `TZ` count for this process, after a change of it. Python's own `tzset` is missing on Windows."""
     if sys.platform == "win32":
-        ctypes.CDLL("ucrtbase")._tzset()  # Python's own is missing there
+        ctypes.CDLL("ucrtbase")._tzset()
     else:
         time.tzset()
 
@@ -106,24 +108,27 @@ def isolate_from_real_library(
 
     HOME points at an empty temp dir, the default config path is redirected there, and
     player binaries are hidden from PATH lookups.
+
+    Windows has the home in `USERPROFILE`. `XDG_CONFIG_HOME` says where the real music is. Nobody has to find
+    the Task Scheduler. `XDG_RUNTIME_DIR` leads to running players and the session bus.
     """
     fake_home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(fake_home))
-    monkeypatch.setenv("USERPROFILE", str(fake_home))  # the home on Windows
+    monkeypatch.setenv("USERPROFILE", str(fake_home))
     monkeypatch.setenv("APPDATA", str(fake_home / "AppData/Roaming"))
     monkeypatch.setenv("LOCALAPPDATA", str(fake_home / "AppData/Local"))
     monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
     monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
-    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)  # it says where the real music is
-    if sys.platform == "win32":  # which does not look at the home of the environment
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    if sys.platform == "win32":
         monkeypatch.setattr(places, "music", lambda: fake_home / "Music")
         monkeypatch.setattr(places, "TRACKS", "~/Music/musicctl/Tracks")
         monkeypatch.setattr(places, "PLAYLISTS", "~/Music/musicctl/Playlists")
         monkeypatch.setattr(places, "STATE", "~/AppData/Local/musicctl")
     monkeypatch.setenv("PATH", "/nonexistent")
-    if sys.platform == "win32":  # where nobody has to find the Task Scheduler
+    if sys.platform == "win32":
         monkeypatch.setattr(windows_timers, "_ask", no_task_scheduler)
-    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)  # running players, the session bus
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
     monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
 
@@ -179,7 +184,11 @@ def fake() -> Iterator[tuple[FakeServer, str]]:
 
 @pytest.fixture
 def mix(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """The playlist Mix of three silent songs, and mpv without the user's settings."""
+    """
+    The playlist Mix of three silent songs, and mpv without the user's settings.
+
+    The paths of sockets must be short.
+    """
     if REAL_MPV is None:
         pytest.skip("needs mpv")
     bindir = sandbox / "bin"
@@ -189,7 +198,7 @@ def mix(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Ite
     else:
         (bindir / "mpv").write_text(f'#!/bin/sh\nexec {REAL_MPV} --no-config --ao=null "$@"\n')
         executable(bindir / "mpv")
-    runtime = tempfile.mkdtemp(prefix="mc")  # socket paths must be short
+    runtime = tempfile.mkdtemp(prefix="mc")
     monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
     monkeypatch.setenv("PATH", str(bindir))
     for name in NAMES:
@@ -203,6 +212,7 @@ def mix(sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> Ite
 
 
 def silent(path: Path, seconds: float) -> None:
-    with wave.open(str(path), "wb") as f:  # mpv looks at the content, not at the name
+    """mpv looks at the content, not at the name."""
+    with wave.open(str(path), "wb") as f:
         f.setparams((1, 1, 8000, 0, "NONE", ""))
         f.writeframes(b"\x80" * int(8000 * seconds))

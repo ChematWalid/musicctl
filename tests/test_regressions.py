@@ -82,10 +82,8 @@ def make(cfg: MusicConfig, name: str, *stems: str, pin: bool = False) -> None:
         add_track(store, name, TrackResult(cfg.tracks_dir / f"{stem}.mp3", stem, 1), pin=pin)
 
 
-# --- data loss -----------------------------------------------------------------------------
-
-
 def test_syncing_selected_playlists_never_deletes_the_others(cfg: MusicConfig) -> None:
+    """A full sync still removes it."""
     both = [remote("One", "Alpha", "Keep", 1), remote("Two", "Beta", "Other", 1)]
     run(cfg, FakeSource(both))
     app = open_app(cfg)
@@ -94,7 +92,7 @@ def test_syncing_selected_playlists_never_deletes_the_others(cfg: MusicConfig) -
         request, SyncOptions(remove_deleted_playlists=True)
     )
     assert open_app(cfg).store.names() == ["Keep", "Other"]
-    run(cfg, FakeSource(both[1:]), remove_deleted_playlists=True)  # a full sync still removes it
+    run(cfg, FakeSource(both[1:]), remove_deleted_playlists=True)
     assert open_app(cfg).store.names() == ["Other"]
 
 
@@ -161,9 +159,6 @@ def test_smart_refresh_refuses_to_empty_playlists_when_tracks_dir_is_missing(cfg
     cfg.tracks_dir.rename(sandbox / "unmounted")
     assert main(argv) != 0
     assert len(files(cfg, "All")) == 4
-
-
-# --- wrong results -------------------------------------------------------------------------
 
 
 def test_smart_duration_rules_read_the_real_length(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -336,9 +331,6 @@ def test_pins_of_a_merged_block_keep_their_order_after_sync(cfg: MusicConfig) ->
     assert files(cfg, "Mix") == expected
 
 
-# --- robustness and security ---------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     "table", [{"year_min": "2000"}, {"title": "("}, {"limit": True}, {"artist": 5}, {"never_played": "no"}]
 )
@@ -442,6 +434,7 @@ def test_lastfm_scrobbles_travel_in_the_request_body(
 
 
 def test_youtube_login_file_is_private_even_when_login_fails(tmp_path: Path) -> None:
+    """A login that fails must not replace a working one."""
     import subprocess
     import sys
 
@@ -465,7 +458,7 @@ def test_youtube_login_file_is_private_even_when_login_fails(tmp_path: Path) -> 
         umask=0o022,
     )
     assert proc.returncode != 0 and "SAPISID" in proc.stderr
-    assert out.read_text() == "previous good login"  # a failed login must not replace a working one
+    assert out.read_text() == "previous good login"
     leftovers = [p for p in tmp_path.iterdir() if p.name.startswith("auth.json") and p != out]
     assert all(stat.S_IMODE(p.stat().st_mode) == 0o600 for p in leftovers)
 
@@ -474,9 +467,6 @@ def test_pin_track_still_replaces_an_existing_pin(cfg: MusicConfig) -> None:
     for position in ("start", "end"):
         pin_track(cfg.state_dir, "Mix", "a.mp3", "a", 1, position)
     assert [p["position"] for p in load_manifest(cfg.state_dir)["Mix"]] == ["end"]
-
-
-# --- second audit -----------------------------------------------------------------------------
 
 
 def cli(cfg: MusicConfig, *argv: str) -> int:
@@ -592,12 +582,13 @@ def sync_spotify(cfg: MusicConfig, *queries: str) -> None:
 
 
 def test_playlist_that_came_back_empty_is_kept(cfg: MusicConfig, spotdl: Any) -> None:
+    """The second time it is still remembered as synced."""
     urls = [f"https://open.spotify.com/playlist/{name}" for name in ("Full", "Emptied", "Deleted")]
     spotdl(modules={"spotapi": SPOTAPI.format(profile={}, empty=())})
     sync_spotify(cfg, *urls)
     assert open_app(cfg).store.names() == ["Deleted", "Emptied", "Full"]
     spotdl(modules={"spotapi": SPOTAPI.format(profile={}, empty=("Emptied",))})
-    for _ in range(2):  # still remembered as synced the second time
+    for _ in range(2):
         sync_spotify(cfg, *urls[:2])
         assert files(cfg, "Emptied") == ["Alpha - One.mp3"]
     assert open_app(cfg).store.names() == ["Emptied", "Full"]
@@ -735,6 +726,7 @@ def test_different_songs_featuring_someone_are_not_duplicates() -> None:
 
 
 def test_undo_and_redo_of_remove_include_the_pin(cfg: MusicConfig) -> None:
+    """The second `undo` takes back the first."""
     mix = [remote("One", "Alpha", "Mix", 1)]
     run(cfg, FakeSource(mix))
     make(cfg, "Mix", "Gamma - Three", pin=True)
@@ -742,7 +734,7 @@ def test_undo_and_redo_of_remove_include_the_pin(cfg: MusicConfig) -> None:
         assert cli(cfg, *argv) == 0
     pinned = load_manifest(cfg.state_dir)
     assert [p["file"] for p in pinned["Mix"]] == ["Gamma - Three.mp3"]
-    assert cli(cfg, "undo", "Mix") == 0  # redo
+    assert cli(cfg, "undo", "Mix") == 0
     assert load_manifest(cfg.state_dir) == {}
     assert cli(cfg, "undo", "Mix") == 0
     assert load_manifest(cfg.state_dir) == pinned
@@ -768,8 +760,9 @@ def test_undo_of_add_survives_the_next_sync(cfg: MusicConfig) -> None:
 
 
 def test_undo_of_a_snapshot_without_pins_leaves_pins_alone(cfg: MusicConfig) -> None:
+    """Older versions wrote the pins like this."""
     make(cfg, "Mix", "Alpha - One", "Gamma - Three", pin=True)
-    for path in cfg.state_dir.rglob("*.pins.json"):  # as written by older versions
+    for path in cfg.state_dir.rglob("*.pins.json"):
         path.unlink()
     before = load_manifest(cfg.state_dir)
     assert cli(cfg, "undo", "Mix") == 0
@@ -778,6 +771,7 @@ def test_undo_of_a_snapshot_without_pins_leaves_pins_alone(cfg: MusicConfig) -> 
 
 
 def test_undo_of_a_created_playlist_removes_it_and_nothing_else(sandbox: Path) -> None:
+    """The second `undo` takes back the first."""
     cfg = extend(sandbox, "\n[sinks.mpd]\nenabled = true\n")
     make(cfg, "Liked", "Alpha - One", "Beta - Two")
     assert cli(cfg, "merge", "Liked", "-p", "New") == 0
@@ -789,7 +783,7 @@ def test_undo_of_a_created_playlist_removes_it_and_nothing_else(sandbox: Path) -
     assert files(cfg, "Liked") == ["Alpha - One.mp3", "Beta - Two.mp3"]
     assert not (sandbox / "mpd" / "New.m3u").exists() and not (cfg.playlists_dir / "New").exists()
     assert "New" not in load_manifest(cfg.state_dir)
-    assert cli(cfg, "undo") == 0  # redo
+    assert cli(cfg, "undo") == 0
     assert files(cfg, "New") == ["Alpha - One.mp3", "Beta - Two.mp3"]
     assert len(load_manifest(cfg.state_dir)["New"]) == 2
 
@@ -819,6 +813,7 @@ def test_undo_restores_pins_of_files_merged_since(cfg: MusicConfig) -> None:
 def test_import_does_not_confuse_files_with_the_same_name(
     cfg: MusicConfig, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The first file is recognised, and not copied again."""
     for album in ("a", "b"):
         (tmp_path / album).mkdir()
         (tmp_path / album / "01.mp3").write_bytes(f"audio of {album}".encode())
@@ -829,7 +824,7 @@ def test_import_does_not_confuse_files_with_the_same_name(
     assert cli(cfg, *argv) == 1
     assert [(cfg.tracks_dir / f).read_bytes() for f in files(cfg, "Imp")] == [b"audio of a"]
     assert "B - Second" in capsys.readouterr().out
-    assert cli(cfg, *argv) == 1  # the first one is recognised, not copied again
+    assert cli(cfg, *argv) == 1
     assert [(cfg.tracks_dir / f).read_bytes() for f in files(cfg, "Imp")] == [b"audio of a"] * 2
 
 
@@ -843,18 +838,20 @@ def test_batch_keeps_commas_in_playlist_names(tmp_path: Path) -> None:
 def test_actions_after_add_see_the_localized_tracks(
     cfg: MusicConfig, spotdl: Any, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The second `add` does not try it again."""
     spotdl([*RECS, {**RECS[0], "artist": "New", "title": "Song"}])
     out = tmp_path / "out.m3u8"
     assert cli(cfg, f"recommend --genre g --include-known | add Mix | add Other | export {out}") == 1
     assert files(cfg, "Mix") == files(cfg, "Other") == ["Alpha - One.mp3", "Beta - Two.mp3"]
     assert out.read_text().count(".mp3") == 2
-    assert capsys.readouterr().err.count("Failed to download") == 1  # not tried again by the second add
+    assert capsys.readouterr().err.count("Failed to download") == 1
 
 
 @pytest.mark.parametrize("flags", [[], ["--json"]])
 def test_piped_tracks_keep_their_duration(
     cfg: MusicConfig, flags: list[str], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The song is in no playlist, so it is read from the file."""
     store = open_app(cfg).store
     store.save("Liked", [PlaylistEntry(215, "Alpha - One", "../Tracks/Alpha - One.mp3")])
     with wave.open(str(cfg.tracks_dir / "New - Song.wav"), "wb") as audio:
@@ -863,7 +860,7 @@ def test_piped_tracks_keep_their_duration(
     assert cli(cfg, *flags, "list", "Liked") == 0
     monkeypatch.setattr("sys.stdin", io.StringIO(capsys.readouterr().out))
     assert cli(cfg, "add", "-p", "Mix") == 0
-    monkeypatch.setattr("sys.stdin", io.StringIO("New - Song"))  # in no playlist: read from the file
+    monkeypatch.setattr("sys.stdin", io.StringIO("New - Song"))
     assert cli(cfg, "add", "-p", "Mix") == 0
     assert [e.duration for e in store.load("Mix")] == [215, 3]
 

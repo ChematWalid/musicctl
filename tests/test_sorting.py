@@ -1,4 +1,9 @@
-"""Sorting songs: each key, both directions, what is empty, equal ones, and the same order as the window."""
+"""
+Sorting songs: each key, both directions, what is empty, equal ones, and the same order as the window.
+
+An article, accents and case do not count, and equal ones stay in order. What is not known is last in both
+directions.
+"""
 
 from __future__ import annotations
 
@@ -21,11 +26,11 @@ from musicctl.smart.context import Candidate
 from musicctl.smart.sorting import SORTERS, sort_tracks
 from musicctl.smart.tags import TagCache, Tags, read_tags
 from tests.test_language import Cli
-from tests.test_language import cli as cli  # fixture
+from tests.test_language import cli as cli
 from tests.test_playlist_command import A, B, C, D, call, write
-from tests.test_query import lib as lib  # fixture
+from tests.test_query import lib as lib
 from tests.test_query import titles
-from tests.test_smart import library as library  # fixture
+from tests.test_smart import library as library
 
 SHARED = Path(__file__).parent / "golden" / "sorting.json"
 ALPHA, BETA = "Alpha - One.mp3", "Beta - Two.mp3"
@@ -77,10 +82,8 @@ def test_the_window_sorts_like_musicctl() -> None:
 @pytest.mark.parametrize(
     ("key", "expected", "reverse"),
     [
-        # An article, accents and case do not count, and equal ones stay in order.
         ("title", [2, 3, 4, 5, 9, 10, 8, 1, 11, 7, 6, 12], [6, 7, 1, 11, 8, 9, 10, 3, 4, 5, 2, 12]),
         ("plays", [5, 1, 3, 11, 7, 2, 4, 6, 8, 9, 10, 12], [2, 4, 6, 8, 9, 10, 12, 7, 1, 3, 11, 5]),
-        # What is not known is last in both directions.
         ("last_played", [5, 3, 11, 4, 1, 2, 6, 7, 8, 9, 10, 12], [4, 3, 11, 5, 1, 2, 6, 7, 8, 9, 10, 12]),
         ("year", [1, 3, 4, 8, 2, 5, 6, 7, 9, 10, 11, 12], [4, 8, 3, 1, 2, 5, 6, 7, 9, 10, 11, 12]),
         ("duration", [7, 2, 6, 4, 1, 3, 5, 8, 9, 10, 11, 12], [4, 2, 6, 7, 1, 3, 5, 8, 9, 10, 11, 12]),
@@ -97,19 +100,21 @@ def test_each_key_in_both_directions(key: str, expected: list[int], reverse: lis
 
 
 def test_an_artist_is_sorted_by_tag_then_album_and_title() -> None:
+    """The file may have any name."""
     tracks = [
         song(1, "B", "The Cure", Tags(album="Wish")),
         song(2, "A", "Cure", Tags(album="Wish")),
         song(3, "C", "the cure", Tags(album="Disintegration")),
         song(4, "A", "Abba"),
     ]
-    tracks[3].label = "Zz - A"  # the file may be called anything
+    tracks[3].label = "Zz - A"
     sort_tracks(tracks, "artist")
     assert [t.filename for t in tracks] == ["4.mp3", "3.mp3", "2.mp3", "1.mp3"]
     assert sort_text("The") == "the" and sort_text("  The   Cure ") == "cure"
 
 
 def test_disc_and_track_are_read_and_old_caches_too(library: MusicConfig) -> None:
+    """A cache of the version before has everything but the new fields."""
     path = library.tracks_dir / ALPHA
     cache = TagCache(library.state_dir)
     cache.scan(library.tracks_dir)
@@ -118,7 +123,6 @@ def test_disc_and_track_are_read_and_old_caches_too(library: MusicConfig) -> Non
     audio.update({"discnumber": "2/2", "tracknumber": "07/12"})
     audio.save()
     assert (read_tags(path).disc, read_tags(path).track) == (2, 7)
-    # A cache of the version before has everything but the new fields.
     stored = json.loads(cache.path.read_text())
     stored[ALPHA] = {k: v for k, v in stored[ALPHA].items() if k not in ("disc", "track")}
     stored[ALPHA]["mtime"] = path.stat().st_mtime

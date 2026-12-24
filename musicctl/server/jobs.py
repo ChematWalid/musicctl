@@ -11,7 +11,8 @@ from typing import Any
 from ..core.jobs import Job, current_job
 from ..events import Event
 
-REPORT_EVERY = 20  # files
+REPORT_EVERY = 20
+"""Files between two reports of the progress."""
 
 client_name: ContextVar[str] = ContextVar("musicctl_client", default="")
 

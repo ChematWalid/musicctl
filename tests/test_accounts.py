@@ -118,6 +118,7 @@ def test_check_asks_the_services(
 
 
 def test_logout_deletes_the_login(ready: Service, cfg: MusicConfig) -> None:
+    """The second time there is nothing to delete."""
     files = {
         "spotify": spotify.token_file(),
         "ytmusic": ytmusic.auth_file(cfg),
@@ -127,7 +128,7 @@ def test_logout_deletes_the_login(ready: Service, cfg: MusicConfig) -> None:
         save(path, {"key": SECRET, "refresh_token": SECRET})
         state = {"service": name, "state": "connected"}
         assert ready.command(["-n", "auth", name, "--logout"])["data"] == state and path.exists()
-        for _ in range(2):  # the second time there is nothing to delete
+        for _ in range(2):
             answer = ready.command(["auth", name, "--logout"])
             assert answer["data"] == {"service": name, "state": "disconnected"} and not path.exists()
 

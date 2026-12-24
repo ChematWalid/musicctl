@@ -62,13 +62,14 @@ def _drop_rename(snaps: Snapshots, name: str) -> None:
 
 
 def _restore(app: App, snaps: Snapshots, name: str, snapshot: Path, dry_run: bool) -> Undone:
+    """An empty `snapshot` says that the last change created the playlist, which is deleted."""
     text, pins = read_text(snapshot), snaps.pins(snapshot)
     merged = merged_files(app.cfg)
     entries = repoint(app.store.from_here(app.store.codec.loads(text)), merged)
     back = bring_back(app.cfg, name, (e.filename for e in entries), dry_run)
     if text:
         app.store.save(name, entries, dry_run=dry_run)
-    else:  # the last change created it
+    else:
         app.store.delete(name, dry_run=dry_run)
         app.remove_from_players(name, dry_run)
     if not dry_run:

@@ -42,13 +42,14 @@ def ask(capsys: pytest.CaptureFixture[str], *args: str) -> dict[str, Any]:
 
 
 def test_page_by_page(home: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """It only looked. The library in it does not count."""
     first = ask(capsys)
     assert first["needed"] and first["library"]["songs"]["problem"] == ""
     assert first["suggested"]["folder"] == str(home / "Music" / "musicctl") and first["suggested"]["free"] > 0
     assert first["found"] == [{"folder": str(home / "Music"), "songs": 1, "size": 5}]
     assert {it["name"]: it["on"] for it in first["choices"]} == dict.fromkeys(setup.CHOICES)
     assert {it["service"] for it in first["logins"]} == {"spotify", "ytmusic"}
-    assert not list(home.glob(".config/*")) and not (home / "Music" / "musicctl").exists()  # only looked
+    assert not list(home.glob(".config/*")) and not (home / "Music" / "musicctl").exists()
 
     second = ask(capsys, "--folder", first["suggested"]["folder"])
     assert not second["needed"] and second["library"]["songs"]["exists"]
@@ -56,7 +57,7 @@ def test_page_by_page(home: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert looked["songs"] == 1
     third = ask(capsys, "--add", str(home / "Music"), "--how", "move")
     assert third["added"]["added"] == 1 and third["library"]["songs"]["items"] == 1
-    assert third["found"][0]["songs"] == 0  # the library in it does not count
+    assert third["found"][0]["songs"] == 0
     last = ask(capsys, "--daily", "on", "--recommendations", "off")
     assert {it["name"]: it["on"] for it in last["choices"]} == {
         "count_plays": None,
@@ -134,6 +135,7 @@ def answer(monkeypatch: pytest.MonkeyPatch, *lines: str) -> int:
 
 
 def test_questions_in_the_terminal(home: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any) -> None:
+    """Enter keeps everything."""
     assert (
         answer(
             monkeypatch,
@@ -155,7 +157,7 @@ def test_questions_in_the_terminal(home: Path, monkeypatch: pytest.MonkeyPatch, 
         cfg.tracks_dir == home / "Music" / "musicctl" / "Tracks" and len(list(cfg.tracks_dir.iterdir())) == 1
     )
     assert cfg.section("recommend") == {"daily": "auto", "suggestions": False}
-    assert answer(monkeypatch, "", "", "", "") == 0  # Enter keeps everything
+    assert answer(monkeypatch, "", "", "", "") == 0
     assert load_config().raw == cfg.raw
 
 

@@ -34,9 +34,6 @@ def now(cfg_text: str = "") -> dict[str, dict[str, Any]]:
     return {it["key"]: it for it in options(config_from_dict(tomllib.loads(cfg_text)))["settings"]}
 
 
-# ---- The example config --------------------------------------------------------------------
-
-
 def example_keys(text: str) -> Iterator[tuple[str, Any, str]]:
     """`(key, value, comment)` of each line that sets something."""
     table = ""
@@ -71,9 +68,6 @@ def test_the_example_tells_the_true_defaults() -> None:
         if value != default and (said is None or said[1] != meant):
             wrong.append((key, value, default))
     assert not wrong
-
-
-# ---- The table -----------------------------------------------------------------------------
 
 
 def test_each_setting_makes_sense() -> None:
@@ -122,13 +116,13 @@ def test_every_secret_that_the_code_asks_for_is_listed() -> None:
 
 
 def test_values_and_where_they_come_from() -> None:
+    """What holds without the setting may depend on others."""
     settings = now(
         '[download]\nformat = "OPUS"\n[tagging]\nauto_lyrics = false\n[sync]\nmpd_playlists_dir = "~/x"\n'
     )
     assert (
         settings["download.format"]["value"] == "opus" and settings["download.format"]["origin"] == "config"
     )
-    # What holds without the setting may depend on others.
     assert settings["lyrics.after_sync"]["default"] is False and now()["lyrics.after_sync"]["default"] is True
     assert settings["sinks.mpd.enabled"]["value"] is True and now()["sinks.mpd.enabled"]["value"] is False
     assert now()["recommend.suggestions"]["default"] is None
@@ -136,6 +130,7 @@ def test_values_and_where_they_come_from() -> None:
 
 
 def test_choices_say_what_can_work(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A player that is set is in the list, also when it cannot be used."""
     monkeypatch.setattr(choices.shutil, "which", lambda name: "/bin/mpv" if name == "mpv" else None)
     monkeypatch.setattr(choices, "NOT_HERE", ("cliamp",))
     monkeypatch.setattr(choices, "no_symlinks", lambda: "not allowed")
@@ -148,7 +143,7 @@ def test_choices_say_what_can_work(monkeypatch: pytest.MonkeyPatch) -> None:
         "vlc is not installed",
     )
     assert not players["cliamp"]["here"] and "this system" in players["cliamp"]["why"]
-    assert not players["winamp"]["usable"]  # it is set, so it is in the list
+    assert not players["winamp"]["usable"]
     sources = {c["value"]: c for c in settings["history.source"]["choices"]}
     assert (
         next(iter(sources)) == "all" and sources["lastfm"]["usable"] and not sources["listenbrainz"]["usable"]
@@ -194,25 +189,22 @@ def test_no_secret_is_told(
     assert secrets["jellyfin.token"] == (False, "")
 
 
-# ---- config set ----------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("key", "value", "stored"),
     [
         ("download.format", "opus", "opus"),
         ("download.format", "OPUS", "opus"),
         ("sync.link_mode", "Symlink", "symlink"),
-        ("play.player", "vlc", "vlc"),  # not installed, perhaps later
+        ("play.player", "vlc", "vlc"),
         ("play.player", "", ""),
         ("history.source", "lastfm", "lastfm"),
         ("recommend.daily_size", "200", 200),
-        ("watch.players", '["spotify"]', ["spotify"]),  # any name on MPRIS
+        ("watch.players", '["spotify"]', ["spotify"]),
         ("download.audio_providers", '["newtube"]', ["newtube"]),
         ("lyrics.line_sources", '["NetEase"]', ["netease"]),
         ("sinks.device.transcode", "opus 96k", "opus 96k"),
         ("sinks.device.transcode", "", ""),
-        ("sinks.tapedeck.enabled", "true", True),  # of a plugin
+        ("sinks.tapedeck.enabled", "true", True),
         ("tagging.auto_lyrics", "false", False),
     ],
 )

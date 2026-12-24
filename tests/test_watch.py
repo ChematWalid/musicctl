@@ -40,10 +40,11 @@ def changed(state: Playback, **changes: Any) -> Playback:
 
 
 def test_play_counts_after_half_the_track_without_pauses() -> None:
+    """99 seconds are heard, and 440 paused."""
     paused = changed(SONG, playing=False)
     tracker = Tracker()
     assert feed(tracker, (0, SONG), (60, paused)) == [("now", "One")]
-    assert feed(tracker, (500, SONG), (539, SONG)) == []  # 99 s heard, 440 s paused
+    assert feed(tracker, (500, SONG), (539, SONG)) == []
     assert tracker.due() == 1
     assert feed(tracker, (540, SONG), (560, SONG)) == [("play", "One")]
 
@@ -75,10 +76,11 @@ def test_a_skipped_track_is_not_announced_and_late_metadata_keeps_the_time() -> 
 
 
 def test_restarted_watcher_does_not_count_the_same_listen_twice() -> None:
+    """It is on repeat."""
     song = changed(SONG, duration=600, position=250.0)
     tracker = Tracker(recorded=lambda state: datetime.now(UTC))
     assert feed(tracker, (0, song), (340, song)) == [("now", "One")]
-    assert feed(tracker, (590, song)) == [("play", "One")]  # on repeat
+    assert feed(tracker, (590, song)) == [("play", "One")]
 
 
 def props(**meta: Any) -> dict[str, Any]:
@@ -128,13 +130,14 @@ def target(monkeypatch: pytest.MonkeyPatch) -> Target:
 
 
 def test_play_that_started_first_but_ended_last_is_still_sent(cfg: MusicConfig, target: Target) -> None:
+    """The cursor of cliamp is another one."""
     now = datetime.now(UTC)
     MPRIS.record(cfg, Play(now - timedelta(minutes=2), "A", "short", duration=60))
     scrobble(cfg, [], source="mpris")
     MPRIS.record(cfg, Play(now - timedelta(minutes=9), "A", "long", duration=600))
     scrobble(cfg, [], source="mpris")
     assert target.calls == [["short"], ["long"]]
-    assert set(load_cursors(cfg)) == {"mpris:listenbrainz"}  # the cliamp cursor is another one
+    assert set(load_cursors(cfg)) == {"mpris:listenbrainz"}
 
 
 def test_accepted_batches_are_not_sent_again_after_a_failure(cfg: MusicConfig, target: Target) -> None:
@@ -192,13 +195,17 @@ esac
 def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
     sandbox: Path, fake: tuple[FakeServer, str]
 ) -> None:
+    """
+    One mpv has two names. The rule is scaled down, so that the test does not listen for 15 seconds. Of
+    songs that start together, only the latest is told. It was noted when the watcher was stopped.
+    """
     server, url = fake
     bindir = sandbox / "bin"
     bindir.mkdir()
     for player in ("mpv", "cliamp"):
         state = props(artist=[player], title="Song", length=30_000_000)
         (sandbox / f"{player}.json").write_text(json.dumps({"data": [state]}))
-    owners = {"mpv": 1, "mpv.instance7": 1, "cliamp": 2, "firefox": 3}  # one mpv with two names
+    owners = {"mpv": 1, "mpv.instance7": 1, "cliamp": 2, "firefox": 3}
     names = [
         {"name": f"org.mpris.MediaPlayer2.{n}", "pid": i, "connection": f":1.{i}"} for n, i in owners.items()
     ]
@@ -213,7 +220,6 @@ def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
         executable(bindir / name)
     config = sandbox / "config.toml"
     config.write_text(config.read_text() + f'\n[listenbrainz]\nuser = "me"\napi_url = "{url}"\n')
-    # Scale the rule down so the test does not listen for 15 seconds.
     code = (
         "import sys; from musicctl.services import listening; from musicctl.cli import main; "
         "listening.MAX_NEEDED = 1.0; listening.ANNOUNCE_SECONDS = 0.2; sys.exit(main(sys.argv[1:]))"
@@ -232,10 +238,10 @@ def test_watch_records_mpv_and_submits_cliamp_from_its_own_history(
     output, _ = proc.communicate(timeout=15)
     assert proc.returncode == 0 and json.loads(output)["data"] == {"plays": 2}
     assert sorted(listens(server, "import")) == ["cliamp", "mpv"]
-    assert listens(server, "playing_now")  # only the latest of tracks that start together
+    assert listens(server, "playing_now")
     cfg = load_config(config)
     [recorded] = MPRIS.plays(cfg)
-    assert recorded.player == "mpv" and (recorded.heard or 0) >= 1  # noted when the watcher was stopped
+    assert recorded.player == "mpv" and (recorded.heard or 0) >= 1
     assert load_cursors(cfg)["listenbrainz"] == datetime(2026, 11, 28, 10, tzinfo=UTC)
 
 

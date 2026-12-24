@@ -38,7 +38,8 @@ PLAYLIST_DESTS = frozenset(
         "from_playlists",
     }
 )
-NOT_PLAYLISTS = frozenset({("sync", "playlist")})  # sync --playlist takes remote URLs
+NOT_PLAYLISTS = frozenset({("sync", "playlist")})
+"""`sync --playlist` takes addresses."""
 
 ZSH_PREAMBLE = """
 _musicctl_playlists() {
@@ -99,14 +100,18 @@ SPECIAL: dict[tuple[str, str], str] = {
 
 
 def attach_completers(parser: argparse.ArgumentParser) -> None:
-    """Set shtab `complete` hints on every subcommand argument that takes a known kind of value."""
+    """
+    Set shtab `complete` hints on every subcommand argument that takes a known kind of value.
+
+    Fixed choices complete themselves.
+    """
     for action in parser._actions:
         if not isinstance(action, argparse._SubParsersAction):
             continue
         for command, sub in action.choices.items():
             for arg in sub._actions:
                 if arg.choices:
-                    continue  # fixed choices complete themselves
+                    continue
                 kind = SPECIAL.get((command, arg.dest))
                 if kind is None and arg.dest in PLAYLIST_DESTS and (command, arg.dest) not in NOT_PLAYLISTS:
                     kind = "playlists"
@@ -133,8 +138,12 @@ INSTALL_PATHS = {
 
 
 def script(shell: str) -> str:
-    """The completion script for `shell`."""
-    from ..cli import build_parser  # imported here: the CLI module imports this package
+    """
+    The completion script for `shell`.
+
+    The parser is imported here, since the module `cli` imports this package.
+    """
+    from ..cli import build_parser
 
     parser = build_parser()
     attach_completers(parser)

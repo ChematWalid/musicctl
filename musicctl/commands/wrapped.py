@@ -46,7 +46,11 @@ def _only(args: argparse.Namespace) -> list[str]:
 
 
 def _save(ctx: Context, data: EvalContext, review: dict[str, Any]) -> dict[str, Any]:
-    """Put the songs of the review that the library has into their playlist, in place of those before."""
+    """
+    Put the songs of the review that the library has into their playlist, in place of those before.
+
+    Songs that are not in it any more must not come back, so its pins are forgotten.
+    """
     top: list[dict[str, Any]] = next(
         (it["data"]["top"] for it in review["chapters"] if it["id"] == SONGS), []
     )
@@ -60,7 +64,7 @@ def _save(ctx: Context, data: EvalContext, review: dict[str, Any]) -> dict[str, 
         store.save(name, entries, dry_run=ctx.dry_run)
         if not ctx.dry_run:
             SyncedPlaylists(state_dir).forget(name)
-            set_pins(state_dir, name, [])  # songs that are not in it any more must not come back
+            set_pins(state_dir, name, [])
             pin_tracks(state_dir, name, [(entry, "end") for entry in entries])
     return {
         "playlist": name,
@@ -71,11 +75,11 @@ def _save(ctx: Context, data: EvalContext, review: dict[str, Any]) -> dict[str, 
 
 
 def run(ctx: Context) -> int:
-    """Execute `wrapped`."""
+    """Execute `wrapped`. A server may have read the plays a minute ago, so they are read again."""
     check(ctx.args)
     only, bar = _only(ctx.args), ctx.steps()
     data = ctx.app.context(bar)
-    data.forget_plays()  # a server may have read them a minute ago
+    data.forget_plays()
     made = [*only, SONGS] if only and ctx.args.save else only
     review = wrapped(data, ctx.args.year, made)
     bar.finish("Library read")
@@ -98,7 +102,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
-        title=lambda args: "Save the top songs of the year" if args.save else "",  # takes the lock itself
+        title=lambda args: "Save the top songs of the year" if args.save else "",
         check=check,
     )
 )

@@ -67,16 +67,20 @@ def genre(path: Path) -> list[str]:
 def test_writes_genres_in_place_and_caches_per_artist(
     tagged: MusicConfig, provider: CountingProvider
 ) -> None:
+    """
+    Hardlinks in the folders of playlists stay valid. "Alpha/Featured" counts as its first artist. Tagged
+    files are skipped, and Gamma is known as unknown.
+    """
     alpha = tagged.tracks_dir / "Alpha - Two.mp3"
     inode = alpha.stat().st_ino
     report = tag_genres(tagged, ["fakegenres"], max_genres=2)
     assert genre(alpha) == ["Synth-Pop", "Electropop"]
     assert genre(tagged.tracks_dir / "Beta - Two.mp3") == ["Hip Hop"]
-    assert alpha.stat().st_ino == inode  # hardlinks in playlist folders stay valid
+    assert alpha.stat().st_ino == inode
     assert (report.tagged, report.no_genre_found, report.lookups) == (2, 1, 3)
-    assert sorted(provider.calls) == ["Alpha", "Beta", "Gamma"]  # "Alpha/Featured" -> primary artist
+    assert sorted(provider.calls) == ["Alpha", "Beta", "Gamma"]
     again = tag_genres(tagged, ["fakegenres"])
-    assert (again.already_tagged, again.lookups) == (2, 0)  # tagged files skipped, Gamma cached as unknown
+    assert (again.already_tagged, again.lookups) == (2, 0)
     cache = json.loads((tagged.state_dir / "genre_cache.json").read_text())
     assert cache["gamma"]["genres"] == []
 
@@ -133,6 +137,9 @@ def test_musicbrainz_filters_to_official_genres(sandbox: Path, fake: tuple[FakeS
 def test_adding_a_provider_retries_artists_without_genres(
     tagged: MusicConfig, provider: CountingProvider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """
+    Only the artist without a genre is looked up again, and only with the provider that was not tried yet.
+    """
     tag_genres(tagged, ["fakegenres"])
     assert provider.calls.count("Gamma") == 1
 
@@ -147,12 +154,13 @@ def test_adding_a_provider_retries_artists_without_genres(
     monkeypatch.setitem(GENRE_PROVIDERS._items, "second", second)
     before = len(provider.calls)
     report = tag_genres(tagged, ["fakegenres", "second"])
-    assert second.calls == ["Gamma"]  # only the artist that had no genre is looked up again
-    assert len(provider.calls) == before  # ...and only with the provider not tried yet
+    assert second.calls == ["Gamma"]
+    assert len(provider.calls) == before
     assert report.tagged == 1 and genre(tagged.tracks_dir / "Gamma - Three.mp3") == ["Jazz"]
 
 
 def test_writing_tags_keeps_the_added_time_but_is_noticed(tagged: MusicConfig) -> None:
+    """The caches are filled first. Without the lyrics file, only the audio file itself has changed."""
     path = tagged.tracks_dir / "Gamma - Three.mp3"
     old = time.time() - 90 * 86400
     os.utime(path, (old, old))
@@ -161,11 +169,11 @@ def test_writing_tags_keeps_the_added_time_but_is_noticed(tagged: MusicConfig) -
         tracks = execute(pipeline, Run(open_app(tagged), refresh=False))
         return path.name in [t.filename for t in tracks]
 
-    assert not found("library | where genre:rock") and not found('search "quiet words"')  # caches are filled
+    assert not found("library | where genre:rock") and not found('search "quiet words"')
     assert not found("library | where added<30")
     write_fields(path, {"genre": ["Rock"]})
     assert found("library | where genre:rock")
     lyrics.write(path, [LyricLine(1000, "quiet words")])
-    lyrics.sidecar(path).unlink()  # leaves only the change of the audio file itself
+    lyrics.sidecar(path).unlink()
     assert found('search "quiet words"')
     assert not found("library | where added<30")
