@@ -270,8 +270,10 @@ args = [a for a in sys.argv[1:] if a != "--user"]
 with (folder / "asked").open("a") as f:
     f.write(" ".join(args) + "\\n")
 state = folder / "on"
-if (folder / "refuse").exists():
-    sys.exit("Failed to connect to bus")
+if (folder / "gone").exists():
+    sys.exit("Failed to get properties: Process org.freedesktop.systemd1 exited with status 1")
+if (folder / "refuse").exists() and "--property=Version" not in args:
+    sys.exit("Unit is masked")
 if args[0] == "enable":
     state.touch()
 elif args[0] == "disable":
@@ -402,10 +404,45 @@ def test_what_goes_wrong_with_systemd_is_said(
     assert run(sandbox, "timer", "disable", "daily", "--at", "07:30") == 2
     (systemctl / "refuse").touch()
     assert run(sandbox, "timer", "enable", "daily") == 1
-    assert "Failed to connect to bus" in capsys.readouterr().err
-    monkeypatch.setenv("PATH", "/nonexistent")
-    assert run(sandbox, "timer", "status", "daily") == 1
-    assert "need systemd" in capsys.readouterr().err
+    assert "systemd refused: Unit is masked" in capsys.readouterr().err
+
+
+@on_linux(TIMERS)
+@pytest.mark.parametrize("missing", ["systemd does not run", "there is no systemctl"])
+@pytest.mark.parametrize(
+    ("name", "instead"),
+    [
+        ("daily", "`musicctl recommend --daily` makes"),
+        ("watch", "`musicctl watch` counts as long as it runs."),
+    ],
+)
+def test_where_no_systemd_runs_that_is_said_and_what_to_do(
+    sandbox: Path,
+    systemctl: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    missing: str,
+    name: str,
+    instead: str,
+) -> None:
+    """As in a container or WSL. What systemctl said is only told with `-v`, and nothing is written."""
+    (systemctl / "gone").touch()
+    if missing == "there is no systemctl":
+        monkeypatch.setenv("PATH", "/nonexistent")
+    for action in ("status", "enable"):
+        capsys.readouterr()
+        assert run(sandbox, "--json", "-v", "timer", action, name) == 1
+        shown = capsys.readouterr()
+        answer = json.loads(shown.out)
+        message = answer["error"]["message"]
+        assert message.startswith(f"This needs systemd, which does not run here. {instead}")
+        assert "freedesktop" not in shown.out
+        told = [line for line in shown.err.splitlines() if "freedesktop" in line]
+        assert bool(told) is (missing == "systemd does not run")
+        assert all(line.startswith("DEBUG: ") for line in told)
+        if action == "status":
+            assert (answer["data"]["possible"], answer["data"]["enabled"]) == (False, False)
+    assert units() == {}
 
 
 def test_paths_are_one_word_for_systemd() -> None:

@@ -7,6 +7,7 @@ same: it stands in a file of ours beside it (`NAME.timer.d/musicctl.conf`), whic
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -16,10 +17,15 @@ from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
-from ...errors import MusicctlError
+from ...errors import MusicctlError, NoTimersError
 from ..task import Task, TaskState
 from ..writing import atomic_write_text
 
+log = logging.getLogger("musicctl")
+
+NO_SYSTEMD = "This needs systemd, which does not run here."
+IS_IT_THERE = ("show", "--property=Version")
+"""What the systemd of the user answers whenever it runs, whatever it thinks of our units."""
 MARK = "# Written by `musicctl timer`, which also removes it."
 SYSTEMCTL_SECONDS = 30
 OUR_PATH = "%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
@@ -47,11 +53,22 @@ def _addition(path: Path) -> Path:
 
 
 def _systemctl(*args: str) -> str:
-    """What `systemctl --user` prints. Raises `MusicctlError` when it fails."""
+    """What `systemctl --user` prints. Raises `NoTimersError` where no systemd runs, `MusicctlError` when it refuses."""
+    done = _asked(*args)
+    if done.returncode == 0:
+        return done.stdout
+    said = done.stderr.strip() or str(done.returncode)
+    if _asked(*IS_IT_THERE).returncode != 0:
+        log.debug("systemctl --user %s: %s", " ".join(args), said)
+        raise NoTimersError(NO_SYSTEMD)
+    raise MusicctlError(f"systemd refused: {said}")
+
+
+def _asked(*args: str) -> subprocess.CompletedProcess[str]:
     if shutil.which("systemctl") is None:
-        raise MusicctlError("Timers need systemd, which is not on this computer.")
+        raise NoTimersError(NO_SYSTEMD)
     try:
-        done = subprocess.run(
+        return subprocess.run(
             ["systemctl", "--user", *args],
             capture_output=True,
             encoding="utf-8",
@@ -60,9 +77,6 @@ def _systemctl(*args: str) -> str:
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise MusicctlError(f"systemd does not answer: {exc}") from exc
-    if done.returncode != 0:
-        raise MusicctlError(f"systemd refused: {done.stderr.strip() or done.returncode}")
-    return done.stdout
 
 
 def quoted(text: str) -> str:
@@ -147,8 +161,10 @@ def enable(task: Task, at: str | None) -> None:
         at: Time of day, `HH:MM` (default: the present one, else soon after midnight).
 
     Raises:
+        NoTimersError: Where no systemd runs. Then nothing is written.
         MusicctlError: If systemd does not do it.
     """
+    _systemctl(*IS_IT_THERE)
     if _is_own(task):
         _add_to_own(task, at)
     else:

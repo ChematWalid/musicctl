@@ -61,6 +61,10 @@ class UnreadableError(MusicctlError):
         super().__init__(f"{path} cannot be read: {self.reason}.")
 
 
+class NoTimersError(MusicctlError):
+    """Nothing on this computer can run musicctl by itself: that is no fault, and trying again does not help."""
+
+
 class CancelledError(MusicctlError):
     """The user cancelled an interactive prompt."""
 
