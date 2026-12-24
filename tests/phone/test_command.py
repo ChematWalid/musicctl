@@ -138,11 +138,15 @@ def test_it_is_off_until_somebody_turns_it_on(run: Run, here: MusicConfig, syste
         "has_password": False,
         "last_seen": None,
         "apps": [
-            {"name": app.name, "system": app.system, "page": app.page, "hint": app.hint} for app in phone.APPS
+            {"name": app.name, "system": app.system, "page": app.page, "tried": app.tried, "hint": app.hint}
+            for app in phone.APPS
         ],
-        "tried_on_phone": False,
     }
-    assert [app.name for app in phone.APPS] == ["Tempus", "Amperfy", "Subtracks"]
+    assert [(app.name, app.tried) for app in phone.APPS] == [
+        ("Tempus", "emulator"),
+        ("Amperfy", "requests"),
+        ("Subtracks", "requests"),
+    ]
 
 
 def test_on_makes_a_password_and_never_says_it(run: Run, here: MusicConfig, system: list[str]) -> None:
