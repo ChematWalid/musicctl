@@ -152,7 +152,7 @@ class EvalContext:
         """Filename -> names of the playlists containing it."""
         found: dict[str, list[str]] = {}
         for name in self.store.names():
-            for filename in self.members(name):
+            for filename in self._files_in(name):
                 found.setdefault(filename, []).append(name)
         return found
 
@@ -162,7 +162,10 @@ class EvalContext:
 
     def members(self, playlist: str) -> set[str]:
         """Filenames in a playlist (resolved case-insensitively)."""
-        name = self.store.resolve(playlist)
+        return self._files_in(self.store.resolve(playlist))
+
+    def _files_in(self, name: str) -> set[str]:
+        """The same for a name as it is: to resolve one lists all playlists."""
         if name not in self._membership:
             self._membership[name] = {e.filename for e in self.store.load(name)}
         return self._membership[name]
@@ -203,6 +206,12 @@ class EvalContext:
         for t in tracks:
             played = self.plays_of(t)
             t.plays, t.last_played = (played.count, played.last_played) if played else (0, None)
+
+    def keep_plays_of(self, earlier: EvalContext) -> None:
+        """Take over what `earlier` read of the history, and which files that is about if there are no others now."""
+        self._plays = earlier._plays
+        if self.tags.keys() == earlier.tags.keys():
+            self._files, self._window = earlier._files, earlier._window
 
     def forget_plays(self) -> None:
         """Read the history again when it is next needed."""

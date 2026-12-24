@@ -67,8 +67,10 @@ class WarmContext:
                 if self._context is not None:
                     fresh.tag_cache = self._context.tag_cache
                 _load_all(fresh)
-                self._context, self._stamp, self._plays_read = fresh, found, time.monotonic()
-            elif time.monotonic() - self._plays_read > PLAYS_SECONDS:
+                if self._context is not None:
+                    fresh.keep_plays_of(self._context)
+                self._context, self._stamp = fresh, found
+            if time.monotonic() - self._plays_read > PLAYS_SECONDS:
                 self._context.forget_plays()
                 self._plays_read = time.monotonic()
             return self._context.view(progress)
