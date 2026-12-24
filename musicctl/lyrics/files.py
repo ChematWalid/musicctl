@@ -12,6 +12,7 @@ from mutagen import MutagenError
 from mutagen.id3 import ID3, SYLT, USLT, ID3NoHeaderError
 
 from ..core.fsutil import atomic_write_text, keep_added_time
+from ..core.rewriting import rewriting
 from ..errors import MusicctlError
 from ..platform.reading import read_if_there
 from .lrc import LyricLine, is_synced, parse, render
@@ -99,18 +100,28 @@ def decode_sylt(items: list[tuple[str, int]]) -> list[LyricLine]:
     return sorted(lines, key=lambda line: line.ms)
 
 
-def write(path: Path, lines: list[LyricLine]) -> None:
-    """Embed timed lyrics (LRC text in USLT for players like cliamp, plus SYLT) and write the `.lrc`."""
+def write(path: Path, lines: list[LyricLine], playlists: Path) -> None:
+    """
+    Embed timed lyrics (LRC text in USLT for players like cliamp, plus SYLT) and write the `.lrc`.
+
+    `playlists` has the folders with links to the song.
+    """
     text = render(lines)
     atomic_write_text(sidecar(path), text)
     if path.suffix.lower() != ".mp3":
         return
+    with rewriting(path, playlists) as copy:
+        try:
+            _embed(copy, text, lines)
+        except MutagenError as exc:
+            raise MusicctlError(f"Cannot write lyrics into {copy.name}: {exc}") from exc
+
+
+def _embed(path: Path, text: str, lines: list[LyricLine]) -> None:
     try:
         tags = ID3(path)
     except ID3NoHeaderError:
         tags = ID3()
-    except MutagenError as exc:
-        raise MusicctlError(f"Cannot write lyrics into {path.name}: {exc}") from exc
     tags.delall("USLT")
     tags.delall("SYLT")
     tags.add(USLT(encoding=3, lang="XXX", desc="", text=text))

@@ -58,7 +58,7 @@ def test_read_priority_and_write(tmp_path: Path) -> None:
     assert read(path).kind == "synced" and not read(path).uslt_synced
     path.with_suffix(".lrc").write_text("[00:02.00]From lrc\n")
     assert read(path).lines == [LyricLine(2000, "From lrc")]
-    write(path, parse(LRC))
+    write(path, parse(LRC), tmp_path / "Playlists")
     again = read(path)
     assert again.uslt_synced and again.lines == parse(LRC)
     assert parse(path.with_suffix(".lrc").read_text()) == parse(LRC)
