@@ -1,0 +1,51 @@
+//! What the user can do about a problem.
+
+use super::problem::Action;
+use crate::nav::Command;
+
+/// The name of a button for `action`, and what it asks for. `None` where only the place of the message knows what
+/// it is about, such as which playlist.
+pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
+    Some(match action {
+        Action::LoginSpotify
+        | Action::LoginYtmusic
+        | Action::LoginLastfm
+        | Action::Accounts
+        | Action::SetSecret => ("Open Accounts", Command::Accounts),
+        Action::MoveLibrary | Action::ShowLibrary => ("Show the folders", Command::Folders),
+        Action::AddSongs => ("Add songs from a folder", Command::Folders),
+        Action::AddSong => ("Add a song", Command::AddSong),
+        Action::InstallPrograms | Action::UpdatePrograms => ("Show the programs", Command::Programs),
+        Action::EditSettings | Action::CreateConfig => ("Open Settings", Command::Settings),
+        Action::SmartStarters => ("Choose a rule", Command::Rules),
+        Action::CountPlays => ("Count what I listen to", Command::CountPlays),
+        Action::ImportHistory => ("Choose the file from Spotify", Command::ImportPlays),
+        Action::NextSong => ("Next song", Command::Next),
+        Action::RefreshPlayers => ("Update the players", Command::UpdatePlayers),
+        Action::PreviewSync | Action::PruneOrphans => ("Show what a sync would delete", Command::Orphans),
+        Action::Undo | Action::Versions | Action::EarlierDays | Action::Nothing => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// In one of these, the page of the setting or of the playlist has the button.
+    const WITHOUT: [&str; 3] = ["undo", "versions", "earlier_days"];
+
+    #[test]
+    fn every_action_of_musicctl_leads_somewhere() {
+        let source = include_str!("../../../musicctl/actions.py");
+        let table =
+            source.split("ACTIONS: dict[Action, str] = {").nth(1).unwrap().split("\n}").next().unwrap();
+        let names: Vec<_> =
+            table.lines().filter_map(|line| line.trim().strip_prefix('"')?.split('"').next()).collect();
+        assert!(names.len() > 20, "{names:?}");
+        for name in names {
+            let action: Action = serde_json::from_value(name.into()).unwrap();
+            assert_ne!(action, Action::Nothing, "{name}");
+            assert_eq!(remedy(action).is_none(), WITHOUT.contains(&name), "{name}");
+        }
+    }
+}

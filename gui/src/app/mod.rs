@@ -4,6 +4,7 @@ mod dragging;
 mod keys;
 mod layout;
 mod navigation;
+mod remedies;
 mod remember;
 #[cfg(test)]
 mod tests;

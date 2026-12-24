@@ -18,7 +18,7 @@ pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<En
     }
     let missing = result.as_ref().ok().and_then(|it| Missing::of(&it.data)).filter(|missing| missing.is_all);
     let partly = result.as_ref().is_ok_and(|envelope| !envelope.ok) && missing.is_none();
-    let Answer { value, error, warnings } = answer::<Value>(result);
+    let Answer { value, error, warnings, .. } = answer::<Value>(result);
     let has_data = value.is_some_and(|v| !v.is_null());
     if error.is_none() && !partly {
         report_done(ui, title, missing.as_ref(), &warnings, has_data);

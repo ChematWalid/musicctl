@@ -37,13 +37,17 @@ impl Missing {
     }
 
     pub fn in_words(&self) -> String {
-        format!("{} {NOT_DOWNLOADED}", count_tracks(self.songs.len()))
+        not_downloaded(self.songs.len())
     }
 
     /// Leads to the list of them.
     pub fn list(&self) -> Command {
         if self.of_sync { Command::Problems } else { Command::AddSong }
     }
+}
+
+pub fn not_downloaded(songs: usize) -> String {
+    format!("{} {NOT_DOWNLOADED}", count_tracks(songs))
 }
 
 /// The songs that `data` misses and that nobody else puts on the list: a sync has its own, and who starts an

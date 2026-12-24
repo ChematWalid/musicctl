@@ -174,6 +174,7 @@ impl Gui {
 
     /// Goes where the buttons of messages lead.
     fn follow_messages(&mut self, ui: &mut Ui<'_>) {
+        self.follow_remedies(ui);
         if ui.action(Command::Accounts) {
             self.page = Page::Settings;
             self.settings.show_accounts();

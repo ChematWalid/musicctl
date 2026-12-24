@@ -2,7 +2,7 @@
 
 use cpui::{IconName, Ui};
 
-use super::remedy::remedy;
+use super::remedy::remedies;
 use crate::state::problem::Problem;
 use crate::theme::{size, space};
 
@@ -26,11 +26,7 @@ pub fn problem(ui: &mut Ui<'_>, text: &str) {
 /// The same, with a button for what helps.
 pub fn problem_with_help(ui: &mut Ui<'_>, Problem { text, action }: &Problem) {
     problem(ui, text);
-    if let Some((name, command)) = remedy(*action)
-        && ui.button(name).outline().small().clicked()
-    {
-        ui.trigger(command);
-    }
+    remedies(ui, &[*action]);
 }
 
 /// Says `why` musicctl does not answer.

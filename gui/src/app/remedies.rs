@@ -1,0 +1,42 @@
+//! Where the buttons lead that `components/remedy.rs` has for a problem.
+
+use cpui::Ui;
+
+use super::Gui;
+use crate::args;
+use crate::nav::{Command, Page};
+use crate::screens::setup::PROGRAMS;
+use crate::state::model::Model;
+use crate::state::upkeep::orphans_command;
+
+impl Gui {
+    pub(super) fn follow_remedies(&mut self, ui: &mut Ui<'_>) {
+        if ui.action(Command::Folders) {
+            self.page = Page::Settings;
+            self.settings.show_library();
+        }
+        if ui.action(Command::Programs) {
+            self.model.setup.step = PROGRAMS;
+            self.model.setup.now.reload();
+            self.page = Page::Setup;
+        }
+        if ui.action(Command::Rules) {
+            self.page = Page::Smart;
+        }
+        let Model { shared, counting, .. } = &mut self.model;
+        if ui.action(Command::CountPlays) {
+            counting.switch(ui, shared, true);
+        }
+        if ui.action(Command::ImportPlays) {
+            shared.import_plays(ui);
+        }
+        if ui.action(Command::UpdatePlayers) {
+            shared.update_sinks(ui, "Update players".into(), args!["players", "sync"]);
+        }
+        if ui.action(Command::Orphans) {
+            shared.preview(ui, "Songs in no playlist", orphans_command());
+            self.page = Page::Upkeep;
+            self.upkeep.show_problems();
+        }
+    }
+}

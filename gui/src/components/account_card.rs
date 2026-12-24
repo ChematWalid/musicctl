@@ -4,7 +4,10 @@ use cpui::{IconName, Ui};
 
 use super::loaded::loaded;
 use super::problem::problem;
+use super::remedy::remedies;
+use crate::nav::Command;
 use crate::state::accounts::{Account, Connection, Login};
+use crate::state::remedy::remedy;
 use crate::theme::{size, space};
 
 pub struct AccountCard<'a> {
@@ -153,10 +156,14 @@ impl AccountCard<'_> {
 /// Why it does not work, or what could not be checked.
 fn detail(ui: &mut Ui<'_>, account: &Account) {
     let Some(detail) = &account.detail else { return };
+    let elsewhere = remedy(account.action).is_some_and(|(_, command)| command != Command::Accounts);
     match account.state {
         Connection::Expired => drop(ui.alert(detail).warning().title("Log in again")),
         Connection::Unconfigured => drop(ui.alert(detail).title("Set this up first")),
         _ => drop(ui.text(detail).muted().w_fill().selectable()),
+    }
+    if elsewhere {
+        remedies(ui, &[account.action]);
     }
 }
 

@@ -11,6 +11,7 @@ use super::loaded::{Answer, answer};
 use super::message::message;
 use super::missing::{Missing, asked, without_rows};
 use super::model::Model;
+use super::problem::Action;
 use super::shared::Shared;
 use crate::text::now;
 
@@ -203,6 +204,7 @@ impl Shared {
 fn without_missing(mut answer: Answer<Value>, missing: Option<&Missing>) -> Answer<Value> {
     if let Some(missing) = missing {
         answer.warnings.retain(|warning| !missing.names(warning));
+        answer.actions.retain(|action| *action != Action::AddSong);
         answer.value.iter_mut().for_each(without_rows);
     }
     answer

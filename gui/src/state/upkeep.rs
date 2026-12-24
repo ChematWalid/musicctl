@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 
 use super::job_report::report;
 use super::loaded::Loaded;
+use super::problem::Action;
 use super::refused::Refused;
 use super::shared::Shared;
 use crate::args;
@@ -47,9 +48,17 @@ pub struct Finding {
     pub message: String,
     #[serde(default)]
     pub fixable: bool,
+    /// What helps.
+    #[serde(default)]
+    pub action: Action,
     /// A song that a sync could not download.
     #[serde(default)]
     pub song: Option<Refused>,
+}
+
+/// A sync that also deletes songs that no playlist has.
+pub fn orphans_command() -> Vec<String> {
+    args!["sync", "--prune-orphans"]
 }
 
 /// Repairs what can be repaired.
