@@ -61,6 +61,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         check=check,
     )
 )

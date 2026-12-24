@@ -98,7 +98,8 @@ A search takes only the song you asked for: same title and artist, about the sam
 known, and no live version, cover or remix unless you name it (`"Juno Reed - Harbour (Live)"`). If
 there is none, nothing is downloaded, and you see the closest results. Add one of them by its link: a
 link is always taken as it is. A title in other letters (Arabic for a Latin one, or the reverse) cannot
-be compared, so it comes first among them.
+be compared, so it comes first among them. Some words without " - ", such as `musicctl add "juno reed harbour"`,
+are looked for on YouTube alone and show the results in a few seconds.
 
 For programs, `--json` has these results too, with exit code 1:
 
@@ -106,17 +107,19 @@ For programs, `--json` has these results too, with exit code 1:
 {"ok": false, "command": "add",
  "data": {"track": null, "choices": [
    {"title": "Juno Reed - Harbour (Live)", "channel": "Juno Reed", "seconds": 231,
-    "url": "https://www.youtube.com/watch?v=...", "why": "it is \u201clive\u201d"}]},
+    "url": "https://www.youtube.com/watch?v=...", "why": "it is \u201clive\u201d",
+    "cover": "/home/me/.local/state/musicctl/choices/....jpg"}], "not_downloaded": [...]},
  "error": {"type": "ExitCode", "message": "No search result is \u201cJuno Reed - Harbour\u201d. ...", "exit_code": 1}}
 ```
 
 `choices` has at most five, the closest first, and none when the search found nothing. `seconds` is 0
-and `url` is empty when they are not known. `batch` has the same list for each row in `data.failed`,
+and `url` is empty when they are not known. `why` is empty after a search for some words; `cover` is a picture on
+this computer or `null`, and only `add` has it. `batch` has the same list for each row in `data.failed`,
 and `import` for each song in `data.imports[].failed`. Both have `song`, `why`, `artist`, `title` and
 `choices`: with `--artist` and `--title`, another video gets the name by which the same file finds it the
 next time. The two are empty when only a search text was given, or when the song failed for another reason.
 
-`recommend` (also `--daily`), `pull` and `add` of piped songs have the same rows in `data.not_downloaded`, with the
+`recommend` (also `--daily`), `pull` and `add` (also of piped songs) have the same rows in `data.not_downloaded`, with the
 `playlist` that the song was for; `data.failed` is how many. A song that comes with a link, as each recommendation
 does, is downloaded from that link and not searched for. The texts in `meta.warnings` name no command: a terminal
 prints the one that adds another result on the line after the text.
@@ -713,6 +716,7 @@ tail -f ~/.local/state/musicctl/sync.log
 ```sh
 musicctl library                          # where songs and playlists are, how large, what is wrong
 musicctl library use /mnt/disk/Music      # another library, or an empty folder; the present one stays as it is
+musicctl library keep                      # an empty folder is taken for the place of a missing disk: it is the right one
 musicctl -n library move /mnt/big/Music   # what a move would do
 musicctl library move /mnt/big/Music      # songs and playlists go there
 musicctl library add ~/Albums             # songs from a folder and those inside it: copied
@@ -867,6 +871,8 @@ the same. In a terminal its command is on the line after the text; a program has
 | `prune_orphans` | what a sync would change that also deletes songs in no playlist |
 | `move_library` | move the folders with what is in them |
 | `show_library` | the folders of the library, and a move that has not ended: go on with it, or give it up |
+| `connect_disk` | a folder of the library is missing: connect its disk and look again, or see the folders |
+| `keep_library` | a folder of the library is empty and not the one from before, as when its disk is not connected: connect it and look again, or begin with the empty folder |
 | `add_songs` | add the songs of a folder |
 | `add_song` | add one song |
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |

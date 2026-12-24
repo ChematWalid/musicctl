@@ -41,6 +41,7 @@ COMMAND = register(
         run,
         mutates=False,
         without_settings=("*",),
+        without_library=("*",),
         interactive=("*",),
     )
 )

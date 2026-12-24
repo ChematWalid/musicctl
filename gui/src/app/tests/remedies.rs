@@ -79,6 +79,21 @@ fn a_problem_of_the_library_has_its_button() {
 }
 
 #[test]
+fn a_list_that_cannot_be_read_has_its_button() {
+    let (client, mut harness) = start();
+    let envelope = json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": "MusicctlError", "message": "The disk is gone.", "exit_code": 1,
+                  "action": "show_library"}});
+    client.answers.lock().unwrap().insert(0, ("list --where".into(), envelope));
+    harness.app.browse.source = Source::Library;
+    harness.app.shared.stale = true;
+    until(&mut harness, "The disk is gone.");
+    harness.settle();
+    harness.click(Role::Button, "Show the folders");
+    draw_until(&mut harness, "the folders", |harness| tab(harness, "Library"));
+}
+
+#[test]
 fn a_warning_of_a_change_has_its_button() {
     let (client, mut harness) = start();
     let envelope = json!({"ok": true, "data": {},

@@ -18,6 +18,7 @@ from ..core.config import (
     MusicConfig,
     config_from_dict,
     existing_config_path,
+    load_config,
     resolve_config_path,
 )
 from ..core.secrets import SECRET_KEY, redact
@@ -168,6 +169,20 @@ def _edit(path: Path) -> int:
     return subprocess.run([program, str(path)], check=False).returncode
 
 
+def _init(ctx: Context, path: Path) -> None:
+    """Also makes the folders that the example names: later they are only missing when their disk is."""
+    if path.exists():
+        raise UsageError(f"{path} already exists; not overwriting.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(example_text(), encoding="utf-8")
+    written = load_config(path)
+    for folder in (written.tracks_dir, written.playlists_dir):
+        folder.mkdir(parents=True, exist_ok=True)
+    ctx.out.emit(
+        {"path": str(path)}, f"Created {path} from the example; edit it with `musicctl config edit`."
+    )
+
+
 def run(ctx: Context) -> int:
     """Execute `config`."""
     action, path = ctx.args.action, _path(ctx)
@@ -193,13 +208,7 @@ def run(ctx: Context) -> int:
         found = options(ctx.cfg)
         ctx.out.emit(found, as_text(found))
     elif action == "init":
-        if path.exists():
-            raise UsageError(f"{path} already exists; not overwriting.")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(example_text(), encoding="utf-8")
-        ctx.out.emit(
-            {"path": str(path)}, f"Created {path} from the example; edit it with `musicctl config edit`."
-        )
+        _init(ctx, path)
     elif action == "restore":
         _restore(ctx, path)
     elif action == "edit":
@@ -235,6 +244,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         interactive=("edit", "secret"),
         needs_config=False,
         without_settings=("path", "edit", "restore"),
