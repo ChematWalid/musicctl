@@ -67,7 +67,7 @@ def test_the_names_of_the_playlists_are_listed_as_often_for_many_as_for_one(
         context = open_app(cfg).context()
         fill(cfg, *names)
         listed.clear()
-        found = _playlists(candidates(SmartRule(""), context, with_tags=True), context)
+        found = _playlists(candidates(SmartRule(""), context), context)
         looks.append(listed["names"])
     assert len(found) == 13
     assert looks[0] == looks[1]
