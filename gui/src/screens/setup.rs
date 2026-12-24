@@ -1,19 +1,22 @@
 //! The guide for a new library: one question on each page. Every answer is carried out at once, so that nothing
 //! is lost when the window closes.
 
-use cpui::{FileDialog, IconName, Ui};
+use cpui::{Button, Element, FileDialog, IconName, Ui};
 
 use crate::args;
 use crate::components::loaded::loaded;
 use crate::components::setup::add_songs::{AddSongs, add_songs};
 use crate::components::setup::choices::{choices, is_on};
+use crate::components::setup::likes::{LikeEvent, likes};
 use crate::components::setup::programs::{ProgramEvent, programs};
 use crate::nav::{Command, Page};
 use crate::screens::settings::accounts;
 use crate::state::accounts::Accounts;
+use crate::state::asked::Wish;
 use crate::state::picked::copy;
 use crate::state::setup::{ADD, Found, LOOK, Setup};
 use crate::state::shared::Shared;
+use crate::state::taste::{FIND_ARTIST, add_artist, toggle};
 use crate::text::{bytes, count_tracks};
 use crate::theme::{DISPLAY, size, space, text};
 
@@ -26,12 +29,13 @@ struct Around<'a> {
 type Draw = fn(&mut Ui<'_>, &mut Shared, &mut Around<'_>, &Found);
 
 /// The pages in their order. For another question, add a line.
-const STEPS: [(&str, Draw); 7] = [
+const STEPS: [(&str, Draw); 8] = [
     ("Welcome to musicctl", welcome),
     ("Where should your music go?", folder),
     ("Do you have songs already?", songs),
     ("What musicctl needs", needs),
     ("Your playlists", playlists),
+    ("What do you like?", tastes),
     ("Your choice", wishes),
     ("Your music is ready", done),
 ];
@@ -42,12 +46,19 @@ pub const PROGRAMS: usize = 3;
 /// The page that adds songs.
 pub const SONGS: usize = 2;
 
+/// The page about what the user likes.
+pub const TASTE: usize = 5;
+
+/// The page at the end.
+pub const LAST: usize = STEPS.len() - 1;
+
 /// What was found is not borrowed: a page changes the rest of the setup.
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, accounts: &mut Accounts) {
     setup.read(ui, shared);
-    let step = setup.step.min(STEPS.len() - 1);
+    let step = setup.step.min(LAST);
     let (title, draw) = STEPS[step];
     let mut alone = false;
+    let quiet = step == PROGRAMS && setup.can_play_wanted();
     ui.row().fill().justify_center().children(|ui| {
         ui.column().fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
             ui.text(format_args!("Step {} of {}", step + 1, STEPS.len())).muted().text_sm();
@@ -59,7 +70,7 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, accounts: &
                     draw(ui, shared, &mut Around { setup: &mut *setup, accounts }, &found);
                 });
             });
-            alone = steps(ui, &mut setup.step, step);
+            alone = steps(ui, &mut setup.step, step, quiet);
         });
     });
     if alone {
@@ -70,12 +81,15 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, accounts: &
 }
 
 /// Next and back; on the first page, also the way out: returns whether the user does without the guide. At the left: messages come up at the right.
-fn steps(ui: &mut Ui<'_>, place: &mut usize, step: usize) -> bool {
+///
+/// With `quiet`, the page itself has the button to go on with.
+fn steps(ui: &mut Ui<'_>, place: &mut usize, step: usize, quiet: bool) -> bool {
     let mut alone = false;
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         if step + 1 < STEPS.len() {
             let name = if step == 0 { "Set up" } else { "Next" };
-            if ui.button(name).primary().large().clicked() {
+            let next = ui.button(name).large();
+            if (if quiet { next.outline() } else { next.primary() }).clicked() {
                 *place = step + 1;
             }
         }
@@ -156,10 +170,16 @@ fn needs(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &
          check again. All the rest works without them."
     };
     ui.text(about).w_fill();
+    around.setup.follow_programs(ui);
+    if around.setup.can_play_wanted()
+        && ui.button("Play what you chose").icon(IconName::Play).primary().large().clicked()
+    {
+        shared.later(ui, |model, ui| model.play_wanted(ui));
+    }
     match programs(ui, &found.programs, around.setup.now.loading) {
         Some(ProgramEvent::Copy(command)) => copy(ui, &command, "Copied the command"),
         Some(ProgramEvent::OpenPage(page)) => shared.open_url(ui, page),
-        Some(ProgramEvent::CheckAgain) => around.setup.now.reload(),
+        Some(ProgramEvent::CheckAgain) => shared.later(ui, |model, ui| model.check_programs(ui)),
         None => {}
     }
 }
@@ -169,6 +189,28 @@ fn playlists(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, _: &
                  downloads them.";
     ui.text(about).w_fill();
     accounts::cards(ui, shared, around.accounts, &["spotify", "ytmusic"]);
+}
+
+fn tastes(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &Found) {
+    let about = "Recommendations start from this until you have played enough songs. It stays on this computer \
+                 until you ask for recommendations.";
+    ui.text(about).w_fill();
+    let looking = shared.jobs.runs(FIND_ARTIST);
+    let taste = around.setup.liking.now(&found.taste);
+    match likes(ui, &taste, &mut around.setup.liking, looking) {
+        Some(LikeEvent::Genre(name)) => {
+            shared.later(ui, |model, ui| model.like(ui, |taste| toggle(&mut taste.genres, name)));
+        }
+        Some(LikeEvent::Artist(name)) => {
+            shared.later(ui, |model, ui| model.like(ui, |taste| toggle(&mut taste.artists, name)));
+        }
+        Some(LikeEvent::Add(name)) => {
+            let found = around.setup.liking.found.clone().unwrap_or_default();
+            shared.later(ui, move |model, ui| model.like(ui, |taste| add_artist(taste, &name, &found)));
+        }
+        Some(LikeEvent::Find) => shared.later(ui, |model, ui| model.find_artist(ui)),
+        None => {}
+    }
 }
 
 fn wishes(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: &Found) {
@@ -181,23 +223,43 @@ fn wishes(ui: &mut Ui<'_>, shared: &mut Shared, around: &mut Around<'_>, found: 
 }
 
 fn done(ui: &mut Ui<'_>, shared: &mut Shared, _: &mut Around<'_>, found: &Found) {
-    let songs = &found.library.songs;
-    ui.text(format_args!("{} in {}", count_tracks(songs.items), songs.path)).w_fill().selectable();
+    let (songs, likes) = (&found.library.songs, !found.taste.is_empty());
+    let words = match songs.items {
+        0 => format!("New songs go to {}", songs.path),
+        items => format!("{} in {}", count_tracks(items), songs.path),
+    };
+    ui.text(words).w_fill().selectable();
     let on = found.choices.iter().filter(|choice| choice.on == Some(true));
     for choice in on {
         ui.key(&choice.name, |ui| {
             drop(ui.text(is_on(choice, shared.options.value.as_ref())).muted().w_fill())
         });
     }
+    ways_on(ui, shared, songs.items == 0, likes);
+}
+
+/// To music that is there, else to music that the user may like: the first of them stands out.
+fn ways_on(ui: &mut Ui<'_>, shared: &mut Shared, no_songs: bool, likes: bool) {
+    let used = |button: Element<'_, '_, Button>, first: bool| {
+        if first { button.primary() } else { button.outline() }.large().clicked()
+    };
     ui.flow().w_fill().gap(space::SMALL).children(|ui| {
-        if songs.items > 0 && ui.button("Play something").icon(IconName::Play).primary().large().clicked() {
+        if !no_songs && used(ui.button("Play something").icon(IconName::Play), true) {
             shared.play_library(ui);
         }
-        if ui.button("Add a song").icon(IconName::Download).outline().large().clicked() {
+        if likes && used(ui.button("Find songs that I like").icon(IconName::Sparkle), no_songs) {
+            shared.later(ui, |model, _| model.wish = Some(Wish::New));
+        }
+        if used(ui.button("Add a song").icon(IconName::Download), no_songs && !likes) {
             ui.trigger(Command::AddSong);
         }
-        if ui.button("Go to Home").outline().large().clicked() {
+        if used(ui.button("Go to Home"), false) {
             shared.later(ui, |model, _| model.page = Page::Home);
         }
     });
+    if likes {
+        let sends = "“Find songs that I like” tells YouTube Music your genres and artists, and a few songs that you \
+                     play. You can listen before you download.";
+        ui.text(sends).muted().text_sm().w_fill();
+    }
 }

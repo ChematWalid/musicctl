@@ -28,12 +28,13 @@ pub fn state(songs: usize) -> Value {
                      program("spotdl", false, &[])],
         "logins": [],
         "choices": [choice("count_plays", None, ""), choice("daily", Some(true), "no timers here")],
-        "looked": null, "added": null,
+        "looked": null, "added": null, "found_artists": null,
+        "taste": {"genres": [], "artists": [], "known_genres": ["Jazz", "Pop", "Rock"], "known_artists": []},
     })
 }
 
 /// Home without any song, when the setup says `found`.
-fn start_empty(found: Value) -> (Arc<Fake>, Harness<Gui>) {
+pub fn start_empty(found: Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     answer(&client, "home", json!({"greeting": "Good evening", "songs": 0, "plays": 0, "sections": []}));
     answer(&client, "setup", found);
@@ -45,7 +46,7 @@ fn start_empty(found: Value) -> (Arc<Fake>, Harness<Gui>) {
 }
 
 /// The player bar has a button of that name too, so it is the other one.
-fn next(harness: &mut Harness<Gui>, times: usize) {
+pub fn next(harness: &mut Harness<Gui>, times: usize) {
     for _ in 0..times {
         let name = if harness.app.model.setup.step == 0 { "Set up" } else { "Next" };
         let all = harness.all(Role::Button).into_iter().filter(|it| it.name() == Some(name));
@@ -104,6 +105,7 @@ fn a_new_user_is_led_to_a_library() {
     wait(&mut harness, |gui| !gui.model.setup.now.loading);
     harness.click(Role::Button, "Check again");
     until(&mut harness, "All programs that musicctl uses are here.");
+    assert!(shows(&harness, "All programs are here"), "the click is answered");
     picture(&harness, "setup-3-found");
     assert!(harness.find(Role::Button, "How to update it: spotdl").is_some());
     assert!(harness.find(Role::Button, "Copy the command to update: ffmpeg").is_none());
@@ -116,7 +118,7 @@ fn a_new_user_is_led_to_a_library() {
     assert!(
         harness.find(Role::Heading, "Spotify").is_some() && harness.find(Role::Heading, "Last.fm").is_none()
     );
-    next(&mut harness, 1);
+    next(&mut harness, 2);
     picture(&harness, "setup-5");
     assert!(shows(&harness, "Not possible here: no timers here"));
     wait(&mut harness, |gui| !gui.model.setup.now.loading);
@@ -239,4 +241,100 @@ fn the_setup_can_run_again() {
     next(&mut harness, 1);
     until(&mut harness, "Your songs are in /music/new/Tracks");
     assert!(harness.find(Role::Button, "Use this folder").is_none(), "nobody loses a library here");
+}
+
+/// With the space, it is not `player status`.
+const PLAY: &str = "play ";
+
+/// What `play` says without mpv, and then the setup without it.
+fn no_player(client: &Fake) {
+    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []}, "error": {"type": "UsageError",
+        "message": "No player is installed.", "exit_code": 2, "action": "install_programs"}});
+    client.answers.lock().unwrap().insert(0, (PLAY.into(), refused));
+    let mut without = state(3);
+    without["programs"][0] = program("mpv", false, &["sudo pacman -S mpv"]);
+    answer(client, "setup", without);
+}
+
+/// To the terminal and back.
+fn install_elsewhere(client: &Fake, harness: &mut Harness<Gui>) {
+    harness.ctx.set_window_focused(false);
+    harness.settle();
+    client.answers.lock().unwrap().retain(|(start, _)| start != PLAY);
+    answer(client, "setup", state(3));
+    harness.ctx.set_window_focused(true);
+    until(harness, "mpv: found");
+    harness.settle();
+}
+
+#[test]
+fn from_a_song_without_a_player_to_the_song_that_plays() {
+    let (client, mut harness) = start();
+    no_player(&client);
+    calls(&client);
+    harness.click(Role::Button, "Play");
+    until(&mut harness, "No player is installed.");
+    harness.settle();
+    let [chosen] = &calls(&client)[..] else { panic!("one command") };
+    harness.frame();
+    harness.click(Role::Button, "Show the programs");
+    until(&mut harness, "mpv: missing");
+    harness.settle();
+    picture(&harness, "no-player");
+    assert!(harness.find(Role::Button, "Play what you chose").is_none(), "not yet");
+    harness.click(Role::Button, "Check again");
+    until(&mut harness, "Still missing: mpv, ffmpeg, yt-dlp, spotdl");
+
+    install_elsewhere(&client, &mut harness);
+    picture(&harness, "a-player");
+    harness.click(Role::Button, "Play what you chose");
+    assert_eq!(until_called(&client, &mut harness, "play"), std::slice::from_ref(chosen));
+    assert_eq!(harness.app.page, Page::Tracks, "where the song was chosen");
+    assert!(harness.app.model.setup.wanted.is_none());
+}
+
+/// From the message to the player and yt-dlp, which a preview also needs, and back to what was chosen.
+fn install_for_a_preview(client: &Fake, harness: &mut Harness<Gui>) {
+    harness.click(Role::Button, "Show the programs");
+    until(harness, "mpv: missing");
+    install_elsewhere(client, harness);
+    assert!(harness.find(Role::Button, "Play what you chose").is_none(), "yt-dlp is still missing");
+    let mut all = state(3);
+    all["programs"][2] = program("yt-dlp", true, &[]);
+    answer(client, "setup", all);
+    harness.click(Role::Button, "Check again");
+    until(harness, "yt-dlp: found");
+    harness.settle();
+    calls(client);
+    harness.click(Role::Button, "Play what you chose");
+}
+
+/// A program that is missing says nothing about the song.
+#[test]
+fn from_a_preview_without_a_player_to_the_preview() {
+    let (client, mut harness) = suggestions::discover();
+    no_player(&client);
+    harness.click(Role::Button, "Preview: New - First");
+    until(&mut harness, "No player is installed.");
+    harness.settle();
+    assert!(!shows(&harness, "No preview of this song"));
+    install_for_a_preview(&client, &mut harness);
+    let asked = until_called(&client, &mut harness, "play");
+    assert!(asked[0].starts_with("play --background --start=1 --url"), "{asked:?}");
+    assert_eq!(harness.app.page, Page::Discover);
+}
+
+/// A result of a search is no suggestion.
+#[test]
+fn from_a_result_without_a_player_to_the_result() {
+    let (client, mut harness) = suggestions::discover();
+    no_player(&client);
+    harness.app.shared.send(Box::new(|model, ui| {
+        model.suggestions.listen(ui, &mut model.shared, "https://youtu.be/zzzzzzzzzzz", "Bahr");
+    }));
+    until(&mut harness, "No player is installed.");
+    harness.settle();
+    install_for_a_preview(&client, &mut harness);
+    let asked = until_called(&client, &mut harness, "play");
+    assert_eq!(asked, ["play --background --start=1 --url https://youtu.be/zzzzzzzzzzz"]);
 }

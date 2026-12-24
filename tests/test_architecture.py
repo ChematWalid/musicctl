@@ -121,6 +121,16 @@ TEXT_METHODS = {"read_text": 0, "write_text": 1}
 STARTS = {"run", "Popen", "check_output"}
 
 
+def python_looks_for_programs(sources: Sources) -> set[str]:
+    """Only `platform.programs.find_program` does: it also finds what was installed after musicctl started."""
+    return {
+        path
+        for path, text in _python(sources)
+        if path != "musicctl/platform/programs.py"
+        and re.search(r"\bshutil\.which\b|\bfrom shutil import .*\bwhich\b", text)
+    }
+
+
 def python_text_without_encoding(sources: Sources) -> set[str]:
     """Every file and program is read and written in UTF-8, which is not what Windows does by itself."""
     return {
@@ -129,6 +139,13 @@ def python_text_without_encoding(sources: Sources) -> set[str]:
         for node in ast.walk(ast.parse(text))
         if isinstance(node, ast.Call) and _guesses_the_encoding(node)
     }
+
+
+def python_starts_by_name(sources: Sources) -> set[str]:
+    """Windows looks for a bare name in the current folder first: `find_program` has the full path."""
+    start = re.compile(r"(?:\b(?:run|Popen|run_process)\(\s*|\bcmd\s*=\s*)\[\s*[\"']")
+    outside = ((p, text) for p, text in _python(sources) if not p.startswith("musicctl/platform/posix/"))
+    return {path for path, text in outside if start.search(text)}
 
 
 def what_ends_the_isolation(sources: Sources) -> set[str]:
@@ -398,6 +415,8 @@ RULES: tuple[Rule, ...] = (
     the_phone_reaches_no_command,
     python_imports_private,
     python_asks_the_system,
+    python_looks_for_programs,
+    python_starts_by_name,
     python_text_without_encoding,
     what_ends_the_isolation,
     python_reads_directly,
@@ -419,6 +438,9 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
     },
     python_reads_directly: {
         "musicctl/core/copying.py": "songs, in parts; nobody replaces them meanwhile",
+        "musicctl/lyrics/wasm/build.py": "it builds the module, for developers",
+    },
+    python_starts_by_name: {
         "musicctl/lyrics/wasm/build.py": "it builds the module, for developers",
     },
     what_ends_the_isolation: {
@@ -539,6 +561,9 @@ def rust_function(lines: int) -> str:
         (python_asks_the_system, "musicctl/core/a.py", "import socket", "import fcntl"),
         (python_asks_the_system, "musicctl/core/a.py", '"""Asks busctl."""', 'x = ["busctl", "list"]'),
         (what_ends_the_isolation, "tests/a.py", "with monkeypatch.context():", "monkeypatch" + ".undo()"),
+        (python_starts_by_name, "musicctl/a.py", "run([find_bin('fzf'), x])", "run(['fzf', x])"),
+        (python_looks_for_programs, "musicctl/a.py", "shutil.move(a, b)", "shutil.which('mpv')"),
+        (python_looks_for_programs, "musicctl/a.py", "x = 'which'", "from shutil import move, which"),
         (python_asks_the_system, "musicctl/core/a.py", "x = os.environ", "x = sys.platform == 'linux'"),
         (python_text_without_encoding, "musicctl/a.py", 'a.open("rb")', 'a.open("w")'),
         (

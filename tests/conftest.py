@@ -27,8 +27,10 @@ from musicctl.core import config as config_module
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.errors import MusicctlError
 from musicctl.platform import folders as places
+from musicctl.platform.windows import programs as windows_programs
 from musicctl.services.player import started_players
 from tests.fakes import FakeServer
+from tests.no_system_programs import sitecustomize
 
 if sys.platform == "win32":
     from musicctl.platform.windows import timers as windows_timers
@@ -47,6 +49,7 @@ SONG_SECONDS = 100
 HUNG_SECONDS = 120.0
 TEST_DRIVE = "MUSICCTL_TEST_DRIVE"
 XDG = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR")
+OF_THE_USER = sitecustomize.OF_THE_USER
 EVERYONE = "*S-1-1-0"
 TO_CHANGE_IT = "(OI)(CI)(WD,AD,DC,DE)"
 """For `icacls`: to write, add and delete, in a folder and all that is in it."""
@@ -202,7 +205,9 @@ def isolate_from_real_library(tmp_path_factory: pytest.TempPathFactory) -> Itera
     player binaries are hidden from PATH lookups. It is no `monkeypatch`, whose `undo` in a test would end it.
 
     Windows has the home in `USERPROFILE`. `XDG_CONFIG_HOME` says where the real music is. Nobody has to find
-    the Task Scheduler. `XDG_RUNTIME_DIR` leads to running players and the session bus.
+    the Task Scheduler. The registry and the folders for all users know the real programs, also for musicctl in a
+    process of its own: `sitecustomize.py` is for that. `XDG_RUNTIME_DIR` leads to running players and the session
+    bus.
     """
     fake_home = tmp_path_factory.mktemp("home")
     with pytest.MonkeyPatch.context() as isolation:
@@ -213,7 +218,10 @@ def isolate_from_real_library(tmp_path_factory: pytest.TempPathFactory) -> Itera
         isolation.setattr(config_module, "DEFAULT_CONFIG_PATH", fake_home / "missing-config.toml")
         isolation.setattr(config_module, "LEGACY_CONFIG_PATH", fake_home / "missing-legacy.toml")
         isolation.setenv("PATH", "/nonexistent")
+        isolation.setattr(windows_programs, "_registered", lambda key, name="": "")
+        isolation.setattr(windows_programs, "FOLDERS", OF_THE_USER)
         if sys.platform == "win32":
+            isolation.setenv("PYTHONPATH", str(Path(sitecustomize.__file__).parent))
             isolation.setattr(places, "music", lambda: fake_home / "Music")
             isolation.setattr(places, "TRACKS", "~/Music/musicctl/Tracks")
             isolation.setattr(places, "PLAYLISTS", "~/Music/musicctl/Playlists")

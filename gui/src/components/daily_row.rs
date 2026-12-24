@@ -8,11 +8,13 @@ use super::link_text::{Look, Words, link_text};
 use super::menus::playlist::PlaylistMenu;
 use super::more_button::{more_button, row_menu};
 use super::play_cover::{CoverUse, cover_button};
+use super::remedy::remedies;
 use crate::nav::Command;
 use crate::state::asked::PlaylistAction;
 use crate::state::covers::Art;
 use crate::state::daily::{Day, Today};
 use crate::state::library::{Playlist, Source};
+use crate::state::problem::Action;
 use crate::text::{count_tracks, day_title};
 use crate::theme::{size, space};
 
@@ -60,6 +62,7 @@ pub fn today_card(
                 used(make, quiet).then_some(DailyEvent::Make)
             })
         }
+        Today::NothingYet(why, action) => nothing_yet(ui, why, *action),
         Today::Failed(why) => line(ui, None, "Today's playlist could not be made", why, |ui| {
             let again = ui.button("Try again").large().aria_label("Try again to make today's playlist");
             used(again, quiet).then_some(DailyEvent::Make)
@@ -68,6 +71,15 @@ pub fn today_card(
         Today::Saved => line(ui, None, "Today's playlist is saved", "It is among your playlists.", |_| None),
         Today::NotChosen => not_today(ui),
     }
+}
+
+/// Leads to what helps, and lets the user try again after that: that button does not stand out.
+fn nothing_yet(ui: &mut Ui<'_>, why: &str, helps: Action) -> Option<DailyEvent> {
+    line(ui, None, "Today's playlist is not made yet", why, |ui| {
+        remedies(ui, &[helps]);
+        let make = ui.button("Make today's playlist").icon(IconName::Download).large();
+        used(make, true).then_some(DailyEvent::Make)
+    })
 }
 
 /// Today is no chosen day: leads to where they are chosen.
@@ -82,7 +94,8 @@ fn not_today(ui: &mut Ui<'_>) -> Option<DailyEvent> {
 
 /// Offers to make one each day, of about this many songs.
 fn offer(ui: &mut Ui<'_>, songs: usize, when: &str, quiet: bool) -> Option<DailyEvent> {
-    let about = format!("Downloads about {} each day, {when}, based on what you play.", count_tracks(songs));
+    let about =
+        format!("Downloads about {} each day, {when}, based on what you play and like.", count_tracks(songs));
     line(ui, None, "A new playlist each day?", &about, |ui| {
         let on = ui.button("Turn on").large().aria_label("Turn on a new playlist each day");
         used(on, quiet).then_some(DailyEvent::Enable)

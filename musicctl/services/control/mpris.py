@@ -13,6 +13,7 @@ from ..mpris import read_track
 from ..place import Shuffle
 from ..player import (
     Started,
+    way_to_mpv,
 )
 from ..player_settings import Repeat
 from .state import State, Status, status_of
@@ -97,6 +98,7 @@ class MprisControl:
             elif mode == "shuffle" and value != "smart":
                 self.bus.set_property("Shuffle", "b", "true" if value == "on" else "false")
             else:
-                raise MusicctlError(f"{'Smart shuffle' if mode == 'shuffle' else 'Mute'} needs mpv.")
+                what = "Smart shuffle" if mode == "shuffle" else "Mute"
+                raise MusicctlError(f"{what} needs mpv.", action=way_to_mpv())
         except BUS_ERRORS as exc:
             raise MusicctlError(f"{self.name} cannot do this: {exc}") from exc
