@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
+import threading
 import time
+from collections.abc import Iterator
 from datetime import UTC, datetime, tzinfo
 from typing import Any
 
 import pytest
 
-from musicctl.app import open_app
+from musicctl.app import App, open_app
 from musicctl.core.config import MusicConfig
 from musicctl.errors import UsageError
 from musicctl.history import HISTORY, Play, journal
 from musicctl.history.mpris import MPRIS
 from musicctl.history.phone import PHONE
-from musicctl.phone import Api
+from musicctl.phone import Api, refreshing
 from musicctl.phone.ids import song_id
 from tests.phone.asking import XML, api_of, ask, ask_xml
 
@@ -66,6 +68,37 @@ def test_only_songs_of_the_library_can_be_told(
     """One that is not known, and nothing of the whole request is done."""
     assert ask(api, endpoint, **params)["error"]["code"] == code
     assert in_the_playlist(cfg) == [] and PHONE.plays(cfg) == []
+
+
+def test_twenty_likes_do_not_wait_for_twenty_refreshes(
+    api: Api, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each player is asked once, after the answers, and has them all then."""
+    refreshed: list[tuple[list[str], int]] = []
+
+    def refresh(_app: App, playlists: list[str]) -> None:
+        refreshed.append((playlists, len(in_the_playlist(cfg))))
+
+    monkeypatch.setattr(App, "refresh", refresh)
+    monkeypatch.setattr(refreshing, "DELAY_SECONDS", 0.5)
+    everything = [song["id"] for song in ask(api, "search3", query="")["searchResult3"]["song"]]
+    for ident in everything:
+        assert ask(api, "star", id=ident)["status"] == "ok"
+    assert refreshed == []
+    deadline = time.monotonic() + 10
+    while not refreshed and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert refreshed == [(["Liked"], len(everything))]
+
+
+@pytest.fixture(autouse=True)
+def no_refresh_after_the_test(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """One that still waits would meet the next test."""
+    monkeypatch.setattr(refreshing, "DELAY_SECONDS", 0.0)
+    yield
+    for thread in threading.enumerate():
+        if isinstance(thread, threading.Timer):
+            thread.join()
 
 
 @pytest.mark.parametrize("kind", ["albumId", "artistId"])

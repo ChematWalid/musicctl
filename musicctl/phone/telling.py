@@ -37,7 +37,7 @@ def _wish(asked: Asked, wish: Wish) -> Data:
     with library_lock(app.cfg.state_dir):
         done = change(app, files, wish)
     if done.liked or done.unliked:
-        app.refresh([done.playlist])
+        asked.library.players.tell(done.playlist)
     asked.library.forget()
     return {}
 

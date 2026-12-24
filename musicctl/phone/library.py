@@ -11,6 +11,7 @@ from ..app import App
 from ..smart.tags import Tags
 from ..smart.warm import WarmContext
 from .catalogue import Catalogue, read_catalogue
+from .refreshing import Refresher
 
 LOOK_SECONDS = 5.0
 """How long nobody looks whether a file changed: an app asks for hundreds of covers at once."""
@@ -23,6 +24,7 @@ class Library:
 
     def __init__(self, app: App) -> None:
         self.app = replace(app, warm=app.warm or WarmContext(), interactive=False)
+        self.players = Refresher(self.app)
         self._lock = threading.Lock()
         self._catalogue: Catalogue | None = None
         self._tags: Mapping[str, Tags] = {}
