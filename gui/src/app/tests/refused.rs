@@ -94,6 +94,8 @@ fn the_songs_that_an_import_did_not_find_are_there_too() {
     assert_eq!(asked, [format!("add --playlist=Party --artist=Mira --title=Bahr -- {LIVE}")]);
 }
 
+/// The song is added with its name, so that the next sync knows the file. When the next sync misses it again,
+/// it is back.
 #[test]
 fn what_a_sync_misses_is_among_the_problems_and_keeps_its_name() {
     let (client, mut harness) = start();
@@ -117,12 +119,10 @@ fn what_a_sync_misses_is_among_the_problems_and_keeps_its_name() {
     calls(&client);
     harness.click(Role::Button, "Add The closest result");
     let asked = until_called(&client, &mut harness, "add");
-    // With its name, so that the next sync knows the file.
     assert_eq!(asked, [format!("add --playlist=Mix --artist=Mira --title=Bahr -- {LIVE}")]);
     until(&mut harness, "Finished: Add another result");
     harness.settle();
     assert!(!shows(&harness, "spotDL found another one"));
-    // The next sync misses it again: it is back.
     harness.app.shared.send(Box::new(|model, ui| model.shared.sync(ui, "Sync again", vec!["sync".into()])));
     until(&mut harness, "spotDL found another one");
 }

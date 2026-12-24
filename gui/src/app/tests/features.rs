@@ -84,6 +84,7 @@ fn logging_out_asks_and_a_login_elsewhere_is_noticed() {
     until(&mut harness, "Connected as me");
 }
 
+/// It moves the other button.
 #[test]
 fn every_service_has_its_own_login() {
     let (client, mut harness) = start();
@@ -96,7 +97,6 @@ fn every_service_has_its_own_login() {
     answer(&client, "auth lastfm --start", json!({"url": "https://two"}));
     until(&mut harness, "Not connected");
     harness.click(Role::Button, "Log in to Spotify");
-    // It moves the other button.
     until(&mut harness, "https://one");
     harness.settle();
     harness.click(Role::Button, "Log in to Last.fm");
@@ -104,6 +104,7 @@ fn every_service_has_its_own_login() {
     assert!(shows(&harness, "https://one"), "the other login is still there");
 }
 
+/// The job of this window and its entry in the log are one run.
 #[test]
 fn activity_shows_every_place_and_each_run_once() {
     let (client, mut harness) = start();
@@ -119,7 +120,6 @@ fn activity_shows_every_place_and_each_run_once() {
     until(&mut harness, "Failed");
     assert_eq!(harness.app.shared.runs().len(), 1, "the same run");
 
-    // This window's own job and its entry in the log are one run.
     open_tool(&mut harness, "Sync and services");
     harness.click(Role::Button, "Sync everything");
     wait(&mut harness, |gui| gui.shared.jobs.running() == 0);
@@ -194,10 +194,10 @@ fn iso(time: f64) -> String {
     format!("{year}-{:02}-{:02}T{hours:02}:{minutes:02}:{:06.3}+00:00", month + 1, day + 1, rest % 60.0)
 }
 
+/// The job does not end by itself.
 #[test]
 fn a_job_cannot_be_started_twice() {
     let (client, mut harness) = start();
-    // It does not end by itself.
     client.ended.lock().unwrap().push((json!(1), json!({"ok": true, "meta": {"warnings": []}})));
     open_tool(&mut harness, "Sync and services");
     for _ in 0..3 {
@@ -369,6 +369,7 @@ fn settings_follow_changes_from_elsewhere() {
     wait(&mut harness, |gui| has(gui, "vlc"));
 }
 
+/// The failure from before must not take in the new one: it would stay below the good news.
 #[test]
 fn a_player_that_was_not_updated_is_named_above_older_messages() {
     let (client, mut harness) = start();
@@ -380,7 +381,6 @@ fn a_player_that_was_not_updated_is_named_above_older_messages() {
     open_tool(&mut harness, "Sync and services");
     harness.click(Role::Tab, "Players");
     until(&mut harness, "folder");
-    // The failure from before must not take in the new one: it would stay below the good news.
     for ok in [false, true, false] {
         took(&client, ok);
         harness.click(Role::Button, "Update folder");
@@ -427,6 +427,7 @@ fn a_login_is_told_in_numbered_steps() {
     assert!(harness.find(Role::Button, "Open in the browser").is_some());
 }
 
+/// A message gets its place in the frame after the one where it was measured.
 #[test]
 fn an_error_about_a_login_leads_to_the_accounts() {
     let (client, mut harness) = start();
@@ -437,7 +438,6 @@ fn an_error_about_a_login_leads_to_the_accounts() {
     harness.app.shared.send(Box::new(|model, ui| model.shared.act(ui, vec!["rename".into()], "Renamed")));
     until(&mut harness, "That did not work");
     harness.settle();
-    // A message gets its place in the frame after the one where it was measured.
     harness.frame();
     harness.click(Role::Button, "Open Accounts");
     until(&mut harness, "YouTube Music");

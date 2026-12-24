@@ -56,6 +56,7 @@ fn a_header_sorts_turns_around_and_gives_the_own_order_back() {
     assert!(calls(&client).is_empty(), "sorting is only a view");
 }
 
+/// The place is found from the row up, whatever the header says of its own size.
 #[test]
 fn a_header_is_pressed_anywhere_between_the_toolbar_and_the_first_row() {
     let (_, mut harness) = start_sorted();
@@ -65,7 +66,6 @@ fn a_header_is_pressed_anywhere_between_the_toolbar_and_the_first_row() {
     for (name, key) in [("Title", SortKey::Title), ("Plays", SortKey::Plays), ("Length", SortKey::Length)] {
         let rect = of(name);
         assert!(first.y - (rect.y + rect.h) < 4.0, "no gap below {name}: {rect:?}, {first:?}");
-        // From the row up, whatever the header says of its own size.
         for y in [first.y - 5.0, first.y - 20.0, first.y - 36.0] {
             for x in [rect.x + 3.0, rect.x + rect.w - 3.0] {
                 harness.app.browse.set_order(Order::default());
@@ -80,10 +80,10 @@ fn a_header_is_pressed_anywhere_between_the_toolbar_and_the_first_row() {
     }
 }
 
+/// A failure, too, must not push the list down.
 #[test]
 fn three_clicks_at_one_point_turn_around_and_give_the_own_order_back() {
     let (client, mut harness) = start_sorted();
-    // Also a failure must not push the list down.
     let failed = json!({"ok": false, "data": null, "error": {"message": "No history", "type": "X", "exit_code": 1},
                         "meta": {"warnings": []}});
     client.answers.lock().unwrap().insert(0, ("list --with=plays".into(), failed));
@@ -127,6 +127,7 @@ fn a_header_works_with_the_keyboard_and_says_how_it_sorts() {
     }
 }
 
+/// The area is a little wider than its text.
 #[test]
 fn a_header_is_over_its_column() {
     let (_, harness) = start_sorted();
@@ -138,13 +139,14 @@ fn a_header_is_over_its_column() {
             .rect()
     };
     let header = |name: &str| harness.get(Role::ColumnHeader, name).rect();
-    // The area is a little wider than its text.
     let wider = crate::theme::space::TIGHT;
     assert!((label("Fruit").x - header("Album").x - wider).abs() < 1.5);
     let length = (label("1:00"), header("Length"));
     assert!((length.0.x + length.0.w - length.1.x - length.1.w + wider).abs() < 1.5, "{length:?}");
 }
 
+/// The third row is the second Banana, which is the third in the playlist too; the first row is not. The
+/// message about the first one is over the end of the menu, so it is closed.
 #[test]
 fn removing_from_a_sorted_playlist_takes_the_right_song() {
     let (client, mut harness) = start_sorted();
@@ -152,8 +154,6 @@ fn removing_from_a_sorted_playlist_takes_the_right_song() {
     choose(&mut harness, 2, "Remove…");
     harness.click(Role::Button, "Remove");
     until_called(&client, &mut harness, "playlist drop");
-    // The third row is the second Banana, which is the third in the playlist too; the first row is not.
-    // The message about the first one is over the end of the menu.
     harness.click(Role::Button, "Close");
     choose(&mut harness, 0, "Remove…");
     harness.click(Role::Button, "Remove");
@@ -195,6 +195,7 @@ fn songs_move_only_in_the_own_order() {
     assert!(harness.find(Role::Button, "Drag Cherry").is_some());
 }
 
+/// The menu stays open, for the direction.
 #[test]
 fn an_order_is_chosen_in_the_menu_and_saved_for_good() {
     let (client, mut harness) = start_sorted();
@@ -203,7 +204,6 @@ fn an_order_is_chosen_in_the_menu_and_saved_for_good() {
     harness.settle();
     assert_eq!(order(&harness), [4, 2, 1, 3]);
     assert!(harness.find(Role::Button, "Sort: Date added, Newest first").is_some());
-    // The menu stays open, for the direction.
     harness.click(Role::MenuItemCheckBox, "Oldest first");
     harness.settle();
     assert_eq!(order(&harness), [1, 3, 2, 4]);
@@ -265,6 +265,7 @@ fn a_narrow_window_has_fewer_columns() {
     assert_eq!(names(&mut harness, 1000), ["Title", "Length"], "beside a wide sidebar");
 }
 
+/// Without optimisation it is many times slower.
 #[test]
 fn ten_thousand_songs_are_sorted_at_once() {
     let mut tracks: Vec<crate::state::library::Track> = (0..10_000_usize)
@@ -276,7 +277,6 @@ fn ten_thousand_songs_are_sorted_at_once() {
         .collect();
     let start = std::time::Instant::now();
     crate::state::sorting::sort(&mut tracks, Order { key: SortKey::Title, reversed: false });
-    // Without optimisation it is many times slower.
     let most = Duration::from_millis(if cfg!(debug_assertions) { 500 } else { 50 });
     assert!(start.elapsed() < most, "{:?}", start.elapsed());
 }

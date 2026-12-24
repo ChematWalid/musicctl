@@ -75,6 +75,7 @@ fn a_submenu_opens_in_its_place_and_escape_goes_back_one_step() {
     until(&mut harness, "Added songs to Other");
 }
 
+/// A press elsewhere closes this menu, and that of the other row comes.
 #[test]
 fn a_right_click_on_a_name_or_button_in_a_row_is_one_on_the_row() {
     let (_, mut harness) = start();
@@ -83,7 +84,6 @@ fn a_right_click_on_a_name_or_button_in_a_row_is_one_on_the_row() {
     harness.settle();
     assert!(harness.app.browse.selection.iter().eq([&1]));
     assert!(items(&harness).contains(&"Show in folder".to_owned()));
-    // Elsewhere: this one goes, and that of the other row comes.
     harness.secondary_click_at(artists[0].center());
     harness.settle();
     assert!(harness.app.browse.selection.iter().eq([&0]));
@@ -128,6 +128,7 @@ fn a_right_click_selects_the_row_unless_it_is_selected() {
     assert_eq!(harness.app.browse.selection.len(), 2);
 }
 
+/// The row of "Mix" has the keyboard.
 #[test]
 fn a_playlist_of_the_sidebar_plays_later_and_has_a_menu_for_the_keyboard() {
     let (client, mut harness) = start();
@@ -139,7 +140,6 @@ fn a_playlist_of_the_sidebar_plays_later_and_has_a_menu_for_the_keyboard() {
     harness.click(Role::MenuItem, "Shuffle");
     let lines = until_called(&client, &mut harness, "play");
     assert_eq!(lines[0], "play --background --shuffle=on -- Mix");
-    // Its row has the keyboard.
     while focused(&harness) != "Mix" {
         harness.key(Key::Tab);
     }
@@ -150,12 +150,12 @@ fn a_playlist_of_the_sidebar_plays_later_and_has_a_menu_for_the_keyboard() {
     assert_eq!(focused(&harness), "Mix");
 }
 
+/// The menu is not of the playlist that is open.
 #[test]
 fn earlier_versions_and_a_private_push_are_in_each_menu_of_a_playlist() {
     let (client, mut harness) = start();
     let old = json!({"id": "7", "until": "2026-12-01T14:03:05+01:00", "tracks": 7, "change": ""});
     answer(&client, "undo --list -- Other", json!({"playlist": "Other", "versions": [old]}));
-    // Not the one that is open.
     harness.secondary_click(Role::Link, "Other");
     harness.click(Role::MenuItem, "Earlier versions…");
     until(&mut harness, "Earlier versions of Other");
@@ -245,6 +245,8 @@ fn with_many_playlists_there_is_a_field_to_find_one() {
 }
 
 /// Whatever is shown as a row, a card or a line can be asked what can be done with it.
+///
+/// What is in the sidebar does not count.
 #[test]
 fn every_row_has_a_menu() {
     let (client, mut harness) = start();
@@ -275,7 +277,6 @@ fn every_row_has_a_menu() {
         harness.settle();
         let roles = [Role::Label, Role::Button, Role::Link, Role::Heading];
         let all = roles.into_iter().flat_map(|role| harness.all(role));
-        // Not in the sidebar.
         let found = all
             .into_iter()
             .find(|it| [it.name(), it.node.value()].contains(&Some(name)) && it.rect().x > 240.0);

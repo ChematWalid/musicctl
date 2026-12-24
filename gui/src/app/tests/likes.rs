@@ -27,10 +27,10 @@ fn press(harness: &mut Harness<Gui>, keys: &str) {
     harness.shortcut(Shortcut::parse(keys).unwrap());
 }
 
+/// "One" is there twice; the bar has "Two".
 #[test]
 fn a_key_likes_the_song_that_plays_and_undo_takes_it_back() {
     let (client, mut harness) = start_liked();
-    // "One" is there twice; the bar has "Two".
     assert_eq!((hearts(&harness, "Remove from Liked"), hearts(&harness, "Like")), (2, 1));
     let heart = harness.get(Role::Button, "Like");
     assert_eq!(heart.node.toggled(), Some(cpui::accesskit::Toggled::False));

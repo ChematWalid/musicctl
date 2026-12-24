@@ -64,6 +64,7 @@ fn rows(harness: &Harness<Gui>) -> usize {
     harness.all(Role::Row).len()
 }
 
+/// When the player does something else, that is what counts.
 #[test]
 fn shuffle_and_repeat_go_to_the_next_mode_and_show_it_at_once() {
     let (client, mut harness) = start_playing(json!({}));
@@ -76,7 +77,6 @@ fn shuffle_and_repeat_go_to_the_next_mode_and_show_it_at_once() {
     assert_eq!(until_called(&client, &mut harness, "player shuffle"), ["player shuffle on"]);
     harness.click(Role::Button, "Shuffle is on");
     assert_eq!(until_called(&client, &mut harness, "player shuffle"), ["player shuffle smart"]);
-    // The player did something else: that is what counts.
     wait(&mut harness, |gui| gui.player.now.shuffle == Some(crate::state::client::Shuffle::On));
 
     harness.click(Role::Button, "Repeat is off");
@@ -100,12 +100,12 @@ fn a_mode_that_the_player_refused_is_not_shown() {
     wait(&mut harness, |gui| gui.player.now.shuffle == Some(crate::state::client::Shuffle::Off));
 }
 
+/// Only mpv has a smart order.
 #[test]
 fn modes_that_a_player_does_not_have_do_not_break_the_bar() {
     let (client, mut harness) = start_playing(
         json!({"player": "vlc", "muted": null, "shuffle": "on", "shuffle_modes": ["off", "on"], "repeat": "backwards"}),
     );
-    // Only mpv has a smart order.
     harness.click(Role::Button, "Shuffle is on");
     assert_eq!(until_called(&client, &mut harness, "player shuffle"), ["player shuffle off"]);
     harness.click(Role::Button, "Repeat mode");
@@ -172,6 +172,7 @@ fn modes_changed_elsewhere_show_while_no_song_is_known() {
     assert_eq!(harness.app.player.now.volume, Some(30.0));
 }
 
+/// The press is left of the sides, below the end of the seek bar.
 #[test]
 fn stop_is_in_the_menu_of_the_player_bar() {
     let (client, mut harness) = start_playing(json!({}));
@@ -179,7 +180,6 @@ fn stop_is_in_the_menu_of_the_player_bar() {
     harness.secondary_click(Role::Button, "Pause");
     harness.click(Role::MenuItem, "Stop");
     assert_eq!(until_called(&client, &mut harness, "player stop"), ["player stop"]);
-    // Left of the sides, below the seek bar's end.
     let bar = harness.get(Role::Button, "Pause").center();
     harness.secondary_click_at((bar.0 - 300.0, bar.1 - 20.0));
     harness.click(Role::MenuItem, "Stop");
@@ -200,13 +200,13 @@ fn the_bar_has_room_for_all_in_the_smallest_window() {
     assert!(slider.x >= rects[6].right() - 1.0 && slider.right() <= size::WINDOW_MIN.0);
 }
 
+/// The song that plays is the second of the same title: the place counts.
 #[test]
 fn the_queue_is_read_again_when_it_is_another_one() {
     let (client, mut harness) = start_playing(json!({}));
     open_queue(&client, &mut harness, queue(&["One", "Two", "One"], 1));
     assert!(shows(&harness, "Next in the queue"));
     assert_eq!(rows(&harness), 4);
-    // The song that plays is the second of the same title: the place counts.
     assert_eq!(harness.app.queue.next(None).map(|track| track.id.as_str()), Some("7-3"));
     let list = queue(&["One", "Two", "New", "Last"], 1);
     report(&client, &mut harness, json!({"queue_version": 1}));
@@ -220,12 +220,12 @@ fn the_queue_is_read_again_when_it_is_another_one() {
     assert_eq!(rows(&harness), 6);
 }
 
+/// The rows 0, 2 and 4 are headings.
 #[test]
 fn songs_are_played_moved_and_taken_out_by_their_id() {
     let (client, mut harness) = start_playing(json!({}));
     open_queue(&client, &mut harness, queue(&["One", "Two", "Three", "Four", "Five"], 1));
     let ready = |gui: &Gui| gui.queue.is_settled();
-    // Headings: 0 and 2 and 4.
     let at = |harness: &Harness<Gui>, row: usize| harness.all(Role::Row)[row].center();
     harness.click_at(at(&harness, 5));
     harness.settle();
@@ -305,6 +305,7 @@ fn a_song_that_is_gone_from_the_queue_does_nothing() {
     assert_eq!(lines[0], "query -- library | play --background");
 }
 
+/// When nothing played, it plays, and belongs to this window.
 #[test]
 fn songs_are_added_without_stopping_the_music() {
     let (client, mut harness) = start_playing(json!({}));
@@ -322,7 +323,6 @@ fn songs_are_added_without_stopping_the_music() {
     assert!(lines[0].ends_with("| play --background --queue"), "{lines:?}");
     until(&mut harness, "Added to the queue: One");
 
-    // Nothing played: it plays, and belongs to this window.
     answer(&client, "query", json!({"actions": [{"action": "play", "player": "mpv"}]}));
     choose(&mut harness, 0, "Play next");
     until_called(&client, &mut harness, "own mpv");

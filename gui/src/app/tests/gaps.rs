@@ -58,12 +58,12 @@ pub fn is_in_place(harness: &mut Harness<Gui>, text: &str) {
     assert_eq!(place(harness), before, "{text}");
 }
 
+/// Nothing else that came would have the window drawn again.
 #[test]
 fn a_message_that_comes_alone_is_seen_and_clicked() {
     let (client, mut harness) = start();
     harness.settle();
     calls(&client);
-    // Nothing else that came would have the window drawn again.
     let (sender, inbox) = std::sync::mpsc::channel::<Task>();
     let usual = std::mem::replace(&mut harness.app.inbox, inbox);
     harness.app.shared.undo = Some(Undo::Playlist("Mix".into()));

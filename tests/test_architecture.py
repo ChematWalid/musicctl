@@ -297,14 +297,33 @@ def rust_covers(sources: Sources) -> set[str]:
 
 
 def _rust(sources: Sources) -> Iterator[tuple[str, str]]:
-    """The Rust files with comments emptied, and without unit tests, which are at the end."""
+    """The files of the GUI with comments emptied, and without unit tests, which are at the end."""
     for path, text in sources.items():
-        if path.endswith(".rs") and not re.search(r"/tests(?:/|\.rs$)", path):
+        if path.startswith("gui/src/") and path.endswith(".rs") and not re.search(r"/tests(?:/|\.rs$)", path):
             yield path, _uncommented(re.split(r"^#\[cfg\(test\)\]\nmod tests \{", text, flags=re.M)[0])
 
 
 def _uncommented(text: str) -> str:
     return re.sub(r"^[ \t]*//.*$", "", text, flags=re.M)
+
+
+RUST_TOKEN = re.compile(
+    r"""(?P<doc>///(?!/)[^\n]*|//![^\n]*)|(?P<comment>//[^\n]*|/\*.*?\*/)"""
+    r"""|b?c?r(?P<hashes>\#*)".*?"(?P=hashes)|"(?:\\.|[^"\\])*"|'(?:\\[^\n]+?|[^'\\\n])'""",
+    re.S,
+)
+"""What `//` can be in: a doc, a comment, or a string (raw, or with escapes) or a character."""
+
+
+def rust_comments(sources: Sources) -> set[str]:
+    """Names and docs say it, not comments; only `// SAFETY:` is one, for who reads unsafe code."""
+    return {
+        f"{path}: {match['comment']}"
+        for path, text in sources.items()
+        if path.endswith(".rs")
+        for match in RUST_TOKEN.finditer(text)
+        if match["comment"] and not match["comment"].startswith("// SAFETY:")
+    }
 
 
 def _rust_functions(text: str) -> Iterator[tuple[str, int]]:
@@ -350,6 +369,7 @@ RULES: tuple[Rule, ...] = (
     python_reads_directly,
     python_comments,
     the_systems_differ,
+    rust_comments,
     rust_imports_upwards,
     rust_colours,
     rust_pixels,
@@ -405,7 +425,7 @@ PYTHON = ("musicctl", "tests", "gui/click-through", "packaging")
 
 def the_sources() -> Sources:
     python = [file for folder in PYTHON for file in ROOT.glob(f"{folder}/**/*.py")]
-    files = [*python, *ROOT.glob("gui/src/**/*.rs")]
+    files = [*python, *ROOT.glob("gui/src/**/*.rs"), ROOT / "gui/build.rs"]
     return {file.relative_to(ROOT).as_posix(): file.read_text(encoding="utf-8") for file in files}
 
 
@@ -485,6 +505,15 @@ def rust_function(lines: int) -> str:
         (python_comments, "musicctl/a.py", "x = y  # type: ignore[a-b]  # noqa: F401", "# why\nx = 1"),
         (python_comments, "packaging/a.py", '#!/usr/bin/env python3\n"""# A."""', "x = 1  # isort of"),
         (the_systems_differ, "musicctl/platform/posix/a.py", "def _f(): ...", "def f(): ..."),
+        (rust_comments, "gui/src/a.rs", 'let a = "http://b"; // SAFETY: c', 'let a = "http://b"; // c'),
+        (rust_comments, "gui/src/tests/a.rs", "//! A.\n/// B.\nfn a() {}", "//// B.\nfn a() {}"),
+        (
+            rust_comments,
+            "gui/build.rs",
+            'let a = (r#"" // "#, b\'"\', \'\\\'\', "\\" // ");',
+            "let a = '\"'; /* b */",
+        ),
+        (rust_comments, "gui/src/a.rs", "fn a<'b>(c: &'b str) {}", "fn a<'b>(c: &'b str) {} // 'd'"),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::theme::size;", "use crate::app::Page;"),
         (rust_imports_upwards, "gui/src/components/a.rs", "use crate::state::client::State;", RUST_CLIENT),
         (rust_imports_upwards, "gui/src/screens/a.rs", "use crate::components::b;", "use crate::app::Page;"),
