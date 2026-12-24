@@ -170,7 +170,7 @@ def test_a_player_that_cannot_play_in_the_background_leads_to_one_that_can(
     folder = Path.home() / ".local/bin"
     install(folder, "vlc")
     song = Place(())
-    with pytest.raises(UsageError, match="needs mpv") as told:
+    with pytest.raises(UsageError, match="only mpv can") as told:
         play_in_background(cfg, "vlc", song)
     assert told.value.action == "install_programs"
     install(folder, "mpv")

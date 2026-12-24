@@ -10,7 +10,7 @@ from typing import Any
 
 from ..core.models import TrackResult
 from ..core.store import PlaylistStore
-from ..download import SPOTDL, YOUTUBE, refusal, resolve_and_download, way_out
+from ..download import SPOTDL, YOUTUBE, refusal, resolve_and_download, way_out, written_by_others
 from ..inputs.batch import BatchItem
 from .duplicates import DuplicatePolicy
 from .edit import add_track
@@ -67,7 +67,7 @@ def add_batch(
         try:
             track = resolve_and_download(
                 store.cfg,
-                query=item.query,
+                query=written_by_others(item.query),
                 artist=item.artist,
                 title=item.title,
                 searches=(YOUTUBE,) if options.force_yt else (SPOTDL, YOUTUBE),

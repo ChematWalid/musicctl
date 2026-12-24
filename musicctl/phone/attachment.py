@@ -12,6 +12,7 @@ from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..core.fsutil import leads_to
 from ..errors import UnreadableError
 from ..platform.reading import read_part
 from .refusal import NOT_FOUND, Refusal
@@ -58,19 +59,6 @@ class Attachment:
                 raise FileChangedError
             start += len(data)
             yield data
-
-
-def leads_to(path: Path, endings: Collection[str]) -> Path | None:
-    """
-    The file itself when `path` is a link, as `library add --link` makes them, else `path`.
-
-    None when there is none, or when its own name has none of `endings`: "song.mp3" may lead to a private file.
-    """
-    try:
-        file = path.resolve(strict=True)
-    except (OSError, RuntimeError):
-        return None
-    return file if file.suffix.lower() in endings else None
 
 
 def attach(path: Path, endings: Collection[str], kind: str) -> Attachment:

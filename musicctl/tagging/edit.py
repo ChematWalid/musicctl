@@ -3,19 +3,16 @@
 from __future__ import annotations
 
 import json
-import os
 import re
-import shutil
-import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
 from ..core.config import MusicConfig
-from ..core.copying import PART, link
 from ..core.fsutil import atomic_write_text
+from ..core.rewriting import copy_of, link_again, links_to, to_drive
 from ..errors import FileInUseError, MusicctlError, UsageError
-from ..platform.files import remove, replace
+from ..platform.files import replace
 from ..platform.reading import read_json_if_there
 from .write import open_tags, write_fields
 
@@ -148,41 +145,16 @@ def _change(cfg: MusicConfig, path: Path, values: Values, edits: TagEdits, befor
 
     Nobody ever finds half a file, and when something fails, the file and what is remembered are as they were.
     """
-    place = path.resolve()
-    copy = place.with_name(f".musicctl-{uuid.uuid4().hex}{place.suffix}{PART}")
     try:
-        shutil.copy2(place, copy)
-        write_fields(copy, {FIELDS[name]: texts for name, texts in values.items()})
-        said = read_values(copy)
-        links = list(_links(cfg, place))
-        with edits.adding(path.name, before, {name: said[name] for name in values}):
-            replace(copy, place)
+        links = links_to(path, cfg.playlists_dir)
+        with copy_of(path) as copy:
+            write_fields(copy, {FIELDS[name]: texts for name, texts in values.items()})
+            said = read_values(copy)
+            to_drive(copy)
+            with edits.adding(path.name, before, {name: said[name] for name in values}):
+                replace(copy, path.resolve())
     except FileInUseError as exc:
         raise FileInUseError(IN_USE.format(path.name)) from exc
     except (OSError, MusicctlError) as exc:
         raise MusicctlError(f"Cannot write tags to {path.name}: {exc.__cause__ or exc}") from exc
-    finally:
-        with suppress(OSError):
-            remove(copy, missing_ok=True)
-    _link_again(place, links)
-
-
-def _links(cfg: MusicConfig, song: Path) -> Iterator[Path]:
-    """The hard links to `song` in the folders of the playlists."""
-    about = song.stat()
-    if about.st_nlink < 2 or not cfg.playlists_dir.is_dir():
-        return
-    for folder in cfg.playlists_dir.iterdir():
-        if folder.is_dir():
-            yield from (link for link in folder.iterdir() if os.path.samestat(link.lstat(), about))
-
-
-def _link_again(song: Path, links: list[Path]) -> None:
-    """Make each of `links` one to what `song` is now."""
-    for old in links:
-        try:
-            link(song, old, again=True)
-        except OSError as exc:
-            raise MusicctlError(
-                f"The tags are written, but {old} is still the file from before: {exc}"
-            ) from exc
+    link_again(path, links)

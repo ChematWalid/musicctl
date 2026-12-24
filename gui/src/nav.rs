@@ -247,6 +247,8 @@ cpui::actions! {
         UpdatePlayers = "update-players",
         /// Shows what a sync would delete because no playlist has it.
         Orphans = "orphans",
+        /// Opens the web page about this version.
+        News = "news",
         /// Shows where a song is added by its link.
         AddSong = "add-song",
         /// Shows what came of the last push to YouTube Music.

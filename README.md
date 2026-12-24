@@ -247,6 +247,6 @@ uv run pytest && uv run ruff check . && uv run mypy musicctl
 
 ### Releasing
 
-1. Set the same version in `pyproject.toml`, `musicctl/__init__.py` and `gui/Cargo.toml`, then run `uv lock` and `cargo check` in `gui/` to update the lock files.
+1. Set the same version in `pyproject.toml`, `musicctl/__init__.py`, `gui/Cargo.toml` and `gui/src/state/news.rs`, which also has the line that the GUI shows after the update, then run `uv lock` and `cargo check` in `gui/` to update the lock files.
 2. Merge it, wait for a green CI on `main`, and try the build: `gh workflow run release.yml` (publishes nothing).
 3. Tag that commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. The workflow builds the wheel, the sdist, the Linux GUI and the Windows installer, and publishes them with checksums as a GitHub Release. A tag that differs from the versions fails.
