@@ -7,6 +7,7 @@ use super::changes::report_saved;
 use super::client::Client;
 use super::library::{Source, Track};
 use super::pipeline::pick;
+use super::playlists::stored_name;
 use super::shared::Shared;
 use crate::args;
 
