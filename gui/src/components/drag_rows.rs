@@ -53,7 +53,11 @@ pub fn grip(ui: &mut Ui<'_>, tracks: &[Track], selection: &BTreeSet<usize>, i: u
 /// `content` that dragged rows can be dropped on; returns them and the gap they go to.
 ///
 /// The target needs the cell's response, which its contents depend on, so the side is that of the last frame.
-pub fn drop_cell(ui: &mut Ui<'_>, row: usize, content: impl FnOnce(&mut Ui<'_>)) -> Option<(Rows, usize)> {
+pub fn drop_cell<T: 'static>(
+    ui: &mut Ui<'_>,
+    row: usize,
+    content: impl FnOnce(&mut Ui<'_>),
+) -> Option<(T, usize)> {
     let side = ui.local("side", || None::<bool>);
     let accent = ui.theme().accent;
     let ((), cell) = ui.stack().fill().children_with_response(|ui| {
@@ -64,7 +68,7 @@ pub fn drop_cell(ui: &mut Ui<'_>, row: usize, content: impl FnOnce(&mut Ui<'_>))
             });
         }
     });
-    let mut target = ui.drop_target::<Rows>(&cell);
+    let mut target = ui.drop_target::<T>(&cell);
     let after = target.pointer_relative().map(|(_, y)| y > 0.5);
     let dropped = target.drop();
     if after != side {

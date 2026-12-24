@@ -151,12 +151,11 @@ fn a_header_is_over_its_column() {
 fn removing_from_a_sorted_playlist_takes_the_right_song() {
     let (client, mut harness) = start_sorted();
     header(&mut harness, "Title");
-    choose(&mut harness, 2, "Remove…");
-    harness.click(Role::Button, "Remove");
+    choose(&mut harness, 2, "Remove");
     until_called(&client, &mut harness, "playlist drop");
     harness.click(Role::Button, "Close");
-    choose(&mut harness, 0, "Remove…");
-    harness.click(Role::Button, "Remove");
+    wait(&mut harness, idle);
+    choose(&mut harness, 0, "Remove");
     let calls = until_called(&client, &mut harness, "playlist drop -- Mix 2");
     assert!(calls.contains(&"playlist drop -- Mix 2".to_owned()), "{calls:?}");
 }

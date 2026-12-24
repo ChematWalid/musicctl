@@ -3,7 +3,8 @@ Submitting local plays (cliamp, or those `musicctl watch` recorded) to scrobble 
 
 Each target keeps a cursor per source (`scrobble_state.json`: last submitted play). Plays
 after the cursor are submitted; the cursor only moves when a target accepts them, so failures
-are retried on the next run instead of being lost. `scrobble.lock` keeps the periodic command
+are retried on the next run instead of being lost. When the answer to a batch never came, the
+target is asked first which of these plays it has: no play is sent twice. `scrobble.lock` keeps the periodic command
 and the watcher from sending the same plays or overwriting each other's cursors.
 """
 
@@ -11,8 +12,9 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import batched
 from pathlib import Path
 from typing import Protocol
@@ -22,6 +24,7 @@ from ..core.fsutil import atomic_write_text
 from ..core.lock import library_lock
 from ..errors import MusicctlError
 from ..platform.reading import read_json_if_there
+from ..sinks.http import UnknownOutcomeError
 from . import mpris, phone
 from .base import HISTORY, OwnScrobbles, Play
 
@@ -31,6 +34,8 @@ STATE_FILENAME = "scrobble_state.json"
 LOCK_FILENAME = "scrobble.lock"
 MIN_SECONDS = 30
 BATCH = 50
+UNANSWERED = "unanswered:"
+"""Before the key of a cursor: up to where plays were sent without an answer."""
 
 
 class ScrobbleTarget(Protocol):
@@ -44,6 +49,10 @@ class ScrobbleTarget(Protocol):
 
     def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
         """Submit plays; returns how many were accepted."""
+        ...
+
+    def plays(self, cfg: MusicConfig, since: datetime | None = None) -> list[Play]:
+        """What it has."""
         ...
 
 
@@ -110,6 +119,46 @@ def _cursor_key(source: str, target: str) -> str:
     return f"{source}:{target}" if source in (mpris.NAME, phone.NAME) else target
 
 
+def _batches(
+    cfg: MusicConfig, target: ScrobbleTarget, pending: list[Play], unanswered: datetime | None
+) -> list[tuple[list[Play], datetime]]:
+    """
+    What is to be sent, with the cursor after it. Of the `unanswered` batch only what the target does not have.
+
+    The second tells which play it is: a target may correct the names.
+    """
+    sent = [play for play in pending if unanswered and play.cursor <= unanswered]
+    batches = [(list(batch), batch[-1].cursor) for batch in batched(pending[len(sent) :], BATCH)]
+    if not sent or not unanswered:
+        return batches
+    since = min(play.played_at for play in sent) - timedelta(seconds=2)
+    there = {int(play.played_at.timestamp()) for play in target.plays(cfg, since)}
+    missing = [play for play in sent if int(play.played_at.timestamp()) not in there]
+    return [(missing, unanswered), *batches]
+
+
+def _submit(
+    cfg: MusicConfig, target: ScrobbleTarget, key: str, pending: list[Play], cursors: dict[str, datetime]
+) -> Iterator[int]:
+    """How many plays of each batch were accepted. A batch is noted as unanswered until its answer is there."""
+    open_key = UNANSWERED + key
+    for batch, cursor in _batches(cfg, target, pending, cursors.get(open_key)):
+        cursors[open_key] = cursor
+        save_cursors(cfg, cursors)
+        try:
+            accepted = target.submit(cfg, batch) if batch else 0
+        except UnknownOutcomeError:
+            raise
+        except MusicctlError:
+            del cursors[open_key]
+            save_cursors(cfg, cursors)
+            raise
+        del cursors[open_key]
+        cursors[key] = cursor
+        save_cursors(cfg, cursors)
+        yield accepted
+
+
 def scrobble(
     cfg: MusicConfig, names: list[str], source: str = "cliamp", dry_run: bool = False
 ) -> list[ScrobbleResult]:
@@ -151,12 +200,15 @@ def _scrobble(cfg: MusicConfig, names: list[str], source: str, dry_run: bool) ->
         result = ScrobbleResult(target.name, len(pending), 0)
         if pending and not dry_run:
             try:
-                for batch in batched(pending, BATCH):
-                    result.submitted += target.submit(cfg, list(batch))
-                    cursors[key] = batch[-1].cursor
-                    save_cursors(cfg, cursors)
+                for accepted in _submit(cfg, target, key, pending, cursors):
+                    result.submitted += accepted
             except MusicctlError as exc:
                 result.error = str(exc)
-                log.warning("Scrobbling to %s failed (will retry next run): %s", target.name, exc)
+                log.warning(
+                    "Scrobbling to %s failed (will retry next run): %s",
+                    target.name,
+                    exc,
+                    extra={"action": exc.action},
+                )
         results.append(result)
     return results

@@ -2,12 +2,14 @@
 .SYNOPSIS
 Real mouse clicks in the window, for try.ps1 and gui/click-through/new-user.ps1. Things are found by their name, as a screen reader finds them.
 #>
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+. $PSScriptRoot/own-window.ps1
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type -Namespace Native -Name User -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
+[DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr window);
 "@
 Add-Type @"
 using System; using System.Collections.Generic; using System.IO; using System.Runtime.InteropServices; using System.Text;
@@ -77,9 +79,8 @@ function Find-Place([string]$Begins, [string]$Role) {
     <# .SYNOPSIS
     The place of the topmost thing in the window whose name begins like this: the player bar at the bottom has a "Next" too. #>
     $own = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $script:window.Id)
-    $top = [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, $own)
-    if (-not $top) { return }
-    $all = $top.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+    $tops = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $own)
+    $all = $tops | ForEach-Object { $_.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) }
     $all | ForEach-Object { Get-Place $_ $Begins $Role } | Sort-Object Y | Select-Object -First 1
 }
 
@@ -140,16 +141,13 @@ function Save-Evidence {
     $script:window.Refresh()
     if ($script:window.HasExited) { Write-Host "The GUI has ended."; return }
     Write-Host "The GUI answers, says Windows: $($script:window.Responding)"
-    Write-Host "Closing goes to window $($script:window.MainWindowHandle)"
+    $top = Get-OwnWindow $script:window
+    Write-Host "Asked to close: $(if ($top) { "window $($top.Current.NativeWindowHandle)" } else { "none" })"
     [Evidence]::Windows($script:window.Id) | Write-Host
     $script:window.Threads | Select-Object Id, ThreadState, @{ n = "Why"; e = { if ($_.ThreadState -eq "Wait") { $_.WaitReason } } }, TotalProcessorTime | Format-Table | Out-String | Write-Host
     $dump = "$PWD\pictures\failed.dmp"
     if ([Evidence]::Dump($script:window, $dump) -and (Test-Path $Debugger)) {
         & $Debugger -z $dump -y "srv*$env:TEMP\symbols*https://msdl.microsoft.com/download/symbols;$(Split-Path $script:window.Path)" -c "~*k 60; q" | Write-Host
-    }
-    $own = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $script:window.Id)
-    foreach ($top in [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $own)) {
-        Write-Host "UI Automation finds window $($top.Current.NativeWindowHandle), the first is the one that is searched"
     }
     $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     [void][Native.User]::SetCursorPos($screen.Width * 0.05, $screen.Height * 0.2)
@@ -164,15 +162,20 @@ function Open-Window([string]$Program) {
     [void](New-Item -ItemType Directory -Force pictures)
     $env:CPUI_TRACE = "1"
     $script:window = Start-Process $Program -PassThru -RedirectStandardError "pictures\gui-$(Get-Date -Format HHmmss).log"
-    [void](Wait-For "the window" { $script:window.Refresh(); $script:window.MainWindowHandle -ne 0 })
-    [void][Native.User]::ShowWindow($script:window.MainWindowHandle, $Maximised)
+    [void](Wait-For "the window at its full size" {
+        $top = Get-OwnWindow $script:window
+        if (-not $top) { return $false }
+        $handle = [IntPtr]$top.Current.NativeWindowHandle
+        [void][Native.User]::ShowWindow($handle, $Maximised)
+        Start-Sleep -Milliseconds 500
+        [Native.User]::IsZoomed($handle)
+    })
 }
 
 function Close-Window {
     <# .SYNOPSIS
     Closes it, as people do. #>
-    $script:window.Refresh()
-    if (-not $script:window.CloseMainWindow()) { throw "The window cannot be closed" }
+    Request-Close $script:window
     if (-not $script:window.WaitForExit($PatienceSeconds * 1000)) { Save-Evidence; throw "The window does not close" }
 }
 

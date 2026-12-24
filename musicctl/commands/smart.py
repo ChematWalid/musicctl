@@ -13,7 +13,7 @@ from typing import Any
 
 from ..core.lock import library_lock
 from ..core.toml import set_key
-from ..errors import PlaylistNotFoundError, UsageError
+from ..errors import NameTakenError, PlaylistNotFoundError, UsageError
 from ..history import HISTORY
 from ..ops.playlists import delete, usable_name
 from ..smart.context import EvalContext
@@ -38,6 +38,9 @@ def configure(p: argparse.ArgumentParser) -> None:
         help='save, preview: the rule, e.g. \'{"genre": ["rap"], "sort": "plays", "limit": 50}\'',
     )
     p.add_argument("--playlist", action="store_true", help="delete: delete the playlist too")
+    p.add_argument(
+        "--overwrite", action="store_true", help="save: the rule may replace a playlist that has none"
+    )
     p.add_argument("--no-refresh", action="store_true", help="Skip refreshing players after rebuilding")
 
 
@@ -126,22 +129,30 @@ def _refresh(ctx: Context) -> None:
     )
 
 
+def _refuse_taken(ctx: Context, name: str) -> None:
+    """Raises `NameTakenError` when a new rule would replace the songs of a playlist."""
+    playlist = ctx.store.resolve(name)
+    if not ctx.args.overwrite and ctx.store.exists(playlist):
+        raise NameTakenError(
+            f"There is a playlist '{playlist}'. The rule would replace its songs.\n"
+            "Choose another name, or use --overwrite."
+        )
+
+
 def _save(ctx: Context) -> None:
     wanted = usable_name(ctx.args.names[0])
     rule = _given_rule(ctx.args, wanted)
-    added = False
 
     def edit(text: str) -> str:
-        nonlocal rule, added
+        nonlocal rule
         stored = stored_name(tomllib.loads(text), wanted)
-        rule, added = replace(rule, name=stored or wanted), stored is None
+        if stored is None:
+            _refuse_taken(ctx, wanted)
+        rule = replace(rule, name=stored or wanted)
         return put_rule(text, rule)
 
     rewrite_config(ctx, edit)
-    row = _row(ctx, rule)
-    if added and row["built"]:
-        log.warning("The playlist '%s' exists already: the next rebuild replaces its songs.", rule.name)
-    ctx.out.emit(row, f"Saved '{rule.name}'. Build it with: musicctl smart refresh")
+    ctx.out.emit(_row(ctx, rule), f"Saved '{rule.name}'. Build it with: musicctl smart refresh")
 
 
 def _delete(ctx: Context) -> None:
@@ -206,6 +217,8 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
         raise UsageError("`smart starters` takes no names.")
     if args.playlist and action != "delete":
         raise UsageError("--playlist belongs to `smart delete`.")
+    if args.overwrite and action != "save":
+        raise UsageError("--overwrite belongs to `smart save`.")
     if args.rule is not None:
         if action != "save" and (action != "preview" or names):
             raise UsageError("--rule belongs to `smart save NAME` or to `smart preview` without a name.")
@@ -225,7 +238,7 @@ def title(args: argparse.Namespace) -> str:
     texts = {
         "save": f"Save the smart playlist {names}",
         "delete": f"Delete the smart playlist {names}",
-        "refresh": f"Rebuild {names or 'the smart playlists'}",
+        "refresh": f"Update {names or 'the smart playlists'}",
     }
     return texts.get(args.action, "")
 

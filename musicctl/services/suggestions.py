@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import urllib.request
 from collections.abc import Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +27,8 @@ from ..download.providers import video_url
 from ..errors import MusicctlError
 from ..platform.files import remove
 from ..platform.reading import read_json_if_there, read_text
+from ..smart.context import Candidate
+from ..smart.tags import Tags
 from .covers import image_suffix
 
 log = logging.getLogger("musicctl")
@@ -68,6 +71,17 @@ class Recommendation:
     def label(self) -> str:
         """`Artist - Title`."""
         return f"{self.artist} - {self.title}"
+
+    def wanted(self) -> Candidate:
+        """The song to download. The picture of a video is no cover, only that of an album is square."""
+        size = re.compile(r"=w\d+-h\d+")
+        picture = self.thumbnail if self.thumbnail and size.search(self.thumbnail) else ""
+        return Candidate(
+            *("", self.label, self.artist, self.title, 0, 0),
+            tags=Tags(album=self.album or ""),
+            url=self.url,
+            picture=size.sub("=w544-h544", picture),
+        )
 
 
 @dataclass(frozen=True)
@@ -180,6 +194,11 @@ def row(cfg: MusicConfig, song: Recommendation, library: TrackIndex) -> dict[str
 def picture(state_dir: Path, video_id: str) -> Path | None:
     """The picture of a song that was recommended last."""
     return _picture(state_dir / PICTURES, video_id)
+
+
+def cover(address: str) -> bytes | None:
+    """The picture at `address` for the file of a song (None: it does not come, or not from YouTube)."""
+    return _download(address)
 
 
 def _picture(folder: Path, video_id: str) -> Path | None:

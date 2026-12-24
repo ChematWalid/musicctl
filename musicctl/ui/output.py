@@ -20,7 +20,7 @@ from .. import __version__
 from ..actions import Action
 from ..core.jobs import current_job
 from ..core.messages import action_of
-from ..errors import MusicctlError
+from ..errors import BrokenConfigError, MusicctlError
 from .planned import Planned, describe
 
 
@@ -71,6 +71,8 @@ class Output:
     """Whether an exit code of 1 is only because of them."""
     none_got: bool = False
     """Whether several songs were tried and none came: for the activity log that is a failure at any exit code."""
+    needs: str = ""
+    """A program that is missing. Once it is there, the same command can run again and does nothing twice."""
     meta: dict[str, Any] = field(default_factory=dict)
     """More that the envelope tells about the result, besides its `data`."""
     _collector: _Collector = field(default_factory=_Collector, repr=False)
@@ -124,6 +126,8 @@ class Output:
                 "exit_code": exit_code,
                 "action": error.action if isinstance(error, MusicctlError) else self._collector.error_action,
             }
+            if isinstance(error, BrokenConfigError):
+                failure |= {"message": error.sentence, "detail": error.detail}
         return {
             "ok": exit_code == 0,
             "command": self.command,
@@ -134,6 +138,7 @@ class Output:
                 "dry_run": self.dry_run,
                 "warnings": self._collector.warnings,
                 "actions": self._collector.actions,
+                "needs": self.needs,
                 **self.meta,
             },
         }

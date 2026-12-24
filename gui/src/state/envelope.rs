@@ -26,6 +26,9 @@ pub struct Failure {
     #[serde(rename = "type")]
     pub kind: String,
     pub message: String,
+    /// The same in the words of a program, for who knows them.
+    #[serde(default)]
+    pub detail: String,
     pub exit_code: i32,
     /// What it leads to.
     #[serde(default)]
@@ -39,6 +42,8 @@ pub struct Meta {
     /// What the warnings lead to.
     pub actions: Vec<Action>,
     pub dry_run: bool,
+    /// A program that is missing. Once it is there, the same command can run again.
+    pub needs: String,
     /// What a search looked for instead, as nothing has the given words.
     pub corrected: Option<String>,
     /// What a dry run would change.
@@ -86,11 +91,16 @@ impl Envelope {
         })
     }
 
+    pub fn missing_program(&self) -> Option<String> {
+        (!self.ok && !self.meta.needs.is_empty()).then(|| self.meta.needs.clone())
+    }
+
     /// Why the command failed, and what that leads to.
     pub fn problem(&self) -> Problem {
         let action = self.error.as_ref().map(|error| error.action).unwrap_or_default();
         let is_hint = self.error.as_ref().is_some_and(|error| error.kind == NOTHING_YET);
-        Problem { text: self.message(), action, is_hint }
+        let detail = self.error.as_ref().map(|error| error.detail.clone()).unwrap_or_default();
+        Problem { text: self.message(), detail, action, is_hint }
     }
 
     /// Why the command failed.

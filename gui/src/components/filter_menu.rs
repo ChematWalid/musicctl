@@ -5,7 +5,7 @@ use cpui::{IconName, Ui};
 use super::own_keys::take_keys;
 use crate::nav::Command;
 use crate::state::filter::{ADDED, Choice, Facets, Filter, PLAYS, decade_name};
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 /// Changes `filter`, for songs that have `facets`. Returns whether it is to be used now.
 pub fn filter_menu(ui: &mut Ui<'_>, facets: &Facets, filter: &mut Filter) -> bool {
@@ -14,7 +14,8 @@ pub fn filter_menu(ui: &mut Ui<'_>, facets: &Facets, filter: &mut Filter) -> boo
         count => format!("Filter · {count}"),
     };
     let button = ui.button(name).icon(IconName::Filter).outline().response();
-    let menu = ui.popover(&button).w(size::FILTER_MENU);
+    let width = grown(&ui.theme(), size::FILTER_MENU);
+    let menu = ui.popover(&button).w(width);
     menu.children(|ui| {
         take_keys();
         ui.column().w_fill().gap(space::MEDIUM).children(|ui| {
