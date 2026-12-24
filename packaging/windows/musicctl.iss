@@ -36,13 +36,11 @@ Name: "{autoprograms}\musicctl"; Filename: "{app}\musicctl-gui.exe"
 
 [Run]
 Filename: "{app}\musicctl-gui.exe"; Description: "Open musicctl"; Flags: nowait postinstall skipifsilent
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-watch, musicctl-phone -ErrorAction SilentlyContinue | Where-Object State -ne Disabled | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion
 Filename: "{app}\musicctl-gui.exe"; Flags: nowait skipifnotsilent; Check: GuiWasOpen
 
 [UninstallRun]
-Filename: "{app}\musicctl.exe"; Parameters: "-q timer disable watch"; Flags: runhidden; RunOnceId: "watch"
-Filename: "{app}\musicctl.exe"; Parameters: "-q timer disable daily"; Flags: runhidden; RunOnceId: "daily"
-Filename: "{app}\musicctl.exe"; Parameters: "-q timer disable phone"; Flags: runhidden; RunOnceId: "phone"
+Filename: "{app}\musicctl.exe"; Parameters: "-q timer disable all"; Flags: runhidden; RunOnceId: "timers"
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-Process musicctl, musicctl-gui -ErrorAction SilentlyContinue | Where-Object Path -like '{app}\*' | Stop-Process -Force; Start-Sleep 1"""; Flags: runhidden; RunOnceId: "running"
 
 [Code]

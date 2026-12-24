@@ -114,6 +114,7 @@ musicctl like "$((Get-ChildItem "$library\Tracks\*Lanterns*.mp3").Name)"
 "made-up" | musicctl config secret listenbrainz.token
 Set-Content "$settings\ytmusic_auth.json" '{"made-up": "login"}'
 Set-Content "$remembered\plays-imported.jsonl" '{"played_at": "2025-06-01T12:00:00+00:00", "artist": "Mira Vale", "title": "Lanterns"}'
+musicctl timer enable phone
 Set-Content "$app\_internal\of-the-older-version.txt" "The new one does not have this."
 Invoke-Click "Settings"
 Wait-Shown "When the GUI closes"
@@ -141,7 +142,7 @@ Assert ((Get-Version) -eq "99.0.0") "Windows lists the new version"
 Assert (-not (Test-Path "$app\_internal\of-the-older-version.txt")) "nothing of the older version is left"
 Assert (@(Get-UserPath | Where-Object { $_ -eq $app }).Count -eq 1) "the command is on the PATH once"
 $running = 4
-[void](Wait-For "the counting" { (Get-ScheduledTask musicctl-watch).State -eq $running })
+foreach ($task in "musicctl-watch", "musicctl-phone") { [void](Wait-For $task { (Get-ScheduledTask $task).State -eq $running }) }
 Assert-Kept "the update"
 
 $first = $window
