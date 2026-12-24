@@ -34,7 +34,11 @@ from musicctl.platform.windows.players import _quit
 
 @pytest.fixture
 def theirs(tmp_path: Path) -> Iterator[subprocess.Popen[bytes]]:
-    """An mpv that musicctl did not start, with two songs and no sound."""
+    """
+    An mpv that musicctl did not start, with two songs and no sound.
+
+    A player that is killed would stay in the media controls for a while.
+    """
     songs = [tmp_path / f"{name}.wav" for name in ("a", "b")]
     for song in songs:
         silent(song, SONG_SECONDS)
@@ -47,7 +51,7 @@ def theirs(tmp_path: Path) -> Iterator[subprocess.Popen[bytes]]:
         wait_for(lambda: media.bus_players(["mpv"]), alive=lambda: player.poll() is None)
         yield player
     finally:
-        assert _quit(pipe)  # killed, it would stay in the media controls for a while
+        assert _quit(pipe)
         player.wait()
         wait_for(lambda: not media.bus_players(["mpv"]))
 
@@ -79,6 +83,7 @@ def test_it_is_shown_and_controlled(cfg: MusicConfig, theirs: subprocess.Popen[b
 def test_what_it_plays_is_counted_and_a_player_of_ours_only_once(
     sandbox: Path, cfg: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The rule is scaled down, so that the test does not listen for 50 seconds."""
     song = tmp_path / "Artist - Song.wav"
     silent(song, SONG_SECONDS)
     folder = tmp_path / "bin"
@@ -86,7 +91,6 @@ def test_what_it_plays_is_counted_and_a_player_of_ours_only_once(
     (folder / "mpv.cmd").write_text(f'@"{REAL_MPV}" --no-config --ao=null %*\n', encoding="utf-8")
     monkeypatch.setenv("PATH", str(folder))
     assert main(["-c", str(cfg.path), "-q", "add", str(song), "-p", "Mix"]) == 0
-    # Scale the rule down so the test does not listen for 50 seconds.
     code = (
         "import sys; from musicctl.services import listening; from musicctl.cli import main; "
         "listening.MAX_NEEDED = 2.0; listening.ANNOUNCE_SECONDS = 0.2; sys.exit(main(sys.argv[1:]))"

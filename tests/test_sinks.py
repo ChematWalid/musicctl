@@ -63,13 +63,14 @@ def test_folder_sink_writes_chosen_format(sandbox: Path) -> None:
 
 
 def test_device_copies_audio_and_prunes_unreferenced(sandbox: Path) -> None:
+    """The playlist is not among those of the sink."""
     device = sandbox / "phone"
     cfg = config_with(
         sandbox, f'\n[sinks.device]\nenabled = true\ndir = "{device.as_posix()}"\nplaylists = ["Mix"]\n'
     )
     sink = SINKS.get("device")
     sink.export(cfg, "Mix", entries(cfg), dry_run=False)
-    sink.export(cfg, "Other", entries(cfg), dry_run=False)  # out of scope
+    sink.export(cfg, "Other", entries(cfg), dry_run=False)
     assert sorted(p.name for p in (device / "Tracks").iterdir()) == ["Alpha - One.mp3", "Beta - Two.mp3"]
     assert (device / "Mix.m3u8").read_text().splitlines()[-1] == "Tracks/Beta - Two.mp3"
     assert not (device / "Other.m3u8").exists()

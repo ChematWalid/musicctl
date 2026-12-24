@@ -26,7 +26,7 @@ if sys.platform != "win32":
     pytest.skip("the Task Scheduler is for Windows", allow_module_level=True)
 
 from musicctl.platform.windows import timers as system
-from musicctl.platform.windows.timers import DELETE, _ask  # before the tests get another one
+from musicctl.platform.windows.timers import DELETE, _ask
 
 
 @pytest.fixture(autouse=True)
@@ -52,6 +52,7 @@ def timer(cfg: MusicConfig, capsys: pytest.CaptureFixture[str], *args: str) -> d
 def test_a_daily_task_is_made_keeps_its_time_and_is_removed(
     cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Without a time, it is soon after midnight."""
     assert not timer(cfg, capsys, "status", "daily")["enabled"]
     now = timer(cfg, capsys, "enable", "daily", "--at", "07:30")
     assert (now["enabled"], now["own"], now["at"], now["last"], now["ok"]) == (
@@ -65,7 +66,7 @@ def test_a_daily_task_is_made_keeps_its_time_and_is_removed(
     assert following > datetime.now().astimezone() and f"{following:%H:%M}" == "07:30"
     assert timer(cfg, capsys, "enable", "daily")["at"] == "07:30"
     assert not timer(cfg, capsys, "disable", "daily")["enabled"]
-    assert timer(cfg, capsys, "enable", "daily")["at"] is None  # soon after midnight
+    assert timer(cfg, capsys, "enable", "daily")["at"] is None
 
 
 def test_a_run_that_failed_is_told(cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -82,12 +83,13 @@ def test_a_run_that_failed_is_told(cfg: MusicConfig, monkeypatch: pytest.MonkeyP
 
 
 def test_counting_runs_until_it_is_turned_off(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    """It is not started twice."""
     now = timer(cfg, capsys, "enable", "watch")
     assert (now["enabled"], now["own"], now["ok"]) == (True, False, True)
     counting = wait_for(lambda: lock_holder(cfg.state_dir, LOCK_FILENAME))
     now = timer(cfg, capsys, "status", "watch")
     assert (now["running"], now["elsewhere"], now["ok"]) == (True, False, True)
-    assert timer(cfg, capsys, "enable", "watch")["ok"]  # and it is not started twice
+    assert timer(cfg, capsys, "enable", "watch")["ok"]
     assert lock_holder(cfg.state_dir, LOCK_FILENAME) == counting
     assert not timer(cfg, capsys, "disable", "watch")["enabled"]
     wait_for(lambda: lock_holder(cfg.state_dir, LOCK_FILENAME) is None)

@@ -179,19 +179,20 @@ def test_capabilities_describe_everything(server: RpcServer) -> None:
 
 
 def test_warm_data_follows_files_playlists_lyrics_and_config(server: RpcServer, sandbox: Path) -> None:
+    """Another process changes the playlist. Without its config it must not switch to the default library."""
     tracks, config = sandbox / "Tracks", sandbox / "config.toml"
     assert labels(call(server, "query", pipeline="search gamma")) == ["Gamma - Three"]
     (tracks / "Gamma - Three.mp3").rename(tracks / "Gamma - Five.mp3")
     assert labels(call(server, "query", pipeline="search gamma")) == ["Gamma - Five"]
     (tracks / "Gamma - Five.lrc").write_text("[00:01.00]hello old friend\n", encoding="utf-8")
     assert labels(call(server, "query", pipeline='library | where lyrics:"old friend"')) == ["Gamma - Five"]
-    assert main(["-c", str(config), "-q", "rm", "Mix", "1"]) == 0  # another process
+    assert main(["-c", str(config), "-q", "rm", "Mix", "1"]) == 0
     assert labels(call(server, "query", pipeline="library | where playlist:Mix")) == ["Beta - Two"]
     (sandbox / "Other").mkdir()
     config.write_text(config.read_text().replace(tracks.as_posix(), (sandbox / "Other").as_posix()))
     assert labels(call(server, "query", pipeline="library")) == []
     (sandbox / "Other" / "Zeta - Six.mp3").write_bytes(b"ID3")
-    config.unlink()  # must not switch to the default library
+    config.unlink()
     assert labels(call(server, "query", pipeline="library")) == ["Zeta - Six"]
 
 
@@ -228,6 +229,7 @@ def test_writes_wait_for_the_library_lock(server: RpcServer, cfg: MusicConfig) -
 
 
 def test_concurrent_writes_and_reads_lose_nothing(server: RpcServer) -> None:
+    """Each failure names its own playlist: errors of parallel requests do not mix."""
     replies: list[Any] = []
 
     def work(i: int) -> None:
@@ -242,7 +244,6 @@ def test_concurrent_writes_and_reads_lose_nothing(server: RpcServer) -> None:
         t.join()
     assert len(replies) == 27
     failed = [r["error"]["message"] for r in replies if not r["ok"]]
-    # Each failure names its own playlist: errors of parallel requests do not mix.
     assert sorted(m.replace("\\", "/").rsplit("/", 1)[1] for m in failed) == [
         f"missing{i}.m3u8" for i in range(9)
     ]
@@ -252,6 +253,7 @@ def test_concurrent_writes_and_reads_lose_nothing(server: RpcServer) -> None:
 
 @on_linux("Windows has no SIGTERM: there --with-stdin ends the server, see below")
 def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path) -> None:
+    """`-n` applies to every request."""
     state = sandbox / "state" / "serve.json"
     proc = subprocess.Popen(
         [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "-n", "serve", "--port", "0"],
@@ -269,7 +271,7 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
         body = {"jsonrpc": "2.0", "id": 1, "method": "query", "params": {"pipeline": "library | add All"}}
         connection.request("POST", "/", json.dumps(body), JSON | {"Authorization": f"Bearer {info['token']}"})
         result = json.loads(connection.getresponse().read())["result"]
-        assert result["ok"] and result["meta"]["dry_run"]  # -n applies to every request
+        assert result["ok"] and result["meta"]["dry_run"]
         assert not (sandbox / "Playlists" / "All.m3u8").exists()
     finally:
         proc.send_signal(signal.SIGTERM)
@@ -289,8 +291,9 @@ def test_a_new_user_without_a_config_file_gets_a_server(tmp_path: Path) -> None:
 
 @on_linux("Windows has no files that wait for a writer")
 def test_the_server_can_be_reached_while_the_library_is_read(sandbox: Path) -> None:
+    """Who reads the pipe waits until somebody writes, and the other way round."""
     state, song = sandbox / "state" / "serve.json", sandbox / "Tracks" / "Slow - Disk.mp3"
-    os.mkfifo(song)  # who reads it waits until somebody writes
+    os.mkfifo(song)
     proc = subprocess.Popen(
         [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"],
         env={**os.environ, "PATH": "/usr/bin:/bin"},
@@ -299,7 +302,7 @@ def test_the_server_can_be_reached_while_the_library_is_read(sandbox: Path) -> N
     )
     try:
         wait_for(state.is_file, alive=lambda: proc.poll() is None)
-        writer = os.open(song, os.O_WRONLY)  # which waits for the reader
+        writer = os.open(song, os.O_WRONLY)
         song.unlink()
         os.close(writer)
     finally:
@@ -352,7 +355,8 @@ def test_the_server_ends_when_its_starter_is_killed(sandbox: Path) -> None:
 
 
 def test_a_change_that_runs_is_finished_before_the_server_ends(sandbox: Path) -> None:
-    with started(sandbox) as proc, library_lock(sandbox / "state"):  # which a change holds
+    """A change holds the lock."""
+    with started(sandbox) as proc, library_lock(sandbox / "state"):
         assert proc.stdin
         proc.stdin.close()
         with pytest.raises(subprocess.TimeoutExpired):

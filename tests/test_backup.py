@@ -91,6 +91,7 @@ def backup(root: Path, *args: str) -> Path:
 
 
 def test_round_trip_into_an_empty_library_elsewhere(full: Path, tmp_path: Path) -> None:
+    """The folders are those of this computer."""
     archive = backup(full, "--audio")
     new = library(tmp_path / "new")
     assert run(new, "restore", str(archive)) == 0
@@ -107,7 +108,7 @@ def test_round_trip_into_an_empty_library_elsewhere(full: Path, tmp_path: Path) 
     for name in ("local_additions.json", "tracks_index.json", "scrobble_state.json"):
         assert json.loads((new / "st" / name).read_text()) == json.loads((full / "state" / name).read_text())
     config = tomllib.loads((new / "config.toml").read_text())
-    assert config["paths"]["tracks_dir"] == f"{new.as_posix()}/music/all"  # this machine's own folders
+    assert config["paths"]["tracks_dir"] == f"{new.as_posix()}/music/all"
     assert "dir" not in config["sinks"]["folder"] and config["smart"]["On Repeat"] == {"played_min": 3}
 
 
@@ -155,6 +156,10 @@ def test_scrub_handles_toml_spellings(text: str) -> None:
 
 
 def test_restore_on_the_same_machine_undoes_damage_and_keeps_newer_things(full: Path) -> None:
+    """
+    Comments, paths and secrets of the config stay. The safety backup brings the state before the restore
+    back.
+    """
     archive = backup(full)
     tracks, state = full / "Tracks", full / "state"
     config = (full / "config.toml").read_text()
@@ -173,8 +178,7 @@ def test_restore_on_the_same_machine_undoes_damage_and_keeps_newer_things(full: 
     assert json.loads((state / "scrobble_state.json").read_text())["lastfm"].startswith("2026-06")
     assert json.loads((state / "tracks_index.json").read_text()) == {"spotify:1": "Alpha - One.mp3"}
     assert (state / "tracks_index.json.unreadable").read_text() == "{broken"
-    assert (full / "config.toml").read_text() == config  # comments, paths and secrets untouched
-    # The safety backup brings the state before the restore back.
+    assert (full / "config.toml").read_text() == config
     (safety,) = (state / "backups").glob("before-restore-*.zip")
     assert run(full, "restore", str(safety)) == 0
     assert "Alpha - One.mp3" not in (full / "Playlists/Liked.m3u8").read_text()
@@ -289,12 +293,13 @@ def test_dump_toml_round_trips() -> None:
 
 
 def test_watch_journal_is_merged_and_server_token_left_out(tmp_path: Path) -> None:
+    """Suggestions are those of the last search, with pictures beside them."""
     from musicctl import backup
 
     assert all(map(backup.layout.is_state, journal.FILENAMES))
     assert backup.layout.is_state("plays.jsonl") and not backup.layout.is_state("serve.json")
     assert backup.layout.is_state("dismissed.json") and backup.layout.is_state("daily.json")
-    assert not backup.layout.is_state("suggestions.json")  # of the last search, with pictures beside it
+    assert not backup.layout.is_state("suggestions.json")
     one, two = (json.dumps({"played_at": day, "title": "T"}) for day in ("2026-01-01", "2026-01-02"))
     (tmp_path / "plays.jsonl").write_text(f"\n{one}", encoding="utf-8")
     archived = backup.Contents(

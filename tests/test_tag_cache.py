@@ -92,7 +92,8 @@ def test_it_is_saved_while_it_reads(
 def test_programs_that_read_at_once_keep_the_work_of_each_other(
     tmp_path: Path, songs: Path, read: list[str]
 ) -> None:
-    caches = [TagCache(tmp_path) for _ in SONGS]  # all of them start with nothing
+    """All of them start with nothing."""
+    caches = [TagCache(tmp_path) for _ in SONGS]
 
     def work(cache: TagCache, name: str) -> None:
         cache.get(songs / name)
@@ -117,6 +118,7 @@ def test_what_another_program_read_is_not_read_again(tmp_path: Path, songs: Path
 
 
 def test_own_reading_wins_and_deleted_files_stay_away(tmp_path: Path, songs: Path, read: list[str]) -> None:
+    """One is made older, so that it is read again."""
     TagCache(tmp_path).scan(songs)
     cache = TagCache(tmp_path)
     old = cache.entries[SONGS[1]]
@@ -124,7 +126,7 @@ def test_own_reading_wins_and_deleted_files_stay_away(tmp_path: Path, songs: Pat
     changed = json.loads((tmp_path / CACHE_FILENAME).read_text())
     changed[SONGS[1]] |= {"title": "outdated", "mtime": 1.0}
     (tmp_path / CACHE_FILENAME).write_text(json.dumps(changed))
-    cache.entries[SONGS[1]] = replace(old, mtime=0.0)  # so that it is read again
+    cache.entries[SONGS[1]] = replace(old, mtime=0.0)
     cache.scan(songs)
     after = TagCache(tmp_path).entries
     assert set(after) == set(SONGS[1:]) and after[SONGS[1]].title == "1"

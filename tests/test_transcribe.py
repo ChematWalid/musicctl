@@ -47,7 +47,11 @@ pathlib.Path(arg("-of") + ".json").write_text(json.dumps(data))
 
 @pytest.fixture
 def lib(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """The sandbox with fake programs on PATH, a model, and lyric sources that find nothing."""
+    """
+    The sandbox with fake programs on PATH, a model, and lyric sources that find nothing.
+
+    The file has a tag that can be read.
+    """
     programs = sandbox / "bin"
     programs.mkdir()
     for name, script in (("ffmpeg", FFMPEG), ("whisper-cli", WHISPER)):
@@ -59,7 +63,7 @@ def lib(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         config.write(f'\n[lyrics]\nwhisper_model = "{sandbox.as_posix()}/ggml-tiny.bin"\n')
     for track in (sandbox / "Tracks").iterdir():
         track.write_bytes(b"")
-        ID3().save(track)  # a readable tag
+        ID3().save(track)
     sources(monkeypatch, [])
     return sandbox
 
@@ -97,11 +101,15 @@ def calls(lib: Path) -> list[list[Any]]:
 def test_writes_marked_lrc_and_one_failure_does_not_stop_the_rest(
     lib: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """
+    In Beta there is only "[Music]" and "Thank you.". The tags stay as they were. The temporary files are
+    gone.
+    """
     audio = (lib / "Tracks" / "Alpha - One.mp3").read_bytes()
     code, out = run(lib, capsys, "transcribe", "delta", "nope", "beta", "Alpha - One", "--language", "ar")
     assert code == 1
     assert out["data"]["written"] == ["Alpha - One.mp3"]
-    assert out["data"]["no_speech"] == ["Beta - Two.mp3"]  # only "[Music]" and "Thank you."
+    assert out["data"]["no_speech"] == ["Beta - Two.mp3"]
     failed = {song: why.replace(".CMD", "") for song, why in out["data"]["failed"].items()}
     assert failed == {
         "nope": "not in the library",
@@ -110,15 +118,16 @@ def test_writes_marked_lrc_and_one_failure_does_not_stop_the_rest(
     text = (lib / "Tracks" / "Alpha - One.lrc").read_text(encoding="utf-8")
     assert text == f"{MACHINE_TAG}\n[00:00.00]Hello darkness\n[00:01.50]يا حبيبي\n"
     assert not (lib / "Tracks" / "Beta - Two.lrc").exists()
-    assert (lib / "Tracks" / "Alpha - One.mp3").read_bytes() == audio  # tags stay untouched
+    assert (lib / "Tracks" / "Alpha - One.mp3").read_bytes() == audio
     [_beta, [track, language, threads, niceness, wav]] = calls(lib)
     assert (track, language, niceness) == ("Alpha - One", "ar", 19) and 1 <= threads <= 4
-    assert not Path(wav).parent.exists()  # temp files are gone
+    assert not Path(wav).parent.exists()
 
 
 def test_machine_lyrics_are_visible_searchable_and_replaced_by_real_ones(
     lib: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """It is never embedded as if it were real. Without the file of misses, it is as if 30 days had passed."""
     config = ["-c", str(lib / "config.toml")]
     assert run(lib, capsys, "transcribe", "alpha")[0] == 0
     assert run(lib, capsys, "check")[1]["data"]["states"] == {"machine": 1, "missing": 3}
@@ -129,8 +138,8 @@ def test_machine_lyrics_are_visible_searchable_and_replaced_by_real_ones(
 
     path = lib / "Tracks" / "Alpha - One.mp3"
     run(lib, capsys, "fix", "--no-fetch")
-    assert read(path).machine  # never embedded as if it were real
-    (lib / "state" / "lyrics_line_misses.json").unlink()  # 30 days later
+    assert read(path).machine
+    (lib / "state" / "lyrics_line_misses.json").unlink()
     sources(monkeypatch, [LyricLine(1000, "Real words")])
     assert run(lib, capsys, "fix")[1]["data"]["fetched"] == 4
     assert read(path).lines == [LyricLine(1000, "Real words")] and not read(path).machine
@@ -231,8 +240,8 @@ def test_other_actions_reject_track_names(lib: Path) -> None:
         (["Thank you", "for loving me"], ["Thank you", "for loving me"]),
         (["(clippers buzzing)"], []),
         (["Play that music (to me)"], ["Play that music (to me)"]),
-        (["Again"] * 4 + ["End"], ["Again"] * 4 + ["End"]),  # a chorus
-        (["Start"] + ["Again."] * 20 + ["End"], ["Start", "Again.", "End"]),  # a decoder loop
+        (["Again"] * 4 + ["End"], ["Again"] * 4 + ["End"]),
+        (["Start"] + ["Again."] * 20 + ["End"], ["Start", "Again.", "End"]),
         (["Again"] * 20, []),
     ],
 )

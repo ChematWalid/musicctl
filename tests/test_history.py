@@ -58,13 +58,15 @@ def at(hour: int, minute: int = 0) -> datetime:
 
 
 def test_cliamp_provider_parses_and_filters(fake_cliamp: Path, cfg: MusicConfig) -> None:
+    """The oldest comes first."""
     plays = HISTORY.get("cliamp").plays(cfg)
-    assert [p.played_at for p in plays] == [at(10), at(11), at(12), at(12, 5)]  # oldest first
+    assert [p.played_at for p in plays] == [at(10), at(11), at(12), at(12, 5)]
     assert (plays[1].artist, plays[1].title, plays[1].player) == ("Beta, Gamma", "Two", "cliamp")
     assert len(HISTORY.get("cliamp").plays(cfg, since=at(11))) == 2
 
 
 def test_analyze_and_plays_by_file(cfg: MusicConfig) -> None:
+    """ "Beta, Gamma - Two" is another song."""
     plays = [
         Play.from_label(e["title"], at(i), e["path"], e["duration_secs"]) for i, e in enumerate(CLIAMP_PLAYS)
     ]
@@ -73,7 +75,7 @@ def test_analyze_and_plays_by_file(cfg: MusicConfig) -> None:
     assert ("Gamma", 1) in analyze(plays).top_artists
     by_file = plays_by_file(plays, cfg.tracks_dir)
     assert by_file["Alpha - One.mp3"].count == 2 and by_file["Alpha - One.mp3"].last_played == at(2)
-    assert "Beta - Two.mp3" not in by_file  # "Beta, Gamma - Two" is a different track
+    assert "Beta - Two.mp3" not in by_file
 
 
 class RecordingTarget:
@@ -96,13 +98,14 @@ class RecordingTarget:
 def test_scrobble_submits_once_skips_short_and_retries_after_failure(
     fake_cliamp: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The jingle of ten seconds is not sent."""
     target = RecordingTarget(fail=True)
     monkeypatch.setitem(HISTORY._items, "listenbrainz", target)
     [failed] = scrobble(cfg, ["listenbrainz"])
     assert failed.error and failed.submitted == 0 and load_cursors(cfg) == {}
     target.fail = False
     [ok] = scrobble(cfg, ["listenbrainz"])
-    assert target.batches == [["One", "Two", "One"]]  # the 10-second jingle is not scrobbled
+    assert target.batches == [["One", "Two", "One"]]
     assert ok.submitted == 3 and load_cursors(cfg)["listenbrainz"] == at(12)
     [again] = scrobble(cfg, ["listenbrainz"])
     assert again.pending == 0 and target.batches == [["One", "Two", "One"]]
@@ -175,13 +178,14 @@ def test_lastfm_signature_and_scrobble(
 def test_history_and_stats_commands(
     fake_cliamp: Path, sandbox: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The newest comes first. The times are local."""
     cfg = ["-c", str(sandbox / "config.toml")]
     assert main([*cfg, "history", "--source", "cliamp", "--json", "-l", "2"]) == 0
     out = json.loads(capsys.readouterr().out)["data"]
-    assert [p["title"] for p in out["plays"]] == ["Ad", "One"]  # newest first
+    assert [p["title"] for p in out["plays"]] == ["Ad", "One"]
     assert [p["file"] for p in out["plays"]] == [None, "Alpha - One.mp3"]
     played_at = datetime.fromisoformat(out["plays"][0]["played_at"])
-    assert played_at.utcoffset() == played_at.replace(tzinfo=None).astimezone().utcoffset()  # local time
+    assert played_at.utcoffset() == played_at.replace(tzinfo=None).astimezone().utcoffset()
     assert main([*cfg, "stats", "--source", "cliamp", "--json"]) == 0
     stats = json.loads(capsys.readouterr().out)["data"]
     assert stats["total_plays"] == 4 and stats["top_tracks"][0] == {

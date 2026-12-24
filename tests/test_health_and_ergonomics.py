@@ -41,13 +41,14 @@ def files(sandbox: Path, name: str) -> list[str]:
 
 
 def test_undo_restores_previous_contents_and_redoes(sandbox: Path) -> None:
+    """The links are restored too. An undo can be undone."""
     add(sandbox, "Mix", "Alpha - One", "Beta - Two")
     assert run(sandbox, "rm", "Mix", "1", "--no-refresh") == 0
     assert files(sandbox, "Mix") == ["Beta - Two.mp3"]
     assert run(sandbox, "undo", "--no-refresh") == 0
     assert files(sandbox, "Mix") == ["Alpha - One.mp3", "Beta - Two.mp3"]
-    assert (sandbox / "Playlists" / "Mix" / "Alpha - One.mp3").exists()  # links restored too
-    assert run(sandbox, "undo", "mix", "--no-refresh") == 0  # undo the undo
+    assert (sandbox / "Playlists" / "Mix" / "Alpha - One.mp3").exists()
+    assert run(sandbox, "undo", "mix", "--no-refresh") == 0
     assert files(sandbox, "Mix") == ["Beta - Two.mp3"]
 
 
@@ -56,10 +57,14 @@ def test_undo_with_nothing_to_undo(sandbox: Path) -> None:
 
 
 def test_doctor_reports_and_fixes(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """
+    There is an entry without its file (whose link survives), an entry without its link, and a file that
+    is probably a duplicate and in no playlist.
+    """
     add(sandbox, "Mix", "Alpha - One", "Beta - Two", "Gamma - Three")
-    (sandbox / "Tracks" / "Gamma - Three.mp3").unlink()  # broken entry (link in folder survives)
-    (sandbox / "Playlists" / "Mix" / "Beta - Two.mp3").unlink()  # missing link
-    (sandbox / "Tracks" / "Beta - Two (1).mp3").write_bytes(b"dup")  # probable duplicate + orphan
+    (sandbox / "Tracks" / "Gamma - Three.mp3").unlink()
+    (sandbox / "Playlists" / "Mix" / "Beta - Two.mp3").unlink()
+    (sandbox / "Tracks" / "Beta - Two (1).mp3").write_bytes(b"dup")
     pin_track(sandbox / "state", "Mix", "Gone.mp3", "Gone", 1)
     capsys.readouterr()
     assert (
@@ -116,6 +121,7 @@ def test_play_builds_player_command(sandbox: Path, capsys: pytest.CaptureFixture
 def test_config_init_and_migrate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The file of the old place is still read. `init` never overwrites."""
     new, legacy = tmp_path / "new" / "config.toml", tmp_path / "old" / "config.toml"
     monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", new)
     monkeypatch.setattr(config_module, "LEGACY_CONFIG_PATH", legacy)
@@ -126,13 +132,13 @@ def test_config_init_and_migrate(
     legacy.parent.mkdir()
     legacy.write_text('[paths]\ntracks_dir = "/x"\n')
     assert main(["config", "path", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["data"]["path"] == str(legacy)  # falls back to the legacy file
+    assert json.loads(capsys.readouterr().out)["data"]["path"] == str(legacy)
     assert main(["config", "migrate"]) == 0
     capsys.readouterr()
     assert new.read_text() == legacy.read_text()
     assert main(["config", "path", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["data"]["path"] == str(new)
-    assert main(["config", "init"]) == 2  # never overwrites
+    assert main(["config", "init"]) == 2
 
 
 def test_config_init_writes_example(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -145,7 +151,8 @@ def test_config_init_writes_example(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 def test_explicit_config_file_must_exist(
     sandbox: Path, action: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    default = sandbox / "config.toml"  # must not be used instead
+    """The default one must not be used instead."""
+    default = sandbox / "config.toml"
     monkeypatch.setattr(config_module, "DEFAULT_CONFIG_PATH", default)
     for missing in (sandbox / "typo.toml", Path("")):
         assert main(["-c", str(missing), *action]) == 2
@@ -172,21 +179,24 @@ def test_completion_scripts_mention_commands(capsys: pytest.CaptureFixture[str])
 
 
 def test_completion_completes_live_values(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Fixed choices are kept."""
     add(sandbox, "Road Trip", "Alpha - One")
     capsys.readouterr()
     assert main(["completion", "zsh"]) == 0
     script = capsys.readouterr().out
-    assert ":First playlist:_musicctl_playlists" in script  # diff positional
+    assert ":First playlist:_musicctl_playlists" in script
     assert "_musicctl_sinks() {" in script and "termusic" in script
-    assert "(cliamp all imported lastfm listenbrainz mpris)" in script  # fixed choices are kept
+    assert "(cliamp all imported lastfm listenbrainz mpris)" in script
     assert run(sandbox, "list", "--names") == 0
     assert capsys.readouterr().out.splitlines() == ["Road Trip"]
 
 
-BASH = GIT_BASH or shutil.which("bash") or "bash"  # the tests themselves have an empty PATH
+BASH = GIT_BASH or shutil.which("bash") or "bash"
+"""Looked up here, since the tests themselves have an empty PATH."""
 
 
 def test_completion_completes_the_modes_of_the_player(capsys: pytest.CaptureFixture[str]) -> None:
+    """The script is too long for `-c`."""
     assert main(["completion", "bash"]) == 0
     script = capsys.readouterr().out
     for line, begun, wanted in [
@@ -197,9 +207,7 @@ def test_completion_completes_the_modes_of_the_player(capsys: pytest.CaptureFixt
         ("musicctl player seek 1", "1", ""),
     ]:
         call = f"{script}\nCOMP_WORDS=({line}); _musicctl_player_values {begun}"
-        done = subprocess.run(
-            [BASH], input=call.encode(), capture_output=True, check=False
-        )  # too long for -c
+        done = subprocess.run([BASH], input=call.encode(), capture_output=True, check=False)
         assert " ".join(done.stdout.decode().split()) == wanted, done.stderr
     assert "_musicctl_shuffles" in script.partition("_musicctl_player_values()")[2]
     assert main(["completion", "zsh"]) == 0

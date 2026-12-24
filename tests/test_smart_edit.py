@@ -16,7 +16,7 @@ from musicctl.core.toml import set_key
 from musicctl.history import HISTORY, Play
 from musicctl.server import Service
 from musicctl.smart.rules import parse_rule, put_rule
-from tests.test_smart import FakeHistory, library  # noqa: F401  (a fixture)
+from tests.test_smart import FakeHistory, library  # noqa: F401
 
 TEXT = """# mine
 [smart."On Repeat"]   # the best

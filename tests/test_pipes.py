@@ -82,7 +82,8 @@ def test_one_that_reads_nothing_until_its_answers_are_taken_gets_everything(
     many, got = b"x" * 1_000_000, []
 
     def answer(client: Any) -> None:
-        client.send_bytes(many)  # more than the pipe holds: it ends when somebody has read it
+        """That is more than the pipe holds: it ends when somebody has read it."""
+        client.send_bytes(many)
         while sum(map(len, got)) < len(many):
             got.append(client.recv_bytes())
         client.send_bytes(b"!")
@@ -97,11 +98,13 @@ def test_one_that_reads_nothing_until_its_answers_are_taken_gets_everything(
 
 
 def test_it_ends_while_somebody_waits(program: Callable[[Answer], Path]) -> None:
+    """Here it waits without a limit."""
+
     def answer(client: Any) -> None:
         time.sleep(0.2)
         client.close()
 
-    with closing(connect(program(answer))) as connection:  # without a limit
+    with closing(connect(program(answer))) as connection:
         assert connection.recv(99) == b""
         with pytest.raises(OSError):
             connection.sendall(b"x")

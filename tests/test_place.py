@@ -65,6 +65,7 @@ def test_the_turn_of_a_song_depends_on_repeat() -> None:
 
 
 def test_added_songs_come_next_in_every_mode() -> None:
+    """When one of them plays, the list goes on after its last song."""
     place = p.insert(begin("abc", 2), entries("x"), "next")
     place = p.insert(place, entries("qr"), "queue")
     assert names(place) == "aBxqrc"
@@ -77,7 +78,6 @@ def test_added_songs_come_next_in_every_mode() -> None:
     assert names(p.insert(place, entries("yz"), "next")) == "aBxyzqrc"
     mixed = p.arranged(place, "on", backwards)
     assert names(mixed) == "Bxqrca" and names(p.arranged(mixed, "off", backwards)) == "aBxqrc"
-    # One of them plays: the list goes on after its last song.
     heard = p._put(mixed, mixed.songs)
     heard = p.replace(heard, position=3)
     assert names(p.arranged(heard, "off", backwards)) == "abxQrc"
@@ -105,6 +105,7 @@ def test_moving_into_and_out_of_the_queue() -> None:
 
 
 def test_removing_and_undo() -> None:
+    """It went on since."""
     place = begin("abcd", 2)
     gone = p.remove(place, {1, 3})
     assert (names(gone), gone.order) == ("Bd", (2, 4))
@@ -112,7 +113,7 @@ def test_removing_and_undo() -> None:
         p.remove(place, {2})
     assert names(p.clear(place)) == "aB"
     assert names(p.restored(gone, place)) == "aBcd"
-    assert names(p.restored(p.replace(gone, position=2), place)) == "abcD"  # it went on since
+    assert names(p.restored(p.replace(gone, position=2), place)) == "abcD"
 
 
 def tracks(*artists: str, **fields: object) -> list[Candidate]:
@@ -127,6 +128,7 @@ def test_orders_have_all_songs_and_depend_on_the_seed_only() -> None:
 
 
 def test_an_artist_and_an_album_are_kept_apart() -> None:
+    """Songs of one artist are apart while there are others."""
     for seed in range(50):
         songs = tracks(*"aaaaa" + "bbbbcccdde" + "fghijk")
         order = [songs[i].artist for i in smart(songs, NOW, random.Random(seed))]
@@ -139,7 +141,7 @@ def test_an_artist_and_an_album_are_kept_apart() -> None:
     album = [Candidate("", "", a, "", 0, 0, Tags(album="X" if a in "ab" else "")) for a in "abcd"]
     for seed in range(20):
         order = "".join(album[i].artist for i in smart(album, NOW, random.Random(seed)))
-        assert not {"ab", "ba"} & {order[:2], order[1:3]}  # while there are others
+        assert not {"ab", "ba"} & {order[:2], order[1:3]}
 
 
 def test_what_was_just_heard_comes_later_and_favourites_earlier() -> None:

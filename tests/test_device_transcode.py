@@ -99,18 +99,22 @@ def test_mp3_becomes_opus_with_tags_cover_and_lyrics(sandbox: Path, ffmpeg_log: 
 def test_mp3_to_smaller_mp3_keeps_id3_and_does_not_write_through_the_hardlink(
     sandbox: Path, ffmpeg_log: Path
 ) -> None:
+    """
+    Without `transcode`, the file on the device is a hardlink to the original. Back to originals, the
+    small copy must not stay.
+    """
     src = tone(sandbox / "Tracks" / "A - B.mp3", "-b:a", "320k")
     tags = ID3(src)
     tags.add(APIC(encoding=3, mime="image/png", type=3, desc="", data=PNG))
     tags.save(src)
     before = src.read_bytes()
-    push(setup(sandbox, "", src.name))  # the device file is now a hardlink to the original
+    push(setup(sandbox, "", src.name))
     dest = sandbox / "phone" / "Tracks" / "A - B.mp3"
     assert dest.samefile(src)
     assert push(setup(sandbox, "mp3 128k", src.name))
     assert src.read_bytes() == before and read_tags(dest).bitrate == 128
     assert ID3(dest).getall("APIC")[0].data == PNG
-    push(setup(sandbox, "", src.name))  # back to originals: the small copy must not stay
+    push(setup(sandbox, "", src.name))
     assert dest.samefile(src)
 
 
@@ -128,6 +132,7 @@ def test_flac_cover_reaches_mp3(sandbox: Path, ffmpeg_log: Path) -> None:
 
 
 def test_only_changes_are_converted_again(sandbox: Path, ffmpeg_log: Path) -> None:
+    """The file is damaged on the device."""
     src = tone(sandbox / "Tracks" / "A - B.mp3", "-b:a", "320k")
     cfg = setup(sandbox, "opus 96k", src.name)
     assert push(cfg) and push(cfg) and runs(ffmpeg_log) == 1
@@ -136,7 +141,7 @@ def test_only_changes_are_converted_again(sandbox: Path, ffmpeg_log: Path) -> No
     tags.save(src)
     assert push(cfg) and runs(ffmpeg_log) == 2
     assert push(setup(sandbox, "opus 64k", src.name)) and runs(ffmpeg_log) == 3
-    (sandbox / "phone" / "Tracks" / "A - B.opus").write_bytes(b"cut")  # damaged on the device
+    (sandbox / "phone" / "Tracks" / "A - B.opus").write_bytes(b"cut")
     assert push(setup(sandbox, "opus 64k", src.name)) and runs(ffmpeg_log) == 4
 
 
@@ -157,17 +162,20 @@ def test_same_stem_gets_distinct_names(sandbox: Path, ffmpeg_log: Path) -> None:
 def test_failed_conversion_leaves_no_file_and_keeps_the_old_one(
     sandbox: Path, ffmpeg_log: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """
+    It writes half a file, then dies like an interrupted ffmpeg. Old audio is not pruned. "Alpha - One" is
+    no real audio.
+    """
     good = tone(sandbox / "Tracks" / "A - B.mp3")
     push(setup(sandbox, "", good.name, "Alpha - One.mp3"))
     ffmpeg = sandbox / "bin" / "ffmpeg"
     real = ffmpeg.read_text()
-    # Writes half a file, then dies like an interrupted ffmpeg.
     ffmpeg.write_text('#!/bin/sh\nfor last; do :; done\nprintf OggS > "$last"\nexit 255\n')
     cfg = setup(sandbox, "opus 96k", good.name, "Alpha - One.mp3")
     assert not push(cfg)
-    assert on_device(sandbox) == ["A - B.mp3", "Alpha - One.mp3"]  # old audio is not pruned
+    assert on_device(sandbox) == ["A - B.mp3", "Alpha - One.mp3"]
     ffmpeg.write_text(real)
-    assert not push(cfg)  # "Alpha - One" is not real audio
+    assert not push(cfg)
     assert on_device(sandbox) == ["A - B.opus", "Alpha - One.mp3"]
     assert "Not converted for the device: Alpha - One.mp3" in caplog.text
 

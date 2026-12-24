@@ -34,19 +34,23 @@ TERMINAL_ONLY = {
 
 OTHERWISE = {
     "refresh": 'args!["players", "sync"]',
-    "watch": '"watch"]',  # as a service: `timer enable watch`
-    "like": '"like"',  # one or the other, by what the heart shows
+    "watch": '"watch"]',
+    "like": '"like"',
     "unlike": '"unlike"',
 }
-"""What the window does instead of a command, or how it names it."""
+"""
+What the window does instead of a command, or how it names it.
+
+`watch` is a service there (`timer enable watch`), and the heart shows whether it is `like` or `unlike`.
+"""
 
 
 def _source() -> str:
-    """The window without comments and tests."""
+    """The window without comments and tests. Names of toasts look like commands."""
     files = [p for p in sorted(WINDOW.rglob("*.rs")) if p.name != "tests.rs" and "tests" not in p.parts]
     texts = (re.split(r"^#\[cfg\(test\)\]\nmod tests \{", p.read_text(), flags=re.M)[0] for p in files)
     text = re.sub(r"^\s*//.*$", "", "\n".join(texts), flags=re.M)
-    return re.sub(r'\.key\("[a-z]+"\)', "", text)  # names of toasts
+    return re.sub(r'\.key\("[a-z]+"\)', "", text)
 
 
 def _actions(name: str) -> list[str]:
