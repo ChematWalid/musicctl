@@ -5,6 +5,9 @@ on:
     paths: ["gui/**", "musicctl/**", "pyproject.toml", "uv.lock", "README.md", ".github/workflows/gui-linux.yml"]
   pull_request:
     paths: ["gui/**", "musicctl/**", "pyproject.toml", "uv.lock", "README.md", ".github/workflows/gui-linux.yml"]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 jobs:
   real:
     runs-on: ubuntu-24.04
