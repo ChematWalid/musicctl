@@ -75,6 +75,28 @@ fn a_number_is_saved_before_the_gui_closes_or_it_stays_open() {
 }
 
 #[test]
+fn an_error_of_something_else_does_not_hold_the_gui() {
+    let (client, mut harness) = start();
+    harness.app.shared.error = Some("No network".into());
+    assert!(harness.app.close_requested(WindowId::MAIN));
+    assert!(saved(&client).is_empty());
+    let (client, mut harness) = number_typed();
+    harness.app.shared.error = Some("No network".into());
+    assert!(harness.app.close_requested(WindowId::MAIN), "the number was saved");
+    assert_eq!(saved(&client), [SAVED]);
+}
+
+#[test]
+fn a_server_that_does_not_answer_does_not_hold_the_gui() {
+    let (client, mut harness) = number_typed();
+    *client.held.lock().unwrap() = Some(SAVED.into());
+    let asked = Instant::now();
+    let closes = harness.app.close_requested(WindowId::MAIN);
+    *client.held.lock().unwrap() = None;
+    assert!(closes && asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
+}
+
+#[test]
 fn a_name_that_is_refused_stays_in_the_dialog() {
     let (client, mut harness) = start();
     refuse(&client, "playlist rename", "There is a playlist Other already.");

@@ -1,15 +1,23 @@
 //! The config file: its values by dotted key, and changes to them.
 
 use std::collections::HashMap;
+use std::sync::mpsc::{Receiver, channel};
+use std::thread::spawn;
+use std::time::{Duration, Instant};
 
 use cpui::Ui;
 use serde_json::Value;
 
 use super::accounts::Accounts;
 use super::activity::{Entry, RunState};
+use super::client::Envelope;
 use super::loaded::Loaded;
 use super::model::Model;
+use super::shared::Shared;
 use crate::args;
+
+/// How long closing waits for the numbers to be saved.
+const CLOSE_LIMIT: Duration = Duration::from_secs(2);
 
 #[derive(Default)]
 pub struct Settings {
@@ -69,9 +77,9 @@ impl Numbers {
         Some((key.clone(), number.value))
     }
 
-    /// All that are not saved, also the one that is typed: the GUI closes.
-    pub fn send_all(&mut self) -> Vec<(String, i64)> {
-        self.changed.drain().filter(|(_, number)| !number.sent).map(|(key, it)| (key, it.value)).collect()
+    /// All that are not known to be saved, also the one that is typed or on its way: the GUI closes.
+    pub fn take_all(&mut self) -> Vec<(String, i64)> {
+        self.changed.drain().map(|(key, number)| (key, number.value)).collect()
     }
 }
 
@@ -100,17 +108,47 @@ impl Model {
         }
     }
 
-    /// Saves all numbers that were typed before the GUI closes; false if that failed, and says why.
+    /// Saves all numbers that were typed before the GUI closes; false if one was refused, and says why.
+    ///
+    /// A server that does not answer holds the GUI only for [`CLOSE_LIMIT`].
     pub fn save_numbers_now(&mut self) -> bool {
-        for (key, value) in self.settings.drafts.numbers.send_all() {
-            let saved = self.shared.client.command(&args!["config", "set", "--", key, value.to_string()]);
-            match saved {
-                Ok(envelope) if envelope.ok => {}
-                Ok(envelope) => self.shared.error = Some(envelope.problem()),
-                Err(error) => self.shared.error = Some(error.into()),
-            }
+        let numbers = self.settings.drafts.numbers.take_all();
+        let answers = self.shared.save_all(numbers.clone());
+        let end = Instant::now() + CLOSE_LIMIT;
+        let mut worked = true;
+        for (i, _) in numbers.iter().enumerate() {
+            let Ok(answer) = answers.recv_timeout(end.saturating_duration_since(Instant::now())) else {
+                for (key, value) in &numbers[i..] {
+                    eprintln!("musicctl-gui: closed without an answer that {key} = {value} is saved");
+                }
+                break;
+            };
+            let problem = match answer {
+                Ok(envelope) if envelope.ok => continue,
+                Ok(envelope) => envelope.problem(),
+                Err(error) => error.into(),
+            };
+            self.shared.error = Some(problem);
+            worked = false;
         }
-        self.shared.error.is_none()
+        worked
+    }
+}
+
+impl Shared {
+    /// Saves `numbers` one after the other, away from the thread of the window.
+    fn save_all(&self, numbers: Vec<(String, i64)>) -> Receiver<Result<Envelope, String>> {
+        let (tell, answers) = channel();
+        let client = self.client.clone();
+        spawn(move || {
+            for (key, value) in numbers {
+                let answer = client.command(&args!["config", "set", "--", key, value.to_string()]);
+                if tell.send(answer).is_err() {
+                    return;
+                }
+            }
+        });
+        answers
     }
 }
 
