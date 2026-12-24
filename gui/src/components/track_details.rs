@@ -75,7 +75,9 @@ fn tags(ui: &mut Ui<'_>, track: &Details) -> Option<Source> {
             let playlists = playlist_words(&track.playlists);
             list.item("Playlists").children(|ui| opened = link_paragraph(ui, &playlists).or(opened.take()));
         }
-        list.item("File").text(&track.file);
+        if !track.file.is_empty() {
+            list.item("File").text(&track.file);
+        }
     });
     opened
 }
