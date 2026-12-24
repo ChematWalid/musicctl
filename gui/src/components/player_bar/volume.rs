@@ -16,8 +16,8 @@ const PER_PIXEL: f64 = 0.2;
 /// The wheel has stopped when nothing came for this long. Then the volume is set, once.
 const REST: Duration = Duration::from_millis(150);
 
+/// Without a player it is the volume that the next song will have.
 pub fn volume(ui: &mut Ui<'_>, now: &Playback, narrow: bool) -> Option<PlayerEvent> {
-    // Without a player it is the one that the next song will have.
     let enabled = now.player.is_some() && now.volume.is_some();
     let turned = ui.local("wheel", || None::<(f64, Duration)>);
     let mut event = None;

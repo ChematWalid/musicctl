@@ -92,6 +92,8 @@ pub fn activity_item(
 
 /// What the run says of itself: the songs it could not download, its progress or results, why it failed, and what
 /// it did.
+///
+/// It has no box, unlike what was just done here: this is history.
 fn told(ui: &mut Ui<'_>, run: &Run<'_>, title: &str, open: bool) -> Option<ItemEvent> {
     let summary = run.entry.and_then(|entry| entry.summary.as_deref());
     let missing = run.missing();
@@ -108,7 +110,6 @@ fn told(ui: &mut Ui<'_>, run: &Run<'_>, title: &str, open: bool) -> Option<ItemE
     if let Some(job) = run.job {
         own(ui, job, open);
     } else if let Some(error) = run.entry.and_then(|entry| entry.error.as_ref()) {
-        // Not a box like for what this window just did: this is history.
         let red = ui.theme().danger;
         ui.text(error).text_color(red).w_fill().selectable();
     }
@@ -184,6 +185,8 @@ fn went(ui: &mut Ui<'_>, removed: &Removed) -> Option<ItemEvent> {
 }
 
 /// Where, when and how long, or how often.
+///
+/// The date is in the words of the log, in the time zone where it was written.
 fn circumstances(group: &Group<'_>) -> String {
     let run = &group.run;
     let origin = match run.entry.map(|entry| entry.origin.as_str()) {
@@ -194,7 +197,6 @@ fn circumstances(group: &Group<'_>) -> String {
         Some(other) => other,
     };
     let when = ago(now() - run.started());
-    // The log's own words: the date is in the time zone where it was written.
     let date = run.entry.and_then(|entry| entry.at.get(..16)).map(|at| at.replace('T', " "));
     let when = when.or(date).unwrap_or_default();
     let took = took(duration(run));
@@ -206,6 +208,8 @@ fn circumstances(group: &Group<'_>) -> String {
 }
 
 /// What only this window knows about a job: its progress or its result, and its log.
+///
+/// Of a cancelled job the error says only that, so it is left out.
 fn own(ui: &mut Ui<'_>, job: &Job, open: bool) {
     match &job.result {
         None => {
@@ -215,7 +219,6 @@ fn own(ui: &mut Ui<'_>, job: &Job, open: bool) {
             }
         }
         Some(Answer { value, error, warnings, actions }) => {
-            // Of a cancelled job the error says only that.
             if let Some(error) = error.as_deref().filter(|_| !job.cancelled) {
                 problem(ui, error);
             }
@@ -246,6 +249,8 @@ fn quiet(ui: &mut Ui<'_>, warnings: &[String]) {
 }
 
 /// How a run goes or went, in a word.
+///
+/// Most runs finish, so that is said quietly: what needs a look stands out.
 fn outcome(ui: &mut Ui<'_>, run: &Run<'_>) {
     match run.state() {
         RunState::Running => {
@@ -255,7 +260,6 @@ fn outcome(ui: &mut Ui<'_>, run: &Run<'_>) {
         RunState::Cancelled => drop(ui.badge("Cancelled")),
         RunState::Failed => drop(ui.badge("Failed").danger()),
         RunState::Done if run.has_problems() => drop(ui.badge("Finished with problems").warning()),
-        // Most do: what needs a look stands out then.
         RunState::Done => drop(ui.text("Finished").muted().text_sm()),
     }
 }

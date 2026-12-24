@@ -67,9 +67,9 @@ fn is_still(mask: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// These are the formats of en_US, ar_SA, de_DE and C, and what comes when it is not known.
     #[test]
     fn the_clock_is_that_of_the_system() {
-        // Of en_US, ar_SA, de_DE and C, and when it is not known.
         let formats = ["%r", "%Z %I:%M:%S ", "%T", "%H:%M:%S", ""];
         assert_eq!(formats.map(has_halves), [true, true, false, false, false]);
     }

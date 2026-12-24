@@ -31,6 +31,9 @@ pub struct Pressed {
 
 impl Pressable<'_> {
     /// Draws `content` over an area that can be clicked and focused, and that lights up under the pointer.
+    ///
+    /// The pointer belongs to what is around: a press on a picture in it never reaches the area below, which
+    /// only a screen reader clicks.
     pub fn show(&self, ui: &mut Ui<'_>, content: impl FnOnce(&mut Ui<'_>)) -> Pressed {
         let used_by = if self.role == Role::Link { &KEYS[..3] } else { &KEYS[..] };
         let t = ui.theme();
@@ -41,7 +44,6 @@ impl Pressable<'_> {
             let light = t.muted.alpha(t.muted.a * 0.6);
             around.hover(move |style| style.bg(light)).active(move |style| style.bg(t.muted))
         };
-        // The pointer belongs to what is around: a press on a picture in it never reaches the area below.
         let (keys, whole) = around.children_with_response(|ui| {
             let area = ui.canvas(Sizing::FILL, self.height).keys(used_by).rounded(t.radius);
             let area = area.aria_role(self.role).aria_label(self.name);
@@ -56,7 +58,6 @@ impl Pressable<'_> {
         let by_keys = [Key::Enter, Key::Space]
             .iter()
             .any(|key| used_by.contains(key) && ui.key_pressed_on(&keys, *key));
-        // Only a screen reader clicks the area.
         Pressed { used: whole.clicked() || keys.clicked() || by_keys, whole, keys }
     }
 }

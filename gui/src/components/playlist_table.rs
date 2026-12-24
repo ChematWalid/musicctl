@@ -51,9 +51,8 @@ struct Column {
     from: f32,
 }
 
-/// A new column is an entry here.
+/// A new column is an entry here. The first is the one with the covers.
 const COLUMNS: [Column; 8] = [
-    // The first is the one with the covers.
     Column {
         name: ColumnName { title: "Name", sort: Some(PlaylistKey::Name), width: None, align: Align::Start },
         text: None,
@@ -99,6 +98,8 @@ struct Rowing {
 impl PlaylistTable<'_> {
     /// `art` tells the cover of a playlist and `playing` whether it plays; both are asked only for those on
     /// screen, or near it. `scrolled` keeps their place.
+    ///
+    /// The chosen row is kept by name: another order moves it.
     pub fn show(
         &self,
         ui: &mut Ui<'_>,
@@ -109,7 +110,6 @@ impl PlaylistTable<'_> {
         let width = size::window(self.width);
         let shown: Vec<_> = COLUMNS.iter().filter(|column| width >= column.from).collect();
         let declared: Vec<_> = shown.iter().map(|column| column.name.declare()).collect();
-        // Kept by name: another order moves the row.
         let name: Option<String> = ui.local("chosen", || None);
         let chosen = self.playlists.iter().position(|playlist| Some(&playlist.name) == name.as_ref());
         let (mut cursor, mut rowing) = (chosen, Rowing { hover: RowHover::new(ui), chosen, played: None });
@@ -187,6 +187,7 @@ impl Rowing {
     }
 }
 
+/// It is a stop for Tab, since Enter on the row opens the playlist.
 fn play_button(ui: &mut Ui<'_>, playlist: &Playlist) -> Response {
     let (name, empty) = (format!("Play {}", playlist.name), playlist.tracks == 0);
     let button = CoverButton {
@@ -194,7 +195,7 @@ fn play_button(ui: &mut Ui<'_>, playlist: &Playlist) -> Response {
         name: &name,
         tooltip: if empty { "No songs yet" } else { "Play" },
         disabled: empty,
-        tab_stop: true, // Enter opens the playlist
+        tab_stop: true,
     };
     button.show(ui)
 }

@@ -77,6 +77,7 @@ impl PlaylistMenu {
         menu
     }
 
+    /// The key for a new name is told only for the playlist that is open.
     fn changes(&self, menu: &mut Menu<PlaylistAction>) {
         let ready = !self.locked;
         if self.smart {
@@ -99,7 +100,6 @@ impl PlaylistMenu {
             ("Undo last change", IconName::Undo, PlaylistAction::Undo),
             ("Earlier versions…", IconName::History, PlaylistAction::Versions),
         ] {
-            // The key is for the playlist that is open.
             let key = (chosen == PlaylistAction::Rename && self.page.is_none()).then_some(Command::Rename);
             let item = menu.item(text, chosen).icon(icon).when(ready);
             if let Some(key) = key {

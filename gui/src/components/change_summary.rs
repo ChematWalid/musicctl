@@ -27,11 +27,11 @@ pub fn change_summary(ui: &mut Ui<'_>, changes: &Loaded<Vec<Change>>) {
     });
 }
 
+/// The signs only repeat what the words say.
 fn line(ui: &mut Ui<'_>, change: &Change) {
     let danger = ui.theme().danger;
     let words = format!("Would {}", change.what);
     ui.row().w_fill().gap(space::SMALL).items_start().children(|ui| {
-        // The words say it too.
         ui.column().w(size::NAV_ICON).pt(space::SNUG).children(|ui| {
             if change.deletes {
                 ui.icon(IconName::Trash).text_color(danger);

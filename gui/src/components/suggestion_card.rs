@@ -11,6 +11,8 @@ use crate::state::library::Playlist;
 use crate::state::suggestions::{Progress, Suggestion};
 
 /// `playlists` are those that it can be added to. Returns what was asked, and the area that takes the keyboard.
+///
+/// The artist is no link, as the library may not have them.
 pub fn suggestion_card(
     ui: &mut Ui<'_>,
     song: &Suggestion,
@@ -24,7 +26,7 @@ pub fn suggestion_card(
     let card = SongCard {
         title: &song.title,
         page: None,
-        artists: &[Words::plain(&song.artist)], // the library may not have them
+        artists: &[Words::plain(&song.artist)],
         note: &note,
         sign,
         art,

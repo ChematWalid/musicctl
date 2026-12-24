@@ -1,6 +1,7 @@
 //! Desktop GUI for musicctl.
+//!
+//! On Windows it opens no black window beside it; only the tests do, which need their output.
 
-// No black window beside it on Windows; tests need their output.
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod app;
@@ -30,6 +31,7 @@ Options:
 Environment:
   MUSICCTL  The musicctl program to run (default: musicctl, from PATH)";
 
+/// Without a config that is there, musicctl would fall back to its default one, and so to another library.
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
     let mut config = None;
@@ -46,7 +48,6 @@ fn main() -> ExitCode {
             }
         }
     }
-    // musicctl falls back to its default config, and so to another library, when this one is missing.
     if let Some(path) = config.as_ref().filter(|path| !Path::new(path).is_file()) {
         alert(&format!("no such config file: {}", path.to_string_lossy()));
         return ExitCode::from(2);

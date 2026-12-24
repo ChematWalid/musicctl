@@ -27,16 +27,19 @@ impl Fade {
         }
     }
 
+    /// It slows down towards the end.
     fn at(&self, now: Duration, seconds: f32) -> Tint {
         let Some(since) = self.since.filter(|_| seconds > 0.0) else { return self.to };
         let t = now.saturating_sub(since).as_secs_f32() / seconds;
-        // Slows down towards the end.
         if t >= 1.0 { self.to } else { self.from.mix(self.to, 1.0 - (1.0 - t).powi(3)) }
     }
 }
 
 impl Gui {
     /// Moves the accent towards that of the cover that plays.
+    ///
+    /// The old colour stays until the new cover is read. Another colour is no reason to move again where
+    /// nothing should.
     pub(super) fn take_colour(&mut self, ui: &mut Ui<'_>) {
         let Model { player, shared, .. } = &mut self.model;
         let now = &player.now;
@@ -46,13 +49,11 @@ impl Gui {
         };
         let time = ui.elapsed();
         let seconds = if ui.theme().motion == 0.0 { 0.0 } else { motion::TINT };
-        // The old colour stays until the new cover is read.
         if let Some(palette) = palette {
             self.tint.start(palette.map(Tint::from).unwrap_or_default(), time, seconds);
         }
         if self.tint.since.is_some() {
             let tint = self.tint.at(time, seconds);
-            // Another colour is no reason to move again where nothing should.
             let motion = ui.theme().motion;
             let themes = [theme::light(tint), theme::dark(tint)].map(|theme| Theme { motion, ..theme });
             ui.set_themes(themes[0], themes[1]);
