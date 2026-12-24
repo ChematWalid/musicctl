@@ -9,6 +9,12 @@ var
   CancelPrograms: TNewButton;
   Offers: array of TOffer;
   OffersAreRead, WereAnswered, IsStopped: Boolean;
+  Asked, Reason: String;
+
+function EnableWindow(Window: HWND; Enable: Integer): Integer;
+external 'EnableWindow@user32.dll stdcall';
+function FocusWindow(Window: HWND): HWND;
+external 'SetFocus@user32.dll stdcall';
 
 function AskMusicctl(Options: String; var Lines: TArrayOfString): Boolean;
 var
@@ -126,18 +132,44 @@ begin
     WizardForm.ActiveControl := WizardForm.NextButton;
 end;
 
-procedure InstallOffer(Index: Integer);
-var
-  Lines: TArrayOfString;
+procedure UndoThatSetupDisablesItsWindowsWhileItWaits;
 begin
-  if AskMusicctl('--install ' + Offers[Index].Name, Lines) then begin
+  EnableWindow(WizardForm.Handle, 1);
+  FocusWindow(CancelPrograms.Handle);
+end;
+
+procedure HearMusicctl(const Line: String; const Error, FirstLine: Boolean);
+begin
+  Log(Line);
+  if FirstLine then
+    UndoThatSetupDisablesItsWindowsWhileItWaits;
+  if Pos(Asked + ': ', Line) = 1 then
+    Reason := Copy(Line, Length(Asked) + 3, Length(Line));
+end;
+
+function IsInstalledNow(Name: String): Boolean;
+var
+  Code: Integer;
+begin
+  Result := False;
+  Asked := Name;
+  Reason := '';
+  try
+    Result := ExecAndLogOutput(ExpandConstant('{app}\musicctl.exe'), 'setup --install ' + Name, '', SW_SHOWNORMAL,
+      ewWaitUntilTerminated, Code, @HearMusicctl) and (Code = 0);
+  except
+    Log('musicctl did not answer: ' + GetExceptionMessage);
+  end;
+end;
+
+procedure InstallOffer(Index: Integer);
+begin
+  if IsInstalledNow(Offers[Index].Name) then begin
     Offers[Index].State := 'installed';
     Offers[Index].Text := TitleOf(Index) + ', installed.';
     ShowOffer(Index, True, '');
-  end else if GetArrayLength(Lines) > 0 then
-    ShowOffer(Index, False, #13#10 + 'Not installed. ' + Lines[GetArrayLength(Lines) - 1])
-  else
-    ShowOffer(Index, False, #13#10 + 'Not installed.');
+  end else
+    ShowOffer(Index, False, #13#10 + 'Not installed. ' + Reason);
 end;
 
 function InstallChosen: Boolean;
@@ -188,6 +220,7 @@ begin
   CancelPrograms.Anchors := WizardForm.CancelButton.Anchors;
   CancelPrograms.Caption := SetupMessage(msgButtonCancel);
   CancelPrograms.OnClick := @StopAfterThisProgram;
+  CancelPrograms.Cancel := True;
   CancelPrograms.Visible := False;
 end;
 

@@ -78,8 +78,8 @@ pub struct Answer<T> {
     pub actions: Vec<Action>,
 }
 
-impl<T> From<Result<T, String>> for Answer<T> {
-    fn from(result: Result<T, String>) -> Self {
+impl<T, E: Into<Problem>> From<Result<T, E>> for Answer<T> {
+    fn from(result: Result<T, E>) -> Self {
         let (value, error) = match result {
             Ok(value) => (Some(value), None),
             Err(error) => (None, Some(error.into())),
@@ -118,16 +118,16 @@ mod tests {
     fn late_answers_are_dropped() {
         let mut slot = Loaded::default();
         let (first, second) = (slot.begin(), slot.begin());
-        slot.finish(first, Ok(1).into());
+        slot.finish(first, Ok::<_, Problem>(1).into());
         assert!(slot.loading && slot.value.is_none());
-        slot.finish(second, Ok(2).into());
+        slot.finish(second, Ok::<_, Problem>(2).into());
         assert_eq!(slot.value, Some(2));
         let third = slot.begin();
         slot.reload();
-        slot.finish(third, Ok(3).into());
+        slot.finish(third, Ok::<_, Problem>(3).into());
         assert!(slot.is_new(), "it changed while it was read");
         slot.clear();
-        slot.finish(second, Ok(3).into());
+        slot.finish(second, Ok::<_, Problem>(3).into());
         assert_eq!(slot.value, None);
     }
 

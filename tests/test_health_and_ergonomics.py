@@ -271,7 +271,6 @@ def test_a_snapshot_that_could_not_be_written_is_none(sandbox: Path, monkeypatch
     with monkeypatch.context() as full:
         full.setattr(Path, "write_text", write_until_full)
         full.setattr(writing, "replace", replace_unless_full)
-        with pytest.raises(OSError, match="No space"):
-            run(sandbox, "playlist", "sort", "Mix", "title")
+        assert run(sandbox, "playlist", "sort", "Mix", "title") == 1
     assert snapshots.list("Mix") == before
     assert files(sandbox, "Mix") == ["Beta - Two.mp3", "Alpha - One.mp3"]

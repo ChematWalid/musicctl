@@ -191,7 +191,8 @@ Assert (Test-Ticked "yt-dlp") "what failed is ticked again"
 Invoke-Click "yt-dlp"
 Assert (-not (Test-Ticked "yt-dlp")) "a click unticks it"
 Send-Key "%i"
-Send-Key " "
+[void](Wait-For "an answer to Cancel" { [void](Send-Key " "); Test-Said "It stops after this program" })
+Send-Key "%{F4}"
 Save-Picture "programs-3-stopping"
 [void](Wait-For "the end" { Test-Said "Not everything was installed" })
 Assert ((Get-Line "ffmpeg").Text -notlike "*internet*") "the next one was not begun"
@@ -207,7 +208,7 @@ Save-Picture "programs-5-again"
 if ($Winget) {
     Install-All
 } else {
-    foreach ($name in "mpv", "spotdl", "ffmpeg") { Invoke-Click $name }
+    foreach ($line in Get-Lines | Where-Object { $_.Ticked -and -not $_.Grey }) { Invoke-Click $line.Text }
     Send-Key "{ENTER}"
     Close-Setup
 }

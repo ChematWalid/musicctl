@@ -198,6 +198,8 @@ $starts = Start-TasksAllTheTime
 Send-Key "{ENTER}"
 Wait-Shown "yt-dlp, for"
 Send-Key "{ENTER}"
+Wait-Shown "yt-dlp, for"
+Send-Key "{ENTER}"
 Wait-Shown "musicctl $version is installed"
 Stop-StartingTasks
 Assert-Tasks "the way back"

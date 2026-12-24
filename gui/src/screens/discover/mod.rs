@@ -11,6 +11,7 @@ use self::add::Add;
 pub use self::asked::on_suggestion;
 use self::recommend::Recommend;
 use crate::components::header::header;
+use crate::screens::refused::Listening;
 use crate::state::asked::Wish;
 use crate::state::client::Playback;
 use crate::state::daily::Daily;
@@ -51,13 +52,16 @@ impl Discover {
 
     /// Shows where a song can be downloaded with its name filled in, or looks for what `wish` says.
     pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
-        if let Wish::Song(words) = wish {
-            self.tab = Tab::Add;
-            self.add.song = words;
-            return;
+        self.tab = Tab::Add;
+        match wish {
+            Wish::Song(words) if words.is_empty() => self.add.reveal = true,
+            Wish::Song(words) => self.add.song = words,
+            Wish::SongFor(playlist) => self.add.target = playlist,
+            Wish::New | Wish::Like(_) | Wish::For(_) => {
+                self.tab = Tab::Recommend;
+                self.recommend.look_for(ui, shared, suggestions, wish);
+            }
         }
-        self.tab = Tab::Recommend;
-        self.recommend.look_for(ui, shared, suggestions, wish);
     }
 
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, found: Found<'_>) {
@@ -71,7 +75,8 @@ impl Discover {
             }
             Tab::Daily => daily::show(ui, shared, found.daily),
             Tab::Add => {
-                ui.scroll().fill().gap(space::PAGE).children(|ui| self.add.show(ui, shared));
+                let mut listening = Listening { suggestions: found.suggestions, now: found.now };
+                ui.scroll().fill().gap(space::PAGE).children(|ui| self.add.show(ui, shared, &mut listening));
             }
         }
     }

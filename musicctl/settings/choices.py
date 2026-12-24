@@ -9,6 +9,7 @@ from ..core.config import MusicConfig
 from ..core.daily_names import WEEKDAYS
 from ..core.fsutil import LINK_MODES, NO_LINKS
 from ..core.service_names import NAMES
+from ..download.cookies import BROWSERS, UNREADABLE
 from ..download.spotdl import AUDIO_PROVIDERS, LYRICS_PROVIDERS
 from ..download.ytdlp import AUDIO_FORMATS
 from ..errors import MusicctlError
@@ -18,7 +19,8 @@ from ..history.base import DEFAULT
 from ..lyrics.sources import LYRIC_SOURCES
 from ..platform.links import no_symlinks
 from ..platform.players import NOT_HERE
-from ..platform.programs import find_program
+from ..platform.programs import UNREADABLE_BROWSERS, find_program
+from ..remotes import REMOTES
 from ..services import phone, timers
 from ..services.daily import MODES
 from ..services.daily_cleanup import DELETE, KEEP, SPARE
@@ -51,6 +53,9 @@ LABELS = {
         MOST_PLAYED: "What you play most",
     },
     **{"lrclib": "LRCLIB", "netease": "NetEase"},
+    "subsonic": "Subsonic / Navidrome",
+    "ytmusic": NAMES["ytmusic"],
+    "jellyfin": "Jellyfin",
     "tailscale": "Through Tailscale: encrypted, from everywhere",
     "home": "In the network at home",
 }
@@ -81,6 +86,21 @@ def players(cfg: MusicConfig) -> list[Choice]:
 def player_or_first(cfg: MusicConfig) -> list[Choice]:
     """The same, and none: then it is the first that is installed."""
     return [Choice("", "First one installed"), *players(cfg)]
+
+
+def youtube_logins(cfg: MusicConfig) -> list[Choice]:
+    """Nothing, or a browser whose login yt-dlp can read."""
+    danger = (
+        "YouTube then sees your account whenever musicctl searches or downloads there, and can block it for many "
+        "downloads."
+    )
+    browsers = [
+        Choice(name, name.title(), here=False, usable=False, why=UNREADABLE)
+        if name in UNREADABLE_BROWSERS
+        else Choice(name, name.title(), danger=danger)
+        for name in BROWSERS
+    ]
+    return [Choice("", "None"), *browsers]
 
 
 def history_sources(cfg: MusicConfig) -> list[Choice]:
@@ -156,3 +176,8 @@ spared = always(SPARE)
 genres = always(GENRES)
 daily_bases = always((MOST_PLAYED,))
 privacy = always(PRIVACY_CHOICES)
+
+
+def remotes(cfg: MusicConfig) -> list[Choice]:
+    """The services whose playlists can be compared and pulled, YouTube Music first as it needs no server."""
+    return named(sorted(REMOTES.names(), key=lambda name: (name != "ytmusic", name)))

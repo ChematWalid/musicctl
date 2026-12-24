@@ -15,6 +15,7 @@ from ..core.naming import AUDIO_EXTENSIONS
 from ..core.same_song import Recording
 from ..errors import UsageError
 from .local import find_existing_in_tracks
+from .patience import YouTubeRefusesError
 from .plain_words import plain_words
 from .probe import probe_audio
 from .progress import ProgressCallback
@@ -84,6 +85,8 @@ def _search(
     if SPOTDL in searches:
         try:
             return _spotdl_song(cfg, song, wanted, names, on_progress)
+        except YouTubeRefusesError:
+            raise
         except Exception as exc:
             if YOUTUBE not in searches:
                 raise
@@ -117,7 +120,8 @@ def resolve_and_download(
 
     Order: an existing local path; a file already in `Tracks/` matching artist and title;
     a registered URL provider; otherwise a text search through spotDL, then on YouTube
-    (only those in `searches`). What a search finds has to be the song that was asked for,
+    (only those in `searches`). Words that do not say which of them are the artist are looked
+    for on YouTube alone: that takes seconds, and spotDL a minute or more. What a search finds has to be the song that was asked for,
     also in its length if `seconds` says it; a link is taken as it is.
 
     A dry run does not search: that takes time, and only the download shows whether it worked. Playlists write
@@ -126,6 +130,7 @@ def resolve_and_download(
     Raises:
         UsageError: If nothing to search for was given, or a file that is no song.
         NoSameSongError: If the search found only other songs.
+        YouTubeRefusesError: If YouTube refuses this computer.
     """
     if query and Path(query).expanduser().is_file():
         src = Path(query).expanduser().resolve()
@@ -148,6 +153,8 @@ def resolve_and_download(
 
     if dry_run:
         return TrackResult(cfg.tracks_dir / f"{search_text}.{cfg.audio_format}", search_text, 0)
+    if not (artist or title) and YOUTUBE in searches:
+        searches = (YOUTUBE,)
     seconds = max(seconds, 0)
     wanted = Recording(title, (artist,), seconds) if artist and title else Recording(search_text, (), seconds)
     return _search(cfg, search_text, wanted, (artist, title), searches, on_progress)

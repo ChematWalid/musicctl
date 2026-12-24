@@ -12,10 +12,7 @@ use crate::state::upkeep::orphans_command;
 
 impl Gui {
     pub(super) fn follow_remedies(&mut self, ui: &mut Ui<'_>) {
-        if ui.action(Command::Folders) {
-            self.page = Page::Settings;
-            self.settings.show_library();
-        }
+        self.follow_library(ui);
         for (command, step) in
             [(Command::Songs, SONGS), (Command::Programs, PROGRAMS), (Command::Taste, TASTE)]
         {
@@ -41,10 +38,27 @@ impl Gui {
         if ui.action(Command::UpdatePlayers) {
             shared.update_sinks(ui, "Update players".into(), args!["players", "sync"]);
         }
+        if ui.action(Command::RestoreSettings) {
+            shared.act(ui, args!["config", "restore"], "The last settings that worked are back");
+        }
         if ui.action(Command::Orphans) {
             shared.preview(ui, "Songs in no playlist", orphans_command());
             self.page = Page::Upkeep;
             self.upkeep.show_problems();
+        }
+    }
+
+    /// What helps when a folder of the library is not there.
+    fn follow_library(&mut self, ui: &mut Ui<'_>) {
+        if ui.action(Command::Folders) {
+            self.page = Page::Settings;
+            self.settings.show_library();
+        }
+        if ui.action(Command::LookAgain) {
+            self.model.library_changed();
+        }
+        if ui.action(Command::KeepLibrary) {
+            self.shared.keep_library(ui);
         }
     }
 }

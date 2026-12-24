@@ -12,6 +12,7 @@ from ..core.config import MusicConfig
 from ..core.lock import library_lock
 from ..core.store import PlaylistStore
 from ..ops.library.folders import refuse_missing
+from ..ops.library.identity import remember
 from ..registry import Registry
 from ..ui.output import Output
 from ..ui.progress import ProgressTracker, StepBar
@@ -76,6 +77,8 @@ class CommandSpec:
             commands that mutate are recorded under their `help`.
         kind: What sort of run it is for the activity log (see `core.activity.Entry`), or a function that
             tells it from the arguments.
+        without_settings: Values of its `action` argument that also work with a config file that cannot be read
+            (`("*",)`: always): then the last one that could be read counts, or the defaults.
         without_library: Values of its `action` argument that also work while a folder of the library is
             missing (`("*",)`: always); everything else is refused then.
         secrets: The values among the arguments that the activity log must not contain.
@@ -91,6 +94,7 @@ class CommandSpec:
     mutates: bool = True
     interactive: tuple[str, ...] = ()
     needs_config: bool = True
+    without_settings: tuple[str, ...] = ()
     without_library: tuple[str, ...] = ()
     check: Callable[[argparse.Namespace, bool], object] | None = None
     title: str | Callable[[argparse.Namespace], str] | None = None
@@ -117,6 +121,10 @@ class CommandSpec:
             return False
         return "*" in self.interactive or getattr(args, "action", None) in self.interactive
 
+    def needs_settings(self, args: argparse.Namespace) -> bool:
+        """Whether running it with `args` is wrong as long as the config file cannot be read."""
+        return "*" not in self.without_settings and getattr(args, "action", None) not in self.without_settings
+
     def needs_library(self, args: argparse.Namespace) -> bool:
         """Whether running it with `args` reads or changes the songs or the playlists."""
         return "*" not in self.without_library and getattr(args, "action", None) not in self.without_library
@@ -133,7 +141,9 @@ def run_command(spec: CommandSpec, ctx: Context) -> int:
     if not spec.mutates or ctx.dry_run:
         return spec.run(ctx)
     with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
-        return spec.run(ctx)
+        code = spec.run(ctx)
+    remember(ctx.cfg)
+    return code
 
 
 COMMANDS: Registry[CommandSpec] = Registry("command", "musicctl.commands")
