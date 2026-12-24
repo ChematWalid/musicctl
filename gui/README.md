@@ -131,9 +131,10 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   window when it is open and the timer did not. Older ones carry their date.
   **Save** on the card or the page of a day makes it a playlist like any other, under a name of your choice. If songs
   of a day are to go with it (Settings), the card says when. What went is on the page Activity, with **Bring back**.
-  **Add a song** by name or link.
+  **Add a song** by name or link; some words, such as `juno harbour`, show what YouTube has for them in a few seconds.
   When no result of the search is surely the song, nothing is downloaded: the closest ones are listed there, each with
-  what is different, to add or to open in the browser. So are the songs that an import did not find.
+  its cover and what is different, to listen to, to add to the same playlist or to open in the browser. So are the
+  songs that an import did not find. The page Activity has the same list at the run that asked for them.
 - **Query**: any `musicctl query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
   query is wrong. **Play** and **Save as playlist** take the result, or the songs selected in it; a
   query that changed something is not run again for that.
@@ -171,7 +172,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   and passwords of services: whether each is set, set another one, or remove it. A value is never shown again.
   The tab **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
   what to type into the app, makes a password (shown once), and says which app was here last.
-- **Activity** (songs that a run could not download are one line that leads to them; only what failed is red):
+- **Activity** (songs that a run could not download are one line that opens the list with their results; only what
+  failed is red):
   what musicctl did and does now, from the GUI, terminals and timers, with the cover
   of the playlist or song it was about. “Try again” does the same once more, also for a list of songs. Work of this
   window also has its progress, results and log; the sidebar shows what runs, and cancels it.

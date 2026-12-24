@@ -28,6 +28,7 @@ mod no_timers;
 mod one_run;
 mod page_stays;
 mod phone;
+mod pick;
 mod player;
 mod playing_now;
 mod push;

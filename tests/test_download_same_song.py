@@ -11,6 +11,7 @@ import pytest
 
 from musicctl.app import open_app
 from musicctl.cli import main
+from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
 from musicctl.core.progress import StepProgress, no_progress
 from musicctl.core.store import PlaylistStore
@@ -19,6 +20,7 @@ from musicctl.download.spotdl_env import find_spotdl
 from musicctl.errors import DownloadError
 from musicctl.ops.tracks import localize
 from musicctl.platform.programs import command_line
+from musicctl.services import suggestions
 from musicctl.smart.context import Candidate
 from musicctl.sources.base import SOURCES, FetchRequest, RemoteTrack, Trouble
 from musicctl.sources.spotify.download import download_tracks
@@ -30,12 +32,14 @@ from tests.fake_downloaders import Downloaders, spotify, video
 LIVE = video("live", "Juno Reed - Tide (Live)")
 COVER = video("cover", "Juno Reed - Tide (Cover by Mira Vale)", "Mira Vale")
 RIGHT = video("right", "Juno Reed - Tide (Official Video) [4K]", "Some Label")
+PICTURE = b"\xff\xd8\xff" + bytes(20)
 BAHR = "\u0628\u062d\u0631"
 URL = "https://www.youtube.com/watch?v="
 
 
 @pytest.fixture
 def found(cfg: MusicConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Downloaders:
+    monkeypatch.setattr(suggestions, "_download", lambda address: PICTURE if "live" in address else None)
     return Downloaders(tmp_path / "programs", monkeypatch)
 
 
@@ -78,7 +82,9 @@ def test_only_other_versions(
         "seconds": 200,
         "url": URL + LIVE["id"],
         "why": "it is \u201clive\u201d",
+        "cover": str(cfg.state_dir / "choices" / f"{LIVE['id']}.jpg"),
     }
+    assert Path(choices[0]["cover"]).read_bytes() == PICTURE and choices[1]["cover"] is None
     assert [c["why"] for c in choices] == [
         "it is \u201clive\u201d",
         "it is \u201ccover\u201d",
@@ -87,6 +93,56 @@ def test_only_other_versions(
     assert cli(cfg, "add", "Juno Reed - Tide", "--yt", "-p", "Mix") == 1
     out = capsys.readouterr().out
     assert "by its link" in out and URL + LIVE["id"] in out
+
+
+def test_words_without_a_line_between_artist_and_title_are_one_search(
+    cfg: MusicConfig, found: Downloaders, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """spotDL took more than a minute before there was anything to choose from."""
+    found.set(youtube=[video("one", "Bahr", "Mira Vale"), LIVE], spotdl=[spotify("Tide")])
+    code, envelope = add(cfg, capsys, "Mira wgz")
+    assert code == 1 and [call[0] for call in found.calls()] == ["yt-dlp"]
+    choices = envelope["data"]["choices"]
+    assert [(c["title"], c["why"]) for c in choices] == [
+        ("Bahr", ""),
+        (LIVE["title"], "it is \u201clive\u201d"),
+    ]
+    assert envelope["error"]["message"] == "No result is surely \u201cMira wgz\u201d. Choose one."
+    add(cfg, capsys, "Mira wgz", "--no-fallback-yt")
+    assert found.calls()[-1][0] == "spotdl", "somebody who wants it gets it"
+
+
+def test_a_song_named_without_a_line_is_still_added_alone(
+    cfg: MusicConfig, found: Downloaders, capsys: pytest.CaptureFixture[str]
+) -> None:
+    found.set(youtube=[LIVE, RIGHT])
+    assert add(cfg, capsys, "tide juno reed")[0] == 0
+    assert found.downloaded() == [URL + RIGHT["id"]]
+
+
+def test_a_refused_song_is_a_row_as_everywhere_and_the_log_counts_it(
+    cfg: MusicConfig, found: Downloaders, capsys: pytest.CaptureFixture[str]
+) -> None:
+    found.set(youtube=[LIVE])
+    _, envelope = add(cfg, capsys, "Juno Reed - Tide", "--yt")
+    [row] = envelope["data"]["not_downloaded"]
+    assert (row["song"], row["playlist"], row["choices"]) == (
+        "Juno Reed - Tide",
+        "Mix",
+        envelope["data"]["choices"],
+    )
+    assert (row["artist"], row["title"]) == ("Juno Reed", "Tide")
+    [entry] = ActivityLog(cfg.state_dir).entries()
+    assert (entry.state, entry.missing, entry.summary) == ("failed", 1, "Nothing was downloaded.")
+
+
+def test_without_a_network_it_says_so(
+    cfg: MusicConfig, found: Downloaders, capsys: pytest.CaptureFixture[str]
+) -> None:
+    offline = "ERROR: [youtube:search] Unable to download API page: Failed to resolve 'www.youtube.com'"
+    found.set(broken=("yt-dlp",), why=offline)
+    code, envelope = add(cfg, capsys, "Mira wgz")
+    assert (code, envelope["error"]["message"]) == (1, "YouTube does not answer. Is there a network?")
 
 
 def test_a_link_is_taken_as_it_is(

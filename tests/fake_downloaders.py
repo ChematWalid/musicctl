@@ -35,7 +35,7 @@ if name == "yt-dlp" and refusals.exists() and (left := int(refusals.read_text(en
     refusals.write_text(str(left - 1), encoding="utf-8")
     sys.exit("ERROR: [youtube] xyz: Sign in to confirm you\u2019re not a bot. Use --cookies-from-browser or --cookies")
 if name in found["broken"]:
-    sys.exit("no network")
+    sys.exit(found["why"])
 if name == "spotdl" and found["swallowed"]:
     print("AudioProviderError: YT-DLP download error - https://music.youtube.com/watch?v=xyz")
 elif name == "spotdl":
@@ -90,13 +90,20 @@ class Downloaders:
         spotdl: list[dict[str, Any]] | None = None,
         broken: tuple[str, ...] = (),
         swallowed: bool = False,
+        why: str = "no network",
     ) -> None:
         """
-        The results of a search on YouTube, the songs that spotDL writes, and the programs that fail.
+        The results of a search on YouTube, the songs that spotDL writes, and the programs that fail and why.
 
         `swallowed`: spotDL gets no video and, as it does, keeps the reason for itself.
         """
-        found = {"youtube": youtube or [], "spotdl": spotdl or [], "broken": broken, "swallowed": swallowed}
+        found = {
+            "youtube": youtube or [],
+            "spotdl": spotdl or [],
+            "broken": broken,
+            "swallowed": swallowed,
+            "why": why,
+        }
         (self._folder / "found.json").write_text(json.dumps(found), encoding="utf-8")
 
     def refuse(self, times: int) -> None:
