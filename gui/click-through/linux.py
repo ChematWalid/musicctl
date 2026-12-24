@@ -1,104 +1,53 @@
-"""Clicks through the real GUI on a virtual screen of Linux, with a real mouse, and keeps a picture of each page.
+"""Clicks through the real GUI on a virtual screen of Linux with a real mouse, and keeps a picture of each page.
 
-It finds what it clicks on by reading the screen. A new user comes first and closes the GUI, then somebody with a
-library, whose GUI is killed. No server may be left. It only runs in the CI.
+It finds what it clicks on by its name, as a screen reader does. A new user goes from the first start to a song that
+plays, and closes the GUI. Somebody with a library looks at each page, and the GUI is killed. No server may be left.
+It only runs in the CI: `.github/workflows/gui.yml` has the programs that it needs.
 
-Usage: xvfb-run -s "-screen 0 1280x900x24" python linux.py PROGRAM CONFIG PICTURES
+Usage: python3 linux.py GUI HOME CONFIG PICTURES
 """
 
 from __future__ import annotations
 
-import csv
-import io
+import json
 import os
 import subprocess
 import sys
-import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from fnmatch import fnmatchcase
 from pathlib import Path
+from typing import Any
 
-PATIENCE = 90
+import gi  # type: ignore[import-not-found]
+
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi, GLib  # type: ignore[import-not-found]  # noqa: E402
+
+PATIENCE = 60
 """Seconds until something has to be there."""
-LARGER = 2
-"""Small letters are read better when they are larger."""
 SERVER = "serve --port 0 --with-stdin"
+ACCESSIBLE = (
+    "gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus "
+    "--method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled <true>"
+)
+"""Tells programs that a screen reader is there."""
 
 
-def _run(*command: str) -> str:
+def run(*command: str) -> str:
+    """The output of `command`, which has to succeed."""
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout
 
 
-def words(picture: Path) -> list[tuple[str, int, int]]:
-    """The words on `picture` in reading order, with the middle of each."""
-    large = picture.with_suffix(".large.png")
-    _run("convert", str(picture), "-colorspace", "gray", "-resize", f"{LARGER * 100}%", str(large))
-    table = _run("tesseract", str(large), "-", "--psm", "11", "-c", "tessedit_create_tsv=1")
-    large.unlink()
-    found = []
-    for row in csv.DictReader(io.StringIO(table), delimiter="\t", quoting=csv.QUOTE_NONE):
-        if text := (row["text"] or "").strip():
-            x = int(row["left"]) + int(row["width"]) // 2
-            y = int(row["top"]) + int(row["height"]) // 2
-            found.append((text, x // LARGER, y // LARGER))
-    return found
-
-
-def place_of(text: str, there: list[tuple[str, int, int]]) -> tuple[int, int] | None:
-    """The first word of `text` among `there`. Spaces and capitals are not read reliably, so they do not count."""
-    wanted = text.replace(" ", "").lower()
-    for start, (_, x, y) in enumerate(there):
-        read = ""
-        for word, _, _ in there[start:]:
-            read += word.lower()
-            if read == wanted:
-                return x, y
-            if not wanted.startswith(read):
-                break
-    return None
-
-
-class Screen:
-    """What the user sees."""
-
-    def __init__(self, pictures: Path) -> None:
-        self.pictures = pictures
-        self.last = pictures / "last.png"
-        self.gui: subprocess.Popen[bytes] | None = None
-
-    def find(self, text: str) -> tuple[int, int] | None:
-        """Where `text` is now: the middle of its first word."""
-        _run("import", "-window", "root", str(self.last))
-        return place_of(text, words(self.last))
-
-    def wait_for(self, text: str) -> tuple[int, int]:
-        """Raises `TimeoutError` with all that is on the screen instead."""
-        end = time.monotonic() + PATIENCE
-        while time.monotonic() < end:
-            if self.gui and self.gui.poll() is not None:
-                raise RuntimeError(f"The GUI ended with {self.gui.returncode} before {text!r}")
-            if place := self.find(text):
-                return place
-            time.sleep(0.5)
-        raise TimeoutError(f"{text!r} is not there: {' '.join(word for word, _, _ in words(self.last))}")
-
-    def wait_without(self, text: str) -> None:
-        """Until `text` is gone."""
-        end = time.monotonic() + PATIENCE
-        while self.find(text):
-            if time.monotonic() > end:
-                raise TimeoutError(f"{text!r} is still there")
-            time.sleep(0.5)
-
-    def click(self, text: str) -> None:
-        """Presses the mouse on `text`."""
-        x, y = self.wait_for(text)
-        _run("xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1")
-
-    def keep(self, name: str) -> None:
-        """Saves what `find` saw last."""
-        self.last.replace(self.pictures / f"{name}.png")
+def wait_for[T](what: str, look: Callable[[], T | None]) -> T:
+    """What `look` finds in the end. Raises `TimeoutError` when it finds nothing."""
+    end = time.monotonic() + PATIENCE
+    while time.monotonic() < end:
+        if found := look():
+            return found
+        time.sleep(0.2)
+    raise TimeoutError(f"Not there after {PATIENCE} s: {what}")
 
 
 def servers() -> str:
@@ -106,84 +55,140 @@ def servers() -> str:
     return subprocess.run(["pgrep", "-af", "--", SERVER], capture_output=True, text=True, check=False).stdout
 
 
-def wait_for_no_server() -> None:
-    """Raises `RuntimeError` if one is left."""
-    end = time.monotonic() + PATIENCE
-    while left := servers():
-        if time.monotonic() > end:
-            raise RuntimeError(f"The server is still there: {left}")
-        time.sleep(0.2)
+def everything() -> Iterator[tuple[str, Any]]:
+    """What can be used now in all programs, with its name."""
+    waiting = [Atspi.get_desktop(0)]
+    while waiting:
+        node = waiting.pop()
+        try:
+            node.clear_cache()
+            states = node.get_state_set()
+            usable = states.contains(Atspi.StateType.SENSITIVE) or not node.get_n_actions()
+            if usable and states.contains(Atspi.StateType.SHOWING):
+                yield node.get_name() or "", node.get_extents(Atspi.CoordType.SCREEN)
+            waiting += [child for i in range(node.get_child_count()) if (child := node.get_child_at_index(i))]
+        except GLib.Error:
+            continue
+
+
+class Gui:
+    """A GUI that runs, as the user sees it."""
+
+    def __init__(self, process: subprocess.Popen[bytes], pictures: Path) -> None:
+        self.process = process
+        self.pictures = pictures
+
+    def _find(self, name: str) -> Any:
+        if self.process.poll() is not None:
+            raise RuntimeError(f"The GUI ended with {self.process.returncode} before: {name}")
+        places = [place for known, place in everything() if fnmatchcase(known, name) and place.width > 0]
+        return min(places, key=lambda place: place.y, default=None)
+
+    def shows(self, name: str) -> Any:
+        """The place of the topmost thing with this name, once it is there; `*` is any text."""
+        try:
+            return wait_for(name, lambda: self._find(name))
+        except TimeoutError:
+            self.keep("failed")
+            print("There is:", sorted({known for known, _ in everything() if known}))
+            raise
+
+    def click(self, name: str) -> None:
+        """Presses the mouse on it."""
+        place = self.shows(name)
+        x, y = place.x + place.width // 2, place.y + place.height // 2
+        run("xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1")
+        print("clicked:", name)
+
+    def keep(self, name: str) -> None:
+        """Saves a picture, after covers and movements."""
+        time.sleep(2)
+        run("import", "-window", "root", str(self.pictures / f"{name}.png"))
 
 
 @contextmanager
-def gui(screen: Screen, home: Path, *command: str) -> Iterator[subprocess.Popen[bytes]]:
-    """A GUI with a server of its own, which is gone at the end, as is the GUI."""
+def opened(pictures: Path, home: Path, *command: str) -> Iterator[Gui]:
+    """A GUI with a server of its own. At the end it is killed if it still runs, and the server has to go."""
     known = {name: value for name, value in os.environ.items() if not name.startswith("XDG_")}
     with subprocess.Popen(command, env=known | {"HOME": str(home)}) as process:
-        screen.gui = process
         try:
-            yield process
+            yield Gui(process, pictures)
+            if process.poll() is None and not servers():
+                raise RuntimeError("The GUI has no server of its own: the end shows nothing")
         finally:
             process.kill()
-    wait_for_no_server()
+    wait_for("the end of the server", lambda: not servers())
 
 
-def expect_server() -> None:
-    """Raises `RuntimeError` without one: then the end shows nothing."""
-    if not servers():
-        raise RuntimeError("The GUI has no server of its own")
+def new_user(gui: Gui, home: Path) -> None:
+    """From the first start to a song that plays; then the GUI is closed, as people do."""
+    gui.shows("Welcome to musicctl")
+    gui.keep("new-1-welcome")
+    gui.click("Set up")
+    gui.click("Use this folder")
+    gui.shows("Your songs are in*")
+    gui.keep("new-2-folder")
+    gui.click("Next")
+    gui.click("Take the songs in*")
+    gui.click("Add 20 songs")
+    gui.shows("20 songs added.")
+    gui.keep("new-3-songs")
+    gui.click("Next")
+    gui.shows("mpv: found")
+    gui.keep("new-4-programs")
+    gui.click("Next")
+    gui.shows("Your playlists")
+    gui.click("Next")
+    gui.shows("Your choice")
+    gui.click("Next")
+    gui.click("Play something")
+    gui.shows("Pause")
+    gui.keep("new-5-playing")
+    player = subprocess.run(
+        ["musicctl", "--json", "player"],
+        env=os.environ | {"HOME": str(home)},
+        capture_output=True,
+        check=True,
+    )
+    if (state := json.loads(player.stdout)["data"]["state"]) != "playing":
+        raise RuntimeError(f"The player is {state}")
+    run("xdotool", "key", "alt+F4")
+    gui.click("Stop the music")
+    if code := gui.process.wait(PATIENCE):
+        raise RuntimeError(f"The GUI closed with {code}")
 
 
-def new_user(screen: Screen, home: Path, program: str) -> None:
-    """Sees the guide, and closes the GUI as people do."""
-    with gui(screen, home, program) as process:
-        screen.wait_for("Welcome to musicctl")
-        screen.keep("new-1-welcome")
-        screen.click("Set up")
-        screen.wait_for("Where should your music go?")
-        screen.keep("new-2-folder")
-        expect_server()
-        _run("xdotool", "key", "alt+F4")
-        if code := process.wait(PATIENCE):
-            raise RuntimeError(f"The GUI closed with {code}")
-        wait_for_no_server()
+def with_library(gui: Gui) -> None:
+    """Looks at each page and plays a song; the GUI is still open then."""
+    gui.shows("Evening")
+    gui.keep("library-1-home")
+    gui.click("Library")
+    gui.shows("Seven Windows")
+    gui.keep("library-2-songs")
+    run("xdotool", "key", "ctrl+f", "sleep", "0.5", "type", "glass")
+    gui.shows("6 results for*")
+    gui.keep("library-3-search")
+    gui.click("Evening")
+    gui.shows("8 songs*")
+    gui.keep("library-4-playlist")
+    gui.click("Play")
+    gui.shows("Pause")
+    gui.keep("library-5-playing")
+    gui.click("Settings")
+    gui.shows("When the GUI closes")
+    gui.keep("library-6-settings")
 
 
-def with_library(screen: Screen, home: Path, program: str, config: str) -> None:
-    """Goes through the pages and plays a song; then the GUI is killed."""
-    with gui(screen, home, program, "--config", config):
-        screen.wait_for("Running")
-        screen.keep("library-1-home")
-        screen.click("Library")
-        screen.wait_for("Seven Windows")
-        screen.keep("library-2-songs")
-        _run("xdotool", "key", "ctrl+f", "sleep", "0.5", "type", "glass")
-        screen.wait_for("results for")
-        screen.keep("library-3-search")
-        screen.click("Evening")
-        screen.wait_for("23 min")
-        screen.click("Harbour")
-        _run("xdotool", "key", "Return")
-        screen.wait_without("Nothing is playing")
-        screen.keep("library-4-playing")
-        screen.click("Settings")
-        screen.wait_for("When the GUI closes")
-        screen.keep("library-5-settings")
-        expect_server()
-
-
-def main(program: str, config: str, pictures: Path) -> None:
-    """Both users, one after the other, on a desktop whose player makes no sound."""
+def main(program: str, home: Path, config: str, pictures: Path) -> None:
+    """Both, one after the other."""
     pictures.mkdir(parents=True, exist_ok=True)
-    screen = Screen(pictures)
-    with tempfile.TemporaryDirectory() as folder, subprocess.Popen(["openbox"]) as desktop:
-        home = Path(folder)
-        silent = home / ".config" / "mpv" / "mpv.conf"
-        silent.parent.mkdir(parents=True)
-        silent.write_text("ao=null\n", encoding="utf-8")
+    run(*ACCESSIBLE.split())
+    with subprocess.Popen(["openbox"]) as desktop:
         try:
-            new_user(screen, home, program)
-            with_library(screen, home, program, config)
+            with opened(pictures, home, program) as gui:
+                new_user(gui, home)
+            with opened(pictures, home, program, "--config", config) as gui:
+                with_library(gui)
         finally:
             desktop.kill()
     print("Clicked through; no server is left.")
@@ -192,4 +197,4 @@ def main(program: str, config: str, pictures: Path) -> None:
 if __name__ == "__main__":
     if not os.environ.get("CI"):
         sys.exit("This is for the CI: it moves the mouse.")
-    main(sys.argv[1], sys.argv[2], Path(sys.argv[3]).resolve())
+    main(sys.argv[1], Path(sys.argv[2]).resolve(), sys.argv[3], Path(sys.argv[4]).resolve())

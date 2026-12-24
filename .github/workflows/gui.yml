@@ -19,25 +19,37 @@ jobs:
       - run: cargo test --locked
       - run: cargo build --release --locked
   real:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      - run: uv sync
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo build --release --locked
         working-directory: gui
-      - run: |
+      - name: What the GUI needs on X11, and a player
+        run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xauth openbox xdotool imagemagick tesseract-ocr mpv libxkbcommon-x11-0 fonts-noto-core
-      - run: uv run python gui/click-through/library.py "$RUNNER_TEMP/library"
+          sudo apt-get install -y --no-install-recommends libxkbcommon-x11-0 mpv
+      - name: A screen, a desktop, a mouse and a screen reader
+        run: >
+          sudo apt-get install -y --no-install-recommends xvfb xauth openbox xdotool imagemagick
+          dbus libglib2.0-bin at-spi2-core python3-gi gir1.2-atspi-2.0 fonts-noto-core
+      - name: Installed as the README says, for a user with songs and a player without sound
+        run: |
+          uv tool install .
+          mkdir -p "$RUNNER_TEMP/home/Music" "$RUNNER_TEMP/home/.config/mpv"
+          echo ao=null > "$RUNNER_TEMP/home/.config/mpv/mpv.conf"
+          cp gui/target/release/musicctl-gui gui/
+          HOME="$RUNNER_TEMP/home" gui/install.sh
+          uv run python gui/click-through/library.py "$RUNNER_TEMP/library"
+          cp -r "$RUNNER_TEMP/library/Tracks" "$RUNNER_TEMP/home/Music/Old songs"
       - name: A new user, somebody with a library, and no server is left
         run: >
-          MUSICCTL="$PWD/.venv/bin/musicctl" xvfb-run -s "-screen 0 1280x900x24"
-          .venv/bin/python gui/click-through/linux.py
-          gui/target/release/musicctl-gui "$RUNNER_TEMP/library/config.toml" pictures
+          dbus-run-session xvfb-run -s "-screen 0 1280x900x24"
+          /usr/bin/python3 -u gui/click-through/linux.py
+          "$RUNNER_TEMP/home/.local/bin/musicctl-gui" "$RUNNER_TEMP/home" "$RUNNER_TEMP/library/config.toml" pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:
