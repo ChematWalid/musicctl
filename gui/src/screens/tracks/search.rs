@@ -93,6 +93,7 @@ impl Tracks {
         songs.search.found.value = Some(found);
     }
 
+    /// Both ways need `shared`, but never at once, so it is in a cell.
     fn groups(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, songs: &mut Songs<'_>, found: &mut Found) {
         summary(ui, found, &mut songs.search.typed);
         let Songs { search, player, width, .. } = songs;
@@ -100,7 +101,6 @@ impl Tracks {
         let (menu_open, mut opened) = (self.menu, false);
         let (results, area) = scrolling(ui, |ui| {
             let playlists = shared.known_playlists().to_vec();
-            // Both ways need `shared`, but never at once.
             let cell = std::cell::RefCell::new(&mut *shared);
             search_results(
                 ui,
@@ -188,6 +188,8 @@ fn searching(ui: &mut Ui<'_>, loading: bool, reading: Option<Progress>) {
 }
 
 /// Songs that were found, which work like those of any list. `opened` is set while their menu is open.
+///
+/// A ring around all songs would be cut: `follow_focus` draws one around the row.
 fn song_rows(
     ui: &mut Ui<'_>,
     shared: &mut Shared,
@@ -206,7 +208,6 @@ fn song_rows(
         width,
     };
     let covers = &mut shared.covers;
-    // The ring around all songs would be cut: `follow_focus` draws one around the row.
     let t = ui.theme();
     let ringless = Theme { ring: t.ring.alpha(0.0), ..t };
     let events = ui.with_theme(ringless, |ui| {

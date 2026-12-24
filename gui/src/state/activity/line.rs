@@ -21,9 +21,11 @@ pub fn command_line(args: &[String]) -> String {
 }
 
 /// The arguments in `line` of the log, the reverse of [`command_line`]; `None` if it is not complete.
+///
+/// It is not when a secret was taken out, or when it was too long for the log.
 pub fn words(line: &str) -> Option<Vec<String>> {
     if line.contains("***") || line.ends_with('…') {
-        return None; // a secret was taken out, or it was too long
+        return None;
     }
     let mut words = Vec::new();
     let mut word: Option<String> = None;

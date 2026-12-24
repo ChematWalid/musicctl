@@ -138,6 +138,8 @@ impl Jobs {
 
 impl Shared {
     /// Runs a command that takes long; `then` gets its result. Returns the number of the job.
+    ///
+    /// Jobs that still run always stay in the list.
     pub fn start(
         &mut self,
         ui: &Ui<'_>,
@@ -148,7 +150,6 @@ impl Shared {
         self.jobs.started += 1;
         let number = self.jobs.started;
         self.jobs.list.insert(0, Job::new(number, title.into(), &args, Box::new(then)));
-        // Those still running always stay.
         let mut ended = 0;
         self.jobs.list.retain(|job| {
             ended += usize::from(job.result.is_some());

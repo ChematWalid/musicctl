@@ -66,6 +66,8 @@ impl SidebarState {
 
     /// The playlists for the sidebar: the pinned ones, then those that were played last, then the others by
     /// name. The one that is `playing` is always among them.
+    ///
+    /// The one played last is shown, though the history does not know that yet.
     pub fn at_hand<'a>(&self, playlists: &'a [Playlist], playing: Option<&str>) -> Vec<&'a Playlist> {
         let mut sorted: Vec<_> = playlists.iter().collect();
         sorted.sort_by_cached_key(|playlist| {
@@ -77,7 +79,6 @@ impl SidebarState {
         let room = AT_HAND.max(pinned);
         let hidden = sorted.iter().skip(room).position(|p| Some(p.name.as_str()) == playing);
         if let Some(hidden) = hidden {
-            // It is the one played last, though the history does not know that yet.
             let playlist = sorted.remove(room + hidden);
             sorted.insert(pinned, playlist);
         }

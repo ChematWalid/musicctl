@@ -24,10 +24,11 @@ impl Shared {
     }
 
     /// Takes over what the server says about one run.
+    ///
+    /// The answer that comes may be older than this, so the log is read again.
     pub fn record(&mut self, entry: Entry) {
         let activity = &mut self.activity;
         if activity.loading {
-            // The answer may be older than this.
             activity.reload();
         }
         let Some(entries) = &mut activity.value else { return };
@@ -90,11 +91,12 @@ impl Entry {
 
 impl Jobs {
     /// Remembers that the first job which fits is `entry`.
+    ///
+    /// A job starts here before the server writes that down.
     fn link(&mut self, entry: &Entry) {
         if self.list.iter().any(|job| job.entry.as_deref() == Some(&entry.id)) {
             return;
         }
-        // The job starts here before the server writes that down.
         let fits = |job: &&mut Job| {
             job.entry.is_none() && job.command == entry.command && job.started <= entry.started() + 1.0
         };

@@ -14,6 +14,9 @@ pub enum Subject<'a> {
 }
 
 /// The song that `command` adds, or the one of `playlists` that it names.
+///
+/// Only what follows ` -- ` counts, not the words of the command itself, such as "mix" or "list". In a query,
+/// the last one is the one that is filled.
 pub fn subject<'a>(command: &str, playlists: &'a [Playlist]) -> Option<Subject<'a>> {
     let song = command.strip_prefix("add ").and_then(|rest| rest.split_once("-- '"));
     if let Some((_, song)) = song
@@ -21,11 +24,9 @@ pub fn subject<'a>(command: &str, playlists: &'a [Playlist]) -> Option<Subject<'
     {
         return Some(Subject::Song(song.trim().trim_end_matches('\'').replace(r#"'"'"'"#, "'")));
     }
-    // Not the words of the command itself, such as "mix" or "list".
     let names = command.split_once(" -- ").map(|(_, names)| format!(" {names} "))?;
     let place = |list: &Playlist| {
         let argument = format!(" {} ", command_line(std::slice::from_ref(&list.name)));
-        // In a query, where the last one is the one that is filled.
         names.rfind(&argument).max(names.rfind(&quote(&list.name)))
     };
     let named = playlists.iter().filter_map(|list| Some((place(list)?, list)));

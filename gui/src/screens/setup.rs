@@ -42,6 +42,7 @@ pub const PROGRAMS: usize = 3;
 /// The page that adds songs.
 pub const SONGS: usize = 2;
 
+/// What was found is not borrowed: a page changes the rest of the setup.
 pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, accounts: &mut Accounts) {
     setup.read(ui, shared);
     let step = setup.step.min(STEPS.len() - 1);
@@ -54,7 +55,6 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, setup: &mut Setup, accounts: &
             ui.key(step, |ui| {
                 ui.scroll().fill().gap(space::LARGE).pr(space::MEDIUM).children(|ui| {
                     loaded(ui, &setup.now, |_, _| {});
-                    // Not borrowed: a page changes the rest of the setup.
                     let Some(found) = setup.now.value.clone() else { return };
                     draw(ui, shared, &mut Around { setup: &mut *setup, accounts }, &found);
                 });

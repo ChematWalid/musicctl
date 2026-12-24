@@ -88,6 +88,7 @@ impl Playing {
         });
     }
 
+    /// The buttons are where they are beside the lyrics.
     fn stage(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, mut music: Music<'_>, colours: &Stage) {
         let now = &music.player.now;
         let next = music.queue.next(now.repeat).cloned();
@@ -104,7 +105,6 @@ impl Playing {
             let step = now.file.as_deref().and_then(|file| shared.lyrics.step(file));
             let (used, song) = without_words(ui, &stage, &measures, step);
             self.on_stage(ui, shared, &mut music, next.as_ref(), (used, &song));
-            // Where it is beside the lyrics.
             let top = ui.row().absolute().top(0).right(space::WIDE);
             top.children(|ui| self.choice(ui));
             return;
@@ -240,7 +240,7 @@ impl Playing {
     }
 }
 
-/// Does what was chosen in the menu of what plays.
+/// Does what was chosen in the menu of what plays. What the bar has buttons for is done there.
 fn on_menu(model: &mut Model, ui: &mut Ui<'_>, event: PlayerEvent) {
     match event {
         PlayerEvent::Song(action) => model.on_playing(ui, action),
@@ -250,7 +250,6 @@ fn on_menu(model: &mut Model, ui: &mut Ui<'_>, event: PlayerEvent) {
             let urls = model.player.now.url.iter().cloned().collect();
             model.suggestions.add_to(ui, &mut model.shared, urls, target);
         }
-        // The buttons of the bar.
         _ => {}
     }
 }

@@ -33,6 +33,8 @@ impl Server {
     }
 
     /// The config file musicctl uses, and where its servers write their address.
+    ///
+    /// JSON is UTF-8 whatever the locale, also where the desktop starts programs without one.
     pub(super) fn config_path(&self) -> Result<(PathBuf, PathBuf), String> {
         #[derive(Deserialize)]
         struct Paths {
@@ -43,7 +45,6 @@ impl Server {
         let output = command(&line[0])
             .args(&line[1..])
             .args(["--json", "config", "path"])
-            // JSON is UTF-8 whatever the locale, also where the desktop starts programs without one.
             .env("PYTHONUTF8", "1")
             .stdin(Stdio::null())
             .output()
@@ -57,13 +58,14 @@ impl Server {
     }
 
     /// Starts a server, and waits until it says where it is.
+    ///
+    /// The log is read to the end, also after the start: a full pipe would block the server.
     pub(super) fn launch(&self, state_file: &Path) -> Result<(Address, (Child, ChildStdin)), String> {
         let before = read_state(state_file);
         let mut child = self.spawn().map_err(|e| format!("Cannot start the musicctl server: {e}"))?;
         let (Some(keeper), Some(stderr)) = (child.stdin.take(), child.stderr.take()) else {
             return Err("Cannot start the musicctl server: no pipes".into());
         };
-        // Read to the end, also after the start: a full pipe would block the server.
         let log = std::thread::spawn(move || {
             let mut last = None;
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
@@ -97,9 +99,9 @@ impl Server {
         }
     }
 
+    /// Ctrl+C in a terminal is for the window, which then ends the server.
     fn spawn(&self) -> std::io::Result<Child> {
         let line = self.musicctl();
-        // Ctrl+C in a terminal is for the window, which then ends the server.
         command_apart(&line[0])
             .args(&line[1..])
             .args(["serve", "--port", "0", WITH_US])

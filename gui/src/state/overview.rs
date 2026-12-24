@@ -40,9 +40,10 @@ pub enum View {
 
 impl Overview {
     /// Those of `playlists` that pass the filters, in order.
+    ///
+    /// The name to compare has no accents: "apfel" finds "Äpfel" too.
     pub fn shown<'a>(&self, playlists: &'a [Playlist]) -> Vec<&'a Playlist> {
         let words = self.filter.trim().to_lowercase();
-        // The name to compare has no accents: "apfel" finds "Äpfel" too.
         let named =
             |p: &Playlist| p.name.to_lowercase().contains(&words) || p.sort_name.contains(words.as_str());
         let mut shown: Vec<_> =
@@ -75,10 +76,9 @@ impl Overview {
     }
 }
 
-/// Splits `shown` into the daily ones, the newest first, and the others.
+/// Splits `shown` into the daily ones, the newest first, and the others. ISO dates sort like the days.
 pub fn daily_first(shown: Vec<&Playlist>) -> (Vec<&Playlist>, Vec<&Playlist>) {
     let (mut daily, others): (Vec<_>, Vec<_>) = shown.into_iter().partition(|p| p.kind == Kind::Daily);
-    // ISO dates sort like the days.
     daily.sort_by(|a, b| b.day.cmp(&a.day));
     (daily, others)
 }

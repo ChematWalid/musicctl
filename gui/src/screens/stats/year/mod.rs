@@ -31,10 +31,10 @@ pub struct YearPage {
 }
 
 impl YearPage {
+    /// `turned` goes from 1, when another chapter was opened, to 0, when it is in its place.
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, year: &mut Year) {
         year.read(ui, shared);
         keys(ui, year);
-        // 1 when another chapter was opened, and 0 when it is in its place.
         let (turned, back) = year.turned;
         let (to, moves) = (f32::from(turned), Motion::new(motion::CHAPTER).ease_out());
         let left = (ui.animate_with("chapter", to, moves) - to).abs();

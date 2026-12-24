@@ -88,13 +88,13 @@ impl<T> From<Result<T, String>> for Answer<T> {
     }
 }
 
+/// With data, a bare exit code says only that some of it is bad news.
 pub fn answer<T: DeserializeOwned>(result: Result<Envelope, String>) -> Answer<T> {
     let envelope = match result {
         Ok(envelope) => envelope,
         Err(error) => return Err(error).into(),
     };
     let nothing = envelope.data.is_null();
-    // With data, a bare exit code says only that some of it is bad news.
     let error = match &envelope.error {
         Some(e) if nothing || !e.is_bare() => Some(envelope.problem()),
         _ => None,

@@ -100,10 +100,11 @@ impl Refusals {
     }
 
     /// Notes what a sync missed, by its `reports`. Returns these songs.
+    ///
+    /// Songs that are missing again are so whatever was added for them before.
     fn note_sync(&mut self, reports: &[Value]) -> Vec<Refused> {
         for it in reports {
             let songs = read(&it["not_downloaded"], "");
-            // They are missing again, whatever was added for them before.
             self.settled.retain(|it| !songs.iter().any(|song| song.is_same(it)));
             self.missed.insert(it["source"].as_str().unwrap_or_default().to_owned(), songs);
         }
@@ -136,8 +137,9 @@ pub(super) fn read(rows: &Value, playlist: &str) -> Vec<Refused> {
 }
 
 /// Says that a sync missed `songs`, and where they are.
+///
+/// Those that are skipped are known, or nothing can download them: no reason to stay on the screen.
 fn tell_missing(ui: &mut Ui<'_>, title: &str, songs: &[Refused]) {
-    // The others are known, or nothing can download them: no reason to stay on the screen.
     let new = songs.iter().filter(|song| !song.skipped).count();
     if new > 0 {
         let text = format!("{} could not be downloaded", count_tracks(new));
@@ -198,12 +200,13 @@ impl Shared {
     }
 
     /// Runs a sync. Songs that it could not download now are in the list of problems from then on.
+    ///
+    /// The other messages do not say that a service gave nothing at all.
     pub fn sync(&mut self, ui: &Ui<'_>, title: &str, args: Vec<String>) {
         let title = title.to_owned();
         self.start(ui, title.clone(), args, move |model, ui, result| {
             let reports = result.as_ref().ok().and_then(|it| it.data["reports"].as_array());
             let reports = reports.map_or(&[][..], Vec::as_slice);
-            // The messages below do not say that a service gave nothing at all.
             let unread = reports.iter().any(|it| it["fetched_nothing"] == true);
             let songs = model.shared.refusals.note_sync(reports);
             if songs.is_empty() || unread {

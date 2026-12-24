@@ -152,6 +152,8 @@ impl Shared {
     }
 
     /// [Plays](Self::play) with the command line that `args` finds.
+    ///
+    /// After a failure it is not known whether the old music still plays, so that is asked.
     pub fn play_with(&mut self, ui: &Ui<'_>, args: impl FnOnce(&dyn Client) -> Vec<String> + Send + 'static) {
         self.call(
             ui,
@@ -171,7 +173,6 @@ impl Shared {
                 }
                 Err(error) => {
                     model.shared.error = Some(error.into());
-                    // Whether the old music still plays is not known.
                     model.shared.control(ui, args!["status"]);
                 }
             },
@@ -204,6 +205,8 @@ mod tests {
         Player { now: serde_json::from_value(now).unwrap(), ..Player::default() }
     }
 
+    /// Without a player, the last song waits. The song in the player may be one from the queue, or have no
+    /// tag for the artist of its album. Music of another program has no source.
     #[test]
     fn only_what_was_chosen_plays() {
         let gym = Source::Playlist("Gym".into());
@@ -214,18 +217,17 @@ mod tests {
         assert_eq!(player(now.clone()).plays(&Source::Library), None);
         now["state"] = "paused".into();
         assert_eq!(player(now.clone()).plays(&gym), Some(false));
-        now["player"] = json!(null); // the last song waits
+        now["player"] = json!(null);
         assert_eq!(player(now.clone()).plays(&gym), Some(false));
         now["source"] = json!({"kind": "album", "name": "Gym"});
         assert_eq!(player(now.clone()).plays(&gym), None);
         now["source"] = json!({"kind": "library", "name": ""});
         assert_eq!(player(now.clone()).plays(&Source::Library), Some(false));
-        // The song in the player may be one from the queue, or have no tag for the artist of its album.
         now["source"] = json!({"kind": "album", "name": "Gym", "artist": "Juno"});
         let by = |artist: &str| Source::Album { artist: artist.into(), album: "Gym".into() };
         let playing = player(now.clone());
         assert_eq!((playing.plays(&by("juno")), playing.plays(&by("Milo"))), (Some(false), None));
-        now["source"] = json!(null); // of another program
+        now["source"] = json!(null);
         assert_eq!(player(now).plays(&gym), None);
     }
 }

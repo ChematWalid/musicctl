@@ -58,19 +58,19 @@ impl Server {
     }
 
     /// Stops the player and the server that this program started.
+    ///
+    /// A start in progress holds the lock, and gives up when it sees that the window closes. The preview goes
+    /// first: the player below it is found only then. The call fails when the player has ended by itself.
     pub fn close(&self) -> Result<(), String> {
-        // A start in progress holds the lock, and gives up when it sees this.
         self.closing.store(true, Ordering::Relaxed);
         let link = std::mem::take(&mut *self.lock());
         let take =
             |player: &Mutex<Option<String>>| player.lock().unwrap_or_else(PoisonError::into_inner).take();
-        // The preview first: the player below it is found only then.
         let players = [take(&self.preview), take(&self.player)];
         let mut result = Ok(());
         for player in players.into_iter().flatten() {
             let Some(address) = &link.address else { break };
             let stop = json!({"args": ["player", "stop", "--player", player]});
-            // It fails when the player has ended by itself.
             if matches!(address.call("command", &stop), Err(Lost::Unsent(_) | Lost::Unanswered(_))) {
                 result = Err(format!("The music may go on in {player}: musicctl no longer answers."));
             }
@@ -218,14 +218,14 @@ impl Client for Server {
         *self.preview.lock().unwrap_or_else(PoisonError::into_inner) = player.map(str::to_owned);
     }
 
+    /// The first attempt after a crash comes at once; a server that keeps crashing must not keep the computer
+    /// busy.
     fn listen(&self, report: &dyn Fn(Event)) {
         while let Err(why) = self.follow(report) {
             if self.is_closing() {
                 return;
             }
             report(Event::Lost(why));
-            // The first attempt after a crash comes at once; a server that keeps crashing must not
-            // keep the computer busy.
             let wait = Instant::now();
             while wait.elapsed() < RETRY && !self.is_closing() {
                 sleep(Duration::from_millis(100));

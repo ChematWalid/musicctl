@@ -19,6 +19,9 @@ impl Browse {
     }
 
     /// Asks, then takes the selected entries out of the playlist.
+    ///
+    /// The question starts with an English word, so that an Arabic title does not turn it right to left. A
+    /// sync may have moved other songs to these positions while the question was open.
     pub fn remove(&self, ui: &mut Ui<'_>, shared: &mut Shared) {
         let Source::Playlist(name) = &self.source else { return };
         let tracks = self.selected();
@@ -35,11 +38,9 @@ impl Browse {
         shared.ask(
             ui,
             format!("Remove from {name}?"),
-            // Starts with an English word, so that an Arabic title does not turn it right to left.
             format!("Takes {what} out of this playlist. The audio files stay in the library."),
             "Remove",
             move |model, ui| {
-                // A sync may have moved other tracks to these positions while the question was open.
                 let shown = model.browse.shown();
                 let there = |(index, file): &(usize, String)| {
                     shown.iter().any(|t| t.index == *index && t.file == *file)

@@ -166,7 +166,7 @@ impl Tracks {
         }
     }
 
-    /// The songs, in a window that leaves them `width`.
+    /// The songs, in a window that leaves them `width`. Each source has its own scroll position and focus.
     fn list(
         &self,
         ui: &mut Ui<'_>,
@@ -185,7 +185,6 @@ impl Tracks {
             order: Some(browse.order()),
             width,
         };
-        // Each source has its own scroll position and focus.
         let key = format!("{:?}", browse.source);
         ui.key(key, |ui| {
             let covers = &mut shared.covers;
@@ -195,6 +194,7 @@ impl Tracks {
         })
     }
 
+    /// Songs that are let go in the list itself stay where they are, unless it is in its own order.
     fn on_events(
         &mut self,
         ui: &mut Ui<'_>,
@@ -211,7 +211,6 @@ impl Tracks {
         if let Some((positions, gap)) = &events.moved {
             browse.move_to_gap(ui, shared, positions, *gap);
         }
-        // Let go in the list itself, where they stay unless it is in its own order.
         self.drag_refused |= ui.input().released
             && is_over(ui, shared.dragged.as_ref(), events.response.rect())
             && browse.sortable().is_none();
@@ -220,7 +219,7 @@ impl Tracks {
         }
     }
 
-    /// The menu of the songs and the bar for a selection.
+    /// The menu of the songs and the bar for a selection. The menu closes with what it was about.
     fn selection_actions(
         &mut self,
         ui: &mut Ui<'_>,
@@ -229,7 +228,7 @@ impl Tracks {
         events: &TrackTableEvents,
     ) -> Option<TrackAction> {
         if browse.selection.is_empty() {
-            self.menu = false; // it closes with what it was about
+            self.menu = false;
             return None;
         }
         let actions = actions(browse, shared);

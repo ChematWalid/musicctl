@@ -81,6 +81,9 @@ impl Accounts {
 
 impl Shared {
     /// Reads the saved logins, then asks the services whether they still accept them.
+    ///
+    /// The file of a login does not tell whose it is or whether it was refused; the last answer of the
+    /// service does, until the next one comes. Without an answer, what is saved stays shown.
     pub fn read_accounts(&self, ui: &Ui<'_>, slot: &mut Loaded<Vec<Account>>) {
         let request = slot.begin();
         let ask = |check: bool| {
@@ -94,8 +97,6 @@ impl Shared {
                 slot.finish(request, saved);
                 return;
             };
-            // The file of a login does not tell whose it is or whether it was refused; the last
-            // answer of the service does, until the next one comes.
             for account in accounts.iter_mut().filter(|it| it.state == Connection::Connected) {
                 let mut known = slot.value.iter().flatten();
                 let same = |old: &&Account| old.service == account.service;
@@ -110,7 +111,6 @@ impl Shared {
             let request = slot.begin();
             model.shared.call(ui, ask(true), move |model, _, checked| {
                 let slot = &mut model.settings.accounts.status;
-                // Without an answer, what is saved stays shown.
                 let value = checked.value.or_else(|| slot.value.clone());
                 slot.finish(request, Answer { value, ..checked });
             });

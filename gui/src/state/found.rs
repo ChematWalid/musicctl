@@ -26,7 +26,7 @@ impl Shared {
             let tracks = match &again {
                 Some(query) => query.trim().trim_end_matches(';').to_owned(),
                 None => {
-                    files.sort_unstable(); // as the library does
+                    files.sort_unstable();
                     files.dedup();
                     pick(&Source::Library, &files)
                 }
@@ -88,9 +88,10 @@ fn repeats(client: &dyn Client, query: &str) -> bool {
 }
 
 /// `tracks` as a JSPF playlist: it keeps order and repetitions, and links of songs that are not here.
+///
+/// musicctl decodes a file name twice.
 fn playlist_file(tracks: &[Track]) -> String {
     let track = |track: &Track| {
-        // musicctl decodes a file name twice.
         let file = track.file.replace('%', "%2525");
         let location = if file.is_empty() { &track.url } else { &file };
         json!({"location": [location], "title": track.title, "creator": track.artist,

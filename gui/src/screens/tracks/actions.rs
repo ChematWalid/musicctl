@@ -28,6 +28,7 @@ pub fn actions<'a>(browse: &Browse, shared: &'a Shared) -> TrackActions<'a> {
     }
 }
 
+/// What is gone cannot be liked and has no lyrics: it can only be taken out.
 pub fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: TrackAction) {
     match action {
         TrackAction::PlayAll => browse.play_all(ui, shared),
@@ -37,7 +38,6 @@ pub fn act(ui: &mut Ui<'_>, shared: &mut Shared, browse: &mut Browse, action: Tr
         TrackAction::Songs(action) => {
             let Some(mut picked) = browse.picked() else { return };
             if matches!(action, SongAction::Like(true) | SongAction::FetchLyrics) {
-                // What is gone cannot be liked and has no lyrics: it can only be taken out.
                 let gone: Vec<_> = browse.selected().iter().map(|track| !track.is_there()).collect();
                 let mut gone = gone.into_iter();
                 picked.songs.retain(|_| gone.next() == Some(false));
