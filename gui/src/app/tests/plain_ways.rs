@@ -4,7 +4,7 @@ use cpui::Key;
 
 use super::features::{answer, start_query, until, until_called};
 use super::*;
-use crate::state::playlists::SLICE;
+use crate::state::asked::PlaylistAction;
 
 fn sent(client: &Fake, start: &str) -> Vec<String> {
     calls(client).into_iter().filter(|line| line.starts_with(start)).collect()
@@ -86,9 +86,10 @@ fn enter_imports_a_named_file() {
 #[test]
 fn a_part_of_a_playlist_needs_another_name_and_says_so() {
     let (_, mut harness) = start();
-    harness.app.shared.send(Box::new(|_, ui| ui.open_dialog(SLICE)));
+    harness.app.shared.send(Box::new(|model, ui| model.on_playlist(ui, "Mix", PlaylistAction::Slice)));
     harness.settle();
     harness.click(Role::TextInput, "Name");
+    harness.shortcut(cpui::Shortcut::command('a'));
     harness.type_text("Mix");
     harness.settle();
     let why = harness.get(Role::TextInput, "Name").node.description().unwrap_or_default().to_string();
