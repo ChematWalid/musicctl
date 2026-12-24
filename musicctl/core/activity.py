@@ -62,7 +62,7 @@ class Entry:
             recorded when it failed; what was played is in the history.
         removed: Songs that went with a playlist, as `{"playlist", "songs", "batch"}`; `undo --batch` brings them
             back. Rows of an older musicctl have no batch.
-        action: What helps when it failed.
+        action: What helps when it failed, or had nothing to do yet.
         missing: Songs that a sync or pull could not get, also those it knew from before. When nothing else went
             wrong the run is `done`, though its exit code is 1.
     """
