@@ -29,6 +29,8 @@ pub enum AccountEvent {
     LogOut,
     /// Ask the service whether it accepts the login.
     Check,
+    /// Go where its playlists are synced.
+    Sync,
     OpenPage(String),
     /// With what the user typed or pasted.
     Finish(String),
@@ -66,7 +68,7 @@ impl AccountCard<'_> {
             });
             if let Some(account) = account {
                 detail(ui, account);
-                event = event.take().or(self.check(ui, account, checking));
+                event = event.take().or(self.next(ui, account, checking));
             }
             if asking {
                 event = self.log_out(ui, busy, &mut asking).or(event.take());
@@ -107,9 +109,18 @@ impl AccountCard<'_> {
         event
     }
 
-    /// To ask the service again, when it has not confirmed the login.
-    fn check(&self, ui: &mut Ui<'_>, account: &Account, checking: bool) -> Option<AccountEvent> {
-        if account.state != Connection::Connected || account.confirmed || checking {
+    /// On to the playlists, or to ask the service again when it has not confirmed the login.
+    fn next(&self, ui: &mut Ui<'_>, account: &Account, checking: bool) -> Option<AccountEvent> {
+        if account.state != Connection::Connected {
+            return None;
+        }
+        if account.confirmed {
+            let button = self.has_playlists.then(|| ui.button("Sync your playlists").icon(IconName::Sync))?;
+            let button = button.outline().small();
+            let button = button.aria_label(format_args!("Sync your playlists from {}", self.name));
+            return button.clicked().then_some(AccountEvent::Sync);
+        }
+        if checking {
             return None;
         }
         let button = ui.button("Check again").icon(IconName::Refresh).outline().small();
