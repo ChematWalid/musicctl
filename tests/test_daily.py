@@ -281,7 +281,8 @@ elif args[0] == "show" and args[1].endswith(".timer"):
     print("NextElapseUSecRealtime=" + ("@1790000000" if state.exists() else ""))
     print("LastTriggerUSec=" + ("@1780000000" if state.exists() else "n/a"))
 elif args[0] == "show":
-    print("Result=exit-code\\nActiveState=failed")
+    done = (folder / "worked").exists()
+    print("Result=success\\nActiveState=inactive" if done else "Result=exit-code\\nActiveState=failed")
 """
 
 
@@ -326,6 +327,32 @@ def test_the_timer_is_written_turned_on_and_removed(
     assert asked.index("daemon-reload") < asked.index("enable --now musicctl-daily-recommend.timer")
     assert run(sandbox, "-q", "timer", "disable", "daily") == 0
     assert units() == {} and not (systemctl / "on").exists()
+
+
+@pytest.mark.parametrize("missing", [0, 1, 20])
+def test_the_timer_and_the_log_agree_about_missing_songs(
+    sandbox: Path,
+    store: PlaylistStore,
+    radio: Radio,
+    systemctl: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    missing: int,
+) -> None:
+    calls = iter(range(100))
+
+    def download(*args: Any, **options: Any) -> TrackResult:
+        radio.offline = next(calls) < missing
+        return radio.download(*args, **options)
+
+    monkeypatch.setattr(tracks, "resolve_and_download", download)
+    assert run(sandbox, "-q", "timer", "enable", "daily") == 0
+    if run(sandbox, "-q", "recommend", "--daily") == 0:
+        (systemctl / "worked").touch()
+    state = days(sandbox, capsys)["last_run"]["state"]
+    assert run(sandbox, "--json", "timer", "status", "daily") == 0
+    ok = json.loads(capsys.readouterr().out)["data"]["ok"]
+    assert (state, ok) == (("failed", False) if missing == 20 else ("done", True))
 
 
 def test_settings_win_over_units_of_the_user_which_are_never_changed(

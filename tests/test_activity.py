@@ -154,12 +154,12 @@ def test_a_sync_says_what_it_brought(cfg: MusicConfig) -> None:
 
 
 class OneGone(FakeSource):
-    """Downloads every song but `Gone`."""
+    """Downloads every song but those called `Gone...`."""
 
     def download(
         self, cfg: MusicConfig, tracks: list[RemoteTrack], workdir: Path, progress: Any = None
     ) -> list[Path]:
-        return super().download(cfg, [t for t in tracks if t.title != "Gone"], workdir, progress)
+        return super().download(cfg, [t for t in tracks if not t.title.startswith("Gone")], workdir, progress)
 
 
 @pytest.mark.parametrize(
@@ -168,6 +168,9 @@ class OneGone(FakeSource):
         (["New", "Gone"], ["sync", "spotify"], "done", 1),
         (["New"], ["sync", "spotify"], "done", 0),
         ([], ["sync", "spotify"], "failed", 0),
+        (["Gone"], ["sync", "spotify"], "done", 1),
+        (["Gone", "Gone 2"], ["sync", "spotify"], "failed", 2),
+        (["Gone", "Gone 2"], ["sync spotify ; playlist create Other"], "failed", 2),
         (["New", "Gone"], ["playlist create Other ; sync spotify"], "done", 1),
         (["New", "Gone"], ["sync spotify ; playlist create Other"], "failed", 1),
     ],
@@ -190,7 +193,7 @@ def test_a_sync_that_only_misses_songs_is_done(
     assert bool(entry["error"]) is (state == "failed")
     capsys.readouterr()
     assert musicctl(sandbox, "activity") == 0
-    assert ("1 song missing" in capsys.readouterr().out) is bool(missing)
+    assert (" missing)" in capsys.readouterr().out) is bool(missing)
 
 
 def test_a_song_that_is_still_missing_is_counted_each_time(
@@ -199,6 +202,19 @@ def test_a_song_that_is_still_missing_is_counted_each_time(
     monkeypatch.setitem(SOURCES._items, "spotify", OneGone([remote("Gone", "Nobody", "Mix", 1)]))
     assert [musicctl(sandbox, "sync", "spotify") for _ in range(4)] == [1, 0, 0, 0]
     assert [(e["state"], e["missing"]) for e in log_of(cfg)] == [("done", 1)] * 4
+
+
+def test_songs_that_were_not_tried_again_do_not_count_as_tried(
+    sandbox: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Three tries for each of three songs, then a week without one. The exit code only tells of new failures."""
+    songs = [remote(f"Gone {number}", "Nobody", "Mix", number) for number in range(3)]
+    monkeypatch.setitem(SOURCES._items, "spotify", OneGone(songs))
+    assert [musicctl(sandbox, "sync", "spotify") for _ in range(4)] == [1, 0, 0, 0]
+    found = log_of(cfg)[::-1]
+    assert [(e["state"], e["missing"]) for e in found] == [("failed", 3)] * 3 + [("done", 3)]
+    assert "None of the 3 songs" in found[1]["error"]
+    assert [e["action"] for e in found] == ["update_programs"] * 3 + [""]
 
 
 def test_logs_of_older_versions(cfg: MusicConfig) -> None:

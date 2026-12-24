@@ -30,6 +30,7 @@ from ..ui.planned import Planned, planned
 from ..ui.plural import count
 from .args import add_no_refresh
 from .base import CommandSpec, Context, register
+from .none_got import tell_none_got
 
 log = logging.getLogger("musicctl")
 
@@ -163,6 +164,7 @@ def _sync_sources(ctx: Context, cfg: MusicConfig, app: App) -> tuple[list[SyncRe
         elif report.new_failures:
             code = EXIT_PARTIAL
         log_report(report)
+        tell_none_got(ctx.out, report.tried, report.lost)
         reports.append(report)
     return reports, plan, code
 

@@ -107,6 +107,11 @@ def done(title: str, result: str) -> str:
     return f"{text}: {result}" if result and len(parts) == 1 else text
 
 
+def _went_well(out: Output, code: int) -> bool:
+    """Whether the run did its work, though some songs may be missing."""
+    return not out.none_got and (code == 0 or (code == EXIT_PARTIAL and out.only_missing))
+
+
 def _logged(out: Output, code: int) -> tuple[str, Action]:
     """Why a command failed that raised nothing, and what helps."""
     text, action = out.problem()
@@ -150,7 +155,7 @@ def recorded(cfg: MusicConfig, args: argparse.Namespace, argv: list[str], out: O
     why: tuple[str | None, Action] = None, ""
     try:
         yield outcome
-        if outcome.code == 0 or (outcome.code == EXIT_PARTIAL and out.only_missing):
+        if _went_well(out, outcome.code):
             state = "done"
             entry = replace(entry, title=done(entry.title, out.result))
         else:

@@ -21,6 +21,7 @@ class SyncReport:
     source: str
     playlists: list[str] = field(default_factory=list)
     unique_tracks: int = 0
+    tried: int = 0
     downloaded: int = 0
     failed_downloads: int = 0
     new_failures: int = 0
@@ -33,6 +34,11 @@ class SyncReport:
     new_files: list[str] = field(default_factory=list)
     not_downloaded: list[dict[str, Any]] = field(default_factory=list)
     """The missing songs: `Failure.told()`, and `skipped` (not tried)."""
+
+    @property
+    def lost(self) -> int:
+        """How many of the `tried` songs could not be downloaded."""
+        return sum(not song["skipped"] for song in self.not_downloaded)
 
     def add_missing(self, failure: Failure, skipped: bool) -> None:
         """List a song that could not be downloaded, now or before."""
