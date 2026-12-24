@@ -69,6 +69,13 @@ pub struct Timer {
     pub enabled: bool,
     /// The time of day that was chosen, `07:30`.
     pub at: Option<String>,
+    /// Whether the system here has timers. An older musicctl does not say it.
+    #[serde(default = "possible")]
+    possible: bool,
+}
+
+fn possible() -> bool {
+    true
 }
 
 /// How it is with the playlist of today.
@@ -81,8 +88,13 @@ pub enum Today<'a> {
     Missing(usize),
     /// Why it could not be made.
     Failed(&'a str),
-    /// Nobody asked for such playlists yet. They would have this many songs.
-    Off(usize),
+    /// Nobody asked for such playlists yet.
+    Off {
+        /// They would have this many.
+        songs: usize,
+        /// They would only be made while the GUI is open.
+        without_timer: bool,
+    },
     /// It is a playlist like any other now.
     Saved,
     /// Today is none of the chosen weekdays.
@@ -92,7 +104,7 @@ pub enum Today<'a> {
 impl Today<'_> {
     /// Whether the user can do something about it.
     pub fn is_open(&self) -> bool {
-        matches!(self, Today::Missing(_) | Today::Failed(_) | Today::Off(_))
+        matches!(self, Today::Missing(_) | Today::Failed(_) | Today::Off { .. })
     }
 }
 
@@ -130,6 +142,7 @@ impl Daily {
                 args!["timer", "status", "daily"],
             );
         }
+        shared.without_timers = self.without_timer();
         let allowed = self.days.value.as_ref().is_some_and(|days| days.mode == Mode::Auto);
         let settled = !self.days.loading && shared.offline.is_none();
         if allowed && settled && self.tried != Some(date) && self.is_missing(shared) {
@@ -175,9 +188,10 @@ impl Daily {
             return Some(Today::Saved);
         }
         let unused = known.days.is_empty() && run.is_none() && !self.is_on();
+        let off = Today::Off { songs: known.size, without_timer: self.without_timer() };
         Some(match known.mode {
-            Mode::Off => Today::Off(known.size),
-            Mode::Ask if unused => Today::Off(known.size),
+            Mode::Off => off,
+            Mode::Ask if unused => off,
             _ if !known.due => Today::NotChosen,
             _ => Today::Missing(known.size),
         })
@@ -187,6 +201,11 @@ impl Daily {
     pub fn is_on(&self) -> bool {
         let auto = self.days.value.as_ref().is_some_and(|days| days.mode == Mode::Auto);
         auto || self.timer.value.as_ref().is_some_and(|timer| timer.enabled)
+    }
+
+    /// Whether it is known that the system here has no timers.
+    pub fn without_timer(&self) -> bool {
+        self.timer.value.as_ref().is_some_and(|timer| !timer.possible)
     }
 
     /// Downloads today's playlist, if nobody did yet.
@@ -204,7 +223,7 @@ impl Daily {
     }
 
     /// Makes one each day from now on: by a timer `at` a time of day (`None`: after midnight), and by
-    /// the window when it is open and the timer did not. The first one is made now.
+    /// the window when it is open and the timer did not, or there is none. The first one is made now.
     pub fn turn_on(&mut self, ui: &Ui<'_>, shared: &Shared, at: Option<String>) {
         let mut timer = args!["timer", "enable", "daily"];
         timer.extend(at.map(|at| format!("--at={at}")));
@@ -219,10 +238,11 @@ impl Daily {
     fn switch(&mut self, ui: &Ui<'_>, shared: &Shared, mode: &str, timer: Vec<String>) {
         self.switching = true;
         let setting = args!["config", "set", "--", "recommend.daily", format!("{mode:?}")];
+        let commands = if self.without_timer() { vec![setting] } else { vec![setting, timer] };
         shared.call(
             ui,
             move |client| {
-                for args in [setting, timer] {
+                for args in commands {
                     let envelope = client.command(&args)?;
                     if !envelope.ok {
                         return Err(envelope.message());

@@ -37,7 +37,7 @@ fn page(sections: &[Value]) -> Value {
 }
 
 /// Home when `musicctl home` says `page`.
-fn home(page: &Value) -> (Arc<Fake>, Harness<Gui>) {
+pub fn home(page: &Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
     answer(&client, "home", page.clone());
     let all: Value = (0..15).map(suggestion).collect();

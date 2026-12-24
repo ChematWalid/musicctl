@@ -156,7 +156,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Settings**: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
   on which days, from what, and whether their songs go again), “Count what I listen to”
   (a service of systemd that notes what players play, also while the GUI is closed; in a terminal:
-  `musicctl timer enable watch`), every other setting of musicctl (what is rarely needed is
+  `musicctl timer enable watch`; where no systemd runs it is not offered, and the playlist of each day is made while
+  the GUI is open), every other setting of musicctl (what is rarely needed is
   under More), and the accounts: whether each login still works, whose it is, log in and log out, and the keys
   and passwords of services: whether each is set, set another one, or remove it. A value is never shown again.
 - **Activity** (songs that a run could not download are one line that leads to them; only what failed is red):

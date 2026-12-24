@@ -44,6 +44,7 @@ pub mod more_button;
 pub mod new_smart_menu;
 pub mod nothing_found;
 pub mod notice_line;
+pub mod offer_counting;
 pub mod option_row;
 pub mod own_keys;
 pub mod play_cover;
