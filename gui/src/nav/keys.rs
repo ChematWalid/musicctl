@@ -125,7 +125,7 @@ mod tests {
         Command::AddSong,
         Command::Pushed,
         Command::Problems,
-        Command::OpenRestored,
+        Command::OpenOffered,
         Command::QueryWords,
         Command::WriteLyrics,
     ];

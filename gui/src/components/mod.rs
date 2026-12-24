@@ -53,6 +53,7 @@ pub mod player_bar;
 pub mod playing_glow;
 pub mod playing_mark;
 pub mod playlist_card;
+pub mod playlist_field;
 pub mod playlist_forms;
 pub mod playlist_grid;
 pub mod playlist_table;

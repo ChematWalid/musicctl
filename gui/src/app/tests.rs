@@ -22,6 +22,7 @@ mod keys;
 mod likes;
 mod lyric_words;
 mod missing_songs;
+mod new_playlist;
 mod no_timers;
 mod page_stays;
 mod phone;

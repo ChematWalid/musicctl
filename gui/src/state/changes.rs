@@ -1,6 +1,8 @@
 //! Commands that change something: what they say when they are done, and undo.
 
-use cpui::Ui;
+use std::fmt::Display;
+
+use cpui::{Toast, Ui};
 use serde_json::Value;
 
 use super::envelope::Envelope;
@@ -17,6 +19,17 @@ use crate::nav::Command;
 use crate::text::count_tracks;
 
 impl Shared {
+    /// Says `done` with a button that opens `playlist`. One such message shows at a time.
+    pub(super) fn offer_playlist<'u, 'a>(
+        &mut self,
+        ui: &'u mut Ui<'a>,
+        playlist: &str,
+        done: impl Display,
+    ) -> Toast<'u, 'a> {
+        self.offered = Some(playlist.to_owned());
+        message(ui, done).success().action("Open", Command::OpenOffered).key("open")
+    }
+
     /// Runs a command that cannot be undone, and says `done`.
     pub fn act(&mut self, ui: &Ui<'_>, args: Vec<String>, done: impl Into<String>) {
         self.act_then(ui, args, done, |_, _| {});
@@ -51,11 +64,17 @@ impl Shared {
                         });
                         then(model, ui);
                     }
-                    Ok(e) => model.shared.error = Some(e.problem()),
-                    Err(error) => model.shared.error = Some(error.into()),
+                    Ok(e) => model.shared.refused(e.problem()),
+                    Err(error) => model.shared.refused(error.into()),
                 }
             },
         );
+    }
+
+    /// Says `why` nothing was done. A setting may be shown as if it was.
+    fn refused(&mut self, why: Problem) {
+        self.options.reload();
+        self.error = Some(why);
     }
 
     /// Runs a command that changes `playlist`; its toast offers to undo that.

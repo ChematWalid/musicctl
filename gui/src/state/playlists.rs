@@ -96,6 +96,7 @@ impl Shared {
                 args,
                 format!("Renamed {old} to {new}"),
                 move |model, ui, new| {
+                    model.shared.refusals.rename(&old, &new);
                     if model.browse.source == Source::Playlist(old) {
                         model.open(ui, Source::Playlist(new));
                     }

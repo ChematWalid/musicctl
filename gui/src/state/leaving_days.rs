@@ -9,7 +9,6 @@ use super::message::message;
 use super::problem::Problem;
 use super::shared::Shared;
 use crate::args;
-use crate::nav::Command;
 use crate::text::{count_tracks, long_day};
 
 const INCLUDE: &str = "Include the days that are there";
@@ -95,9 +94,7 @@ impl Shared {
 
     fn tell_back(&mut self, ui: &mut Ui<'_>, done: &Value) {
         let playlist = done["playlist"].as_str().unwrap_or_default();
-        self.restored = Some(playlist.to_owned());
-        let toast = message(ui, format!("The songs are back: {playlist}")).success();
-        let toast = toast.action("Open", Command::OpenRestored);
+        let toast = self.offer_playlist(ui, playlist, format_args!("The songs are back: {playlist}"));
         let taken = done["taken"].as_array().map_or(0, Vec::len);
         if taken > 0 {
             let why =

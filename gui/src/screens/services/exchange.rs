@@ -6,6 +6,7 @@ use serde_json::Value;
 use crate::args;
 use crate::components::facts::facts;
 use crate::components::loaded::loaded;
+use crate::components::playlist_field::playlist_sources;
 use crate::components::section::section;
 use crate::screens::previews;
 use crate::state::loaded::Loaded;
@@ -17,9 +18,6 @@ use crate::theme::{size, space};
 /// Services whose playlists can be compared and pulled.
 const REMOTES: [(&str, &str); 3] =
     [("ytmusic", "YouTube Music"), ("subsonic", "Subsonic / Navidrome"), ("jellyfin", "Jellyfin")];
-
-/// Playlists to choose from, as value and text.
-type Names = [(String, String)];
 
 pub struct Exchange {
     push: Vec<String>,
@@ -39,7 +37,7 @@ impl Default for Exchange {
 
 impl Exchange {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, difference: &mut Loaded<Value>) {
-        let names = shared.playlist_options();
+        let names = shared.playlist_names();
         let about = "“Push” sends your playlists to a service. “Pull” brings back what you changed there.";
         ui.text(about).muted().w_fill();
         let about = "Replaces these playlists there with the ones here. Metrolist then shows them too.";
@@ -49,10 +47,8 @@ impl Exchange {
             let service = self.remote;
             ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
                 ui.select(&mut self.remote, &REMOTES).aria_label("Service").w(size::INPUT_SERVICE);
-                ui.multi_combobox(&mut self.pull, &names)
-                    .placeholder("All linked playlists")
-                    .aria_label("Playlists to pull")
-                    .w(size::INPUT_NAMES);
+                let (label, none) = ("Playlists to pull", "All linked playlists");
+                playlist_sources(ui, label, none, &mut self.pull, &names, size::INPUT_NAMES);
                 self.compare(ui, shared, service, difference);
                 self.pull(ui, shared, service);
             });
@@ -72,13 +68,11 @@ impl Exchange {
         if all { &[] } else { &self.push }
     }
 
-    fn push(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, names: &Names) {
+    fn push(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, names: &[String]) {
         let privacy = shared.lists().map(|lists| pairs(&lists.push_privacy)).unwrap_or_default();
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-            ui.multi_combobox(&mut self.push, names)
-                .placeholder("Choose playlists")
-                .aria_label("Playlists to push")
-                .w(size::INPUT_NAMES);
+            let (label, none) = ("Playlists to push", "Choose playlists");
+            playlist_sources(ui, label, none, &mut self.push, names, size::INPUT_NAMES);
             ui.select(&mut self.privacy, &privacy)
                 .aria_label("Who can see new playlists")
                 .w(size::INPUT_CHOICE);

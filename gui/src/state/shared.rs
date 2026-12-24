@@ -26,7 +26,6 @@ use super::questions::Questions;
 use super::reading::Reading;
 use super::refused::Refusals;
 use super::trail::Scrolled;
-use crate::text::shortened;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
@@ -63,8 +62,8 @@ pub struct Shared {
     pub editing: bool,
     /// What Undo restores.
     pub undo: Option<Undo>,
-    /// The playlist that came back last.
-    pub restored: Option<String>,
+    /// The playlist that the last message offers to open.
+    pub offered: Option<String>,
     /// Playlists or tracks may have changed since they were read.
     pub stale: bool,
     pub questions: Questions,
@@ -104,7 +103,7 @@ impl Shared {
             without_timers: false,
             editing: false,
             undo: None,
-            restored: None,
+            offered: None,
             stale: false,
             questions: Questions::default(),
             preview: Preview::default(),
@@ -215,10 +214,5 @@ impl Shared {
 
     pub fn playlist_names(&self) -> Vec<String> {
         self.known_playlists().iter().map(|p| p.name.clone()).collect()
-    }
-
-    /// Choices for a combobox. Its fields do not shorten what they show.
-    pub fn playlist_options(&self) -> Vec<(String, String)> {
-        self.playlist_names().into_iter().map(|name| (name.clone(), shortened(&name, 30))).collect()
     }
 }

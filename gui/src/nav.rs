@@ -253,8 +253,8 @@ cpui::actions! {
         Problems = "problems",
         /// Shows the words that filters and queries are made of.
         QueryWords = "query-words",
-        /// Opens the playlist that came back last.
-        OpenRestored = "open-restored",
+        /// Opens the playlist that the last message offers.
+        OpenOffered = "open-offered",
         /// Writes down the lyrics of a song for which none were found, by listening to it.
         WriteLyrics = "write-lyrics",
     }
