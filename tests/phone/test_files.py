@@ -11,9 +11,13 @@ import pytest
 from mutagen.id3 import APIC, ID3, USLT
 
 from musicctl.core.config import MusicConfig
+from musicctl.errors import UnreadableError
+from musicctl.ops.library.adding import add
 from musicctl.phone import PhoneServer, attachment, library
 from musicctl.phone.ids import song_id
 from musicctl.phone.ranges import NoSuchPartError, part_of
+from musicctl.phone.refusal import Refusal
+from musicctl.platform.links import no_symlinks
 from tests.conftest import on_linux
 from tests.phone.asking import XML, api_of, ask, ask_xml, get, running, target
 from tests.test_collections import add_song
@@ -82,7 +86,7 @@ def test_a_part_of_an_older_file_is_not_mixed_with_the_new_one(server: PhoneServ
 
 
 def test_a_song_that_is_replaced_meanwhile_ends(cfg: MusicConfig, content: bytes) -> None:
-    file = attachment.attach(cfg.tracks_dir, SONG, "audio/mpeg")
+    file = attachment.attach(cfg.tracks_dir / SONG, {".mp3"}, "audio/mpeg")
     parts = file.parts(0, file.size)
     assert next(parts) == content[: attachment.PART_BYTES]
     other = cfg.tracks_dir / "other"
@@ -119,39 +123,87 @@ def test_parts_that_there_are_not(header: str) -> None:
         part_of(header, 100)
 
 
-@on_linux("Windows lets only some users make symbolic links")
+needs_links = pytest.mark.skipif(bool(no_symlinks()), reason="this user may not make symbolic links")
+
+
+@needs_links
+@pytest.mark.parametrize("target", ["secret.txt", "gone.mp3", "folder.mp3"])
 @pytest.mark.parametrize("late", [False, True])
-def test_a_link_out_of_the_library_is_not_followed(
-    cfg: MusicConfig, sandbox: Path, monkeypatch: pytest.MonkeyPatch, late: bool
+def test_a_link_to_something_else_than_a_song_is_no_song(
+    cfg: MusicConfig, sandbox: Path, monkeypatch: pytest.MonkeyPatch, target: str, late: bool
 ) -> None:
     """Neither one that was there at the start, nor one that took the place of a song just now."""
     monkeypatch.setattr(library, "LOOK_SECONDS", 1000.0)
-    secret, song = sandbox / "secret.mp3", cfg.tracks_dir / SONG
-    secret.write_bytes(b"secret")
-    api = api_of(cfg)
+    (sandbox / "secret.txt").write_text(LRC, encoding="utf-8")
+    (sandbox / "folder.mp3").mkdir()
+    song, api = cfg.tracks_dir / SONG, api_of(cfg)
     if late:
         assert ask(api, "getSong", id=song_id(SONG))["status"] == "ok"
     song.unlink()
-    song.symlink_to(secret)
-    for endpoint in ("stream", "download"):
+    song.symlink_to(sandbox / target)
+    for endpoint in ("stream", "download", "getCoverArt", "getLyricsBySongId"):
         assert ask(api, endpoint, id=song_id(SONG))["error"]["code"] == 70
-    assert "secret" not in str(ask(api, "getLyricsBySongId", id=song_id(SONG)))
     if not late:
         titles = [s["title"] for s in ask(api, "search3", query="")["searchResult3"]["song"]]
         assert titles == ["Two", "Four", "Three"], "it is not even offered"
 
 
-@on_linux("Windows lets only some users make symbolic links")
-def test_a_link_inside_of_the_library_is_a_song(cfg: MusicConfig, content: bytes) -> None:
-    (cfg.tracks_dir / "Link - One.mp3").symlink_to(SONG)
-    with running(api_of(cfg)) as server:
-        assert get(server, target("stream", id=song_id("Link - One.mp3")))[1] == content
+@pytest.mark.parametrize("kind", ["hard", pytest.param("symbolic", marks=needs_links)])
+def test_a_song_that_was_added_as_a_link_is_like_any_other(
+    cfg: MusicConfig, sandbox: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """`library add --link` makes a symbolic one when the song is on another drive."""
+    name = with_cover(cfg)
+    outside = sandbox / "Albums" / name
+    outside.parent.mkdir()
+    (cfg.tracks_dir / name).replace(outside)
+    if kind == "symbolic":
+        monkeypatch.setattr(os, "link", refuse)
+    outside.with_suffix(".lrc").write_text(LRC, encoding="utf-8")
+    done = add(cfg, outside.parent, "link")
+    assert (done.added, done.lyrics) == (1, 1)
+    song = next(p for p in cfg.tracks_dir.glob("*.mp3") if p.samefile(outside))
+    assert song.is_symlink() == (kind == "symbolic")
+    api, ident = api_of(cfg), song_id(song.name)
+    with running(api) as server:
+        assert get(server, target("stream", id=ident))[1] == outside.read_bytes()
+        assert get(server, target("getCoverArt", id=ident))[1] == PNG
+    assert ask(api, "getLyricsBySongId", id=ident)["lyricsList"]["structuredLyrics"][0]["synced"] is True
 
 
-def test_a_library_that_is_a_link_itself_can_be_played(cfg: MusicConfig, content: bytes) -> None:
-    assert not attachment.leads_out(cfg.tracks_dir, cfg.tracks_dir / SONG)
-    assert attachment.leads_out(cfg.tracks_dir, cfg.tracks_dir / "gone.mp3")
-    assert attachment.leads_out(cfg.tracks_dir, cfg.tracks_dir / ".." / "config.toml")
+def refuse(*_: object) -> None:
+    raise OSError(18, "Another drive")
+
+
+@needs_links
+@pytest.mark.parametrize(("name", "found"), [("words.lrc", 1), ("secret.txt", 0)])
+def test_lyrics_beside_a_song_are_no_way_to_another_file(
+    cfg: MusicConfig, sandbox: Path, name: str, found: int
+) -> None:
+    (sandbox / name).write_text(LRC, encoding="utf-8")
+    (cfg.tracks_dir / SONG).with_suffix(".lrc").symlink_to(sandbox / name)
+    lyrics = ask(api_of(cfg), "getLyricsBySongId", id=song_id(SONG))["lyricsList"]["structuredLyrics"]
+    assert len(lyrics) == found
+
+
+@needs_links
+def test_a_link_that_takes_the_place_of_a_checked_file_is_not_opened(
+    cfg: MusicConfig, sandbox: Path, content: bytes
+) -> None:
+    secret, song = sandbox / "secret.txt", cfg.tracks_dir / SONG
+    secret.write_bytes(content)
+    file = attachment.attach(song, {".mp3"}, "audio/mpeg")
+    song.unlink()
+    song.symlink_to(secret)
+    with pytest.raises(UnreadableError):
+        next(file.parts(0, file.size))
+
+
+@on_linux("Windows has no pipes among the files")
+def test_a_pipe_is_no_song_and_nobody_waits_for_it(cfg: MusicConfig) -> None:
+    os.mkfifo(cfg.tracks_dir / "Pipe - One.mp3")
+    with pytest.raises(Refusal):
+        attachment.attach(cfg.tracks_dir / "Pipe - One.mp3", {".mp3"}, "audio/mpeg")
 
 
 def with_cover(cfg: MusicConfig) -> str:

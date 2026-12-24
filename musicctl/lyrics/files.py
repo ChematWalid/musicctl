@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -61,14 +62,22 @@ def _id3(path: Path) -> ID3 | None:
         return None
 
 
-def read(path: Path) -> FileLyrics:
-    """Best lyrics for `path`: LRC in USLT, then SYLT, then the `.lrc` sidecar, then plain USLT."""
+def _read_sidecar(path: Path) -> str | None:
+    return read_if_there(path, "replace")
+
+
+def read(path: Path, read_lrc: Callable[[Path], str | None] = _read_sidecar) -> FileLyrics:
+    """
+    Best lyrics for `path`: LRC in USLT, then the `.lrc` sidecar, then SYLT, then plain USLT.
+
+    `read_lrc` gives the text of the sidecar, None without one.
+    """
     tags = _id3(path)
     uslt = next((str(f.text) for k, f in tags.items() if k.startswith("USLT")), "") if tags else ""
     if is_synced(uslt):
         return FileLyrics(parse(uslt), uslt_synced=True)
     lrc = sidecar(path)
-    if (text := read_if_there(lrc, "replace")) is not None:
+    if (text := read_lrc(lrc)) is not None:
         if is_synced(text):
             return FileLyrics(parse(text), machine=MACHINE_TAG in text)
     sylt = next((f for k, f in tags.items() if k.startswith("SYLT")), None) if tags else None

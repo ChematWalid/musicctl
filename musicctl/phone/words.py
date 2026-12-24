@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from ..lyrics.files import FileLyrics, read
@@ -9,17 +10,26 @@ from ..services.collections import same
 from ..smart.context import Candidate
 from .answers import Data
 from .asked import Asked
-from .attachment import leads_out
+from .attachment import attach
+from .files import attached
+from .refusal import Refusal
 
 NO_LANGUAGE = "xxx"
 """What the API wants when nobody knows it."""
 
 
 def _of(asked: Asked, song: Candidate) -> FileLyrics:
-    """A song that became a link to somewhere else in the last seconds has none."""
-    folder = asked.library.app.cfg.tracks_dir
-    path = folder / song.filename
-    return FileLyrics([]) if leads_out(folder, path) else read(path)
+    attached(asked, song.filename)
+    return read(asked.library.app.cfg.tracks_dir / song.filename, _read_lrc)
+
+
+def _read_lrc(path: Path) -> str | None:
+    """None also when it is a link to something else."""
+    try:
+        file = attach(path, (".lrc",), "")
+    except Refusal:
+        return None
+    return b"".join(file.parts(0, file.size)).decode("utf-8", "replace")
 
 
 def by_name(asked: Asked) -> Data:

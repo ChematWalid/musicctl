@@ -9,13 +9,14 @@ from functools import cached_property
 from pathlib import Path
 
 from ..app import App
+from ..core.naming import AUDIO_EXTENSIONS
 from ..core.playlist_info import PlaylistInfo
 from ..ops.listing import playlists_with_info
 from ..search import Found
 from ..services.collections import Album, Artist, albums, artists, artists_of, by_record, same
 from ..smart.context import Candidate, EvalContext
 from ..smart.engine import songs
-from .attachment import leads_out
+from .attachment import leads_to
 from .ids import album_id, album_of, artist_id, playlist_id, song_id
 from .refusal import NOT_FOUND, Refusal
 
@@ -105,14 +106,14 @@ def _known[T](found: Mapping[str, T], ident: str) -> T:
 
 
 def _sizes(folder: Path) -> dict[str, int]:
-    """Of each file of the library; a link that leads out of it is none."""
+    """Of each file of the library; a link to something else than a song is none."""
     if not folder.is_dir():
         return {}
     with os.scandir(folder) as entries:
         return {
             entry.name: entry.stat().st_size
             for entry in entries
-            if entry.is_file() and not (entry.is_symlink() and leads_out(folder, Path(entry)))
+            if entry.is_file() and (not entry.is_symlink() or leads_to(Path(entry), AUDIO_EXTENSIONS))
         }
 
 

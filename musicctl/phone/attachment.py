@@ -7,12 +7,16 @@ that is open. One that was replaced in between is noticed.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import logging
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..errors import UnreadableError
 from ..platform.reading import read_part
 from .refusal import NOT_FOUND, Refusal
+
+log = logging.getLogger("musicctl")
 
 PART_BYTES = 256 * 1024
 
@@ -56,18 +60,25 @@ class Attachment:
             yield data
 
 
-def leads_out(folder: Path, path: Path) -> bool:
-    """Whether `path`, which stands in `folder`, is a link to somewhere else, or to nothing."""
+def leads_to(path: Path, endings: Collection[str]) -> Path | None:
+    """
+    The file itself when `path` is a link, as `library add --link` makes them, else `path`.
+
+    None when there is none, or when its own name has none of `endings`: "song.mp3" may lead to a private file.
+    """
     try:
-        return not path.resolve(strict=True).is_relative_to(folder.resolve(strict=True))
+        file = path.resolve(strict=True)
     except (OSError, RuntimeError):
-        return True
+        return None
+    return file if file.suffix.lower() in endings else None
 
 
-def attach(folder: Path, name: str, kind: str) -> Attachment:
-    """The file `name` in `folder`. Raises `Refusal` when it is gone, or no file of this folder."""
-    path = folder / name
-    if leads_out(folder, path) or not path.is_file():
-        raise Refusal(NOT_FOUND, "The library does not have this.")
-    st = path.stat()
-    return Attachment(path, kind, (st.st_size, st.st_mtime_ns))
+def attach(path: Path, endings: Collection[str], kind: str) -> Attachment:
+    """What `path` leads to. Raises `Refusal`, also for what is no regular file."""
+    file = leads_to(path, endings)
+    try:
+        if file is not None:
+            return Attachment(file, kind, read_part(file, 0, 0)[1])
+    except UnreadableError as exc:
+        log.info("Not sent: %s", exc)
+    raise Refusal(NOT_FOUND, "The library does not have this.")
