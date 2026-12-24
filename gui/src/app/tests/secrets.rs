@@ -133,3 +133,14 @@ fn one_from_the_environment_is_changed_there() {
     until(&mut harness, "Removed: Last.fm API key");
     assert_eq!(client.secrets.lock().unwrap().clone(), [("lastfm.api_key".to_owned(), None)]);
 }
+
+#[test]
+fn nobody_knows_what_a_damaged_file_has() {
+    let note = "secrets.toml is damaged.";
+    let (_, harness) = accounts(json!({"set": null, "origin": "", "in_file": true, "note": note}));
+    assert!(shows(&harness, "Unknown") && shows(&harness, note));
+    for name in ["Set…", "Change…", "Remove…"] {
+        assert!(harness.find(Role::Button, &format!("{name} {LABEL}")).is_none(), "{name}");
+    }
+    assert!(harness.find(Role::Button, &format!("Where to get it: {LABEL}")).is_some());
+}

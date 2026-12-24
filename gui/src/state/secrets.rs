@@ -22,6 +22,8 @@ pub struct Secret {
     pub help: String,
     /// Where to get it; may be empty.
     pub page: String,
+    /// Whether there is one; `None` when nobody knows, as the saved ones cannot be read. `note` says why.
+    pub set: Option<bool>,
     pub origin: Origin,
     /// There is a saved one, which can be removed.
     pub in_file: bool,

@@ -38,6 +38,7 @@ fn row(ui: &mut Ui<'_>, secret: &Secret) -> Option<SecretEvent> {
 
 fn state(secret: &Secret) -> String {
     match secret.origin {
+        _ if secret.set.is_none() => "Unknown".to_owned(),
         Origin::Nowhere => "Not set".to_owned(),
         Origin::File => "Set".to_owned(),
         Origin::Config => "Set, in the config file".to_owned(),
@@ -50,7 +51,8 @@ fn state(secret: &Secret) -> String {
 fn buttons(ui: &mut Ui<'_>, secret: &Secret) -> Option<SecretEvent> {
     let label = &secret.label;
     let mut event = None;
-    if secret.origin != Origin::Environment {
+    let known = secret.set.is_some();
+    if known && secret.origin != Origin::Environment {
         let name = if secret.origin == Origin::Nowhere { "Set…" } else { "Change…" };
         if ui.button(name).outline().aria_label(format!("{name} {label}")).clicked() {
             event = Some(SecretEvent::Set(secret.clone()));
@@ -62,7 +64,10 @@ fn buttons(ui: &mut Ui<'_>, secret: &Secret) -> Option<SecretEvent> {
             event = Some(SecretEvent::Open(secret.page.clone()));
         }
     }
-    if secret.in_file && ui.button("Remove…").ghost().aria_label(format!("Remove… {label}")).clicked() {
+    if known
+        && secret.in_file
+        && ui.button("Remove…").ghost().aria_label(format!("Remove… {label}")).clicked()
+    {
         event = Some(SecretEvent::Remove(secret.clone()));
     }
     event
