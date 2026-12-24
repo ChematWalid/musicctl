@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from ..app import App
-from ..core.activity import Entry
+from ..core.activity import ActivityLog, Entry
 from ..core.config import MusicConfig
 from ..core.merged import merged_files, repoint
 from ..core.models import PlaylistEntry
@@ -21,6 +21,12 @@ from .days import REASON
 from .trash import Batch
 
 type State = Literal["trash", "back", "gone", ""]
+
+WHY_NOT: dict[State, str] = {
+    "back": "These songs are in the library again already.",
+    "gone": "These songs were deleted from the trash for good.",
+}
+"""Why a batch that is not in the trash cannot come back."""
 
 
 @dataclass(frozen=True)
@@ -66,10 +72,18 @@ def with_states(cfg: MusicConfig, entry: Entry) -> Entry:
     return replace(entry, removed=rows)
 
 
+def _why_not(cfg: MusicConfig, wanted: str) -> str:
+    """Why the trash has no batch `wanted`, as far as the activity log knows its songs."""
+    rows = (row for entry in ActivityLog(cfg.state_dir).entries() for row in entry.removed)
+    row = next((row for row in rows if wanted and row.get("batch") == wanted), None)
+    state = _state(cfg, row) if row else ""
+    return WHY_NOT.get(state, f"The trash has no songs with the ID {wanted!r}.")
+
+
 def _find(cfg: MusicConfig, wanted: str) -> Batch:
     batch = trash.find(cfg.state_dir, wanted)
     if batch is None or batch.reason != REASON:
-        raise UsageError(f"The trash has no songs {wanted!r}: they are back already, or deleted for good.")
+        raise UsageError(_why_not(cfg, wanted))
     if not batch.into and not _can_come(batch, cfg.tracks_dir):
         raise UsageError("Nothing can come back: the library has other files with the names of these songs.")
     return batch

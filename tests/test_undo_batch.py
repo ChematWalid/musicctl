@@ -89,7 +89,7 @@ def test_a_second_time_changes_nothing(gone: Week, capsys: pytest.CaptureFixture
     assert answer(gone, capsys, "undo", "--batch", row["batch"])[0] == 0
     before = everything(gone)
     assert run(gone.sandbox, "undo", "--batch", row["batch"]) == 2
-    assert "back already, or deleted" in capsys.readouterr().err
+    assert "in the library again already" in capsys.readouterr().err
     assert everything(gone) == before
 
 
@@ -111,6 +111,7 @@ def test_after_the_trash_was_emptied_it_is_gone(gone: Week, capsys: pytest.Captu
     assert [row["state"] for row in rows(gone, capsys)] == ["gone"]
     before = everything(gone)
     assert run(gone.sandbox, "-q", "undo", "--batch", row["batch"]) == 2 and everything(gone) == before
+    assert "deleted from the trash for good" in capsys.readouterr().err
     assert run(gone.sandbox, "activity") == 0
     text = capsys.readouterr().out
     assert "deleted for good" in text and "--batch" not in text
@@ -213,9 +214,10 @@ def test_a_dry_run_says_the_same_and_changes_nothing(gone: Week, capsys: pytest.
 
 
 @pytest.mark.parametrize("wanted", ["", "..", "../trash", "20200101", "."])
-def test_an_id_that_is_none_is_refused(gone: Week, wanted: str) -> None:
+def test_an_id_that_is_none_is_refused(gone: Week, wanted: str, capsys: pytest.CaptureFixture[str]) -> None:
     before = everything(gone)
     assert run(gone.sandbox, "-q", "undo", "--batch", wanted) == 2 and everything(gone) == before
+    assert "no songs with the ID" in capsys.readouterr().err
 
 
 def test_doubles_do_not_come_back_as_a_day(gone: Week) -> None:
