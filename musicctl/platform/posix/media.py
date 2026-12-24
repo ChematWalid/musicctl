@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import shutil
 import subprocess
 import threading
 from collections.abc import Callable
@@ -14,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ...errors import MusicctlError
+from ..programs import find_program
 
 log = logging.getLogger("musicctl")
 
@@ -98,7 +98,7 @@ def bus_players(names: list[str]) -> list[BusPlayer]:
     Raises:
         MusicctlError: Without busctl or a session bus.
     """
-    if shutil.which(BUSCTL[0]) is None:
+    if find_program(BUSCTL[0]) is None:
         raise MusicctlError("Following and controlling players needs busctl (part of systemd).")
     try:
         rows = busctl("--acquired", "list")

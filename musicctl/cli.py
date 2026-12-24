@@ -222,17 +222,30 @@ def refuse_secret_value(argv: list[str]) -> None:
     refuse_value(parser, argv)
 
 
+def _tell_wrong(argv: list[str], command: str, exc: UsageError, plugins: Plugins | None = None) -> int:
+    """Tell what is wrong with the arguments, as JSON if they ask for it, and return the exit code."""
+    configure_logging(verbose=False, quiet=False)
+    out = Output(json_mode="--json" in argv, command=command)
+    if plugins:
+        plugins.log_problems()
+    log.error("%s", exc)
+    out.finish(exc.exit_code, exc)
+    return exc.exit_code
+
+
 def _refused(argv: list[str]) -> int:
     """The exit code of `refuse_secret_value`, with its error told (0: nothing is wrong)."""
     try:
         refuse_secret_value(argv)
     except UsageError as exc:
-        configure_logging(verbose=False, quiet=False)
-        out = Output(json_mode="--json" in argv, command="config")
-        log.error("%s", exc)
-        out.finish(exc.exit_code, exc)
-        return exc.exit_code
+        return _tell_wrong(argv, "config", exc)
     return 0
+
+
+def _command_in(argv: list[str]) -> str:
+    """The name of the command in arguments that cannot be parsed ("": there is none)."""
+    known = commands_by_name()
+    return next((known[word].name for word in argv if word in known), "")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -250,7 +263,10 @@ def main(argv: list[str] | None = None) -> int:
     plugins = load_plugins(argv)
     argv = expand_pipeline(argv)
     try:
-        args = build_parser().parse_args(argv)
+        parser = build_parser(RaisingParser if "--json" in argv else argparse.ArgumentParser)
+        args = parser.parse_args(argv)
+    except UsageError as exc:
+        return _tell_wrong(argv, _command_in(argv), exc, plugins)
     except SystemExit as exc:
         if exc.code:
             configure_logging(verbose=False, quiet=False)

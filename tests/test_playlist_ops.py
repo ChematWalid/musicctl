@@ -84,14 +84,14 @@ def test_slice_exclude_matches_case_insensitively(cfg: MusicConfig, store: Playl
     for stem in ("Alpha - One", "Beta - Two", "Gamma - Three"):
         add_track(store, "Liked", _track(cfg, stem), pin=False)
     add_track(store, "Old", _track(cfg, "Beta - Two"), pin=False)
-    slice_into(store, "liked", "Fresh", SliceSpec(exclude=("old",)), pin=False)
+    slice_into(open_app(cfg), "liked", "Fresh", SliceSpec(exclude=("old",)), pin=False)
     assert _files(store, "Fresh") == ["Alpha - One.mp3", "Gamma - Three.mp3"]
 
 
 def test_slice_into_existing_playlist_keeps_its_casing(cfg: MusicConfig, store: PlaylistStore) -> None:
     add_track(store, "Chill", _track(cfg, "Alpha - One"), pin=False)
     add_track(store, "Liked", _track(cfg, "Beta - Two"), pin=False)
-    slice_into(store, "Liked", "chill", SliceSpec(), pin=False)
+    slice_into(open_app(cfg), "Liked", "chill", SliceSpec(), pin=False)
     assert store.names() == ["Chill", "Liked"]
     assert os.listdir(store.folder("Chill")) == ["Beta - Two.mp3"]
 

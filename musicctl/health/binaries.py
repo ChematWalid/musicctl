@@ -2,54 +2,50 @@
 
 from __future__ import annotations
 
-import shutil
+from collections.abc import Iterator
 
 from ..app import App
-from ..download.spotdl_env import find_spotdl
 from ..errors import MusicctlError
-from ..sinks.base import options
+from ..platform.programs import find_program
+from ..services.player import installed_players
+from ..services.setup import PROGRAMS, Program
 from .base import CHECKS, Finding, NoFix
 
-REQUIRED = {"yt-dlp": "YouTube downloads", "ffprobe": "audio metadata"}
-"""Program: what for."""
-SINK_BINARIES = {"cliamp": "cliamp", "mpd": "rmpc"}
+SINK_BINARIES = {"mpd": "rmpc"}
+"""Not cliamp: its sink is on for everybody, and does nothing where there is none."""
 
 
 class BinariesCheck(NoFix):
-    """spotdl, yt-dlp, ffprobe and the programs of enabled sinks are installed."""
+    """The programs that `musicctl setup` offers and those of enabled sinks are installed."""
 
     name = "binaries"
     description = "Required external programs are installed"
 
     def run(self, app: App) -> list[Finding]:
-        """Report each missing program."""
+        """Report each missing program. Another player than mpv is as good."""
+        needed = {name: it for name, it in PROGRAMS.items() if name != "mpv" or not installed_players()}
         findings = [
-            Finding(self.name, "error", f"{binary} not found (needed for {why})", action="install_programs")
-            for binary, why in REQUIRED.items()
-            if shutil.which(binary) is None
+            Finding(self.name, "error", f"{name} not found (needed for {purpose})", action="install_programs")
+            for name, purpose in _missing(needed)
         ]
-        try:
-            find_spotdl()
-        except MusicctlError:
-            findings.append(
-                Finding(
-                    self.name,
-                    "error",
-                    "spotdl not found (needed for Spotify sync and downloads)",
-                    action="install_programs",
-                )
+        return findings + [
+            Finding(
+                self.name,
+                "warning",
+                f"sink '{sink.name}' is enabled but {binary} is not installed",
+                action="edit_settings",
             )
-        for sink in app.sinks:
-            binary = SINK_BINARIES.get(sink.name)
-            if sink.name == "device" and options(app.cfg, "device").get("transcode"):
-                binary = "ffmpeg"
-            if binary and shutil.which(binary) is None:
-                findings.append(
-                    Finding(
-                        self.name, "warning", f"sink '{sink.name}' is enabled but {binary} is not installed"
-                    )
-                )
-        return findings
+            for sink in app.sinks
+            if (binary := SINK_BINARIES.get(sink.name)) and find_program(binary) is None
+        ]
+
+
+def _missing(programs: dict[str, Program]) -> Iterator[tuple[str, str]]:
+    for name, program in programs.items():
+        try:
+            program.find()
+        except MusicctlError:
+            yield name, program.purpose
 
 
 CHECKS.register("binaries", BinariesCheck())

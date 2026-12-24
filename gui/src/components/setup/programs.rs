@@ -17,7 +17,11 @@ pub fn programs(ui: &mut Ui<'_>, programs: &[Program], busy: bool) -> Option<Pro
     for program in programs {
         event = ui.key(&program.name, |ui| line(ui, program)).or(event);
     }
-    let again = ui.button("Check again").icon(IconName::Refresh).outline().disabled(busy);
+    let again = ui
+        .button(if busy { "Checking…" } else { "Check again" })
+        .icon(IconName::Refresh)
+        .outline()
+        .disabled(busy);
     if again.clicked() { Some(ProgramEvent::CheckAgain) } else { event }
 }
 

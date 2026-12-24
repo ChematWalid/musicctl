@@ -3,26 +3,27 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+from musicctl.platform.programs import find_program
 from tests.conftest import HOME, REAL_HOME
 
 OF_THE_SYSTEM = ("cliamp", "mpv", "systemctl", "powershell", "cmd")
 LOOK = f"""
-import os, shutil
-print([name for name in {OF_THE_SYSTEM} if shutil.which(name)], os.path.expanduser("~"))
+import os
+from musicctl.platform.programs import find_program
+print([name for name in {OF_THE_SYSTEM} if find_program(name)], os.path.expanduser("~"))
 """
 
 
 def test_nothing_of_the_system_is_found_not_even_after_an_undo(monkeypatch: pytest.MonkeyPatch) -> None:
     """`undo` in a test once gave the next `library move` the real home and the real cliamp."""
     monkeypatch.undo()
-    assert [name for name in OF_THE_SYSTEM if shutil.which(name)] == []
+    assert [name for name in OF_THE_SYSTEM if find_program(name)] == []
     assert Path.home() != REAL_HOME
     child = subprocess.run([sys.executable, "-c", LOOK], check=True, capture_output=True, encoding="utf-8")
     assert child.stdout.strip() == f"[] {Path.home()}"

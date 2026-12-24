@@ -49,7 +49,6 @@ class MusicConfig:
     audio_format: str
     bitrate: str
     link_mode: str
-    generate_m3u: bool
     playlist_numbering: bool
     raw: dict[str, Any]
     path: Path | None = None
@@ -115,7 +114,6 @@ def config_from_dict(data: dict[str, Any]) -> MusicConfig:
         audio_format=str(dl.get("format", "mp3")),
         bitrate=str(dl.get("bitrate", "320k")),
         link_mode=str(sync.get("link_mode", "hardlink")).lower(),
-        generate_m3u=bool(sync.get("generate_m3u", True)),
         playlist_numbering=bool(sync.get("playlist_numbering", False)),
         raw=data,
     )
