@@ -1,5 +1,6 @@
 // Minimal stand-in for cliamp 3's plugin host, to run the lyrics visualizer offline.
 // usage: node harness.mjs <lyrics.wasm> <position> <track> [config as JSON]  -> one 9x80 frame
+// The plugin gets no directories, environment or arguments, as in cliamp.
 import { existsSync, readFileSync } from "node:fs";
 import { WASI } from "node:wasi";
 
@@ -27,7 +28,7 @@ const cliamp = {
     return reply.length;
   },
 };
-const wasi = new WASI({ version: "preview1" }); // no directories, environment or arguments, like cliamp
+const wasi = new WASI({ version: "preview1" });
 const { instance } = await WebAssembly.instantiate(readFileSync(wasm), { cliamp, ...wasi.getImportObject() });
 guest = instance.exports;
 wasi.initialize(instance);

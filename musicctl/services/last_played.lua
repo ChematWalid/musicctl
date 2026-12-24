@@ -4,7 +4,17 @@
 --
 -- What mpv's playlist does not say is in the property user-data/musicctl, which queue.py changes: the ids
 -- in the original order, the songs that the user added, the shuffle mode and where the list came from.
--- user-data/musicctl-version changes with every change of the playlist, of that or of its repetition.
+-- user-data/musicctl-version changes with every change of the playlist, of that or of its repetition, which
+-- decides what comes after the last song. It begins with the number of the process, so that it differs from
+-- that of the player before. One change of the order is many moves, so it changes a moment later.
+--
+-- mpv gives the songs ids of its own. Between two songs and at the end it does not know the song any more, so
+-- the last place is kept here. It is saved after each seek and now and then: a player that is killed loses only
+-- seconds. After the last song the list begins again; when `end-file` comes, the properties of mpv are those of
+-- the next moment already, and if it repeats the list, the next file is saved anyway.
+--
+-- On Windows a file cannot be replaced, nor deleted or renamed in the moment in which musicctl or a virus
+-- scanner reads it, so `replace` tries for a second.
 local mp = require "mp"
 local utils = require "mp.utils"
 
@@ -19,7 +29,6 @@ local place = source and utils.parse_json(source:read("*a"))
 if source then source:close() end
 if not (target and place) then return end
 
--- mpv has given the songs ids of its own.
 local ids, durations = {}, {}
 for i, song in ipairs(place.songs) do
     ids[song.id] = mp.get_property_number("playlist/" .. (i - 1) .. "/id")
@@ -30,8 +39,6 @@ for _, id in ipairs(place.order) do table.insert(modes.order, ids[id]) end
 for id, where in pairs(place.added) do modes.added[tostring(ids[tonumber(id)])] = where end
 mp.set_property_native("user-data/musicctl", modes)
 
--- On Windows a file cannot be replaced, nor deleted or renamed in the moment in which musicctl or a virus
--- scanner reads it.
 local function replace(unfinished)
     local deadline = mp.get_time() + 1
     while not os.rename(unfinished, target) do
@@ -41,7 +48,6 @@ local function replace(unfinished)
     return true
 end
 
--- Of the song that plays, or that played last: between two songs and at its end, mpv does not know them.
 local loaded, songs, position, seconds = false, 0, 0, 0
 local function save()
     local saved = mp.get_property_native("user-data/musicctl") or modes
@@ -86,7 +92,6 @@ mp.add_hook("on_unload", 50, function()
     save_now()
     loaded = false
 end)
--- So that a player that is killed loses only seconds: after each seek, and now and then.
 mp.register_event("playback-restart", save_now)
 mp.add_periodic_timer(SAVE_SECONDS, function()
     if loaded and not mp.get_property_bool("pause") then save_now() end
@@ -95,15 +100,12 @@ mp.observe_property("pause", "bool", function(_, paused)
     if paused then save_now() end
 end)
 mp.register_event("end-file", function(event)
-    -- After the last song the list begins again; if mpv repeats it, the next file is saved anyway.
-    -- The properties are those of the next moment by now.
     if event.reason == "eof" and position == songs then
         position, seconds = 1, 0
         save()
     end
 end)
 
--- Different from that of the player before.
 local version = utils.getpid() * 100000
 local function changed()
     version = version + 1
@@ -111,10 +113,10 @@ local function changed()
     save_now()
 end
 local soon = mp.add_timeout(0.1, changed)
-local function wait() -- one change of the order is many moves
+local function wait()
     soon:kill()
     soon:resume()
 end
 mp.observe_property("playlist", "none", wait)
-mp.observe_property("loop-playlist", "none", wait) -- it decides what comes after the last song
+mp.observe_property("loop-playlist", "none", wait)
 mp.observe_property("user-data/musicctl", "none", wait)
