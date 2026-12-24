@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Real mouse clicks in the window, for try.ps1. Things are found by their name, as a screen reader finds them.
+Real mouse clicks in the window, for try.ps1 and gui/click-through/new-user.ps1. Things are found by their name, as a screen reader finds them.
 #>
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 Add-Type -Namespace Native -Name User -MemberDefinition @"
@@ -13,6 +13,7 @@ Add-Type -Namespace Native -Name User -MemberDefinition @"
 $PatienceSeconds = 90
 $SecondsUntilNothingMoves = 1
 $LeftDown, $LeftUp, $Maximised = 2, 4, 3
+$Roles = @{ "link" = "ControlType.Hyperlink"; "page tab" = "ControlType.TabItem" }
 
 function Wait-For([string]$What, [scriptblock]$Look) {
     $end = (Get-Date).AddSeconds($PatienceSeconds)
@@ -25,28 +26,45 @@ function Wait-For([string]$What, [scriptblock]$Look) {
     throw "Not there after $PatienceSeconds s: $What"
 }
 
-function Get-Place($Element, [string]$Begins) {
+function Get-Place($Element, [string]$Begins, [string]$Role) {
     <# .SYNOPSIS
-    Where it is, if its name begins like this and it can be clicked. What vanishes meanwhile has no place.
+    Where it is, if its name begins like this, it is of this role (none: any) and it can be clicked. What vanishes meanwhile has no place.
     .DESCRIPTION
     Asked with a method: PowerShell hides the errors of properties, and gives nothing instead. #>
     $of = [Windows.Automation.AutomationElement]
     try {
-        if ($Element.GetCurrentPropertyValue($of::NameProperty) -notlike "$([WildcardPattern]::Escape($Begins))*") { return }
+        if ($Element.GetCurrentPropertyValue($of::NameProperty) -notlike "$([WildcardPattern]::Escape($Begins.TrimEnd('*')))*") { return }
+        if ($Role -and $Element.GetCurrentPropertyValue($of::ControlTypeProperty).ProgrammaticName -ne $Roles[$Role]) { return }
         if ($Element.GetCurrentPropertyValue($of::IsOffscreenProperty)) { return }
         if (-not $Element.GetCurrentPropertyValue($of::IsEnabledProperty)) { return }
         $Element.GetCurrentPropertyValue($of::BoundingRectangleProperty)
     } catch [Windows.Automation.ElementNotAvailableException] { return }
 }
 
-function Find-Place([string]$Begins) {
+function Find-Place([string]$Begins, [string]$Role) {
     <# .SYNOPSIS
     The place of the topmost thing in the window whose name begins like this: the player bar at the bottom has a "Next" too. #>
     $own = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $script:window.Id)
     $top = [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, $own)
     if (-not $top) { return }
     $all = $top.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
-    $all | ForEach-Object { Get-Place $_ $Begins } | Sort-Object Y | Select-Object -First 1
+    $all | ForEach-Object { Get-Place $_ $Begins $Role } | Sort-Object Y | Select-Object -First 1
+}
+
+function Show-Kinds([string]$Begins) {
+    <# .SYNOPSIS
+    Everything in the window whose name begins like this, with its kind, for the log of a failure. #>
+    $of = [Windows.Automation.AutomationElement]
+    $own = New-Object Windows.Automation.PropertyCondition($of::ProcessIdProperty, $script:window.Id)
+    $everything = [Windows.Automation.TreeScope]::Descendants
+    foreach ($top in $of::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $own)) {
+        foreach ($it in $top.FindAll($everything, [Windows.Automation.Condition]::TrueCondition)) {
+            $now = $it.Current
+            if ($now.Name -like "$([WildcardPattern]::Escape($Begins.TrimEnd('*')))*") {
+                Write-Host "There is: $($now.Name) | $($now.ControlType.ProgrammaticName) | enabled $($now.IsEnabled) | offscreen $($now.IsOffscreen)"
+            }
+        }
+    }
 }
 
 function Wait-Shown([string]$Begins) { [void](Wait-For $Begins { Find-Place $Begins }); "shown: $Begins" }
@@ -57,9 +75,9 @@ function Wait-UntilNoJobRuns {
     [void](Wait-For "the end of the job" { -not (Find-Place "Cancel") })
 }
 
-function Invoke-Click([string]$Begins) {
+function Invoke-Click([string]$Begins, [string]$Role) {
     Wait-UntilNoJobRuns
-    $place = Wait-For $Begins { Find-Place $Begins }
+    try { $place = Wait-For $Begins { Find-Place $Begins $Role } } catch { Show-Kinds $Begins; throw }
     [void][Native.User]::SetCursorPos($place.X + $place.Width / 2, $place.Y + $place.Height / 2)
     Start-Sleep -Milliseconds 300
     [Native.User]::mouse_event($LeftDown, 0, 0, 0, [UIntPtr]::Zero)
@@ -83,6 +101,14 @@ function Open-Window([string]$Program) {
     $script:window = Start-Process $Program -PassThru
     [void](Wait-For "the window" { $script:window.Refresh(); $script:window.MainWindowHandle -ne 0 })
     [void][Native.User]::ShowWindow($script:window.MainWindowHandle, $Maximised)
+}
+
+function Close-Window {
+    <# .SYNOPSIS
+    Closes it, as people do. #>
+    $script:window.Refresh()
+    if (-not $script:window.CloseMainWindow()) { throw "The window cannot be closed" }
+    if (-not $script:window.WaitForExit($PatienceSeconds * 1000)) { Save-Picture "failed"; throw "The window does not close" }
 }
 
 function Join-Window([string]$Process) {

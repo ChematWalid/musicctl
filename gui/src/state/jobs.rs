@@ -239,6 +239,7 @@ impl Model {
         job.missing = Missing::of(data);
         job.result = Some(without_missing(answer(result.clone()), job.missing.as_ref()));
         let then = job.then.take();
+        self.shared.stale = true;
         let title = job.title.clone();
         asked.into_iter().rev().for_each(|song| self.shared.refusals.note(song));
         if cancelled {
