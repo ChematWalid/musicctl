@@ -34,6 +34,8 @@ MAX_BYTES = 1024 * 1024
 KEPT_ENTRIES = 500
 KEPT_BYTES = MAX_BYTES // 2
 MAX_TEXT = 500
+MAX_ARGS = 4000
+"""Characters of all arguments of a run; longer ones, such as a hundred files, are not kept."""
 
 Origin = Literal["gui", "terminal", "timer", "serve"]
 State = Literal["running", "done", "failed", "cancelled"]
@@ -54,12 +56,13 @@ class Entry:
         at: Start, ISO 8601 with offset.
         command: What was typed or sent, without secrets.
         title: The same in plain words.
+        args: The arguments one by one, to do it again. None if a secret is among them or they are too long.
         seconds: Duration; so far, while it runs.
         kind: `task`: long work that can be done again as it is (a sync, a download). `playback`: only
             recorded when it failed; what was played is in the history.
         removed: Songs that went with a playlist, as `{"playlist", "songs", "batch"}`; `undo --batch` brings them
             back. Rows of an older musicctl have no batch.
-        action: What helps when it failed.
+        action: What helps when it failed, or had nothing to do yet.
         missing: Songs that a sync or pull could not get, also those it knew from before. When nothing else went
             wrong the run is `done`, though its exit code is 1.
     """
@@ -77,6 +80,12 @@ class Entry:
     removed: Sequence[Mapping[str, Any]] = ()
     action: Action = ""
     missing: int = 0
+    args: Sequence[str] = ()
+
+
+def new_id() -> str:
+    """An id that no other run has."""
+    return uuid.uuid4().hex
 
 
 def _last_byte(file: IO[bytes], size: int) -> bytes:
@@ -90,24 +99,43 @@ def _short(text: str) -> str:
     return line if len(line) <= MAX_TEXT else line[: MAX_TEXT - 1] + "…"
 
 
+def _kept(args: Sequence[str]) -> tuple[str, ...]:
+    """All of `args`, or none: a part does something else. A file name may have bytes that no output can print."""
+    text = "".join(args)
+    printable = text == text.encode(errors="replace").decode()
+    return tuple(args) if printable and len(text) <= MAX_ARGS else ()
+
+
 class ActivityLog:
     """The log of one state directory."""
 
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / FILENAME
 
-    def start(self, origin: Origin, command: str, title: str, kind: Kind = "change") -> Entry:
-        """Record that a run begins (playback: only return it). Raises `OSError` when the log cannot be written."""
+    def start(
+        self,
+        origin: Origin,
+        command: str,
+        title: str,
+        kind: Kind = "change",
+        args: Sequence[str] = (),
+        ident: str = "",
+    ) -> Entry:
+        """
+        Record that a run begins (playback: only return it), under `ident` if there is one.
+
+        Raises `OSError` when the log cannot be written.
+        """
         at = datetime.now().astimezone().isoformat(timespec="milliseconds")
-        entry = Entry(uuid.uuid4().hex, at, origin, _short(command), _short(title), kind=kind)
+        ident = ident or new_id()
+        entry = Entry(ident, at, origin, _short(command), _short(title), kind=kind, args=_kept(args))
         if kind != "playback":
             self._append(entry)
         return entry
 
-    def resume(self, entry: Entry) -> Entry:
-        """Record that a run that had stopped goes on. Raises `OSError` when the log cannot be written."""
-        self._append(entry)
-        return entry
+    def forget(self, entry: Entry) -> None:
+        """Leave out a run that ended. Raises `OSError` when the log cannot be written."""
+        self._append(replace(entry, kind="playback", state="done"))
 
     def finish(
         self, entry: Entry, state: State, seconds: float, error: str | None, summary: str | None

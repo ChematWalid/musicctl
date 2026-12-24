@@ -15,6 +15,7 @@ use crate::components::menus::rows::{hold_cursor, row_menu_on};
 use crate::components::menus::targets::target_menu;
 use crate::components::menus::thing::suggestion_menu;
 use crate::components::own_keys::keep_keys;
+use crate::components::playlist_field::playlist_sources;
 use crate::components::suggestion_row::{SuggestionArt, SuggestionEvent, suggestion_columns, suggestion_row};
 use crate::state::asked::Wish;
 use crate::state::client::Playback;
@@ -30,7 +31,7 @@ pub struct Recommend {
     /// Another button of this view stands out: "Find more" does not.
     pub quiet: bool,
     by: Seed,
-    playlists: Vec<String>,
+    pub(super) playlists: Vec<String>,
     text: String,
     size: Size,
     include_known: bool,
@@ -186,9 +187,15 @@ impl Recommend {
     /// The field for what is chosen or typed. Returns whether Enter was pressed in it.
     fn details(&mut self, ui: &mut Ui<'_>, shared: &Shared, hint: &str) -> bool {
         if self.by == Seed::Playlist {
-            let names = shared.playlist_options();
-            let choice = ui.multi_combobox(&mut self.playlists, &names).placeholder("Choose playlists");
-            keep_keys(&choice.aria_label("Playlists").w(size::INPUT_SEED).response());
+            let (none, names) = ("Choose playlists", shared.playlist_names());
+            keep_keys(&playlist_sources(
+                ui,
+                "Playlists",
+                none,
+                &mut self.playlists,
+                &names,
+                size::INPUT_SEED,
+            ));
         }
         if hint.is_empty() {
             return false;

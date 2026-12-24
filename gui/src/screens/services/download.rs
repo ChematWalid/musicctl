@@ -41,7 +41,8 @@ impl Download {
 /// Syncs with all sources, or with one.
 fn update(ui: &mut Ui<'_>, shared: &mut Shared) {
     let about = "Downloads new songs of the playlists you follow, and takes over their changes. \
-                     You choose the sources in Settings.";
+                     You choose them in Settings. If you chose none of YouTube Music, “Only YouTube Music” takes all \
+                     playlists of your account.";
     section(ui, "Update from your sources", about, |ui| {
         let all = "Sync everything";
         let ways = [

@@ -28,6 +28,9 @@ pub struct Account {
     /// What helps.
     #[serde(default)]
     pub action: Action,
+    /// Whether the service has just said that it accepts the login; else it is only saved here.
+    #[serde(default)]
+    pub confirmed: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -136,7 +139,12 @@ impl Shared {
     pub fn finish_login(&mut self, ui: &Ui<'_>, service: &'static str, name: &str, code: &str) {
         let code = code.trim();
         let last = if code.is_empty() { "--finish".into() } else { format!("--finish={code}") };
-        self.change_login(ui, service, args!["auth", service, last], format!("Logged in to {name}"));
+        self.change_login(
+            ui,
+            service,
+            args!["auth", service, last],
+            format!("Your login to {name} is saved"),
+        );
     }
 
     pub fn log_out(&mut self, ui: &Ui<'_>, service: &'static str, name: &str) {

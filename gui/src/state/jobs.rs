@@ -3,10 +3,9 @@
 use cpui::Ui;
 use serde_json::Value;
 
-use super::activity::{RunState, command_line};
-use super::client::JobId;
+use super::activity::RunState;
+use super::client::{JobId, Started};
 use super::envelope::Envelope;
-use super::job_report::report;
 use super::loaded::{Answer, answer};
 use super::message::message;
 use super::missing::{Missing, asked, without_rows};
@@ -36,8 +35,7 @@ pub struct Job {
     /// `None` until the server has accepted it.
     id: Option<JobId>,
     pub title: String,
-    /// As the log of what ran has it.
-    pub(super) command: String,
+    pub(super) args: Vec<String>,
     /// Seconds since 1970.
     pub started: f64,
     pub ended: Option<f64>,
@@ -52,18 +50,17 @@ pub struct Job {
     /// Songs that it could not download; its `result` does not repeat them.
     pub missing: Option<Missing>,
     pub(super) then: Option<Done>,
-    pub(super) args: Vec<String>,
     /// Nobody asked for it, so nobody is asked anything.
     pub(super) by_itself: bool,
 }
 
 impl Job {
-    fn new(number: u64, title: String, args: &[String], then: Done) -> Job {
+    fn new(number: u64, title: String, args: Vec<String>, then: Done) -> Job {
         Job {
             number,
             id: None,
             title,
-            command: command_line(args),
+            args,
             started: now(),
             ended: None,
             entry: None,
@@ -75,7 +72,6 @@ impl Job {
             result: None,
             missing: None,
             then: Some(then),
-            args: args.to_vec(),
             by_itself: false,
         }
     }
@@ -89,7 +85,7 @@ impl Job {
         match &self.result {
             None => RunState::Running,
             Some(_) if self.cancelled => RunState::Cancelled,
-            Some(Answer { value: None, error: Some(_), .. }) => RunState::Failed,
+            Some(Answer { value: None, error: Some(error), .. }) if !error.is_hint => RunState::Failed,
             Some(_) => RunState::Done,
         }
     }
@@ -155,12 +151,12 @@ impl Shared {
     ) -> u64 {
         self.jobs.started += 1;
         let number = self.jobs.started;
-        self.launch(ui, Job::new(number, title.into(), &args, Box::new(then)));
+        self.launch(ui, Job::new(number, title.into(), args, Box::new(then)));
         number
     }
 
     pub(super) fn launch(&mut self, ui: &Ui<'_>, job: Job) {
-        let (number, args) = (job.number, job.args.clone());
+        let (number, args, title) = (job.number, job.args.clone(), job.title.clone());
         self.jobs.list.retain(|old| old.number != number);
         self.jobs.list.insert(0, job);
         let mut ended = 0;
@@ -170,13 +166,13 @@ impl Shared {
         });
         self.call(
             ui,
-            move |client| client.start(&args),
+            move |client| client.start(&args, &title),
             move |model, ui, started| {
                 let jobs = &mut model.shared.jobs;
                 let Some(job) = jobs.list.iter_mut().find(|job| job.number == number) else { return };
                 match started {
-                    Ok(id) => {
-                        job.id = Some(id.clone());
+                    Ok(Started { job: id, entry }) => {
+                        (job.id, job.entry) = (Some(id.clone()), Some(entry));
                         if let Some(i) = jobs.early.iter().position(|(early, _)| *early == id) {
                             let (_, envelope) = jobs.early.swap_remove(i);
                             model.finish(ui, &id, Ok(envelope));
@@ -191,10 +187,10 @@ impl Shared {
         );
     }
 
-    /// Starts a job whose result is only reported, not shown on a screen.
+    /// Starts a job whose result is only told, not shown on a screen.
     pub fn run(&mut self, ui: &Ui<'_>, title: impl Into<String>, args: Vec<String>) {
-        let title = title.into();
-        self.start(ui, title.clone(), args, move |model, ui, result| report(model, ui, &title, result));
+        let (title, told) = (title.into(), args.clone());
+        self.start(ui, title.clone(), args, move |model, ui, result| model.tell(ui, &title, &told, result));
     }
 
     pub fn cancel(&mut self, ui: &Ui<'_>, number: u64) {
@@ -251,6 +247,7 @@ impl Model {
         job.missing = Missing::of(data);
         job.result = Some(without_missing(answer(result.clone()), job.missing.as_ref()));
         let then = job.then.take();
+        self.shared.stale = true;
         let (title, args, by_itself) = (job.title.clone(), job.args.clone(), job.by_itself);
         asked.into_iter().rev().for_each(|song| self.shared.refusals.note(song));
         if cancelled {
@@ -260,7 +257,7 @@ impl Model {
         if cancelled {
             then(self, ui, Err(CANCELLED.into()));
         } else if let Some(program) = missing_program(&result).filter(|_| !by_itself) {
-            self.run_with_program(ui, program, Job::new(number, title, &args, then), result);
+            self.run_with_program(ui, program, Job::new(number, title, args, then), result);
         } else {
             then(self, ui, result);
         }

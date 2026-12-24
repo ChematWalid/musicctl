@@ -227,13 +227,24 @@ impl Shared {
         let (key, done) = (setting.key.clone(), format!("Saved: {}", setting.label));
         let earlier = setting.action == Action::EarlierDays;
         let Some((title, danger)) = setting.question(value) else {
+            self.show_setting(&key, value);
             self.write_setting(ui, args, key, done, false);
             return;
         };
         let confirm = if setting.kind == Kind::Switch { "Turn on" } else { "Save" };
+        let value = value.clone();
         self.ask(ui, title, danger, confirm, move |model, ui| {
+            model.shared.show_setting(&key, &value);
             model.shared.write_setting(ui, args, key, done, earlier);
         });
+    }
+
+    /// Shows `value` while it is being saved; if that fails, the settings are read again.
+    fn show_setting(&mut self, key: &str, value: &Value) {
+        let known = self.options.value.iter_mut().flat_map(|options| &mut options.settings);
+        if !value.is_null() {
+            known.filter(|setting| setting.key == key).for_each(|setting| setting.value = value.clone());
+        }
     }
 
     /// `earlier`: asks then about the days that were there before.

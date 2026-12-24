@@ -139,19 +139,23 @@ class Service:
         """Run a musicctl command line such as `["list", "Liked"]`; returns the `--json` envelope."""
         return self._run(args, Request(self.hub.publish))
 
-    def start(self, args: list[str]) -> dict[str, Any]:
-        """Run a musicctl command line in the background; progress and result come as events."""
+    def start(self, args: list[str], title: str = "") -> dict[str, Any]:
+        """
+        Run a musicctl command line in the background; progress and result come as events.
+
+        `title` is what the activity log calls it, where it has the id `entry`.
+        """
         with self._jobs_lock:
             if self._closing:
                 raise UsageError("The server is stopping.")
-            job = ServerJob(next(self._idents), self.hub.publish)
+            job = ServerJob(next(self._idents), self.hub.publish, title)
             finished = [ident for ident, old in self._jobs.items() if old.envelope is not None]
             for ident in finished[:-JOBS_KEPT]:
                 del self._jobs[ident]
             self._jobs[job.ident] = job
             job.thread = threading.Thread(target=self._work, args=(args, job), daemon=True)
             job.thread.start()
-        return {"job": job.ident}
+        return {"job": job.ident, "entry": job.entry}
 
     def _work(self, args: list[str], job: ServerJob) -> None:
         handler = JobLog(job)

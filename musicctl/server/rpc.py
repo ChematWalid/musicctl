@@ -13,7 +13,7 @@ def failure(ident: Any, code: int, message: str) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": ident, "error": {"code": code, "message": message}}
 
 
-TYPES: dict[str, type] = {"args": list, "pipeline": str, "job": int, "key": str, "value": str}
+TYPES: dict[str, type] = {"args": list, "pipeline": str, "job": int, "title": str, "key": str, "value": str}
 """Of the parameters by name; the others are true or false."""
 
 

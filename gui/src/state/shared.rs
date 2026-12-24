@@ -10,6 +10,7 @@ use super::activity::Activity;
 use super::client::Client;
 use super::controls::Controls;
 use super::covers::{Art, Covers};
+use super::downloads::Lists;
 use super::dragging::Dragged;
 use super::jobs::Jobs;
 use super::library::{Playlist, Source};
@@ -27,7 +28,6 @@ use super::reading::Reading;
 use super::refused::Refusals;
 use super::trail::Scrolled;
 use super::waiting::Waiting;
-use crate::text::shortened;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
@@ -64,8 +64,10 @@ pub struct Shared {
     pub editing: bool,
     /// What Undo restores.
     pub undo: Option<Undo>,
-    /// The playlist that came back last.
-    pub restored: Option<String>,
+    /// The playlist that the last message offers to open.
+    pub offered: Option<String>,
+    /// Playlists that have another name now, or got another one than was asked for: what was, and what is.
+    pub renamed: Vec<(String, String)>,
     /// Playlists or tracks may have changed since they were read.
     pub stale: bool,
     pub questions: Questions,
@@ -76,6 +78,8 @@ pub struct Shared {
     pub push: Push,
     /// The settings, and choices that musicctl knows.
     pub options: Loaded<Options>,
+    /// What musicctl is given to read.
+    pub lists_of_songs: Lists,
     /// Songs that were not downloaded.
     pub refusals: Refusals,
     pub covers: Covers,
@@ -92,7 +96,7 @@ pub struct Shared {
 }
 
 impl Shared {
-    pub fn new(client: Arc<dyn Client>) -> (Shared, Receiver<Task>) {
+    pub fn new(client: Arc<dyn Client>, lists_of_songs: Lists) -> (Shared, Receiver<Task>) {
         let (sender, inbox) = channel();
         let shared = Shared {
             client,
@@ -107,13 +111,15 @@ impl Shared {
             without_timers: false,
             editing: false,
             undo: None,
-            restored: None,
+            offered: None,
+            renamed: Vec::new(),
             stale: false,
             questions: Questions::default(),
             waiting: Waiting::default(),
             preview: Preview::default(),
             push: Push::default(),
             options: Loaded::default(),
+            lists_of_songs,
             refusals: Refusals::default(),
             covers: Covers::default(),
             likes: Likes::default(),
@@ -219,10 +225,5 @@ impl Shared {
 
     pub fn playlist_names(&self) -> Vec<String> {
         self.known_playlists().iter().map(|p| p.name.clone()).collect()
-    }
-
-    /// Choices for a combobox. Its fields do not shorten what they show.
-    pub fn playlist_options(&self) -> Vec<(String, String)> {
-        self.playlist_names().into_iter().map(|name| (name.clone(), shortened(&name, 30))).collect()
     }
 }

@@ -13,6 +13,7 @@ from ..core.models import TrackResult
 from ..helpers import HELPERS_DIR
 from .probe import probe_audio
 from .progress import ProgressCallback
+from .reasons import reason
 from .spotdl_env import OUTPUT_TEMPLATE, find_spotdl, loggable, read_m3u_paths, resolve_spotdl_python
 
 log = logging.getLogger("musicctl")
@@ -103,7 +104,7 @@ def download_via_spotdl(
         proc = Popen(cmd, cfg.tracks_dir, cwd=cfg.tracks_dir, stdout=PIPE, stderr=STDOUT, bufsize=1)
         output = stream_output(proc, on_progress)
         if proc.wait() != 0:
-            raise RuntimeError(f"spotdl failed for query: {query}\n" + "\n".join(output[-10:]))
+            raise RuntimeError(f"spotDL cannot get “{query}”: {reason('\n'.join(output))}")
         paths = read_m3u_paths(m3u_path, cfg.tracks_dir)
 
     if not paths or not paths[0].is_file():

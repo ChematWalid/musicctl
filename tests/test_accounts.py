@@ -112,7 +112,10 @@ def test_check_asks_the_services(
     server.routes[("GET", "/2.0/")] = lambda query: {"__status__": 500}
     monkeypatch.setattr(ytmusic, "run_json_helper", offline)
     found = states(ready, "--check")
-    assert found["ytmusic"] == ("connected", None, "Could not be checked: no network")
+    assert found["ytmusic"] == ("connected", None, "no network")
+    confirmed = {row["service"]: row["confirmed"] for row in rows(ready, "--check")}
+    assert confirmed == {"spotify": True, "ytmusic": False, "lastfm": False}
+    assert not any(row["confirmed"] for row in rows(ready)), "nobody was asked"
     assert found["lastfm"][:2] == ("connected", "me") and "HTTP 500" in found["lastfm"][2]
 
 

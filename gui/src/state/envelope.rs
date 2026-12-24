@@ -7,6 +7,9 @@ use serde_json::Value;
 use super::preview::Change;
 use super::problem::{Action, Problem};
 
+/// What a new user meets, see `musicctl/errors.py`.
+const NOTHING_YET: &str = "NothingYetError";
+
 /// What `musicctl --json` answers, see `musicctl/ui/output.py`.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Envelope {
@@ -87,7 +90,8 @@ impl Envelope {
     /// Why the command failed, and what that leads to.
     pub fn problem(&self) -> Problem {
         let action = self.error.as_ref().map(|error| error.action).unwrap_or_default();
-        Problem { text: self.message(), action }
+        let is_hint = self.error.as_ref().is_some_and(|error| error.kind == NOTHING_YET);
+        Problem { text: self.message(), action, is_hint }
     }
 
     /// Why the command failed.
