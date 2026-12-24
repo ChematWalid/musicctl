@@ -132,8 +132,9 @@ function Save-Picture([string]$Name) {
 
 function Save-Evidence {
     <# .SYNOPSIS
-    What a failure leaves for whoever looks for its cause: a picture, the windows and threads of the GUI, its stacks, and a
-    second picture after a click, which shows whether the GUI still draws anything new.
+    What a failure leaves for whoever looks for its cause: a picture, the windows and threads of the program, its stacks,
+    what UI Automation finds in it, and a second picture after a click, which shows whether it still draws anything new.
+    A new process is asked too: it has kept nothing from before.
     .DESCRIPTION
     The dump has the stacks and no other memory, as everybody can download it. #>
     Save-Picture "failed"
@@ -144,13 +145,18 @@ function Save-Evidence {
     $top = Get-OwnWindow $script:window
     Write-Host "Asked to close: $(if ($top) { "window $($top.Current.NativeWindowHandle)" } else { "none" })"
     [Evidence]::Windows($script:window.Id) | Write-Host
+    Write-Host "What UI Automation gives to this process:"
+    try { Show-Kinds "" } catch { Write-Host "It broke off: $_" }
+    Write-Host "What it gives to a new one:"
+    powershell -NoProfile -Command ". '$PSScriptRoot/window.ps1'; `$window = Get-Process -Id $($script:window.Id); Show-Kinds ''" | Write-Host
     $script:window.Threads | Select-Object Id, ThreadState, @{ n = "Why"; e = { if ($_.ThreadState -eq "Wait") { $_.WaitReason } } }, TotalProcessorTime | Format-Table | Out-String | Write-Host
     $dump = "$PWD\pictures\failed.dmp"
     if ([Evidence]::Dump($script:window, $dump) -and (Test-Path $Debugger)) {
         & $Debugger -z $dump -y "srv*$env:TEMP\symbols*https://msdl.microsoft.com/download/symbols;$(Split-Path $script:window.Path)" -c "~*k 60; q" | Write-Host
     }
-    $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    [void][Native.User]::SetCursorPos($screen.Width * 0.05, $screen.Height * 0.2)
+    if (-not $top) { return }
+    $place = $top.Current.BoundingRectangle
+    [void][Native.User]::SetCursorPos($place.X + $place.Width * 0.05, $place.Y + $place.Height * 0.2)
     [Native.User]::mouse_event($LeftDown, 0, 0, 0, [UIntPtr]::Zero)
     [Native.User]::mouse_event($LeftUp, 0, 0, 0, [UIntPtr]::Zero)
     Save-Picture "failed-after-a-click"
