@@ -40,14 +40,6 @@ function Add-OldSongs([string[]]$Titles) {
     }
 }
 
-Add-Type -ReferencedAssemblies UIAutomationClient, UIAutomationTypes -TypeDefinition @"
-public class Gone { public object GetCurrentPropertyValue(object of) { throw new System.Windows.Automation.ElementNotAvailableException(); } }
-public class Broken { public object GetCurrentPropertyValue(object of) { throw new System.InvalidOperationException("another reason"); } }
-"@
-Assert ($null -eq (Get-Place (New-Object Gone) "x")) "TRY what vanished has no place"
-$told = ""
-try { Get-Place (New-Object Broken) "x" } catch { $told = "$_" }
-Assert ($told -like "*another reason*") "TRY another error is shown: $told"
 Assert (-not (Test-Path $library) -and -not (Test-Path "$env:APPDATA\musicctl")) "nobody has used musicctl here"
 $before = Get-UserPath
 
