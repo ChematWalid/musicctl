@@ -15,7 +15,7 @@ from musicctl.core.config import MusicConfig
 from musicctl.phone import PhoneServer, asked, endpoints, patience, transport
 from musicctl.phone.limits import TRIES, Connections, Limit
 from tests.conftest import wait_for
-from tests.phone.asking import api_of, get, proof, running, target
+from tests.phone.asking import PASSWORD, api_of, get, proof, running, target
 
 
 @pytest.fixture
@@ -60,6 +60,17 @@ def test_a_web_page_cannot_use_up_the_tries(server: PhoneServer, site: str) -> N
         assert get(server, target("ping", proof(password="wrong")), Sec_Fetch_Site=site)[0].status == 403
     assert b'"ok"' in get(server, target("ping", f="json"))[1]
     assert get(server, target("ping"), Sec_Fetch_Site="none")[0].status == 200, "somebody typed it"
+
+
+def test_the_internet_gets_nothing_through_tailscale_funnel(server: PhoneServer) -> None:
+    """Not even with the right password, and it cannot use up the tries either."""
+    for password in (PASSWORD, *["wrong"] * (TRIES.each + 1)):
+        login = proof(password=password)
+        response, body = get(server, target("ping", login), Tailscale_Funnel_Request="?1")
+        assert (response.status, b"subsonic" in body) == (403, False)
+    assert get(server, target("ping"), Tailscale_User_Login="me")[0].status == 200, (
+        "through `tailscale serve`"
+    )
 
 
 def test_one_connection_answers_several_requests(server: PhoneServer) -> None:

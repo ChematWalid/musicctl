@@ -110,15 +110,21 @@ def change(
         MusicctlError: If the file cannot be read, changed or written.
     """
     known(key)
-    value = None if value is None else cleaned(value)
+    save(cfg, key, None if value is None else cleaned(value), dry_run, timeout)
+    return state(key, cfg)
+
+
+def save(
+    cfg: MusicConfig, key: str, value: str | None, dry_run: bool = False, timeout: float = LOCK_SECONDS
+) -> None:
+    """The same for a key that musicctl itself has made a value for. Raises `MusicctlError`."""
     path = Path(secrets.SECRETS_PATH).expanduser().resolve()
     with library_lock(cfg.state_dir, timeout=timeout, filename=LOCK_FILENAME):
         if value is None and saved_secret(key) is None:
-            return state(key, cfg)
+            return
         text = _changed(path, key, value)
         if not dry_run:
             _write(path, text)
-    return state(key, cfg)
 
 
 def _changed(path: Path, key: str, value: str | None) -> bytes:

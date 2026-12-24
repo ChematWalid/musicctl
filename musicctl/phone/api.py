@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from ..errors import MusicctlError
@@ -26,10 +27,18 @@ SUFFIX = ".view"
 class Api:
     """Answers the requests of the phone."""
 
-    def __init__(self, login: Login, library: Library, tries: Tries | None = None) -> None:
+    def __init__(
+        self,
+        login: Login,
+        library: Library,
+        tries: Tries | None = None,
+        seen: Callable[[str], object] = lambda app: None,
+    ) -> None:
+        """`seen` hears the name of the app after each login that worked."""
         self._login = login
         self._library = library
         self._tries = tries or Tries()
+        self._seen = seen
 
     def answer(self, target: str, address: str) -> Answer | Attachment:
         """
@@ -55,6 +64,7 @@ class Api:
         endpoint = _endpoint(path)
         if endpoint is None or not endpoint.public:
             self._tries.check(address, lambda: self._login.check(params))
+            self._seen(params.get("c"))
         if endpoint is None:
             raise Refusal(NOT_FOUND, "musicctl does not have this.")
         return endpoint.answer(Asked(params, self._login.user, self._library))

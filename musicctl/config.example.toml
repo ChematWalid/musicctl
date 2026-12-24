@@ -55,6 +55,12 @@ daily_trash_days = 30                    # with "delete": how long `musicctl und
 # Players followed by `musicctl watch` (live scrobbling), by MPRIS name.
 players = ["mpv", "cliamp", "vlc", "audacious"]
 
+[phone]
+# The server for a music app on the phone: `musicctl phone on`. See docs/GUIDE.md.
+reach = "tailscale"                      # only through this computer | home (your network at home, not encrypted)
+port = 8766
+user = "musicctl"
+
 [listenbrainz]
 # user = "me"                            # token: secret "listenbrainz.token"
 

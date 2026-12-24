@@ -78,6 +78,13 @@ or `~/.config/musicctl/secrets.toml` (chmod 600), never in config.toml.
 
 Playlist files from other apps, and audio files for the library: `musicctl import FILE` (or drop them on the window) and `musicctl export NAME -f xspf|pls|m3u8|jspf|csv`.
 
+## Your songs on the phone
+
+`musicctl phone on` lets a music app on the phone ([Tempus](https://github.com/eddyizm/tempus),
+[Amperfy](https://github.com/BLeeEZ/amperfy), [Subtracks](https://github.com/austinried/subtracks)) play your songs and
+playlists from this computer, through Tailscale or in the network at home. Likes and plays come back. It was not tried
+with a real phone yet. How: [docs/GUIDE.md](docs/GUIDE.md#your-songs-on-the-phone).
+
 ## YouTube Music and Metrolist
 
 Metrolist streams from YouTube Music, so the way to get local playlists onto the phone is to push them to your account:
