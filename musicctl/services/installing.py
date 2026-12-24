@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ..core import jobs
 from ..errors import MusicctlError
@@ -25,11 +25,15 @@ class Offer:
         state: `installed`, `needed`, `optional` (not ticked by itself), or `impossible`: only the user can install
             it here.
         text: What to say about it.
+        steps: The commands that install it, for a terminal.
+        brings: What it needs, and what comes with it ("": nothing).
     """
 
     name: str
     state: str
     text: str
+    steps: list[str] = field(default_factory=list)
+    brings: str = ""
 
 
 @dataclass(frozen=True)
@@ -59,12 +63,12 @@ def _offer(name: str, program: Program) -> Offer:
         return Offer(name, "installed", f"{text} Already installed.")
     steps = install_steps(program.packages)
     if by_hand := _by_hand(steps, program.page):
-        return Offer(name, "impossible", f"{text} {by_hand}")
-    brings = [tool for tool, packages in TOOLS.items() if len(steps) > 1 and tool in program.packages]
-    also = f" It brings {brings[0]}, which it needs." if brings else ""
+        return Offer(name, "impossible", f"{text} {by_hand}", steps)
+    brings = next((tool for tool in TOOLS if len(steps) > 1 and tool in program.packages), "")
+    also = f" It brings {brings}, which it needs." if brings else ""
     if program.ticked:
-        return Offer(name, "needed", text + also)
-    return Offer(name, "optional", f"{text}{also} {NOT_TICKED}")
+        return Offer(name, "needed", text + also, steps, brings)
+    return Offer(name, "optional", f"{text}{also} {NOT_TICKED}", steps, brings)
 
 
 def _by_hand(steps: list[str], page: str) -> str:

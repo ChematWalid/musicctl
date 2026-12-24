@@ -21,6 +21,7 @@ pub enum Action {
     LoginLastfm,
     Accounts,
     InstallPrograms,
+    InstallSpotdl,
     UpdatePrograms,
     EditSettings,
     CreateConfig,

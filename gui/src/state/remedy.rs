@@ -16,7 +16,9 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         Action::MoveLibrary | Action::ShowLibrary => ("Show the folders", Command::Folders),
         Action::AddSongs => ("Add songs from a folder", Command::Folders),
         Action::AddSong => ("Add a song", Command::AddSong),
-        Action::InstallPrograms | Action::UpdatePrograms => ("Show the programs", Command::Programs),
+        Action::InstallPrograms | Action::InstallSpotdl | Action::UpdatePrograms => {
+            ("Show the programs", Command::Programs)
+        }
         Action::EditSettings | Action::CreateConfig => ("Open Settings", Command::Settings),
         Action::SmartStarters => ("Choose a rule", Command::Rules),
         Action::CountPlays => ("Count what I listen to", Command::CountPlays),

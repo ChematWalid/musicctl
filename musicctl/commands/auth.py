@@ -46,6 +46,10 @@ class _Service(argparse.Action):
             namespace.action = "status"
 
 
+NEEDS_SPOTDL = ("spotify", "ytmusic")
+"""The services whose login goes through the Python of spotDL."""
+
+
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `auth`. `serve` refuses the action "login"."""
     p.add_argument(
@@ -85,6 +89,8 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 
 def _start(ctx: Context) -> int:
+    if ctx.args.service in NEEDS_SPOTDL:
+        find_spotdl()
     if ctx.args.service == "ytmusic":
         ctx.out.emit({"instructions": YTMUSIC_STEPS}, YTMUSIC_STEPS)
         return 0

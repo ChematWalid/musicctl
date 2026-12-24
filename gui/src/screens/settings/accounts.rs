@@ -88,7 +88,7 @@ pub fn cards(ui: &mut Ui<'_>, shared: &mut Shared, accounts: &mut Accounts, serv
             Some(AccountEvent::LogIn) => {
                 let login = accounts.logins.entry(service).or_default();
                 *login = Login::default();
-                shared.start_login(ui, service, &mut login.started);
+                shared.start_login(ui, service, card.name, &mut login.started);
             }
             Some(AccountEvent::LogOut) => shared.log_out(ui, service, card.name),
             Some(AccountEvent::OpenPage(url)) => shared.open_url(ui, url),

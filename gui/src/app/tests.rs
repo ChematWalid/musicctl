@@ -39,6 +39,7 @@ mod settings;
 mod setup;
 mod sidebar;
 mod sorting;
+mod spotdl;
 
 mod menus;
 mod suggestions;

@@ -84,6 +84,7 @@ pub mod song_card;
 pub mod song_line;
 pub mod song_names;
 pub mod sort_menu;
+pub mod spotdl_dialog;
 pub mod stats;
 pub mod suggestion_card;
 pub mod suggestion_row;

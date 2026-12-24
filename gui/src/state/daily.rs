@@ -121,6 +121,8 @@ pub struct Daily {
     tried: Option<Date>,
     /// It is being turned on or off.
     pub switching: bool,
+    /// The user has just turned it on, and waits for the first.
+    just_turned_on: bool,
 }
 
 impl Daily {
@@ -149,6 +151,9 @@ impl Daily {
         if allowed && settled && self.tried != Some(date) && self.is_missing(shared) {
             self.tried = Some(date);
             self.make_today(ui, shared);
+            if let Some(job) = self.job.filter(|_| !std::mem::take(&mut self.just_turned_on)) {
+                shared.jobs.began_by_itself(job);
+            }
         }
     }
 
@@ -228,6 +233,7 @@ impl Daily {
     pub fn turn_on(&mut self, ui: &Ui<'_>, shared: &Shared, at: Option<String>) {
         let mut timer = args!["timer", "enable", "daily"];
         timer.extend(at.map(|at| format!("--at={at}")));
+        self.just_turned_on = true;
         self.switch(ui, shared, "auto", timer);
     }
 

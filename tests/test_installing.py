@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import io
+import json
+import sys
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -139,3 +144,81 @@ def test_another_name_is_refused(cfg: MusicConfig, capsys: pytest.CaptureFixture
     with pytest.raises(SystemExit) as refused:
         main(["-c", str(cfg.path), "setup", "--install", "calc"])
     assert refused.value.code == 2
+
+
+class Terminal(io.StringIO):
+    """Somebody who types this."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+@pytest.fixture
+def at_terminal(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
+    def types(text: str) -> None:
+        monkeypatch.setattr("sys.stdin", Terminal(text))
+        monkeypatch.setattr("sys.stderr", Terminal())
+
+    return types
+
+
+NEEDS_IT = [
+    ("auth", "spotify", "--start"),
+    ("auth", "ytmusic", "--start"),
+    ("sync", "spotify"),
+    ("add", "https://open.spotify.com/track/1", "-p", "Mix"),
+    ("recommend", "--from-history"),
+    ("recommend", "--daily"),
+    ("setup", "--find-artist", "Mira"),
+]
+
+
+@pytest.mark.parametrize("args", NEEDS_IT, ids=" ".join)
+def test_whatever_needs_spotdl_says_so_in_the_same_way(
+    computer: Path, cfg: MusicConfig, args: tuple[str, ...], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """That is what lets the GUI ask. A program that reads JSON is not asked, and nothing is installed."""
+    assert main(["-c", str(cfg.path), "setup", "--genres", "Jazz"]) == 0
+    assert main(["-c", str(cfg.path), "playlist", "create", "Mix"]) == 0
+    capsys.readouterr()
+    assert main(["-c", str(cfg.path), "--json", *args]) == 1
+    error = json.loads(capsys.readouterr().out)["error"]
+    assert (error["message"], error["action"]) == ("spotDL is not installed.", "install_spotdl")
+    assert not (computer / "asked").exists()
+
+
+def test_in_a_terminal_it_is_installed_and_the_command_goes_on(
+    computer: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str], at_terminal: Callable[[str], None]
+) -> None:
+    at_terminal("y\n")
+    assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 0
+    assert "music.youtube.com" in capsys.readouterr().out
+    assert (computer / "asked").read_text() == "install --id astral-sh.uv --silent\n"
+
+
+def test_no_leaves_everything_as_it_was(
+    computer: Path, cfg: MusicConfig, at_terminal: Callable[[str], None]
+) -> None:
+    at_terminal("\n")
+    assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 1
+    assert not (computer / "asked").exists()
+
+
+def test_a_failure_names_the_reason_and_the_commands(
+    computer: Path, cfg: MusicConfig, at_terminal: Callable[[str], None]
+) -> None:
+    program(computer, "winget", "echo No internet.; exit 1")
+    at_terminal("y\n")
+    assert main(["-c", str(cfg.path), "auth", "ytmusic", "--start"]) == 1
+    said = cast(Terminal, sys.stderr).getvalue()
+    assert "winget: No internet." in said
+    assert "By hand: winget install --id astral-sh.uv, then uv tool install spotdl" in said
+
+
+def test_a_timer_is_never_asked(
+    computer: Path, cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("builtins.input", lambda *_: pytest.fail("nobody is there"))
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    assert main(["-c", str(cfg.path), "sync", "spotify"]) == 1
+    assert not (computer / "asked").exists()

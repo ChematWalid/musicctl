@@ -872,6 +872,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `login_spotify`, `login_ytmusic`, `login_lastfm` | log in to this service |
 | `accounts` | the logins: which there are, and which work |
 | `install_programs` | which programs are missing, and how to get them |
+| `install_spotdl` | spotDL is missing: offer `setup --install spotdl`, then run the same command again |
 | `choose_taste` | there is nothing to start recommendations from: lets the user say what they like. It is no fault |
 | `update_programs` | how to bring the programs up to date that YouTube and Spotify often break |
 | `edit_settings` | the settings |

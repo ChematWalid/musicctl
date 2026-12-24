@@ -10,6 +10,7 @@ use crate::components::queue_list::{Direction, MoveKeys};
 use crate::components::secret_rows::secret_dialog;
 use crate::components::shortcut_list::shortcut_list;
 use crate::components::sidebar::SidebarForm;
+use crate::components::spotdl_dialog::{SpotdlEvent, spotdl_dialog};
 use crate::nav::{Command, Page};
 use crate::screens::all_playlists::{self, Around};
 use crate::screens::discover::Found;
@@ -24,9 +25,11 @@ use crate::state::browse::Browse;
 use crate::state::covers::Art;
 use crate::state::message::message;
 use crate::state::model::Model;
+use crate::state::picked::copy;
 use crate::state::questions::{PROMPT, QUESTION};
 use crate::state::secrets::SECRET;
 use crate::state::sidebar::SidebarState;
+use crate::state::spotdl::{Came, SPOTDL};
 use crate::state::trail::Place;
 use crate::theme::{Tint, size, space};
 
@@ -220,6 +223,7 @@ impl Gui {
             shared.later(ui, question.run);
         }
         self.ask_for_secret(ui);
+        self.offer_spotdl(ui);
         let shared = &mut self.shared;
         let questions = &mut shared.questions;
         if let Some(asked) = &mut questions.prompt
@@ -228,6 +232,21 @@ impl Gui {
         {
             let value = asked.value.trim().to_owned();
             shared.later(ui, move |model, ui| (asked.run)(model, ui, value));
+        }
+    }
+
+    fn offer_spotdl(&mut self, ui: &mut Ui<'_>) {
+        if !self.shared.spotdl.asks() {
+            return;
+        }
+        match spotdl_dialog(ui, &self.shared.spotdl) {
+            Some(SpotdlEvent::Install) => self.model.install_spotdl(ui),
+            Some(SpotdlEvent::NotNow) => {
+                ui.close_dialog(SPOTDL);
+                self.model.spotdl_came(ui, Came::NotNow);
+            }
+            Some(SpotdlEvent::Copy(command)) => copy(ui, &command, "Copied the command"),
+            None => {}
         }
     }
 

@@ -13,6 +13,7 @@ from .app import App, open_app
 from .commands import COMMANDS, Context
 from .commands.base import commands_by_name, run_command
 from .commands.config_secret import refuse_value
+from .commands.offering import installs_spotdl
 from .core.config import load_config
 from .core.jobs import JobCancelled
 from .core.messages import TerminalFormatter
@@ -264,5 +265,7 @@ def main(argv: list[str] | None = None) -> int:
         return open_app(load_config(args.config, must_exist=args.spec.needs_config))
 
     code, error = dispatch(args, argv, out, app)
+    if installs_spotdl(args, out, error):
+        code, error = dispatch(args, argv, out, app)
     out.finish(code, error)
     return code

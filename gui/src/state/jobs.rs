@@ -13,6 +13,7 @@ use super::missing::{Missing, asked, without_rows};
 use super::model::Model;
 use super::problem::Action;
 use super::shared::Shared;
+use super::spotdl::is_missing;
 use crate::text::now;
 
 /// Jobs kept in the list after they ended.
@@ -50,7 +51,10 @@ pub struct Job {
     pub result: Option<Answer<Value>>,
     /// Songs that it could not download; its `result` does not repeat them.
     pub missing: Option<Missing>,
-    then: Option<Done>,
+    pub(super) then: Option<Done>,
+    pub(super) args: Vec<String>,
+    /// Nobody asked for it, so nobody is asked anything.
+    pub(super) by_itself: bool,
 }
 
 impl Job {
@@ -71,6 +75,8 @@ impl Job {
             result: None,
             missing: None,
             then: Some(then),
+            args: args.to_vec(),
+            by_itself: false,
         }
     }
 
@@ -149,7 +155,14 @@ impl Shared {
     ) -> u64 {
         self.jobs.started += 1;
         let number = self.jobs.started;
-        self.jobs.list.insert(0, Job::new(number, title.into(), &args, Box::new(then)));
+        self.launch(ui, Job::new(number, title.into(), &args, Box::new(then)));
+        number
+    }
+
+    pub(super) fn launch(&mut self, ui: &Ui<'_>, job: Job) {
+        let (number, args) = (job.number, job.args.clone());
+        self.jobs.list.retain(|old| old.number != number);
+        self.jobs.list.insert(0, job);
         let mut ended = 0;
         self.jobs.list.retain(|job| {
             ended += usize::from(job.result.is_some());
@@ -176,7 +189,6 @@ impl Shared {
                 }
             },
         );
-        number
     }
 
     /// Starts a job whose result is only reported, not shown on a screen.
@@ -239,13 +251,18 @@ impl Model {
         job.missing = Missing::of(data);
         job.result = Some(without_missing(answer(result.clone()), job.missing.as_ref()));
         let then = job.then.take();
-        let title = job.title.clone();
+        let (title, args, by_itself) = (job.title.clone(), job.args.clone(), job.by_itself);
         asked.into_iter().rev().for_each(|song| self.shared.refusals.note(song));
         if cancelled {
             message(ui, format_args!("Cancelled: {title}"));
         }
-        if let Some(then) = then {
-            then(self, ui, if cancelled { Err(CANCELLED.into()) } else { result });
+        let Some(then) = then else { return };
+        if cancelled {
+            then(self, ui, Err(CANCELLED.into()));
+        } else if is_missing(&result) && !by_itself {
+            self.run_with_spotdl(ui, Job::new(number, title, &args, then), result);
+        } else {
+            then(self, ui, result);
         }
     }
 

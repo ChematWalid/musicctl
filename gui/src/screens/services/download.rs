@@ -16,6 +16,9 @@ pub struct Download {
 impl Download {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
         update(ui, shared);
+        if let Some(links) = shared.spotdl.given_back(&args!["sync", "spotify", "--playlist"]) {
+            self.links = links.join("\n");
+        }
         section(ui, "Download playlists by link", "", |ui| {
             let links = ui.textarea(&mut self.links).multiline(2).placeholder("One Spotify link per line");
             links.aria_label("Playlist links").w_fill();
