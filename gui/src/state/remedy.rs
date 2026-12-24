@@ -19,6 +19,7 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         Action::MoveLibrary | Action::ShowLibrary | Action::ConnectDisk => {
             ("Show the folders", Command::Folders)
         }
+        Action::FullDisk => ("Show what takes the space", Command::Folders),
         Action::KeepLibrary => ("Use the empty folder…", Command::KeepLibrary),
         Action::AddSongs => ("Add songs from a folder", Command::Folders),
         Action::AddSong => ("Add a song", Command::AddSong),

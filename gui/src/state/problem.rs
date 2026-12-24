@@ -16,6 +16,7 @@ pub enum Action {
     ShowLibrary,
     ConnectDisk,
     KeepLibrary,
+    FullDisk,
     AddSongs,
     AddSong,
     LoginSpotify,

@@ -2,7 +2,7 @@
 
 use cpui::{IconName, Ui};
 
-use crate::state::setup::{Folders, Place};
+use crate::state::setup::{Folders, Place, Trash};
 use crate::text::{bytes, count_tracks};
 use crate::theme::space;
 
@@ -18,6 +18,8 @@ pub enum FolderEvent {
     Forget,
     /// Use the library in another folder.
     Use,
+    /// Delete for good what is in the trash.
+    EmptyTrash(Trash),
 }
 
 /// `busy` while something is being done with the library.
@@ -33,6 +35,9 @@ pub fn folders(ui: &mut Ui<'_>, folders: &Folders, busy: bool) -> Option<FolderE
             [("Your songs", &folders.songs, songs), ("Your playlists", &folders.playlists, playlists)]
         {
             event = ui.key(name, |ui| one(ui, name, place, &items)).or(event.take());
+        }
+        if folders.trash.size > 0 && trash(ui, &folders.trash, busy) {
+            event = Some(FolderEvent::EmptyTrash(folders.trash));
         }
         if let Some(going) = &folders.unfinished_move {
             event = unfinished(ui, going.in_use, &going.folder, busy).or(event.take());
@@ -75,6 +80,25 @@ fn one(ui: &mut Ui<'_>, name: &str, place: &Place, items: &str) -> Option<Folder
         }
     });
     event
+}
+
+/// Whether it is to be emptied.
+fn trash(ui: &mut Ui<'_>, trash: &Trash, busy: bool) -> bool {
+    let mut empty = false;
+    ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
+        ui.column().w_fill().gap(space::HAIR).children(|ui| {
+            ui.text("Trash").font_medium();
+            let place = if trash.same_disk { "" } else { " It is on another disk than your songs." };
+            let about = format!(
+                "{}, {}. They went with a daily playlist, or were there twice.{place}",
+                count_tracks(trash.songs),
+                bytes(trash.size)
+            );
+            ui.text(about).muted().text_sm().w_fill();
+        });
+        empty = ui.button("Empty the trash…").icon(IconName::Trash).ghost().disabled(busy).clicked();
+    });
+    empty
 }
 
 fn unfinished(ui: &mut Ui<'_>, in_use: bool, folder: &str, busy: bool) -> Option<FolderEvent> {

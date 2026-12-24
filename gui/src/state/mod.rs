@@ -68,6 +68,7 @@ pub mod suggestions;
 pub mod tags;
 pub mod taste;
 pub mod trail;
+pub mod trash;
 pub mod upkeep;
 pub mod versions;
 pub mod wanted;
