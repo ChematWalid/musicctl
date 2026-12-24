@@ -56,6 +56,8 @@ pub struct Fake {
     pub searches: Mutex<Vec<String>>,
     /// The command line that is answered only when this is another one.
     pub held: Mutex<Option<String>>,
+    /// How often it was asked for that.
+    pub waits: Mutex<u32>,
     /// The files whose covers it was asked for, by command.
     covers: Mutex<Vec<Vec<String>>>,
     /// Answers to commands that start with this text, instead of success.
@@ -104,7 +106,7 @@ impl Fake {
 }
 
 impl Client for Fake {
-    /// All have the same cover, except these.
+    /// All have the same cover, except these. An answer that is held tells what was true when it was asked for.
     fn command(&self, args: &[String]) -> Result<Envelope, String> {
         let line = args.join(" ");
         if args[0] == "cover" {
@@ -143,10 +145,14 @@ impl Client for Fake {
         {
             self.calls.lock().unwrap().push(line.clone());
         }
+        let result = self.result(&line);
+        if self.held.lock().unwrap().as_ref() == Some(&line) {
+            *self.waits.lock().unwrap() += 1;
+        }
         while self.held.lock().unwrap().as_ref() == Some(&line) {
             std::thread::sleep(Duration::from_millis(1));
         }
-        Ok(serde_json::from_value(self.result(&line)).unwrap())
+        Ok(serde_json::from_value(result).unwrap())
     }
     /// The event overtakes the answer.
     fn start(&self, args: &[String]) -> Result<JobId, String> {

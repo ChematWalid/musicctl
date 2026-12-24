@@ -52,17 +52,35 @@ fn other_playlists_are_added_to_one() {
     assert_eq!(lines, ["merge --playlist=Mix --no-dupes -- Other"]);
 }
 
+/// It is saved under another name than the typed one. The playlists were asked for before it was made, and
+/// that answer, without it, comes when it is open.
 #[test]
-fn a_part_of_a_playlist_becomes_a_new_one() {
+fn a_part_of_a_playlist_becomes_a_new_one_and_stays_open() {
     let (client, mut harness) = start();
+    *client.held.lock().unwrap() = Some("list".into());
+    harness.app.shared.stale = true;
+    draw_until(&mut harness, "the playlists are asked for", |_| *client.waits.lock().unwrap() == 1);
+    answer(&client, "list", json!([{"name": "Mix", "tracks": 3}, {"name": "Mix_part", "tracks": 1}]));
+    answer(&client, "list -", json!([{"index": 1, "label": "A - One", "title": "One", "file": "One.mp3"}]));
+    answer(&client, "slice", json!({"playlist": "Mix_part", "tracks": 1}));
+
     more(&mut harness, "New playlist from this…");
+    harness.click(Role::TextInput, "Name");
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("Mix/part");
     harness.click(Role::TextInput, "Artist contains");
     harness.type_text("Mira");
     calls(&client);
     harness.click(Role::Button, "Create");
     let lines = until_called(&client, &mut harness, "slice");
-    assert_eq!(lines, ["slice --into=Mix (part) --artist=Mira -- Mix"]);
-    wait(&mut harness, |gui| gui.browse.source == Source::Playlist("Mix (part)".into()));
+    assert_eq!(lines, ["slice --into=Mix/part --artist=Mira -- Mix"]);
+    let made = Source::Playlist("Mix_part".into());
+    wait(&mut harness, |gui| gui.browse.source == made && !gui.browse.tracks.loading);
+
+    *client.held.lock().unwrap() = None;
+    wait(&mut harness, idle);
+    assert!(harness.app.shared.has(&made), "the list was read again");
+    assert_eq!(harness.app.browse.source, made);
 }
 
 #[test]
