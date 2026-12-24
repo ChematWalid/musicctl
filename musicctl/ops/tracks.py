@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.config import MusicConfig
-from ..core.lock import LibraryBusyError
+from ..core.lock import LibraryBusyError, library_lock
 from ..core.manifest import unpin_track
 from ..core.merged import merged_files
 from ..core.models import PlaylistEntry, TrackResult
@@ -51,13 +51,18 @@ def _download(
 
 
 def _with_details(cfg: MusicConfig, found: TrackResult, track: Candidate) -> TrackResult:
-    """The new file with all artists, the album and its cover, as far as `track` has them."""
+    """
+    The new file with all artists, the album and its cover, as far as `track` has them.
+
+    Somebody else may write tags into it already, so the library is locked for that.
+    """
     known = {"artist": track.artist, "title": track.title, "album": track.tags.album}
     try:
-        with rewriting(found.path, cfg.playlists_dir) as copy:
+        image = cover(track.picture) if track.picture else None
+        with library_lock(cfg.state_dir), rewriting(found.path, cfg.playlists_dir) as copy:
             write_fields(copy, {name: [value] for name, value in known.items() if value})
-        if track.picture and (image := cover(track.picture)):
-            with rewriting(found.path, cfg.playlists_dir) as copy:
+        if image:
+            with library_lock(cfg.state_dir), rewriting(found.path, cfg.playlists_dir) as copy:
                 write_cover(copy, image)
     except MusicctlError as exc:
         log.debug("%s: %s", found.path.name, exc)
