@@ -50,18 +50,14 @@ fn a_change_that_takes_long_says_so_and_a_quick_one_does_not() {
         harness.app.shared.send(Box::new(|model, ui| model.shared.shuffle_playlist(ui, "Mix")));
         draw_until(&mut harness, "the change", |harness| harness.app.shared.editing);
         harness.frame();
-        assert!(!says_that_it_works(&harness), "it may end at once");
+        assert!(!shows(&harness, WORKING), "it may end at once");
         harness.advance(PATIENCE);
         harness.frame();
         harness.frame();
-        assert!(says_that_it_works(&harness), "{width}");
+        assert!(shows(&harness, WORKING), "{width}");
         picture(&harness, &format!("slow-change-{width}"));
         *client.held.lock().unwrap() = None;
         wait(&mut harness, idle);
-        assert!(!says_that_it_works(&harness), "{width}: it has ended");
+        assert!(!shows(&harness, WORKING), "{width}: it has ended");
     }
-}
-
-fn says_that_it_works(harness: &Harness<Gui>) -> bool {
-    shows(harness, WORKING) || harness.find(Role::Image, WORKING).is_some()
 }
