@@ -45,7 +45,8 @@ pub fn first_steps(ui: &mut Ui<'_>) -> Option<FirstStep> {
 pub fn ask_for_suggestions(ui: &mut Ui<'_>, answering: bool) -> Option<bool> {
     ui.row().w_fill().gap(space::LARGE).items_center().children(|ui| {
         let words = "Songs that you do not have yet can be shown here. To find them, the names of songs that \
-                     you play are sent to YouTube Music, about once a day. Nothing is downloaded until you \
+                     you play, and the genres and artists that you like, are sent to YouTube Music, about once a \
+                     day. Nothing is downloaded until you \
                      choose it.";
         ui.column().w_fill().max_w(size::FORM).children(|ui| drop(ui.text(words).muted().w_fill()));
         let yes = ui.button("Allow").large().outline().disabled(answering);
