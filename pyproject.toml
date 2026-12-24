@@ -9,7 +9,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "musicctl"
-version = "0.1.0"
+version = "0.2.0"
 description = "Manage a local music library and keep playlists in sync across players and services."
 readme = "README.md"
 requires-python = ">=3.12.7,!=3.13.0"
