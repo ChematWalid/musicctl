@@ -58,7 +58,8 @@ def _is_address(host: str) -> bool:
 
 class _Handler(BaseHTTPRequestHandler):
     server: RpcServer
-    protocol_version = "HTTP/1.1"  # clients may keep the connection open
+    protocol_version = "HTTP/1.1"
+    """Clients may keep the connection open."""
     disable_nagle_algorithm = True
     timeout = IDLE_SECONDS
 
@@ -81,10 +82,14 @@ class _Handler(BaseHTTPRequestHandler):
         return None
 
     def do_POST(self) -> None:
-        """Answer one JSON-RPC request or batch."""
+        """
+        Answer one JSON-RPC request or batch.
+
+        The body of a refused request was not read, so the connection ends.
+        """
         refusal = self._refusal() or self._body_refusal()
         if refusal is not None:
-            self.close_connection = True  # the body was not read
+            self.close_connection = True
             self._send(refusal[0], {"error": refusal[1]})
             return
         body = self.rfile.read(int(self.headers["Content-Length"]))
@@ -92,7 +97,11 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(HTTPStatus.OK if response is not None else HTTPStatus.NO_CONTENT, response)
 
     def do_GET(self) -> None:
-        """Send events (Server-Sent Events) until the client or the server goes away."""
+        """
+        Send events (Server-Sent Events) until the client or the server goes away.
+
+        Writing fails when the client is gone.
+        """
         self.close_connection = True
         refusal = self._refusal()
         if refusal is None and self.path != "/events":
@@ -111,7 +120,7 @@ class _Handler(BaseHTTPRequestHandler):
                 try:
                     event = events.get(timeout=HEARTBEAT_SECONDS)
                 except queue.Empty:
-                    self.wfile.write(b":\n\n")  # fails when the client is gone
+                    self.wfile.write(b":\n\n")
                     continue
                 if event is None:
                     return

@@ -47,10 +47,10 @@ def _choices(setting: Setting, value: Any, cfg: MusicConfig) -> list[Choice]:
 
 
 def describe(setting: Setting, group: str, cfg: MusicConfig) -> dict[str, Any]:
-    """One setting as JSON."""
+    """One setting as JSON. A known name may be written in capitals."""
     stored, default = _stored(cfg.raw, setting.key), _default(setting, cfg)
     value = default if stored is None else redact(stored)
-    if setting.kind == "choice" and isinstance(value, str):  # a known name may be written in capitals
+    if setting.kind == "choice" and isinstance(value, str):
         spelled = {c.value.casefold(): c.value for c in setting.choices(cfg)} if setting.choices else {}
         value = spelled.get(value.casefold(), value)
     texts = {name: getattr(setting, name) for name in ("label", "help", "danger", "example", "path")}

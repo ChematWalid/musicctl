@@ -17,13 +17,15 @@ The [README](README.md) says how to install musicctl, [SPEC.md](SPEC.md) what it
 6. **New kinds are entries** in a registry or table: a player, sink, source, stage or command is never another
    branch somewhere else.
 7. **No silent errors.** Handle, log or raise.
-8. **Names over comments.** Comments say why. Public functions have a docstring.
+8. **Names, not comments.** Code says itself what it does. Why it does so, a limit or a trap of a system is a name, a
+   small function, the docstring of a function or constant, or the name of a test. Public functions have a docstring.
+   Python has only the comments that tools read, such as `# type: ignore[...]` and `# noqa: ...`.
 9. **Tests come first where there is logic**, are named after what they show, and need no window, bus or
    network. A bug gets a test that fails without the fix.
 10. **Reuse before you write, and delete before you add.** No options or layers for later. A known limit is
-    marked `shortcut: <limit>, <when to upgrade>`.
+    marked `shortcut: <limit>, <when to upgrade>` in the docstring.
 
-`tests/test_architecture.py` checks lengths, imports, colours and sizes. Its exceptions each have a reason;
+`tests/test_architecture.py` checks lengths, imports, comments, colours and sizes. Its exceptions each have a reason;
 one that is not needed any more has to go.
 
 ## Before a pull request

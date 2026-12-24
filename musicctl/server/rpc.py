@@ -18,7 +18,11 @@ TYPES: dict[str, type] = {"args": list, "pipeline": str, "job": int, "key": str,
 
 
 def bad_params(method: Callable[..., Any], params: Any) -> str:
-    """Why `params` cannot be passed to `method` ("" when they can)."""
+    """
+    Why `params` cannot be passed to `method` ("" when they can).
+
+    The type is compared exactly, since true is an `int` for `isinstance`.
+    """
     if not isinstance(params, dict):
         return "params must be an object"
     try:
@@ -28,7 +32,7 @@ def bad_params(method: Callable[..., Any], params: Any) -> str:
         return f"wrong or missing params (known: {known})"
     for name, value in params.items():
         expected = TYPES.get(name, bool)
-        if type(value) is not expected:  # true is an int for isinstance
+        if type(value) is not expected:
             return f"{name} must be a {expected.__name__}"
     if not all(isinstance(a, str) for a in params.get("args", [])):
         return "args must be a list of strings"
