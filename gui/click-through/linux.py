@@ -63,8 +63,7 @@ def everything() -> Iterator[tuple[str, Any]]:
         try:
             node.clear_cache()
             states = node.get_state_set()
-            usable = states.contains(Atspi.StateType.SENSITIVE) or not node.get_n_actions()
-            if usable and states.contains(Atspi.StateType.SHOWING):
+            if states.contains(Atspi.StateType.SHOWING) and states.contains(Atspi.StateType.SENSITIVE):
                 yield node.get_name() or "", node.get_extents(Atspi.CoordType.SCREEN)
             waiting += [child for i in range(node.get_child_count()) if (child := node.get_child_at_index(i))]
         except GLib.Error:
