@@ -197,7 +197,8 @@ def _tidy(folder: Path, used: set[str]) -> int:
     """
     Drop pictures that are not `used`, and the oldest ones when it is too much. Returns how many bytes are free.
 
-    shortcut: drops the oldest, not the least used; matters once a library has 512 MiB of covers.
+    shortcut: drops the oldest, not the least used, and each process counts the room on its own, so `serve` and the
+    phone together can go over the limit until one of them tidies again; matters once a library has 512 MiB of covers.
     """
     files = [(p, p.stat()) for p in folder.iterdir() if p.suffix in SUFFIXES]
     too_much = sum(st.st_size for p, st in files if p.name in used) > MAX_CACHE_BYTES
