@@ -14,7 +14,7 @@ from typing import Any
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
 from ..core.secrets import require_secret
-from ..errors import MusicctlError
+from ..errors import MusicctlError, SettingError
 from ..formats.m3u import M3U
 from ..remotes import (
     REMOTES,
@@ -137,7 +137,7 @@ class JellyfinSink:
     def _client(self, cfg: MusicConfig) -> JellyfinClient:
         opts = options(cfg, "jellyfin")
         if not opts.get("url") or not opts.get("user_id"):
-            raise MusicctlError("[sinks.jellyfin] needs url and user_id.")
+            raise SettingError("sinks.jellyfin.url", "is needed, and user_id beside it.")
         return JellyfinClient(str(opts["url"]), str(opts["user_id"]), require_secret("jellyfin.token"))
 
     def default_enabled(self, cfg: MusicConfig) -> bool:

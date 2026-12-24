@@ -20,7 +20,12 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, phone: &mut Phone, drafts: &mu
         Some(status) => {
             event = parts(ui, shared, status, drafts);
         }
-        None => loaded(ui, &phone.status, |_, _| {}),
+        None => {
+            loaded(ui, &phone.status, |_, _| {});
+            if phone.status.error.is_some() {
+                group(ui, shared, drafts, PHONE);
+            }
+        }
     });
     if let Some(login) = &phone.login {
         event = phone_password(ui, login).or(event);

@@ -1,6 +1,6 @@
 //! What the user can do about a problem.
 
-use super::problem::Action;
+use super::problem::{Action, Problem};
 use super::shared::Shared;
 use crate::nav::Command;
 
@@ -24,21 +24,36 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         Action::AddSongs => ("Add songs from a folder", Command::Folders),
         Action::AddSong => ("Add a song", Command::AddSong),
         Action::InstallPrograms | Action::UpdatePrograms => ("Show the programs", Command::Programs),
-        Action::EditSettings | Action::CreateConfig => ("Open Settings", Command::Settings),
+        Action::EditSettings => ("Open Settings", Command::Setting),
+        Action::CreateConfig => ("Open Settings", Command::Settings),
         Action::RestoreConfig => ("Use the last settings that worked", Command::RestoreSettings),
         Action::SetAside => ("Go on without it…", Command::SetAside),
         Action::SmartStarters => ("Choose a rule", Command::Rules),
+        Action::EditRules => ("Show the rules", Command::Rules),
         Action::CountPlays => ("Count what I listen to", Command::CountPlays),
         Action::ImportHistory => ("Choose the file from Spotify", Command::ImportPlays),
         Action::ChooseTaste => ("Choose what you like", Command::Taste),
         Action::NextSong => ("Next song", Command::Next),
         Action::RefreshPlayers => ("Update the players", Command::UpdatePlayers),
         Action::PreviewSync | Action::PruneOrphans => ("Show what a sync would delete", Command::Orphans),
-        Action::Undo | Action::Versions | Action::EarlierDays | Action::Nothing => return None,
+        Action::Undo | Action::Versions | Action::EarlierDays | Action::Nothing => {
+            return None;
+        }
     })
 }
 
+/// The one for `why`, which knows its folder.
+pub fn way_out(why: &Problem) -> Option<(&'static str, Command)> {
+    remedy(why.action).or((!why.folder.is_empty()).then_some(("Open the folder", Command::OpenFolder)))
+}
+
 impl Shared {
+    /// The one for a message about `why`, which is remembered for its button.
+    pub fn way_out(&self, why: &Problem) -> Option<(&'static str, Command)> {
+        why.remember();
+        self.remedy(why.action).or_else(|| way_out(why))
+    }
+
     /// The one for a message that has room for one, and nothing that the system here cannot do.
     pub fn remedy(&self, action: Action) -> Option<(&'static str, Command)> {
         if action.is_missing_disk() {

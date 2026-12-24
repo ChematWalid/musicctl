@@ -76,7 +76,7 @@ impl Shared {
     /// Says why the player did not do it, with a button for what helps.
     pub(super) fn player_failed(&mut self, ui: &mut Ui<'_>, why: Problem) {
         let toast = message(ui, &why.text).danger().key(PLAYER);
-        if let Some((name, command)) = self.remedy(why.action) {
+        if let Some((name, command)) = self.way_out(&why) {
             toast.action(name, command);
         }
         self.controls.error = why.text;

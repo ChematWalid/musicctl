@@ -9,6 +9,7 @@ from typing import Any
 
 from ..core.config import MusicConfig, resolve_config_path
 from ..core.toml import set_key
+from ..errors import SettingError
 from ..ops.config_file import rewrite
 from ..smart.context import EvalContext
 from .names import names_of
@@ -39,12 +40,12 @@ class Taste:
 def _names(cfg: MusicConfig, key: str) -> tuple[str, ...]:
     value = cfg.section("recommend").get(key, [])
     if not isinstance(value, list) or not all(isinstance(name, str) for name in value):
-        raise ValueError(f"Config key recommend.{key} must be a list of names")
+        raise SettingError(f"recommend.{key}", "must be a list of names")
     return tuple(dict.fromkeys(filter(None, map(str.strip, value))))
 
 
 def taste(cfg: MusicConfig) -> Taste:
-    """What the config says. Raises `ValueError` for a value that means nothing."""
+    """What the config says. Raises `SettingError` for a value that means nothing."""
     return Taste(_names(cfg, "genres"), _names(cfg, "artists"))
 
 

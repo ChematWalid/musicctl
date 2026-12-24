@@ -14,7 +14,7 @@ from typing import Any, Literal
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.secrets import saved_secret
-from ..errors import NoTimersError, UsageError
+from ..errors import NoTimersError, SettingError
 from ..platform.reading import read_json_if_there
 from ..settings.secrets import save
 from . import timers
@@ -81,16 +81,16 @@ APPS = (
 
 
 def settings(cfg: MusicConfig) -> PhoneSettings:
-    """What the config says. Raises `UsageError` for what cannot be."""
+    """What the config says. Raises `SettingError` for what cannot be."""
     table = cfg.section("phone")
     known = {name: table[name] for name in asdict(DEFAULTS) if name in table}
     found = PhoneSettings(**known)
     if found.reach not in HOSTS:
-        raise UsageError(f"[phone] reach is one of {', '.join(HOSTS)}.")
+        raise SettingError("phone.reach", f"must be one of {', '.join(HOSTS)}.")
     if type(found.port) is not int or found.port not in PORTS:
-        raise UsageError(f"[phone] port is a number from {PORTS[0]} to {PORTS[-1]}.")
+        raise SettingError("phone.port", f"must be a number from {PORTS[0]} to {PORTS[-1]}.")
     if not isinstance(found.user, str) or not found.user.strip():
-        raise UsageError("[phone] user is a name.")
+        raise SettingError("phone.user", "must be a name.")
     return found
 
 

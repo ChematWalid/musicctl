@@ -39,8 +39,8 @@ pub struct Setting {
     pub key: String,
     #[serde(rename = "type")]
     pub kind: Kind,
-    group: String,
-    advanced: bool,
+    pub group: String,
+    pub advanced: bool,
     pub label: String,
     pub help: String,
     /// What is asked before it is set, or switched on; empty when that destroys nothing.
@@ -132,6 +132,11 @@ impl Options {
             }
         }
         groups
+    }
+
+    /// The tab of the usual ones, or that of the rarely needed ones, has a field for `key` now.
+    pub fn shows(&self, key: &str, advanced: bool) -> bool {
+        self.groups(advanced).iter().any(|(_, settings)| settings.iter().any(|it| it.key == key))
     }
 
     fn is_wanted(&self, setting: &Setting) -> bool {
@@ -268,6 +273,7 @@ impl Model {
     /// Shows the config file as it is now.
     pub fn config_changed(&mut self) {
         self.settings.config.reload();
+        self.settings.drafts.wrong = None;
         self.shared.options.reload();
     }
 }

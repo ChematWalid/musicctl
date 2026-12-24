@@ -164,7 +164,7 @@ def evaluate(rule: SmartRule, ctx: EvalContext) -> list[Candidate]:
             the songs that the rule keeps out.
     """
     if gone := [name for name in rule.playlists if ctx.is_gone(name)]:
-        raise PlaylistNotFoundError(f"Playlist not found: {', '.join(gone)}")
+        raise PlaylistNotFoundError(f"Playlist not found: {', '.join(gone)}", action="edit_rules")
     with ctx.counting(rule.history):
         selected = [c for c in candidates(rule, ctx) if all(f(rule, c, ctx) for f in FILTERS)]
     sort_tracks(selected, rule.sort, rule.reverse)

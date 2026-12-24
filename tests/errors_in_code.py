@@ -18,12 +18,12 @@ type Place = tuple[str, str]
 
 
 def _with_action(kind: type[MusicctlError] = MusicctlError) -> set[str]:
-    own = {kind.__name__} if kind.action else set()
+    own = {kind.__name__} if kind.action or "folder" in kind.__annotations__ else set()
     return own.union(*(_with_action(it) for it in kind.__subclasses__()))
 
 
 LEADS_ON = _with_action()
-"""Errors that always have the same action, or get it where they are made."""
+"""Errors that always have the same action, or name the folder of the file that they are about."""
 
 
 def _told(node: ast.AST) -> ast.Call | None:

@@ -15,7 +15,7 @@ from ..core import secrets
 from ..core.config import MusicConfig, load_config
 from ..core.lock import library_lock
 from ..core.signals import on_stop
-from ..errors import MusicctlError
+from ..errors import MusicctlError, SettingError
 from ..services import phone
 from ..services.timers import PHONE_LOCK
 from .api import Api
@@ -63,14 +63,14 @@ def _stamp(config: Path | None) -> Stamp:
 
 @contextmanager
 def _server(cfg: MusicConfig) -> Iterator[None]:
-    """Answers inside the block. Raises `MusicctlError` when the port is taken."""
+    """Answers inside the block. Raises `SettingError` when the port is taken."""
     chosen = phone.settings(cfg)
     api = Api(Login(chosen.user, phone.password(cfg)), Library(open_app(cfg)), seen=Seen(cfg))
     try:
         server = PhoneServer(api, chosen.host, chosen.port)
     except OSError as exc:
-        raise MusicctlError(
-            f"Port {chosen.port} cannot be used ({exc.strerror}). Another one can be set: [phone] port."
+        raise SettingError(
+            "phone.port", f"is {chosen.port}, which cannot be used ({exc.strerror}): choose another one."
         ) from exc
     with server:
         threading.Thread(target=server.serve_forever, daemon=True).start()

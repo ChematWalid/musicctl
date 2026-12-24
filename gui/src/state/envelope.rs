@@ -33,6 +33,10 @@ pub struct Failure {
     /// What it leads to.
     #[serde(default)]
     pub action: Action,
+    #[serde(default)]
+    pub setting: String,
+    #[serde(default)]
+    pub folder: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -94,10 +98,11 @@ impl Envelope {
 
     /// Why the command failed, and what that leads to.
     pub fn problem(&self) -> Problem {
-        let action = self.error.as_ref().map(|error| error.action).unwrap_or_default();
-        let is_hint = self.error.as_ref().is_some_and(|error| error.kind == NOTHING_YET);
-        let detail = self.error.as_ref().map(|error| error.detail.clone()).unwrap_or_default();
-        Problem { text: self.message(), detail, action, is_hint }
+        let text = self.message();
+        let Some(Failure { kind, detail, action, setting, folder, .. }) = self.error.clone() else {
+            return text.into();
+        };
+        Problem { text, detail, action, setting, folder, is_hint: kind == NOTHING_YET }
     }
 
     /// Why the command failed.

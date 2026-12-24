@@ -1,5 +1,6 @@
 //! What went wrong, and what musicctl says that it leads to.
 
+use std::cell::RefCell;
 use std::ops::Deref;
 
 use serde::Deserialize;
@@ -31,6 +32,7 @@ pub enum Action {
     SetAside,
     SetSecret,
     SmartStarters,
+    EditRules,
     CountPlays,
     ImportHistory,
     NextSong,
@@ -58,8 +60,29 @@ pub struct Problem {
     /// The same in the words of a program, for who knows them.
     pub detail: String,
     pub action: Action,
+    /// The key of the setting that is wrong.
+    pub setting: String,
+    /// Where the file is that cannot be read or written.
+    pub folder: String,
     /// It is normal at the start, and nothing went wrong.
     pub is_hint: bool,
+}
+
+thread_local! {
+    /// What the last button was about. Here, as a button only has the name of its command.
+    static ASKED: RefCell<Problem> = RefCell::default();
+}
+
+impl Problem {
+    /// Its button leads there, once it is pressed.
+    pub fn remember(&self) {
+        ASKED.set(self.clone());
+    }
+
+    /// The one that was remembered last.
+    pub fn remembered() -> Problem {
+        ASKED.take()
+    }
 }
 
 impl Deref for Problem {

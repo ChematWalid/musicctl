@@ -251,6 +251,10 @@ cpui::actions! {
         LookAgain = "look-again",
         /// Goes on with a folder of the library that is empty and another one than before.
         KeepLibrary = "keep-library",
+        /// Shows the setting that a message is about.
+        Setting = "setting",
+        /// Opens the folder that a message is about.
+        OpenFolder = "open-folder",
         /// Counts what is played from now on.
         CountPlays = "count-plays",
         /// Lets the user choose the file with the plays of earlier years.

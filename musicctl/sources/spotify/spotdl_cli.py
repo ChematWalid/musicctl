@@ -42,7 +42,8 @@ def spotdl_command(
     if secret:
         if (python := resolve_spotdl_python(spotdl_bin)) is None:
             raise MusicctlError(
-                f"{spotdl_bin} cannot get the secret of your Spotify app: install it with uv."
+                f"{spotdl_bin} cannot get the secret of your Spotify app: install it with uv.",
+                action="install_programs",
             )
         cmd = [python, str(HELPERS_DIR / "spotdl_secret.py"), *args]
         env = os.environ | {SECRET_VARIABLE: secret}

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ...core.config import MusicConfig
 from ...core.fsutil import LINK_MODES, remove_empty
-from ...errors import MusicctlError, UsageError
+from ...errors import MusicctlError, UnusableFileError, UsageError
 from ...platform.drives import (
     free_space,
     refused_names,
@@ -39,7 +39,7 @@ def _is_used(folder: Path) -> bool:
 
 def _writable(folder: Path) -> None:
     if not can_change(folder):
-        raise MusicctlError(f"Cannot write in {folder}: you have no right to.")
+        raise UnusableFileError(f"Cannot write in {folder}: you have no right to.", folder)
 
 
 def check(cfg: MusicConfig, folder: Path) -> Plan:
@@ -54,7 +54,9 @@ def check(cfg: MusicConfig, folder: Path) -> Plan:
     if not any(above.is_dir() for above in folder.parents):
         raise UsageError(f"There is no drive for {folder}.")
     if not old.is_dir():
-        raise MusicctlError(f"The folder of the songs is not there: {old}. Is its disk connected?")
+        raise MusicctlError(
+            f"The folder of the songs is not there: {old}. Connect its disk first.", action="connect_disk"
+        )
     tracks, playlists = folder / TRACKS, folder / PLAYLISTS
     if tracks == old and playlists == old_playlists:
         raise UsageError(f"The library is in {folder} already.")
@@ -79,7 +81,8 @@ def enough_space(files: list[Path], folder: Path) -> None:
     if needed > free:
         raise MusicctlError(
             f"There is too little space in {folder}: {needed / 1024**3:.1f} GB are needed, "
-            f"{free / 1024**3:.1f} GB are free."
+            f"{free / 1024**3:.1f} GB are free.",
+            action="full_disk",
         )
 
 

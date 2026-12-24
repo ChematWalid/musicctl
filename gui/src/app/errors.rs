@@ -22,7 +22,7 @@ impl Gui {
             let key = self.error.next(ui, self.page);
             let toast =
                 message(ui, "That did not work").danger().description(&error.text).key(key).persistent();
-            if let Some((name, command)) = self.shared.remedy(error.action) {
+            if let Some((name, command)) = self.shared.way_out(&error) {
                 toast.action(name, command);
             }
             self.error_text = error.text;

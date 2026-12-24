@@ -61,7 +61,7 @@ pub fn report(model: &mut Model, ui: &mut Ui<'_>, title: &str, result: Result<En
     let why = error.unwrap_or_else(|| warnings.join("\n").into());
     if why.is_hint {
         let toast = message(ui, &why.text);
-        if let Some((name, command)) = model.shared.remedy(why.action) {
+        if let Some((name, command)) = model.shared.way_out(&why) {
             toast.action(name, command);
         }
         return;

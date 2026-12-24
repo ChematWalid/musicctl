@@ -187,7 +187,9 @@ def _scrobble(cfg: MusicConfig, names: list[str], source: str, dry_run: bool) ->
     cursors = load_cursors(cfg)
     chosen = targets(cfg, names)
     if not chosen:
-        raise MusicctlError("No scrobble target configured: set [listenbrainz] user or [lastfm] user.")
+        raise MusicctlError(
+            "No scrobble target configured: set [listenbrainz] user or [lastfm] user.", action="edit_settings"
+        )
     seen = [cursors.get(_cursor_key(source, t.name)) for t in chosen]
     oldest = None if None in seen else min(c for c in seen if c is not None)
     all_plays = [p for p in _new_plays(cfg, source, oldest) if eligible(p)]

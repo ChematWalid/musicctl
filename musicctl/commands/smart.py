@@ -81,7 +81,7 @@ def _row(ctx: Context, rule: SmartRule) -> dict[str, Any]:
 
 def _list(ctx: Context) -> None:
     rules = _select(ctx)
-    if not rules:
+    if not ctx.cfg.section("smart"):
         log.info("There are no smart playlists yet.", extra={"action": "smart_starters"})
     ctx.out.emit([_row(ctx, r) for r in rules], "\n".join(r.name for r in rules))
 
@@ -122,7 +122,9 @@ def _refresh(ctx: Context) -> None:
             results = refresh_rules(ctx.cfg, ctx.store, rules, progress=ctx.steps())
     if rules and not results:
         names = ", ".join(r.name for r in rules)
-        raise PlaylistNotFoundError(f"Not filled: {names}. A playlist that the rule names is gone.")
+        raise PlaylistNotFoundError(
+            f"Not filled: {names}. A playlist that the rule names is gone.", action="edit_rules"
+        )
     ctx.refresh([r.name for r in results])
     ctx.out.emit(
         [vars(r) for r in results], "\n".join(f"{r.name}: {count(r.tracks, 'song')}" for r in results)

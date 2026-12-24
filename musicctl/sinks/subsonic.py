@@ -17,7 +17,7 @@ from typing import Any
 from ..core.config import MusicConfig
 from ..core.models import PlaylistEntry
 from ..core.secrets import require_secret
-from ..errors import MusicctlError
+from ..errors import MusicctlError, SettingError
 from ..formats.m3u import M3U
 from ..remotes import (
     REMOTES,
@@ -141,7 +141,7 @@ class SubsonicSink:
     def _client(self, cfg: MusicConfig) -> SubsonicClient:
         opts = options(cfg, "subsonic")
         if not opts.get("url") or not opts.get("user"):
-            raise MusicctlError("[sinks.subsonic] needs url and user.")
+            raise SettingError("sinks.subsonic.url", "is needed, and user beside it.")
         return SubsonicClient(str(opts["url"]), str(opts["user"]), require_secret("subsonic.password"))
 
     def default_enabled(self, cfg: MusicConfig) -> bool:

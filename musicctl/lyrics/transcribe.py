@@ -22,7 +22,7 @@ from ..core.lock import library_lock
 from ..core.naming import fold
 from ..core.progress import StepProgress, no_progress
 from ..download.tools import find_bin
-from ..errors import MusicctlError, UsageError
+from ..errors import MusicctlError, SettingError
 from ..platform.files import read_bytes
 from ..platform.processes import low_priority
 from ..platform.programs import find_program
@@ -67,23 +67,25 @@ class Whisper:
         Settings from `[lyrics] whisper_cli` / `whisper_model`.
 
         Raises:
-            UsageError: If whisper-cli or the model file is missing (nothing is ever downloaded).
+            SettingError: If whisper-cli or the model file is missing (nothing is ever downloaded).
         """
         section = cfg.section("lyrics")
         name = str(section.get("whisper_cli", WHISPER_CLI))
         cli = find_program(os.path.expanduser(name))
         if cli is None:
-            raise UsageError(
-                f"'{name}' not found. Install whisper.cpp (https://github.com/ggml-org/whisper.cpp) "
-                "or set [lyrics] whisper_cli to its whisper-cli program."
+            raise SettingError(
+                "lyrics.whisper_cli",
+                f"names '{name}', which is not found. Install whisper.cpp "
+                "(https://github.com/ggml-org/whisper.cpp), or choose its program whisper-cli.",
             )
         configured = str(section.get("whisper_model", ""))
         model = Path(configured).expanduser()
         if not model.is_file():
             problem = f"{model} does not exist" if configured else "it is not set"
-            raise UsageError(
-                f"[lyrics] whisper_model must name a whisper.cpp model file, but {problem}. "
-                "Download one, e.g. ggml-small.bin, from https://huggingface.co/ggerganov/whisper.cpp"
+            raise SettingError(
+                "lyrics.whisper_model",
+                f"must name a whisper.cpp model file, but {problem}. "
+                "Download one, e.g. ggml-small.bin, from https://huggingface.co/ggerganov/whisper.cpp",
             )
         return cls(cli, model, find_bin("ffmpeg"), language)
 
@@ -108,7 +110,10 @@ class Whisper:
                 raise MusicctlError(f"whisper-cli wrote no result: {errors}")
             data = json.loads(read_bytes(result).decode("utf-8", errors="replace"), strict=False)
         if not data["model"]["multilingual"] and self.language not in ("en", "english"):
-            raise MusicctlError(f"{self.model.name} only knows English; use another model or --language en")
+            raise SettingError(
+                "lyrics.whisper_model",
+                f"names {self.model.name}, which only knows English: use another model or --language en",
+            )
         return clean([LyricLine(int(s["offsets"]["from"]), s["text"]) for s in data["transcription"]])
 
 

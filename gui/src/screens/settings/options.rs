@@ -7,6 +7,7 @@ use crate::components::counting_settings::{ALL, counting_settings};
 use crate::components::daily_settings::{DailyChange, daily_settings};
 use crate::components::loaded::loaded;
 use crate::components::offer_counting::no_counting;
+use crate::components::problem::problem;
 use crate::components::setting_field::{SettingEvent, setting_field};
 use crate::screens::previews;
 use crate::state::config::Drafts;
@@ -115,6 +116,13 @@ pub fn group(ui: &mut Ui<'_>, shared: &mut Shared, drafts: &mut Drafts, name: &s
 
 fn field(ui: &mut Ui<'_>, shared: &Shared, setting: &Setting, drafts: &mut Drafts) -> Option<SettingEvent> {
     let event = setting_field(ui, setting, drafts);
+    if let Some(wrong) = drafts.wrong.as_mut().filter(|wrong| wrong.why.setting == setting.key) {
+        let place = ui.column().w_fill();
+        let ((), place) = place.children_with_response(|ui| problem(ui, &wrong.why.text));
+        if !std::mem::replace(&mut wrong.is_seen, true) {
+            ui.scroll_into_view(&place);
+        }
+    }
     if let Some(sync) = sync_for(setting.action) {
         previews::show(ui, shared, &sync);
     }

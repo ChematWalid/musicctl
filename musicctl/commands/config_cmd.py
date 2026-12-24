@@ -30,7 +30,7 @@ from ..platform.programs import EDITOR, find_program
 from ..platform.reading import read_text
 from ..settings.change import danger_of, parse_value
 from ..settings.describe import as_text, options
-from ..smart.refresh import configured_rules
+from ..smart.rules import rules_from_config
 from ..ui.prompt import confirm
 from . import config_secret
 from .base import CommandSpec, Context, register
@@ -127,7 +127,7 @@ def _change(ctx: Context, path: Path) -> int:
             raise UsageError(f"{name} is a table; unset its settings one by one.")
         new = set_key(text, key, value)
         if key[0] == "smart":
-            configured_rules(config_from_dict(tomllib.loads(new)))
+            rules_from_config(config_from_dict(tomllib.loads(new)).section("smart"))
         return new
 
     rewrite_config(ctx, edit)

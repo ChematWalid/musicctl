@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from ..core.config import MusicConfig
+from ..errors import SettingError
 from ..history import Play
 from ..history.mpris import MPRIS
 from ..history.scrobble import eligible
@@ -56,7 +57,7 @@ def watched_players(cfg: MusicConfig) -> list[str]:
     """`[watch] players`, by default those `musicctl play` knows (not browsers: they also play videos)."""
     names = cfg.section("watch").get("players", list(PLAYERS))
     if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
-        raise ValueError("Config key watch.players must be a list of player names")
+        raise SettingError("watch.players", "must be a list of player names")
     return names
 
 

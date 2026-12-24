@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from ..actions import Action
-from ..errors import MusicctlError, UsageError
+from ..errors import DamagedSecretsError, MusicctlError
 from ..platform import folders
 from ..platform.files import others_can_read
 from ..platform.reading import read_if_there
@@ -112,7 +112,7 @@ def _load_file(path: Path) -> dict[str, Any]:
         return tomllib.loads(text.removeprefix(MARK))
     except tomllib.TOMLDecodeError:
         damaged = f"{path} is damaged: it is no valid TOML."
-    raise UsageError(damaged)
+    raise DamagedSecretsError(damaged, path.parent)
 
 
 def get_secret(name: str, path: Path | None = None) -> str | None:

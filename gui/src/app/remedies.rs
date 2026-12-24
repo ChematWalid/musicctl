@@ -6,13 +6,16 @@ use super::Gui;
 use crate::args;
 use crate::nav::{Command, Page};
 use crate::screens::setup::{PROGRAMS, SONGS, TASTE};
+use crate::state::config::Wrong;
 use crate::state::model::Model;
 use crate::state::news;
+use crate::state::problem::Problem;
 use crate::state::upkeep::orphans_command;
 
 impl Gui {
     pub(super) fn follow_remedies(&mut self, ui: &mut Ui<'_>) {
         self.follow_library(ui);
+        self.follow_problem(ui);
         for (command, step) in
             [(Command::Songs, SONGS), (Command::Programs, PROGRAMS), (Command::Taste, TASTE)]
         {
@@ -45,6 +48,20 @@ impl Gui {
             shared.preview(ui, "Songs in no playlist", orphans_command());
             self.page = Page::Upkeep;
             self.upkeep.show_problems();
+        }
+    }
+
+    /// Where the last problem lies: a setting, or the folder of a file.
+    fn follow_problem(&mut self, ui: &mut Ui<'_>) {
+        if ui.action(Command::Setting) {
+            self.page = Page::Settings;
+            let why = Problem::remembered();
+            let options = self.model.shared.options.value.as_ref();
+            self.settings.show_setting(options.and_then(|options| options.get(&why.setting)));
+            self.model.settings.drafts.wrong = Some(Wrong { why, is_seen: false });
+        }
+        if ui.action(Command::OpenFolder) {
+            self.shared.open_folder(ui, Problem::remembered().folder);
         }
     }
 
