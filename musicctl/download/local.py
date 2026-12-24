@@ -7,9 +7,19 @@ from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
 
-from ..core.naming import AUDIO_EXTENSIONS, KEPT_KEYS, normalize_key, strip_noise
+from ..core.naming import (
+    AUDIO_EXTENSIONS,
+    KEPT_KEYS,
+    file_artist,
+    file_title,
+    normalize_key,
+    sanitize_filename,
+    strip_noise,
+)
 
 _CREDITS = re.compile(r"\s*[,&/;]\s*|\s+(?:feat\.?|ft\.?|featuring|x|and|with|vs\.?)\s+", re.IGNORECASE)
+_NUMBER = re.compile(r"^\d+[\s._-]+")
+"""That of a track, before its name."""
 _FEATURED = re.compile(r"\b(?:feat|ft|featuring)\b\.?\s+([^()\[\]]+)", re.IGNORECASE)
 
 
@@ -25,7 +35,20 @@ def _credits(names: str) -> set[str]:
 
 
 def _title_key(title: str) -> str:
-    return normalize_key(strip_noise(title))
+    """A title without letters ("!!!") compares as it is in the name of a file."""
+    return normalize_key(strip_noise(title)) or sanitize_filename(title, " ").casefold()
+
+
+def _title_keys(title: str) -> set[str]:
+    """Those of the whole title, and of a long one as it was cut for the name of its file."""
+    return {_title_key(title), _title_key(file_title(title))}
+
+
+def _names_both(stem: str, artist: str, title: str) -> bool:
+    """Whether `stem`, a name without " - ", is the artist and the title in any order; a number may be before them."""
+    artists = {normalize_key(artist), _artist_key(artist)}
+    wanted = {whole for one in artists for key in _title_keys(title) for whole in (one + key, key + one)}
+    return not wanted.isdisjoint({_title_key(stem), _title_key(_NUMBER.sub("", stem))})
 
 
 @lru_cache(maxsize=KEPT_KEYS)
@@ -39,17 +62,17 @@ def is_track(stem: str, artist: str, title: str) -> bool:
     """
     Whether `stem` names the track: `artist` is one of its artists and the whole title matches.
 
-    A name without " - " tells no artist to compare. Whole names count too: "AC/DC" and "Florence and the
-    Machine" are one artist.
+    Another version is another title. Whole names count too: "AC/DC" and "Florence and the Machine" are one artist.
     """
-    title_key = _title_key(title)
     if " - " not in stem:
-        return normalize_key(artist) in normalize_key(stem) and title_key in normalize_key(stem)
+        return _names_both(stem, artist, title)
+    keys = _title_keys(title)
     for key, before in _titles(stem):
-        if key == title_key:
+        if key in keys:
             names = [*before, *_FEATURED.findall(stem)]
             credited = {key for n in names for key in (_artist_key(n), *_credits(n))}
-            return not artist or _artist_key(artist) in credited or _credits(artist) <= credited
+            asked = {_artist_key(artist), _artist_key(file_artist(artist))}
+            return not artist or not asked.isdisjoint(credited) or _credits(artist) <= credited
     return False
 
 
@@ -72,10 +95,10 @@ class TrackIndex:
 
     def find(self, artist: str, title: str) -> str | None:
         """The file of the first of several artists with this title, as `find_existing_in_tracks` finds it."""
-        if not normalize_key(title):
+        if not title.strip():
             return None
         first = artist.split(",")[0].strip()
-        named = (*self._by_title.get(_title_key(title), ()), *self._without)
+        named = [name for key in _title_keys(title) for name in self._by_title.get(key, ())] + self._without
         found = next((name for name in named if is_track(name.rpartition(".")[0], first, title)), None)
         return self._merged.get(found, found) if found else None
 
@@ -94,7 +117,7 @@ def find_existing_in_tracks(
 
 def find_track(paths: Iterable[Path], artist: str, title: str) -> Path | None:
     """First audio file of `paths` named like `artist` and `title` (None without a title)."""
-    if not normalize_key(title):
+    if not title.strip():
         return None
     for entry in paths:
         if entry.suffix.lower() in AUDIO_EXTENSIONS and is_track(entry.stem, artist, title):

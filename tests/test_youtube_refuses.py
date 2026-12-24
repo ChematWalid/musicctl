@@ -8,8 +8,11 @@ from typing import Any
 
 import pytest
 
+from musicctl.cli import main
+from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.core.progress import no_progress
+from musicctl.core.store import PlaylistStore
 from musicctl.download import cookies, patience, resolve_and_download
 from musicctl.download.patience import YouTubeRefusesError
 from musicctl.download.spotdl import spotdl_download_args
@@ -82,6 +85,25 @@ def test_from_a_refusal_to_the_rest(
     again = add_all(cfg, data["left"], capsys)["data"]
     assert [row["results"][0]["playlist"] for row in again["items"]] == ["Mix"] * 3
     assert again["left"] == []
+
+
+def test_the_log_has_the_rest_to_do_again(
+    cfg: MusicConfig, web: Downloaders, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The GUI keeps what is `left` in the same file, and runs what the log has once more."""
+    log, file = ActivityLog(cfg.state_dir), cfg.path.parent / "songs.json"
+    add_all(cfg, ROWS[:1], capsys)
+    web.refuse(FOREVER)
+    left = add_all(cfg, ROWS, capsys)["data"]["left"]
+    first = log.entries()[0]
+    assert (first.state, first.action) == ("failed", "edit_settings")
+    file.write_text(json.dumps(left), encoding="utf-8")
+    web.refuse(0)
+    assert main([*first.args]) == 0
+    again = log.entries()[0]
+    assert (again.state, again.args) == ("done", first.args)
+    songs = [entry.label for entry in PlaylistStore(cfg).load("Mix")]
+    assert sorted(songs) == sorted(f"{artist} - {title}" for artist, title in SONGS), "each once"
 
 
 def test_one_song_does_not_wait(cfg: MusicConfig, web: Downloaders, waited: list[int]) -> None:
