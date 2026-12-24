@@ -106,7 +106,7 @@ class Home:
     def songs(self) -> list[Candidate]:
         """The library with all plays."""
         played = self.ctx.file_plays(self.history, 0)
-        songs = candidates(SmartRule(""), self.ctx, with_tags=True)
+        songs = candidates(SmartRule(""), self.ctx)
         for song in songs:
             if plays := played.get(song.filename):
                 song.plays, song.last_played = plays.count, plays.last_played
