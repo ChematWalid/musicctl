@@ -46,6 +46,10 @@ impl Model {
                 self.smart.write(Rule::default(), true);
                 self.page = Page::Smart;
             }
+            LibraryAction::Sort(order) => {
+                self.overview.look.order = order;
+                self.page = Page::Playlists;
+            }
             LibraryAction::Import => shared.choose_imports(ui, Model::import),
             LibraryAction::ExportAll => self.forms.ask_to_export(ui, None),
         }
@@ -89,6 +93,16 @@ impl Model {
             }
             PlaylistAction::Songs(action) => {
                 self.on_songs(ui, &Picked::all(Source::Playlist(name.to_owned())), action);
+            }
+            PlaylistAction::Refill => {
+                if let Some(rule) = shared.rule_of(name) {
+                    shared.rebuild_smart(ui, rule);
+                }
+            }
+            PlaylistAction::DeleteRule => {
+                if let Some(rule) = shared.rule_of(name) {
+                    self.smart.ask_to_delete(ui, rule, true);
+                }
             }
             PlaylistAction::EditRule => shared.edit_rule_of(ui, name),
             PlaylistAction::Pin(pinned) => shared.pin_playlist(ui, name, pinned),

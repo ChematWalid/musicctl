@@ -27,7 +27,9 @@ use crate::state::asked::{LibraryAction, PlaylistAction};
 use crate::state::covers::Art;
 use crate::state::dragging::Dragged;
 use crate::state::library::{Playlist, Source};
+use crate::state::playlist_order::PlaylistKey;
 use crate::state::playlists::Target;
+use crate::state::sorting::Order;
 use crate::theme::{size, space};
 
 /// How much of it there is.
@@ -60,6 +62,8 @@ pub struct SidebarProps<'a> {
     pub open: &'a BTreeSet<String>,
     /// A playlist is being changed.
     pub locked: bool,
+    /// That of the page of all playlists.
+    pub order: Order<PlaylistKey>,
     /// Songs that can be dropped here.
     pub dragged: Option<&'a Dragged>,
 }
@@ -195,12 +199,16 @@ fn heading(ui: &mut Ui<'_>, props: &SidebarProps<'_>, signs: bool) -> Option<Sid
         }
         let add = ui.button("New or import").icon(IconName::Plus).icon_only().ghost().small();
         let add = add.tooltip("New playlist, import, export").response();
-        menu_button(ui, &add, library_menu).event
+        menu_button(ui, &add, || library_menu(props.order)).event
     });
     if drop_target(ui, props.dragged, row.rect(), |_| Some(Ok("Add to a new playlist".to_owned()))) {
         return Some(SidebarEvent::Drop(Target::New));
     }
-    menu_on(ui, Spot::of(&row), library_menu).event.or(by_button).map(SidebarEvent::Playlists).or(sign)
+    menu_on(ui, Spot::of(&row), || library_menu(props.order))
+        .event
+        .or(by_button)
+        .map(SidebarEvent::Playlists)
+        .or(sign)
 }
 
 /// Where it is `roomy` they scroll by themselves.
@@ -219,7 +227,7 @@ fn playlists(
             list.children(|ui| (event, under) = rows(ui, props, art));
             fade_edge(ui, Edge::Bottom, space::LARGE, props.back);
         });
-        let asked = menu_on(ui, Spot::of(&around), library_menu).event;
+        let asked = menu_on(ui, Spot::of(&around), || library_menu(props.order)).event;
         event = asked.map(SidebarEvent::Playlists).or(event.take());
         under = under.filter(|_| is_over(ui, props.dragged, around.rect()));
     } else {

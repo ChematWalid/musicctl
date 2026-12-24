@@ -9,6 +9,7 @@ use crate::components::empty::empty;
 use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::play_cover::CoverUse;
+use crate::components::run_details::{DETAILS, RunDetails, run_details};
 use crate::state::activity::{Entry, Filter, Group, Kind, Run, Subject, by_day, duration};
 use crate::state::covers::{Art, Covers};
 use crate::state::library::{Playlist, Source};
@@ -23,6 +24,7 @@ const TICK: Duration = Duration::from_secs(10);
 #[derive(Default)]
 pub struct Activity {
     filter: Filter,
+    details: RunDetails,
 }
 
 impl Activity {
@@ -59,9 +61,14 @@ impl Activity {
         shared.covers = covers;
         match used {
             Some(Used::Cover(about)) => about.show(ui, shared),
+            Some(Used::Details(details)) => {
+                self.details = details;
+                ui.open_dialog(DETAILS);
+            }
             Some(Used::Run(event, job, entry)) => on_item(ui, shared, event, (job, entry)),
             None => {}
         }
+        run_details(ui, &self.details);
         ui.request_repaint_after(if shared.running() > 0 { Duration::from_secs(1) } else { TICK });
     }
 
@@ -83,6 +90,7 @@ impl Activity {
 /// What was used of a run.
 enum Used {
     Cover(About),
+    Details(RunDetails),
     /// The number of its job, and its entry in the log.
     Run(ItemEvent, Option<u64>, Option<Box<Entry>>),
 }
@@ -140,6 +148,7 @@ fn card(
     let (cover, about) = run.subject(playlists).map(|it| about(ui, it, playlists, covers)).unzip();
     match ui.key(key, |ui| activity_item(ui, group, cover.as_ref(), open))? {
         ItemEvent::Cover => about.flatten().map(Used::Cover),
+        ItemEvent::Details => Some(Used::Details(RunDetails::of(&run))),
         event => Some(Used::Run(event, run.job.map(|job| job.number), run.entry.cloned().map(Box::new))),
     }
 }

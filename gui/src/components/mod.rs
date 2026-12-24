@@ -66,6 +66,7 @@ pub mod refused_songs;
 pub mod remedy;
 pub mod resume_row;
 pub mod row_hover;
+pub mod run_details;
 pub mod search_bar;
 pub mod search_results;
 pub mod secret_rows;

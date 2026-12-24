@@ -4,6 +4,7 @@ use cpui::{FontWeight, Rect, Response, Sizing, Theme, Ui};
 
 use super::album_card::AlbumCard;
 use super::cover::cover;
+use super::drag_rows::drag_started;
 use super::link_text::{Look, Words, link_paragraph, link_text};
 use super::menus::known::{Known, Thing};
 use super::menus::{Spot, menu_on};
@@ -31,16 +32,22 @@ pub enum StatsEvent {
     PlayAll(Source),
     /// Something else asked of these songs.
     Songs(Picked, SongAction),
+    /// The pointer carries these songs from now on.
+    Drag(Picked),
 }
 
-/// The menu of `thing` on `row`, whose play button has the keyboard.
+/// The menu of `thing` on `row`, whose play button has the keyboard. The row can be dragged to a playlist.
 pub fn thing_menu(
     ui: &mut Ui<'_>,
     (row, keys): (&Response, &Response),
     thing: &Thing,
     known: Known<'_>,
 ) -> Option<StatsEvent> {
+    let started = drag_started(ui, row.hovered().then_some(0)).is_some();
     let menu = menu_on(ui, Spot::with_keys(row, keys), || thing.menu(known));
+    if started && !menu.open {
+        return Some(StatsEvent::Drag(thing.picked()));
+    }
     menu.event.map(|action| StatsEvent::Songs(thing.picked(), action))
 }
 
@@ -233,6 +240,7 @@ fn record_card(
         SongCardEvent::Play => StatsEvent::PlayAll(source),
         SongCardEvent::Open => StatsEvent::Open(source),
         SongCardEvent::Page(page) => StatsEvent::Open(page),
+        SongCardEvent::Drag => StatsEvent::Drag(Picked::all(source)),
         SongCardEvent::Menu(action) => StatsEvent::Songs(Picked::all(source), action),
     });
     (event, area)

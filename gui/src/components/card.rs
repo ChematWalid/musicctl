@@ -5,6 +5,7 @@ use cpui::accesskit::Role;
 use cpui::{IconName, Key, Response, Sizing, Ui};
 
 use super::cover_button::CoverButton;
+use super::drag_rows::drag_started;
 use super::menus::{Menu, Spot, menu_button, menu_on};
 use super::playing_glow::playing_glow;
 use super::playing_mark::playing_mark;
@@ -44,6 +45,8 @@ pub struct Used<E> {
     pub event: Option<E>,
     /// With Enter, a double click or a screen reader.
     pub pressed: bool,
+    /// The pointer carries it from now on.
+    pub dragged: bool,
     /// What takes the keyboard.
     pub area: Response,
 }
@@ -86,7 +89,8 @@ impl Card<'_> {
         note(ui, "taken", taken, clicked);
         note(ui, "active", active, card.hovered() || area.focused() || on_button || menu.open);
         let pressed = card.double_clicked() || area.clicked() || ui.key_pressed_on(&area, Key::Enter);
-        Used { event: menu.event.or(event).or(link), pressed, area }
+        let dragged = drag_started(ui, card.hovered().then_some(0)).is_some() && !menu.open;
+        Used { event: menu.event.or(event).or(link), pressed, dragged, area }
     }
 
     /// What has the keyboard if it is `reachable`, and is what a screen reader finds.

@@ -85,8 +85,9 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Menus**: a right click on a song, playlist, artist, album, queued song, suggestion, lyric line or activity opens its
   menu; it is the same one wherever the thing is shown. Shift+F10 opens it for the row that has the keyboard, and the
   arrows, Enter and Escape work in it. A right click on a row that is not selected selects it. Whatever is in a menu
-  is also a button or a command. “Show in folder” is `musicctl reveal FILE`.
-- **Dragging**: drag a song, or all that are selected, onto a playlist in the sidebar, onto the “+” above them for a new
+  is also a button or a command. The menu of a smart playlist has “Update now”, “Edit rule…” and “Delete rule…”, that of a
+  run under Activity “Show details”, and that of the heading of the playlists “Sort by”. “Show in folder” is `musicctl reveal FILE`.
+- **Dragging**: drag a song from any list, search result, card or statistic, or all that are selected, onto a playlist in the sidebar, onto the “+” above them for a new
   playlist, or onto “Up next” in the player bar. Hold them over the narrow sidebar to open it, or over “Playlists” to
   open that page and drop them there. The song stays where it is, one that is there already is not added twice, Undo
   takes it back and Escape cancels. Drop files from the file manager on the window to import playlists or to copy

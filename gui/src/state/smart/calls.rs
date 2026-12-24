@@ -2,11 +2,11 @@
 
 use cpui::Ui;
 
-use super::{Draft, Rule, Smart};
+use super::{DELETE, Doomed, Draft, Rule, Smart};
 use crate::args;
 use crate::nav::Page;
 use crate::state::job_report::report;
-use crate::state::library::Source;
+use crate::state::library::{Playlist, Source};
 use crate::state::shared::Shared;
 use crate::text::count_tracks;
 
@@ -42,6 +42,12 @@ impl Smart {
         self.draft = Some(Draft::new(rule, is_new));
     }
 
+    /// Asks whether to delete the rule `name`, which has filled a playlist if it is `built`.
+    pub fn ask_to_delete(&mut self, ui: &mut Ui<'_>, name: String, built: bool) {
+        self.doomed = Doomed { name, built, with_playlist: false };
+        ui.open_dialog(DELETE);
+    }
+
     /// The rules or their playlists may have changed.
     pub fn reload(&mut self) {
         self.rules.reload();
@@ -62,10 +68,19 @@ impl Smart {
 }
 
 impl Shared {
+    /// The name of the rule that fills `playlist`.
+    pub fn rule_of(&self, playlist: &str) -> Option<String> {
+        self.known_playlists().iter().find(|known| known.name == playlist)?.rule.clone()
+    }
+
+    /// The playlist that the rule of this name fills.
+    pub fn filled_by(&self, rule: &str) -> Option<&Playlist> {
+        self.known_playlists().iter().find(|playlist| playlist.rule.as_deref() == Some(rule))
+    }
+
     /// Opens the editor with the rule that fills `playlist`.
     pub fn edit_rule_of(&mut self, ui: &mut Ui<'_>, playlist: &str) {
-        let found = self.known_playlists().iter().find(|known| known.name == playlist);
-        let Some(rule) = found.and_then(|playlist| playlist.rule.clone()) else { return };
+        let Some(rule) = self.rule_of(playlist) else { return };
         self.later(ui, move |model, _| {
             model.smart.wanted = Some(rule);
             model.page = Page::Smart;

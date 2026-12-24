@@ -5,14 +5,14 @@ use cpui::Key;
 use super::features::{answer, until_called};
 use super::*;
 
-type Point = (f32, f32);
+pub type Point = (f32, f32);
 
 fn row(harness: &Harness<Gui>, i: usize) -> Point {
     harness.all(Role::Row)[i].center()
 }
 
 /// Presses at `from` and moves to `to` in several steps, as a hand does.
-fn carry(harness: &mut Harness<Gui>, from: Point, to: Point) {
+pub fn carry(harness: &mut Harness<Gui>, from: Point, to: Point) {
     harness.move_to(from);
     harness.press_at(from);
     for step in 1..=8 {
@@ -38,7 +38,7 @@ fn nothing_happens(client: &Fake, harness: &mut Harness<Gui>) {
 }
 
 /// The way to `playlist` in the sidebar.
-fn target(harness: &Harness<Gui>, playlist: &str) -> Point {
+pub fn target(harness: &Harness<Gui>, playlist: &str) -> Point {
     harness.get(Role::Link, playlist).center()
 }
 

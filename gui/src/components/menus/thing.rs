@@ -44,17 +44,16 @@ pub fn suggestion_menu(
     menu
 }
 
-/// The menu of a rule; while `busy` its playlist is being filled.
+/// The menu of a rule whose playlist is not there; while `busy` it is being filled. With a playlist the rule
+/// has the menu of that.
 pub fn rule_menu(rule: &Rule, busy: bool) -> Menu<RuleEvent> {
     let mut menu = Menu::default();
-    let built = rule.tracks.is_some();
-    menu.item("Play", RuleEvent::Play).icon(IconName::Play).when(rule.tracks.is_some_and(|count| count > 0));
-    let open = if built { "Open" } else { "Build and open" };
-    menu.item(open, RuleEvent::Open).icon(IconName::Music).when(built || !busy);
+    let open = if rule.tracks.is_some() { "Open" } else { "Build and open" };
+    menu.item(open, RuleEvent::Open).icon(IconName::Music).when(!busy);
     menu.item("Update now", RuleEvent::Rebuild).icon(IconName::Refresh).when(!busy);
     menu.item("Edit rule…", RuleEvent::Edit).icon(IconName::Edit);
     menu.line();
-    menu.item("Delete…", RuleEvent::Delete).icon(IconName::Trash).danger().when(!busy);
+    menu.item("Delete rule…", RuleEvent::Delete).icon(IconName::Trash).danger().when(!busy);
     menu
 }
 
@@ -62,6 +61,7 @@ pub fn rule_menu(rule: &Rule, busy: bool) -> Menu<RuleEvent> {
 pub fn run_menu(group: &Group<'_>) -> Menu<ItemEvent> {
     let mut menu = Menu::default();
     let run = &group.run;
+    menu.item("Show details", ItemEvent::Details).icon(IconName::Info);
     let again = run.entry.is_some_and(|entry| entry.again().is_some());
     menu.item("Run again", ItemEvent::Again).icon(IconName::Refresh).when(again);
     let command = run.entry.map(|entry| entry.command.clone()).filter(|command| !command.is_empty());

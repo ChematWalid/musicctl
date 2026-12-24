@@ -11,7 +11,6 @@ use crate::components::loaded::loaded;
 use crate::components::new_smart_menu::new_smart_menu;
 use crate::components::option_row::option_row;
 use crate::components::smart_rule_card::{RuleEvent, smart_rule_card};
-use crate::components::smart_rule_form::{DELETE, delete_form};
 use crate::state::covers::Art;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
@@ -19,11 +18,7 @@ use crate::state::smart::{self, REBUILD_ALL, Rule, Starter, rebuild_title};
 use crate::theme::{size, space};
 
 #[derive(Default)]
-pub struct Smart {
-    /// The rule that the dialog is about, and whether its playlist goes too.
-    doomed: Rule,
-    with_playlist: bool,
-}
+pub struct Smart;
 
 impl Smart {
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, data: &mut smart::Smart) {
@@ -56,9 +51,6 @@ impl Smart {
         if let Some(rule) = begin {
             data.write(rule, true);
         }
-        if delete_form(ui, &self.doomed.name, self.doomed.tracks.is_some(), &mut self.with_playlist) {
-            shared.delete_smart(ui, &self.doomed.name, self.with_playlist);
-        }
     }
 
     fn on_rule(
@@ -70,20 +62,18 @@ impl Smart {
         event: RuleEvent,
     ) {
         match event {
-            RuleEvent::Play => {
-                let known = shared.known_playlists().iter();
-                let filled = known.into_iter().find(|playlist| playlist.rule.as_ref() == Some(&rule.name));
-                if let Some(name) = filled.map(|playlist| playlist.name.clone()) {
-                    shared.play_playlist(ui, &name, &[]);
-                }
+            RuleEvent::Playlist(action) => {
+                shared.later(ui, move |model, ui| {
+                    let filled = model.shared.filled_by(&rule.name).map(|playlist| playlist.name.clone());
+                    if let Some(name) = filled {
+                        model.on_playlist(ui, &name, action);
+                    }
+                });
             }
             RuleEvent::Open => shared.open_smart(ui, &rule),
             RuleEvent::Rebuild => shared.rebuild_smart(ui, rule.name),
             RuleEvent::Edit => data.write(rule, false),
-            RuleEvent::Delete => {
-                (self.doomed, self.with_playlist) = (rule, false);
-                ui.open_dialog(DELETE);
-            }
+            RuleEvent::Delete => data.ask_to_delete(ui, rule.name, rule.tracks.is_some()),
         }
     }
 }
@@ -112,13 +102,12 @@ fn cards(ui: &mut Ui<'_>, shared: &mut Shared, rules: &[Rule]) -> Option<(Rule, 
     let mut chosen = None;
     for rule in rules {
         let busy = shared.jobs.runs(&rebuild_title(&rule.name)) || shared.jobs.runs(REBUILD_ALL);
-        let playlists = shared.playlists.value.iter().flatten();
-        let filled = playlists.into_iter().find(|playlist| playlist.rule.as_ref() == Some(&rule.name));
-        let art = match filled {
+        let filled = shared.filled_by(&rule.name).cloned();
+        let art = match &filled {
             Some(playlist) => shared.covers.playlist(ui, &playlist.front, size::COVER_ROW),
             None => Art::None,
         };
-        if let Some(event) = ui.key(&rule.name, |ui| smart_rule_card(ui, rule, &art, busy)) {
+        if let Some(event) = ui.key(&rule.name, |ui| smart_rule_card(ui, rule, filled.as_ref(), &art, busy)) {
             chosen = Some((rule.clone(), event));
         }
     }

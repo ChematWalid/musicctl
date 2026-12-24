@@ -30,16 +30,7 @@ pub fn artist_words(artist: &str, artists: &[String]) -> Vec<Words> {
     match artists {
         [] | [_] if artist.is_empty() => Vec::new(),
         [] | [_] => vec![Words::artist(artist)],
-        several => {
-            let mut words = Vec::new();
-            for name in several {
-                if !words.is_empty() {
-                    words.push(Words::plain(", "));
-                }
-                words.push(Words::artist(name));
-            }
-            words
-        }
+        several => listed(several, Words::artist),
     }
 }
 
@@ -56,6 +47,23 @@ pub fn queue_artists(track: &QueueTrack) -> Vec<Words> {
         Some(_) => artist_words(&track.artist, &track.artists),
         None => vec![Words::plain(&track.artist)],
     }
+}
+
+/// The names of playlists, a link for each.
+pub fn playlist_words(names: &[String]) -> Vec<Words> {
+    listed(names, |name| Words { text: name.to_owned(), to: Some(Source::Playlist(name.to_owned())) })
+}
+
+/// The words for all of `names`, with commas between them.
+fn listed(names: &[String], words: impl Fn(&str) -> Words) -> Vec<Words> {
+    let mut all = Vec::new();
+    for name in names {
+        if !all.is_empty() {
+            all.push(Words::plain(", "));
+        }
+        all.push(words(name));
+    }
+    all
 }
 
 /// The name of an album.
