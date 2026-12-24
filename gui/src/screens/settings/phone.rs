@@ -6,7 +6,7 @@ use super::options::group;
 use crate::components::loaded::loaded;
 use crate::components::phone_settings::{PhoneEvent, phone_apps, phone_login, phone_password, phone_switch};
 use crate::components::section::section;
-use crate::state::config::Drafts;
+use crate::state::config::{Drafts, Wrong};
 use crate::state::options::PHONE;
 use crate::state::phone::{Phone, Status};
 use crate::state::picked::copy;
@@ -21,9 +21,13 @@ pub fn show(ui: &mut Ui<'_>, shared: &mut Shared, phone: &mut Phone, drafts: &mu
             event = parts(ui, shared, status, drafts);
         }
         None => {
-            loaded(ui, &phone.status, |_, _| {});
-            if phone.status.error.is_some() {
+            let error = phone.status.error.as_ref();
+            if let Some(why) = error.filter(|why| !why.setting.is_empty()) {
+                let led_here = drafts.wrong.replace(Wrong { why: why.clone(), is_seen: true });
                 group(ui, shared, drafts, PHONE);
+                drafts.wrong = led_here;
+            } else {
+                loaded(ui, &phone.status, |_, _| {});
             }
         }
     });
