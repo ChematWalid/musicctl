@@ -27,6 +27,7 @@ const USAGE: &str = "Usage: musicctl-gui [-c CONFIG]
 Options:
   -c, --config CONFIG  musicctl config file (default: the one musicctl finds)
   -h, --help           Show this help
+  -V, --version        Show the version
 
 Environment:
   MUSICCTL  The musicctl program to run (default: musicctl, from PATH)";
@@ -39,6 +40,10 @@ fn main() -> ExitCode {
         match (arg.to_str(), args.next()) {
             (Some("-h" | "--help"), _) => {
                 println!("{USAGE}");
+                return ExitCode::SUCCESS;
+            }
+            (Some("-V" | "--version"), _) => {
+                println!("musicctl-gui {}", state::news::VERSION);
                 return ExitCode::SUCCESS;
             }
             (Some("-c" | "--config"), Some(path)) => config = Some(path),

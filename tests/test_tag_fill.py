@@ -171,7 +171,8 @@ def test_clean_fixes_names_and_fills_album_and_year(online: Any, ext: str) -> No
     path = tone(cfg.tracks_dir / f"Alpha - Song.{ext}")
     cache = TagCache(cfg.state_dir)
     assert cache.get(path).title == "Alpha - Song (Official Video) [HD]"
-    link = cfg.playlists_dir / path.name
+    link = cfg.playlists_dir / "Mix" / path.name
+    link.parent.mkdir()
     os.link(path, link)
     assert run(cfg, "clean", path, dry_run=True).tagged == 1
     assert path.stat().st_mtime_ns == OLD

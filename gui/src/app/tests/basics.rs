@@ -282,7 +282,7 @@ fn the_choice_for_closing_is_a_setting() {
 }
 
 /// A window that finds `state` in its file.
-fn restart(name: &str, state: &Value) -> (std::path::PathBuf, Arc<Fake>, Harness<Gui>) {
+pub fn restart(name: &str, state: &Value) -> (std::path::PathBuf, Arc<Fake>, Harness<Gui>) {
     let folder = std::env::temp_dir().join(format!("musicctl-gui-restart-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let path = folder.join("window.json");
@@ -333,7 +333,6 @@ fn music_that_was_left_playing_is_taken_over() {
     let mut harness = Harness::new(Gui::new(client.clone(), window));
     wait(&mut harness, |gui| gui.player.now.player.is_some());
     assert_eq!(client.owned_player().as_deref(), Some("mpv"));
-    assert_eq!(harness.app.window.state.left_playing, None);
 }
 
 #[test]

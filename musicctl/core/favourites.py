@@ -43,7 +43,9 @@ def load_favourites(state_dir: Path) -> set[str]:
 
 def _save(state_dir: Path, names: Collection[str]) -> None:
     atomic_write_text(
-        favourites_path(state_dir), json.dumps(sorted(names), indent=2, ensure_ascii=False) + "\n"
+        favourites_path(state_dir),
+        json.dumps(sorted(names), indent=2, ensure_ascii=False) + "\n",
+        lasting=True,
     )
 
 
