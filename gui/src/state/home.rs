@@ -140,6 +140,9 @@ pub struct Home {
 impl Home {
     /// Reads it on the first day and each one after, and looks for new recommended songs if the user allowed
     /// that. For every frame; `here` tells whether it is shown.
+    ///
+    /// After a song was played it is read again when it is opened, not while somebody looks at it: nothing
+    /// moves under the pointer.
     pub fn follow(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, here: bool) {
         let today = Date::today();
         if self.date.replace(today).is_some_and(|before| before != today) {
@@ -150,7 +153,6 @@ impl Home {
         if !here {
             return;
         }
-        // Not while somebody looks at it: nothing moves under the pointer.
         if came && self.played {
             self.reload();
         }

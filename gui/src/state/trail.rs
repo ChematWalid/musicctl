@@ -103,6 +103,8 @@ impl Model {
     }
 
     /// Goes back to the place before this one, as it was left.
+    ///
+    /// A place that was deleted or renamed since is left out.
     pub fn back(&mut self, ui: &Ui<'_>) {
         let playlists = self.shared.playlists.value.as_deref();
         let is_there = |place: &Place| match place.source.playlist() {
@@ -113,7 +115,7 @@ impl Model {
         };
         while let Some(place) = self.trail.before.pop() {
             if !is_there(&place) {
-                continue; // it was deleted or renamed since
+                continue;
             }
             self.page = place.page;
             if place.page == Page::Tracks {

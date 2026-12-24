@@ -30,6 +30,8 @@ pub enum Lost {
 
 impl Address {
     /// Sends a request; returns the status, the length of the body and its start.
+    ///
+    /// Without a length, it is read until the connection closes.
     pub fn send(
         &self,
         request: &str,
@@ -57,7 +59,7 @@ impl Address {
         answer.read_line(&mut line).map_err(unanswered)?;
         let status = line.split(' ').nth(1).and_then(|status| status.parse().ok());
         let status = status.ok_or_else(|| Lost::Unanswered("the connection closed".into()))?;
-        let mut length = u64::MAX; // until the connection closes
+        let mut length = u64::MAX;
         loop {
             line.clear();
             answer.read_line(&mut line).map_err(unanswered)?;
@@ -76,6 +78,7 @@ impl Address {
         self.call_within(method, params, None)
     }
 
+    /// When another server took over this port, this one has ended.
     fn call_within(
         &self,
         method: &str,
@@ -84,7 +87,6 @@ impl Address {
     ) -> Result<Result<Value, String>, Lost> {
         let request = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).to_string();
         let (status, length, answer) = self.send("POST /", Some(&request), timeout)?;
-        // Another server took over this port: this one has ended.
         if status == 401 {
             return Err(Lost::Unsent("its token changed".into()));
         }

@@ -78,6 +78,7 @@ fn top<T>(
     }
 }
 
+/// Another order begins at its top.
 fn list<T>(
     ui: &mut Ui<'_>,
     shared: &mut Shared,
@@ -95,7 +96,6 @@ fn list<T>(
         let Shared { covers, playlists, .. } = &mut *shared;
         let playlists = playlists.value.as_deref().unwrap_or_default();
         let art = |ui: &Ui<'_>, file: &str| covers.track(ui, file, size::COVER_ROW);
-        // Another order begins at its top.
         let (asked, area) = ui.key(*order, |ui| {
             collection_table(ui, rows.len(), (cursor, playlists), |i| entry(&rows[i]), art)
         });

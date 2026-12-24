@@ -15,6 +15,8 @@ use crate::theme::size;
 
 impl Drawer<'_> {
     /// Today's playlist large, or how to get one; the others small.
+    ///
+    /// It is as high as what is said there, also while that is not known.
     pub fn days(&mut self, ui: &mut Ui<'_>, shelf: &Shelf<'_>, playlists: &[Playlist]) -> Done {
         let there = playlists.first().is_some_and(|playlist| playlist.is_of(Date::today()));
         let shelf = Shelf { more: shelf.more.filter(|_| !playlists.is_empty()), ..*shelf };
@@ -24,7 +26,6 @@ impl Drawer<'_> {
             if there {
                 return None;
             }
-            // As high as what is said there, also while that is not known.
             ui.column()
                 .w_fill()
                 .min_h(size::TRACK_ROW)

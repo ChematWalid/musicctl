@@ -93,9 +93,11 @@ impl Drawer<'_> {
     }
 
     /// The list to go on with; from when music plays, that.
+    ///
+    /// After the music stops, the player still knows its last song; the answer is about the list before. The
+    /// name comes last: one in Arabic would turn the numbers after it around.
     fn resume(&mut self, ui: &mut Ui<'_>, title: &str, resume: &Resume) -> Option<Asked> {
         let now = &self.player.now;
-        // After the music stops, the player still knows its last song; the answer is about the list before.
         let live = !now.preview && (now.player.is_some() || self.behind && now.has_song());
         let playing = live && now.state == State::Playing;
         let place = match resume.seconds {
@@ -103,7 +105,6 @@ impl Drawer<'_> {
             seconds => format!(", at {}", clock(seconds)),
         };
         let left = format!("{} of {} left{place}", resume.left, count_tracks(resume.tracks));
-        // The name last: one in Arabic would turn the numbers after it around.
         let mut about = format!("{left} · {}", resume.label);
         let (mut file, mut name) = (resume.file.clone(), resume.title.clone());
         let mut source = resume.source.as_ref().and_then(|source| source.page());

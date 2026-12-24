@@ -225,7 +225,7 @@ fn rank(name: &str, amount: usize, shown: String) -> Rank {
     Rank { name: name.to_owned(), amount: amount as f64, shown, ..Rank::default() }
 }
 
-/// The newest plays, and their area.
+/// The newest plays, and their area. The time is told to the minute.
 fn recent(
     ui: &mut Ui<'_>,
     (covers, known): (&mut Covers, Known<'_>),
@@ -237,7 +237,6 @@ fn recent(
     }
     let (event, area) = play_history(ui, history.plays.len(), known, |ui, i| {
         let Play { played_at, artist, title, file } = &history.plays[i];
-        // To the minute.
         let when = played_at.get(..16).unwrap_or(played_at).replace('T', " ");
         let art = covers.song(ui, &format!("{artist} - {title}"), size::COVER_ROW);
         Played { art, title: title.clone(), artist: artist.clone(), file: file.clone(), when }

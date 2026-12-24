@@ -127,8 +127,9 @@ impl Query {
     }
 
     /// The text box and what is below it. Returns whether to run the query.
+    ///
+    /// The key to run it is taken before the text box, which would take Enter for a new line.
     fn editor(&mut self, ui: &mut Ui<'_>, busy: bool) -> bool {
-        // Before the text box, which would take Enter for a new line.
         let mut run = ui.input().command && ui.take_key(Key::Enter);
         ui.textarea(&mut self.text)
             .multiline(3)
@@ -189,6 +190,7 @@ impl Query {
         });
     }
 
+    /// Songs found online have no cover here.
     fn table(
         &mut self,
         ui: &mut Ui<'_>,
@@ -212,7 +214,6 @@ impl Query {
         };
         let covers = &mut shared.covers;
         let events = table.show(ui, &mut self.selection, &mut self.cursor, player.current(), |ui, file| {
-            // Songs found online have none here.
             if file.is_empty() { Art::None } else { covers.track(ui, file, size::COVER_ROW) }
         });
         self.songs_menu(ui, shared, &events, tracks);
@@ -231,6 +232,8 @@ impl Query {
     }
 
     /// The menu of the selected ones of `tracks`.
+    ///
+    /// What follows a song here is for the button above: the list is no place that can be played by name.
     fn songs_menu(&mut self, ui: &mut Ui<'_>, shared: &Shared, events: &TrackTableEvents, tracks: &[Track]) {
         let chosen = self.chosen(tracks);
         if chosen.is_empty() {
@@ -240,7 +243,6 @@ impl Query {
         let liked = chosen.iter().all(|track| shared.likes.has(&track.file));
         let songs = SongMenu::of(&chosen, liked, shared.known_playlists());
         let lyrics = chosen.iter().any(|track| shared.lyrics.wanted(&track.file));
-        // What follows a song here is for the button above: the list is no place that can be played by name.
         let songs = SongMenu { in_list: false, lyrics, ..songs };
         let menu = menu_on(ui, events.spot(), || songs.menu());
         if let Some(action) = menu.event
@@ -252,13 +254,14 @@ impl Query {
     }
 
     /// Returns whether one was chosen that runs at once.
+    ///
+    /// What changes or plays something is only written down, to be read first.
     fn examples(&mut self, ui: &mut Ui<'_>) -> bool {
         let mut run = false;
         ui.column().w_fill().children(|ui| {
             for &Example { text, about, harmless } in &EXAMPLES {
                 ui.key(text, |ui| {
                     option_row(ui, about, text, |ui| {
-                        // What changes or plays something is only written down, to be read first.
                         let name = if harmless { "Run" } else { "Write it" };
                         let button = ui.button(name).outline().small();
                         if button.aria_label(format_args!("{name}: {about}")).clicked() {

@@ -89,6 +89,8 @@ impl Browse {
     }
 
     /// Shows what passes `filter` in `source`, with these rows selected.
+    ///
+    /// Another search begins with its best match.
     pub fn open_as(
         &mut self,
         ui: &Ui<'_>,
@@ -99,7 +101,7 @@ impl Browse {
     ) {
         self.source = source;
         if self.source.words().is_some() {
-            self.orders.remove(&list_key(&self.source)); // another search begins with its best match
+            self.orders.remove(&list_key(&self.source));
         }
         self.cursor = None;
         let expression = filter.expression();
@@ -146,6 +148,7 @@ impl Browse {
         }
     }
 
+    /// With a mistake in a new filter, the list stays as it is.
     fn receive(
         &mut self,
         ui: &Ui<'_>,
@@ -164,7 +167,6 @@ impl Browse {
                 (self.about, self.facets) = (listing.about, listing.facets);
                 Ok(listing.tracks)
             }
-            // A mistake in a new filter: the list stays as it is.
             (Err(error), before) if filter != self.applied_filter => {
                 self.filter_error = Some(error);
                 match before {
@@ -244,8 +246,9 @@ impl Browse {
 }
 
 /// The selection in `tracks` of the entries that were selected in `before`.
+///
+/// The same file may be there twice: the second one stays the second one.
 fn follow(before: &[Track], tracks: &[Track], selection: &BTreeSet<usize>) -> BTreeSet<usize> {
-    // The same file may be there twice: the second one stays the second one.
     fn nth(tracks: &[Track]) -> Vec<(&str, usize)> {
         let mut seen = HashMap::new();
         let count = |t| {
@@ -270,12 +273,12 @@ mod tests {
         }
     }
 
+    /// The second "a" is selected, not the first.
     #[test]
     fn the_selection_follows_its_entries() {
         let list = |files: &str| -> Vec<_> {
             files.chars().map(|c| Track { file: c.to_string(), ..Track::default() }).collect()
         };
-        // The second "a" is selected, not the first.
         assert_eq!(follow(&list("aba"), &list("baac"), &[2].into()), [2].into());
         assert_eq!(follow(&list("abc"), &list("xc"), &[0, 2].into()), [1].into());
     }

@@ -89,6 +89,8 @@ impl Shared {
     }
 
     /// Runs `args`, which add songs to the end of `playlist`, and says how many are new there.
+    ///
+    /// When nothing was changed there is no Undo, which would take back an older change.
     pub fn add_songs(&mut self, ui: &Ui<'_>, playlist: &str, args: Vec<String>) {
         self.editing = true;
         let playlist = playlist.to_owned();
@@ -99,7 +101,6 @@ impl Shared {
                 let shared = &mut model.shared;
                 let added = result.as_ref().ok().filter(|e| e.ok).and_then(|e| added(&e.data));
                 match added {
-                    // Nothing was changed: Undo would take back an older change.
                     Some((0, skipped)) => {
                         shared.editing = false;
                         let there = if skipped == 1 { "It is" } else { "They are" };
@@ -159,6 +160,9 @@ impl Shared {
     }
 
     /// Reports a finished change; false when it failed.
+    ///
+    /// The list is read again after an error too: part of the change may have been made. All changes have one
+    /// key: an older toast would undo the newer change.
     fn edited(
         &mut self,
         ui: &mut Ui<'_>,
@@ -168,7 +172,6 @@ impl Shared {
         result: Result<Envelope, String>,
     ) -> bool {
         self.editing = false;
-        // Also after an error: part of the change may have been made.
         self.stale = true;
         match result.map_err(Problem::from).and_then(|e| if e.ok { Ok(e) } else { Err(e.problem()) }) {
             Ok(envelope) => {
@@ -176,7 +179,6 @@ impl Shared {
                 let mut notes = envelope.meta.warnings.clone();
                 notes.extend(counts(&envelope.data));
                 let keep = !envelope.meta.warnings.is_empty();
-                // One key: an older toast would undo the newer change.
                 let toast = message(ui, done).success().action(next, Command::Undo).key("edit");
                 let toast = if notes.is_empty() { toast } else { toast.description(notes.join("\n")) };
                 if keep {

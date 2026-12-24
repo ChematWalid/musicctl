@@ -51,8 +51,9 @@ pub fn library(ui: &mut Ui<'_>, stats: &Sections, known: Known<'_>) -> Option<St
 }
 
 /// How complete the tags are, and what files there are.
+///
+/// The numbers are shares of all songs, and lists of such shares.
 fn coverage(ui: &mut Ui<'_>, stats: &Sections, known: Known<'_>) {
-    // Shares of all tracks, and lists of such shares.
     let share = |name: String, part: &Value| {
         let percent = part["percent"].as_f64()?;
         let about = vec![Words::plain(count_tracks(part["tracks"].as_u64()? as usize))];

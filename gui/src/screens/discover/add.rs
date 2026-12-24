@@ -15,8 +15,9 @@ pub struct Add {
 }
 
 impl Add {
+    /// It keeps the keys, as a form on a page about music.
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
-        take_keys(); // a form, on a page about music
+        take_keys();
         ui.column().w_fill().max_w(size::FORM_SHORT).gap(space::MEDIUM).children(|ui| {
             let song = "“Artist - Title”, or a YouTube or Spotify link";
             let typed = ui

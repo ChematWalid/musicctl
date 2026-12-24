@@ -215,9 +215,9 @@ impl Daily {
         self.switch(ui, shared, "off", args!["timer", "disable", "daily"]);
     }
 
+    /// A string of JSON is also one of TOML.
     fn switch(&mut self, ui: &Ui<'_>, shared: &Shared, mode: &str, timer: Vec<String>) {
         self.switching = true;
-        // A string of JSON is also one of TOML.
         let setting = args!["config", "set", "--", "recommend.daily", format!("{mode:?}")];
         shared.call(
             ui,

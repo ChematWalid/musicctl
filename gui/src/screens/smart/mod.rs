@@ -107,14 +107,13 @@ fn toolbar(
     begin
 }
 
-/// Every rule, and what was chosen for one of them.
+/// Every rule, and what was chosen for one of them. What is not built yet has no covers.
 fn cards(ui: &mut Ui<'_>, shared: &mut Shared, rules: &[Rule]) -> Option<(Rule, RuleEvent)> {
     let mut chosen = None;
     for rule in rules {
         let busy = shared.jobs.runs(&rebuild_title(&rule.name)) || shared.jobs.runs(REBUILD_ALL);
         let playlists = shared.playlists.value.iter().flatten();
         let filled = playlists.into_iter().find(|playlist| playlist.rule.as_ref() == Some(&rule.name));
-        // What is not built yet has no covers.
         let art = match filled {
             Some(playlist) => shared.covers.playlist(ui, &playlist.front, size::COVER_ROW),
             None => Art::None,

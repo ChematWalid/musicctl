@@ -86,6 +86,7 @@ impl Shared {
         self.build_smart(ui, name, false);
     }
 
+    /// Nothing opens unless the user still waits for it here.
     fn build_smart(&mut self, ui: &Ui<'_>, name: String, open: bool) {
         let args = args!["smart", "refresh", "--", name.as_str()];
         let title = rebuild_title(&name);
@@ -98,7 +99,6 @@ impl Shared {
             let found = envelope.data[0]["tracks"].as_u64().unwrap_or_default();
             let done = format!("{name} has {} now", count_tracks(found as usize));
             model.shared.changed(ui, &name, &done);
-            // Only if the user still waits for it here.
             if open && model.page == Page::Smart {
                 model.open(ui, Source::Playlist(name));
             }
@@ -114,6 +114,8 @@ impl Shared {
     }
 
     /// Saves `rule` and fills its playlist. What is wrong with it goes to the editor.
+    ///
+    /// The rule may be spelled as an older one that only differs in case.
     pub fn save_smart(&mut self, ui: &Ui<'_>, rule: &Rule) {
         self.editing = true;
         let args = args!["smart", "save", format!("--rule={}", rule.json()), "--", rule.name.trim()];
@@ -125,7 +127,6 @@ impl Shared {
                 model.shared.editing = false;
                 match result.and_then(|e| if e.ok { Ok(e) } else { Err(e.message()) }) {
                     Ok(saved) => {
-                        // It may be spelled as an older one that only differs in case.
                         let name = saved.data["name"].as_str().unwrap_or(&name).to_owned();
                         model.smart.saved();
                         model.shared.rebuild_smart(ui, name);

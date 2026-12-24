@@ -262,6 +262,8 @@ mod tests {
     use super::*;
 
     /// Written by `tests/test_sorting.py`, which sorts the same songs with musicctl.
+    ///
+    /// They begin in another order, as it must not matter what they were sorted by before.
     #[test]
     fn the_order_is_that_of_musicctl() {
         let shared = include_str!("../../../tests/golden/sorting.json");
@@ -272,7 +274,7 @@ mod tests {
             for reversed in [false, true] {
                 let order = Order { key, reversed };
                 let mut sorted = tracks.clone();
-                sorted.reverse(); // whatever they were sorted by before
+                sorted.reverse();
                 sort(&mut sorted, order);
                 let name = if reversed { format!("{id} --reverse") } else { id.to_owned() };
                 let expected: Vec<usize> = serde_json::from_value(shared["orders"][&name].take()).unwrap();

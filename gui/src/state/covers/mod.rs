@@ -155,6 +155,8 @@ impl Covers {
 
     /// The covers of `files` for a picture of them all, `side` wide: four, or one that fills it.
     /// `None` until enough is known.
+    ///
+    /// One cover alone fills the whole square.
     pub fn mosaic<'a>(
         &mut self,
         ui: &Ui<'_>,
@@ -162,7 +164,6 @@ impl Covers {
         side: f32,
     ) -> Option<Vec<Art>> {
         let art = self.several(ui, files.clone(), 4, side / 2.0)?;
-        // One cover alone fills the whole square.
         if art.len() < 4 { self.several(ui, files, 1, side) } else { Some(art) }
     }
 
