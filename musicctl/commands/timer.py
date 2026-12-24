@@ -104,6 +104,7 @@ COMMAND = register(
         configure,
         run,
         mutates=False,
+        without_library=("*",),
         title=title,
         check=check,
     )
