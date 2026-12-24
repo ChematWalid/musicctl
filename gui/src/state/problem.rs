@@ -62,6 +62,12 @@ impl From<String> for Problem {
     }
 }
 
+impl From<Problem> for String {
+    fn from(problem: Problem) -> String {
+        problem.text
+    }
+}
+
 impl From<&str> for Problem {
     fn from(text: &str) -> Problem {
         text.to_owned().into()
