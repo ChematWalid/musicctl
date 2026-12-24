@@ -12,6 +12,7 @@ import logging
 import os
 from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass, field
+from dataclasses import replace as replace_fields
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,9 @@ class Batch:
     Attributes:
         reason: What removed them, such as `duplicates`.
         playlist: The playlist that went with them ("": none).
+        made_on: The day for which that playlist was made, ISO 8601 ("": not known).
+        text: That playlist as its file was ("": not known).
+        into: The playlist that is being made of it, while it comes back ("": none).
         songs: The audio files.
         files: All that belongs to the batch: the songs, and lyrics that no other song has.
     """
@@ -48,6 +52,14 @@ class Batch:
     songs: tuple[str, ...]
     files: tuple[str, ...]
     playlist: str = ""
+    made_on: str = ""
+    text: str = ""
+    into: str = ""
+
+    @property
+    def id(self) -> str:
+        """Names it for `find`."""
+        return self.folder.name
 
     @property
     def at(self) -> datetime:
@@ -72,7 +84,8 @@ def _lyrics(song: Path, leaving: set[str]) -> list[Path]:
     return [] if shared else [extra for extra in (sidecar(song), words_path(song)) if extra.is_file()]
 
 
-def _write_list(batch: Batch) -> None:
+def write_list(batch: Batch) -> None:
+    """Note what belongs to `batch`. Raises `OSError`."""
     told = {name: value for name, value in asdict(batch).items() if name != "folder"}
     atomic_write_text(batch.folder / CONTENTS, json.dumps(told, ensure_ascii=False, indent=2))
 
@@ -107,10 +120,16 @@ def _new_folder(root: Path) -> Path:
 
 
 def discard(
-    state_dir: Path, tracks_dir: Path, songs: Sequence[str], reason: str, playlist: str = ""
+    state_dir: Path,
+    tracks_dir: Path,
+    songs: Sequence[str],
+    reason: str,
+    playlist: str = "",
+    made_on: str = "",
+    text: str = "",
 ) -> tuple[Batch, list[str]]:
     """
-    Move `songs` with their lyrics out of the library.
+    Move `songs` with their lyrics out of the library. The playlist that goes too is noted, see `Batch`.
 
     Returns:
         `(the batch, songs that could not be moved and are still in the library)`.
@@ -121,8 +140,8 @@ def discard(
         for extra in _lyrics(tracks_dir / name, leaving):
             along.setdefault(extra.name, name)
     folder = _new_folder(state_dir / DIRNAME)
-    batch = Batch(folder, reason, tuple(songs), (*songs, *along), playlist)
-    _write_list(batch)
+    batch = Batch(folder, reason, tuple(songs), (*songs, *along), playlist, made_on, text)
+    write_list(batch)
     failed = []
     for name in songs:
         try:
@@ -142,6 +161,13 @@ def put_back(batch: Batch, tracks_dir: Path) -> Restored:
     Raises:
         OSError: If a file cannot be moved; those before it are back.
     """
+    done = move_back(batch, tracks_dir)
+    close(batch, done)
+    return done
+
+
+def move_back(batch: Batch, tracks_dir: Path) -> Restored:
+    """The first half of `put_back`: the list stays, so what else belongs to it can still be done. Raises `OSError`."""
     done = Restored()
     for name in batch.files:
         kept, target = batch.folder / name, tracks_dir / name
@@ -155,10 +181,16 @@ def put_back(batch: Batch, tracks_dir: Path) -> Restored:
             done.taken.append(name)
             continue
         done.back.append(name)
-    if not done.taken:
-        remove(batch.folder / CONTENTS, missing_ok=True)
-        _drop_if_empty(batch.folder)
     return done
+
+
+def close(batch: Batch, done: Restored) -> None:
+    """The second half: the list goes, unless files stay in the trash. Raises `OSError`."""
+    if done.taken:
+        write_list(replace_fields(batch, into=""))
+        return
+    remove(batch.folder / CONTENTS, missing_ok=True)
+    _drop_if_empty(batch.folder)
 
 
 def empty(batch: Batch) -> None:
@@ -183,12 +215,28 @@ def _read(folder: Path) -> Batch | None:
         songs, files = tuple(map(str, told["songs"])), tuple(map(str, told["files"]))
         if any(Path(name).name != name for name in files):
             raise ValueError("it names files outside the trash")
-        batch = Batch(folder, str(told["reason"]), songs, files, str(told["playlist"]))
+        batch = Batch(folder, str(told["reason"]), songs, files, **_of_playlist(told))
         log.debug("%s is from %s", folder, batch.at)
     except (ValueError, LookupError, TypeError, MusicctlError) as exc:
         log.warning("Leaving %s alone: %s", folder, exc)
         return None
     return batch
+
+
+def _of_playlist(told: dict[str, Any]) -> dict[str, str]:
+    """What the list tells of a playlist; one of an older musicctl tells less."""
+    return {name: str(told.get(name, "")) for name in ("playlist", "made_on", "text", "into")}
+
+
+def is_there(state_dir: Path, wanted: str) -> bool:
+    """Whether the trash has a folder for the batch `wanted`, readable or not."""
+    root = state_dir / DIRNAME
+    return root.is_dir() and any(path.name == wanted for path in root.iterdir())
+
+
+def find(state_dir: Path, wanted: str) -> Batch | None:
+    """The batch with the id `wanted` (None: there is none, or its list cannot be read)."""
+    return _read(state_dir / DIRNAME / wanted) if is_there(state_dir, wanted) else None
 
 
 def batches(state_dir: Path) -> Iterator[Batch]:

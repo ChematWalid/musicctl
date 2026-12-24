@@ -15,6 +15,7 @@ from typing import Any
 from .core.activity import ActivityLog, Entry
 from .core.config import MusicConfig
 from .core.favourites import favourites_path
+from .ops.bring_batch import with_states
 from .services.control import follow
 from .smart.warm import stamp
 
@@ -111,7 +112,7 @@ def activity_changes(config: Callable[[], MusicConfig], stop: threading.Event) -
             seen, entries = read()
             for entry in reversed(entries):
                 if before.get(entry.id) != entry.state:
-                    yield {"type": "activity", "entry": asdict(entry)}
+                    yield {"type": "activity", "entry": asdict(with_states(config(), entry))}
             before = {e.id: e.state for e in entries}
 
     return poll()

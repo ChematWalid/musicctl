@@ -91,8 +91,11 @@ def _tell(ctx: Context, payload: dict[str, Any], message: str, gone: list[Gone],
         )
         ctx.out.emit_plan(payload, plan, message)
         return
-    ctx.out.removed = [{"playlist": it.playlist, "songs": it.songs} for it in went]
-    lines = [f"Went with {it.playlist}: {count(len(it.songs), 'song')}. Undo brings them back" for it in went]
+    ctx.out.removed = [{"playlist": it.playlist, "songs": it.songs, "batch": it.batch} for it in went]
+    lines = [
+        f"Went with {it.playlist}: {count(len(it.songs), 'song')}. `musicctl activity` names the way back"
+        for it in went
+    ]
     if emptied:
         lines.append(f"Deleted from the trash for good: {count(len(emptied), 'song')}")
     ctx.out.emit(payload, "\n".join([message, *lines]))

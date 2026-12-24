@@ -375,6 +375,7 @@ musicctl recommend days                              # these playlists: from whe
 musicctl recommend keep Monday --as "Calm week"      # make one an ordinary playlist: it and its songs stay
 musicctl config set recommend.daily_after delete     # songs of a day go when its playlist goes (default: keep)
 musicctl undo "Monday Recommendation"                # last week's playlist and its songs again
+musicctl undo --batch 20261221T050003123456Z         # one day exactly, beside the others (see `musicctl activity`)
 musicctl timer enable daily --at 07:30               # make it every day; also: status, disable
 ```
 
@@ -386,12 +387,15 @@ counted, the songs of that day stay. The others can be brought back with `undo` 
 choose it are not touched, unless you run `musicctl recommend days --include-earlier`. `daily_days` are the weekdays
 with a playlist, and `daily_from` what they are based on: `["most played", "playlist:Rock", "artist:Juno Reed"]`.
 
-For programs: `recommend --daily --json` has `"removed": [{"playlist", "songs", "stays": {file: reason}}]` and
+For programs: `recommend --daily --json` has `"removed": [{"playlist", "songs", "stays": {file: reason}, "batch"}]` and
 `"emptied": [file]`; `recommend keep` has `{"from", "playlist", "tracks"}`; `recommend days` has
 `"goes_on": {playlist: date}`, when the songs of a day go if one is made on each chosen day, and `"saved"`, whether
 today's was kept; `recommend days --include-earlier` has
 `{"included", "unknown"}`; `undo` has `"songs_back": [file]`; and each row of `activity` has
-`"removed": [{"playlist", "songs"}]`, which `undo PLAYLIST` brings back.
+`"removed": [{"playlist", "songs", "batch", "state"}]`. `undo --batch BATCH` brings exactly these songs back, also weeks
+later, and changes no playlist that is there: the day comes back as "Recommendations DATE", with all songs that it had
+when it went (`"whole": true`; a batch of an older musicctl only knows its own songs). `state` says whether that is
+possible now: `trash` (it can come back), `back` (it is in the library), `gone` (deleted for good) or empty (not known).
 
 ---
 
