@@ -6,9 +6,11 @@ import argparse
 from collections.abc import Callable, Sequence
 
 from ..core.config import MusicConfig
+from ..core.merged import merged_files
 from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..history import HISTORY
+from ..history.stats import files_of_labels
 from ..language import expr
 from ..ops.pull import remote_tracks
 from ..registry import nearest
@@ -17,7 +19,8 @@ from ..services.collections import album_songs, albums, artist_songs
 from ..services.finding import find_songs, in_playlist
 from ..services.home import Home, songs_of
 from ..services.place import Source as PlayedFrom
-from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
+from ..services.recommend import Recommendation, fetch_recommendations
+from ..services.seeds import SeedSpec, resolve_seeds
 from ..smart.context import Candidate, default_history
 from ..smart.engine import candidates
 from ..smart.rules import SmartRule
@@ -30,7 +33,7 @@ def library(run: Run, *playlists: str) -> list[Candidate]:
     """Tracks of `playlists` (each once), or the whole library."""
     for name in playlists:
         run.store.load_required(run.store.resolve(name))
-    return candidates(SmartRule("", source=playlists), run.ctx, with_tags=True)
+    return candidates(SmartRule("", source=playlists), run.ctx)
 
 
 def pick(tracks: list[Candidate], run: Run) -> list[Candidate]:
@@ -172,9 +175,12 @@ def _search(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list
 
 @stage("history", "source", "Recently played songs, newest first", _limit_option, takes_clauses=True)
 def _history(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[Candidate]:
-    plays = HISTORY.get(default_history(run.cfg)).plays(run.cfg)[::-1]
-    labels = list(dict.fromkeys(p.label for p in plays))[: args.limit]
-    return find_tracks(run.store, [{"label": label} for label in labels])
+    """The play knows its file, whose name may be another one than its tags."""
+    plays = HISTORY.get(default_history(run.cfg)).plays(run.cfg)
+    labels = list(dict.fromkeys(p.label for p in reversed(plays)))[: args.limit]
+    files = files_of_labels(labels, plays, run.cfg.tracks_dir, merged_files(run.cfg))
+    rows = [{"label": label, "file": file or ""} for label, file in zip(labels, files, strict=True)]
+    return find_tracks(run.store, rows)
 
 
 @stage("recommend", "source", "Songs you do not have yet, from YouTube Music", add_seed_options)

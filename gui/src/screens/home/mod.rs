@@ -69,7 +69,9 @@ impl Home {
                 });
                 None
             }
-            Some(page) if page.songs == 0 => begin(ui, shared, around.setup),
+            Some(page) if page.songs == 0 && !goes_without_songs(ui, shared, page, around.setup) => {
+                begin(ui, around.setup)
+            }
             Some(page) => {
                 let mut drawer = Drawer {
                     shared: &mut *shared,
@@ -108,7 +110,9 @@ impl Home {
                     None => {}
                 }
             }
-            if page.plays == 0 {
+            if page.songs == 0 {
+                asked = first_steps(ui).map(Asked::First).or(asked.take());
+            } else if page.plays == 0 {
                 ui.text("No plays are known yet. What you play most appears here once it is counted.")
                     .muted()
                     .w_fill();
@@ -123,15 +127,21 @@ impl Home {
     }
 }
 
+/// Whether there is something to show without any song: recommendations, from what the user likes.
+fn goes_without_songs(ui: &Ui<'_>, shared: &Shared, page: &Page, setup: &mut Setup) -> bool {
+    setup.read(ui, shared);
+    let is_there = setup.now.value.as_ref().is_some_and(|found| found.is_there(setup.without_guide));
+    is_there && !page.sections.is_empty()
+}
+
 /// What there is to do without any song: find the library, make one, or fill it.
 ///
 /// While it is not known, nothing is shown: it would be gone again in a moment.
-fn begin(ui: &mut Ui<'_>, shared: &Shared, setup: &mut Setup) -> Option<Asked> {
-    setup.read(ui, shared);
+fn begin(ui: &mut Ui<'_>, setup: &Setup) -> Option<Asked> {
     let found = setup.now.value.as_ref();
     match found.map(|found| (&found.library.songs.problem, found.needed)) {
         Some((problem, _)) if !problem.is_empty() => missing_library(ui, problem).map(Asked::Missing),
-        Some((_, true)) if !setup.without_guide => Some(Asked::SetUp(0)),
+        Some((_, true)) if !setup.without_guide => Some(Asked::SetUp(setup.step)),
         None if setup.now.error.is_none() => None,
         _ => first_steps(ui).map(Asked::First),
     }

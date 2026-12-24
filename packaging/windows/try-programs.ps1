@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-Goes the ways of the page "Programs" of the installer: with a winget that fails, cancelled in between, and with the real
-one, which installs all four. At the end a song plays.
+Goes the ways of the page "Programs" of the installer: a winget that fails, Cancel in between, a repair, a silent
+installation. With -Winget the real one then installs all four, and a song plays.
 .DESCRIPTION
 Only for a machine that has winget, but no musicctl and none of the programs: CI.
 .EXAMPLE
@@ -9,7 +9,8 @@ try-programs.ps1 -Setup musicctl-VERSION-windows-setup.exe -LargeText setup-larg
 #>
 param(
     [Parameter(Mandatory)] [string]$Setup,
-    [Parameter(Mandatory)] [string]$LargeText
+    [Parameter(Mandatory)] [string]$LargeText,
+    [switch]$Winget
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -55,7 +56,7 @@ function Close-Setup {
     Send-Key "{ENTER}"
     [void](Wait-For "the end of the setup" { $script:window.HasExited })
 }
-function Set-Winget([int]$Seconds) {
+function Set-FailingWinget([int]$Seconds) {
     <# .SYNOPSIS
     A winget before the real one that fails after some time. #>
     [void](New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\no-internet")
@@ -63,12 +64,48 @@ function Set-Winget([int]$Seconds) {
     $env:PATH = "$env:RUNNER_TEMP\no-internet;$realPath"
 }
 
+function Install-All {
+    Invoke-Click "yt-dlp"
+    Invoke-Click "spotdl"
+    Save-Picture "programs-6-all"
+    Send-Key "%i"
+    Start-Sleep 5
+    Save-Picture "programs-7-installing"
+    $script:PatienceSeconds = 60 * $MinutesForAll
+    [void](Wait-For "all programs" { (Get-Line "musicctl $version is installed") -or (Get-Line "Not everything was installed") })
+    $script:PatienceSeconds = 90
+    Save-Picture "programs-8-installed"
+    Close-Setup
+    $states = Get-States
+    foreach ($name in $programs) { Assert ($states[$name] -eq "installed") "$name is found" }
+
+    [void](New-Item -ItemType Directory -Force "$env:APPDATA\mpv")
+    Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
+    $env:PATH = "$([Environment]::GetEnvironmentVariable('Path', 'User'));$([Environment]::GetEnvironmentVariable('Path', 'Machine'))"
+    $songs = "$env:RUNNER_TEMP\songs"
+    [void](New-Item -ItemType Directory -Force $songs)
+    ffmpeg -v error -f lavfi -i "sine=duration=60" -metadata "title=Lanterns" -metadata "artist=Mira Vale" "$songs\Lanterns.mp3"
+    musicctl setup --folder "$env:RUNNER_TEMP\library" --add $songs
+    musicctl query "library | play --background"
+    [void](Wait-For "a song" { (musicctl --json player | ConvertFrom-Json).data.state -eq "playing" })
+    "ok: a song plays"
+    musicctl player stop
+
+    [void](Start-Process $Setup)
+    Join-Window "*setup*.tmp"
+    Wait-Shown "Repair musicctl"
+    Send-Key "{ENTER}"
+    [void](Wait-For "the end" { Get-Line "musicctl $version is installed" })
+    "ok: with all of them there, the page is left out"
+    Close-Setup
+}
+
 $version = (Split-Path $Setup -Leaf) -replace "^musicctl-(.+)-windows-setup.exe$", '$1'
 $realPath = $env:PATH
 $isRepair = $false
 foreach ($name in $programs) { Assert (-not (Get-Command $name -ErrorAction SilentlyContinue)) "$name is not here" }
 
-Set-Winget 1
+Set-FailingWinget 1
 Open-ProgramsPage $LargeText
 Save-Picture "programs-1-large-text"
 Assert (Test-Ticked "mpv") "mpv is ticked"
@@ -83,7 +120,7 @@ Close-Setup
 Assert ((Get-States)["mpv"] -eq "needed") "musicctl is installed and says that mpv is missing"
 
 $isRepair = $true
-Set-Winget 8
+Set-FailingWinget 8
 Open-ProgramsPage $Setup
 Assert (Test-Ticked "yt-dlp") "what failed is ticked again"
 Invoke-Click "yt-dlp"
@@ -102,43 +139,18 @@ Open-ProgramsPage $Setup
 Assert (-not (Test-Ticked "yt-dlp")) "what was unticked is not ticked by itself"
 Assert (Test-Ticked "mpv") "what was cancelled is"
 Save-Picture "programs-5-again"
-Invoke-Click "yt-dlp"
-Invoke-Click "spotdl"
-Save-Picture "programs-6-all"
-Send-Key "%i"
-Start-Sleep 5
-Save-Picture "programs-7-installing"
-$PatienceSeconds = 60 * $MinutesForAll
-[void](Wait-For "all programs" { (Get-Line "musicctl $version is installed") -or (Get-Line "Not everything was installed") })
-$PatienceSeconds = 90
-Save-Picture "programs-8-installed"
-Close-Setup
-$states = Get-States
-foreach ($name in $programs) { Assert ($states[$name] -eq "installed") "$name is found" }
-
-[void](New-Item -ItemType Directory -Force "$env:APPDATA\mpv")
-Set-Content "$env:APPDATA\mpv\mpv.conf" "ao=null"
-$env:PATH = "$([Environment]::GetEnvironmentVariable('Path', 'User'));$([Environment]::GetEnvironmentVariable('Path', 'Machine'))"
-$songs = "$env:RUNNER_TEMP\songs"
-[void](New-Item -ItemType Directory -Force $songs)
-ffmpeg -v error -f lavfi -i "sine=duration=60" -metadata "title=Lanterns" -metadata "artist=Mira Vale" "$songs\Lanterns.mp3"
-musicctl setup --folder "$env:RUNNER_TEMP\library" --add $songs
-musicctl query "library | play --background"
-[void](Wait-For "a song" { (musicctl --json player | ConvertFrom-Json).data.state -eq "playing" })
-"ok: a song plays"
-musicctl player stop
-
-[void](Start-Process $Setup)
-Join-Window "*setup*.tmp"
-Wait-Shown "Repair musicctl"
-Send-Key "{ENTER}"
-[void](Wait-For "the end" { Get-Line "musicctl $version is installed" })
-"ok: with all of them there, the page is left out"
-Close-Setup
+if ($Winget) {
+    Install-All
+} else {
+    foreach ($name in "mpv", "ffmpeg") { Invoke-Click $name }
+    Send-Key "{ENTER}"
+    Close-Setup
+}
 
 $run = Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/PROGRAMS=mpv,no-such-program", "/LOG=`"$PWD\programs-silent.log`"" -PassThru
 [void]$run.Handle
 $run.WaitForExit()
 Assert ($run.ExitCode -eq 0) "a program that nobody knows does not make a silent installation fail"
 $run = Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
-Assert ($run.ExitCode -eq 0 -and (Get-Command mpv, yt-dlp -ErrorAction SilentlyContinue)) "the programs stay when musicctl goes"
+Assert ($run.ExitCode -eq 0) "it is uninstalled"
+if ($Winget) { Assert ([bool](Get-Command mpv, yt-dlp -ErrorAction SilentlyContinue)) "the programs stay when musicctl goes" }

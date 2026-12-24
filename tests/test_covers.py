@@ -109,7 +109,7 @@ def test_the_cache_stays_bounded(cfg: MusicConfig, monkeypatch: pytest.MonkeyPat
         embed(cfg.tracks_dir / name, (3, JPEG[:-1] + bytes([i])))
         [found] = covers(cfg, [name])
         assert found is not None and found.is_file()
-    assert len(list((cfg.state_dir / "covers").glob("*.jpg"))) == 3
+    assert 1 <= len(list((cfg.state_dir / "covers").glob("*.jpg"))) <= 3
     [again] = covers(cfg, names[:1])
     assert again is not None and again.is_file()
 

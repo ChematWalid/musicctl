@@ -61,7 +61,7 @@ jobs:
           pattern: windows-installer*
           path: setups
           merge-multiple: true
-      - name: The page that installs mpv, yt-dlp, FFmpeg and spotDL, with the real winget
+      - name: The page that installs programs, with a winget that fails
         run: >
           packaging/windows/try-programs.ps1 -Setup (Get-Item setups/*-windows-setup.exe).FullName
           -LargeText (Resolve-Path setups/setup-large-text.exe).Path

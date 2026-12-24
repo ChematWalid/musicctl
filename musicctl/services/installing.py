@@ -13,6 +13,7 @@ from .setup import PROGRAMS, TOOLS, Program, install_steps
 
 _LETTERS = re.compile(r"[^\W\d_]{2}")
 """What a line of a progress bar does not have."""
+NOT_TICKED = "Not ticked, as you may not use them. musicctl offers it again when you do."
 
 
 @dataclass(frozen=True)
@@ -21,8 +22,8 @@ class Offer:
     One line of a page that offers to install programs.
 
     Attributes:
-        state: `installed`, `needed`, `optional` (only for a service that the user may not have), or `impossible`:
-            only the user can install it here.
+        state: `installed`, `needed`, `optional` (not ticked by itself), or `impossible`: only the user can install
+            it here.
         text: What to say about it.
     """
 
@@ -61,9 +62,9 @@ def _offer(name: str, program: Program) -> Offer:
         return Offer(name, "impossible", f"{text} {by_hand}")
     brings = [tool for tool, packages in TOOLS.items() if len(steps) > 1 and tool in program.packages]
     also = f" It brings {brings[0]}, which it needs." if brings else ""
-    if program.only_for:
-        return Offer(name, "optional", f"{name}. {program.only_for}{also}")
-    return Offer(name, "needed", text + also)
+    if program.ticked:
+        return Offer(name, "needed", text + also)
+    return Offer(name, "optional", f"{text}{also} {NOT_TICKED}")
 
 
 def _by_hand(steps: list[str], page: str) -> str:

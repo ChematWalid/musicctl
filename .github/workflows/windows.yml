@@ -118,3 +118,25 @@ jobs:
           path: pictures
   installer:
     uses: ./.github/workflows/windows-installer.yml
+  programs:
+    needs: installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: windows-installer*
+          path: setups
+          merge-multiple: true
+      - name: The page of the installer, with the real winget
+        run: >
+          packaging/windows/try-programs.ps1 -Setup (Get-Item setups/*-windows-setup.exe).FullName
+          -LargeText (Resolve-Path setups/setup-large-text.exe).Path -Winget
+        shell: powershell
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-winget-pictures
+          path: |
+            pictures
+            *.log

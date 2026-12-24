@@ -4,6 +4,7 @@ use cpui::Ui;
 
 use super::Gui;
 use crate::components::close_dialog::{CLOSE, close_dialog};
+use crate::screens::setup::LAST;
 use crate::state::model::Model;
 use crate::state::window::WhenClosed;
 
@@ -26,6 +27,7 @@ impl Gui {
         state.playlists = overview.look;
         state.details = self.tracks.pane;
         state.without_guide = setup.without_guide;
+        state.guide = if setup.step < LAST { setup.step } else { 0 };
         window.keep(ui);
     }
 

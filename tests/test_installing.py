@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -80,9 +81,17 @@ def test_all_that_is_missing_is_installed_and_found_at_once(
 
 def test_the_line_of_spotdl_says_why_it_is_not_ticked(computer: Path) -> None:
     line = next(it.text for it in installing.offers() if it.name == "spotdl")
-    assert line.startswith(
-        "spotdl. For Spotify, for playlists and the login of YouTube Music"
-    ) and line.endswith("It brings uv, which it needs.")
+    assert line.startswith("spotdl, for Spotify, playlists and the login of YouTube Music")
+    assert "It brings uv, which it needs." in line and line.endswith(installing.NOT_TICKED)
+
+
+def test_one_that_is_ticked_does_not_say_that_it_is_not(
+    computer: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ticked = replace(setup.PROGRAMS["spotdl"], ticked=True)
+    monkeypatch.setitem(setup.PROGRAMS, "spotdl", ticked)
+    offer = next(it for it in installing.offers() if it.name == "spotdl")
+    assert offer.state == "needed" and installing.NOT_TICKED not in offer.text
 
 
 def test_one_that_fails_says_why_and_the_others_come(
