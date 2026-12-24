@@ -14,7 +14,7 @@ pub const PROMPT: &str = "prompt";
 const FILES: &str = "files";
 
 type UseFiles = Box<dyn FnOnce(&mut Model, &mut Ui<'_>, Vec<PathBuf>) + Send>;
-type UseText = Box<dyn FnOnce(&mut Model, &mut Ui<'_>, String) + Send>;
+type UseText = Box<dyn FnMut(&mut Model, &mut Ui<'_>, String) + Send>;
 
 /// Asks before something is destroyed or replaced.
 pub struct Question {
@@ -30,7 +30,7 @@ pub struct Prompt {
     pub label: String,
     pub value: String,
     pub confirm: String,
-    pub run: UseText,
+    run: Option<UseText>,
 }
 
 /// What the user is asked now.
@@ -43,6 +43,14 @@ pub struct Questions {
     /// How often one was asked for.
     pub secrets_asked: u64,
     files: Option<UseFiles>,
+    waiting: Option<&'static str>,
+    refused: Option<(&'static str, String)>,
+}
+
+impl Questions {
+    pub fn refused(&self, dialog: &str) -> Option<&str> {
+        self.refused.as_ref().filter(|(refused, _)| *refused == dialog).map(|(_, why)| why.as_str())
+    }
 }
 
 impl Shared {
@@ -68,16 +76,57 @@ impl Shared {
         label: &str,
         value: impl Into<String>,
         confirm: &str,
-        run: impl FnOnce(&mut Model, &mut Ui<'_>, String) + Send + 'static,
+        run: impl FnMut(&mut Model, &mut Ui<'_>, String) + Send + 'static,
     ) {
         self.questions.prompt = Some(Prompt {
             title: title.into(),
             label: label.into(),
             value: value.into(),
             confirm: confirm.into(),
-            run: Box::new(run),
+            run: Some(Box::new(run)),
         });
         ui.open_dialog(PROMPT);
+    }
+
+    pub fn answer_prompt(&mut self, ui: &mut Ui<'_>) {
+        let Some(asked) = &mut self.questions.prompt else { return };
+        let Some(mut run) = asked.run.take() else { return };
+        let value = asked.value.trim().to_owned();
+        self.questions.refused = None;
+        self.later(ui, move |model, ui| {
+            run(model, ui, value);
+            if let Some(asked) = &mut model.shared.questions.prompt
+                && asked.run.is_none()
+            {
+                asked.run = Some(run);
+                model.shared.close_when_done(PROMPT);
+            }
+        });
+    }
+
+    pub fn close_prompt(&mut self, ui: &mut Ui<'_>) {
+        self.questions.prompt = None;
+        ui.close_dialog(PROMPT);
+    }
+
+    pub fn close_when_done(&mut self, dialog: &'static str) {
+        self.questions.refused = None;
+        self.questions.waiting = Some(dialog);
+    }
+
+    pub fn follow_dialog(&mut self, ui: &mut Ui<'_>) {
+        self.questions.refused.take_if(|(dialog, _)| !ui.is_dialog_open(*dialog));
+        let Some(dialog) = self.questions.waiting.filter(|dialog| ui.is_dialog_open(*dialog)) else {
+            self.questions.waiting = None;
+            return;
+        };
+        if let Some(error) = self.error.take() {
+            self.questions.refused = Some((dialog, error.text));
+            self.questions.waiting = None;
+        } else if !self.editing {
+            self.questions.waiting = None;
+            ui.close_dialog(dialog);
+        }
     }
 
     /// Lets the user choose files, and gives them to `run`.
@@ -107,12 +156,14 @@ impl Shared {
                 self.later(ui, move |model, ui| run(model, ui, files));
             }
             (Some(run), None) => {
+                let mut run = Some(run);
                 self.prompt(ui, "Choose a file or folder", "Full path", "", "OK", move |model, ui, path| {
                     let path = PathBuf::from(path);
-                    if path.is_absolute() {
-                        run(model, ui, vec![path]);
-                    } else {
+                    if !path.is_absolute() {
                         model.shared.error = Some(format!("Not a full path: {}", path.display()).into());
+                    } else if let Some(run) = run.take() {
+                        model.shared.close_prompt(ui);
+                        run(model, ui, vec![path]);
                     }
                 });
             }

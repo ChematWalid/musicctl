@@ -2,6 +2,7 @@
 
 use cpui::{IconName, Ui};
 
+use crate::components::chip::chip;
 use crate::state::taste::{Liking, Taste};
 use crate::theme::{size, space};
 
@@ -41,8 +42,7 @@ fn names(ui: &mut Ui<'_>, known: &[String], found: &[String], chosen: &[String])
     if !all.is_empty() {
         ui.flow().w_fill().gap(space::SMALL).children(|ui| {
             for name in all {
-                let mut on = chosen.contains(name);
-                if ui.key(name, |ui| ui.toggle(&mut on, name).outline().changed()) {
+                if ui.key(name, |ui| chip(ui, name, chosen.contains(name))) {
                     clicked = Some(name.clone());
                 }
             }

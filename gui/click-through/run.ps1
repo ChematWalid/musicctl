@@ -87,6 +87,15 @@ function Wait-ForNoServer {
     }
 }
 
+function Test-OnScreen {
+    <# .SYNOPSIS
+    Whether the whole window is on the screen, and not below the taskbar. The screen of CI is smaller than the window at first. #>
+    $room = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $place = [Windows.Automation.AutomationElement]::FromHandle($window.MainWindowHandle).Current.BoundingRectangle
+    Write-Host "The window: $place, the room: $room"
+    $place.Left -ge $room.Left -and $place.Top -ge $room.Top -and $place.Right -le $room.Right -and $place.Bottom -le $room.Bottom
+}
+
 function Start-Gui {
     Start-Process $Program -ArgumentList "--config", "`"$Config`"" -PassThru
 }
@@ -97,6 +106,8 @@ $window = Start-Gui
 try {
     [void](Wait-For "the playlist in the sidebar" { Find-Element "Evening" })
     $window.Refresh()
+    [void](Wait-For "all edges of the window on the screen" { Test-OnScreen })
+    Save-Picture "0-first-start"
     [void][Native.User]::ShowWindow($window.MainWindowHandle, $Maximised)
     Save-Picture "1-home"
     Invoke-Click "Library"

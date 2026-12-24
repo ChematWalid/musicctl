@@ -11,7 +11,7 @@ use crate::state::asked::SongAction;
 use crate::state::covers::Art;
 use crate::state::library::{Playlist, Source};
 use crate::text::{count_plays, count_tracks};
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 /// An artist or album as its row shows it.
 pub struct Entry {
@@ -49,7 +49,8 @@ pub fn collection_table(
 ) -> (Option<CollectionEvent>, Response) {
     let (columns, before, mut event) = (columns(), *cursor, None);
     let table = bare(ui, |ui| {
-        let table = ui.table(&columns, count).row_height(size::TRACK_ROW).selected(cursor).h_fill();
+        let height = track_row(&ui.theme());
+        let table = ui.table(&columns, count).row_height(height).selected(cursor).h_fill();
         table.show(|row, i| {
             let it = entry(i);
             event = row.cell(|ui| name(ui, &it, &art(ui, &it.file))).or(event.take());

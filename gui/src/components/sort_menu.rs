@@ -4,7 +4,7 @@
 use cpui::{IconName, Ui};
 
 use crate::components::own_keys::take_keys;
-use crate::theme::size;
+use crate::theme::{grown, size};
 
 /// One way to sort.
 pub struct SortOption<K> {
@@ -26,7 +26,8 @@ pub fn sort_menu<K: Copy + PartialEq>(
 ) -> Option<(K, bool)> {
     let (key, reversed) = chosen;
     let now = options.iter().find(|option| option.key == key)?;
-    let button = ui.button(format_args!("Sort: {}", now.name)).outline().w(size::SORT_BUTTON);
+    let width = grown(&ui.theme(), size::SORT_BUTTON);
+    let button = ui.button(format_args!("Sort: {}", now.name)).outline().w(width);
     let button = match now.directions {
         Some(directions) => button
             .icon(if descending { IconName::ArrowDown } else { IconName::ArrowUp })

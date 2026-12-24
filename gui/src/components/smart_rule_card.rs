@@ -55,7 +55,7 @@ pub fn smart_rule_card(
         let open = if built { "Open" } else { "Build and open" };
         button(open, IconName::Music, busy && !built, RuleEvent::Open);
         if built {
-            button("Rebuild", IconName::Refresh, busy, RuleEvent::Rebuild);
+            button("Update now", IconName::Refresh, busy, RuleEvent::Rebuild);
         }
         button("Edit", IconName::Edit, false, RuleEvent::Edit);
         more_button(ui, &rule.name)
