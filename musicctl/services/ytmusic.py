@@ -48,7 +48,7 @@ def require_auth(cfg: MusicConfig) -> Path:
 
 def clipboard_text() -> str:
     """Current clipboard contents."""
-    readers = [cmd for cmd in CLIPBOARD if find_program(cmd[0])]
+    readers = [[found, *cmd[1:]] for cmd in CLIPBOARD if (found := find_program(cmd[0]))]
     for cmd in readers:
         proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
         if proc.returncode == 0 and proc.stdout.strip():

@@ -91,7 +91,11 @@ class CliampFollower:
 
     def _poll(self) -> None:
         proc = subprocess.run(
-            ["cliamp", "status", "--json"], capture_output=True, encoding="utf-8", check=False, timeout=5
+            [require_cliamp(), "status", "--json"],
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
+            timeout=5,
         )
         if proc.returncode == 0 and proc.stdout.strip():
             self._set(_from_state(json.loads(proc.stdout)))
@@ -99,7 +103,7 @@ class CliampFollower:
     def _events(self) -> None:
         while not self._stop.is_set():
             self._proc = subprocess.Popen(
-                ["cliamp", "remote", "events", "runtime.state"],
+                [require_cliamp(), "remote", "events", "runtime.state"],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 encoding="utf-8",
