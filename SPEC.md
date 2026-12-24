@@ -212,7 +212,8 @@ https://www.youtube.com/watch?v=...,Artist,Title,Liked;Party,start
 Create or extend playlists from playlist files: `.m3u`/`.m3u8`, `.pls`, `.xspf`, `.jspf`, `.csv`.
 Audio files among them are copied into `Tracks/`, and added to a playlist only if `-p` names one; a file whose name another song has is refused.
 - Positional: `FILE...`; `-p, --playlist, --into NAME` (default: file name), `--replace`, `--at POS`, `--no-dupes`/`--force`/`--move` (default: skip duplicates)
-- Each track is resolved in order: file already in `Tracks/` → same filename in `Tracks/` → artist+title match → local file outside the library (hardlinked/copied into `Tracks/`) → download (URL provider, or spotDL/yt-dlp search) unless `--no-download`. `--yt` searches with yt-dlp only.
+- Each track is resolved in order: file already in `Tracks/` → same filename in `Tracks/` → artist+title match → local audio file outside the library (hardlinked/copied into `Tracks/`) → download (URL provider, or spotDL/yt-dlp search) unless `--no-download`. `--yt` searches with yt-dlp only.
+- A playlist file may be from somebody else, so nothing in it that is no audio file, or a link to something else, comes into the library, and no path on another computer (`\\host\share`) is opened. The same holds for `batch`. Audio files named on the command line may be on a network drive.
 - `--no-pin`, `--no-refresh`
 - Exit code `1` when some tracks stay unresolved (they are listed).
 - `--json`: `imports` has a row for each playlist file; `songs` (or `null`) says of the audio files `copied`, `in_library`, `unresolved` and `playlist`.
@@ -554,8 +555,8 @@ Writes one zip (mode 0600) with the playlists, all JSON state (pins, track index
 - The whole archive is checked first (names, links, sizes, checksums, every JSON/playlist/TOML file, free space); on any problem nothing changes. `--dry-run` stops after the checks.
 - Then the current state is saved to `<state_dir>/backups/before-restore-<time>.zip` (restore that file to go back) and an old config that gets replaced to `backups/config-<time>.toml`.
 - Restored playlists and their pins replace the current ones (`undo` works); playlists, state entries and audio files that exist only here, or already exist here (audio), stay. Scrobble positions never move back, so no play is sent twice. A damaged local state file is kept as `<name>.unreadable`.
-- `[paths]`, `sync.mpd_playlists_dir`, `ytmusic.auth_file` and the `dir`/`config` keys of sinks keep this machine's values unless `--with-paths` is given; this machine's secrets always stay. Comments in config.toml are lost when the two configs have to be merged.
-- Players are not refreshed; run `musicctl players sync`. Restore only your own backups: musicctl uses the config in them, including `extra_args` for the downloaders.
+- What says where files are, where keys are sent and which programs run keeps this machine's values unless `--with-paths` is given: `[paths]`, `sync.mpd_playlists_dir`, `ytmusic.auth_file`, `dir`/`config`/`url` of sinks, `listenbrainz.api_url`, the addresses in `[tagging]`, `lyrics.whisper_cli`, `lyrics.whisper_model`, `download.extra_args`, and every other value that begins with `-`, except in `[smart]`. The others are listed (`paths_not_used`). This machine's secrets always stay. Comments in config.toml are lost when the two configs have to be merged.
+- Players are not refreshed; run `musicctl players sync`. Use `--with-paths` only with your own backups: musicctl starts the programs that the config names.
 
 #### `musicctl play [PLAYLIST] [--player mpv|cliamp|vlc|audacious] [--start N] [--shuffle[=MODE]] [--next|--queue] [--source KIND:NAME] [--background]`, `musicctl play --resume [--background]`
 Opens the playlist in a player (`[play] player`, else the first installed). Without a name in a terminal, pick it with fzf.
@@ -581,10 +582,10 @@ Opens the playlist in a player (`[play] player`, else the first installed). With
 
 #### `musicctl phone on|off|status|password|serve [--wait]`
 The songs and playlists for a music app on the phone, over the Subsonic API (`musicctl/phone/`, a process of its own, apart from `serve`).
-- `serve` answers until SIGTERM or Ctrl+C, once per library (`phone.lock`); `--wait` takes over when another one ends. It begins anew when the config or the password changed. A config that cannot be used is a warning, and the old one stays in use.
+- `serve` answers until SIGTERM or Ctrl+C, once per library (`phone.lock`); `--wait` takes over when another one ends. It begins anew when the config or the password changed, also for phones that are connected. A config that cannot be used is a warning, and the old one stays in use.
 - `on` has the system run it, as `timer` does for `watch` (`musicctl-phone`), and makes a password when there is none. `off` ends that.
 - `password` makes a new one (123 bits) and is the only place that shows it. It is `phone.password` in `secrets.toml`, not in `config secret`, and not in the activity. `serve` refuses the command, since every client hears what a command says; its method `phone_password` gives `{"user", "password"}` to the one that asks.
-- `[phone] reach`: `tailscale` (default) listens on 127.0.0.1 only, `home` on all addresses. Whoever has an address of the internet is not answered in either case.
+- `[phone] reach`: `tailscale` (default) listens on 127.0.0.1 only, `home` on all addresses. Whoever has an address of the internet is not answered in either case, and no request whose `Host` is a name from the internet: only an address, a name without a dot, one of `.ts.net`, or one that only a network at home gives (`.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`, `.fritz.box`).
 - `status`: `{"on", "running", "possible", "why", "ok", "reach", "addresses", "user", "has_password", "last_seen": {"at", "app"} | null, "apps": [{"name", "system", "page", "tried": "requests"|"emulator"|"phone", "hint"}]}`. `on` and `off` return the same.
 
 #### `musicctl player [status|last|pause|resume|toggle|next|previous|seek|volume|shuffle|repeat|mute|queue|stop] [VALUE...] [--player NAME]`
