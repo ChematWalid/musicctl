@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::{Preview, Rule};
 use crate::args;
 use crate::state::client::Client;
-use crate::state::library::{Source, tracks};
+use crate::state::library::{Playlist, Source, tracks};
 use crate::state::loaded::{Answer, Loaded, answer};
 use crate::state::problem::Problem;
 use crate::state::shared::Shared;
@@ -22,6 +22,8 @@ pub struct Draft {
     pub is_new: bool,
     /// Why it could not be saved.
     pub error: Option<String>,
+    /// A name that was typed, and what musicctl makes of it.
+    pub stored: Option<(String, String)>,
     pub preview: Loaded<Preview>,
     /// The rule of the last frame and the one previewed, as JSON.
     written: String,
@@ -62,6 +64,7 @@ impl Draft {
             rule,
             is_new,
             error: None,
+            stored: None,
             preview: Loaded::default(),
             written: String::new(),
             previewed: String::new(),
@@ -69,6 +72,22 @@ impl Draft {
             genres: Loaded::default(),
             artists: Loaded::default(),
         }
+    }
+
+    /// Why a new rule cannot have its name; empty if it can.
+    pub fn taken(&self, playlists: &[Playlist], rules: &[Rule]) -> String {
+        let typed = self.rule.name.trim();
+        let stored = self.stored.as_ref().filter(|(of, stored)| of == typed && stored != typed);
+        let name = stored.map_or(typed, |(_, stored)| stored);
+        let same = |other: &str| self.is_new && other.to_lowercase() == name.to_lowercase();
+        let why = if rules.iter().any(|rule| same(&rule.name)) {
+            "There is a smart playlist of this name."
+        } else if playlists.iter().any(|list| same(&list.name)) {
+            "There is a playlist of this name. The rule would replace its songs."
+        } else {
+            return String::new();
+        };
+        if stored.is_some() { format!("It is saved as “{name}”. {why}") } else { why.into() }
     }
 
     /// Looks up the tracks when the rule has not changed for a moment.

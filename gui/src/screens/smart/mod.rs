@@ -28,7 +28,7 @@ impl Smart {
             let rules = data.rules.value.as_deref().unwrap_or_default();
             match ui.key("editor", |ui| editor(ui, shared, draft, rules)) {
                 Some(EditorEvent::Close) => data.put_aside(),
-                Some(EditorEvent::Save) => shared.save_smart(ui, &draft.rule),
+                Some(EditorEvent::Save) => shared.save_smart(ui, draft),
                 None => {}
             }
             return;
