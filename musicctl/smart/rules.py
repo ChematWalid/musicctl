@@ -28,7 +28,7 @@ class SmartRule:
         name: Playlist name (the table key).
         source: Only consider tracks of these playlists (default: every file in Tracks/).
         artist: Artist substrings (any matches), case-insensitive.
-        title: Regular expression matched against the title (case-insensitive).
+        title: Regular expression matched against the title in the tags and in the file name (case-insensitive).
         genre: Genre substrings (any matches), case-insensitive.
         year_min / year_max: Release year bounds (from tags).
         duration_min / duration_max: Length bounds in seconds.
@@ -69,21 +69,14 @@ class SmartRule:
         return parse(self.where)
 
     @property
+    def playlists(self) -> tuple[str, ...]:
+        """The playlists that the rule names, each once."""
+        return tuple(dict.fromkeys((*self.source, *self.in_playlist, *self.not_in_playlist)))
+
+    @property
     def needs_history(self) -> bool:
         """Whether evaluating the rule requires play counts."""
         return self.never_played or self.played_min > 0 or self.played_max >= 0 or self.sort in NEEDS_PLAYS
-
-    @property
-    def needs_tags(self) -> bool:
-        """Whether evaluating the rule requires audio tags."""
-        return bool(
-            self.genre
-            or self.year_min
-            or self.year_max
-            or self.duration_min
-            or self.duration_max
-            or self.sort in SORTERS.keys() - NEEDS_PLAYS - {"added"}
-        )
 
 
 _TYPES = {f.name: f.type for f in fields(SmartRule) if f.name != "name"}

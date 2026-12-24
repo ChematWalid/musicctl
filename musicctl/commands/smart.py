@@ -13,9 +13,10 @@ from typing import Any
 
 from ..core.lock import library_lock
 from ..core.toml import set_key
-from ..errors import UsageError
+from ..errors import PlaylistNotFoundError, UsageError
 from ..history import HISTORY
 from ..ops.playlists import delete, usable_name
+from ..smart.context import EvalContext
 from ..smart.engine import evaluate
 from ..smart.refresh import configured_rules, refresh_rules
 from ..smart.rules import SmartRule, parse_rule, put_rule, same_name, stored_name
@@ -82,11 +83,24 @@ def _list(ctx: Context) -> None:
     ctx.out.emit([_row(ctx, r) for r in rules], "\n".join(r.name for r in rules))
 
 
+def _labels(rules: list[SmartRule], context: EvalContext) -> dict[str, list[str]]:
+    """The songs of each rule. Among several, one that names a playlist that is gone only gets a warning."""
+    found = {}
+    for rule in rules:
+        try:
+            found[rule.name] = [c.label for c in evaluate(rule, context)]
+        except PlaylistNotFoundError as exc:
+            if len(rules) == 1:
+                raise
+            log.warning("The smart playlist '%s' has no preview. %s", rule.name, exc)
+    return found
+
+
 def _preview(ctx: Context) -> None:
     rules = _select(ctx) if ctx.args.rule is None else [_given_rule(ctx.args, "")]
     bar = ctx.steps()
     ectx = ctx.app.context(bar)
-    previews = {r.name: [c.label for c in evaluate(r, ectx)] for r in rules}
+    previews = _labels(rules, ectx)
     bar.finish("Tags ready")
     ectx.save()
     text = "\n".join(
@@ -103,6 +117,9 @@ def _refresh(ctx: Context) -> None:
     else:
         with library_lock(ctx.cfg.state_dir, timeout=ctx.args.lock_timeout):
             results = refresh_rules(ctx.cfg, ctx.store, rules, progress=ctx.steps())
+    if rules and not results:
+        names = ", ".join(r.name for r in rules)
+        raise PlaylistNotFoundError(f"Not filled: {names}. A playlist that the rule names is gone.")
     ctx.refresh([r.name for r in results])
     ctx.out.emit(
         [vars(r) for r in results], "\n".join(f"{r.name}: {count(r.tracks, 'song')}" for r in results)
