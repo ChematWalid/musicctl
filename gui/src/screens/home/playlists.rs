@@ -28,7 +28,7 @@ impl Drawer<'_> {
             ui.column()
                 .w_fill()
                 .min_h(size::TRACK_ROW)
-                .children(|ui| today_card(ui, &offer?, (&Art::None, None), quiet).map(Asked::Daily))
+                .children(|ui| today_card(ui, &offer?, None, (&Art::None, None), quiet).map(Asked::Daily))
         })
     }
 

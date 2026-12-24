@@ -20,7 +20,8 @@ class Meter:
     """Counts bytes and songs, and reports them in megabytes."""
 
     def __init__(self, files: Sequence[Path], progress: StepProgress, reads_back: bool) -> None:
-        self.times = 2 if reads_back else 1  # each copy is read once more
+        """With `reads_back`, each copy is read once more."""
+        self.times = 2 if reads_back else 1
         self.sizes = {file: file.stat().st_size * self.times for file in files}
         self.total = sum(self.sizes.values())
         self.progress = progress
@@ -39,9 +40,13 @@ class Meter:
         self._report()
 
     def end(self, file: Path) -> None:
-        """`file` is ready, however much of it had to be copied."""
+        """
+        `file` is ready, however much of it had to be copied.
+
+        A file that was counted already is only checked once more.
+        """
         self.done = self.before
-        if file in self.sizes:  # else it was counted already, and is only checked once more
+        if file in self.sizes:
             self.done += self.sizes.pop(file)
             self.finished += 1
 

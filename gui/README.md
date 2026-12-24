@@ -120,7 +120,10 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   paused, and is in the player bar again when you stop the preview. Next and previous go through the suggestions.
   Then add it to a playlist, which downloads it, look for more like it, or say that you are not interested (Undo
   takes that back). **Each day** has a new playlist every day, once you turn it on: a timer downloads it, or this
-  window when it is open and the timer did not. Older ones carry their date. **Add a song** by name or link.
+  window when it is open and the timer did not. Older ones carry their date.
+  **Save** on the card or the page of a day makes it a playlist like any other, under a name of your choice. If songs
+  of a day are to go with it (Settings), the card says when. What went is on the page Activity, with **Bring back**.
+  **Add a song** by name or link.
   When no result of the search is surely the song, nothing is downloaded: the closest ones are listed there, each with
   what is different, to add or to open in the browser. So are the songs that an import did not find.
 - **Query**: any `musicctl query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
@@ -149,7 +152,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   is private, unless you choose otherwise. “Preview” in the question before a push also lists which videos are
   corrected. “Details” after it, or **Show the last push** here, has for each playlist how many songs were pushed and
   corrected, which were left out and why, and whether YouTube shows them yet. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
-- **Settings**: what happens to the music when the window closes, new recommendations each day (on or off, how many songs, at what time), “Count what I listen to”
+- **Settings**: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
+  on which days, from what, and whether their songs go again), “Count what I listen to”
   (a service of systemd that notes what players play, also while the window is closed; in a terminal:
   `musicctl timer enable watch`), every other setting of musicctl (what is rarely needed is
   under More), and the accounts: whether each login still works, whose it is, log in and log out.

@@ -1,4 +1,8 @@
-"""What `list` tells about whole playlists: each field, each order, and the same order as the window."""
+"""
+What `list` tells about whole playlists: each field, each order, and the same order as the window.
+
+What is not known is last in both directions.
+"""
 
 from __future__ import annotations
 
@@ -26,9 +30,9 @@ from musicctl.query.text import parse_tracks
 from musicctl.sync.state import SyncedPlaylists
 from musicctl.ui.plural import long_time
 from tests.test_playlist_command import A, B, call, write
-from tests.test_query import lib as lib  # fixture
+from tests.test_query import lib as lib
 from tests.test_regressions import cli, extend
-from tests.test_smart import library as library  # fixture
+from tests.test_smart import library as library
 
 SHARED = Path(__file__).parent / "golden" / "playlists.json"
 
@@ -74,7 +78,6 @@ def test_the_window_sorts_playlists_like_musicctl() -> None:
     [
         ("name", "best empty focus gym ليل", "ليل gym focus empty best"),
         ("tracks", "ليل focus gym best empty", "empty best focus gym ليل"),
-        # What is not known is last in both directions.
         ("duration", "best focus gym empty ليل", "focus gym best empty ليل"),
         ("plays", "gym ليل best focus empty", "focus best gym ليل empty"),
         ("last_played", "ليل gym best empty focus", "best gym ليل empty focus"),

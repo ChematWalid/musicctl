@@ -50,6 +50,7 @@ def _snapshot(sandbox: Path, outputs: list[Any]) -> dict[str, Any]:
 def test_full_session_matches_golden(
     sandbox: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The playlist was made just now."""
     random.seed(1234)
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     cfg = str(sandbox / "config.toml")
@@ -92,7 +93,7 @@ def test_full_session_matches_golden(
         data = json.loads(out)["data"] if out.strip() else None
         if argv == ["list", "--json"]:
             for playlist in data:
-                assert playlist.pop("created") <= playlist.pop("updated")  # now
+                assert playlist.pop("created") <= playlist.pop("updated")
         outputs.append({"argv": shown_argv, "code": code, "stdout": data})
 
     snapshot = _snapshot(sandbox, outputs)

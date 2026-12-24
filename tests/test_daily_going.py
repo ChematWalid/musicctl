@@ -119,9 +119,6 @@ def week(
 OLD, NEW = {TIDE, HARBOUR, EMBER}, {"New - Dune.mp3", "New - Fern.mp3"}
 
 
-# ---- When it goes, and that it comes back --------------------------------------------------
-
-
 @pytest.mark.parametrize("lines", [["daily_size = 20"], ['daily_after = "keep"']])
 def test_nothing_goes_unless_it_is_chosen(week: Week, lines: list[str]) -> None:
     week.first(*lines)
@@ -249,9 +246,6 @@ def test_adding_other_songs_again_notes_nothing(week: Week) -> None:
     before = (week.cfg.state_dir / daily_runs.FILENAME).read_bytes()
     assert run(week.sandbox, "-q", "import", str(week.cfg.tracks_dir / "Alpha - One.mp3")) == 0
     assert (week.cfg.state_dir / daily_runs.FILENAME).read_bytes() == before
-
-
-# ---- The table of cases --------------------------------------------------------------------
 
 
 def _there_before(week: Week) -> None:
@@ -456,9 +450,6 @@ def test_a_file_that_cannot_be_read_is_left_as_it_is(week: Week, capsys: pytest.
     assert "Cannot read" in capsys.readouterr().err
 
 
-# ---- When something breaks off -------------------------------------------------------------
-
-
 def test_nothing_goes_when_it_cannot_be_noted(week: Week, monkeypatch: pytest.MonkeyPatch) -> None:
     week.first()
     full = OSError(errno.ENOSPC, "No space left on device")
@@ -558,9 +549,6 @@ def test_a_song_that_is_open_elsewhere_stays(week: Week, monkeypatch: pytest.Mon
     assert week.next("-q") == 0
     assert week.files == NEW | {HARBOUR} and HARBOUR in daily_runs.read(week.cfg.state_dir).spared
     assert week.undo() == 0 and week.files >= OLD
-
-
-# ---- Pruning, the trash and the log --------------------------------------------------------
 
 
 def _pruned(week: Week) -> set[str]:
@@ -663,9 +651,6 @@ def test_a_dry_run_shows_what_would_go(
     assert (week.cfg.state_dir / daily_runs.FILENAME).read_bytes() == before
 
 
-# ---- Keeping a day -------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("day", [[], ["monday"], [MONDAY]])
 def test_a_day_that_is_kept_stays_with_its_songs(
     week: Week, day: list[str], capsys: pytest.CaptureFixture[str]
@@ -699,9 +684,6 @@ def test_what_keep_refuses(week: Week) -> None:
     assert run(week.sandbox, "-q", "recommend", "keep", "Monday", "Friday") == 2
     assert run(week.sandbox, "-q", "recommend", "last", "--as", "Best") == 2
     assert week.store.exists(MONDAY)
-
-
-# ---- On which days, and from what ----------------------------------------------------------
 
 
 def test_only_on_the_chosen_days(week: Week, capsys: pytest.CaptureFixture[str]) -> None:
@@ -745,9 +727,6 @@ def test_what_a_day_is_based_on(week: Week, chosen: list[str], seeds: Collection
 def test_settings_that_mean_nothing(week: Week, line: str) -> None:
     week.set(line)
     assert week.make("-q") != 0 and not week.radio.downloads
-
-
-# ---- Asking before it is turned on ---------------------------------------------------------
 
 
 @pytest.mark.parametrize(("answer", "code"), [("y", 0), ("", 1)])

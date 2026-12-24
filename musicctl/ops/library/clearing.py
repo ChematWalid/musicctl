@@ -55,6 +55,8 @@ def clear(plan: Plan, journal: Journal) -> list[Path]:
     """
     Delete the old files that are proven, and the folders that are empty then.
 
+    The links go first, while the songs are there: afterwards a new file could look like one of them.
+
     Returns:
         Those that cannot be deleted now, as another program has them open: they need their proofs later.
 
@@ -68,7 +70,6 @@ def clear(plan: Plan, journal: Journal) -> list[Path]:
     lists = [old for old, _ in proofs if old.parent == plan.old_playlists and old.suffix == INDEX]
     folders = [folder for old in lists if (folder := old.with_suffix("")).is_dir()]
     links = [file for folder in folders for file in _links(folder, plan, journal)]
-    # The links first, while the songs are there: afterwards a new file could look like one of them.
     busy = [file for file in links if not _delete(file)]
     busy += [old for old, proof in proofs if _is_proven(old, proof) and not _delete(old)]
     for folder in (*folders, plan.old_tracks, plan.old_playlists):

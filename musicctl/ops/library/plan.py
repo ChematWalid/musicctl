@@ -79,8 +79,8 @@ def load(state_dir: Path) -> Plan | None:
 
 
 def forget(state_dir: Path) -> None:
-    """The move is over."""
-    remove(state_dir / PLAN, missing_ok=True)  # first: without it, the other one means nothing
+    """The move is over. The plan goes first: without it, the journal means nothing."""
+    remove(state_dir / PLAN, missing_ok=True)
     remove(state_dir / JOURNAL, missing_ok=True)
 
 
@@ -88,13 +88,14 @@ class Journal:
     """The proofs of a move, by old path."""
 
     def __init__(self, state_dir: Path) -> None:
+        """A line that broke off is left out: that file is compared again."""
         self._path = state_dir / JOURNAL
         self._proofs: dict[Path, Proof] = {}
         text = read_if_there(self._path, "replace") or ""
         for line in filter(None, text.split("\n")):
             try:
                 old, new, (size, mtime, inode, device) = json.loads(line)
-            except (ValueError, TypeError):  # it broke off here: that file is compared again
+            except (ValueError, TypeError):
                 log.debug("Skipping an unfinished line in %s", self._path)
                 continue
             self._proofs[Path(old)] = Proof(Path(new), (size, mtime, inode, device))
@@ -108,8 +109,11 @@ class Journal:
         return iter(list(self._proofs.items()))
 
     def add(self, old: Path, new: Path, stamp: Stamp) -> None:
-        """Note that the file at `old`, as `stamp` identifies it, was compared with `new`."""
+        """
+        Note that the file at `old`, as `stamp` identifies it, was compared with `new`.
+
+        The newline comes first, so that a line cut short by a crash cannot swallow this one.
+        """
         with self._path.open("a", encoding="utf-8") as file:
-            # The newline comes first so that a line cut short by a crash cannot swallow this one.
             file.write("\n" + json.dumps([str(old), str(new), stamp], ensure_ascii=False))
         self._proofs[old] = Proof(new, stamp)

@@ -151,7 +151,8 @@ def test_people_get_lines(songs: MusicConfig, sandbox: Path, capsys: pytest.Capt
 
 
 def test_an_album_that_plays_is_known_by_its_artist(songs: MusicConfig) -> None:
-    add_song(songs, "First", "Juno", album="The LP")  # no album artist in the tags
+    """The tags have no album artist."""
+    add_song(songs, "First", "Juno", album="The LP")
     for stage in ('album "the lp"', 'album --artist JUNO "The LP" | limit 1'):
         run = Run(open_app(songs), refresh=False)
         execute(stage, run)

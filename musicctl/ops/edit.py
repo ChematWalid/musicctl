@@ -62,6 +62,8 @@ def remove_tracks(store: PlaylistStore, playlist: str, target: str, dry_run: boo
     Removed files are unlinked from the playlist folder and unpinned, unless another
     copy remains in the playlist.
 
+    It is saved before unpinning: its snapshot keeps the pins for `undo`.
+
     Returns:
         Filenames removed (empty if nothing matched).
     """
@@ -89,7 +91,7 @@ def remove_tracks(store: PlaylistStore, playlist: str, target: str, dry_run: boo
         return removed
 
     remaining = {e.filename for e in entries}
-    store.save(name, entries)  # before unpinning: its snapshot keeps the pins for `undo`
+    store.save(name, entries)
     for filename in removed:
         if filename not in remaining:
             unpin_track(store.cfg.state_dir, name, filename)

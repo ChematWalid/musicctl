@@ -64,12 +64,15 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
 
 
 def run(ctx: Context) -> int:
-    """Execute `playlist`."""
+    """
+    Execute `playlist`.
+
+    Players are not refreshed: a service would empty a playlist of that name which it already has.
+    """
     check(ctx.args)
     action, (name, *rest), to = ctx.args.action, ctx.args.playlists, ctx.args.to
     if action == "create":
         name = playlists.create(ctx.store, name, ctx.dry_run)
-        # Not refreshed: a service would empty a playlist of that name which it already has.
         ctx.out.emit({"playlist": name}, f"Created '{name}'.")
     elif action == "rename":
         old, new = playlists.rename(ctx.app, name, rest[0], ctx.dry_run)

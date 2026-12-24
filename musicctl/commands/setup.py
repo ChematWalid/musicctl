@@ -138,8 +138,9 @@ def _until[T](attempt: Callable[[], T]) -> T:
 
 
 def _ask_folder(ctx: Context) -> Context:
+    """There is never an empty library in place of one whose disk is missing."""
     songs, _ = folders.look(ctx.cfg)
-    if songs.problem:  # never an empty library in place of one whose disk is missing
+    if songs.problem:
         raise MusicctlError(songs.problem)
     present = folders.is_set_up(ctx.cfg) or songs.items
     default = str(ctx.cfg.tracks_dir.parent) if present else setup.state(ctx.cfg)["suggested"]["folder"]
@@ -217,7 +218,7 @@ COMMAND = register(
         "Set musicctl up: where the music goes, your songs, missing programs, your choices",
         configure,
         run,
-        mutates=False,  # what changes something takes the lock itself
+        mutates=False,
         title=title,
         check=check,
     )

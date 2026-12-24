@@ -32,7 +32,6 @@ if sys.platform != "linux":
 from musicctl.services.mpris_server.translation import NO_TRACK, SECOND, to_mpris
 
 TOOLS = {name: shutil.which(name) for name in ("dbus-daemon", "busctl", "playerctl")}
-# Without service files: nothing of the user's can be started through it.
 BUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
 <busconfig>
@@ -44,12 +43,11 @@ BUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Config
   </policy>
 </busconfig>
 """
+"""Without service files: nothing of the user's can be started through it."""
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 )
 
-
-# ---- The translation ------------------------------------------------------------------
 
 PLAYING = Status("mpv", "playing", "Alpha", "One", "First", "A b.mp3", 1.5, 200.0, 40, True, True, False)
 
@@ -59,6 +57,7 @@ def plain(meta: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_what_plays_in_the_words_of_mpris() -> None:
+    """`Previous` leads to the beginning of the first song."""
     found = to_mpris(PLAYING, Path("/x"), Path("/c/é.png"))
     meta = plain(found.pop("Metadata"))
     assert found == {
@@ -67,7 +66,7 @@ def test_what_plays_in_the_words_of_mpris() -> None:
         "Shuffle": False,
         "Volume": 0.4,
         "CanGoNext": True,
-        "CanGoPrevious": True,  # to the beginning of the first song
+        "CanGoPrevious": True,
         "CanPlay": True,
         "CanPause": True,
         "CanSeek": True,
@@ -106,9 +105,6 @@ def test_unknown_things_are_left_out() -> None:
         "mpris:trackid",
         "xesam:title",
     }
-
-
-# ---- On a bus -------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -165,20 +161,24 @@ def log_of(cfg: MusicConfig) -> str:
 
 
 def test_media_keys_control_the_music(bus: Path, cfg: MusicConfig) -> None:
+    """
+    While it is paused, the time stands still, however long a call takes. `Previous` goes to its
+    beginning. `Stop` answers, although the player ends.
+    """
     play(bus)
     assert prop("PlaybackStatus") == "Playing"
     assert call("PlayPause").returncode == 0
-    assert status(cfg).state == "paused"  # from here the time stands still, however long a call takes
+    assert status(cfg).state == "paused"
     wait_for(lambda: prop("PlaybackStatus") == "Paused")
     assert call("Next").returncode == 0 and status(cfg).title == "Two"
     wait_for(lambda: prop("Metadata")["xesam:title"]["data"] == "Two")
     assert call("Seek", "x", str(50 * SECOND)).returncode == 0
     assert 48 < (status(cfg).position or 0) < 52 and 48 * SECOND < prop("Position") < 52 * SECOND
-    assert call("Previous").returncode == 0  # to its beginning
+    assert call("Previous").returncode == 0
     now = status(cfg)
     assert now.title == "Two" and (now.position or 0) < 3
     assert call("Play").returncode == 0 and status(cfg).state == "playing"
-    assert call("Stop").returncode == 0  # it answers, although it ends
+    assert call("Stop").returncode == 0
     assert started_players(cfg) == []
     wait_for(lambda: OWN_NAME not in names())
 
@@ -191,11 +191,12 @@ def test_the_desktop_finds_the_icon(bus: Path) -> None:
 
 
 def test_what_a_desktop_can_set(bus: Path, cfg: MusicConfig) -> None:
+    """The order is random already."""
     play(bus, "--shuffle=smart")
     assert call("Volume", "d", "0.4", member="set-property").returncode == 0
     assert status(cfg).volume == 40 and player_settings.load(cfg.state_dir).volume == 40
     assert call("Shuffle", "b", "true", member="set-property").returncode == 0
-    assert status(cfg).shuffle == "smart"  # random already
+    assert status(cfg).shuffle == "smart"
     assert call("Shuffle", "b", "false", member="set-property").returncode == 0
     assert status(cfg).shuffle == "off"
     assert call("LoopStatus", "s", "Track", member="set-property").returncode == 0
@@ -224,13 +225,14 @@ def test_next_on_the_last_song_is_no_error_on_the_bus(bus: Path, cfg: MusicConfi
 
 
 def test_changes_are_announced_but_not_the_time_that_passes(bus: Path, cfg: MusicConfig) -> None:
+    """For 1.5 seconds nothing may happen."""
     play(bus)
     with (bus / "signals").open("w") as output:
         match = f"--match=type='signal',path='{OBJECT}'"
         monitor = subprocess.Popen(["busctl", "--user", "--json=short", match, "monitor"], stdout=output)
         try:
             wait_for(lambda: "became a monitor" in (bus / "bus.log").read_text())
-            time.sleep(1.5)  # in which nothing may happen
+            time.sleep(1.5)
             assert (bus / "signals").read_text() == ""
             act(cfg, "seek", 60)
 
@@ -259,8 +261,11 @@ def test_the_player_is_not_counted_twice(bus: Path, cfg: MusicConfig) -> None:
 
 
 def test_the_bridge_leaves_when_mpv_is_on_the_bus_itself(bus: Path, cfg: MusicConfig) -> None:
-    """The plugin mpv-mpris, played by a script that has the bus know the name as that of mpv's process."""
-    # A process keeps its id and its connection when it becomes mpv.
+    """
+    The plugin mpv-mpris, played by a script that has the bus know the name as that of mpv's process.
+
+    A process keeps its id and its connection when it becomes mpv.
+    """
     mpv = bus / "bin" / "mpv"
     real = mpv.with_name("real-mpv")
     mpv.rename(real)
@@ -297,6 +302,7 @@ def bridges(folder: Path) -> list[int]:
 
 
 def test_the_bridge_lives_as_long_as_the_player(bus: Path, cfg: MusicConfig) -> None:
+    """Even a player that was killed does not stay."""
     play(bus)
     [first] = started_players(cfg)
     [bridge] = bridges(first.folder)
@@ -304,7 +310,7 @@ def test_the_bridge_lives_as_long_as_the_player(bus: Path, cfg: MusicConfig) -> 
     [second] = started_players(cfg)
     wait_for(lambda: not bridges(first.folder) and OWN_NAME in names())
     assert bridge not in bridges(second.folder)
-    os.killpg(second.pid, signal.SIGKILL)  # not even then it stays
+    os.killpg(second.pid, signal.SIGKILL)
     wait_for(lambda: not bridges(second.folder))
 
 

@@ -388,7 +388,9 @@ choose it are not touched, unless you run `musicctl recommend days --include-ear
 with a playlist, and `daily_from` what they are based on: `["most played", "playlist:Rock", "artist:Juno Reed"]`.
 
 For programs: `recommend --daily --json` has `"removed": [{"playlist", "songs", "stays": {file: reason}, "batch"}]` and
-`"emptied": [file]`; `recommend keep` has `{"from", "playlist", "tracks"}`; `recommend days --include-earlier` has
+`"emptied": [file]`; `recommend keep` has `{"from", "playlist", "tracks"}`; `recommend days` has
+`"goes_on": {playlist: date}`, when the songs of a day go if one is made on each chosen day, and `"saved"`, whether
+today's was kept; `recommend days --include-earlier` has
 `{"included", "unknown"}`; `undo` has `"songs_back": [file]`; and each row of `activity` has
 `"removed": [{"playlist", "songs", "batch", "state"}]`. `undo --batch BATCH` brings exactly these songs back, also weeks
 later, and changes no playlist that is there: the day comes back as "Recommendations DATE", with all songs that it had

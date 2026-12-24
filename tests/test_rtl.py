@@ -6,7 +6,7 @@ from musicctl.ui.rtl import visual_line, visual_order
 
 
 def test_arabic_words_are_joined_and_ordered_right_to_left() -> None:
-    # isolated letters -> contextual presentation forms, reversed for left-to-right drawing
+    """Letters get the forms that they have beside each other, reversed for drawing from left to right."""
     assert visual_line("تملي معاك") == "ﻙﺎﻌﻣ ﻲﻠﻤﺗ"
 
 
@@ -30,13 +30,14 @@ def test_lam_alef_ligature() -> None:
 
 
 def test_parentheses_are_mirrored_in_right_to_left_text() -> None:
+    """Words from left to right keep their brackets."""
     assert visual_line("(حبيبي) تملي") == "ﻲﻠﻤﺗ (ﻲﺒﻴﺒﺣ)"
     assert visual_line("قلبي ( معاك )") == "( ﻙﺎﻌﻣ ) ﻲﺒﻠﻗ"
-    assert visual_line("حبيبي [love]") == "[love] ﻲﺒﻴﺒﺣ"  # left-to-right words keep their brackets
+    assert visual_line("حبيبي [love]") == "[love] ﻲﺒﻴﺒﺣ"
 
 
 def test_kitty_mode_orders_words_and_leaves_letters_to_kitty() -> None:
-    # seen in kitty 0.51.1: it joins and flips the Arabic letters of each word, and nothing else
+    """Seen in kitty 0.51.1: it joins and flips the Arabic letters of each word, and nothing else."""
     assert visual_line("قلبي معاك (حبيبي)", "kitty") == "(حبيبي) معاك قلبي"
     assert visual_line("حبيبي love you 2024 يا عمري", "kitty") == "عمري يا love you 2024 حبيبي"
     assert visual_line("Hello حبيبي world", "kitty") == "Hello حبيبي world"
@@ -44,11 +45,12 @@ def test_kitty_mode_orders_words_and_leaves_letters_to_kitty() -> None:
 
 
 def test_kitty_mode_places_attached_punctuation_and_digits() -> None:
+    """kitty flips these with the letters. A mark takes no cell, and the widths must match."""
     assert visual_line("حبيبي!", "kitty") == "!حبيبي"
     assert visual_line("(حبيبي معاك", "kitty") == "معاك حبيبي)"
     assert visual_line("حبيبي2024", "kitty") == "2024حبيبي"
-    assert visual_line("مرحبا، حبيبي؟", "kitty") == "حبيبي؟ مرحبا،"  # kitty flips these with the letters
-    assert visual_line("حُبِّي", "kitty") == "حبي"  # a mark takes no cell; widths must match
+    assert visual_line("مرحبا، حبيبي؟", "kitty") == "حبيبي؟ مرحبا،"
+    assert visual_line("حُبِّي", "kitty") == "حبي"
 
 
 def test_kitty_mode_fills_arabic_words_from_the_right() -> None:

@@ -17,7 +17,7 @@ impl Group {
     pub fn name(self) -> &'static str {
         match self {
             Group::Playback => "Playback",
-            Group::Window => "Window",
+            Group::Window => "GUI",
             Group::Lists => "Lists",
             Group::Places => "Go to",
         }

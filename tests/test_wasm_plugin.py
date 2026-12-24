@@ -1,4 +1,8 @@
-"""The cliamp 3 Lyrics visualizer: the committed lyrics.wasm, run by Node against a stub of cliamp's host."""
+"""
+The cliamp 3 Lyrics visualizer: the committed lyrics.wasm, run by Node against a stub of cliamp's host.
+
+kitty flips the letters of each piece itself: the piece on the right is sung first.
+"""
 
 from __future__ import annotations
 
@@ -15,8 +19,8 @@ from musicctl.ui.rtl import visual_line
 from tests.test_cliamp_plugin import ACCENT, PARITY_LINES, TEXT
 
 HARNESS = Path(__file__).parent / "wasm" / "harness.mjs"
-# the real binary: a version manager's shim needs the PATH and HOME that the tests hide
 NODE = shutil.which("node") and subprocess.check_output(["node", "-p", "process.execPath"], text=True).strip()
+"""The real binary: the shim of a version manager needs the PATH and HOME that the tests hide."""
 pytestmark = pytest.mark.skipif(NODE is None, reason="needs node")
 
 
@@ -56,7 +60,6 @@ def test_english_is_filled_from_the_left(tmp_path: Path) -> None:
     ("mode", "current"),
     [
         ("visual", f"{TEXT}!ﻙﺎ{ACCENT}ﻌﻣ {ACCENT}ﻲﻠﻤﺗ"),
-        # kitty flips the letters of each piece itself: the piece on the right is sung first
         ("kitty", f"{TEXT}!مع{ACCENT}اك {ACCENT}تملي"),
         ("false", f"{ACCENT}تملي {ACCENT}مع{TEXT}اك!"),
     ],

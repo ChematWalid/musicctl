@@ -46,6 +46,9 @@ def _settle_pins(
     """
     Update the pins of `name` so that a sync gives the order of `entries`.
 
+    Sync inserts pins one after another, so the moved ones go last, in their new order. A sync lists a pinned
+    file once, also when the playlist has it several times.
+
     Args:
         moved: File -> its index in `entries` now, and the position to record for it.
     """
@@ -55,14 +58,12 @@ def _settle_pins(
         index.setdefault(e.filename, i)
     index |= {file: i for file, (i, _position) in moved.items()}
     absent = [p for p in pins if p.get("file") not in index]
-    # Sync inserts pins one after another, so the moved ones go last, in their new order.
     present = sorted(
         (p for p in pins if p.get("file") in index),
         key=lambda p: moved[p["file"]][0] if p["file"] in moved else -1,
     )
     present = [{**p, "position": moved[p["file"]][1]} if p["file"] in moved else p for p in present]
     files = {p["file"] for p in present}
-    # A sync lists a pinned file once, also when the playlist has it several times.
     wanted = [e.filename for i, e in enumerate(entries) if e.filename not in files or index[e.filename] == i]
     result = [e for e in entries if e.filename not in files]
     store.insert_pins(result, present)
@@ -78,6 +79,8 @@ def move(
     """
     Move the entries at 1-based `positions`, in playlist order, so that the first ends up at `to`.
 
+    Any other position is counted from the end.
+
     Returns:
         The files moved.
 
@@ -91,7 +94,7 @@ def move(
     block = [entries[i] for i in chosen]
     rest = [e for i, e in enumerate(entries) if i not in set(chosen)]
     at = resolve_insert_index(to, len(rest))
-    fixed = resolve_insert_index(to, len(rest) + 1) == at  # else counted from the end
+    fixed = resolve_insert_index(to, len(rest) + 1) == at
     files = [e.filename for e in block]
     result = [*rest[:at], *block, *rest[at:]]
     _warn_unpinned(store, name, files, "puts its own songs back in the order they have there")
@@ -146,6 +149,8 @@ def drop(store: PlaylistStore, playlist: str, positions: Iterable[int], dry_run:
     """
     Remove exactly the entries at 1-based `positions`; a file is unpinned when no entry of it remains.
 
+    It is saved before unpinning: its snapshot keeps the pins for `undo`.
+
     Returns:
         The files removed, one per entry.
 
@@ -158,7 +163,7 @@ def drop(store: PlaylistStore, playlist: str, positions: Iterable[int], dry_run:
     files = [entries[i].filename for i in chosen]
     result = [e for i, e in enumerate(entries) if i not in set(chosen)]
     _warn_unpinned(store, name, files, "brings back songs that are still in the playlist there")
-    store.save(name, result, dry_run=dry_run)  # before unpinning: its snapshot keeps the pins for `undo`
+    store.save(name, result, dry_run=dry_run)
     if not dry_run:
         gone = set(files) - {e.filename for e in result}
         pins = load_manifest(state_dir).get(name, [])

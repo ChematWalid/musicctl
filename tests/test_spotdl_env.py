@@ -42,6 +42,7 @@ def test_gives_up_with_the_last_error(tmp_path: Path) -> None:
 
 
 def test_progress_lines_are_forwarded_and_stripped(tmp_path: Path) -> None:
+    """Much output does not block."""
     script = tmp_path / "steps.py"
     script.write_text(
         "import json, sys\n"
@@ -52,4 +53,4 @@ def test_progress_lines_are_forwarded_and_stripped(tmp_path: Path) -> None:
     seen: list[tuple[int, int, str]] = []
     result = spotdl_env.run_json_helper(script, what="steps", progress=lambda d, t, s: seen.append((d, t, s)))
     assert seen == [(1, 2, "step 1"), (2, 2, "step 2")]
-    assert len(result["big"]) == 200000  # large stdout does not block
+    assert len(result["big"]) == 200000

@@ -47,14 +47,14 @@ class _Service(argparse.Action):
 
 
 def configure(p: argparse.ArgumentParser) -> None:
-    """Arguments for `auth`."""
+    """Arguments for `auth`. `serve` refuses the action "login"."""
     p.add_argument(
         "service",
         choices=[*ACCOUNTS, "status"],
         action=_Service,
         help="Service to log in to; status: show every login",
     )
-    p.set_defaults(action="login", value="")  # `serve` refuses the action "login"
+    p.set_defaults(action="login", value="")
     step = p.add_mutually_exclusive_group()
     step.add_argument(
         "--start",
@@ -98,6 +98,7 @@ def _start(ctx: Context) -> int:
 
 
 def _finish(ctx: Context) -> int:
+    """What is read from stdin becomes an argument, so that the activity log knows the secret."""
     service = ctx.args.service
     if service == "lastfm":
         user = lastfm.finish_auth(ctx.cfg)
@@ -107,7 +108,7 @@ def _finish(ctx: Context) -> int:
     if not value:
         if sys.stdin.isatty():
             print("Paste the text, then press Enter and Ctrl-D.", file=sys.stderr)
-        value = ctx.args.value = sys.stdin.read().strip()  # so that the activity log knows the secret
+        value = ctx.args.value = sys.stdin.read().strip()
     if not value:
         raise UsageError("Nothing to finish with: no text was given.", action=login(service))
     if service == "spotify":

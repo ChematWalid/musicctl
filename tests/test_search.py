@@ -91,7 +91,8 @@ def test_a_typing_mistake_is_forgiven(lib: MusicConfig, typed: str, meant: str) 
 
 
 def test_nothing_is_corrected_when_there_are_results_or_nothing_alike(lib: MusicConfig) -> None:
-    assert corrected(lib, "kettl") == ""  # the beginning of a word, as while typing
+    """The beginning of a word is no mistake, as while typing."""
+    assert corrected(lib, "kettl") == ""
     assert titles(lib, "kettl") != []
     for unrelated in ("xqzt", "kx", "1997", "kettle xqzt", '"', "* - ()"):
         assert (titles(lib, unrelated), corrected(lib, unrelated)) == ([], "")
@@ -124,7 +125,7 @@ def test_groups_begin_with_the_best_result(lib: MusicConfig, capsys: pytest.Capt
         ("songs", 3),
         ("playlists", 1),
         ("artists", 1),
-        ("albums", 1),  # by Amber Kettle
+        ("albums", 1),
         ("lyrics", 1),
     ]
     assert found["data"][0]["items"][0]["title"] == "Kettle"

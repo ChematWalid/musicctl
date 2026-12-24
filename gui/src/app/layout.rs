@@ -89,8 +89,8 @@ impl Gui {
                 self.home.show(ui, shared, home::Around { home, suggestions, daily, player, setup, width });
             }
             Page::Tracks => {
-                let Model { browse, search, player, .. } = model;
-                self.tracks.show(ui, shared, &mut Songs { browse, search, player, width });
+                let Model { browse, search, player, daily, .. } = model;
+                self.tracks.show(ui, shared, &mut Songs { browse, search, player, daily, width });
             }
             Page::Playlists => {
                 let Model { overview, daily, smart, player, .. } = model;

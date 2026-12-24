@@ -32,7 +32,7 @@ from musicctl.sources.spotify import auth as spotify
 from musicctl.ui.plural import count
 from tests.conftest import executable, private, wait_for
 from tests.test_serve import post
-from tests.test_serve_jobs import Listener, command, rpc  # noqa: F401 - fixtures
+from tests.test_serve_jobs import Listener, command, rpc  # noqa: F401
 
 SECRET = "AQDsecretsecret"
 
@@ -106,7 +106,7 @@ def test_every_command_that_mutates_has_a_title() -> None:
 
 def test_programs_are_recorded_by_what_they_change(sandbox: Path, cfg: MusicConfig) -> None:
     assert musicctl(sandbox, "playlist create Mix ; list | limit 2 | add Mix ; list Mix") == 0
-    assert musicctl(sandbox, "list | nonsense") == 2  # nothing ran
+    assert musicctl(sandbox, "list | nonsense") == 2
     assert [e["title"] for e in log_of(cfg)] == ["Created the playlist Mix; Added songs to Mix"]
 
 
@@ -138,7 +138,7 @@ def test_playback_is_recorded_only_when_it_fails(
     assert [e["title"] for e in found] == ["Play Mix", "Play songs", "Go to the next song"]
     assert {(e["kind"], e["state"]) for e in found} == {("playback", "failed")}
     assert musicctl(sandbox, "list Mix | add Other | play --background") == 1
-    assert log_of(cfg)[0]["kind"] == "task"  # it also adds
+    assert log_of(cfg)[0]["kind"] == "task"
 
 
 def test_a_sync_says_what_it_brought(cfg: MusicConfig) -> None:
@@ -182,7 +182,7 @@ def test_no_text_has_a_plural_in_brackets() -> None:
         ["auth", "spotify", "--finish", f"http://127.0.0.1:9900/?code={SECRET}&state=x"],
         ["auth", "spotify", f"--fin=http://127.0.0.1:9900/?code={SECRET}"],
         ["auth", "ytmusic", "--finish", f"cookie: SAPISID={SECRET}; other\nauthorization: {SECRET}"],
-        ["auth", "ytmusic", "--finish"],  # from stdin
+        ["auth", "ytmusic", "--finish"],
         [f"auth spotify --finish 'http://127.0.0.1:9900/?code={SECRET}'"],
         ["query", "--", f"list ; auth ytmusic --finish \"a '{SECRET}'\""],
         ["config", "set", "lastfm.api_secret", SECRET],
@@ -222,6 +222,10 @@ def test_origin_is_who_asked(
     sandbox: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """
+    On Windows, `test_windows_timers.py` has it. A terminal that systemd started has `SYSTEMD_EXEC_PID`
+    too.
+    """
     body = {"jsonrpc": "2.0", "id": 1, "method": "command", "params": {"args": ["playlist", "create", "A"]}}
     post(rpc, body, {"X-Musicctl-Client": "gui"})
     body["params"] = {"args": ["playlist", "create", "B"]}
@@ -230,11 +234,11 @@ def test_origin_is_who_asked(
     start = body | {"method": "start", "params": {"args": ["playlist", "create", "C"]}}
     post(rpc, start, {"X-Musicctl-Client": "gui"})
     listener.until(lambda e: e["type"] == "finished")
-    if sys.platform != "win32":  # test_windows_timers.py has it
+    if sys.platform != "win32":
         monkeypatch.setenv("SYSTEMD_EXEC_PID", str(os.getpid()))
         musicctl(sandbox, "playlist", "create", "D")
         assert log_of(cfg)[0]["origin"] == "timer"
-    monkeypatch.setenv("SYSTEMD_EXEC_PID", "1")  # a terminal that systemd started
+    monkeypatch.setenv("SYSTEMD_EXEC_PID", "1")
     musicctl(sandbox, "playlist", "create", "E")
     found = {e["title"][-1]: e["origin"] for e in log_of(cfg) if e["origin"] != "timer"}
     assert found == {"A": "gui", "B": "serve", "C": "gui", "E": "terminal"}
@@ -277,7 +281,7 @@ def test_how_a_run_ends(
     else:
         musicctl(sandbox, "probe")
     [e] = log_of(cfg)
-    assert e["title"] == "Probe it"  # a plugin without a title
+    assert e["title"] == "Probe it"
     expected = {
         "interrupt": ("cancelled", None, None),
         "crash": ("failed", "broken", None),
@@ -340,10 +344,11 @@ def test_a_long_run_stays_while_newer_ones_are_dropped(
 def test_damage_and_an_unwritable_log_do_not_stop_commands(
     sandbox: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """A name that no file can have is recorded all the same."""
     path = cfg.state_dir / "activity.jsonl"
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(b'[1]\n{"id": "half\xff')
-    assert musicctl(sandbox, "playlist", "create", "Mix\udcff") == 2  # no valid file name, but recorded
+    assert musicctl(sandbox, "playlist", "create", "Mix\udcff") == 2
     assert len(log_of(cfg)) == 1
     assert musicctl(sandbox, "activity", "--json") == 0
     path.unlink()

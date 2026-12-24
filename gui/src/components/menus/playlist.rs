@@ -6,7 +6,7 @@ use super::song::queue_items;
 use super::{Menu, menu_button};
 use crate::nav::Command;
 use crate::state::asked::{LibraryAction, PlaylistAction, SongAction};
-use crate::state::library::{Playlist, Source};
+use crate::state::library::{Kind, Playlist, Source};
 
 /// The menu for the playlists as a whole.
 pub fn library_menu() -> Menu<LibraryAction> {
@@ -29,6 +29,8 @@ pub struct PlaylistMenu {
     pub sorted: bool,
     /// A rule fills it.
     pub smart: bool,
+    /// It is the one of a day, which the next one replaces.
+    pub daily: bool,
     /// It is at the top.
     pub pinned: bool,
     pub empty: bool,
@@ -42,6 +44,7 @@ impl PlaylistMenu {
             locked,
             sorted: false,
             smart: playlist.rule.is_some(),
+            daily: playlist.kind == Kind::Daily,
             pinned: playlist.favourite,
             empty: playlist.tracks == 0,
         }
@@ -78,6 +81,9 @@ impl PlaylistMenu {
         let ready = !self.locked;
         if self.smart {
             menu.item("Edit rule…", PlaylistAction::EditRule).icon(IconName::Star);
+        }
+        if self.daily {
+            menu.item("Save this day…", PlaylistAction::Keep).icon(IconName::Check).when(ready);
         }
         let pin = if self.pinned { "Unpin" } else { "Pin to the top" };
         menu.item(pin, PlaylistAction::Pin(!self.pinned)).icon(IconName::Pin).when(ready);

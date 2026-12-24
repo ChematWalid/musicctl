@@ -10,11 +10,11 @@ use super::play_cover::{CoverUse, cover_button};
 use super::problem::problem;
 use super::remedy::remedy;
 use crate::nav::Command;
-use crate::state::activity::{Filter, Group, Run, RunState, duration};
+use crate::state::activity::{Filter, Group, Removed, Run, RunState, duration};
 use crate::state::covers::Art;
 use crate::state::jobs::Job;
 use crate::state::loaded::Answer;
-use crate::text::{ago, now, took};
+use crate::text::{ago, count_tracks, now, took};
 use crate::theme::{size, space};
 
 pub fn cancel_button(ui: &mut Ui<'_>, job: &Job) -> bool {
@@ -35,6 +35,8 @@ pub enum ItemEvent {
     Copy(String),
     /// Do what helps against its error.
     Remedy(Command),
+    /// The songs that went with this playlist.
+    BringBack(String),
     /// Its cover was clicked.
     Cover,
 }
@@ -73,6 +75,9 @@ pub fn activity_item(
             });
             told(ui, run, open);
             event = ways_out(ui, run, title).or(event.take());
+            for removed in run.entry.iter().flat_map(|entry| &entry.removed) {
+                event = went(ui, removed).or(event.take());
+            }
         });
         event = used.or(event.take());
         more_button(ui, title)
@@ -132,6 +137,17 @@ fn ways_out(ui: &mut Ui<'_>, run: &Run<'_>, title: &str) -> Option<ItemEvent> {
         }
     });
     event
+}
+
+/// Songs that went with a playlist, which can come back.
+fn went(ui: &mut Ui<'_>, Removed { playlist, songs }: &Removed) -> Option<ItemEvent> {
+    ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
+        let text = format_args!("{} went with {playlist}", count_tracks(songs.len()));
+        ui.text(text).muted().w_fill().tooltip(songs.join("\n"));
+        let back = ui.button("Bring back").outline().small();
+        let back = back.aria_label(format_args!("Bring back the songs of {playlist}")).clicked();
+        back.then(|| ItemEvent::BringBack(playlist.clone()))
+    })
 }
 
 /// Where, when and how long, or how often.

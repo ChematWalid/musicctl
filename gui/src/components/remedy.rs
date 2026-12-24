@@ -9,8 +9,12 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         Action::LoginSpotify | Action::LoginYtmusic | Action::LoginLastfm | Action::Accounts => {
             Some(("Open Accounts", Command::Accounts))
         }
-        Action::Undo | Action::PreviewSync | Action::PruneOrphans | Action::MoveLibrary | Action::Nothing => {
-            None
-        }
+        Action::Undo
+        | Action::PreviewSync
+        | Action::PruneOrphans
+        | Action::MoveLibrary
+        | Action::CountPlays
+        | Action::EarlierDays
+        | Action::Nothing => None,
     }
 }

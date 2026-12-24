@@ -72,6 +72,7 @@ impl Counting {
         };
         shared.act_then(ui, args!["timer", action, "watch"], done, |model, _| {
             model.counting.service.reload();
+            model.shared.options.reload();
         });
     }
 }

@@ -156,7 +156,7 @@ impl PlaylistGrid<'_> {
     fn offer(&self, ui: &mut Ui<'_>) -> Option<DailyEvent> {
         let offer = self.offer.as_ref()?;
         let around = ui.column().w_fill().px(space::SMALL + size::RING).pb(space::SMALL);
-        around.children(|ui| today_card(ui, offer, (&Art::None, None), false))
+        around.children(|ui| today_card(ui, offer, None, (&Art::None, None), false))
     }
 
     fn lines(&self, columns: usize) -> Vec<Line> {

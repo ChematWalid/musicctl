@@ -98,18 +98,21 @@ class _Mover:
         return True
 
     def _song(self, old: Path, new: Path, again: bool) -> Stamp:
-        """Give one song its copy; `again`: there is one that is not right any more."""
+        """
+        Give one song its copy; `again`: there is one that is not right any more.
+
+        A copy that is there may be from a move that broke off before it was noted. Two names of one file stay
+        that.
+        """
         mark = stamp(old)
         if old.is_symlink():
             return self._symlink(old, new, again)
-        if not again and new.exists():  # it broke off before this could be noted
+        if not again and new.exists():
             return self._found(old, new, mark)
         if self.plan.linked:
             return link(old, new, again)
         twin = self.twins.get(mark)
-        if (
-            twin and twin.exists() and takes_hard_link(twin, self.plan.tracks)
-        ):  # two names of one file stay that
+        if twin and twin.exists() and takes_hard_link(twin, self.plan.tracks):
             link(twin, new, again)
             return mark
         self.twins[mark] = new
@@ -121,12 +124,16 @@ class _Mover:
         return mark
 
     def _symlink(self, old: Path, new: Path, again: bool) -> Stamp:
-        """A link of the user to a song elsewhere: it leads there from the new place too."""
+        """
+        A link of the user to a song elsewhere: it leads there from the new place too.
+
+        Where there are no links, such as on FAT, it is the song itself.
+        """
         mark, target = stamp(old), old.resolve()
         part = new.with_name(f".musicctl-{uuid.uuid4().hex}{PART}")
         try:
             os.symlink(target.name if target.parent == self.plan.old_tracks.resolve() else target, part)
-        except OSError as exc:  # such as on FAT: then the song itself
+        except OSError as exc:
             log.debug("%s becomes a file, as links are not possible: %s", new, exc)
             return copy(old, new, self.meter.tick, again=True)
         place(part, new, again=again or new.is_symlink())
@@ -159,7 +166,7 @@ def move(
     """
     Move the library to the folder `raw`, or go on with a move there that was broken off.
 
-    The caller holds the lock of the library.
+    The caller holds the lock of the library. Nothing of an earlier move may prove anything in this one.
 
     Raises:
         UsageError: If that is no place for it, or another move has not ended.
@@ -177,7 +184,7 @@ def move(
     try:
         if plan is None:
             plan = prepare(cfg, check(cfg, folder))
-            forget(cfg.state_dir)  # nothing of an earlier move may prove anything in this one
+            forget(cfg.state_dir)
             plan.save(cfg.state_dir)
         return _go(cfg, plan, progress)
     except (OSError, UnreadableError) as exc:
@@ -188,7 +195,7 @@ def move(
 
 
 def _go(cfg: MusicConfig, plan: Plan, progress: StepProgress) -> Moved:
-    """The steps that are still to do."""
+    """The steps that are still to do. The new config is on its drive before anything is deleted."""
     if not (plan.tracks.is_dir() and plan.playlists.is_dir()):
         raise MusicctlError(f"{plan.tracks.parent} is not there any more: is its disk connected?")
     used = (cfg.tracks_dir, cfg.playlists_dir)
@@ -199,9 +206,7 @@ def _go(cfg: MusicConfig, plan: Plan, progress: StepProgress) -> Moved:
         _Mover(cfg, plan, Meter(files, progress, reads_back=not plan.linked)).run()
         settle_all()
         cfg = point_to(cfg, plan.tracks, plan.playlists, plan.link_mode)
-        settle_all(
-            *filter(None, [cfg.path])
-        )  # the new config has to be on its drive before anything is deleted
+        settle_all(*filter(None, [cfg.path]))
     elif used != (plan.tracks, plan.playlists):
         raise UsageError(
             "The library was set to another folder since this move began: give the move up.",

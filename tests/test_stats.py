@@ -82,13 +82,14 @@ def section(cfg: MusicConfig, name: str, top: int = 10) -> object:
 
 
 def test_forgotten_needs_many_old_plays(lib: MusicConfig, sandbox: Path) -> None:
+    """One is still played, one was never a favourite, and one is not in the library."""
     old, recent = NOW - timedelta(days=200), NOW - timedelta(days=20)
     history = {
         "Alpha - One": [old] * 4,
-        "Beta - Two": [old] * 9 + [recent],  # still played
-        "Gamma - Three": [old] * 2,  # never a favourite
+        "Beta - Two": [old] * 9 + [recent],
+        "Gamma - Three": [old] * 2,
         "Delta - Four": [old] * 5,
-        "Gone - Song": [old] * 9,  # not in the library
+        "Gone - Song": [old] * 9,
     }
     plays(sandbox, history)
     rows = section(lib, "forgotten")
@@ -118,13 +119,16 @@ def test_genres_decades_and_trends(lib: MusicConfig, sandbox: Path) -> None:
 
 
 def test_days_and_months_are_local(lib: MusicConfig, sandbox: Path, local_time: None) -> None:
-    # 20:00 on 12, 13 and 14 December here; 06:00 on the 13th, 14th and 15th in UTC.
+    """
+    The evenings are 20:00 on 12, 13 and 14 December here, and 06:00 on the 13th, 14th and 15th in UTC; 1
+    December 05:00 UTC is still November here. `NOW` is 02:00 on the 15th, so the play of yesterday keeps
+    the run alive.
+    """
     evenings = [datetime(2026, 12, d, 6, tzinfo=UTC) for d in (13, 14, 15)]
-    # 1 December 05:00 UTC is still November here.
     plays(sandbox, {"Alpha - One": [*evenings, datetime(2026, 12, 1, 5, tzinfo=UTC)]})
     assert section(lib, "streaks") == {
         "active_days": 4,
-        "current": 3,  # NOW is 02:00 on the 15th: yesterday's play keeps the streak alive
+        "current": 3,
         "longest": 3,
         "longest_from": "2026-12-12",
         "longest_to": "2026-12-14",
@@ -189,6 +193,7 @@ def test_filters_find_what_coverage_counts(
 
 
 def test_an_index_from_an_older_version_is_rebuilt(lib: MusicConfig) -> None:
+    """It is as if the older version had written the rows since."""
     lib.state_dir.mkdir()
     with sqlite3.connect(lib.state_dir / "search.db") as db:
         db.execute("CREATE TABLE files(id INTEGER PRIMARY KEY, name TEXT UNIQUE, stamp TEXT, lyrics TEXT)")
@@ -196,6 +201,6 @@ def test_an_index_from_an_older_version_is_rebuilt(lib: MusicConfig) -> None:
         db.execute("INSERT INTO files(name, stamp, lyrics) VALUES ('Old.mp3', '', '')")
     c = section(lib, "coverage")
     assert isinstance(c, dict) and c["synced_lyrics"]["tracks"] == 1
-    with sqlite3.connect(lib.state_dir / "search.db") as db:  # as if the older version wrote the rows since
+    with sqlite3.connect(lib.state_dir / "search.db") as db:
         db.execute("UPDATE files SET synced = NULL")
     assert section(lib, "coverage") == c

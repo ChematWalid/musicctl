@@ -27,18 +27,19 @@ def rewrite(
     """
     Replace the text of the config file at `path` with `change(text)` and return the new config.
 
-    Nothing is written in a dry run, or when the result does not load. A symlink and the file's mode stay.
+    Nothing is written in a dry run, or when the result does not load. A symlink and the file's mode stay. So
+    do the ends of its lines.
     """
     with library_lock(cfg.state_dir, timeout=timeout, filename="config.lock"):
         try:
-            old = read_bytes(path).decode()  # with the ends of its lines
+            old = read_bytes(path).decode()
         except FileNotFoundError:
             old = ""
         new = change(old)
         changed = config_from_dict(tomllib.loads(new))
         open_app(changed)
         if not dry_run:
-            target = path.resolve()  # a symlinked config stays a symlink
+            target = path.resolve()
             try:
                 mode = target.stat().st_mode & 0o7777 if target.is_file() else None
                 atomic_write_text(target, new, mode)

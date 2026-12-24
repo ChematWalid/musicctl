@@ -24,7 +24,8 @@ from .likes import remember as remember_liked
 
 log = logging.getLogger("musicctl")
 
-MAX_NAME_BYTES = 200  # file systems allow 255, including the extension and the suffix of temporary files
+MAX_NAME_BYTES = 200
+"""File systems allow 255, with the extension and the suffix of temporary files."""
 
 
 def usable_name(raw: str) -> str:
@@ -113,6 +114,8 @@ def create(store: PlaylistStore, raw_name: str, dry_run: bool = False) -> str:
     """
     Create an empty playlist; returns its name.
 
+    Nothing that was recorded for an earlier playlist of that name applies to this one.
+
     Raises:
         UsageError: If the name is taken (in any case) or unusable.
     """
@@ -120,7 +123,7 @@ def create(store: PlaylistStore, raw_name: str, dry_run: bool = False) -> str:
     name = _free_name(store, raw_name)
     _warn_overwritten(cfg, name)
     store.save(name, [], dry_run=dry_run, prune=False)
-    if not dry_run:  # nothing recorded for an earlier playlist of that name applies to this one
+    if not dry_run:
         set_favourites(cfg.state_dir, [name], False)
         set_pins(cfg.state_dir, name, [])
         SyncedPlaylists(cfg.state_dir).forget(name)
@@ -212,6 +215,8 @@ def delete(app: App, raw_names: Iterable[str], dry_run: bool = False) -> list[st
     """
     Delete playlists here and in local players (never on a service); `undo NAME` restores each.
 
+    A sync forgets them, else it could remove a new playlist of that name.
+
     Raises:
         PlaylistNotFoundError: If one does not exist (then none is deleted).
     """
@@ -236,5 +241,5 @@ def delete(app: App, raw_names: Iterable[str], dry_run: bool = False) -> list[st
         app.remove_from_players(name, dry_run)
         if not dry_run:
             set_pins(cfg.state_dir, name, [])
-            synced.forget(name)  # else a sync could remove a new playlist of that name
+            synced.forget(name)
     return names

@@ -29,8 +29,8 @@ from musicctl.server import Service
 from musicctl.smart.context import Candidate
 from tests.conftest import on_linux
 from tests.test_query import files, titles
-from tests.test_query import lib as lib  # lib is a fixture
-from tests.test_smart import library as library  # fixture
+from tests.test_query import lib as lib
+from tests.test_smart import library as library
 
 type Cli = Callable[..., int]
 
@@ -53,19 +53,17 @@ def program(text: str) -> list[list[tuple[str, list[str] | Filter | None]]]:
     ]
 
 
-# Clauses
-
-
 def test_clauses_are_the_stages_they_stand_for(cli: Cli, lib: MusicConfig) -> None:
+    """It orders as `sort plays` does: most first. Clauses work from left to right."""
     clause = "from library where genre:rock order by year desc limit 1"
     assert program(clause) == program("from library | where genre:rock | sort year desc | limit 1")
     assert titles(lib, clause) == ["Three"]
     assert titles(lib, "library ORDER  BY plays asc LIMIT 2 | limit 1") != ["One"]
-    assert titles(lib, "library order by plays limit 1") == ["One"]  # as `sort plays`: most first
+    assert titles(lib, "library order by plays limit 1") == ["One"]
     assert program("from library where genre:rock sort by title") == program(
         "from library where genre:rock order by title"
     )
-    assert titles(lib, "from Liked limit 1 order by title") == ["One"]  # left to right
+    assert titles(lib, "from Liked limit 1 order by title") == ["One"]
     assert titles(lib, "history where title:one") == ["One"]
 
 
@@ -131,9 +129,6 @@ def test_plugin_stages_can_have_clauses_filters_and_raw_text(monkeypatch: pytest
         clauses()
 
 
-# What worked before
-
-
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
@@ -159,9 +154,6 @@ def test_a_filter_outside_a_pipeline_has_no_separators() -> None:
     assert parse_filter(Source("title~a|b x;")) == And(
         (Term(Word("title"), "~", Word("a|b")), Text(Word("x;")))
     )
-
-
-# Statements
 
 
 def test_statements_run_in_order_and_stop_at_the_first_failure(
@@ -205,12 +197,13 @@ def test_a_mistake_anywhere_is_found_before_anything_runs(cli: Cli, lib: MusicCo
 
 
 def test_every_command_is_a_statement() -> None:
+    """It may need arguments; it must not be an unknown name."""
     for name, spec in commands_by_name().items():
         interactive = [] if "*" in spec.interactive else [False]
         for user_present in (True, *interactive):
             try:
                 [_first, plan] = check(Source(f"plugins ; {name}"), commands_by_name(), user_present)
-            except UsageError as exc:  # it needs arguments; it must not be an unknown name
+            except UsageError as exc:
                 assert not isinstance(exc, UnknownNameError), name
                 continue
             assert isinstance(plan, PipelinePlan) or plan.spec is spec
@@ -284,9 +277,6 @@ def test_serve_refuses_interactive_statements_before_anything_runs(lib: MusicCon
     assert answer["ok"] and len(answer["data"]["statements"]) == 3
 
 
-# Filter fields as options
-
-
 def test_fields_are_options_of_sources_and_of_list(
     cli: Cli,
     lib: MusicConfig,
@@ -308,22 +298,21 @@ def test_options_of_the_stage_win_also_when_abbreviated(
     cli: Cli,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """`--l` is `--limit`, not `--lyrics`, and `--d` is `--dry-run`, not `--duration`."""
     [plan] = check(Source("recommend --genre rap --a X --title live"))
     assert isinstance(plan, PipelinePlan)
     [step] = plan.steps
     assert (step.args.genre, step.args.artist) == (["rap"], ["X"])
     assert step.filter == Term(Word("title"), ":", Word("live"))
-    assert len(titles(lib, "history --l 1")) == 1  # --limit, not --lyrics
-    assert cli("list", "--d") == 0  # --dry-run, not --duration
+    assert len(titles(lib, "history --l 1")) == 1
+    assert cli("list", "--d") == 0
     monkeypatch.setattr(expr.FIELDS, "_items", dict(expr.FIELDS._items))
     expr.FIELDS.register("short_title", expr.Field("flag", lambda c, ctx: len(c.title) < 4, "x"))
     assert titles(lib, "library --short-title yes") == titles(lib, "library | where short_title:yes") != []
 
 
-# Without quoting the whole text
-
-
 def test_words_split_by_the_shell(cli: Cli, lib: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+    """The `-n` of the last one makes all of it a dry run."""
     assert cli("library | add 'My | Mix' where") == 0
     capsys.readouterr()
 
@@ -338,7 +327,7 @@ def test_words_split_by_the_shell(cli: Cli, lib: MusicConfig, capsys: pytest.Cap
     ]
     assert found("library", "where", "genre:rock AND NOT title:one", "|", "limit", "5") == ["Three"]
     assert found("library", "--genre", "rock", "where", "title:one|x OR title:three") == ["Three"]
-    assert cli("from", "Liked", "|", "add", "A B", ";", "from", "A B", "|", "add", "C", "-n") == 2  # dry run
+    assert cli("from", "Liked", "|", "add", "A B", ";", "from", "A B", "|", "add", "C", "-n") == 2
     assert cli("from", "Liked", "|", "add", "A B", ";", "from", "A B", "|", "add", "C") == 0
     assert files(lib, "C") == files(lib, "Liked")
     assert cli("from", "") == 2
@@ -357,9 +346,6 @@ def test_only_lines_that_were_errors_become_programs() -> None:
         "-n", "query", "--words", "--json", "--config=c", "--lock-timeout", "1", "--", "from", "A B", "--genre", "x",
     ]  # fmt: skip
     assert expand_pipeline(["remote", "ytmusic", "--", "-n"])[-3:] == ["ytmusic", "--", "-n"]
-
-
-# Errors
 
 
 def shown(text: str, words: bool = False) -> tuple[str, str]:
@@ -412,9 +398,6 @@ def test_long_and_multi_line_texts_show_only_the_place() -> None:
     assert line[2] == "…" and line[caret.index("^") :].startswith("nope:1")
 
 
-# Explain
-
-
 def test_explain_shows_the_checked_program_and_runs_nothing(
     cli: Cli,
     lib: MusicConfig,
@@ -445,22 +428,18 @@ def test_explain_shows_the_checked_program_and_runs_nothing(
     assert cli("query", "--explain", "library | bogus") == 2
 
 
-# Documentation
-
 REPO = Path(__file__).parent.parent
 
 
 @pytest.mark.parametrize("name", ["docs/GUIDE.md", "README.md", "musicctl/cli.py"])
 def test_documented_programs_are_valid(name: str) -> None:
+    """`one-per-artist` is the stage of the example plugin."""
     text = (REPO / name).read_text(encoding="utf-8")
     programs = re.findall(r'^ *musicctl (?:query --explain )?"([^"\n]+ [^"\n]*)"', text, re.MULTILINE)
     assert programs
     for found in programs:
-        if "one-per-artist" not in found:  # the stage of the example plugin
+        if "one-per-artist" not in found:
             check(Source(found), commands_by_name())
-
-
-# Robustness
 
 
 def random_filter(rng: random.Random, depth: int = 0) -> Filter:
