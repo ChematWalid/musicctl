@@ -50,6 +50,7 @@ mod sorting;
 mod broken_settings;
 mod menus;
 mod missing_disk;
+mod set_aside;
 mod suggestions;
 mod tag_dialog;
 mod taste;

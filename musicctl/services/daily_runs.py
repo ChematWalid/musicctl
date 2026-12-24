@@ -15,6 +15,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from ..core.damaged import DamagedFileError
 from ..core.fsutil import atomic_write_text
 from ..errors import MusicctlError
 from ..platform.reading import read_json_if_there
@@ -23,6 +24,10 @@ from .daily_cleanup import KEEP
 log = logging.getLogger("musicctl")
 
 FILENAME = "daily.json"
+HOLDS = "how the daily playlists were made"
+LOST = (
+    "musicctl no longer knows from what they were made. Their songs are kept, and those in no playlist too."
+)
 
 
 @dataclass(frozen=True)
@@ -106,7 +111,7 @@ def _to_leaving(row: dict[str, Any]) -> Leaving:
 
 
 def read(state_dir: Path) -> Runs:
-    """What is noted (nothing without the file). Raises `MusicctlError` when it cannot be read."""
+    """What is noted (nothing without the file). Raises `DamagedFileError` when it cannot be read."""
     path = state_dir / FILENAME
     try:
         found = read_json_if_there(path, [])
@@ -116,7 +121,7 @@ def read(state_dir: Path) -> Runs:
         made = sorted(map(_to_made, rows), key=lambda run: run.made_on, reverse=True)
         return Runs(tuple(made), frozenset(map(str, spared)), tuple(map(_to_leaving, undecided)))
     except (ValueError, TypeError, LookupError, AttributeError) as exc:
-        raise MusicctlError(f"Cannot read {path}: {exc}. Fix it, or move it away.") from exc
+        raise DamagedFileError(path, HOLDS, LOST, exc) from exc
 
 
 def load(state_dir: Path) -> Runs:
@@ -128,17 +133,20 @@ def load(state_dir: Path) -> Runs:
         return Runs()
 
 
+def write(state_dir: Path, runs: Runs) -> None:
+    """Note `runs` instead of what the file has."""
+    found = {
+        "runs": list(map(asdict, runs.made)),
+        "spared": sorted(runs.spared),
+        "undecided": list(map(asdict, runs.undecided)),
+    }
+    atomic_write_text(state_dir / FILENAME, json.dumps(found, ensure_ascii=False, default=date.isoformat))
+
+
 def change(state_dir: Path, work: Callable[[Runs], Runs]) -> bool:
     """Replace what is noted by what `work` makes of it. Returns False, with a warning, when that fails."""
     try:
-        runs = work(read(state_dir))
-        found = {
-            "runs": list(map(asdict, runs.made)),
-            "spared": sorted(runs.spared),
-            "undecided": list(map(asdict, runs.undecided)),
-        }
-        text = json.dumps(found, ensure_ascii=False, default=date.isoformat)
-        atomic_write_text(state_dir / FILENAME, text)
+        write(state_dir, work(read(state_dir)))
     except (MusicctlError, OSError) as exc:
         log.warning("What is known about the daily playlists stays as it was: %s", exc)
         return False
