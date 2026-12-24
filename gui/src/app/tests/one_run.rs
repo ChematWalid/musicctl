@@ -55,9 +55,11 @@ fn a_run_with_odd_words_is_one_entry_on_both_systems_and_is_done_again() {
 }
 
 /// The list is still there, and what is missing is noted as the first time.
+/// The window is high enough for all runs, as each new one moves the button down.
 #[test]
 fn a_list_that_failed_is_done_again_and_one_that_worked_leaves_nothing_behind() {
     let (client, mut harness) = start();
+    harness.resize(1200, 2000);
     let song = json!({"song": "Mira - Bahr", "why": "No result is it.", "choices": []});
     let partly = json!({"ok": false, "data": {"failed": [song]}, "meta": {"warnings": ["No."]},
         "error": {"type": "ExitCode", "message": "", "exit_code": 1}});
