@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::library::Source;
+use super::news::VERSION;
 use super::overview::Look;
 use super::sidebar::SidebarState;
 use super::sorting::Order;
@@ -51,8 +52,13 @@ pub struct WindowState {
     pub when_closed: Option<WhenClosed>,
     /// The user does without the guide for a new library.
     pub without_guide: bool,
-    /// The player that the last window started and left playing: this one takes it over.
+    /// The player that this window started, while it plays: the next window takes it over.
     pub left_playing: Option<String>,
+    /// The version that was here last.
+    pub version: String,
+    /// What a newer version wrote: it is still there when that one is back.
+    #[serde(flatten)]
+    pub other: Map<String, Value>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,6 +85,8 @@ impl Default for WindowState {
             when_closed: None,
             without_guide: false,
             left_playing: None,
+            version: String::new(),
+            other: Map::new(),
         }
     }
 }
@@ -87,6 +95,8 @@ impl Default for WindowState {
 #[derive(Default)]
 pub struct Window {
     pub state: WindowState,
+    /// Another version was here before.
+    pub updated: bool,
     /// `None` keeps nothing.
     path: Option<PathBuf>,
     /// The state when it was last looked at, and when to save what has changed since.
@@ -101,8 +111,10 @@ impl Window {
         let Some(path) = path else { return Window::default() };
         match patiently(|| std::fs::read(&path), PAUSE) {
             Ok(text) => {
-                let state = text.map(|text| read(&path, &text)).unwrap_or_default();
-                Window { seen: state.clone(), state, path: Some(path), due: None }
+                let known = text.map(|text| read(&path, &text));
+                let updated = known.as_ref().is_some_and(|state| state.version != VERSION);
+                let state = known.unwrap_or_default();
+                Window { seen: state.clone(), state, updated, path: Some(path), due: None }
             }
             Err(error) => {
                 let what = "it is left as it is, and nothing is remembered this time";
@@ -248,6 +260,8 @@ mod tests {
             when_closed: Some(WhenClosed::Keep),
             without_guide: true,
             left_playing: Some("mpv".into()),
+            version: "0.0.9".into(),
+            other: Map::from_iter([("weather".to_owned(), Value::from(1))]),
         };
         let album = Source::Album { artist: "Juno".into(), album: "Harbour".into() };
         for source in [window.state.source.clone(), Source::Artist("Juno".into()), album] {
@@ -266,7 +280,8 @@ mod tests {
             assert_eq!(loaded("broken", text), WindowState::default(), "{text}");
         }
         let newer = r#"{"page": "Hologram", "weather": [1], "size": "big", "maximised": true}"#;
-        assert_eq!(loaded("newer", newer), WindowState { maximised: true, ..WindowState::default() });
+        let other = Map::from_iter([("weather".to_owned(), Value::from(vec![1]))]);
+        assert_eq!(loaded("newer", newer), WindowState { maximised: true, other, ..WindowState::default() });
     }
 
     #[test]

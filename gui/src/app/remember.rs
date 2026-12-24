@@ -4,8 +4,8 @@ use cpui::Ui;
 
 use super::Gui;
 use crate::components::close_dialog::{CLOSE, close_dialog};
-use crate::state::client::State;
 use crate::state::model::Model;
+use crate::state::playlists::rename;
 use crate::state::window::WhenClosed;
 
 impl Gui {
@@ -43,13 +43,6 @@ impl Gui {
         if !ui.window_maximized() && (width > room.w || height > room.h) {
             ui.set_window_size(width.min(room.w), height.min(room.h));
         }
-    }
-
-    /// The player that this window started, if it plays now. A preview is not music to keep.
-    fn own_music(&self) -> Option<String> {
-        let now = &self.player.now;
-        let playing = now.player.as_ref().filter(|_| now.state == State::Playing && !now.preview);
-        self.shared.owned_player().filter(|own| Some(own) == playing)
     }
 
     /// Whether the window closes at once. Else the next frame asks about the music.
@@ -98,5 +91,20 @@ impl Gui {
         }
         self.window.state.left_playing = left;
         self.window.save();
+    }
+}
+
+impl Gui {
+    /// Gives each playlist that is chosen somewhere the name that it has now.
+    pub(super) fn follow_names(&mut self) {
+        for (old, new) in std::mem::take(&mut self.model.shared.renamed) {
+            self.model.shared.refusals.rename(&old, &new);
+            self.discover.rename(&old, &new);
+            self.services.rename(&old, &new);
+            if let Some(draft) = &mut self.model.smart.draft {
+                let rule = &mut draft.rule;
+                rename(rule.in_playlist.iter_mut().chain(&mut rule.not_in_playlist), &old, &new);
+            }
+        }
     }
 }

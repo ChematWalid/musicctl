@@ -49,7 +49,7 @@ class PlaylistLinksCheck:
             )
             wanted = {same_file(link) for link in expected}
             missing = wanted - {same_file(link) for link in present}
-            stray = {link for link in present if same_file(link) not in wanted}
+            stray = {link.name for link in app.store.links(name) if same_file(link.name) not in wanted}
             if missing or stray or broken:
                 findings.append(
                     Finding(

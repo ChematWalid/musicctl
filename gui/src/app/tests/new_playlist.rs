@@ -64,6 +64,7 @@ fn a_new_name_is_chosen_with_enter_and_the_song_lands_there() {
         until(&mut harness, "Added Mira - Bahr to Road_trip");
         wait(&mut harness, idle);
         assert!(harness.app.shared.has(&Source::Playlist("Road_trip".into())), "without being told of it");
+        assert_eq!(field(&harness, "Playlist").as_deref(), Some("Road_trip"), "as musicctl calls it");
         picture(&harness, &format!("new-playlist-added-{look}"));
         harness.click(Role::Button, "Open");
         wait(&mut harness, |gui| gui.browse.source == Source::Playlist("Road_trip".into()));
@@ -190,4 +191,81 @@ fn a_typed_value_of_a_setting_is_shown_while_it_is_saved() {
     draw_until(&mut harness, "what is saved", |harness| {
         field(harness, "Old songs").as_deref() == Some("KEEP")
     });
+}
+
+/// Windows has no file called "CON", and neither system has one that ends with a dot here.
+#[test]
+fn the_field_takes_the_name_that_musicctl_gave_and_the_next_song_goes_there() {
+    for (typed, saved) in [("CON", "CON_"), ("Gym.", "Gym")] {
+        let (client, mut harness) = form(Setup::new());
+        type_playlist(&mut harness, typed);
+        harness.key(cpui::Key::Enter);
+        harness.settle();
+        playlists(&client, &["Mix", saved]);
+        let results = json!([{"playlist": saved, "status": "added", "position": 1}]);
+        answer(&client, "add", json!({"track": "Bahr.mp3", "results": results}));
+        harness.click(Role::Button, "Add");
+        until(&mut harness, &format!("Added Mira - Bahr to {saved}"));
+        wait(&mut harness, idle);
+        assert_eq!(field(&harness, "Playlist").as_deref(), Some(saved), "{typed}");
+        calls(&client);
+        harness.click(Role::TextInput, "Song");
+        harness.type_text("Mira - Nahr");
+        harness.key(cpui::Key::Enter);
+        let asked = until_called(&client, &mut harness, "add");
+        assert_eq!(asked, [format!("add --playlist={saved} -- Mira - Nahr")]);
+    }
+}
+
+#[test]
+fn a_new_or_renamed_playlist_is_told_and_chosen_by_the_name_that_it_got() {
+    let (client, mut harness) = form(Setup::new());
+    type_playlist(&mut harness, "Mix");
+    harness.key(cpui::Key::Enter);
+    harness.settle();
+    playlists(&client, &["Other", "Road_trip"]);
+    answer(&client, "playlist rename", json!({"playlist": "Road_trip", "from": "Mix"}));
+    harness.app.shared.send(Box::new(|model, ui| model.shared.rename_playlist(ui, "Mix")));
+    until(&mut harness, "Rename Mix");
+    harness.settle();
+    harness.shortcut(cpui::Shortcut::command('a'));
+    harness.type_text("Road/trip");
+    harness.key(cpui::Key::Enter);
+    until(&mut harness, "Renamed Mix to Road_trip");
+    wait(&mut harness, idle);
+    harness.app.page = Page::Discover;
+    harness.settle();
+    assert_eq!(field(&harness, "Playlist").as_deref(), Some("Road_trip"));
+
+    client.answers.lock().unwrap().retain(|(line, _)| line != "list");
+    playlists(&client, &["Other", "Road_trip", "CON_"]);
+    answer(&client, "playlist create", json!({"playlist": "CON_"}));
+    harness.app.shared.send(Box::new(|model, ui| model.shared.create_playlist(ui)));
+    until(&mut harness, "New playlist");
+    harness.settle();
+    harness.type_text("CON");
+    harness.key(cpui::Key::Enter);
+    until(&mut harness, "Created CON_");
+    wait(&mut harness, |gui| gui.browse.source == Source::Playlist("CON_".into()) && idle(gui));
+}
+
+/// "Road/trip" is stored as "Road_trip": its songs were replaced without a question.
+#[test]
+fn a_saved_result_asks_before_it_replaces_a_playlist_that_is_written_otherwise() {
+    let (client, mut harness) = start();
+    playlists(&client, &["Mix", "Road_trip"]);
+    client.say(json!({"type": "library"}));
+    wait(&mut harness, |gui| idle(gui) && gui.shared.has(&Source::Playlist("Road_trip".into())));
+    answer(&client, "undo --list", json!({"playlist": "Road_trip", "versions": []}));
+    harness.app.shared.send(Box::new(|model, ui| model.shared.save_found(ui, &[])));
+    until(&mut harness, "Save as playlist");
+    harness.settle();
+    harness.type_text("Road/trip");
+    harness.key(cpui::Key::Enter);
+    until(&mut harness, "Replace Road_trip?");
+    harness.settle();
+    assert!(!calls(&client).iter().any(|line| line.starts_with("import")));
+    harness.click(Role::Button, "Replace");
+    let asked = until_called(&client, &mut harness, "import");
+    assert!(asked[0].starts_with("import --replace --playlist=Road_trip -- "), "{asked:?}");
 }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -30,7 +31,7 @@ from musicctl.services.listening import Playback
 from musicctl.services.place import Place, Source
 from musicctl.services.player import Started, started_players
 from musicctl.services.suggestions import Recommendation
-from tests.conftest import executable, silent
+from tests.conftest import executable, silent, wait_for
 from tests.test_real_mpv import run, until
 
 URL = "https://music.youtube.com/watch?v="
@@ -77,7 +78,9 @@ def stream(mix: Path, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path
 
 
 def files(folder: Path) -> set[Path]:
-    return {path for path in folder.rglob("*") if path.is_file() and path.suffix != ".lock"}
+    """Those that stay: no locks, and not the one that mpv is writing at the moment."""
+    passing = (".lock", last_played.UNFINISHED)
+    return {path for path in folder.rglob("*") if path.is_file() and not path.name.endswith(passing)}
 
 
 def saved_place(cfg: MusicConfig) -> Place:
@@ -101,6 +104,7 @@ def test_a_preview_plays_beside_the_list_which_waits(stream: Path, cfg: MusicCon
     act(cfg, "pause")
     act(cfg, "resume")
     suggestions.keep(cfg.state_dir, [song(ONE, "Alif, Ba - Song - Live")])
+    wait_for((cfg.state_dir / last_played.FILENAME).is_file)
     before = files(stream)
     [list_player] = started_players(cfg)
 
@@ -283,7 +287,9 @@ def test_the_helper_passes_on_length_album_and_picture(tmp_path: Path) -> None:
     helper = Path(suggestions.__file__).parent.parent / "helpers" / "ytm_radio.py"
     seeds = json.dumps([{"kind": "song", "text": "A - T"}])
     done = subprocess.run(
-        [sys.executable, str(helper), seeds], capture_output=True, env={"PYTHONPATH": str(tmp_path)}
+        [sys.executable, str(helper), seeds],
+        capture_output=True,
+        env=os.environ | {"PYTHONPATH": str(tmp_path)},
     )
     full, bare = json.loads(done.stdout)
     assert (full["duration"], full["album"], full["thumbnail"]) == (3723, "L", "b")
@@ -308,7 +314,9 @@ class NoAnswer:
 
     def run(self, script: Path, *args: str, **_: object) -> subprocess.CompletedProcess[str]:
         command = [sys.executable, str(script), *args]
-        return subprocess.run(command, capture_output=True, text=True, env={"PYTHONPATH": str(self.folder)})
+        return subprocess.run(
+            command, capture_output=True, text=True, env=os.environ | {"PYTHONPATH": str(self.folder)}
+        )
 
 
 UNRESOLVED = "Failed to resolve 'music.youtube.com' ([Errno -2] Name or service not known)"

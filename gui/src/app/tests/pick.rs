@@ -128,3 +128,35 @@ fn without_a_network_the_words_stay_and_can_be_tried_again() {
     harness.click(Role::Button, "Add");
     assert_eq!(until_called(&client, &mut harness, "add"), [format!("add --playlist=Mix -- {WORDS}")]);
 }
+
+#[test]
+fn a_result_makes_the_new_playlist_and_the_field_has_its_name() {
+    let (client, mut harness) = start();
+    client.answers.lock().unwrap().insert(
+        0,
+        ("add".into(), {
+            let mut answer = unsure();
+            answer["data"]["not_downloaded"][0]["playlist"] = "Road/trip".into();
+            answer
+        }),
+    );
+    harness.click(Role::Link, "Discover");
+    harness.click(Role::Tab, "Add a song");
+    harness.settle();
+    harness.click(Role::ComboBox, "Playlist");
+    harness.type_text("Road/trip");
+    harness.key(cpui::Key::Enter);
+    harness.click(Role::TextInput, "Song");
+    harness.type_text(WORDS);
+    harness.key(cpui::Key::Enter);
+    until(&mut harness, "Mira · 3:51");
+    harness.settle();
+    assert_eq!(harness.get(Role::ComboBox, "Playlist").node.value(), Some("Road/trip (new)"));
+    answer(&client, "list", json!([{"name": "Mix", "tracks": 3}, {"name": "Road_trip", "tracks": 1}]));
+    let results = json!([{"playlist": "Road_trip", "status": "added", "position": 1}]);
+    answer(&client, "add", json!({"track": "Mira - Bahr.mp3", "results": results}));
+    harness.click(Role::Button, "Add Bahr Mira");
+    until(&mut harness, "Added Bahr to Road_trip");
+    wait(&mut harness, idle);
+    assert_eq!(harness.get(Role::ComboBox, "Playlist").node.value(), Some("Road_trip"));
+}

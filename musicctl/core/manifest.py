@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import MusicctlError
-from ..platform.files import replace
 from ..platform.reading import read_json_if_there
+from ..platform.writing import atomic_write_text
 from .models import PlaylistEntry
 
 
@@ -37,11 +37,8 @@ def load_manifest(state_dir: Path) -> dict[str, list[dict[str, Any]]]:
 
 def save_manifest(state_dir: Path, data: dict[str, list[dict[str, Any]]]) -> None:
     """Atomically write `local_additions.json`."""
-    state_dir.mkdir(parents=True, exist_ok=True)
-    path = manifest_path(state_dir)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    replace(tmp, path)
+    text = json.dumps(data, indent=2, ensure_ascii=False)
+    atomic_write_text(manifest_path(state_dir), text, lasting=True)
 
 
 def pin_track(

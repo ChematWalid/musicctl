@@ -74,7 +74,7 @@ impl Job {
 
     /// From 0 to 1, when the command counts its steps.
     pub fn fraction(&self) -> Option<f64> {
-        (self.total > 0.0).then(|| self.done / self.total)
+        (self.total > 0.0).then_some(self.done / self.total)
     }
 
     /// Whether it did all that it was asked for.
