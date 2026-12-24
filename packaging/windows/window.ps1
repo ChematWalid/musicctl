@@ -9,7 +9,39 @@ Add-Type -Namespace Native -Name User -MemberDefinition @"
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
 "@
+Add-Type @"
+using System; using System.Collections.Generic; using System.IO; using System.Runtime.InteropServices; using System.Text;
+public static class Evidence {
+    delegate bool Found(IntPtr window, IntPtr of);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Found found, IntPtr of);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder name, int room);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr w, IntPtr l, uint how, uint milliseconds, out IntPtr result);
+    [DllImport("dbghelp.dll", SetLastError = true)] static extern bool MiniDumpWriteDump(IntPtr process, uint id, SafeHandle file, uint kind, IntPtr exception, IntPtr user, IntPtr callback);
+    public static List<string> Windows(uint process) {
+        var lines = new List<string>();
+        EnumWindows((window, _) => {
+            uint owner, thread = GetWindowThreadProcessId(window, out owner);
+            if (owner != process) return true;
+            var name = new StringBuilder(256);
+            GetClassNameW(window, name, name.Capacity);
+            IntPtr ignored;
+            bool answers = SendMessageTimeoutW(window, 0, IntPtr.Zero, IntPtr.Zero, 0, 3000, out ignored) != IntPtr.Zero;
+            lines.Add(string.Format("window {0} of thread {1}: {2} | visible {3} | hung {4} | answers {5}", window, thread, name, IsWindowVisible(window), IsHungAppWindow(window), answers));
+            return true;
+        }, IntPtr.Zero);
+        return lines;
+    }
+    public static bool Dump(System.Diagnostics.Process process, string path) {
+        using (var file = File.Create(path))
+            return MiniDumpWriteDump(process.Handle, (uint)process.Id, file.SafeFileHandle, 0x1000, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+    }
+}
+"@
 [void][Native.User]::SetProcessDPIAware()
+$Debugger = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
 $PatienceSeconds = 90
 $SecondsUntilNothingMoves = 1
 $LeftDown, $LeftUp, $Maximised = 2, 4, 3
@@ -22,7 +54,7 @@ function Wait-For([string]$What, [scriptblock]$Look) {
         if ($found) { return $found }
         Start-Sleep -Milliseconds 200
     }
-    Save-Picture "failed"
+    Save-Evidence
     throw "Not there after $PatienceSeconds s: $What"
 }
 
@@ -97,8 +129,30 @@ function Save-Picture([string]$Name) {
     $canvas.Dispose(); $picture.Dispose()
 }
 
+function Save-Evidence {
+    <# .SYNOPSIS
+    What a failure leaves for whoever looks for its cause: a picture, the windows and threads of the GUI, and its stacks.
+    .DESCRIPTION
+    The dump has the stacks and no other memory, as everybody can download it. #>
+    Save-Picture "failed"
+    if (-not (Get-Variable window -Scope Script -ErrorAction SilentlyContinue)) { return }
+    $script:window.Refresh()
+    if ($script:window.HasExited) { Write-Host "The GUI has ended."; return }
+    Write-Host "The GUI answers, says Windows: $($script:window.Responding)"
+    [Evidence]::Windows($script:window.Id) | Write-Host
+    $script:window.Threads | Select-Object Id, ThreadState, @{ n = "Why"; e = { if ($_.ThreadState -eq "Wait") { $_.WaitReason } } }, TotalProcessorTime | Format-Table | Out-String | Write-Host
+    $dump = "$PWD\pictures\failed.dmp"
+    if ([Evidence]::Dump($script:window, $dump) -and (Test-Path $Debugger)) {
+        & $Debugger -z $dump -y "srv*$env:TEMP\symbols*https://msdl.microsoft.com/download/symbols;$(Split-Path $script:window.Path)" -c "~*k 60; q" | Write-Host
+    }
+}
+
 function Open-Window([string]$Program) {
-    $script:window = Start-Process $Program -PassThru
+    <# .SYNOPSIS
+    Opens it. What it draws and which events it gets are in a log beside the pictures. #>
+    [void](New-Item -ItemType Directory -Force pictures)
+    $env:CPUI_TRACE = "1"
+    $script:window = Start-Process $Program -PassThru -RedirectStandardError "pictures\gui-$(Get-Date -Format HHmmss).log"
     [void](Wait-For "the window" { $script:window.Refresh(); $script:window.MainWindowHandle -ne 0 })
     [void][Native.User]::ShowWindow($script:window.MainWindowHandle, $Maximised)
 }
@@ -108,7 +162,7 @@ function Close-Window {
     Closes it, as people do. #>
     $script:window.Refresh()
     if (-not $script:window.CloseMainWindow()) { throw "The window cannot be closed" }
-    if (-not $script:window.WaitForExit($PatienceSeconds * 1000)) { Save-Picture "failed"; throw "The window does not close" }
+    if (-not $script:window.WaitForExit($PatienceSeconds * 1000)) { Save-Evidence; throw "The window does not close" }
 }
 
 function Join-Window([string]$Process) {
