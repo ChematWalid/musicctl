@@ -35,6 +35,24 @@ ACCESSIBLE = (
     "--method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled <true>"
 )
 """Tells programs that a screen reader is there."""
+PAGES = {
+    "Home": "Good *",
+    "Playlists": "New playlist",
+    "Discover": "Each day",
+    "Statistics": "Most played",
+    "Query": "Examples",
+    "Sync and services": "Push and pull",
+    "Maintenance": "Duplicates",
+    "Activity": "From timers",
+}
+"""The entries of the sidebar that nothing else opens, each with what is only on its page."""
+TABS = {
+    "Options": "When the GUI closes",
+    "Library": "Run the setup again",
+    "Accounts": "Keys and passwords",
+    "More": "Players whose plays are counted",
+}
+"""The tabs of the settings, each with what is only there."""
 
 
 def run(*command: str) -> str:
@@ -62,8 +80,8 @@ def servers() -> str:
     return subprocess.run(["pgrep", "-af", "--", SERVER], capture_output=True, text=True, check=False).stdout
 
 
-def everything() -> Iterator[tuple[str, Any]]:
-    """What can be used now in all programs, with its name."""
+def everything() -> Iterator[tuple[str, str, Any]]:
+    """What can be used now in all programs: its name, its role and its place."""
     waiting = [Atspi.get_desktop(0)]
     while waiting:
         node = waiting.pop()
@@ -71,7 +89,7 @@ def everything() -> Iterator[tuple[str, Any]]:
             node.clear_cache()
             states = node.get_state_set()
             if states.contains(Atspi.StateType.SHOWING) and states.contains(Atspi.StateType.SENSITIVE):
-                yield node.get_name() or "", node.get_extents(Atspi.CoordType.SCREEN)
+                yield node.get_name() or "", node.get_role_name(), node.get_extents(Atspi.CoordType.SCREEN)
             waiting += [child for i in range(node.get_child_count()) if (child := node.get_child_at_index(i))]
         except GLib.Error:
             continue
@@ -84,24 +102,28 @@ class Gui:
         self.process = process
         self.pictures = pictures
 
-    def _find(self, name: str) -> Any:
+    def _find(self, name: str, role: str) -> Any:
         if self.process.poll() is not None:
             raise RuntimeError(f"The GUI ended with {self.process.returncode} before: {name}")
-        places = [place for known, place in everything() if fnmatchcase(known, name) and place.width > 0]
+        places = [
+            place
+            for known, is_a, place in everything()
+            if fnmatchcase(known, name) and fnmatchcase(is_a, role) and place.width > 0
+        ]
         return min(places, key=lambda place: place.y, default=None)
 
-    def shows(self, name: str) -> Any:
-        """The place of the topmost thing with this name, once it is there; `*` is any text."""
+    def shows(self, name: str, role: str = "*") -> Any:
+        """The place of the topmost thing with this name and role, once it is there; `*` is any text."""
         try:
-            return wait_for(name, lambda: self._find(name))
+            return wait_for(name, lambda: self._find(name, role))
         except TimeoutError:
             self.keep("failed")
-            print("There is:", sorted({known for known, _ in everything() if known}))
+            print("There is:", sorted({(known, role) for known, role, _ in everything() if known}))
             raise
 
-    def click(self, name: str) -> None:
+    def click(self, name: str, role: str = "*") -> None:
         """Presses the mouse on it."""
-        place = self.shows(name)
+        place = self.shows(name, role)
         x, y = place.x + place.width // 2, place.y + place.height // 2
         run("xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1")
         print("clicked:", name)
@@ -182,9 +204,16 @@ def with_library(gui: Gui) -> None:
     gui.click("Play")
     gui.shows("Pause")
     gui.keep("library-5-playing")
+    gui.click("Tools")
+    for page, there in PAGES.items():
+        gui.click(page, "link")
+        gui.shows(there)
+        gui.keep(f"page-{page}")
     gui.click("Settings")
-    gui.shows("When the GUI closes")
-    gui.keep("library-6-settings")
+    for tab, there in TABS.items():
+        gui.click(tab, "page tab")
+        gui.shows(there)
+        gui.keep(f"settings-{tab}")
 
 
 def main(program: str, home: Path, config: str, pictures: Path) -> None:
