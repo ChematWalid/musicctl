@@ -23,7 +23,6 @@ from musicctl.core.models import PlaylistEntry
 from musicctl.download import spotdl_env
 from musicctl.download.providers import video_url
 from musicctl.errors import MusicctlError, UsageError
-from musicctl.platform.reading import read_text
 from musicctl.services import last_played, player_settings, queue, suggestions, watch
 from musicctl.services.control import MpvControl, act, preview, status
 from musicctl.services.control.preview import why
@@ -82,7 +81,7 @@ def files(folder: Path) -> set[Path]:
 
 
 def saved_place(cfg: MusicConfig) -> Place:
-    return last_played.loads(read_text(cfg.state_dir / last_played.FILENAME))
+    return last_played._saved(cfg.state_dir / last_played.FILENAME)
 
 
 def place_of_the_paused(cfg: MusicConfig, list_player: Started) -> Place:
