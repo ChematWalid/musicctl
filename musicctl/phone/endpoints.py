@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from . import browsing, playlists, searching
+from . import browsing, files, playlists, searching, words
 from .answers import Data
 from .asked import Asked, Endpoint
 
+EXTENSIONS = [{"name": "songLyrics", "versions": [1]}]
+"""What there is of https://opensubsonic.github.io/docs/extensions/."""
 ROLES = {
     "scrobblingEnabled": True,
     "streamRole": True,
@@ -33,7 +35,7 @@ def _license(_asked: Asked) -> Data:
 
 
 def _extensions(_asked: Asked) -> Data:
-    return {"openSubsonicExtensions": []}
+    return {"openSubsonicExtensions": EXTENSIONS}
 
 
 def _user(asked: Asked) -> Data:
@@ -58,6 +60,11 @@ ENDPOINTS: dict[str, Endpoint] = {
     "search3": Endpoint(searching.search),
     "getPlaylists": Endpoint(playlists.every),
     "getPlaylist": Endpoint(playlists.one),
+    "stream": Endpoint(files.song),
+    "download": Endpoint(files.song),
+    "getCoverArt": Endpoint(files.cover),
+    "getLyrics": Endpoint(words.by_name),
+    "getLyricsBySongId": Endpoint(words.by_id),
     "createPlaylist": Endpoint(playlists.change),
     "updatePlaylist": Endpoint(playlists.change),
     "deletePlaylist": Endpoint(playlists.change),

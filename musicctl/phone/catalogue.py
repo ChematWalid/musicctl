@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
+from pathlib import Path
 
 from ..app import App
 from ..core.playlist_info import PlaylistInfo
@@ -14,6 +15,7 @@ from ..search import Found
 from ..services.collections import Album, Artist, albums, artists, artists_of, by_record, same
 from ..smart.context import Candidate, EvalContext
 from ..smart.engine import songs
+from .attachment import leads_out
 from .ids import album_id, album_of, artist_id, playlist_id, song_id
 from .refusal import NOT_FOUND, Refusal
 
@@ -82,6 +84,14 @@ class Catalogue:
             if any(name in map(same, artists_of(song)) for song in self.on_album[key])
         }
 
+    def picture_of(self, ident: str) -> str:
+        """The file whose cover stands for the song, album, artist or playlist with this id. Raises `Refusal`."""
+        if ident in self.songs:
+            return self.songs[ident].filename
+        if ident in self.playlists:
+            return next(iter(self.playlists[ident].info.front), "")
+        return _known({**self.albums, **self.artists}, ident).file
+
     def of_files(self, names: Iterable[str]) -> list[Candidate]:
         """The songs with these file names that are there, in their order."""
         found = (self.songs.get(song_id(name)) for name in names)
@@ -94,15 +104,23 @@ def _known[T](found: Mapping[str, T], ident: str) -> T:
     return found[ident]
 
 
-def _sizes(folder: str | os.PathLike[str]) -> dict[str, int]:
+def _sizes(folder: Path) -> dict[str, int]:
+    """Of each file of the library; a link that leads out of it is none."""
+    if not folder.is_dir():
+        return {}
     with os.scandir(folder) as entries:
-        return {entry.name: entry.stat().st_size for entry in entries if entry.is_file()}
+        return {
+            entry.name: entry.stat().st_size
+            for entry in entries
+            if entry.is_file() and not (entry.is_symlink() and leads_out(folder, Path(entry)))
+        }
 
 
 def read_catalogue(app: App, ctx: EvalContext) -> Catalogue:
-    """The library of `app` as it is now, with the plays of each song."""
-    library: Sequence[Candidate] = songs(ctx.tags, ctx)
-    ctx.fill_plays(list(library))
+    """The library of `app` as it is now, with the plays of each song. All in it can be played on the phone."""
+    sizes = _sizes(app.cfg.tracks_dir)
+    library = songs((name for name in ctx.tags if name in sizes), ctx)
+    ctx.fill_plays(library)
     by_name = {song.filename: song for song in library}
     playlists = {}
     for info in playlists_with_info(app):
@@ -111,7 +129,7 @@ def read_catalogue(app: App, ctx: EvalContext) -> Catalogue:
     return Catalogue(
         songs={song_id(name): song for name, song in by_name.items()},
         playlists=playlists,
-        sizes=_sizes(app.cfg.tracks_dir) if by_name else {},
+        sizes=sizes,
         liked=ctx.liked,
         find=ctx.index.find,
     )

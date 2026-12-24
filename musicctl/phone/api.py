@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from ..errors import MusicctlError
 from .answers import DEFAULT_FORMAT, Answer, Data, answer, refused
 from .asked import Asked, Endpoint
+from .attachment import Attachment
 from .endpoints import ENDPOINTS
 from .library import Library
 from .limits import Tries
@@ -30,7 +31,7 @@ class Api:
         self._library = library
         self._tries = tries or Tries()
 
-    def answer(self, target: str, address: str) -> Answer:
+    def answer(self, target: str, address: str) -> Answer | Attachment:
         """
         The answer to a request for `target` (path and query) that came from `address`.
 
@@ -41,14 +42,15 @@ class Api:
             path, query = _split(target)
             params = Params(query)
             form = params.get("f", DEFAULT_FORMAT)
-            return answer(form, self._data(path, params, address))
+            found = self._found(path, params, address)
+            return found if isinstance(found, Attachment) else answer(form, found)
         except Refusal as exc:
             return refused(form, exc)
         except (MusicctlError, OSError) as exc:
             log.warning("phone: a request failed: %s", type(exc).__name__)
             return refused(form, Refusal(FAILED, "musicctl could not answer this."))
 
-    def _data(self, path: str, params: Params, address: str) -> Data:
+    def _found(self, path: str, params: Params, address: str) -> Data | Attachment:
         """An endpoint that there is not is only named after the login."""
         endpoint = _endpoint(path)
         if endpoint is None or not endpoint.public:
