@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -17,7 +19,6 @@ from musicctl.core.store import PlaylistStore
 from musicctl.core.tag_writing import write_cover, write_fields
 from musicctl.download import resolve_and_download
 from musicctl.helpers import HELPERS_DIR
-from musicctl.ops import tracks as tracks_module
 from musicctl.ops.tracks import localize
 from musicctl.services.suggestions import Recommendation
 from musicctl.smart.tags import read_tags
@@ -45,7 +46,7 @@ def test_a_suggestion_keeps_its_names_and_gets_its_cover(
     cfg: MusicConfig, web: Downloaders, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     asked = []
-    monkeypatch.setattr(tracks_module, "get_bytes", lambda url, _headers: asked.append(url) or JPEG)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda url, timeout: asked.append(url) or io.BytesIO(JPEG))
     song = Recommendation(
         "Ed Case, Mia Lane", "Better Late Than Never", "x", link("fan"), "", 200, "Late", SMALL
     )
@@ -59,16 +60,33 @@ def test_a_suggestion_keeps_its_names_and_gets_its_cover(
     assert [picture.data for picture in ID3(path).getall("APIC")] == [JPEG]
 
 
+@pytest.mark.parametrize(
+    ("picture", "is_asked"),
+    [
+        (SMALL, True),
+        ("https://i.ytimg.com/vi/x/a.jpg", False),
+        ("https://pictures.example/abc=w120-h120", False),
+        ("https://lh3.googleusercontent.com.example/abc=w120-h120", False),
+        ("http://lh3.googleusercontent.com/abc=w120-h120", False),
+        (None, False),
+    ],
+    ids=["it does not come", "of a video", "another host", "a host that looks like it", "http", "none"],
+)
 def test_without_a_picture_the_song_is_there_all_the_same(
-    cfg: MusicConfig, web: Downloaders, monkeypatch: pytest.MonkeyPatch
+    cfg: MusicConfig, web: Downloaders, monkeypatch: pytest.MonkeyPatch, picture: str | None, is_asked: bool
 ) -> None:
-    """That of a video is no cover, and nothing is asked for it."""
-    monkeypatch.setattr(tracks_module, "get_bytes", lambda *_: pytest.fail("asked"))
-    song = Recommendation(
-        "Ed Case", "Better", "x", link("fan"), "", None, None, "https://i.ytimg.com/vi/x/a.jpg"
-    )
-    [entry], _ = localize(PlaylistStore(cfg), [song.wanted()], False, ProgressTracker(1, enabled=False))
-    assert entry.label == "Ed Case - Better"
+    asked = []
+
+    def refuse(url: str, timeout: float) -> None:
+        asked.append(url)
+        raise TimeoutError
+
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    song = Recommendation("Ed Case", "Better", "x", link("fan"), "", None, "Late", picture)
+    [entry], refused = localize(PlaylistStore(cfg), [song.wanted()], False, ProgressTracker(1, enabled=False))
+    tags = read_tags(cfg.tracks_dir / entry.filename)
+    assert (entry.label, tags.album, refused) == ("Ed Case - Better", "Late", [])
+    assert len(asked) == is_asked, "once, and only YouTube"
 
 
 @pytest.mark.parametrize(

@@ -23,9 +23,8 @@ from ..download import (
 )
 from ..download.probe import probe_audio
 from ..errors import MusicctlError
-from ..sinks.http import get_bytes
+from ..services.suggestions import cover
 from ..smart.context import Candidate
-from ..tagging.musicbrainz import USER_AGENT
 from ..ui.progress import ProgressTracker
 
 log = logging.getLogger("musicctl")
@@ -51,7 +50,7 @@ def _with_details(found: TrackResult, track: Candidate) -> TrackResult:
     known = {"artist": track.artist, "title": track.title, "album": track.tags.album}
     try:
         write_fields(found.path, {name: [value] for name, value in known.items() if value})
-        if track.picture and (image := get_bytes(track.picture, {"User-Agent": USER_AGENT})):
+        if track.picture and (image := cover(track.picture)):
             write_cover(found.path, image)
     except MusicctlError as exc:
         log.debug("%s: %s", found.path.name, exc)

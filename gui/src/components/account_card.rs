@@ -66,7 +66,7 @@ impl AccountCard<'_> {
             });
             if let Some(account) = account {
                 detail(ui, account);
-                event = event.or(self.check(ui, account, checking));
+                event = event.take().or(self.check(ui, account, checking));
             }
             if asking {
                 event = self.log_out(ui, busy, &mut asking).or(event.take());
