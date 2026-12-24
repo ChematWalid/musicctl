@@ -113,8 +113,8 @@ impl Suggestions {
 
     /// Looks for others with these options of `recommend`.
     ///
-    /// When that fails, the old ones are better than none.
-    pub fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, options: Vec<String>) {
+    /// When that fails, the old ones are better than none. Returns the number of the job.
+    pub fn find(&mut self, ui: &Ui<'_>, shared: &mut Shared, options: Vec<String>) -> u64 {
         let request = self.found.begin();
         let args = [args!["recommend"], options].concat();
         shared.start(ui, FIND, args, move |model, _, result| {
@@ -125,7 +125,7 @@ impl Suggestions {
             }
             found.finish(request, answer);
             model.home.found();
-        });
+        })
     }
 
     /// Of several songs, the job tells only how far it is with all of them.
@@ -161,9 +161,16 @@ impl Suggestions {
         match target {
             Target::Existing(name) => self.add(ui, shared, urls, &name),
             Target::New => {
-                shared.prompt(ui, "New playlist", "Name", "Recommendations", "Create", |model, ui, name| {
-                    model.suggestions.add(ui, &mut model.shared, urls, &name);
-                });
+                shared.prompt(
+                    ui,
+                    "New playlist",
+                    "Name",
+                    "Recommendations",
+                    "Create",
+                    move |model, ui, name| {
+                        model.suggestions.add(ui, &mut model.shared, urls.clone(), &name);
+                    },
+                );
             }
         }
     }

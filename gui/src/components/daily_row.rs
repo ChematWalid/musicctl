@@ -1,6 +1,6 @@
 //! The recommendation playlists of each day: a line about today's, and a row for each older one.
 
-use cpui::{Button, Element, Font, IconName, Ui};
+use cpui::{Button, Element, Font, FontWeight, IconName, Ui};
 
 use super::cut_text::cut_text;
 use super::daily_settings::when;
@@ -16,7 +16,7 @@ use crate::state::daily::{Day, Today};
 use crate::state::library::{Playlist, Source};
 use crate::state::problem::Action;
 use crate::text::{count_tracks, day_title};
-use crate::theme::{size, space};
+use crate::theme::{size, space, track_row};
 
 /// What the user asked of these playlists.
 #[derive(Clone, Debug, PartialEq)]
@@ -148,7 +148,7 @@ fn day_line(ui: &mut Ui<'_>, day: &Day, art: &Art, (title, about): (&str, &str))
 }
 
 /// `picture` is a cover, the playlist that it is of, and whether that is to be opened; without one there is a
-/// sign in its place.
+/// sign in its place, and `about` is a hint that is shown whole.
 fn line(
     ui: &mut Ui<'_>,
     picture: Option<(&Art, &str, &mut bool)>,
@@ -156,8 +156,9 @@ fn line(
     about: &str,
     buttons: impl FnOnce(&mut Ui<'_>) -> Option<DailyEvent>,
 ) -> Option<DailyEvent> {
-    ui.row().w_fill().min_h(size::TRACK_ROW).gap(space::MEDIUM).items_center().children(|ui| {
-        let mut page = None;
+    let height = track_row(&ui.theme());
+    ui.row().w_fill().min_h(height).gap(space::MEDIUM).items_center().children(|ui| {
+        let (mut page, is_day) = (None, picture.is_some());
         match picture {
             Some((art, of, opened)) => {
                 let label = format!("Show {title}");
@@ -171,19 +172,28 @@ fn line(
             }
         }
         let t = ui.theme();
-        ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| {
-            let (to, opened) = page.unzip();
-            let look = Look::name(ui);
-            let used = link_text(ui, &[Words { text: title.to_owned(), to }], look).0.is_some();
-            if let Some(opened) = opened {
-                *opened |= used;
-            }
-            if !about.is_empty() {
+        ui.column().w_fill().gap(space::HAIR).items_start().children(|ui| match page {
+            Some((to, opened)) => {
+                let words = Words { text: title.to_owned(), to: Some(to) };
+                let look = Look::name(ui);
+                *opened |= link_text(ui, &[words], look).0.is_some();
                 cut_text(ui, about, Font::ui(t.font_size_sm), |text| text.muted().text_sm());
             }
+            None => hint(ui, title, about),
         });
-        buttons(ui)
+        if is_day {
+            return buttons(ui);
+        }
+        ui.flow().gap(space::MEDIUM).justify_end().items_center().children(buttons)
     })
+}
+
+/// Words that are no row of a list: shown whole, on as many lines as they need.
+fn hint(ui: &mut Ui<'_>, title: &str, about: &str) {
+    ui.text(title).font_weight(FontWeight::MEDIUM).w_fill();
+    if !about.is_empty() {
+        ui.text(about).muted().text_sm().w_fill();
+    }
 }
 
 /// `title` is what the playlist is called here.

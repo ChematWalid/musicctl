@@ -86,6 +86,7 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 def _start(ctx: Context) -> int:
     if ctx.args.service == "ytmusic":
+        find_spotdl()
         ctx.out.emit({"instructions": YTMUSIC_STEPS}, YTMUSIC_STEPS)
         return 0
     url, steps = (

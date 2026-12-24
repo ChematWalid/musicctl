@@ -256,7 +256,7 @@ impl Shared {
             if earlier {
                 model.daily.offer_earlier(ui, &mut model.shared);
             }
-            model.settings.drafts.remove(&key);
+            model.settings.drafts.texts.remove(&key);
             model.config_changed();
             model.daily.reload();
             model.sinks.reload();

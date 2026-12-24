@@ -261,7 +261,7 @@ impl Shared {
     /// Runs a sync. Songs that it could not download now are in the list of problems from then on.
     ///
     /// The other messages do not say that a service gave nothing at all.
-    pub fn sync(&mut self, ui: &Ui<'_>, title: &str, args: Vec<String>) {
+    pub fn sync(&mut self, ui: &Ui<'_>, title: &str, args: Vec<String>) -> u64 {
         let title = title.to_owned();
         self.start(ui, title.clone(), args, move |model, ui, result| {
             let reports = result.as_ref().ok().and_then(|it| it.data["reports"].as_array());
@@ -272,7 +272,7 @@ impl Shared {
                 report(model, ui, &title, result);
             }
             tell_missing(ui, &title, &songs);
-        });
+        })
     }
 
     /// Adds `choice` in place of `song`: a link is taken as it is.

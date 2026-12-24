@@ -13,7 +13,7 @@ from musicctl.core.config import MusicConfig
 from musicctl.errors import MusicctlError
 from musicctl.history import lastfm
 from musicctl.server import Service
-from musicctl.services import accounts, ytmusic
+from musicctl.services import ytmusic
 from musicctl.sources.spotify import auth as spotify
 from tests.fakes import FakeServer
 
@@ -23,7 +23,6 @@ SECRET = "hunter2"
 @pytest.fixture
 def ready(sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> Service:
     """A server for a library where every service can be logged in to."""
-    monkeypatch.setattr(accounts, "spotdl_python", lambda: "python")
     monkeypatch.setenv("MUSICCTL_LASTFM_API_KEY", SECRET)
     monkeypatch.setenv("MUSICCTL_LASTFM_API_SECRET", SECRET)
     return Service(sandbox / "config.toml")
@@ -51,11 +50,11 @@ def helps(service: Service) -> dict[str, str]:
 
 def test_nothing_is_set_up(sandbox: Path) -> None:
     found = states(Service(sandbox / "config.toml"))
-    assert {s[0] for s in found.values()} == {"unconfigured"}
-    assert found["spotify"][2] == found["ytmusic"][2] == "spotdl is not installed."
+    assert found["spotify"] == found["ytmusic"] == ("disconnected", None, None)
+    assert found["lastfm"][0] == "unconfigured"
     assert helps(Service(sandbox / "config.toml")) == {
-        "spotify": "install_programs",
-        "ytmusic": "install_programs",
+        "spotify": "login_spotify",
+        "ytmusic": "login_ytmusic",
         "lastfm": "set_secret",
     }
     assert "Not set: Last.fm API key and Last.fm API secret." in found["lastfm"][2]
