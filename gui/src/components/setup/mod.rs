@@ -3,4 +3,5 @@
 pub mod add_songs;
 pub mod choices;
 pub mod folders;
+pub mod likes;
 pub mod programs;

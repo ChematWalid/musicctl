@@ -99,7 +99,7 @@ def _add_targets(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--refresh-cache",
         action="store_true",
-        help="Find others than the last ones, from what you play; for `musicctl home`",
+        help="Find others than the last ones, from what you play and like; for `musicctl home`",
     )
     p.add_argument("--if-due", action="store_true", help="With --daily: only if today's is not there yet")
     p.add_argument(

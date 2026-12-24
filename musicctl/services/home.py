@@ -28,9 +28,10 @@ from ..smart.context import Candidate, default_history
 from ..smart.engine import candidates
 from ..smart.rules import SmartRule
 from . import daily, last_played, suggestions
-from .daily_from import names_of_artists
 from .place import Source
+from .seeds import because
 from .stats import forgotten
+from .taste import taste
 
 log = logging.getLogger("musicctl")
 
@@ -118,6 +119,11 @@ class Home:
         return playlists_with_info(self.app, self.ctx.file_plays(self.history, 0))
 
     @property
+    def can_start(self) -> bool:
+        """Whether songs can be recommended: there is something to start from."""
+        return bool(self.songs or taste(self.cfg).seeds())
+
+    @property
     def recent(self) -> float:
         """What is later than this is new, in seconds since 1970."""
         return (self.ctx.now - timedelta(days=RECENT_DAYS)).timestamp()
@@ -182,25 +188,25 @@ def _days(home: Home) -> Section | None:
     made = daily.daily_playlists(home.store)
     known = {playlist.name: playlist for playlist in home.playlists}
     items = [known[day.name] for day in made if day.name in known]
-    if not items and (not home.songs or daily.settings(home.cfg).daily == "off"):
+    if not items and (not home.can_start or daily.settings(home.cfg).daily == "off"):
         return None
     return Section("days", "Made for you", "days", items, made[0].reason if made else "")
 
 
 @SECTIONS.add("recommended")
 def _recommended(home: Home) -> Section | None:
-    """Without songs there is nothing to start from."""
+    """Needs something to start from. A song found by something else than what the user likes or plays tells no reason."""
     allowed, state_dir = suggestions.allowed(home.cfg), home.cfg.state_dir
     title = "Recommended songs"
-    if allowed is False or not home.songs:
+    if allowed is False or not home.can_start:
         return None
     if allowed is None:
         return Section("recommended", title, "recommendations", [], asks=True)
     library = TrackIndex((song.filename for song in home.songs), merged_files(home.cfg))
     rows = [suggestions.row(home.cfg, song, library) for song in suggestions.last(state_dir)]
     items = [row for row in rows if row["file"] is None][:MOST_ITEMS]
-    artists = names_of_artists([row["seed"] for row in items if " - " in row["seed"]])
-    reason = f"Because you play {artists}" if artists else ""
+    seeds, likes = [row["seed"] for row in items], {seed["text"] for seed in taste(home.cfg).seeds()}
+    reason = because([it for it in seeds if it in likes], [it for it in seeds if " - " in it])
     return Section("recommended", title, "recommendations", items, reason, suggestions.made(state_dir))
 
 

@@ -46,6 +46,7 @@ mod sorting;
 mod menus;
 mod suggestions;
 mod tag_dialog;
+mod taste;
 mod tools;
 mod updated;
 mod year;
@@ -152,6 +153,7 @@ impl Client for Fake {
         ];
         if line.contains("| play")
             || line.contains("| add -- ")
+            || line.starts_with("setup -")
             || !reads.iter().any(|read| line.starts_with(read))
         {
             self.calls.lock().unwrap().push(line.clone());

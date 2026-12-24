@@ -86,9 +86,9 @@ pub struct Model {
     pub wish: Option<Wish>,
 }
 
-/// Where the window opens after `last`. The guide is no place to come back to: Home opens it if it is needed.
-fn first_page(last: Page) -> Page {
-    if last == Page::Setup { Page::Home } else { last }
+/// Where the window opens after `last`. The guide goes on where it was left; Home opens it if it is needed.
+fn first_page(last: Page, guide: usize) -> Page {
+    if last == Page::Setup && guide == 0 { Page::Home } else { last }
 }
 
 impl Model {
@@ -96,9 +96,9 @@ impl Model {
     pub fn new(client: Arc<dyn Client>, window: Window) -> (Model, Receiver<Task>) {
         let (shared, inbox) = Shared::new(client, Lists::new(window.folder().join("lists")));
         let state = &window.state;
-        let without_guide = state.without_guide;
+        let (without_guide, step) = (state.without_guide, state.guide);
         let model = Model {
-            page: first_page(state.page),
+            page: first_page(state.page, state.guide),
             search: Search::new(&state.source),
             browse: Browse::new(state.source.clone(), state.orders.clone()),
             overview: Overview { look: state.playlists, ..Overview::default() },
@@ -122,7 +122,7 @@ impl Model {
             smart: Smart::default(),
             stats: Statistics::default(),
             year: Year::default(),
-            setup: Setup { without_guide, ..Setup::default() },
+            setup: Setup { without_guide, step, ..Setup::default() },
             upkeep: Upkeep::default(),
             settings: Settings::default(),
             forms: Forms::default(),

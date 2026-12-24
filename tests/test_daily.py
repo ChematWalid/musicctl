@@ -230,7 +230,7 @@ def test_without_any_music_it_says_what_to_do(
     sandbox: Path, radio: Radio, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert run(sandbox, "recommend", "--daily") == 1
-    assert "play some songs" in capsys.readouterr().err
+    assert "Say what you like, or play some music" in capsys.readouterr().err
 
 
 def test_a_dry_run_downloads_nothing(
