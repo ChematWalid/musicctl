@@ -50,7 +50,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   stopped; the playlists made for you; songs you do not have; what you play often, what you have not heard for half a
   year and what is new; and your playlists. A row with nothing in it is not shown. The play button on a cover plays
   the song and then the rest of its row. Tab goes from row to row, the arrows from card to card. **Recommended
-  songs** ask first: to find them, the names of songs that you play go to YouTube Music, about once a day; you can
+  songs** ask first: to find them, the names of songs that you play, and the genres and artists that you like, go to YouTube Music, about once a day; you can
   change that in Settings → Home. Without a network the last ones stay, with their date. In a terminal:
   `musicctl home`, and `musicctl query 'home on_repeat | play'`.
 - **Player bar** (always there): the song (a click opens **Now playing**) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
@@ -140,7 +140,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Smart playlists** (“Rules” on the page Playlists): make one from a ready rule or from scratch, with the songs it finds shown
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Setup**: the first start asks where the music goes, which songs there are already, what programs are missing, and
-  what may be counted or sent. Each question can be skipped, and every answer is kept at once. “Run the setup again” is
+  which genres and artists you like (recommendations start from them, so that there is music without a single play), and
+  what may be counted or sent. Closed in the middle, it goes on there the next time. Each question can be skipped, and every answer is kept at once. “Run the setup again” is
   in Settings, Library. When the folder of the library is missing (a disk that is not connected), Home says so and
   never begins an empty one in its place.
 - **Settings, Library**: where songs and playlists are, how much room they take, and moving them to another folder. A

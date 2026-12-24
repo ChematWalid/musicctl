@@ -43,6 +43,7 @@ mod sorting;
 mod menus;
 mod suggestions;
 mod tag_dialog;
+mod taste;
 mod tools;
 mod updated;
 mod year;

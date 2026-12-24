@@ -87,7 +87,7 @@ pub enum Today<'a> {
     /// It would have this many songs.
     Missing(usize),
     /// Why it could not be made.
-    Failed(&'a str),
+    Failed(&'a str, Action),
     /// Nobody asked for such playlists yet.
     Off {
         /// They would have this many.
@@ -104,7 +104,7 @@ pub enum Today<'a> {
 impl Today<'_> {
     /// Whether the user can do something about it.
     pub fn is_open(&self) -> bool {
-        matches!(self, Today::Missing(_) | Today::Failed(_) | Today::Off { .. })
+        matches!(self, Today::Missing(_) | Today::Failed(..) | Today::Off { .. })
     }
 }
 
@@ -182,7 +182,7 @@ impl Daily {
         }
         let today = Date::today().to_string();
         if let Some(run) = run.filter(|run| run.state == RunState::Failed && run.at.starts_with(&today)) {
-            return Some(Today::Failed(run.error.as_deref().unwrap_or("It could not be made.")));
+            return Some(Today::Failed(run.error.as_deref().unwrap_or("It could not be made."), run.action));
         }
         if known.saved {
             return Some(Today::Saved);

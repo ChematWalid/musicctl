@@ -5,7 +5,7 @@ use cpui::Ui;
 use super::Gui;
 use crate::args;
 use crate::nav::{Command, Page};
-use crate::screens::setup::PROGRAMS;
+use crate::screens::setup::{PROGRAMS, TASTE};
 use crate::state::model::Model;
 use crate::state::news;
 use crate::state::upkeep::orphans_command;
@@ -16,10 +16,12 @@ impl Gui {
             self.page = Page::Settings;
             self.settings.show_library();
         }
-        if ui.action(Command::Programs) {
-            self.model.setup.step = PROGRAMS;
-            self.model.setup.now.reload();
-            self.page = Page::Setup;
+        for (command, step) in [(Command::Programs, PROGRAMS), (Command::Taste, TASTE)] {
+            if ui.action(command) {
+                self.model.setup.step = step;
+                self.model.setup.now.reload();
+                self.page = Page::Setup;
+            }
         }
         if ui.action(Command::News) {
             self.shared.open_url(ui, news::page());

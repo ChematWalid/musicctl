@@ -17,7 +17,8 @@ from ..services.collections import album_songs, albums, artist_songs
 from ..services.finding import find_songs, in_playlist
 from ..services.home import Home, songs_of
 from ..services.place import Source as PlayedFrom
-from ..services.recommend import Recommendation, SeedSpec, fetch_recommendations, resolve_seeds
+from ..services.recommend import Recommendation, fetch_recommendations
+from ..services.seeds import SeedSpec, resolve_seeds
 from ..smart.context import Candidate, default_history
 from ..smart.engine import candidates
 from ..smart.rules import SmartRule

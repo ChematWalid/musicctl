@@ -171,7 +171,7 @@ def test_the_recommended_are_those_of_the_last_search(sandbox: Path, cfg: MusicC
         "one is unwanted, one is in the library"
     )
     assert section["made"] == pytest.approx(at)
-    assert section["reason"] == "Because you play Alpha"
+    assert section["reason"] == "Because you play Alpha a lot"
 
 
 def test_a_refresh_finds_others(

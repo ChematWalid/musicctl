@@ -8,11 +8,13 @@ use super::link_text::{Look, Words, link_text};
 use super::menus::playlist::PlaylistMenu;
 use super::more_button::{more_button, row_menu};
 use super::play_cover::{CoverUse, cover_button};
+use super::remedy::remedies;
 use crate::nav::Command;
 use crate::state::asked::PlaylistAction;
 use crate::state::covers::Art;
 use crate::state::daily::{Day, Today};
 use crate::state::library::{Playlist, Source};
+use crate::state::problem::Action;
 use crate::text::{count_tracks, day_title};
 use crate::theme::{size, space};
 
@@ -60,7 +62,10 @@ pub fn today_card(
                 used(make, quiet).then_some(DailyEvent::Make)
             })
         }
-        Today::Failed(why) => line(ui, None, "Today's playlist could not be made", why, |ui| {
+        Today::Failed(why, action) => line(ui, None, "Today's playlist could not be made", why, |ui| {
+            if *action == Action::ChooseTaste {
+                remedies(ui, &[*action]);
+            }
             let again = ui.button("Try again").large().aria_label("Try again to make today's playlist");
             used(again, quiet).then_some(DailyEvent::Make)
         }),
