@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+import json
 from pathlib import Path
 
 import pytest
@@ -69,7 +69,7 @@ def test_all_that_is_missing_is_installed_and_found_at_once(
     computer: Path, cfg: MusicConfig, capsys: pytest.CaptureFixture[str]
 ) -> None:
     before = states(cfg, capsys)
-    assert before == {"mpv": "needed", "yt-dlp": "needed", "spotdl": "optional", "ffmpeg": "needed"}
+    assert before == {"mpv": "needed", "yt-dlp": "needed", "spotdl": "needed", "ffmpeg": "needed"}
     code, lines = ask(cfg, capsys, "--install", *before)
     assert (code, lines) == (0, [f"{name}: installed." for name in before])
     assert set(states(cfg, capsys).values()) == {"installed"}
@@ -79,19 +79,22 @@ def test_all_that_is_missing_is_installed_and_found_at_once(
     assert (computer / "asked").read_text() == asked, "what is there is not installed again"
 
 
-def test_the_line_of_spotdl_says_why_it_is_not_ticked(computer: Path) -> None:
+def test_the_line_of_a_program_says_what_it_is_for_and_what_comes_with_it(computer: Path) -> None:
     line = next(it.text for it in installing.offers() if it.name == "spotdl")
     assert line.startswith("spotdl, for Spotify, playlists and the login of YouTube Music")
-    assert "It brings uv, which it needs." in line and line.endswith(installing.NOT_TICKED)
+    assert line.endswith("It brings uv, which it needs.")
 
 
-def test_one_that_is_ticked_does_not_say_that_it_is_not(
-    computer: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_guide_still_opens_after_the_installer(
+    computer: Path, sandbox: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    ticked = replace(setup.PROGRAMS["spotdl"], ticked=True)
-    monkeypatch.setitem(setup.PROGRAMS, "spotdl", ticked)
-    offer = next(it for it in installing.offers() if it.name == "spotdl")
-    assert offer.state == "needed" and installing.NOT_TICKED not in offer.text
+    """The installer runs before the first start, and leaves an activity log."""
+    assert main(["setup", "--install", *setup.PROGRAMS]) == 0
+    capsys.readouterr()
+    assert main(["--json", "setup"]) == 0
+    found = json.loads(capsys.readouterr().out)["data"]
+    assert found["needed"]
+    assert all(it["found"] for it in found["programs"])
 
 
 def test_one_that_fails_says_why_and_the_others_come(

@@ -41,7 +41,6 @@ class Program:
         packages: Its name for each of `platform.programs.INSTALLERS` that has it.
         find: Its path; raises `MusicctlError` without it.
         ages: An old one stops working, as the services change.
-        ticked: Whether the page of an installer has it ticked before the user chooses.
     """
 
     purpose: str
@@ -49,7 +48,6 @@ class Program:
     packages: dict[str, str]
     find: Callable[[], str]
     ages: bool = False
-    ticked: bool = True
 
 
 _SYSTEMS = ("pacman", "apt", "dnf", "zypper", "brew")
@@ -79,7 +77,6 @@ PROGRAMS = {
         {"uv": "spotdl", "pipx": "spotdl"},
         find_spotdl,
         ages=True,
-        ticked=False,
     ),
     "ffmpeg": Program(
         "converting new songs, and reading their length",

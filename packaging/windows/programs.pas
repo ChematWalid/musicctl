@@ -13,13 +13,15 @@ var
 function AskMusicctl(Options: String; var Lines: TArrayOfString): Boolean;
 var
   Output: TExecOutput;
-  Code: Integer;
+  Code, I: Integer;
 begin
   Result := False;
   try
     Result := ExecAndCaptureOutput(ExpandConstant('{app}\musicctl.exe'), 'setup ' + Options, '', SW_HIDE,
       ewWaitUntilTerminated, Code, Output) and (Code = 0);
     Lines := Output.StdOut;
+    for I := 0 to GetArrayLength(Output.StdErr) - 1 do
+      Log(Output.StdErr[I]);
   except
     Log('musicctl did not answer: ' + GetExceptionMessage);
   end;
