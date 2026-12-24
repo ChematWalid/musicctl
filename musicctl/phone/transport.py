@@ -7,6 +7,7 @@ Nothing of a request gets into the log but how it was answered: its address hold
 from __future__ import annotations
 
 import io
+import ipaddress
 import logging
 import socket
 import sys
@@ -32,19 +33,38 @@ Browsers say with it where a request comes from, and no page can change it. Apps
 Without this, any web page that is open on this computer could use up the tries for the password.
 """
 OF_NO_PAGE = "none"
+FROM_THE_INTERNET = "Tailscale-Funnel-Request"
+"""
+Tailscale puts it on what `tailscale funnel` lets in from the internet, and takes it off everything else
+(`ipn/ipnlocal/serve.go`). Such a request comes from this computer, so its address does not tell.
+"""
 SEND_SECONDS = 60.0
 """How long the phone may take for one part of an answer."""
+
+OF_TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
+
+
+def is_near(address: str) -> bool:
+    """Whether nobody can have this address in the internet."""
+    found = ipaddress.ip_address(address)
+    return found.is_private or found in OF_TAILSCALE
 
 
 class PhoneServer(ThreadingHTTPServer):
     """HTTP server for one `Api`; every connection has its own thread."""
 
     daemon_threads = True
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
+    """On Windows it would let two programs listen on one port."""
 
     def __init__(self, api: Api, host: str = THIS_COMPUTER, port: int = 0) -> None:
         super().__init__((host, port), _Handler)
         self.api = api
         self._connections = Connections()
+
+    def verify_request(self, request: Any, client_address: Any) -> bool:
+        """Only from this computer, a network at home or Tailscale, whatever a router lets through."""
+        return is_near(client_address[0])
 
     def process_request(self, request: Any, client_address: Any) -> None:
         """One connection too many is closed at once, before it costs a thread."""
@@ -100,9 +120,14 @@ class _Handler(BaseHTTPRequestHandler):
         self._reader.begin()
         super().handle_one_request()
 
+    def _is_from_outside(self) -> bool:
+        """From a web page or the internet: refused before it counts as a try."""
+        page = self.headers.get(FROM_A_PAGE, OF_NO_PAGE)
+        return page not in (OF_NO_PAGE, "same-origin") or FROM_THE_INTERNET in self.headers
+
     def do_GET(self) -> None:
         """Answer one request. A body, which `GET` does not need, is not read, so the connection ends."""
-        if self.headers.get(FROM_A_PAGE, OF_NO_PAGE) not in (OF_NO_PAGE, "same-origin"):
+        if self._is_from_outside():
             self.send_error(HTTPStatus.FORBIDDEN)
             return
         if "Content-Length" in self.headers or "Transfer-Encoding" in self.headers:

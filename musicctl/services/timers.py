@@ -17,6 +17,8 @@ from ..platform.task import Task
 from . import daily
 from .watch import LOCK_FILENAME as WATCH_LOCK
 
+PHONE_LOCK = "phone.lock"
+
 
 @dataclass(frozen=True)
 class Timer:
@@ -51,6 +53,13 @@ TIMERS = {
         ("watch", "--wait"),
         "`musicctl watch` counts as long as it runs.",
         lock=WATCH_LOCK,
+    ),
+    "phone": Timer(
+        "musicctl-phone",
+        "Songs and playlists for the phone",
+        ("phone", "serve", "--wait"),
+        "`musicctl phone serve` answers the phone as long as it runs.",
+        lock=PHONE_LOCK,
     ),
 }
 
@@ -153,6 +162,11 @@ def status(cfg: MusicConfig, name: str) -> TimerStatus:
         running=holder is not None,
         elsewhere=holder is not None and holder != now.pid,
     )
+
+
+def runs(cfg: MusicConfig, name: str) -> bool:
+    """Whether one that runs all the time does so now, whoever started it. The system is not asked."""
+    return lock_holder(cfg.state_dir, TIMERS[name].lock) is not None
 
 
 def where_to_look(cfg: MusicConfig, name: str) -> str:
