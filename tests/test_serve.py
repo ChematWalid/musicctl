@@ -266,7 +266,6 @@ def test_serve_command_publishes_a_private_token_and_stops_cleanly(sandbox: Path
     state = sandbox / "state" / "serve.json"
     proc = subprocess.Popen(
         [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "-n", "serve", "--port", "0"],
-        env={**os.environ, "PATH": "/usr/bin:/bin"},
         stderr=subprocess.PIPE,
         text=True,
     )
@@ -305,7 +304,6 @@ def test_the_server_can_be_reached_while_the_library_is_read(sandbox: Path) -> N
     os.mkfifo(song)
     proc = subprocess.Popen(
         [sys.executable, "-m", "musicctl", "-c", str(sandbox / "config.toml"), "serve", "--port", "0"],
-        env={**os.environ, "PATH": "/usr/bin:/bin"},
         stderr=subprocess.PIPE,
         text=True,
     )
