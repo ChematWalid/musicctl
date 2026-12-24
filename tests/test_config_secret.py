@@ -131,7 +131,7 @@ def test_a_file_that_cannot_be_changed_stays_and_is_not_shown(
     write(text)
     give(monkeypatch, MARKER.encode())
     assert run(sandbox, KEY, "-v") == 2 and saved().read_text(encoding="utf-8") == text
-    assert run(sandbox, "-v") in (0, 2)
+    assert run(sandbox, "-v") == 0
     shown = capsys.readouterr()
     assert MARKER not in shown.out + shown.err and "secrets.toml" in shown.err
 
@@ -235,6 +235,24 @@ def test_the_list_says_what_counts(
     assert f"{VARIABLE} is set in the environment, and counts before" in capsys.readouterr().out
     assert rows()[KEY]["in_file"] and rows()[KEY]["origin"] == "environment"
     assert run(sandbox) == 0 and MARKER not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("data", [f'a = "{MARKER}\n'.encode(), MARKER.encode() + b"\xff"])
+def test_a_damaged_file_leaves_the_settings_to_be_seen(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], data: bytes
+) -> None:
+    write("")
+    saved().write_bytes(data)
+    monkeypatch.setenv(VARIABLE, "x")
+    assert main(["-c", str(sandbox / "config.toml"), "--json", "config", "options"]) == 0
+    shown = capsys.readouterr()
+    found = json.loads(shown.out)["data"]
+    rows = {row["key"]: row for row in found["secrets"]}
+    assert found["settings"] and all("secrets.toml is damaged" in row["note"] for row in rows.values())
+    assert (rows[KEY]["set"], rows[KEY]["origin"]) == (True, "environment")
+    assert (rows["jellyfin.token"]["set"], rows["jellyfin.token"]["origin"]) == (None, "")
+    assert run(sandbox) == 0 and "unknown" in capsys.readouterr().out
+    assert MARKER not in shown.out + shown.err and saved().read_bytes() == data
 
 
 def test_the_server_saves_and_removes_one(server: RpcServer, monkeypatch: pytest.MonkeyPatch) -> None:

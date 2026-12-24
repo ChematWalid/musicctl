@@ -846,6 +846,7 @@ password that musicctl can use:
 - `page` is where to get it, or `""`. `action` is what comes next once it is set, or `""`.
 - `origin` is what counts now: `environment` (the variable `variable`), `file` (`secrets.toml`), `config` (only
   `spotify.client_secret` can be in `config.toml`), or `""` when there is none. `set` is whether there is one at all.
+  It is `null` when `secrets.toml` is damaged or cannot be read: `note` says so then.
 - `in_file` is whether `secrets.toml` has one: only then is there something to clear.
 - `note` is a sentence to show when what is saved here is not what counts, or `""`.
 

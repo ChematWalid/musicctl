@@ -27,6 +27,8 @@ SECRETS_PATH = Path(folders.CONFIG, "secrets.toml")
 SECRET_KEY = re.compile(r"secret|passw|token|api[_-]?key", re.IGNORECASE)
 URL_LOGIN = re.compile(r"""(?<=://)[^/\s"'@]*:[^/\s"'@]*@""")
 HIDDEN = "***"
+NO_TOML = "="
+"""Stands for a file that is not even text, so that it counts as damaged."""
 LASTFM_PAGE = "https://www.last.fm/api/account/create"
 
 
@@ -93,7 +95,11 @@ def env_name(name: str) -> str:
 
 
 def _load_file(path: Path) -> dict[str, Any]:
-    if (text := read_if_there(path)) is None:
+    try:
+        text = read_if_there(path)
+    except UnicodeDecodeError:
+        text = NO_TOML
+    if text is None:
         return {}
     if others_can_read(path):
         log.warning("%s is readable by other users; run: chmod 600 %s", path, path)

@@ -30,6 +30,14 @@ def _in_config(key: str, cfg: MusicConfig) -> bool:
     return SECRETS[key].in_config and bool(cfg.section(table).get(name))
 
 
+def _in_file(key: str) -> tuple[bool, str]:
+    """Whether secrets.toml has one, and why that cannot be known ("" when it can)."""
+    try:
+        return saved_secret(key) is not None, ""
+    except MusicctlError as exc:
+        return False, str(exc)
+
+
 def _note(variable: str, origin: str, in_file: bool) -> str:
     """What to say when the one that counts is not the one in the file."""
     if origin == "environment" and in_file:
@@ -50,7 +58,8 @@ def _origin(key: str, cfg: MusicConfig, in_file: bool) -> str:
 
 def state(key: str, cfg: MusicConfig) -> dict[str, Any]:
     """One of `SECRETS` as JSON, without its value; docs/GUIDE.md describes it."""
-    secret, variable, in_file = SECRETS[key], env_name(key), saved_secret(key) is not None
+    secret, variable = SECRETS[key], env_name(key)
+    in_file, problem = _in_file(key)
     origin = _origin(key, cfg, in_file)
     return {
         "key": key,
@@ -58,11 +67,11 @@ def state(key: str, cfg: MusicConfig) -> dict[str, Any]:
         "help": secret.help,
         "page": secret.page,
         "action": secret.action,
-        "set": bool(origin),
-        "origin": origin,
+        "set": None if problem and origin != "environment" else bool(origin),
+        "origin": "" if problem and origin != "environment" else origin,
         "in_file": in_file,
         "variable": variable,
-        "note": _note(variable, origin, in_file),
+        "note": problem or _note(variable, origin, in_file),
     }
 
 

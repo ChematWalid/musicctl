@@ -86,7 +86,7 @@ def _read(label: str) -> str:
 
 
 def _line(row: dict[str, Any]) -> str:
-    where = f"set ({row['origin']})" if row["set"] else "not set"
+    where = "unknown" if row["set"] is None else f"set ({row['origin']})" if row["set"] else "not set"
     more = row["note"] or ("" if row["set"] else " ".join(filter(None, (row["help"], row["page"]))))
     return f"{row['key']:<22} {where:<18} {row['label']}{f'. {more}' if more else ''}"
 
