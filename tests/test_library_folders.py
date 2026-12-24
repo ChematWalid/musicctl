@@ -96,6 +96,13 @@ def test_add_leaves_the_folder_as_it_is(
     assert run("library", "add", str(folder), *how)[1]["added"] == 0
 
 
+@pytest.mark.parametrize("words", [("add", "--copy", "--"), ("add", "--copy"), ("--copy", "add"), ("add",)])
+def test_an_option_may_stand_before_the_folder(run: Run, folder: Path, words: tuple[str, ...]) -> None:
+    """The GUI sends the first line. A Python older than the one that pyproject.toml asks for refuses it."""
+    code, data = run("library", *words, str(folder))
+    assert (code, data["added"]) == (0, 4)
+
+
 def test_add_and_move(run: Run, cfg: MusicConfig, folder: Path) -> None:
     """What the library has in another recording is not the same file: it stays."""
     code, data = run("library", "add", str(folder), "--move")

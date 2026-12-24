@@ -18,6 +18,9 @@ uv tool install -e . --force
 
 Or install the wheel of a [release](https://github.com/ChematWalid/musicctl/releases): `uv tool install ./musicctl-*.whl`. The desktop GUI is in the same place (see [gui/README.md](gui/README.md)).
 
+It needs Python 3.12.7 or later, but not 3.13.0. If yours is older, as on Ubuntu 24.04, uv fetches a newer one for
+musicctl alone.
+
 This installs two commands: `musicctl` and `spotify-sync` (an alias of `musicctl sync spotify`, kept for the systemd timer).
 
 External tools used at runtime: `spotdl` (its own uv env), `yt-dlp`, `ffprobe`, and optionally `cliamp` and `rmpc`/MPD. On X11 the GUI needs libxkbcommon-x11 (Debian and Ubuntu: `libxkbcommon-x11-0`, Arch and Fedora: `libxkbcommon-x11`).
