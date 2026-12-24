@@ -37,8 +37,7 @@ pub fn dialogs(
         shared.delete_smart(ui, &smart.doomed.name, smart.doomed.with_playlist);
     }
     let names = shared.playlist_names();
-    let mut others = shared.playlist_options();
-    others.retain(|(name, _)| name != playlist);
+    let others: Vec<_> = names.iter().filter(|name| *name != playlist).cloned().collect();
     if merge_form(ui, playlist, &others, merge) {
         shared.merge_playlists(ui, playlist, std::mem::take(merge));
     }

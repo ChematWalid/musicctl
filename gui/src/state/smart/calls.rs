@@ -156,7 +156,7 @@ impl Shared {
         if playlist {
             let args = args!["smart", "delete", "--playlist", "--", name];
             let done = format!("Deleted the rule and the playlist {name}. Undo brings the playlist back.");
-            self.edit_then(ui, name, args, done, |model, _, _| model.smart.reload());
+            self.edit_then(ui, name, args, |_| done, |model, _, _| model.smart.reload());
         } else {
             let done = format!("Deleted the rule of {name}");
             self.act_then(ui, args!["smart", "delete", "--", name], done, |model, _| model.smart.reload());

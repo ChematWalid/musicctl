@@ -143,5 +143,5 @@ fn what_musicctl_refuses_to_bring_back_is_said() {
     client.answers.lock().unwrap().insert(0, ("undo --batch".into(), refused));
     harness.click(Role::Button, BACK);
     until(&mut harness, why);
-    assert!(harness.app.shared.restored.is_none());
+    assert!(harness.app.shared.offered.is_none());
 }
