@@ -192,6 +192,10 @@ impl Client for Server {
         self.call("secret", &params)
     }
 
+    fn phone_password(&self) -> Result<Value, String> {
+        self.call("phone_password", &json!({}))
+    }
+
     fn capabilities(&self) -> Result<Value, String> {
         self.call("capabilities", &json!({}))
     }

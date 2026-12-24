@@ -28,6 +28,8 @@ pub trait Client: Send + Sync {
     /// Saves the key or password `value` of a service, or removes it; returns how it is then, without the value. It is
     /// no command: those are logged.
     fn secret(&self, key: &str, value: Option<&str>) -> Result<Value, String>;
+    /// Makes a new password for the apps on the phone, and returns it with the user. It is no command either.
+    fn phone_password(&self) -> Result<Value, String>;
     /// What the server offers and refuses: methods, commands, pipeline stages and filter fields.
     fn capabilities(&self) -> Result<Value, String>;
     /// The results of the jobs that ended.

@@ -109,6 +109,7 @@ impl Model {
         self.shared.preview.outdated();
         self.daily.outdated(entry);
         self.counting.outdated(entry);
+        self.phone.outdated(entry);
         self.home.outdated(entry);
         self.shared.likes.reload();
     }

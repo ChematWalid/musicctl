@@ -10,6 +10,9 @@ use super::secrets::Secret;
 use super::shared::Shared;
 use crate::args;
 
+/// The group of the settings for the phone, as musicctl calls it.
+pub const PHONE: &str = "Phone";
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Options {
@@ -107,10 +110,20 @@ impl Options {
         self.settings.iter().find(|setting| setting.key == key)
     }
 
-    /// The settings to show, by group: the usual ones, or those that are rarely needed.
+    /// Those of the group `name`, also the ones that are rarely needed.
+    pub fn group<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Setting> {
+        self.settings.iter().filter(move |setting| setting.group == name && self.is_wanted(setting))
+    }
+
+    /// The settings to show, by group: the usual ones, or those that are rarely needed. Those of the phone have a
+    /// tab of their own.
     pub fn groups(&self, advanced: bool) -> Vec<(&str, Vec<&Setting>)> {
         let mut groups: Vec<(&str, Vec<&Setting>)> = Vec::new();
-        for setting in self.settings.iter().filter(|it| it.advanced == advanced && self.is_wanted(it)) {
+        for setting in self
+            .settings
+            .iter()
+            .filter(|it| it.advanced == advanced && it.group != PHONE && self.is_wanted(it))
+        {
             match groups.last_mut() {
                 Some((name, settings)) if *name == setting.group => settings.push(setting),
                 _ => groups.push((&setting.group, vec![setting])),
@@ -226,6 +239,7 @@ impl Shared {
     /// `earlier`: asks then about the days that were there before.
     fn write_setting(&mut self, ui: &Ui<'_>, args: Vec<String>, key: String, done: String, earlier: bool) {
         self.act_then(ui, args, done, move |model, ui| {
+            model.phone.status.reload();
             if earlier {
                 model.daily.offer_earlier(ui, &mut model.shared);
             }

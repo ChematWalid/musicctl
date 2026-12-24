@@ -24,6 +24,7 @@ mod lyric_words;
 mod missing_songs;
 mod no_timers;
 mod page_stays;
+mod phone;
 mod player;
 mod playing_now;
 mod push;
@@ -141,6 +142,7 @@ impl Client for Fake {
             "recommend last",
             "recommend days",
             "timer status",
+            "phone status",
         ];
         if line.contains("| play")
             || line.contains("| add -- ")
@@ -176,6 +178,10 @@ impl Client for Fake {
         self.secrets.lock().unwrap().push((key.to_owned(), value.map(str::to_owned)));
         let refused = self.refuses.lock().unwrap().clone();
         refused.map_or_else(|| Ok(self.kept.lock().unwrap().clone()), Err)
+    }
+    fn phone_password(&self) -> Result<Value, String> {
+        self.calls.lock().unwrap().push("a new password for the phone".into());
+        Ok(json!({"user": "musicctl", "password": phone::MADE}))
     }
     fn cancel(&self, _: &JobId) -> Result<(), String> {
         Ok(())

@@ -162,6 +162,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   the GUI is open), every other setting of musicctl (what is rarely needed is
   under More), and the accounts: whether each login still works, whose it is, log in and log out, and the keys
   and passwords of services: whether each is set, set another one, or remove it. A value is never shown again.
+  The tab **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
+  what to type into the app, makes a password (shown once), and says which app was here last.
 - **Activity** (songs that a run could not download are one line that leads to them; only what failed is red):
   what musicctl did and does now, from the GUI, terminals and timers, with the cover
   of the playlist or song it was about. Work of this

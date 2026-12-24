@@ -96,6 +96,22 @@ pub fn show(
     false
 }
 
+/// All settings of the group `name`.
+pub fn group(ui: &mut Ui<'_>, shared: &mut Shared, drafts: &mut Drafts, name: &str) {
+    let slot = std::mem::take(&mut shared.options);
+    let mut changed = None;
+    loaded(ui, &slot, |ui, options| {
+        for setting in options.group(name) {
+            let event = ui.key(&setting.key, |ui| field(ui, shared, setting, drafts));
+            changed = event.map(|event| (setting.clone(), event)).or(changed.take());
+        }
+    });
+    shared.options = slot;
+    if let Some((setting, event)) = changed {
+        follow(ui, shared, &setting, event);
+    }
+}
+
 fn field(ui: &mut Ui<'_>, shared: &Shared, setting: &Setting, drafts: &mut Drafts) -> Option<SettingEvent> {
     let event = setting_field(ui, setting, drafts);
     if let Some(sync) = sync_for(setting.action) {
