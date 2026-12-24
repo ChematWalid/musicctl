@@ -356,6 +356,8 @@ pub mod size {
     pub const COVER_STAGE_MIN: f32 = 120.0;
     /// It grows in steps: each size is read from the file again.
     pub const COVER_STAGE_STEP: f32 = 20.0;
+    /// The names below a small cover have at least this.
+    pub const STAGE_NAMES_WIDE: f32 = 160.0;
     /// The part of the width that it takes at most beside the lyrics.
     pub const STAGE_SHARE: f32 = 0.4;
     /// Room below it for the names, also in a low window, and for what comes next.

@@ -9,7 +9,7 @@ use crate::components::loaded::loaded;
 use crate::components::section::section;
 use crate::state::loaded::Loaded;
 use crate::state::shared::Shared;
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 #[derive(Default)]
 pub struct Lyrics {
@@ -39,10 +39,12 @@ impl Lyrics {
 
     fn transcribe(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
         ui.flow().w_fill().gap(space::SMALL).children(|ui| {
+            let [song, language] =
+                [size::INPUT_NAMES, size::INPUT_WORD].map(|width| grown(&ui.theme(), width));
             let input = ui.text_input(&mut self.track).placeholder("File, or part of its name");
-            input.aria_label("Song").w(size::INPUT_NAMES);
+            input.aria_label("Song").w(song);
             let input = ui.text_input(&mut self.language).placeholder("Language, e.g. ar");
-            input.aria_label("Language").w(size::INPUT_WORD);
+            input.aria_label("Language").w(language);
             let title = format!("Transcribe {}", self.track.trim());
             let ready = !self.track.trim().is_empty() && !shared.jobs.runs(&title);
             if ui.button("Transcribe").icon(IconName::Mic).primary().disabled(!ready).clicked() {

@@ -47,7 +47,7 @@ impl AccountCard<'_> {
         ui.column().w_fill().pb(space::PAGE).gap(space::MEDIUM).children(|ui| {
             ui.row().w_fill().gap(space::MEDIUM).items_center().children(|ui| {
                 ui.column().w_fill().gap(space::TIGHT).children(|ui| {
-                    ui.row().gap(space::SMALL).items_center().children(|ui| {
+                    ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
                         ui.heading(self.name);
                         if let Some(account) = account {
                             state(ui, account);
@@ -56,7 +56,9 @@ impl AccountCard<'_> {
                     ui.text(self.about).muted().w_fill();
                 });
                 if let Some(account) = account {
-                    event = self.buttons(ui, account, login.is_some(), busy, &mut asking);
+                    let buttons = ui.flow().gap(space::MEDIUM).justify_end();
+                    event =
+                        buttons.children(|ui| self.buttons(ui, account, login.is_some(), busy, &mut asking));
                 }
             });
             if let Some(account) = account {

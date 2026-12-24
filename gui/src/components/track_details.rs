@@ -1,7 +1,8 @@
 //! Tags and lyrics of one track.
 
-use cpui::{IconName, Response, Ui};
+use cpui::{Font, IconName, Response, Ui};
 
+use super::cut_text::is_cut;
 use super::like_button::{LikeButton, SongEvent};
 use super::link_text::{album_words, artist_words, link_paragraph, playlist_words};
 use super::lyrics_gap::{LyricsEvent, lyrics_gap};
@@ -36,9 +37,7 @@ pub fn track_details(
     let cover = cover_button(ui, (art, &track.file, side), CoverUse::Play, &label, true);
     ui.column().w_fill().gap(space::HAIR).children(|ui| {
         ui.row().w_fill().gap(space::SMALL).items_start().children(|ui| {
-            ui.row().w_fill().overflow_hidden().children(|ui| {
-                ui.title(&track.title).font(DISPLAY).w_fill().selectable();
-            });
+            ui.row().w_fill().overflow_hidden().children(|ui| title(ui, &track.title));
             used = LikeButton { liked, adds: false, key: None, tab_stop: true }.show(ui);
         });
         opened = link_paragraph(ui, &artist_words(&track.artist, &track.artists));
@@ -54,6 +53,14 @@ pub fn track_details(
     });
     let event = used.then_some(SongEvent::Like(!liked)).or(opened.map(SongEvent::Open));
     DetailsUsed { event, cover, lyrics, edit }
+}
+
+/// Smaller where its longest word has no room.
+fn title(ui: &mut Ui<'_>, title: &str) {
+    let word = title.split_whitespace().max_by_key(|word| word.chars().count()).unwrap_or_default();
+    let large = Font::ui(ui.theme().font_size_title).bold();
+    let title = if is_cut(ui, word, large) { ui.heading(title) } else { ui.title(title) };
+    title.font(DISPLAY).w_fill().selectable();
 }
 
 /// What the tags say, and where the song is. Returns the album or playlist that was clicked.

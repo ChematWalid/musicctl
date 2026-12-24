@@ -32,7 +32,8 @@ impl Measures {
         let room = if beside { height - 2.0 * space::WIDE } else { room };
         let side = room.min(width * size::STAGE_SHARE).clamp(size::COVER_STAGE_MIN, size::COVER_STAGE);
         let side = (side / size::COVER_STAGE_STEP).floor() * size::COVER_STAGE_STEP;
-        let names = if beside { width - side - 3.0 * space::WIDE } else { side };
+        let least = (size::STAGE_NAMES_WIDE * scale).min(width * size::STAGE_SHARE);
+        let names = if beside { width - side - 3.0 * space::WIDE } else { side.max(least) };
         Measures {
             beside,
             side,

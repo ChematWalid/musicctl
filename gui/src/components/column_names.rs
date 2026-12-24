@@ -30,10 +30,10 @@ impl<K> ColumnName<K> {
         TableColumn::new(self.title).align(self.align).w(self.drawn(theme))
     }
 
-    /// Its width with the text size of the system.
+    /// Its width with the text size of the system. One without a name has icons, which stay as they are.
     fn drawn(&self, theme: &Theme) -> Sizing {
         match self.width {
-            Sizing::Fixed(width) => Sizing::Fixed(grown(theme, width)),
+            Sizing::Fixed(width) if !self.title.is_empty() => Sizing::Fixed(grown(theme, width)),
             share => share,
         }
     }

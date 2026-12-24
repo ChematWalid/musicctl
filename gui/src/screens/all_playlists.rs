@@ -4,7 +4,6 @@ use cpui::{Date, IconName, Ui};
 
 use super::discover::daily::carry_out;
 use crate::components::empty::empty_with;
-use crate::components::header::header;
 use crate::components::loaded::loaded;
 use crate::components::menus::playlist::library_menu;
 use crate::components::menus::{Spot, menu_on};
@@ -27,7 +26,7 @@ use crate::state::playlists::Target;
 use crate::state::shared::Shared;
 use crate::state::smart::Smart;
 use crate::state::sorting::{Key, Order};
-use crate::theme::{grown, size, space};
+use crate::theme::{DISPLAY, grown, size, space};
 
 /// What each kind is called, and what is said when there is none of it.
 const KINDS: [(Option<Kind>, &str, &str); 5] = [
@@ -96,7 +95,7 @@ fn top(
 ) -> Option<LibraryAction> {
     let row = ui.row().w_fill().gap(space::SMALL).items_center();
     let (used, row) = row.children_with_response(|ui| {
-        header(ui, "Playlists", "");
+        ui.title("Playlists").font(DISPLAY).font_bold();
         ui.flow().w_fill().gap(space::SMALL).justify_end().children(|ui| {
             smart_playlists(ui, shared, smart);
             if buttons { new_and_import(ui, quiet) } else { None }
