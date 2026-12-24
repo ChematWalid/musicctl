@@ -78,7 +78,7 @@ fn the_player_does_not_say_it_too() {
     let mut harness = Harness::with(Setup::new(), Gui::new(client, window));
     harness.resize(1200, 760);
     until(&mut harness, "Not available");
-    wait(&mut harness, idle);
+    wait(&mut harness, |gui| !gui.shared.controls.is_waiting());
     harness.settle();
     picture(&harness, "once-from-the-start");
     assert_eq!(times(&harness, WHY), times(&refused().1, WHY));
