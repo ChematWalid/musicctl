@@ -943,8 +943,8 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
   name is set). With `here` false it never can on this system, so do not offer it. A value that is set stays in the
   list in any case.
 - `secrets` never have a value: see [below](#the-secrets-for-programs). `config set` refuses them.
-- `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first, and
-  `playlist_files` for `export --format`; `import` reads all of their `extensions`.
+- `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first,
+  `remotes` for `pull` and `diff --remote`, and `playlist_files` for `export --format`; `import` reads all of their `extensions`.
 
 Names, defaults, limits and choices are those that musicctl works with, those of plugins included. Smart playlists
 (`smart.*`) are not in the list: `musicctl smart` shows them.

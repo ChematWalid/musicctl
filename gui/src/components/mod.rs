@@ -25,6 +25,7 @@ pub mod dialogs;
 pub mod drag_rows;
 pub mod drop_target;
 pub mod empty;
+pub mod empty_playlist;
 pub mod facts;
 pub mod fade_edge;
 pub mod filter_menu;

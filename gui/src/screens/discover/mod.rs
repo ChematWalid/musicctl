@@ -52,17 +52,16 @@ impl Discover {
 
     /// Shows where a song can be downloaded with its name filled in, or looks for what `wish` says.
     pub fn look_for(&mut self, ui: &Ui<'_>, shared: &mut Shared, suggestions: &mut Suggestions, wish: Wish) {
-        if let Wish::Song(words) = wish {
-            self.tab = Tab::Add;
-            if words.is_empty() {
-                self.add.reveal = true;
-            } else {
-                self.add.song = words;
+        self.tab = Tab::Add;
+        match wish {
+            Wish::Song(words) if words.is_empty() => self.add.reveal = true,
+            Wish::Song(words) => self.add.song = words,
+            Wish::SongFor(playlist) => self.add.target = playlist,
+            Wish::New | Wish::Like(_) | Wish::For(_) => {
+                self.tab = Tab::Recommend;
+                self.recommend.look_for(ui, shared, suggestions, wish);
             }
-            return;
         }
-        self.tab = Tab::Recommend;
-        self.recommend.look_for(ui, shared, suggestions, wish);
     }
 
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, found: Found<'_>) {

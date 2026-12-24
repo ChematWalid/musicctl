@@ -15,7 +15,7 @@ from .none_got import tell_none_got
 
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `pull`."""
-    p.add_argument("remote", metavar="SERVICE", help="ytmusic, subsonic or jellyfin")
+    p.add_argument("remote", metavar="SERVICE", help=", ".join(REMOTES.names()))
     p.add_argument(
         "playlists",
         nargs="*",
@@ -102,7 +102,7 @@ def run(ctx: Context) -> int:
 COMMAND = register(
     CommandSpec(
         "pull",
-        "Merge edits made on ytmusic/subsonic/jellyfin into local playlists",
+        "Merge edits made on a service into local playlists",
         configure,
         run,
         title=lambda args: f"Pull {', '.join(args.playlists) or 'playlists'} from {args.remote}",

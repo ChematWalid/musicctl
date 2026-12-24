@@ -52,6 +52,7 @@ mod taste;
 mod tools;
 mod updated;
 mod waiting;
+mod ways;
 mod year;
 
 use super::*;

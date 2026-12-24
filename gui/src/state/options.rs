@@ -27,6 +27,8 @@ pub struct Options {
 pub struct Lists {
     /// Who can see a playlist that is new on YouTube Music; the default first.
     pub push_privacy: Vec<Choice>,
+    /// Services whose playlists can be compared and pulled.
+    pub remotes: Vec<Choice>,
     pub playlist_files: Vec<Choice>,
 }
 

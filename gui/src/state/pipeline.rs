@@ -34,6 +34,18 @@ pub fn quote(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', r"\\").replace('"', "\\\""))
 }
 
+/// The filter for songs whose `field` is `value`. Filter values have no escape: one with a quote stands between
+/// those of the other kind, and one with both is a pattern.
+pub fn is(field: &str, value: &str) -> String {
+    if !value.contains('"') {
+        format!("{field}=\"{value}\"")
+    } else if !value.contains('\'') {
+        format!("{field}='{value}'")
+    } else {
+        format!("{field}~{}", file_pattern(&[value.to_owned()]))
+    }
+}
+
 /// Quoted regular expression that matches exactly `files`. Filter values have no escape for quotes,
 /// so special characters are written as `\xNN`, which the pipeline and the filter parser pass on.
 fn file_pattern(files: &[String]) -> String {
@@ -77,6 +89,13 @@ mod tests {
             pick(&Source::Search("a b".into()), &["It\"s (é) $1.mp3".into(), "b".into()]),
             r#"search --limit 500 -- "a b" | where file~"^(?-i:It\x22s \x28é\x29 \x241\x2emp3|b)\Z""#
         );
+    }
+
+    #[test]
+    fn a_filter_value_may_have_quotes() {
+        assert_eq!(is("genre", r"Don't \ (x)"), r#"genre="Don't \ (x)""#);
+        assert_eq!(is("genre", "7\" mix"), "genre='7\" mix'");
+        assert_eq!(is("genre", "7\" 'x'"), r#"genre~"^(?-i:7\x22 \x27x\x27)\Z""#);
     }
 
     /// `moved` is what a b c d e becomes when the entries are removed, and inserted as a block at the target.
