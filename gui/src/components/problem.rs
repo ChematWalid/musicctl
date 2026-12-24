@@ -1,10 +1,22 @@
 //! Errors and warnings.
 
+use std::cell::RefCell;
+
 use cpui::{IconName, Ui};
 
 use super::remedy::remedies;
 use crate::state::problem::{Action, Problem};
 use crate::theme::{size, space};
+
+thread_local! {
+    /// What the page says since this was last asked. Here, as whoever draws a problem has only the [`Ui`].
+    static TOLD: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The problems that were drawn since the last time.
+pub fn take_told() -> Vec<String> {
+    TOLD.take()
+}
 
 /// An error or warning of musicctl. One with several lines may point at a column with a caret.
 pub fn problem(ui: &mut Ui<'_>, text: &str) {
@@ -34,6 +46,7 @@ pub fn problem_with_help(ui: &mut Ui<'_>, why: &Problem) {
 
 /// Without the button. A hint is no error, so it is not red.
 pub fn explained(ui: &mut Ui<'_>, why: &Problem) {
+    TOLD.with_borrow_mut(|told| told.push(why.text.clone()));
     if why.is_hint {
         ui.text(&why.text).muted().w_fill().selectable();
     } else {

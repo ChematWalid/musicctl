@@ -9,7 +9,7 @@ fn place(path: &str, items: usize, problem: &str) -> Value {
 }
 
 fn program(name: &str, found: bool, steps: &[&str]) -> Value {
-    json!({"name": name, "found": found, "purpose": "playing", "steps": steps, "page": "https://mpv.io/"})
+    json!({"name": name.to_lowercase(), "title": name, "found": found, "purpose": "playing", "steps": steps, "page": "https://mpv.io/"})
 }
 
 fn choice(name: &str, on: Option<bool>, problem: &str) -> Value {
@@ -23,9 +23,9 @@ pub fn state(songs: usize) -> Value {
         "library": {"songs": place("/music/new/Tracks", songs, ""), "playlists": place("/music/new/Playlists", 0, "")},
         "suggested": {"folder": "/music/new", "free": 200_u64 << 30},
         "found": [{"folder": "/music", "songs": 120, "size": 700 << 20}],
-        "programs": [program("mpv", true, &[]), program("ffmpeg", false, &["sudo pacman -S ffmpeg"]),
+        "programs": [program("mpv", true, &[]), program("FFmpeg", false, &["sudo pacman -S ffmpeg"]),
                      program("yt-dlp", false, &["winget install --id astral-sh.uv", "uv tool install yt-dlp"]),
-                     program("spotdl", false, &[])],
+                     program("spotDL", false, &[])],
         "logins": [],
         "choices": [choice("count_plays", None, ""), choice("daily", Some(true), "no timers here")],
         "looked": null, "added": null, "found_artists": null,
@@ -95,10 +95,10 @@ fn a_new_user_is_led_to_a_library() {
     harness.click(Role::Button, "Copy sudo pacman -S ffmpeg");
     harness.settle();
     assert!(shows(&harness, "Copied the command"));
-    assert!(harness.find(Role::Button, "How to install spotdl").is_some());
+    assert!(harness.find(Role::Button, "How to install spotDL").is_some());
     let mut installed = state(0);
     installed["programs"] =
-        json!([program("ffmpeg", true, &[]), program("yt-dlp", true, &[]), program("spotdl", true, &[])]);
+        json!([program("FFmpeg", true, &[]), program("yt-dlp", true, &[]), program("spotDL", true, &[])]);
     installed["programs"][1]["update"] = "uv tool upgrade yt-dlp".into();
     installed["programs"][2]["update"] = "".into();
     answer(&client, "setup", installed);
@@ -107,8 +107,8 @@ fn a_new_user_is_led_to_a_library() {
     until(&mut harness, "All programs that musicctl uses are here.");
     assert!(shows(&harness, "All programs are here"), "the click is answered");
     picture(&harness, "setup-3-found");
-    assert!(harness.find(Role::Button, "How to update it: spotdl").is_some());
-    assert!(harness.find(Role::Button, "Copy the command to update: ffmpeg").is_none());
+    assert!(harness.find(Role::Button, "How to update it: spotDL").is_some());
+    assert!(harness.find(Role::Button, "Copy the command to update: FFmpeg").is_none());
     harness.click(Role::Button, "Copy the command to update: yt-dlp");
     harness.settle();
     assert!(shows(&harness, "Copied the command"));
@@ -185,13 +185,13 @@ fn a_missing_disk_is_no_empty_library() {
 
 /// Settings → Library, with a move that broke off or not.
 fn library(unfinished: Value) -> (Arc<Fake>, Harness<Gui>) {
+    library_with(json!({"songs": place("/music/Tracks", 1, ""),
+        "playlists": place("/music/Playlists", 2, ""), "unfinished_move": unfinished}))
+}
+
+fn library_with(folders: Value) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start();
-    answer(
-        &client,
-        "library show",
-        json!({"songs": place("/music/Tracks", 1, ""),
-        "playlists": place("/music/Playlists", 2, ""), "unfinished_move": unfinished}),
-    );
+    answer(&client, "library show", folders);
     harness.app.page = Page::Settings;
     harness.settle();
     harness.click(Role::Tab, "Library");
@@ -283,7 +283,7 @@ fn from_a_song_without_a_player_to_the_song_that_plays() {
     picture(&harness, "no-player");
     assert!(harness.find(Role::Button, "Play what you chose").is_none(), "not yet");
     harness.click(Role::Button, "Check again");
-    until(&mut harness, "Still missing: mpv, ffmpeg, yt-dlp, spotdl");
+    until(&mut harness, "Still missing: mpv, FFmpeg, yt-dlp, spotDL");
 
     install_elsewhere(&client, &mut harness);
     picture(&harness, "a-player");
@@ -337,4 +337,51 @@ fn from_a_result_without_a_player_to_the_result() {
     install_for_a_preview(&client, &mut harness);
     let asked = until_called(&client, &mut harness, "play");
     assert_eq!(asked, ["play --background --start=1 --url https://youtu.be/zzzzzzzzzzz"]);
+}
+
+#[test]
+fn the_trash_is_emptied_only_after_a_question() {
+    for (size, text) in [("normal", 1.0), ("large-text", 1.5)] {
+        let (client, mut harness) = library_with_trash();
+        harness.ctx.set_theme(crate::theme::light(Default::default()));
+        harness.ctx.set_system_text_scale(text);
+        harness.settle();
+        assert!(shows(&harness, "12 songs, 1.0 GB. They went with a daily playlist, or were there twice."));
+        picture(&harness, &format!("trash-{size}"));
+        harness.click(Role::Button, "Empty the trash…");
+        harness.settle();
+        assert!(shows(&harness, "Delete 12 songs for good?"));
+        picture(&harness, &format!("trash-question-{size}"));
+        assert!(!calls(&client).iter().any(|line| line.contains("empty-trash")));
+        harness.click(Role::Button, "Delete for good");
+        until_called(&client, &mut harness, "library empty-trash");
+    }
+}
+
+#[test]
+fn without_anything_in_the_trash_there_is_no_button() {
+    let (_, harness) = library(Value::Null);
+    assert!(!shows(&harness, "Empty the trash…"));
+}
+
+#[test]
+fn a_full_disk_leads_to_what_takes_the_space() {
+    let (client, mut harness) = library_with_trash();
+    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": "FullDiskError", "message": "The disk is full.", "exit_code": 1, "action": "full_disk"}});
+    client.answers.lock().unwrap().push((String::new(), refused));
+    harness.app.page = Page::Home;
+    harness.app.model.library_changed();
+    until(&mut harness, "Show what takes the space");
+    client.answers.lock().unwrap().pop();
+    harness.click(Role::Button, "Show what takes the space");
+    until(&mut harness, "Empty the trash…");
+}
+
+fn library_with_trash() -> (Arc<Fake>, Harness<Gui>) {
+    library_with(
+        json!({"songs": place("/music/Tracks", 1, ""), "playlists": place("/music/Playlists", 2, ""),
+        "trash": {"folder": "/state/trash", "songs": 12, "size": 1_u64 << 30, "same_disk": true},
+        "unfinished_move": null}),
+    )
 }

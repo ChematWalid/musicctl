@@ -1,0 +1,549 @@
+# By itself: the library is busy: it waits, and the other run ends
+core/lock.py brief_lock 1
+core/lock.py library_lock 1
+
+# By itself: another program has the file open: it waits, and only the user can close that program
+core/copying.py copy 1
+core/rewriting.py rewriting 1
+ops/library/moving.py run 1
+platform/windows/files.py _patiently 1
+tagging/edit.py _change 1
+
+# By itself: what was only remembered is damaged: it is made anew
+backup/restore.py _set_aside_if_unreadable 1
+core/tag_writing.py write_cover 1
+history/lastfm.py _stored 1
+lyrics/cache.py __init__ 1
+lyrics/offsets.py __init__ 1
+remotes.py load_base 1
+search.py __init__ 1
+services/covers.py _load_index 1
+services/daily_runs.py load 1
+services/last_played.py _load 1
+services/mpris_server/player.py _cover 1
+services/player.py started_players 1
+services/player_settings.py _load 1
+services/player_settings.py load 1
+services/song_address.py __init__ 1
+services/suggestions.py _read 1
+services/suggestions.py last 1
+services/ytmusic.py _stored 1
+sinks/device_files.py __init__ 2
+sinks/remote_match.py __init__ 1
+smart/tags.py _stored 1
+sync/failures.py __init__ 1
+sync/index.py load_index 1
+sync/state.py _load 1
+tagging/genres.py __init__ 1
+
+# By itself: a service was away for a moment: it is asked again now, or at the next run
+download/spotdl_env.py run_json_helper 1
+lyrics/fix.py _ask 2
+remotes.py push_finished 1
+services/ytm_push.py _finish 1
+sources/spotify/download.py _download_batch 1
+tagging/genres.py lookup 2
+tagging/releases.py find 1
+
+# By itself: following the players broke off: it begins again, and the music goes on
+platform/posix/media.py monitor 1
+services/control/following.py follow 1
+services/control/start.py offer_media_keys 1
+services/mpris_server/__main__.py main 1
+services/watch.py _guard 1
+services/watch.py _watch 1
+
+# By itself: a service does not answer: reading is tried again, and what may have arrived is not sent twice
+download/same_song.py _search 1
+download/spotdl_env.py run_json_helper 2
+helpers/ytm_read.py read_playlist 1
+history/lastfm.py call 1
+remotes.py find_playlist 1
+services/recommend.py _ask 1
+sinks/http.py _send 4
+sinks/http.py request_json 1
+sinks/jellyfin.py _entries 1
+sinks/jellyfin.py refresh 1
+sinks/jellyfin.py remove 1
+sinks/subsonic.py call 1
+sinks/subsonic.py read_playlist 1
+sinks/subsonic.py refresh 1
+sinks/subsonic.py remove 1
+sinks/ytmusic.py refresh 1
+sources/spotify/fetch.py expand_profiles 2
+sources/spotify/fetch.py fetch_public 1
+sync/engine.py _remove_deleted 1
+sync/engine.py _write 1
+tagging/musicbrainz.py official_genres 1
+
+# By itself: the server of musicctl: the GUI starts it again
+server/service.py _load 1
+server/serving.py _keep_plays 1
+server/serving.py _wait_for_changes 1
+server/serving.py serve 2
+
+# Message only: the player cannot do that, or nothing plays: it is no fault, and trying again gives the same
+ops/library/afterwards.py _stop_music 1
+platform/posix/media.py bus_players 1
+platform/windows/media.py bus_players 1
+services/control/actions.py act 1
+services/control/actions.py act_on 3
+services/control/actions.py pause_others 1
+services/control/actions.py settled 1
+services/control/mpris.py send 2
+services/control/mpris.py set_mode 1
+services/control/mpris.py status 1
+services/control/mpv.py _ask 1
+services/control/mpv.py ask 1
+services/control/mpv.py send 2
+services/control/players.py _controls 1
+services/control/preview.py preview 1
+services/control/start.py wait_until_playing 1
+services/modes.py _await 1
+services/modes.py set_mode 1
+services/modes.py set_mode_of 1
+services/place.py begin 1
+services/place.py move 1
+services/place.py parse 1
+services/player.py choose_player 1
+services/player.py terminate 1
+services/queue.py _ident 2
+services/queue.py _needed 1
+services/queue.py _read 1
+services/queue.py files_in_players 2
+services/queue.py rename_source 1
+services/queue.py undo 1
+
+# Message only: a file of the user does not fit: only the user has the right one
+backup/archive.py read_archive 1
+backup/create.py create_backup 2
+backup/restore.py _config_after 1
+backup/restore.py apply_restore 1
+backup/state.py parse_plays 1
+commands/backup.py run 1
+commands/batch.py run 2
+commands/import_cmd.py _import_songs 1
+commands/import_cmd.py import_file 1
+commands/lyrics.py _transcribe 1
+commands/restore.py run 2
+core/tag_writing.py open_tags 2
+download/resolver.py into_library 2
+download/resolver.py resolve_and_download 1
+formats/base.py format_for_path 1
+history/cliamp.py _listed 1
+history/cliamp.py _to_play 1
+history/cliamp.py listed 3
+history/imported.py _plays_in 2
+history/imported.py _to_play 2
+history/imported.py to_scrobble 1
+history/journal.py read 1
+inputs/batch.py load_batch_file 1
+inputs/batch.py parse_json 1
+lyrics/fix.py run 1
+lyrics/live.py run_live 1
+lyrics/plugin.py install_plugin 1
+lyrics/transcribe.py _run_quietly 1
+lyrics/transcribe.py transcribe_all 1
+ops/importing.py resolve_ref 1
+ops/library/adding.py _ready 2
+ops/library/adding.py add 2
+sinks/device.py _run 1
+tagging/fill.py fail 1
+tagging/fill.py gain 1
+tagging/fill.py measure 1
+tagging/genres.py _tag 1
+tagging/genres.py genres 1
+transcode.py _ffmpeg 1
+
+# Message only: musicctl refuses, or warns of what will happen: a button would go around a protection
+commands/sync.py run 1
+core/copying.py copy 1
+core/store.py delete 1
+ops/bring_batch.py _find 2
+ops/days.py _remove 1
+ops/days.py bring_back 1
+ops/days.py empty_old 1
+ops/days.py let_earlier_go 1
+ops/entries.py _warn_unpinned 1
+ops/library/clearing.py clear 1
+ops/library/folders.py refuse_inside 1
+ops/likes.py _warn_synced 1
+ops/playlists.py _free_name 2
+ops/playlists.py _warn_config_uses 1
+ops/playlists.py _warn_overwritten 2
+ops/playlists.py _warn_services 1
+ops/playlists.py delete 2
+ops/playlists.py rename 2
+ops/trash.py _carry 1
+ops/trash.py _read 1
+platform/windows/links.py symlink 1
+services/ytm_push.py _finish 1
+services/ytm_push.py _send 1
+
+# Message only: a search or filter is written wrongly: the message shows the place in it
+language/expr.py _term 6
+language/lexer.py _shell_word 2
+language/lexer.py _value 1
+language/parser.py _enter 1
+language/parser.py call 2
+language/parser.py close 1
+language/parser.py filter 1
+language/parser.py negated 2
+language/parser.py program 1
+query/base.py error 1
+query/checker.py arguments 1
+query/checker.py command 2
+query/checker.py statement 1
+query/checker.py step 1
+query/checker.py steps 5
+query/playing.py _start 1
+query/playing.py check_options 2
+query/sources.py _from 1
+query/text.py _rows 1
+query/text.py read_tracks 2
+
+# Message only: a value for a setting does not fit: it is said at its field
+settings/base.py _check_limits 1
+settings/base.py _known 1
+settings/base.py check 1
+settings/change.py _refuse_misspelled 1
+settings/change.py parse_value 5
+settings/secrets.py cleaned 2
+settings/secrets.py known 1
+
+# Message only: wrong options: only who types them can correct them
+cli.py _tell_wrong 1
+cli.py dispatch 3
+commands/activity.py check 1
+commands/auth.py run 2
+commands/config_cmd.py _change 1
+commands/config_cmd.py _edit 1
+commands/config_cmd.py _init 1
+commands/config_cmd.py _migrate 2
+commands/config_cmd.py _parse_key 2
+commands/config_cmd.py edit 2
+commands/config_cmd.py run 2
+commands/config_secret.py _asked 1
+commands/config_secret.py _read 1
+commands/config_secret.py refuse_value 2
+commands/config_secret.py run 2
+commands/diff.py run 1
+commands/export.py run 2
+commands/library.py check 4
+commands/likes.py _current 1
+commands/list_cmd.py selection 3
+commands/lyrics.py _check_or_fix 1
+commands/lyrics.py _live 2
+commands/lyrics.py run 1
+commands/phone.py _password 1
+commands/phone.py _serve 1
+commands/phone.py check 1
+commands/play.py check 2
+commands/play.py run 2
+commands/player.py _number 2
+commands/player.py check 3
+commands/players.py sync_sinks 1
+commands/playlist.py _positions 1
+commands/playlist.py check 1
+commands/push.py run 1
+commands/query.py _run_all 1
+commands/query.py run 1
+commands/recommend.py check 6
+commands/recommend_daily.py make_daily 1
+commands/remove.py run 1
+commands/reveal.py run_reveal 1
+commands/scrobble.py selected_targets 1
+commands/search.py check 1
+commands/setup.py _ask_folder 1
+commands/setup.py attempt 1
+commands/setup.py check 1
+commands/show.py run 1
+commands/slice_cmd.py run 1
+commands/smart.py _given_rule 2
+commands/smart.py _refuse_taken 1
+commands/smart.py _select 1
+commands/smart.py check 6
+commands/smart.py edit 1
+commands/stats.py run 1
+commands/sync.py selected_sources 1
+commands/tag.py check 3
+commands/timer.py check 2
+commands/undo.py check 2
+commands/undo.py run 1
+commands/wrapped.py _save 1
+commands/wrapped.py check 1
+core/positions.py position 1
+ops/batch.py _add_row 1
+server/service.py _envelope 2
+server/service.py cancel 1
+server/service.py phone_password 2
+server/service.py secret 2
+server/service.py start 1
+
+# Message only: a name, song or playlist is not there: the message has the nearest name
+commands/remove.py run 1
+commands/search.py run 1
+commands/unpin.py run 1
+core/store.py load_required 1
+download/providers.py video_url 1
+history/everything.py to_scrobble 1
+history/scrobble.py targets 1
+ops/entries.py _indexes 1
+ops/entries.py sort 1
+ops/keep_day.py find_day 1
+ops/library/folders.py use 2
+ops/likes.py change 1
+ops/playlists.py _free_name 1
+ops/playlists.py usable_name 2
+ops/undo.py undo_last 1
+query/actions.py _nothing 1
+query/text.py find_tracks 1
+registry.py get 1
+services/collections.py album_songs 2
+services/collections.py artist_songs 1
+services/covers.py covers 1
+services/home.py sections 1
+services/home.py songs_of 1
+services/setup.py look_for_songs 1
+tagging/edit.py _song 1
+tagging/edit.py checked 2
+tagging/edit.py last 1
+
+# Message only: the system has no timers, or refuses
+platform/posix/timers.py _asked 2
+platform/posix/timers.py _systemctl 2
+platform/windows/timers.py _ask 2
+services/timers.py _or_instead 1
+services/timers.py enable 2
+
+# Message only: a song was not surely found: nothing is guessed, and the page of the missing songs has the ways
+download/plain_words.py plain_words 1
+download/resolver.py check 1
+download/same_song.py download_same_song 1
+sinks/jellyfin.py _push 1
+sinks/subsonic.py _push 1
+sinks/ytmusic.py refresh 1
+sync/downloads.py _record_missing 1
+
+# Message only: without a file with choices of the user: nothing is deleted, and only the user goes on without it
+history/scrobble.py load_cursors 1
+ops/day_facts.py _known 1
+services/daily_from.py _there 1
+services/daily_runs.py change 1
+sync/engine.py _prune_orphans 1
+
+# Message only: somebody changed the library meanwhile: the message says what became of the songs
+ops/edit.py add_track 1
+ops/playlists.py look 1
+ops/tracks.py _with_details 1
+ops/tracks.py still_there 1
+tagging/fill.py write 1
+
+# Message only: there is nothing that could be done
+commands/play.py _resume 1
+commands/pull.py run 1
+commands/recommend.py run 1
+commands/recommend_daily.py _find_songs 1
+
+# Message only: the user stopped it
+cli.py dispatch 1
+cli.py main 1
+commands/setup.py _ask 1
+ui/prompt.py ask_duplicate_policy 1
+ui/prompt.py confirm 1
+
+# Message only: answers to the app on the phone, which has its own words
+phone/api.py _found 1
+phone/api.py answer 1
+phone/attachment.py attach 1
+phone/browsing.py album_list 1
+phone/catalogue.py _known 1
+phone/files.py cover 1
+phone/limits.py check 1
+phone/login.py check 3
+phone/params.py need 1
+phone/playlists.py change 1
+phone/telling.py _songs 1
+phone/telling.py _wish 1
+phone/transport.py handle_error 1
+
+# Message only: mistakes in the code or in a plugin
+plugins.py _registered 1
+query/base.py clauses 1
+query/evaluator.py execute 1
+registry.py register 1
+
+# Message only: caught inside, and told by another one with its reason
+backup/archive.py _check_listing 5
+backup/archive.py _check_member 2
+backup/archive.py _read 2
+backup/config.py _table 1
+backup/config.py scrub_config 1
+backup/create.py _playlists 1
+backup/restore.py _config_after 1
+backup/state.py parse_state 3
+core/copying.py place 1
+core/jobs.py check 1
+core/positions.py parse_range 1
+core/positions.py resolve_insert_index 1
+core/toml.py set_key 1
+history/imported.py _texts 2
+history/journal.py _play 1
+ops/trash.py _read 1
+phone/login.py __init__ 1
+platform/drives.py _refused 1
+platform/drives.py standing 1
+platform/posix/media.py busctl 2
+platform/reading.py read_part 1
+platform/windows/file_manager.py reveal 1
+platform/windows/files.py open_itself 1
+platform/windows/files.py rename 1
+platform/windows/ipc.py _wait 1
+platform/windows/locks.py take 1
+platform/windows/media.py _agreed 1
+platform/windows/media.py _session 1
+platform/windows/media.py _song 1
+platform/windows/media.py set_volume 1
+platform/windows/players.py _job 1
+platform/windows/players.py read_output 1
+platform/windows/players.py start 2
+platform/windows/processes.py parents 1
+query/actions.py convert 1
+search.py _prepare 1
+services/accounts.py _ask_lastfm 1
+services/accounts.py ask 1
+services/control/actions.py act_on 1
+services/control/mpv.py _ask 1
+services/control/preview.py preview 1
+services/daily_from.py parse 1
+services/last_played.py loads 1
+services/mpris_server/player.py _do 1
+services/mpris_server/player.py position 1
+services/mpris_server/player.py set_loop_status 1
+settings/base.py _known 1
+sinks/http.py _send 1
+smart/rules.py _convert 2
+
+# No button yet: a program is missing that musicctl cannot install
+commands/browse.py run 1
+download/spotdl_env.py spotdl_python 1
+lyrics/plugin.py require_cliamp 1
+lyrics/transcribe.py from_config 2
+lyrics/transcribe.py transcribe 2
+ops/audio_duplicates.py _of 1
+platform/posix/media.py bus_players 1
+services/mpv_setup.py _socket_option 1
+services/ytmusic.py clipboard_text 1
+sources/spotify/spotdl_cli.py spotdl_command 1
+
+# No button yet: a download failed for a reason that is not known
+download/same_song.py download_same_song 1
+download/spotdl.py download_via_spotdl 2
+download/ytdlp.py _printed 1
+download/ytdlp.py _run 1
+download/ytdlp.py download_via_ytdlp 1
+sources/spotify/download.py _download_batch 1
+
+# No button yet: a step of a login failed: the page of the logins has it
+services/accounts.py log_out 1
+services/ytmusic.py clipboard_text 1
+services/ytmusic.py finish_auth 1
+sources/spotify/auth.py _helper 1
+sources/spotify/auth.py finish_auth 1
+sources/spotify/auth.py run_auth 1
+sources/spotify/fetch.py fetch_with_spotdl_save 2
+
+# No button yet: a key cannot be read or written
+core/secrets.py _load_file 2
+settings/secrets.py _changed 1
+settings/secrets.py _write 1
+
+# No button yet: the disk is gone while the library is changed or moved
+ops/library/checking.py check 2
+ops/library/folders.py use 1
+ops/library/moving.py _go 2
+smart/refresh.py refresh_rules 1
+
+# No button yet: too little space where the library is to go: another folder has to be chosen
+ops/library/checking.py enough_space 1
+
+# No button yet: a file cannot be read or written: rights are never changed
+core/rewriting.py rewriting 1
+core/tag_writing.py _editing 1
+download/ytdlp.py _name 1
+history/cliamp.py _keep 1
+history/imported.py import_files 1
+lyrics/files.py write 1
+ops/config_file.py restore 1
+ops/config_file.py rewrite 1
+ops/library/checking.py _writable 1
+ops/library/emptying.py clear 1
+ops/library/folders.py use 2
+ops/library/moving.py _list 1
+ops/trash.py discard 1
+phone/running.py __call__ 1
+platform/posix/files.py read_bytes 1
+platform/reading.py read_part 1
+platform/windows/files.py read_bytes 1
+recording.py _end 1
+recording.py recorded 1
+server/serving.py _forget_state 1
+services/last_played.py save 1
+services/player.py _players_dir 1
+services/player_settings.py update 1
+services/watch.py _keep 1
+tagging/edit.py _change 1
+
+# No button yet: a move of the library: its page has the ways
+ops/library/checking.py check 3
+ops/library/checking.py prepare 1
+ops/library/moving.py _found 1
+ops/library/moving.py give_up 1
+ops/library/moving.py move 2
+ops/library/plan.py load 1
+
+# No button yet: a value in the settings file is wrong: the message names the key
+commands/sync.py selected_sources 1
+core/config.py _table 2
+core/config.py plugins_enabled 1
+history/scrobble.py _scrobble 1
+ops/config_file.py restore 2
+phone/running.py _newer 1
+phone/running.py _server 1
+plugins.py _enabled 1
+plugins.py log_problems 1
+registry.py load_plugins 1
+services/daily.py _basis 2
+services/daily.py _number 1
+services/daily.py _one 1
+services/daily.py _some 1
+services/listening.py watched_players 1
+services/phone.py settings 3
+services/suggestions.py allowed 1
+services/taste.py _names 1
+services/watch.py watch 1
+sinks/device.py refresh 1
+sinks/jellyfin.py _client 1
+sinks/subsonic.py _client 1
+sinks/termusic.py music_dirs 1
+sinks/termusic.py refresh 1
+smart/rules.py parse_rule 6
+transcode.py parse_profile 1
+
+# No button yet: a rule names a playlist that is gone
+commands/smart.py _labels 1
+commands/smart.py _refresh 1
+smart/engine.py evaluate 1
+smart/refresh.py refresh_rules 1
+
+# No button yet: one step is left to do
+core/rewriting.py link_again 1
+ops/library/afterwards.py tell_players 1
+phone/refreshing.py _refresh 1
+platform/posix/file_manager.py reveal 1
+platform/windows/file_manager.py reveal 1
+sinks/audacious.py refresh 1
+sinks/cliamp.py refresh 1
+sinks/cliamp.py remove 1
+sinks/mpd.py refresh 1
+tagging/edit.py undo_edit 1

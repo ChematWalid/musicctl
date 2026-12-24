@@ -10,6 +10,9 @@ use crate::components::problem::offline;
 use crate::state::jobs::Job;
 use crate::theme::space;
 
+/// Said while a change takes long.
+const WORKING: &str = "Working on it…";
+
 /// What there is to say now.
 #[derive(Clone, Copy, Default)]
 pub struct Now<'a> {
@@ -17,6 +20,8 @@ pub struct Now<'a> {
     pub offline: Option<&'a str>,
     /// The work that started first, and how many more there are.
     pub job: Option<(&'a Job, usize)>,
+    /// A change takes long. It is no job: nothing tells how far it is.
+    pub slow: bool,
 }
 
 pub enum NowEvent {
@@ -27,9 +32,9 @@ pub enum NowEvent {
 }
 
 impl<'a> Now<'a> {
-    pub fn new(offline: Option<&'a str>, jobs: &'a [Job]) -> Now<'a> {
+    pub fn new(offline: Option<&'a str>, jobs: &'a [Job], slow: bool) -> Now<'a> {
         let mut running = jobs.iter().rev().filter(|job| job.result.is_none());
-        Now { offline, job: running.next().map(|first| (first, running.count())) }
+        Now { offline, job: running.next().map(|first| (first, running.count())), slow }
     }
 
     pub fn show(&self, ui: &mut Ui<'_>, form: SidebarForm) -> Option<NowEvent> {
@@ -46,6 +51,9 @@ impl<'a> Now<'a> {
             let sign = ui.button(name).icon(IconName::Warning).icon_only().ghost().small();
             sign.tooltip(format_args!("{name}: {why}"));
         }
+        if self.slow {
+            ui.button(WORKING).icon(IconName::Clock).icon_only().ghost().small().tooltip(WORKING);
+        }
         let (job, _) = self.job?;
         let button = ui.button("Show activity").icon(IconName::Clock).icon_only().ghost().small();
         let about = [job.title.clone(), count(job)].join(" ");
@@ -55,6 +63,14 @@ impl<'a> Now<'a> {
     fn wide(&self, ui: &mut Ui<'_>) -> Option<NowEvent> {
         if let Some(why) = self.offline {
             offline(ui, why);
+        }
+        if self.slow {
+            ui.row().w_fill().px(space::SMALL).pt(space::SMALL).gap(space::SMALL).items_center().children(
+                |ui| {
+                    ui.spinner();
+                    ui.text(WORKING).text_sm();
+                },
+            );
         }
         self.job.and_then(|(job, more)| work(ui, job, more))
     }

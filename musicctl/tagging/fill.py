@@ -30,6 +30,7 @@ from ..core.tag_writing import has_gain, open_tags, write_cover, write_fields, w
 from ..download.tools import find_bin
 from ..errors import MusicctlError
 from ..lyrics.cache import MissCache
+from ..ops.library.folders import files_in
 from ..sinks.http import get_bytes
 from ..smart.tags import Tags, read_tags
 from .musicbrainz import USER_AGENT
@@ -282,7 +283,7 @@ TAGGERS: dict[str, Callable[[TagRun], None]] = {"clean": clean, "cover": cover, 
 
 def library_files(cfg: MusicConfig) -> list[Path]:
     """Every audio file in `Tracks/`."""
-    return sorted(p for p in cfg.tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS)
+    return files_in(cfg.tracks_dir, AUDIO_EXTENSIONS)
 
 
 def fill(what: str, run: TagRun) -> TagReport:

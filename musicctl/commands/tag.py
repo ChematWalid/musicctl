@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 from dataclasses import asdict
 
 from ..errors import EXIT_PARTIAL, UsageError
@@ -11,6 +12,8 @@ from ..tagging.edit import FIELDS, checked, edit
 from ..tagging.fill import TAGGERS, TagRun, fill, library_files
 from ..tagging.genres import genres_per_song, tag_genres
 from .base import CommandSpec, Context, register
+
+log = logging.getLogger("musicctl")
 
 EDIT = "edit"
 """The action for one song; the others go through the whole library."""
@@ -79,9 +82,11 @@ def run(ctx: Context) -> int:
     check(args)
     if what == EDIT:
         return _edit(ctx)
+    files = library_files(ctx.cfg)
+    if not files:
+        log.info("There is no music yet.", extra={"action": "add_songs"})
     if what != "genres":
         bar = ctx.steps()
-        files = library_files(ctx.cfg)
         result = fill(what, TagRun(ctx.cfg, files, args.overwrite, ctx.dry_run, bar, ctx.changing))
         bar.finish("Tags done")
         ctx.out.emit(asdict(result), result.summary(ctx.dry_run))
@@ -89,7 +94,7 @@ def run(ctx: Context) -> int:
     max_genres = args.max or genres_per_song(ctx.cfg)
     bar = ctx.steps()
     report = tag_genres(
-        ctx.cfg, args.source, args.overwrite, max_genres, ctx.dry_run, progress=bar, changing=ctx.changing
+        ctx.cfg, args.source, args.overwrite, max_genres, ctx.dry_run, files, bar, ctx.changing
     )
     bar.finish("Genres done")
     verb = "would tag" if ctx.dry_run else "tagged"

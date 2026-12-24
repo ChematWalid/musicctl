@@ -1,6 +1,7 @@
 //! The window: its state, and what happens in each frame.
 
 mod dragging;
+mod errors;
 mod keys;
 mod layout;
 mod navigation;
@@ -80,6 +81,8 @@ pub struct Gui {
     hold: dragging::Hold,
     /// Why the last action failed.
     error: Notice,
+    /// What it says.
+    error_text: String,
     pub home: Home,
     pub tracks: Tracks,
     pub playing: Playing,
@@ -110,6 +113,7 @@ impl Gui {
             keys: keys::Keys::default(),
             hold: dragging::Hold::default(),
             error: Notice::new("error"),
+            error_text: String::new(),
             playing: Playing::default(),
             lists: Lists::default(),
             query: Query::default(),

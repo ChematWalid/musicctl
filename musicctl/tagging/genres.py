@@ -18,6 +18,7 @@ from ..core.progress import StepProgress, no_progress
 from ..core.rewriting import rewriting
 from ..core.tag_writing import write_fields
 from ..errors import MusicctlError
+from ..ops.library.folders import files_in
 from ..platform.reading import read_json_if_there
 from ..smart.tags import read_tags
 from .base import GENRE_PROVIDERS, GenreProvider
@@ -210,11 +211,7 @@ def tag_genres(
     """
     lookups = _Lookups(cfg, _providers(cfg, sources or []), GenreCache(cfg.state_dir))
     report = GenreReport()
-    targets = (
-        files
-        if files is not None
-        else sorted(p for p in cfg.tracks_dir.iterdir() if p.suffix.lower() in AUDIO_EXTENSIONS)
-    )
+    targets = files if files is not None else files_in(cfg.tracks_dir, AUDIO_EXTENSIONS)
     try:
         for idx, path in enumerate(targets, start=1):
             progress(idx, len(targets), path.name)

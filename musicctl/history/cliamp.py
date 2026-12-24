@@ -12,6 +12,7 @@ import logging
 import subprocess
 from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..errors import MusicctlError, UnreadableError
@@ -116,7 +117,7 @@ def _to_play(entry: dict[str, object]) -> Play | None:
     artist = str(entry.get("artist") or "").strip()
     path = str(entry.get("path") or "")
     if not label and path:
-        label = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        label = Path(path).stem
     if artist and not label.startswith(f"{artist} - "):
         play = Play(played_at, artist, label, path, duration, NAME)
     else:
