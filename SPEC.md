@@ -62,7 +62,7 @@ services sit behind interfaces; `app.py` is the only module that wires them toge
 | `formats/` | Playlist formats (`PlaylistFormat` over `TrackRef`): `m3u` (M3U/M3U8, also the store's canonical format), `pls`, `xspf`, `jspf`, `csv` (Exportify/TuneMyMusic/Soundiiz/generic) |
 | `sinks/` | Player/app/server mirrors (`Sink`): `mpd`, `cliamp`, `cmus`, `termusic`, `audacious`, `folder` (any format, for VLC/mpv/Strawberry/Nuclear), `device` (Syncthing folder), `subsonic` (Navidrome API), `jellyfin` (REST); shared `http`, `device_files` (what musicctl put on the device), `remote_match` (id cache) |
 | `remotes.py` | `Remote` registry (services whose playlists can be read: `ytmusic`, `subsonic`, `jellyfin`) and the base state of the last push/pull (`<state_dir>/remotes/<service>/<playlist>.json`) |
-| `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml) |
+| `core/secrets.py` | Secrets from `MUSICCTL_*` env vars or `~/.config/musicctl/secrets.toml` (never config.toml); programs get them by stdin or their environment, never as arguments |
 | `download/` | Resolver chain + URL providers (`youtube` via yt-dlp, `spotify` via spotDL), `probe`, `local` reuse |
 | `core/copying.py` | Copies that are read back and compared |
 | `ops/library/` | The folders of the library: `folders` (show, use), `checking`, `plan`, `moving`, `afterwards`, `clearing` (the only part of a move that deletes), `adding` |
@@ -623,7 +623,7 @@ Changes what the tags of one song in `Tracks/` say. Only the named tags change: 
 - `--json`: `{"file", "before": {name: [value]}, "after": {name: [value]}}` with what is different; `undo --tags` returns `{"file", "tags": {name: [value]}}`. `show --json` has `tags`, the values of the five as they are in the file, `null` if it has no tags that can be changed (WAV).
 
 #### `musicctl tag clean|cover|gain`
-Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). Files are written in place: names, hardlinks, lyrics, other tags and the "added" time stay. `--dry-run` previews. Exit `1` when a file failed. As a pipeline action: `"list Liked | tag gain"`.
+Repair tags in MP3, FLAC, Ogg Vorbis, Opus and M4A files (WAV is skipped). A copy of each file is changed and then takes its place, so a run can be stopped at any moment; it needs room for one more song. Names, lyrics, other tags and the "added" time stay, and the links in the folders of the playlists lead to the new file. Another hard link to the song, outside of the library, keeps the old tags. `tag genres` and `lyrics` write in the same way. `--dry-run` previews. Exit `1` when a file failed. As a pipeline action: `"list Liked | tag gain"`.
 - `clean`: strips download noise from artist and title ("(Official Video)", "[HD]", "| Official Audio", "VEVO", the artist repeated in the title). "(feat. X)", "(Live)" and "(Official Remix)" stay. Fills a missing album and year from MusicBrainz.
 - `cover`: embeds missing art from the Cover Art Archive (500 px).
 - `gain`: ReplayGain 2 track gain (reference -18 LUFS) and sample peak, measured with ffmpeg's `ebur128` filter on all CPU cores. Opus gets `R128_TRACK_GAIN` (-23 LUFS) instead. `--overwrite` measures again. Silent files get no gain.

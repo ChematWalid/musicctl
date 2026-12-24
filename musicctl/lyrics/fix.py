@@ -131,6 +131,7 @@ class Pipeline:
 
     def __init__(self, cfg: MusicConfig, options: FixOptions) -> None:
         self.options = options
+        self.playlists = cfg.playlists_dir
         self.line_sources = [LYRIC_SOURCES.get(n) for n in options.line_sources]
         self.word_sources = [LYRIC_SOURCES.get(n) for n in options.word_sources]
         self.line_misses = MissCache(cfg.state_dir, "lyrics_line_misses")
@@ -141,7 +142,7 @@ class Pipeline:
         """Step 1: put timed lines where players read them."""
         if state == "fixable":
             if not self.options.dry_run:
-                write(path, read(path).lines)
+                write(path, read(path).lines, self.playlists)
             self.report.embedded += 1
 
     def lines(self, path: Path, state: str) -> None:
@@ -159,7 +160,7 @@ class Pipeline:
             return
         self.line_misses.hit(path.name)
         if not self.options.dry_run:
-            write(path, found.lines)
+            write(path, found.lines, self.playlists)
         self.report.fetched += 1
 
     def words(self, path: Path) -> None:
