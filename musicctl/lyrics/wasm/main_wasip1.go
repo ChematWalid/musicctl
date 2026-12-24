@@ -109,6 +109,8 @@ func loadConfig() {
 	state.cfgLoaded = true
 }
 
+// detectRTL is the mode that the setting asks for. Without one it cannot follow $TERM, since cliamp gives
+// plugins no environment.
 func detectRTL(val string) string {
 	switch strings.ToLower(strings.TrimSpace(val)) {
 	case "false", "off":
@@ -116,7 +118,7 @@ func detectRTL(val string) string {
 	case "kitty":
 		return "kitty"
 	}
-	return "visual" // cliamp gives plugins no environment, so $TERM cannot be checked here
+	return "visual"
 }
 
 func handle(method string, params json.RawMessage) (any, error) {
@@ -159,8 +161,6 @@ func colorCode(name string) string {
 	return fmt.Sprintf("%s[38;5;%dm", esc, palette256[name])
 }
 
-// ── UTF-8 helpers ────────────────────────────────────────────────────────────
-
 func ulen(s string) int {
 	return utf8.RuneCountInString(s)
 }
@@ -192,8 +192,6 @@ func fit(s string, width int) string {
 	}
 	return usub(s, 1, max(1, width-1)) + "…"
 }
-
-// ── Parsing ──────────────────────────────────────────────────────────────────
 
 var (
 	reEnhancedLine = regexp.MustCompile(`^\[(\d+):(\d+\.?\d*)\](.*)$`)
@@ -351,8 +349,6 @@ func loadLyrics(path string) {
 	state.estimated = estimated
 	state.path = path
 }
-
-// ── Arabic shaping & RTL layout ──────────────────────────────────────────────
 
 var forms = map[rune][4]rune{
 	0x0621: {0xFE80, 0, 0, 0},
@@ -589,7 +585,7 @@ func isLatin(cp rune) bool {
 // letters in reading order (kitty flips them, with the Arabic comma, question mark and digits).
 func kittyWord(word string) string {
 	out, last := "", ""
-	end := 0 // bytes of the first part of out, which the next character of the same kind joins
+	firstPart := 0
 	for _, cp := range stripMarks([]rune(word)) {
 		kind := "neutral"
 		if (cp >= 0x0590 && cp <= 0x08FF) || (cp >= 0xFB1D && cp <= 0xFDFF) || (cp >= 0xFE70 && cp <= 0xFEFC) {
@@ -600,10 +596,10 @@ func kittyWord(word string) string {
 			cp = mirrorRune(cp)
 		}
 		if kind == "neutral" || kind != last {
-			end = 0
+			firstPart = 0
 		}
-		out = out[:end] + string(cp) + out[end:]
-		end += utf8.RuneLen(cp)
+		out = out[:firstPart] + string(cp) + out[firstPart:]
+		firstPart += utf8.RuneLen(cp)
 		last = kind
 	}
 	return out
@@ -685,8 +681,6 @@ func display(text string) string {
 	}
 	return strings.Join(parts, " ")
 }
-
-// ── Rendering ────────────────────────────────────────────────────────────────
 
 func currentIndex(lines []lyricLine, ms int) int {
 	idx := -1
