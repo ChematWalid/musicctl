@@ -15,6 +15,7 @@ from musicctl.app import open_app
 from musicctl.core import secrets
 from musicctl.core.config import MusicConfig
 from musicctl.core.manifest import pin_track
+from musicctl.core.tag_writing import write_cover, write_fields
 from musicctl.errors import MusicctlError
 from musicctl.lyrics.files import write as write_lyrics
 from musicctl.lyrics.lrc import LyricLine
@@ -24,7 +25,6 @@ from musicctl.settings.secrets import save
 from musicctl.smart.tags import read_tags
 from musicctl.tagging import genres
 from musicctl.tagging.fill import TagRun
-from musicctl.tagging.write import write_cover, write_fields
 
 SOUND = b"\xff\xfb\x90\x00" + b"sound" * 2000
 JPEG = b"\xff\xd8\xff\xe0" + b"picture" * 100

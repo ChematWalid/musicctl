@@ -135,7 +135,9 @@ impl Recommend {
         match wish {
             Wish::New => self.by = Seed::History,
             Wish::Song(song) | Wish::Like(song) => (self.by, self.text) = (Seed::Typed("seed"), song),
-            Wish::For(playlist) => (self.by, self.playlists) = (Seed::Playlist, vec![playlist]),
+            Wish::SongFor(playlist) | Wish::For(playlist) => {
+                (self.by, self.playlists) = (Seed::Playlist, vec![playlist]);
+            }
         }
         if !shared.jobs.runs(FIND) {
             self.find(ui, shared, suggestions);
@@ -186,22 +188,16 @@ impl Recommend {
 
     /// The field for what is chosen or typed. Returns whether Enter was pressed in it.
     fn details(&mut self, ui: &mut Ui<'_>, shared: &Shared, hint: &str) -> bool {
+        let width = size::INPUT_SEED;
         if self.by == Seed::Playlist {
             let (none, names) = ("Choose playlists", shared.playlist_names());
-            keep_keys(&playlist_sources(
-                ui,
-                "Playlists",
-                none,
-                &mut self.playlists,
-                &names,
-                size::INPUT_SEED,
-            ));
+            keep_keys(&playlist_sources(ui, "Playlists", none, &mut self.playlists, &names, width));
         }
         if hint.is_empty() {
             return false;
         }
         let input = ui.text_input(&mut self.text).placeholder(hint).aria_label(hint);
-        let input = input.w(size::INPUT_SEED).response();
+        let input = input.w(width).response();
         keep_keys(&input);
         input.submitted()
     }

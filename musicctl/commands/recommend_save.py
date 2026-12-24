@@ -9,7 +9,6 @@ from ..core.models import PlaylistEntry
 from ..ops.tracks import localize
 from ..ops.transform import insert_entries
 from ..services.suggestions import Recommendation
-from ..smart.context import Candidate
 from .args import dup_mode
 from .base import Context
 
@@ -26,7 +25,7 @@ def save(
         The songs that are there, and those that were not downloaded. Without any, no playlist changes.
     """
     args = ctx.args
-    tracks = [Candidate("", r.label, r.artist, r.title, 0, 0, url=r.url) for r in recs]
+    tracks = [r.wanted() for r in recs]
     entries, refused = localize(
         ctx.store,
         tracks,
