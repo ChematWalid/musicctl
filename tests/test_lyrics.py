@@ -270,3 +270,18 @@ def test_live_without_cliamp_is_an_error_message(sandbox: Path, capsys: pytest.C
     pytest.importorskip("curses", reason="Python has no curses on Windows", exc_type=ImportError)
     assert main(["-c", str(sandbox / "config.toml"), "lyrics", "live"]) == 1
     assert "cliamp is not installed" in capsys.readouterr().err
+
+
+def test_live_without_a_terminal_is_an_error_message(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from musicctl.cli import main
+
+    pytest.importorskip("curses", reason="Python has no curses on Windows", exc_type=ImportError)
+    from musicctl.lyrics.player import CliampFollower
+
+    for name in ("start", "stop"):
+        monkeypatch.setattr(CliampFollower, name, lambda follower: None)
+    monkeypatch.delenv("TERM", raising=False)
+    assert main(["-c", str(sandbox / "config.toml"), "lyrics"]) == 2
+    assert "needs a terminal" in capsys.readouterr().err

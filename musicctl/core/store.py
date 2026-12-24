@@ -99,11 +99,10 @@ class PlaylistStore:
         """Entries of a resolved playlist (empty if it does not exist)."""
         return self.codec.read(self.index_path(name))
 
-    def load_required(self, name: str, what: str = "Playlist") -> list[PlaylistEntry]:
+    def load_required(self, name: str) -> list[PlaylistEntry]:
         """Entries of a resolved playlist; raises `PlaylistNotFoundError` if missing."""
-        path = self.index_path(name)
-        if (text := read_if_there(path)) is None:
-            raise PlaylistNotFoundError(f"{what} not found: {path}")
+        if (text := read_if_there(self.index_path(name))) is None:
+            raise PlaylistNotFoundError(f"There is no playlist {name!r}.")
         return self.codec.loads(text)
 
     def entry_for(self, track: TrackResult) -> PlaylistEntry:
