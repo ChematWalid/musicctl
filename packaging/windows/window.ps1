@@ -8,6 +8,7 @@ Add-Type -Namespace Native -Name User -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
+[DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr window);
 "@
 [void][Native.User]::SetProcessDPIAware()
 $PatienceSeconds = 90
@@ -43,9 +44,8 @@ function Find-Place([string]$Begins) {
     <# .SYNOPSIS
     The place of the topmost thing in the window whose name begins like this: the player bar at the bottom has a "Next" too. #>
     $own = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $script:window.Id)
-    $top = [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, $own)
-    if (-not $top) { return }
-    $all = $top.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+    $tops = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $own)
+    $all = $tops | ForEach-Object { $_.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) }
     $all | ForEach-Object { Get-Place $_ $Begins } | Sort-Object Y | Select-Object -First 1
 }
 
@@ -81,8 +81,15 @@ function Save-Picture([string]$Name) {
 
 function Open-Window([string]$Program) {
     $script:window = Start-Process $Program -PassThru
-    [void](Wait-For "the window" { $script:window.Refresh(); $script:window.MainWindowHandle -ne 0 })
-    [void][Native.User]::ShowWindow($script:window.MainWindowHandle, $Maximised)
+    [void](Wait-For "the window at its full size" {
+        $script:window.Refresh()
+        $handle = $script:window.MainWindowHandle
+        if ($handle -eq 0) { return $false }
+        [void][Native.User]::ShowWindow($handle, $Maximised)
+        Start-Sleep -Milliseconds 500
+        $script:window.Refresh()
+        $script:window.MainWindowHandle -eq $handle -and [Native.User]::IsZoomed($handle)
+    })
 }
 
 function Join-Window([string]$Process) {
