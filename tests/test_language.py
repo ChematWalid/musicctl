@@ -442,6 +442,17 @@ def test_documented_programs_are_valid(name: str) -> None:
             check(Source(found), commands_by_name())
 
 
+def test_the_examples_of_the_gui_are_valid() -> None:
+    """They are read where the GUI has them."""
+    text = (REPO / "gui/src/screens/query.rs").read_text(encoding="utf-8")
+    found = re.search(r"const EXAMPLES: \[Example; (\d+)\] = \[(.*?)\n\];", text, re.DOTALL)
+    assert found
+    programs = [json.loads(it) for it in re.findall(r'\btext: ("(?:[^"\\]|\\.)*")', found[2])]
+    assert len(programs) == int(found[1])
+    for program in programs:
+        check(Source(program), commands_by_name())
+
+
 def random_filter(rng: random.Random, depth: int = 0) -> Filter:
     values = [
         "rap",

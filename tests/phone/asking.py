@@ -12,7 +12,9 @@ from typing import Any
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
-from musicctl.phone import Api, Login, PhoneServer
+from musicctl.app import open_app
+from musicctl.core.config import MusicConfig
+from musicctl.phone import Api, Library, Login, PhoneServer
 
 USER, PASSWORD = "musicctl", "made-up-for-tests"
 LOGIN = Login(USER, PASSWORD)
@@ -28,6 +30,10 @@ def proof(user: str = USER, password: str = PASSWORD, salt: str = "c19b2d") -> d
 def target(endpoint: str, login: dict[str, str] | None = None, **params: Any) -> str:
     query = urlencode((proof() if login is None else login) | params, doseq=True)
     return f"/rest/{endpoint}?{query}"
+
+
+def api_of(cfg: MusicConfig) -> Api:
+    return Api(LOGIN, Library(open_app(cfg)))
 
 
 def ask(api: Api, endpoint: str, login: dict[str, str] | None = None, **params: Any) -> dict[str, Any]:
@@ -55,10 +61,12 @@ def running(api: Api) -> Iterator[PhoneServer]:
         server.server_close()
 
 
-def get(server: PhoneServer, path: str, method: str = "GET") -> tuple[http.client.HTTPResponse, bytes]:
+def get(
+    server: PhoneServer, path: str, method: str = "GET", **headers: str
+) -> tuple[http.client.HTTPResponse, bytes]:
     connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
     try:
-        connection.request(method, path)
+        connection.request(method, path, headers={k.replace("_", "-"): v for k, v in headers.items()})
         response = connection.getresponse()
         return response, response.read()
     finally:

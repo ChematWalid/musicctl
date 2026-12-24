@@ -20,6 +20,7 @@ mod gaps;
 mod home;
 mod keys;
 mod likes;
+mod lyric_words;
 mod missing_songs;
 mod no_timers;
 mod page_stays;
@@ -39,6 +40,7 @@ mod sorting;
 
 mod menus;
 mod suggestions;
+mod tools;
 mod year;
 
 use super::*;
@@ -55,6 +57,8 @@ pub struct Fake {
     pub searches: Mutex<Vec<String>>,
     /// The command line that is answered only when this is another one.
     pub held: Mutex<Option<String>>,
+    /// How often it was asked for that.
+    pub waits: Mutex<u32>,
     /// The files whose covers it was asked for, by command.
     covers: Mutex<Vec<Vec<String>>>,
     /// Answers to commands that start with this text, instead of success.
@@ -103,7 +107,7 @@ impl Fake {
 }
 
 impl Client for Fake {
-    /// All have the same cover, except these.
+    /// All have the same cover, except these. An answer that is held tells what was true when it was asked for.
     fn command(&self, args: &[String]) -> Result<Envelope, String> {
         let line = args.join(" ");
         if args[0] == "cover" {
@@ -142,10 +146,14 @@ impl Client for Fake {
         {
             self.calls.lock().unwrap().push(line.clone());
         }
+        let result = self.result(&line);
+        if self.held.lock().unwrap().as_ref() == Some(&line) {
+            *self.waits.lock().unwrap() += 1;
+        }
         while self.held.lock().unwrap().as_ref() == Some(&line) {
             std::thread::sleep(Duration::from_millis(1));
         }
-        Ok(serde_json::from_value(self.result(&line)).unwrap())
+        Ok(serde_json::from_value(result).unwrap())
     }
     /// The event overtakes the answer.
     fn start(&self, args: &[String]) -> Result<JobId, String> {
@@ -489,10 +497,13 @@ fn start_lyrics(position: f64) -> (Arc<Fake>, Harness<Gui>) {
 }
 
 fn start_lyrics_with(setup: Setup, position: f64) -> (Arc<Fake>, Harness<Gui>) {
+    let line = |n| json!({"start": n * 2, "end": n * 2 + 2, "text": format!("Line {n}"), "words": []});
+    start_song(setup, (0..100).map(line).collect(), position)
+}
+
+/// A window that shows these lyrics while their song plays.
+fn start_song(setup: Setup, lines: Value, position: f64) -> (Arc<Fake>, Harness<Gui>) {
     let (client, mut harness) = start_with(setup);
-    let lines: Vec<_> = (0..100)
-        .map(|n| json!({"start": n * 2, "end": n * 2 + 2, "text": format!("Line {n}"), "words": []}))
-        .collect();
     let song = json!({"ok": true, "meta": {"warnings": []},
         "data": {"title": "Song", "file": "Song.mp3", "timed": lines}});
     client.answers.lock().unwrap().push(("show".into(), song));
@@ -502,15 +513,19 @@ fn start_lyrics_with(setup: Setup, position: f64) -> (Arc<Fake>, Harness<Gui>) {
     (client, harness)
 }
 
-/// The player says that it plays `file` from `position`.
+/// The player says that it plays `file` from `position`, which may be where it was already.
 fn play(client: &Fake, harness: &mut Harness<Gui>, file: &str, position: f64) {
+    let before = harness.app.shared.heard;
     client.say(json!({"type": "player", "player": "mpv", "state": "playing", "title": "Song",
         "file": file, "position": position, "duration": 200.0, "can_seek": true}));
-    let now = |gui: &Gui| {
+    let is_heard = |gui: &Gui| {
         let now = &gui.player.now;
-        now.state == State::Playing && now.file.as_deref() == Some(file) && now.position == Some(position)
+        gui.shared.heard > before
+            && now.state == State::Playing
+            && now.file.as_deref() == Some(file)
+            && now.position == Some(position)
     };
-    wait(harness, now);
+    wait(harness, is_heard);
 }
 
 /// Asserts that the line is near the middle of the lyrics, which are as high as what is between the choice above them and the player bar.

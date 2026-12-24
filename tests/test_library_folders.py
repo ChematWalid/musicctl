@@ -16,6 +16,7 @@ from musicctl.core import copying
 from musicctl.core.config import MusicConfig, load_config
 from musicctl.errors import FileInUseError
 from musicctl.ops.library import adding
+from musicctl.platform.links import no_symlinks
 from tests.conftest import closed, second_drive
 
 type Run = Callable[..., tuple[int, dict[str, Any]]]
@@ -256,3 +257,16 @@ def test_a_source_that_is_open_elsewhere(
     monkeypatch.setattr(adding, "remove", real)
     assert run("library", "add", str(first.parent), "--move")[0] == 0
     assert not first.exists() and (cfg.tracks_dir / "A.mp3").read_bytes() == b"a"
+
+
+@pytest.mark.skipif(bool(no_symlinks()), reason="this user may not make symbolic links")
+@pytest.mark.parametrize("command", [["search", "one"], ["albums"], ["artists"]])
+def test_a_linked_song_whose_file_was_deleted_is_missing_and_nothing_else(
+    run: Run, cfg: MusicConfig, sandbox: Path, command: list[str]
+) -> None:
+    before = run(*command)
+    (cfg.tracks_dir / "Beta - One.mp3").symlink_to(sandbox / "gone.mp3")
+    assert run(*command) == before
+    assert run("doctor", "--only", "lost-links")[1]["findings"][0]["message"].endswith(
+        "connected: Beta - One.mp3"
+    )

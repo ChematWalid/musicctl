@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
-
+from . import browsing, files, playlists, searching, words
 from .answers import Data
-from .params import Params
+from .asked import Asked, Endpoint
 
+EXTENSIONS = [{"name": "songLyrics", "versions": [1]}]
+"""What there is of https://opensubsonic.github.io/docs/extensions/."""
 ROLES = {
     "scrobblingEnabled": True,
     "streamRole": True,
@@ -26,27 +26,6 @@ ROLES = {
 """What the user may do, by the names of the Subsonic API."""
 
 
-@dataclass(frozen=True)
-class Asked:
-    """A request that may be answered."""
-
-    params: Params
-    user: str
-
-
-@dataclass(frozen=True)
-class Endpoint:
-    """
-    One name after `/rest/`.
-
-    Attributes:
-        public: It is answered without a login, as OpenSubsonic wants it.
-    """
-
-    answer: Callable[[Asked], Data]
-    public: bool = False
-
-
 def _nothing(_asked: Asked) -> Data:
     return {}
 
@@ -56,7 +35,7 @@ def _license(_asked: Asked) -> Data:
 
 
 def _extensions(_asked: Asked) -> Data:
-    return {"openSubsonicExtensions": []}
+    return {"openSubsonicExtensions": EXTENSIONS}
 
 
 def _user(asked: Asked) -> Data:
@@ -69,4 +48,24 @@ ENDPOINTS: dict[str, Endpoint] = {
     "getLicense": Endpoint(_license),
     "getOpenSubsonicExtensions": Endpoint(_extensions, public=True),
     "getUser": Endpoint(_user),
+    "getMusicFolders": Endpoint(browsing.folders),
+    "getGenres": Endpoint(browsing.genres),
+    "getArtists": Endpoint(browsing.artists),
+    "getArtist": Endpoint(browsing.artist),
+    "getAlbumList2": Endpoint(browsing.album_list),
+    "getAlbum": Endpoint(browsing.album),
+    "getSong": Endpoint(browsing.song),
+    "getRandomSongs": Endpoint(browsing.random_songs),
+    "getSongsByGenre": Endpoint(browsing.songs_by_genre),
+    "search3": Endpoint(searching.search),
+    "getPlaylists": Endpoint(playlists.every),
+    "getPlaylist": Endpoint(playlists.one),
+    "stream": Endpoint(files.song),
+    "download": Endpoint(files.song),
+    "getCoverArt": Endpoint(files.cover),
+    "getLyrics": Endpoint(words.by_name),
+    "getLyricsBySongId": Endpoint(words.by_id),
+    "createPlaylist": Endpoint(playlists.change),
+    "updatePlaylist": Endpoint(playlists.change),
+    "deletePlaylist": Endpoint(playlists.change),
 }
