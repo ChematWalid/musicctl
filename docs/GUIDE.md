@@ -22,6 +22,7 @@ musicctl completion zsh --install && rm -f ~/.zcompdump* && exec zsh
 # where is my config? create / edit it
 musicctl config path
 musicctl config edit            # $EDITOR
+musicctl config restore         # a broken file: back to the last one that could be read; the broken one is kept
 musicctl config options                      # every setting: what it is now, and what it can be
 musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
 musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
@@ -869,6 +870,7 @@ the same. In a terminal its command is on the line after the text; a program has
 ```
 
 - `error.action` is what the error leads to, or `""`.
+- `error.detail` is only there when the config file cannot be read: the words of the parser.
 - `meta.actions` are what the `warnings` lead to, each once, in their order.
 - In `data`, `action` is beside the text that it belongs to: in each of the `findings` of `doctor` (`message`), in each
   login of `auth status` and of `setup` (`detail`), in `wrapped` (`note`), in each run
@@ -893,6 +895,7 @@ the same. In a terminal its command is on the line after the text; a program has
 | `update_programs` | how to bring the programs up to date that YouTube and Spotify often break |
 | `edit_settings` | the settings |
 | `create_config` | make the config file, from the example |
+| `restore_config` | the config file cannot be read: go back to the last one that could; the broken file is kept beside it |
 | `set_secret` | the keys and passwords of services: which are missing, and set one |
 | `smart_starters` | smart playlists to begin with |
 | `count_plays` | count what is played, all the time |
@@ -939,8 +942,8 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
   name is set). With `here` false it never can on this system, so do not offer it. A value that is set stays in the
   list in any case.
 - `secrets` never have a value: see [below](#the-secrets-for-programs). `config set` refuses them.
-- `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first, and
-  `playlist_files` for `export --format`; `import` reads all of their `extensions`.
+- `lists` are choices of commands and no settings: `push_privacy` for `push ytmusic --privacy`, the default first,
+  `remotes` for `pull` and `diff --remote`, and `playlist_files` for `export --format`; `import` reads all of their `extensions`.
 
 Names, defaults, limits and choices are those that musicctl works with, those of plugins included. Smart playlists
 (`smart.*`) are not in the list: `musicctl smart` shows them.
