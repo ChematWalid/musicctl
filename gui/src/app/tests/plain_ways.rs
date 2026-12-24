@@ -2,7 +2,7 @@
 
 use cpui::Key;
 
-use super::features::{answer, start_query, until, until_called};
+use super::features::{start_query, until, until_called};
 use super::*;
 use crate::state::asked::PlaylistAction;
 
