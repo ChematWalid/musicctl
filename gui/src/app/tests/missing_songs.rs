@@ -40,7 +40,7 @@ fn log(client: &Fake, harness: &mut Harness<Gui>, state: &str, summary: Value) {
     (entry["origin"], entry["state"], entry["summary"]) = ("gui".into(), state.into(), summary);
     answer(client, "activity", json!([entry]));
     harness.app.shared.activity.reload();
-    draw_until(harness, "both in one", |harness| harness.app.shared.jobs.all()[0].entry.is_some());
+    draw_until(harness, "both in one", |harness| harness.app.shared.runs()[0].entry.is_some());
     harness.settle();
 }
 
@@ -81,7 +81,7 @@ fn a_run_that_got_none_of_its_songs_has_failed() {
     (entry["origin"], entry["state"], entry["missing"]) = ("gui".into(), "failed".into(), 4.into());
     answer(&client, "activity", json!([entry]));
     harness.app.shared.activity.reload();
-    draw_until(&mut harness, "both in one", |harness| harness.app.shared.jobs.all()[0].entry.is_some());
+    draw_until(&mut harness, "both in one", |harness| harness.app.shared.runs()[0].entry.is_some());
     harness.settle();
     assert!(shows(&harness, "Finished with problems"));
     harness.click(Role::RadioButton, "Failed");
