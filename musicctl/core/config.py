@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import os
+import re
 import tomllib
 from dataclasses import dataclass, replace
 from hashlib import sha256
@@ -114,7 +115,8 @@ def load_config(config_path: Path | None = None, must_exist: bool = True) -> Mus
         )
     except ValueError as exc:
         raise BrokenConfigError(
-            f"The settings in {path} cannot be read: {_reason(exc)}",
+            f"musicctl cannot read its settings: there is a mistake {_place(_reason(exc))} {path}.",
+            _reason(exc),
             action="restore_config" if kept_copy(path).is_file() else "",
         ) from exc
 
@@ -123,6 +125,12 @@ def _reason(exc: ValueError) -> str:
     if isinstance(exc, UnicodeDecodeError):
         return f"there is a character that is not UTF-8 (at line {exc.object.count(b'\n', 0, exc.start) + 1})"
     return str(exc)
+
+
+def _place(reason: str) -> str:
+    if line := re.search(r"at line (\d+)", reason):
+        return f"in line {line[1]} of"
+    return "at the end of" if "at end of document" in reason else "in"
 
 
 def config_from_dict(data: dict[str, Any]) -> MusicConfig:

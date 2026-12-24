@@ -26,6 +26,9 @@ pub struct Failure {
     #[serde(rename = "type")]
     pub kind: String,
     pub message: String,
+    /// The same in the words of a program, for who knows them.
+    #[serde(default)]
+    pub detail: String,
     pub exit_code: i32,
     /// What it leads to.
     #[serde(default)]
@@ -85,7 +88,8 @@ impl Envelope {
     pub fn problem(&self) -> Problem {
         let action = self.error.as_ref().map(|error| error.action).unwrap_or_default();
         let is_hint = self.error.as_ref().is_some_and(|error| error.kind == NOTHING_YET);
-        Problem { text: self.message(), action, is_hint }
+        let detail = self.error.as_ref().map(|error| error.detail.clone()).unwrap_or_default();
+        Problem { text: self.message(), detail, action, is_hint }
     }
 
     /// Why the command failed.

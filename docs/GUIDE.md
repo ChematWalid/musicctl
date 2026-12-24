@@ -853,6 +853,7 @@ the same. In a terminal its command is on the line after the text; a program has
 ```
 
 - `error.action` is what the error leads to, or `""`.
+- `error.detail` is only there when the config file cannot be read: the words of the parser.
 - `meta.actions` are what the `warnings` lead to, each once, in their order.
 - In `data`, `action` is beside the text that it belongs to: in each of the `findings` of `doctor` (`message`), in each
   login of `auth status` and of `setup` (`detail`), in `wrapped` (`note`), in each run

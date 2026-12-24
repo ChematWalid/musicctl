@@ -43,6 +43,7 @@ mod setup;
 mod sidebar;
 mod sorting;
 
+mod broken_settings;
 mod menus;
 mod suggestions;
 mod tag_dialog;

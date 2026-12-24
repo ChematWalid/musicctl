@@ -44,6 +44,8 @@ pub enum Action {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Problem {
     pub text: String,
+    /// The same in the words of a program, for who knows them.
+    pub detail: String,
     pub action: Action,
     /// It is normal at the start, and nothing went wrong.
     pub is_hint: bool,

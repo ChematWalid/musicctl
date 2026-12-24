@@ -95,6 +95,16 @@ def test_the_other_keys_and_the_comments_stay(sandbox: Path, monkeypatch: pytest
     assert saved().read_text(encoding="utf-8") == COMMENTED
 
 
+def test_a_file_that_an_editor_on_windows_marked_is_read_and_changed(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write("\ufeff" + COMMENTED)
+    assert get_secret("lastfm.api_secret") == "old one"
+    give(monkeypatch, MARKER.encode())
+    assert run(sandbox, KEY) == 0
+    assert get_secret(KEY) == MARKER and get_secret("lastfm.api_secret") == "old one"
+
+
 @pytest.mark.parametrize("value", ['a"b\\c', "with space ", "é#=[x]", "'" * 3])
 def test_a_value_comes_back_as_it_was(sandbox: Path, monkeypatch: pytest.MonkeyPatch, value: str) -> None:
     give(monkeypatch, value.encode())

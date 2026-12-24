@@ -11,7 +11,7 @@ fn used(action: Action) -> (Arc<Fake>, Harness<Gui>) {
     answer(&client, "auth status", json!([]));
     answer(&client, "doctor", json!({"findings": []}));
     calls(&client);
-    harness.app.shared.error = Some(Problem { text: "It is not so.".into(), action, is_hint: false });
+    harness.app.shared.error = Some(Problem { text: "It is not so.".into(), action, ..Problem::default() });
     until(&mut harness, "It is not so.");
     harness.settle();
     harness.frame();

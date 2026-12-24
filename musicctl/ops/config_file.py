@@ -100,7 +100,7 @@ def restore(path: Path, dry_run: bool = False) -> Path:
     else:
         raise UsageError(f"The settings in {path} can be read: there is no need to go back.")
     if not (copy := kept_copy(path)).is_file():
-        raise MusicctlError(f"{broken}. No earlier settings are known.")
+        raise MusicctlError(f"{broken} No earlier settings are known.")
     load_config(copy)
     target = path.resolve()
     aside = target.with_name(f"{target.stem}.broken-{new_stamp(())}{target.suffix}")

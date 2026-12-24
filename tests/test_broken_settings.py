@@ -55,7 +55,12 @@ def beside(config: Path) -> list[Path]:
 
 @pytest.mark.parametrize(
     ("text", "where"),
-    [(BROKEN.encode(), "line 2"), (b"[sync]\n\n# caf\xe9\n", "line 3"), (b"paths = 3\n", "paths")],
+    [
+        (BROKEN.encode(), "in line 2 of "),
+        (b"[sync]\n\n# caf\xe9\n", "in line 3 of "),
+        (b'[sync]\nlink_mode = "', "at the end of "),
+        (b"paths = 3\n", "in "),
+    ],
 )
 @pytest.mark.parametrize(
     "command", [["list"], ["config", "options"], ["config", "set", "sync.link_mode", "copy"]]
@@ -65,7 +70,8 @@ def test_the_message_names_the_file_and_the_line(
 ) -> None:
     config.write_bytes(text)
     code, _, err = run(*command)
-    assert code == 2 and str(config) in err and where in err
+    assert code == 2
+    assert f"musicctl cannot read its settings: there is a mistake {where}{config}. (" in err
     assert config.read_bytes() == text
 
 
@@ -121,6 +127,15 @@ def test_each_broken_file_is_kept(config: Path, run: Run, good: bytes) -> None:
 def test_a_dry_run_only_says_it(config: Path, run: Run) -> None:
     assert run("-n", "config", "restore")[0] == 0
     assert config.read_text(encoding="utf-8") == BROKEN and beside(config) == []
+
+
+@pytest.mark.usefixtures("good")
+def test_a_program_gets_the_words_of_the_parser_apart(config: Path, run: Run) -> None:
+    error = json.loads(run("--json", "list")[1])["error"]
+    assert error["message"] == (
+        f"musicctl cannot read its settings: there is a mistake in line 2 of {config}."
+    )
+    assert error["detail"].startswith("Invalid value")
 
 
 def test_no_button_leads_nowhere_when_no_good_one_is_known(config: Path, run: Run) -> None:
