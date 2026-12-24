@@ -7,7 +7,7 @@ Manage a local music library (one deduplicated `Tracks/` pool and many playlists
 ## Install
 
 **Windows 10 and 11:** download `musicctl-*-windows-setup.exe` from the [releases](https://github.com/ChematWalid/musicctl/releases)
-and start it. It has the window, the command and all they need, except the programs that play and download:
+and start it. It has the GUI, the command and all they need, except the programs that play and download:
 [docs/WINDOWS.md](docs/WINDOWS.md). Windows warns about an unknown publisher, because the file is not signed.
 
 **Linux:**
@@ -242,4 +242,4 @@ uv run pytest && uv run ruff check . && uv run mypy musicctl
 
 1. Set the same version in `pyproject.toml`, `musicctl/__init__.py` and `gui/Cargo.toml`, then run `uv lock` and `cargo check` in `gui/` to update the lock files.
 2. Merge it, wait for a green CI on `main`, and try the build: `gh workflow run release.yml` (publishes nothing).
-3. Tag that commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. The workflow builds the wheel, the sdist and the Linux GUI, and publishes them with checksums as a GitHub Release. A tag that differs from the versions fails.
+3. Tag that commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. The workflow builds the wheel, the sdist, the Linux GUI and the Windows installer, and publishes them with checksums as a GitHub Release. A tag that differs from the versions fails.
