@@ -48,11 +48,14 @@ impl Gui {
         }
     }
 
-    /// What helps when a folder of the library is not there.
+    /// What helps when a folder of the library is not there, or a file of musicctl is damaged.
     fn follow_library(&mut self, ui: &mut Ui<'_>) {
         if ui.action(Command::Folders) {
             self.page = Page::Settings;
             self.settings.show_library();
+        }
+        if ui.action(Command::SetAside) {
+            self.shared.ask_to_set_aside(ui);
         }
         if ui.action(Command::LookAgain) {
             self.model.library_changed();

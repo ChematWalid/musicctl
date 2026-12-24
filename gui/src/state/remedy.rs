@@ -25,6 +25,7 @@ pub fn remedy(action: Action) -> Option<(&'static str, Command)> {
         Action::InstallPrograms | Action::UpdatePrograms => ("Show the programs", Command::Programs),
         Action::EditSettings | Action::CreateConfig => ("Open Settings", Command::Settings),
         Action::RestoreConfig => ("Use the last settings that worked", Command::RestoreSettings),
+        Action::SetAside => ("Go on without it…", Command::SetAside),
         Action::SmartStarters => ("Choose a rule", Command::Rules),
         Action::CountPlays => ("Count what I listen to", Command::CountPlays),
         Action::ImportHistory => ("Choose the file from Spotify", Command::ImportPlays),
