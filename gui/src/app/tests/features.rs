@@ -160,9 +160,8 @@ fn activity_shows_every_place_and_each_run_once() {
     open_tool(&mut harness, "Sync and services");
     harness.click(Role::Button, "Sync everything");
     wait(&mut harness, |gui| gui.shared.jobs.running() == 0);
-    let mut own = entry("b", "gui", "sync", "Sync every source", "done");
-    let started = harness.app.shared.jobs.all()[0].started;
-    own["at"] = json!(iso(started));
+    let mut own = entry("1", "gui", "sync", "Sync every source", "done");
+    own["at"] = json!(iso(harness.app.shared.jobs.all()[0].started));
     client.say(json!({"type": "activity", "entry": own}));
     wait(&mut harness, |gui| gui.shared.runs().iter().any(|run| run.job.is_some() && run.entry.is_some()));
     assert_eq!(harness.app.shared.runs().len(), 2);
@@ -174,6 +173,7 @@ pub fn recent(id: &str, minutes: f64, command: &str, title: &str, error: Value) 
     entry["at"] = json!(iso(crate::text::now() - minutes * 60.0));
     entry["error"] = error;
     entry["kind"] = json!("task");
+    entry["args"] = command.split(' ').collect();
     entry
 }
 

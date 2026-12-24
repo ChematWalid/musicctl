@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from ..core.liked import liked_files, liked_name
 from ..core.store import PlaylistStore
-from ..errors import MusicctlError
+from ..errors import NothingYetError
 from ..history import DEFAULT, HISTORY
 from ..history.base import Play
 from ..history.stats import analyze
@@ -71,7 +71,7 @@ def start(store: PlaylistStore, history_source: str, avoid: Collection[str] = ()
     What the user likes makes room for what they play, step by step; the playlists count only without both.
 
     Raises:
-        MusicctlError: If there is none of them.
+        NothingYetError: If there is none of them.
     """
     plays = HISTORY.get(history_source).plays(store.cfg)
     heard = len({play.label for play in plays if play.title})
@@ -85,7 +85,7 @@ def start(store: PlaylistStore, history_source: str, avoid: Collection[str] = ()
     elif songs := _from_own_playlists(store, SEEDS, avoid):
         why = f"Based on {names_of_artists(songs)} in your playlists"
     else:
-        raise MusicctlError(NOTHING, action="choose_taste")
+        raise NothingYetError(NOTHING, action="choose_taste")
     return Basis(likes + as_seeds(songs), tuple(songs), why)
 
 

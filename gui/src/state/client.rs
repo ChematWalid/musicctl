@@ -16,14 +16,22 @@ macro_rules! args {
 /// Identifies a job; whatever JSON value the server chose.
 pub type JobId = Value;
 
+/// A job that the server has accepted.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Started {
+    pub job: JobId,
+    /// The id that the log of what ran gives it.
+    pub entry: String,
+}
+
 /// The connection to musicctl. Calls block, so make them off the UI thread.
 /// Errors are messages for the user.
 pub trait Client: Send + Sync {
     /// Runs a command line and waits for its result. `Err` means that no result came back; a
     /// command that failed is an [`Envelope`] that says so.
     fn command(&self, args: &[String]) -> Result<Envelope, String>;
-    /// Starts a command line that takes long; its progress and result arrive as events.
-    fn start(&self, args: &[String]) -> Result<JobId, String>;
+    /// Starts a command line that takes long; its progress and result arrive as events. The log calls it `title`.
+    fn start(&self, args: &[String], title: &str) -> Result<Started, String>;
     fn cancel(&self, job: &JobId) -> Result<(), String>;
     /// Saves the key or password `value` of a service, or removes it; returns how it is then, without the value. It is
     /// no command: those are logged.
