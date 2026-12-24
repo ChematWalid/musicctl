@@ -51,6 +51,7 @@ mod tag_dialog;
 mod taste;
 mod tools;
 mod updated;
+mod ways;
 mod year;
 
 use super::*;
