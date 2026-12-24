@@ -11,12 +11,13 @@ from __future__ import annotations
 import logging
 import tempfile
 from collections.abc import Callable
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..core.downloading import take_turn
+from ..core.lock import Changing
 from ..core.manifest import load_manifest
 from ..core.merged import merged_files
 from ..core.models import PlaylistEntry
@@ -81,7 +82,7 @@ class SyncEngine:
         sinks: tuple[Sink, ...],
         source: Source,
         progress: StepProgress = no_progress,
-        changing: Callable[[], AbstractContextManager[object]] = nullcontext,
+        changing: Changing = nullcontext,
     ) -> None:
         """`changing` locks the library, only for the writing. `_after` is what `used_files` takes."""
         self.changing = changing

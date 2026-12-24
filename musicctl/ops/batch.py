@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 from typing import Any
 
-from ..core.lock import LibraryBusyError
+from ..core.lock import Changing, LibraryBusyError
 from ..core.models import TrackResult
 from ..core.positions import resolve_insert_index
 from ..core.store import PlaylistStore
@@ -35,8 +35,6 @@ log = logging.getLogger("musicctl")
 
 type RowProgress = Callable[[float, str, int], None]
 """Called as `progress(percent of all rows, detail, row)`."""
-type Changing = Callable[[], AbstractContextManager[object]]
-"""Gives what is held while the library is changed."""
 
 
 @dataclass(frozen=True)

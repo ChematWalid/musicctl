@@ -177,7 +177,7 @@ COMMAND = register(
         "Import playlist files (M3U, PLS, XSPF, JSPF, CSV), or copy audio files into the library",
         configure,
         run,
-        downloads=True,
+        locks_itself=True,
         title=lambda args: f"Import {', '.join(f.name for f in args.files)}",
         kind="task",
     )

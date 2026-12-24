@@ -75,7 +75,7 @@ COMMAND = register(
         "Batch download and add songs from a .csv or .json request list",
         configure,
         run,
-        downloads=True,
+        locks_itself=True,
         title=lambda args: f"Add the songs listed in {args.file.name}",
         kind="task",
     )

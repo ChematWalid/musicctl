@@ -88,7 +88,7 @@ COMMAND = register(
         "Bring back a backup made with `backup`",
         configure,
         run,
-        downloads=True,
+        locks_itself=True,
         without_library=("*",),
         title=lambda args: f"Restore the backup {args.file.name}",
     )
