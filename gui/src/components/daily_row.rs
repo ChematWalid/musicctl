@@ -87,7 +87,8 @@ fn not_today(ui: &mut Ui<'_>) -> Option<DailyEvent> {
 
 /// Offers to make one each day, of about this many songs.
 fn offer(ui: &mut Ui<'_>, songs: usize, when: &str, quiet: bool) -> Option<DailyEvent> {
-    let about = format!("Downloads about {} each day, {when}, based on what you play.", count_tracks(songs));
+    let about =
+        format!("Downloads about {} each day, {when}, based on what you play and like.", count_tracks(songs));
     line(ui, None, "A new playlist each day?", &about, |ui| {
         let on = ui.button("Turn on").large().aria_label("Turn on a new playlist each day");
         used(on, quiet).then_some(DailyEvent::Enable)

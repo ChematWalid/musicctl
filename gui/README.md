@@ -123,7 +123,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Fetch lyrics**: in the menu of one or several songs, and as a button on Now playing and in the details of a song
   that has none, or none with times. What is found shows at once, also for the song that plays. If nobody has them,
   **Write them down by listening** does that, once whisper is set up. In a terminal: `musicctl lyrics fix SONG...`.
-- **Discover**: songs you do not have, from what you play most, playlists, an artist, a genre or a tag; the last
+- **Discover**: songs you do not have, from what you play and like, playlists, an artist, a genre or a tag; the last
   ones are there at once. The first button of a song streams it (**Preview**) without saving it: your music waits,
   paused, and is in the player bar again when you stop the preview. Next and previous go through the suggestions.
   Then add it to a playlist, which downloads it, look for more like it, or say that you are not interested (Undo
