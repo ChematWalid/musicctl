@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 import os
 import re
-import shutil
 import subprocess
 import sys
 from contextlib import suppress
@@ -18,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ...errors import MusicctlError, NoTimersError
+from ..programs import find_program
 from ..task import Task, TaskState
 from ..writing import atomic_write_text
 
@@ -65,7 +65,7 @@ def _systemctl(*args: str) -> str:
 
 
 def _asked(*args: str) -> subprocess.CompletedProcess[str]:
-    if shutil.which("systemctl") is None:
+    if find_program("systemctl") is None:
         raise NoTimersError(NO_SYSTEMD)
     try:
         return subprocess.run(

@@ -47,6 +47,8 @@ def run(ctx: Context) -> int:
         log.error("Name the playlist before the song, or with -p/--playlist.")
         return EXIT_USAGE
 
+    for pl in playlists:
+        ctx.store.load_required(ctx.store.resolve(pl))
     removed_by_playlist: dict[str, list[str]] = {}
     for pl in playlists:
         if piped is None:

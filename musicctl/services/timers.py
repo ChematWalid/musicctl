@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -13,6 +12,7 @@ from ..core.lock import lock_holder
 from ..core.own import own_command
 from ..errors import NoTimersError, UsageError
 from ..platform import timers as system
+from ..platform.programs import find_program
 from ..platform.task import Task
 from . import daily
 from .watch import LOCK_FILENAME as WATCH_LOCK
@@ -94,7 +94,7 @@ class TimerStatus:
 
 
 def _task(cfg: MusicConfig, timer: Timer) -> Task:
-    program = shutil.which("musicctl")
+    program = find_program("musicctl")
     words = [program] if program else own_command()
     if cfg.path is not None and cfg.path != DEFAULT_CONFIG_PATH:
         words += ["-c", str(cfg.path)]

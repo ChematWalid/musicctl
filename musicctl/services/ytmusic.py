@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -14,13 +13,14 @@ from typing import Any
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_text
 from ..core.jobs import run as run_process
+from ..core.lock import brief_lock
 from ..download.spotdl_env import run_json_helper, spotdl_python
 from ..errors import MusicctlError
 from ..helpers import HELPERS_DIR
 from ..lyrics.cache import MissCache
 from ..platform import folders
 from ..platform.files import remove
-from ..platform.programs import CLIPBOARD
+from ..platform.programs import CLIPBOARD, find_program
 from ..platform.reading import read_json_if_there
 from ..remotes import RemoteItem, RemotePlaylist
 from ..sync.index import load_index
@@ -50,13 +50,14 @@ def require_auth(cfg: MusicConfig) -> Path:
 
 def clipboard_text() -> str:
     """Current clipboard contents."""
-    for cmd in CLIPBOARD:
-        if shutil.which(cmd[0]):
-            proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
-            if proc.returncode == 0 and proc.stdout.strip():
-                return proc.stdout
-    tools = "/".join(cmd[0] for cmd in CLIPBOARD)
-    raise MusicctlError(f"Clipboard is empty or no clipboard tool ({tools}) is installed.")
+    readers = [[found, *cmd[1:]] for cmd in CLIPBOARD if (found := find_program(cmd[0]))]
+    for cmd in readers:
+        proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", check=False)
+        if proc.returncode == 0 and proc.stdout.strip():
+            return proc.stdout
+    if readers:
+        raise MusicctlError("The clipboard is empty.")
+    raise MusicctlError(f"Reading the clipboard needs {' or '.join(cmd[0] for cmd in CLIPBOARD)}.")
 
 
 def run_auth(cfg: MusicConfig, headers_file: Path | None = None, from_clipboard: bool = False) -> int:
@@ -101,9 +102,14 @@ def check_auth(cfg: MusicConfig) -> dict[str, Any]:
     return answer
 
 
+PARTS = ("playlists", "videos", "origins")
+
+
 class PushState:
     """
     `ytmusic_push.json`: what is known of playlists and songs on YouTube Music.
+
+    A push takes minutes and another may run meanwhile, so `save` writes only what was changed here.
 
     Attributes:
         playlists: Playlist name -> its id there.
@@ -116,15 +122,22 @@ class PushState:
 
     def __init__(self, state_dir: Path) -> None:
         self.path = state_dir / "ytmusic_push.json"
-        data: dict[str, dict[str, Any]] = {}
+        self._take(self._stored())
+        self.gone = MissCache(state_dir, "ytmusic_gone")
+
+    def _stored(self) -> dict[str, dict[str, Any]]:
         try:
             data = read_json_if_there(self.path, {})
         except ValueError as exc:
             log.warning("Rebuilding unreadable %s: %s", self.path, exc)
-        self.playlists: dict[str, str] = dict(data.get("playlists", {}))
-        self.videos: dict[str, str] = dict(data.get("videos", {}))
-        self.origins: dict[str, list[str]] = dict(data.get("origins", {}))
-        self.gone = MissCache(state_dir, "ytmusic_gone")
+            data = {}
+        return {name: dict(data.get(name, {})) for name in PARTS}
+
+    def _take(self, data: dict[str, dict[str, Any]]) -> None:
+        self._before = {name: dict(data[name]) for name in PARTS}
+        self.playlists: dict[str, str] = data["playlists"]
+        self.videos: dict[str, str] = data["videos"]
+        self.origins: dict[str, list[str]] = data["origins"]
 
     def known(self, file: str, origin: str) -> str:
         """The video of `file` if it is known from `origin`, else ""."""
@@ -142,10 +155,16 @@ class PushState:
             self.origins[file] = [video_id, origin]
 
     def save(self) -> None:
-        """Persist the state."""
-        names = ("playlists", "videos", "origins")
-        data = {name: getattr(self, name) for name in names}
-        atomic_write_text(self.path, json.dumps(data, indent=2, ensure_ascii=False))
+        """Persist what was changed here, together with what other programs saved meanwhile."""
+        with brief_lock(self.path.with_suffix(".lock")):
+            data = self._stored()
+            for name, stored in data.items():
+                before, now = self._before[name], getattr(self, name)
+                for key in before.keys() - now.keys():
+                    stored.pop(key, None)
+                stored.update({key: value for key, value in now.items() if before.get(key) != value})
+            atomic_write_text(self.path, json.dumps(data, indent=2, ensure_ascii=False))
+        self._take(data)
 
 
 def synced_video_ids(cfg: MusicConfig) -> dict[str, str]:

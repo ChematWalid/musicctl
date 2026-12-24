@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import re
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -19,6 +18,7 @@ from mutagen.oggopus import OggOpus
 
 from .core import jobs
 from .core.fsutil import link_or_copy
+from .download.tools import find_bin
 from .errors import MusicctlError
 from .platform.files import remove, replace
 from .smart.tags import read_tags
@@ -84,10 +84,7 @@ def convert(src: Path, dest: Path, profile: Profile) -> None:
 
 def _ffmpeg(src: Path, out: Path, profile: Profile) -> None:
     """Ogg files keep their tags on the stream."""
-    ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg is None:
-        raise MusicctlError("ffmpeg not found")
-    cmd = [ffmpeg, "-nostdin", "-v", "error", "-y", "-i", str(src), "-map", "0:a:0"]
+    cmd = [find_bin("ffmpeg"), "-nostdin", "-v", "error", "-y", "-i", str(src), "-map", "0:a:0"]
     cmd += ["-map_metadata", "0", "-map_metadata", "0:s:a:0"]
     cmd += ["-threads", "1", "-c:a", ENCODERS[profile.codec], "-b:a", f"{profile.kbps}k"]
     proc = jobs.run([*cmd, "-f", profile.codec, str(out)], capture_output=True, errors="replace")

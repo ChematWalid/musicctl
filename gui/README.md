@@ -142,7 +142,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Setup**: the first start asks where the music goes, which songs there are already, what programs are missing, and
   which genres and artists you like (recommendations start from them, so that there is music without a single play), and
-  what may be counted or sent. Closed in the middle, it goes on there the next time. Each question can be skipped, and every answer is kept at once. “Run the setup again” is
+  what may be counted or sent. Closed in the middle, it goes on there the next time. Each question can be skipped, and every answer is kept at once. The programs are looked for again when you come back from the
+  terminal; music that could not play without one has a button there. “Run the setup again” is
   in Settings, Library. When the folder of the library is missing (a disk that is not connected), Home says so and
   never begins an empty one in its place.
 - **Settings, Library**: where songs and playlists are, how much room they take, and moving them to another folder. A
