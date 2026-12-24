@@ -64,19 +64,19 @@ def genre(path: Path) -> list[str]:
     return list(EasyID3(path).get("genre", []))
 
 
-def test_writes_genres_in_place_and_caches_per_artist(
-    tagged: MusicConfig, provider: CountingProvider
-) -> None:
+def test_writes_genres_and_caches_per_artist(tagged: MusicConfig, provider: CountingProvider) -> None:
     """
     Hardlinks in the folders of playlists stay valid. "Alpha/Featured" counts as its first artist. Tagged
     files are skipped, and Gamma is known as unknown.
     """
     alpha = tagged.tracks_dir / "Alpha - Two.mp3"
-    inode = alpha.stat().st_ino
+    link = tagged.playlists_dir / "Mix" / alpha.name
+    link.parent.mkdir()
+    os.link(alpha, link)
     report = tag_genres(tagged, ["fakegenres"], max_genres=2)
     assert genre(alpha) == ["Synth-Pop", "Electropop"]
     assert genre(tagged.tracks_dir / "Beta - Two.mp3") == ["Hip Hop"]
-    assert alpha.stat().st_ino == inode
+    assert link.samefile(alpha)
     assert (report.tagged, report.no_genre_found, report.lookups) == (2, 1, 3)
     assert sorted(provider.calls) == ["Alpha", "Beta", "Gamma"]
     again = tag_genres(tagged, ["fakegenres"])
@@ -173,7 +173,7 @@ def test_writing_tags_keeps_the_added_time_but_is_noticed(tagged: MusicConfig) -
     assert not found("library | where added<30")
     write_fields(path, {"genre": ["Rock"]})
     assert found("library | where genre:rock")
-    lyrics.write(path, [LyricLine(1000, "quiet words")])
+    lyrics.write(path, [LyricLine(1000, "quiet words")], tagged.playlists_dir)
     lyrics.sidecar(path).unlink()
     assert found('search "quiet words"')
     assert not found("library | where added<30")
