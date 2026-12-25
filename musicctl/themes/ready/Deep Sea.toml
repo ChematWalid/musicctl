@@ -2,8 +2,6 @@ name = "Deep Sea"
 format = 1
 about = "Dark blue water, and what glows in it."
 family = "Deep Sea"
-source = "https://github.com/ChematWalid/musicctl"
-licence = "MIT"
 tags = ["dark", "colourful"]
 sides = "dark"
 
@@ -14,7 +12,7 @@ shelf = "#061a31"
 text = "#e6f3ff"
 quiet_text = "#9fc0de"
 accent = "#4fd8e6"
-error = "#ffaaa2"
+error = "#ff9a92"
 muted = "#183e66"
 button = "#1e4873"
 border = "#1a4069"

@@ -300,8 +300,5 @@ Library logic belongs in musicctl, not here. Tests use a fake `Client` and CPUI'
 The font is [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License 1.1,
 `assets/fonts/OFL.txt`), cut down to Latin letters and renamed. Other scripts use the desktop's fonts.
 
-The light, pink and colourful ready-made themes have colours of other projects, whose notices are in
-`musicctl/themes/ready/LICENCES light and colourful.txt`. The file of each theme names its `source` and `licence`.
-
 The toolkit is [CPUI](https://github.com/DEEIX-AI/cpui) (Apache-2.0), pinned to 0.4.0. It is young,
 and its 0.x minor versions may break the API: read its changelog before upgrading.

@@ -2,8 +2,6 @@ name = "Bubblegum"
 format = 1
 about = "Pink everywhere, and strong."
 family = "Bubblegum"
-source = "https://github.com/ChematWalid/musicctl"
-licence = "MIT"
 tags = ["light", "pink"]
 sides = "light"
 
@@ -14,7 +12,7 @@ shelf = "#ff9fcb"
 text = "#3a0524"
 quiet_text = "#5e1240"
 accent = "#84006a"
-error = "#7a1200"
+error = "#851400"
 muted = "#ffb2d5"
 button = "#ffa5cd"
 border = "#ff97c5"

@@ -2,8 +2,6 @@ name = "Rainforest"
 format = 1
 about = "Deep wet green, with the light green of new leaves."
 family = "Rainforest"
-source = "https://github.com/ChematWalid/musicctl"
-licence = "MIT"
 tags = ["dark", "colourful"]
 sides = "dark"
 
@@ -14,7 +12,7 @@ shelf = "#0a1d15"
 text = "#e8f5e4"
 quiet_text = "#a6c7ad"
 accent = "#9be064"
-error = "#ffb09e"
+error = "#ff9c86"
 muted = "#214535"
 button = "#28503e"
 border = "#234838"

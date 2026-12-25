@@ -2,8 +2,6 @@ name = "Lavender Field"
 format = 1
 about = "Light violet in rows, with dark stems."
 family = "Lavender Field"
-source = "https://github.com/ChematWalid/musicctl"
-licence = "MIT"
 tags = ["light", "colourful"]
 sides = "light"
 
@@ -14,7 +12,7 @@ shelf = "#ddd2f4"
 text = "#2e2350"
 quiet_text = "#584b7d"
 accent = "#6433b5"
-error = "#951b2c"
+error = "#a81e33"
 muted = "#e4daf7"
 button = "#cfc1ee"
 border = "#d3c7ec"

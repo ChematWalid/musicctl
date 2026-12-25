@@ -2,8 +2,6 @@ name = "Strawberry Matcha"
 format = 1
 about = "Strawberry milk with matcha beside it: pink and green."
 family = "Strawberry Matcha"
-source = "https://github.com/ChematWalid/musicctl"
-licence = "MIT"
 tags = ["light", "pink"]
 sides = "light"
 

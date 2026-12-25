@@ -2,8 +2,6 @@ name = "Last Light"
 format = 1
 about = "Orange over a violet evening: a warm sunset."
 family = "Last Light"
-source = "https://github.com/ChematWalid/musicctl"
-licence = "MIT"
 tags = ["dark", "colourful"]
 sides = "dark"
 
@@ -14,7 +12,7 @@ shelf = "#2a1233"
 text = "#fff0e2"
 quiet_text = "#e0b7b8"
 accent = "#ffa552"
-error = "#ffaba6"
+error = "#ff9c9c"
 muted = "#592b4e"
 button = "#683355"
 border = "#5e2f50"

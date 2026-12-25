@@ -2,8 +2,6 @@ name = "Flamingo"
 format = 1
 about = "Deep teal water, and a flamingo in it: pink against its opposite."
 family = "Flamingo"
-source = "https://github.com/ChematWalid/musicctl"
-licence = "MIT"
 tags = ["dark", "pink", "colourful"]
 sides = "dark"
 
@@ -14,7 +12,7 @@ shelf = "#08252a"
 text = "#f3f7f4"
 quiet_text = "#a9c8c6"
 accent = "#ff94b4"
-error = "#ffb3a0"
+error = "#ffa58c"
 muted = "#1b474c"
 button = "#21525a"
 border = "#1f4d53"
