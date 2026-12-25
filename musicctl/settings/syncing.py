@@ -128,7 +128,7 @@ FOLDERS = [
     Setting(
         "paths.tracks_dir",
         "text",
-        "Songs",
+        "Folder of the songs",
         folders.TRACKS,
         MOVE,
         action="move_library",
@@ -138,7 +138,7 @@ FOLDERS = [
     Setting(
         "paths.playlists_dir",
         "text",
-        "Playlists",
+        "Folder of the playlists",
         folders.PLAYLISTS,
         MOVE,
         action="move_library",
@@ -146,6 +146,11 @@ FOLDERS = [
         advanced=True,
     ),
     Setting(
-        "paths.state_dir", "text", "What musicctl remembers", folders.STATE, path="folder", advanced=True
+        "paths.state_dir",
+        "text",
+        "Folder for what musicctl remembers",
+        folders.STATE,
+        path="folder",
+        advanced=True,
     ),
 ]
