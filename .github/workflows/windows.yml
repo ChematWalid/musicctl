@@ -13,6 +13,7 @@ jobs:
     if: inputs.python
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         part: ["1/3", "2/3", "3/3"]
     steps:

@@ -69,6 +69,7 @@ jobs:
     needs: installer
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         programs: ${{ fromJSON(inputs.programs) }}
     steps:

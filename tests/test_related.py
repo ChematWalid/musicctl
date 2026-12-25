@@ -89,13 +89,15 @@ def test_each_area_that_ci_asks_for_is_one() -> None:
 def collected(*options: str) -> list[str]:
     command = [sys.executable, "-m", "pytest", "-p", "tests.parts", "--collect-only", "-q", *options]
     done = subprocess.run(
-        [*command, "tests/phone"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True
+        [*command, "tests/phone"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=False
     )
+    assert done.returncode == 0, done.stdout + done.stderr
     return [line for line in done.stdout.splitlines() if "::" in line]
 
 
-def test_the_parts_on_windows_are_all_tests() -> None:
-    """With the tests of one folder: which part has a test depends on its name only."""
+def test_the_parts_on_windows_are_all_tests(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the tests of one folder: which part has a test depends on the names only."""
+    monkeypatch.setenv("PATH", REAL_PATH)
     [parts] = [json.loads(it) for it in re.findall(r"^ +part: (\[.+\])$", WINDOWS, re.MULTILINE)]
     assert re.search(r"pytest -q -p tests\.parts --part \$\{\{ matrix\.part \}\}$", WINDOWS, re.MULTILINE)
     found = [name for part in parts for name in collected("--part", part)]
