@@ -8,6 +8,7 @@ import stat
 import tomllib
 import zipfile
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -494,6 +495,21 @@ def test_what_daily_playlists_spared_since_the_backup_stays_spared(full: Path) -
     daily_runs.write(state, Runs((newer,), frozenset({"new.mp3"}), (waiting,)))
     assert run(full, "restore", str(archive)) == 0
     assert daily_runs.read(state) == Runs((newer, older), frozenset({"old.mp3", "new.mp3"}), (waiting,))
+
+
+@pytest.mark.parametrize("spared", ["a.mp3", "A.mp3"])
+@pytest.mark.parametrize("in_backup", [False, True])
+def test_a_spared_song_belongs_to_no_day_after_a_restore(full: Path, spared: str, in_backup: bool) -> None:
+    state, day = full / "state", date(2026, 12, 14)
+    made = Made("Monday", day, (), "", (), ("a.mp3", "b.mp3"))
+    days = Runs((made,), frozenset(), (Leaving("Sunday", day, day, ("a.mp3",)),))
+    keeps = Runs(spared=frozenset({spared}))
+    archived, local = (keeps, days) if in_backup else (days, keeps)
+    daily_runs.write(state, archived)
+    archive = backup(full)
+    daily_runs.write(state, local)
+    assert run(full, "restore", str(archive)) == 0
+    assert daily_runs.read(state) == Runs((replace(made, files=("b.mp3",)),), frozenset({spared, "a.mp3"}))
 
 
 def test_a_backup_cannot_name_files_outside_the_library_for_the_trash(full: Path) -> None:
