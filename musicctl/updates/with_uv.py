@@ -46,7 +46,7 @@ def make_environment(itself: Path, version: str, more: dict[Path, Path]) -> None
     run(install, f"uv could not install musicctl {version}", places, swap.stage())
     said = run([new / "bin" / "musicctl", "--version"], f"musicctl {version} does not start")
     if said.strip() != f"musicctl {version}" or read(new) is None:
-        raise MusicctlError(f"What uv installed is not musicctl {version}. Nothing was changed.")
+        raise MusicctlError(f"What uv made is not musicctl {version}. Nothing was changed.")
     swap.written_for(new, {new: swap.environment(), scripts: now.scripts["musicctl"].parent, **more})
     swap.settle_new_environment()
 
