@@ -53,7 +53,7 @@ function Test-EndedSetup {
         Get-Setups | ForEach-Object { [void][Native.Held]::NtSuspendProcess($_.Handle) }
         Test-NothingComesBetween
         Get-Setups | Stop-Process -Force
-        [void](Wait-For "the end of the setup" { (Get-Setups).Count -eq 0 })
+        [void](Wait-For "the end of the setup" { @(Get-Setups).Count -eq 0 })
         Assert (-not (Test-TasksAreOn)) "a setup that was ended could not turn the tasks on"
         Start-Safety
         [void](Wait-For "the tasks" { (Test-TasksAreOn) -and -not (Get-ScheduledTask $safety -ErrorAction SilentlyContinue) })

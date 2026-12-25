@@ -46,6 +46,7 @@ fn open_fonts(client: &Fake, harness: &mut Harness<Gui>, font: &str) {
     answer(client, "config options", all);
     harness.app.shared.options.reload();
     harness.app.model.show_setting("gui.font");
+    wait(harness, |gui| !gui.shared.options.loading && !gui.shared.options.is_new());
     let is_there = |harness: &Harness<Gui>| harness.find(Role::ComboBox, "Font of titles").is_some();
     draw_until(harness, "the fonts", is_there);
     calls(client);
