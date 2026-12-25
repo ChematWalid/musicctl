@@ -112,13 +112,11 @@ function Test-FailedSetup([string]$Version) {
     Assert-Tasks "a failed update"
     Assert-Installed $Version "a failed update"
     Remove-Item "$app\LICENSE.txt" -Recurse -Force
-    Invoke-Steps $Tour.open
 }
 
 function Test-UpdateByItself([string]$Version) {
     <# .SYNOPSIS
     From $Version, whose GUI is open, to $Newer. #>
-    Invoke-Steps $Tour.open
     Test-BrokenFile $Version
     $releases = Start-Releases
     $watch = Start-WatchingWindows

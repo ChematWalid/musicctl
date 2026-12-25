@@ -81,6 +81,29 @@ def test_what_the_gui_takes_from_elsewhere_belongs_to_it() -> None:
     assert {path for path in taken if "gui" not in related.areas_of(path)} == set()
 
 
+@pytest.mark.parametrize(
+    "changed",
+    [
+        "musicctl/updates/installing.py",
+        "musicctl/platform/windows/release.py",
+        "gui/src/state/updates/calls.rs",
+        "gui/install.sh",
+        "gui/click-through/update.json",
+        "packaging/releases.py",
+        "packaging/windows/old-version.pas",
+        ".github/workflows/windows-installer.yml",
+    ],
+)
+def test_what_an_update_is_made_of_starts_the_trials_of_one(changed: str) -> None:
+    """They are in the jobs `gui-on-linux` and `windows`."""
+    found = related.outputs(related.areas([changed]))
+    for job in ("gui-on-linux", "windows"):
+        condition = re.search(rf"^  {job}:\n    needs: related\n    if: (.+)$", CI, re.MULTILINE)
+        assert condition
+        asked = re.findall(r"outputs\.(\w+) == 'true'", condition[1])
+        assert any(found[name] == "true" for name in asked)
+
+
 def test_each_area_that_ci_asks_for_is_one() -> None:
     asked = set(re.findall(r"needs\.related\.outputs\.(\w+)", CI))
     assert asked == related.outputs(EVERYTHING).keys()
