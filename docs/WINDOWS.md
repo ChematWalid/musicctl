@@ -93,6 +93,10 @@ recommendations and the music for the phone. It does not touch your music, and l
 
 - The files with logins, keys and passwords have the rights of the folder `%APPDATA%`: usually you, the system and
   the administrators of the computer can read them. On Linux musicctl gives such a file to you alone.
+- The GUI has no title bar of Windows: it reaches to the top edge, with minimize, maximize and close at the top right in
+  the colours of the theme. Drag it by the empty top of the page or the sidebar; a double click there maximizes it, and
+  a right click opens the menu of the window. Alt+Space, Alt+F4 and the Windows key with an arrow work as in other
+  programs. While a question is open, the top does not drag; Alt+Space → Move does.
 - mpv plays in the background. VLC can play from a terminal, in the foreground.
 - While mpv plays for musicctl, another mpv that you started yourself is not seen.
 - cliamp, MPD, cmus and termusic are used only if they run there.
@@ -104,6 +108,8 @@ sound, no keyboard and no accounts. Before a release, somebody with a Windows co
 
 1. Install it. Does the warning look as described above? Does a virus scanner say anything?
 2. Open musicctl in the Start menu and follow the guide with a folder of a few songs. Is the text sharp?
+   Drag the GUI by its top to an edge of the screen, and rest the pointer on the maximize button: does it snap, and do
+   the layouts of Windows 11 open? Does it have a shadow, and can you resize it at each edge?
 3. Play a song before mpv is there, and follow the button. Install mpv with the copied command and come back: is it
    found by itself? Does the song play, with sound?
 4. Press Play/Pause and Next on the keyboard, with another window in front. Do they work? Does Windows show the

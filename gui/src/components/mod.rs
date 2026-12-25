@@ -110,4 +110,5 @@ pub mod track_table;
 pub mod update_dialog;
 pub mod update_state;
 pub mod versions_dialog;
+pub mod window_buttons;
 pub mod year_card;

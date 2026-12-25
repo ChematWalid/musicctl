@@ -43,12 +43,16 @@ impl Gui {
         self.name_back();
         self.model.shared.follow_dialog(ui);
         hide_toasts(ui);
+        self.window_buttons(ui, false);
         ui.column().fill().children(|ui| {
+            self.drag_area(ui);
             ui.row().fill().children(|ui| {
                 let width = ui.window_size().0 - self.sidebar(ui);
                 let padding = if matches!(self.page, Page::Playing | Page::Year) { 0.0 } else { space::PAGE };
                 ui.column().fill().children(|ui| {
-                    ui.column().fill().overflow_hidden().p(padding).gap(space::MEDIUM).children(|ui| {
+                    let page = ui.column().fill().overflow_hidden().p(padding);
+                    let page = if padding > 0.0 { page.pt(padding + self.shared.top()) } else { page };
+                    page.gap(space::MEDIUM).children(|ui| {
                         let tint = self.tint(ui);
                         self.content(ui, width, tint);
                     });
@@ -70,6 +74,7 @@ impl Gui {
         let Model { shared, smart, forms, versions, .. } = &mut self.model;
         dialogs(ui, shared, smart, forms, versions);
         shortcut_list(ui);
+        self.window_buttons(ui, true);
     }
 
     /// Tells the pages with links where Back leads to.

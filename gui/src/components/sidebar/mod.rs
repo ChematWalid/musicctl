@@ -43,6 +43,8 @@ pub enum SidebarForm {
 
 pub struct SidebarProps<'a> {
     pub form: SidebarForm,
+    /// How much lower it begins.
+    pub top: f32,
     /// What it lies on.
     pub back: Color,
     pub page: Page,
@@ -110,7 +112,7 @@ pub fn sidebar(
         SidebarForm::Rail => size::RAIL,
     };
     let roomy = ui.window_size().1 >= size::ROOMY_FROM;
-    ui.column().w(width).h_fill().bg(props.back).children(|ui| {
+    ui.column().w(width).h_fill().pt(props.top).bg(props.back).children(|ui| {
         let around = if roomy { ui.column() } else { ui.scroll() };
         around.fill().p(space::SMALL).gap(space::HAIR).children(|ui| {
             event = entries(ui, props, roomy, &mut art);

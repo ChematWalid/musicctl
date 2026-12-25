@@ -44,10 +44,12 @@ impl YearPage {
             let ink = ui.theme().foreground;
             let [top, bottom] = stage.colours;
             let page = ui.column().fill().bg_gradient(Gradient::linear(180.0, top, bottom)).text_color(ink);
-            page.px(space::WIDE).py(space::PAGE).gap(space::MEDIUM).children(|ui| {
-                let way = size::CHAPTER_WAY * left * if back { -1.0 } else { 1.0 };
-                content(ui, shared, year, stage.colours, way);
-            });
+            page.px(space::WIDE).pt(space::PAGE + shared.top()).pb(space::PAGE).gap(space::MEDIUM).children(
+                |ui| {
+                    let way = size::CHAPTER_WAY * left * if back { -1.0 } else { 1.0 };
+                    content(ui, shared, year, stage.colours, way);
+                },
+            );
         });
     }
 
@@ -146,8 +148,8 @@ fn button(ui: &mut Ui<'_>, name: &str, icon: IconName, short: bool, off: bool) -
 }
 
 /// The height that a chapter has on the page.
-fn room(ui: &Ui<'_>) -> f32 {
-    ui.window_size().1 - size::PLAYER_BAR - size::YEAR_AROUND
+fn room(ui: &Ui<'_>, shared: &Shared) -> f32 {
+    ui.window_size().1 - shared.top() - size::PLAYER_BAR - size::YEAR_AROUND
 }
 
 /// Text in the middle of the height while there is room for it, and scrolled when there is not.
@@ -198,9 +200,10 @@ fn tell(
 }
 
 fn about(ui: &mut Ui<'_>, shared: &mut Shared, chapter: &Chapter) {
+    let room = room(ui, shared);
     let Shared { covers, playlists, likes, lyrics, .. } = &mut *shared;
     let known = Known { playlists: playlists.value.as_deref().unwrap_or_default(), likes, lyrics };
-    if let Some(event) = tell(ui, (covers, known), chapter, room(ui)) {
+    if let Some(event) = tell(ui, (covers, known), chapter, room) {
         on_stats(ui, shared, event);
     }
 }

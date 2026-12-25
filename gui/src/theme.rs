@@ -432,6 +432,12 @@ pub mod size {
     pub const WINDOW_MIN: (f32, f32) = (900.0, 480.0);
     /// Room for the title bar and the borders, which the system does not tell: those of Windows are the largest.
     pub const WINDOW_FRAME: (f32, f32) = (16.0, 40.0);
+    /// The same without a title bar.
+    pub const WINDOW_BORDERS: (f32, f32) = (16.0, 8.0);
+    /// Minimize, maximize and close, as Windows 11 has them.
+    pub const WINDOW_BUTTON: (f32, f32) = (46.0, 32.0);
+    /// What the space at the edge of a page leaves of their height.
+    pub const BELOW_BUTTONS: f32 = WINDOW_BUTTON.1 - super::space::PAGE;
     /// The sidebar at first, and how narrow and wide it can be made.
     pub const SIDEBAR: f32 = 232.0;
     pub const SIDEBAR_MIN: f32 = 180.0;
@@ -698,6 +704,8 @@ mod tests {
                 for text in [t.accent, t.foreground, t.muted_foreground] {
                     assert_readable("Now playing", text, back, tint);
                 }
+                let sign = contrast(theme.foreground, back);
+                assert!(sign >= READABLE_LARGE, "the buttons of the window: {sign}, {tint:?}");
                 assert!(contrast(stage.unsung, back) >= READABLE_LARGE, "{tint:?}");
             }
         }

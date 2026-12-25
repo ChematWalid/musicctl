@@ -30,6 +30,7 @@ mod no_timers;
 mod nothing_lost;
 mod one_message;
 mod one_run;
+mod own_bar;
 mod page_stays;
 mod phone;
 mod pick;
