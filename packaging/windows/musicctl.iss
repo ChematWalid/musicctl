@@ -41,6 +41,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 Type: files; Name: "{app}\is-*.tmp"
 Type: filesandordirs; Name: "{app}\old-version"
 Type: files; Name: "{app}\old-version-is-replaced"
+Type: files; Name: "{app}\after-setup.ps1"
 
 [Files]
 Source: "build\windows\musicctl\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs

@@ -7,9 +7,8 @@ use crate::components::drag_rows::handle;
 use crate::state::queue::QueueTrack;
 
 pub fn remove_button(ui: &mut Ui<'_>, track: &QueueTrack, at: usize, pass: &mut Pass) {
-    let remove = ui.button(format_args!("Remove {} from the queue", track.title)).icon(IconName::Close);
-    let remove =
-        remove.icon_only().large().ghost().tab_stop(false).tooltip("Remove from the queue").response();
+    let remove = ui.button(format_args!("Remove {} from Up next", track.title)).icon(IconName::Close);
+    let remove = remove.icon_only().large().ghost().tab_stop(false).tooltip("Remove from Up next").response();
     if remove.clicked() {
         pass.event = Some(QueueEvent::Remove(track.id.clone()));
     }

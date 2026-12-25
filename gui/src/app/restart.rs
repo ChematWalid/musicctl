@@ -6,7 +6,6 @@ use std::rc::Rc;
 use cpui::Ui;
 
 use super::Gui;
-use crate::components::restart_line::loses;
 use crate::nav::Command;
 use crate::state::problem::Problem;
 use crate::state::window::WhenClosed;
@@ -33,15 +32,11 @@ impl Gui {
 
     /// Asks only if something is lost by it.
     fn ask_to_restart(&mut self, ui: &mut Ui<'_>) {
-        let typed = self.unsaved();
-        let typed = (!typed.is_empty()).then(|| loses(&typed.join(", ")));
-        let text: Vec<_> = typed.into_iter().chain(self.work_that_ends()).collect();
-        if text.is_empty() {
+        let Some((_, lost)) = self.loss() else {
             self.window.restarts = true;
             return;
-        }
-        self.shared.ask(ui, "Restart the GUI now?", text.join(" "), "Restart anyway", |model, _| {
-            model.shared.jobs.give_up();
+        };
+        self.shared.ask(ui, "Restart the GUI now?", lost, "Restart anyway", |model, _| {
             model.window.restarts = true;
         });
     }

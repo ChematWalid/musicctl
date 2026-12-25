@@ -83,9 +83,9 @@ fn next_has_the_menu_of_the_queue_and_links_to_its_artists() {
     let (client, mut harness) = now_playing(list.clone());
     harness.secondary_click(Role::Button, "Play now: Three");
     harness.settle();
-    assert!(harness.find(Role::MenuItem, "Remove from the queue").is_some());
+    assert!(harness.find(Role::MenuItem, "Remove from Up next").is_some());
     assert!(harness.find(Role::MenuItem, "Stop").is_none(), "not the menu of what plays too");
-    harness.click(Role::MenuItem, "Remove from the queue");
+    harness.click(Role::MenuItem, "Remove from Up next");
     assert_eq!(asked(&client, &mut harness, "player queue remove"), "player queue remove 7-3");
 
     let (client, mut harness) = now_playing(list);

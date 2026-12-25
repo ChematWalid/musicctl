@@ -11,6 +11,7 @@ mod any_font;
 mod basics;
 mod clickable;
 mod clickable_pages;
+mod closing;
 mod collections;
 mod daily;
 mod days_that_go;
@@ -105,6 +106,8 @@ pub struct Fake {
     cancelled: Mutex<bool>,
     /// It has begun already, so that does nothing.
     pub too_late: Mutex<bool>,
+    /// Its answer to that takes long.
+    pub slow_to_cancel: Mutex<bool>,
     /// How often it was asked for that.
     pub waits: Mutex<u32>,
     /// The files whose covers it was asked for, by command.
@@ -224,6 +227,9 @@ impl Client for Fake {
         Ok(serde_json::from_value(json!({"ok": false, "error": error, "meta": {}})).unwrap())
     }
     fn cancel_change(&self, _: &str) -> Result<(), String> {
+        while *self.slow_to_cancel.lock().unwrap() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
         *self.cancelled.lock().unwrap() = !*self.too_late.lock().unwrap();
         *self.held.lock().unwrap() = None;
         Ok(())

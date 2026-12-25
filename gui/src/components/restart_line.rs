@@ -7,7 +7,7 @@ use crate::theme::space;
 
 /// `unsaved` is what the user typed, by its names.
 pub fn loses(unsaved: &str) -> String {
-    format!("The GUI closes, and this is lost: {unsaved}.")
+    format!("When the GUI closes, this is lost: {unsaved}.")
 }
 
 /// Why it is needed, and the button. Returns whether it was pressed. `busy` while something is being saved.

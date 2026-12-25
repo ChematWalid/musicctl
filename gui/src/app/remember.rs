@@ -4,12 +4,16 @@ use cpui::{Rect, Ui};
 
 use super::Gui;
 use crate::components::close_dialog::{CLOSE, close_dialog};
+use crate::components::restart_line::loses;
 use crate::screens::setup::LAST;
 use crate::state::model::Model;
 use crate::state::playlists::rename;
 use crate::state::questions::QUESTION;
 use crate::state::window::WhenClosed;
 use crate::theme::size;
+
+const CLOSE_ANYWAY: &str = "Close anyway";
+const WORKING: &str = "Close while musicctl is working?";
 
 impl Gui {
     /// Notes how the window is now. For every frame.
@@ -59,63 +63,53 @@ impl Gui {
         }
     }
 
-    /// Whether something runs that would end with the window, and nobody has agreed to that.
-    fn ends_work(&self) -> bool {
-        self.shared.jobs.at_stake().next().is_some() && self.shared.server_ends_too()
+    /// What the user has not agreed to lose when the window closes, as the title and the text of a question.
+    pub(super) fn loss(&self) -> Option<(&'static str, String)> {
+        if self.agreed {
+            return None;
+        }
+        let at_stake = self.shared.jobs.at_stake().filter(|_| self.shared.server_ends_too());
+        let running = at_stake.map(|job| job.title.as_str()).collect::<Vec<_>>().join(", ");
+        let unsaved = self.unsaved().join(", ");
+        let ends = format!(
+            "Still running: {running}. Closing the GUI ends it, and what is not done yet is left out."
+        );
+        let is_lost = loses(&unsaved);
+        match (running.is_empty(), unsaved.is_empty()) {
+            (true, true) => None,
+            (true, false) => Some(("Close without saving?", is_lost)),
+            (false, true) => Some((WORKING, ends)),
+            (false, false) => Some((WORKING, format!("{ends}\n{is_lost}"))),
+        }
     }
 
-    /// What to say about work that would end with the window.
-    pub(super) fn work_that_ends(&self) -> Option<String> {
-        let titles: Vec<_> = self.shared.jobs.at_stake().map(|job| job.title.as_str()).collect();
-        let about = "Closing the GUI ends it, and what is not done yet is left out.";
-        self.ends_work().then(|| format!("Still running: {}. {about}", titles.join(", ")))
-    }
-
-    /// Asks whether what runs may end.
-    fn ask_about_work(&mut self, ui: &mut Ui<'_>) {
-        let text = self.work_that_ends().unwrap_or_default();
-        self.shared.ask(ui, "Close while musicctl is working?", text, "Close anyway", |model, _| {
-            model.shared.jobs.give_up();
-            model.window.closes = true;
-        });
-    }
-
-    /// Whether the window closes at once. Else the next frame asks about what runs, or about the music.
+    /// Whether the window closes at once. Else the next frames ask about what is lost, or about the music.
     pub(super) fn may_close(&mut self) -> bool {
         if !self.model.save_numbers_now() {
             return false;
         }
-        if self.ends_work() {
-            self.closing = true;
-            return false;
+        let choice = self.window.state.when_closed;
+        self.closing = self.loss().is_some() || (choice.is_none() && self.own_music().is_some());
+        if !self.closing {
+            self.leave(choice.unwrap_or(WhenClosed::Stop));
+            self.update_at_the_end();
         }
-        match self.window.state.when_closed {
-            None if self.own_music().is_some() => {
-                self.closing = true;
-                false
-            }
-            choice => {
-                self.leave(choice.unwrap_or(WhenClosed::Stop));
-                self.update_at_the_end();
-                true
-            }
-        }
+        !self.closing
     }
 
-    /// Asks about what runs and about the music, and closes the window after the answers.
+    /// Asks about what is lost and about the music, and closes the window after the answers.
+    ///
+    /// Another question is answered first. The consent holds until the window closes or somebody cancels that.
     pub(super) fn closing(&mut self, ui: &mut Ui<'_>) {
-        if std::mem::take(&mut self.window.closes) && self.may_close() {
-            ui.close_window();
-            return;
+        if std::mem::take(&mut self.window.closes) {
+            (self.agreed, self.closing) = (true, true);
         }
-        let asks = std::mem::take(&mut self.closing);
-        if asks && self.ends_work() {
-            if !ui.is_dialog_open(QUESTION) {
-                self.ask_about_work(ui);
-            }
-        } else if asks && !ui.is_dialog_open(CLOSE) {
-            self.always = false;
-            ui.open_dialog(CLOSE);
+        let waits = self.closing && ui.is_dialog_open(QUESTION) && self.loss().is_some();
+        if waits {
+            let asked = self.shared.questions.question.as_ref();
+            self.closing = asked.is_none_or(|question| question.confirm != CLOSE_ANYWAY);
+        } else if self.closing {
+            self.close(ui);
         }
         if let Some(choice) = close_dialog(ui, &mut self.always) {
             if self.always {
@@ -124,6 +118,26 @@ impl Gui {
             self.leave(choice);
             self.update_at_the_end();
             ui.close_window();
+        }
+        self.agreed &= self.closing || ui.is_dialog_open(CLOSE);
+    }
+
+    /// Closes the window, or asks what has to be asked first.
+    fn close(&mut self, ui: &mut Ui<'_>) {
+        self.closing = false;
+        if self.may_close() {
+            ui.close_window();
+            return;
+        }
+        let is_refused = !std::mem::take(&mut self.closing);
+        if is_refused {
+            return;
+        }
+        if let Some((title, text)) = self.loss() {
+            self.shared.ask(ui, title, text, CLOSE_ANYWAY, |model, _| model.window.closes = true);
+        } else if !ui.is_dialog_open(CLOSE) {
+            self.always = false;
+            ui.open_dialog(CLOSE);
         }
     }
 

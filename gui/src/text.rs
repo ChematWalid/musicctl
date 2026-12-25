@@ -90,6 +90,11 @@ pub fn full_day(day: &str) -> String {
     .unwrap_or_else(|| day.to_owned())
 }
 
+/// So many MiB as bytes, for [`bytes`].
+pub fn mebibytes(count: f64) -> u64 {
+    (count * f64::from(1 << 20)) as u64
+}
+
 /// The size of files, as musicctl writes it: "1.5 GB".
 pub fn bytes(size: u64) -> String {
     let (size, mega) = (size as f64, f64::from(1 << 20));
@@ -206,7 +211,7 @@ pub fn scalar(value: &Value) -> Option<String> {
 /// `unique_tracks` counts each file once.
 pub fn words(key: &str) -> String {
     match key {
-        "total_mib" => return "Size in MiB".into(),
+        "total_mib" => return "Size in MB".into(),
         "tracks_dir" => return "Folder".into(),
         "unique_tracks" => return "Songs".into(),
         "history_source" => return "Plays recorded by".into(),
@@ -284,7 +289,7 @@ mod tests {
     #[test]
     fn keys_become_words() {
         assert_eq!(words("failed_downloads"), "Failed downloads");
-        assert_eq!(words("total_mib"), "Size in MiB");
+        assert_eq!(words("total_mib"), "Size in MB");
         assert_eq!(words("My_Mix"), "My_Mix");
     }
 }

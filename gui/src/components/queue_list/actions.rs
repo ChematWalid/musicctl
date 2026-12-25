@@ -67,7 +67,7 @@ pub fn queue_menu(tracks: &[QueueTrack], (i, current): (usize, usize), known: Kn
     let (can_up, can_down) = (up.is_some(), down.is_some());
     menu.item("Move up", up.unwrap_or(QueueEvent::Clear)).key(Command::MoveUp).when(can_up);
     menu.item("Move down", down.unwrap_or(QueueEvent::Clear)).key(Command::MoveDown).when(can_down);
-    menu.item("Remove from the queue", QueueEvent::Remove(id())).icon(IconName::Close).when(!plays);
+    menu.item("Remove from Up next", QueueEvent::Remove(id())).icon(IconName::Close).when(!plays);
     menu.line();
     menu.append(song_items(track, known));
     menu

@@ -11,13 +11,11 @@ state_dir = "~/.local/state/musicctl"
 # brightness = "desktop"                 # desktop | light | dark
 # accent = "theme"                       # theme | cover | a colour like "#1a7f5a"
 # keep_colours = []                      # themes whose colours stay as they are, also where they are hard to read
+# font = "Noto Sans"                     # an installed font for all texts, from the next start of the GUI on (default: none, so the usual one)
+# title_font = "Noto Serif"              # the same for titles
 
 [play]
 # player = "mpv"                         # mpv | cliamp | vlc | audacious (default: the first one installed)
-
-[gui]
-# font = "Noto Sans"                     # an installed font for all texts, from the next start of the GUI on (default: none, so the usual one)
-# title_font = "Noto Serif"              # the same for titles
 
 [library]
 # liked = "Liked"                        # the playlist of liked songs (default: Liked, Liked Songs or Favourites)
