@@ -1,0 +1,25 @@
+name = "Cobalt2"
+format = 1
+about = "Bright yellow on a strong blue."
+family = "Cobalt2"
+source = "https://github.com/wesbos/cobalt2-vscode"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#193549"
+surface = "#1d415a"
+shelf = "#15232d"
+text = "#ffffff"
+quiet_text = "#a5b7c8"
+accent = "#ffc600"
+error = "#ff628c"
+muted = "#1f4662"
+button = "#234e6d"
+border = "#234e6d"
+strong_border = "#437da3"
+success = "#3ad900"
+warning = "#ff9d00"
+hint = "#ffffff"
+hint_text = "#193549"

@@ -1,0 +1,25 @@
+name = "Ayu Dark"
+format = 1
+about = "Gold on a blue-black, with very little else."
+family = "Ayu"
+source = "https://github.com/ayu-theme/ayu-colors"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#0d1017"
+surface = "#141821"
+shelf = "#010104"
+text = "#bfbdb6"
+quiet_text = "#5a6378"
+accent = "#e6b450"
+error = "#d95757"
+muted = "#1b1f29"
+button = "#282f3d"
+border = "#232936"
+strong_border = "#475266"
+success = "#70bf56"
+warning = "#ff8f40"
+hint = "#bfbdb6"
+hint_text = "#0d1017"

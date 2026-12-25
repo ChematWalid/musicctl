@@ -1,0 +1,25 @@
+name = "GitHub Dark"
+format = 1
+about = "The dark pages of GitHub: a clear blue, sober greys."
+family = "GitHub"
+source = "https://github.com/primer/primitives"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#0d1117"
+surface = "#151b23"
+shelf = "#010409"
+text = "#f0f6fc"
+quiet_text = "#9198a1"
+accent = "#58a6ff"
+error = "#f85149"
+muted = "#212830"
+button = "#2a313c"
+border = "#3d444d"
+strong_border = "#656c76"
+success = "#3fb950"
+warning = "#d29922"
+hint = "#f0f6fc"
+hint_text = "#0d1117"

@@ -1,0 +1,25 @@
+name = "Catppuccin Frappé"
+format = 1
+about = "The mildest dark Catppuccin: mauve on a soft slate blue."
+family = "Catppuccin"
+source = "https://github.com/catppuccin/palette"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#303446"
+surface = "#373b4e"
+shelf = "#292c3c"
+text = "#c6d0f5"
+quiet_text = "#b5bfe2"
+accent = "#ca9ee6"
+error = "#e78284"
+muted = "#3d4154"
+button = "#51576d"
+border = "#51576d"
+strong_border = "#737994"
+success = "#a6d189"
+warning = "#e5c890"
+hint = "#c6d0f5"
+hint_text = "#303446"
