@@ -196,7 +196,7 @@ class PlaylistStore:
         Make the playlist folder link every entry, then `write` the playlist.
 
         Args:
-            prune: Also delete audio links that are no longer in `entries`.
+            prune: Also delete links to songs that are no longer in `entries`.
 
         Returns:
             How many links were created and removed.
@@ -221,12 +221,17 @@ class PlaylistStore:
                 existed = link.exists() or link.is_symlink()
                 made = ensure_link(src, link, self.cfg.link_mode)
                 stats.created += made and not existed
-            if prune:
-                for existing in self.links(name):
-                    if same_file(existing.name) not in desired:
-                        remove(existing)
-                        stats.removed += 1
+            listed = {same_file(entry.filename) for entry in entries}
+            for existing in self.links(name):
+                if same_file(existing.name) not in desired and (prune or self._leads_to(existing, listed)):
+                    remove(existing)
+                    stats.removed += 1
         return stats
+
+    @staticmethod
+    def _leads_to(link: Path, listed: set[str]) -> bool:
+        """Whether `link` is one of the songs that are `listed`, with the number of another place or with none."""
+        return same_file(NUMBER.sub("", link.name)) in listed
 
     def links(self, name: str) -> list[Path]:
         """What in the folder of a playlist only leads to songs, so that nothing is lost with it."""

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -61,6 +62,14 @@ def test_add_creates_hardlink_m3u8_mpd_and_pin(cfg: MusicConfig, store: Playlist
     assert cfg.mpd_playlists_dir is not None
     assert (cfg.mpd_playlists_dir / "Liked.m3u").read_text().splitlines()[-1] == "Alpha - One.mp3"
     assert (cfg.state_dir / "local_additions.json").is_file()
+
+
+def test_a_song_has_one_numbered_link_wherever_others_are_added(cfg: MusicConfig) -> None:
+    store = PlaylistStore(replace(cfg, playlist_numbering=True))
+    for stem in ("Alpha - One", "Beta - Two", "Gamma - Three"):
+        add_track(store, "Mix", _track(cfg, stem), position="start")
+    links = ["001 - Gamma - Three.mp3", "002 - Beta - Two.mp3", "003 - Alpha - One.mp3"]
+    assert sorted(link.name for link in store.links("Mix")) == links
 
 
 def test_add_duplicate_skip_and_move(cfg: MusicConfig, store: PlaylistStore) -> None:

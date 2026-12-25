@@ -75,19 +75,20 @@ class Restored:
     taken: list[str] = field(default_factory=list)
 
 
-def _lyrics(song: Path, leaving: set[str]) -> list[Path]:
-    """The lyrics that go along with `song`: not those that a song has too which stays."""
-    shared = any(
-        other.stem == song.stem and other.suffix.lower() in AUDIO_EXTENSIONS and other.name not in leaving
-        for other in song.parent.iterdir()
-    )
-    return [] if shared else [extra for extra in (sidecar(song), words_path(song)) if extra.is_file()]
+def _stems_that_stay(tracks_dir: Path, leaving: set[str]) -> set[str]:
+    """What the songs are called, without the ending, that are not `leaving`."""
+    songs = (file for file in tracks_dir.iterdir() if file.suffix.lower() in AUDIO_EXTENSIONS)
+    return {song.stem for song in songs if song.name not in leaving}
+
+
+def _lyrics(song: Path) -> list[Path]:
+    return [extra for extra in (sidecar(song), words_path(song)) if extra.is_file()]
 
 
 def write_list(batch: Batch) -> None:
     """Note what belongs to `batch`. Raises `OSError`."""
     told = {name: value for name, value in asdict(batch).items() if name != "folder"}
-    atomic_write_text(batch.folder / CONTENTS, json.dumps(told, ensure_ascii=False, indent=2))
+    atomic_write_text(batch.folder / CONTENTS, json.dumps(told, ensure_ascii=False, indent=2), lasting=True)
 
 
 def _carry(source: Path, target: Path) -> None:
@@ -129,15 +130,16 @@ def discard(
     text: str = "",
 ) -> tuple[Batch, list[str]]:
     """
-    Move `songs` with their lyrics out of the library. The playlist that goes too is noted, see `Batch`.
+    Move `songs` out of the library, with lyrics that no other song has. The playlist that goes too is noted, see `Batch`.
 
     Returns:
         `(the batch, songs that could not be moved and are still in the library)`.
     """
-    leaving = set(songs)
     along: dict[str, str] = {}
+    shared = _stems_that_stay(tracks_dir, set(songs))
     for name in songs:
-        for extra in _lyrics(tracks_dir / name, leaving):
+        song = tracks_dir / name
+        for extra in _lyrics(song) if song.stem not in shared else ():
             along.setdefault(extra.name, name)
     folder = _new_folder(state_dir / DIRNAME)
     batch = Batch(folder, reason, tuple(songs), (*songs, *along), playlist, made_on, text)

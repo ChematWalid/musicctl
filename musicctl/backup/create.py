@@ -14,6 +14,7 @@ from ..core.config import MARK, MusicConfig
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
 from ..core.progress import StepProgress, no_progress
+from ..core.rewriting import to_drive
 from ..core.secrets import SECRETS_PATH
 from ..errors import UnreadableError, UsageError
 from ..formats.m3u import M3U
@@ -184,6 +185,7 @@ def create_backup(
                 progress(done, len(files), path.name)
             about = {"format": FORMAT, "musicctl": __version__, "created": datetime.now(UTC).isoformat()}
             zf.writestr(MANIFEST, json.dumps({**about, "files": listing}, ensure_ascii=False, indent=1))
+        to_drive(tmp)
         replace(tmp, target)
     finally:
         remove(tmp, missing_ok=True)

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.config import MusicConfig, config_from_dict
-from ..core.fsutil import atomic_write_text
+from ..core.fsutil import atomic_write_bytes, atomic_write_text
 from ..core.lock import library_lock
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS
@@ -35,7 +35,6 @@ from .config import merge_config, without_searches
 from .create import create_backup
 from .layout import (
     PINS,
-    private,
     shown,
 )
 from .names import clean_playlists, clean_themes
@@ -175,19 +174,9 @@ def apply_restore(
     if plan.new_config is not None and cfg.path is not None:
         target = cfg.path.resolve()
         if target.is_file():
-            _write_private(folder / f"config-{stamp}.toml", read_bytes(target))
-        _write_private(target, plan.new_config.encode())
+            atomic_write_bytes(folder / f"config-{stamp}.toml", read_bytes(target), 0o600, lasting=True)
+        atomic_write_bytes(target, plan.new_config.encode(), 0o600, lasting=True)
     return plan.report
-
-
-def _write_private(path: Path, data: bytes) -> None:
-    """Atomic write, readable only by the user (the config may hold a client secret)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.tmp")
-    remove(tmp, missing_ok=True)
-    with open(tmp, "xb", opener=private) as f:
-        f.write(data)
-    replace(tmp, path)
 
 
 def _write_tracks(

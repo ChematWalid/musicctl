@@ -12,14 +12,17 @@ import pytest
 from mutagen.id3 import ID3, TIT2, TPE1
 
 from musicctl.app import open_app
+from musicctl.backup import create, create_backup
 from musicctl.core import secrets
 from musicctl.core.config import MusicConfig
 from musicctl.core.manifest import pin_track
+from musicctl.core.snapshots import Snapshots
 from musicctl.core.tag_writing import write_cover, write_fields
 from musicctl.errors import MusicctlError
 from musicctl.lyrics.files import write as write_lyrics
 from musicctl.lyrics.lrc import LyricLine
 from musicctl.ops.config_file import rewrite
+from musicctl.ops.trash import discard
 from musicctl.platform import writing
 from musicctl.settings.secrets import save
 from musicctl.smart.tags import read_tags
@@ -107,6 +110,9 @@ def test_a_failed_write_names_the_song(cfg: MusicConfig, song: Path, monkeypatch
 
 
 LASTING: dict[str, Callable[[MusicConfig], object]] = {
+    "backup": lambda cfg: create_backup(cfg, cfg.state_dir / "all.zip"),
+    "snapshot": lambda cfg: Snapshots(cfg.state_dir).take("Mix", "#EXTM3U\n", []),
+    "trash": lambda cfg: discard(cfg.state_dir, cfg.tracks_dir, [], "duplicates"),
     "config": lambda cfg: rewrite(
         cfg, cfg.path or Path(), lambda text: text + "\n[plugins]\nenabled = true\n"
     ),
@@ -114,6 +120,9 @@ LASTING: dict[str, Callable[[MusicConfig], object]] = {
     "pins": lambda cfg: pin_track(cfg.state_dir, "Mix", "a.mp3", "A", 1),
     "playlist": lambda cfg: open_app(cfg).store.write("Mix", []),
 }
+
+
+FOR_GOOD = ("config.toml", "secrets.toml", "local_additions.json", "Mix.m3u8", "contents.json", "all.zip")
 
 
 @pytest.mark.parametrize("write", LASTING.values(), ids=LASTING)
@@ -131,12 +140,12 @@ def test_what_cannot_be_made_again_is_on_the_drive_before_it_gets_its_name(
         fsync(descriptor)
 
     def note_replace(source: Path, target: Path) -> None:
-        if target.name in ("config.toml", "secrets.toml", "local_additions.json", "Mix.m3u8"):
-            if "snapshots" not in target.parts:
-                given.append(source.stat().st_ino in settled)
+        if target.name in FOR_GOOD or (target.suffix == ".m3u8" and target.stem != "Mix"):
+            given.append(source.stat().st_ino in settled)
         replace(source, target)
 
     monkeypatch.setattr(os, "fsync", note_fsync)
     monkeypatch.setattr(writing, "replace", note_replace)
+    monkeypatch.setattr(create, "replace", note_replace)
     write(cfg)
-    assert given == [True]
+    assert given and all(given)
