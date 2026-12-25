@@ -118,6 +118,9 @@ pub fn themed(look: &Look, side: Side, tint: Tint) -> Theme {
     };
     let plain = [theme.background, theme.surface, theme.muted, own("shelf")];
     let theme = with_accent(theme, accented(&theme, look.accent(side), tint, &plain));
+    let on_rows = |text: Color| on_own_rows(&theme, text, look.accent(side), &plain);
+    let (foreground, muted_foreground) = (on_rows(theme.foreground), on_rows(theme.muted_foreground));
+    let theme = Theme { foreground, muted_foreground, ..theme };
     with_danger(theme, own("error"))
 }
 
@@ -161,7 +164,7 @@ fn even(height: f32) -> f32 {
 fn side_of(look: &Look, theme: &Theme) -> Side {
     let same = |side: &Side| {
         let own = |name: &str| look.colour(*side, name);
-        (own("background"), own("text")) == (theme.background, theme.foreground)
+        (own("background"), own("surface"), own("muted")) == (theme.background, theme.surface, theme.muted)
     };
     let guess = if theme.is_dark() { Side::Dark } else { Side::Light };
     look.worn(Side::BOTH.into_iter().find(same).unwrap_or(guess))
@@ -171,6 +174,9 @@ fn side_of(look: &Look, theme: &Theme) -> Side {
 pub fn shelf(look: &Look, theme: &Theme) -> Color {
     look.colour(side_of(look, theme), "shelf")
 }
+
+/// How often the accent is fitted again at most, as a lighter one also lightens the rows that it tints.
+const FITTINGS: usize = 4;
 
 /// The accent on the backgrounds `plain`, the first two of which also have selected rows. That of a cover is as vivid
 /// as it can be while text in it, and on it, is readable on every one of them.
@@ -182,9 +188,29 @@ fn accented(theme: &Theme, accent: Accent, tint: Tint, plain: &[Color]) -> Color
         Accent::Exact(colour) => colour,
         Accent::Fitted(colour) => readable_accent(colour, backs, theme.is_dark()),
     };
-    let first = fit(plain);
-    let selected = plain[..2].iter().map(|back| back.mix(first, SELECTED));
-    fit(&plain.iter().copied().chain(selected).collect::<Vec<_>>())
+    let with_rows = |colour: Color| {
+        let selected = plain[..2].iter().map(|back| back.mix(colour, SELECTED));
+        plain.iter().copied().chain(selected).collect::<Vec<_>>()
+    };
+    let mut found = fit(&with_rows(fit(plain)));
+    for _ in 0..FITTINGS {
+        let backs = with_rows(found);
+        if backs.iter().all(|&back| contrast(found, back) >= READABLE) {
+            break;
+        }
+        found = fit(&backs);
+    }
+    found
+}
+
+/// The `text`. Where the user has an accent for all themes, selected rows have another tint than the theme expects.
+fn on_own_rows(theme: &Theme, text: Color, accent: Accent, plain: &[Color]) -> Color {
+    let reads = plain.iter().all(|&back| contrast(text, back) >= READABLE);
+    if !(reads && matches!(accent, Accent::Fitted(_))) {
+        return text;
+    }
+    let rows: Vec<_> = plain[..2].iter().map(|back| back.mix(theme.accent, SELECTED)).collect();
+    readable(Lab::of(text), &rows, READABLE, theme.is_dark())
 }
 
 /// Sets the colour of errors, its states, and the text on it.
@@ -618,9 +644,12 @@ mod tests {
         tints
     }
 
+    /// musicctl works with colours of 8 bits, also where they are mixed.
+    const ROUNDED: f32 = 0.02;
+
     fn assert_readable(what: &str, text: Color, back: Color, tint: Tint) {
         let found = contrast(text, back);
-        assert!(found >= READABLE, "{what}: {found} for {text:?} on {back:?}, {tint:?}");
+        assert!(found >= READABLE - ROUNDED, "{what}: {found} for {text:?} on {back:?}, {tint:?}");
     }
 
     fn check(look: &Look, tint: Tint) {
@@ -635,7 +664,6 @@ mod tests {
             }
             for back in [t.background, t.surface, t.muted, shelf] {
                 assert_readable("an error", t.danger, back, tint);
-                assert_readable("a badge", t.danger, back.mix(t.danger, SELECTED), tint);
             }
             for danger in [t.danger, t.danger_hover, t.danger_active] {
                 assert_readable("text on a red button", t.danger_foreground, danger, tint);

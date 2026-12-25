@@ -53,37 +53,35 @@ impl Settings {
             (Tab::More, "Advanced"),
         ];
         ui.tabs(&mut self.tab, &tabs).line();
-        if self.tab == Tab::Look {
-            ui.key(self.tab as u8, |ui| {
-                ui.scroll().fill().gap(space::LARGE).children(|ui| look::show(ui, model));
-            });
-            return;
-        }
-        let Model { shared, settings, window, daily, counting, setup, phone, .. } = model;
-        if settings.config.is_new() {
-            shared.read(
-                ui,
-                &mut settings.config,
-                |model| &mut model.settings.config,
-                args!["config", "show"],
-            );
-        }
         ui.key(self.tab as u8, |ui| {
             ui.scroll().fill().gap(space::LARGE).children(|ui| match self.tab {
-                Tab::Options => {
-                    window_options(ui, &mut window.state.when_closed);
-                    self.described(ui, shared, settings, (daily, counting));
-                }
-                Tab::More => {
-                    self.described(ui, shared, settings, (daily, counting));
-                    others(ui, shared, &settings.config);
-                }
-                Tab::Look => {}
-                Tab::Library => library::show(ui, shared, setup),
-                Tab::Accounts => accounts::show(ui, shared, &mut settings.accounts),
-                Tab::Phone => phone::show(ui, shared, phone, &mut settings.drafts),
+                Tab::Look => look::show(ui, model),
+                _ => self.content(ui, model),
             });
         });
+    }
+
+    /// The tabs that are about the config file and the logins.
+    fn content(&mut self, ui: &mut Ui<'_>, model: &mut Model) {
+        let Model { shared, settings, window, daily, counting, setup, phone, .. } = model;
+        if settings.config.is_new() {
+            let config = args!["config", "show"];
+            shared.read(ui, &mut settings.config, |model| &mut model.settings.config, config);
+        }
+        match self.tab {
+            Tab::Options => {
+                window_options(ui, &mut window.state.when_closed);
+                self.described(ui, shared, settings, (daily, counting));
+            }
+            Tab::More => {
+                self.described(ui, shared, settings, (daily, counting));
+                others(ui, shared, &settings.config);
+            }
+            Tab::Library => library::show(ui, shared, setup),
+            Tab::Accounts => accounts::show(ui, shared, &mut settings.accounts),
+            Tab::Phone => phone::show(ui, shared, phone, &mut settings.drafts),
+            Tab::Look => {}
+        }
     }
 
     /// What musicctl describes, for this tab.
