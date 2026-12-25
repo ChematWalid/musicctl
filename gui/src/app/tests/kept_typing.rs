@@ -198,7 +198,7 @@ fn a_state_that_cannot_be_kept_is_told_once() {
             assert!(shows(&harness, "The GUI cannot remember how you left it"));
             harness.app.error = Notice::new("error");
         } else {
-            assert!(harness.app.shared.error.is_none());
+            assert!(!harness.app.error.is_shown(), "it is told again");
         }
     }
     std::fs::remove_file(folder).unwrap();
