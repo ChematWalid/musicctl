@@ -1,0 +1,25 @@
+name = "Dracula"
+format = 1
+about = "Violet and vivid signs on blue-grey, as in a film at night."
+family = "Dracula"
+source = "https://github.com/dracula/visual-studio-code"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#282a36"
+surface = "#303240"
+shelf = "#21222c"
+text = "#f8f8f2"
+quiet_text = "#6272a4"
+accent = "#bd93f9"
+error = "#ff5555"
+muted = "#343746"
+button = "#44475a"
+border = "#44475a"
+strong_border = "#6272a4"
+success = "#50fa7b"
+warning = "#f1fa8c"
+hint = "#f8f8f2"
+hint_text = "#282a36"

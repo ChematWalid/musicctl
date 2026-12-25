@@ -1,0 +1,23 @@
+name = "Strawberry Matcha"
+format = 1
+about = "Strawberry milk with matcha beside it: pink and green."
+family = "Strawberry Matcha"
+tags = ["light", "pink"]
+sides = "light"
+
+[light]
+background = "#fdeef0"
+surface = "#fffafa"
+shelf = "#dfe9cc"
+text = "#2f3a24"
+quiet_text = "#505c41"
+accent = "#a8264f"
+error = "#9a3000"
+muted = "#f3dfe0"
+button = "#cfddb6"
+border = "#e3d3cd"
+strong_border = "#93a876"
+success = "#4c7a2a"
+warning = "#a56a00"
+hint = "#2f3a24"
+hint_text = "#fdeef0"

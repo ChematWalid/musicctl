@@ -1,0 +1,23 @@
+name = "Rainforest"
+format = 1
+about = "Deep wet green, with the light green of new leaves."
+family = "Rainforest"
+tags = ["dark", "colourful"]
+sides = "dark"
+
+[dark]
+background = "#10281e"
+surface = "#183629"
+shelf = "#0a1d15"
+text = "#e8f5e4"
+quiet_text = "#a6c7ad"
+accent = "#9be064"
+error = "#ff9c86"
+muted = "#214535"
+button = "#28503e"
+border = "#234838"
+strong_border = "#558a6c"
+success = "#5fdba0"
+warning = "#f4c64e"
+hint = "#e8f5e4"
+hint_text = "#10281e"

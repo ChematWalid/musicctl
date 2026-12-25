@@ -1,0 +1,25 @@
+name = "Gruvbox Dark"
+format = 1
+about = "Warm and retro: amber and cream on brown-black."
+family = "Gruvbox"
+source = "https://github.com/morhetz/gruvbox"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#282828"
+surface = "#32302f"
+shelf = "#1d2021"
+text = "#ebdbb2"
+quiet_text = "#bdae93"
+accent = "#fabd2f"
+error = "#fb4934"
+muted = "#3c3836"
+button = "#504945"
+border = "#504945"
+strong_border = "#7c6f64"
+success = "#b8bb26"
+warning = "#fe8019"
+hint = "#ebdbb2"
+hint_text = "#282828"

@@ -1,0 +1,25 @@
+name = "Tokyo Night Day"
+format = 1
+about = "Blue text on blue grey: Tokyo Night by day."
+family = "Tokyo Night"
+source = "https://github.com/folke/tokyonight.nvim"
+licence = "Apache-2.0"
+tags = ["light"]
+sides = "light"
+
+[light]
+background = "#e1e2e7"
+surface = "#d5d9e4"
+shelf = "#d0d5e3"
+text = "#3760bf"
+quiet_text = "#6172b0"
+accent = "#7847bd"
+error = "#c64343"
+muted = "#c4c8da"
+button = "#c4c8da"
+border = "#c4c8da"
+strong_border = "#8990b3"
+success = "#587539"
+warning = "#8c6c3e"
+hint = "#3760bf"
+hint_text = "#e1e2e7"

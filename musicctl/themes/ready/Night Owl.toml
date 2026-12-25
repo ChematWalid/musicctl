@@ -1,0 +1,25 @@
+name = "Night Owl"
+format = 1
+about = "For late hours: a deep sea blue with a soft aqua."
+family = "Night Owl"
+source = "https://github.com/sdras/night-owl-vscode-theme"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#011627"
+surface = "#0b2942"
+shelf = "#010e1a"
+text = "#d6deeb"
+quiet_text = "#89a4bb"
+accent = "#7fdbca"
+error = "#ef5350"
+muted = "#14324a"
+button = "#1d3b53"
+border = "#1d3b53"
+strong_border = "#5f7e97"
+success = "#22da6e"
+warning = "#ffcb8b"
+hint = "#d6deeb"
+hint_text = "#011627"

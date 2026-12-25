@@ -1,0 +1,25 @@
+name = "Kanagawa Lotus"
+format = 1
+about = "Ink and violet on the yellow paper of old Japanese prints."
+family = "Kanagawa"
+source = "https://github.com/rebelot/kanagawa.nvim"
+licence = "MIT"
+tags = ["light"]
+sides = "light"
+
+[light]
+background = "#f2ecbc"
+surface = "#e5ddb0"
+shelf = "#dcd5ac"
+text = "#43436c"
+quiet_text = "#545464"
+accent = "#624c83"
+error = "#c84053"
+muted = "#e7dba0"
+button = "#e4d794"
+border = "#d5cea3"
+strong_border = "#8a8980"
+success = "#6f894e"
+warning = "#cc6d00"
+hint = "#43436c"
+hint_text = "#f2ecbc"

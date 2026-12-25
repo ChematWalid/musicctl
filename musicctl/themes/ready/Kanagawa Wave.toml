@@ -1,0 +1,25 @@
+name = "Kanagawa Wave"
+format = 1
+about = "Hokusai’s wave: indigo ink, old paper and a crystal blue."
+family = "Kanagawa"
+source = "https://github.com/rebelot/kanagawa.nvim"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#1f1f28"
+surface = "#2a2a37"
+shelf = "#16161d"
+text = "#dcd7ba"
+quiet_text = "#c8c093"
+accent = "#7e9cd8"
+error = "#ff5d62"
+muted = "#30303f"
+button = "#363646"
+border = "#363646"
+strong_border = "#54546d"
+success = "#98bb6c"
+warning = "#ff9e3b"
+hint = "#dcd7ba"
+hint_text = "#1f1f28"

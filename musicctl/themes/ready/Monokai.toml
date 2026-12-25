@@ -1,0 +1,25 @@
+name = "Monokai"
+format = 1
+about = "The classic: a loud green on olive black."
+family = "Monokai"
+source = "https://github.com/microsoft/vscode/tree/main/extensions/theme-monokai"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#272822"
+surface = "#31322c"
+shelf = "#1e1f1c"
+text = "#f8f8f2"
+quiet_text = "#c2c2bf"
+accent = "#a6e22e"
+error = "#f92672"
+muted = "#3e3d32"
+button = "#464741"
+border = "#464741"
+strong_border = "#75715e"
+success = "#a6e22e"
+warning = "#fd971f"
+hint = "#f8f8f2"
+hint_text = "#272822"

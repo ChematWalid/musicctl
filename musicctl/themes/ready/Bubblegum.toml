@@ -1,0 +1,23 @@
+name = "Bubblegum"
+format = 1
+about = "Pink everywhere, and strong."
+family = "Bubblegum"
+tags = ["light", "pink"]
+sides = "light"
+
+[light]
+background = "#ffc4de"
+surface = "#ffdcec"
+shelf = "#ff9fcb"
+text = "#3a0524"
+quiet_text = "#5e1240"
+accent = "#84006a"
+error = "#851400"
+muted = "#ffb2d5"
+button = "#ffa5cd"
+border = "#ff97c5"
+strong_border = "#c23b83"
+success = "#1d6b45"
+warning = "#8a4b00"
+hint = "#3a0524"
+hint_text = "#ffc4de"

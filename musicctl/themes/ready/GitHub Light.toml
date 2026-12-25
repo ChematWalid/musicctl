@@ -1,0 +1,25 @@
+name = "GitHub Light"
+format = 1
+about = "White and blue, as on the pages of GitHub."
+family = "GitHub"
+source = "https://github.com/primer/primitives"
+licence = "MIT"
+tags = ["light"]
+sides = "light"
+
+[light]
+background = "#ffffff"
+surface = "#f6f8fa"
+shelf = "#eff2f5"
+text = "#1f2328"
+quiet_text = "#59636e"
+accent = "#0550ae"
+error = "#a40e26"
+muted = "#e6eaef"
+button = "#e0e6eb"
+border = "#d1d9e0"
+strong_border = "#818b98"
+success = "#1a7f37"
+warning = "#9a6700"
+hint = "#1f2328"
+hint_text = "#ffffff"

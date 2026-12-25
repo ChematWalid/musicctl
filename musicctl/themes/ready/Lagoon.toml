@@ -1,0 +1,23 @@
+name = "Lagoon"
+format = 1
+about = "Shallow turquoise water and white sand, for the day."
+family = "Lagoon"
+tags = ["light", "colourful"]
+sides = "light"
+
+[light]
+background = "#e4f6f5"
+surface = "#fbf8ee"
+shelf = "#c5eae9"
+text = "#0d3b45"
+quiet_text = "#315a62"
+accent = "#00636e"
+error = "#a8261a"
+muted = "#b4e0df"
+button = "#a5d6d5"
+border = "#b5dcdb"
+strong_border = "#5a9ea2"
+success = "#1a7d52"
+warning = "#9c5f00"
+hint = "#0d3b45"
+hint_text = "#e4f6f5"

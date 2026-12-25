@@ -1,0 +1,25 @@
+name = "Poimandres"
+format = 1
+about = "Mint on blue slate, very quiet."
+family = "Poimandres"
+source = "https://github.com/drcmda/poimandres-theme"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#1b1e28"
+surface = "#242834"
+shelf = "#161921"
+text = "#e4f0fb"
+quiet_text = "#a6accd"
+accent = "#5de4c7"
+error = "#d0679d"
+muted = "#303340"
+button = "#3a4250"
+border = "#303340"
+strong_border = "#506477"
+success = "#5fb3a1"
+warning = "#fffac2"
+hint = "#e4f0fb"
+hint_text = "#1b1e28"

@@ -1,0 +1,25 @@
+name = "Catppuccin Latte"
+format = 1
+about = "Cool milky greys and mauve: the light one of the four Catppuccin flavours."
+family = "Catppuccin"
+source = "https://github.com/catppuccin/palette"
+licence = "MIT"
+tags = ["light"]
+sides = "light"
+
+[light]
+background = "#eff1f5"
+surface = "#e6e9ef"
+shelf = "#dce0e8"
+text = "#4c4f69"
+quiet_text = "#5c5f77"
+accent = "#8839ef"
+error = "#d20f39"
+muted = "#ccd0da"
+button = "#ccd0da"
+border = "#ccd0da"
+strong_border = "#9ca0b0"
+success = "#40a02b"
+warning = "#df8e1d"
+hint = "#4c4f69"
+hint_text = "#eff1f5"

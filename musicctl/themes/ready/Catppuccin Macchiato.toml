@@ -1,0 +1,25 @@
+name = "Catppuccin Macchiato"
+format = 1
+about = "Between Frappé and Mocha: mauve on a blue dusk."
+family = "Catppuccin"
+source = "https://github.com/catppuccin/palette"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#24273a"
+surface = "#2d3044"
+shelf = "#1e2030"
+text = "#cad3f5"
+quiet_text = "#b8c0e0"
+accent = "#c6a0f6"
+error = "#ed8796"
+muted = "#363a4f"
+button = "#494d64"
+border = "#494d64"
+strong_border = "#6e738d"
+success = "#a6da95"
+warning = "#eed49f"
+hint = "#cad3f5"
+hint_text = "#24273a"

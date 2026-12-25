@@ -1,0 +1,25 @@
+name = "Ayu Mirage"
+format = 1
+about = "Warm yellow on a hazy blue-grey."
+family = "Ayu"
+source = "https://github.com/ayu-theme/ayu-colors"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#1f2430"
+surface = "#282e3b"
+shelf = "#181c26"
+text = "#cccac2"
+quiet_text = "#707a8c"
+accent = "#ffcc66"
+error = "#ff6666"
+muted = "#313949"
+button = "#3a4357"
+border = "#343c4e"
+strong_border = "#637599"
+success = "#87d96c"
+warning = "#ffa659"
+hint = "#cccac2"
+hint_text = "#1f2430"

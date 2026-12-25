@@ -1,0 +1,25 @@
+name = "Solarized Light"
+format = 1
+about = "The classic with measured contrast: blue on ivory."
+family = "Solarized"
+source = "https://github.com/altercation/solarized"
+licence = "MIT"
+tags = ["light"]
+sides = "light"
+
+[light]
+background = "#fdf6e3"
+surface = "#f6efdc"
+shelf = "#eee8d5"
+text = "#073642"
+quiet_text = "#586e75"
+accent = "#268bd2"
+error = "#dc322f"
+muted = "#e6e0cd"
+button = "#e6e0cd"
+border = "#ddd6c1"
+strong_border = "#93a1a1"
+success = "#859900"
+warning = "#b58900"
+hint = "#073642"
+hint_text = "#fdf6e3"

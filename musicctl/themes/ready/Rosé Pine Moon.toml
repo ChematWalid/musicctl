@@ -1,0 +1,25 @@
+name = "Rosé Pine Moon"
+format = 1
+about = "Rosé Pine by moonlight: a lighter violet and a warmer rose."
+family = "Rosé Pine"
+source = "https://github.com/rose-pine/neovim"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#232136"
+surface = "#2a273f"
+shelf = "#1f1d30"
+text = "#e0def4"
+quiet_text = "#908caa"
+accent = "#ea9a97"
+error = "#eb6f92"
+muted = "#322e48"
+button = "#44415a"
+border = "#44415a"
+strong_border = "#56526e"
+success = "#9ccfd8"
+warning = "#f6c177"
+hint = "#e0def4"
+hint_text = "#232136"

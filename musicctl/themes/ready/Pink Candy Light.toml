@@ -1,0 +1,25 @@
+name = "Pink Candy Light"
+format = 1
+about = "White, and one loud pink."
+family = "Pink Candy"
+source = "https://github.com/KubaP/vscode-pink-candy"
+licence = "MIT"
+tags = ["light", "pink"]
+sides = "light"
+
+[light]
+background = "#fafbfc"
+surface = "#ffffff"
+shelf = "#fbe3ee"
+text = "#343545"
+quiet_text = "#565869"
+accent = "#ff1277"
+error = "#ff5c57"
+muted = "#ebeced"
+button = "#e5e5e5"
+border = "#fbcee2"
+strong_border = "#fc9ac5"
+success = "#2dae58"
+warning = "#cf9c00"
+hint = "#343545"
+hint_text = "#fafbfc"
