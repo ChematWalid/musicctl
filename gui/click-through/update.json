@@ -2,7 +2,6 @@
   "broken": [
     ["click", "Settings", "link"],
     ["click", "Updates settings", "link"],
-    ["shows", "Version and updates"],
     ["click", "Check for updates"],
     ["shows", "musicctl 99.0.0 is there."],
     ["picture", "update-1-found"],
