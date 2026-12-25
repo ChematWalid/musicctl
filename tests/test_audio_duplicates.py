@@ -22,7 +22,7 @@ from musicctl.core.merged import merged_files, record_merged
 from musicctl.core.models import PlaylistEntry
 from musicctl.download.local import find_existing_in_tracks
 from musicctl.history.base import Play
-from musicctl.history.stats import plays_by_file
+from musicctl.history.stats import count_plays, played_files
 from musicctl.ops.audio_duplicates import DuplicateGroup, Fingerprints, find_duplicates, merge_duplicates
 from musicctl.smart.tags import TagCache, Tags
 from musicctl.sync.index import load_index, save_index
@@ -203,7 +203,7 @@ def test_other_lookups_follow_the_merge(lib: MusicConfig) -> None:
         Play(artist="Alpha", title="Song", played_at=now),
         Play(artist="x", title="y", played_at=now, path=f"/elsewhere/{OLD}"),
     ]
-    assert plays_by_file(plays, lib.tracks_dir, merged)["Gamma - Other.wav"].count == 2
+    assert count_plays(plays, played_files(plays, lib.tracks_dir, merged))["Gamma - Other.wav"].count == 2
     assert cli(lib, "undo", "Mix", "--no-refresh") == 0
     assert entries_of(lib, "Mix") == ["Gamma - Other.wav"]
 

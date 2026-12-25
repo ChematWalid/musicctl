@@ -15,8 +15,9 @@ from ..core.lock import LibraryBusyError, library_lock
 from ..core.signals import on_stop
 from ..errors import BrokenConfigError, MusicctlError, UnreadableError
 from ..history.cliamp import CLIAMP
-from ..platform.files import remove, replace
+from ..platform.files import remove
 from ..platform.reading import read_text
+from ..platform.writing import atomic_write_text
 from .service import STOP_SECONDS, Service
 from .transport import RpcServer
 
@@ -30,12 +31,7 @@ KEEP_SECONDS = 120.0
 
 def write_state(path: Path, server: RpcServer) -> None:
     """Tell clients of this user the address and token; the file is never readable by others."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    remove(tmp, missing_ok=True)
-    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
-        json.dump({"url": server.url, "token": server.token}, f)
-    replace(tmp, path)
+    atomic_write_text(path, json.dumps({"url": server.url, "token": server.token}), 0o600)
 
 
 def _keep_plays(cfg: MusicConfig, stopped: threading.Event) -> None:

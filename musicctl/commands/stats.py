@@ -28,7 +28,7 @@ def configure(p: argparse.ArgumentParser) -> None:
 
 def _overview(st: dict[str, Any]) -> list[str]:
     lines = [
-        f"Songs folder:  {st['tracks_dir']} ({st['unique_tracks']} files, {st['total_mib']} MiB)",
+        f"Songs folder:  {st['tracks_dir']} ({count(st['unique_tracks'], 'file')}, {st['total_mib']} MiB)",
         f"Playlists:     {len(st['playlists'])}",
         *(f"  - {p['name']}: {count(p['tracks'], 'song')}" for p in st["playlists"]),
         f"Plays ({st['history_source']}): {st['total_plays']} recorded",
@@ -48,7 +48,13 @@ def _forgotten(rows: list[dict[str, Any]]) -> list[str]:
 
 
 def _groups(title: str, key: str, rows: list[dict[str, Any]]) -> list[str]:
-    return [title, *(f"  {r['tracks']:5d} songs  {r['plays']:5d}x  {r[key] or '(unknown)'}" for r in rows)]
+    return [
+        title,
+        *(
+            f"  {r['tracks']:5d} {'song ' if r['tracks'] == 1 else 'songs'}  {r['plays']:5d}x  {r[key] or '(unknown)'}"
+            for r in rows
+        ),
+    ]
 
 
 def _trends(rows: list[dict[str, Any]]) -> list[str]:

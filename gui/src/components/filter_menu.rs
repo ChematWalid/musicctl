@@ -23,8 +23,13 @@ pub fn filter_menu(ui: &mut Ui<'_>, facets: &Facets, filter: &mut Filter) -> boo
             changed |= menu_of(ui, "Plays", "Any number of plays", &PLAYS, &mut filter.plays);
             changed |= menu_of(ui, "Added", "Added at any time", &ADDED, &mut filter.added);
             changed |= ui.checkbox(&mut filter.in_no_playlist, "In no playlist").changed();
-            changed |= text(ui, &mut filter.text);
-            if ui.button("Clear all").ghost().disabled(filter.count() == 0).clicked() {
+            changed |= text(ui, filter);
+            if ui
+                .button("Clear all")
+                .ghost()
+                .disabled(filter.count() == 0 && filter.typed.is_none())
+                .clicked()
+            {
                 *filter = Filter::default();
                 changed = true;
             }
@@ -60,14 +65,20 @@ fn select<V: Clone + PartialEq>(
     ui.select(chosen, &all).aria_label(label).w_fill().changed()
 }
 
-/// The field for a filter in words of musicctl. It is used on Enter, as half of one is a mistake.
-fn text(ui: &mut Ui<'_>, text: &mut String) -> bool {
+/// The field for a filter in words of musicctl, which is used on Enter.
+fn text(ui: &mut Ui<'_>, filter: &mut Filter) -> bool {
     let about = "A word, or for example genre:rap plays>3. Press Enter to use it.";
+    let mut typed = filter.typed.clone().unwrap_or_else(|| filter.text.clone());
     ui.field("Your own filter").description(about).children(|ui| {
-        let field = ui.text_input(text).aria_label("Filter").clearable().w_fill().response();
+        let field = ui.text_input(&mut typed).aria_label("Filter").clearable().w_fill().response();
         if ui.button("Show all words").ghost().small().clicked() {
             ui.trigger(Command::QueryWords);
         }
-        field.submitted() || (field.changed() && text.is_empty())
+        let done = field.submitted() || (field.changed() && typed.is_empty());
+        filter.typed = (typed != filter.text).then_some(typed);
+        if done {
+            filter.use_typed();
+        }
+        done
     })
 }

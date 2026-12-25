@@ -65,3 +65,7 @@ gh run list --workflow ci.yml --event workflow_dispatch --commit "$(git rev-pars
 
 For an older commit, push a branch that ends there and name that one. The trial with a real app on Android stays apart:
 `gh workflow run phone.yml`.
+
+**Updates.** The jobs with the real GUI also build version 99.0.0 and let musicctl update itself to it: first with a
+broken file, then with the right one. `packaging/releases.py` stands in for GitHub, and
+`gui/click-through/update.json` names the buttons.

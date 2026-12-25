@@ -10,14 +10,16 @@ import pytest
 from mutagen.id3 import ID3, SYLT, USLT
 
 from musicctl.core.config import MusicConfig, load_config
+from musicctl.errors import MusicctlError
 from musicctl.lyrics import fix as fix_mod
-from musicctl.lyrics.files import decode_sylt, read, write
+from musicctl.lyrics.files import decode_sylt, embed, read, write
 from musicctl.lyrics.lrc import LyricLine, current_index, is_synced, parse, render
 from musicctl.lyrics.offsets import Offsets
 from musicctl.lyrics.player import Playback, _from_state
 from musicctl.lyrics.sources import LYRIC_SOURCES, FetchedLyrics, TrackQuery
 from musicctl.lyrics.sources.netease import best_song, parse_yrc
 from musicctl.lyrics.words import Word, WordLine, estimate, parse_enhanced, render_enhanced, syllables
+from tests.fakes import FakeServer
 
 LRC = "[ar:x]\n[00:01.00]One\n[00:03.50][01:00.00]Chorus\n[00:05.25]<00:05.30>Word <00:05.60>level\n"
 
@@ -95,6 +97,41 @@ def test_fix_embeds_existing_and_fetches_missing(
     ]
     assert read(missing).uslt_synced and read(fixable).uslt_synced
     assert fix_mod.state_of(fixable) == "ready"
+
+
+@pytest.mark.parametrize("answer", [{"result": None}, {"result": "8f3a"}, ["x"], b"<p>h\xf4tel</p>"])
+def test_an_odd_answer_does_not_end_the_run(
+    tmp_path: Path,
+    cfg: MusicConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    fake: tuple[FakeServer, str],
+    answer: Any,
+) -> None:
+    server, url = fake
+    server.routes = {("GET", path): answer for path in ("/search/get", "/get", "/search")}
+    monkeypatch.setattr("musicctl.lyrics.sources.netease.API", url)
+    monkeypatch.setattr("musicctl.lyrics.sources.lrclib.API", url)
+    songs = [mp3(tmp_path), mp3(tmp_path, "Beta - Two.mp3")]
+    report = fix_mod.fix(cfg, songs, fix_mod.FixOptions(fetch_words=False))
+    assert report.states["missing"] == 2 and report.fetched == 0
+
+
+def test_embedding_leaves_the_lyrics_file_as_it_is(tmp_path: Path) -> None:
+    song = mp3(tmp_path)
+    text = "[ti:One]\n[00:01.00]<00:01.00>Hello <00:01.50>world\n"
+    song.with_suffix(".lrc").write_text(text, encoding="utf-8")
+    embed(song, tmp_path)
+    assert song.with_suffix(".lrc").read_text(encoding="utf-8") == text
+    assert read(song).uslt_synced
+
+
+def test_lyrics_in_another_encoding_are_not_embedded(tmp_path: Path) -> None:
+    song, letters = mp3(tmp_path), "[00:01.00]حبيبي\n".encode("cp1256")
+    before = song.read_bytes()
+    song.with_suffix(".lrc").write_bytes(letters)
+    with pytest.raises(MusicctlError, match="UTF-8"):
+        embed(song, tmp_path)
+    assert song.with_suffix(".lrc").read_bytes() == letters and song.read_bytes() == before
 
 
 def test_playback_clock_and_cliamp_state(monkeypatch: pytest.MonkeyPatch) -> None:

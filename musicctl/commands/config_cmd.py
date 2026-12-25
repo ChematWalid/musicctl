@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import tomllib
@@ -161,8 +162,9 @@ def _migrate(ctx: Context) -> None:
         raise UsageError(f"{DEFAULT_CONFIG_PATH} already exists.")
     if not LEGACY_CONFIG_PATH.is_file():
         raise UsageError(f"No legacy config at {LEGACY_CONFIG_PATH}.")
-    DEFAULT_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(LEGACY_CONFIG_PATH, DEFAULT_CONFIG_PATH)
+    if not ctx.dry_run:
+        DEFAULT_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(LEGACY_CONFIG_PATH, DEFAULT_CONFIG_PATH)
     ctx.out.emit(
         {"path": str(DEFAULT_CONFIG_PATH)},
         f"Copied {LEGACY_CONFIG_PATH} -> {DEFAULT_CONFIG_PATH} (the old file is kept).",
@@ -178,22 +180,37 @@ def _restore(ctx: Context, path: Path) -> None:
     )
 
 
-def _edit(path: Path) -> int:
+def _editor() -> list[str]:
+    """The editor with its options. A path may have spaces, so it is looked for as a whole first."""
     editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or EDITOR
-    if not (program := find_program(editor)):
+    if program := find_program(editor):
+        return [program]
+    words = shlex.shlex(editor, posix=True)
+    words.whitespace_split, words.commenters, words.escape = True, "", ""
+    name, *options = [*words] or [editor]
+    if not (program := find_program(name)):
         raise MusicctlError(f"The editor {editor} is not there. Name another one in the variable EDITOR.")
-    return subprocess.run([program, str(path)], check=False).returncode
+    return [program, *options]
+
+
+def _edit(ctx: Context, path: Path) -> int:
+    if ctx.dry_run:
+        raise UsageError("An editor changes the file itself, so this cannot be tried. Nothing was changed.")
+    editor = _editor()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return subprocess.run([*editor, str(path)], check=False).returncode
 
 
 def _init(ctx: Context, path: Path) -> None:
     """Also makes the folders that the example names: later they are only missing when their disk is."""
     if path.exists():
         raise UsageError(f"{path} already exists; not overwriting.")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(example_text(), encoding="utf-8")
-    written = load_config(path)
-    for folder in (written.tracks_dir, written.playlists_dir):
-        folder.mkdir(parents=True, exist_ok=True)
+    if not ctx.dry_run:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(example_text(), encoding="utf-8")
+        written = load_config(path)
+        for folder in (written.tracks_dir, written.playlists_dir):
+            folder.mkdir(parents=True, exist_ok=True)
     ctx.out.emit(
         {"path": str(path)}, f"Created {path} from the example; edit it with `musicctl config edit`."
     )
@@ -231,7 +248,7 @@ def run(ctx: Context) -> int:
     elif action == "restore":
         _restore(ctx, path)
     elif action == "edit":
-        return _edit(path)
+        return _edit(ctx, path)
     else:
         _migrate(ctx)
     return 0

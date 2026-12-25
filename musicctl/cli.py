@@ -6,13 +6,13 @@ import argparse
 import logging
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 
 from . import __version__
 from .app import App, open_app
 from .commands import COMMANDS, Context
 from .commands.base import commands_by_name, run_command
-from .commands.config_secret import refuse_value
+from .commands.first_word import asked_for, expand_pipeline
 from .commands.offering import installs_what_it_needs
 from .core.config import load_config, resolve_config_path
 from .core.full_disk import full_disk_told
@@ -29,17 +29,15 @@ from .errors import (
     UsageError,
 )
 from .global_options import add_global_options
-from .language.expr import FIELDS
 from .ops.config_file import last_good, remember
 from .platform.programs import complete_path
-from .platform.text import use_utf8
+from .platform.text import reader_left, use_utf8
 from .plugins import Plugins, load_user_plugins
-from .query.base import RaisingParser, clauses
-from .query.stages import STAGES
+from .raising_parser import RaisingParser
 from .recording import recorded
 from .ui.output import Output
 from .ui.progress import BarAwareHandler
-from .updates.swap import repair
+from .updates.mark import is_marked
 
 log = logging.getLogger("musicctl")
 
@@ -68,8 +66,9 @@ def configure_logging(verbose: bool, quiet: bool) -> None:
 
 def build_parser(
     parser_class: type[argparse.ArgumentParser] = argparse.ArgumentParser,
+    only: Collection[str] | None = None,
 ) -> argparse.ArgumentParser:
-    """Assemble the parser from every registered command."""
+    """Assemble the parser from every registered command, or from those in `only`."""
     parser = parser_class(
         prog="musicctl",
         description="Manage a local music library and keep playlists in sync across players and services.",
@@ -83,7 +82,8 @@ def build_parser(
     add_global_options(common, suppress_defaults=True)
 
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
-    for _name, spec in sorted(COMMANDS.items()):
+    for name in sorted(COMMANDS.names() if only is None else only):
+        spec = COMMANDS.get(name)
         cmd_parser = sub.add_parser(spec.name, aliases=list(spec.aliases), parents=[common], help=spec.help)
         spec.configure(cmd_parser)
         cmd_parser.set_defaults(spec=spec)
@@ -135,54 +135,6 @@ def dispatch(
         return EXIT_CANCELLED, exc
 
 
-def _continues(words: list[str]) -> bool:
-    """Whether what follows the name of a command and stage is only right for the stage: `library where ...`."""
-    if len(words) < 2 or not STAGES.get(words[0]).takes_clauses:
-        return False
-    follows = words[1].casefold()
-    field = follows.removeprefix("--").partition("=")[0].replace("-", "_")
-    return (
-        follows == "|"
-        or follows in {phrase.split()[0] for phrase in clauses()}
-        or (follows.startswith("--") and field in FIELDS.names())
-    )
-
-
-def expand_pipeline(argv: list[str]) -> list[str]:
-    """
-    Let a program stand where a command is expected: `musicctl "list Liked | add Mix"`, which no
-    command name can look like, and `musicctl from "My Mix" limit 5`, if `from` is a stage but not a
-    command. The second keeps the words as the shell split them; options of `query` may be anywhere.
-    """
-    parser = argparse.ArgumentParser(add_help=False)
-    add_global_options(parser, suppress_defaults=False)
-    COMMANDS.get("query").configure(parser)
-
-    def option_size(arg: str) -> int:
-        """How many arguments the option `arg` takes up, itself included (0: not an option here)."""
-        name, has_value, _value = arg.partition("=")
-        action = parser._option_string_actions.get(name)
-        return 0 if action is None else 1 if has_value or action.nargs == 0 else 2
-
-    start = 0
-    while start < len(argv) and argv[start].startswith("-"):
-        start += option_size(argv[start]) or 1
-    if start >= len(argv):
-        return argv
-    before, rest = argv[:start], argv[start:]
-    if len(rest[0].split()) > 1:
-        return [*before, "query", *rest]
-    if rest[0] not in STAGES.names() or (rest[0] in commands_by_name() and not _continues(rest)):
-        return argv
-    options: list[str] = []
-    words: list[str] = []
-    while rest and rest[0] != "--":
-        size = option_size(rest[0])
-        (options if size else words).extend(rest[: size or 1])
-        rest = rest[size or 1 :]
-    return [*before, "query", "--words", *options, "--", *words, *rest]
-
-
 def load_plugins(argv: list[str]) -> Plugins:
     """
     Load the user's plugins. Runs before the full parser is built, so plugins can add commands.
@@ -196,11 +148,22 @@ def load_plugins(argv: list[str]) -> Plugins:
         config = early.parse_known_args(argv)[0].config
     except argparse.ArgumentError:
         config = None
-    return load_user_plugins(config, check=lambda: (build_parser().format_help(), clauses()))
+
+    def check() -> None:
+        from .query.base import clauses
+
+        build_parser().format_help()
+        clauses()
+
+    return load_user_plugins(config, check)
 
 
 def refuse_secret_value(argv: list[str]) -> None:
     """Raise `UsageError` when a key or password may be among the arguments, before anything can repeat it."""
+    if not any("config" in arg and not arg.startswith("--config") for arg in argv):
+        return
+    from .commands.config_secret import refuse_value
+
     parser = RaisingParser(add_help=False)
     add_global_options(parser, suppress_defaults=False)
     refuse_value(parser, argv)
@@ -238,6 +201,10 @@ def _output(args: argparse.Namespace) -> Output:
 
 def _after_a_broken_update(argv: list[str]) -> None:
     """Bring the command and the GUI together again when an update was stopped, and begin again with what is there now."""
+    if not is_marked():
+        return
+    from .updates.swap import repair
+
     try:
         if repair():
             os.execv(sys.executable, [*own_command(), *argv])
@@ -247,8 +214,21 @@ def _after_a_broken_update(argv: list[str]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry point. Returns the process exit code."""
+    try:
+        try:
+            return _run(argv)
+        finally:
+            sys.stdout.flush()
+    except BrokenPipeError:
+        if reader_left():
+            return EXIT_PARTIAL
+        raise
+
+
+def _run(argv: list[str] | None) -> int:
     """
-    CLI entry point. Returns the process exit code.
+    Parse and dispatch.
 
     Plugins come first: they can add stages and commands. An unknown command or option may be one that a
     broken plugin was meant to add.
@@ -262,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     plugins = load_plugins(argv)
     argv = expand_pipeline(argv)
     try:
-        parser = build_parser(RaisingParser if "--json" in argv else argparse.ArgumentParser)
+        parser = build_parser(RaisingParser if "--json" in argv else argparse.ArgumentParser, asked_for(argv))
         args = parser.parse_args(argv)
     except UsageError as exc:
         return _tell_wrong(argv, _command_in(argv), exc, plugins)

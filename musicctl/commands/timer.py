@@ -7,7 +7,7 @@ from dataclasses import asdict
 from datetime import datetime
 
 from ..core.config import MusicConfig
-from ..errors import NoTimersError, UsageError
+from ..errors import MusicctlError, NoTimersError, UsageError
 from ..services.timers import TIMERS, TimerStatus, disable, enable, status, where_to_look
 from ..updates.mode import SETTING
 from ..updates.mode import TIMER as BY_SETTING
@@ -89,9 +89,18 @@ def run(ctx: Context) -> int:
 
 
 def _disable_all(ctx: Context) -> int:
+    """One that the system refuses keeps none of the others on."""
     change = status if ctx.dry_run else disable
-    found = [change(ctx.cfg, name) for name in TIMERS]
+    found, refused = [], []
+    for name in TIMERS:
+        try:
+            found.append(change(ctx.cfg, name))
+        except MusicctlError as exc:
+            refused.append(exc)
     ctx.out.emit([asdict(now) for now in found], "\n".join(describe(ctx.cfg, now) for now in found))
+    if refused:
+        told = dict.fromkeys(map(str, refused))
+        raise refused[0] if len(told) == 1 else MusicctlError("\n".join(told))
     return 0
 
 
@@ -111,6 +120,7 @@ COMMAND = register(
         run,
         mutates=False,
         without_library=("*",),
+        without_settings=("disable", "status"),
         title=title,
         check=check,
     )

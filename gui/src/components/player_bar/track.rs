@@ -13,7 +13,7 @@ use crate::components::pressable::Pressable;
 use crate::components::song_names::title_and_artists;
 use crate::state::covers::Art;
 use crate::state::library::Source;
-use crate::theme::{growth, size, space};
+use crate::theme::{grown, growth, size, space};
 
 /// A press anywhere on it opens Now playing, and one on an artist or the name of the list opens that.
 pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>) -> Option<PlayerEvent> {
@@ -57,17 +57,23 @@ pub fn track(ui: &mut Ui<'_>, art: &Art, menu: &PlayingMenu<'_>) -> Option<Playe
 
 /// With large text there is only room for the title and the artists; the menu leads to the list too.
 fn has_third_line(ui: &Ui<'_>) -> bool {
-    size::TWO_LINES * growth(&ui.theme()) + size::LINE <= size::PLAYER_TRACK + space::SMALL
+    size::TWO_LINES * growth(&ui.theme()) + link_height(ui) <= size::PLAYER_TRACK + space::SMALL
+}
+
+/// As much as its text needs, and not less than what is easily hit.
+fn link_height(ui: &Ui<'_>) -> f32 {
+    grown(&ui.theme(), size::LINE).max(size::HIT_LINE)
 }
 
 /// "from Gym", which opens it.
 fn list_link(ui: &mut Ui<'_>, from: &Source) -> Option<PlayerEvent> {
     let name = list_name(from);
     let (words, label) = (format!("from {name}"), format!("Open {name}"));
-    let link = Pressable { role: Role::Link, name: &label, about: "", height: size::LINE, chosen: false };
+    let height = link_height(ui);
+    let link = Pressable { role: Role::Link, name: &label, about: "", height, chosen: false };
     let pressed = link.show(ui, |ui| {
         let font = Font::ui(ui.theme().font_size_sm);
-        ui.column().w_fill().h(size::LINE).justify_center().items_start().children(|ui| {
+        ui.column().w_fill().h(height).justify_center().items_start().children(|ui| {
             cut_text(ui, &words, font, |text| text.muted().text_sm());
         });
     });

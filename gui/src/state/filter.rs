@@ -41,9 +41,16 @@ pub struct Filter {
     pub in_no_playlist: bool,
     /// Written by the user, in the language of `musicctl query`.
     pub text: String,
+    /// What is typed instead of `text` and not used yet, as half of a filter is a mistake.
+    pub typed: Option<String>,
 }
 
 impl Filter {
+    /// Uses what is typed.
+    pub fn use_typed(&mut self) {
+        self.text = self.typed.take().unwrap_or_else(|| std::mem::take(&mut self.text));
+    }
+
     /// One in the words of the filter language.
     pub fn written(text: String) -> Filter {
         Filter { text, ..Filter::default() }

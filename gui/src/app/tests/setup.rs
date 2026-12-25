@@ -138,7 +138,7 @@ fn a_new_user_is_led_to_a_library() {
     wait(&mut harness, |gui| !gui.model.setup.now.loading);
     harness.click(Role::Button, "Check again");
     until(&mut harness, "All programs that musicctl uses are here.");
-    assert!(shows(&harness, "All programs are here"), "the click is answered");
+    until(&mut harness, "All programs are here");
     picture(&harness, "setup-3-found");
     assert!(harness.find(Role::Button, "How to update it: spotDL").is_some());
     assert!(harness.find(Role::Button, "Copy the command to update: FFmpeg").is_none());

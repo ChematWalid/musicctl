@@ -16,8 +16,7 @@ from ..core.spelling import corrections
 from ..search import best_line, marks
 from ..smart.context import Candidate, EvalContext
 from ..smart.engine import songs
-from .collections import same
-from .names import Named
+from .names import Named, plain
 
 Keeps = Callable[[Candidate], bool]
 Kind = Literal["artists", "songs", "playlists", "albums", "lyrics"]
@@ -141,13 +140,8 @@ def _fit(text: str, wanted: str, more: str = "") -> int | None:
     return 3 if all(part in text for part in parts) else None
 
 
-def _plain(query: str) -> str:
-    """`query` as names are compared, without quotes and other signs."""
-    return " ".join(re.findall(r"\w+", same(query)))
-
-
 def _named(kind: Kind, names: Sequence[Named], query: str, limit: int) -> tuple[int, Group]:
-    wanted = _plain(query)
+    wanted = plain(query)
     fits = [
         (fit, it) for it in names if wanted and (fit := _fit(it.text, wanted, fold(it.artist))) is not None
     ]
@@ -162,7 +156,7 @@ def _songs(ctx: EvalContext, query: str, keeps: Keeps | None, limit: int, sung: 
 
     The index knows how much the words weigh, but not that a title is nothing else.
     """
-    found, wanted, words = ctx.index.find(query), _plain(query), re.findall(r"\w+", fold(query))
+    found, wanted, words = ctx.index.find(query), plain(query), re.findall(r"\w+", fold(query))
     tagged, others = found.tagged, found.sung
     if keeps:
         tagged = [song.filename for song in songs(tagged, ctx) if keeps(song)]
@@ -181,7 +175,7 @@ def _songs(ctx: EvalContext, query: str, keeps: Keeps | None, limit: int, sung: 
 
 def _title_fit(song: Candidate, wanted: str) -> int:
     """How well the title fits; a song whose artist or album has the words is as good as one with other words."""
-    fit = _fit(same(song.title), wanted)
+    fit = _fit(plain(song.title), wanted)
     return TITLE_HAS_WORDS if fit is None else min(fit, TITLE_HAS_WORDS)
 
 

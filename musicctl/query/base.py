@@ -11,14 +11,14 @@ import argparse
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Literal, NoReturn
+from typing import Any, Literal
 
 from ..app import App
 from ..core.config import MusicConfig
 from ..core.lock import library_lock
 from ..core.progress import StepProgress, no_progress
 from ..core.store import PlaylistStore
-from ..errors import UsageError
+from ..raising_parser import RaisingParser as RaisingParser
 from ..registry import Registry
 from ..services.place import Source
 from ..smart.context import Candidate
@@ -118,19 +118,6 @@ def clauses() -> dict[str, str]:
             if found.setdefault(phrase, name) != name:
                 raise ValueError(f"Duplicate clause: {phrase!r}")
     return found
-
-
-class RaisingParser(argparse.ArgumentParser):
-    """Raises `UsageError` instead of ending the process."""
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Without colour: Python 3.14 would put escape codes into the message."""
-        super().__init__(*args, **kwargs)
-        self.color = False
-
-    def error(self, message: str) -> NoReturn:
-        """Report a bad argument."""
-        raise UsageError(f"{self.prog}: {message} ({' '.join(self.format_usage().split())})")
 
 
 def stage(

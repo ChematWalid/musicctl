@@ -14,6 +14,12 @@ pub fn cut_text<'u, 'a>(
     drop(if cut { text.tooltip(words) } else { text });
 }
 
+/// A line of usual text that is cut.
+pub fn cut_line(ui: &mut Ui<'_>, words: &str) {
+    let font = Font::ui(ui.theme().font_size);
+    cut_text(ui, words, font, |text| text);
+}
+
 /// Whether `words` are wider than the column around them, by the last frame.
 pub fn is_cut(ui: &mut Ui<'_>, words: &str, font: Font) -> bool {
     let mut cut = false;

@@ -44,7 +44,7 @@ def rewrite(
         mark = MARK if old.startswith(MARK) else ""
         new = change(old.removeprefix(MARK))
         changed = config_from_dict(tomllib.loads(new))
-        open_app(changed)
+        _ = open_app(changed).sinks
         if not dry_run:
             target = path.resolve()
             try:

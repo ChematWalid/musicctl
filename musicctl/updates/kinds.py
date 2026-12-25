@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..platform.release import GUI_ARCHIVE
-from . import clone, gui, receipt, swap, with_setup, with_uv
+from . import clone, gui, receipt, with_setup, with_uv
+from .mark import environment
 
 BY_ANOTHER = (
     "musicctl was installed by another program, such as pip or that of your system: update it with that one."
@@ -66,7 +67,7 @@ def present() -> Kind:
     """How this musicctl was installed."""
     if getattr(sys, "frozen", False):
         return WINDOWS
-    found = receipt.read(swap.environment())
+    found = receipt.read(environment())
     if found is None or not (found.clone or found.is_of_a_file) or receipt.ITSELF not in found.scripts:
         return _other(BY_ANOTHER)
     if not GUI_ARCHIVE:

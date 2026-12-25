@@ -2,6 +2,7 @@
 
 use cpui::{FontWeight, IconName, Ui};
 
+use super::cut_text::cut_line;
 use super::link_text::{Look, album_words, link_text};
 use super::menus::known::{Known, Thing};
 use super::play_cover::play_cover;
@@ -144,7 +145,7 @@ fn song_row(ui: &mut Ui<'_>, song: &Track, art: &Art, known: Known<'_>) -> Optio
     let row = ui.row().w_fill().gap(space::MEDIUM).items_center();
     let (play, row) = row.children_with_response(|ui| {
         let play = play_cover(ui, art, &song.file, size::COVER_SIDEBAR, &song.title, true);
-        ui.text(&song.title).truncate().w_fill();
+        ui.column().w_fill().children(|ui| cut_line(ui, &song.title));
         ui.text(count_plays(song.plays.unwrap_or(0) as usize)).muted().text_sm().tabular_nums(true);
         play
     });

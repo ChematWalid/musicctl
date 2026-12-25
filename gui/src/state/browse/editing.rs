@@ -2,9 +2,10 @@
 
 use cpui::Ui;
 
-use super::Browse;
+use super::{Awaited, Browse};
 use crate::args;
 use crate::state::library::Source;
+use crate::state::model::Model;
 use crate::state::pipeline::move_target;
 use crate::state::shared::Shared;
 use crate::text::count_tracks;
@@ -18,10 +19,15 @@ impl Browse {
         (first, last)
     }
 
+    /// Whether the positions of the entries are those that the playlist has now.
+    fn is_settled(&self, shared: &Shared) -> bool {
+        !shared.editing && !shared.stale && !self.tracks.loading
+    }
+
     /// Takes the selected entries out of the playlist; that can be undone.
     pub fn remove(&self, ui: &Ui<'_>, shared: &mut Shared) {
         let Source::Playlist(name) = &self.source else { return };
-        if shared.editing || shared.stale || self.tracks.loading {
+        if !self.is_settled(shared) {
             return;
         }
         let tracks = self.selected();
@@ -33,7 +39,13 @@ impl Browse {
         let mut args = args!["playlist", "drop", "--", name.as_str()];
         args.extend(tracks.iter().map(|t| t.index.to_string()));
         let done = format!("Removed {what} from {name}");
-        shared.edit_then(ui, name, args, |_| done, |model, _, _| model.browse.selection.clear());
+        let source = self.source.clone();
+        let deselect = move |model: &mut Model, _: &mut Ui<'_>, _| {
+            if model.browse.source == source {
+                model.browse.selection.clear();
+            }
+        };
+        shared.edit_then(ui, name, args, |_| done, deselect);
     }
 
     /// Moves the selected entries before the row `gap`.
@@ -69,14 +81,21 @@ impl Browse {
 
     fn move_to(&mut self, ui: &Ui<'_>, shared: &mut Shared, positions: &[usize], to: usize) {
         let Some(name) = self.sortable().map(str::to_owned) else { return };
-        if positions.is_empty() || shared.editing {
+        let is_there = positions.iter().enumerate().all(|(i, &position)| position == to + i);
+        if is_there || !self.is_settled(shared) {
             return;
         }
         let mut args = args!["playlist", "move", format!("--to={to}"), "--", name.as_str()];
         args.extend(positions.iter().map(ToString::to_string));
         let rows = (to - 1..to - 1 + positions.len()).collect();
         let done = format!("Moved {} in {name}", count_tracks(positions.len()));
-        shared.edit_then(ui, &name, args, |_| done, |model, _, _| model.browse.moved = Some(rows));
+        let source = self.source.clone();
+        let select = move |model: &mut Model, _: &mut Ui<'_>, _| {
+            if model.browse.source == source {
+                model.browse.awaited = Some(Awaited::Rows(rows));
+            }
+        };
+        shared.edit_then(ui, &name, args, |_| done, select);
     }
 
     /// Lets a sync remove the selected tracks again.

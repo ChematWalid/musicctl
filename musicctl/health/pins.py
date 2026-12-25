@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..app import App
+from ..core.fsutil import is_gone
 from ..core.manifest import load_manifest, unpin_track
 from .base import CHECKS, Finding
 
@@ -27,7 +28,7 @@ class PinsCheck:
             )
             for playlist, entries in load_manifest(app.cfg.state_dir).items()
             for entry in entries
-            if entry.get("file") and not (app.cfg.tracks_dir / str(entry["file"])).is_file()
+            if entry.get("file") and is_gone(app.cfg.tracks_dir / str(entry["file"]))
         ]
 
     def fix(self, app: App, findings: list[Finding]) -> int:

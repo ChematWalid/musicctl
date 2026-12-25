@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import random
 import threading
 from collections import Counter
@@ -49,6 +50,22 @@ def test_shuffle_goes_around_the_current_song_and_back() -> None:
     assert names(p.arranged(mixed, "off", backwards)) == "abCde"
     assert names(begin("abcde", 3, "smart")) == "Cedba" and names(begin("abc", None, "on")) == "Cba"
     assert names(p.arranged(begin("a"), "on", backwards)) == "A"
+
+
+@pytest.mark.parametrize("is_added", [True, False])
+def test_a_song_that_stays_after_an_undo_is_not_lost_by_shuffle(is_added: bool) -> None:
+    before = begin("abc")
+    extra = Song(9, "/x/n.mp3", "n")
+    grown = {"added": {9: "next"}} if is_added else {"order": (1, 9, 2, 3)}
+    playing = dataclasses.replace(
+        before, songs=(before.songs[0], extra, *before.songs[1:]), position=2, **grown
+    )
+    after = p.restored(playing, before)
+    assert names(after) == "aNbc"
+    later = dataclasses.replace(after, position=3)
+    mixed = p.arranged(later, "on", backwards)
+    assert sorted(names(mixed).lower()) == ["a", "b", "c", "n"]
+    assert names(p.arranged(mixed, "off", backwards)) == "anBc"
 
 
 def test_the_same_song_twice_goes_by_its_place() -> None:

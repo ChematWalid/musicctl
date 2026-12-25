@@ -240,7 +240,9 @@ impl Model {
             ui,
             move |client| client.command(&args),
             |model, _, result| {
-                model.shared.error = result.map_err(Problem::from).and_then(Envelope::worked).err();
+                if let Err(error) = result.map_err(Problem::from).and_then(Envelope::worked) {
+                    model.shared.error = Some(error);
+                }
                 model.config_changed();
             },
         );

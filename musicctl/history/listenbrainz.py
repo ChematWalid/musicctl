@@ -7,6 +7,7 @@ Config: `[listenbrainz] user = "name"`; token from secret `listenbrainz.token`
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Any
@@ -21,6 +22,8 @@ from .base import HISTORY, Play
 API = "https://api.listenbrainz.org"
 PAGE = 1000
 SUBMIT_BATCH = 100
+
+log = logging.getLogger("musicctl")
 
 
 def api_base(cfg: MusicConfig) -> str:
@@ -38,6 +41,10 @@ def _ask(method: str, url: str, headers: dict[str, str], body: Any = None) -> An
                 f"ListenBrainz does not accept your token. {exc}", action="set_secret"
             ) from exc
         raise
+
+
+def _is_refused(exc: MusicctlError) -> bool:
+    return isinstance(exc.__cause__, HTTPError) and exc.__cause__.code == HTTPStatus.BAD_REQUEST
 
 
 class ListenBrainz:
@@ -85,11 +92,12 @@ class ListenBrainz:
         )
 
     def _metadata(self, play: Play) -> dict[str, Any]:
+        length = {"duration_ms": play.duration * 1000} if play.duration else {}
         return {
             "artist_name": play.artist or "Unknown",
             "track_name": play.title,
             "additional_info": {
-                "duration_ms": play.duration * 1000,
+                **length,
                 "media_player": play.player,
                 "submission_client": "musicctl",
             },
@@ -106,14 +114,42 @@ class ListenBrainz:
 
     def submit(self, cfg: MusicConfig, plays: list[Play]) -> int:
         """Submit `plays` as listens; returns how many were accepted."""
-        for start in range(0, len(plays), SUBMIT_BATCH):
-            batch = plays[start : start + SUBMIT_BATCH]
-            payload = [
-                {"listened_at": int(p.played_at.timestamp()), "track_metadata": self._metadata(p)}
-                for p in batch
-            ]
-            self._post(cfg, "import", payload)
-        return len(plays)
+        batches = (plays[start : start + SUBMIT_BATCH] for start in range(0, len(plays), SUBMIT_BATCH))
+        return sum(self._submit_batch(cfg, batch) for batch in batches)
+
+    def _submit_batch(self, cfg: MusicConfig, batch: list[Play]) -> int:
+        """
+        One play that ListenBrainz refuses must not hold back all later ones: it is left out, with a warning.
+
+        When it refuses every one of them, the fault is another, and none is given up.
+        """
+        try:
+            self._post_listens(cfg, batch)
+            return len(batch)
+        except MusicctlError as exc:
+            if not _is_refused(exc) or len(batch) == 1:
+                raise
+            refused = [play for play in batch if not self._is_taken(cfg, play)]
+            if len(refused) == len(batch):
+                raise
+        for play in refused:
+            log.warning("ListenBrainz does not take this play, so it is left out: %s", play.label)
+        return len(batch) - len(refused)
+
+    def _is_taken(self, cfg: MusicConfig, play: Play) -> bool:
+        try:
+            self._post_listens(cfg, [play])
+        except MusicctlError as exc:
+            if not _is_refused(exc):
+                raise
+            return False
+        return True
+
+    def _post_listens(self, cfg: MusicConfig, plays: list[Play]) -> None:
+        payload = [
+            {"listened_at": int(p.played_at.timestamp()), "track_metadata": self._metadata(p)} for p in plays
+        ]
+        self._post(cfg, "import", payload)
 
 
 HISTORY.register("listenbrainz", ListenBrainz())

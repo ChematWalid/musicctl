@@ -24,7 +24,9 @@ pub fn empty_with(
         let muted = ui.theme().muted_foreground;
         ui.icon(icon).size(size::COVER_SMALL).text_color(muted);
         ui.heading(title);
-        ui.text(about).muted();
+        if !about.is_empty() {
+            ui.text(about).muted();
+        }
         ui.column().w_fill().children(content);
     });
 }

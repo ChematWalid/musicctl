@@ -3,12 +3,15 @@
 mod editing;
 mod ordering;
 mod playing;
+mod selected;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use cpui::Ui;
 
 pub use self::ordering::list_key;
+pub use self::selected::Selected;
 use super::collections::About;
 use super::filter::{Facets, Filter};
 use super::library::{self, Amount, Details, Listing, Plays, Source, Track};
@@ -37,11 +40,21 @@ pub struct Browse {
     /// The orders that were chosen, by [`list_key`].
     pub orders: BTreeMap<String, Order>,
     pub plays: Loaded<Plays>,
-    /// Rows to select once the tracks were read again, after a move.
-    moved: Option<BTreeSet<usize>>,
+    /// What to select once the tracks were read again.
+    awaited: Option<Awaited>,
+    /// The filter of the last request.
+    asked_filter: String,
     pub details: Loaded<Details>,
     /// File whose details are wanted.
     pub inspected: String,
+}
+
+/// What is to be selected in a list that is being read.
+enum Awaited {
+    /// These rows: the songs were moved there.
+    Rows(BTreeSet<usize>),
+    /// These songs, wherever they are now.
+    Songs(Arc<Selected>),
 }
 
 impl Default for Browse {
@@ -59,7 +72,8 @@ impl Default for Browse {
             cursor: None,
             orders: BTreeMap::new(),
             plays: Loaded::default(),
-            moved: None,
+            awaited: None,
+            asked_filter: String::new(),
             details: Loaded::default(),
             inspected: String::new(),
         }
@@ -86,10 +100,10 @@ impl Browse {
             self.reload(ui, shared);
             return;
         }
-        self.open_as(ui, shared, source, Filter::default(), BTreeSet::new());
+        self.open_as(ui, shared, source, Filter::default(), None);
     }
 
-    /// Shows what passes `filter` in `source`, with these rows selected.
+    /// Shows what passes `filter` in `source`, with these songs selected.
     ///
     /// Another search begins with its best match.
     pub fn open_as(
@@ -98,7 +112,7 @@ impl Browse {
         shared: &Shared,
         source: Source,
         filter: Filter,
-        selection: BTreeSet<usize>,
+        selection: Option<Arc<Selected>>,
     ) {
         self.source = source;
         if self.source.words().is_some() {
@@ -113,7 +127,7 @@ impl Browse {
         self.tracks.clear();
         self.about = None;
         self.selection.clear();
-        self.moved = (!selection.is_empty()).then_some(selection);
+        self.awaited = selection.map(Awaited::Songs);
         self.details.clear();
         self.inspected.clear();
         self.load(ui, shared, expression);
@@ -132,6 +146,7 @@ impl Browse {
     }
 
     fn load(&mut self, ui: &Ui<'_>, shared: &Shared, filter: String) {
+        self.asked_filter.clone_from(&filter);
         let request = self.tracks.begin();
         let (source, wanted) = (self.source.clone(), filter.clone());
         shared.call(
@@ -143,7 +158,7 @@ impl Browse {
 
     /// Reads what is shown again.
     pub fn reload(&mut self, ui: &Ui<'_>, shared: &Shared) {
-        self.load(ui, shared, self.applied_filter.clone());
+        self.load(ui, shared, self.asked_filter.clone());
         if !self.inspected.is_empty() {
             self.inspect(ui, shared, self.inspected.clone());
         }
@@ -177,6 +192,7 @@ impl Browse {
             }
             (Err(error), _) => Err(error),
         };
+        self.asked_filter.clone_from(&self.applied_filter);
         self.tracks.finish(request, result.into());
         self.sort();
         self.follow_songs(&before.unwrap_or_default());
@@ -185,10 +201,12 @@ impl Browse {
     /// Keeps the selection on the songs that it was on in `before`.
     fn follow_songs(&mut self, before: &[Track]) {
         let tracks = self.tracks.value.as_deref().unwrap_or_default();
-        self.cursor = follow(before, tracks, &self.cursor.into_iter().collect()).first().copied();
-        self.selection = match self.moved.take() {
-            Some(rows) => rows.into_iter().filter(|&i| i < tracks.len()).collect(),
-            None => follow(before, tracks, &self.selection),
+        let follow = |rows: &BTreeSet<usize>| Selected::of(before, rows).rows_in(tracks);
+        self.cursor = follow(&self.cursor.into_iter().collect()).first().copied();
+        self.selection = match self.awaited.take() {
+            Some(Awaited::Rows(rows)) => rows.into_iter().filter(|&i| i < tracks.len()).collect(),
+            Some(Awaited::Songs(selected)) => selected.rows_in(tracks),
+            None => follow(&self.selection),
         };
         if self.selection.is_empty() {
             self.details.clear();
@@ -246,24 +264,6 @@ impl Browse {
     }
 }
 
-/// The selection in `tracks` of the entries that were selected in `before`.
-///
-/// The same file may be there twice: the second one stays the second one.
-fn follow(before: &[Track], tracks: &[Track], selection: &BTreeSet<usize>) -> BTreeSet<usize> {
-    fn nth(tracks: &[Track]) -> Vec<(&str, usize)> {
-        let mut seen = HashMap::new();
-        let count = |t| {
-            let n = seen.entry(t).or_insert(0);
-            *n += 1;
-            (t, *n)
-        };
-        tracks.iter().map(|t| t.file.as_str()).map(count).collect()
-    }
-    let before = nth(before);
-    let selected: BTreeSet<_> = selection.iter().filter_map(|&i| before.get(i)).collect();
-    nth(tracks).iter().enumerate().filter(|(_, t)| selected.contains(t)).map(|(i, _)| i).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,15 +272,5 @@ mod tests {
         pub fn select<const N: usize>(&mut self, rows: [usize; N]) {
             self.selection = rows.into();
         }
-    }
-
-    /// The second "a" is selected, not the first.
-    #[test]
-    fn the_selection_follows_its_entries() {
-        let list = |files: &str| -> Vec<_> {
-            files.chars().map(|c| Track { file: c.to_string(), ..Track::default() }).collect()
-        };
-        assert_eq!(follow(&list("aba"), &list("baac"), &[2].into()), [2].into());
-        assert_eq!(follow(&list("abc"), &list("xc"), &[0, 2].into()), [1].into());
     }
 }

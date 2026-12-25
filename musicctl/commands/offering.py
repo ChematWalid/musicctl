@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import sys
 
-from ..services import installing
 from ..ui.output import Output
 
 
@@ -17,6 +16,8 @@ def installs_what_it_needs(args: argparse.Namespace, out: Output) -> bool:
     """
     if out.json_mode or args.dry_run or not (sys.stdin.isatty() and sys.stderr.isatty()):
         return False
+    from ..services import installing
+
     offer = next((it for it in installing.offers() if it.name == out.needs), None)
     if offer is None or offer.state == "impossible":
         return False

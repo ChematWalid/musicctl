@@ -50,6 +50,22 @@ OFFLINE = re.compile(
 """In what yt-dlp and ytmusicapi print when they cannot reach YouTube."""
 NO_NETWORK = "YouTube does not answer. Is there a network?"
 
+_LISTS = re.compile(
+    r"^https?://(?:(?:(?:www|music|m)\.)?youtube\.com/(?:playlist\b|channel/|c/|user/|@)"
+    r"|open\.spotify\.com/(?:intl-\w+/)?(?:playlist|artist|user|show)/)",
+    re.IGNORECASE,
+)
+
+
+def _refuse_lists(url: str, service: str) -> None:
+    """All songs behind such a link would be downloaded, and all but one thrown away."""
+    if _LISTS.match(url):
+        raise UsageError(
+            f"This link has many songs, and only one can be added at a time: {url}. "
+            f"To get a whole playlist, add its link to those that are synced from {service}."
+        )
+
+
 URL_PROVIDERS: Registry[UrlProvider] = Registry("download provider", "musicctl.providers")
 
 
@@ -73,6 +89,7 @@ class YouTubeProvider:
         on_progress: ProgressCallback | None,
     ) -> TrackResult:
         """Download with yt-dlp, naming the file from `artist`/`title` when given."""
+        _refuse_lists(query, "YouTube Music")
         return download_via_ytdlp(
             query, cfg, artist=artist, title=title, dry_run=dry_run, on_progress=on_progress
         )
@@ -114,6 +131,7 @@ class SpotifyProvider:
         on_progress: ProgressCallback | None,
     ) -> TrackResult:
         """Download with spotDL."""
+        _refuse_lists(query, "Spotify")
         return download_via_spotdl(query, cfg, dry_run=dry_run, on_progress=on_progress)
 
 

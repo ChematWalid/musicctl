@@ -9,3 +9,4 @@ pub mod programs;
 pub mod settings;
 #[cfg(test)]
 pub mod stand_in;
+pub mod title_bar;

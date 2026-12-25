@@ -5,6 +5,8 @@ jobs:
   real:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      NEXT: 99.0.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -40,6 +42,23 @@ jobs:
           dbus-run-session xvfb-run -s "-screen 0 1280x900x24"
           /usr/bin/python3 -u gui/click-through/linux.py
           "$RUNNER_TEMP/home/.local/bin/musicctl-gui" "$RUNNER_TEMP/home" "$RUNNER_TEMP/library/config.toml" pictures
+      - name: The files of a release, and those of a newer one
+        run: |
+          uv build --wheel
+          gui/archive.sh gui/target/release/musicctl-gui
+          python3 packaging/set_version.py "$NEXT"
+          uv build --wheel
+          (cd gui && cargo build --release --locked)
+          gui/archive.sh gui/target/release/musicctl-gui
+          git checkout -- .
+      - name: A musicctl from a clone updates itself in a terminal
+        run: python3 packaging/try_update.py dist "$NEXT" "$RUNNER_TEMP/clone"
+      - name: One from a release updates itself in the GUI, while a song plays
+        run: |
+          uv run python gui/click-through/library.py "$RUNNER_TEMP/library-of-another"
+          dbus-run-session xvfb-run -s "-screen 0 1280x900x24" \
+            /usr/bin/python3 -u gui/click-through/linux_update.py dist "$NEXT" \
+            "$RUNNER_TEMP/library-of-another" "$RUNNER_TEMP/another" pictures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

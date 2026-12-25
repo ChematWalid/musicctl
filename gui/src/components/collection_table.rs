@@ -1,6 +1,6 @@
 //! All artists or albums, a row for each.
 
-use cpui::{Align, Color, FontWeight, Response, TableColumn, Ui};
+use cpui::{Align, Color, FontWeight, Response, TableColumn, Theme, Ui};
 
 use super::bare_table::bare;
 use super::link_text::{Look, Words, artist_words, link_text};
@@ -11,7 +11,7 @@ use crate::state::asked::SongAction;
 use crate::state::covers::Art;
 use crate::state::library::{Playlist, Source};
 use crate::text::{count_plays, count_tracks};
-use crate::theme::{size, space, track_row};
+use crate::theme::{grown, size, space, track_row};
 
 /// An artist or album as its row shows it.
 pub struct Entry {
@@ -33,9 +33,22 @@ pub enum CollectionEvent {
     Songs(Source, SongAction),
 }
 
-fn columns<'a>() -> [TableColumn<'a>; 4] {
-    let number = |title| TableColumn::new(title).w(size::COLUMN_ADDED).align(Align::End);
-    [TableColumn::new("Name").w_fill(), number("More"), number("Songs"), number("Plays")]
+/// How much of the window the numbers may take from the names.
+const NUMBERS: f32 = 0.4;
+
+/// Whether there is room for the number of songs too.
+fn has_songs(ui: &Ui<'_>) -> bool {
+    3.0 * grown(&ui.theme(), size::COLUMN_ADDED) <= NUMBERS * ui.window_size().0
+}
+
+fn columns<'a>(theme: &Theme, songs: bool) -> Vec<TableColumn<'a>> {
+    let number = |title| TableColumn::new(title).w(grown(theme, size::COLUMN_ADDED)).align(Align::End);
+    let songs = songs.then(|| number("Songs"));
+    [TableColumn::new("Name").w_fill(), number("More")]
+        .into_iter()
+        .chain(songs)
+        .chain([number("Plays")])
+        .collect()
 }
 
 /// `entry` and `art` are asked for rows on screen only. `cursor` is the row of the keyboard. Returns the area
@@ -47,14 +60,16 @@ pub fn collection_table(
     entry: impl Fn(usize) -> Entry,
     mut art: impl FnMut(&Ui<'_>, &str) -> Art,
 ) -> (Option<CollectionEvent>, Response) {
-    let (columns, before, mut event) = (columns(), *cursor, None);
+    let songs = has_songs(ui);
+    let (columns, before, mut event) = (columns(&ui.theme(), songs), *cursor, None);
     let table = bare(ui, |ui| {
         let height = track_row(&ui.theme());
         let table = ui.table(&columns, count).row_height(height).selected(cursor).h_fill();
         table.show(|row, i| {
             let it = entry(i);
             event = row.cell(|ui| name(ui, &it, &art(ui, &it.file))).or(event.take());
-            for text in [it.more, count_tracks(it.tracks), count_plays(it.plays)] {
+            let tracks = songs.then(|| count_tracks(it.tracks));
+            for text in [Some(it.more), tracks, Some(count_plays(it.plays))].into_iter().flatten() {
                 row.cell(|ui| drop(ui.text(text).muted().tabular_nums(true)));
             }
         })

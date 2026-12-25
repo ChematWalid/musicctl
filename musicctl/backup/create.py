@@ -14,6 +14,7 @@ from ..core.config import MARK, MusicConfig
 from ..core.models import PlaylistEntry
 from ..core.naming import AUDIO_EXTENSIONS, sanitize_filename
 from ..core.progress import StepProgress, no_progress
+from ..core.rewriting import to_drive
 from ..core.secrets import SECRETS_PATH
 from ..errors import UnreadableError, UsageError
 from ..formats.m3u import M3U
@@ -140,6 +141,26 @@ def _collect(cfg: MusicConfig, audio: bool, report: BackupReport) -> tuple[dict[
     return texts, _tracks(cfg, audio, report)
 
 
+def _write_archive(tmp: Path, texts: dict[str, str], files: dict[str, Path], progress: StepProgress) -> None:
+    """Audio is compressed already."""
+    with (
+        open(tmp, "xb", opener=private) as raw,
+        zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as zf,
+    ):
+        listing: dict[str, dict[str, float]] = {}
+        for name, text in texts.items():
+            zf.writestr(name, text)
+            listing[name] = {"size": zf.getinfo(name).file_size}
+        for done, (name, path) in enumerate(files.items(), start=1):
+            mtime = path.stat().st_mtime
+            stored = path.suffix.lower() in AUDIO_EXTENSIONS
+            zf.write(path, name, zipfile.ZIP_STORED if stored else None)
+            listing[name] = {"size": zf.getinfo(name).file_size, "mtime": mtime}
+            progress(done, len(files), path.name)
+        about = {"format": FORMAT, "musicctl": __version__, "created": datetime.now(UTC).isoformat()}
+        zf.writestr(MANIFEST, json.dumps({**about, "files": listing}, ensure_ascii=False, indent=1))
+
+
 def create_backup(
     cfg: MusicConfig,
     target: Path,
@@ -149,8 +170,6 @@ def create_backup(
 ) -> BackupReport:
     """
     Write a backup of the library to `target` (mode 0600; appears only once complete).
-
-    Audio is compressed already.
 
     Raises:
         UsageError: If `target` exists.
@@ -168,22 +187,8 @@ def create_backup(
     tmp = target.with_name(f".{target.name}.tmp")
     remove(tmp, missing_ok=True)
     try:
-        with (
-            open(tmp, "xb", opener=private) as raw,
-            zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as zf,
-        ):
-            listing: dict[str, dict[str, float]] = {}
-            for name, text in texts.items():
-                zf.writestr(name, text)
-                listing[name] = {"size": zf.getinfo(name).file_size}
-            for done, (name, path) in enumerate(files.items(), start=1):
-                mtime = path.stat().st_mtime
-                stored = path.suffix.lower() in AUDIO_EXTENSIONS
-                zf.write(path, name, zipfile.ZIP_STORED if stored else None)
-                listing[name] = {"size": zf.getinfo(name).file_size, "mtime": mtime}
-                progress(done, len(files), path.name)
-            about = {"format": FORMAT, "musicctl": __version__, "created": datetime.now(UTC).isoformat()}
-            zf.writestr(MANIFEST, json.dumps({**about, "files": listing}, ensure_ascii=False, indent=1))
+        _write_archive(tmp, texts, files, progress)
+        to_drive(tmp)
         replace(tmp, target)
     finally:
         remove(tmp, missing_ok=True)

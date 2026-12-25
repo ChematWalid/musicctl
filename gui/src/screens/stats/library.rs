@@ -37,7 +37,7 @@ pub fn library(ui: &mut Ui<'_>, stats: &Sections, known: Known<'_>) -> Option<St
     };
     if let Some(first) = stats.genres.iter().find(|group| !group.name.is_empty()) {
         let sentence = format!("{} is your biggest genre", first.name);
-        let more = format!("{}, played {} times.", count_tracks(first.tracks), first.plays);
+        let more = format!("{}, {}.", count_tracks(first.tracks), count_plays(first.plays));
         finding(ui, None, &sentence, &[Words::plain(more)]);
     }
     ui.row().w_fill().gap(space::WIDE).items_start().children(|ui| {

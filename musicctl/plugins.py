@@ -16,54 +16,17 @@ import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import FunctionType, ModuleType
+from types import ModuleType
 from typing import Any, Literal
 
-from .commands.base import COMMANDS, CommandSpec
 from .core import config
 from .core.config import plugins_enabled
-from .download.providers import URL_PROVIDERS, UrlProvider
 from .errors import UnreadableError, UsageError
-from .formats import FORMATS, PlaylistFormat
-from .health import CHECKS, Check
-from .history import HISTORY, HistoryProvider
-from .language.expr import FIELDS, Field
-from .lyrics.sources import LYRIC_SOURCES, LyricSource
 from .platform.files import read_bytes, untrusted
 from .platform.reading import read_if_there
-from .query.stages import STAGES, Stage
 from .registry import Registry
-from .remotes import REMOTES, Remote
-from .services.home import SECTIONS
-from .sinks import SINKS, Sink
-from .smart.starters import STARTERS, Starter
-from .sources import SOURCES
-from .sources.base import Source
-from .tagging import GENRE_PROVIDERS
-from .tagging.base import GenreProvider
 
 log = logging.getLogger("musicctl")
-
-REGISTRIES: tuple[tuple[Registry[Any], Any], ...] = (
-    (COMMANDS, CommandSpec),
-    (SINKS, Sink),
-    (FORMATS, PlaylistFormat),
-    (URL_PROVIDERS, UrlProvider),
-    (HISTORY, HistoryProvider),
-    (CHECKS, Check),
-    (SOURCES, Source),
-    (FIELDS, Field),
-    (STAGES, Stage),
-    (STARTERS, Starter),
-    (SECTIONS, FunctionType),
-    (LYRIC_SOURCES, LyricSource),
-    (GENRE_PROVIDERS, GenreProvider),
-    (REMOTES, Remote),
-)
-"""
-Every extension point with the type its items must have. Importing them here also registers all built-ins
-first, so whatever appears while a plugin runs is the plugin's.
-"""
 
 
 @dataclass(frozen=True)
@@ -156,6 +119,8 @@ def _load_file(path: Path, check: Callable[[], object]) -> PluginFile:
     The module is noted first, since dataclasses look it up. Not with importlib: it would run a cached .pyc
     whose permissions nobody checked. A broken plugin must not break the command line: it is reported.
     """
+    from .commands.extension_points import REGISTRIES
+
     before = [(registry, dict(registry.items())) for registry, _type in REGISTRIES]
     module = ModuleType(f"musicctl_user_plugin_{path.stem}")
     module.__file__ = str(path)
@@ -164,7 +129,7 @@ def _load_file(path: Path, check: Callable[[], object]) -> PluginFile:
             return PluginFile(path, problem)
         sys.modules[module.__name__] = module
         exec(compile(read_bytes(path), str(path), "exec"), module.__dict__)
-        adds = _registered(before)
+        adds = _registered(before, [wanted for _registry, wanted in REGISTRIES])
         check()
     except (Exception, SystemExit) as exc:  # noqa: BLE001
         for registry, items in before:
@@ -176,10 +141,10 @@ def _load_file(path: Path, check: Callable[[], object]) -> PluginFile:
     return PluginFile(path, adds=adds)
 
 
-def _registered(before: list[tuple[Registry[Any], dict[str, Any]]]) -> dict[str, list[str]]:
+def _registered(before: list[tuple[Registry[Any], dict[str, Any]]], types: list[Any]) -> dict[str, list[str]]:
     """New names per registry kind. Raises `TypeError` for an item its registry cannot use."""
     adds: dict[str, list[str]] = {}
-    for (registry, known), (_registry, wanted) in zip(before, REGISTRIES, strict=True):
+    for (registry, known), wanted in zip(before, types, strict=True):
         for name, item in registry.items():
             if name in known:
                 continue

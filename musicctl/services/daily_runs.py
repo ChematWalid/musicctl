@@ -86,6 +86,12 @@ class Runs:
         """The last run that made the playlist `name`."""
         return next((run for run in self.made if run.name == name), None)
 
+    def joined(self, earlier: Runs) -> Runs:
+        """The same with what only `earlier` knows, such as those of a backup. No song loses its protection."""
+        made = {(run.name, run.made_on): run for run in (*earlier.made, *self.made)}
+        waiting = {(day.name, day.made_on): day for day in (*earlier.undecided, *self.undecided)}
+        return Runs(tuple(made.values()), self.spared | earlier.spared, tuple(waiting.values()))
+
     def with_spared(self, files: Iterable[str]) -> Runs:
         """The same, and `files` stay too."""
         return replace(self, spared=self.spared | frozenset(files))
@@ -110,17 +116,41 @@ def _to_leaving(row: dict[str, Any]) -> Leaving:
     return Leaving(str(row["name"]), made_on, until, tuple(map(str, row["files"])))
 
 
-def read(state_dir: Path) -> Runs:
-    """What is noted (nothing without the file). Raises `DamagedFileError` when it cannot be read."""
-    path = state_dir / FILENAME
+def parse(found: Any) -> Runs:
+    """
+    What the contents of the file say; an older one has only the runs.
+
+    Raises:
+        ValueError: If they are something else.
+    """
     try:
-        found = read_json_if_there(path, [])
         if isinstance(found, list):
             found = {"runs": found, "spared": []}
         rows, spared, undecided = found["runs"], found["spared"], found.get("undecided", [])
         made = sorted(map(_to_made, rows), key=lambda run: run.made_on, reverse=True)
         return Runs(tuple(made), frozenset(map(str, spared)), tuple(map(_to_leaving, undecided)))
-    except (ValueError, TypeError, LookupError, AttributeError) as exc:
+    except (TypeError, LookupError, AttributeError) as exc:
+        raise ValueError(f"unexpected contents: {exc!r}") from exc
+
+
+def contents(runs: Runs) -> dict[str, Any]:
+    """The reverse of `parse`."""
+    return {
+        "runs": [asdict(run) | {"made_on": run.made_on.isoformat()} for run in runs.made],
+        "spared": sorted(runs.spared),
+        "undecided": [
+            asdict(day) | {"made_on": day.made_on.isoformat(), "until": day.until.isoformat()}
+            for day in runs.undecided
+        ],
+    }
+
+
+def read(state_dir: Path) -> Runs:
+    """What is noted (nothing without the file). Raises `DamagedFileError` when it cannot be read."""
+    path = state_dir / FILENAME
+    try:
+        return parse(read_json_if_there(path, []))
+    except ValueError as exc:
         raise DamagedFileError(path, HOLDS, LOST, exc) from exc
 
 
@@ -135,12 +165,7 @@ def load(state_dir: Path) -> Runs:
 
 def write(state_dir: Path, runs: Runs) -> None:
     """Note `runs` instead of what the file has."""
-    found = {
-        "runs": list(map(asdict, runs.made)),
-        "spared": sorted(runs.spared),
-        "undecided": list(map(asdict, runs.undecided)),
-    }
-    atomic_write_text(state_dir / FILENAME, json.dumps(found, ensure_ascii=False, default=date.isoformat))
+    atomic_write_text(state_dir / FILENAME, json.dumps(contents(runs), ensure_ascii=False))
 
 
 def change(state_dir: Path, work: Callable[[Runs], Runs]) -> bool:

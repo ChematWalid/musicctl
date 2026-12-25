@@ -14,13 +14,14 @@ from ..platform.reading import read_json_if_there
 from .damaged import DamagedFileError
 from .fsutil import atomic_write_text
 
+FILENAME = "favourites.json"
 HOLDS = "which playlists you keep at the top"
 LOST = "No playlist is at the top then, until you pin them again."
 
 
 def favourites_path(state_dir: Path) -> Path:
     """Where the names are kept."""
-    return state_dir / "favourites.json"
+    return state_dir / FILENAME
 
 
 def load_favourites(state_dir: Path) -> set[str]:

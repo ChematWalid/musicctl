@@ -76,7 +76,7 @@ fn a_preview_that_loads_can_be_cancelled() {
     let (client, mut harness) = discover();
     hold(&client);
     harness.click(Role::Button, "Preview: New - First");
-    job(&mut harness, Job::can_cancel);
+    job(&mut harness, |job| job.entry.is_some());
     assert!(shows(&harness, "Loading…"));
     harness.click(Role::Button, "Cancel: New - First");
     job(&mut harness, |job| job.cancelled);
@@ -175,7 +175,7 @@ fn a_download_shows_how_far_it_is_and_ends_in_the_library() {
     hold(&client);
     harness.click(Role::Button, "Add to a playlist: New - First");
     harness.click(Role::MenuItem, "Other");
-    job(&mut harness, Job::can_cancel);
+    job(&mut harness, |job| job.entry.is_some());
     assert!(shows(&harness, "Downloading…"));
     client.say(json!({"type": "progress", "job": 1, "done": 40.0, "total": 100.0, "message": ""}));
     job(&mut harness, |job| job.done == 40.0);

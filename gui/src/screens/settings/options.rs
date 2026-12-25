@@ -105,6 +105,7 @@ fn choose(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting) {
     };
     let setting = setting.clone();
     shared.choose(ui, dialog.title(setting.label.clone()), move |model, ui, chosen| {
+        model.settings.drafts.texts.remove(&setting.key);
         model.shared.save_setting(ui, &setting, &chosen[0].to_string_lossy().into());
     });
 }

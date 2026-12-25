@@ -121,6 +121,7 @@ COMMAND = register(
         run,
         mutates=False,
         without_library=("*",),
+        without_settings=("off",),
         interactive=("password", "serve"),
         title=title,
         check=check,

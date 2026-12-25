@@ -26,7 +26,7 @@ fn own(changes: &Value) -> Value {
 }
 
 /// The first start of this version after `before`, with these answers to a look when it is due and to one by hand.
-fn first_start(
+pub fn first_start(
     name: &str,
     before: &Value,
     due: Value,

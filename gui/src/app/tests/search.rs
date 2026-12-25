@@ -366,7 +366,7 @@ fn songs_that_were_found_have_hearts() {
     harness.key(cpui::Key::Down);
     harness.settle();
     calls(&client);
-    harness.click(Role::Button, "Like");
+    harness.click(Role::Button, "Like: Kettle 1");
     until_called(&client, &mut harness, "like -- Kettle 1.mp3");
 }
 

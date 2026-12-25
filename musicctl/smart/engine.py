@@ -35,8 +35,8 @@ def smart_filter(fn: SmartFilter) -> SmartFilter:
 
 @smart_filter
 def match_artist(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
-    """Any of `artist` appears in the track's artist (or label)."""
-    haystack = fold(f"{c.artist} {c.label}")
+    """Any of `artist` appears in the track's artist, in the tags or in the label."""
+    haystack = fold(f"{c.artist} {c.label.partition(' - ')[0]}")
     return not rule.artist or any(fold(a) in haystack for a in rule.artist)
 
 
@@ -50,7 +50,7 @@ def match_title(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
 @smart_filter
 def match_genre(rule: SmartRule, c: Candidate, ctx: EvalContext) -> bool:
     """Any of `genre` appears in the genre tag."""
-    return not rule.genre or any(fold(g) in fold(c.tags.genre) for g in rule.genre)
+    return not rule.genre or any(fold(g) in fold("\n".join(c.tags.genres)) for g in rule.genre)
 
 
 @smart_filter

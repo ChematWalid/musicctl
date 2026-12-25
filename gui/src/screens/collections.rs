@@ -28,7 +28,9 @@ pub struct Lists {
 impl Lists {
     pub fn artists(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections) {
         known.read_artists(ui, shared);
-        top(ui, shared, (Page::Artists, self.back.as_deref()), &mut known.artists, ARTIST_ORDERS);
+        if top(ui, shared, (Page::Artists, self.back.as_deref()), &mut known.artists, ARTIST_ORDERS) {
+            self.artist = None;
+        }
         list(ui, shared, &known.artists, &mut self.artist, |artist: &Artist| Entry {
             name: artist.name.clone(),
             artist: String::new(),
@@ -46,7 +48,9 @@ impl Lists {
 
     pub fn albums(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, known: &mut Collections) {
         known.read_albums(ui, shared);
-        top(ui, shared, (Page::Albums, self.back.as_deref()), &mut known.albums, ALBUM_ORDERS);
+        if top(ui, shared, (Page::Albums, self.back.as_deref()), &mut known.albums, ALBUM_ORDERS) {
+            self.album = None;
+        }
         list(ui, shared, &known.albums, &mut self.album, |album: &Album| Entry {
             name: album.name.clone(),
             artist: album.artist.clone(),
@@ -59,14 +63,15 @@ impl Lists {
     }
 }
 
-/// The way back, the switch to the songs, and the order.
+/// The way back, the switch to the songs, and the order. Returns whether another order was chosen.
 fn top<T>(
     ui: &mut Ui<'_>,
     shared: &Shared,
     (page, back): (Page, Option<&str>),
     list: &mut List<T>,
     orders: &[Order],
-) {
+) -> bool {
+    let mut sorted = false;
     let order = |ui: &mut Ui<'_>| {
         ui.text("Sort by").muted();
         let width = grown(&ui.theme(), size::INPUT_KIND);
@@ -74,11 +79,13 @@ fn top<T>(
         keep_keys(&sort);
         if sort.changed() {
             list.rows.reload();
+            sorted = true;
         }
     };
     if let Some(page) = library_tabs(ui, page, back, order) {
         shared.later(ui, move |model, ui| model.show_library(ui, page));
     }
+    sorted
 }
 
 /// Another order begins at its top.

@@ -214,14 +214,14 @@ impl Shared {
         let earlier = setting.action == Action::EarlierDays;
         let Some((title, danger)) = setting.question(value) else {
             self.show_setting(&key, value);
-            self.write_setting(ui, args, key, done, false);
+            self.write_setting(ui, args, key, done, (value.clone(), false));
             return;
         };
         let confirm = if setting.kind == Kind::Switch { "Turn on" } else { "Save" };
         let value = value.clone();
         self.ask(ui, title, danger, confirm, move |model, ui| {
             model.shared.show_setting(&key, &value);
-            model.shared.write_setting(ui, args, key, done, earlier);
+            model.shared.write_setting(ui, args, key, done, (value, earlier));
         });
     }
 
@@ -233,8 +233,16 @@ impl Shared {
         }
     }
 
-    /// `earlier`: asks then about the days that were there before.
-    fn write_setting(&mut self, ui: &Ui<'_>, args: Vec<String>, key: String, done: String, earlier: bool) {
+    /// What was typed since `value` was sent stays in its field. `earlier`: asks then about the days that were there
+    /// before.
+    fn write_setting(
+        &mut self,
+        ui: &Ui<'_>,
+        args: Vec<String>,
+        key: String,
+        done: String,
+        (value, earlier): (Value, bool),
+    ) {
         self.act_then(ui, args, done, move |model, ui| {
             model.phone.status.reload();
             if key == MODE {
@@ -243,12 +251,23 @@ impl Shared {
             if earlier {
                 model.daily.offer_earlier(ui, &mut model.shared);
             }
-            model.settings.drafts.texts.remove(&key);
+            let texts = &mut model.settings.drafts.texts;
+            texts.retain(|of, text| {
+                *of != key || !value.is_null() && typed_value(text, value.is_array()) != value
+            });
             model.config_changed();
             model.daily.reload();
             model.sinks.reload();
         });
     }
+}
+
+/// What `text` in the field of a setting stands for: one text, or one in each of the `lines`.
+pub fn typed_value(text: &str, lines: bool) -> Value {
+    if lines {
+        return text.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
+    }
+    text.trim().into()
 }
 
 impl Model {

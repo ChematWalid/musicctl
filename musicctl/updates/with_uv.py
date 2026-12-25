@@ -7,6 +7,7 @@ from pathlib import Path
 
 from ..errors import MusicctlError
 from . import gui, swap
+from .mark import environment
 from .programs import needed, run
 from .receipt import Receipt, options, read
 
@@ -15,7 +16,7 @@ WHEEL = "musicctl-{}-py3-none-any.whl"
 
 def receipt() -> Receipt:
     """That of this installation. Raises `MusicctlError` when it is gone."""
-    if found := read(swap.environment()):
+    if found := read(environment()):
         return found
     raise MusicctlError("uv does not know this musicctl any more. Nothing was changed.")
 
@@ -48,7 +49,7 @@ def make_environment(itself: Path, version: str, more: dict[Path, Path]) -> None
     said = run([new / "bin" / "musicctl", "--version"], f"musicctl {version} does not start")
     if said.strip() != f"musicctl {version}" or read(new) is None:
         raise MusicctlError(f"What uv made is not musicctl {version}. Nothing was changed.")
-    swap.written_for(new, {new: swap.environment(), scripts: now.scripts["musicctl"].parent, **more})
+    swap.written_for(new, {new: environment(), scripts: now.scripts["musicctl"].parent, **more})
     swap.settle_new_environment()
 
 

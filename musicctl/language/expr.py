@@ -37,11 +37,13 @@ class Field:
         kind: Decides which operators and values are accepted.
         get: Reads the property of one track.
         help: One line for the reference.
+        many: A track can have several; `get` gives one per line, and `=` and `~` are about each.
     """
 
     kind: Literal["text", "number", "flag"]
     get: Callable[[Candidate, EvalContext], Value]
     help: str
+    many: bool = False
 
 
 FIELDS: Registry[Field] = Registry("filter field", "musicctl.filter_fields")
@@ -68,13 +70,16 @@ def field_name(text: str) -> str:
     return text.lower().replace("-", "_")
 
 
-def _text_term(get: Callable[[Candidate, EvalContext], Value], op: str, value: str) -> Predicate:
+def _text_term(field: Field, op: str, value: str) -> Predicate:
+    get = field.get
     if op == "~":
-        pattern = re.compile(value, re.IGNORECASE)
+        pattern = re.compile(value, re.IGNORECASE | (re.MULTILINE if field.many else 0))
         return lambda c, ctx: pattern.search(str(get(c, ctx))) is not None
     want = fold(value)
     if op == ":":
         return lambda c, ctx: want in fold(str(get(c, ctx)))
+    if field.many:
+        return lambda c, ctx: (want in fold(str(get(c, ctx))).split("\n")) == (op == "=")
     return lambda c, ctx: (fold(str(get(c, ctx))) == want) == (op == "=")
 
 
@@ -97,7 +102,7 @@ def _term(term: Term, source: Source) -> Predicate:
         if op not in _TEXT_OPS:
             raise source.error(f"'{name}' is text: use one of {' '.join(_TEXT_OPS)}", *at_op)
         try:
-            return _text_term(get, op, raw)
+            return _text_term(field, op, raw)
         except (re.error, OverflowError, RecursionError) as exc:
             raise source.error(f"Invalid pattern for '{name}': {exc}", *at_value) from exc
     if op == "~":
@@ -115,7 +120,7 @@ def _term(term: Term, source: Source) -> Predicate:
 def _plain_text(c: Candidate, ctx: EvalContext) -> str:
     """What a word without a field is looked for in."""
     tags = ctx.tags_of(c)
-    return f"{c.label} {c.filename} {tags.album} {tags.genre}"
+    return f"{c.label} {c.filename} {tags.artist} {tags.title} {tags.album} {' '.join(tags.genres)}"
 
 
 def check(node: Filter | None, source: Source) -> Predicate:
@@ -215,10 +220,12 @@ for _name, _field in {
     "artist": Field("text", lambda c, ctx: ctx.tags_of(c).artist or c.artist, "artist"),
     "title": Field("text", lambda c, ctx: ctx.tags_of(c).title or c.title, "title"),
     "album": Field("text", lambda c, ctx: ctx.tags_of(c).album, "album"),
-    "genre": Field("text", lambda c, ctx: ctx.tags_of(c).genre, "genre"),
+    "genre": Field("text", lambda c, ctx: "\n".join(ctx.tags_of(c).genres), "genre", many=True),
     "file": Field("text", lambda c, ctx: c.filename, "filename in Tracks/"),
     "lyrics": Field("text", lambda c, ctx: ctx.lyrics.get(c.filename, ""), "lyrics text"),
-    "playlist": Field("text", lambda c, ctx: ctx.playlists_of(c), "name of a playlist containing it"),
+    "playlist": Field(
+        "text", lambda c, ctx: ctx.playlists_of(c), "name of a playlist containing it", many=True
+    ),
     "script": Field(
         "text", lambda c, ctx: scripts(c.label), "writing system of artist and title: arabic, latin..."
     ),

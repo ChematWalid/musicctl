@@ -19,8 +19,10 @@ fn start_liked() -> (Arc<Fake>, Harness<Gui>) {
     (client, harness)
 }
 
-fn hearts(harness: &Harness<Gui>, name: &str) -> usize {
-    harness.all(Role::Button).iter().filter(|it| it.name() == Some(name)).count()
+/// Those that do this, for any song.
+fn hearts(harness: &Harness<Gui>, does: &str) -> usize {
+    let named = |name: &str| name.split(": ").next() == Some(does);
+    harness.all(Role::Button).iter().filter(|it| it.name().is_some_and(named)).count()
 }
 
 fn press(harness: &mut Harness<Gui>, keys: &str) {
@@ -65,10 +67,7 @@ fn the_heart_of_a_row_and_its_menu() {
     harness.move_to(rows[1].center());
     harness.settle();
     assert_eq!(hearts(&harness, "Like"), 2, "in the row too");
-    let row = rows[1].rect();
-    let all = harness.all(Role::Button);
-    let heart = all.iter().find(|it| it.name() == Some("Like") && row.contains(it.center().0, it.center().1));
-    harness.click_at(heart.unwrap().center());
+    harness.click(Role::Button, "Like: Two");
     assert_eq!(until_called(&client, &mut harness, "like"), ["like -- Two.mp3"]);
     choose(&mut harness, 0, "Remove from Liked");
     assert_eq!(until_called(&client, &mut harness, "unlike"), ["unlike -- One.mp3"]);
@@ -89,7 +88,7 @@ fn unliking_in_the_liked_playlist_offers_undo() {
     harness.app.browse.source = Source::Playlist("Liked".into());
     harness.app.shared.stale = true;
     wait(&mut harness, |gui| idle(gui) && gui.browse.shown().len() == 1);
-    harness.click(Role::Button, "Remove from Liked");
+    harness.click(Role::Button, "Remove from Liked: One");
     until(&mut harness, "Removed from Liked");
     wait(&mut harness, idle);
     harness.click(Role::Button, "Undo");

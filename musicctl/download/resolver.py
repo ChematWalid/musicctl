@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ..core.config import MusicConfig
 from ..core.downloading import keep_song, take_turn
-from ..core.fsutil import leads_to, link_or_copy, on_another_computer
+from ..core.fsutil import file_named, leads_to, link_or_copy, on_another_computer
 from ..core.merged import merged_files
 from ..core.models import TrackResult
 from ..core.naming import AUDIO_EXTENSIONS
@@ -135,8 +135,8 @@ def resolve_and_download(
         YouTubeRefusesError: If YouTube refuses this computer.
         LibraryBusyError: If others download for too long.
     """
-    if query and Path(query).expanduser().is_file():
-        src = Path(query).expanduser().resolve()
+    if query and (named := file_named(query)):
+        src = named.resolve()
         return _reused(src, into_library(cfg, src, dry_run), "Reusing local file", on_progress)
 
     provider = provider_for(query) if query else None

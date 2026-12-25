@@ -71,7 +71,7 @@ fn line(action: &Value) -> String {
 impl Query {
     /// Reads what can be typed, until there is a result to show instead.
     pub fn read_help(&mut self, ui: &Ui<'_>, shared: &Shared) {
-        if self.result.is_new() && self.help.is_new() {
+        if self.result.value.is_none() && !self.result.loading && self.help.is_new() {
             shared.load(ui, &mut self.help, |model| &mut model.query.help, |c| read(c.capabilities()?));
         }
     }

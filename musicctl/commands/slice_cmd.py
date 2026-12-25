@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 
+from ..core.positions import at_least_one
 from ..errors import EXIT_USAGE
 from ..ops.transform import SliceSpec, slice_into
 from ..ui.plural import count
@@ -17,14 +18,21 @@ log = logging.getLogger("musicctl")
 def configure(p: argparse.ArgumentParser) -> None:
     """Arguments for `slice`."""
     p.add_argument("source", help="Source playlist name")
-    p.add_argument("dest", nargs="?", default="", help="New sub-playlist name (or use --into)")
     p.add_argument(
-        "-o", "--out", "--into", dest="dest_flag", default="", metavar="NAME", help="New sub-playlist name"
+        "dest",
+        nargs="?",
+        default="",
+        help="Name of the sub-playlist (or use --into). One that is there is replaced",
+    )
+    p.add_argument(
+        "-o", "--out", "--into", dest="dest_flag", default="", metavar="NAME", help="Name of the sub-playlist"
     )
     p.add_argument(
         "--range", dest="range_spec", default="", metavar="A:B", help="1-based slice range (e.g. 1:50)"
     )
-    p.add_argument("--random", dest="random_n", type=int, default=0, metavar="N", help="Pick N random songs")
+    p.add_argument(
+        "--random", dest="random_n", type=at_least_one, default=0, metavar="N", help="Pick N random songs"
+    )
     p.add_argument("--artist", default="", help="Filter by artist substring")
     p.add_argument("--match", default="", help="Filter by title/filename substring")
     p.add_argument(

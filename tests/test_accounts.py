@@ -149,3 +149,19 @@ def test_spotify_token_is_where_spotdl_keeps_it() -> None:
 )
 def test_options_that_do_not_belong_together(ready: Service, args: str) -> None:
     assert ready.command(["auth", *args.split()])["error"]["exit_code"] == 2
+
+
+def test_the_key_of_lastfm_is_never_readable_by_others(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not even until its rights are set: the file has them when it is made."""
+    modes: list[object] = []
+    monkeypatch.setattr(lastfm, "atomic_write_text", lambda path, text, mode=None: modes.append(mode))
+    monkeypatch.setattr(Path, "chmod", lambda *_: None)
+    monkeypatch.setattr(lastfm, "_stored", lambda cfg: {"pending_token": "t"})
+    monkeypatch.setattr(lastfm, "require_secret", lambda name: "x")
+    session = {"key": SECRET, "name": "me"}
+    monkeypatch.setattr(lastfm, "call", lambda *_, **__: {"token": "t", "session": session})
+    lastfm.start_auth(cfg)
+    lastfm.finish_auth(cfg)
+    assert modes == [0o600, 0o600]

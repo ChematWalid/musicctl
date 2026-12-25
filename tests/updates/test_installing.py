@@ -12,13 +12,14 @@ from typing import Any
 
 import pytest
 
-from musicctl import __version__, cli
+from musicctl import __version__
 from musicctl.cli import main
 from musicctl.core.activity import ActivityLog
 from musicctl.core.config import MusicConfig
 from musicctl.core.lock import LOCK_FILENAME, library_lock
 from musicctl.platform.processes import identity
 from musicctl.updates import idle, installing, kinds, memory, swap, with_setup, with_uv
+from musicctl.updates.mark import MARK
 from tests.updates.conftest import Ask
 from tests.updates.releases import GUI, INSTALL, NEW, SETUP, WHEEL, Computer, GitHub, packed
 
@@ -168,7 +169,7 @@ def test_what_was_only_not_tidied_up_is_kept(
 
 def test_nobody_repairs_an_update_that_goes_on(computer: Computer) -> None:
     mark = {"version": NEW, "process": identity(os.getpid())}
-    (computer.environment / swap.MARK).write_text(json.dumps(mark))
+    (computer.environment / MARK).write_text(json.dumps(mark))
     assert not swap.repair() and computer.left_over
 
 
@@ -178,7 +179,8 @@ def test_a_repair_that_fails_is_told_and_the_command_runs(
     def fails() -> bool:
         raise PermissionError("not allowed")
 
-    monkeypatch.setattr(cli, "repair", fails)
+    (computer.environment / MARK).touch()
+    monkeypatch.setattr(swap, "repair", fails)
     with pytest.raises(SystemExit):
         main(["--version"])
     told = capsys.readouterr()

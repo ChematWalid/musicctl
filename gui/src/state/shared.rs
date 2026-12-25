@@ -32,6 +32,7 @@ use super::smart::Unsaved;
 use super::trail::Scrolled;
 use super::waiting::Waiting;
 use crate::look::Look;
+use crate::theme::size;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
@@ -106,6 +107,8 @@ pub struct Shared {
     pub look: Look,
     /// How far the page is scrolled.
     pub scrolled: Scrolled,
+    /// The system draws no bar above the GUI: its buttons are at the top right of the page.
+    pub own_bar: bool,
 }
 
 impl Shared {
@@ -145,8 +148,14 @@ impl Shared {
             dragged: None,
             look: Look::default(),
             scrolled: Scrolled::default(),
+            own_bar: false,
         };
         (shared, inbox)
+    }
+
+    /// How much lower the sidebar and the pages begin, to be clear of the buttons of a bar of our own.
+    pub fn top(&self) -> f32 {
+        if self.own_bar { size::BELOW_BUTTONS } else { 0.0 }
     }
 
     /// Forwards what musicctl reports to [`Model::event`]. Sending fails only when the window is gone.

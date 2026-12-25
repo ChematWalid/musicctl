@@ -18,7 +18,7 @@ fn refused() -> (Arc<Fake>, Harness<Gui>) {
     harness.app.page = Page::Playlists;
     harness.app.model.library_changed();
     until(&mut harness, WHY);
-    until(&mut harness, "Not available");
+    until(&mut harness, "Read playlists again");
     harness.settle();
     (client, harness)
 }
@@ -57,7 +57,7 @@ fn a_message_goes_when_the_page_says_the_same_later() {
     assert!(harness.app.error.is_shown());
     refuse_all(&client);
     harness.app.model.library_changed();
-    until(&mut harness, "Not available");
+    until(&mut harness, "Read playlists again");
     harness.settle();
     assert!(!harness.app.error.is_shown());
 }
@@ -78,7 +78,7 @@ fn the_player_does_not_say_it_too() {
     window.state.page = Page::Playlists;
     let mut harness = Harness::with(Setup::new(), Gui::new(client, window));
     harness.resize(1200, 760);
-    until(&mut harness, "Not available");
+    until(&mut harness, "Read playlists again");
     wait(&mut harness, |gui| !gui.shared.controls.is_waiting());
     harness.settle();
     picture(&harness, "once-from-the-start");

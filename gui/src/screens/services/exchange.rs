@@ -121,7 +121,8 @@ impl Exchange {
     fn compare(&self, ui: &mut Ui<'_>, shared: &mut Shared, difference: &mut Loaded<Value>) {
         let (one, service) = (self.pull.len() == 1, &self.remote);
         let compare = ui.button("Compare").icon(IconName::Eye).outline();
-        let compare = compare.disabled(!one || service.is_empty() || difference.loading);
+        let compare =
+            compare.disabled(!one || service.is_empty() || difference.loading).focusable_when_disabled(true);
         if compare.tooltip("Choose one playlist to compare").clicked() {
             let args = args!["diff", format!("--remote={service}"), "--", self.pull[0].as_str()];
             let title = format!("Compare {} with {}", self.pull[0], self.remote_name(shared));

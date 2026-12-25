@@ -16,7 +16,7 @@ from ..services import suggestions
 from ..services.recommend import next_available_playlist_name
 from ..services.suggestions import Recommendation
 from ..ui.plural import count
-from .args import add_dup_flags, add_no_pin, add_no_refresh
+from .args import add_dup_flags, add_no_pin, add_no_refresh, add_position
 from .base import CommandSpec, Context, register
 from .recommend_daily import include_earlier, keep, make_daily, show_days
 from .recommend_save import download, save
@@ -110,7 +110,7 @@ def _add_targets(p: argparse.ArgumentParser) -> None:
         metavar="DEST",
         help="Add recommendations directly to playlists",
     )
-    p.add_argument("--at", default="end", metavar="POS", help="Insert position when using -p/--playlist")
+    add_position(p, "Insert position when using -p/--playlist")
     add_dup_flags(p)
     add_no_pin(p)
     add_no_refresh(p)
@@ -125,6 +125,10 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
         raise UsageError(f"Use `recommend {'|'.join(TAKE_URLS)} URL...`; the others take no address.")
     if args.if_due and not args.daily:
         raise UsageError("--if-due goes with --daily.")
+    if args.daily and args.save:
+        raise UsageError("--daily has a name of its own for the playlist: it does not go with --save.")
+    if args.action and (args.daily or args.save or args.playlist):
+        raise UsageError(f"`recommend {args.action}` finds no songs: leave out --daily, --save and -p.")
     if args.keep_as and args.action != "keep":
         raise UsageError("--as goes with `recommend keep`.")
     if args.include_earlier and args.action != "days":

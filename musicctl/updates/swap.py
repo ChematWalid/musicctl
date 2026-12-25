@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -24,6 +23,7 @@ from ..platform.processes import identity
 from ..platform.reading import read_if_there
 from ..platform.writing import atomic_write_bytes, atomic_write_text
 from . import gui
+from .mark import MARK, environment
 from .memory import Attempt
 from .receipt import RECEIPT, Receipt, read
 
@@ -31,12 +31,6 @@ STAGE = ".musicctl-update"
 """Beside the environments of uv, so on the same file system. uv takes no name with a dot at its start for a tool."""
 SCRIPTS = "scripts"
 """In `STAGE`: where uv puts the links to the commands of the new environment."""
-MARK = "musicctl-update.json"
-
-
-def environment() -> Path:
-    """The folder that this Python runs in."""
-    return Path(sys.prefix)
 
 
 def stage() -> Path:

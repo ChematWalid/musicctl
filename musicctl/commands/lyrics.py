@@ -142,6 +142,8 @@ def _live(ctx: Context) -> int:
 
 def _plugin(ctx: Context) -> int:
     """Execute `lyrics plugin`. cliamp 3 does not tell plugins which terminal it runs in."""
+    if ctx.dry_run:
+        raise UsageError("The plugin would be copied to cliamp, and trusted there. Nothing was changed.")
     target = install_plugin()
     text = f"Installed and trusted {target}. Restart cliamp, then press v until 'Lyrics' appears (V = fullscreen)."
     rtl = {"kitty": '"kitty"', "off": "false"}.get(terminal_mode())

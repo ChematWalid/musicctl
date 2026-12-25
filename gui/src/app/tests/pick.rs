@@ -48,7 +48,7 @@ fn some_words_become_a_song_in_the_playlist() {
         harness.type_text(WORDS);
         harness.key(cpui::Key::Enter);
         draw_until(&mut harness, "the search", |harness| {
-            harness.app.shared.jobs.all().first().is_some_and(crate::state::jobs::Job::can_cancel)
+            harness.app.shared.jobs.all().first().is_some_and(|job| job.entry.is_some())
         });
         assert_eq!(calls(&client), [format!("add --playlist=Mix -- {WORDS}")]);
         let number = job(&harness);

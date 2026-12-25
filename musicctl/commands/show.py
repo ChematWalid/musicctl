@@ -83,7 +83,7 @@ def run(ctx: Context) -> int:
     text = [f"{k:<10} {', '.join(v) if isinstance(v, list) else v}" for k, v in row.items() if v]
     ctx.out.emit(
         row | extra | {"lyrics": lyrics, "timed": _timed(path) if lyrics else []},
-        "\n".join([*text, "", *lyrics.splitlines()[: ctx.args.lines]]).rstrip(),
+        "\n".join([*text, "", *lyrics.splitlines()[: ctx.args.lines or None]]).rstrip(),
     )
     return 0
 

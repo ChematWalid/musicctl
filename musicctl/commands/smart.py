@@ -9,21 +9,18 @@ import tomllib
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import asdict, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..core.lock import library_lock
 from ..core.toml import set_key
 from ..errors import NameTakenError, PlaylistNotFoundError, UsageError
-from ..history import HISTORY
-from ..ops.playlists import delete, usable_name
-from ..smart.context import EvalContext
-from ..smart.engine import evaluate
-from ..smart.refresh import configured_rules, refresh_rules
-from ..smart.rules import SmartRule, parse_rule, put_rule, same_name, stored_name
+from ..smart.rules import SmartRule, configured_rules, parse_rule, put_rule, same_name, stored_name
 from ..smart.starters import STARTERS
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
-from .config_cmd import rewrite_config
+
+if TYPE_CHECKING:
+    from ..smart.context import EvalContext
 
 log = logging.getLogger("musicctl")
 
@@ -67,6 +64,8 @@ def _given_rule(args: argparse.Namespace, name: str) -> SmartRule:
         raise UsageError('--rule must be a JSON object such as {"genre": ["rap"]}')
     rule = parse_rule(name, table)
     if rule.history:
+        from ..history import HISTORY
+
         HISTORY.get(rule.history)
     return rule
 
@@ -88,6 +87,8 @@ def _list(ctx: Context) -> None:
 
 def _labels(rules: list[SmartRule], context: EvalContext) -> dict[str, list[str]]:
     """The songs of each rule. Among several, one that names a playlist that is gone only gets a warning."""
+    from ..smart.engine import evaluate
+
     found = {}
     for rule in rules:
         try:
@@ -114,6 +115,8 @@ def _preview(ctx: Context) -> None:
 
 
 def _refresh(ctx: Context) -> None:
+    from ..smart.refresh import refresh_rules
+
     rules = _select(ctx)
     if ctx.dry_run:
         results = refresh_rules(ctx.cfg, ctx.store, rules, dry_run=True, progress=ctx.steps())
@@ -142,6 +145,9 @@ def _refuse_taken(ctx: Context, name: str) -> None:
 
 
 def _save(ctx: Context) -> None:
+    from ..ops.playlists import usable_name
+    from .config_cmd import rewrite_config
+
     wanted = usable_name(ctx.args.names[0])
     rule = _given_rule(ctx.args, wanted)
 
@@ -159,6 +165,9 @@ def _save(ctx: Context) -> None:
 
 def _delete(ctx: Context) -> None:
     """The library is locked first: when the library is busy, the rule stays too."""
+    from ..ops.playlists import delete
+    from .config_cmd import rewrite_config
+
     [name] = ctx.args.names
     deleted = ""
 

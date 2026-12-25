@@ -106,8 +106,29 @@ def write(path: Path, lines: list[LyricLine], playlists: Path) -> None:
 
     `playlists` has the folders with links to the song.
     """
+    atomic_write_text(sidecar(path), render(lines))
+    _write_tags(path, lines, playlists)
+
+
+def embed(path: Path, playlists: Path) -> None:
+    """
+    Put the timed lines that `read` finds where players like cliamp read them. A `.lrc` that is there stays as it is.
+
+    Raises:
+        MusicctlError: If the `.lrc` is in another encoding than UTF-8: its letters would be lost in the tag.
+    """
+    lines, lrc = read(path).lines, sidecar(path)
+    try:
+        there = read_if_there(lrc) is not None
+    except UnicodeDecodeError as exc:
+        raise MusicctlError(f"{lrc.name} is not in UTF-8. Save it as UTF-8 in a text editor.") from exc
+    if not there:
+        atomic_write_text(lrc, render(lines))
+    _write_tags(path, lines, playlists)
+
+
+def _write_tags(path: Path, lines: list[LyricLine], playlists: Path) -> None:
     text = render(lines)
-    atomic_write_text(sidecar(path), text)
     if path.suffix.lower() != ".mp3":
         return
     with rewriting(path, playlists) as copy:

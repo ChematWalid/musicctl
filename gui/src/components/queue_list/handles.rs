@@ -1,8 +1,9 @@
 //! What a row of the queue has to take it out and to move it.
 
-use cpui::{IconName, Theme, Ui};
+use cpui::{IconName, Ui};
 
 use super::{Carried, Pass, QueueEvent};
+use crate::components::drag_rows::handle;
 use crate::state::queue::QueueTrack;
 
 pub fn remove_button(ui: &mut Ui<'_>, track: &QueueTrack, at: usize, pass: &mut Pass) {
@@ -17,11 +18,5 @@ pub fn remove_button(ui: &mut Ui<'_>, track: &QueueTrack, at: usize, pass: &mut 
 
 /// The handle that drags `track`.
 pub fn grip(ui: &mut Ui<'_>, track: &QueueTrack, shown: bool) {
-    let t = ui.theme();
-    let quiet = Theme { foreground: t.muted_foreground, ..t };
-    ui.with_theme(if shown { t } else { quiet }, |ui| {
-        let grip = ui.button(format_args!("Drag {}", track.title)).icon(IconName::GripVertical);
-        let grip = grip.icon_only().ghost().small().tab_stop(false).tooltip("Drag to move").response();
-        ui.drag_source(&grip, || Carried(track.id.clone()));
-    });
+    handle(ui, &track.title, shown, || Carried(track.id.clone()));
 }
