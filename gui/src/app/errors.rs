@@ -5,7 +5,7 @@ use cpui::Ui;
 use super::Gui;
 use crate::components::problem::take_told;
 use crate::state::controls::PLAYER;
-use crate::state::message::message;
+use crate::state::message::{close_message, message};
 use crate::state::problem::Lead;
 
 impl Gui {
@@ -16,7 +16,7 @@ impl Gui {
             self.error.close(ui);
         }
         if told.contains(&self.shared.controls.error) {
-            ui.close_toast(PLAYER);
+            close_message(ui, PLAYER);
             self.shared.controls.error.clear();
         }
         if let Some(error) = self.shared.error.take().filter(|error| !told.contains(&error.text)) {

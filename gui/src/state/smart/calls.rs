@@ -180,24 +180,18 @@ impl Shared {
 
     /// The rule may be spelled as an older one that only differs in case.
     fn write_smart(&mut self, ui: &Ui<'_>, rule: &Rule) {
-        self.editing = true;
         let args = args!["smart", "save", format!("--rule={}", rule.json()), "--", rule.name.trim()];
         let name = rule.name.trim().to_owned();
-        self.call(
-            ui,
-            move |client| client.command(&args),
-            move |model, ui, result| {
-                model.shared.editing = false;
-                match result.map_err(Problem::from).and_then(Envelope::worked) {
-                    Ok(saved) => {
-                        let name = saved.data["name"].as_str().unwrap_or(&name).to_owned();
-                        model.smart.saved();
-                        model.shared.rebuild_smart(ui, name);
-                    }
-                    Err(error) => model.smart.refused(error),
+        self.change(ui, args, move |model, ui, result| {
+            match result.map_err(Problem::from).and_then(Envelope::worked) {
+                Ok(saved) => {
+                    let name = saved.data["name"].as_str().unwrap_or(&name).to_owned();
+                    model.smart.saved();
+                    model.shared.rebuild_smart(ui, name);
                 }
-            },
-        );
+                Err(error) => model.smart.refused(error),
+            }
+        });
     }
 
     /// Deletes the rule `name`, and what it filled if `playlist`.

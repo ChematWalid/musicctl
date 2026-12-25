@@ -276,6 +276,7 @@ commands/wrapped.py _save 1
 commands/wrapped.py check 1
 core/positions.py position 1
 ops/batch.py _add_row 1
+server/jobs.py named 1
 server/service.py _envelope 2
 server/service.py cancel 1
 server/service.py phone_password 2

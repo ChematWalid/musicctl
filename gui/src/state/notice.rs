@@ -2,10 +2,10 @@
 
 use cpui::Ui;
 
+use super::message::close_message;
 use crate::nav::Page;
 
-/// The key of a toast, of which one shows at a time. The toolkit changes a toast with a known key
-/// where it is, which may be below newer ones: a new message gets a new toast instead.
+/// The key of a message, of which one shows at a time.
 pub struct Notice {
     name: &'static str,
     shown: u64,
@@ -34,7 +34,7 @@ impl Notice {
 
     pub fn close(&mut self, ui: &mut Ui<'_>) {
         if self.on.take().is_some() {
-            ui.close_toast((self.name, self.shown));
+            close_message(ui, (self.name, self.shown));
         }
     }
 

@@ -93,6 +93,8 @@ def library_lock(
         handle.flush()
         _held.add(lock_path)
         try:
+            if (job := current_job()) is not None:
+                job.begin_change()
             yield lock_path
         finally:
             _held.discard(lock_path)

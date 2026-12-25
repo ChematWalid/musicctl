@@ -1,7 +1,6 @@
 //! What the user can do about a problem.
 
-use cpui::Toast;
-
+use super::message::Toast;
 use super::problem::{Action, Lead, Problem};
 use super::shared::Shared;
 use crate::nav::Command;

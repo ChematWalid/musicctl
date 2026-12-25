@@ -72,6 +72,9 @@ class Job:
             if self._cancelled:
                 raise JobCancelled("Cancelled.")
 
+    def begin_change(self) -> None:
+        """The library is held, and its change begins. A job can be cancelled all the same: what is finished stays."""
+
     @contextmanager
     def active(self) -> Iterator[None]:
         """Make this the current job of the calling thread."""

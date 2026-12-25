@@ -27,7 +27,7 @@ from ..settings import secrets
 from ..smart.warm import WarmContext
 from ..ui.output import Output
 from .capabilities import known
-from .jobs import JobLog, Request, ServerJob, client_name
+from .jobs import JobLog, Request, Requests, ServerJob, client_name
 from .rpc import INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR, bad_params, failure
 
 log = logging.getLogger("musicctl")
@@ -51,6 +51,7 @@ class Service:
             "capabilities": self.capabilities,
             "query": self.query,
             "command": self.command,
+            "cancel_request": self.cancel_request,
             "start": self.start,
             "cancel": self.cancel,
             "jobs": self.list_jobs,
@@ -59,6 +60,7 @@ class Service:
         }
         self.hub = EventHub(self._library_config)
         self._jobs: dict[int, ServerJob] = {}
+        self._requests = Requests(self.hub.publish)
         self._idents = itertools.count(1)
         self._jobs_lock = threading.Lock()
         self._first = Request(self.hub.publish)
@@ -119,9 +121,18 @@ class Service:
         flags = ["--dry-run"] * dry_run + ["--no-refresh"] * (not refresh)
         return self.command(["query", *flags, "--", pipeline])
 
-    def command(self, args: list[str]) -> dict[str, Any]:
-        """Run a musicctl command line such as `["list", "Liked"]`; returns the `--json` envelope."""
-        return self._run(args, Request(self.hub.publish))
+    def command(self, args: list[str], request: str = "") -> dict[str, Any]:
+        """
+        Run a musicctl command line such as `["list", "Liked"]`; returns the `--json` envelope.
+
+        `cancel_request` finds it by `request`, a name that the client makes up.
+        """
+        with self._requests.named(request) as job:
+            return self._run(args, job)
+
+    def cancel_request(self, request: str) -> dict[str, Any]:
+        """Stop a `command` that has changed nothing yet; `cancelled` is false when it goes on or has ended."""
+        return {"request": request, "cancelled": self._requests.cancel(request)}
 
     def start(self, args: list[str], title: str = "") -> dict[str, Any]:
         """

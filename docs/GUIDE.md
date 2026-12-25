@@ -824,6 +824,14 @@ rpc '"method":"start","params":{"args":["tag","gain"]}'     # {"job": 1, "entry"
 rpc '"method":"cancel","params":{"job":1}'
 ```
 
+A short change that waits, as while a sync uses the library, can be cancelled too, if it was sent with a name of your
+choice. It is made completely or not at all; its own answer says which.
+
+```sh
+rpc '"method":"command","params":{"args":["shuffle","Gym"],"request":"mine-1"}' &
+rpc '"method":"cancel_request","params":{"request":"mine-1"}'     # {"request": "mine-1", "cancelled": true}
+```
+
 ---
 
 ### The setup, for programs
