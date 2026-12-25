@@ -7,10 +7,8 @@ use crate::nav::Command;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The version that has the news, and the news in one line.
-pub const NEWS: (&str, &str) = (
-    "0.3.0",
-    "57 themes and your own, settings in groups with a search, and Cancel for a change that waits.",
-);
+pub const NEWS: (&str, &str) =
+    ("0.4.0", "Updates from inside musicctl, a font of your own, and every command starts faster.");
 
 /// The page of the release of this version.
 pub fn page() -> String {

@@ -198,7 +198,7 @@ Long operations (downloads, tag scans, pushes, exports to devices) show a progre
 Every command accepts `--json` and then prints a single envelope:
 
 ```json
-{"ok": true, "command": "list", "data": [...], "error": null, "meta": {"version": "0.3.0", "dry_run": false, "warnings": []}}
+{"ok": true, "command": "list", "data": [...], "error": null, "meta": {"version": "0.4.0", "dry_run": false, "warnings": []}}
 ```
 
 On failure `ok` is false and `error` holds `type`, `message` and `exit_code`.

@@ -1,3 +1,3 @@
 """musicctl: Modular CLI for managing local playlists, tracks, cliamp, and rmpc."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
