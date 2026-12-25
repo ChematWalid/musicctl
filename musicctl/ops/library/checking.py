@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...core.config import MusicConfig
-from ...core.fsutil import LINK_MODES, remove_empty
+from ...core.fsutil import LINK_MODES, NO_LINKS, remove_empty
 from ...errors import MusicctlError, UnusableFileError, UsageError
 from ...platform.drives import (
     free_space,
@@ -21,8 +21,6 @@ from .plan import Plan
 
 SPARE_BYTES = 100 * 1024**2
 """What has to stay free on the new drive."""
-NO_LINKS = "m3u"
-"""`sync.link_mode` for drives where files cannot have two names."""
 SHOWN_NAMES = 5
 
 

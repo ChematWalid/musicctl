@@ -17,7 +17,7 @@ from musicctl.history import HISTORY, Play
 from musicctl.history import lastfm as lastfm_mod
 from musicctl.history import listenbrainz as lb_mod
 from musicctl.history.scrobble import load_cursors, scrobble
-from musicctl.history.stats import analyze, plays_by_file
+from musicctl.history.stats import analyze, count_plays, played_files
 from tests.conftest import executable
 from tests.fakes import FakeServer
 
@@ -80,7 +80,7 @@ def test_analyze_and_plays_by_file(cfg: MusicConfig) -> None:
     stats = analyze(plays, top_n=2)
     assert stats.top_tracks == [("Alpha - One", 2), ("Beta, Gamma - Two", 1)]
     assert ("Gamma", 1) in analyze(plays).top_artists
-    by_file = plays_by_file(plays, cfg.tracks_dir)
+    by_file = count_plays(plays, played_files(plays, cfg.tracks_dir))
     assert by_file["Alpha - One.mp3"].count == 2 and by_file["Alpha - One.mp3"].last_played == at(2)
     assert "Beta - Two.mp3" not in by_file
 

@@ -97,15 +97,8 @@ def files_of_labels(
     return played_files([first[label] for label in labels], tracks_dir, merged)
 
 
-def plays_by_file(
-    plays: list[Play], tracks_dir: Path, merged: Mapping[str, str] | None = None
-) -> dict[str, FilePlays]:
-    """Play count and last play of every library file that was played."""
-    return count_plays(plays, played_files(plays, tracks_dir, merged))
-
-
 def count_plays(plays: Iterable[Play], files: Iterable[str | None]) -> dict[str, FilePlays]:
-    """The same for plays whose files are known."""
+    """Play count and last play of every library file that was played, from `played_files` of the plays."""
     counts: Counter[str] = Counter()
     last: dict[str, datetime] = {}
     for play, name in zip(plays, files, strict=True):
