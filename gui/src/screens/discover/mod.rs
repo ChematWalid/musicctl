@@ -3,6 +3,7 @@
 mod add;
 mod asked;
 pub(super) mod daily;
+mod found_table;
 mod recommend;
 
 use cpui::Ui;

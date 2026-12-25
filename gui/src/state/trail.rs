@@ -1,9 +1,10 @@
 //! Where the user was, to go back there: one history for all pages.
 
-use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use cpui::{Response, Ui};
 
+use super::browse::Selected;
 use super::filter::Filter;
 use super::library::Source;
 use super::model::Model;
@@ -41,7 +42,7 @@ pub struct Place {
     /// The words that are searched there.
     asking: Asking,
     filter: Filter,
-    selection: BTreeSet<usize>,
+    selection: Arc<Selected>,
     offset: f32,
 }
 
@@ -89,12 +90,17 @@ impl Trail {
 impl Model {
     /// Remembers where the user is. For every frame, after it was drawn.
     pub fn follow_trail(&mut self) {
+        let before = self.trail.here.as_ref().map(|place| &place.selection);
+        let selection = match before.filter(|known| known.is_of(&self.browse.selection)) {
+            Some(known) => known.clone(),
+            None => Arc::new(Selected::of(self.browse.shown(), &self.browse.selection)),
+        };
         let here = Place {
             page: self.page,
             source: self.browse.source.clone(),
             asking: self.search.asking(&self.browse),
             filter: self.browse.filter_on(),
-            selection: self.browse.selection.clone(),
+            selection,
             offset: self.shared.scrolled.offset,
         };
         if self.trail.follow(here) {
@@ -121,7 +127,7 @@ impl Model {
             if place.page == Page::Tracks {
                 let (source, filter) = (place.source.clone(), place.filter.clone());
                 self.search.resume(&source, place.asking.clone());
-                self.browse.open_as(ui, &self.shared, source, filter, place.selection.clone());
+                self.browse.open_as(ui, &self.shared, source, filter, Some(place.selection.clone()));
             }
             self.shared.scrolled = Scrolled { offset: place.offset, wanted: Some(place.offset) };
             self.trail.here = Some(Place { source: self.browse.source.clone(), ..place });
@@ -141,7 +147,7 @@ mod tests {
             source,
             asking: Asking::default(),
             filter: Filter::default(),
-            selection: BTreeSet::new(),
+            selection: Arc::default(),
             offset: 0.0,
         }
     }

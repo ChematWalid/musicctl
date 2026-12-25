@@ -44,6 +44,13 @@ impl Changing {
         name
     }
 
+    /// The change `name` could not be called off.
+    fn go_on(&mut self, name: &str) {
+        self.running.iter_mut().filter(|(running, _)| running == name).for_each(|(_, called_off)| {
+            *called_off = false;
+        });
+    }
+
     /// Whether somebody wanted to call off the change `name`, which has ended.
     fn end(&mut self, name: &str) -> bool {
         let ended = self.running.iter().position(|(running, _)| running == name);
@@ -104,11 +111,13 @@ impl Shared {
             })
             .collect();
         for name in names {
+            let request = name.clone();
             self.call(
                 ui,
-                move |client| client.cancel_change(&name),
-                |model, _, result| {
+                move |client| client.cancel_change(&request),
+                move |model, _, result| {
                     if let Err(error) = result {
+                        model.shared.changing.go_on(&name);
                         model.shared.error = Some(error.into());
                     }
                 },
