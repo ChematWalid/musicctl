@@ -6,6 +6,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from ..core.config import MusicConfig
 from ..core.fsutil import atomic_write_bytes, atomic_write_text
@@ -21,9 +22,11 @@ from .store import folder, settings, stamp
 LAST = ".themes_before.json"
 """In the folder of the state: hidden, so that no backup has it."""
 LOCK = "themes.lock"
-KEY = ("gui", "theme")
 BYTES = "latin-1"
 """Any file can be kept as a text in this, also a damaged one."""
+
+type Chosen = Mapping[str, Any]
+"""Settings of the group `gui` by their name."""
 
 
 @dataclass(frozen=True)
@@ -46,15 +49,19 @@ def _kept(path: Path) -> str | None:
         raise UnusableFileError(f"{path.name} is no theme: {exc}. Remove it yourself.", path.parent) from exc
 
 
-def _set_chosen(place: Place, name: str | None) -> None:
-    def change(text: str) -> str:
-        return set_key(text, KEY, name)
+def _choose(place: Place, chosen: Chosen) -> None:
+    """Write settings of the group `gui`; None for one that goes."""
 
-    if name is not None or "theme" in place.cfg.section("gui"):
+    def change(text: str) -> str:
+        for name, value in chosen.items():
+            text = set_key(text, ("gui", name), value)
+        return text
+
+    if any(value is not None or name in place.cfg.section("gui") for name, value in chosen.items()):
         rewrite(place.cfg, settings(place.cfg), change, timeout=place.timeout)
 
 
-def _write(files: Mapping[Path, str | None], place: Place, theme: str | None, switches: bool) -> None:
+def _write(files: Mapping[Path, str | None], place: Place, chosen: Chosen) -> None:
     """
     New files come first and old ones go last, so that the theme that is on is there all the time.
 
@@ -68,8 +75,7 @@ def _write(files: Mapping[Path, str | None], place: Place, theme: str | None, sw
     for path, text in files.items():
         if text is not None:
             atomic_write_bytes(path.resolve(), text.encode(BYTES), lasting=True)
-    if switches:
-        _set_chosen(place, theme)
+    _choose(place, chosen)
     for path in old:
         if path.name.casefold() not in new:
             remove(path, missing_ok=True)
@@ -78,8 +84,7 @@ def _write(files: Mapping[Path, str | None], place: Place, theme: str | None, sw
 def apply(
     place: Place,
     files: Mapping[str, str | None],
-    theme: str | None = None,
-    switches: bool = False,
+    chosen: Chosen | None = None,
     was: str = "",
 ) -> None:
     """
@@ -87,7 +92,7 @@ def apply(
 
     Args:
         files: The contents by name, None for a file that goes.
-        theme: The one that is on afterwards if this `switches` it; None for the present look.
+        chosen: The settings that change with them, such as which theme is on.
         was: The `stamp` that the files must have still.
 
     Raises:
@@ -104,11 +109,11 @@ def apply(
                     f"{name} was changed by something else since you opened it. Nothing was saved: "
                     "save yours under another name, or open it again."
                 )
-        now = place.cfg.section("gui").get("theme")
-        record = {"files": before, "theme": now, "switches": switches}
+        now = place.cfg.section("gui")
+        record = {"files": before, "chosen": {name: now.get(name) for name in chosen or {}}}
         try:
             atomic_write_text(place.cfg.state_dir / LAST, json.dumps(record))
-            _write(paths, place, theme, switches)
+            _write(paths, place, chosen or {})
         except OSError as exc:
             raise UnusableFileError(f"Cannot write the theme: {exc}", folder(place.cfg)) from exc
 
@@ -123,4 +128,4 @@ def undo(place: Place) -> None:
     record = read_json_if_there(place.cfg.state_dir / LAST, None)
     if not record:
         raise UsageError("No theme was changed yet.")
-    apply(place, record["files"], record["theme"], record["switches"])
+    apply(place, record["files"], record["chosen"])

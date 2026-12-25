@@ -1,8 +1,8 @@
 """
 Whether the colours of a theme can be read, and the nearest ones that can.
 
-This is the only place that says so: `musicctl theme`, the warning and the button "Make it readable" of the GUI, and
-the tests of the ready-made themes go by it. The limits are those of WCAG 2.2 AA.
+This is the only place that says so: `musicctl theme`, the GUI and the tests of the ready-made themes go by it. What is
+drawn has the nearest colours unless the user keeps their own. The limits for texts and signs are those of WCAG 2.2 AA.
 """
 
 from __future__ import annotations
@@ -11,20 +11,25 @@ from collections.abc import Callable, Iterable, Mapping
 from colorsys import hls_to_rgb, rgb_to_hls
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Any
 
 from .fields import BY_KEY, COVER, SIDES, Values
 
 FOR_TEXT = 4.5
 FOR_SIGNS = 3.0
+FOR_EDGES = 1.75
+"""For the borders of controls, which also have a name and a fill: as clear as in the present look."""
+FOR_LIGHT = 1.1
+"""For the light under the pointer and behind what is open, which is large."""
 TINT = 0.14
-"""How strongly the accent tints a selected row, and an error the badge that it is on."""
+"""How strongly the accent tints a selected row."""
 COVER_LIGHTEST, COVER_DARKEST = "#d0d0d0", "#555555"
 """The accents of covers on a dark and a light page that tint a selected row most."""
 COVER_READS = 4.6
 STEPS = 255
 ENDS = WHITE, BLACK = "#ffffff", "#000000"
-SELECTED, BADGE = "selected", "badge"
-"""Backgrounds that are mixed from two colours."""
+SELECTED = "selected"
+"""A background that is mixed from two colours."""
 PLAIN = ("background", "surface", "muted", "shelf")
 GROUNDS = (*PLAIN, "button")
 
@@ -43,15 +48,21 @@ class Pair:
 
 
 PAIRS = (
+    Pair("muted", ("background",), FOR_LIGHT),
     Pair("accent", (*PLAIN, SELECTED)),
     Pair("text", (*GROUNDS, SELECTED)),
     Pair("quiet_text", (*PLAIN, SELECTED)),
-    Pair("error", (*PLAIN, BADGE)),
+    Pair("error", PLAIN),
     Pair("success", ("background", "surface"), FOR_SIGNS),
     Pair("warning", ("background", "surface"), FOR_SIGNS),
     Pair("hint_text", ("hint",)),
+    Pair("strong_border", ("background", "surface"), FOR_EDGES),
 )
-"""All that meet in the GUI. The ring of the keyboard has the accent, and the handles of songs the quiet text."""
+"""All that meet in the GUI, in the order in which they are corrected. Badges get a fitting text from CPUI.
+
+The ring of the keyboard has the accent, and a selected row is tinted by it; handles of songs and icons have the quiet
+text.
+"""
 
 PLACES = {
     "background": "the page",
@@ -60,7 +71,6 @@ PLACES = {
     "shelf": "the sidebar and the player bar",
     "button": "plain buttons",
     SELECTED: "a selected row",
-    BADGE: "a badge",
     "hint": "a hint",
 }
 
@@ -148,8 +158,6 @@ def _behind(side: Mapping[str, str], back: str) -> list[str]:
     if back == SELECTED:
         accent = _accent(side)
         return [_tinted(side[name], accent) for name in ("background", "surface")]
-    if back == BADGE:
-        return [_tinted(side[name], side["error"]) for name in PLAIN]
     return [side[back]]
 
 
@@ -194,6 +202,25 @@ def unreadable(values: Values) -> list[Unreadable]:
     ]
 
 
+@dataclass(frozen=True)
+class Correction:
+    """A colour that is drawn as another one, so that it can be seen."""
+
+    side: str
+    key: str
+    label: str
+    was: str
+    now: str
+
+
+def corrections(values: Values) -> list[Correction]:
+    """What `corrected` changes, for people."""
+    return [
+        Correction(key.partition(".")[0], key, BY_KEY[key].label, str(values[key]), str(now))
+        for key, now in corrected(values).items()
+    ]
+
+
 def _with_other_texts(side: Side) -> Side | None:
     """`side` with texts that can be read; None when no text could be on all of its backgrounds."""
     side = dict(side)
@@ -229,14 +256,19 @@ def _with_other_grounds(side: Side) -> Side:
     return {**side, **(light if moved(light) <= moved(dark) else dark)}
 
 
+@lru_cache(maxsize=256)
+def _corrected(values: tuple[tuple[str, Any], ...]) -> Values:
+    found: Values = {}
+    for side, colours in _sides(dict(values)).items():
+        better = _with_other_texts(colours) or _with_other_texts(_with_other_grounds(colours)) or colours
+        found |= {f"{side}.{name}": better[name] for name in better if better[name] != colours[name]}
+    return found
+
+
 def corrected(values: Values) -> Values:
     """
     What to change so that all can be read, and as little as that takes: the lightness moves, the hue stays.
 
     A text moves before its background does: that only moves where no text could be read on all of them.
     """
-    found: Values = {}
-    for side, colours in _sides(values).items():
-        better = _with_other_texts(colours) or _with_other_texts(_with_other_grounds(colours)) or colours
-        found |= {f"{side}.{name}": better[name] for name in better if better[name] != colours[name]}
-    return found
+    return dict(_corrected(tuple(sorted(values.items()))))

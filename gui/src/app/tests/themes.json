@@ -40,6 +40,8 @@
    "dark.hint": "#ececec",
    "dark.hint_text": "#1a1a1a"
   },
+  "corrections": [],
+  "unreadable": [],
   "brightness": "desktop",
   "accent": "theme",
   "problem": ""
@@ -412,6 +414,13 @@
    "about": "Quiet greys, so that the covers bring the colour.",
    "own": false,
    "copied_from": "",
+   "family": "",
+   "source": "",
+   "licence": "",
+   "tags": [
+    "light",
+    "dark"
+   ],
    "stamp": "",
    "problem": "",
    "values": {
@@ -455,13 +464,21 @@
    },
    "unknown": [],
    "unreadable": [],
-   "corrected": {}
+   "corrected": {},
+   "corrections": [],
+   "keeps": false
   },
   {
    "name": "Black",
    "about": "Pure black for OLED screens, where black pixels are off.",
    "own": false,
    "copied_from": "",
+   "family": "",
+   "source": "",
+   "licence": "",
+   "tags": [
+    "dark"
+   ],
    "stamp": "",
    "problem": "",
    "values": {
@@ -505,13 +522,22 @@
    },
    "unknown": [],
    "unreadable": [],
-   "corrected": {}
+   "corrected": {},
+   "corrections": [],
+   "keeps": false
   },
   {
    "name": "High contrast",
    "about": "All text at 7 to 1 or more, and an edge around everything.",
    "own": false,
    "copied_from": "",
+   "family": "",
+   "source": "",
+   "licence": "",
+   "tags": [
+    "light",
+    "dark"
+   ],
    "stamp": "",
    "problem": "",
    "values": {
@@ -555,13 +581,21 @@
    },
    "unknown": [],
    "unreadable": [],
-   "corrected": {}
+   "corrected": {},
+   "corrections": [],
+   "keeps": false
   },
   {
    "name": "Living room",
    "about": "Large and dim, to read and use from the sofa.",
    "own": false,
    "copied_from": "",
+   "family": "",
+   "source": "",
+   "licence": "",
+   "tags": [
+    "dark"
+   ],
    "stamp": "",
    "problem": "",
    "values": {
@@ -605,13 +639,22 @@
    },
    "unknown": [],
    "unreadable": [],
-   "corrected": {}
+   "corrected": {},
+   "corrections": [],
+   "keeps": false
   },
   {
    "name": "Paper",
-   "about": "Larger text on warm paper, and little blue light in the evening: for reading lyrics.",
+   "about": "Larger text in ink on paper, for reading lyrics.",
    "own": false,
    "copied_from": "",
+   "family": "",
+   "source": "",
+   "licence": "",
+   "tags": [
+    "light",
+    "dark"
+   ],
    "stamp": "",
    "problem": "",
    "values": {
@@ -627,7 +670,7 @@
     "light.shelf": "#efe5d0",
     "light.text": "#33271a",
     "light.quiet_text": "#66543e",
-    "light.accent": "#92361a",
+    "light.accent": "#234f7d",
     "light.error": "#a3120b",
     "light.muted": "#eadfc8",
     "light.button": "#e3d6bb",
@@ -642,7 +685,7 @@
     "dark.shelf": "#18130e",
     "dark.text": "#efe2cc",
     "dark.quiet_text": "#c2b197",
-    "dark.accent": "#e8a05c",
+    "dark.accent": "#93bbe0",
     "dark.error": "#ff9f8a",
     "dark.muted": "#372e24",
     "dark.button": "#3f3529",
@@ -655,13 +698,82 @@
    },
    "unknown": [],
    "unreadable": [],
-   "corrected": {}
+   "corrected": {},
+   "corrections": [],
+   "keeps": false
+  },
+  {
+   "name": "Peony",
+   "about": "Soft dusty pink with round corners: petals by day, dark rosewood by night.",
+   "own": false,
+   "copied_from": "",
+   "family": "",
+   "source": "",
+   "licence": "",
+   "tags": [
+    "light",
+    "dark",
+    "pink"
+   ],
+   "stamp": "",
+   "problem": "",
+   "values": {
+    "sides": "both",
+    "now_playing": "cover",
+    "corners": 12,
+    "row_height": 32,
+    "control_height": 32,
+    "text_size": 14,
+    "motion": "normal",
+    "light.background": "#fbf0f3",
+    "light.surface": "#fff9fa",
+    "light.shelf": "#f5e2e8",
+    "light.text": "#472a36",
+    "light.quiet_text": "#7a5263",
+    "light.accent": "#a43d63",
+    "light.error": "#a3120b",
+    "light.muted": "#f3dce4",
+    "light.button": "#efd2dc",
+    "light.border": "#ecd0da",
+    "light.strong_border": "#c597a8",
+    "light.success": "#3f7a45",
+    "light.warning": "#a05a00",
+    "light.hint": "#472a36",
+    "light.hint_text": "#fbf0f3",
+    "dark.background": "#2a1f26",
+    "dark.surface": "#362931",
+    "dark.shelf": "#221920",
+    "dark.text": "#f5e3ea",
+    "dark.quiet_text": "#cba8b6",
+    "dark.accent": "#f2a5bf",
+    "dark.error": "#ff9a91",
+    "dark.muted": "#45343e",
+    "dark.button": "#4d3a45",
+    "dark.border": "#4a3842",
+    "dark.strong_border": "#7d6070",
+    "dark.success": "#a9cf9a",
+    "dark.warning": "#f0c078",
+    "dark.hint": "#f5e3ea",
+    "dark.hint_text": "#2a1f26"
+   },
+   "unknown": [],
+   "unreadable": [],
+   "corrected": {},
+   "corrections": [],
+   "keeps": false
   },
   {
    "name": "Studio",
    "about": "More songs at once, and no colour but that of the covers.",
    "own": false,
    "copied_from": "",
+   "family": "",
+   "source": "",
+   "licence": "",
+   "tags": [
+    "light",
+    "dark"
+   ],
    "stamp": "",
    "problem": "",
    "values": {
@@ -705,7 +817,9 @@
    },
    "unknown": [],
    "unreadable": [],
-   "corrected": {}
+   "corrected": {},
+   "corrections": [],
+   "keeps": false
   }
  ]
 }

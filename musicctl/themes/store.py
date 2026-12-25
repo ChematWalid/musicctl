@@ -121,6 +121,17 @@ def chosen(cfg: MusicConfig) -> str:
     return str(cfg.section("gui").get("theme") or PRESENT)
 
 
+def kept(cfg: MusicConfig) -> list[str]:
+    """The themes whose colours stay as they are, also where they are hard to read."""
+    names = cfg.section("gui").get("keep_colours", [])
+    return [name for name in names if isinstance(name, str)] if isinstance(names, list) else []
+
+
+def keeps(cfg: MusicConfig, name: str) -> bool:
+    """Whether the user keeps the colours of the theme `name`."""
+    return name.casefold() in map(str.casefold, kept(cfg))
+
+
 def usable_name(name: str) -> str:
     """`name` as a file can have it on every system. Raises `UsageError` when nothing is left of it."""
     if not (text := words(unicodedata.normalize("NFC", name))):
