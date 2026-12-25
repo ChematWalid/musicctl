@@ -45,7 +45,8 @@ impl Gui {
         let (room, (w, h)) = (monitor.work_area, ui.window_size());
         let (x, y) = ui.window_position().unwrap_or((room.x, room.y));
         let window = Rect::new(x, y, w, h);
-        let on_screen = placed(window, room);
+        let edges = if self.shared.own_bar { size::WINDOW_BORDERS } else { size::WINDOW_FRAME };
+        let on_screen = placed(window, room, edges);
         if (on_screen.w, on_screen.h) != (w, h) {
             ui.set_window_size(on_screen.w, on_screen.h);
         }
@@ -118,15 +119,15 @@ impl Gui {
     }
 }
 
-/// Where a `window` is with all of its edges in `room`. Its size is that of the content, without the frame.
-fn placed(window: Rect, room: Rect) -> Rect {
+/// Where a `window` is with all of its edges in `room`. Its size is that of the content, without the `edges` around it.
+fn placed(window: Rect, room: Rect, edges: (f32, f32)) -> Rect {
     let along = |at: f32, long: f32, from: f32, all: f32, frame: f32, least: f32| {
         let long = long.min(all - frame).max(least);
         (at.min(from + all - frame - long).max(from), long)
     };
-    let (frame, least) = (size::WINDOW_FRAME, size::WINDOW_MIN);
-    let (x, w) = along(window.x, window.w, room.x, room.w, frame.0, least.0);
-    let (y, h) = along(window.y, window.h, room.y, room.h, frame.1, least.1);
+    let least = size::WINDOW_MIN;
+    let (x, w) = along(window.x, window.w, room.x, room.w, edges.0, least.0);
+    let (y, h) = along(window.y, window.h, room.y, room.h, edges.1, least.1);
     Rect::new(x, y, w, h)
 }
 
@@ -154,8 +155,10 @@ mod tests {
                 (0.0, 0.0, 900.0, 480.0),
             ),
         ] {
-            let on_screen = placed(Rect::new(x, y, w, h), room);
+            let on_screen = placed(Rect::new(x, y, w, h), room, size::WINDOW_FRAME);
             assert_eq!((on_screen.x, on_screen.y, on_screen.w, on_screen.h), expected, "{what}");
         }
+        let without_bar = placed(Rect::new(0.0, 0.0, 1200.0, 760.0), small, size::WINDOW_BORDERS);
+        assert_eq!((without_bar.w, without_bar.h), (1008.0, 720.0));
     }
 }

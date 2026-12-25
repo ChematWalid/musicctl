@@ -12,6 +12,7 @@ mod remember;
 #[cfg(test)]
 pub mod tests;
 mod tint;
+mod title_bar;
 
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
@@ -22,6 +23,7 @@ use cpui::{App, Bitmap, Locale, Options, Ui, Window as WindowId};
 use crate::look::Look;
 use crate::nav::{Page, keymap};
 use crate::platform::settings::{counts_to_twelve, wants_no_motion};
+use crate::platform::title_bar::draws_own_bar;
 use crate::screens::activity::Activity;
 use crate::screens::collections::Lists;
 use crate::screens::discover::Discover;
@@ -45,9 +47,11 @@ use crate::theme::{self, Tint, size};
 
 /// The GUI with what `window` remembers, and how it opens.
 pub fn opened(client: Arc<dyn Client>, window: Window) -> (Options, Gui) {
-    let still = wants_no_motion();
-    let options = options(&window.state, still);
-    (options, Gui { still, ..Gui::new(client, window) })
+    let (still, own_bar) = (wants_no_motion(), draws_own_bar());
+    let options = options(&window.state, still).decorations(!own_bar);
+    let mut gui = Gui { still, ..Gui::new(client, window) };
+    gui.shared.own_bar = own_bar;
+    (options, gui)
 }
 
 /// How the window opens: as `state` says it was. On a desktop that is `still`, nothing moves.

@@ -16,7 +16,7 @@ use crate::state::tags::EDIT_TAGS;
 use crate::state::versions::VERSIONS;
 use crate::state::waiting::PROGRAM;
 
-const ALL: [&str; 18] = [
+pub(super) const ALL: [&str; 18] = [
     AFTER, BEFORE, CLOSE, DELETE, DETAILS, EDIT_TAGS, EXPORT, IMPORT, MERGE, OVER, PASSWORD, PROGRAM, PROMPT,
     QUESTION, SECRET, SHORTCUTS, SLICE, VERSIONS,
 ];
@@ -47,7 +47,7 @@ mod tests {
     fn every_dialog_that_is_opened_is_known() {
         let mut found = BTreeSet::new();
         opened(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut found);
-        let (_, list) = include_str!("dialogs.rs").split_once("const ALL").unwrap();
+        let (_, list) = include_str!("dialogs.rs").split_once("const ALL:").unwrap();
         let (list, _) = list.split_once("];").unwrap();
         let missing: Vec<_> = found.iter().filter(|name| !list.contains(name.as_str())).collect();
         assert!(missing.is_empty() && found.len() > 10, "{missing:?} of {found:?}");

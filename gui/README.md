@@ -243,7 +243,8 @@ cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo
 ```
 
 The tests need no screen. In the CI the real GUI is also clicked through on Linux and Windows
-([click-through](click-through)): from the first start to a playing song, each page, closing and killing it. The
+([click-through](click-through)): from the first start to a playing song, each page, closing and killing it, and on
+Windows the buttons for the window and dragging it. The
 pictures are kept with each run (`linux-gui-pictures`, `windows-gui-pictures`).
 
 | Where | Holds |
@@ -272,6 +273,11 @@ In `src/state/`, `model.rs` is all that the window knows: what was read from mus
 finished call may change. A call gets the `Model` back, never a screen, so a screen keeps only what is
 typed and chosen in it (its tab, a form) and is given the parts of the model that it shows. `events.rs`
 is where the events of musicctl go.
+
+On Windows the GUI has no bar of the system (`platform/title_bar.rs` decides it, `Shared::own_bar` tells it). The three
+buttons are then at the top right, and pages and the sidebar begin `Shared::top()` lower. A page that draws up to its
+edges adds that itself. `app/tests/own_bar.rs` has the bar on Linux too, and fails when something on a page is under the
+buttons.
 
 `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one over `musicctl
 serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read,

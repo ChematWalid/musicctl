@@ -8,7 +8,7 @@ use super::player::{queue, report};
 use super::*;
 
 /// Music plays, and there is an answer for every page.
-fn full_window() -> Harness<Gui> {
+pub fn full_window() -> Harness<Gui> {
     let (client, mut harness) = start();
     let day = json!({"name": "Mix", "weekday": "Monday", "made_on": "2026-06-29", "seeds": [],
                      "reason": "Because you like A", "tracks": 20, "today": false});
@@ -57,6 +57,11 @@ fn full_window() -> Harness<Gui> {
 
 /// One picture for each page.
 fn look_at_all(harness: &mut Harness<Gui>, name: &str) {
+    visit_all(harness, |harness, page| picture(harness, &format!("{name}-{page:?}")));
+}
+
+/// Calls `at` on each page once all of it is there.
+pub fn visit_all(harness: &mut Harness<Gui>, mut at: impl FnMut(&mut Harness<Gui>, Page)) {
     for page in Page::ALL {
         if page == Page::Year {
             harness.app.model.open_year(None);
@@ -67,12 +72,12 @@ fn look_at_all(harness: &mut Harness<Gui>, name: &str) {
             std::thread::sleep(Duration::from_millis(40));
         }
         wait(harness, |gui| !gui.shared.covers.is_loading() && !gui.shared.editing);
-        picture(harness, &format!("{name}-{page:?}"));
+        at(harness, page);
     }
 }
 
 /// Puts `look` on as if musicctl said so.
-fn wear(harness: &mut Harness<Gui>, theme: &Value) {
+pub fn wear(harness: &mut Harness<Gui>, theme: &Value) {
     let mut values: crate::look::Values = serde_json::from_value(theme["values"].clone()).unwrap();
     values.extend(serde_json::from_value::<crate::look::Values>(theme["corrected"].clone()).unwrap());
     let name = theme["name"].as_str().unwrap().to_owned();

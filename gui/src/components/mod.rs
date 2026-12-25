@@ -107,4 +107,5 @@ pub mod track_details;
 pub mod track_stage;
 pub mod track_table;
 pub mod versions_dialog;
+pub mod window_buttons;
 pub mod year_card;
