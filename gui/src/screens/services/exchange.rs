@@ -58,8 +58,9 @@ impl Exchange {
             ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
                 let width = grown(&ui.theme(), size::INPUT_SERVICE);
                 ui.select(&mut self.remote, &remotes).aria_label("Service").w(width);
+                let width = grown(&ui.theme(), size::INPUT_NAMES);
                 let (label, none) = ("Playlists to pull", "All linked playlists");
-                playlist_sources(ui, label, none, &mut self.pull, &names, size::INPUT_NAMES);
+                playlist_sources(ui, label, none, &mut self.pull, &names, width);
                 self.compare(ui, shared, difference);
                 self.pull(ui, shared);
             });
@@ -83,7 +84,8 @@ impl Exchange {
         let privacy = shared.lists().map(|lists| pairs(&lists.push_privacy)).unwrap_or_default();
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
             let (label, none) = ("Playlists to push", "Choose playlists");
-            playlist_sources(ui, label, none, &mut self.push, names, size::INPUT_NAMES);
+            let width = grown(&ui.theme(), size::INPUT_NAMES);
+            playlist_sources(ui, label, none, &mut self.push, names, width);
             let width = grown(&ui.theme(), size::INPUT_CHOICE);
             ui.select(&mut self.privacy, &privacy).aria_label("Who can see new playlists").w(width);
             self.push_button(ui, shared, false);

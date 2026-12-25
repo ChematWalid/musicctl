@@ -24,7 +24,7 @@ use crate::state::covers::Art;
 use crate::state::picked::Named;
 use crate::state::queue::QueueTrack;
 use crate::text::clock;
-use crate::theme::{size, space, track_row};
+use crate::theme::{grown, size, space, track_row};
 
 /// What the user did. Songs are told by their `id`.
 #[derive(Clone, Debug, PartialEq)]
@@ -132,7 +132,7 @@ impl QueueList<'_> {
         let columns = [
             TableColumn::new("").w(size::COLUMN_GRIP),
             TableColumn::new("Title").w_fill(),
-            TableColumn::new("Length").w(size::COLUMN_LENGTH).align(Align::End),
+            TableColumn::new("Length").w(grown(&ui.theme(), size::COLUMN_LENGTH)).align(Align::End),
             TableColumn::new("").w(size::COLUMN_ACTION),
         ];
         let mut selected = pass.chosen;

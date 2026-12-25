@@ -1,6 +1,6 @@
 //! The sidebar, and where it and the keys lead.
 
-use cpui::{Color, Motion, Side, Ui};
+use cpui::{Color, Font, Motion, Side, Ui};
 
 use super::Gui;
 use super::dragging::Door;
@@ -16,19 +16,31 @@ use crate::state::library::Source;
 use crate::state::model::Model;
 use crate::state::push::AFTER;
 use crate::state::shared::Shared;
+use crate::state::sidebar::SidebarState;
 use crate::theme::{self, motion, size, space};
 
 /// The sidebar over the page of a narrow window.
 pub(super) const OVER: &str = "sidebar";
+
+/// As wide as the user made it, or as the names of the pages need with the text size and the font.
+fn sidebar_width(ui: &Ui<'_>, wish: &SidebarState) -> f32 {
+    if wish.width != size::SIDEBAR {
+        return wish.width;
+    }
+    let (font, items) = (Font::ui(ui.theme().font_size), NAV.iter().flat_map(|group| group.items));
+    let names = items.map(|item| ui.font_system().measure(font, item.name)).fold(0.0, f32::max);
+    (names + size::NAV_AROUND).clamp(size::SIDEBAR, size::SIDEBAR_MAX)
+}
 
 impl Gui {
     /// The sidebar, beside the page or over it. Returns how much room it takes from the page.
     pub(super) fn sidebar(&mut self, ui: &mut Ui<'_>) -> f32 {
         self.note_playlists(ui);
         let state = &self.window.state.sidebar;
-        let (window, wide) = (ui.window_size().0, state.width);
+        let (window, wide) = (ui.window_size().0, sidebar_width(ui, state));
         let peek = self.hold.peek;
-        let form = if peek { SidebarForm::Full(wide) } else { sidebar_form(window, state) };
+        let rail = !peek && sidebar_form(window, state) == SidebarForm::Rail;
+        let form = if rail { SidebarForm::Rail } else { SidebarForm::Full(wide) };
         self.hold_over_rail(ui, form);
         let open = if form == SidebarForm::Rail { 0.0 } else { 1.0 };
         let open = ui.animate_with("sidebar", open, Motion::new(motion::SIDEBAR).ease_out());

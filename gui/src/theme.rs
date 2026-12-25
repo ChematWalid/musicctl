@@ -436,6 +436,8 @@ pub mod size {
     pub const SIDEBAR: f32 = 232.0;
     pub const SIDEBAR_MIN: f32 = 180.0;
     pub const SIDEBAR_MAX: f32 = 360.0;
+    /// What an entry of a group has beside its name.
+    pub const NAV_AROUND: f32 = 80.0;
     /// Made narrower than this, it becomes a rail.
     pub const SIDEBAR_SNAP: f32 = 140.0;
     /// The sidebar with icons only, and the narrowest window where it can be more than that.

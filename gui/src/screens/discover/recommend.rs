@@ -172,8 +172,9 @@ impl Recommend {
             let kind = SEEDS.iter().find(|kind| kind.seed == self.by).expect("each is in the table");
             let mut find = self.details(ui, shared, kind.hint);
             ui.text("Songs");
+            let width = grown(&ui.theme(), size::INPUT_COUNT);
             let count = ui.number_input(&mut self.size.0, 1..=200).aria_label("Number of songs");
-            keep_keys(&count.w(size::INPUT_COUNT).response());
+            keep_keys(&count.w(width).response());
             keep_keys(&ui.checkbox(&mut self.include_known, "Also songs I have").response());
             let (ready, free) = (self.seed().is_some(), !shared.jobs.runs(FIND));
             let button = ui.button("Find more").icon(IconName::Search).disabled(!ready || !free);
@@ -188,7 +189,7 @@ impl Recommend {
 
     /// The field for what is chosen or typed. Returns whether Enter was pressed in it.
     fn details(&mut self, ui: &mut Ui<'_>, shared: &Shared, hint: &str) -> bool {
-        let width = size::INPUT_SEED;
+        let width = grown(&ui.theme(), size::INPUT_SEED);
         if self.by == Seed::Playlist {
             let (none, names) = ("Choose playlists", shared.playlist_names());
             keep_keys(&playlist_sources(ui, "Playlists", none, &mut self.playlists, &names, width));
@@ -251,7 +252,7 @@ fn songs_table(
     selection: &mut BTreeSet<usize>,
 ) -> Option<(usize, SuggestionEvent)> {
     let songs = suggestions.songs();
-    let columns = suggestion_columns();
+    let columns = suggestion_columns(&ui.theme());
     let (mut asked, before, height) = (None, selection.clone(), track_row(&ui.theme()));
     let table = bare(ui, |ui| {
         let table = ui.table(&columns, songs.len()).row_height(height);

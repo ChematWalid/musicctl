@@ -97,9 +97,10 @@ fn number(ui: &mut Ui<'_>, field: &Field, value: i64, first: &mut bool) -> Optio
 fn typed(ui: &mut Ui<'_>, field: &Field, value: i64) -> Option<i64> {
     let kept = ui.local("typed", || None::<String>);
     let mut text = kept.unwrap_or_else(|| value.to_string());
+    let width = grown(&ui.theme(), size::INPUT_NUMBER);
     let input = ui.text_input(&mut text).aria_label(format_args!("{} as a number", field.label));
     let about = format!("From {} to {}", field.min, field.max);
-    let input = input.w(size::INPUT_NUMBER).tooltip(about).response();
+    let input = input.w(width).tooltip(about).response();
     let typing = input.focused();
     let found = text.trim().parse().ok().filter(|found| (field.min..=field.max).contains(found));
     ui.local_mut("typed", || None, |kept| *kept = typing.then_some(text));

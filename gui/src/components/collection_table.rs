@@ -1,6 +1,6 @@
 //! All artists or albums, a row for each.
 
-use cpui::{Align, Color, FontWeight, Response, TableColumn, Ui};
+use cpui::{Align, Color, FontWeight, Response, TableColumn, Theme, Ui};
 
 use super::bare_table::bare;
 use super::link_text::{Look, Words, artist_words, link_text};
@@ -11,7 +11,7 @@ use crate::state::asked::SongAction;
 use crate::state::covers::Art;
 use crate::state::library::{Playlist, Source};
 use crate::text::{count_plays, count_tracks};
-use crate::theme::{size, space, track_row};
+use crate::theme::{grown, size, space, track_row};
 
 /// An artist or album as its row shows it.
 pub struct Entry {
@@ -33,8 +33,8 @@ pub enum CollectionEvent {
     Songs(Source, SongAction),
 }
 
-fn columns<'a>() -> [TableColumn<'a>; 4] {
-    let number = |title| TableColumn::new(title).w(size::COLUMN_ADDED).align(Align::End);
+fn columns<'a>(theme: &Theme) -> [TableColumn<'a>; 4] {
+    let number = |title| TableColumn::new(title).w(grown(theme, size::COLUMN_ADDED)).align(Align::End);
     [TableColumn::new("Name").w_fill(), number("More"), number("Songs"), number("Plays")]
 }
 
@@ -47,7 +47,7 @@ pub fn collection_table(
     entry: impl Fn(usize) -> Entry,
     mut art: impl FnMut(&Ui<'_>, &str) -> Art,
 ) -> (Option<CollectionEvent>, Response) {
-    let (columns, before, mut event) = (columns(), *cursor, None);
+    let (columns, before, mut event) = (columns(&ui.theme()), *cursor, None);
     let table = bare(ui, |ui| {
         let height = track_row(&ui.theme());
         let table = ui.table(&columns, count).row_height(height).selected(cursor).h_fill();

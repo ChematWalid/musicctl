@@ -4,7 +4,7 @@ use cpui::{IconName, Ui};
 
 use crate::components::chip::chip;
 use crate::state::taste::{Liking, Taste};
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 pub enum LikeEvent {
     /// The user likes it, or no longer.
@@ -55,8 +55,9 @@ fn add_artist(ui: &mut Ui<'_>, liking: &mut Liking, looking: bool) -> Option<Lik
     let mut event = None;
     ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
         let label = "Name of an artist";
+        let width = grown(&ui.theme(), size::INPUT_SEED);
         let field = ui.text_input(&mut liking.typed).placeholder(label).aria_label(label);
-        let entered = field.w(size::INPUT_SEED).submitted();
+        let entered = field.w(width).submitted();
         let empty = liking.typed.trim().is_empty();
         let add = ui.button("Add").outline().disabled(empty).aria_label("Add the artist").clicked();
         if (entered || add) && !empty {
