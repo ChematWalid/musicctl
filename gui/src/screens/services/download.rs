@@ -17,6 +17,10 @@ pub struct Download {
 }
 
 impl Download {
+    pub fn has_links(&self) -> bool {
+        !self.links.trim().is_empty()
+    }
+
     pub fn show(&mut self, ui: &mut Ui<'_>, shared: &mut Shared) {
         update(ui, shared);
         self.clear_what_is_done(shared);

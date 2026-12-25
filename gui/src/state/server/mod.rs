@@ -188,6 +188,10 @@ impl Client for Server {
         read(self.call("start", &json!({"args": args, "title": title}))?)
     }
 
+    fn start_apart(&self, args: &[String]) -> Result<(), String> {
+        self.spawn_apart(args)
+    }
+
     fn cancel(&self, job: &JobId) -> Result<(), String> {
         self.call("cancel", &json!({"job": job})).map(drop)
     }

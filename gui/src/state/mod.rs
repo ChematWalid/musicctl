@@ -73,6 +73,7 @@ pub mod taste;
 pub mod themes;
 pub mod trail;
 pub mod trash;
+pub mod updates;
 pub mod upkeep;
 pub mod versions;
 pub mod waiting;

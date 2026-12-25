@@ -840,6 +840,20 @@ Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, opt
 recommendations, queries, sync, maintenance and settings.
 Build and use it as described in [gui/README.md](../gui/README.md).
 
+### Updates in the GUI
+
+Settings → Updates shows your version, looks for a newer one, and has the choice what musicctl does by itself:
+
+- **Check and ask me**: looks once a day while the GUI is open, and a message says when there is a newer version. “See”
+  shows what is new. **Update now** gets it, closes the GUI and opens it again. **Later** asks again the next day.
+  **Skip this version** says nothing more about this one; Settings still offers it.
+- **Update by itself**: gets it too, and puts it in place when you close the GUI, unless music plays or something else
+  runs. “Restart now” in the message does it at once.
+- **Only when I look**: asks GitHub only when you press “Check for updates”.
+
+Music that plays goes on during an update, and it waits for a sync, a download or a change. If an update does not work,
+the version that you had opens and says why, with “Try again”.
+
 ---
 
 ## 10c. The look of the GUI

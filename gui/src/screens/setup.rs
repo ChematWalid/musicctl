@@ -5,6 +5,7 @@ use cpui::{Button, Element, FileDialog, IconName, Ui};
 
 use crate::args;
 use crate::components::loaded::loaded;
+use crate::components::notice_line::notice_line;
 use crate::components::setup::add_songs::{AddSongs, add_songs};
 use crate::components::setup::choices::{choices, is_on};
 use crate::components::setup::likes::{LikeEvent, likes};
@@ -17,6 +18,7 @@ use crate::state::picked::copy;
 use crate::state::setup::{ADD, Found, LOOK, Setup};
 use crate::state::shared::Shared;
 use crate::state::taste::{FIND_ARTIST, add_artist, toggle};
+use crate::state::updates::MODE;
 use crate::text::{bytes, count_tracks};
 use crate::theme::{DISPLAY, size, space, text};
 
@@ -246,7 +248,18 @@ fn done(ui: &mut Ui<'_>, shared: &mut Shared, _: &mut Around<'_>, found: &Found)
             drop(ui.text(is_on(choice, shared.options.value.as_ref())).muted().w_fill())
         });
     }
+    updates(ui, shared);
     ways_on(ui, shared, songs.items == 0, likes);
+}
+
+/// Names what musicctl does about newer versions of itself, with the way to change it.
+fn updates(ui: &mut Ui<'_>, shared: &mut Shared) {
+    let Some(mode) = shared.options.value.as_ref().and_then(|options| options.get(MODE)) else { return };
+    let Some(chosen) = mode.offered().into_iter().find(|choice| mode.value == choice.value) else { return };
+    let text = format!("Updates of musicctl: {}", chosen.label);
+    if notice_line(ui, &text, "Change", "Change what musicctl does about updates") {
+        shared.later(ui, |model, _| model.show_setting(MODE));
+    }
 }
 
 /// To music that is there, else to music that the user may like: the first of them stands out.

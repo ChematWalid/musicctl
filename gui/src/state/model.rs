@@ -36,6 +36,7 @@ use super::statistics::Statistics;
 use super::suggestions::Suggestions;
 use super::themes::Themes;
 use super::trail::Trail;
+use super::updates::Updates;
 use super::upkeep::Upkeep;
 use super::versions::Versions;
 use super::window::Window;
@@ -81,6 +82,8 @@ pub struct Model {
     pub year: Year,
     pub setup: Setup,
     pub upkeep: Upkeep,
+    /// Newer versions of musicctl.
+    pub updates: Updates,
     pub settings: Settings,
     pub themes: Themes,
     /// The dialogs about playlists.
@@ -130,6 +133,7 @@ impl Model {
             year: Year::default(),
             setup: Setup { without_guide, step, ..Setup::default() },
             upkeep: Upkeep::default(),
+            updates: Updates::default(),
             settings: Settings::default(),
             themes: Themes::default(),
             forms: Forms::default(),

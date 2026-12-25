@@ -179,6 +179,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   and passwords of services: whether each is set, set another one, or remove it. A value is never shown again.
   The group **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
   what to type into the app, makes a password (shown once), and says which app was here last.
+  The group **Updates** says which version this is and whether there is a newer one (`musicctl update`). A newer one is
+  told by a message, once a day. “See” shows what is new, with **Update now**, **Later** and **Skip this version**.
+  “Update now” downloads it, closes the GUI, and opens it again as the new version; music that plays goes on. While a
+  sync, a download or a change runs it says which, and waits for it if you want. What is typed and not saved is named
+  before. With “Update by itself” it is put in place when you close the GUI. If an update fails, the old version opens
+  and says why.
 - **Activity** (songs that a run could not download are one line that opens the list with their results; only what
   failed is red):
   what musicctl did and does now, from the GUI, terminals and timers, with the cover
@@ -286,7 +292,9 @@ reads `tests/golden/sorting.json`, which musicctl writes, so both sort alike
 (`UPDATE_GOLDEN=1 uv run pytest tests/test_sorting.py`). The columns of a list are a table too:
 `components/track_columns.rs`. `overview.rs` is the page of all playlists; `playlist_order.rs` has its orders and
 `tests/golden/playlists.json` holds them to those of musicctl. Every number on it is counted by musicctl
-(`musicctl/core/playlist_info.py`). `window.rs` is what the window remembers: a new choice is one more field
+(`musicctl/core/playlist_info.py`). `updates/` is what
+the GUI knows of newer versions; `app/updates.rs` closes the GUI for one, and `components/notes.rs` draws the Markdown of
+a release. `window.rs` is what the window remembers: a new choice is one more field
 of `WindowState`, which `app/remember.rs` fills in.
 `covers/` gives the cover of a song as an `Art`: it asks for those on screen in batches, reads and
 scales them in `picture.rs` off the window's thread, and keeps at most 48 MiB of them.

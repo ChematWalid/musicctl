@@ -66,6 +66,7 @@ impl Gui {
         });
         self.questions(ui);
         self.closing(ui);
+        self.updates(ui);
         let Model { shared, smart, forms, versions, .. } = &mut self.model;
         dialogs(ui, shared, smart, forms, versions);
         shortcut_list(ui);
