@@ -161,9 +161,11 @@ DEEP = "[" * 100_000
         ("a.jspf", "[]"),
         ("a.jspf", '{"playlist": null}'),
         ("a.jspf", DEEP),
+        ("a.jspf", "{"),
         ("a.csv", f"title\n{'x' * 200_000}\n"),
         ("a.json", '{"tracks": 5}'),
         ("a.json", DEEP),
+        ("a.json", "{"),
     ],
 )
 def test_a_damaged_list_is_told_with_its_name(

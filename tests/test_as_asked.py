@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -228,17 +229,29 @@ def test_another_library_is_tried_without_an_alarm(run: Run, sandbox: Path) -> N
     assert not folder.exists()
 
 
-@on_linux("Windows tells a closed pipe in another way")
-def test_a_reader_that_leaves_early_gets_no_traceback(cfg: MusicConfig) -> None:
-    words = [sys.executable, "-m", "musicctl", "-c", str(cfg.path), "completion", "zsh"]
-    with subprocess.Popen(
-        words, cwd=Path(__file__).parent.parent, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    ) as process:
-        assert process.stdout and process.stderr
-        process.stdout.readline()
-        process.stdout.close()
-        assert process.stderr.read() == b""
-    assert process.returncode == 1
+@pytest.mark.parametrize("words", [("completion", "zsh"), ("theme", "list")], ids=["much", "little"])
+def test_a_reader_that_left_gets_no_traceback(cfg: MusicConfig, words: tuple[str, ...]) -> None:
+    reader, writer = os.pipe()
+    os.close(reader)
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "musicctl", "-c", str(cfg.path), *words],
+            cwd=Path(__file__).parent.parent,
+            stdout=writer,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+    finally:
+        os.close(writer)
+    assert (done.returncode, done.stderr) == (1, b"")
+
+
+def test_without_any_output_a_command_does_its_work(
+    cfg: MusicConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "stdout", None)
+    assert main(["-c", str(cfg.path), "playlist", "create", "New"]) == 0
+    assert (cfg.playlists_dir / "New.m3u8").is_file()
 
 
 def test_all_lines_of_the_lyrics(run: Run, cfg: MusicConfig) -> None:

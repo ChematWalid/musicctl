@@ -256,6 +256,26 @@ def test_an_undecided_song_that_the_user_adds_is_theirs(week: Week, tmp_path: Pa
     assert week.pending == OLD - {TIDE} and daily_runs.read(week.cfg.state_dir).spared == {TIDE}
 
 
+def test_songs_that_were_brought_back_stay_after_an_older_backup(week: Week) -> None:
+    week.first(counted=False)
+    assert week.next("-q") == 0 and week.pending == OLD
+    archive = week.sandbox / "older.zip"
+    assert run(week.sandbox, "-q", "backup", "-o", str(archive)) == 0
+    assert run(week.sandbox, "-q", "import", *(str(week.cfg.tracks_dir / file) for file in sorted(OLD))) == 0
+    assert run(week.sandbox, "-q", "restore", str(archive)) == 0
+    assert not week.pending
+    week.set('daily_after = "delete"', 'daily_spare = ["liked"]')
+    week.tomorrow()
+    assert week.files >= OLD and not week.trashed
+
+
+def test_other_capitals_are_the_same_song(week: Week) -> None:
+    week.first(counted=False)
+    assert week.next("-q") == 0
+    daily_runs.chosen_by_user(week.cfg.state_dir, [TIDE.upper()])
+    assert week.pending == OLD - {TIDE} and TIDE in daily_runs.read(week.cfg.state_dir).spared
+
+
 def test_adding_other_songs_again_notes_nothing(week: Week) -> None:
     week.first()
     before = (week.cfg.state_dir / daily_runs.FILENAME).read_bytes()

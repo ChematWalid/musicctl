@@ -20,9 +20,9 @@ import sys
 from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime
+from html import escape
 from pathlib import Path
 from typing import Any
-from xml.sax.saxutils import escape
 
 from ...errors import MusicctlError
 from .. import own_tasks
@@ -146,7 +146,7 @@ def _xml(task: Task, at: str | None) -> str:
             "<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger>"
         )
     text = f"""<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-<RegistrationInfo><Source>{SOURCE}</Source><Description>{escape(task.description)}</Description></RegistrationInfo>
+<RegistrationInfo><Source>{SOURCE}</Source><Description>{escape(task.description, quote=False)}</Description></RegistrationInfo>
 <Triggers>{trigger}</Triggers>
 <Principals><Principal id="User"><LogonType>InteractiveToken</LogonType></Principal></Principals>
 <Settings>
@@ -156,7 +156,7 @@ def _xml(task: Task, at: str | None) -> str:
 <StartWhenAvailable>true</StartWhenAvailable>
 <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
 </Settings>
-<Actions><Exec><Command>{CONSOLE}</Command><Arguments>{escape(_arguments(task))}</Arguments></Exec></Actions>
+<Actions><Exec><Command>{CONSOLE}</Command><Arguments>{escape(_arguments(task), quote=False)}</Arguments></Exec></Actions>
 </Task>"""
     return text.encode("ascii", "xmlcharrefreplace").decode()
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import select
 import sys
@@ -11,8 +12,14 @@ def use_utf8() -> None:
     """Nothing to do: it is UTF-8 here."""
 
 
-def reader_left() -> bool:
-    """Whether nobody reads the output any more, as after `| head`. Then Python does not tell of it at its end."""
+def reader_left(exc: OSError) -> bool:
+    """
+    Whether `exc` came since nobody reads the output any more, as after `| head`.
+
+    Then Python does not tell of it at its end.
+    """
+    if exc.errno != errno.EPIPE or sys.stdout is None:
+        return False
     try:
         output = sys.stdout.fileno()
     except (OSError, ValueError):

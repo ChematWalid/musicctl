@@ -19,6 +19,7 @@ from musicctl.core.config import config_from_dict
 from musicctl.core.secrets import SECRETS
 from musicctl.formats import FORMATS
 from musicctl.formats.m3u import M3U
+from musicctl.platform.players import NOT_HERE
 from musicctl.remotes import REMOTES
 from musicctl.services.player import PLAYERS
 from musicctl.settings import choices
@@ -60,7 +61,9 @@ def test_every_setting_is_in_the_example() -> None:
     """Whether a player is on is told above them."""
     with_optional = re.sub(r"^# (?=\w+ = )", "", example_text(), flags=re.MULTILINE)
     missing = set(definitions()) - {key for key, _value, _comment in example_keys(with_optional)}
-    assert missing == {f"sinks.{name}.enabled" for name in ("cliamp", "cmus", "mpd", "termusic")}
+    assert missing == {
+        f"sinks.{name}.enabled" for name in {"cliamp", "cmus", "mpd", "termusic"}.difference(NOT_HERE)
+    }
 
 
 def test_the_example_tells_the_true_defaults() -> None:
