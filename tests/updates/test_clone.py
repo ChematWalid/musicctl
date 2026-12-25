@@ -3,18 +3,24 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from musicctl import __version__
+from musicctl.errors import MusicctlError
+from musicctl.updates import clone as clones
+from musicctl.updates import forward, mark, programs, swap
 from tests.conftest import REAL_PATH, executable
 from tests.updates.conftest import Ask
 from tests.updates.releases import GUI, NEW, Computer, GitHub, packed
 
 GIT = shutil.which("git", path=REAL_PATH)
+OLD, BOTH_NEW = ("old", "old"), (NEW, NEW)
 CODE = "musicctl/__init__.py"
 AS_SOMEBODY = ("-c", "user.name=a", "-c", "user.email=a@example.org", "-c", "init.defaultBranch=main")
 
@@ -57,6 +63,10 @@ def state(clone: Path) -> tuple[str, str, str]:
     return git(clone, "rev-parse", "HEAD"), git(clone, "status", "--porcelain", "--branch"), code(clone)
 
 
+def place(clone: Path) -> tuple[str, str, str]:
+    return git(clone, "rev-parse", "HEAD"), git(clone, "status", "--porcelain"), code(clone)
+
+
 def code(clone: Path) -> str:
     return (clone / CODE).read_text()
 
@@ -92,7 +102,7 @@ def test_what_is_not_as_github_has_it_is_left_alone(
     now = update("check")["data"]
     assert not now["possible"] and str(clone) in now["why_not"]
     assert update("install")["error"]["message"] == now["why_not"]
-    assert state(clone) == before and computer.versions == ("old", "old")
+    assert state(clone) == before and computer.versions == OLD
 
 
 HOOKS = ("post-merge", "reference-transaction", "post-index-change", "fsmonitor")
@@ -138,11 +148,7 @@ def test_who_wants_signed_commits_only_gets_no_other(update: Ask, computer: Comp
     git(clone, "config", "merge.verifySignatures", "true")
     head = git(clone, "rev-parse", "HEAD")
     assert "signature" in update("install")["error"]["message"]
-    assert (
-        git(clone, "rev-parse", "HEAD") == head
-        and computer.versions == ("old", "old")
-        and computer.left_over == []
-    )
+    assert git(clone, "rev-parse", "HEAD") == head and computer.versions == OLD and computer.left_over == []
 
 
 @pytest.mark.parametrize("ignored", [False, True])
@@ -163,7 +169,7 @@ def test_a_file_that_would_be_overwritten_stays_and_all_is_as_before(
     head = git(clone, "rev-parse", "HEAD")
     assert "mine" in update("install")["error"]["message"]
     assert (clone / "mine").read_text() == "untracked" and git(clone, "rev-parse", "HEAD") == head
-    assert computer.versions == ("old", "old") and computer.left_over == []
+    assert computer.versions == OLD and computer.left_over == []
 
 
 def test_when_the_gui_fails_the_clone_has_not_moved(
@@ -173,7 +179,7 @@ def test_when_the_gui_fails_the_clone_has_not_moved(
     before = code(clone), git(clone, "rev-parse", "HEAD")
     assert not update("install")["ok"]
     assert (code(clone), git(clone, "rev-parse", "HEAD")) == before
-    assert computer.versions == ("old", "old") and computer.left_over == []
+    assert computer.versions == OLD and computer.left_over == []
 
 
 def test_a_look_writes_nothing_into_the_clone(update: Ask, clone: Path) -> None:
@@ -182,3 +188,130 @@ def test_a_look_writes_nothing_into_the_clone(update: Ask, clone: Path) -> None:
     before[clone / CODE] = (clone / CODE).stat().st_mtime_ns
     update("check")
     assert {it: it.stat().st_mtime_ns for it in clone.rglob("*")} == before
+
+
+@pytest.mark.parametrize("what", ["tools", "clone", "home"])
+def test_folders_behind_links_work_too(
+    update: Ask, computer: Computer, clone: Path, tmp_path: Path, what: str
+) -> None:
+    folder = {"tools": computer.tools, "clone": clone, "home": Path.home()}[what]
+    drive = tmp_path / "drive"
+    folder.rename(drive)
+    folder.symlink_to(drive)
+    assert update("install")["data"]["done"]
+    assert computer.versions == BOTH_NEW and computer.left_over == []
+
+
+def test_what_does_not_start_as_the_old_version_is_taken_back_before_the_clone_moves(
+    update: Ask, computer: Computer, clone: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = place(clone)
+    monkeypatch.setattr(clones, "__version__", "0.0.1")
+    monkeypatch.setattr(forward, "go", lambda step: pytest.fail("the clone moved"))
+    assert "is not musicctl 0.0.1" in update("install")["error"]["message"]
+    assert place(clone) == before and computer.versions == OLD and computer.left_over == []
+
+
+def test_a_clone_that_does_not_start_as_the_new_version_goes_back_and_loses_nothing(
+    update: Ask, computer: Computer, clone: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before, go = place(clone), forward.go
+
+    def and_then_it_is_broken(step: forward.Step) -> None:
+        go(step)
+        assert code(clone) != before[2]
+        (clone / "mine").write_text("untracked")
+        monkeypatch.setattr(clones.with_uv, "starts_as", broken)
+
+    def broken(version: str) -> None:
+        raise MusicctlError("ModuleNotFoundError")
+
+    monkeypatch.setattr(forward, "go", and_then_it_is_broken)
+    assert "ModuleNotFound" in update("install")["error"]["message"]
+    (clone / "mine").unlink()
+    assert place(clone) == before and computer.versions == OLD and computer.left_over == []
+
+
+CUT_OFF = """#!/bin/sh
+case " $* " in *" merge "*)
+  cd '{clone}'
+  echo 'a new file' > added; cp -r '{work}/more' more; printf 'the be' > more/file
+  : > musicctl/__init__.py
+  : > .git/index.lock
+  {then}
+  exit 1;;
+esac
+exec '{git}' "$@"
+"""
+
+
+def cut_off(computer: Computer, clone: Path, tmp_path: Path, then: str) -> None:
+    """The release has two more files, and git writes one of them, and the beginning of the other."""
+    work = tmp_path / "work"
+    git(work, "reset", "-q", "--hard", f"v{NEW}")
+    (work / "more").mkdir()
+    (work / "added").write_text("a new file\n")
+    (work / "more/file").write_text("the beginning\n")
+    git(work, "add", "-A")
+    git(work, "commit", "-qm", "more")
+    git(work, "tag", "-fam", NEW, f"v{NEW}")
+    git(work, "push", "-qf", "origin", "main", f"v{NEW}")
+    (computer.programs / "git").unlink()
+    (computer.programs / "git").write_text(CUT_OFF.format(clone=clone, work=work, then=then, git=GIT))
+    executable(computer.programs / "git")
+
+
+def git_is_whole(computer: Computer) -> None:
+    (computer.programs / "git").unlink()
+    (computer.programs / "git").symlink_to(str(GIT))
+
+
+def test_a_merge_that_fails_in_the_middle_leaves_nothing_in_the_clone(
+    update: Ask, computer: Computer, clone: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(forward, "running", lambda program: [])
+    cut_off(computer, clone, tmp_path, "echo 'no space' >&2; echo mine > more/mine")
+    before = git(clone, "rev-parse", "HEAD"), code(clone)
+    assert "no space" in update("install")["error"]["message"]
+    assert (git(clone, "rev-parse", "HEAD"), code(clone)) == before
+    assert git(clone, "status", "--porcelain", "-uall") == "?? more/mine"
+    git_is_whole(computer)
+    assert update("install")["data"]["done"]
+
+
+def test_a_merge_that_was_killed_with_musicctl_is_taken_back_at_the_next_start(
+    update: Ask, computer: Computer, clone: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(forward, "running", lambda program: [])
+    cut_off(computer, clone, tmp_path, "exit 1")
+    before = git(clone, "rev-parse", "HEAD"), code(clone)
+    with monkeypatch.context() as killed:
+        killed.setattr(swap, "_undo", lambda step: None)
+        update("install")
+    assert code(clone) == "" and (clone / "added").exists()
+    git_is_whole(computer)
+    text = (computer.environment / mark.MARK).read_text()
+    (computer.environment / mark.MARK).write_text(
+        re.sub('"process": "[^"]*"', '"process": "a 999999999 1"', text)
+    )
+    assert swap.repair()
+    assert (git(clone, "rev-parse", "HEAD"), code(clone)) == before
+    assert git(clone, "status", "--porcelain") == "" and not (clone / "more").exists()
+    assert computer.versions == OLD and computer.left_over == []
+
+
+def test_ctrl_c_does_not_reach_the_merge(
+    update: Ask, computer: Computer, clone: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alone: dict[str, bool] = {}
+    real = programs.jobs.run
+
+    def noted(command: list[str], **options: Any) -> Any:
+        alone.update(
+            {word: bool(options["start_new_session"]) for word in ("merge", "fetch") if word in command}
+        )
+        return real(command, **options)
+
+    monkeypatch.setattr(programs.jobs, "run", noted)
+    update("install")
+    assert alone == {"merge": True, "fetch": False}

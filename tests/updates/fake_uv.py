@@ -9,6 +9,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
+OF_A_CLONE = (
+    """while IFS='"' read -r _ version _; do echo "musicctl $version"; done < '{}/musicctl/__init__.py'"""
+)
+"""It says what the code of the clone says, and like the real uv it notes where links lead to."""
 
 
 def version_of(itself: str, editable: bool) -> str:
@@ -32,7 +36,8 @@ def main(words: list[str]) -> None:
     scripts = []
     for name in ("musicctl", "musicctl-more"):
         program = made / "bin" / name
-        program.write_text(f"#!/bin/sh\n# {made}/bin/python\necho musicctl {version}\n", encoding="utf-8")
+        does = OF_A_CLONE.format(os.path.realpath(words[-1])) if editable else f"echo musicctl {version}"
+        program.write_text(f"#!/bin/sh\n# {made}/bin/python\n{does}\n", encoding="utf-8")
         program.chmod(0o755)
         (links / name).symlink_to(program)
         scripts.append(f'{{ name = "{name}", install-path = "{links / name}" }}')

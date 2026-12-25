@@ -191,6 +191,10 @@ themes/editing.py _own 1
 updates/clone.py _fetch 1
 updates/clone.py prepare 1
 updates/clone.py put 1
+updates/forward.py _wait_for_git 1
+updates/forward.py go_back 1
+updates/forward.py refuse_what_is_in_the_way 1
+updates/installing.py install 1
 updates/installing.py _new 2
 updates/installing.py refuse_if_busy 2
 updates/installing.py wait_for_end 1
@@ -350,6 +354,7 @@ platform/posix/timers.py _systemctl 2
 platform/windows/timers.py _ask 2
 services/timers.py _or_instead 1
 services/timers.py enable 2
+updates/mode.py follow 1
 updates/mode.py keep_together 1
 
 # Message only: a song was not surely found: nothing is guessed, and the page of the missing songs has the ways
@@ -558,6 +563,7 @@ sinks/mpd.py refresh 1
 cli.py _after_a_broken_update 1
 updates/clone.py _folder 1
 updates/files.py get 1
+updates/forward.py go 1
 updates/gui.py unpack 3
 updates/installing.py _restart_services 1
 updates/programs.py needed 1
@@ -569,6 +575,6 @@ updates/source.py save 1
 updates/swap.py written_for 1
 updates/with_setup.py put 1
 updates/with_uv.py make_environment 1
-updates/with_uv.py put 1
+updates/with_uv.py starts_as 1
 updates/with_uv.py put_gui 1
 updates/with_uv.py receipt 1

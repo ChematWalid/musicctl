@@ -151,6 +151,23 @@ def test_what_is_no_release_is_refused(update: Ask, github: GitHub, about: dict[
     assert "no release of musicctl" in refused["error"]["message"] and not refused["data"]["is_newer"]
 
 
+@pytest.mark.parametrize("answer", ["[" * 100_000, "half a name", "half a date"])
+def test_an_answer_that_no_file_could_keep_is_no_release(
+    update: Ask, github: GitHub, monkeypatch: pytest.MonkeyPatch, answer: str
+) -> None:
+    if answer == "half a name":
+        github.files["\ud800"] = b"x"
+    elif answer == "half a date":
+        github.about["published_at"] = "2027-01-10\ud80008:00:00"
+    else:
+        monkeypatch.setattr(github, "answer", lambda path: answer.encode())
+    said = update("check")
+    if answer == "half a date":
+        assert said["data"]["published"] == ""
+    else:
+        assert "no release of musicctl" in said["error"]["message"]
+
+
 def test_an_older_release_is_none(update: Ask, computer: Computer, github: GitHub) -> None:
     github.about["tag_name"] = "v0.0.1"
     assert not update("check")["data"]["is_newer"]

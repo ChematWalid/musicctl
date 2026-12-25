@@ -18,7 +18,7 @@ from ..errors import MusicctlError
 from ..platform.processes import identity, start_apart
 from ..platform.release import gui
 from ..services import timers
-from . import files, memory
+from . import files, memory, swap
 from .idle import gui_is_open, what_runs
 from .kinds import Kind, present
 from .looking import is_new, why_not
@@ -31,6 +31,15 @@ LOCK_FILENAME = "update.lock"
 LONGEST_END = 180.0
 """Seconds. The GUI waits up to 40 for its server, which may finish a change."""
 LOOK_SECONDS = 0.1
+
+
+ANOTHER = "The installer of a new version still runs. Look again when it is done."
+
+
+def another_goes_on(cfg: MusicConfig) -> bool:
+    """Whether another program puts a new version in place, such as the installer of Windows."""
+    attempt = memory.load(cfg.state_dir).attempt
+    return attempt is not None and attempt.goes_on and attempt.process != identity(os.getpid())
 
 
 def _new(kind: Kind, known: Known) -> Release:
@@ -69,7 +78,10 @@ def install(cfg: MusicConfig, known: Known, progress: StepProgress, open_gui: Se
         MusicctlError: If it does not work. Then the command and the GUI are as before.
     """
     kind = present()
-    with library_lock(cfg.state_dir, timeout=0, filename=LOCK_FILENAME), remembered(cfg):
+    alone = library_lock(cfg.state_dir, timeout=0, filename=LOCK_FILENAME)
+    with alone, remembered(cfg), swap.no_stage_after_an_error():
+        if another_goes_on(cfg):
+            raise LibraryBusyError(ANOTHER)
         new = _new(kind, known)
         refuse_if_busy(cfg, kind)
         folder = files.get(cfg.state_dir, new, kind.files(new.version), progress)
@@ -101,11 +113,13 @@ def _note(cfg: MusicConfig, attempt: Attempt | None) -> None:
 
 @contextmanager
 def remembered(cfg: MusicConfig) -> Iterator[None]:
-    """Why the update inside did not work is told by the next GUI too."""
+    """Why the update inside did not work is told by the next GUI too, unless another one still goes on."""
     try:
         yield
     except BaseException as exc:
         why = str(exc) or "The update was stopped before it was done."
+        if another_goes_on(cfg):
+            raise
         memory.change(cfg.state_dir, lambda known: replace(known, attempt=None, failed=why))
         raise
 

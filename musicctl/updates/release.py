@@ -59,7 +59,7 @@ def notes_of(version: str) -> str:
 def _asked(address: str) -> Release:
     try:
         return understood(json.loads(source.read(address, MOST_ABOUT)))
-    except (ValueError, TypeError, LookupError, AttributeError) as exc:
+    except (ValueError, TypeError, LookupError, AttributeError, RecursionError) as exc:
         raise MusicctlError(
             f"GitHub gave an answer that is no release of musicctl. See {source.SITE}/{source.REPOSITORY}/releases"
         ) from exc
@@ -70,7 +70,7 @@ def understood(answer: Any) -> Release:
     version = str(answer["tag_name"]).removeprefix("v")
     if not is_version(version) or answer["draft"] is not False or answer["prerelease"] is not False:
         raise ValueError(f"no release: {version[:40]!r}")
-    files = {str(it["name"]): found for it in answer["assets"] if (found := _file(it))}
+    files = {_printable(it["name"]): found for it in answer["assets"] if (found := _file(it))}
     return Release(version, plain(str(answer.get("body") or "")), _moment(answer.get("published_at")), files)
 
 
@@ -80,9 +80,14 @@ def _file(about: dict[str, Any]) -> File | None:
     return File(size, digest[1]) if digest and type(size) is int and 0 < size <= MOST_FILE else None
 
 
+def _printable(name: object) -> str:
+    """Raises `UnicodeEncodeError`, a `ValueError`, for half a character, which no file could keep."""
+    return str(name).encode().decode()
+
+
 def _moment(text: object) -> str:
     try:
-        datetime.fromisoformat(str(text))
+        datetime.fromisoformat(_printable(text))
     except ValueError:
         return ""
     return str(text)

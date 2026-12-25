@@ -25,7 +25,11 @@ def needed(name: str) -> str:
 
 
 def run(
-    words: Sequence[object], what: str, more: dict[str, str] | None = None, folder: Path | None = None
+    words: Sequence[object],
+    what: str,
+    more: dict[str, str] | None = None,
+    folder: Path | None = None,
+    apart: bool = False,
 ) -> str:
     """
     What a program prints.
@@ -33,6 +37,7 @@ def run(
     Args:
         what: What does not work when it fails, for the user.
         more: What its environment has besides that of this program.
+        apart: Ctrl+C in the terminal does not reach it.
 
     Raises:
         MusicctlError: With the end of what it said.
@@ -46,6 +51,7 @@ def run(
             errors="replace",
             env=environment | QUIETLY | (more or {}),
             cwd=folder,
+            start_new_session=apart,
         )
     except OSError as exc:
         raise MusicctlError(f"{what}: {exc}") from exc
