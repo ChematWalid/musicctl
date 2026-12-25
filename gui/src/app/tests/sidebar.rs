@@ -61,7 +61,7 @@ fn every_page_is_reached_in_two_clicks() {
             (Page::Smart, None) => {
                 harness.click(Role::Link, "Playlists");
                 harness.settle();
-                harness.click(Role::Button, "Rules");
+                harness.click(Role::Button, "Smart playlists");
             }
             (Page::Setup, None) => {
                 harness.click(Role::Link, "Settings");

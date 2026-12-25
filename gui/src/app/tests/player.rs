@@ -231,7 +231,7 @@ fn songs_are_played_moved_and_taken_out_by_their_id() {
     harness.settle();
     harness.key(Key::Delete);
     assert_eq!(until_called(&client, &mut harness, "player queue remove")[0], "player queue remove 7-4");
-    until(&mut harness, "Took “Four” out of the queue");
+    until(&mut harness, "Removed “Four” from Up next");
     harness.click(Role::Button, "Undo");
     until_called(&client, &mut harness, "player queue undo");
     wait(&mut harness, ready);

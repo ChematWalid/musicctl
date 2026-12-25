@@ -57,8 +57,12 @@ fn show_actions(ui: &mut Ui<'_>, answer: &Answer) {
 
 /// The files of `tracks`. Songs that are not in the library can be saved, which downloads them, but
 /// not played.
-fn files(tracks: &[&Track]) -> Vec<String> {
-    tracks.iter().map(|t| t.file.clone()).filter(|file| !file.is_empty()).collect()
+fn files<'a>(tracks: impl IntoIterator<Item = &'a Track>) -> Vec<String> {
+    tracks.into_iter().filter(|track| has_file(track)).map(|track| track.file.clone()).collect()
+}
+
+fn has_file(track: &Track) -> bool {
+    !track.file.is_empty()
 }
 
 /// Those of `tracks` that the library has; `None` if it has none of them.
@@ -169,22 +173,23 @@ impl Query {
         let some = !chosen.is_empty();
         let from = if let [track] = chosen[..] { Some(track.file.clone()) } else { None };
         ui.flow().w_fill().gap(space::SMALL).items_center().children(|ui| {
-            let all: Vec<_> = if some { chosen } else { tracks.iter().collect() };
-            let files = files(&all);
+            let can_play =
+                if some { chosen.iter().any(|track| has_file(track)) } else { tracks.iter().any(has_file) };
             let (play, save) = match (some, &from) {
                 (_, Some(_)) => ("Play from here", "Save selected as playlist…"),
                 (true, None) => ("Play selected", "Save selected as playlist…"),
                 (false, None) => ("Play", "Save as playlist…"),
             };
-            if ui.button(play).icon(IconName::Play).outline().disabled(files.is_empty()).clicked() {
+            if ui.button(play).icon(IconName::Play).outline().disabled(!can_play).clicked() {
                 if some && from.is_none() {
-                    shared.play_found(ui, None, files, None);
+                    shared.play_found(ui, None, files(chosen.iter().copied()), None);
                 } else {
                     play_all(ui, shared, asked, tracks, from);
                 }
             }
-            if ui.button(save).icon(IconName::Plus).outline().disabled(all.is_empty()).clicked() {
-                shared.save_found(ui, &all.into_iter().cloned().collect::<Vec<_>>());
+            if ui.button(save).icon(IconName::Plus).outline().disabled(tracks.is_empty()).clicked() {
+                let selected: Vec<_> = chosen.into_iter().cloned().collect();
+                shared.save_found(ui, if some { &selected } else { tracks });
             }
             let count = count_tracks(tracks.len());
             let count = if some { format!("{} of {count} selected", self.selection.len()) } else { count };
@@ -255,6 +260,5 @@ impl Query {
 
 /// Plays all that `asked` found, beginning with `from`.
 fn play_all(ui: &Ui<'_>, shared: &mut Shared, asked: &str, tracks: &[Track], from: Option<String>) {
-    let everything = files(&tracks.iter().collect::<Vec<_>>());
-    shared.play_found(ui, Some(asked.to_owned()), everything, from);
+    shared.play_found(ui, Some(asked.to_owned()), files(tracks), from);
 }

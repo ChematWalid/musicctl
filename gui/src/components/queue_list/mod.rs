@@ -264,7 +264,7 @@ fn heading(row: &mut TableRow<'_, '_>, text: &str, at: usize, count: usize, pass
     });
     row.cell(|ui| {
         if at == NOW_ROWS && count > NOW_ROWS {
-            let clear = ui.button("Clear").ghost().small().tooltip("Take out all that comes").response();
+            let clear = ui.button("Clear").ghost().small().tooltip("Remove all that comes next").response();
             if clear.clicked() {
                 pass.event = Some(QueueEvent::Clear);
             }

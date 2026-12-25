@@ -74,7 +74,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Playlists**: all of them on one page, as cards to recognise them by or as a table to compare them, sorted
   by name, songs, playing time, plays, last played, last changed, created or artists. Type a part of a name, or
   choose a kind: yours, filled by a rule, recommended for a day, or copied from a service. Those for each day
-  come first, today's larger; while there is none, it can be made there. “New smart playlist” and “Rules” lead to the
+  come first, today's larger; while there is none, it can be made there. “New smart playlist” and “Smart playlists” lead to the
   playlists that fill themselves. Double-click or Enter opens one, its play button or its menu plays it, a right
   click or “…” has its menu, the arrows go from card to card. In a terminal:
   `musicctl list --playlists --sort last_played --kind smart`.
@@ -138,7 +138,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
 - **Query**: any `musicctl query` program. Examples that only show something run with a click. The screen lists the steps and fields, and marks where a
   query is wrong. **Play** and **Save as playlist** take the result, or the songs selected in it; a
   query that changed something is not run again for that.
-- **Smart playlists** (“Rules” on the page Playlists): make one from a ready rule or from scratch, with the songs it finds shown
+- **Smart playlists** (the button on the page Playlists): make one from a ready rule or from scratch, with the songs it finds shown
   while you write it. Each rule is described in words. A new one cannot take the name of a playlist. Deleting one asks whether its playlist goes too.
 - **Setup**: the first start asks where the music goes, which songs there are already, what programs are missing, and
   which genres and artists you like (recommendations start from them, so that there is music without a single play), and
