@@ -16,6 +16,7 @@ mod state;
 mod text;
 mod theme;
 
+use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::sync::Arc;
@@ -60,6 +61,17 @@ fn main() -> ExitCode {
         alert(&format!("no such config file: {}", path.to_string_lossy()));
         return ExitCode::from(2);
     }
+    match run(config, again) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            alert(&error);
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Opens the GUI until it is closed, and `again` if the user wants that.
+fn run(config: Option<OsString>, again: std::io::Result<Command>) -> Result<(), String> {
     let program = std::env::var_os("MUSICCTL").unwrap_or_else(musicctl);
     let other_settings = config.is_some();
     let client = Arc::new(state::server::Server::new(program, config));
@@ -69,13 +81,7 @@ fn main() -> ExitCode {
     let result = cpui::run(options, gui).map_err(|e| e.to_string());
     let stopped = client.close();
     let opened = if wants_again.get() { open_again(again) } else { Ok(()) };
-    match result.and(stopped).and(opened) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            alert(&error);
-            ExitCode::FAILURE
-        }
-    }
+    result.and(stopped).and(opened)
 }
 
 fn open_again(program: std::io::Result<Command>) -> Result<(), String> {

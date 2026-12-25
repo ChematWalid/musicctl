@@ -5,6 +5,7 @@ use cpui::{Font, FontSet, FontSystem, Rect};
 use super::features::answer;
 use super::gallery::full_window_with;
 use super::*;
+use crate::theme::space;
 
 /// What is pressed or typed in. None of them lies on another one, unless one is a part of the other.
 const CONTROLS: [Role; 9] = [
@@ -22,6 +23,8 @@ const CONTROLS: [Role; 9] = [
 const SIZES: [((u32, u32), f32); 3] = [((1200, 4000), 1.0), ((900, 4000), 1.0), ((1200, 4000), 1.6)];
 /// On a card, which is as wide as its cover and says the whole in a tooltip.
 const IN_A_TOOLTIP: &str = "No songs yet";
+/// Words shorter than this are not for two lines.
+const SHORT: usize = 12;
 /// Edges may touch.
 const TOUCH: f32 = 2.0;
 
@@ -56,13 +59,14 @@ fn faults(harness: &Harness<Gui>, fonts: &FontSystem) -> Vec<String> {
         |role: &Role| harness.all(*role).into_iter().filter(|it| it.rect().w > 0.0 && it.rect().h > 0.0);
     let controls: Vec<_> = CONTROLS.iter().flat_map(seen).collect();
     let is_cut = |rect: Rect, words: &str| {
-        rect.h < 2.0 * small && fonts.measure(Font::ui(small), words) > rect.w + TOUCH
+        let on_one_line = rect.h < 2.0 * small || words.len() < SHORT;
+        on_one_line && fonts.measure(Font::ui(small), words) > rect.w + TOUCH
     };
     let mut found = Vec::new();
     for (place, one) in controls.iter().enumerate() {
         let (name, rect) = (one.name().unwrap_or_default(), one.rect());
-        if rect.right() > width + TOUCH && rect.h < size::COVER_SHELF {
-            found.push(format!("“{name}” reaches past the edge: {rect:?}"));
+        if rect.right() > width - space::SMALL && rect.h < size::COVER_SHELF {
+            found.push(format!("“{name}” reaches to the edge: {rect:?}"));
         }
         for other in &controls[place + 1..] {
             if cover_each_other(rect, other.rect()) {

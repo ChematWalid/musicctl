@@ -14,7 +14,7 @@ use crate::state::library::Source;
 use crate::state::picked::Picked;
 use crate::state::problem::Action;
 use crate::state::shared::Shared;
-use crate::theme::{grown, size};
+use crate::theme::{grown, size, space};
 
 #[derive(Default)]
 pub struct Lists {
@@ -68,13 +68,15 @@ fn top<T>(
     orders: &[Order],
 ) {
     let order = |ui: &mut Ui<'_>| {
-        ui.text("Sort by").muted();
-        let width = grown(&ui.theme(), size::INPUT_KIND);
-        let sort = ui.select(&mut list.order, orders).aria_label("Sort by").w(width).response();
-        keep_keys(&sort);
-        if sort.changed() {
-            list.rows.reload();
-        }
+        ui.row().gap(space::MEDIUM).items_center().children(|ui| {
+            ui.text("Sort by").muted();
+            let width = grown(&ui.theme(), size::INPUT_KIND);
+            let sort = ui.select(&mut list.order, orders).aria_label("Sort by").w(width).response();
+            keep_keys(&sort);
+            if sort.changed() {
+                list.rows.reload();
+            }
+        });
     };
     if let Some(page) = library_tabs(ui, page, back, order) {
         shared.later(ui, move |model, ui| model.show_library(ui, page));

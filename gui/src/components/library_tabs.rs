@@ -15,7 +15,7 @@ pub fn library_tabs(
     more: impl FnOnce(&mut Ui<'_>),
 ) -> Option<Page> {
     let mut chosen = page;
-    let row = ui.row().w_fill().h(size::HIT).gap(space::MEDIUM).items_center();
+    let row = ui.flow().w_fill().min_h(size::HIT).gap(space::MEDIUM).items_center();
     row.children(|ui| {
         back_button(ui, back);
         switch(ui, &mut chosen);
