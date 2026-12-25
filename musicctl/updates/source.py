@@ -19,7 +19,6 @@ from typing import IO, Any
 from ..core import jobs
 from ..core.progress import StepProgress
 from ..errors import MusicctlError, UsageError
-from ..platform.files import remove, replace
 from ..platform.programs import find_program
 
 REPOSITORY = "ChematWalid/musicctl"
@@ -68,7 +67,7 @@ def _is_of_github(address: str) -> bool:
     return parts.scheme == "https" and known
 
 
-class _Redirects(urllib.request.HTTPRedirectHandler):
+class Redirects(urllib.request.HTTPRedirectHandler):
     def redirect_request(
         self, req: urllib.request.Request, fp: IO[bytes], code: int, msg: str, headers: Any, newurl: str
     ) -> urllib.request.Request | None:
@@ -80,7 +79,7 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
 
 def _open(address: str) -> HTTPResponse:
     request = urllib.request.Request(address, headers=HEADERS)
-    answer: HTTPResponse = urllib.request.build_opener(_Redirects).open(request, timeout=TIMEOUT_SECONDS)
+    answer: HTTPResponse = urllib.request.build_opener(Redirects).open(request, timeout=TIMEOUT_SECONDS)
     return answer
 
 
@@ -134,29 +133,25 @@ def read(address: str, most: int) -> bytes:
 
 def save(address: str, target: Path, size: int, progress: StepProgress) -> None:
     """
-    Write what is at `address` into `target`, which is only there when all of it is.
+    Write what is at `address` into `target`.
 
     Args:
         size: How many bytes it has: with more or less it is another file.
         progress: Told how many bytes there are; it may end this with an exception.
+
+    Raises:
+        NotReachedError: If it does not arrive in full.
     """
-    part = target.with_name(f"{target.name}.part")
     done = 0
-    try:
-        with _told():
-            answer = _open_with_new_certificates(address)
-        with answer, part.open("wb") as file:
-            while data := _next(answer):
-                done += len(data)
-                if done > size:
-                    break
-                file.write(data)
-                progress(done, size, target.name)
-        if done != size:
-            raise NotReachedError(f"{target.name} did not arrive as it should be. Try again.")
-        replace(part, target)
-    finally:
-        remove(part, missing_ok=True)
+    with _told():
+        answer = _open_with_new_certificates(address)
+    with answer, target.open("wb") as file:
+        while done <= size and (data := _next(answer)):
+            done += len(data)
+            file.write(data)
+            progress(min(done, size), size, target.name)
+    if done != size:
+        raise NotReachedError("A file of the new version did not arrive as it should be. Try again.")
 
 
 def _next(answer: HTTPResponse) -> bytes:

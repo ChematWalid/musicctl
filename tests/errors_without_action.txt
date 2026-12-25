@@ -281,7 +281,7 @@ commands/stats.py run 1
 commands/sync.py selected_sources 1
 commands/tag.py check 3
 commands/theme.py check 4
-commands/timer.py check 3
+commands/timer.py check 2
 commands/undo.py _undo_playlist 1
 commands/undo.py check 2
 commands/update.py check 2

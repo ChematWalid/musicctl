@@ -39,9 +39,7 @@ def check(args: argparse.Namespace, interactive: bool = True) -> None:
     if args.name == ALL and args.action != "disable":
         raise UsageError("all goes with `timer disable`.")
     if args.name == BY_SETTING and args.action != "status":
-        raise UsageError(
-            f"The setting `{SETTING}` turns it on and off: `musicctl config set {SETTING} auto`."
-        )
+        raise UsageError(f"The setting `{SETTING}` turns it on and off.", action="edit_settings")
 
 
 def _steady(cfg: MusicConfig, now: TimerStatus) -> str:

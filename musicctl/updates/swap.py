@@ -97,7 +97,7 @@ def settle_new_environment() -> None:
     _settle(*new_environment().rglob("*"), new_environment())
 
 
-def _trade_places(one: Path, other: Path) -> None:
+def trade_places(one: Path, other: Path) -> None:
     """
     Where the system has no single step for it, there are three.
 
@@ -126,7 +126,7 @@ def swapped(version: str) -> Iterator[None]:
         gui.save(stage())
         mark = {"version": version, "process": identity(os.getpid())}
         atomic_write_text(new_environment() / MARK, json.dumps(mark))
-        _trade_places(new_environment(), environment())
+        trade_places(new_environment(), environment())
         try:
             yield
         except BaseException:
@@ -137,7 +137,7 @@ def swapped(version: str) -> Iterator[None]:
 
 def _undo() -> None:
     gui.put_back(stage())
-    _trade_places(new_environment(), environment())
+    trade_places(new_environment(), environment())
     remove_tree(stage(), ignore_errors=True)
 
 
