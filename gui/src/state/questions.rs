@@ -1,5 +1,6 @@
 //! Questions to the user: yes or no, a line of text, files. The window draws them.
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use cpui::{FileDialog, FileDialogOutcome, Ui};
@@ -39,6 +40,8 @@ pub struct Questions {
     /// A dialog of any kind is in front of the page.
     pub in_front: bool,
     pub question: Option<Question>,
+    /// What is asked after it: another question under the pointer would take its answer.
+    next: VecDeque<Question>,
     pub prompt: Option<Prompt>,
     /// A key or password.
     pub secret: Option<Asked>,
@@ -66,8 +69,18 @@ impl Shared {
         run: impl FnOnce(&mut Model, &mut Ui<'_>) + Send + 'static,
     ) {
         let (title, text) = (title.into(), text.into());
-        self.questions.question = Some(Question { title, text, confirm: confirm.into(), run: Box::new(run) });
-        ui.open_dialog(QUESTION);
+        self.questions.next.push_back(Question { title, text, confirm: confirm.into(), run: Box::new(run) });
+        self.ask_next(ui);
+    }
+
+    /// Asks the next question once the one before is answered. For every frame.
+    pub fn ask_next(&mut self, ui: &mut Ui<'_>) {
+        if !ui.is_dialog_open(QUESTION)
+            && let Some(next) = self.questions.next.pop_front()
+        {
+            self.questions.question = Some(next);
+            ui.open_dialog(QUESTION);
+        }
     }
 
     /// Asks for a line of text, at first `value`, and gives it to `run`.

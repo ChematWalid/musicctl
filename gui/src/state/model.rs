@@ -1,7 +1,6 @@
 //! All that the window knows: what was read from musicctl, and what a finished call may change. The
 //! screens keep only what is typed and chosen there.
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
@@ -159,6 +158,6 @@ impl Model {
         self.page = Page::Tracks;
         self.search.follow(&Source::Library);
         let filter = Filter::written(filter);
-        self.browse.open_as(ui, &self.shared, Source::Library, filter, BTreeSet::new());
+        self.browse.open_as(ui, &self.shared, Source::Library, filter, None);
     }
 }

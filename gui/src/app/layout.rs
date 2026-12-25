@@ -215,6 +215,7 @@ impl Gui {
     fn questions(&mut self, ui: &mut Ui<'_>) {
         let shared = &mut self.shared;
         shared.chosen(ui);
+        shared.ask_next(ui);
         let questions = &mut shared.questions;
         if let Some(question) = &questions.question
             && confirm(ui, QUESTION, &question.title, &question.text, &question.confirm)
