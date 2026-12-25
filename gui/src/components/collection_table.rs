@@ -34,7 +34,8 @@ pub enum CollectionEvent {
 }
 
 fn columns<'a>(theme: &Theme) -> [TableColumn<'a>; 4] {
-    let number = |title| TableColumn::new(title).w(grown(theme, size::COLUMN_ADDED)).align(Align::End);
+    let width = size::COLUMN_ADDED.max(grown(theme, size::COLUMN_PLAYS));
+    let number = |title| TableColumn::new(title).w(width).align(Align::End);
     [TableColumn::new("Name").w_fill(), number("More"), number("Songs"), number("Plays")]
 }
 

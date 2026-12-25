@@ -1,7 +1,6 @@
 //! Every page with a font whose letters are much wider than usual: words have room, and nothing covers another.
 
 use cpui::{Font, FontSet, FontSystem, Rect};
-use cpui_test::Element;
 
 use super::features::answer;
 use super::gallery::full_window_with;
@@ -19,10 +18,10 @@ const CONTROLS: [Role; 9] = [
     Role::SpinButton,
     Role::ColumnHeader,
 ];
-/// What has words that nobody can look up elsewhere when they are cut.
-const NAMED: [Role; 4] = [Role::Button, Role::Tab, Role::ColumnHeader, Role::Link];
 /// As high as this nothing has to be scrolled, so that only what is seen together is compared.
 const SIZES: [((u32, u32), f32); 3] = [((1200, 4000), 1.0), ((900, 4000), 1.0), ((1200, 4000), 1.6)];
+/// On a card, which is as wide as its cover and says the whole in a tooltip.
+const IN_A_TOOLTIP: &str = "No songs yet";
 /// Edges may touch.
 const TOUCH: f32 = 2.0;
 
@@ -50,20 +49,15 @@ fn cover_each_other(a: Rect, b: Rect) -> bool {
         && !has(b, a)
 }
 
-/// The words that are drawn in `it`, if they are its name.
-fn drawn<'a>(it: &'a Element, labels: &[Element]) -> Option<&'a str> {
-    let name = it.name()?;
-    let own = |label: &&Element| label.name() == Some(name) && has(it.rect(), label.rect());
-    labels.iter().any(|label| own(&label)).then_some(name)
-}
-
 /// What is wrong with the page as it is now. A shelf goes on past the edge, with cards that are higher than a cover.
 fn faults(harness: &Harness<Gui>, fonts: &FontSystem) -> Vec<String> {
     let (width, small) = (harness.app.window.state.size.0, harness.ctx.theme().font_size_sm);
     let seen =
         |role: &Role| harness.all(*role).into_iter().filter(|it| it.rect().w > 0.0 && it.rect().h > 0.0);
     let controls: Vec<_> = CONTROLS.iter().flat_map(seen).collect();
-    let labels: Vec<_> = seen(&Role::Label).collect();
+    let is_cut = |rect: Rect, words: &str| {
+        rect.h < 2.0 * small && fonts.measure(Font::ui(small), words) > rect.w + TOUCH
+    };
     let mut found = Vec::new();
     for (place, one) in controls.iter().enumerate() {
         let (name, rect) = (one.name().unwrap_or_default(), one.rect());
@@ -76,10 +70,15 @@ fn faults(harness: &Harness<Gui>, fonts: &FontSystem) -> Vec<String> {
                 found.push(format!("“{name}” and “{with}” cover each other: {rect:?} {:?}", other.rect()));
             }
         }
-        if NAMED.contains(&one.node.role())
-            && let Some(words) = drawn(one, &labels)
-            && fonts.measure(Font::ui(small), words) > rect.w + TOUCH
+        if let Some(words) = one.node.placeholder()
+            && is_cut(rect, words)
         {
+            found.push(format!("“{words}” is cut: {rect:?}"));
+        }
+    }
+    for label in seen(&Role::Label) {
+        let (words, rect) = (label.name().unwrap_or_default(), label.rect());
+        if words != IN_A_TOOLTIP && is_cut(rect, words) {
             found.push(format!("“{words}” is cut: {rect:?}"));
         }
     }
@@ -137,4 +136,20 @@ fn every_page_has_room_for_a_wide_font() {
         });
     }
     assert!(found.is_empty(), "{} faults:\n{}", found.len(), found.join("\n"));
+}
+
+/// What a field for playlists says while none is chosen is not in the tree of names, so its room is measured.
+#[test]
+fn a_field_for_playlists_has_room_for_what_it_says() {
+    let fonts = wide();
+    let measures = FontSystem::new(&fonts).unwrap();
+    let (_, mut harness) = full_window_with(usual().fonts(fonts));
+    harness.ctx.set_system_text_scale(1.6);
+    harness.app.page = Page::Services;
+    harness.settle();
+    harness.click(Role::Tab, "Push and pull");
+    harness.settle();
+    let words = measures.measure(Font::ui(harness.ctx.theme().font_size), "All linked playlists");
+    let field = harness.get(Role::ComboBox, "Playlists to pull").rect();
+    assert!(field.w > words + 2.0 * size::HIT, "{field:?} for {words}");
 }
