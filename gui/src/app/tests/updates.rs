@@ -251,6 +251,24 @@ fn a_failed_download_says_why_and_can_be_tried_again() {
     until_called(&client, &mut harness, "update get");
 }
 
+#[test]
+fn a_wanted_update_that_waits_is_put_in_place_when_the_gui_closes() {
+    let (client, mut harness) = looked(update(json!({"ready": true})));
+    answer(
+        &client,
+        "activity",
+        json!([{"at": "2026-01-02T03:04:05+00:00", "id": "9", "origin": "timer",
+        "command": "sync", "title": "Sync everything", "seconds": 2.0, "state": "running"}]),
+    );
+    harness.app.shared.activity.reload();
+    wait(&mut harness, |gui| gui.shared.at_work(None).is_some());
+    see(&mut harness);
+    harness.click(Role::Button, "Update after that");
+    until(&mut harness, "The GUI restarts when “Sync everything” has ended.");
+    assert!(harness.app.close_requested(WindowId::MAIN));
+    assert_eq!(installs(&client), [format!("apart: update install --after {}", std::process::id())]);
+}
+
 /// Whoever goes on working is not interrupted by the restart.
 #[test]
 fn a_dialog_that_was_closed_asks_before_the_restart() {
@@ -359,7 +377,7 @@ fn by_itself_it_is_downloaded_and_put_in_place_when_the_gui_closes() {
     picture(&harness, "update-ready");
     assert_eq!(calls(&client), ["update get"]);
     assert!(harness.app.close_requested(WindowId::MAIN));
-    let quiet = format!("apart: update install --if-idle --after {}", std::process::id());
+    let quiet = format!("apart: update install --after {} --if-idle", std::process::id());
     assert_eq!(installs(&client), [quiet]);
 }
 

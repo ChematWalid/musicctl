@@ -28,9 +28,11 @@ pub fn cancel_button(ui: &mut Ui<'_>, job: &Job) -> bool {
     calling_off(ui, job.cancelled).aria_label(name).disabled(!job.can_cancel()).clicked()
 }
 
+pub const CANCELLING: &str = "Cancelling…";
+
 /// The button that ends some work, or says that this was `asked` for.
 pub fn calling_off<'u, 'a>(ui: &'u mut Ui<'a>, asked: bool) -> Element<'u, 'a, Button> {
-    ui.button(if asked { "Cancelling…" } else { "Cancel" }).outline().small().disabled(asked)
+    ui.button(if asked { CANCELLING } else { "Cancel" }).outline().small().disabled(asked)
 }
 
 pub enum ItemEvent {
