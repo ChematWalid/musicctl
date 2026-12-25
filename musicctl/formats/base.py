@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -78,7 +79,7 @@ def told_if_odd(path: Path) -> Iterator[None]:
     """Whatever a parser stumbles over in a file of somebody else becomes a `UsageError` that names it."""
     try:
         yield
-    except (AttributeError, TypeError, LookupError, csv.Error, RecursionError) as exc:
+    except (AttributeError, TypeError, LookupError, csv.Error, json.JSONDecodeError, RecursionError) as exc:
         raise UsageError(f"{path.name} is damaged, or no list of songs that musicctl can read.") from exc
 
 
