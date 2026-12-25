@@ -39,39 +39,52 @@ class ServerJob(Job):
             self.publish({"type": "progress", "job": self.ident, **progress})
 
 
-class Request(Job):
-    """
-    A command that a client waits for. When it first has to read the library, which takes a while, all
-    clients hear how far it is.
-
-    It can be cancelled until it holds the library. What has begun then is finished, so nothing is changed by half.
-    """
+class Reading(Job):
+    """What may first have to read the library, which takes a while: all clients hear how far it is."""
 
     def __init__(self, publish: Callable[[Event], None]) -> None:
         super().__init__(on_progress=self._progress, client=client_name.get())
         self.publish = publish
-        self._changes = False
-
-    def begin_change(self) -> None:
-        """From here on `cancel` does nothing. Raises `JobCancelled` if it came first."""
-        with self._lock:
-            self.check()
-            self._changes = True
-
-    def cancel(self) -> None:
-        """Ask it to stop, unless its change has begun."""
-        with self._lock:
-            if not self._changes:
-                super().cancel()
-
-    @property
-    def cancelled(self) -> bool:
-        """Whether it was asked to stop in time."""
-        return self._cancelled
 
     def _progress(self, done: int, total: int, detail: str) -> None:
         if done % REPORT_EVERY == 0:
             self.publish({"type": "reading", "done": done, "total": total})
+
+
+class Request(Reading):
+    """
+    A command that a client waits for.
+
+    It is cancelled only where it waits for a lock and holds none yet. A command that takes no lock, such as a login,
+    is always finished: nobody could tell what it has written. So nothing is changed by half.
+    """
+
+    def __init__(self, publish: Callable[[Event], None]) -> None:
+        super().__init__(publish)
+        self._changes = False
+
+    def check(self) -> None:
+        """Does nothing: something may be written already."""
+
+    def check_waiting(self) -> None:
+        """Raises `JobCancelled` if `cancel` came before its change began."""
+        super().check()
+
+    def begin_change(self) -> None:
+        """From here on `cancel` does nothing. Raises `JobCancelled` if it came first."""
+        with self._lock:
+            self.check_waiting()
+            self._changes = True
+
+    def cancel(self) -> None:
+        """Ask it to stop, unless its change has begun. The programs that it runs go on."""
+        with self._lock:
+            self._cancelled = self._cancelled or not self._changes
+
+    @property
+    def cancelled(self) -> bool:
+        """Whether it was asked to stop before its change began."""
+        return self._cancelled
 
 
 class Requests:
@@ -98,7 +111,7 @@ class Requests:
                 self._running.pop(name, None)
 
     def cancel(self, name: str) -> bool:
-        """Stop the one called `name`; false when it has ended or its change has begun."""
+        """Ask the one called `name` to stop; false when it has ended or its change has begun."""
         with self._lock:
             request = self._running.get(name)
         if request is None:

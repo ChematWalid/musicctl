@@ -27,7 +27,7 @@ from ..settings import secrets
 from ..smart.warm import WarmContext
 from ..ui.output import Output
 from .capabilities import known
-from .jobs import JobLog, Request, Requests, ServerJob, client_name
+from .jobs import JobLog, Reading, Requests, ServerJob, client_name
 from .rpc import INVALID_PARAMS, INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR, bad_params, failure
 
 log = logging.getLogger("musicctl")
@@ -63,7 +63,7 @@ class Service:
         self._requests = Requests(self.hub.publish)
         self._idents = itertools.count(1)
         self._jobs_lock = threading.Lock()
-        self._first = Request(self.hub.publish)
+        self._first = Reading(self.hub.publish)
         self._loader = threading.Thread(target=self._load, daemon=True)
         self._closing = False
         self._lock = threading.Lock()

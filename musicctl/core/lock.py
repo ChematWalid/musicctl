@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ..errors import EXIT_BUSY, MusicctlError
 from ..platform.locks import holder, release, take
-from .jobs import check_cancelled, current_job
+from .jobs import current_job
 
 log = logging.getLogger("musicctl")
 
@@ -69,14 +69,15 @@ def library_lock(
     lock_path = state_dir / filename
     deadline = time.monotonic() + timeout
     announced = False
+    job = current_job()
     with lock_path.open("a+", encoding="utf-8") as handle:
         while True:
-            check_cancelled()
+            if job is not None:
+                job.check_waiting()
             try:
                 take(handle)
                 break
             except BlockingIOError as exc:
-                job = current_job()
                 waits = job is not None and job.waits and lock_path in _held
                 if waits:
                     deadline = time.monotonic() + timeout
@@ -93,7 +94,7 @@ def library_lock(
         handle.flush()
         _held.add(lock_path)
         try:
-            if (job := current_job()) is not None:
+            if job is not None:
                 job.begin_change()
             yield lock_path
         finally:

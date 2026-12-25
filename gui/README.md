@@ -179,7 +179,8 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   window also has its progress, results and log; the sidebar shows what runs, and cancels it.
 
 A change of a playlist that takes longer than a second is in the sidebar as “Working on it…”, with **Cancel**. It is made
-completely or not at all, and a message says which: once it has begun, it is too late to cancel.
+completely or not at all, and a message says which: once it has begun, it is too late to cancel. So it is for a login
+and a timer from the start: they do not wait for the library.
 
 What went wrong is said on the page where it happened, until you close the message or leave the page. A message is below
 the page, which gets lower for it, so it covers nothing.

@@ -31,6 +31,7 @@ from musicctl.events import EventHub
 from musicctl.server import RpcServer, Service
 from musicctl.services.control import Status
 from musicctl.smart.tags import TagCache, Tags
+from musicctl.sources.spotify import auth as spotify
 from tests.conftest import executable
 from tests.test_serve import call
 
@@ -292,6 +293,38 @@ def test_a_change_that_has_begun_is_finished(
     go.set()
     asked.join(10)
     assert answers[0]["ok"] and done == [1, 2]
+
+
+SLOW_LOGIN = """
+import json, pathlib, sys, time
+folder = pathlib.Path(__file__).parent
+json.load(sys.stdin)
+(folder / "token").write_text("saved")
+while not (folder / "go").exists():
+    time.sleep(0.01)
+print(json.dumps(True))
+"""
+"""The program that saves a login of Spotify, and then takes a while to end."""
+
+
+def test_a_login_is_never_called_cancelled_once_it_is_saved(
+    rpc: RpcServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It takes no lock, so nobody can tell whether it has written something."""
+    helpers = tmp_path / "helpers"
+    helpers.mkdir()
+    (helpers / "spotify_auth.py").write_text(SLOW_LOGIN)
+    monkeypatch.setattr(spotify, "HELPERS_DIR", helpers)
+    monkeypatch.setattr(spotify, "spotdl_python", lambda: sys.executable)
+    answers: list[dict[str, Any]] = []
+    args = {"args": ["auth", "spotify", "--finish=http://127.0.0.1:9900/?code=x"], "request": "gui-3"}
+    asked = threading.Thread(target=lambda: answers.append(call(rpc, "command", **args)))
+    asked.start()
+    wait_for((helpers / "token").exists)
+    call(rpc, "cancel_request", request="gui-3")
+    (helpers / "go").touch()
+    asked.join(10)
+    assert answers[0]["ok"], answers[0]["error"]
 
 
 def test_only_the_last_finished_jobs_are_kept(rpc: RpcServer, monkeypatch: pytest.MonkeyPatch) -> None:

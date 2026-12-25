@@ -825,7 +825,8 @@ rpc '"method":"cancel","params":{"job":1}'
 ```
 
 A short change that waits, as while a sync uses the library, can be cancelled too, if it was sent with a name of your
-choice. It is made completely or not at all; its own answer says which.
+choice. It is made completely or not at all; its own answer says which. A login, a timer and an export do not wait for the
+library, so they are always finished.
 
 ```sh
 rpc '"method":"command","params":{"args":["shuffle","Gym"],"request":"mine-1"}' &
