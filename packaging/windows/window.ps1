@@ -201,3 +201,20 @@ function Send-Key([string]$Key) {
     Start-Sleep -Milliseconds 700
     "pressed: $Key"
 }
+
+function Invoke-Steps($Steps) {
+    <# .SYNOPSIS
+    Does the steps of a tour in gui/click-through, which are the same on Linux. #>
+    $keys = @{ enter = "{ENTER}" }
+    foreach ($step in $Steps) {
+        $what, $name, $role, $null = $step
+        switch ($what) {
+            "click" { Invoke-Click $name $role }
+            "shows" { Wait-Shown $name }
+            "type" { Send-Key $name }
+            "key" { Send-Key $keys[$name] }
+            { $_ -in "keep", "picture" } { Save-Picture $name }
+            default { throw "Nobody knows how to do: $what" }
+        }
+    }
+}

@@ -13,7 +13,6 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 . $PSScriptRoot/../../packaging/windows/window.ps1
 $MinutesToInstall = 10
-$Keys = @{ enter = "{ENTER}" }
 if (Test-Path "$env:APPDATA\musicctl") { throw "Somebody has used musicctl here" }
 
 $parts = Get-Content -Raw -Encoding UTF8 $PSScriptRoot/new_user.json | ConvertFrom-Json
@@ -21,17 +20,7 @@ if ($parts.Count -lt 2) { throw "The parts were not read one by one" }
 foreach ($part in $parts) {
     "Part: $($part.part)"
     Open-Window $Program
-    foreach ($step in $part.steps) {
-        $what, $name, $role, $null = $step
-        switch ($what) {
-            "click" { Invoke-Click $name $role }
-            "shows" { Wait-Shown $name }
-            "type" { Send-Key $name }
-            "key" { Send-Key $Keys[$name] }
-            { $_ -in "keep", "picture" } { Save-Picture $name }
-            default { throw "Nobody knows how to do: $what" }
-        }
-    }
+    Invoke-Steps $part.steps
     Close-Window
 }
 

@@ -99,7 +99,7 @@ def everything() -> Iterator[tuple[str, str, Any]]:
 class Gui:
     """A GUI that runs, as the user sees it."""
 
-    def __init__(self, process: subprocess.Popen[bytes], pictures: Path) -> None:
+    def __init__(self, process: Any, pictures: Path) -> None:
         self.process = process
         self.pictures = pictures
 
@@ -148,9 +148,11 @@ class Gui:
         if errors := [text for text, role, _ in everything() if role == ERROR]:
             raise RuntimeError(f"{name} shows an error to somebody who only began: {errors}")
 
-    def close(self) -> None:
-        """Closes it, as people do."""
+    def close(self, *, plays: bool = False) -> None:
+        """Closes it, as people do. It asks about music that plays."""
         run("xdotool", "key", "alt+F4")
+        if plays:
+            self.click("Stop the music")
         if code := self.process.wait(PATIENCE):
             raise RuntimeError(f"The GUI closed with {code}")
 
@@ -218,10 +220,7 @@ def new_user(gui: Gui, home: Path) -> None:
     )
     if (state := json.loads(player.stdout)["data"]["state"]) != "playing":
         raise RuntimeError(f"The player is {state}")
-    run("xdotool", "key", "alt+F4")
-    gui.click("Stop the music")
-    if code := gui.process.wait(PATIENCE):
-        raise RuntimeError(f"The GUI closed with {code}")
+    gui.close(plays=True)
 
 
 def with_library(gui: Gui) -> None:
@@ -262,21 +261,28 @@ def without_anything(program: str, home: Path, pictures: Path) -> None:
             gui.close()
 
 
+@contextmanager
+def desktop() -> Iterator[None]:
+    """The screen, with a desktop and a screen reader."""
+    run(*ACCESSIBLE.split())
+    wait_for("the screen", lambda: answers("xdotool", "getdisplaygeometry"))
+    with subprocess.Popen(["openbox"]) as manager:
+        try:
+            wait_for("the desktop", lambda: answers("xdotool", "get_num_desktops"))
+            yield
+        finally:
+            manager.kill()
+
+
 def main(program: str, home: Path, config: str, pictures: Path) -> None:
     """All of them, one after the other."""
     pictures.mkdir(parents=True, exist_ok=True)
-    run(*ACCESSIBLE.split())
-    wait_for("the screen", lambda: answers("xdotool", "getdisplaygeometry"))
-    with subprocess.Popen(["openbox"]) as desktop:
-        try:
-            wait_for("the desktop", lambda: answers("xdotool", "get_num_desktops"))
-            without_anything(program, home.with_name("nobody"), pictures)
-            with opened(pictures, home, program) as gui:
-                new_user(gui, home)
-            with opened(pictures, home, program, "--config", config) as gui:
-                with_library(gui)
-        finally:
-            desktop.kill()
+    with desktop():
+        without_anything(program, home.with_name("nobody"), pictures)
+        with opened(pictures, home, program) as gui:
+            new_user(gui, home)
+        with opened(pictures, home, program, "--config", config) as gui:
+            with_library(gui)
     print("Clicked through; no server is left.")
 
 
