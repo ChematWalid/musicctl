@@ -17,7 +17,7 @@ from ..platform.names import same_file
 from ..platform.reading import read_if_there
 from .config import MusicConfig
 from .favourites import rename_favourite, set_favourites
-from .fsutil import LINK_MODES, atomic_write_text, ensure_link, relative_path, remove_empty
+from .fsutil import LINK_MODES, atomic_write_text, ensure_link, is_gone, relative_path, remove_empty
 from .manifest import load_manifest
 from .models import PlaylistEntry, TrackResult
 from .naming import AUDIO_EXTENSIONS, sanitize_filename
@@ -153,7 +153,7 @@ class PlaylistStore:
             if not filename:
                 continue
             path = self.cfg.tracks_dir / filename
-            if not path.is_file() or any(e.filename == filename for e in entries):
+            if is_gone(path) or any(e.filename == filename for e in entries):
                 continue
             try:
                 idx = resolve_insert_index(pin.get("position", "end"), len(entries))
@@ -214,10 +214,12 @@ class PlaylistStore:
             desired: set[str] = set()
             for pos, entry in enumerate(entries, start=1):
                 src = self.cfg.tracks_dir / entry.filename
-                if not src.is_file():
+                if is_gone(src):
                     continue
                 link = folder / self.link_name(entry.filename, pos, len(entries))
                 desired.add(same_file(link.name))
+                if not src.is_file():
+                    continue
                 existed = link.exists() or link.is_symlink()
                 made = ensure_link(src, link, self.cfg.link_mode)
                 stats.created += made and not existed

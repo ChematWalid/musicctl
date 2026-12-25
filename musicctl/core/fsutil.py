@@ -63,6 +63,11 @@ def ensure_link(src: Path, dst: Path, link_mode: str, dry_run: bool = False) -> 
     return symlink(src, dst)
 
 
+def is_gone(path: Path) -> bool:
+    """Whether there is no such file. A link that leads to nothing is there: its disk may only be unplugged."""
+    return not path.is_file() and not path.is_symlink()
+
+
 def relative_path(path: Path | str, folder: Path) -> str:
     """`path` as it is written in a playlist in `folder`: with `/`, and whole when it is on another drive."""
     try:
