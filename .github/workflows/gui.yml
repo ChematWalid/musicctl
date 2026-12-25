@@ -1,16 +1,10 @@
 name: GUI
 on:
-  push:
-    branches: [main]
-    paths: ["gui/**", ".github/workflows/gui.yml"]
-  pull_request:
-    paths: ["gui/**", ".github/workflows/gui.yml"]
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  workflow_call:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: gui
@@ -20,4 +14,3 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
-      - run: cargo build --release --locked

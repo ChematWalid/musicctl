@@ -3,12 +3,49 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 jobs:
-  check:
+  related:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      python: ${{ steps.related.outputs.python }}
+      gui: ${{ steps.related.outputs.gui }}
+      readers: ${{ steps.related.outputs.readers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: What the change belongs to; a run that somebody starts has no commit before it, and runs everything
+        id: related
+        run: |
+          python3 .github/related.py "$BEFORE" >> "$GITHUB_OUTPUT"
+          { echo "What runs; a job that is left out is shown as skipped:"; echo; sed 's/^/- /' "$GITHUB_OUTPUT"; } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+  readers:
+    needs: related
+    if: needs.related.outputs.readers != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --group dev
+      - run: uv run ruff check .
+      - run: uv run pytest ${{ needs.related.outputs.readers }}
+  python:
+    needs: related
+    if: needs.related.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         python: ["oldest", "3.12", "3.14", "3.15"]
@@ -31,9 +68,27 @@ jobs:
       - run: uv run mypy musicctl
       - run: uv run pytest
   wasm-plugin:
+    needs: related
+    if: needs.related.outputs.python == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: The committed module is what the source builds
         run: python3 musicctl/lyrics/wasm/build.py && git diff --exit-code --stat
       - run: cd musicctl/lyrics/wasm && test -z "$(gofmt -l .)" && GOOS=wasip1 GOARCH=wasm go vet .
+  gui:
+    needs: related
+    if: needs.related.outputs.gui == 'true'
+    uses: ./.github/workflows/gui.yml
+  gui-on-linux:
+    needs: related
+    if: needs.related.outputs.gui == 'true' || needs.related.outputs.python == 'true'
+    uses: ./.github/workflows/gui-linux.yml
+  windows:
+    needs: related
+    if: needs.related.outputs.gui == 'true' || needs.related.outputs.python == 'true'
+    uses: ./.github/workflows/windows.yml
+    with:
+      python: ${{ needs.related.outputs.python == 'true' }}
+      gui: ${{ needs.related.outputs.gui == 'true' }}
