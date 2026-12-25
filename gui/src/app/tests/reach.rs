@@ -235,7 +235,7 @@ fn out_of_reach(harness: &mut Harness<Gui>, page: Page) -> BTreeSet<String> {
 fn the_keyboard_reaches_every_control_of_every_group_of_the_settings() {
     let (_client, mut harness) = filled();
     show(&mut harness, Page::Settings);
-    harness.app.themes.filter.words = "Paper".into();
+    harness.app.themes.filter.words = "Dracula".into();
     let groups = harness.app.shared.options.value.as_ref().unwrap().groups.clone();
     for group in groups {
         super::settings::open_group(&mut harness, &group.name);
@@ -244,6 +244,7 @@ fn the_keyboard_reaches_every_control_of_every_group_of_the_settings() {
         if group.has("gui.theme") {
             super::settings::open_group(&mut harness, &group.name);
             reached.extend(by_arrows(&mut harness));
+            assert!(left.contains("Button Theme Dracula"));
         }
         if reached.contains("ComboBox Days with a new playlist") {
             left.remove("Button Clear");
@@ -253,12 +254,14 @@ fn the_keyboard_reaches_every_control_of_every_group_of_the_settings() {
     }
 }
 
+/// The settings have a test of their own, which opens each group.
 #[test]
 fn the_keyboard_reaches_every_control_of_every_page() {
     let (_client, mut harness) = filled();
     let left: Vec<_> = PAGES
-        .map(|page| (page, out_of_reach(&mut harness, page)))
         .into_iter()
+        .filter(|page| *page != Page::Settings)
+        .map(|page| (page, out_of_reach(&mut harness, page)))
         .filter(|(_, left)| !left.is_empty())
         .collect();
     assert!(left.is_empty(), "the keyboard does not reach {left:?}");

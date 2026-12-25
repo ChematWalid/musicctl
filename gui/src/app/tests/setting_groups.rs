@@ -166,9 +166,11 @@ fn enter_in_the_field_shows_the_best_one() {
 #[test]
 fn choosing_a_group_ends_the_search() {
     let (_, mut harness) = settings((1200, 760), 1.0);
-    search(&mut harness, "folder");
-    open_group(&mut harness, "Sync");
-    assert_eq!(harness.get(Role::TextInput, FIND).node.value().unwrap_or_default(), "");
+    for group in ["Sync", "Sync", "Appearance"] {
+        search(&mut harness, "folder");
+        open_group(&mut harness, group);
+        assert_eq!(harness.get(Role::TextInput, FIND).node.value().unwrap_or_default(), "", "{group}");
+    }
 }
 
 #[test]

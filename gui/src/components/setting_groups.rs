@@ -31,15 +31,14 @@ pub fn setting_search(ui: &mut Ui<'_>, words: &mut String) -> Option<SearchKey> 
     ui.key_pressed_on(&field, Key::Down).then_some(SearchKey::Enter)
 }
 
-/// All groups below each other. Tab stops at the one that is open, and the arrows go to the others.
+/// All groups below each other. Tab stops at the one that is open, else at the first, and the arrows go to the others.
 ///
 /// Each is called differently for a screen reader than the pages in the sidebar, which also has a Library.
 pub fn group_list(ui: &mut Ui<'_>, names: &[String], open: &mut String) {
     let before = names.iter().position(|name| name == open);
     let mut rows: Vec<Response> = Vec::new();
-    for name in names {
-        let is_open = name == open;
-        let row = ui.sidebar_item(open, name.clone(), name).tab_stop(is_open);
+    for (i, name) in names.iter().enumerate() {
+        let row = ui.sidebar_item(open, name.clone(), name).tab_stop(i == before.unwrap_or(0));
         rows.push(row.aria_label(format_args!("{name} settings")).response());
     }
     let last = names.len().saturating_sub(1);

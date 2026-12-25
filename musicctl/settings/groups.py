@@ -62,7 +62,7 @@ GROUPS = (
     Group(
         "Playback",
         (
-            Section("Player", ("play.player", "closing")),
+            Section("Playing music", ("play.player", "closing")),
             Section("What you listen to", ("counting", "history.source", "watch.players")),
         ),
     ),
@@ -167,7 +167,7 @@ GROUPS = (
     Group(
         "Players and devices",
         (
-            Section("Folders of playlists", ("sync.link_mode", "sync.playlist_numbering")),
+            Section("Playlists as folders", ("sync.link_mode", "sync.playlist_numbering")),
             Section("Copies of your playlists for others", (PLAYERS_THERE_ARE, "sync.mpd_playlists_dir")),
         ),
     ),

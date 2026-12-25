@@ -60,7 +60,7 @@ rare ones last:
 | Group | What is in it |
 | --- | --- |
 | **Appearance** | Theme |
-| **Playback** | Player · What you listen to |
+| **Playback** | Playing music · What you listen to |
 | **Recommendations** | What you like · New playlist each day |
 | **Library** | Your library · Add songs from a folder · Setup · Paths of the folders |
 | **Downloads** | New songs · Where songs come from · spotDL |
@@ -68,7 +68,7 @@ rare ones last:
 | **Accounts** | Logins · User names · Keys and passwords · Ways to log in |
 | **Sync** | Playlists to follow · What a sync deletes · After a sync |
 | **Phone** | Your songs on the phone · The way to the phone · What the app has to know · Apps |
-| **Players and devices** | Folders of playlists · Copies of your playlists for others |
+| **Players and devices** | Playlists as folders · Copies of your playlists for others |
 | **Plugins** | Plugins |
 
 The field **Find a setting** in the GUI looks in all of them, and knows other words too: “dark mode”, “colours”, “folder”,

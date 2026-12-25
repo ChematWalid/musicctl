@@ -168,7 +168,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   setting by words, also by those that people use for it. A result opens the group at the setting. The groups come from
   `musicctl config options`; the guide [lists them](../docs/GUIDE.md#the-settings). There are: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
 =======
-- **Settings, Look**: the themes as cards, each with a small picture of itself. Filter them (light, dark, pink, colourful,
+- **Settings, Appearance**: the themes as cards, each with a small picture of itself. Filter them (light, dark, pink, colourful,
   yours) or type a word; a click turns one on, and the menu on a card has its sides, a copy, a file to export, and for
   your own also change, rename and delete. The arrows go from card to card. Every change can be undone. What a theme makes
   hard to see is drawn a little lighter or darker, which the GUI says once; **Keep my colours** leaves them. In the

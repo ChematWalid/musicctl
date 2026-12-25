@@ -85,7 +85,7 @@ impl Settings {
     }
 }
 
-/// Lets the user choose another group, which ends a search and what one led to.
+/// Lets the user choose another group; while something is searched, none is open. That ends a search and what one led to.
 fn choose(
     ui: &mut Ui<'_>,
     model: &mut Model,
@@ -93,9 +93,11 @@ fn choose(
     draw: fn(&mut Ui<'_>, &[String], &mut String),
 ) {
     let shown = &mut model.settings.shown;
-    let before = shown.group.clone();
-    draw(ui, names, &mut shown.group);
-    if shown.group != before {
+    let before = if shown.words.trim().is_empty() { shown.group.clone() } else { String::new() };
+    let mut open = before.clone();
+    draw(ui, names, &mut open);
+    if open != before {
+        shown.group = open;
         shown.words.clear();
         shown.sought = None;
     }
