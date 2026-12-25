@@ -202,9 +202,15 @@ fn every_page_can_be_looked_at_in_these_fonts() {
         let setup = usual().fonts(theme::fonts(&own));
         let (client, mut harness) = full_window_with(setup);
         names_of_the_world(&client, &mut harness);
-        for (size, large, kind) in
-            [((1200, 760), 1.0, "usual"), ((900, 480), 1.0, "small"), ((1200, 760), 1.6, "large")]
-        {
+        for (size, large, kind) in [
+            ((1200, 760), 1.0, "usual"),
+            ((900, 480), 1.0, "small"),
+            ((1200, 760), 1.6, "large"),
+            ((1200, 760), 1.0, "dark"),
+        ] {
+            if kind == "dark" {
+                harness.ctx.set_theme(theme::dark(Tint::default()));
+            }
             harness.resize(size.0, size.1);
             harness.ctx.set_system_text_scale(large);
             let name = format!("{}-{kind}", name.replace(' ', "_"));
