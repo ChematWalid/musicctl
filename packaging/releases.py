@@ -100,6 +100,8 @@ def server(release: Release, port: int = 0) -> ThreadingHTTPServer:
                 self.send_error(404)
                 return
             self.send_response(200)
+            is_about = self.path.startswith("/repos/")
+            self.send_header("Content-Type", "application/json" if is_about else "application/octet-stream")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)

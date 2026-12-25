@@ -15,10 +15,20 @@ function Start-Releases([switch]$Broken) {
     From now on $Newer is the newest release. #>
     $options = @("$PSScriptRoot/../releases.py", (Split-Path $Next), $Newer, $Port)
     if ($Broken) { $options += "--broken" }
-    $run = Start-Process python -ArgumentList $options -WindowStyle Hidden -PassThru
-    [void](Wait-For "the stand-in for GitHub" {
-        try { Invoke-RestMethod "$env:MUSICCTL_RELEASES/repos/ChematWalid/musicctl/releases/latest" } catch { $false }
-    })
+    $said = "$PWD\releases-$(Get-Date -Format HHmmss)"
+    $run = Start-Process (Get-Command python).Source -ArgumentList $options -WindowStyle Hidden -PassThru -RedirectStandardOutput "$said.log" -RedirectStandardError "$said-errors.log"
+    [void]$run.Handle
+    $why = @{ Last = "" }
+    try {
+        [void](Wait-For "the stand-in for GitHub" {
+            if ($run.HasExited) { throw "The stand-in for GitHub ended with $($run.ExitCode)" }
+            try { Invoke-RestMethod "$env:MUSICCTL_RELEASES/repos/ChematWalid/musicctl/releases/latest" -UseBasicParsing } catch { $why.Last = "$_"; $false }
+        })
+    } catch {
+        Write-Host "Asked it: $($why.Last)"
+        Get-Content "$said.log", "$said-errors.log" | Write-Host
+        throw
+    }
     $run
 }
 
