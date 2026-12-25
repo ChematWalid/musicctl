@@ -19,7 +19,7 @@ from .. import __version__
 from ..core.lock import brief_lock
 from ..core.signals import on_stop
 from ..errors import MusicctlError
-from ..platform.files import read_bytes, remove, remove_tree, settle_all, trade
+from ..platform.files import read_bytes, remove, remove_tree, settle_folder, trade
 from ..platform.processes import identity
 from ..platform.reading import read_if_there
 from ..platform.writing import atomic_write_bytes, atomic_write_text
@@ -49,12 +49,17 @@ def new_environment() -> Path:
     return stage() / environment().name
 
 
-def empty_stage() -> Path:
-    """The same folder with nothing in it, also when an earlier update left something."""
+@contextmanager
+def new_stage() -> Iterator[None]:
+    """Begin with an empty stage, whatever an earlier update left. An error inside leaves none."""
     if stage().exists():
         remove_tree(stage())
     stage().mkdir()
-    return stage()
+    try:
+        yield
+    except BaseException:
+        remove_tree(stage(), ignore_errors=True)
+        raise
 
 
 def written_for(folder: Path, places: dict[Path, Path]) -> None:
@@ -62,7 +67,7 @@ def written_for(folder: Path, places: dict[Path, Path]) -> None:
     Let the texts in `folder` name the new places instead of the old ones: it was made elsewhere than it will be.
 
     Each is written as a new file, since uv may share the old one with its cache. Raises `MusicctlError` when a text
-    still names `STAGE` afterwards.
+    still names the stage afterwards.
     """
     names = [(os.fsencode(old), os.fsencode(new)) for old, new in places.items()]
     names += [(old.as_uri().encode(), new.as_uri().encode()) for old, new in places.items()]
@@ -74,10 +79,22 @@ def written_for(folder: Path, places: dict[Path, Path]) -> None:
             continue
         for old, new in names:
             after = after.replace(old, new)
-        if STAGE.encode() in after:
+        if os.fsencode(stage()) in after:
             raise MusicctlError(f"uv wrote something unknown into {file.name}. Nothing was changed.")
         if after != before:
             atomic_write_bytes(file, after, file.stat().st_mode & 0o7777)
+
+
+def _settle(*paths: Path) -> None:
+    """Write files and folders to their drive, so that a power cut cannot leave names without what belongs to them."""
+    for path in paths:
+        if not path.is_symlink():
+            settle_folder(path)
+
+
+def settle_new_environment() -> None:
+    """All of it is on the drive before it takes the place of the present one."""
+    _settle(*new_environment().rglob("*"), new_environment())
 
 
 def _trade_places(one: Path, other: Path) -> None:
@@ -109,7 +126,6 @@ def swapped(version: str) -> Iterator[None]:
         gui.save(stage())
         mark = {"version": version, "process": identity(os.getpid())}
         atomic_write_text(new_environment() / MARK, json.dumps(mark))
-        settle_all()
         _trade_places(new_environment(), environment())
         try:
             yield
@@ -135,7 +151,7 @@ def _add_scripts(new: Receipt) -> None:
 def _finish() -> None:
     if new := read(environment()):
         _add_scripts(new)
-    settle_all()
+    _settle(environment().parent, *(it for file in gui.files() for it in (file, file.parent)))
     remove(environment() / MARK)
     remove_tree(stage(), ignore_errors=True)
 
