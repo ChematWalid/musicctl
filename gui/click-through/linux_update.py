@@ -18,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parents[2] / "packaging"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packaging"))
 
 from linux import PATIENCE, Gui, desktop, opened, wait_for
 from releases import sha256
@@ -58,11 +58,10 @@ def processes(name: str) -> set[int]:
     return {int(line) for line in found.split()}
 
 
-def kept(library: Path) -> dict[str, str]:
+def kept(library: Path, home: Path) -> dict[str, str]:
     """Each file of the user, with its contents."""
-    files = [
-        path for name in KEPT for path in (library / name, *(library / name).rglob("*")) if path.is_file()
-    ]
+    places = [*(library / name for name in KEPT), home / ".config/musicctl"]
+    files = [path for place in places for path in (place, *place.rglob("*")) if path.is_file()]
     return {str(path): sha256(path.read_bytes()) for path in files}
 
 
@@ -103,7 +102,7 @@ def main(files: Path, version: str, library: Path, home: Path, pictures: Path) -
     environment = computer.environment
     os.environ.clear()
     os.environ.update(environment)
-    before = kept(computer, library)
+    before = kept(library, home)
     with desktop(), opened(pictures, home, str(computer.gui)) as gui:
         gui.click("Evening")
         gui.click("Play")
@@ -114,7 +113,7 @@ def main(files: Path, version: str, library: Path, home: Path, pictures: Path) -
         new.shows("Pause")
         if not players or processes("mpv") != players:
             raise RuntimeError("The music did not go on")
-        if kept(computer, library) != before:
+        if kept(library, home) != before:
             raise RuntimeError("The songs, the playlists or the settings are not the same")
         new.close(plays=True)
     print("Updated; the music went on, and everything of the user is the same.")
@@ -123,4 +122,5 @@ def main(files: Path, version: str, library: Path, home: Path, pictures: Path) -
 if __name__ == "__main__":
     if not os.environ.get("CI"):
         sys.exit("This is for the CI: it moves the mouse.")
-    main(*[Path(sys.argv[1]).resolve(), sys.argv[2], *(Path(it).resolve() for it in sys.argv[3:6])])
+    _, dist, new_version, *places = sys.argv
+    main(Path(dist).resolve(), new_version, *(Path(it).resolve() for it in places))

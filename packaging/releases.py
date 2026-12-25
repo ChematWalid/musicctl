@@ -94,7 +94,7 @@ def server(release: Release, port: int = 0) -> ThreadingHTTPServer:
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
-            data = release.answer(self.path, f"http://{HERE}:{self.server.server_port}")
+            data = release.answer(self.path, f"http://{self.headers['Host']}")
             if data is None:
                 self.send_error(404)
                 return

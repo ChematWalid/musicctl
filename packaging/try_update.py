@@ -22,7 +22,7 @@ from pathlib import Path
 from releases import FILES, HERE, REPOSITORY, Release, server
 from set_version import set_version, version_of
 
-SOURCES = Path(__file__).parent.parent
+SOURCES = Path(__file__).resolve().parents[1]
 PORT = 48460
 GITHUB = "https://github.com/"
 NOBODY = ("-c", "user.name=Nobody", "-c", "user.email=nobody@localhost", "-c", "commit.gpgsign=false")

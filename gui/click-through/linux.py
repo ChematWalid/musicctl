@@ -21,10 +21,10 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-import gi  # type: ignore[import-not-found]
+import gi
 
 gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi, GLib  # type: ignore[import-not-found]  # noqa: E402
+from gi.repository import Atspi, GLib  # noqa: E402
 
 PATIENCE = 60
 """Seconds until something has to be there."""
@@ -158,7 +158,7 @@ class Gui:
 
     def go(self, steps: list[list[str]]) -> None:
         """Does the `steps` of a part of `TOUR`."""
-        ways = {
+        ways: dict[str, Callable[..., object]] = {
             "click": self.click,
             "shows": self.shows,
             "type": self.type,

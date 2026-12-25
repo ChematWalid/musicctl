@@ -14,7 +14,7 @@ from musicctl.updates.files import SUMS
 from musicctl.updates.source import REPOSITORY
 from musicctl.updates.with_uv import WHEEL
 
-ROOT = Path(__file__).parent.parent
+ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packaging"))
 
 import releases  # noqa: E402
