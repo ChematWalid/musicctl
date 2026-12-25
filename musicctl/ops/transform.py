@@ -10,6 +10,7 @@ from typing import Literal
 from ..app import App
 from ..core.manifest import pin_tracks
 from ..core.models import PlaylistEntry
+from ..core.naming import fold
 from ..core.positions import parse_range, resolve_insert_index
 from ..core.store import PlaylistStore
 from .duplicates import DuplicatePolicy, PolicyResolver, keep_policy
@@ -129,11 +130,11 @@ def select(app: App, name: str, entries: list[PlaylistEntry], spec: SliceSpec) -
             excluded.update(e.filename for e in store.load_required(store.resolve(other)))
         result = [e for e in result if e.filename not in excluded]
     if spec.artist:
-        needle = spec.artist.casefold()
-        result = [e for e in result if needle in e.label.split(" - ", 1)[0].casefold()]
+        needle = fold(spec.artist)
+        result = [e for e in result if needle in fold(e.label.split(" - ", 1)[0])]
     if spec.match:
-        needle = spec.match.casefold()
-        result = [e for e in result if needle in e.label.casefold() or needle in e.filename.casefold()]
+        needle = fold(spec.match)
+        result = [e for e in result if needle in fold(e.label) or needle in fold(e.filename)]
     if spec.sort_by:
         result = in_order(app, name, result, spec.sort_by, spec.reverse)
     elif spec.reverse:

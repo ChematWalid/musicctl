@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from ..core.naming import AUDIO_EXTENSIONS, normalize_key
+from ..core.naming import AUDIO_EXTENSIONS, name_key
 from ..download.local import TrackIndex
 from .base import Play
 
@@ -57,19 +57,17 @@ def played_files(
     """
     merged = merged or {}
     there = set(os.listdir(tracks_dir)) if tracks_dir.is_dir() else set()
-    by_key = {normalize_key(Path(old).stem): kept for old, kept in merged.items()}
+    by_key = {name_key(Path(old).stem): kept for old, kept in merged.items()}
     for file in there:
         stem, suffix = os.path.splitext(file)
         if suffix.lower() in AUDIO_EXTENSIONS:
-            by_key[normalize_key(stem)] = file
+            by_key[name_key(stem)] = file
     names: list[str | None] = []
     credited = _Credited(there, merged)
     for play in plays:
         played = os.path.basename(play.path)
         played = merged.get(played, played)
-        names.append(
-            played if played in there else by_key.get(normalize_key(play.label)) or credited.find(play)
-        )
+        names.append(played if played in there else by_key.get(name_key(play.label)) or credited.find(play))
     return names
 
 

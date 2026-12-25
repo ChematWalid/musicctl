@@ -242,7 +242,7 @@ Waybar, in `config` (add `"custom/musicctl"` to a module list):
 
 `genre:rap AND (plays>3 OR added<30) NOT artist:"Juno Reed"` — the same language works in
 `list --where`, `browse --where`, pipelines and smart playlists (`where = "..."`). `AND` may be
-left out. `:` contains · `=` `!=` whole value · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
+left out. `:` contains · `=` `!=` whole value (one of its playlists or genres) · `~` regex (quote it) · `<` `<=` `>` `>=` numbers ·
 a bare word matches artist, title, album, genre or filename (`jazz`). `musicctl query` without arguments lists
 all fields, e.g. `liked:yes`, `has_lyrics:yes`, `lyrics:"old friend"`, `script:arabic`, `last_played>90`, `synced:no`, `bitrate<192`.
 

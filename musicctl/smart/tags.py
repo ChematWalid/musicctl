@@ -43,6 +43,7 @@ class Tags:
 
     Attributes:
         artist: All of them, separated by commas.
+        genre: The first one; the others are in `more_genres`.
         bitrate: Average, kbit/s.
         track: Number on the disc.
     """
@@ -59,7 +60,13 @@ class Tags:
     track: int = 0
     artists: tuple[str, ...] = ()
     album_artist: str = ""
+    more_genres: tuple[str, ...] = ()
     mtime: float = 0.0
+
+    @property
+    def genres(self) -> tuple[str, ...]:
+        """All of them."""
+        return (self.genre, *self.more_genres) if self.genre else ()
 
 
 def read_tags(path: Path) -> Tags:
@@ -82,12 +89,13 @@ def read_tags(path: Path) -> Tags:
         found = _NUMBER.match(first(key))
         return int(found[0]) if found else 0
 
+    genres = tuple(dict.fromkeys(filter(None, (str(v).strip() for v in tags.get("genre") or []))))
     artists = _artists([str(value) for value in tags.get("artist") or []])
     year_match = _YEAR.search(first("date") or first("originaldate"))
     return Tags(
         artist=", ".join(artists),
         title=first("title"),
-        genre=first("genre"),
+        genre=genres[0] if genres else "",
         year=int(year_match.group(1)) if year_match else 0,
         duration=int(getattr(getattr(audio, "info", None), "length", 0) or 0),
         album=first("album"),
@@ -97,6 +105,7 @@ def read_tags(path: Path) -> Tags:
         track=number("tracknumber"),
         artists=artists,
         album_artist=first("albumartist"),
+        more_genres=genres[1:],
         mtime=mtime,
     )
 
@@ -159,7 +168,7 @@ class TagCache:
         try:
             stored = read_json_if_there(self.path, {})
             return {
-                k: Tags(**v | {"artists": tuple(v["artists"])})
+                k: Tags(**v | {name: tuple(v[name]) for name in ("artists", "more_genres")})
                 for k, v in stored.items()
                 if len(v) == len(fields(Tags))
             }
