@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -14,7 +14,9 @@ from ..core.fsutil import atomic_write_text
 from ..core.lock import brief_lock
 from ..platform.processes import identity
 from ..platform.reading import read_if_there, read_json_if_there
+from ..platform.release import SETUP
 from .release import File, Release
+from .source import page
 from .versions import is_newer, is_version
 
 log = logging.getLogger("musicctl")
@@ -22,8 +24,10 @@ log = logging.getLogger("musicctl")
 FOLDER = "update"
 FILENAME = "known.json"
 ENDED = "ended"
-"""Beside it: the code that the installer of Windows ended with."""
+"""Beside it: the code that the installer of Windows ended with, or why it did not start."""
 LOOK_EVERY = timedelta(hours=24)
+PAUSES = (timedelta(hours=20), timedelta(days=3), timedelta(days=7))
+"""How long an update that nobody asked for waits after each failure. After one more it is not tried again."""
 
 
 @dataclass(frozen=True)
@@ -41,6 +45,15 @@ class Attempt:
 
 
 @dataclass(frozen=True)
+class Tried:
+    """How often a version was put in place without being asked for, and when the last time was, ISO 8601."""
+
+    version: str
+    times: int
+    last: str
+
+
+@dataclass(frozen=True)
 class Known:
     """
     What the file has.
@@ -51,6 +64,7 @@ class Known:
         skipped: The version that the user does not want to be told about.
         failed: Why the last update did not work, until the user has seen it.
         attempt: The last update, if nobody noted how it ended.
+        tried: What `update.mode` auto has done for a version.
     """
 
     release: Release | None = None
@@ -58,6 +72,7 @@ class Known:
     skipped: str = ""
     failed: str = ""
     attempt: Attempt | None = None
+    tried: Tried | None = None
 
     @property
     def is_due(self) -> bool:
@@ -73,15 +88,17 @@ def folder(state_dir: Path) -> Path:
 
 
 def _understood(row: dict[str, Any]) -> Known:
-    release, attempt = row["release"], row["attempt"]
+    release, attempt, tried = row["release"], row["attempt"], row.get("tried")
     if release:
         files = {name: File(**about) for name, about in release["files"].items()}
         release = Release(**{**release, "files": files})
         if not is_version(release.version):
             raise ValueError("no version")
-    if row["checked"] and datetime.fromisoformat(row["checked"]).tzinfo is None:
+    times = [time for time in (row["checked"], tried and tried["last"]) if time]
+    if any(datetime.fromisoformat(time).tzinfo is None for time in times):
         raise ValueError("no time zone")
-    return Known(**{**row, "release": release or None, "attempt": Attempt(**attempt) if attempt else None})
+    parts = {"attempt": Attempt(**attempt) if attempt else None, "tried": Tried(**tried) if tried else None}
+    return Known(**{**row, "release": release or None, **parts})
 
 
 def load(state_dir: Path) -> Known:
@@ -103,15 +120,47 @@ def change(state_dir: Path, work: Callable[[Known], Known]) -> Known:
     return known
 
 
+def once_more(known: Known, version: str) -> Known:
+    """`version` is put in place now, without being asked for."""
+    before = known.tried.times if known.tried and known.tried.version == version else 0
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    return replace(known, tried=Tried(version, before + 1, now))
+
+
+def why_not_again(known: Known, version: str) -> str:
+    """Why `version` is not put in place without being asked for, after it did not work ("": it may be)."""
+    tried = known.tried
+    if tried is None or tried.version != version:
+        return ""
+    if tried.times > len(PAUSES):
+        return f"musicctl {version} was tried {tried.times} times: only `musicctl update` tries it again."
+    waited = datetime.now(UTC) - datetime.fromisoformat(tried.last)
+    if timedelta(0) <= waited < PAUSES[tried.times - 1]:
+        return f"musicctl {version} did not go in place, and is tried again later."
+    return ""
+
+
+def _by_hand(version: str) -> str:
+    return f"You can get the installer and start it yourself: {page(version)}"
+
+
+def not_started(version: str, why: str) -> str:
+    """What the user is told when Windows does not let the installer start."""
+    reason = " ".join(why.split()).rstrip(".")
+    return f"Windows did not start the installer of musicctl {version}: {reason}. {_by_hand(version)}"
+
+
 def failure(state_dir: Path, known: Known, installed: str) -> str:
     """Why the last update did not work ("" when it did, or still goes on)."""
     attempt = known.attempt
     if known.failed or attempt is None or attempt.goes_on or not is_newer(attempt.version, than=installed):
         return known.failed
-    code = (read_if_there(folder(state_dir) / ENDED, "replace") or "").strip("\ufeff\r\n ")
-    if code:
-        logs = folder(state_dir) / attempt.version
-        return f"The installer of musicctl {attempt.version} ended with {code}. What it did is in {logs}."
-    return (
-        f"The update to musicctl {attempt.version} was stopped before it was done. {installed} is still here."
-    )
+    version = attempt.version
+    ended = (read_if_there(folder(state_dir) / ENDED, "replace") or "").strip("\ufeff\r\n ")
+    if ended.lstrip("-").isdecimal():
+        logs = folder(state_dir) / version
+        return f"The installer of musicctl {version} ended with {ended}. What it did is in {logs}. {_by_hand(version)}"
+    if ended:
+        return not_started(version, ended)
+    stopped = f"The update to musicctl {version} was stopped before it was done. {installed} is still here."
+    return f"{stopped} {_by_hand(version)}" if SETUP else stopped

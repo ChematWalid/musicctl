@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from ..errors import MusicctlError
@@ -72,7 +73,7 @@ def put_gui(version: str) -> None:
             raise MusicctlError(f"The GUI is not {version} after it was installed.")
 
 
-def put(folder: Path, version: str, open_gui: bool) -> str:
+def put(folder: Path, version: str, open_gui: Sequence[str]) -> str:
     """The command and the GUI take their places. Raises `MusicctlError`; then both are as before."""
     command = receipt().scripts["musicctl"]
     with swap.swapped(version):

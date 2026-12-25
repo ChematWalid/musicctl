@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import replace
 from typing import Any
 
@@ -130,12 +131,15 @@ def _get(ctx: Context) -> None:
     _tell(ctx, known, looked=True)
 
 
-def _install(ctx: Context, known: Known) -> None:
-    done = installing.install(ctx.cfg, known, _progress(ctx), ctx.args.open_gui)
+def _install(ctx: Context, known: Known) -> bool:
+    """Returns whether the installer goes on with it, which then also opens the GUI."""
+    open_gui = installing.gui_command(ctx.args.config) if ctx.args.open_gui else ()
+    done = installing.install(ctx.cfg, known, _progress(ctx), open_gui)
     version = known.release.version if known.release else ""
     ctx.out.result = version if done else f"the installer of {version} goes on"
     text = f"musicctl {version} is in place." if done else GOES_ON.format(version)
     ctx.out.emit({"version": version, "done": done}, text)
+    return not done
 
 
 def _known_or_looked(ctx: Context) -> Known:
@@ -148,37 +152,44 @@ def _known_or_looked(ctx: Context) -> Known:
     return _look(ctx)
 
 
-def _install_if_idle(ctx: Context) -> None:
+def _why_not_by_itself(ctx: Context, known: Known) -> str:
+    new = known.release
+    if new is None or not looking.is_new(known) or new.version == known.skipped:
+        return f"There is nothing newer than {__version__} to install."
+    return (
+        looking.why_not(present(), known)
+        or memory.why_not_again(known, new.version)
+        or idle.why_not_idle(ctx.cfg)
+    )
+
+
+def _install_if_idle(ctx: Context) -> bool:
     keep_together(ctx.cfg)
     if mode(ctx.cfg) != AUTO:
         _tell(ctx, memory.load(ctx.cfg.state_dir), text="`update.mode` is not auto: nothing is done.")
-        return
+        return False
     known, looked = looking.look_if_due(ctx.cfg)
-    is_wanted = looking.is_new(known) and known.release and known.release.version != known.skipped
-    why = f"There is nothing newer than {__version__} to install."
-    if is_wanted:
-        why = looking.why_not(present(), known) or idle.why_not_idle(ctx.cfg)
-    if why:
+    if why := _why_not_by_itself(ctx, known):
         _tell(ctx, known, looked, f"{why} Nothing is done.")
-    else:
-        _install(ctx, known)
+        return False
+    version = known.release.version if known.release else ""
+    memory.change(ctx.cfg.state_dir, lambda now: memory.once_more(now, version))
+    return _install(ctx, known)
 
 
 def _install_now(ctx: Context) -> None:
     if ctx.dry_run:
         _tell(ctx, _known_or_looked(ctx))
         return
+    goes_on = False
     try:
-        with installing.remembered(ctx.cfg):
+        with nullcontext() if ctx.args.if_idle else installing.remembered(ctx.cfg):
             if ctx.args.after is not None:
                 installing.wait_for_end(ctx.args.after)
-            if ctx.args.if_idle:
-                _install_if_idle(ctx)
-            else:
-                _install(ctx, _known_or_looked(ctx))
+            goes_on = _install_if_idle(ctx) if ctx.args.if_idle else _install(ctx, _known_or_looked(ctx))
     finally:
-        if ctx.args.open_gui:
-            installing.open_the_gui()
+        if ctx.args.open_gui and not goes_on:
+            installing.open_the_gui(installing.gui_command(ctx.args.config))
 
 
 def _now(ctx: Context) -> None:
