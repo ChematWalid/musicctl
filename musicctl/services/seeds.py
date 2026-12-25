@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from ..core.liked import liked_files, liked_name
 from ..core.store import PlaylistStore
@@ -12,29 +12,13 @@ from ..errors import NothingYetError
 from ..history import DEFAULT, HISTORY
 from ..history.base import Play
 from ..history.stats import analyze
+from .seed_spec import SeedSpec
 from .taste import taste
 
 SEEDS = 5
 SONGS_PER_SEED = 8
 """After each so many different songs that were played, one more of `SEEDS` is a song, and no longer what the user said."""
 NOTHING = "There is nothing to start from yet. Say what you like, or play some music."
-
-
-@dataclass(frozen=True)
-class SeedSpec:
-    """What recommendations are based on; without any of these, the listening history.
-
-    Attributes:
-        artists: Artist radios (the artist and similar ones).
-        genres / tags: Tracks of YouTube Music playlists found for the genre, mood or theme.
-    """
-
-    playlists: list[str] = field(default_factory=list)
-    songs: list[str] = field(default_factory=list)
-    history: bool = False
-    artists: list[str] = field(default_factory=list)
-    genres: list[str] = field(default_factory=list)
-    tags: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

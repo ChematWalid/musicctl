@@ -6,8 +6,8 @@ import argparse
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from ..app import App
 from ..core.activity import Kind
 from ..core.config import MusicConfig
 from ..core.downloading import may_download
@@ -18,6 +18,10 @@ from ..ops.library.identity import remember
 from ..registry import Registry
 from ..ui.output import Output
 from ..ui.progress import ProgressTracker, StepBar
+from .built_in import BUILT_IN
+
+if TYPE_CHECKING:
+    from ..app import App
 
 
 @dataclass(frozen=True)
@@ -159,7 +163,7 @@ def run_command(spec: CommandSpec, ctx: Context) -> int:
             return spec.run(ctx)
 
 
-COMMANDS: Registry[CommandSpec] = Registry("command", "musicctl.commands")
+COMMANDS: Registry[CommandSpec] = Registry("command", "musicctl.commands", BUILT_IN)
 
 
 def commands_by_name() -> dict[str, CommandSpec]:

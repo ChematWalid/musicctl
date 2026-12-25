@@ -20,7 +20,8 @@ from ..lyrics.fix import FixOptions, lyrics_after_sync
 from ..lyrics.fix import fix as lyrics_fix
 from ..platform.timers import print_old_timer
 from ..services.ytmusic import auth_file
-from ..smart.refresh import configured_rules, refresh_rules, refreshes_after_sync
+from ..smart.refresh import refresh_rules, refreshes_after_sync
+from ..smart.rules import configured_rules
 from ..sources import SOURCES
 from ..sources.base import FetchRequest
 from ..sources.spotify.auth import run_auth

@@ -761,14 +761,14 @@ once, before the parser is built, so plugins can add commands. A worked example 
 - If a plugin raises, registers an item of the wrong type, or breaks the command parser, everything it
   registered is undone and a warning is logged (also in the JSON `meta.warnings`).
 - `[plugins] enabled = false` switches it off. If the config cannot be read, nothing is loaded.
-- A new registry must be added to `REGISTRIES` in `plugins.py`.
+- A new registry must be added to `REGISTRIES` in `commands/extension_points.py`.
 
 - **New subcommand:** add `commands/<name>.py` defining `configure(parser)`, `run(ctx) -> int`
   and `COMMAND = register(CommandSpec(...))` (set `mutates=False` for read-only commands so they
   skip the lock, `interactive` when it needs a terminal, so `serve` refuses it, and `check` if the
   arguments can be wrong in ways the argument parser does not see). `title` says in plain words what a run
   does, for the activity log ("" for runs that only read), and `secrets` which arguments it must not contain; `kind` is `task` for long work that can be repeated.
-  Write numbers with `ui.plural.count(35, "song")`. Then import it in `commands/__init__.py`.
+  Write numbers with `ui.plural.count(35, "song")`. Then name it in `commands/built_in.py`: only the module of the command that runs is loaded, so what only one action of it needs is imported there.
   For progress and cancel in `serve`, report steps through `ctx.steps()` or `ctx.progress()`, start long programs with
   `core.jobs.run`/`Popen` and threads with `core.jobs.JobThreads`. Never catch `BaseException` without raising it again.
 - **New service to pull from:** implement `Remote` (`fetch`, `known_ids`, `remember`) and register it in `REMOTES` (`remotes.py`, entry points: `musicctl.remotes`); call `push_started`/`push_finished` around its push so removals can be proven.

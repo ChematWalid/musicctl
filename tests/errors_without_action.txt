@@ -199,7 +199,7 @@ language/parser.py close 1
 language/parser.py filter 1
 language/parser.py negated 2
 language/parser.py program 1
-query/base.py error 1
+raising_parser.py error 1
 query/checker.py arguments 1
 query/checker.py command 2
 query/checker.py statement 1
@@ -459,7 +459,7 @@ services/accounts.py ask 1
 services/control/actions.py act_on 1
 services/control/mpv.py _ask 1
 services/control/preview.py preview 1
-services/daily_from.py parse 1
+services/seed_spec.py parse 1
 services/last_played.py loads 1
 services/mpris_server/player.py _do 1
 services/mpris_server/player.py position 1
@@ -529,7 +529,7 @@ smart/rules.py parse_rule 6
 
 # Message only: tells another error with its action, or a rule written by hand that is left out
 commands/smart.py _labels 1
-smart/refresh.py configured_rules 1
+smart/rules.py configured_rules 1
 smart/refresh.py refresh_rules 1
 
 # Message only: a player or another program refuses: the button would do the same again

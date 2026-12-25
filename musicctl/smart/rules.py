@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import tomllib
 from dataclasses import dataclass, fields
@@ -14,6 +15,8 @@ from ..core.toml import set_key
 from ..errors import UsageError
 from ..language.expr import Predicate, parse
 from .sorting import NEEDS_PLAYS, SORTERS
+
+log = logging.getLogger("musicctl")
 
 MAX_DAYS = 700_000
 """More would be before the year 1, which no date can hold."""
@@ -180,3 +183,14 @@ def put_rule(text: str, rule: SmartRule) -> str:
 def rules_from_config(section: dict[str, Any]) -> list[SmartRule]:
     """Every `[smart."<name>"]` table, in config order."""
     return [parse_rule(name, table) for name, table in section.items() if isinstance(table, dict)]
+
+
+def configured_rules(cfg: MusicConfig) -> list[SmartRule]:
+    """Rules from `[smart."<name>"]` tables. One that cannot be understood is left out, with a warning."""
+    rules = []
+    for name, table in cfg.section("smart").items():
+        try:
+            rules += rules_from_config({name: table})
+        except UsageError as exc:
+            log.warning("%s. This rule is left out.", exc)
+    return rules

@@ -24,8 +24,8 @@ from ..remotes import REMOTES
 from ..services import phone, timers
 from ..services.daily import MODES
 from ..services.daily_cleanup import DELETE, KEEP, SPARE
-from ..services.daily_from import MOST_PLAYED
 from ..services.player import PLAYERS
+from ..services.seed_spec import MOST_PLAYED
 from ..services.taste import GENRES
 from ..services.ytmusic import PRIVACY_CHOICES
 from ..themes.fields import COVER

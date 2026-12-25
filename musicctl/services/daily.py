@@ -20,8 +20,8 @@ from ..core.daily_names import NAMES, WEEKDAYS, daily_name
 from ..core.store import PlaylistStore
 from ..errors import SettingError
 from .daily_cleanup import AFTER, KEEP, SPARE
-from .daily_from import FORMS, MOST_PLAYED, parse
 from .daily_runs import Made, Runs, load
+from .seed_spec import FORMS, MOST_PLAYED, parse
 
 MODES = ("ask", "auto", "off")
 MAX_SIZE = 200

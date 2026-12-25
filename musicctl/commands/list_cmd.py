@@ -19,9 +19,6 @@ from ..errors import UsageError
 from ..language import expr
 from ..language.syntax import Source
 from ..ops.listing import all_plays, playlists_with_info
-from ..query.base import Run
-from ..query.sources import library
-from ..query.text import track_table
 from ..smart.sorting import NEEDS_PLAYS, SORTERS, sort_tracks
 from ..ui.plural import count, long_time
 from .base import CommandSpec, Context, register
@@ -92,6 +89,10 @@ def _select(ctx: Context, keeps: expr.Predicate) -> int:
     The numbers are those in the whole playlist, for `remove` and `playlist move/drop`; a song may be there
     twice.
     """
+    from ..query.base import Run
+    from ..query.sources import library
+    from ..query.text import track_table
+
     args, store = ctx.args, ctx.store
     state = Run(ctx.app, progress=ctx.steps())
     pool = library(state, *([args.playlist] if args.playlist else []))

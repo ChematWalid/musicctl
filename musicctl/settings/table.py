@@ -15,9 +15,9 @@ from ..lyrics.transcribe import WHISPER_CLI
 from ..services import phone
 from ..services.daily import MAX_SIZE, DailySettings
 from ..services.daily_cleanup import DELETE
-from ..services.daily_from import FORMS
-from ..services.daily_from import parse as parse_basis
 from ..services.player import PLAYERS
+from ..services.seed_spec import FORMS
+from ..services.seed_spec import parse as parse_basis
 from ..tagging.fill import COVER_API
 from ..tagging.musicbrainz import API as MUSICBRAINZ
 from ..themes.fields import accent
