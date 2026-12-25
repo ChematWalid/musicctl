@@ -51,6 +51,7 @@ PARTS = (
     Part("phone", "Play on the phone what is on this computer", "musicctl phone on"),
     Part("phone_login", "Address, user name and password for the app", "musicctl phone password"),
     Part("phone_apps", "Apps for the phone", "musicctl phone status"),
+    Part("updates", "The version of musicctl, and whether there is a newer one", "musicctl update"),
     Part("other_values", "Other values in the config file", "musicctl config show"),
 )
 
@@ -171,5 +172,6 @@ GROUPS = (
             Section("Copies of your playlists for others", (PLAYERS_THERE_ARE, "sync.mpd_playlists_dir")),
         ),
     ),
+    Group("Updates", (Section("Updates of musicctl", ("updates", "update.mode")),)),
     Group("Plugins", (Section("Plugins", ("plugins.enabled", "other_values")),)),
 )

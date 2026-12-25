@@ -5,7 +5,7 @@ A player is reached over MPRIS, or over mpv's JSON IPC socket when musicctl star
 a `Control`; everything else is shared.
 """
 
-from .actions import POLL_SECONDS, REACT_SECONDS, act, act_on, pause_others, settled
+from .actions import POLL_SECONDS, REACT_SECONDS, act, act_on, anything_plays, pause_others, settled
 from .following import follow, jumped
 from .mpv import MpvControl
 from .players import find, idle, last, status
@@ -24,6 +24,7 @@ __all__ = [
     "Status",
     "act",
     "act_on",
+    "anything_plays",
     "find",
     "follow",
     "idle",

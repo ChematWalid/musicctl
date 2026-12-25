@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import errno
 import os
 import shlex
@@ -11,6 +12,9 @@ import sys
 from pathlib import Path
 
 from ...errors import UnreadableError
+
+HERE, TRADE_PLACES = -100, 2
+"""`AT_FDCWD` and `RENAME_EXCHANGE` of Linux."""
 
 
 def read_bytes(path: Path) -> bytes:
@@ -31,6 +35,14 @@ def open_itself(path: Path) -> int:
 def replace(source: Path, target: Path) -> None:
     """Rename `source` to `target`, which it replaces."""
     source.replace(target)
+
+
+def trade(one: Path, other: Path) -> bool:
+    """Let two folders trade places in one step, so that neither is ever missing. False where that cannot be done."""
+    at_once = getattr(ctypes.CDLL(None), "renameat2", None)
+    if at_once is None:
+        return False
+    return bool(at_once(HERE, os.fsencode(one), HERE, os.fsencode(other), TRADE_PLACES) == 0)
 
 
 def remove(path: Path, missing_ok: bool = False) -> None:

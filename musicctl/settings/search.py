@@ -70,6 +70,8 @@ CALLED = {
     "phone.user": "mobile login name",
     "phone_login": "mobile address password user name url server",
     "phone_apps": "mobile android iphone ios subsonic navidrome",
+    "updates": "upgrade new release check version changelog",
+    "update.mode": "upgrade automatic automatically release check internet privacy",
     "plugins.enabled": "extensions addons add-ons",
     "other_values": "raw unknown config.toml",
 }

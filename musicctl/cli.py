@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from collections.abc import Callable
 
@@ -17,6 +18,7 @@ from .core.config import load_config, resolve_config_path
 from .core.full_disk import full_disk_told
 from .core.jobs import JobCancelled
 from .core.messages import TerminalFormatter
+from .core.own import own_command
 from .errors import (
     EXIT_CANCELLED,
     EXIT_PARTIAL,
@@ -37,6 +39,7 @@ from .query.stages import STAGES
 from .recording import recorded
 from .ui.output import Output
 from .ui.progress import BarAwareHandler
+from .updates.swap import repair
 
 log = logging.getLogger("musicctl")
 
@@ -233,6 +236,16 @@ def _output(args: argparse.Namespace) -> Output:
     return Output(json_mode=args.json_out, quiet=args.quiet, command=args.spec.name, dry_run=args.dry_run)
 
 
+def _after_a_broken_update(argv: list[str]) -> None:
+    """Bring the command and the GUI together again when an update was stopped, and begin again with what is there now."""
+    try:
+        if repair():
+            os.execv(sys.executable, [*own_command(), *argv])
+    except (OSError, MusicctlError) as exc:
+        configure_logging(verbose=False, quiet=False)
+        log.error("An update of musicctl was stopped in the middle and cannot be taken back: %s", exc)
+
+
 def main(argv: list[str] | None = None) -> int:
     """
     CLI entry point. Returns the process exit code.
@@ -243,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     use_utf8()
     complete_path()
     argv = sys.argv[1:] if argv is None else argv
+    _after_a_broken_update(argv)
     if code := _refused(argv):
         return code
     plugins = load_plugins(argv)
