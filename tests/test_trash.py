@@ -216,3 +216,17 @@ def test_folders_from_before_there_were_lists_are_left_alone(tmp_path: Path) -> 
     old.mkdir(parents=True)
     (old / TIDE).write_bytes(b"tide")
     assert not list(batches(tmp_path)) and (old / TIDE).is_file()
+
+
+@pytest.mark.parametrize("carry", ["two drives"], indirect=True)
+def test_a_copy_that_is_gone_again_takes_no_original(
+    tmp_path: Path, songs: Path, carry: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = content(songs)
+
+    def lose(source: Path, target: Path) -> tuple[int, int]:
+        return source.stat().st_size, 0
+
+    monkeypatch.setattr(trash, "copy", lose)
+    trash.discard(tmp_path / "state", songs, [next(iter(before))], "test")
+    assert content(songs) == before
