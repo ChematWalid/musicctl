@@ -405,3 +405,19 @@ fn the_empty_part_of_the_bars_is_seen_in_every_theme() {
         assert!(found >= 1.09, "{} {side:?}: {found}", theme.name);
     }
 }
+
+#[test]
+fn cards_far_away_have_their_names_and_are_whole_when_one_comes_to_them() {
+    let (client, mut harness) = start();
+    open_look(&client, &mut harness, listing(|_| {}));
+    harness.resize(1200, 480);
+    harness.settle();
+    let last = "More about Vesper";
+    assert!(harness.find(Role::Button, "Theme Vesper").is_some(), "a screen reader finds it");
+    assert!(harness.find(Role::Button, last).is_none(), "nothing more is drawn");
+    tab_to(&mut harness, "Theme musicctl");
+    harness.key(Key::End);
+    harness.settle();
+    let bar = harness.get(Role::Button, "Now playing").rect().y;
+    assert!(harness.get(Role::Button, last).rect().y < bar);
+}
