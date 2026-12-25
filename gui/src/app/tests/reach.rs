@@ -56,7 +56,6 @@ const OF_SETTINGS: &str = " settings";
 const ROWS: &str = "Table";
 const ARTIST: &str = "Go to artist";
 
-const LISTS: [&str; 2] = ["ComboBox Days with a new playlist", "ComboBox Players whose plays are counted"];
 const OTHER_WAYS: [(Page, &str, Way); 8] = [
     (Page::Home, "Link ليل", Way::Menu("Button On repeat", ARTIST)),
     (Page::Home, "Button Next: On repeat", Way::Same("Button On repeat 5, ليل")),
@@ -247,7 +246,7 @@ fn the_keyboard_reaches_every_control_of_every_group_of_the_settings() {
             reached.extend(by_arrows(&mut harness));
             assert!(left.contains("Button Theme Dracula"));
         }
-        if LISTS.iter().any(|list| reached.contains(*list)) {
+        if reached.iter().any(|name| name.starts_with("ComboBox ")) {
             left.remove("Button Clear");
         }
         left.retain(|name| !reached.contains(name) && !name.ends_with(OF_SETTINGS));

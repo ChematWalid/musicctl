@@ -73,7 +73,10 @@ def sink_settings() -> list[Setting]:
         if name in NOT_HERE:
             continue
         switch = f"sinks.{name}.enabled"
-        found.append(Setting(switch, "switch", sink.description, sink.default_enabled, advanced=True))
+        label = f"Playlists for {name}"
+        found.append(
+            Setting(switch, "switch", label, sink.default_enabled, help=sink.description, advanced=True)
+        )
         found += [
             replace(option, key=f"sinks.{name}.{option.key}", advanced=True, needs=Needs(switch, (True,)))
             for option in OPTIONS.get(name, [])

@@ -223,7 +223,7 @@ fn what_leads_here_opens_its_group_and_back_leads_away_again() {
 }
 
 #[test]
-fn every_group_can_be_looked_at() {
+fn every_group_fits_and_can_be_looked_at() {
     for (name, size, large) in [
         ("usual", (1200, 760), 1.0),
         ("small", (900, 480), 1.0),
@@ -245,6 +245,12 @@ fn every_group_can_be_looked_at() {
                 harness.frame();
                 harness.settle();
                 assert!(is_open(&harness, &group));
+                for role in [Role::Switch, Role::Button, Role::ComboBox, Role::TextInput] {
+                    for it in harness.all(role) {
+                        let right = it.rect().right();
+                        assert!(right <= size.0 as f32, "{group}, {name}: {:?} ends at {right}", it.name());
+                    }
+                }
                 picture(&harness, &format!("groups-{name}-{}-{group}", if dark { "dark" } else { "light" }));
             }
         }
