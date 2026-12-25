@@ -7,6 +7,7 @@ use crate::components::close_dialog::{CLOSE, close_dialog};
 use crate::screens::setup::LAST;
 use crate::state::model::Model;
 use crate::state::playlists::rename;
+use crate::state::questions::QUESTION;
 use crate::state::window::WhenClosed;
 use crate::theme::size;
 
@@ -31,6 +32,9 @@ impl Gui {
         state.without_guide = setup.without_guide;
         state.guide = if setup.step < LAST { setup.step } else { 0 };
         window.keep(ui);
+        if let Some(problem) = self.model.window.take_problem() {
+            self.model.shared.error = Some(problem.into());
+        }
     }
 
     /// Puts a window that reached past the edges of this screen on it.
@@ -55,9 +59,31 @@ impl Gui {
         }
     }
 
-    /// Whether the window closes at once. Else the next frame asks about the music.
+    /// Whether something runs that would end with the window, and nobody has agreed to that.
+    fn ends_work(&self) -> bool {
+        self.shared.jobs.at_stake().next().is_some() && self.shared.server_ends_too()
+    }
+
+    /// Asks whether what runs may end.
+    fn ask_about_work(&mut self, ui: &mut Ui<'_>) {
+        let titles: Vec<_> = self.shared.jobs.at_stake().map(|job| job.title.as_str()).collect();
+        let text = format!(
+            "Still running: {}. Closing the GUI ends it, and what is not done yet is left out.",
+            titles.join(", ")
+        );
+        self.shared.ask(ui, "Close while musicctl is working?", text, "Close anyway", |model, _| {
+            model.shared.jobs.give_up();
+            model.window.closes = true;
+        });
+    }
+
+    /// Whether the window closes at once. Else the next frame asks about what runs, or about the music.
     pub(super) fn may_close(&mut self) -> bool {
         if !self.model.save_numbers_now() {
+            return false;
+        }
+        if self.ends_work() {
+            self.closing = true;
             return false;
         }
         match self.window.state.when_closed {
@@ -73,9 +99,18 @@ impl Gui {
         }
     }
 
-    /// Asks about the music, and closes the window after the answer.
+    /// Asks about what runs and about the music, and closes the window after the answers.
     pub(super) fn closing(&mut self, ui: &mut Ui<'_>) {
-        if std::mem::take(&mut self.closing) && !ui.is_dialog_open(CLOSE) {
+        if std::mem::take(&mut self.window.closes) && self.may_close() {
+            ui.close_window();
+            return;
+        }
+        let asks = std::mem::take(&mut self.closing);
+        if asks && self.ends_work() {
+            if !ui.is_dialog_open(QUESTION) {
+                self.ask_about_work(ui);
+            }
+        } else if asks && !ui.is_dialog_open(CLOSE) {
             self.always = false;
             ui.open_dialog(CLOSE);
         }
@@ -111,6 +146,7 @@ impl Gui {
     pub(super) fn follow_names(&mut self) {
         for (old, new) in std::mem::take(&mut self.model.shared.renamed) {
             self.model.shared.refusals.rename(&old, &new);
+            self.model.browse.rename(&old, &new);
             self.discover.rename(&old, &new);
             self.services.rename(&old, &new);
             if let Some(draft) = &mut self.model.smart.draft {

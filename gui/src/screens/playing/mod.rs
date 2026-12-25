@@ -6,7 +6,7 @@ mod wordless;
 
 use std::time::Duration;
 
-use cpui::{Gradient, IconName, Response, Ui};
+use cpui::{Gradient, IconName, Response, Sizing, Ui};
 
 use self::measures::Measures;
 use self::up_next::{on_next, up_next};
@@ -134,15 +134,18 @@ impl Playing {
         self.choice(ui, shared.top());
     }
 
-    /// The lyrics, or what plays next.
+    /// The lyrics, or what plays next. A word that is longer than the page is wide breaks, and pushes nothing
+    /// out of the window.
     fn beside(&mut self, ui: &mut Ui<'_>, shared: &mut Shared, music: Music<'_>, look: (f32, &Stage)) {
-        ui.column().fill().children(|ui| {
-            let height = choice_height(ui, shared.top());
-            ui.row().w_fill().h(height).children(|_| {});
-            match self.beside {
-                Beside::Lyrics => self.words(ui, shared, &music, look),
-                Beside::UpNext => up_next(ui, shared, music),
-            }
+        ui.row().fill().overflow_hidden().children(|ui| {
+            ui.column().w(Sizing::Percent(1.0)).h_fill().children(|ui| {
+                let height = choice_height(ui, shared.top());
+                ui.row().w_fill().h(height).children(|_| {});
+                match self.beside {
+                    Beside::Lyrics => self.words(ui, shared, &music, look),
+                    Beside::UpNext => up_next(ui, shared, music),
+                }
+            });
         });
     }
 

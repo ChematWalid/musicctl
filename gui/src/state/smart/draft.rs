@@ -67,6 +67,15 @@ impl Draft {
         (rule != begun).then_some(Unsaved { rule, begun, is_new })
     }
 
+    /// The same after the rule `sent` was saved, which it was before: only what differs from that is unsaved. A rule
+    /// with another name is another one.
+    pub fn after_saving(self, sent: &Rule) -> Draft {
+        if self.rule.name != sent.name {
+            return self;
+        }
+        Draft { begun: sent.clone(), is_new: false, error: None, ..self }
+    }
+
     pub fn new(rule: Rule, is_new: bool) -> Draft {
         Draft {
             begun: rule.clone(),

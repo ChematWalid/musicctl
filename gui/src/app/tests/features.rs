@@ -80,7 +80,7 @@ fn from_a_login_to_its_playlists() {
     harness.click(Role::Button, "Finish");
     until(&mut harness, "Saved, not confirmed");
     assert!(shows(&harness, "YouTube does not answer."));
-    assert!(shows(&harness, "Your login to YouTube Music is saved"));
+    until(&mut harness, "Your login to YouTube Music is saved");
     assert!(harness.find(Role::Button, "Sync your playlists from YouTube Music").is_none());
     harness.settle();
     picture(&harness, "login-not-confirmed");
@@ -285,6 +285,8 @@ fn opening_a_rule_that_was_never_built_builds_it() {
 fn a_rule_is_previewed_while_it_is_written_then_saved_and_built() {
     let (client, mut harness) = start_smart();
     harness.click(Role::Button, "New smart playlist");
+    draw_until(&mut harness, "the rules", |harness| harness.find(Role::MenuItem, "Forgotten").is_some());
+    harness.settle();
     harness.click(Role::MenuItem, "Forgotten");
     harness.settle();
     harness.advance(Duration::from_secs(1));

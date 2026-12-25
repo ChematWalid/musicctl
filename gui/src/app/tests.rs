@@ -28,6 +28,7 @@ mod missing_songs;
 mod new_playlist;
 mod no_timers;
 mod nothing_lost;
+mod odd_names;
 mod one_message;
 mod one_run;
 mod own_bar;
@@ -35,6 +36,7 @@ mod page_stays;
 mod phone;
 mod pick;
 mod plain_ways;
+mod plain_words;
 mod player;
 mod playing_now;
 mod push;
@@ -53,6 +55,9 @@ mod sidebar;
 mod sorting;
 
 mod broken_settings;
+mod changed_meanwhile;
+mod kept_keys;
+mod kept_typing;
 mod leads_to;
 mod menus;
 mod messages;
@@ -113,6 +118,10 @@ pub struct Fake {
     /// What it answers to one.
     pub kept: Mutex<Value>,
     pub refuses: Mutex<Option<String>>,
+    /// How many jobs were to be cancelled.
+    pub cancels: Mutex<u32>,
+    /// It was started by the window, and ends with it.
+    pub is_own: Mutex<bool>,
     /// The player of the preview.
     pub previews: Mutex<Option<String>>,
 }
@@ -247,7 +256,8 @@ impl Client for Fake {
         self.refuses.lock().unwrap().clone().map_or(Ok(()), Err)
     }
     fn cancel(&self, _: &JobId) -> Result<(), String> {
-        Ok(())
+        *self.cancels.lock().unwrap() += 1;
+        self.refuses.lock().unwrap().clone().map_or(Ok(()), Err)
     }
     fn capabilities(&self) -> Result<Value, String> {
         Ok(
@@ -259,6 +269,9 @@ impl Client for Fake {
     fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String> {
         let ended = self.ended.lock().unwrap().drain(..).collect::<Vec<_>>();
         Ok(ended.into_iter().map(|(job, e)| (job, serde_json::from_value(e).unwrap())).collect())
+    }
+    fn ends_with_window(&self) -> bool {
+        *self.is_own.lock().unwrap()
     }
     fn own_player(&self, player: Option<&str>) {
         self.calls.lock().unwrap().push(format!("own {}", player.unwrap_or("nothing")));
@@ -315,6 +328,14 @@ fn idle(gui: &Gui) -> bool {
         && !gui.browse.tracks.is_new()
 }
 
+/// All that is read at the start is there. What came later could move the page away from under a click of a test.
+fn is_begun(gui: &Gui) -> bool {
+    fn is_there<T>(slot: &crate::state::loaded::Loaded<T>) -> bool {
+        !slot.is_new() && !slot.loading
+    }
+    is_there(&gui.model.themes.list) && is_there(&gui.shared.options) && is_there(&gui.shared.activity)
+}
+
 /// A window that shows "Mix".
 pub fn start() -> (Arc<Fake>, Harness<Gui>) {
     start_with(Setup::new().theme(theme::light(Tint::default())))
@@ -332,7 +353,7 @@ fn start_with(setup: Setup) -> (Arc<Fake>, Harness<Gui>) {
     wait(&mut harness, idle);
     harness.app.browse.source = Source::Playlist("Mix".into());
     harness.app.shared.stale = true;
-    wait(&mut harness, idle);
+    wait(&mut harness, |gui| idle(gui) && is_begun(gui));
     (client, harness)
 }
 
@@ -709,5 +730,5 @@ fn the_play_button_on_a_cover_stays_under_the_pointer() {
     }
     harness.click_at(button);
     harness.frame();
-    features::until_called(&client, &mut harness, "play --background --start 3 -- Mix");
+    features::until_called(&client, &mut harness, "play --background --start 3 --song=One.mp3 -- Mix");
 }

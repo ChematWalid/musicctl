@@ -56,9 +56,9 @@ fn result(ui: &mut Ui<'_>, found: &Duplicates) {
 
 fn card(ui: &mut Ui<'_>, group: &Group) {
     ui.column().w_fill().p(space::MEDIUM).gap(space::TIGHT).bordered().rounded_md().children(|ui| {
-        ui.text(format_args!("Keep: {}", group.keep)).truncate().w_fill();
+        ui.text(format_args!("Keep: {}", group.keep)).w_fill();
         for other in &group.others {
-            ui.text(format_args!("Same: {other}")).muted().truncate().w_fill();
+            ui.text(format_args!("Same: {other}")).muted().w_fill();
         }
     });
 }

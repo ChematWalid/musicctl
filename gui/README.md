@@ -224,7 +224,7 @@ Keys (`?` or F1 lists them in the window; single letters do nothing while you ty
 Tab and the arrows reach the rest.
 
 The window follows the light or dark setting of the desktop, and nothing moves in it when animations are off at its start
-(`gsettings set org.gnome.desktop.interface enable-animations false`). Closing it ends running work. While music
+(`gsettings set org.gnome.desktop.interface enable-animations false`). Before closing ends running work, it asks. While music
 plays that it started, it asks whether to stop it or keep it playing; a window opened later takes that
 music over. The next start shows the same page, list and sidebar, in the same size
 (`~/.local/state/musicctl-gui/window.json`; deleting it only resets the window). Nothing plays by itself.

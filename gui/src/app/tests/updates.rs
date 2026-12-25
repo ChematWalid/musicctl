@@ -203,7 +203,7 @@ fn an_update_is_downloaded_and_then_the_gui_closes_for_it() {
     calls(&client);
     hold(&client);
     harness.click(Role::Button, "Update now");
-    job(&mut harness, |job| job.can_cancel());
+    job(&mut harness, |job| job.entry.is_some());
     client.say(json!({"type": "progress", "job": 1, "done": 42, "total": 100, "message": ""}));
     until(&mut harness, "Downloading… 42 %");
     picture(&harness, "update-download");
@@ -221,7 +221,7 @@ fn a_download_can_be_cancelled_and_nothing_restarts() {
     see(&mut harness);
     hold(&client);
     harness.click(Role::Button, "Update now");
-    job(&mut harness, |job| job.can_cancel());
+    job(&mut harness, |job| job.entry.is_some());
     harness.frame();
     let cancel = harness.all(Role::Button).into_iter().rfind(|it| it.name() == Some("Cancel"));
     harness.click_at(cancel.expect("in the dialog").center());
@@ -258,7 +258,7 @@ fn a_dialog_that_was_closed_asks_before_the_restart() {
     see(&mut harness);
     hold(&client);
     harness.click(Role::Button, "Update now");
-    job(&mut harness, |job| job.can_cancel());
+    job(&mut harness, |job| job.entry.is_some());
     draw_until(&mut harness, "its button", |harness| has(harness, "Go on working"));
     harness.click(Role::Button, "Go on working");
     draw_until(&mut harness, "it is closed", |harness| !has(harness, "Go on working"));

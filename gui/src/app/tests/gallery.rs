@@ -55,9 +55,12 @@ pub fn full_window() -> Harness<Gui> {
     harness
 }
 
-/// One picture for each page.
-fn look_at_all(harness: &mut Harness<Gui>, name: &str) {
-    visit_all(harness, |harness, page| picture(harness, &format!("{name}-{page:?}")));
+/// One picture for each page, on which `check` has a look too.
+pub fn look_at_all(harness: &mut Harness<Gui>, name: &str, check: impl Fn(&Harness<Gui>, Page)) {
+    visit_all(harness, |harness, page| {
+        picture(harness, &format!("{name}-{page:?}"));
+        check(harness, page);
+    });
 }
 
 /// Calls `at` on each page once all of it is there.
@@ -134,7 +137,7 @@ fn every_page_can_be_looked_at_in_light_and_dark() {
     let mut harness = full_window();
     for dark in [false, true] {
         harness.ctx.set_system_dark(dark);
-        look_at_all(&mut harness, &format!("gallery-{}", side_name(dark)));
+        look_at_all(&mut harness, &format!("gallery-{}", side_name(dark)), |_, _| {});
     }
 }
 
@@ -160,7 +163,7 @@ fn every_page_can_be_looked_at_in_every_theme() {
                 harness.ctx.set_system_text_scale(large);
                 wear(&mut harness, theme);
                 let name = format!("{name}-{}-{kind}", side_name(dark));
-                look_at_all(&mut harness, &name);
+                look_at_all(&mut harness, &name, |_, _| {});
                 look_at_the_rest(&mut harness, &name);
             }
         }

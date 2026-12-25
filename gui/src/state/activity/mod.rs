@@ -213,7 +213,7 @@ impl Run<'_> {
         Some((not_downloaded(entry.missing), entry.has("sync").then_some(Command::Problems)))
     }
 
-    /// What the failure leads to, as the log knows it. The error of a job of this app has its own button.
+    /// What the failure leads to, as the log knows it. The error of a job of this GUI has its own button.
     pub fn action(&self) -> Action {
         let result = self.job.and_then(|job| job.result.as_ref());
         let is_told = result.is_some_and(|result| result.error.is_some());

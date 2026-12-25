@@ -12,7 +12,7 @@ use super::on_stats;
 use crate::components::chapter_line::chapter_line;
 use crate::components::loaded::loaded_from_library;
 use crate::components::menus::known::Known;
-use crate::components::own_keys::keep_keys;
+use crate::components::own_keys::{are_keys_kept, keep_keys};
 use crate::components::play_cover::{CoverUse, cover_button};
 use crate::components::stats::{StatsEvent, thing_menu};
 use crate::state::covers::Covers;
@@ -98,6 +98,9 @@ fn content(ui: &mut Ui<'_>, shared: &mut Shared, year: &mut Year, colours: [Colo
 
 /// The arrows go from chapter to chapter. Space is in `app/keys.rs`: it belongs to the player first.
 fn keys(ui: &mut Ui<'_>, year: &mut Year) {
+    if are_keys_kept() {
+        return;
+    }
     let pressed = |ui: &Ui<'_>, key| ui.input().shortcuts.contains(&Shortcut::new(key));
     for (key, back) in [(Key::Left, true), (Key::Right, false)] {
         if pressed(ui, key) && ui.take_key(key) {

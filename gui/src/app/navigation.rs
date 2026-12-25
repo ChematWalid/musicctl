@@ -136,6 +136,7 @@ impl Gui {
     fn on_sidebar(&mut self, ui: &mut Ui<'_>, event: SidebarEvent) {
         match event {
             SidebarEvent::Collapse => self.collapse(ui),
+            SidebarEvent::ReadAgain => self.shared.stale = true,
             SidebarEvent::Nav(NavEvent::Page(page)) => self.go(ui, page),
             SidebarEvent::Nav(NavEvent::Linger) => {
                 self.hold.over = self.hold.over.or(Some(Door::Playlists));

@@ -8,6 +8,7 @@ use crate::components::loaded::loaded;
 use crate::components::notice_line::notice_line;
 use crate::components::setup::add_songs::{AddSongs, add_songs};
 use crate::components::setup::choices::{choices, is_on};
+use crate::components::setup::folders::WAITS;
 use crate::components::setup::likes::{LikeEvent, likes};
 use crate::components::setup::programs::{ProgramEvent, programs};
 use crate::nav::{Command, Page};
@@ -128,6 +129,9 @@ fn folder(ui: &mut Ui<'_>, shared: &mut Shared, _: &mut Around<'_>, found: &Foun
     ui.text(&suggested.folder).font_medium().w_fill().selectable();
     ui.text(format_args!("{} free", bytes(suggested.free))).muted();
     let busy = shared.jobs.running() > 0;
+    if busy {
+        ui.text(WAITS).muted().w_fill();
+    }
     ui.flow().w_fill().gap(space::SMALL).children(|ui| {
         if ui.button("Use this folder").primary().disabled(busy).clicked() {
             let folder = format!("--folder={}", suggested.folder);

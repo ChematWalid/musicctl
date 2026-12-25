@@ -41,11 +41,19 @@ fn rest(client: &Fake, harness: &mut Harness<Gui>) {
     calls(client);
 }
 
+/// A command that did not come by then does not come.
+const LATEST: Duration = Duration::from_millis(1500);
+
 /// How often the music was paused, or went on, since the last time.
 fn toggles(client: &Fake, harness: &mut Harness<Gui>) -> usize {
+    let is_toggle = |line: &String| ["player pause", "player resume"].contains(&line.as_str());
+    let begun = Instant::now();
+    while begun.elapsed() < LATEST && !client.calls.lock().unwrap().iter().any(is_toggle) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
     std::thread::sleep(Duration::from_millis(60));
     harness.frame();
-    calls(client).iter().filter(|line| ["player pause", "player resume"].contains(&line.as_str())).count()
+    calls(client).iter().filter(|line| is_toggle(line)).count()
 }
 
 /// Enter still uses it.

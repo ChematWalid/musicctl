@@ -324,6 +324,7 @@ fn many_themes_are_found_by_kind_and_words() {
 fn a_side_of_a_theme_is_a_click_in_its_menu() {
     let (client, mut harness) = start();
     open_look(&client, &mut harness, listing(|_| {}));
+    answer(&client, "theme list", listing(|all| turn_on(all, "Paper")));
     harness.click(Role::Button, paper());
     until_called(&client, &mut harness, "theme use");
     wait(&mut harness, idle);

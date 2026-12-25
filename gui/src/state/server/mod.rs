@@ -226,6 +226,11 @@ impl Client for Server {
         *self.player.lock().unwrap_or_else(PoisonError::into_inner) = player.map(str::to_owned);
     }
 
+    /// Nobody waits for a server that is being started or stopped.
+    fn ends_with_window(&self) -> bool {
+        self.link.try_lock().is_ok_and(|link| link.own.is_some())
+    }
+
     fn owned_player(&self) -> Option<String> {
         self.player.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }

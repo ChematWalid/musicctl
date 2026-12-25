@@ -202,7 +202,7 @@ fn went(ui: &mut Ui<'_>, removed: &Removed) -> Option<ItemEvent> {
 /// From where it was started.
 pub(super) fn origin<'a>(run: &Run<'a>) -> &'a str {
     match run.entry.map(|entry| entry.origin.as_str()) {
-        None | Some("gui") => "This app",
+        None | Some("gui") => "The GUI",
         Some("terminal") => "Terminal",
         Some("timer") => "Timer",
         Some("serve") => "Another app",

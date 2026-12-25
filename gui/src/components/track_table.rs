@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use cpui::{Rect, Response, TableResponse, TableRow, Theme, Ui};
+use cpui::{Rect, Response, TableResponse, TableRow, Ui};
 
 use super::bare_table::{bare, row_place};
 use super::column_names::column_names;
@@ -209,11 +209,8 @@ impl<'a> Rowing<'a> {
 
     /// The handle of row `i`, which is quiet until the pointer is on the row.
     fn grip(&mut self, ui: &mut Ui<'_>, i: usize) {
-        let t = ui.theme();
-        let quiet = Theme { foreground: t.muted_foreground, ..t };
-        let shown = if self.hover.is_on(i) { t } else { quiet };
-        let (tracks, selection) = (self.tracks, self.selection);
-        ui.with_theme(shown, |ui| self.droppable(ui, i, |_, ui| grip(ui, tracks, selection, i)));
+        let (tracks, selection, lit) = (self.tracks, self.selection, self.hover.is_on(i));
+        self.droppable(ui, i, |_, ui| grip(ui, tracks, selection, i, lit));
     }
 
     /// Cover, title and artist of row `i`.
@@ -251,7 +248,7 @@ impl<'a> Rowing<'a> {
         if !(liked || self.hover.is_on(i) || self.selection.iter().eq([&i])) {
             return;
         }
-        let button = LikeButton { liked, adds: false, key: None, tab_stop: false };
+        let button = LikeButton { liked, adds: false, key: None, tab_stop: false, of: &track.title };
         let (used, area) = ui.row().children_with_response(|ui| button.show(ui));
         self.hover.note_button(i, &area);
         if used {

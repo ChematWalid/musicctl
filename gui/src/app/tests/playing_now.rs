@@ -99,7 +99,9 @@ fn the_player_bar_opens_the_list_that_plays() {
 #[test]
 fn a_press_on_the_song_in_the_player_bar_opens_now_playing() {
     let (client, mut harness) = start();
-    report(&client, &mut harness, from("playlist", "Mix"));
+    let mut song = from("playlist", "Mix");
+    song["artist"] = "A".into();
+    report(&client, &mut harness, song);
     harness.click(Role::Button, "Now playing");
     wait(&mut harness, |gui| gui.page == Page::Playing);
 }

@@ -48,6 +48,8 @@ pub trait Client: Send + Sync {
     fn ended(&self) -> Result<Vec<(JobId, Envelope)>, String>;
     /// Starts a command as a program of its own, which goes on when the GUI is gone. `Err` says why it did not start.
     fn start_apart(&self, args: &[String]) -> Result<(), String>;
+    /// Whether the server ends with the window, and what it does with it.
+    fn ends_with_window(&self) -> bool;
     /// Remembers that `player` was started from this window, and must end with it; with `None`, that
     /// none must.
     fn own_player(&self, player: Option<&str>);
