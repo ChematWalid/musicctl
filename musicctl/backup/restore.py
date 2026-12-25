@@ -137,7 +137,7 @@ def apply_restore(
     cfg: MusicConfig, zf: zipfile.ZipFile, plan: Plan, progress: StepProgress = no_progress
 ) -> RestoreReport:
     """
-    Save the current state as a backup, then write the planned files (the caller holds the lock).
+    Save the current state as a backup, then write the planned files (the caller holds the library and the themes).
 
     A config that is a symlink stays one.
     """

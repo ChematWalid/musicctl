@@ -10,7 +10,9 @@ from pathlib import Path
 from ..backup import RestoreReport, apply_restore, plan_restore
 from ..backup.config import PHONE_REACH
 from ..core.downloading import take_turn
+from ..core.lock import library_lock
 from ..errors import UsageError
+from ..themes.changes import LOCK as THEMES
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
@@ -75,7 +77,8 @@ def run(ctx: Context) -> int:
         if not ctx.dry_run:
             bar = ctx.steps()
             take_turn()
-            with ctx.changing():
+            seconds = ctx.args.lock_timeout
+            with ctx.changing(), library_lock(ctx.cfg.state_dir, timeout=seconds, filename=THEMES):
                 report = apply_restore(ctx.cfg, zf, plan, progress=bar)
             bar.finish("Restored")
     ctx.out.emit(asdict(report), _summary(report, ctx.dry_run))

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
+from functools import wraps
 from pathlib import Path
-from typing import Any
+from typing import Any, Concatenate
 
-from ..core.config import MusicConfig
+from ..core.config import MusicConfig, load_config
 from ..core.fsutil import atomic_write_bytes, atomic_write_text
 from ..core.lock import library_lock
 from ..core.toml import set_key
@@ -36,6 +38,27 @@ class Place:
     cfg: MusicConfig
     dry_run: bool = False
     timeout: float = 10.0
+
+
+@contextmanager
+def _alone(place: Place) -> Iterator[Place]:
+    """Keep the themes from others, and give the place with the settings as they are now."""
+    if place.dry_run:
+        yield place
+        return
+    with library_lock(place.cfg.state_dir, timeout=place.timeout, filename=LOCK):
+        yield replace(place, cfg=load_config(settings(place.cfg), must_exist=False))
+
+
+def changing[**P, T](work: Callable[Concatenate[Place, P], T]) -> Callable[Concatenate[Place, P], T]:
+    """Make `work` look at the themes and change them without anybody in between. It cannot call another such one."""
+
+    @wraps(work)
+    def alone(place: Place, /, *args: P.args, **kwargs: P.kwargs) -> T:
+        with _alone(place) as now:
+            return work(now, *args, **kwargs)
+
+    return alone
 
 
 def _kept(path: Path) -> str | None:
@@ -88,7 +111,7 @@ def apply(
     was: str = "",
 ) -> None:
     """
-    Make `files` of the folder of themes be so, and remember how it was.
+    Make `files` of the folder of themes be so, and remember how it was. Only for what is `changing`.
 
     Args:
         files: The contents by name, None for a file that goes.
@@ -101,23 +124,23 @@ def apply(
     if place.dry_run:
         return
     paths = {folder(place.cfg) / name: text for name, text in files.items()}
-    with library_lock(place.cfg.state_dir, timeout=place.timeout, filename=LOCK):
-        before = {path.name: _kept(path) for path in paths}
-        for name, text in before.items():
-            if was and text is not None and stamp(text.encode(BYTES)) != was:
-                raise UsageError(
-                    f"{name} was changed by something else since you opened it. Nothing was saved: "
-                    "save yours under another name, or open it again."
-                )
-        now = place.cfg.section("gui")
-        record = {"files": before, "chosen": {name: now.get(name) for name in chosen or {}}}
-        try:
-            atomic_write_text(place.cfg.state_dir / LAST, json.dumps(record))
-            _write(paths, place, chosen or {})
-        except OSError as exc:
-            raise UnusableFileError(f"Cannot write the theme: {exc}", folder(place.cfg)) from exc
+    before = {path.name: _kept(path) for path in paths}
+    for name, text in before.items():
+        if was and text is not None and stamp(text.encode(BYTES)) != was:
+            raise UsageError(
+                f"{name} was changed by something else since you opened it. Nothing was saved: "
+                "save yours under another name, or open it again."
+            )
+    now = place.cfg.section("gui")
+    record = {"files": before, "chosen": {name: now.get(name) for name in chosen or {}}}
+    try:
+        atomic_write_text(place.cfg.state_dir / LAST, json.dumps(record))
+        _write(paths, place, chosen or {})
+    except OSError as exc:
+        raise UnusableFileError(f"Cannot write the theme: {exc}", folder(place.cfg)) from exc
 
 
+@changing
 def undo(place: Place) -> None:
     """
     Make the themes what they were before the last change; a second time does it again.
