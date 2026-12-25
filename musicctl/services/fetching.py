@@ -48,9 +48,7 @@ def _unpack(archive: Path, name: str, folder: Path) -> None:
     """Write what is beside the program in `archive` to `folder`; the program itself last, as it tells that all is there."""
     with zipfile.ZipFile(archive) as zipped:
         files = [info for info in zipped.infolist() if not info.is_dir()]
-        program = next((it for it in files if PurePosixPath(it.filename).name == f"{name}.exe"), None)
-        if program is None:
-            raise zipfile.BadZipFile(f"there is no {name}.exe in it")
+        program = next(it for it in files if PurePosixPath(it.filename).name == f"{name}.exe")
         beside = PurePosixPath(program.filename).parent
         wanted = [it for it in files if PurePosixPath(it.filename).parent == beside and it is not program]
         for info in (*wanted, program):
