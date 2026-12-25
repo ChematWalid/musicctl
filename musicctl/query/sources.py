@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 
 from ..core.config import MusicConfig
 from ..core.merged import merged_files
+from ..core.positions import at_least_one
 from ..core.store import PlaylistStore
 from ..errors import UsageError
 from ..history import HISTORY
@@ -51,7 +52,9 @@ def matching(tracks: list[Candidate], where: str, run: Run) -> list[Candidate]:
 
 def add_seed_options(p: argparse.ArgumentParser) -> None:
     """What to base recommendations on (shared with `musicctl recommend`)."""
-    p.add_argument("-s", "--size", type=int, default=15, help="Number of recommendations (default: 15)")
+    p.add_argument(
+        "-s", "--size", type=at_least_one, default=15, help="Number of recommendations (default: 15)"
+    )
     p.add_argument(
         "--from", dest="from_playlists", nargs="+", default=[], metavar="PL", help="Seed from playlists"
     )
@@ -158,7 +161,9 @@ def _album(args: argparse.Namespace, tracks: list[Candidate], run: Run) -> list[
 
 
 def _limit_option(p: argparse.ArgumentParser) -> None:
-    p.add_argument("-l", "--limit", type=int, default=20, help="Maximum number of songs (default: 20)")
+    p.add_argument(
+        "-l", "--limit", type=at_least_one, default=20, help="Maximum number of songs (default: 20)"
+    )
 
 
 def _search_options(p: argparse.ArgumentParser) -> None:

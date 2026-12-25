@@ -13,6 +13,7 @@ from ..core.models import PlaylistEntry
 from ..core.naming import fold
 from ..core.positions import parse_range, resolve_insert_index
 from ..core.store import PlaylistStore
+from ..errors import UsageError
 from .duplicates import DuplicatePolicy, PolicyResolver, keep_policy
 from .entries import in_order
 
@@ -150,6 +151,8 @@ def slice_into(
     """Create/overwrite `dest` with the tracks of `source` selected by `spec`."""
     store, name = app.store, app.store.resolve(source)
     selected = select(app, name, store.load_required(name), spec)
+    if not selected:
+        raise UsageError(f"No song of {name!r} fits. Nothing was changed.")
     dest_name = store.resolve(dest)
     store.save(dest_name, selected, dry_run=dry_run)
     if pin and not dry_run:
