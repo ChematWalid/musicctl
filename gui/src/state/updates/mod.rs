@@ -113,7 +113,7 @@ impl Shared {
         let own = self.jobs.all().iter().filter(|job| job.result.is_none() && Some(job.number) != but);
         let elsewhere = self.activity.value.iter().flatten();
         let elsewhere = elsewhere.filter(|entry| entry.state == RunState::Running && entry.origin != "gui");
-        let titles = own.map(|job| &job.title).chain(elsewhere.map(|entry| &entry.title));
-        titles.cloned().next().or_else(|| self.editing.then(|| "A change".to_owned()))
+        let mut titles = own.map(|job| &job.title).chain(elsewhere.map(|entry| &entry.title));
+        titles.next().cloned().or_else(|| self.editing.then(|| "A change".to_owned()))
     }
 }
