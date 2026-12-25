@@ -106,3 +106,14 @@ fn a_change_that_could_not_be_cancelled_any_more_says_that_it_is_made() {
     assert!(harness.app.shared.undo.is_some());
     picture(&harness, "too-late-to-cancel");
 }
+
+#[test]
+fn the_narrow_sidebar_also_says_that_a_change_is_cancelled() {
+    let (client, mut harness) = slow_shuffle((700, 760));
+    *client.slow_to_cancel.lock().unwrap() = true;
+    harness.click(Role::Button, "Cancel the change");
+    draw_until(&mut harness, "that it is asked", |harness| shows(harness, "Cancelling…"));
+    assert!(!shows(&harness, WORKING));
+    *client.slow_to_cancel.lock().unwrap() = false;
+    wait(&mut harness, idle);
+}

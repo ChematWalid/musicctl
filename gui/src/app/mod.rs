@@ -86,6 +86,8 @@ pub struct Gui {
     started: bool,
     /// The window was asked to close, and the user is to be asked about the music.
     closing: bool,
+    /// The user agreed to lose what the closing window ends.
+    agreed: bool,
     /// Whether the answer to that is for every time.
     always: bool,
     /// Whether the window is known to fit on its screen.
@@ -147,6 +149,7 @@ impl Gui {
             settings: Settings::default(),
             activity: Activity::default(),
             closing: false,
+            agreed: false,
             always: false,
             fits: false,
         }

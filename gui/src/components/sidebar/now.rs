@@ -5,7 +5,7 @@
 use cpui::{Font, IconName, Ui};
 
 use super::SidebarForm;
-use crate::components::activity::{calling_off, cancel_button};
+use crate::components::activity::{CANCELLING, calling_off, cancel_button};
 use crate::components::cut_text::cut_text;
 use crate::components::problem::offline;
 use crate::state::changing::CallOff;
@@ -58,7 +58,8 @@ impl<'a> Now<'a> {
         }
         let mut called_off = false;
         if let Some(way) = self.slow {
-            ui.button(WORKING).icon(IconName::Clock).icon_only().ghost().small().tooltip(WORKING);
+            let state = if way == CallOff::Asked { CANCELLING } else { WORKING };
+            ui.button(state).icon(IconName::Clock).icon_only().ghost().small().tooltip(state);
             if way == CallOff::Possible {
                 let cross = ui.button(CALL_OFF).icon(IconName::Close).icon_only().ghost().small();
                 called_off = cross.tooltip(CALL_OFF).clicked();

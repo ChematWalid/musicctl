@@ -110,7 +110,8 @@ fn smart_playlists(ui: &mut Ui<'_>, shared: &Shared, smart: &mut Smart) {
     smart.read_starters(ui, shared);
     let known = smart.rules.value.as_deref().unwrap_or_default();
     let starters = smart.starters.value.as_deref().unwrap_or_default();
-    if ui.button("Rules").icon(IconName::Star).ghost().tooltip("Smart playlists and their rules").clicked() {
+    if ui.button("Smart playlists").icon(IconName::Star).ghost().tooltip("The rules that fill them").clicked()
+    {
         shared.later(ui, |model, _| model.page = Page::Smart);
     }
     let new = ui.button("New smart playlist").icon(IconName::Plus).outline().response();

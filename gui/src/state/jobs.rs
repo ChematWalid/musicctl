@@ -27,8 +27,6 @@ pub struct Jobs {
     /// Newest first.
     pub(super) list: Vec<Job>,
     started: u64,
-    /// Those up to this one may end with the GUI.
-    given_up: u64,
     /// Results that came before the server said which job they belong to.
     early: Vec<(JobId, Envelope)>,
 }
@@ -133,14 +131,9 @@ impl Jobs {
         self.list.iter().filter(|job| job.result.is_none()).count()
     }
 
-    /// Those that run, unless they may end.
+    /// Those that run because the user wants it.
     pub fn at_stake(&self) -> impl Iterator<Item = &Job> {
-        self.list.iter().filter(|job| job.result.is_none() && job.number > self.given_up)
-    }
-
-    /// All that run now may end with the GUI.
-    pub fn give_up(&mut self) {
-        self.given_up = self.started;
+        self.list.iter().filter(|job| job.result.is_none() && !job.by_itself)
     }
 
     fn find(&mut self, id: &JobId) -> Option<&mut Job> {

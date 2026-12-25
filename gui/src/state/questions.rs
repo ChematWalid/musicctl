@@ -80,6 +80,7 @@ impl Shared {
         {
             self.questions.question = Some(next);
             ui.open_dialog(QUESTION);
+            ui.request_repaint();
         }
     }
 

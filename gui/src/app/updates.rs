@@ -92,7 +92,7 @@ impl Gui {
     }
 
     /// What was typed and is not there after a restart.
-    fn unsaved(&self) -> Vec<String> {
+    pub(super) fn unsaved(&self) -> Vec<String> {
         let rule = self.smart_draft_name();
         let typed = [
             (self.services.has_links(), "the links in “Sync and services”"),
@@ -128,15 +128,17 @@ impl Gui {
         }
     }
 
-    /// Puts in place what came by itself, once the GUI is closed. What does not begin is offered at the next start.
+    /// Puts in place what came by itself or is wanted, once the GUI is closed. What does not begin is offered at
+    /// the next start.
     pub(super) fn update_at_the_end(&self) {
-        if !self.model.updates.comes_at_the_end() {
+        let updates = &self.model.updates;
+        let mut install = args!["update", "install", "--after", std::process::id().to_string()];
+        if updates.comes_at_the_end() {
+            install.push("--if-idle".into());
+        } else if !(updates.wanted && updates.is_ready()) {
             return;
         }
-        let pid = std::process::id().to_string();
-        if let Err(why) =
-            self.model.shared.start_apart(&args!["update", "install", "--if-idle", "--after", pid])
-        {
+        if let Err(why) = self.model.shared.start_apart(&install) {
             eprintln!("musicctl-gui: the update was not begun: {why}");
         }
     }

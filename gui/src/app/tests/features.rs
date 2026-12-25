@@ -262,7 +262,7 @@ pub fn start_smart() -> (Arc<Fake>, Harness<Gui>) {
     answer(&client, "smart save", json!({"name": "Mine"}));
     answer(&client, "smart refresh", json!([{"name": "New", "tracks": 2}]));
     harness.click(Role::Link, "Playlists");
-    harness.click(Role::Button, "Rules");
+    harness.click(Role::Button, "Smart playlists");
     until(&mut harness, "Not built yet");
     harness.settle();
     calls(&client);
@@ -361,6 +361,21 @@ fn the_result_of_a_harmless_query_is_played_in_its_order() {
     harness.click(Role::Button, "Play");
     let lines = until_called(&client, &mut harness, "query -- ");
     assert!(lines.contains(&"query -- library | sort title | play --background".to_owned()), "{lines:?}");
+}
+
+#[test]
+fn songs_without_a_file_can_be_saved_but_not_played() {
+    let (client, mut harness) = start();
+    let online =
+        json!({"index": 1, "label": "One", "artist": "A", "title": "One", "file": "", "duration": 60});
+    answer(&client, "query -- search", json!({"tracks": [online]}));
+    open_tool(&mut harness, "Query");
+    harness.click(Role::MultilineTextInput, "Query");
+    harness.type_text("search youtube one");
+    harness.click(Role::Button, "Run");
+    draw_until(&mut harness, "the song", |harness| harness.find(Role::Button, "Save as playlist…").is_some());
+    assert!(harness.get(Role::Button, "Play").node.is_disabled());
+    assert!(!harness.get(Role::Button, "Save as playlist…").node.is_disabled());
 }
 
 #[test]
