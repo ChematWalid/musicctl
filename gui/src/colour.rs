@@ -99,10 +99,12 @@ pub fn contrast(one: Color, other: Color) -> f32 {
 }
 
 /// `color` as it is, or as little lighter (`up`) or darker as reads on all of `backgrounds` with
-/// the contrast `least`.
+/// the contrast `least`. Where only the other end can be read, it goes there.
 pub fn readable(color: Lab, backgrounds: &[Color], least: f32, up: bool) -> Color {
     let reads = |color: Color| backgrounds.iter().all(|&back| contrast(color, back) >= least);
-    let end = if up { 1.0 } else { 0.0 };
+    let end = |up: bool| if up { 1.0 } else { 0.0 };
+    let can_be = |up: bool| reads(Lab { l: end(up), ..color }.color());
+    let end = end(if can_be(up) || !can_be(!up) { up } else { !up });
     let at = |t: f32| Lab { l: color.l + (end - color.l) * t, ..color }.color();
     if reads(at(0.0)) {
         return at(0.0);

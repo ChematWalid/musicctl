@@ -16,7 +16,7 @@ import pytest
 
 from musicctl.cli import main
 from musicctl.core.config import MusicConfig
-from musicctl.themes import fields, readable, store
+from musicctl.themes import describe, fields, readable, store
 from musicctl.themes.fields import BY_KEY, FIELDS, Values
 from musicctl.themes.file import MAX_BYTES, parse
 from musicctl.themes.store import PRESENT, READY, folder, ready
@@ -472,7 +472,12 @@ def test_the_accent_of_the_settings_is_a_colour(run: Run) -> None:
     assert "must be a colour" in run("config", "set", "gui.accent", "blue-ish", code=2)
 
 
-def test_names_are_completed(cfg: MusicConfig, capsys: pytest.CaptureFixture[str]) -> None:
+def test_names_are_completed(
+    cfg: MusicConfig, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shell asks at each Tab, so no colours are looked at."""
+    for name in ("unreadable", "corrected", "corrections"):
+        monkeypatch.setattr(describe, name, lambda _: pytest.fail("colours"))
     assert main(["-c", str(cfg.path), "theme", "list", "--names"]) == 0
     assert capsys.readouterr().out.splitlines() == [it.name for it in store.ready()]
 
@@ -491,3 +496,14 @@ def test_the_gui_knows_the_present_look_and_is_tested_with_all_themes(run: Run) 
     tested = json.loads((gui / "src" / "app" / "tests" / "themes.json").read_text(encoding="utf-8"))
     built = json.loads((gui / "assets" / "look.json").read_text(encoding="utf-8"))
     assert tested == found and built == found["look"]
+
+
+def test_the_gui_counts_with_the_same_limits() -> None:
+    code = (Path(__file__).parents[1] / "gui/src/theme.rs").read_text(encoding="utf-8")
+    for name, value in {
+        "SELECTED": readable.TINT,
+        "READABLE": readable.FOR_TEXT,
+        "READABLE_LARGE": readable.FOR_SIGNS,
+        "ACCENT_READS": readable.COVER_READS,
+    }.items():
+        assert re.search(rf"const {name}: f32 = ([0-9.]+);", code)[1] == str(value), name  # type: ignore[index]

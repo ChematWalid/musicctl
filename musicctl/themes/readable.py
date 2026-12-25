@@ -20,9 +20,9 @@ FOR_SIGNS = 3.0
 FOR_EDGES = 1.75
 """For the borders of controls, which also have a name and a fill: as clear as in the present look."""
 FOR_LINES = 1.15
-"""For lines between parts, and for the empty part of the bars for the volume and the place in the song."""
+"""For lines between parts."""
 FOR_LIGHT = 1.1
-"""For the light under the pointer and behind what is open, which is large."""
+"""For the light under the pointer and behind what is open, which is large, and the empty part of the bars of the player."""
 TINT = 0.14
 """How strongly the accent tints a selected row."""
 COVER_LIGHTEST, COVER_DARKEST = "#d0d0d0", "#555555"
@@ -50,7 +50,7 @@ class Pair:
 
 
 PAIRS = (
-    Pair("muted", ("background",), FOR_LIGHT),
+    Pair("muted", ("background", "shelf"), FOR_LIGHT),
     Pair("accent", (*PLAIN, SELECTED)),
     Pair("text", (*GROUNDS, SELECTED)),
     Pair("quiet_text", (*PLAIN, SELECTED)),
@@ -179,7 +179,7 @@ def _fails(side: Mapping[str, str], pair: Pair) -> list[tuple[str, float, str]]:
 
 def _sides(values: Values) -> dict[str, Side]:
     """The colours of the sides that the theme is for."""
-    kinds = {key for key, field in BY_KEY.items() if field.kind in ("colour", "accent")}
+    kinds = [key for key, field in BY_KEY.items() if field.kind in ("colour", "accent")]
     wanted = [side for side in SIDES if values["sides"] in ("both", side)]
     return {
         side: {key.rpartition(".")[2]: values[key] for key in kinds if key.startswith(f"{side}.")}

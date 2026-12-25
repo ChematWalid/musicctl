@@ -114,8 +114,11 @@ fn a_backup_is_restored_after_a_question() {
     until(&mut harness, "Restore this backup?");
     harness.settle();
     assert!(calls(&client).is_empty(), "not before the answer");
+    answer(&client, "restore", json!({"themes_not_used": ["Night: colours must be like #1a7f5a"]}));
     harness.click(Role::Button, "Restore");
     assert_eq!(until_called(&client, &mut harness, "restore"), ["restore -- /tmp/old.tar.gz"]);
+    until(&mut harness, "Some themes were not restored");
+    assert!(shows(&harness, "Night: colours must be like #1a7f5a. They are still in the backup"));
 }
 
 #[test]

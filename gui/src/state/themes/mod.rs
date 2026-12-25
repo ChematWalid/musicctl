@@ -3,13 +3,17 @@
 mod arriving;
 mod calls;
 mod draft;
+mod filter;
 
-use cpui::Ui;
+use std::sync::OnceLock;
+
+use cpui::{Color, Ui};
 use serde::Deserialize;
 
 use self::arriving::Arriving;
 pub use self::calls::is_theme;
 pub use self::draft::{Checked, Draft};
+pub use self::filter::{Filter, Kind};
 use super::activity::Entry;
 use super::loaded::{Loaded, answer};
 use super::message::message;
@@ -17,6 +21,7 @@ use super::model::Model;
 use crate::args;
 use crate::look::{Correction, Look, Side, Unreadable, Values};
 use crate::nav::Command;
+use crate::theme::{self, Tint};
 
 /// The answer of `musicctl theme list`.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -57,56 +62,12 @@ pub struct Theme {
     pub corrected: Values,
     /// The user wants its own colours all the same.
     pub keeps: bool,
+    #[serde(skip)]
+    drawn: OnceLock<[Drawn; 2]>,
 }
 
-/// Which themes are shown.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Filter {
-    pub kind: Kind,
-    /// Words of the name, the family or what it is about.
-    pub words: String,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Kind {
-    #[default]
-    All,
-    Light,
-    Dark,
-    Pink,
-    Colourful,
-    Own,
-}
-
-impl Kind {
-    pub const EACH: [(Kind, &str); 6] = [
-        (Kind::All, "All"),
-        (Kind::Light, "Light"),
-        (Kind::Dark, "Dark"),
-        (Kind::Pink, "Pink"),
-        (Kind::Colourful, "Colourful"),
-        (Kind::Own, "Yours"),
-    ];
-
-    fn has(self, theme: &Theme) -> bool {
-        let tagged = |tag: &str| theme.tags.iter().any(|it| it == tag);
-        match self {
-            Kind::All => true,
-            Kind::Light => tagged("light"),
-            Kind::Dark => tagged("dark"),
-            Kind::Pink => tagged("pink"),
-            Kind::Colourful => tagged("colourful"),
-            Kind::Own => theme.own,
-        }
-    }
-}
-
-impl Filter {
-    pub fn fits(&self, theme: &Theme) -> bool {
-        let text = [&theme.name, &theme.family, &theme.about].map(|it| it.to_lowercase()).join(" ");
-        self.kind.has(theme) && self.words.to_lowercase().split_whitespace().all(|word| text.contains(word))
-    }
-}
+/// The colours of the picture of a theme, and that of its sidebar.
+type Drawn = (cpui::Theme, Color);
 
 impl Theme {
     /// What it stands with in the list.
@@ -121,6 +82,27 @@ impl Theme {
             values.extend(self.corrected.clone());
         }
         values
+    }
+
+    /// What its picture is drawn with on `side`, if it has that. Made once, as it takes long for many themes.
+    pub fn drawn(&self, side: Side) -> Drawn {
+        let make = || {
+            let look = Look { values: self.worn(), ..Look::default() };
+            Side::BOTH.map(|side| {
+                let theme = theme::themed(&look, look.worn(side), Tint::default());
+                (theme, theme::shelf(&look, &theme))
+            })
+        };
+        self.drawn.get_or_init(make)[usize::from(side == Side::BOTH[1])]
+    }
+
+    /// Whose colours these are, for those of other projects.
+    pub fn credit(&self) -> String {
+        if self.source.is_empty() {
+            String::new()
+        } else {
+            format!("Colours: {} ({}).", self.source, self.licence)
+        }
     }
 }
 
@@ -175,6 +157,14 @@ impl Listing {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum Focus {
+    /// The first thing that can be changed in the editor.
+    Editor,
+    /// The card of this theme.
+    Card(String),
+}
+
 #[derive(Default)]
 pub struct Themes {
     pub filter: Filter,
@@ -184,6 +174,8 @@ pub struct Themes {
     /// The side of it that is worn; `None` for that of the desktop.
     pub side: Option<Side>,
     pub checked: Checked,
+    /// What gets the keyboard when it is drawn.
+    pub focus: Option<Focus>,
     /// The accent for every theme was chosen, and is saved when the pointer lets go.
     pub accent_waits: bool,
     /// The usual look is worn, and musicctl hears of it when the change of now has ended.

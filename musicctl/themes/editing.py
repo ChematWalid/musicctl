@@ -9,7 +9,7 @@ from typing import Any
 
 from ..core.toml import dump_toml, set_key
 from ..errors import NameTakenError, UnreadableError, UnusableFileError, UsageError
-from .changes import BYTES, Place, apply
+from .changes import BYTES, Place, apply, changing
 from .fields import Values
 from .file import ENDING, Said, document, parse, read, text_of, why_not
 from .readable import corrected
@@ -41,6 +41,7 @@ def _keeping(place: Place, name: str, keep: bool) -> dict[str, Any]:
     return {"keep_colours": [*others, name] if keep else others or None}
 
 
+@changing
 def use(place: Place, name: str, brightness: str = "", keep: bool | None = None) -> Theme:
     """
     Turn the theme `name` on.
@@ -128,6 +129,7 @@ def _made(place: Place, name: str, text: str, wish: Wish | None = None, was: str
     return Theme(name, True, folder(place.cfg) / file, said)
 
 
+@changing
 def change(place: Place, name: str, wish: Wish, was: str = "") -> Theme:
     """Change a theme of the user. `was` is the stamp that its file must have still."""
     theme = _own(place, name)
@@ -136,6 +138,7 @@ def change(place: Place, name: str, wish: Wish, was: str = "") -> Theme:
     return _made(place, theme.name, _edited(theme, other), wish, was)
 
 
+@changing
 def copy(place: Place, source: str, name: str, wish: Wish) -> Theme:
     """Make the theme `name` like `source` with what is wished for. It says only what the present look has not."""
     draft, present = drafted(place, source, wish.values, wish.readable), ready()[0].said.values
@@ -149,6 +152,7 @@ def copy(place: Place, source: str, name: str, wish: Wish) -> Theme:
     )
 
 
+@changing
 def rename(place: Place, name: str, new: str) -> str:
     """Give a theme of the user another name, and return the one that it has now."""
     theme, usable = _own(place, name), usable_name(new)
@@ -165,6 +169,7 @@ def rename(place: Place, name: str, new: str) -> str:
     return usable
 
 
+@changing
 def delete(place: Place, name: str) -> Theme:
     """Delete a theme of the user. If it is on, the present look is."""
     theme = _own(place, name)
@@ -189,6 +194,7 @@ def offered(file: Path) -> Said:
         raise UsageError(f"{file.name} is no theme: {why_not(exc)}.") from exc
 
 
+@changing
 def bring(place: Place, file: Path, name: str = "") -> Theme:
     """
     Take over the theme in `file` without turning it on.

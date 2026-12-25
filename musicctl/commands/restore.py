@@ -10,7 +10,9 @@ from pathlib import Path
 from ..backup import RestoreReport, apply_restore, plan_restore
 from ..backup.config import PHONE_REACH
 from ..core.downloading import take_turn
+from ..core.lock import library_lock
 from ..errors import UsageError
+from ..themes.changes import LOCK as THEMES
 from ..ui.plural import count
 from .base import CommandSpec, Context, register
 
@@ -31,6 +33,11 @@ def _summary(report: RestoreReport, dry_run: bool) -> str:
         f"{report.playlists_dir}, {count(len(report.themes), 'theme')}, {count(len(report.state), 'state file')}, {count(report.lyrics, 'lyrics file')}, "
         f"{count(report.audio_added, 'audio file')}; config: {report.config}."
     ]
+    if report.themes_not_used:
+        lines.append(
+            "Themes that this version of musicctl cannot read, so they were left out: "
+            f"{'; '.join(report.themes_not_used)}. They are still in the backup: a newer musicctl may be able to read them."
+        )
     if report.audio_kept:
         lines.append(f"Already here, so kept as they are: {count(report.audio_kept, 'audio file')}.")
     if report.paths_not_used:
@@ -75,7 +82,8 @@ def run(ctx: Context) -> int:
         if not ctx.dry_run:
             bar = ctx.steps()
             take_turn()
-            with ctx.changing():
+            seconds = ctx.args.lock_timeout
+            with ctx.changing(), library_lock(ctx.cfg.state_dir, timeout=seconds, filename=THEMES):
                 report = apply_restore(ctx.cfg, zf, plan, progress=bar)
             bar.finish("Restored")
     ctx.out.emit(asdict(report), _summary(report, ctx.dry_run))

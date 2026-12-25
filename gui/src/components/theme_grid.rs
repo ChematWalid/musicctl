@@ -14,6 +14,8 @@ pub struct ThemeGrid<'a, 'p> {
     pub on: &'p str,
     pub side: Side,
     pub locked: bool,
+    /// The name of the one that gets the keyboard now.
+    pub focus: Option<&'p str>,
 }
 
 /// What happened while the cards were drawn.
@@ -35,6 +37,8 @@ impl<'a> ThemeGrid<'a, '_> {
         }
         let on = all.iter().position(|theme| theme.name == self.on).unwrap_or(0);
         let (at, wanted) = ui.local("at", || (None::<usize>, false));
+        let asked = self.focus.map(|name| all.iter().position(|theme| theme.name == name).unwrap_or(on));
+        let (at, wanted) = (asked.or(at), wanted || asked.is_some());
         let at = at.filter(|at| *at < all.len()).unwrap_or(on);
         let (mut done, mut from) = (Done::default(), 0);
         for (title, themes) in &groups {
@@ -43,7 +47,7 @@ impl<'a> ThemeGrid<'a, '_> {
             from += themes.len();
         }
         let next = done.next.map(|next| next.min(all.len() - 1));
-        ui.local_mut("at", || (None, false), |kept| *kept = (next.or(kept.0), next.is_some()));
+        ui.local_mut("at", || (None, false), |kept| *kept = (next.or(asked).or(kept.0), next.is_some()));
         if next.is_some() {
             ui.request_repaint();
         }

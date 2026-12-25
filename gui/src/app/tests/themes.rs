@@ -465,3 +465,40 @@ fn the_themes_are_read_once_after_a_slow_change_and_not_during_it() {
     harness.settle();
     assert_eq!(*client.themes_read.lock().unwrap(), before + 1);
 }
+
+#[test]
+fn larger_buttons_do_not_cover_the_seek_bar() {
+    let (client, mut harness) = start();
+    reload(&client, &mut harness, listing(|all| turn_on(all, "Living room")));
+    let (play, bar) =
+        (harness.get(Role::Button, "Resume").rect(), harness.get(Role::Slider, "Position").rect());
+    let track = bar.y + bar.h / 2.0;
+    assert!(play.y + play.h < track, "the button ends at {}, the bar is at {track}", play.y + play.h);
+    assert!(play.y >= 760.0 - size::PLAYER_BAR);
+}
+
+#[test]
+fn the_empty_part_of_the_bars_is_seen_in_every_theme() {
+    let all: crate::state::themes::Listing = serde_json::from_str(THEMES).unwrap();
+    for (theme, side) in all.themes.iter().flat_map(|theme| Side::BOTH.map(|side| (theme, side))) {
+        let (drawn, shelf) = theme.drawn(side);
+        let found = crate::colour::contrast(drawn.muted, shelf);
+        assert!(found >= 1.09, "{} {side:?}: {found}", theme.name);
+    }
+}
+
+#[test]
+fn cards_far_away_have_their_names_and_are_whole_when_one_comes_to_them() {
+    let (client, mut harness) = start();
+    open_look(&client, &mut harness, listing(|_| {}));
+    harness.resize(1200, 480);
+    harness.settle();
+    let last = "More about Vesper";
+    assert!(harness.find(Role::Button, "Theme Vesper").is_some(), "a screen reader finds it");
+    assert!(harness.find(Role::Button, last).is_none(), "nothing more is drawn");
+    tab_to(&mut harness, "Theme musicctl");
+    harness.key(Key::End);
+    harness.settle();
+    let bar = harness.get(Role::Button, "Now playing").rect().y;
+    assert!(harness.get(Role::Button, last).rect().y < bar);
+}

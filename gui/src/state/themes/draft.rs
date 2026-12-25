@@ -5,11 +5,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::super::client::Client;
-use super::super::envelope::read;
+use super::super::loaded::answer;
 use super::super::model::Model;
+use super::super::problem::Problem;
 use super::{Listing, Theme};
 use crate::args;
 use crate::look::{Brightness, Look, OF_THEME, Side, Unreadable, Values};
+
+/// The field that says which sides a theme has.
+const SIDES: &str = "sides";
 
 /// It is kept with the state of the window, so that it is there after a restart too.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -32,6 +36,14 @@ pub struct Draft {
     pub kept: bool,
     /// Where each field can go back to: the theme that this was copied from.
     pub origin: Values,
+    /// The name of a new one at the start.
+    pub named: String,
+    /// The fields that were changed and what they had, for Undo.
+    #[serde(skip)]
+    past: Vec<(String, Value)>,
+    /// The field that the pointer drags.
+    #[serde(skip)]
+    dragged: Option<String>,
 }
 
 /// What musicctl says about a draft.
@@ -48,6 +60,8 @@ pub struct Checked {
     pub name: String,
     /// Whether another theme has that name.
     pub taken: bool,
+    /// Why the last question has no answer. The rest is from the one before.
+    pub problem: Option<Problem>,
 }
 
 #[derive(Default, serde::Deserialize)]
@@ -62,22 +76,78 @@ impl Draft {
     /// A copy of `theme`, or with `own` a change of it.
     pub fn of(theme: &Theme, list: &Listing, own: bool) -> Draft {
         let origin = if own { list.get(&theme.copied_from).or(list.get(&list.present)) } else { Some(theme) };
+        let name = if own { theme.name.clone() } else { free_name(&theme.name, list) };
         Draft {
             base: theme.name.clone(),
             own,
             stamp: theme.stamp.clone(),
-            name: if own { theme.name.clone() } else { free_name(&theme.name, list) },
+            named: name.clone(),
+            name,
             keep: theme.keeps,
             kept: theme.keeps,
             values: theme.values.clone(),
             start: theme.values.clone(),
             origin: origin.unwrap_or(theme).values.clone(),
+            ..Draft::default()
         }
     }
 
     /// Goes on as a new theme, which begins as it is now.
     pub fn become_new(&mut self, list: &Listing) {
         (self.own, self.name) = (false, free_name(&self.base, list));
+        self.named.clone_from(&self.name);
+    }
+
+    /// The theme that it began as is gone, renamed or deleted: goes on as a new one that begins as the usual look, so
+    /// that nothing of it is lost.
+    fn outlive_base(&mut self, list: &Listing) {
+        let Some(present) = list.get(&list.present).filter(|_| list.get(&self.base).is_none()) else {
+            return;
+        };
+        (self.own, self.base, self.start) = (false, present.name.clone(), present.values.clone());
+        self.named.clear();
+    }
+
+    /// Goes on after `sent` was saved as the theme `name`, whose file has this `stamp` now.
+    pub(super) fn follow_saved(&mut self, sent: Draft, name: &str, stamp: &str) {
+        self.own = self.name == sent.name;
+        if self.own {
+            name.clone_into(&mut self.name);
+        }
+        (self.base, self.named, self.stamp) = (name.to_owned(), name.to_owned(), stamp.to_owned());
+        (self.start, self.kept) = (sent.values, sent.keep);
+    }
+
+    /// Whether `other` would be saved as the same.
+    pub(super) fn is_like(&self, other: &Draft) -> bool {
+        (&self.name, &self.values, self.keep) == (&other.name, &other.values, other.keep)
+    }
+
+    /// Gives the field `key` another value. All that comes while it is `dragged` is one step for Undo.
+    pub fn set(&mut self, key: String, value: Value, dragged: bool) {
+        let was = self.values.insert(key.clone(), value).unwrap_or_default();
+        if self.dragged.as_ref() != Some(&key) {
+            self.past.push((key.clone(), was));
+        }
+        self.dragged = dragged.then_some(key);
+    }
+
+    /// Makes the field that was changed last what it was.
+    pub fn undo(&mut self) {
+        self.dragged = None;
+        if let Some((key, was)) = self.past.pop() {
+            self.values.insert(key, was);
+        }
+    }
+
+    /// The side that it has, if that is only one.
+    pub fn only_side(&self) -> Option<Side> {
+        Side::BOTH.into_iter().find(|side| self.values.get(SIDES).is_some_and(|it| it == side.name()))
+    }
+
+    /// Makes it a theme for light and dark.
+    pub fn have_both_sides(&mut self) {
+        self.set(SIDES.into(), "both".into(), false);
     }
 
     /// The accent of the theme is another one than at the start.
@@ -103,12 +173,12 @@ impl Draft {
     }
 
     pub fn is_changed(&self) -> bool {
-        self.values != self.start
+        self.values != self.start || self.keep != self.kept || (!self.own && self.name != self.named)
     }
 
     /// What to ask musicctl about it.
     fn question(&self) -> Vec<String> {
-        let name = Some(format!("--name={}", self.name)).filter(|_| !self.name.trim().is_empty());
+        let name = (!self.name.trim().is_empty()).then(|| format!("--name={}", self.name));
         [args!["theme", "check"], self.options(), name.into_iter().collect(), args!["--", self.base.as_str()]]
             .concat()
     }
@@ -143,9 +213,16 @@ impl Model {
     /// Asks what is hard to read in the draft, and whether its name is free. One question at a time, so that nothing
     /// piles up while somebody drags in the colour picker.
     pub(super) fn check_draft(&mut self, ui: &mut Ui<'_>) {
-        let Some(draft) = self.window.state.theme_draft.as_ref().filter(|_| self.themes.editing) else {
+        let Some(draft) = self.window.state.theme_draft.as_mut().filter(|_| self.themes.editing) else {
             return;
         };
+        if !ui.input().down {
+            draft.dragged = None;
+        }
+        let list = &self.themes.list;
+        if let Some(list) = list.value.as_ref().filter(|_| !list.is_new() && !list.loading) {
+            draft.outlive_base(list);
+        }
         let args = draft.question();
         let checked = &mut self.themes.checked;
         if checked.waits || checked.asked == args {
@@ -154,13 +231,15 @@ impl Model {
         (checked.waits, checked.asked) = (true, args.clone());
         let ask = move |client: &dyn Client| client.command(&args);
         self.shared.call(ui, ask, |model, ui, result| {
-            let answer =
-                result.ok().and_then(|envelope| read::<Answer>(envelope.data).ok()).unwrap_or_default();
             let checked = &mut model.themes.checked;
             checked.waits = false;
-            checked.answered.clone_from(&checked.asked);
-            (checked.unreadable, checked.corrected) = (answer.theme.unreadable, answer.theme.corrected);
-            (checked.taken, checked.name) = (!answer.name.is_empty() && !answer.free, answer.name);
+            let found = answer::<Answer>(result);
+            checked.problem = found.error;
+            if let Some(answer) = found.value {
+                checked.answered.clone_from(&checked.asked);
+                (checked.unreadable, checked.corrected) = (answer.theme.unreadable, answer.theme.corrected);
+                (checked.taken, checked.name) = (!answer.name.is_empty() && !answer.free, answer.name);
+            }
             ui.request_repaint();
         });
     }
