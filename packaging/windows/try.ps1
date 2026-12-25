@@ -59,10 +59,18 @@ function Stop-StartingTasks {
     Remove-Job $starts -Force
     Assert ($came -contains "started" -and $came -contains "refused") "Windows started the tasks, but not while the files were replaced"
 }
-function Test-TasksAreOn { -not ($steady | Where-Object { (Get-ScheduledTask $_).State -eq "Disabled" }) }
+function Get-Task([string]$Name) {
+    <# .SYNOPSIS
+    Windows goes through all tasks for it, and gives up when one of them goes meanwhile. #>
+    foreach ($try in 1..5) {
+        try { return Get-ScheduledTask $Name -ErrorAction Stop } catch { $why = $_; Start-Sleep 1 }
+    }
+    throw $why
+}
+function Test-TasksAreOn { -not ($steady | Where-Object { (Get-Task $_).State -eq "Disabled" }) }
 function Assert-Tasks([string]$After) {
     Assert (Test-TasksAreOn) "the tasks are on after $After"
-    Assert ((Get-ScheduledTask $turnedOff).State -eq "Disabled") "the one that the user turned off is off after $After"
+    Assert ((Get-Task $turnedOff).State -eq "Disabled") "the one that the user turned off is off after $After"
     Assert (-not (Get-ScheduledTask $safety -ErrorAction SilentlyContinue)) "nothing is left to do for them after $After"
 }
 function Get-UserPath { @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ }) }
@@ -164,13 +172,13 @@ Send-Key "{ENTER}"
 Join-Window "musicctl-gui"
 Wait-Shown "Updated to musicctl"
 Save-Picture "9-new-version"
-Wait-Shown "When the GUI closes"
+Wait-Shown "Find a setting"
 Wait-Shown "Pause"
 Assert ((Get-Version) -eq "99.0.0") "Windows lists the new version"
 Assert (-not (Test-Path "$app\_internal\of-the-older-version.txt")) "nothing of the older version is left"
 Assert (@(Get-UserPath | Where-Object { $_ -eq $app }).Count -eq 1) "the command is on the PATH once"
 $running = 4
-foreach ($task in $steady) { [void](Wait-For $task { (Get-ScheduledTask $task).State -eq $running }) }
+foreach ($task in $steady) { [void](Wait-For $task { (Get-Task $task).State -eq $running }) }
 Assert-Kept "the update"
 
 $first = $window
@@ -180,7 +188,7 @@ Stop-StartingTasks
 Assert-Tasks "the repair"
 Assert $first.HasExited "the GUI was closed for the repair"
 Join-Window "musicctl-gui"
-Wait-Shown "When the GUI closes"
+Wait-Shown "Find a setting"
 Assert ((Get-Process mpv).Id -eq $player) "the music went on during the repair"
 Assert-Kept "the repair"
 
@@ -205,7 +213,7 @@ Assert ((Get-Version) -eq $version) "Windows lists the older version"
 Assert (@(Get-ChildItem "$documents\musicctl-backup-99.0.0-*.zip").Count -eq 1) "a backup was made first"
 Send-Key "{ENTER}"
 Join-Window "musicctl-gui"
-Wait-Shown "When the GUI closes"
+Wait-Shown "Find a setting"
 Assert-Kept "the way back"
 $config = Get-Content -Raw "$settings\config.toml"
 musicctl player stop
@@ -228,7 +236,7 @@ Set-Content "$app\$cutOff" "A setup that was ended while it copied leaves this."
 Invoke-Setup $Setup "after-failure.log"
 Assert (-not (Test-Path "$app\$cutOff")) "the next setup clears up after one that was ended"
 Open-Window "$app\musicctl-gui.exe"
-Wait-Shown "When the GUI closes"
+Wait-Shown "Find a setting"
 
 Set-Content "$app\$cutOff" "The same."
 Set-Content "$app\_internal\$cutOff" "The same."

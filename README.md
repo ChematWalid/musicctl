@@ -194,7 +194,7 @@ Long operations (downloads, tag scans, pushes, exports to devices) show a progre
 Every command accepts `--json` and then prints a single envelope:
 
 ```json
-{"ok": true, "command": "list", "data": [...], "error": null, "meta": {"version": "0.2.1", "dry_run": false, "warnings": []}}
+{"ok": true, "command": "list", "data": [...], "error": null, "meta": {"version": "0.3.0", "dry_run": false, "warnings": []}}
 ```
 
 On failure `ok` is false and `error` holds `type`, `message` and `exit_code`.
@@ -248,5 +248,5 @@ uv run pytest && uv run ruff check . && uv run mypy musicctl
 ### Releasing
 
 1. Set the same version in `pyproject.toml`, `musicctl/__init__.py`, `gui/Cargo.toml` and `gui/src/state/news.rs`, which also has the line that the GUI shows after the update, then run `uv lock` and `cargo check` in `gui/` to update the lock files.
-2. Merge it, wait for a green CI on `main`, and try the build: `gh workflow run release.yml` (publishes nothing).
+2. Merge it, start a complete run on that commit and wait until it is green, as [CONTRIBUTING.md](CONTRIBUTING.md#what-runs-on-github) says, and try the build: `gh workflow run release.yml` (publishes nothing).
 3. Tag that commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. The workflow builds the wheel, the sdist, the Linux GUI and the Windows installer, and publishes them with checksums as a GitHub Release. A tag that differs from the versions fails.

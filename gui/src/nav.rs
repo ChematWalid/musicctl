@@ -5,7 +5,7 @@ mod keys;
 use cpui::IconName;
 use serde::{Deserialize, Serialize};
 
-pub use self::keys::{Group, KEYS, KeyLine, keymap, with_key};
+pub use self::keys::{Group, KEYS, KeyLine, USUAL_LOOK, keymap, with_key};
 
 /// What the middle of the window shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -215,6 +215,10 @@ cpui::actions! {
         Menu = "menu",
         /// Opens or closes the details of the selected song.
         Details = "details",
+        /// Goes back to the look that the GUI has at first.
+        UsualLook = "usual-look",
+        /// Draws the colours of the theme as they are, also where they are hard to see.
+        KeepColours = "keep-colours",
         /// Shows the playlist in its own order, in which songs can be moved.
         OwnOrder = "own-order",
         /// Previews the song after the one that could not be played.
@@ -231,6 +235,8 @@ cpui::actions! {
         Sidebar = "sidebar",
         /// Shows the logins.
         Accounts = "accounts",
+        /// Shows on which days there is a new playlist.
+        Days = "days",
         /// Shows what can be synced.
         Services = "services",
         /// Shows the folders of the library, and where songs are added from another one.

@@ -14,14 +14,18 @@ from typing import Any
 from ..core.models import PlaylistEntry
 from ..errors import MusicctlError
 from ..formats.m3u import M3U
+from ..themes.file import ENDING, MAX_BYTES, why_not
+from ..themes.file import parse as parse_theme
 from .layout import (
     CONFIG,
     FORMAT,
     MANIFEST,
     MAX_TEXT_BYTES,
+    THEMES,
     TRACK_SUFFIXES,
     is_state,
     name_problem,
+    shown,
 )
 from .state import parse_state
 
@@ -32,12 +36,15 @@ class Contents:
     A checked archive.
 
     Attributes:
+        themes_not_used: Why this version cannot read a theme, by the name of its file.
         tracks: Name of the file and its modification time.
     """
 
     config_text: str | None = None
     playlists: dict[str, list[PlaylistEntry]] = field(default_factory=dict)
     state: dict[str, dict[str, Any]] = field(default_factory=dict)
+    themes: dict[str, str] = field(default_factory=dict)
+    themes_not_used: dict[str, str] = field(default_factory=dict)
     tracks: dict[str, float] = field(default_factory=dict)
 
 
@@ -48,6 +55,7 @@ def _check_member(info: zipfile.ZipInfo) -> None:
     allowed = {
         "": name in (MANIFEST, CONFIG),
         "playlists": name.endswith(".m3u8") and not name_problem(name[: -len(".m3u8")]),
+        THEMES: name.endswith(ENDING) and not name_problem(name[: -len(ENDING)]),
         "state": is_state(name),
         "tracks": Path(name).suffix.lower() in TRACK_SUFFIXES,
     }
@@ -84,6 +92,17 @@ def _check_listing(zf: zipfile.ZipFile) -> dict[str, dict[str, float]]:
     return listing
 
 
+def _read_theme(name: str, data: bytes, contents: Contents) -> None:
+    """One that this version cannot read, such as one of a newer version, does not stop the others."""
+    try:
+        if len(data) > MAX_BYTES:
+            raise ValueError(f"it is larger than {MAX_BYTES // 1024} KB")
+        parse_theme(data)
+        contents.themes[name] = data.decode("utf-8")
+    except ValueError as exc:
+        contents.themes_not_used[name] = why_not(exc)
+
+
 def _read(zf: zipfile.ZipFile) -> Contents:
     listing = _check_listing(zf)
     contents = Contents()
@@ -94,6 +113,9 @@ def _read(zf: zipfile.ZipFile) -> Contents:
             if not 0 <= mtime < 2**40:
                 raise ValueError(f"{name} has an impossible date")
             contents.tracks[base] = mtime
+            continue
+        if folder == THEMES:
+            _read_theme(base, zf.read(name), contents)
             continue
         text = zf.read(name).decode("utf-8")
         if folder == "state":
@@ -131,4 +153,4 @@ def read_archive(zf: zipfile.ZipFile) -> Contents:
         zlib.error,
         zipfile.BadZipFile,
     ) as exc:
-        raise MusicctlError(f"Cannot restore {zf.filename}: {exc}. Nothing was changed.") from exc
+        raise MusicctlError(f"Cannot restore {zf.filename}: {shown(str(exc))}. Nothing was changed.") from exc

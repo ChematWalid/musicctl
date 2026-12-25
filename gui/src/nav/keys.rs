@@ -4,6 +4,9 @@ use cpui::{Keymap, Shortcut};
 
 use super::Command;
 
+/// The way back from a theme that nobody can read.
+pub const USUAL_LOOK: &str = "mod-shift-t";
+
 /// Where the help lists a key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
@@ -62,6 +65,7 @@ pub const KEYS: &[KeyLine] = &[
     key(Group::Window, &["mod-z"], Command::Undo, "Undo the last change"),
     key(Group::Window, &["alt-left"], Command::Back, "Back"),
     key(Group::Window, &["mod-b"], Command::Sidebar, "Narrow or wide sidebar"),
+    key(Group::Window, &[USUAL_LOOK], Command::UsualLook, "The usual look, if you cannot read a theme"),
     key(Group::Window, &["shift-f10"], Command::Menu, "Open the menu"),
     key(Group::Window, &["?", "shift-/", "f1"], Command::Help, "This list"),
     list_key(&["enter"], "Play or open what is selected"),
@@ -110,11 +114,13 @@ mod tests {
     use super::*;
 
     /// What only the buttons of messages ask for.
-    const BY_BUTTON: [Command; 25] = [
+    const BY_BUTTON: [Command; 27] = [
+        Command::KeepColours,
         Command::OwnOrder,
         Command::NextPreview,
         Command::Activity,
         Command::Accounts,
+        Command::Days,
         Command::Folders,
         Command::Programs,
         Command::Services,

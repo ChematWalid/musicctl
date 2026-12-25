@@ -28,6 +28,9 @@ from ..services.daily_from import MOST_PLAYED
 from ..services.player import PLAYERS
 from ..services.taste import GENRES
 from ..services.ytmusic import PRIVACY_CHOICES
+from ..themes.fields import COVER
+from ..themes.store import BRIGHTNESS, OF_THEME
+from ..themes.store import themes as all_themes
 from .base import Choice
 
 LABELS = {
@@ -182,3 +185,18 @@ privacy = always(PRIVACY_CHOICES)
 def remotes(cfg: MusicConfig) -> list[Choice]:
     """The services whose playlists can be compared and pulled, YouTube Music first as it needs no server."""
     return named(sorted(REMOTES.names(), key=lambda name: (name != "ytmusic", name)))
+
+
+def themes(cfg: MusicConfig) -> list[Choice]:
+    """The looks of the GUI; one with a damaged file says so."""
+    return [Choice(it.name, it.name, not it.problem, why=it.problem) for it in all_themes(cfg)]
+
+
+def brightness(cfg: MusicConfig) -> list[Choice]:
+    """Whether a theme is light or dark."""
+    return [Choice(value, label) for value, label in BRIGHTNESS.items()]
+
+
+def accents(cfg: MusicConfig) -> list[Choice]:
+    """Where the accent comes from, besides a colour."""
+    return [Choice(OF_THEME, "As the theme says"), Choice(COVER, "From the cover that plays")]

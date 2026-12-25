@@ -37,7 +37,7 @@ fn open_accounts(client: &Fake, harness: &mut Harness<Gui>, saved: &Value, check
     answer(client, "auth status", saved.clone());
     answer(client, "auth status --check", checked.clone());
     harness.click(Role::Link, "Settings");
-    harness.click(Role::Tab, "Accounts");
+    settings::open_group(harness, "Accounts");
 }
 
 #[test]
@@ -454,7 +454,7 @@ fn a_login_is_told_in_numbered_steps() {
     answer(&client, "auth status", json!([account("ytmusic", "disconnected", Value::Null, Value::Null)]));
     answer(&client, "auth ytmusic --start", json!({"instructions": "for a terminal"}));
     harness.click(Role::Link, "Settings");
-    harness.click(Role::Tab, "Accounts");
+    settings::open_group(&mut harness, "Accounts");
     until(&mut harness, "Not connected");
     harness.settle();
     harness.click(Role::Button, "Log in to YouTube Music");

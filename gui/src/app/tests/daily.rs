@@ -44,11 +44,12 @@ fn old() -> Value {
     json!([day("Monday", "2026-12-07", false)])
 }
 
-/// Whether the button is filled: its inside has another colour than what is beside it.
+/// Whether the button is filled with the accent.
 pub fn filled(harness: &Harness<Gui>, name: &str) -> bool {
     let (area, picture) = (harness.get(Role::Button, name).rect(), harness.snapshot());
     let row = (area.y + area.h / 2.0) as usize * picture.width as usize;
-    picture.pixels[row + area.x as usize + 5] != picture.pixels[row + area.x as usize - 4]
+    let inside = picture.pixels[row + area.x as usize + 5];
+    format!("#{:06x}", inside & 0xff_ffff) == theme::written(harness.ctx.theme().accent)
 }
 
 #[test]
@@ -166,7 +167,7 @@ fn it_is_turned_on_and_off_in_the_settings() {
     answer(&client, "timer status", timer);
     say(&client, &mut harness, days(old(), "ask", Value::Null));
     harness.click(Role::Link, "Settings");
-    until(&mut harness, "New recommendations each day");
+    settings::open_group(&mut harness, "Recommendations");
     harness.settle();
     harness.click(Role::Switch, "Make a new playlist each day");
     let lines = until_called(&client, &mut harness, "timer disable");
@@ -179,6 +180,7 @@ fn the_time_can_be_chosen_whoever_made_the_timer() {
     answer(&client, "timer status", json!({"name": "daily", "enabled": true, "own": true, "at": "07:30"}));
     say(&client, &mut harness, days(old(), "ask", Value::Null));
     harness.click(Role::Link, "Settings");
+    settings::open_group(&mut harness, "Recommendations");
     until(&mut harness, "Without one, soon after midnight.");
     assert!(harness.find(Role::Switch, "Make a new playlist each day").is_some());
 }

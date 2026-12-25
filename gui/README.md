@@ -51,7 +51,7 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   year and what is new; and your playlists. A row with nothing in it is not shown. The play button on a cover plays
   the song and then the rest of its row. Tab goes from row to row, the arrows from card to card. **Recommended
   songs** ask first: to find them, the names of songs that you play, and the genres and artists that you like, go to YouTube Music, about once a day; you can
-  change that in Settings → Home. Without a network the last ones stay, with their date. In a terminal:
+  change that in Settings → Recommendations. Without a network the last ones stay, with their date. In a terminal:
   `musicctl home`, and `musicctl query 'home on_repeat | play'`.
 - **Player bar** (always there): the song (a click opens **Now playing**) and the list it comes from (a click on “from …” opens it), shuffle, previous, play or pause,
   next, repeat, position, **Up next**, mute and volume. A click on shuffle or repeat goes to its next mode, a
@@ -163,14 +163,21 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   is private, unless you choose otherwise. “Preview” in the question before a push also lists which videos are
   corrected. “Details” after it, or **Show the last push** here, has for each playlist how many songs were pushed and
   corrected, which were left out and why, and whether YouTube shows them yet. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
-- **Settings**: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
+- **Settings, Appearance**: the themes as cards, each with a small picture of itself. Filter them (light, dark, pink, colourful,
+  yours) or type a word; a click turns one on, and the menu on a card has its sides, a copy, a file to export, and for
+  your own also change, rename and delete. The arrows go from card to card. Every change can be undone. What a theme makes
+  hard to see is drawn a little lighter or darker, which the GUI says once; **Keep my colours** leaves them. In the
+  editor the GUI itself shows each change at once, on every page. Close it and the theme from before is back, and what
+  you changed waits as a draft. Ctrl+Z there undoes the last field. Drop a theme file on the GUI to import it. Ctrl+Shift+T brings the usual look back.
+- **Settings**: groups at the left, or a choice of them where a small window has no room, and a field that finds a
+  setting by words, also by those that people use for it. A result opens the group at the setting. The groups come from
+  `musicctl config options`; the guide [lists them](../docs/GUIDE.md#the-settings). There are: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
   on which days, from what, and whether their songs go again), “Count what I listen to”
   (a service of systemd that notes what players play, also while the GUI is closed; in a terminal:
   `musicctl timer enable watch`; where no systemd runs it is not offered, and the playlist of each day is made while
-  the GUI is open), every other setting of musicctl (what is rarely needed is
-  under More), and the accounts: whether each login still works, whose it is, log in and log out, and the keys
+  the GUI is open), every other setting of musicctl, and the accounts: whether each login still works, whose it is, log in and log out, and the keys
   and passwords of services: whether each is set, set another one, or remove it. A value is never shown again.
-  The tab **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
+  The group **Phone** turns on that a music app on the phone plays from this computer (`musicctl phone on|off|status`), says
   what to type into the app, makes a password (shown once), and says which app was here last.
 - **Activity** (songs that a run could not download are one line that opens the list with their results; only what
   failed is red):
@@ -178,7 +185,12 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   of the playlist or song it was about. “Try again” does the same once more, also for a list of songs. Work of this
   window also has its progress, results and log; the sidebar shows what runs, and cancels it.
 
-What went wrong is said on the page where it happened, until you close the message or leave the page.
+A change of a playlist that takes longer than a second is in the sidebar as “Working on it…”, with **Cancel**. It is made
+completely or not at all, and a message says which: once it has begun, it is too late to cancel. So it is for a login
+and a timer from the start: they do not wait for the library.
+
+What went wrong is said on the page where it happened, until you close the message or leave the page. A message is below
+the page, which gets lower for it, so it covers nothing.
 
 Keys (`?` or F1 lists them in the window; single letters do nothing while you type):
 
@@ -198,6 +210,7 @@ Keys (`?` or F1 lists them in the window; single letters do nothing while you ty
 | Shift+F10 | The menu of what has the keyboard |
 | I, Ctrl+Z | Details of the song, undo the last change |
 | Ctrl+F, `/` | Search |
+| Ctrl+Shift+T | The usual look, if you cannot read a theme |
 | Ctrl+1 to Ctrl+5, Q, Ctrl+, | Home, Library, Playlists, Discover, Now playing; Up next; Settings |
 | Alt+←, Ctrl+B | Back, narrow or wide sidebar |
 | Ctrl+Enter | Run a query |
@@ -214,6 +227,7 @@ one, and leaves that running.
 
 ## Missing
 
+- The Menu key of the keyboard (beside the right Ctrl): CPUI, up to 0.4.3, does not pass it on. Use Shift+F10.
 - Players that need a terminal: use mpv, VLC or Audacious, not cliamp.
 - `musicctl browse` (fzf), shell completion, and the lyrics view of the terminal: use a terminal.
 - Cancelling work that another place started: cancel it there.
@@ -240,7 +254,8 @@ pictures are kept with each run (`linux-gui-pictures`, `windows-gui-pictures`).
 | `src/state/` | data, and everything that calls musicctl |
 | `src/nav.rs` | the pages and how they are grouped in the sidebar (`NAV`), and the commands with their keys: names that all of the above use |
 | `src/colour.rs` | perceptual colours: contrast, and the accent of a cover |
-| `src/theme.rs` | names for all colours, distances, widths and text sizes |
+| `src/look.rs` | what a theme says, as musicctl gives it |
+| `src/theme.rs` | makes the colours and sizes of CPUI from that, and has names for all distances and widths |
 | `src/text.rs` | times, counts and keys as people read them |
 
 A component never calls musicctl and does not know `Shared` or `Client`. It returns an event:
@@ -260,10 +275,10 @@ is where the events of musicctl go.
 
 `client.rs` is the `Client` trait, the only way to musicctl, and `server/` the one over `musicctl
 serve`. `shared.rs` makes calls off the window's thread, `loaded.rs` holds what was read,
-`reading.rs` how far musicctl is with the files of the library, `changes.rs` runs changes with undo, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
+`reading.rs` how far musicctl is with the files of the library, `changes.rs` runs changes with undo, `changing.rs` the one that runs now and how it is cancelled, `queue.rs` reads and changes what plays next, `jobs.rs` long work, `activity/`
 the log of every place (by day, repeated runs as one, what can be done again; a job knows its entry by the id that
 `start` returns), `questions.rs` the
-dialogs, `notice.rs` messages that stay, `suggestions.rs` songs to try and what is done with each, `daily.rs`
+dialogs, `message.rs` short messages (`components/messages.rs` draws them), `notice.rs` those of which one shows at a time, `suggestions.rs` songs to try and what is done with each, `daily.rs`
 the playlist of each day and its timer, `home.rs` the rows of Home: how one looks depends on its `kind`, not on its
 name, so a new row in `musicctl/services/home.py` needs no change here. `browse/` is the list on the screen: what is selected, playing
 it, editing it, and the order kept for each list. `sorting.rs` has the table of orders; the test there

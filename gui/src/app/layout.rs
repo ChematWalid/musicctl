@@ -1,10 +1,11 @@
 //! What is where in the window, and what the pieces around the page do.
 
-use cpui::{Edges, Ui};
+use cpui::Ui;
 
 use super::Gui;
 use crate::args;
 use crate::components::dialogs::{confirm, prompt};
+use crate::components::messages::messages;
 use crate::components::player_bar::{PlayerBar, PlayerEvent};
 use crate::components::program_dialog::{ProgramOffer, program_dialog};
 use crate::components::queue_list::{Direction, MoveKeys};
@@ -18,13 +19,12 @@ use crate::screens::home;
 use crate::screens::playing::{Beside, Music};
 use crate::screens::playlists::dialogs;
 use crate::screens::refused::Listening;
-use crate::screens::settings;
 use crate::screens::setup;
 use crate::screens::tracks::Songs;
 use crate::state::asked::SongAction;
 use crate::state::browse::Browse;
 use crate::state::covers::Art;
-use crate::state::message::message;
+use crate::state::message::{hide_toasts, message};
 use crate::state::model::Model;
 use crate::state::picked::copy;
 use crate::state::questions::{PROMPT, QUESTION};
@@ -32,7 +32,7 @@ use crate::state::secrets::SECRET;
 use crate::state::sidebar::SidebarState;
 use crate::state::trail::Place;
 use crate::state::waiting::{Came, PROGRAM};
-use crate::theme::{Tint, size, space};
+use crate::theme::{self, Tint, size, space};
 
 impl Gui {
     /// A page higher than its place is cut, so that the player bar stays whole.
@@ -42,22 +42,26 @@ impl Gui {
     pub(super) fn layout(&mut self, ui: &mut Ui<'_>) {
         self.name_back();
         self.model.shared.follow_dialog(ui);
-        ui.set_toast_insets(Edges { bottom: size::PLAYER_BAR, ..Edges::default() });
+        hide_toasts(ui);
         ui.column().fill().children(|ui| {
             ui.row().fill().children(|ui| {
                 let width = ui.window_size().0 - self.sidebar(ui);
                 let padding = if matches!(self.page, Page::Playing | Page::Year) { 0.0 } else { space::PAGE };
-                ui.column().fill().overflow_hidden().p(padding).gap(space::MEDIUM).children(|ui| {
-                    let tint = self.tint(ui);
-                    self.content(ui, width, tint);
+                ui.column().fill().children(|ui| {
+                    ui.column().fill().overflow_hidden().p(padding).gap(space::MEDIUM).children(|ui| {
+                        let tint = self.tint(ui);
+                        self.content(ui, width, tint);
+                    });
                     self.error(ui);
                     say_why_fixed(ui, &self.model.browse, &mut self.tracks.drag_refused);
+                    messages(ui, self.shared.questions.in_front);
                 });
                 self.follow_wish(ui);
                 if self.page == Page::Tracks && !self.model.search.is_on(&self.model.browse) {
                     self.tracks.details_pane(ui, &mut self.model.shared, &self.model.browse);
                 }
             });
+            self.look_notice(ui);
             self.player_bar(ui);
         });
         self.questions(ui);
@@ -124,20 +128,19 @@ impl Gui {
                 let Model { suggestions, player, upkeep, .. } = model;
                 self.upkeep.show(ui, shared, upkeep, &mut Listening { suggestions, now: &player.now });
             }
-            Page::Settings | Page::Setup | Page::Activity => self.page_of_musicctl(ui),
+            Page::Settings | Page::Setup | Page::Activity => self.page_of_musicctl(ui, width),
         }
     }
 
     /// The pages that are about musicctl itself.
-    fn page_of_musicctl(&mut self, ui: &mut Ui<'_>) {
+    fn page_of_musicctl(&mut self, ui: &mut Ui<'_>, width: f32) {
         let model = &mut self.model;
+        if model.page == Page::Settings {
+            self.settings.show(ui, model, width);
+            return;
+        }
         let shared = &mut model.shared;
         match model.page {
-            Page::Settings => {
-                let Model { window, settings, daily, counting, setup, phone, .. } = model;
-                let around = settings::Around { window, daily, counting, setup, phone };
-                self.settings.show(ui, shared, settings, around);
-            }
             Page::Setup => setup::show(ui, shared, &mut model.setup, &mut model.settings.accounts),
             Page::Activity => {
                 let Model { suggestions, player, window, .. } = model;
@@ -169,6 +172,7 @@ impl Gui {
             liked: now.file.as_deref().is_some_and(|file| shared.likes.has(file)),
             lyrics: now.file.as_deref().is_some_and(|file| shared.lyrics.wanted(file)),
             dragged: shared.dragged.as_ref(),
+            shelf: theme::shelf(&shared.look, &ui.theme()),
             starting: shared.starting.is_some(),
         };
         if let Some(event) = bar.show(ui) {

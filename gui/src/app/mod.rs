@@ -1,22 +1,25 @@
 //! The window: its state, and what happens in each frame.
 
+mod dialogs;
 mod dragging;
 mod errors;
 mod keys;
 mod layout;
+mod look;
 mod navigation;
 mod remedies;
 mod remember;
 #[cfg(test)]
-mod tests;
+pub mod tests;
 mod tint;
 
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
-use cpui::{App, Bitmap, Locale, Options, Theme, Ui, Window as WindowId};
+use cpui::{App, Bitmap, Locale, Options, Ui, Window as WindowId};
 
+use crate::look::Look;
 use crate::nav::{Page, keymap};
 use crate::platform::settings::{counts_to_twelve, wants_no_motion};
 use crate::screens::activity::Activity;
@@ -33,21 +36,26 @@ use crate::screens::stats::year::YearPage;
 use crate::screens::tracks::Tracks;
 use crate::screens::upkeep::Upkeep;
 use crate::state::client::Client;
-use crate::state::message::place_messages;
+use crate::state::message::forget_messages;
 use crate::state::model::Model;
 use crate::state::notice::Notice;
 use crate::state::shared::Task;
 use crate::state::window::{Window, WindowState};
 use crate::theme::{self, Tint, size};
 
-/// How the window opens: as `state` says it was.
+/// The GUI with what `window` remembers, and how it opens.
+pub fn opened(client: Arc<dyn Client>, window: Window) -> (Options, Gui) {
+    let still = wants_no_motion();
+    let options = options(&window.state, still);
+    (options, Gui { still, ..Gui::new(client, window) })
+}
+
+/// How the window opens: as `state` says it was. On a desktop that is `still`, nothing moves.
 ///
 /// The icon is `assets/musicctl-gui.svg` at 128 px. On Wayland it comes from the menu entry instead.
-pub fn options(state: &WindowState) -> Options {
+fn options(state: &WindowState, still: bool) -> Options {
     let icon = Bitmap::from_png(include_bytes!("../../assets/icon.png")).expect("icon.png is a valid PNG");
-    let still = wants_no_motion();
-    let themes = [theme::light(Tint::default()), theme::dark(Tint::default())];
-    let themes = themes.map(|theme| if still { Theme { motion: 0.0, ..theme } } else { theme });
+    let themes = theme::themes(&state.look, Tint::default(), still);
     Options::new("musicctl")
         .app_id("musicctl-gui")
         .icon(icon)
@@ -55,6 +63,7 @@ pub fn options(state: &WindowState) -> Options {
         .maximized(state.maximised)
         .min_size(size::WINDOW_MIN.0, size::WINDOW_MIN.1)
         .themes(themes[0], themes[1])
+        .appearance(state.look.brightness.appearance())
         .fonts(theme::fonts())
 }
 
@@ -77,6 +86,10 @@ pub struct Gui {
     /// Whether the window is known to fit on its screen.
     fits: bool,
     tint: tint::Fade,
+    /// What the toolkit was given last.
+    worn: (Look, Tint),
+    /// The desktop asks for no motion.
+    still: bool,
     keys: keys::Keys,
     hold: dragging::Hold,
     /// Why the last action failed.
@@ -102,6 +115,7 @@ impl Gui {
     /// Shows what `window` remembers.
     pub fn new(client: Arc<dyn Client>, window: Window) -> Gui {
         let details = window.state.details;
+        let worn = (window.state.look.clone(), Tint::default());
         let (model, inbox) = Model::new(client, window);
         Gui {
             home: Home::default(),
@@ -110,6 +124,8 @@ impl Gui {
             inbox,
             started: false,
             tint: tint::Fade::default(),
+            worn,
+            still: false,
             keys: keys::Keys::default(),
             hold: dragging::Hold::default(),
             error: Notice::new("error"),
@@ -152,6 +168,9 @@ impl App for Gui {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         if !self.started {
             self.started = true;
+            let own = self.shared.look.word("motion") == "none";
+            self.still |= ui.theme().motion == 0.0 && !own;
+            forget_messages();
             ui.set_keymap(keymap());
             ui.set_locale(locale());
             self.shared.listen(ui);
@@ -160,6 +179,7 @@ impl App for Gui {
         while let Ok(task) = self.inbox.try_recv() {
             task(&mut self.model, ui);
         }
+        self.shared.questions.in_front = dialogs::is_any_open(ui);
         self.shared.refusals.in_sight = false;
         self.follow_names();
         self.refresh(ui);
@@ -168,6 +188,8 @@ impl App for Gui {
         home.follow(ui, shared, suggestions, *page == Page::Home);
         self.begin_dragging(ui);
         self.keys(ui);
+        self.look_keys(ui);
+        self.model.follow_themes(ui);
         self.take_colour(ui);
         self.layout(ui);
         self.model.save_numbers(ui);
@@ -176,7 +198,6 @@ impl App for Gui {
         self.follow_trail();
         self.shared.load_covers(ui);
         self.remember(ui);
-        place_messages(ui);
     }
 
     fn close_requested(&mut self, _: WindowId) -> bool {

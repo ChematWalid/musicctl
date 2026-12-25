@@ -1,0 +1,25 @@
+name = "Oxocarbon"
+format = 1
+about = "Neutral carbon black with a clear violet, after the design of IBM."
+family = "Oxocarbon"
+source = "https://github.com/nyoom-engineering/oxocarbon.nvim"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#161616"
+surface = "#242424"
+shelf = "#0e0e0e"
+text = "#f3f3f3"
+quiet_text = "#a6a6a6"
+accent = "#be95ff"
+error = "#ee5396"
+muted = "#2d2d2d"
+button = "#404040"
+border = "#404040"
+strong_border = "#5c5c5c"
+success = "#42be65"
+warning = "#ffab91"
+hint = "#f3f3f3"
+hint_text = "#161616"

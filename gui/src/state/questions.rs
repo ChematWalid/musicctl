@@ -36,6 +36,8 @@ pub struct Prompt {
 /// What the user is asked now.
 #[derive(Default)]
 pub struct Questions {
+    /// A dialog of any kind is in front of the page.
+    pub in_front: bool,
     pub question: Option<Question>,
     pub prompt: Option<Prompt>,
     /// A key or password.

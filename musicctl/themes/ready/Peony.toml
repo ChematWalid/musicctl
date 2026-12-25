@@ -1,0 +1,40 @@
+name = "Peony"
+format = 1
+about = "Soft dusty pink with round corners: petals by day, dark rosewood by night."
+tags = ["light", "dark", "pink"]
+sides = "both"
+corners = 12
+
+[light]
+background = "#fbf0f3"
+surface = "#fff9fa"
+shelf = "#f5e2e8"
+text = "#472a36"
+quiet_text = "#7a5263"
+accent = "#a33c62"
+error = "#a3120b"
+muted = "#f0d5de"
+button = "#efd2dc"
+border = "#ecd0da"
+strong_border = "#c597a8"
+success = "#3f7a45"
+warning = "#a05a00"
+hint = "#472a36"
+hint_text = "#fbf0f3"
+
+[dark]
+background = "#2a1f26"
+surface = "#362931"
+shelf = "#221920"
+text = "#f5e3ea"
+quiet_text = "#cba8b6"
+accent = "#f2a5bf"
+error = "#ff9a91"
+muted = "#45343e"
+button = "#4d3a45"
+border = "#4a3842"
+strong_border = "#7d6070"
+success = "#a9cf9a"
+warning = "#f0c078"
+hint = "#f5e3ea"
+hint_text = "#2a1f26"

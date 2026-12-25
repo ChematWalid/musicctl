@@ -50,6 +50,10 @@ _musicctl_smart() {
   local -a names; names=("${(@f)$(musicctl smart list 2>/dev/null)}")
   _wanted smart expl 'smart playlist' compadd -a names
 }
+_musicctl_themes() {
+  local -a names; names=("${(@f)$(musicctl theme list --names 2>/dev/null)}")
+  if [[ ${words[(r)import]} == import ]]; then _files; else _wanted themes expl theme compadd -a names; fi
+}
 _musicctl_sinks() { _wanted sinks expl sink compadd -- %(sinks)s }
 _musicctl_sources() { _wanted sources expl source compadd -- %(sources)s }
 _musicctl_scrobble_targets() { _wanted targets expl target compadd -- listenbrainz lastfm }
@@ -68,6 +72,12 @@ _musicctl_player_values() {
 BASH_PREAMBLE = """
 _musicctl_playlists() { local IFS=$'\\n'; compgen -W "$(musicctl list --names 2>/dev/null)" -- "$1"; }
 _musicctl_smart() { local IFS=$'\\n'; compgen -W "$(musicctl smart list 2>/dev/null)" -- "$1"; }
+_musicctl_themes() {
+  case " ${COMP_WORDS[*]} " in
+    *" import "*) compgen -f -- "$1" ;;
+    *) local IFS=$'\\n'; compgen -W "$(musicctl theme list --names 2>/dev/null)" -- "$1" ;;
+  esac
+}
 _musicctl_sinks() { compgen -W "%(sinks)s" -- "$1"; }
 _musicctl_sources() { compgen -W "%(sources)s" -- "$1"; }
 _musicctl_scrobble_targets() { compgen -W "listenbrainz lastfm" -- "$1"; }
@@ -90,6 +100,8 @@ def _completer(name: str) -> dict[str, str]:
 
 SPECIAL: dict[tuple[str, str], str] = {
     ("smart", "names"): "smart",
+    ("theme", "theme"): "themes",
+    ("theme", "source"): "themes",
     ("players", "only"): "sinks",
     ("sync", "sources"): "sources",
     ("scrobble", "targets"): "scrobble_targets",

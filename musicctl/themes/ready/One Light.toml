@@ -1,0 +1,25 @@
+name = "One Light"
+format = 1
+about = "Plain light grey and a clear blue, as many editors have it."
+family = "One"
+source = "https://github.com/atom/atom"
+licence = "MIT"
+tags = ["light"]
+sides = "light"
+
+[light]
+background = "#fafafa"
+surface = "#ffffff"
+shelf = "#eaeaeb"
+text = "#383a42"
+quiet_text = "#696c77"
+accent = "#4078f2"
+error = "#ca1243"
+muted = "#e5e5e6"
+button = "#dbdbdc"
+border = "#dbdbdc"
+strong_border = "#a0a1a7"
+success = "#50a14f"
+warning = "#c18401"
+hint = "#383a42"
+hint_text = "#fafafa"

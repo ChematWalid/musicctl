@@ -1,0 +1,25 @@
+name = "Horizon"
+format = 1
+about = "Warm coral and apricot on slate, as after sunset."
+family = "Horizon"
+source = "https://github.com/jolaleye/horizon-theme-vscode"
+licence = "MIT"
+tags = ["dark", "colourful"]
+sides = "dark"
+
+[dark]
+background = "#1c1e26"
+surface = "#232530"
+shelf = "#16161c"
+text = "#d5d8da"
+quiet_text = "#9ea0a4"
+accent = "#fab795"
+error = "#f43e5c"
+muted = "#252732"
+button = "#2e303e"
+border = "#2e303e"
+strong_border = "#6c6f93"
+success = "#29d398"
+warning = "#f09483"
+hint = "#d5d8da"
+hint_text = "#1c1e26"

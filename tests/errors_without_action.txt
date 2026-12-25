@@ -10,10 +10,10 @@ platform/windows/files.py _patiently 1
 tagging/edit.py _change 1
 
 # By itself: what was only remembered is damaged: it is made anew
-backup/restore.py _set_aside_if_unreadable 1
+backup/restore.py _set_aside 1
 core/tag_writing.py write_cover 1
 history/lastfm.py _stored 1
-lyrics/cache.py __init__ 1
+lyrics/cache.py _stored 1
 lyrics/offsets.py __init__ 1
 remotes.py load_base 1
 search.py __init__ 1
@@ -34,7 +34,7 @@ smart/tags.py _stored 1
 sync/failures.py __init__ 1
 sync/index.py load_index 1
 sync/state.py _load 1
-tagging/genres.py __init__ 1
+tagging/genres.py _stored 1
 
 # By itself: a service was away for a moment: it is asked again now, or at the next run
 download/spotdl_env.py run_json_helper 1
@@ -153,6 +153,10 @@ tagging/fill.py gain 1
 tagging/fill.py measure 1
 tagging/genres.py _tag 1
 tagging/genres.py genres 1
+themes/editing.py offered 1
+themes/file.py parse 4
+themes/file.py read 1
+themes/store.py _own 1
 transcode.py _ffmpeg 1
 
 # Message only: musicctl refuses, or warns of what will happen: a button would go around a protection
@@ -181,6 +185,7 @@ services/player.py _players_dir 1
 services/ytm_push.py _finish 1
 services/ytm_push.py _send 1
 tagging/edit.py undo_edit 1
+themes/editing.py _own 1
 
 # Message only: a search or filter is written wrongly: the message shows the place in it
 language/expr.py _term 6
@@ -224,7 +229,7 @@ commands/config_cmd.py _init 1
 commands/config_cmd.py _migrate 2
 commands/config_cmd.py _parse_key 2
 commands/config_cmd.py edit 2
-commands/config_cmd.py run 2
+commands/config_cmd.py run 3
 commands/config_secret.py _asked 1
 commands/config_secret.py _read 1
 commands/config_secret.py refuse_value 2
@@ -269,18 +274,25 @@ commands/smart.py edit 1
 commands/stats.py run 1
 commands/sync.py selected_sources 1
 commands/tag.py check 3
+commands/theme.py check 4
 commands/timer.py check 2
 commands/undo.py check 2
-commands/undo.py run 1
+commands/undo.py _undo_playlist 1
 commands/wrapped.py _save 1
 commands/wrapped.py check 1
 core/positions.py position 1
 ops/batch.py _add_row 1
+server/jobs.py named 1
 server/service.py _envelope 2
 server/service.py cancel 1
 server/service.py phone_password 2
 server/service.py secret 2
 server/service.py start 1
+themes/fields.py accent 1
+themes/fields.py assigned 3
+themes/fields.py check 2
+themes/fields.py colour 1
+themes/store.py usable_name 1
 
 # Message only: a name, song or playlist is not there: the message has the nearest name
 commands/remove.py run 1
@@ -310,6 +322,8 @@ services/setup.py look_for_songs 1
 tagging/edit.py _song 1
 tagging/edit.py checked 2
 tagging/edit.py last 1
+themes/editing.py _free_name 1
+themes/store.py find 1
 
 # Message only: the system has no timers, or refuses
 platform/posix/timers.py _asked 2
@@ -341,6 +355,7 @@ ops/playlists.py look 1
 ops/tracks.py _with_details 1
 ops/tracks.py still_there 1
 tagging/fill.py write 1
+themes/changes.py apply 1
 
 # Message only: there is nothing that could be done
 commands/play.py _resume 1
@@ -350,6 +365,7 @@ commands/recommend_daily.py _find_songs 1
 ops/config_file.py restore 2
 ops/library/moving.py give_up 1
 services/watch.py watch 1
+themes/changes.py undo 1
 
 # Message only: the user stopped it
 cli.py dispatch 1
@@ -384,6 +400,7 @@ registry.py register 1
 backup/archive.py _check_listing 5
 backup/archive.py _check_member 2
 backup/archive.py _read 2
+backup/archive.py _read_theme 1
 backup/config.py _table 1
 backup/config.py scrub_config 1
 backup/create.py _playlists 1

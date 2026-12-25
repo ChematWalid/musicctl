@@ -18,7 +18,7 @@ use crate::components::stats::{StatsEvent, thing_menu};
 use crate::state::covers::Covers;
 use crate::state::shared::Shared;
 use crate::state::year::{Chapter, Review, Year, save_title};
-use crate::theme::{self, DISPLAY, Tint, grown, motion, size, space, text};
+use crate::theme::{self, DISPLAY, Tint, grown, growth, motion, size, space, text};
 
 /// What the last chapter is called, which tells where earlier years come from.
 const EARLIER: &str = "Earlier years";
@@ -39,7 +39,7 @@ impl YearPage {
         let (to, moves) = (f32::from(turned), Motion::new(motion::CHAPTER).ease_out());
         let left = (ui.animate_with("chapter", to, moves) - to).abs();
         self.follow(shared, year.chapter(), left);
-        let stage = theme::stage(ui.theme(), self.now.mix(self.before, left));
+        let stage = theme::stage(&shared.look, ui.theme(), self.now.mix(self.before, left));
         ui.with_theme(stage.theme, |ui| {
             let ink = ui.theme().foreground;
             let [top, bottom] = stage.colours;
@@ -112,7 +112,7 @@ fn head(
     colours: [Color; 2],
 ) -> Option<i32> {
     let mut year = review.year;
-    let narrow = ui.window_size().0 / ui.theme().text_scale < size::YEAR_WIDE_FROM;
+    let narrow = ui.window_size().0 / growth(&ui.theme()) < size::YEAR_WIDE_FROM;
     ui.row().w_fill().gap(space::SMALL).items_center().children(|ui| {
         ui.title("Your year").font(DISPLAY).font_bold();
         let mut years: Vec<_> = review.years.iter().rev().map(|&year| (year, year.to_string())).collect();

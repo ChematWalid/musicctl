@@ -79,7 +79,8 @@ fn choice(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
     })
 }
 
-/// Several known names, in the order in which they are chosen.
+/// Several known names, in the order in which they are chosen. One that cannot be used now says so, and still goes in
+/// and out: it is what counts once it can.
 fn several(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
     let mut chosen = texts(&setting.value);
     let mut items = pairs(setting.offered());
@@ -88,9 +89,9 @@ fn several(ui: &mut Ui<'_>, setting: &Setting) -> Option<SettingEvent> {
             items.push((value.clone(), value.clone()));
         }
     }
-    let (off, mut created) = (unusable(setting), None);
+    let mut created = None;
     labelled(ui, setting).children(|ui| {
-        let field = ui.multi_combobox(&mut chosen, &items).disabled_options(&off);
+        let field = ui.multi_combobox(&mut chosen, &items);
         let field = field.when(setting.others, |field| field.creatable(&mut created));
         let changed = field.aria_label(&setting.label).w_fill().changed();
         let new = created.take();

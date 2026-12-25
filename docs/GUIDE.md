@@ -24,6 +24,7 @@ musicctl config path
 musicctl config edit            # $EDITOR
 musicctl config restore         # a broken file: back to the last one that could be read; the broken one is kept
 musicctl config options                      # every setting: what it is now, and what it can be
+musicctl config options dark mode            # only what these words find, also words that musicctl does not use
 musicctl config set sync.link_mode symlink   # one setting; comments stay (`unset KEY` removes it)
 musicctl config migrate         # copy ~/.config/spotify-sync/config.toml -> ~/.config/musicctl/
 
@@ -50,6 +51,28 @@ musicctl config secret lastfm.api_key --clear      # removes it
 They are in `~/.config/musicctl/secrets.toml`, which only you can read, and in no backup. An environment variable such
 as `MUSICCTL_LASTFM_API_KEY` counts before the file; `config secret` says so when one is set. No output ever has the value
 or a part of it, and it cannot be given as an argument: that would stay in the history of the terminal.
+
+### The settings
+
+The GUI and `musicctl config options` have the same groups in the same order. In each, the usual things come first and the
+rare ones last:
+
+| Group | What is in it |
+| --- | --- |
+| **Appearance** | Theme |
+| **Playback** | Playing music · What you listen to |
+| **Recommendations** | What you like · New playlist each day |
+| **Library** | Your library · Add songs from a folder · Setup · Paths of the folders |
+| **Downloads** | New songs · Where songs come from · spotDL |
+| **Lyrics and tags** | Lyrics · Lyrics written down by listening · Genres and covers |
+| **Accounts** | Logins · User names · Keys and passwords · Ways to log in |
+| **Sync** | Playlists to follow · What a sync deletes · After a sync |
+| **Phone** | Your songs on the phone · The way to the phone · What the app has to know · Apps |
+| **Players and devices** | Playlists as folders · Copies of your playlists for others |
+| **Plugins** | Plugins |
+
+The field **Find a setting** in the GUI looks in all of them, and knows other words too: “dark mode”, “colours”, “folder”,
+“login”. The arrows go from group to group, Tab goes into the open one.
 
 ---
 
@@ -462,7 +485,7 @@ musicctl phone status      # address, user, and when an app was here last
 musicctl phone off
 ```
 
-In the GUI all of this is in Settings, tab Phone.
+In the GUI all of this is in Settings, Phone.
 
 **It was tried with Tempus on a real Android phone in the network at home**, not through Tailscale yet, and not with an
 iPhone. In detail, Tempus 4.35.0 was tried in an Android emulator: it logged in, showed the songs, covers and playlists,
@@ -765,7 +788,7 @@ If you delete or move files that you added with `--link` from another drive, the
 ### Backup, restore, moving to another computer
 
 ```sh
-musicctl backup                    # musicctl-backup-<time>.zip here: playlists, pins, state, lyrics, config
+musicctl backup                    # musicctl-backup-<time>.zip here: playlists, pins, state, themes, lyrics, config
 musicctl backup -o /media/usb --audio    # also the songs
 musicctl -n restore FILE.zip       # check a backup and show what would change
 musicctl restore FILE.zip          # playlists and songs you added since stay
@@ -787,6 +810,100 @@ Timers: `spotify-sync.timer` (daily sync), `musicctl-daily-recommend.timer`, opt
 `gui/` holds a native window for everything in this guide: playlists, playing with synced lyrics,
 recommendations, queries, sync, maintenance and settings.
 Build and use it as described in [gui/README.md](../gui/README.md).
+
+---
+
+## 10c. The look of the GUI
+
+Settings → Appearance has a card for each theme, and a click turns it on. The same in a terminal:
+
+```sh
+musicctl theme                                # all, which one is on (*), and what is hard to read
+musicctl theme use "Paper"
+musicctl undo --theme                         # the one from before
+musicctl config set gui.brightness dark       # or light, or desktop: as the desktop is
+musicctl config set gui.accent "#1a7f5a"      # or cover: that of the cover that plays; or theme: as the theme says
+```
+
+There are quiet and colourful ones, light, dark and pink, among them palettes that many people know from their editor,
+with their authors in [LICENCES.md](../musicctl/themes/ready/LICENCES.md). One that is light and dark follows the
+desktop; `--brightness` chooses a side:
+
+```sh
+musicctl theme use "Paper" --brightness dark
+```
+
+These stay as they are. A copy is yours:
+
+```sh
+musicctl theme save "Night" --from "Black" --set corners=0 --set dark.text=#e0d8c8 --use
+musicctl theme save "Night" --set row_height=28     # change it later
+musicctl theme check "Night"                        # what is hard to read, and what is drawn instead
+musicctl theme save "Night" --readable              # write that into the file too
+musicctl theme rename "Night" "Evening"
+musicctl theme delete "Evening"
+```
+
+**What is hard to see is corrected.** Where a theme makes texts, borders, the ring of the keyboard, selected rows,
+the open page in the sidebar or the empty part of the bars of the player hard to see, musicctl draws those colours a
+little lighter or darker, just as far as needed, and says which. The file stays as it is. To have your colours all the same, use “Keep my colours” in the GUI, or:
+
+```sh
+musicctl theme use "Night" --keep-colours       # and it says what stays hard to see
+musicctl theme use "Night" --correct-colours    # the other way round
+```
+
+If you cannot read the GUI at all, press Ctrl+Shift+T there or run `musicctl theme use musicctl`.
+
+**To share a theme**, and to use one from somebody else:
+
+```sh
+musicctl theme export "Night"                 # Night.toml here; -o for another place
+musicctl theme import Night.toml              # does not turn it on; --name "Other" if there is one of that name
+```
+
+A theme has only colours, numbers and choices. Whatever else is in such a file is left out and named, so it can do no
+harm. In the GUI, drop the file on it.
+
+**As a file.** Your themes are in `~/.config/musicctl/themes/`, one `NAME.toml` for each, and you can write them by
+hand. Say only what is to be another one than in the usual look. Colours stand under `[light]` and `[dark]`, the rest above
+them:
+
+```toml
+corners = 0
+sides = "dark"
+
+[dark]
+background = "#101418"
+accent = "cover"
+```
+
+| Field | What it is | What it can be |
+| --- | --- | --- |
+| `sides` | It is for | `both`, `light`, `dark` |
+| `background` | Page | a colour like `#1a2b3c` |
+| `surface` | Cards and fields | a colour like `#1a2b3c` |
+| `shelf` | Sidebar and player bar | a colour like `#1a2b3c` |
+| `text` | Text | a colour like `#1a2b3c` |
+| `quiet_text` | Quiet text | a colour like `#1a2b3c` |
+| `accent` | Accent | a colour, or `cover`: that of the cover that plays |
+| `error` | Errors | a colour like `#1a2b3c` |
+| `muted` | Under the pointer | a colour like `#1a2b3c` |
+| `button` | Plain buttons | a colour like `#1a2b3c` |
+| `border` | Borders | a colour like `#1a2b3c` |
+| `strong_border` | Strong borders | a colour like `#1a2b3c` |
+| `success` | Signs that something worked | a colour like `#1a2b3c` |
+| `warning` | Signs of warnings | a colour like `#1a2b3c` |
+| `hint` | Hints | a colour like `#1a2b3c` |
+| `hint_text` | Text of hints | a colour like `#1a2b3c` |
+| `now_playing` | Now playing | `cover`, `plain` |
+| `corners` | Roundness of corners | 0 to 16 |
+| `row_height` | Height of rows | 24 to 48 |
+| `control_height` | Height of buttons and fields | 28 to 44 |
+| `text_size` | Size of text | 12 to 18 |
+| `motion` | Motion | `normal`, `less`, `none` |
+
+A file with a mistake is not used: the usual look is on instead, and the GUI and `musicctl theme` say which field it is.
 
 ---
 
@@ -822,6 +939,15 @@ curl -N -H "$T" "${U}events" &     # data: {"type": "progress", "job": 1, "done"
 rpc() { curl -s "$U" -H "$T" -H 'Content-Type: application/json' -d "{\"jsonrpc\":\"2.0\",\"id\":1,$1}"; }
 rpc '"method":"start","params":{"args":["tag","gain"]}'     # {"job": 1, "entry": "5f0c…"}
 rpc '"method":"cancel","params":{"job":1}'
+```
+
+A short change that waits, as while a sync uses the library, can be cancelled too, if it was sent with a name of your
+choice. It is made completely or not at all; its own answer says which. A login, a timer and an export do not wait for the
+library, so they are always finished.
+
+```sh
+rpc '"method":"command","params":{"args":["shuffle","Gym"],"request":"mine-1"}' &
+rpc '"method":"cancel_request","params":{"request":"mine-1"}'     # {"request": "mine-1", "cancelled": true}
 ```
 
 ---
@@ -873,7 +999,7 @@ the same. In a terminal its command is on the line after the text; a program has
 {"ok": false, "command": "push", "data": null,
  "error": {"type": "MusicctlError", "message": "You are not logged in to YouTube Music.", "exit_code": 1,
            "action": "login_ytmusic"},
- "meta": {"version": "0.2.1", "dry_run": false, "warnings": [], "actions": [], "needs": ""}}
+ "meta": {"version": "0.3.0", "dry_run": false, "warnings": [], "actions": [], "needs": ""}}
 ```
 
 - `error.action` is what the error leads to, or `""`.
@@ -931,7 +1057,10 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
    {"key": "download.format", "type": "choice", "group": "Downloads", "advanced": false,
     "label": "Audio format", "help": "", "danger": "", "action": "", "example": "", "path": "",
     "default": "mp3", "value": "opus", "origin": "config", "min": null, "max": null, "others": false, "needs": null,
+    "words": "download format audio downloads new songs mp3 opus flac",
     "choices": [{"value": "mp3", "label": "MP3", "usable": true, "here": true, "why": "", "danger": ""}]}],
+ "parts": [{"name": "folders", "label": "Folders of your library", "command": "musicctl library", "words": "..."}],
+ "groups": [{"name": "Downloads", "sections": [{"title": "New songs", "items": ["download.format", "..."]}]}],
  "secrets": [{"key": "lastfm.api_key", "label": "Last.fm API key", "set": true, "origin": "environment", "...": ""}],
  "lists": {
    "push_privacy": [{"value": "PRIVATE", "label": "Private: only you", "usable": true, "here": true, "why": "", "danger": ""}],
@@ -939,8 +1068,15 @@ A name that a program does not know, from a newer musicctl, is to be treated lik
                        "usable": true, "here": true, "why": "", "danger": ""}]}}
 ```
 
-- `settings` are in the order to show them; those of one `group` follow each other. `advanced` ones are rarely
-  needed. `help` can be empty. `danger` is a text to confirm before a switch is turned on (empty: no need to ask).
+- `groups` says what is where, in the order to show it: `[{"name", "sections": [{"title", "items"}]}]`. An item is the `key`
+  of a setting or the `name` of one of `parts`. Those are things among the settings that are no keys of the config file:
+  `{"name", "label", "command", "words"}`, where `command` does the same in a terminal, or is `""`. Leave out a part whose
+  name you do not know.
+- `words` are all that a setting or part is found by: a search has found it when each typed word begins one of them,
+  without `-` in both. When that finds nothing, one letter that is wrong, missing or too many is forgiven where the word
+  that is meant has five letters or more. `config options WORD…` gives only what these find.
+- `settings` are in the same order; those of one `group` follow each other. `advanced` ones are rarely needed, and the last
+  of their section. `help` can be empty. `danger` is a text to confirm before a switch is turned on (empty: no need to ask).
 - `action` is what these texts lead to, to be offered beside them, or `""`: see
   [above](#what-a-message-leads-to-for-programs).
 - A choice has a `danger` too: a text to confirm before that value is chosen (empty: no need to ask).
@@ -1119,6 +1255,7 @@ registry. Raise `musicctl.errors.MusicctlError` for expected failures such as a 
 | Playlists (`.m3u8` + link folders) | `[paths] playlists_dir` |
 | Config | `~/.config/musicctl/config.toml` (fallback `~/.config/spotify-sync/config.toml`) |
 | Plugins | `~/.config/musicctl/plugins/*.py` |
+| Themes of the GUI | `~/.config/musicctl/themes/*.toml` |
 | Secrets | `~/.config/musicctl/secrets.toml`, `ytmusic_auth.json` |
 | State, caches, snapshots, sync.log | `~/.local/state/musicctl/` |
 | Completion / navi / tldr | `~/.zsh/completions/_musicctl`, `~/.local/share/navi/cheats/musicctl.cheat`, `~/.local/share/tealdeer/pages/musicctl.page.md` |

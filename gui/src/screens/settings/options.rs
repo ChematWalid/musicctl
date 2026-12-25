@@ -1,115 +1,62 @@
-//! The settings that `musicctl config options` describes, and those that the window keeps itself.
+//! A group of settings, as `musicctl config options` describes them.
 
 use cpui::{FileDialog, Time, Ui};
 
+use super::parts::{is_hidden, part};
+use super::sought;
 use crate::args;
-use crate::components::counting_settings::{ALL, counting_settings};
-use crate::components::daily_settings::{DailyChange, daily_settings};
-use crate::components::loaded::loaded;
-use crate::components::offer_counting::no_counting;
 use crate::components::problem::problem;
+use crate::components::section::section;
 use crate::components::setting_field::{SettingEvent, setting_field};
 use crate::screens::previews;
 use crate::state::config::Drafts;
-use crate::state::counting::Counting;
-use crate::state::daily::Daily;
-use crate::state::options::{Options, PathKind, Setting};
+use crate::state::model::Model;
+use crate::state::options::{PathKind, Setting};
 use crate::state::problem::Action;
 use crate::state::remedy::remedy;
+use crate::state::setting_groups::Group;
 use crate::state::shared::Shared;
 use crate::state::upkeep::orphans_command;
-use crate::state::window::WhenClosed;
-use crate::theme::{grown, size, space};
+use crate::theme::size;
 
-/// The group with this one begins with what [`counting_settings`] shows.
-const HISTORY_SOURCE: &str = "history.source";
-/// The group with this one begins with what [`daily_settings`] shows.
-const DAILY_SIZE: &str = "recommend.daily_size";
-const COUNTED_PLAYERS: &str = "watch.players";
-
-/// What the window keeps itself.
-pub fn window_options(ui: &mut Ui<'_>, when_closed: &mut Option<WhenClosed>) {
-    let choices = [
-        (None, "Ask while music plays"),
-        (Some(WhenClosed::Stop), "Stop the music"),
-        (Some(WhenClosed::Keep), "Keep playing"),
-    ];
-    ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
-        ui.heading("The GUI");
-        let label = "When the GUI closes";
-        let field = ui.field(label).description("About music that you started here.");
-        field.children(|ui| {
-            let width = grown(&ui.theme(), size::INPUT_CHOICE);
-            ui.select(when_closed, &choices).aria_label(label).w(width);
-        });
-    });
-}
-
-/// What the settings are about besides the config file.
-pub struct Around<'a> {
-    pub daily: &'a mut Daily,
-    pub counting: &'a mut Counting,
-    /// One for the playlist of each day that is not saved yet.
-    pub time: &'a mut Option<Time>,
-}
-
-/// What the user changed.
-enum Changed {
-    Setting(Box<Setting>, SettingEvent),
-    Daily(DailyChange),
-    Counting(bool),
-}
-
-/// The usual settings, or the `advanced` ones. Returns whether the user wants to move the library.
-pub fn show(
-    ui: &mut Ui<'_>,
-    shared: &mut Shared,
-    drafts: &mut Drafts,
-    mut around: Around<'_>,
-    advanced: bool,
-) -> bool {
-    around.counting.follow(ui, shared);
-    let slot = std::mem::take(&mut shared.options);
-    let mut changed = None;
-    loaded(ui, &slot, |ui, options| {
-        ui.column().w_fill().max_w(size::FORM).gap(space::LARGE).children(|ui| {
-            for (title, settings) in options.groups(advanced) {
-                ui.heading(title);
-                if !advanced {
-                    changed = head(ui, options, &settings, shared.editing, &mut around).or(changed.take());
-                }
-                for setting in settings {
-                    let event = ui.key(&setting.key, |ui| field(ui, shared, setting, drafts));
-                    changed = event
-                        .map(|event| Changed::Setting(Box::new(setting.clone()), event))
-                        .or(changed.take());
-                }
+/// `time` is one for the playlist of each day that is not saved yet.
+pub fn show(ui: &mut Ui<'_>, model: &mut Model, time: &mut Option<Time>, group: &Group) {
+    ui.column().w_fill().max_w(size::FORM).children(|ui| {
+        for it in &group.sections {
+            if is_hidden(model, it) {
+                continue;
             }
-        });
-    });
-    shared.options = slot;
-    match changed {
-        Some(Changed::Daily(DailyChange::On(at))) => around.daily.turn_on(ui, shared, at),
-        Some(Changed::Daily(DailyChange::Off)) => around.daily.turn_off(ui, shared),
-        Some(Changed::Counting(on)) => around.counting.switch(ui, shared, on),
-        Some(Changed::Setting(setting, event)) => return follow(ui, shared, &setting, event),
-        None => {}
-    }
-    false
-}
-
-/// All settings of the group `name`.
-pub fn group(ui: &mut Ui<'_>, shared: &mut Shared, drafts: &mut Drafts, name: &str) {
-    let slot = std::mem::take(&mut shared.options);
-    let mut changed = None;
-    loaded(ui, &slot, |ui, options| {
-        for setting in options.group(name) {
-            let event = ui.key(&setting.key, |ui| field(ui, shared, setting, drafts));
-            changed = event.map(|event| (setting.clone(), event)).or(changed.take());
+            ui.key(&it.title, |ui| {
+                section(ui, &it.title, "", |ui| {
+                    for name in &it.items {
+                        ui.key(name, |ui| item(ui, model, time, name));
+                    }
+                });
+            });
         }
     });
-    shared.options = slot;
-    if let Some((setting, event)) = changed {
+}
+
+/// The setting or part `name`, if there is something to show of it.
+fn item(ui: &mut Ui<'_>, model: &mut Model, time: &mut Option<Time>, name: &str) {
+    let options = model.shared.options.value.as_ref();
+    let is_setting = options.is_some_and(|options| options.get(name).is_some());
+    if is_setting && options.is_some_and(|options| options.wanted(name).is_none()) {
+        return;
+    }
+    sought::place(ui, model, &[name], |ui, model| {
+        if is_setting {
+            setting(ui, &mut model.shared, &mut model.settings.drafts, name);
+        } else {
+            part(ui, model, time, name);
+        }
+    });
+}
+
+fn setting(ui: &mut Ui<'_>, shared: &mut Shared, drafts: &mut Drafts, key: &str) {
+    let Some(setting) = shared.options.value.as_ref().and_then(|options| options.wanted(key)) else { return };
+    if let Some(event) = field(ui, shared, setting, drafts) {
+        let setting = setting.clone();
         follow(ui, shared, &setting, event);
     }
 }
@@ -129,35 +76,14 @@ fn field(ui: &mut Ui<'_>, shared: &Shared, setting: &Setting, drafts: &mut Draft
     event
 }
 
-/// What a group begins with that is no key of the config file.
-fn head(
-    ui: &mut Ui<'_>,
-    options: &Options,
-    settings: &[&Setting],
-    busy: bool,
-    Around { daily, counting, time }: &mut Around<'_>,
-) -> Option<Changed> {
-    let has = |key: &str| settings.iter().find(|setting| setting.key == key);
-    if has(DAILY_SIZE).is_some() {
-        return daily_settings(ui, daily, time).map(Changed::Daily);
-    }
-    let source = has(HISTORY_SOURCE)?;
-    if daily.without_timer() {
-        no_counting(ui);
-        return None;
-    }
-    let source = source.value.as_str().unwrap_or(ALL);
-    let players = options.get(COUNTED_PLAYERS).map(Setting::offered).unwrap_or_default();
-    let players: Vec<_> = players.into_iter().map(|player| player.label.as_str()).collect();
-    counting_settings(ui, &counting.service, &players, source, busy).map(Changed::Counting)
-}
-
-/// Does what was asked of `setting`. Returns whether the user wants to move the library.
-fn follow(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting, event: SettingEvent) -> bool {
+/// Does what was asked of `setting`.
+fn follow(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting, event: SettingEvent) {
     match event {
         SettingEvent::Set(value) => shared.save_setting(ui, setting, &value),
         SettingEvent::Choose => choose(ui, shared, setting),
-        SettingEvent::Act(Action::MoveLibrary) => return true,
+        SettingEvent::Act(Action::MoveLibrary) => {
+            shared.later(ui, |model, _| model.show_setting("folders"));
+        }
         SettingEvent::Act(Action::EarlierDays) => {
             shared.later(ui, |model, ui| model.daily.offer_earlier(ui, &mut model.shared));
         }
@@ -170,7 +96,6 @@ fn follow(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting, event: Settin
             }
         }
     }
-    false
 }
 
 fn choose(ui: &mut Ui<'_>, shared: &mut Shared, setting: &Setting) {

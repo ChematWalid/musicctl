@@ -30,6 +30,10 @@ pub trait Client: Send + Sync {
     /// Runs a command line and waits for its result. `Err` means that no result came back; a
     /// command that failed is an [`Envelope`] that says so.
     fn command(&self, args: &[String]) -> Result<Envelope, String>;
+    /// The same for one that changes something. [`Client::cancel_change`] finds it by `request` while it runs.
+    fn change(&self, args: &[String], request: &str) -> Result<Envelope, String>;
+    /// Stops the change `request` if it has not begun. What that returns says what became of it.
+    fn cancel_change(&self, request: &str) -> Result<(), String>;
     /// Starts a command line that takes long; its progress and result arrive as events. The log calls it `title`.
     fn start(&self, args: &[String], title: &str) -> Result<Started, String>;
     fn cancel(&self, job: &JobId) -> Result<(), String>;

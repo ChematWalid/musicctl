@@ -7,6 +7,7 @@
 mod app;
 mod colour;
 mod components;
+mod look;
 mod nav;
 mod platform;
 mod screens;
@@ -60,7 +61,8 @@ fn main() -> ExitCode {
     let program = std::env::var_os("MUSICCTL").unwrap_or_else(musicctl);
     let client = Arc::new(state::server::Server::new(program, config));
     let window = Window::load(default_path());
-    let result = cpui::run(app::options(&window.state), app::Gui::new(client.clone(), window));
+    let (options, gui) = app::opened(client.clone(), window);
+    let result = cpui::run(options, gui);
     let stopped = client.close();
     match result.map_err(|e| e.to_string()).and(stopped) {
         Ok(()) => ExitCode::SUCCESS,

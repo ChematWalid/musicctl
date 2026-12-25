@@ -1,0 +1,25 @@
+name = "Shades of Purple"
+format = 1
+about = "Bold purple with bright yellow."
+family = "Shades of Purple"
+source = "https://github.com/ahmadawais/shades-of-purple-vscode"
+licence = "MIT"
+tags = ["dark", "colourful"]
+sides = "dark"
+
+[dark]
+background = "#2d2b55"
+surface = "#222244"
+shelf = "#1e1e3f"
+text = "#ffffff"
+quiet_text = "#cec5ff"
+accent = "#fad000"
+error = "#f16e6b"
+muted = "#3a3765"
+button = "#494685"
+border = "#25254b"
+strong_border = "#7857fe"
+success = "#3ad900"
+warning = "#ff9d00"
+hint = "#ffffff"
+hint_text = "#2d2b55"

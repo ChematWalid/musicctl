@@ -1,0 +1,25 @@
+name = "Nord"
+format = 1
+about = "Cool and even: the ice blue of the north on slate."
+family = "Nord"
+source = "https://github.com/nordtheme/nord"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#2e3440"
+surface = "#363c4b"
+shelf = "#262b34"
+text = "#eceff4"
+quiet_text = "#b9bfcb"
+accent = "#88c0d0"
+error = "#bf616a"
+muted = "#3b4252"
+button = "#434c5e"
+border = "#434c5e"
+strong_border = "#4c566a"
+success = "#a3be8c"
+warning = "#ebcb8b"
+hint = "#eceff4"
+hint_text = "#2e3440"

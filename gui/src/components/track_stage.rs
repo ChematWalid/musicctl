@@ -13,7 +13,7 @@ use crate::state::client::Playback;
 use crate::state::covers::Art;
 use crate::state::library::Source;
 use crate::state::queue::QueueTrack;
-use crate::theme::{self, DISPLAY, size, space, text};
+use crate::theme::{self, DISPLAY, growth, size, space, text};
 
 /// What happened to the line about the next song, and the artist in it that was clicked.
 pub type NextLine = (Pressed, Option<Source>);
@@ -132,7 +132,7 @@ impl TrackStage<'_> {
             role: Role::Button,
             name: &name,
             about: "Next",
-            height: size::STAGE_NEXT_ROW.max(size::TWO_LINES * ui.theme().text_scale),
+            height: size::STAGE_NEXT_ROW.max(size::TWO_LINES * growth(&ui.theme())),
             chosen: false,
         };
         let mut opened = None;

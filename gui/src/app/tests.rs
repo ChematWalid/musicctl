@@ -16,6 +16,7 @@ mod days_that_go;
 mod dragging;
 mod features;
 mod fetch_lyrics;
+mod gallery;
 mod gaps;
 mod home;
 mod keys;
@@ -44,6 +45,7 @@ mod same_menus;
 mod search;
 mod secrets;
 mod seen_at_once;
+mod setting_groups;
 mod settings;
 mod setup;
 mod sidebar;
@@ -52,12 +54,15 @@ mod sorting;
 mod broken_settings;
 mod leads_to;
 mod menus;
+mod messages;
 mod missing_disk;
 mod set_aside;
 mod suggestions;
 mod tag_dialog;
 mod taste;
+mod themes;
 mod tools;
+mod tours;
 mod updated;
 mod waiting;
 mod ways;
@@ -69,16 +74,26 @@ use crate::state::client::{Client, Event, JobId, Started, State};
 use crate::state::envelope::Envelope;
 use crate::state::library::Source;
 
+/// The answer of `musicctl theme list` when nobody has a theme of their own; a test in `tests/test_themes.py` keeps it
+/// as it is.
+pub const THEMES: &str = include_str!("tests/themes.json");
+
 /// Playlist "Mix" with three entries, two of them the same file. Records what it is asked to do.
 #[derive(Default)]
 pub struct Fake {
     pub calls: Mutex<Vec<String>>,
+    /// How often it was asked for the themes.
+    pub themes_read: Mutex<usize>,
     /// What the jobs among them are called.
     pub titles: Mutex<Vec<String>>,
     /// The searches among what it is asked.
     pub searches: Mutex<Vec<String>>,
     /// The command line that is answered only when this is another one.
     pub held: Mutex<Option<String>>,
+    /// The change that is held was called off.
+    cancelled: Mutex<bool>,
+    /// It has begun already, so that does nothing.
+    pub too_late: Mutex<bool>,
     /// How often it was asked for that.
     pub waits: Mutex<u32>,
     /// The files whose covers it was asked for, by command.
@@ -120,6 +135,7 @@ impl Fake {
             "home" => json!({"greeting": "Good evening", "songs": 3, "plays": 3, "sections": []}),
             "recommend last" => json!({"recommendations": []}),
             "config options" => settings::options(&[]),
+            "theme list" => serde_json::from_str(THEMES).unwrap(),
             _ if line.starts_with("query -- list") => json!({"tracks": [row(1, "One")]}),
             _ if line.starts_with("list") => json!([row(1, "One"), row(2, "Two"), row(3, "One")]),
             _ => json!({}),
@@ -162,6 +178,8 @@ impl Client for Fake {
             "recommend days",
             "timer status",
             "phone status",
+            "theme list",
+            "theme check",
         ];
         if line.contains("| play")
             || line.contains("| add -- ")
@@ -170,6 +188,7 @@ impl Client for Fake {
         {
             self.calls.lock().unwrap().push(line.clone());
         }
+        *self.themes_read.lock().unwrap() += usize::from(line == "theme list");
         let result = self.result(&line);
         if self.held.lock().unwrap().as_ref() == Some(&line) {
             *self.waits.lock().unwrap() += 1;
@@ -178,6 +197,19 @@ impl Client for Fake {
             std::thread::sleep(Duration::from_millis(1));
         }
         Ok(serde_json::from_value(result).unwrap())
+    }
+    fn change(&self, args: &[String], _: &str) -> Result<Envelope, String> {
+        let done = self.command(args);
+        if !std::mem::take(&mut *self.cancelled.lock().unwrap()) {
+            return done;
+        }
+        let error = json!({"type": "JobCancelled", "message": "Cancelled.", "exit_code": 130});
+        Ok(serde_json::from_value(json!({"ok": false, "error": error, "meta": {}})).unwrap())
+    }
+    fn cancel_change(&self, _: &str) -> Result<(), String> {
+        *self.cancelled.lock().unwrap() = !*self.too_late.lock().unwrap();
+        *self.held.lock().unwrap() = None;
+        Ok(())
     }
     /// The event overtakes the answer.
     fn start(&self, args: &[String], title: &str) -> Result<Started, String> {
@@ -275,7 +307,7 @@ fn idle(gui: &Gui) -> bool {
 
 /// A window that shows "Mix".
 pub fn start() -> (Arc<Fake>, Harness<Gui>) {
-    start_with(Setup::new())
+    start_with(Setup::new().theme(theme::light(Tint::default())))
 }
 
 /// The day is fixed, as Home is another one around the end of a year.

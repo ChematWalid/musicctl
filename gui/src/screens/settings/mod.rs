@@ -1,153 +1,130 @@
-//! The config file and the logins. One module per tab.
+//! The settings and logins: the groups that `musicctl config options` tells, with one of them open.
 
 pub mod accounts;
 pub mod library;
+mod look;
 mod options;
+mod parts;
 mod phone;
+mod sought;
 
 use cpui::{Time, Ui};
-use serde_json::Value;
 
-use self::options::window_options;
-use crate::args;
 use crate::components::header::header;
+use crate::components::loaded::loaded;
 use crate::components::problem::problem;
-use crate::components::section::section;
-use crate::state::config::{self, flatten};
-use crate::state::counting::Counting;
-use crate::state::daily::Daily;
-use crate::state::loaded::Loaded;
-use crate::state::options::{PHONE, Setting};
-use crate::state::phone::Phone;
-use crate::state::setup::Setup;
-use crate::state::shared::Shared;
-use crate::state::window::Window;
-use crate::theme::space;
+use crate::components::setting_groups::{SearchKey, group_choice, group_list, has_room, setting_search};
+use crate::components::setting_results::setting_results;
+use crate::state::model::Model;
+use crate::state::options::Options;
+use crate::state::setting_groups::{Group, Shown};
+use crate::theme::{grown, size, space};
+
+/// The group with this one has a page of its own, with a card for each theme.
+const THEME: &str = "gui.theme";
 
 #[derive(Default)]
 pub struct Settings {
-    tab: Tab,
     /// The time of day for new recommendations, typed but not saved.
     time: Option<Time>,
 }
 
-#[derive(Clone, Copy, Default, PartialEq)]
-enum Tab {
-    #[default]
-    Options,
-    Library,
-    Accounts,
-    Phone,
-    More,
-}
-
-/// What the page shows besides the config file.
-pub struct Around<'a> {
-    /// It keeps some settings itself.
-    pub window: &'a mut Window,
-    pub daily: &'a mut Daily,
-    pub counting: &'a mut Counting,
-    pub setup: &'a mut Setup,
-    pub phone: &'a mut Phone,
-}
-
 impl Settings {
-    pub fn show(
-        &mut self,
-        ui: &mut Ui<'_>,
-        shared: &mut Shared,
-        settings: &mut config::Settings,
-        Around { window, daily, counting, setup, phone }: Around<'_>,
-    ) {
+    /// `width` is that of the page.
+    pub fn show(&mut self, ui: &mut Ui<'_>, model: &mut Model, width: f32) {
         header(ui, "Settings", "Changes are saved at once. What has a button “Save” waits for it.");
-        let tabs = [
-            (Tab::Options, "Options"),
-            (Tab::Library, "Library"),
-            (Tab::Accounts, "Accounts"),
-            (Tab::Phone, "Phone"),
-            (Tab::More, "Advanced"),
-        ];
-        ui.tabs(&mut self.tab, &tabs).line();
-        if settings.config.is_new() {
-            shared.read(
-                ui,
-                &mut settings.config,
-                |model| &mut model.settings.config,
-                args!["config", "show"],
-            );
+        loaded(ui, &model.shared.options, |_, _| {});
+        let Some(options) = &model.shared.options.value else { return };
+        open_sought(&mut model.settings.shown, options);
+        let names: Vec<_> = options.groups.iter().map(|group| group.name.clone()).collect();
+        let list = grown(&ui.theme(), size::SETTING_GROUPS);
+        if has_room(ui, width) {
+            ui.row().fill().gap(space::PAGE).children(|ui| {
+                let side = ui.column().w(list).h_fill().gap(space::SMALL);
+                let key = side.children(|ui| {
+                    let key = setting_search(ui, &mut model.settings.shown.words);
+                    ui.scroll().fill().gap(space::HAIR).children(|ui| choose(ui, model, &names, group_list));
+                    key
+                });
+                ui.column().fill().children(|ui| self.page(ui, model, key));
+            });
+        } else {
+            let key = ui.row().w_fill().gap(space::SMALL).children(|ui| {
+                choose(ui, model, &names, group_choice);
+                setting_search(ui, &mut model.settings.shown.words)
+            });
+            self.page(ui, model, key);
         }
-        ui.key(self.tab as u8, |ui| {
-            ui.scroll().fill().gap(space::LARGE).children(|ui| match self.tab {
-                Tab::Options => {
-                    window_options(ui, &mut window.state.when_closed);
-                    self.described(ui, shared, settings, (daily, counting));
-                }
-                Tab::More => {
-                    self.described(ui, shared, settings, (daily, counting));
-                    others(ui, shared, &settings.config);
-                }
-                Tab::Library => library::show(ui, shared, setup),
-                Tab::Accounts => accounts::show(ui, shared, &mut settings.accounts),
-                Tab::Phone => phone::show(ui, shared, phone, &mut settings.drafts),
+    }
+
+    /// What is found, or the group that is open.
+    fn page(&mut self, ui: &mut Ui<'_>, model: &mut Model, key: Option<SearchKey>) {
+        let Some(options) = &model.shared.options.value else { return };
+        let Shown { group, words, .. } = &model.settings.shown;
+        if !words.trim().is_empty() {
+            let found = options.found(words);
+            let scroll = ui.scroll().fill().gap(space::SMALL);
+            let chosen =
+                scroll.children(|ui| setting_results(ui, &found, words, key == Some(SearchKey::Enter)));
+            let best = found.first().filter(|_| key == Some(SearchKey::Show));
+            if let Some(it) = chosen.or(best) {
+                model.show_setting(&it.item);
+            }
+            return;
+        }
+        let Some(group) = options.groups.iter().find(|it| it.name == *group).cloned() else { return };
+        ui.key(&group.name, |ui| {
+            if group.has(THEME) {
+                ui.column().fill().gap(space::MEDIUM).children(|ui| {
+                    wrong_elsewhere(ui, model, &group);
+                    look::show(ui, model);
+                });
+                return;
+            }
+            ui.scroll().fill().gap(space::LARGE).children(|ui| {
+                wrong_elsewhere(ui, model, &group);
+                options::show(ui, model, &mut self.time, &group);
             });
         });
     }
+}
 
-    /// What musicctl describes, for this tab.
-    fn described(
-        &mut self,
-        ui: &mut Ui<'_>,
-        shared: &mut Shared,
-        settings: &mut config::Settings,
-        (daily, counting): (&mut Daily, &mut Counting),
-    ) {
-        let shown = |key: &str| {
-            shared.options.value.as_ref().is_some_and(|options| options.shows(key, self.tab == Tab::More))
-        };
-        if let Some(wrong) = settings.drafts.wrong.as_ref().filter(|wrong| !shown(&wrong.why.setting)) {
-            problem(ui, &wrong.why.text);
-        }
-        let around = options::Around { daily, counting, time: &mut self.time };
-        if options::show(ui, shared, &mut settings.drafts, around, self.tab == Tab::More) {
-            self.tab = Tab::Library;
-        }
-    }
-
-    pub fn show_library(&mut self) {
-        self.tab = Tab::Library;
-    }
-
-    /// Opens the tab that has `setting`.
-    pub fn show_setting(&mut self, setting: Option<&Setting>) {
-        self.tab = match setting {
-            Some(setting) if setting.group == PHONE => Tab::Phone,
-            Some(setting) if setting.advanced => Tab::More,
-            _ => Tab::Options,
-        };
-    }
-
-    pub fn show_accounts(&mut self) {
-        self.tab = Tab::Accounts;
+/// Lets the user choose another group; while something is searched, none is open. That ends a search and what one led to.
+fn choose(
+    ui: &mut Ui<'_>,
+    model: &mut Model,
+    names: &[String],
+    draw: fn(&mut Ui<'_>, &[String], &mut String),
+) {
+    let shown = &mut model.settings.shown;
+    let before = if shown.words.trim().is_empty() { shown.group.clone() } else { String::new() };
+    let mut open = before.clone();
+    draw(ui, names, &mut open);
+    if open != before {
+        shown.group = open;
+        shown.words.clear();
+        shown.sought = None;
     }
 }
 
-/// Rules of smart playlists have a page of their own.
-const SMART: &str = "smart.";
-
-/// The values of the config file that musicctl does not describe, such as those of a plugin.
-fn others(ui: &mut Ui<'_>, shared: &Shared, config: &Loaded<Value>) {
-    let Some(options) = &shared.options.value else { return };
-    let values = config.value.iter().flat_map(|config| flatten("", config));
-    let is_other = |key: &str| options.get(key).is_none() && !key.starts_with(SMART);
-    let values: Vec<_> = values.filter(|(key, _)| is_other(key)).collect();
-    if values.is_empty() {
-        return;
+/// Opens the group of what something led to, and the first one at the start.
+fn open_sought(shown: &mut Shown, options: &Options) {
+    let sought = shown.sought.as_ref().filter(|sought| !sought.is_seen);
+    if let Some(group) = sought.and_then(|sought| options.group_with(&sought.item)) {
+        shown.group.clone_from(&group.name);
     }
-    section(ui, "Other values in the config file", "musicctl does not know what they mean.", |ui| {
-        ui.description_list().children(|list| {
-            for (key, value) in values {
-                list.key(&key, |list| list.item(&key).text(value));
-            }
-        });
-    });
+    if !options.groups.iter().any(|group| group.name == shown.group) {
+        shown.group = options.groups.first().map(|group| group.name.clone()).unwrap_or_default();
+    }
+}
+
+/// Says what is wrong with a setting that `group` has no field for now.
+fn wrong_elsewhere(ui: &mut Ui<'_>, model: &Model, group: &Group) {
+    let Some(wrong) = &model.settings.drafts.wrong else { return };
+    let key = &wrong.why.setting;
+    let options = model.shared.options.value.as_ref();
+    let has_field = options.is_some_and(|options| options.wanted(key).is_some());
+    if !has_field || !group.has(key) || group.has(THEME) {
+        problem(ui, &wrong.why.text);
+    }
 }

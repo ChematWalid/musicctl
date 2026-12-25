@@ -176,6 +176,14 @@ impl Client for Server {
         read(self.call("command", &json!({"args": args}))?)
     }
 
+    fn change(&self, args: &[String], request: &str) -> Result<Envelope, String> {
+        read(self.call("command", &json!({"args": args, "request": request}))?)
+    }
+
+    fn cancel_change(&self, request: &str) -> Result<(), String> {
+        self.call("cancel_request", &json!({"request": request})).map(drop)
+    }
+
     fn start(&self, args: &[String], title: &str) -> Result<Started, String> {
         read(self.call("start", &json!({"args": args, "title": title}))?)
     }

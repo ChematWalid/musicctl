@@ -8,11 +8,13 @@ from typing import Any
 
 from ..actions import ACTIONS
 from ..core.config import MusicConfig, config_from_dict
-from ..core.secrets import redact
+from ..core.secrets import SECRETS, redact
 from ..formats import FORMATS
 from . import choices, secrets
 from .base import Choice, Setting
-from .table import groups
+from .groups import GROUPS, PARTS
+from .search import words
+from .table import definitions, items
 
 
 def _stored(data: dict[str, Any], key: str) -> Any:
@@ -77,10 +79,41 @@ def _playlist_files(cfg: MusicConfig) -> list[dict[str, Any]]:
     return [asdict(choice) | {"extensions": ends[choice.value]} for choice in choices.playlist_formats(cfg)]
 
 
+def _setting(setting: Setting, group: str, title: str, cfg: MusicConfig) -> dict[str, Any]:
+    it = describe(setting, group, cfg)
+    names = [choice["label"] for choice in it["choices"] if choice["here"]]
+    return it | {"words": words(setting.key, [it["label"], group, title, it["help"], *names])}
+
+
+def _inside(part: str) -> list[str]:
+    """The names of what `part` has in it."""
+    return [f"{key} {it.label}" for key, it in SECRETS.items()] if part == "secrets" else []
+
+
 def options(cfg: MusicConfig) -> dict[str, Any]:
-    """All settings, the secrets without their values, and the choices of commands that are no settings."""
+    """
+    All settings, the secrets without their values, and the choices of commands that are no settings.
+
+    `groups` tells what is where; `parts` are the things among the settings that are no keys of the config file.
+    """
+    known, parts = definitions(), {part.name: part for part in PARTS}
+    settings, others, groups = [], [], []
+    for group in GROUPS:
+        sections = []
+        for section in group.sections:
+            names = items(section, known)
+            sections.append({"title": section.title, "items": names})
+            for name in names:
+                if name in known:
+                    settings.append(_setting(known[name], group.name, section.title, cfg))
+                else:
+                    said = words(name, [parts[name].label, group.name, section.title, *_inside(name)])
+                    others.append(asdict(parts[name]) | {"words": said})
+        groups.append({"name": group.name, "sections": sections})
     return {
-        "settings": [describe(s, group, cfg) for group, settings in groups().items() for s in settings],
+        "settings": settings,
+        "parts": others,
+        "groups": groups,
         "secrets": secrets.states(cfg),
         "lists": {
             "push_privacy": [asdict(choice) for choice in choices.privacy(cfg)],
@@ -92,24 +125,36 @@ def options(cfg: MusicConfig) -> dict[str, Any]:
 
 def as_text(found: dict[str, Any]) -> str:
     """The settings for people: what each is, and what it can be."""
-    lines, group = [], ""
-    for it in found["settings"]:
-        if it["group"] != group:
-            group = it["group"]
-            lines += ["", group]
-        value = "not set" if it["value"] in (None, "", []) else _shown(it["value"])
-        lines.append(f"  {it['key']} = {value}{'' if it['origin'] == 'config' else ' (default)'}")
-        lines.append(f"      {it['label']}. {it['help']}".rstrip())
-        if it["action"]:
-            lines.append(f"      {ACTIONS[it['action']]}")
-        names = [c["value"] + (f" ({c['why']})" if c["why"] else "") for c in it["choices"] if c["value"]]
-        if names:
-            lines.append(f"      Can be: {', '.join(names)}{', or another name' if it['others'] else ''}")
-        elif it["max"] is not None:
-            lines.append(f"      From {it['min']} to {it['max']}")
-    lines += ["", "Secrets (never in config.toml)"]
-    lines += [f"  {it['key']}: {it['origin'] or 'not set'}" for it in found["secrets"]]
+    settings = {it["key"]: it for it in found["settings"]}
+    parts = {it["name"]: it for it in found["parts"]}
+    lines: list[str] = []
+    for group in found["groups"]:
+        lines += ["", group["name"]]
+        for section in group["sections"]:
+            lines += ["", f"  {section['title']}"]
+            for name in section["items"]:
+                lines += _about(settings[name]) if name in settings else _about_part(parts[name])
+                if name == "secrets":
+                    lines += [f"      {it['key']}: {it['origin'] or 'not set'}" for it in found["secrets"]]
     return "\n".join(lines).lstrip()
+
+
+def _about_part(it: dict[str, Any]) -> list[str]:
+    return [f"    {it['label']}", f"      {it['command'] or 'Only in the GUI'}"]
+
+
+def _about(it: dict[str, Any]) -> list[str]:
+    value = "not set" if it["value"] in (None, "", []) else _shown(it["value"])
+    lines = [f"    {it['key']} = {value}{'' if it['origin'] == 'config' else ' (default)'}"]
+    lines.append(f"      {it['label']}. {it['help']}".rstrip())
+    if it["action"]:
+        lines.append(f"      {ACTIONS[it['action']]}")
+    names = [c["value"] + (f" ({c['why']})" if c["why"] else "") for c in it["choices"] if c["value"]]
+    if names:
+        lines.append(f"      Can be: {', '.join(names)}{', or another name' if it['others'] else ''}")
+    elif it["max"] is not None:
+        lines.append(f"      From {it['min']} to {it['max']}")
+    return lines
 
 
 def _shown(value: Any) -> str:

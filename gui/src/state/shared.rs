@@ -7,6 +7,7 @@ use cpui::Ui;
 use serde::de::DeserializeOwned;
 
 use super::activity::Activity;
+use super::changing::Changing;
 use super::client::Client;
 use super::controls::Controls;
 use super::covers::{Art, Covers};
@@ -30,6 +31,7 @@ use super::refused::Refusals;
 use super::smart::Unsaved;
 use super::trail::Scrolled;
 use super::waiting::Waiting;
+use crate::look::Look;
 
 /// Runs on the UI thread in a later frame.
 pub type Task = Box<dyn FnOnce(&mut Model, &mut Ui<'_>) + Send>;
@@ -45,6 +47,8 @@ pub enum Undo {
     /// The suggestion with this address was dismissed.
     Dismissed(String),
     Rule(Box<Unsaved>),
+    /// The themes, and which one is on.
+    Themes,
 }
 
 pub struct Shared {
@@ -63,8 +67,9 @@ pub struct Shared {
     pub offline: Option<String>,
     /// Nothing here can run musicctl by itself: what it does, it does while something of it is open.
     pub without_timers: bool,
-    /// A playlist is being changed.
+    /// Something is being changed: from `hold` to `release`, which count.
     pub editing: bool,
+    pub changing: Changing,
     pub patience: Patience,
     /// The music that was asked for and does not play yet.
     pub starting: Option<Vec<String>>,
@@ -97,6 +102,8 @@ pub struct Shared {
     pub reading: Reading,
     /// Songs that the pointer carries.
     pub dragged: Option<Dragged>,
+    /// What the GUI wears now, also while a theme is made.
+    pub look: Look,
     /// How far the page is scrolled.
     pub scrolled: Scrolled,
 }
@@ -116,6 +123,7 @@ impl Shared {
             offline: None,
             without_timers: false,
             editing: false,
+            changing: Changing::default(),
             patience: Patience::default(),
             starting: None,
             undo: None,
@@ -135,6 +143,7 @@ impl Shared {
             heard: 0,
             reading: Reading::default(),
             dragged: None,
+            look: Look::default(),
             scrolled: Scrolled::default(),
         };
         (shared, inbox)

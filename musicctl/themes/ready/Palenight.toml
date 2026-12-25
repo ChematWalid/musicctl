@@ -1,0 +1,25 @@
+name = "Palenight"
+format = 1
+about = "Orchid on a hazy violet-blue."
+family = "Palenight"
+source = "https://github.com/whizkydee/vscode-palenight-theme"
+licence = "MIT"
+tags = ["dark"]
+sides = "dark"
+
+[dark]
+background = "#292d3e"
+surface = "#31364a"
+shelf = "#232635"
+text = "#eeffff"
+quiet_text = "#929ac9"
+accent = "#c792ea"
+error = "#ff5572"
+muted = "#343a4e"
+button = "#4c5374"
+border = "#4c5374"
+strong_border = "#676e95"
+success = "#c3e88d"
+warning = "#ffcb6b"
+hint = "#eeffff"
+hint_text = "#292d3e"

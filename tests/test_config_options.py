@@ -24,11 +24,15 @@ from musicctl.services.player import PLAYERS
 from musicctl.settings import choices
 from musicctl.settings.base import KINDS, Setting
 from musicctl.settings.describe import describe, options
-from musicctl.settings.table import find, groups
+from musicctl.settings.groups import GROUPS, PARTS
+from musicctl.settings.search import CALLED, begins, narrowed
+from musicctl.settings.table import definitions, find, groups, items
 
 ROOT = Path(__file__).parent.parent
 ALL = [setting for group in groups().values() for setting in group]
 EMPTY = config_from_dict({})
+SEARCH = json.loads((ROOT / "tests" / "golden" / "setting_search.json").read_text(encoding="utf-8"))
+"""Examples that the search of the GUI is tested with too."""
 
 
 def now(cfg_text: str = "") -> dict[str, dict[str, Any]]:
@@ -263,3 +267,105 @@ def test_every_setting_is_in_a_document() -> None:
     texts = [(ROOT / name).read_text(encoding="utf-8") for name in ("SPEC.md", "docs/GUIDE.md", "README.md")]
     words = set(re.findall(r"\w+", "\n".join([*texts, example_text()])))
     assert [setting.key for setting in ALL if setting.key.rpartition(".")[2] not in words] == []
+
+
+def test_every_setting_is_in_one_group() -> None:
+    placed = [name for group in GROUPS for s in group.sections for name in items(s, definitions())]
+    assert sorted(placed) == sorted([*definitions(), *(part.name for part in PARTS)])
+
+
+def test_the_rare_ones_are_the_last_of_their_section() -> None:
+    for group in GROUPS:
+        for section in group.sections:
+            rare = [known.advanced for name in items(section, definitions()) if (known := find(name))]
+            assert rare == sorted(rare), section.title
+
+
+def test_names_say_what_is_in_a_group() -> None:
+    names = [group.name for group in GROUPS]
+    assert len(names) == len(set(names)) <= 12 and not {"Advanced", "More", "Other", "General"} & set(names)
+
+
+def test_what_people_call_a_setting_belongs_to_one_that_there_is() -> None:
+    assert set(CALLED) <= {*definitions(), *(part.name for part in PARTS)}
+
+
+@pytest.mark.parametrize(
+    ("wanted", "found"),
+    [
+        (["dark", "mode"], "gui.brightness"),
+        (["colours"], "gui.accent"),
+        (["folder"], "folders"),
+        (["login"], "logins"),
+        (["SCROBBLE"], "counting"),
+        (["download.bitrate"], "download.bitrate"),
+        (["last.fm", "api", "key"], "secrets"),
+        (["play", "on", "the", "phone"], "phone"),
+    ],
+)
+def test_options_are_found_by_words(
+    sandbox: Path, capsys: pytest.CaptureFixture[str], wanted: list[str], found: str
+) -> None:
+    assert main(["-c", str(sandbox / "config.toml"), "--json", "config", "options", *wanted]) == 0
+    data = json.loads(capsys.readouterr().out)["data"]
+    named = [it["key"] for it in data["settings"]] + [it["name"] for it in data["parts"]]
+    assert found in named and len(named) < 40
+    assert sorted(named) == sorted(name for g in data["groups"] for s in g["sections"] for name in s["items"])
+
+
+def found_by(wanted: str) -> list[str]:
+    found = narrowed(options(EMPTY), wanted)
+    return [name for group in found["groups"] for section in group["sections"] for name in section["items"]]
+
+
+@pytest.mark.parametrize(("typed", "known", "fit"), SEARCH["rule"])
+def test_words_fit_when_they_begin_so_or_have_one_wrong_letter(typed: str, known: str, fit: str) -> None:
+    assert (begins(typed, known), begins(typed, known, near=True)) == (fit == "exact", fit != "no")
+
+
+def test_words_that_people_use_lead_to_what_they_mean() -> None:
+    assert not [(typed, item) for typed, item in SEARCH["leads"] if item not in found_by(typed)]
+    assert {typed: found_by(typed) for typed in SEARCH["only"]} == SEARCH["only"]
+    assert not any(found_by(typed) for typed in SEARCH["nothing"])
+
+
+def test_each_key_and_password_is_found_by_its_name() -> None:
+    for key, secret in SECRETS.items():
+        assert "secrets" in found_by(key) and "secrets" in found_by(secret.label), key
+
+
+def test_switches_of_players_say_what_they_are_without_keys_of_the_config() -> None:
+    switches = [it for key, it in now().items() if re.fullmatch(r"sinks\.\w+\.enabled", key)]
+    assert switches and not [it["key"] for it in switches if re.search(r"\w\.\w+_\w", it["help"])]
+    assert not {"Playlists for device", "Playlists for folder"} & {it["label"] for it in switches}
+
+
+def test_the_steps_for_windows_name_the_switch_as_it_is() -> None:
+    [label] = [part.label for part in PARTS if part.name == "counting"]
+    assert f"\u201c{label}\u201d" in (ROOT / "docs" / "WINDOWS.md").read_text(encoding="utf-8")
+
+
+def test_more_words_only_go_with_options(sandbox: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    config = ["-c", str(sandbox / "config.toml"), "config"]
+    assert main([*config, "set", "play.player", "mpv", "hidden-word"]) != 0
+    said = capsys.readouterr()
+    assert "hidden-word" not in said.out + said.err
+
+
+def test_the_command_has_the_groups_in_order_and_says_when_nothing_is_found(
+    sandbox: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = str(sandbox / "config.toml")
+    assert main(["-c", config, "config", "options"]) == 0
+    printed = capsys.readouterr().out
+    assert [line for line in printed.splitlines() if line[:1].strip()] == [group.name for group in GROUPS]
+    assert main(["-c", config, "config", "options", "xqzt"]) == 0
+    assert "No setting is found by: xqzt" in capsys.readouterr().out
+
+
+def test_the_guide_has_the_groups_in_order() -> None:
+    guide = (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8")
+    rows = re.findall(
+        r"^\| \*\*(.+?)\*\* \| (.+?) \|$", guide.partition("### The settings\n")[2], re.MULTILINE
+    )
+    assert rows == [(group.name, " · ".join(s.title for s in group.sections)) for group in GROUPS]

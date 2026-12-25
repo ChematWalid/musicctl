@@ -62,8 +62,7 @@ fn a_login_goes_on_when_spotdl_is_installed() {
     let (client, mut harness) = start();
     answer(&client, "auth status", json!([{"service": "spotify", "state": "disconnected"}]));
     without_spotdl(&client, "auth spotify --start");
-    harness.app.page = Page::Settings;
-    harness.app.settings.show_accounts();
+    harness.app.model.show_setting("logins");
     until(&mut harness, "For your Liked Songs and private playlists.");
     harness.settle();
     harness.click(Role::Button, "Log in to Spotify");
@@ -253,8 +252,7 @@ fn what_is_there_and_still_missing_ends_with_its_error() {
     without_spotdl(&client, "auth spotify --start");
     answer(&client, "setup --programs", there.clone());
     answer(&client, "auth status", json!([{"service": "spotify", "state": "disconnected"}]));
-    harness.app.page = Page::Settings;
-    harness.app.settings.show_accounts();
+    harness.app.model.show_setting("logins");
     until(&mut harness, "For your Liked Songs and private playlists.");
     harness.settle();
     harness.click(Role::Button, "Log in to Spotify");

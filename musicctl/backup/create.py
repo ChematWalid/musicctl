@@ -21,12 +21,16 @@ from ..history.lastfm import session_path
 from ..platform.files import remove, replace
 from ..platform.reading import read_text
 from ..services.ytmusic import auth_file
+from ..themes.file import read as read_theme
+from ..themes.file import text_of
+from ..themes.store import themes
 from ..ui.plural import count
 from .config import scrub_config
 from .layout import (
     CONFIG,
     FORMAT,
     MANIFEST,
+    THEMES,
     TRACK_SUFFIXES,
     is_state,
     name_problem,
@@ -47,6 +51,7 @@ class BackupReport:
     audio: int = 0
     state: list[str] = field(default_factory=list)
     config: bool = False
+    themes: int = 0
     secrets_left_out: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
 
@@ -77,6 +82,20 @@ def _playlists(cfg: MusicConfig, report: BackupReport) -> dict[str, str]:
         portable = [PlaylistEntry(e.duration, e.label, f"../tracks/{e.filename}") for e in entries]
         texts[f"playlists/{path.name}"] = M3U.dumps(portable)
         report.playlists += 1
+    return texts
+
+
+def _themes(cfg: MusicConfig, report: BackupReport) -> dict[str, str]:
+    """Those of the user, also when they were made with a newer version."""
+    texts: dict[str, str] = {}
+    for theme in themes(cfg):
+        if not theme.own:
+            continue
+        if problem := theme.problem or name_problem(theme.path.name) or name_problem(theme.name):
+            report.problems.append(f"{theme.path}: {problem}")
+            continue
+        texts[f"{THEMES}/{theme.path.name}"] = text_of(read_theme(theme.path.resolve()))
+        report.themes += 1
     return texts
 
 
@@ -116,7 +135,8 @@ def _collect(cfg: MusicConfig, audio: bool, report: BackupReport) -> tuple[dict[
     """`(texts, files)` by archive name; what cannot be read goes to `report.problems`."""
     logins = [SECRETS_PATH.expanduser(), auth_file(cfg), session_path(cfg)]
     report.secrets_left_out = [str(p) for p in logins if p.is_file()]
-    texts = _config(cfg, report) | _playlists(cfg, report) | _state(cfg, logins, report)
+    texts = _config(cfg, report) | _playlists(cfg, report) | _themes(cfg, report)
+    texts |= _state(cfg, logins, report)
     return texts, _tracks(cfg, audio, report)
 
 

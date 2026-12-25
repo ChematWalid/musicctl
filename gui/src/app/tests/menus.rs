@@ -82,6 +82,8 @@ fn a_submenu_opens_in_its_place_and_escape_goes_back_one_step() {
 #[test]
 fn a_right_click_on_a_name_or_button_in_a_row_is_one_on_the_row() {
     let (_, mut harness) = start();
+    harness.resize(1200, 1200);
+    harness.settle();
     let artists: Vec<_> = harness.all(Role::Link).into_iter().filter(|it| it.name() == Some("A")).collect();
     harness.secondary_click_at(artists[1].center());
     harness.settle();

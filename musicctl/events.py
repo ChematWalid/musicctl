@@ -18,6 +18,7 @@ from .core.favourites import favourites_path
 from .ops.bring_batch import with_states
 from .services.control import follow
 from .smart.warm import Stamp, stamp
+from .themes.store import folder as themes_folder
 
 log = logging.getLogger("musicctl")
 
@@ -39,9 +40,9 @@ in a thread of its own until the last client is gone.
 
 
 def _about_playlists(cfg: MusicConfig) -> list[tuple[int, int] | None]:
-    """The state of the files that say more about playlists than their own: the pins, and the rules."""
+    """The state of the files that say more than those of the playlists: the pins, the rules, and the themes."""
     found: list[tuple[int, int] | None] = []
-    for path in (favourites_path(cfg.state_dir), cfg.path):
+    for path in (favourites_path(cfg.state_dir), cfg.path, *sorted(themes_folder(cfg).glob("*.toml"))):
         try:
             st = path.stat() if path else None
         except FileNotFoundError:

@@ -1,0 +1,37 @@
+name = "Studio"
+format = 1
+about = "More songs at once, and no colour but that of the covers."
+sides = "both"
+now_playing = "plain"
+corners = 2
+row_height = 26
+control_height = 28
+text_size = 13
+motion = "less"
+
+[light]
+background = "#f2f2f2"
+surface = "#fafafa"
+shelf = "#e8e8e8"
+text = "#141414"
+quiet_text = "#535353"
+accent = "#303030"
+error = "#a3000e"
+success = "#15803d"
+warning = "#b45309"
+muted = "#dddddd"
+button = "#d8d8d8"
+border = "#d0d0d0"
+strong_border = "#a8a8a8"
+
+[dark]
+background = "#1b1b1b"
+surface = "#232323"
+shelf = "#141414"
+text = "#ededed"
+quiet_text = "#acacac"
+accent = "#e0e0e0"
+muted = "#303030"
+button = "#383838"
+border = "#333333"
+strong_border = "#555555"

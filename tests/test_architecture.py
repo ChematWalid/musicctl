@@ -483,7 +483,7 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
 """What may break a rule, and why."""
 
 
-PYTHON = ("musicctl", "tests", "gui/click-through", "packaging")
+PYTHON = ("musicctl", "tests", "gui/click-through", "packaging", ".github")
 """Where there is Python; other folders have what is built or installed."""
 
 

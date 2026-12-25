@@ -9,6 +9,8 @@ use super::problem::{Action, Problem};
 
 /// What a new user meets, see `musicctl/errors.py`.
 const NOTHING_YET: &str = "NothingYetError";
+/// What was stopped, see `musicctl/core/jobs.py`.
+const CANCELLED: &str = "JobCancelled";
 
 /// What `musicctl --json` answers, see `musicctl/ui/output.py`.
 #[derive(Clone, Debug, Deserialize)]
@@ -90,6 +92,10 @@ impl Envelope {
         self.error.as_ref().is_some_and(|e| {
             e.kind == "ExitCode" && (e.message.is_empty() || self.meta.warnings.contains(&e.message))
         })
+    }
+
+    pub fn was_cancelled(&self) -> bool {
+        self.error.as_ref().is_some_and(|error| error.kind == CANCELLED)
     }
 
     pub fn missing_program(&self) -> Option<String> {

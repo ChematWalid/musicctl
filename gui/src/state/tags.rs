@@ -131,19 +131,13 @@ impl Shared {
         file: String,
         (done, next): (String, &'static str),
     ) {
-        self.editing = true;
-        self.call(
-            ui,
-            move |client| client.command(&args),
-            move |model, ui, result| {
-                model.shared.editing = false;
-                match result.map_err(Problem::from).and_then(Envelope::worked) {
-                    Ok(_) => tags_changed(model, ui, file, &done, next),
-                    Err(error) if ui.is_dialog_open(EDIT_TAGS) => model.forms.tags.error = Some(error.text),
-                    Err(error) => model.shared.error = Some(error),
-                }
-            },
-        );
+        self.change(ui, args, move |model, ui, result| {
+            match result.map_err(Problem::from).and_then(Envelope::worked) {
+                Ok(_) => tags_changed(model, ui, file, &done, next),
+                Err(error) if ui.is_dialog_open(EDIT_TAGS) => model.forms.tags.error = Some(error.text),
+                Err(error) => model.shared.error = Some(error),
+            }
+        });
     }
 }
 

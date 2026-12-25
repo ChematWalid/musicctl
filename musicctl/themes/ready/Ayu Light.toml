@@ -1,0 +1,25 @@
+name = "Ayu Light"
+format = 1
+about = "Almost white, with the orange of Ayu."
+family = "Ayu"
+source = "https://github.com/ayu-theme/ayu-colors"
+licence = "MIT"
+tags = ["light"]
+sides = "light"
+
+[light]
+background = "#f8f9fa"
+surface = "#ffffff"
+shelf = "#ebeef0"
+text = "#5c6166"
+quiet_text = "#828e9f"
+accent = "#fa8532"
+error = "#e65050"
+muted = "#dce0e4"
+button = "#dce0e4"
+border = "#e7eaed"
+strong_border = "#adaeb1"
+success = "#6cbf43"
+warning = "#f29718"
+hint = "#5c6166"
+hint_text = "#f8f9fa"

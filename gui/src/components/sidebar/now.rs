@@ -5,13 +5,15 @@
 use cpui::{IconName, Ui};
 
 use super::SidebarForm;
-use crate::components::activity::cancel_button;
+use crate::components::activity::{calling_off, cancel_button};
 use crate::components::problem::offline;
+use crate::state::changing::CallOff;
 use crate::state::jobs::Job;
 use crate::theme::space;
 
 /// Said while a change takes long.
 const WORKING: &str = "Working on it…";
+const CALL_OFF: &str = "Cancel the change";
 
 /// What there is to say now.
 #[derive(Clone, Copy, Default)]
@@ -21,7 +23,7 @@ pub struct Now<'a> {
     /// The work that started first, and how many more there are.
     pub job: Option<(&'a Job, usize)>,
     /// A change takes long. It is no job: nothing tells how far it is.
-    pub slow: bool,
+    pub slow: Option<CallOff>,
 }
 
 pub enum NowEvent {
@@ -29,10 +31,12 @@ pub enum NowEvent {
     Show,
     /// Cancel the work with this number.
     Cancel(u64),
+    /// Cancel the change that takes long.
+    CallOff,
 }
 
 impl<'a> Now<'a> {
-    pub fn new(offline: Option<&'a str>, jobs: &'a [Job], slow: bool) -> Now<'a> {
+    pub fn new(offline: Option<&'a str>, jobs: &'a [Job], slow: Option<CallOff>) -> Now<'a> {
         let mut running = jobs.iter().rev().filter(|job| job.result.is_none());
         Now { offline, job: running.next().map(|first| (first, running.count())), slow }
     }
@@ -51,8 +55,16 @@ impl<'a> Now<'a> {
             let sign = ui.button(name).icon(IconName::Warning).icon_only().ghost().small();
             sign.tooltip(format_args!("{name}: {why}"));
         }
-        if self.slow {
+        let mut called_off = false;
+        if let Some(way) = self.slow {
             ui.button(WORKING).icon(IconName::Clock).icon_only().ghost().small().tooltip(WORKING);
+            if way == CallOff::Possible {
+                let cross = ui.button(CALL_OFF).icon(IconName::Close).icon_only().ghost().small();
+                called_off = cross.tooltip(CALL_OFF).clicked();
+            }
+        }
+        if called_off {
+            return Some(NowEvent::CallOff);
         }
         let (job, _) = self.job?;
         let button = ui.button("Show activity").icon(IconName::Clock).icon_only().ghost().small();
@@ -64,16 +76,20 @@ impl<'a> Now<'a> {
         if let Some(why) = self.offline {
             offline(ui, why);
         }
-        if self.slow {
-            ui.row().w_fill().px(space::SMALL).pt(space::SMALL).gap(space::SMALL).items_center().children(
-                |ui| {
-                    ui.spinner();
-                    ui.text(WORKING).text_sm();
-                },
-            );
-        }
-        self.job.and_then(|(job, more)| work(ui, job, more))
+        let called_off = self.slow.is_some_and(|way| slow_change(ui, way));
+        let event = self.job.and_then(|(job, more)| work(ui, job, more));
+        if called_off { Some(NowEvent::CallOff) } else { event }
     }
+}
+
+/// Returns whether somebody wants to call it off.
+fn slow_change(ui: &mut Ui<'_>, way: CallOff) -> bool {
+    let row = ui.row().w_fill().px(space::SMALL).pt(space::SMALL).gap(space::SMALL).items_center();
+    row.children(|ui| {
+        ui.spinner();
+        ui.text(WORKING).text_sm().truncate().w_fill();
+        way != CallOff::Impossible && calling_off(ui, way == CallOff::Asked).aria_label(CALL_OFF).clicked()
+    })
 }
 
 fn work(ui: &mut Ui<'_>, job: &Job, more: usize) -> Option<NowEvent> {

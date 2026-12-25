@@ -1,0 +1,25 @@
+name = "Everforest Light"
+format = 1
+about = "Soft green and cream, as in a wood in summer."
+family = "Everforest"
+source = "https://github.com/sainnhe/everforest"
+licence = "MIT"
+tags = ["light"]
+sides = "light"
+
+[light]
+background = "#fdf6e3"
+surface = "#f4f0d9"
+shelf = "#efebd4"
+text = "#5c6a72"
+quiet_text = "#708089"
+accent = "#93b259"
+error = "#f85552"
+muted = "#e6e2cc"
+button = "#e0dcc7"
+border = "#e0dcc7"
+strong_border = "#a6b0a0"
+success = "#35a77c"
+warning = "#dfa000"
+hint = "#5c6a72"
+hint_text = "#fdf6e3"

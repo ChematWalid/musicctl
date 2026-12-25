@@ -2,13 +2,13 @@
 
 use std::fmt::Display;
 
-use cpui::{Toast, Ui};
+use cpui::Ui;
 use serde_json::Value;
 
 use super::envelope::Envelope;
 use super::job_report::report;
 use super::library::Source;
-use super::message::message;
+use super::message::{Toast, message};
 use super::model::Model;
 use super::problem::Problem;
 use super::queue::Queue;
@@ -42,33 +42,27 @@ impl Shared {
         done: impl Into<String>,
         then: impl FnOnce(&mut Model, &mut Ui<'_>) + Send + 'static,
     ) {
-        self.editing = true;
         let done = done.into();
-        self.call(
-            ui,
-            move |client| client.command(&args),
-            move |model, ui, result| {
-                model.shared.editing = false;
-                model.shared.stale = true;
-                match result {
-                    Ok(e) if e.ok => {
-                        let toast = message(ui, done).success();
-                        let way = e.meta.actions.iter().find_map(|action| model.shared.remedy(*action));
-                        let toast = match way {
-                            Some((name, command)) => toast.action(name, command),
-                            None => toast,
-                        };
-                        drop(match e.meta.warnings.as_slice() {
-                            [] => toast,
-                            warnings => toast.description(warnings.join("\n")).persistent(),
-                        });
-                        then(model, ui);
-                    }
-                    Ok(e) => model.shared.refused(e.problem()),
-                    Err(error) => model.shared.refused(error.into()),
+        self.change(ui, args, move |model, ui, result| {
+            model.shared.stale = true;
+            match result {
+                Ok(e) if e.ok => {
+                    let toast = message(ui, done).success();
+                    let way = e.meta.actions.iter().find_map(|action| model.shared.remedy(*action));
+                    let toast = match way {
+                        Some((name, command)) => toast.action(name, command),
+                        None => toast,
+                    };
+                    drop(match e.meta.warnings.as_slice() {
+                        [] => toast,
+                        warnings => toast.description(warnings.join("\n")).persistent(),
+                    });
+                    then(model, ui);
                 }
-            },
-        );
+                Ok(e) => model.shared.refused(e.problem()),
+                Err(error) => model.shared.refused(error.into()),
+            }
+        });
     }
 
     /// Says `why` nothing was done. A setting may be shown as if it was.
@@ -92,54 +86,43 @@ impl Shared {
         done: impl FnOnce(&str) -> String + Send + 'static,
         then: impl FnOnce(&mut Model, &mut Ui<'_>, String) + Send + 'static,
     ) {
-        self.editing = true;
         let playlist = playlist.to_owned();
-        self.call(
-            ui,
-            move |client| client.command(&args),
-            move |model, ui, result| {
-                let saved = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
-                let saved = saved.unwrap_or(&playlist).to_owned();
-                if model.shared.edited(ui, saved.clone(), &done(&saved), "Undo", result) {
-                    then(model, ui, saved);
-                }
-            },
-        );
+        self.change(ui, args, move |model, ui, result| {
+            let saved = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
+            let saved = saved.unwrap_or(&playlist).to_owned();
+            if model.shared.edited(ui, saved.clone(), &done(&saved), "Undo", result) {
+                then(model, ui, saved);
+            }
+        });
     }
 
     /// Runs `args`, which add songs to the end of `playlist`, and says how many are new there.
     ///
     /// When nothing was changed there is no Undo, which would take back an older change.
     pub fn add_songs(&mut self, ui: &Ui<'_>, playlist: &str, args: Vec<String>) {
-        self.editing = true;
         let playlist = playlist.to_owned();
-        self.call(
-            ui,
-            move |client| client.command(&args),
-            move |model, ui, result| {
-                let shared = &mut model.shared;
-                let saved = result.as_ref().ok().and_then(|e| e.data["actions"][0]["playlist"].as_str());
-                let playlist = saved.map_or(playlist, str::to_owned);
-                let added = result.as_ref().ok().filter(|e| e.ok).and_then(|e| added(&e.data));
-                match added {
-                    Some((0, skipped)) => {
-                        shared.editing = false;
-                        let there = if skipped == 1 { "It is" } else { "They are" };
-                        message(ui, format!("{there} in {playlist} already")).key("edit");
-                    }
-                    _ => {
-                        let songs = added.map_or("songs".to_owned(), |(added, _)| count_tracks(added));
-                        shared.edited(
-                            ui,
-                            playlist.clone(),
-                            &format!("Added {songs} to {playlist}"),
-                            "Undo",
-                            result,
-                        );
-                    }
+        self.change(ui, args, move |model, ui, result| {
+            let shared = &mut model.shared;
+            let saved = result.as_ref().ok().and_then(|e| e.data["actions"][0]["playlist"].as_str());
+            let playlist = saved.map_or(playlist, str::to_owned);
+            let added = result.as_ref().ok().filter(|e| e.ok).and_then(|e| added(&e.data));
+            match added {
+                Some((0, skipped)) => {
+                    let there = if skipped == 1 { "It is" } else { "They are" };
+                    message(ui, format!("{there} in {playlist} already")).key("edit");
                 }
-            },
-        );
+                _ => {
+                    let songs = added.map_or("songs".to_owned(), |(added, _)| count_tracks(added));
+                    shared.edited(
+                        ui,
+                        playlist.clone(),
+                        &format!("Added {songs} to {playlist}"),
+                        "Undo",
+                        result,
+                    );
+                }
+            }
+        });
     }
 
     /// Restores what was changed last; for a playlist, tags or the queue a second time, the change itself.
@@ -147,6 +130,7 @@ impl Shared {
         match self.undo.clone() {
             Some(Undo::Playlist(playlist)) if !self.editing => self.undo_in(ui, playlist, "Redo"),
             Some(Undo::Tags(file)) if !self.editing => self.undo_tags(ui, file),
+            Some(Undo::Themes) if !self.editing => self.undo_themes(ui),
             Some(Undo::Queue) => queue.undo(ui, self),
             Some(Undo::Dismissed(url)) => suggestions.restore(ui, self, url),
             _ => {}
@@ -155,23 +139,18 @@ impl Shared {
 
     /// Restores `playlist` as it was before its last change.
     pub fn undo_in(&mut self, ui: &mut Ui<'_>, playlist: String, next: &'static str) {
-        self.editing = true;
         let args = args!["undo", "--", playlist.as_str()];
-        self.call(
-            ui,
-            move |client| client.command(&args),
-            move |model, ui, result| {
-                let restored = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
-                let restored = restored.unwrap_or(&playlist).to_owned();
-                let done = format!("Undid the last change of {restored}");
-                if model.shared.edited(ui, restored.clone(), &done, next, result)
-                    && restored != playlist
-                    && model.browse.source == Source::Playlist(playlist)
-                {
-                    model.open(ui, Source::Playlist(restored));
-                }
-            },
-        );
+        self.change(ui, args, move |model, ui, result| {
+            let restored = result.as_ref().ok().and_then(|e| e.data["playlist"].as_str());
+            let restored = restored.unwrap_or(&playlist).to_owned();
+            let done = format!("Undid the last change of {restored}");
+            if model.shared.edited(ui, restored.clone(), &done, next, result)
+                && restored != playlist
+                && model.browse.source == Source::Playlist(playlist)
+            {
+                model.open(ui, Source::Playlist(restored));
+            }
+        });
     }
 
     /// Offers to undo a change that a job made to `playlist`.
@@ -193,7 +172,6 @@ impl Shared {
         next: &str,
         result: Result<Envelope, String>,
     ) -> bool {
-        self.editing = false;
         self.stale = true;
         match result.map_err(Problem::from).and_then(Envelope::worked) {
             Ok(envelope) => {

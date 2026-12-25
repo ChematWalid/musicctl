@@ -1,0 +1,23 @@
+name = "Lavender Field"
+format = 1
+about = "Light violet in rows, with dark stems."
+family = "Lavender Field"
+tags = ["light", "colourful"]
+sides = "light"
+
+[light]
+background = "#f0eafb"
+surface = "#faf7ff"
+shelf = "#ddd2f4"
+text = "#2e2350"
+quiet_text = "#584b7d"
+accent = "#6433b5"
+error = "#a81e33"
+muted = "#e6ddf8"
+button = "#cfc1ee"
+border = "#cfc3ea"
+strong_border = "#9581c4"
+success = "#37784a"
+warning = "#986000"
+hint = "#2e2350"
+hint_text = "#f0eafb"

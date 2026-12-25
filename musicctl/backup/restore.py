@@ -26,14 +26,19 @@ from ..errors import MusicctlError
 from ..formats.m3u import M3U
 from ..history.journal import FILENAMES as PLAYS
 from ..platform.files import read_bytes, remove, replace
+from ..platform.names import same_file
 from ..platform.reading import read_if_there
+from ..themes.store import folder as themes_folder
+from ..themes.store import themes
 from .archive import Contents, read_archive
 from .config import merge_config, without_searches
 from .create import create_backup
 from .layout import (
     PINS,
     private,
+    shown,
 )
+from .names import clean_playlists, clean_themes
 from .state import merge_state, parse_plays
 
 log = logging.getLogger("musicctl")
@@ -45,11 +50,14 @@ class RestoreReport:
     What a restore changed.
 
     Attributes:
+        themes_not_used: Those that this version cannot read, with the reason.
         config: "restored", "unchanged" or "none".
         queries_not_used: Of `spotify.queries`, those that are no links: see `without_searches`.
     """
 
     playlists: list[str]
+    themes: list[str]
+    themes_not_used: list[str]
     state: list[str]
     lyrics: int
     audio_added: int
@@ -101,7 +109,9 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
         MusicctlError: If the archive or the resulting config is not usable, or the disk is too small.
     """
     contents = read_archive(zf)
+    clean_themes(contents, [theme.name for theme in themes(cfg)])
     new_cfg, new_config, unused, queries = _config_after(cfg, contents, with_paths)
+    clean_playlists(contents, PlaylistStore(new_cfg).names())
     tracks = new_cfg.tracks_dir
     audio = {n for n in contents.tracks if Path(n).suffix.lower() in AUDIO_EXTENSIONS}
     kept = {n for n in audio if os.path.lexists(tracks / n)}
@@ -115,6 +125,10 @@ def plan_restore(cfg: MusicConfig, zf: zipfile.ZipFile, with_paths: bool = False
     wanted = {e.filename for entries in contents.playlists.values() for e in entries}
     report = RestoreReport(
         playlists=list(contents.playlists),
+        themes=[Path(name).stem for name in contents.themes],
+        themes_not_used=[
+            shown(f"{Path(name).stem}: {why}") for name, why in contents.themes_not_used.items()
+        ],
         state=list(contents.state),
         lyrics=len(contents.tracks) - len(audio),
         audio_added=len(audio - kept),
@@ -132,7 +146,7 @@ def apply_restore(
     cfg: MusicConfig, zf: zipfile.ZipFile, plan: Plan, progress: StepProgress = no_progress
 ) -> RestoreReport:
     """
-    Save the current state as a backup, then write the planned files (the caller holds the lock).
+    Save the current state as a backup, then write the planned files (the caller holds the library and the themes).
 
     A config that is a symlink stays one.
     """
@@ -157,6 +171,7 @@ def apply_restore(
                 for e in entries
             ]
             store.save(name, local)
+    _write_themes(cfg, plan.contents.themes)
     if plan.new_config is not None and cfg.path is not None:
         target = cfg.path.resolve()
         if target.is_file():
@@ -200,15 +215,32 @@ def _write_tracks(
         progress(done, len(tracks), name)
 
 
+def _write_themes(cfg: MusicConfig, texts: dict[str, str]) -> None:
+    """A theme that cannot be used is not in the safety backup, so it is set aside. A link stays one."""
+    unusable = {same_file(theme.path.name): theme.problem for theme in themes(cfg) if theme.problem}
+    for name, text in texts.items():
+        target = (themes_folder(cfg) / name).resolve()
+        if (problem := unusable.get(same_file(name))) and os.path.lexists(target):
+            _set_aside(target, problem)
+        atomic_write_text(target, text)
+
+
+def _set_aside(path: Path, why: object) -> None:
+    """Rename a file to `<name>.unreadable`, or with a number behind it where there is one already."""
+    aside, number = path.with_name(f"{path.name}.unreadable"), 2
+    while os.path.lexists(aside):
+        aside, number = path.with_name(f"{path.name}.unreadable-{number}"), number + 1
+    log.warning("%s was unreadable (%s); kept as %s", path, why, aside.name)
+    replace(path, aside)
+
+
 def _set_aside_if_unreadable(path: Path, parse: Any) -> Any:
-    """Parsed contents of `path`; a damaged file is renamed to `<name>.unreadable` (None then)."""
+    """Parsed contents of `path`; a damaged file is set aside (None then)."""
     try:
         text = read_if_there(path)
         return None if text is None else parse(text)
     except ValueError as exc:
-        aside = path.with_name(f"{path.name}.unreadable")
-        log.warning("%s was unreadable (%s); kept as %s", path, exc, aside.name)
-        replace(path, aside)
+        _set_aside(path, exc)
         return None
 
 

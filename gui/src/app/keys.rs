@@ -15,6 +15,7 @@ use crate::state::model::Model;
 use crate::state::player::Player;
 use crate::state::shared::Undo;
 use crate::state::sorting::Order;
+use crate::state::themes::Draft;
 
 /// What Shift with an arrow skips, in seconds, and Ctrl with an arrow changes the volume by.
 const SKIP: f64 = 10.0;
@@ -127,22 +128,14 @@ impl Gui {
     /// The arrows are taken as they were pressed: what has the focus, such as an entry of the sidebar, may
     /// take them for itself.
     fn commands(&mut self, ui: &mut Ui<'_>) {
-        let pressed = &ui.input().shortcuts;
-        let pressed = keymap().keys(Command::Back).any(|key| pressed.contains(&key));
-        if pressed || ui.action(Command::Back) || ui.back_pressed() {
+        if by_key(ui, Command::Back) || ui.action(Command::Back) || ui.back_pressed() {
             self.back(ui);
         }
         if ui.action(Command::Like) {
             self.like_playing(ui);
         }
         if ui.action(Command::Undo) {
-            let Model { shared, queue, suggestions, smart, page, .. } = &mut self.model;
-            if let Some(Undo::Rule(unsaved)) = shared.undo.take_if(|undo| matches!(undo, Undo::Rule(_))) {
-                smart.restore(*unsaved);
-                *page = Page::Smart;
-            } else {
-                shared.undo(ui, queue, suggestions);
-            }
+            self.undo(ui);
         }
         if ui.action(Command::Details) && self.page == Page::Tracks {
             self.tracks.toggle_details(ui, &self.model.shared, &mut self.model.browse);
@@ -154,6 +147,24 @@ impl Gui {
             self.model.suggestions.preview_next(ui, &mut self.model.shared);
         }
     }
+
+    /// In the editor of a theme the key is for its fields, so that it never changes a playlist from there.
+    fn undo(&mut self, ui: &mut Ui<'_>) {
+        let Model { shared, queue, suggestions, smart, page, themes, window, .. } = &mut self.model;
+        if themes.editing && *page == Page::Settings && by_key(ui, Command::Undo) {
+            window.state.theme_draft.iter_mut().for_each(Draft::undo);
+        } else if let Some(Undo::Rule(unsaved)) = shared.undo.take_if(|undo| matches!(undo, Undo::Rule(_))) {
+            smart.restore(*unsaved);
+            *page = Page::Smart;
+        } else {
+            shared.undo(ui, queue, suggestions);
+        }
+    }
+}
+
+/// Whether a key of `command` was pressed, and not a button for it.
+fn by_key(ui: &Ui<'_>, command: Command) -> bool {
+    keymap().keys(command).any(|key| ui.input().shortcuts.contains(&key))
 }
 
 /// Whether a key of `command` was pressed. Takes it from the widgets.

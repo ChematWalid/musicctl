@@ -1,6 +1,7 @@
 //! What helps, as a button beside a message.
 
 use super::features::{answer, until, until_called};
+use super::settings::is_open;
 use super::*;
 use crate::state::problem::{Action, Problem};
 use crate::state::remedy::remedy;
@@ -18,10 +19,6 @@ fn used(action: Action) -> (Arc<Fake>, Harness<Gui>) {
     harness.click(Role::Button, remedy(action).unwrap().0);
     harness.settle();
     (client, harness)
-}
-
-fn tab(harness: &Harness<Gui>, name: &str) -> bool {
-    harness.get(Role::Tab, name).node.is_selected() == Some(true)
 }
 
 #[test]
@@ -44,7 +41,7 @@ fn an_action_leads_to_its_page() {
         (Action::ShowLibrary, "Library"),
         (Action::AddSongs, "Library"),
     ] {
-        assert!(tab(&used(action).1, name), "{action:?}");
+        assert!(is_open(&used(action).1, name), "{action:?}");
     }
 }
 
@@ -90,7 +87,7 @@ fn a_list_that_cannot_be_read_has_its_button() {
     until(&mut harness, "The disk is gone.");
     harness.settle();
     harness.click(Role::Button, "Show the folders");
-    draw_until(&mut harness, "the folders", |harness| tab(harness, "Library"));
+    draw_until(&mut harness, "the folders", |harness| is_open(harness, "Library"));
 }
 
 #[test]
