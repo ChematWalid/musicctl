@@ -52,14 +52,8 @@ PAGES = {
     "Activity": "From timers",
 }
 """The entries of the sidebar that nothing else opens, each with what is only on its page."""
-TABS = {
-    "Options": "When the GUI closes",
-    "Library": "Run the setup again",
-    "Accounts": "Keys and passwords",
-    "Phone": "Your songs on the phone",
-    "Advanced": "Players whose plays are counted",
-}
-"""The tabs of the settings, each with what is only there."""
+SETTINGS = Path(__file__).with_name("settings.json")
+"""The groups of the settings, each with what is only there. A test of the GUI goes through them too."""
 
 
 def run(*command: str) -> str:
@@ -252,10 +246,10 @@ def with_library(gui: Gui) -> None:
         gui.shows(there)
         gui.keep(f"page-{page}")
     gui.click("Settings")
-    for tab, there in TABS.items():
-        gui.click(tab, "page tab")
+    for group, there in json.loads(SETTINGS.read_text(encoding="utf-8")).items():
+        gui.click(f"{group} settings", "link")
         gui.shows(there)
-        gui.keep(f"settings-{tab}")
+        gui.keep(f"settings-{group}")
 
 
 def without_anything(program: str, home: Path, pictures: Path) -> None:

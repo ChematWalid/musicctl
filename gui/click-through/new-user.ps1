@@ -38,7 +38,7 @@ foreach ($part in $parts) {
 "Part: the same login, and spotDL is installed for it"
 Open-Window $Program
 Invoke-Click "Settings" "link"
-Invoke-Click "Accounts" "page tab"
+Invoke-Click "Accounts settings" "link"
 Invoke-Click "Log in to YouTube Music"
 Wait-Shown "Not now"
 Invoke-Click "Install spotDL" "button"

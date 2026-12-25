@@ -126,7 +126,7 @@ try {
     [void](Wait-For "what was found" { Find-Element "Glass Towers" })
     Save-Picture "5-search"
     Invoke-Click "Settings"
-    [void](Wait-For "the settings" { Find-Element "When the GUI closes" })
+    [void](Wait-For "the settings" { Find-Element "Find a setting" })
     Save-Picture "6-settings"
     Assert-Server
 } finally {

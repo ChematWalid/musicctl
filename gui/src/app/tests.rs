@@ -62,6 +62,7 @@ mod tag_dialog;
 mod taste;
 mod themes;
 mod tools;
+mod tours;
 mod updated;
 mod waiting;
 mod ways;

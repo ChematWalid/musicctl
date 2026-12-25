@@ -79,16 +79,19 @@
       ["shows", "From timers"],
       ["keep", "nobody-activity"],
       ["click", "Settings", "link"],
-      ["shows", "When the GUI closes"],
+      ["shows", "Find a setting"],
+      ["shows", "Find a theme"],
+      ["keep", "nobody-settings"],
+      ["click", "Recommendations settings", "link"],
       ["shows", "Genres that you like"],
-      ["keep", "nobody-settings"]
+      ["keep", "nobody-settings-recommendations"]
     ]
   },
   {
     "part": "Something that needs a program that is missing, which is offered and not wanted now",
     "steps": [
       ["click", "Settings", "link"],
-      ["click", "Accounts", "page tab"],
+      ["click", "Accounts settings", "link"],
       ["click", "Log in to YouTube Music"],
       ["shows", "“Log in to YouTube Music” needs spotDL*"],
       ["shows", "Install spotDL"],
