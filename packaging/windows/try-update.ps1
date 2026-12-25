@@ -87,11 +87,17 @@ function Invoke-Update {
     }
 }
 
-function Assert-Installed([string]$Version, [string]$After) {
+function Assert-Works([string]$Version, [string]$After) {
+    <# .SYNOPSIS
+    The files are those of $Version, whatever Windows lists. #>
     $command = & "$app\musicctl.exe" --version
     Assert ("$command".EndsWith(" $Version")) "the command is $Version after $After"
-    Assert ((Get-Version) -eq $Version) "Windows lists $Version after $After"
     Assert ((Get-Item "$app\musicctl-gui.exe").VersionInfo.ProductVersion -like "$Version*") "the GUI is $Version after $After"
+}
+
+function Assert-Installed([string]$Version, [string]$After) {
+    Assert-Works $Version $After
+    Assert ((Get-Version) -eq $Version) "Windows lists $Version after $After"
     Assert (@(Get-Process musicctl-gui).Count -eq 1) "one GUI is open after $After"
     Assert (@(Get-ChildItem $app -Filter "*-version").Count -eq 0) "nothing of another version is left after $After"
     Assert ((Get-Process mpv).Id -eq $player) "the music went on during $After"

@@ -54,9 +54,17 @@ end;
 
 procedure ReleaseTasks;
 begin
-  if TasksAreOff then
+  if TasksAreOff and NewVersionIsComplete then
+    RunPowerShell(FmtMessage(TurnOnTasks, [SafetyTask]))
+  else if TasksAreOff then
     RunPowerShell(TurnOnScript);
   TasksAreOff := False;
+end;
+
+procedure KeepNewVersion;
+begin
+  ForgetOldVersion;
+  ReleaseTasks;
 end;
 
 procedure DeinitializeSetup;

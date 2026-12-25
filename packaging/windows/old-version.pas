@@ -1,5 +1,6 @@
 { The version before is kept beside the new one until that is complete. A setup that fails, or that is ended, so leaves
-  a musicctl that works: PutBackOldVersion runs at its end, or in the safety task of tasks.pas. }
+  a musicctl that works: PutBackOldVersion runs at its end, or in the safety task of tasks.pas. Inno Setup comes to
+  ssPostInstall only after the section Run, whose first entry turns the tasks on: the old version is forgotten before. }
 const
   PartsOfAVersion = '_internal|musicctl.exe|musicctl-gui.exe';
   OldVersion = 'old-version';
@@ -11,6 +12,9 @@ const
     '@(Get-ChildItem -LiteralPath $old) | ForEach-Object { $place = [IO.Path]::Combine(''%1'', $_.Name); ' +
     'Remove-Item -LiteralPath $place -Recurse -Force -ErrorAction SilentlyContinue; ' +
     '[IO.Directory]::Move($_.FullName, $place) }; [IO.Directory]::Delete($old) }; ';
+
+var
+  NewVersionIsComplete: Boolean;
 
 function InApp(Name: String): String;
 begin
@@ -52,6 +56,9 @@ end;
 
 procedure ForgetOldVersion;
 begin
-  if DirExists(InApp(OldVersion)) and IsMoved(OldVersion, FormerVersion) then
-    DelTree(InApp(FormerVersion), True, True, True);
+  NewVersionIsComplete := True;
+  if IsMoved(OldVersion, FormerVersion) then
+    DelTree(InApp(FormerVersion), True, True, True)
+  else if not DelTree(InApp(OldVersion), True, True, True) then
+    Log('Files of the version before are still in ' + InApp(OldVersion));
 end;

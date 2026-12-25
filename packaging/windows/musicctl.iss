@@ -48,7 +48,7 @@ Name: "{autoprograms}\musicctl"; Filename: "{app}\musicctl-gui.exe"
 
 [Run]
 Filename: "{app}\musicctl-gui.exe"; Description: "Open musicctl"; Flags: nowait postinstall skipifsilent
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion; BeforeInstall: ReleaseTasks
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-ScheduledTask musicctl-* | Where-Object {{ $_.State -ne 'Disabled' -and $_.Triggers.Repetition.Interval } | Start-ScheduledTask"""; Flags: runhidden; Check: ReplacesAVersion; BeforeInstall: KeepNewVersion
 Filename: "{app}\musicctl-gui.exe"; Flags: nowait skipifnotsilent; Check: GuiWasOpen
 
 [UninstallRun]
@@ -173,8 +173,12 @@ begin
     WizardForm.CancelButton.Visible := False;
     NameNextButton(nil);
   end;
-  if Page = wpFinished then
+  if Page = wpFinished then begin
     WizardForm.FinishedHeadingLabel.Caption := 'musicctl {#Version} is installed';
+    if OffersAreRead and (GetArrayLength(Offers) = 0) then
+      WizardForm.FinishedLabel.Caption := 'It is not known which programs are missing. musicctl offers mpv, yt-dlp ' +
+        'and others when it needs them.' + #13#10#13#10 + SetupMessage(msgClickFinish);
+  end;
 end;
 
 function PathWithout(Folder: String): String;
@@ -202,7 +206,6 @@ var
 begin
   Folder := ExpandConstant('{app}');
   if Step = ssPostInstall then begin
-    ForgetOldVersion;
     RegWriteExpandStringValue(HKCU, Environment, 'Path', PathWithout(Folder) + Folder);
     SaveUnticked;
     if WizardSilent and (ExpandConstant('{param:PROGRAMS}') <> '') then
