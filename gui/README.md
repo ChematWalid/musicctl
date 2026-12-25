@@ -163,19 +163,15 @@ own. The window takes its accent from the cover that plays, adjusted until text 
   is private, unless you choose otherwise. “Preview” in the question before a push also lists which videos are
   corrected. “Details” after it, or **Show the last push** here, has for each playlist how many songs were pushed and
   corrected, which were left out and why, and whether YouTube shows them yet. In a terminal: `musicctl -n sync`, `musicctl push ytmusic Liked --privacy UNLISTED`.
-<<<<<<< HEAD
-- **Settings**: groups at the left, or a choice of them where a small window has no room, and a field that finds a
-  setting by words, also by those that people use for it. A result opens the group at the setting. The groups come from
-  `musicctl config options`; the guide [lists them](../docs/GUIDE.md#the-settings). There are: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
-=======
 - **Settings, Appearance**: the themes as cards, each with a small picture of itself. Filter them (light, dark, pink, colourful,
   yours) or type a word; a click turns one on, and the menu on a card has its sides, a copy, a file to export, and for
   your own also change, rename and delete. The arrows go from card to card. Every change can be undone. What a theme makes
   hard to see is drawn a little lighter or darker, which the GUI says once; **Keep my colours** leaves them. In the
   editor the GUI itself shows each change at once, on every page. Close it and the theme from before is back, and what
   you changed waits as a draft. Drop a theme file on the GUI to import it. Ctrl+Shift+T brings the usual look back.
-- **Settings**: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
->>>>>>> work/themes
+- **Settings**: groups at the left, or a choice of them where a small window has no room, and a field that finds a
+  setting by words, also by those that people use for it. A result opens the group at the setting. The groups come from
+  `musicctl config options`; the guide [lists them](../docs/GUIDE.md#the-settings). There are: what happens to the music when the GUI closes, new recommendations each day (on or off, how many songs, at what time,
   on which days, from what, and whether their songs go again), “Count what I listen to”
   (a service of systemd that notes what players play, also while the GUI is closed; in a terminal:
   `musicctl timer enable watch`; where no systemd runs it is not offered, and the playlist of each day is made while
