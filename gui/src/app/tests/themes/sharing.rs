@@ -1,7 +1,5 @@
 //! What the menu of a theme does with its file, and themes from somewhere else.
 
-use std::path::Path;
-
 use super::*;
 
 fn menu_of(harness: &mut Harness<Gui>, name: &str) -> Vec<String> {
@@ -48,7 +46,7 @@ fn an_import_asks_for_a_name_if_there_is_one_and_says_what_it_left_out() {
         "error": {"type": "NameTakenError", "message": "There is a theme of that name", "exit_code": 2}});
     client.answers.lock().unwrap().insert(0, ("theme import".into(), taken));
     harness.app.shared.send(Box::new(|model, ui| {
-        model.shared.import_theme(ui, Path::new("/tmp/Night.toml"), None);
+        model.add_files(ui, vec!["/tmp/Night.toml".into()]);
     }));
     until_called(&client, &mut harness, "theme import");
     until(&mut harness, "There is a theme of that name already");
@@ -70,6 +68,76 @@ fn a_theme_that_is_dropped_on_the_gui_is_imported_and_songs_are_not() {
     harness.app.shared.send(Box::new(|model, ui| {
         model.add_files(ui, vec!["/tmp/Night.TOML".into(), "/tmp/Song.mp3".into()]);
     }));
+    until(&mut harness, "Copy 1 file into your library?");
+    harness.click(Role::Button, "Cancel");
     assert_eq!(until_called(&client, &mut harness, "theme import"), ["theme import -- /tmp/Night.TOML"]);
-    assert!(shows(&harness, "Copy 1 file into your library?"));
+}
+
+fn drop_two(harness: &mut Harness<Gui>) {
+    harness.app.shared.send(Box::new(|model, ui| {
+        model.add_files(ui, vec!["/tmp/Night.toml".into(), "/tmp/Day.toml".into()]);
+    }));
+}
+
+fn refuse(client: &Fake, line: &str, kind: &str, why: &str) {
+    let refused = json!({"ok": false, "data": null, "meta": {"warnings": []},
+        "error": {"type": kind, "message": why, "exit_code": 2}});
+    client.answers.lock().unwrap().insert(0, (line.into(), refused));
+}
+
+fn typed(harness: &Harness<Gui>) -> Option<&str> {
+    harness.app.shared.questions.prompt.as_ref().map(|asked| asked.value.as_str())
+}
+
+#[test]
+fn two_dropped_themes_with_taken_names_are_asked_for_one_after_the_other() {
+    let (client, mut harness) = start();
+    for name in ["Night", "Day"] {
+        refuse(&client, &format!("theme import -- /tmp/{name}.toml"), "NameTakenError", "taken");
+        answer(&client, &format!("theme import --name={name} 2"), json!({"theme": format!("{name} 2")}));
+    }
+    drop_two(&mut harness);
+    for name in ["Night", "Day"] {
+        draw_until(&mut harness, name, |harness| typed(harness) == Some(name));
+        harness.settle();
+        harness.key(Key::End);
+        harness.type_text(" 2");
+        harness.key(Key::Enter);
+        until_called(&client, &mut harness, &format!("theme import --name={name} 2 -- /tmp/{name}.toml"));
+    }
+    until(&mut harness, "Imported the themes Night 2 and Day 2. None is on yet.");
+    assert!(shows(&harness, "Undo takes back only the last one, Day 2."));
+    picture(&harness, "themes-two-imported");
+}
+
+#[test]
+fn dropped_themes_wait_while_somebody_types_in_a_dialog() {
+    let (client, mut harness) = start();
+    refuse(&client, "theme import", "NameTakenError", "taken");
+    harness.app.shared.send(Box::new(|model, ui| {
+        model.shared.prompt(ui, "New playlist", "Name", "", "Create", |_, _, _| {});
+    }));
+    harness.settle();
+    harness.type_text("Songs for the long drive");
+    drop_two(&mut harness);
+    harness.settle();
+    assert_eq!(typed(&harness), Some("Songs for the long drive"));
+    assert!(!calls(&client).iter().any(|call| call.starts_with("theme import")));
+    harness.key(Key::Escape);
+    draw_until(&mut harness, "the first theme", |harness| typed(harness) == Some("Night"));
+    harness.settle();
+    harness.key(Key::Escape);
+    draw_until(&mut harness, "the second theme", |harness| typed(harness) == Some("Day"));
+}
+
+#[test]
+fn every_dropped_file_that_is_no_theme_is_named() {
+    let (client, mut harness) = start();
+    for name in ["Night", "Day"] {
+        let line = format!("theme import -- /tmp/{name}.toml");
+        refuse(&client, &line, "UsageError", &format!("{name}.toml is no theme"));
+    }
+    drop_two(&mut harness);
+    until(&mut harness, "That did not work");
+    assert!(shows(&harness, "Night.toml is no theme") && shows(&harness, "Day.toml is no theme"));
 }

@@ -1,11 +1,13 @@
 //! The themes, which one is on, and the one that is being made.
 
+mod arriving;
 mod calls;
 mod draft;
 
 use cpui::Ui;
 use serde::Deserialize;
 
+use self::arriving::Arriving;
 pub use self::calls::is_theme;
 pub use self::draft::{Checked, Draft};
 use super::activity::Entry;
@@ -186,6 +188,7 @@ pub struct Themes {
     pub accent_waits: bool,
     /// The usual look is worn, and musicctl hears of it when the change of now has ended.
     usual_waits: bool,
+    arriving: Arriving,
 }
 
 impl Themes {
@@ -211,6 +214,7 @@ impl Model {
                 model.tell_corrections(ui);
             });
         }
+        self.follow_arriving(ui);
         self.check_draft(ui);
         let down = ui.input().down;
         let (themes, state) = (&self.themes, &self.window.state);
