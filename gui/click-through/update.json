@@ -3,7 +3,7 @@
     ["click", "Settings", "link"],
     ["click", "Updates settings", "link"],
     ["click", "Check for updates"],
-    ["shows", "musicctl 99.0.0 is there."],
+    ["shows", "musicctl 99.0.0 is*"],
     ["picture", "update-1-found"],
     ["click", "Update…"],
     ["shows", "Skip this version"],

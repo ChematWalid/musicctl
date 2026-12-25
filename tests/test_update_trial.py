@@ -51,6 +51,7 @@ def folder(tmp_path: Path) -> Path:
 def test_a_release_has_its_files_with_their_checksums_twice(folder: Path) -> None:
     with served(releases.Release(folder, "9.0.0")) as address:
         told = json.loads(get(address + LATEST))
+        assert told == json.loads(get(address + LATEST.replace("latest", "tags/v9.0.0")))
         files = {it["name"]: (it, get(it["browser_download_url"])) for it in told["assets"]}
         assert files[WHEEL][1] == get(address + DOWNLOAD + WHEEL) == WHEEL.encode()
     assert told["tag_name"] == "v9.0.0" and not told["draft"] and not told["prerelease"]
@@ -70,7 +71,14 @@ def test_a_broken_file_has_the_size_but_not_the_checksum(folder: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["/", DOWNLOAD, DOWNLOAD + "../" + WHEEL, DOWNLOAD.replace("9", "8") + WHEEL]
+    "path",
+    [
+        "/",
+        LATEST.replace("latest", "tags/v8.0.0"),
+        DOWNLOAD,
+        DOWNLOAD + "../" + WHEEL,
+        DOWNLOAD.replace("9", "8") + WHEEL,
+    ],
 )
 def test_there_is_nothing_else(folder: Path, path: str) -> None:
     with (

@@ -50,7 +50,8 @@ class Release:
 
     def answer(self, path: str, base: str) -> bytes | None:
         """What comes for `path` from the server at `base`, if there is something."""
-        if path == f"/repos/{REPOSITORY}/releases/latest":
+        about = f"/repos/{REPOSITORY}/releases"
+        if path in (f"{about}/latest", f"{about}/tags/v{self.version}"):
             return json.dumps(self.described(base)).encode()
         folder, _, name = path.rpartition("/")
         if folder != f"/{REPOSITORY}/releases/download/v{self.version}" or name not in self.files:
