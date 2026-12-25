@@ -384,3 +384,14 @@ fn choose_in(harness: &mut Harness<Gui>, name: &str, item: &str) {
     harness.click(Role::ListBoxOption, item);
     harness.frame();
 }
+
+#[test]
+fn larger_buttons_do_not_cover_the_seek_bar() {
+    let (client, mut harness) = start();
+    reload(&client, &mut harness, listing(|all| turn_on(all, "Living room")));
+    let (play, bar) =
+        (harness.get(Role::Button, "Resume").rect(), harness.get(Role::Slider, "Position").rect());
+    let track = bar.y + bar.h / 2.0;
+    assert!(play.y + play.h < track, "the button ends at {}, the bar is at {track}", play.y + play.h);
+    assert!(play.y >= 760.0 - size::PLAYER_BAR);
+}

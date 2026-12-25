@@ -300,8 +300,8 @@ pub fn stage(look: &Look, theme: Theme, tint: Tint) -> Stage {
         ..theme
     };
     let accent = match accent {
-        Accent::OfCover => fitted(&theme, tint.accent, &backs),
-        Accent::Exact(own) | Accent::Fitted(own) => readable_accent(own, &backs, dark),
+        Accent::OfCover | Accent::Exact(_) => fitted(&theme, tint.accent, &backs),
+        Accent::Fitted(own) => readable_accent(own, &backs, dark),
     };
     let theme = with_accent(theme, accent);
     let unsung = ink(0.6, READABLE_LARGE);
@@ -338,6 +338,12 @@ pub fn grown(theme: &Theme, width: f32) -> f32 {
 pub fn track_row(theme: &Theme) -> f32 {
     let rows = theme.with_text_scale(1.0).row_height / size::USUAL_ROW;
     even(size::TRACK_ROW * rows).max(size::TWO_LINES * growth(theme)).max(size::COVER_ROW + space::SNUG)
+}
+
+/// The height that the buttons of the player take above the seek bar: more where the theme has larger ones than usual.
+pub fn transport(theme: &Theme) -> f32 {
+    let usual = Theme::light().with_text_scale(theme.text_scale).control_height_lg;
+    size::HIT + (theme.control_height_lg - usual).max(0.0)
 }
 
 /// Whether what moves all the time is wanted.

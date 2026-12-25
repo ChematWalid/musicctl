@@ -20,7 +20,7 @@ FOR_SIGNS = 3.0
 FOR_EDGES = 1.75
 """For the borders of controls, which also have a name and a fill: as clear as in the present look."""
 FOR_LINES = 1.15
-"""For lines between parts, and for the empty part of the bars for the volume and the place in the song."""
+"""For lines between parts."""
 FOR_LIGHT = 1.1
 """For the light under the pointer and behind what is open, which is large."""
 TINT = 0.14
