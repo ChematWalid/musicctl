@@ -64,7 +64,17 @@ def outputs(found: set[str]) -> dict[str, str]:
 
 def changed_since(commit: str) -> list[str]:
     """A file that was moved counts at both places."""
-    command = ["git", "-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", commit, "HEAD", "--"]
+    command = [
+        "git",
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--name-only",
+        "--no-renames",
+        commit,
+        "HEAD",
+        "--",
+    ]
     done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
     if done.returncode:
         print(f"Everything runs, because git cannot compare: {done.stderr.strip()}", file=sys.stderr)
