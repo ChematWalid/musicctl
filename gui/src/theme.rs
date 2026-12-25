@@ -341,10 +341,9 @@ pub fn track_row(theme: &Theme) -> f32 {
     even(size::TRACK_ROW * rows).max(size::TWO_LINES * growth(theme)).max(size::COVER_ROW + space::SNUG)
 }
 
-/// The height that the buttons of the player take above the seek bar: more where the theme has larger ones than usual.
+/// The height that the buttons of the player take above the seek bar: more where they are larger than usual, by the theme or by the size of the text.
 pub fn transport(theme: &Theme) -> f32 {
-    let usual = Theme::light().with_text_scale(theme.text_scale).control_height_lg;
-    size::HIT + (theme.control_height_lg - usual).max(0.0)
+    theme.control_height_lg.clamp(size::HIT, size::PLAYER_BAR - size::SEEK_ROW)
 }
 
 /// Whether what moves all the time is wanted.
@@ -520,6 +519,9 @@ pub mod size {
     pub const TABLE_FRAME: f32 = 3.0;
     /// Least height and width of what is clicked, around controls that look smaller.
     pub const HIT: f32 = 40.0;
+
+    /// Least height of a link in a line of text.
+    pub const HIT_LINE: f32 = 24.0;
 
     /// A window narrower than this has narrow track details.
     pub const DETAILS_FROM: f32 = 1100.0;

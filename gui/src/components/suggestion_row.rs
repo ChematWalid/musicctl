@@ -1,6 +1,6 @@
 //! A song that musicctl suggests: listen to it, download it, or do not see it again.
 
-use cpui::{Font, IconName, TableColumn, TableRow, Ui};
+use cpui::{Font, IconName, TableColumn, TableRow, Theme, Ui};
 
 use super::cover::cover;
 use super::cut_text::cut_text;
@@ -17,7 +17,7 @@ use crate::state::library::Playlist;
 use crate::state::playlists::Target;
 use crate::state::suggestions::{Progress, Suggestion};
 use crate::text::clock;
-use crate::theme::{size, space};
+use crate::theme::{grown, size, space};
 
 /// What the user asked of a suggestion.
 pub enum SuggestionEvent {
@@ -52,13 +52,14 @@ pub struct SuggestionArt {
 }
 
 /// For a table of [`suggestion_row`]s.
-pub fn suggestion_columns() -> [TableColumn<'static>; 5] {
+pub fn suggestion_columns(theme: &Theme) -> [TableColumn<'static>; 5] {
+    let of = |title, width| TableColumn::new(title).w(grown(theme, width));
     [
-        TableColumn::new("Listen").w(size::COLUMN_BUTTON),
+        of("Listen", size::COLUMN_BUTTON),
         TableColumn::new("Title").w_fill(),
         TableColumn::new("Because of").w_fill(),
-        TableColumn::new("Length").w(size::COLUMN_LENGTH),
-        TableColumn::new("Actions").w(size::COLUMN_SUGGESTION),
+        of("Length", size::COLUMN_LENGTH),
+        of("Actions", size::COLUMN_SUGGESTION),
     ]
 }
 
